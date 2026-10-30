@@ -1,0 +1,275 @@
+name: Android
+
+# Fast path on every push: a non-minified ("dev") arm64 release build, published for in-app
+# update as soon as it is green. The minified build runs nightly or on demand. Unit tests run
+# in parallel and do not hold back publishing. The emulator check is manual (emulator.yml).
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['docs/**', '*.md', '.github/scripts/**', '.github/workflows/emulator.yml']
+  workflow_dispatch:
+    inputs:
+      minified:
+        description: Also build the minified (R8) release
+        type: boolean
+        default: false
+  schedule:
+    - cron: '30 3 * * *'
+
+concurrency:
+  group: android-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Build and publish
+    if: github.event_name != 'schedule' && vars.USE_BUILDER != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      version_code: ${{ steps.meta.outputs.version_code }}
+      version_name: ${{ steps.meta.outputs.version_name }}
+    steps:
+      - name: Free disk space (in the background)
+        run: |
+          nohup sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell \
+            /usr/local/share/chromium /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go /opt/microsoft /opt/google \
+            "$ANDROID_HOME"/emulator "$ANDROID_HOME"/system-images >/dev/null 2>&1 &
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # versionName is derived from the commit date
+
+      - name: Submodules (shallow)
+        run: |
+          git submodule sync
+          git -c protocol.version=2 submodule update --init --depth 1 --jobs 8
+          git -C vkryl/leveldb submodule update --init --depth 1
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: SDK versions
+        id: sdk
+        run: |
+          rp() { grep "^$1=" version.properties | cut -d= -f2; }
+          echo "ndk=$(rp version.ndk_primary)" >> "$GITHUB_OUTPUT"
+          echo "cmake=$(rp version.cmake)" >> "$GITHUB_OUTPUT"
+          echo "platform=$(rp version.sdk_package)" >> "$GITHUB_OUTPUT"
+          echo "build_tools=$(rp version.build_tools)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore NDK and CMake
+        id: ndk
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/ndk/${{ steps.sdk.outputs.ndk }}
+            /usr/local/lib/android/sdk/cmake/${{ steps.sdk.outputs.cmake }}
+          key: sdk-ndk-${{ steps.sdk.outputs.ndk }}-cmake-${{ steps.sdk.outputs.cmake }}
+
+      - name: Android SDK packages
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          pkgs="platforms;${{ steps.sdk.outputs.platform }} build-tools;${{ steps.sdk.outputs.build_tools }}"
+          [ -d "$ANDROID_HOME/ndk/${{ steps.sdk.outputs.ndk }}" ] || pkgs="$pkgs ndk;${{ steps.sdk.outputs.ndk }}"
+          [ -d "$ANDROID_HOME/cmake/${{ steps.sdk.outputs.cmake }}" ] || pkgs="$pkgs cmake;${{ steps.sdk.outputs.cmake }}"
+          need=""
+          for p in $pkgs; do [ -d "$ANDROID_HOME/$(echo "$p" | tr ';' '/')" ] || need="$need $p"; done
+          if [ -n "$need" ]; then yes | "$SDKM" --licenses >/dev/null || true; "$SDKM" --install $need >/dev/null; fi
+
+      - name: local.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          {
+            echo "sdk.dir=$ANDROID_HOME"
+            echo "app.id=me.jagajaga.suslik"
+            echo "app.name=Суслик"
+            echo "app.download_url=https://suslik.example.net/secure/suslik-app/"
+            echo "app.sources_url=https://github.com/jagajaga/suslik-android"
+            echo "app.experimental=true"
+            echo "app.dontobfuscate=true"
+            # Minutes since 2026-10-01 UTC, shared with the build-server workflow (always increasing).
+            echo "app.version=$(( ( $(date +%s) - 1790812800 ) / 60 ))"
+            echo "tgx.extension=none"
+          } > local.properties
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/suslik.jks"
+            printf 'keystore.file=%s\nkeystore.password=%s\nkey.alias=suslik\nkey.password=%s\n' \
+              "$RUNNER_TEMP/suslik.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/keystore.properties"
+            echo "keystore.file=$RUNNER_TEMP/keystore.properties" >> local.properties
+          fi
+
+      - name: Native dependency cache key
+        id: native
+        run: |
+          key=$( { git ls-tree HEAD app/jni/third_party/ffmpeg app/jni/third_party/libvpx;
+                   cat buildSrc/src/main/kotlin/tgx/gradle/task/BuildFfmpegTask.kt buildSrc/src/main/kotlin/tgx/gradle/task/BuildLibvpxTask.kt;
+                   grep -E '^version.ndk_primary' version.properties; echo arm64; } | sha256sum | cut -c1-16)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Restore prebuilt FFmpeg and libvpx
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/build/generated/tgx/libvpx
+            app/build/generated/tgx/ffmpeg
+          key: native-ffmpeg-vpx-arm64-${{ steps.native.outputs.key }}
+
+      - name: ccache (native code)
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ccache-arm64-${{ steps.sdk.outputs.ndk }}
+          max-size: 500M
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Firebase client config (Google push; never committed)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          umask 077
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json && echo "Google push: on"
+          else
+            echo "Google push: off"
+          fi
+
+      - name: Build APK (arm64, not minified)
+        env:
+          SUSLIK_CCACHE: '1'
+        run: |
+          start=$(date +%s)
+          ./gradlew --no-daemon -Pabi=arm64 -PsuslikVersion="$(sh scripts/next-version.sh android)" :app:assembleLatestRelease
+          echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+          ccache -s | head -20 || true
+
+      - id: meta
+        run: |
+          apk=$(ls app/build/outputs/apk/latest/release/*.apk | head -1)
+          cp "$apk" suslik.apk
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          badging=$("$AAPT2" dump badging suslik.apk | head -1)
+          echo "$badging"
+          if "$AAPT2" dump badging suslik.apk | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
+          echo "version_code=$(echo "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")" >> "$GITHUB_OUTPUT"
+          echo "version_name=$(echo "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")" >> "$GITHUB_OUTPUT"
+          echo "### Suslik APK: $(du -h suslik.apk | cut -f1), gradle ${BUILD_SECONDS}s" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: suslik-apk
+          path: suslik.apk
+          retention-days: 14
+
+      - name: Publish for in-app update
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/spike')
+        env:
+          TOKEN: ${{ secrets.SUSLIK_PUBLISH_TOKEN }}
+        run: |
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/vnd.android.package-archive' \
+            --data-binary @suslik.apk \
+            "https://suslik.example.net/secure/suslik-app/api/v1/app/publish?versionCode=${{ steps.meta.outputs.version_code }}&versionName=${{ steps.meta.outputs.version_name }}"
+          echo
+          echo "published after $(( $(date +%s) - $(date -d "${{ github.event.head_commit.timestamp }}" +%s) ))s from commit time"
+
+  tests:
+    name: Engine unit tests
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native screens only (no Compose, no hand-made rows)
+        run: scripts/check-native.sh
+      - name: Same features as the Mac app (features.yml, feature markers)
+        run: scripts/check-features.sh
+      - name: Test dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/jars" && cd "$RUNNER_TEMP/jars"
+          m=https://repo1.maven.org/maven2
+          curl -fsSLO $m/junit/junit/4.13.2/junit-4.13.2.jar
+          curl -fsSLO $m/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar
+          curl -fsSLO $m/org/json/json/20250517/json-20250517.jar
+          curl -fsSLO https://dl.google.com/android/maven2/androidx/annotation/annotation-jvm/1.9.1/annotation-jvm-1.9.1.jar
+          curl -fsSLO $m/com/squareup/okhttp3/okhttp-jvm/5.5.0/okhttp-jvm-5.5.0.jar
+          curl -fsSLO $m/com/squareup/okio/okio-jvm/3.16.0/okio-jvm-3.16.0.jar
+          curl -fsSLO $m/org/jetbrains/kotlin/kotlin-stdlib/2.2.0/kotlin-stdlib-2.2.0.jar
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile and run (plain javac + JUnit, no Gradle)
+        run: |
+          CP=$(ls "$RUNNER_TEMP"/jars/*.jar | tr '\n' ':')
+          OUT=$RUNNER_TEMP/out; mkdir -p $OUT/tdapi $OUT/main $OUT/test
+          javac -nowarn -J-Xmx3g -cp "$CP" -d $OUT/tdapi tdlib/src/main/java/org/drinkless/tdlib/*.java
+          javac -d $OUT/main -cp "$OUT/tdapi:$CP" $(find sus/src/main/java -name '*.java')
+          javac -d $OUT/test -cp "$OUT/main:$OUT/tdapi:$CP" $(find sus/src/test/java -name '*.java')
+          TESTS=$(cd $OUT/test && find . -name '*Test.class' | sed 's#^\./##; s#\.class$##; s#/#.#g')
+          # From sus/, as Gradle and jcompile.sh run them: some tests read sources by module-relative paths.
+          cd sus && java -cp "$OUT/test:src/test/resources:$OUT/main:src/main/resources:$OUT/tdapi:$CP" org.junit.runner.JUnitCore $TESTS
+
+  minified:
+    name: Minified release (nightly / on demand)
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.minified)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Submodules (shallow)
+        run: |
+          git submodule sync
+          git -c protocol.version=2 submodule update --init --depth 1 --jobs 8
+          git -C vkryl/leveldb submodule update --init --depth 1
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Android SDK packages
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          rp() { grep "^$1=" version.properties | cut -d= -f2; }
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" --install "platforms;$(rp version.sdk_package)" "build-tools;$(rp version.build_tools)" \
+            "ndk;$(rp version.ndk_primary)" "cmake;$(rp version.cmake)" >/dev/null
+      - name: local.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          printf 'sdk.dir=%s\napp.id=me.jagajaga.suslik\napp.name=Суслик\napp.download_url=https://suslik.example.net/secure/suslik-app/\napp.sources_url=https://github.com/jagajaga/suslik-android\napp.experimental=true\napp.version=%s\ntgx.extension=none\n' "$ANDROID_HOME" "$GITHUB_RUN_NUMBER" > local.properties
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/suslik.jks"
+          printf 'keystore.file=%s\nkeystore.password=%s\nkey.alias=suslik\nkey.password=%s\n' \
+            "$RUNNER_TEMP/suslik.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/keystore.properties"
+          echo "keystore.file=$RUNNER_TEMP/keystore.properties" >> local.properties
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      - name: Firebase client config (Google push; never committed)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          umask 077
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json && echo "Google push: on"
+          else
+            echo "Google push: off"
+          fi
+
+      - name: Build minified APK (arm64)
+        run: ./gradlew --no-daemon -Pabi=arm64 -PsuslikVersion="$(sh scripts/next-version.sh android)" :app:assembleLatestRelease
+      - run: cp "$(ls app/build/outputs/apk/latest/release/*.apk | head -1)" suslik-minified.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: suslik-minified-apk
+          path: suslik-minified.apk
+          retention-days: 30

@@ -26,7 +26,7 @@ rootProject.name = "tgx"
 includeBuild("vkryl/annotation")
 include(
   ":tdlib",
-  ":tgcalls",
+  ":sus",
 
   ":vkryl:td",
   ":vkryl:android",

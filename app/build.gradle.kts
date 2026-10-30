@@ -43,19 +43,7 @@ val validateGitSetupTask = tasks.register<ValidateGitSetupTask>("validateGitSetu
     Regex("""^\s*path\s*=\s*(.+)$""", RegexOption.MULTILINE)
       .findAll(gitmodules).map { it.groupValues[1].trim() }.map { "../$it/.git" }.toList()
   })
-  lfsFiles.from(
-    layout.projectDirectory.dir(
-      "../tdlib/src/main/libs"
-    ).asFileTree.matching {
-      include("*/*/*/*.so")
-    },
-    layout.projectDirectory.dir(
-      "../tdlib/openssl"
-    ).asFileTree.matching {
-      include("*/*/*/lib/libcryptox.so")
-      include("*/*/*/lib/libsslx.so")
-    }
-  )
+  // Suslik: no native TDLib or OpenSSL, so no LFS objects to validate.
 }
 
 val generateThemes = tasks.register<GenerateThemesTask>("generateThemes") {
@@ -390,23 +378,8 @@ android {
 
     // Library versions in BuildConfig.java
 
-    var tdlibVersion = ""
-    val tdlibCommit = requireFile(project.isolated.rootProject.projectDirectory.file("tdlib/version.txt").asFile).bufferedReader().readLine().take(7)
-    val tdlibVersionFile = requireFile(project.isolated.rootProject.projectDirectory.file("tdlib/source/td/CMakeLists.txt").asFile)
-    tdlibVersionFile.bufferedReader().use { reader ->
-      val regex = Regex("^project\\(TDLib VERSION (\\d+\\.\\d+\\.\\d+) LANGUAGES CXX C\\)$")
-      while (true) {
-        val line = reader.readLine() ?: break
-        val result = regex.find(line)
-        if (result != null) {
-          tdlibVersion = "${result.groupValues[1]}-${tdlibCommit}"
-          break
-        }
-      }
-    }
-    if (tdlibVersion.isEmpty()) {
-      fatal("TDLib not found!")
-    }
+    // Suslik: TDLib is replaced by the pure-Java client in :sus.
+    val tdlibVersion = "suslik-" + requireFile(project.isolated.rootProject.projectDirectory.file("tdlib/version.txt").asFile).bufferedReader().readLine().take(7)
 
     buildConfigString("TDLIB_VERSION", tdlibVersion)
 
@@ -444,29 +417,13 @@ android {
       config.pullRequests.joinToString(", ") { "\"${it.author}\"" }
     }}")
 
-    // OpenSSL version
-
-    val openSslGit = providers.of(GitInformationSource::class) {
-      parameters.module = layout.projectDirectory.dir("../tdlib/source/openssl")
-    }.get()
-    buildConfigString("OPENSSL_COMMIT", openSslGit.commitHashShort)
-    buildConfigString("OPENSSL_COMMIT_URL", openSslGit.commitUrl)
-
-    // WebRTC version
-
-    val webrtcGit = providers.of(GitInformationSource::class) {
-      parameters.module = layout.projectDirectory.dir("jni/tgvoip/third_party/webrtc")
-    }.get()
-    buildConfigString("WEBRTC_COMMIT", webrtcGit.commitHashShort)
-    buildConfigString("WEBRTC_COMMIT_URL", webrtcGit.commitUrl)
-
-    // tgcalls version
-
-    val tgcallsGit = providers.of(GitInformationSource::class) {
-      parameters.module = layout.projectDirectory.dir("jni/tgvoip/third_party/tgcalls")
-    }.get()
-    buildConfigString("TGCALLS_COMMIT", tgcallsGit.commitHashShort)
-    buildConfigString("TGCALLS_COMMIT_URL", tgcallsGit.commitUrl)
+    // Suslik: OpenSSL, WebRTC and tgcalls are not part of the build.
+    buildConfigString("OPENSSL_COMMIT", "")
+    buildConfigString("OPENSSL_COMMIT_URL", "")
+    buildConfigString("WEBRTC_COMMIT", "")
+    buildConfigString("WEBRTC_COMMIT_URL", "")
+    buildConfigString("TGCALLS_COMMIT", "")
+    buildConfigString("TGCALLS_COMMIT_URL", "")
 
     // FFmpeg version
 
@@ -517,6 +474,8 @@ android {
 
   flavorDimensions += "SDK"
   androidComponents.disableRudimentaryVariants { sdkVariant ->
+    // Suslik ships only the "latest" flavor (Android 13+).
+    sdkVariant.isLatest &&
     sdkVariant.minSdk >= ndkMinSdkVersion &&
     (sdkVariant.usesLegacyNdk == useLegacyNdk || config.build.primaryNdkVersion == config.build.legacyNdkVersion)
   }
@@ -530,7 +489,7 @@ android {
           buildConfigBool("${subVariant.flavor.uppercase()}_FLAVOR", sdkIndex == subSdkIndex)
         }
 
-        buildConfigBool("CALLS_AVAILABLE", !variant.isLegacy)
+        buildConfigBool("CALLS_AVAILABLE", false) // Suslik: no calls
 
         val selectedMinSdk = maxOf(
           variant.minSdk,
@@ -559,9 +518,6 @@ android {
         )
         externalNativeBuild.cmake {
           targets += "tgxjni"
-          if (!variant.isLegacy) {
-            targets += "tgcallsjni"
-          }
           arguments(
             "-DANDROID_PLATFORM=android-${selectedMinSdk}",
             "-DANDROID_MIN_SDK_VERSION=${selectedMinSdk}",
@@ -852,32 +808,8 @@ android {
           "String", "\"$baseVersionName.$baseVersionCode\"", null
         ))
 
-        var openSslVersionFull = ""
-        var openSslReleaseDate = ""
-        val firstAbi = variant.findAbiFilters(globalAbiFilters).first()
-        val openSslVersionFile = requireFile(project.isolated.rootProject.projectDirectory.file("tdlib/openssl/${ndkVersion}/android-${sdkVariant.minSdk}/${firstAbi}/include/openssl/opensslv.h").asFile)
-        openSslVersionFile.bufferedReader().use { reader ->
-          val regex = Regex("^# define (OPENSSL_FULL_VERSION_STR|OPENSSL_RELEASE_DATE)\\s*\"([^\"]+)\"$")
-          while (true) {
-            val line = reader.readLine() ?: break
-            val result = regex.find(line)
-            if (result != null) {
-              val varName = result.groupValues[1]
-              val value = result.groupValues[2]
-              when (varName) {
-                "OPENSSL_FULL_VERSION_STR" -> openSslVersionFull = value
-                "OPENSSL_RELEASE_DATE" -> openSslReleaseDate = value
-                else -> error(varName)
-              }
-              if (openSslVersionFull.isNotEmpty() && openSslReleaseDate.isNotEmpty()) {
-                break
-              }
-            }
-          }
-        }
-        if (openSslVersionFull.isEmpty()) {
-          fatal("OpenSSL not found!")
-        }
+        val openSslVersionFull = ""
+        val openSslReleaseDate = ""
         put("OPENSSL_VERSION_FULL", BuildConfigField(
           "String", "\"$openSslVersionFull\"", null
         ))
@@ -967,7 +899,7 @@ dependencies {
   implementation(project(":extension:${config.extension}"))
   // TDLib: https://github.com/tdlib/td/blob/master/CHANGELOG.md
   implementation(project(":tdlib"))
-  sinceLollipopImplementation(project(":tgcalls"))
+  implementation(project(":sus"))
   implementation(project(":vkryl:core"))
   implementation(project(":vkryl:leveldb"))
   implementation(project(":vkryl:android"))

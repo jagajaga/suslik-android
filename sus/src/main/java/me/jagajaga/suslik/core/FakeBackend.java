@@ -1,0 +1,2253 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Offline demo backend (server address "demo"): a few chats and a bot that streams an echo.
+ * Used by the feasibility spike, UI tests and screenshots; never talks to the network.
+ */
+public final class FakeBackend implements SusBackend {
+  public static final String DEMO_URL = "demo";
+  public static final String DEMO_PASSWORD = "demo";
+  /** The demo's setup codes (feature: auth.pair): one signs in, one is rate limited; any other is invalid. */
+  public static final String DEMO_PAIR_CODE = "DEMA2345";
+  public static final String DEMO_PAIR_LIMITED = "BUSY2345";
+
+  private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> {
+    Thread t = new Thread(r, "Suslik demo");
+    t.setDaemon(true);
+    return t;
+  });
+  private final Map<Long, SusModel.ChatInfo> chats;
+  private final Map<Long, List<SusModel.MessageInfo>> messages;
+  /** Card answers by chat/card/clientId: the same answer again gets the same result (as the gateway's). */
+  private Map<String, DemoCards.Result> cardAnswers = new java.util.HashMap<>();
+  /** Starred messages, "chatId:id" -> when (the gateway's messages.favourite_at). */
+  private Map<String, Long> favouriteAt = new java.util.HashMap<>();
+  private long nextChatId = 101;
+  /**
+   * The demo "server" outlives one engine, as a real server does: Telegram X closes an unused client and starts a
+   * new one in the same process (Tdlib pause), and that engine resumes the stored session with {@link #resumed()}.
+   */
+  private static volatile FakeBackend lastServer;
+  private EventListener listener;
+  /** Delay before callbacks, to look like a network. */
+  private final long latencyMs;
+
+  public FakeBackend () {
+    this(150);
+  }
+
+  public FakeBackend (long latencyMs) {
+    this.latencyMs = latencyMs;
+    this.chats = new LinkedHashMap<>();
+    this.messages = new LinkedHashMap<>();
+    this.uploads = new java.util.HashMap<>();
+    lastServer = this;
+    long now = System.currentTimeMillis() / 1000L;
+    addChat("Суслик Ассистант", now - 60,
+      "Привет! Я Суслик. Спрашивай что угодно.", "Что у меня завтра?",
+      "**Завтра:**\n- 10:00 созвон с командой\n- 14:30 стоматолог\n\nНапомнить за час?");
+    // Over three days (date pills between them), long enough to scroll, the last two replies unread (the "Unread
+    // messages" separator and the list's badge): the liquid glass captures of a chat's details.
+    SusModel.ChatInfo varmond = addChat("Trip to Varmond", now - 3600 * 5,
+      "Find me flights to Varmond for the second week of November.",
+      "Here are three options:\n\n| Airline | Price |\n|---|---|\n| TAP | €212 |\n| Puffair | €148 |",
+      "Book the Puffair one, Tuesday morning.",
+      "Done: Puffair XX 4417, Tue 07:05 → 09:40. The confirmation is in your mailbox.",
+      "Find a hotel near Strand, under €150 a night.",
+      "Three that fit:\n- Casa Exemplo, €142\n- Pátio Inventado, €138\n- Palácio Fictício is over budget (€410)",
+      "Casa Exemplo, please. Four nights.",
+      "Booked Casa Exemplo, Tue to Sat, €568 in total. Breakfast is included.",
+      "What should I not miss there?",
+      "Tram 12 early in the morning before the crowds, the view from the hill above the old town at sunset, and buns at Pastelaria Exemplo rather than the famous queue in the quay.",
+      "And a good dinner on the first night?",
+      "Try Taberna Exemplo: no bookings, so be there by 18:30. Or Cervejaria Inventada for seafood.",
+      "Remind me to check in for the flight.",
+      "Check-in opens Monday at 07:05. I will remind you then.",
+      "Anything I need to do before Tuesday?",
+      "Two things: check in on Monday, and the hotel asks for your arrival time.");
+    // Spread over three days: four messages two days ago, six yesterday, the rest today.
+    java.util.List<SusModel.MessageInfo> lm = messages.get(varmond.id);
+    for (int i = 0; i < lm.size(); i++) {
+      long day = i < 4 ? 2 : i < 10 ? 1 : 0;
+      lm.get(i).date = now - 3600 * 5 - day * 86400 - (lm.size() - i) * 240L;
+    }
+    // The hotel's terrace as a photo (a generated picture, served by download()): the media viewer in the captures.
+    SusModel.AttachmentInfo photo = new SusModel.AttachmentInfo();
+    photo.fileId = DEMO_PHOTO_ID;
+    photo.name = "casa-exemplo-terrace.png";
+    photo.mimeType = "image/png";
+    photo.width = DEMO_PHOTO_W;
+    photo.height = DEMO_PHOTO_H;
+    photo.size = demoPhoto().length;
+    lm.get(7).attachments.add(photo);
+    // Two unread replies from the bot at the end (the "Unread messages" chip above them).
+    SusModel.MessageInfo extra = new SusModel.MessageInfo(lm.size() + 1, varmond.id, true,
+      "Want me to tell the hotel you arrive around 10:30?", now - 3600 * 5 - 60);
+    lm.add(extra);
+    varmond.lastMessage = lm.get(lm.size() - 1);
+    varmond.lastReadId = lm.get(lm.size() - 3).id;
+    varmond.unreadCount = 2;
+    // Deep glass (design/mockups/depth/final-*): the mockup's conversation: reading text, chips, sources, a split answer.
+    addChat("Reading demo", now - 86400 * 6,
+      "Отправь тестовое письмо от лейксайд почты на кестрел",
+      "**Тестовое письмо отправлено** — новая функция `send` работает end-to-end.\n\n**От:** lakeside\n**Кому:** blake@company-a.example [Re: Intro](suslik://inbox/demo-1)\n**Результат:** `sent: true`\n\n**Можете проверить входящие** — письмо должно быть там. [Звонок с Блейком](suslik://meeting/demo-meeting-1) [Заметка](suslik://note/People/Blake%20Kim.md)",
+      "Посмотри какие черновики осталось. Этот про тарифы — надо там написать, что это может быть примером для нашей рассылки",
+      "**Код проверен**, но саму отправку ещё не нажимал.");
+    SusModel.ChatInfo review = addChat("Code review", now - 86400 * 2, "Can you look at `resumable.py`?", "Sure — the `PATCH` handler should check `Upload-Offset` first.");
+    // A skill-workshop notice: the skill's name opens the skill and what changed (smoke page "skill-notice").
+    List<SusModel.MessageInfo> rm = messages.get(review.id);
+    rm.add(new SusModel.MessageInfo(rm.size() + 1, review.id, true, DEMO_SKILL_NOTICE, now - 86400 * 2 + 20));
+    review.lastMessage = rm.get(rm.size() - 1);
+    review.lastReadId = review.lastMessage.id;
+    // People demo (design 09): chats that mention Blake Ito.
+    SusModel.ChatInfo chatA = addChat("Chat A", now - 86400 * 3, "Question 1.",
+      "Answer 1: Company A, Company B, Company C. Blake Ito at Company A asked for Item 1.");
+    addChat("Week plan", now - 86400 * 4, "What did I promise people this week?",
+      "Send Blake Ito Item 1 by Friday, and introduce Celeste to Person A.");
+    // A chat about a meeting ("Discuss in a chat", design 18).
+    SusModel.ChatInfo meeting = addChat("Meeting 1", now - 600,
+      "What did he say, and what should I send him?",
+      "## Point 1\nBlake said Point 1 [comes first](https://example.com/t/10:02) (10:02).\n\n## Send him\n- Item 1, today\n- Item 2 (10:27)\n- Item 3, later\n\nWant me to draft the email?");
+    meeting.meetingIds.add("demo-meeting-1"); // MeetingsDemo.PITCH
+    meeting.avatarEmoji = "🗓️";
+    meeting.avatarCategory = "research";
+    chatA.avatarEmoji = "📁";
+    chatA.avatarCategory = "travel";
+    // Interactive cards (design/mockups/interactive): one chat per mockup, five days old (below the others).
+    DemoCards.seed(this, now);
+    DemoWidgets.seed(this, now);
+    DemoFiles.seed(this);
+    DemoWorkspace.seed(this, now);
+    // Tables and code at the bubble's width (smoke page "tables"): a table that fits, a trip table that
+    // does not, a build log with long lines and an ASCII diagram. Thirty days old.
+    SusModel.ChatInfo tables = addChat(DEMO_TABLES, now - 30L * 86400,
+      "Show my week as a table",
+      "| Day | Focus |\n|---|---|\n| Mon | Item 1 |\n| Tue | Item 2 |\n| Wed | Item 3 |",
+      "And the trip?",
+      "Here is what the job sets:\n\n| Dates | Where | Bookings |\n|---|---|---|\n"
+        + "| Apr 12–15 | Pinecrest Bay | your normal hours, local time |\n| Apr 16 | flying to Elmora | blocked |\n"
+        + "| Apr 17 | Elmora | your normal hours, Elmora time |\n| Apr 18–20 | conflict | blocked |\n"
+        + "| from Apr 21 | home (assumed) | your normal hours |",
+      "The build log and the diagram, please",
+      "```\n[12:01:07] gradle :app:assembleRelease --no-daemon --stacktrace -Pabi=arm64 (took 6m 12s, 412 tasks, 3 from cache)\n"
+        + "[12:07:19] OK\n```\n\n```\n┌────────┐      ┌─────────┐      ┌──────────┐\n│ phone  │ ───▶ │ gateway │ ───▶ │ OpenClaw │\n"
+        + "└────────┘      └─────────┘      └──────────┘\n```");
+    tables.avatarEmoji = "📊";
+    tables.avatarCategory = "research";
+    // A 24-row pick card, open (added last so the other demo chats keep their ids).
+    DemoCards.seedPick(this, now);
+    // A draft reply card, after the others so their ids stay.
+    DemoCards.seedDraft(this, now);
+    // Text selection in a long reply (smoke page "selection"), last so the other demo chats keep their ids.
+    DemoCards.seedSelection(this, now);
+    // Inline chips at the end of a line (smoke page "chipwrap"), last so the other demo chats keep their ids.
+    DemoCards.seedChipWrap(this, now);
+    // Favourites: the flight and the hotel in "Trip to Varmond", the hotel starred last.
+    star(varmond.id, 4, now - 7200);
+    star(varmond.id, 8, now - 3600);
+    chats.values().iterator().next().sessionKey = "agent:main:main"; // the first chat stands for the main chat
+    loadMenuState();
+    loadKept();
+  }
+
+  private FakeBackend (FakeBackend server) {
+    this.latencyMs = server.latencyMs;
+    synchronized (server) {
+      this.chats = server.chats;
+      this.messages = server.messages;
+      this.uploads = server.uploads;
+      this.cardAnswers = server.cardAnswers;
+      this.favouriteAt = server.favouriteAt;
+      this.serverDrafts = server.serverDrafts;
+      this.nextChatId = server.nextChatId;
+      this.deletedChats.addAll(server.deletedChats);
+      this.kept.putAll(server.kept);
+    }
+    lastServer = this;
+  }
+
+  /** The demo for an engine that resumes a stored session: the same chats, messages and files as before. */
+  public static FakeBackend resumed () {
+    FakeBackend server = lastServer;
+    return server != null ? new FakeBackend(server) : new FakeBackend();
+  }
+
+  static final String DEMO_TABLES = "Tables and code";
+  public static final String DEMO_SKILL_NOTICE = "💾 Learned: updated `community-people-scouting` (Description covers reply follow-up). "
+    + "Say \"undo\" to revert this skill change.";
+
+  SusModel.ChatInfo addChat (String title, long at, String... texts) {
+    SusModel.ChatInfo chat = new SusModel.ChatInfo(nextChatId++, title, at);
+    chat.sessionKey = "demo:" + chat.id;
+    List<SusModel.MessageInfo> list = new ArrayList<>();
+    long id = 1;
+    boolean fromBot = texts.length % 2 == 1;
+    for (String t : texts) {
+      list.add(new SusModel.MessageInfo(id++, chat.id, fromBot, t, at - (texts.length - id) * 30));
+      fromBot = !fromBot;
+    }
+    chat.lastMessage = list.get(list.size() - 1);
+    chat.lastReadId = chat.lastMessage.id;
+    chats.put(chat.id, chat);
+    messages.put(chat.id, list);
+    return chat;
+  }
+
+  /** The demo's chats (DemoFiles). */
+  synchronized java.util.Collection<SusModel.ChatInfo> chatsForDemo () {
+    java.util.List<SusModel.ChatInfo> out = new ArrayList<>();
+    for (SusModel.ChatInfo c : chats.values()) if (!deletedChats.contains(c.id)) out.add(c);
+    return out;
+  }
+
+  List<SusModel.MessageInfo> messagesOf (long chatId) {
+    return messages.get(chatId);
+  }
+
+  private void later (Runnable r) {
+    timer.schedule(r, latencyMs, TimeUnit.MILLISECONDS);
+  }
+
+  /**
+   * Demo only: the demo's network (CI's offline gate, suslik://settings/demo-net-&lt;mode&gt;; the app's own demo
+   * data follows the same switch). "normal"; "offline": every call fails at once, as with no network (airplane
+   * mode); "hang": every call waits {@link #hangMs} and then fails as a timeout (a gateway that does not answer). The
+   * live stream is down while it is not normal.
+   */
+  // feature: cache.offline
+  public static void setNetwork (String mode) {
+    String m = mode == null ? "normal" : mode;
+    String was = network;
+    network = m;
+    FakeBackend b = current;
+    EventListener l = b != null ? b.listener : null;
+    if (l != null && !m.equals(was)) {
+      boolean up = !isDown();
+      b.later(() -> l.onConnectionState(up));
+    }
+  }
+
+  public static volatile String network = "normal";
+  /** How long a call waits on a hanging network before it times out (the interactive read timeout). */
+  public static volatile long hangMs = 15_000;
+
+  static boolean isDown () {
+    String n = network;
+    return "offline".equals(n) || "hang".equals(n);
+  }
+
+  /** On a down network: answers [cb] with the failure the real client would see, and says so. */
+  private <T> boolean unreachable (Callback<T> cb) {
+    String n = network;
+    if ("offline".equals(n)) {
+      SusException e = new SusException(0, "Network error: Unable to resolve host");
+      e.network = true;
+      later(() -> cb.onResult(null, e));
+      return true;
+    }
+    if ("hang".equals(n)) {
+      SusException e = new SusException(0, "Network error: timeout");
+      e.network = true;
+      e.timeout = true;
+      timer.schedule(() -> cb.onResult(null, e), hangMs, TimeUnit.MILLISECONDS);
+      return true;
+    }
+    return false;
+  }
+
+  private static <T> void ok (Callback<T> cb, T value) {
+    cb.onResult(value, null);
+  }
+
+  @Override
+  public void login (String username, String password, String totp, String deviceName, Callback<SusModel.Session> callback) {
+    later(() -> {
+      if (!DEMO_PASSWORD.equals(password)) {
+        callback.onResult(null, new SusException(401, "Wrong password or code"));
+      } else {
+        ok(callback, new SusModel.Session(DEMO_URL, "demo-token", "Adrian", "Суслик Ассистант"));
+      }
+    });
+  }
+
+  /** The demo's pairing (feature: auth.pair): the same session as the demo login, or the gateway's failures. */
+  @Override
+  public void pair (String code, String deviceName, String deviceId, Callback<SusModel.Session> callback) {
+    String c = code == null ? "" : code.toUpperCase(java.util.Locale.ROOT).replace(" ", "").replace("-", "");
+    later(() -> {
+      if (DEMO_PAIR_CODE.equals(c)) {
+        ok(callback, new SusModel.Session(DEMO_URL, "demo-token", "Adrian", "Суслик Ассистант"));
+      } else if (DEMO_PAIR_LIMITED.equals(c)) {
+        SusException e = new SusException(429, "Too many tries");
+        e.body = "{\"code\":\"pair_rate_limited\"}";
+        e.retryAfterSeconds = 120;
+        callback.onResult(null, e);
+      } else {
+        SusException e = new SusException(401, "pair_invalid");
+        e.body = "{\"code\":\"pair_invalid\"}";
+        callback.onResult(null, e);
+      }
+    });
+  }
+
+  @Override
+  public synchronized void listChats (Callback<List<SusModel.ChatInfo>> callback) {
+    if (unreachable(callback)) return;
+    List<SusModel.ChatInfo> copy = new ArrayList<>();
+    for (SusModel.ChatInfo c : chats.values()) copy.add(copy(c));
+    later(() -> ok(callback, copy));
+  }
+
+  private static SusModel.ChatInfo copy (SusModel.ChatInfo c) {
+    SusModel.ChatInfo n = new SusModel.ChatInfo(c.id, c.title, c.updatedAt);
+    n.sessionKey = c.sessionKey;
+    n.archived = c.archived;
+    n.pinned = c.pinned;
+    n.pinOrder = c.pinOrder;
+    n.lastReadId = c.lastReadId;
+    n.unreadCount = c.unreadCount;
+    n.lastMessage = c.lastMessage;
+    n.meetingIds = new ArrayList<>(c.meetingIds);
+    n.sourceChatIds = new ArrayList<>(c.sourceChatIds);
+    n.avatarEmoji = c.avatarEmoji;
+    n.avatarCategory = c.avatarCategory;
+    n.avatarFileId = c.avatarFileId;
+    n.avatarVersion = c.avatarVersion;
+    n.muted = c.muted;
+    n.markedUnread = c.markedUnread;
+    return n;
+  }
+
+  @Override
+  public synchronized void history (long chatId, long beforeId, int limit, Callback<SusModel.HistoryPage> callback) {
+    if (unreachable(callback)) return;
+    SusModel.HistoryPage page = new SusModel.HistoryPage();
+    List<SusModel.MessageInfo> list = messages.get(chatId);
+    if (list == null) {
+      later(() -> callback.onResult(null, new SusException(404, "Chat not found")));
+      return;
+    }
+    List<SusModel.MessageInfo> older = new ArrayList<>();
+    for (SusModel.MessageInfo m : list) {
+      if (beforeId == 0 || m.id < beforeId) older.add(m);
+    }
+    int from = Math.max(0, older.size() - limit);
+    page.messages.addAll(older.subList(from, older.size()));
+    page.hasMore = from > 0;
+    later(() -> ok(callback, page));
+  }
+
+  /**
+   * Demo only (CI captures, suslik://demo-send-fail/&lt;mode&gt;): how the next sends fail. "off"; "400" refused;
+   * "503" bot unreachable every time; "503x2" the next two sends get 503, then they go through; "net" no network;
+   * "lost" the server stores the message but the answer never reaches the phone (a retry must not repeat it).
+   */
+  public static void setSendFailure (String mode) {
+    synchronized (FakeBackend.class) {
+      String m = mode == null ? "off" : mode.trim().toLowerCase(java.util.Locale.ROOT);
+      int x = m.indexOf('x');
+      sendFailure = x > 0 ? m.substring(0, x) : m;
+      sendFailuresLeft = -1;
+      if (x > 0) {
+        try {
+          sendFailuresLeft = Integer.parseInt(m.substring(x + 1));
+        } catch (NumberFormatException ignored) { }
+      }
+    }
+  }
+
+  private static String sendFailure = "off";
+  /** Failures left before sends work again; -1 for no limit. */
+  private static int sendFailuresLeft = -1;
+
+  static SusException nextSendFailure () {
+    synchronized (FakeBackend.class) {
+      if ("off".equals(sendFailure) || sendFailuresLeft == 0) return null;
+      if (sendFailuresLeft > 0) sendFailuresLeft--;
+      switch (sendFailure) {
+        case "net": return new SusException(0, "Network error: Failed to connect");
+        case "lost": return new SusException(0, "lost");
+        case "503": return new SusException(503, "The bot is not reachable right now");
+        case "502": return new SusException(502, "HTTP 502");
+        default:
+          int code;
+          try {
+            code = Integer.parseInt(sendFailure);
+          } catch (NumberFormatException e) {
+            code = 400;
+          }
+          return new SusException(code, code == 413 ? "Message is too long" : "The server refused this message");
+      }
+    }
+  }
+
+  /** Tests: the server's copy of a message changes with no live event (a sync that told no device). */
+  synchronized void replaceSilently (long chatId, SusModel.MessageInfo m) {
+    List<SusModel.MessageInfo> list = messages.get(chatId);
+    for (int i = 0; list != null && i < list.size(); i++) if (list.get(i).id == m.id) list.set(i, m);
+  }
+
+  private synchronized void hideNewestBotReply (long chatId) {
+    List<SusModel.MessageInfo> list = messages.get(chatId);
+    for (int i = list != null ? list.size() - 1 : -1; i >= 0; i--) {
+      if (list.get(i).fromBot) {
+        long id = list.get(i).id;
+        hideSilently(chatId, id);
+        SusEngine.log("demo: message %d of chat %d hidden on the server", id, chatId);
+        return;
+      }
+    }
+  }
+
+  /** Tests: a message stored on the server with no live event of its own (the test delivers it). */
+  synchronized void addSilently (long chatId, SusModel.MessageInfo m) {
+    List<SusModel.MessageInfo> list = messages.get(chatId);
+    if (list == null) return;
+    list.add(m);
+    SusModel.ChatInfo chat = chats.get(chatId);
+    if (chat != null) chat.lastMessage = m;
+  }
+
+  /** Tests: a message hidden or deleted on the server with no live event (a messages.deleted no device got). */
+  synchronized void hideSilently (long chatId, long id) {
+    List<SusModel.MessageInfo> list = messages.get(chatId);
+    if (list == null) return;
+    list.removeIf(m -> m.id == id);
+    SusModel.ChatInfo chat = chats.get(chatId);
+    if (chat != null) chat.lastMessage = list.isEmpty() ? null : list.get(list.size() - 1);
+  }
+
+  /** Tests: the server's copy of a message. */
+  synchronized SusModel.MessageInfo serverMessage (long chatId, long id) {
+    List<SusModel.MessageInfo> list = messages.get(chatId);
+    for (int i = 0; list != null && i < list.size(); i++) if (list.get(i).id == id) return list.get(i);
+    return null;
+  }
+
+  @Override
+  public synchronized void historyAfter (long chatId, long afterId, int limit, Callback<SusModel.HistoryPage> callback) {
+    if (unreachable(callback)) return;
+    List<SusModel.MessageInfo> list = messages.get(chatId);
+    if (list == null) {
+      later(() -> callback.onResult(null, new SusException(404, "Chat not found")));
+      return;
+    }
+    SusModel.HistoryPage page = new SusModel.HistoryPage();
+    for (SusModel.MessageInfo m : list) {
+      if (m.id <= afterId) continue;
+      if (page.messages.size() == limit) {
+        page.hasMore = true;
+        break;
+      }
+      page.messages.add(m);
+    }
+    later(() -> ok(callback, page));
+  }
+
+  @Override
+  public synchronized void sendText (long chatId, String clientId, String text, List<String> fileIds, Callback<SusModel.MessageInfo> callback) {
+    sendText(chatId, clientId, text, fileIds, 0, null, callback);
+  }
+
+  /** Last reply the demo server took (tests): "chatId:replyTo:quote". */
+  public static volatile String lastReply;
+
+  /** Last prompt the demo server took for the bot (tests). */
+  public static volatile String lastPrompt;
+
+  /** The demo bot's answer to comments: one numbered line per comment, naming its fragment. */
+  static String answerToComments (String prompt) {
+    StringBuilder out = new StringBuilder();
+    int n = 0;
+    String fragment = "";
+    for (String line : prompt.split("\n")) {
+      if (line.startsWith("> ")) {
+        if (fragment.isEmpty()) fragment = line.substring(2);
+      } else if (line.startsWith("His comment: ")) {
+        if (n++ > 0) out.append('\n');
+        out.append(n).append(". About “").append(TextComments.shortQuote(fragment, 40)).append("”: noted.");
+        fragment = "";
+      }
+    }
+    return out.toString();
+  }
+
+  /** Last mentions the demo server took (tests). */
+  public static volatile List<Mentions.Mention> lastMentions;
+
+  private List<Mentions.Mention> pendingDemoMentions;
+
+  @Override
+  public synchronized void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, List<Mentions.Mention> mentions, Callback<SusModel.MessageInfo> callback) {
+    List<Mentions.Mention> ok = Mentions.valid(text, mentions);
+    lastMentions = ok;
+    pendingDemoMentions = ok;
+    sendText(chatId, clientId, text, fileIds, replyTo, quote, prompt, callback);
+  }
+
+  @Override
+  public synchronized void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, Callback<SusModel.MessageInfo> callback) {
+    lastPrompt = prompt;
+    pendingDemoPrompt = prompt;
+    sendText(chatId, clientId, text, fileIds, replyTo, quote, callback);
+  }
+
+  private String pendingDemoPrompt;
+
+  @Override
+  public synchronized void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, Callback<SusModel.MessageInfo> callback) {
+    if (unreachable(callback)) return;
+    String comments = pendingDemoPrompt;
+    pendingDemoPrompt = null;
+    List<Mentions.Mention> mentioned = pendingDemoMentions;
+    pendingDemoMentions = null;
+    List<SusModel.MessageInfo> list = messages.get(chatId);
+    SusModel.ChatInfo chat = chats.get(chatId);
+    if (list == null || chat == null) {
+      later(() -> callback.onResult(null, new SusException(404, "Chat not found")));
+      return;
+    }
+    SusException failure = nextSendFailure();
+    boolean answerLost = failure != null && "lost".equals(failure.getMessage());
+    if (failure != null && !answerLost) {
+      later(() -> callback.onResult(null, failure));
+      return;
+    }
+    if (clientId != null) {
+      // Like the gateway: a resend with the same client id returns the stored message, the bot hears it once.
+      for (SusModel.MessageInfo m : list) {
+        if (clientId.equals(m.clientId)) {
+          if ("failed".equals(m.delivery) || "waiting".equals(m.delivery)) {
+            // Like the gateway's Resend: queued again under the same key; the demo bot is back, so it goes out.
+            m.delivery = "sent";
+            m.deliveryStatus = 0;
+            m.deliveryError = null;
+          }
+          later(() -> ok(callback, m));
+          return;
+        }
+      }
+    }
+    long now = System.currentTimeMillis() / 1000L;
+    SusModel.MessageInfo mine = new SusModel.MessageInfo(list.size() + 1, chatId, false, text, now);
+    mine.clientId = clientId;
+    if (mentioned != null) mine.mentions = new ArrayList<>(mentioned);
+    if (replyTo > 0) {
+      // Like the gateway: only a message of this chat can be answered; the reply is kept with the message.
+      boolean known = false;
+      for (SusModel.MessageInfo m : list) known |= m.id == replyTo;
+      if (!known) {
+        later(() -> callback.onResult(null, new SusException(400, "No such message to reply to")));
+        return;
+      }
+      mine.replyTo = replyTo;
+      mine.replyQuote = quote != null && !quote.isEmpty() ? quote : null;
+      lastReply = chatId + ":" + replyTo + ":" + (quote == null ? "" : quote);
+    }
+    if (fileIds != null) {
+      for (String id : fileIds) {
+        SusModel.AttachmentInfo a = uploads.get(id);
+        if (a != null) mine.attachments.add(a);
+      }
+    }
+    list.add(mine);
+    chat.updatedAt = now;
+    chat.lastMessage = mine;
+    keep(mine);
+    if (answerLost) later(() -> callback.onResult(null, new SusException(0, "Network error: timeout")));
+    else later(() -> ok(callback, mine));
+    String answer = mine.attachments.isEmpty() ? "Ты написал: " + text : filesAnswer(mine);
+    if (mine.replyTo > 0) {
+      // The demo bot shows that it knows what was answered (the gateway gives the real bot the same).
+      String about = mine.replyQuote;
+      if (about == null) for (SusModel.MessageInfo m : list) if (m.id == mine.replyTo) about = m.text;
+      about = about == null ? "" : about.replace('\n', ' ').trim();
+      if (about.length() > 60) about = about.substring(0, 59).trim() + "…";
+      answer = "Ты ответил на «" + about + "»: " + text;
+    }
+    if (comments != null && !comments.isEmpty()) answer = answerToComments(comments);
+    if (!mine.mentions.isEmpty()) answer = DemoMentions.answer(mine.mentions);
+    streamReply(chat, answer);
+  }
+
+  /** Sample data the app adds for its own screens (by gateway path); null for paths it does not know. */
+  public interface DemoRoutes {
+    String answer (String method, String path, String json);
+  }
+
+  /** Set once by the app at start. */
+  public static volatile DemoRoutes extraRoutes;
+
+  /** The demo's recordings by id (the app's Meetings demo), for chats started from them; null for unknown ids. */
+  public interface DemoMeetings {
+    MeetingContextText.Meeting find (String id);
+  }
+
+  public static volatile DemoMeetings demoMeetings;
+
+  /** POST /api/v1/chats/merge in the demo: a chat about the picked chats, with the gateway's title and first line. */
+  private String merge (String json) {
+    List<Long> ids = new ArrayList<>();
+    boolean ru = false;
+    try {
+      org.json.JSONObject o = new org.json.JSONObject(json == null ? "{}" : json);
+      ru = "ru".equals(o.optString("lang"));
+      org.json.JSONArray a = o.optJSONArray("chatIds");
+      for (int i = 0; a != null && i < a.length(); i++) if (!ids.contains(a.optLong(i))) ids.add(a.optLong(i));
+    } catch (org.json.JSONException ignored) { }
+    if (!ChatMerge.allowed(ids.size())) return null;
+    SusModel.ChatInfo chat;
+    SusModel.MessageInfo first;
+    synchronized (this) {
+      List<String> titles = new ArrayList<>();
+      for (long id : ids) {
+        SusModel.ChatInfo c = chats.get(id);
+        if (c == null || deletedChats.contains(id)) return null;
+        titles.add(c.title);
+      }
+      long now = System.currentTimeMillis() / 1000L;
+      chat = new SusModel.ChatInfo(nextChatId++, ChatMerge.title(titles, ru), now);
+      chat.sessionKey = "demo:merge:" + chat.id;
+      chat.sourceChatIds.addAll(ids);
+      first = new SusModel.MessageInfo(1, chat.id, true, ChatMerge.message(ids, titles, ru), now);
+      List<SusModel.MessageInfo> list = new ArrayList<>();
+      list.add(first);
+      chat.lastMessage = first;
+      chat.lastReadId = first.id;
+      chats.put(chat.id, chat);
+      messages.put(chat.id, list);
+    }
+    SusModel.ChatInfo shown = copy(chat);
+    EventListener l = listener;
+    if (l != null) {
+      l.onChatUpdated(shown);
+      l.onMessage(first);
+    }
+    return "{\"id\":" + chat.id + ",\"title\":" + org.json.JSONObject.quote(chat.title) + "}";
+  }
+
+  /** POST /api/v1/discussions in the demo: a chat about the meetings with the gateway's first line. */
+  private String discuss (String json) {
+    List<MeetingContextText.Meeting> found = new ArrayList<>();
+    boolean ru = false;
+    try {
+      org.json.JSONObject o = new org.json.JSONObject(json == null ? "{}" : json);
+      ru = "ru".equals(o.optString("lang"));
+      org.json.JSONArray ids = o.optJSONArray("recordingIds");
+      DemoMeetings known = demoMeetings;
+      for (int i = 0; ids != null && i < ids.length() && found.size() < MeetingSelection.MAX; i++) {
+        MeetingContextText.Meeting m = known != null ? known.find(ids.optString(i)) : null;
+        if (m != null) found.add(m);
+      }
+    } catch (org.json.JSONException ignored) { }
+    if (found.isEmpty()) return null;
+    SusModel.ChatInfo chat;
+    SusModel.MessageInfo first;
+    synchronized (this) {
+      long now = System.currentTimeMillis() / 1000L;
+      chat = new SusModel.ChatInfo(nextChatId++, MeetingContextText.chatTitle(found, ru), now);
+      chat.sessionKey = "demo:meeting:" + chat.id;
+      for (MeetingContextText.Meeting m : found) chat.meetingIds.add(m.id);
+      first = new SusModel.MessageInfo(1, chat.id, true, MeetingContextText.message(found, ru, found.size() > 2 ? 64 : null), now);
+      List<SusModel.MessageInfo> list = new ArrayList<>();
+      list.add(first);
+      chat.lastMessage = first;
+      chat.lastReadId = first.id;
+      chats.put(chat.id, chat);
+      messages.put(chat.id, list);
+    }
+    SusModel.ChatInfo shown = copy(chat);
+    EventListener l = listener;
+    if (l != null) {
+      l.onChatUpdated(shown);
+      l.onMessage(first);
+    }
+    return "{\"id\":" + chat.id + ",\"title\":" + org.json.JSONObject.quote(chat.title) + "}";
+  }
+
+  @Override
+  public void request (String method, String path, String json, Callback<String> callback) {
+    if (unreachable(callback)) return;
+    DemoRoutes extra = extraRoutes;
+    String own = extra != null ? extra.answer(method, path, json) : null;
+    if (own != null) {
+      later(() -> callback.onResult(own, null));
+      return;
+    }
+    // feature: notes
+    Object workspace = DemoWorkspace.answer(method, path);
+    if (workspace != null) {
+      later(() -> {
+        if (workspace instanceof SusException) callback.onResult(null, (SusException) workspace);
+        else callback.onResult((String) workspace, null);
+      });
+      return;
+    }
+    // feature: memory.page
+    Object cap = DemoMemoryImport.capAnswer(method, path, json);
+    if (cap != null) {
+      later(() -> {
+        if (cap instanceof SusException) callback.onResult(null, (SusException) cap);
+        else callback.onResult((String) cap, null);
+      });
+      return;
+    }
+    // A fix of a data problem made offline waits in IssueFixes.
+    // feature: graphs.debug
+    if (peopleUnreachable && "POST".equals(method) && path != null && path.startsWith("/api/v1/meetings/v1/people/")) {
+      later(() -> callback.onResult(null, new SusException(0, "Network error: Failed to connect")));
+      return;
+    }
+    // feature: graphs
+    SusException graphFailure = DemoGraphs.failure(path);
+    if (graphFailure != null) {
+      later(() -> callback.onResult(null, graphFailure));
+      return;
+    }
+    String graphs = DemoGraphs.answer(method, path, json);
+    if (graphs != null) {
+      later(() -> callback.onResult(graphs, null));
+      return;
+    }
+    String background = backgroundRoute(method, path);
+    if (background != null) {
+      later(() -> callback.onResult(background, null));
+      return;
+    }
+    java.util.regex.Matcher card = path == null ? null : java.util.regex.Pattern.compile("^/api/v1/chats/(\\d+)/cards/([^/]+)/answer$").matcher(path);
+    if ("POST".equals(method) && card != null && card.matches()) {
+      answerCard(Long.parseLong(card.group(1)), decode(card.group(2)), json, callback);
+      return;
+    }
+    // feature: chats.sync.drafts
+    if (path != null && path.startsWith("/api/v1/drafts") && (syncUnreachable || draftsUnreachable)) {
+      later(() -> callback.onResult(null, new SusException(0, "Network error: Failed to connect")));
+      return;
+    }
+    java.util.regex.Matcher draft = path == null ? null : java.util.regex.Pattern.compile("^/api/v1/drafts(?:/(\\d+))?(?:\\?at=(\\d+))?$").matcher(path);
+    if (draft != null && draft.matches()) {
+      long at = draft.group(2) != null ? Math.min(Long.parseLong(draft.group(2)), System.currentTimeMillis()) : jsonAt(json);
+      String made = draftRoute(method, draft.group(1) != null ? Long.parseLong(draft.group(1)) : 0, "DELETE".equals(method) ? null : json, at, "Pixel 8");
+      later(() -> callback.onResult(made, made == null ? new SusException(404, "Chat not found") : null));
+      return;
+    }
+    // feature: chats.sync.pins_favourites
+    if (path != null && (path.startsWith("/api/v1/pins") || path.contains("/favourite")) && syncUnreachable) {
+      later(() -> callback.onResult(null, new SusException(0, "Network error: Failed to connect")));
+      return;
+    }
+    java.util.regex.Matcher fav = path == null ? null : java.util.regex.Pattern.compile("^/api/v1/chats/(\\d+)/messages/(\\d+)/favourite(?:\\?at=(\\d+))?$").matcher(path);
+    if (fav != null && fav.matches() && ("POST".equals(method) || "DELETE".equals(method))) {
+      long at = fav.group(3) != null ? Long.parseLong(fav.group(3)) : jsonAt(json);
+      String made = favourite(Long.parseLong(fav.group(1)), Long.parseLong(fav.group(2)), "POST".equals(method), at);
+      later(() -> callback.onResult(made, made == null ? new SusException(404, "Message not found") : null));
+      return;
+    }
+    java.util.regex.Matcher pin = path == null ? null : java.util.regex.Pattern.compile("^/api/v1/pins(?:/(\\d+))?$").matcher(path);
+    if (pin != null && pin.matches()) {
+      String made = pins(method, pin.group(1) != null ? Long.parseLong(pin.group(1)) : 0, json);
+      later(() -> callback.onResult(made, made == null ? new SusException(404, "Chat not found") : null));
+      return;
+    }
+    if ("GET".equals(method) && path != null && (path.equals("/api/v1/files") || path.startsWith("/api/v1/files?"))) {
+      String list = DemoFiles.list(this, path);
+      later(() -> callback.onResult(list, null));
+      return;
+    }
+    if ("GET".equals(method) && path != null && (path.equals("/api/v1/favourites") || path.startsWith("/api/v1/favourites?"))) {
+      String list = favourites();
+      later(() -> callback.onResult(list, null));
+      return;
+    }
+    if (path != null && path.startsWith(Secrets.BASE)) { // the Secrets screens call DemoSecrets directly (SecretsClient)
+      SecretsClient.Reply r = DemoSecrets.INSTANCE.send(method, path, json);
+      later(() -> callback.onResult(r.ok() ? r.text() : null, r.ok() ? null : new SusException(r.status, r.text())));
+      return;
+    }
+    String folder = folders().route(method, path, json);
+    if (folder != null) {
+      later(() -> callback.onResult(folder.isEmpty() ? null : folder, folder.isEmpty() ? new SusException(404, "Folder not found") : null));
+      return;
+    }
+    String widget = DemoWidgets.route(this, method, path, json);
+    if (widget != null) {
+      later(() -> callback.onResult(widget, null));
+      return;
+    }
+    java.util.regex.Matcher export = path == null ? null : java.util.regex.Pattern.compile("^/api/v1/chats/(\\d+)/export$").matcher(path);
+    if ("GET".equals(method) && export != null && export.matches()) {
+      String made = exportChat(Long.parseLong(export.group(1)));
+      later(() -> callback.onResult(made, made == null ? new SusException(404, "Chat not found") : null));
+      return;
+    }
+    if ("POST".equals(method) && "/api/v1/chats/merge".equals(path)) {
+      String made = merge(json);
+      later(() -> callback.onResult(made, made == null ? new SusException(400, "Pick " + ChatMerge.MIN + " to " + ChatMerge.MAX + " chats") : null));
+      return;
+    }
+    if ("POST".equals(method) && "/api/v1/discussions".equals(path)) {
+      String made = discuss(json);
+      later(() -> callback.onResult(made, made == null ? new SusException(404, "Not processed yet") : null));
+      return;
+    }
+    String body = "/api/v1/me".equals(path) ? "{\"account\":\"adrian\",\"owner\":{\"name\":\"Demo\"},\"user\":{\"id\":1,\"role\":\"owner\"},\"device\":{\"id\":1,\"name\":\"This phone\",\"method\":\"demo\"}}"
+      : "/api/v1/devices".equals(path) ? "{\"devices\":[{\"id\":1,\"name\":\"Pixel 9\",\"method\":\"demo\",\"current\":true,\"created_at\":1793400000,\"last_seen_at\":1793500000},{\"id\":2,\"name\":\"Pixel 8\",\"method\":\"demo\",\"current\":false,\"created_at\":1793300000,\"last_seen_at\":1793400000}]}"
+      : "/api/v1/tts/voices".equals(path) ? ReadAloud.DEMO_VOICES
+      : "/api/v1/settings".equals(path) ? "{\"telegramMirror\":{\"available\":true,\"enabled\":true}}"
+      : "/api/v1/inbox".equals(path) ? demoInbox()
+      : MemoryImport.PATH.equals(path) ? DemoMemoryImport.json()
+      : path != null && path.startsWith("/api/v1/search?") ? search(path)
+      : path != null && path.startsWith(Find.PATH + "?") ? find(path)
+      : Find.OPENED_PATH.equals(path) ? "{\"recorded\":true}"
+      : path != null && path.startsWith(Mentions.PATH + "?") ? mentions(path)
+      : "/api/v1/passkeys".equals(path) ? "{\"passkeys\":[{\"id\":\"pk1\",\"name\":\"Pixel 9\",\"created_at\":1793400000}]}" : "{}";
+    later(() -> callback.onResult(body, null));
+  }
+
+  private void star (long chatId, long id, long at) {
+    for (SusModel.MessageInfo m : messages.get(chatId)) {
+      if (m.id == id) {
+        m.favourite = true;
+        favouriteAt.put(chatId + ":" + id, at);
+      }
+    }
+  }
+
+  /** Tests: the pin events never reach the phone (lost with a socket that has not noticed yet). */
+  static volatile boolean dropPinEvents;
+  /** Tests: pins and stars fail as with no network (the phone keeps them for later). */
+  static volatile boolean syncUnreachable;
+  /** When each chat's pin and each star last changed (ms), as the gateway's pin_at / favourite_changed_at. */
+  private final Map<String, Long> changedAt = new java.util.HashMap<>();
+
+  private static long jsonAt (String json) {
+    try {
+      long at = json != null ? new org.json.JSONObject(json).optLong("at", 0) : 0;
+      return at > 0 ? Math.min(at, System.currentTimeMillis()) : System.currentTimeMillis();
+    } catch (org.json.JSONException e) {
+      return System.currentTimeMillis();
+    }
+  }
+
+  /** The pinned chats, top first. */
+  private synchronized List<Long> pinOrder () {
+    List<SusModel.ChatInfo> pinned = new ArrayList<>();
+    for (SusModel.ChatInfo c : chats.values()) if (c.pinned && !deletedChats.contains(c.id)) pinned.add(c);
+    pinned.sort((a, b) -> {
+      int ra = a.pinOrder > 0 ? a.pinOrder : Integer.MAX_VALUE, rb = b.pinOrder > 0 ? b.pinOrder : Integer.MAX_VALUE;
+      return ra != rb ? Integer.compare(ra, rb) : Long.compare(b.updatedAt, a.updatedAt);
+    });
+    List<Long> out = new ArrayList<>();
+    for (SusModel.ChatInfo c : pinned) out.add(c.id);
+    return out;
+  }
+
+  /**
+   * GET /api/v1/pins, PUT /api/v1/pins/:chatId {pinned, at}, PUT /api/v1/pins {chatIds, at}, as the gateway: a new pin
+   * on top, the newest change of a chat wins, a reorder never pins; changes go out as chat events and a pins event.
+   */
+  private String pins (String method, long chatId, String json) {
+    List<SusModel.ChatInfo> changed = new ArrayList<>();
+    List<Long> order;
+    synchronized (this) {
+      order = pinOrder();
+      long at = jsonAt(json);
+      if ("PUT".equals(method) && chatId != 0) {
+        SusModel.ChatInfo chat = chats.get(chatId);
+        if (chat == null || deletedChats.contains(chatId)) return null;
+        boolean on;
+        try {
+          on = new org.json.JSONObject(json).getBoolean("pinned");
+        } catch (org.json.JSONException e) {
+          return null;
+        }
+        Long last = changedAt.get("pin:" + chatId);
+        if (last == null || at >= last) {
+          changedAt.put("pin:" + chatId, at);
+          if (chat.pinned != on) {
+            order.remove(chatId);
+            if (on) order.add(0, chatId);
+          }
+        }
+      } else if ("PUT".equals(method)) {
+        List<Long> head = new ArrayList<>();
+        try {
+          org.json.JSONArray ids = new org.json.JSONObject(json).getJSONArray("chatIds");
+          for (int i = 0; i < ids.length(); i++) {
+            long id = ids.getLong(i);
+            Long last = changedAt.get("pin:" + id);
+            if (order.contains(id) && !head.contains(id) && (last == null || last <= at)) head.add(id);
+          }
+        } catch (org.json.JSONException e) {
+          return null;
+        }
+        for (long id : head) changedAt.put("pin:" + id, at);
+        order.removeAll(head);
+        order.addAll(0, head);
+      }
+      for (SusModel.ChatInfo c : chats.values()) {
+        int rank = order.indexOf(c.id) + 1;
+        if (c.pinned == (rank > 0) && c.pinOrder == rank) continue;
+        c.pinned = rank > 0;
+        c.pinOrder = rank;
+        changed.add(copy(c));
+      }
+      if (!changed.isEmpty()) saveMenuState();
+    }
+    EventListener l = dropPinEvents ? null : listener;
+    if (l != null && !changed.isEmpty()) {
+      long[] ids = new long[order.size()];
+      for (int i = 0; i < ids.length; i++) ids[i] = order.get(i);
+      later(() -> {
+        for (SusModel.ChatInfo c : changed) l.onChatUpdated(c);
+        l.onPins(ids);
+      });
+    }
+    org.json.JSONArray out = new org.json.JSONArray();
+    for (long id : order) out.put(id);
+    try {
+      return new org.json.JSONObject().put("chatIds", out).put("changed", !changed.isEmpty()).toString();
+    } catch (org.json.JSONException e) {
+      return "{}";
+    }
+  }
+
+  // feature: chats.sync.drafts
+  // Drafts as the gateway keeps them (src/drafts.js): per chat the newest change wins, a clear stays as an empty
+  // draft with its time, a text sent from the composer clears the draft as of when it was sent; `draft` events and
+  // the `drafts` snapshot on every connect.
+
+  /** Tests: drafts fail as with no network. */
+  static volatile boolean draftsUnreachable;
+  /** Tests: draft events never reach the phone. */
+  static volatile boolean dropDraftEvents;
+  /** Tests: how many PUT/DELETE /api/v1/drafts the phone made. */
+  static final java.util.concurrent.atomic.AtomicInteger draftWrites = new java.util.concurrent.atomic.AtomicInteger();
+  /** Shared with a resumed demo (a restarted engine), like the chats. */
+  private Map<Long, org.json.JSONObject> serverDrafts = new LinkedHashMap<>();
+
+  private static boolean emptyDraft (org.json.JSONObject d) {
+    org.json.JSONArray cs = d.optJSONArray("comments"), fs = d.optJSONArray("attachments");
+    return d.optString("text", "").trim().isEmpty() && d.optJSONObject("replyTo") == null && (cs == null || cs.length() == 0) && (fs == null || fs.length() == 0);
+  }
+
+  private static String content (org.json.JSONObject d) {
+    if (d == null || d.optBoolean("empty")) return "";
+    org.json.JSONObject c = new org.json.JSONObject();
+    try {
+      for (String k : new String[] {"text", "mentions", "replyTo", "comments", "attachments"}) c.put(k, d.opt(k));
+    } catch (org.json.JSONException ignored) { }
+    return c.toString();
+  }
+
+  /** GET /api/v1/drafts, PUT (body) or DELETE (null body) /api/v1/drafts/:chatId as of [at] from [device]. */
+  private String draftRoute (String method, long chatId, String json, long at, String device) {
+    org.json.JSONObject answer = new org.json.JSONObject();
+    org.json.JSONObject made;
+    try {
+      if ("GET".equals(method) && chatId == 0) {
+        synchronized (this) {
+          return answer.put("drafts", new org.json.JSONArray(serverDrafts.values())).toString();
+        }
+      }
+      synchronized (this) {
+        if (!chats.containsKey(chatId) || deletedChats.contains(chatId)) return null;
+        if ("GET".equals(method)) {
+          org.json.JSONObject d = serverDrafts.get(chatId);
+          return (d != null ? d : new org.json.JSONObject().put("chatId", chatId).put("text", "").put("empty", true).put("updatedAt", 0)).toString();
+        }
+        if (!"GET".equals(method) && "Pixel 8".equals(device)) draftWrites.incrementAndGet();
+        org.json.JSONObject in = json != null ? new org.json.JSONObject(json) : new org.json.JSONObject();
+        org.json.JSONObject d = new org.json.JSONObject();
+        d.put("chatId", chatId);
+        d.put("text", in.optString("text", ""));
+        d.put("mentions", in.optJSONArray("mentions") != null ? in.optJSONArray("mentions") : new org.json.JSONArray());
+        d.put("replyTo", in.optJSONObject("replyTo") != null ? in.optJSONObject("replyTo") : org.json.JSONObject.NULL);
+        d.put("comments", in.optJSONArray("comments") != null ? in.optJSONArray("comments") : new org.json.JSONArray());
+        d.put("attachments", in.optJSONArray("attachments") != null ? in.optJSONArray("attachments") : new org.json.JSONArray());
+        boolean empty = emptyDraft(d);
+        if (empty) d = new org.json.JSONObject().put("chatId", chatId).put("text", "").put("mentions", new org.json.JSONArray()).put("replyTo", org.json.JSONObject.NULL)
+          .put("comments", new org.json.JSONArray()).put("attachments", new org.json.JSONArray());
+        d.put("empty", empty).put("updatedAt", at).put("device", device);
+        org.json.JSONObject old = serverDrafts.get(chatId);
+        if (old != null && at < old.optLong("updatedAt")) return answer.put("draft", old).put("changed", false).toString();
+        if (content(old).equals(content(d)) || (old == null && empty)) {
+          if (old != null) old.put("updatedAt", at);
+          return answer.put("draft", old != null ? old : d).put("changed", false).toString();
+        }
+        serverDrafts.put(chatId, d);
+        made = d;
+      }
+    } catch (org.json.JSONException e) {
+      return null;
+    }
+    EventListener l = dropDraftEvents ? null : listener;
+    if (l != null) later(() -> l.onDraft(made));
+    try {
+      return answer.put("draft", made).put("changed", true).toString();
+    } catch (org.json.JSONException e) {
+      return "{}";
+    }
+  }
+
+  /** Tests: how many `drafts` snapshots this server has handed to the phone (one on each connect). */
+  final java.util.concurrent.atomic.AtomicInteger draftSnapshots = new java.util.concurrent.atomic.AtomicInteger();
+
+  private void sendDraftSnapshot (EventListener l) {
+    org.json.JSONArray all;
+    synchronized (this) {
+      all = new org.json.JSONArray(serverDrafts.values());
+    }
+    l.onDrafts(all);
+    draftSnapshots.incrementAndGet();
+  }
+
+  /** Tests: another device sets a chat's draft (a gateway Draft's fields) as of [at] (0 = now). */
+  void otherDeviceDraft (long chatId, org.json.JSONObject draft, long at) {
+    try {
+      draftRoute("PUT", chatId, draft.put("at", at > 0 ? at : System.currentTimeMillis()).toString(), at > 0 ? at : System.currentTimeMillis(), "MacBook");
+    } catch (org.json.JSONException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** Tests: another device clears a chat's draft as of [at] (0 = now). */
+  void otherDeviceClearsDraft (long chatId, long at) {
+    draftRoute("DELETE", chatId, null, at > 0 ? at : System.currentTimeMillis(), "MacBook");
+  }
+
+  /** Tests: the chat's draft as the server has it (null when it never had one). */
+  synchronized org.json.JSONObject serverDraft (long chatId) {
+    return serverDrafts.get(chatId);
+  }
+
+  /** A text sent from the composer at [draftAt] clears the chat's draft as of then, as the gateway does. */
+  private void clearDraftOnSend (long chatId, String text, long draftAt) {
+    if (text == null || text.trim().isEmpty()) return;
+    org.json.JSONObject old;
+    synchronized (this) {
+      old = serverDrafts.get(chatId);
+    }
+    if (old == null || old.optBoolean("empty")) return;
+    long at = draftAt > 0 ? Math.min(draftAt, System.currentTimeMillis()) : System.currentTimeMillis();
+    draftRoute("DELETE", chatId, null, at, "Pixel 8 (send)");
+  }
+
+  @Override
+  public void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, List<Mentions.Mention> mentions, long draftAt, Callback<SusModel.MessageInfo> callback) {
+    // Only a send the server took clears the draft (one that failed changed nothing there).
+    sendText(chatId, clientId, text, fileIds, replyTo, quote, prompt, mentions, (sent, error) -> {
+      if (error == null) clearDraftOnSend(chatId, text, draftAt);
+      callback.onResult(sent, error);
+    });
+  }
+
+  /** Tests: the demo server whose live stream the engine listens to. */
+  static FakeBackend live () {
+    return current;
+  }
+
+  /** Tests: the live stream drops and comes back (the engine catches up, as after a network change). */
+  void reconnect () {
+    EventListener l = listener;
+    if (l == null) return;
+    later(() -> {
+      l.onConnectionState(false);
+      l.onConnectionState(true);
+      sendDraftSnapshot(l);
+    });
+  }
+
+  /** Tests: the pinned chats as the server has them, top first. */
+  List<Long> serverPins () {
+    return pinOrder();
+  }
+
+  /** Tests: another device pins or unpins a chat now (the gateway's events reach this phone). */
+  void otherDevicePins (long chatId, boolean on) {
+    pins("PUT", chatId, "{\"pinned\":" + on + "}");
+  }
+
+  /** Tests: another device stars a message or takes the star off now. */
+  void otherDeviceStars (long chatId, long id, boolean on) {
+    favourite(chatId, id, on, System.currentTimeMillis());
+  }
+
+  /** POST/DELETE .../messages/:id/favourite, as the gateway: {message, changed}; message and favourite events go out. */
+  private String favourite (long chatId, long id, boolean on, long at) {
+    SusModel.MessageInfo m = null;
+    synchronized (this) {
+      List<SusModel.MessageInfo> list = deletedChats.contains(chatId) ? null : messages.get(chatId);
+      if (list != null) for (SusModel.MessageInfo x : list) if (x.id == id) m = x;
+      if (m == null) return null;
+    }
+    Long last;
+    synchronized (this) {
+      last = changedAt.get("star:" + chatId + ":" + id);
+      if (last == null || at >= last) changedAt.put("star:" + chatId + ":" + id, at);
+    }
+    boolean changed = (last == null || at >= last) && m.favourite != on;
+    if (changed) {
+      String title;
+      synchronized (this) {
+        m.favourite = on;
+        if (on) favouriteAt.put(chatId + ":" + id, at / 1000L); else favouriteAt.remove(chatId + ":" + id);
+        SusModel.ChatInfo chat = chats.get(chatId);
+        title = chat != null ? chat.title : "";
+      }
+      EventListener l = listener;
+      SusModel.MessageInfo sent = m.copy();
+      String entry = null;
+      if (on) {
+        try {
+          entry = new org.json.JSONObject().put("chatId", chatId).put("chatTitle", title).put("favouritedAt", at / 1000L).put("message", messageJson(sent)).toString();
+        } catch (org.json.JSONException ignored) { }
+      }
+      String e = entry;
+      if (l != null) later(() -> {
+        l.onMessage(sent);
+        l.onFavourite(chatId, id, on, e);
+      });
+    }
+    try {
+      return new org.json.JSONObject().put("message", messageJson(m)).put("changed", changed).toString();
+    } catch (org.json.JSONException e) {
+      return "{}";
+    }
+  }
+
+  private DemoFolders demoFolders;
+
+  /** The demo's folders (made once the chats exist). */
+  synchronized DemoFolders folders () {
+    if (demoFolders == null) demoFolders = new DemoFolders(this);
+    return demoFolders;
+  }
+
+  synchronized long chatIdByTitle (String title) {
+    for (SusModel.ChatInfo c : chats.values()) if (title.equals(c.title)) return c.id;
+    return 0;
+  }
+
+  synchronized boolean hasChat (long id) {
+    return chats.containsKey(id);
+  }
+
+  synchronized String chatTitle (long id) {
+    SusModel.ChatInfo c = chats.get(id);
+    return c != null ? c.title : "";
+  }
+
+  synchronized java.util.List<Long> chatIds () {
+    return new java.util.ArrayList<>(chats.keySet());
+  }
+
+  /** Sends the folders event to the app, like the gateway's live stream. */
+  void emitFolders (String json) {
+    EventListener l = listener;
+    if (l != null) later(() -> l.onFolders(json));
+  }
+
+  /** GET /api/v1/favourites, as the gateway: newest star first, with the chat's title. */
+  private synchronized String favourites () {
+    List<Map.Entry<String, Long>> stars = new ArrayList<>(favouriteAt.entrySet());
+    stars.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
+    org.json.JSONArray out = new org.json.JSONArray();
+    for (Map.Entry<String, Long> e : stars) {
+      String[] k = e.getKey().split(":");
+      long chatId = Long.parseLong(k[0]);
+      long id = Long.parseLong(k[1]);
+      SusModel.ChatInfo chat = chats.get(chatId);
+      if (chat == null || deletedChats.contains(chatId)) continue;
+      for (SusModel.MessageInfo m : messages.get(chatId)) {
+        if (m.id != id) continue;
+        try {
+          out.put(new org.json.JSONObject().put("chatId", chatId).put("chatTitle", chat.title).put("favouritedAt", e.getValue()).put("message", messageJson(m)));
+        } catch (org.json.JSONException ignored) { }
+      }
+    }
+    try {
+      return new org.json.JSONObject().put("favourites", out).toString();
+    } catch (org.json.JSONException e) {
+      return "{\"favourites\":[]}";
+    }
+  }
+
+  private static org.json.JSONObject messageJson (SusModel.MessageInfo m) throws org.json.JSONException {
+    return GatewayBackend.messageJson(m);
+  }
+
+  /** GET /api/v1/chats/:id/export, as the gateway: {filename, markdown}. */
+  private synchronized String exportChat (long chatId) {
+    SusModel.ChatInfo chat = chats.get(chatId);
+    List<SusModel.MessageInfo> list = messages.get(chatId);
+    if (chat == null || list == null) return null;
+    StringBuilder md = new StringBuilder("# ").append(chat.title).append("\n\n");
+    for (SusModel.MessageInfo m : list) md.append(m.fromBot ? "**Suslik:** " : "**Me:** ").append(m.text).append("\n\n");
+    try {
+      return new org.json.JSONObject().put("filename", chat.title + ".md").put("markdown", md.toString()).toString();
+    } catch (org.json.JSONException e) {
+      return null;
+    }
+  }
+
+  private static String decode (String s) {
+    try {
+      return java.net.URLDecoder.decode(s, "UTF-8");
+    } catch (Exception e) {
+      return s;
+    }
+  }
+
+  /** POST /api/v1/chats/:id/cards/:cardId/answer: the frozen card and the owner's answer, sent as message events too. */
+  private void answerCard (long chatId, String cardId, String json, Callback<String> callback) {
+    DemoCards.Result r;
+    synchronized (this) {
+      SusModel.ChatInfo chat = chats.get(chatId);
+      List<SusModel.MessageInfo> list = messages.get(chatId);
+      if (chat == null || list == null) {
+        later(() -> callback.onResult(null, new SusException(404, "No such chat")));
+        return;
+      }
+      r = DemoCards.answer(cardAnswers, chat, list, cardId, json);
+    }
+    if (r.status != 200) {
+      SusException e = new SusException(r.status, r.status == 409 ? "Already answered" : "Not allowed");
+      e.body = r.body;
+      later(() -> callback.onResult(null, e));
+      return;
+    }
+    later(() -> {
+      EventListener l = listener;
+      if (l != null && r.botMessage != null) {
+        l.onMessage(r.botMessage);
+        l.onMessage(r.ownerMessage);
+      }
+      callback.onResult(r.body, null);
+    });
+  }
+
+  /** Demo @-mention picker (GET /api/v1/mentions): DemoMentions over the demo's people, meetings, chats and files. */
+  // feature: chat.mentions
+  private synchronized String mentions (String path) {
+    List<SusModel.ChatInfo> live = new ArrayList<>();
+    for (SusModel.ChatInfo c : chats.values()) if (!deletedChats.contains(c.id)) live.add(c);
+    return DemoMentions.answer(path, live);
+  }
+
+  /**
+   * Demo universal search (GET /api/v1/find): the demo's chats, messages, folders, files and inbox with DemoFind's people,
+   * meetings, notes and actions, searched and grouped as the gateway does (core/DemoFind).
+   */
+  // feature: search.universal
+  private String find (String path) {
+    String q = "", types = "", cursor = null;
+    int limit = 0;
+    for (String kv : path.substring(path.indexOf('?') + 1).split("&")) {
+      try {
+        int eq = kv.indexOf('=');
+        if (eq < 0) continue;
+        String k = kv.substring(0, eq), v = java.net.URLDecoder.decode(kv.substring(eq + 1), "UTF-8");
+        if ("q".equals(k)) q = v.trim();
+        else if ("types".equals(k)) types = v;
+        else if ("cursor".equals(k)) cursor = v;
+        else if ("limit".equals(k)) limit = Integer.parseInt(v);
+      } catch (Exception ignored) { }
+    }
+    return DemoFind.answer(findDocs(), q, types, limit, cursor, null);
+  }
+
+  /** Everything the demo can find. */
+  private List<DemoFind.Doc> findDocs () {
+    long now = System.currentTimeMillis() / 1000;
+    List<DemoFind.Doc> docs = new ArrayList<>();
+    java.util.Map<Long, String> folderOf = new java.util.HashMap<>();
+    try {
+      org.json.JSONArray fs = new org.json.JSONObject(folders().view()).optJSONArray("folders");
+      for (int i = 0; fs != null && i < fs.length(); i++) {
+        org.json.JSONObject f = fs.getJSONObject(i);
+        org.json.JSONArray ids = f.optJSONArray("chatIds");
+        int n = ids != null ? ids.length() : 0;
+        for (int k = 0; k < n; k++) if (!folderOf.containsKey(ids.optLong(k))) folderOf.put(ids.optLong(k), f.optString("title"));
+        docs.add(new DemoFind.Doc(Find.FOLDER, "folder:" + f.optInt("id"), f.optString("title"), n == 1 ? "1 chat" : n + " chats", "", "suslik://folder/" + f.optInt("id"), 0)
+          .put("emoji", f.optString("emoji")).put("folderId", f.optInt("id")));
+      }
+    } catch (org.json.JSONException ignored) { }
+    synchronized (this) {
+      for (SusModel.ChatInfo c : chats.values()) {
+        if (deletedChats.contains(c.id)) continue;
+        DemoFind.Doc d = new DemoFind.Doc(Find.CHAT, "chat:" + c.id, c.title, null, "", "suslik://chat/" + c.id, c.lastMessage != null ? c.lastMessage.date : 0).put("chatId", c.id);
+        d.folder = folderOf.get(c.id);
+        docs.add(d);
+        List<SusModel.MessageInfo> list = messages.get(c.id);
+        if (list == null) continue;
+        for (SusModel.MessageInfo m : list) {
+          DemoFind.Doc md = new DemoFind.Doc(Find.MESSAGE, "message:" + c.id + ":" + m.id, c.title, m.fromBot ? "Суслик" : "You", m.text.replaceAll("(?m)^#+\\s*|[*`]+", "").replace('\n', ' '), // plain text, as the gateway indexes it
+            "suslik://chat/" + c.id + "?message=" + m.id, m.date).put("chatId", c.id).put("messageId", m.id);
+          md.folder = d.folder;
+          md.hasFile = !m.attachments.isEmpty();
+          docs.add(md);
+          for (SusModel.AttachmentInfo a : m.attachments) {
+            DemoFind.Doc fd = new DemoFind.Doc(Find.FILE, "file:" + a.fileId + ":" + c.id + ":" + m.id, a.name, a.mimeType, DemoFiles.text(a.fileId), "suslik://file/" + a.fileId, m.date)
+              .put("chatId", c.id).put("fileId", a.fileId).put("mime", a.mimeType).put("size", a.size);
+            fd.folder = d.folder;
+            fd.hasFile = true;
+            docs.add(fd);
+          }
+        }
+      }
+    }
+    try {
+      org.json.JSONArray items = new org.json.JSONObject(demoInbox()).optJSONArray("items");
+      for (int i = 0; items != null && i < items.length(); i++) {
+        org.json.JSONObject o = items.getJSONObject(i);
+        docs.add(new DemoFind.Doc(Find.INBOX, "inbox:" + o.optString("id"), o.optString("title"), null, o.optString("body"), "suslik://inbox/" + o.optString("id"), o.optLong("createdAt")));
+      }
+    } catch (org.json.JSONException ignored) { }
+    docs.addAll(DemoFind.fixtures(now));
+    return docs;
+  }
+
+  /** Gateway message search over the demo chats: {messages: [...]}, newest first. */
+  private synchronized String search (String path) {
+    String q = "";
+    long only = 0;
+    for (String kv : path.substring(path.indexOf('?') + 1).split("&")) {
+      try {
+        if (kv.startsWith("q=")) q = java.net.URLDecoder.decode(kv.substring(2), "UTF-8").trim().toLowerCase(java.util.Locale.ROOT);
+        if (kv.startsWith("chatId=")) only = Long.parseLong(kv.substring(7));
+      } catch (Exception ignored) { }
+    }
+    org.json.JSONArray out = new org.json.JSONArray();
+    if (!q.isEmpty()) {
+      for (List<SusModel.MessageInfo> list : messages.values()) {
+        for (int i = list.size() - 1; i >= 0; i--) {
+          SusModel.MessageInfo m = list.get(i);
+          if ((only == 0 || m.chatId == only) && m.text.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+            try {
+              out.put(new org.json.JSONObject().put("id", m.id).put("chatId", m.chatId).put("role", m.fromBot ? "assistant" : "user")
+                .put("text", m.text).put("date", m.date));
+            } catch (org.json.JSONException ignored) { }
+          }
+        }
+      }
+    }
+    try {
+      return new org.json.JSONObject().put("messages", out).toString();
+    } catch (org.json.JSONException e) {
+      return "{\"messages\":[]}";
+    }
+  }
+
+  /** The inbox (design 12). */
+  private static String demoInbox () {
+    long now = System.currentTimeMillis() / 1000;
+    String[][] rows = {
+      {"meeting", "Summary ready: Meeting 2", "Summary 2. Tap to open the meeting.", "600", "0"},
+      {"reminder", "Reminder 1", "Due today. Want me to draft the email?", "7200", "0"},
+      {"brief", "Morning brief", "Three meetings today. Cloudnest invoice is due. Owen replied about the intro.", "18000", "0"},
+      {"email", "Owen replied to your email", "He can intro you to the design team next week. Open the thread?", "90000", "1"},
+      {"security", "Neo4j has a security update", "Server is fine, the update waits for your OK.", "180000", "1"},
+      {"backup", "Backup finished", "Restored and verified 173,285 entities.", "190000", "1"},
+      {"birthday", "Celeste's birthday is on Monday", "Last year you sent flowers. Same again?", "270000", "1"},
+    };
+    StringBuilder b = new StringBuilder("{\"items\":[");
+    for (int i = 0; i < rows.length; i++) {
+      String[] r = rows[i];
+      if (i > 0) b.append(',');
+      b.append("{\"id\":\"demo").append(i).append("\",\"kind\":\"").append(r[0]).append("\",\"title\":\"").append(r[1])
+        .append("\",\"body\":\"").append(r[2]).append("\",\"priority\":\"normal\",\"actions\":[],\"createdAt\":")
+        .append(now - Long.parseLong(r[3])).append(",\"read\":").append("1".equals(r[4])).append('}');
+    }
+    return b.append("]}").toString();
+  }
+
+  @Override
+  public void postJson (String path, String json, Callback<String> callback) {
+    if (unreachable(callback)) return;
+    later(() -> callback.onResult(null, new SusException(400, "Passkeys need a real server")));
+  }
+
+  @Override
+  public void passkeyLogin (String requestId, String responseJson, String deviceName, Callback<SusModel.Session> callback) {
+    later(() -> callback.onResult(null, new SusException(400, "Passkeys need a real server")));
+  }
+
+  /** Uploaded files by id: what the gateway's files table holds (no path on the phone). Shared with {@link #resumed()}. */
+  private final java.util.Map<String, SusModel.AttachmentInfo> uploads;
+
+  /** The demo bot names every file of the turn, as the real bot does. */
+  private static String filesAnswer (SusModel.MessageInfo m) {
+    if (m.attachments.size() == 1) return "Получил файл: " + m.attachments.get(0).name;
+    StringBuilder b = new StringBuilder("Получил файлы (" + m.attachments.size() + "):");
+    for (SusModel.AttachmentInfo a : m.attachments) b.append("\n- ").append(a.name);
+    return b.toString();
+  }
+
+  /** Demo only (suslik://settings/demo-attach-limit): the upload limit, to see the error without a 4 GB file. */
+  public static void demoUploadLimit (long bytes) {
+    SusFiles.maxUploadBytes = bytes;
+  }
+
+  /** Where the demo "server" keeps its files (the gateway's disk). */
+  static java.io.File serverDir () {
+    java.io.File dir = new java.io.File(System.getProperty("java.io.tmpdir"), "suslik-demo-server");
+    dir.mkdirs();
+    return dir;
+  }
+
+  private static SusModel.AttachmentInfo stored (String fileId, java.io.File file, SusModel.AttachmentInfo meta) throws java.io.IOException {
+    java.io.File copy = new java.io.File(serverDir(), fileId);
+    java.nio.file.Files.copy(file.toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    // Like the gateway's fileJson: id, name, type, size, dimensions; never where the phone had it.
+    SusModel.AttachmentInfo a = new SusModel.AttachmentInfo();
+    a.fileId = fileId;
+    a.name = meta.name;
+    a.mimeType = meta.mimeType;
+    a.size = copy.length();
+    a.width = meta.width;
+    a.height = meta.height;
+    a.duration = meta.duration;
+    return a;
+  }
+
+  @Override
+  public void upload (java.io.File file, SusModel.AttachmentInfo meta, Progress progress, Callback<SusModel.AttachmentInfo> callback) {
+    if (unreachable(callback)) return;
+    final SusModel.AttachmentInfo a;
+    synchronized (this) {
+      try {
+        a = stored("demo-" + java.util.UUID.randomUUID().toString().substring(0, 8), file, meta);
+      } catch (java.io.IOException e) {
+        later(() -> callback.onResult(null, new SusException(0, "Upload failed: " + e.getMessage())));
+        return;
+      }
+      uploads.put(a.fileId, a);
+    }
+    // In steps, so the bubble's upload progress is visible.
+    long step = demoUploadStepMs > 0 ? demoUploadStepMs : latencyMs;
+    for (int i = 1; i <= 4; i++) {
+      final long done = a.size * i / 4;
+      timer.schedule(() -> progress.onProgress(done, a.size), step * i, TimeUnit.MILLISECONDS);
+    }
+    timer.schedule(() -> ok(callback, a), step * 5, TimeUnit.MILLISECONDS);
+  }
+
+  // feature: notes
+  @Override
+  public void fetch (String path, java.io.File dest, Callback<java.io.File> callback) {
+    if (unreachable(callback)) return;
+    Object got = DemoWorkspace.file(path);
+    later(() -> {
+      if (!(got instanceof byte[])) {
+        callback.onResult(null, got instanceof SusException ? (SusException) got : new SusException(404, "Not found"));
+        return;
+      }
+      dest.getParentFile().mkdirs();
+      try (java.io.FileOutputStream out = new java.io.FileOutputStream(dest)) {
+        out.write((byte[]) got);
+        callback.onResult(dest, null);
+      } catch (java.io.IOException e) {
+        callback.onResult(null, new SusException(500, e.getMessage()));
+      }
+    });
+  }
+
+  @Override
+  public void download (String fileId, java.io.File dest, Progress progress, Callback<java.io.File> callback) {
+    if (unreachable(callback)) return;
+    if (DEMO_PHOTO_ID.equals(fileId)) {
+      later(() -> {
+        dest.getParentFile().mkdirs();
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(dest)) {
+          out.write(demoPhoto());
+          callback.onResult(dest, null);
+        } catch (java.io.IOException e) {
+          callback.onResult(null, new SusException(500, e.getMessage()));
+        }
+      });
+      return;
+    }
+    byte[] demo = DemoFiles.bytes(fileId);
+    if (demo != null) {
+      later(() -> {
+        dest.getParentFile().mkdirs();
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(dest)) {
+          out.write(demo);
+          callback.onResult(dest, null);
+        } catch (java.io.IOException e) {
+          callback.onResult(null, new SusException(500, e.getMessage()));
+        }
+      });
+      return;
+    }
+    java.io.File src = new java.io.File(serverDir(), fileId);
+    if (!src.isFile()) {
+      later(() -> callback.onResult(null, new SusException(404, "File not found")));
+      return;
+    }
+    demoDownloads.incrementAndGet();
+    later(() -> {
+      try {
+        dest.getParentFile().mkdirs();
+        java.io.File part = new java.io.File(dest.getPath() + ".part");
+        java.nio.file.Files.copy(src.toPath(), part.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        progress.onProgress(src.length(), src.length());
+        if (!part.renameTo(dest)) throw new java.io.IOException("rename");
+        ok(callback, dest);
+      } catch (java.io.IOException e) {
+        callback.onResult(null, new SusException(0, "Download failed: " + e.getMessage()));
+      }
+    });
+  }
+
+  /** Demo only (suslik://settings/demo-photo): time per quarter of an upload, so its progress can be captured. */
+  public static volatile long demoUploadStepMs;
+
+  /** Files served by {@link #download} in this process (demo and tests). */
+  public static final java.util.concurrent.atomic.AtomicInteger demoDownloads = new java.util.concurrent.atomic.AtomicInteger();
+
+  /**
+   * Demo only (suslik://settings/demo-photo…): the bot sends [file] as a photo in the chat with [title] (a received
+   * photo: the phone has to download it).
+   */
+  public static boolean demoBotPhoto (String title, java.io.File file, int width, int height) {
+    FakeBackend b = current;
+    EventListener l = b != null ? b.listener : null;
+    if (l == null) return false;
+    SusModel.MessageInfo m;
+    synchronized (b) {
+      SusModel.ChatInfo chat = null;
+      for (SusModel.ChatInfo c : b.chats.values()) if (c.title.equals(title)) chat = c;
+      if (chat == null) return false;
+      SusModel.AttachmentInfo meta = new SusModel.AttachmentInfo();
+      meta.name = file.getName();
+      meta.mimeType = "image/jpeg";
+      meta.width = width;
+      meta.height = height;
+      try {
+        meta = stored("demo-bot-" + java.util.UUID.randomUUID().toString().substring(0, 8), file, meta);
+      } catch (java.io.IOException e) {
+        return false;
+      }
+      b.uploads.put(meta.fileId, meta);
+      List<SusModel.MessageInfo> list = b.messages.get(chat.id);
+      long now = System.currentTimeMillis() / 1000L;
+      m = new SusModel.MessageInfo(list.size() + 1, chat.id, true, "", now);
+      m.attachments.add(meta);
+      list.add(m);
+      chat.lastMessage = m;
+      chat.updatedAt = now;
+    }
+    l.onMessage(m);
+    return true;
+  }
+
+  /**
+   * Demo only (suslik://settings/demo-late-file): the bot answers in the chat with [title], and [delayMs] later the
+   * same message gets [file] attached, as the gateway does when OpenClaw's transcript row with the file lands after
+   * the streamed text (owner, 2026-11-07: "I see no file on the interface to download").
+   */
+  public static boolean demoBotLateFile (String title, java.io.File file, String text, long delayMs) {
+    FakeBackend b = current;
+    EventListener l = b != null ? b.listener : null;
+    if (l == null) return false;
+    final SusModel.MessageInfo first;
+    final List<SusModel.MessageInfo> list;
+    synchronized (b) {
+      SusModel.ChatInfo chat = null;
+      for (SusModel.ChatInfo c : b.chats.values()) if (c.title.equals(title)) chat = c;
+      if (chat == null) return false;
+      list = b.messages.get(chat.id);
+      long now = System.currentTimeMillis() / 1000L;
+      first = new SusModel.MessageInfo(list.size() + 1, chat.id, true, text, now);
+      list.add(first);
+      chat.lastMessage = first;
+      chat.updatedAt = now;
+    }
+    l.onMessage(first);
+    new Thread(() -> {
+      try {
+        Thread.sleep(delayMs);
+      } catch (InterruptedException e) {
+        return;
+      }
+      SusModel.MessageInfo next;
+      synchronized (b) {
+        SusModel.AttachmentInfo meta = new SusModel.AttachmentInfo();
+        meta.name = file.getName();
+        meta.mimeType = "application/pdf";
+        try {
+          meta = stored("demo-late-" + java.util.UUID.randomUUID().toString().substring(0, 8), file, meta);
+        } catch (java.io.IOException e) {
+          return;
+        }
+        b.uploads.put(meta.fileId, meta);
+        next = new SusModel.MessageInfo(first.id, first.chatId, true, text, first.date);
+        next.attachments.add(meta);
+        list.set(list.indexOf(first), next);
+      }
+      l.onMessage(next);
+    }, "demo-late-file").start();
+    return true;
+  }
+
+  static final String DEMO_PHOTO_ID = "demo-varmond-terrace";
+  static final int DEMO_PHOTO_W = 960, DEMO_PHOTO_H = 640;
+  private static byte[] demoPhotoBytes;
+
+  /** A dusk sky over roofs, drawn as a PNG (no image libraries in this module): the demo's one photo. */
+  static synchronized byte[] demoPhoto () {
+    if (demoPhotoBytes != null) return demoPhotoBytes;
+    int w = DEMO_PHOTO_W, h = DEMO_PHOTO_H;
+    java.io.ByteArrayOutputStream raw = new java.io.ByteArrayOutputStream(h * (w * 3 + 1));
+    java.util.Random rnd = new java.util.Random(28);
+    int[] roof = new int[w];
+    int y0 = h * 2 / 3;
+    for (int x = 0, top = y0; x < w; x++) {
+      if (x % 37 == 0) top = y0 - rnd.nextInt(h / 6);
+      roof[x] = top;
+    }
+    for (int y = 0; y < h; y++) {
+      raw.write(0);
+      float t = y / (float) h;
+      for (int x = 0; x < w; x++) {
+        int r, g, b;
+        if (y >= roof[x]) {
+          float k = (y - roof[x]) / (float) (h - roof[x] + 1);
+          r = (int) (120 - 60 * k); g = (int) (62 - 30 * k); b = (int) (58 - 20 * k);
+          int wy = y - roof[x] - 14;
+          if (wy >= 0 && x % 22 >= 6 && x % 22 < 15 && wy % 30 < 13 && ((x / 22) * 7 + (wy / 30) * 3) % 5 == 0) { r = 255; g = 205; b = 120; } // lit windows
+        } else {
+          r = (int) (40 + 215 * t); g = (int) (60 + 110 * t); b = (int) (140 + 40 * t);
+          float dx = (x - w * .7f) / w, dy = (y - y0) / (float) h; // the sun setting behind the roofs
+          float sun = Math.max(0f, 1f - (dx * dx + dy * dy) * 18f);
+          r = Math.min(255, (int) (r + 120 * sun)); g = Math.min(255, (int) (g + 80 * sun)); b = Math.min(255, (int) (b + 10 * sun));
+        }
+        int d = rnd.nextInt(3) - 1; // dither
+        raw.write(Math.max(0, Math.min(255, r + d))); raw.write(Math.max(0, Math.min(255, g + d))); raw.write(Math.max(0, Math.min(255, b + d)));
+      }
+    }
+    java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+    try {
+      png.write(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'});
+      java.nio.ByteBuffer ihdr = java.nio.ByteBuffer.allocate(13).putInt(w).putInt(h).put((byte) 8).put((byte) 2).put((byte) 0).put((byte) 0).put((byte) 0);
+      pngChunk(png, "IHDR", ihdr.array());
+      java.io.ByteArrayOutputStream z = new java.io.ByteArrayOutputStream();
+      try (java.util.zip.DeflaterOutputStream d = new java.util.zip.DeflaterOutputStream(z)) { d.write(raw.toByteArray()); }
+      pngChunk(png, "IDAT", z.toByteArray());
+      pngChunk(png, "IEND", new byte[0]);
+    } catch (java.io.IOException e) {
+      throw new RuntimeException(e);
+    }
+    return demoPhotoBytes = png.toByteArray();
+  }
+
+  private static void pngChunk (java.io.ByteArrayOutputStream out, String type, byte[] data) throws java.io.IOException {
+    java.nio.ByteBuffer len = java.nio.ByteBuffer.allocate(4).putInt(data.length);
+    out.write(len.array());
+    byte[] t = type.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    out.write(t);
+    out.write(data);
+    java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+    crc.update(t);
+    crc.update(data);
+    out.write(java.nio.ByteBuffer.allocate(4).putInt((int) crc.getValue()).array());
+  }
+
+  private void streamReply (SusModel.ChatInfo chat, String full) {
+    streamReply(chat, full, null);
+  }
+
+  private interface ReplyDone {
+    void done (long messageId);
+  }
+
+  private void streamReply (SusModel.ChatInfo chat, String full, ReplyDone onDone) {
+    final long id;
+    synchronized (this) {
+      id = messages.get(chat.id).size() + 1;
+    }
+    String[] words = full.split(" ");
+    for (int i = 1; i <= words.length; i++) {
+      final int n = i;
+      timer.schedule(() -> {
+        SusModel.MessageInfo m = new SusModel.MessageInfo(id, chat.id, true, String.join(" ", java.util.Arrays.copyOf(words, n)), System.currentTimeMillis() / 1000L);
+        m.streaming = n < words.length;
+        synchronized (FakeBackend.this) {
+          List<SusModel.MessageInfo> list = messages.get(chat.id);
+          if (list.size() < id) list.add(m); else list.set((int) id - 1, m);
+          chat.lastMessage = m;
+          chat.lastReadId = id;
+        }
+        EventListener l = listener;
+        if (l != null && !paused) {
+          if (n == 1) l.onTyping(chat.id, true);
+          l.onMessage(m);
+          if (!m.streaming) l.onTyping(chat.id, false);
+        }
+        if (!m.streaming) keep(m);
+        if (!m.streaming && onDone != null) onDone.done(id);
+      }, (onDone != null ? 0L : demoReplyDelayMs) + 120L * i, TimeUnit.MILLISECONDS);
+    }
+  }
+
+  @Override
+  public synchronized void createChat (String title, Callback<SusModel.ChatInfo> callback) {
+    if (unreachable(callback)) return;
+    SusModel.ChatInfo chat = new SusModel.ChatInfo(nextChatId++, title == null || title.trim().isEmpty() ? "New chat" : title.trim(), System.currentTimeMillis() / 1000L);
+    chat.sessionKey = "demo:" + chat.id;
+    chats.put(chat.id, chat);
+    messages.put(chat.id, new ArrayList<>());
+    SusModel.ChatInfo result = copy(chat);
+    later(() -> ok(callback, result));
+  }
+
+  @Override
+  public synchronized void updateChat (long chatId, String title, Boolean archived, Boolean pinned, Callback<SusModel.ChatInfo> callback) {
+    if (unreachable(callback)) return;
+    SusModel.ChatInfo chat = chats.get(chatId);
+    if (chat == null) {
+      later(() -> callback.onResult(null, new SusException(404, "Chat not found")));
+      return;
+    }
+    if (title != null) chat.title = title.trim();
+    if (archived != null) chat.archived = archived;
+    if (pinned != null && pinned != chat.pinned) {
+      chat.pinned = pinned;
+      chat.pinOrder = pinned ? pinOrder().indexOf(chatId) + 1 : 0;
+    }
+    saveMenuState();
+    SusModel.ChatInfo result = copy(chat);
+    later(() -> ok(callback, result));
+  }
+
+  @Override
+  public synchronized void updateChatFlags (long chatId, Boolean muted, Boolean markedUnread, Callback<SusModel.ChatInfo> callback) {
+    if (unreachable(callback)) return;
+    SusModel.ChatInfo chat = chats.get(chatId);
+    if (chat == null) {
+      later(() -> callback.onResult(null, new SusException(404, "Chat not found")));
+      return;
+    }
+    if (muted != null) chat.muted = muted;
+    if (markedUnread != null) chat.markedUnread = markedUnread;
+    saveMenuState();
+    SusModel.ChatInfo result = copy(chat);
+    later(() -> ok(callback, result));
+  }
+
+  /** As the gateway: the main chat refuses, a new picture arrives a moment later as a chat update. */
+  @Override
+  public synchronized void chatAvatar (long chatId, boolean picture, Callback<SusModel.ChatInfo> callback) {
+    if (unreachable(callback)) return;
+    SusModel.ChatInfo chat = chats.get(chatId);
+    if (chat == null || chat.sessionKey.endsWith(":main")) {
+      later(() -> callback.onResult(null, chat == null ? new SusException(404, "Chat not found") : new SusException(409, "The main chat has a fixed avatar")));
+      return;
+    }
+    if (!picture) {
+      chat.avatarFileId = "";
+      chat.avatarVersion++;
+      saveMenuState();
+    }
+    SusModel.ChatInfo result = copy(chat);
+    later(() -> ok(callback, result));
+    if (picture) timer.schedule(() -> drawDemoAvatar(chatId), latencyMs + 800, TimeUnit.MILLISECONDS);
+  }
+
+  private void drawDemoAvatar (long chatId) {
+    SusModel.ChatInfo updated;
+    synchronized (this) {
+      SusModel.ChatInfo chat = chats.get(chatId);
+      if (chat == null) return;
+      chat.avatarVersion++;
+      String fileId = "demo-avatar-" + chatId + "-" + chat.avatarVersion;
+      try {
+        java.nio.file.Files.write(new java.io.File(serverDir(), fileId).toPath(), demoAvatar(chat.avatarVersion));
+      } catch (java.io.IOException e) {
+        return;
+      }
+      chat.avatarFileId = fileId;
+      saveMenuState();
+      updated = copy(chat);
+    }
+    EventListener l = listener;
+    if (l != null) l.onChatUpdated(updated);
+  }
+
+  /** A square of one colour per version, so a new picture is visibly another one. */
+  static byte[] demoAvatar (int version) {
+    int size = 128;
+    int[][] colours = {{219, 68, 85}, {46, 134, 171}, {88, 129, 87}, {224, 159, 62}, {123, 75, 148}};
+    int[] c = colours[Math.floorMod(version, colours.length)];
+    byte[] raw = new byte[size * (size * 3 + 1)];
+    for (int y = 0, at = 0; y < size; y++) {
+      raw[at++] = 0;
+      for (int x = 0; x < size; x++) {
+        int shade = (x + y) * 40 / (2 * size);
+        for (int k = 0; k < 3; k++) raw[at++] = (byte) Math.min(255, c[k] + shade);
+      }
+    }
+    java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+    try {
+      png.write(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'});
+      pngChunk(png, "IHDR", java.nio.ByteBuffer.allocate(13).putInt(size).putInt(size).put((byte) 8).put((byte) 2).put((byte) 0).put((byte) 0).put((byte) 0).array());
+      java.io.ByteArrayOutputStream z = new java.io.ByteArrayOutputStream();
+      try (java.util.zip.DeflaterOutputStream d = new java.util.zip.DeflaterOutputStream(z)) { d.write(raw); }
+      pngChunk(png, "IDAT", z.toByteArray());
+      pngChunk(png, "IEND", new byte[0]);
+    } catch (java.io.IOException e) {
+      throw new RuntimeException(e);
+    }
+    return png.toByteArray();
+  }
+
+  @Override
+  public synchronized void deleteChat (long chatId, Callback<Void> callback) {
+    if (unreachable(callback)) return;
+    chats.remove(chatId);
+    messages.remove(chatId);
+    deletedChats.add(chatId);
+    saveMenuState();
+    later(() -> ok(callback, null));
+  }
+
+  // The sent-photo check (smoke page sent-photo, suslik://settings/demo-sent-photo-chat): the demo "server" keeps the
+  // messages sent and answered after the sample data across an app restart, as the gateway does, so a restarted app
+  // finds its sent photo on the server and not only in its own store. Off unless that check turned it on.
+
+  private static volatile java.io.File keptFile;
+  /** Messages added since the sample data, by "chatId:id", in the order they came. */
+  private final Map<String, SusModel.MessageInfo> kept = new LinkedHashMap<>();
+
+  /** Where the kept messages go on this device (the app's files directory). */
+  public static void setKeptFile (java.io.File file) {
+    keptFile = file;
+  }
+
+  /** The demo search's Cyrillic⇄Latin spelling match: Unicode's transliterations to Latin, as the app has them. */
+  public static void setTransliterators (java.util.List<? extends java.util.function.UnaryOperator<String>> latin) {
+    DemoFind.transliterators = new java.util.ArrayList<>(latin);
+  }
+
+  /** Demo only: from now on the demo server keeps new messages across restarts (until the app data is cleared). */
+  public static void keepMessages () {
+    java.io.File f = keptFile;
+    if (f == null || f.isFile()) return;
+    try {
+      java.nio.file.Files.write(f.toPath(), "[]".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } catch (java.io.IOException ignored) { }
+  }
+
+  private synchronized void keep (SusModel.MessageInfo m) {
+    java.io.File f = keptFile;
+    if (f == null || !f.isFile()) return;
+    kept.put(m.chatId + ":" + m.id, m);
+    try {
+      org.json.JSONArray all = new org.json.JSONArray();
+      for (SusModel.MessageInfo k : kept.values()) {
+        org.json.JSONObject j = new org.json.JSONObject().put("id", k.id).put("chatId", k.chatId).put("role", k.fromBot ? "assistant" : "user")
+          .put("text", k.text == null ? "" : k.text).put("date", k.date);
+        if (k.clientId != null) j.put("clientId", k.clientId);
+        org.json.JSONArray atts = new org.json.JSONArray();
+        for (SusModel.AttachmentInfo a : k.attachments) {
+          atts.put(new org.json.JSONObject().put("fileId", a.fileId).put("name", a.name).put("mimeType", a.mimeType).put("size", a.size)
+            .put("width", a.width).put("height", a.height).put("duration", a.duration));
+        }
+        j.put("attachments", atts);
+        all.put(j);
+      }
+      java.nio.file.Files.write(f.toPath(), all.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } catch (java.io.IOException | org.json.JSONException ignored) { }
+  }
+
+  private void loadKept () {
+    java.io.File f = keptFile;
+    if (f == null || !f.isFile()) return;
+    try {
+      org.json.JSONArray all = new org.json.JSONArray(new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+      for (int i = 0; i < all.length(); i++) {
+        SusModel.MessageInfo m = GatewayBackend.parseMessage(all.getJSONObject(i));
+        List<SusModel.MessageInfo> list = messages.get(m.chatId);
+        SusModel.ChatInfo chat = chats.get(m.chatId);
+        if (list == null || chat == null) continue;
+        // Ids are list positions here: the same sample data comes first every time.
+        if (list.size() >= m.id) list.set((int) m.id - 1, m);
+        else if (list.size() == m.id - 1) list.add(m);
+        else continue;
+        kept.put(m.chatId + ":" + m.id, m);
+        chat.lastMessage = list.get(list.size() - 1);
+        chat.lastReadId = chat.lastMessage.id;
+        chat.updatedAt = Math.max(chat.updatedAt, m.date);
+      }
+    } catch (java.io.IOException | org.json.JSONException ignored) { }
+  }
+
+  // The menu checks (smoke page "menus"): the demo "server" keeps what the menus change across an app restart, as the
+  // gateway does. Off unless a check turned it on: every other capture starts from the sample data.
+
+  private static volatile java.io.File menuStateFile;
+  private final java.util.Set<Long> deletedChats = new java.util.HashSet<>();
+
+  /** Where the state goes on this device (the app's files directory). */
+  public static void setMenuStateFile (java.io.File file) {
+    menuStateFile = file;
+  }
+
+  /** Demo only: starts over from the sample data and keeps menu changes from now on. Takes effect with the next engine. */
+  public static synchronized void resetMenuState () {
+    lastServer = null;
+    menuGeneration++; // a demo server from before the reset no longer writes (it overwrote the fresh state now and then)
+    menuStateActive = true;
+    java.io.File f = menuStateFile;
+    if (f == null) return;
+    try {
+      java.nio.file.Files.write(f.toPath(), "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } catch (java.io.IOException ignored) { }
+  }
+
+  /** Demo only: the gateway's bot goes away or comes back, as the live stream's "status" event says it. */
+  public static void demoBot (boolean connected) {
+    SusEngine.setBotConnected(connected);
+  }
+
+  /** Visual QA: fixes of data problems fail as with no network (queued on the phone, sent when back). */
+  static volatile boolean peopleUnreachable;
+
+  public static void demoPeopleReachable (boolean reachable) {
+    peopleUnreachable = !reachable;
+  }
+
+  /** Whether a menu check is running (the demo keeps state; the chat rows describe themselves for the UI dump). */
+  public static boolean menuStateOn () {
+    return menuStateActive;
+  }
+
+  private static volatile boolean menuStateActive;
+
+  /** Demo only: back to the sample data with nothing kept (the other captures). Takes effect with the next engine. */
+  public static synchronized void stopMenuState () {
+    lastServer = null;
+    menuStateActive = false;
+    java.io.File f = menuStateFile;
+    if (f != null) f.delete();
+  }
+
+  private static volatile int menuGeneration;
+  private final int ownGeneration = menuGeneration;
+
+  private synchronized void saveMenuState () {
+    java.io.File f = menuStateFile;
+    if (f == null || !f.isFile() || ownGeneration != menuGeneration) return;
+    try {
+      org.json.JSONObject all = new org.json.JSONObject();
+      org.json.JSONArray gone = new org.json.JSONArray();
+      for (long id : deletedChats) gone.put(id);
+      all.put("deleted", gone);
+      org.json.JSONObject state = new org.json.JSONObject();
+      for (SusModel.ChatInfo c : chats.values()) {
+        state.put(Long.toString(c.id), new org.json.JSONObject()
+          .put("title", c.title).put("archived", c.archived).put("pinned", c.pinned)
+          .put("muted", c.muted).put("markedUnread", c.markedUnread)
+          .put("lastReadId", c.lastReadId).put("unreadCount", c.unreadCount)
+          .put("avatarFileId", c.avatarFileId).put("avatarVersion", c.avatarVersion));
+      }
+      all.put("chats", state);
+      java.nio.file.Files.write(f.toPath(), all.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    } catch (java.io.IOException | org.json.JSONException ignored) { }
+  }
+
+  private void loadMenuState () {
+    java.io.File f = menuStateFile;
+    menuStateActive = f != null && f.isFile();
+    if (!menuStateActive) return;
+    try {
+      org.json.JSONObject all = new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+      org.json.JSONArray gone = all.optJSONArray("deleted");
+      if (gone != null) for (int i = 0; i < gone.length(); i++) {
+        long id = gone.getLong(i);
+        deletedChats.add(id);
+        chats.remove(id);
+        messages.remove(id);
+      }
+      org.json.JSONObject state = all.optJSONObject("chats");
+      if (state == null) return;
+      for (SusModel.ChatInfo c : chats.values()) {
+        org.json.JSONObject s = state.optJSONObject(Long.toString(c.id));
+        if (s == null) continue;
+        c.title = s.optString("title", c.title);
+        c.archived = s.optBoolean("archived");
+        c.pinned = s.optBoolean("pinned");
+        c.muted = s.optBoolean("muted");
+        c.markedUnread = s.optBoolean("markedUnread");
+        c.lastReadId = s.optLong("lastReadId", c.lastReadId);
+        c.unreadCount = s.optInt("unreadCount", c.unreadCount);
+        c.avatarFileId = s.optString("avatarFileId", "");
+        c.avatarVersion = s.optInt("avatarVersion");
+      }
+    } catch (java.io.IOException | org.json.JSONException ignored) { }
+  }
+
+  @Override
+  public synchronized void markRead (long chatId, long messageId) {
+    if (isDown()) return; // never reached the server
+    // Only with the menu state on (a check of what stays read): the other captures want the sample's unread replies back.
+    java.io.File f = menuStateFile;
+    SusModel.ChatInfo chat = chats.get(chatId);
+    if (chat == null || f == null || !f.isFile()) return;
+    chat.markedUnread = false;
+    if (messageId > chat.lastReadId) {
+      chat.lastReadId = messageId;
+      int unread = 0;
+      List<SusModel.MessageInfo> list = messages.get(chatId);
+      if (list != null) for (SusModel.MessageInfo m : list) if (m.fromBot && m.id > messageId) unread++;
+      chat.unreadCount = unread;
+    }
+    saveMenuState();
+  }
+
+  @Override
+  public void startEvents (EventListener listener) {
+    this.listener = listener;
+    current = this;
+    later(() -> {
+      listener.onConnectionState(!isDown());
+      sendDraftSnapshot(listener);
+    });
+  }
+
+  /**
+   * Demo only (emulator captures, suslik://settings/demo-resume-…): with a value of 0 or more the live stream
+   * pauses that long after the app leaves the foreground, as the gateway client does when Google push reaches the
+   * phone, and comes back when the app returns; events in between are lost, as on a closed socket. -1: never.
+   */
+  public static volatile long demoPauseAfterMs = -1;
+  /**
+   * Demo only (suslik://settings/demo-resume-hidden): once the paused stream is down, the newest bot reply of this chat
+   * is hidden on the server with no event, as gateway #10's merge-duplicates did for a phone that was away. 0: off.
+   */
+  public static volatile long demoHideOnPauseChat;
+  /** Demo only: how long the bot "thinks" before its reply starts streaming. */
+  public static volatile long demoReplyDelayMs = 600;
+  private volatile boolean background, paused;
+
+  @Override
+  public void setBackground (boolean background) {
+    this.background = background;
+    long pause = demoPauseAfterMs;
+    if (background && pause >= 0 && !paused) {
+      timer.schedule(() -> {
+        EventListener l = listener;
+        if (!this.background || paused || l == null) return;
+        paused = true;
+        SusEngine.log("live stream paused in the background (demo)");
+        l.onConnectionState(false);
+        long hide = demoHideOnPauseChat;
+        if (hide != 0) {
+          demoHideOnPauseChat = 0;
+          hideNewestBotReply(hide);
+        }
+      }, pause, TimeUnit.MILLISECONDS);
+    } else if (!background && paused) {
+      later(() -> {
+        EventListener l = listener;
+        if (this.background || !paused || l == null) return;
+        paused = false;
+        SusEngine.log("live stream back (demo)");
+        l.onConnectionState(true);
+      });
+    }
+  }
+
+  /**
+   * Demo only (suslik://settings/demo-delivery): two owner messages in the chat with [title] that the "bot" has not
+   * got: one waiting (clock), one failed (red mark, Resend).
+   */
+  public static boolean demoDelivery (String title) {
+    FakeBackend b = current;
+    EventListener l = b != null ? b.listener : null;
+    if (l == null) return false;
+    List<SusModel.MessageInfo> out = new ArrayList<>();
+    synchronized (b) {
+      SusModel.ChatInfo chat = null;
+      for (SusModel.ChatInfo c : b.chats.values()) if (c.title.equals(title)) chat = c;
+      if (chat == null) return false;
+      List<SusModel.MessageInfo> list = b.messages.get(chat.id);
+      long now = System.currentTimeMillis() / 1000L;
+      String[][] rows = {{"failed", "Can you rerun the upload tests on the staging box?"}, {"waiting", "And send me the coverage report when it is done."}};
+      for (String[] r : rows) {
+        SusModel.MessageInfo m = new SusModel.MessageInfo(list.size() + 1, chat.id, false, r[1], now);
+        m.clientId = "demo-delivery-" + m.id;
+        m.delivery = r[0];
+        if ("failed".equals(r[0])) {
+          m.deliveryStatus = 503;
+          m.deliveryError = "The bot is not reachable right now";
+        }
+        list.add(m);
+        chat.lastMessage = m;
+        chat.updatedAt = now;
+        out.add(m);
+      }
+    }
+    for (SusModel.MessageInfo m : out) l.onMessage(m);
+    return true;
+  }
+
+  /** The demo backend whose events are running (for the emulator captures' demo links). */
+  private static volatile FakeBackend current;
+
+  /** Demo only: the bot "types" in the chat with [title] for [ms] (the chat header's "typing…" for a capture). */
+  public static boolean demoTyping (String title, long ms) {
+    FakeBackend b = current;
+    EventListener l = b != null ? b.listener : null;
+    if (l == null) return false;
+    long chatId = 0;
+    synchronized (b) {
+      for (SusModel.ChatInfo c : b.chats.values()) if (c.title.equals(title)) chatId = c.id;
+    }
+    if (chatId == 0) return false;
+    final long id = chatId;
+    l.onTyping(id, true);
+    b.timer.schedule(() -> l.onTyping(id, false), ms, TimeUnit.MILLISECONDS);
+    return true;
+  }
+
+  /**
+   * Demo background work (BackgroundWork): the device's own tasks are the demo server's truth, so a chat's list, the
+   * account's snapshot and Stop answer from them. Null for any other route.
+   */
+  private String backgroundRoute (String method, String path) {
+    if (path == null) return null;
+    java.util.regex.Matcher chat = java.util.regex.Pattern.compile("^/api/v1/chats/(\\d+)/background$").matcher(path);
+    java.util.regex.Matcher stop = java.util.regex.Pattern.compile("^/api/v1/background/([^/]+)/cancel$").matcher(path);
+    boolean all = "GET".equals(method) && "/api/v1/background".equals(path);
+    if (all || ("GET".equals(method) && chat.matches())) {
+      long chatId = all ? 0 : Long.parseLong(chat.group(1));
+      org.json.JSONArray arr = new org.json.JSONArray();
+      for (BackgroundWork.Item it : BackgroundWork.all()) if (all || it.chatId == chatId) arr.put(BackgroundWork.toJson(it));
+      return "{\"items\":" + arr + "}";
+    }
+    if ("POST".equals(method) && stop.matches()) {
+      BackgroundWork.Item it = BackgroundWork.parse(BackgroundWork.toJson(BackgroundWork.get(stop.group(1)) != null ? BackgroundWork.get(stop.group(1)) : new BackgroundWork.Item()));
+      if (it == null) return "{}";
+      EventListener l = listener;
+      it.status = BackgroundWork.CANCELLED;
+      it.canCancel = false;
+      it.step = null;
+      it.endedAt = System.currentTimeMillis();
+      for (ThinkingSteps.Step s : it.steps) if (s.running()) { s.status = "done"; s.endedAt = it.endedAt; }
+      if (l != null) timer.schedule(() -> l.onBackground(it), 600, TimeUnit.MILLISECONDS);
+      return "{\"item\":" + BackgroundWork.toJson(it) + "}";
+    }
+    return null;
+  }
+
+  /**
+   * Demo only: background work in the chat with [title] (BackgroundWork.demo): a task running for [runningMs], and
+   * with [withFinished] a done and a failed one before it.
+   */
+  public static boolean demoBackground (String title, long runningMs, boolean withFinished, boolean ru) {
+    FakeBackend b = current;
+    EventListener l = b != null ? b.listener : null;
+    if (l == null) return false;
+    long chatId = 0;
+    synchronized (b) {
+      for (SusModel.ChatInfo c : b.chats.values()) if (c.title.equals(title)) chatId = c.id;
+    }
+    if (chatId == 0) return false;
+    long now = System.currentTimeMillis();
+    // The owner's ask and the bot's "it's running" just before the task started (once).
+    List<SusModel.MessageInfo> added = new ArrayList<>();
+    synchronized (b) {
+      SusModel.ChatInfo chat = b.chats.get(chatId);
+      List<SusModel.MessageInfo> list = b.messages.get(chatId);
+      if (chat != null && list != null && (list.isEmpty() || !list.get(list.size() - 1).fromBot || !list.get(list.size() - 1).text.contains("Fable 5.2"))) {
+        SusModel.MessageInfo ask = new SusModel.MessageInfo(list.size() + 1, chatId, false, ru
+          ? "Собери материал для Orchard из моих встреч. Fable 5.2, thinking high."
+          : "Collect material for Orchard from my meetings. Fable 5.2, thinking high.", (now - runningMs - 6000) / 1000L);
+        list.add(ask);
+        SusModel.MessageInfo ack = new SusModel.MessageInfo(list.size() + 1, chatId, true, ru
+          ? "Запустил сбор на Fable 5.2 с thinking: high. Когда закончится, пришлю файл и короткую выжимку."
+          : "Started it on Fable 5.2 with thinking: high. When it's done I'll send the file and a short summary.", (now - runningMs + 2000) / 1000L);
+        list.add(ack);
+        chat.updatedAt = ack.date;
+        chat.lastMessage = ack;
+        added.add(ask);
+        added.add(ack);
+      }
+    }
+    for (SusModel.MessageInfo m : added) l.onMessage(m);
+    for (BackgroundWork.Item it : BackgroundWork.demo(chatId, now, runningMs, withFinished, ru)) l.onBackground(it);
+    return true;
+  }
+
+  /**
+   * Demo only: the owner asks [question] in the chat with [title] and the bot works through its thinking steps
+   * (ThinkingSteps.demo) before answering. [frozenAtMs] >= 0 stops the turn at that moment (a still capture; past
+   * the answer it ends with a short reply and the final "Thought for" state); -1 runs it live.
+   */
+  public static boolean demoThinking (String title, String question, long frozenAtMs, boolean ru) {
+    FakeBackend b = current;
+    EventListener l = b != null ? b.listener : null;
+    if (l == null) return false;
+    SusModel.ChatInfo chat = null;
+    SusModel.MessageInfo mine;
+    synchronized (b) {
+      for (SusModel.ChatInfo c : b.chats.values()) if (c.title.equals(title)) chat = c;
+      if (chat == null) return false;
+      List<SusModel.MessageInfo> list = b.messages.get(chat.id);
+      long now = System.currentTimeMillis() / 1000L;
+      mine = new SusModel.MessageInfo(list.size() + 1, chat.id, false, question, now);
+      list.add(mine);
+      chat.updatedAt = now;
+      chat.lastMessage = mine;
+    }
+    final SusModel.ChatInfo c = chat;
+    l.onMessage(mine);
+    String runId = "demo-" + System.currentTimeMillis();
+    long start = System.currentTimeMillis() - Math.max(0, frozenAtMs);
+    String answer = ru
+      ? "Договорились о трёх вещах: пункт 1 в декабре, пункт 2 в Лиссабоне и созвон с его командой до 15 ноября. Открыто: бюджет."
+      : "Three things came out of it: item 1 in December, item 2 in Varmond, and a call with his team before Nov 15. Still open: the budget.";
+    if (frozenAtMs >= 0) {
+      if (frozenAtMs < ThinkingSteps.DEMO_ANSWER_MS) {
+        b.later(() -> { l.onTyping(c.id, true); l.onActivity(ThinkingSteps.demo(c.id, runId, start, frozenAtMs, 0, ru)); });
+      } else {
+        b.later(() -> b.streamReply(c, answer, (id) -> l.onActivity(ThinkingSteps.demo(c.id, runId, start, frozenAtMs, id, ru))));
+      }
+      return true;
+    }
+    l.onTyping(c.id, true);
+    for (long t : ThinkingSteps.demoTimes()) {
+      b.timer.schedule(() -> {
+        l.onActivity(ThinkingSteps.demo(c.id, runId, start, t, 0, ru));
+        if (t == ThinkingSteps.DEMO_ANSWER_MS) {
+          b.streamReply(c, answer, (id) -> l.onActivity(ThinkingSteps.demo(c.id, runId, start, System.currentTimeMillis() - start, id, ru)));
+        }
+      }, t, TimeUnit.MILLISECONDS);
+    }
+    return true;
+  }
+
+  @Override
+  public void logout () { }
+
+  @Override
+  public void close () {
+    listener = null;
+    timer.shutdown();
+  }
+}

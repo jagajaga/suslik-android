@@ -1,0 +1,27 @@
+// Suslik core: the pure-Java org.drinkless.tdlib.Client that replaces native TDLib,
+// mapping TdApi requests and updates onto suslik-gateway (HTTPS + WebSocket).
+plugins {
+  id("java-toolchain-convention")
+  id(libs.plugins.android.library.get().pluginId)
+  id("tgx-module")
+}
+
+dependencies {
+  api(project(":tdlib"))
+  implementation(libs.androidx.annotation)
+  implementation(libs.okhttp.latest)
+  testImplementation(libs.junit)
+  testImplementation("org.json:json:20250517")
+}
+
+android {
+  namespace = "me.jagajaga.suslik.core"
+
+  defaultConfig {
+    consumerProguardFiles("consumer-rules.pro")
+  }
+
+  testOptions {
+    unitTests.isReturnDefaultValues = true
+  }
+}

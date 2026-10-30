@@ -1,0 +1,96 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Plain data the gateway speaks, independent of TdApi. */
+public final class SusModel {
+  private SusModel () { }
+
+  /** One conversation = one OpenClaw session. */
+  public static final class ChatInfo {
+    /** Stable numeric id assigned by the gateway (also used as the TdApi chat id). */
+    public long id;
+    /** OpenClaw session key, shown nowhere but useful for debugging. */
+    public String sessionKey = "";
+    public String title = "";
+    public boolean archived;
+    public boolean pinned;
+    /** Unix seconds of the last activity, used for ordering. */
+    public long updatedAt;
+    /** Last read message id (gateway message id). */
+    public long lastReadId;
+    public int unreadCount;
+    /** "app" for chats created in Suslik, "telegram" etc. for sessions that came from elsewhere. */
+    public String origin = "app";
+    public MessageInfo lastMessage;
+
+    public ChatInfo () { }
+
+    public ChatInfo (long id, String title, long updatedAt) {
+      this.id = id;
+      this.title = title;
+      this.updatedAt = updatedAt;
+    }
+  }
+
+  public static final class AttachmentInfo {
+    public String fileId = "";
+    public String name = "";
+    public String mimeType = "application/octet-stream";
+    public long size;
+    public int width, height, duration;
+  }
+
+  public static final class MessageInfo {
+    /** Gateway message id, monotonic within a chat, starting from 1. */
+    public long id;
+    public long chatId;
+    /** true when written by the bot, false when written by the owner. */
+    public boolean fromBot;
+    public String text = "";
+    /** Unix seconds. */
+    public long date;
+    /** Bot reply still being generated. */
+    public boolean streaming;
+    /** Owner's client-generated id for idempotent sends; echoed back by the gateway. */
+    public String clientId;
+    public final List<AttachmentInfo> attachments = new ArrayList<>();
+
+    public MessageInfo () { }
+
+    public MessageInfo (long id, long chatId, boolean fromBot, String text, long date) {
+      this.id = id;
+      this.chatId = chatId;
+      this.fromBot = fromBot;
+      this.text = text;
+      this.date = date;
+    }
+  }
+
+  public static final class HistoryPage {
+    public final List<MessageInfo> messages = new ArrayList<>();
+    public boolean hasMore;
+  }
+
+  /** Result of a successful login. */
+  public static final class Session {
+    public String serverUrl = "";
+    public String token = "";
+    public String ownerName = "";
+    public String botName = "";
+
+    public Session () { }
+
+    public Session (String serverUrl, String token, String ownerName, String botName) {
+      this.serverUrl = serverUrl;
+      this.token = token;
+      this.ownerName = ownerName;
+      this.botName = botName;
+    }
+  }
+}

@@ -1,0 +1,2 @@
+-keep class me.jagajaga.suslik.core.SusFunctions { *; }
+-keep class me.jagajaga.suslik.core.SusFunctions$* { *; }

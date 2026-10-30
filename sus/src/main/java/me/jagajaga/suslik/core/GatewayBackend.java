@@ -1,0 +1,366 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.Call;
+import okhttp3.HttpUrl;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
+import okhttp3.WebSocket;
+import okhttp3.WebSocketListener;
+
+/**
+ * suslik-gateway over HTTPS (REST, JSON) and a WebSocket for live events.
+ * See suslik-gateway's docs/API.md for the contract.
+ */
+public final class GatewayBackend implements SusBackend {
+  private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
+  private static final OkHttpClient SHARED = new OkHttpClient.Builder()
+    .connectTimeout(15, TimeUnit.SECONDS)
+    .readTimeout(60, TimeUnit.SECONDS)
+    .pingInterval(20, TimeUnit.SECONDS)
+    .build();
+
+  private final String baseUrl;
+  private volatile String token;
+  private final OkHttpClient http = SHARED;
+  private final ScheduledExecutorService reconnect = Executors.newSingleThreadScheduledExecutor(r -> {
+    Thread t = new Thread(r, "Suslik events");
+    t.setDaemon(true);
+    return t;
+  });
+  private volatile boolean closed;
+  private volatile WebSocket socket;
+  private volatile EventListener listener;
+  private int backoffMs = 1000;
+
+  public GatewayBackend (String baseUrl, String token) {
+    if (HttpUrl.parse(baseUrl) == null) {
+      throw new IllegalArgumentException("bad url");
+    }
+    this.baseUrl = baseUrl;
+    this.token = token;
+  }
+
+  // HTTP plumbing
+
+  private HttpUrl url (String path) {
+    HttpUrl u = HttpUrl.parse(baseUrl + path);
+    if (u == null) throw new IllegalArgumentException(path);
+    return u;
+  }
+
+  private Request.Builder request (HttpUrl url) {
+    Request.Builder b = new Request.Builder().url(url).header("Accept", "application/json");
+    String t = token;
+    if (t != null && !t.isEmpty()) {
+      b.header("Authorization", "Bearer " + t);
+    }
+    return b;
+  }
+
+  private interface Parser<T> {
+    T parse (JSONObject json) throws JSONException;
+  }
+
+  private <T> void call (Request request, Parser<T> parser, Callback<T> callback) {
+    http.newCall(request).enqueue(new okhttp3.Callback() {
+      @Override
+      public void onFailure (Call call, IOException e) {
+        callback.onResult(null, new SusException(0, "Network error: " + e.getMessage()));
+      }
+
+      @Override
+      public void onResponse (Call call, Response response) {
+        try (ResponseBody body = response.body()) {
+          String text = body != null ? body.string() : "";
+          if (!response.isSuccessful()) {
+            String message = "HTTP " + response.code();
+            try {
+              JSONObject err = new JSONObject(text);
+              message = err.optString("error", err.optString("detail", message));
+            } catch (JSONException ignored) { }
+            callback.onResult(null, new SusException(response.code(), message));
+            if (response.code() == 401 && token != null) {
+              EventListener l = listener;
+              if (l != null) l.onLoggedOut();
+            }
+            return;
+          }
+          JSONObject json = text.isEmpty() ? new JSONObject() : new JSONObject(text);
+          callback.onResult(parser.parse(json), null);
+        } catch (IOException | JSONException e) {
+          callback.onResult(null, new SusException(0, "Bad response: " + e.getMessage()));
+        }
+      }
+    });
+  }
+
+  private static RequestBody body (JSONObject json) {
+    return RequestBody.create(json.toString(), JSON);
+  }
+
+  // JSON mapping (also used by tests)
+
+  static SusModel.ChatInfo parseChat (JSONObject j) throws JSONException {
+    SusModel.ChatInfo c = new SusModel.ChatInfo();
+    c.id = j.getLong("id");
+    c.sessionKey = j.optString("sessionKey", "");
+    c.title = j.optString("title", "");
+    c.archived = j.optBoolean("archived", false);
+    c.pinned = j.optBoolean("pinned", false);
+    c.updatedAt = j.optLong("updatedAt", 0);
+    c.lastReadId = j.optLong("lastReadId", 0);
+    c.unreadCount = j.optInt("unreadCount", 0);
+    c.origin = j.optString("origin", "app");
+    JSONObject last = j.optJSONObject("lastMessage");
+    if (last != null) {
+      c.lastMessage = parseMessage(last);
+      c.lastMessage.chatId = c.id;
+    }
+    return c;
+  }
+
+  static SusModel.MessageInfo parseMessage (JSONObject j) throws JSONException {
+    SusModel.MessageInfo m = new SusModel.MessageInfo();
+    m.id = j.getLong("id");
+    m.chatId = j.optLong("chatId", 0);
+    m.fromBot = !"user".equals(j.optString("role", "assistant"));
+    m.text = j.optString("text", "");
+    m.date = j.optLong("date", 0);
+    m.streaming = j.optBoolean("streaming", false);
+    m.clientId = j.isNull("clientId") ? null : j.optString("clientId", null);
+    JSONArray atts = j.optJSONArray("attachments");
+    if (atts != null) {
+      for (int i = 0; i < atts.length(); i++) {
+        JSONObject a = atts.getJSONObject(i);
+        SusModel.AttachmentInfo info = new SusModel.AttachmentInfo();
+        info.fileId = a.optString("fileId", "");
+        info.name = a.optString("name", "file");
+        info.mimeType = a.optString("mimeType", "application/octet-stream");
+        info.size = a.optLong("size", 0);
+        info.width = a.optInt("width", 0);
+        info.height = a.optInt("height", 0);
+        info.duration = a.optInt("duration", 0);
+        m.attachments.add(info);
+      }
+    }
+    return m;
+  }
+
+  // SusBackend
+
+  @Override
+  public void login (String password, String totp, String deviceName, Callback<SusModel.Session> callback) {
+    JSONObject json = new JSONObject();
+    try {
+      json.put("password", password == null ? "" : password);
+      json.put("totp", totp == null ? "" : totp.replace(" ", ""));
+      json.put("deviceName", deviceName == null ? "Android" : deviceName);
+    } catch (JSONException e) {
+      callback.onResult(null, new SusException(0, e.getMessage()));
+      return;
+    }
+    call(request(url("/api/v1/auth/login")).post(body(json)).build(), j -> {
+      SusModel.Session s = new SusModel.Session();
+      s.serverUrl = baseUrl;
+      s.token = j.getString("token");
+      JSONObject owner = j.optJSONObject("owner");
+      JSONObject bot = j.optJSONObject("bot");
+      s.ownerName = owner != null ? owner.optString("name", "Me") : "Me";
+      s.botName = bot != null ? bot.optString("name", "") : "";
+      token = s.token;
+      return s;
+    }, callback);
+  }
+
+  @Override
+  public void listChats (Callback<List<SusModel.ChatInfo>> callback) {
+    call(request(url("/api/v1/chats")).get().build(), j -> {
+      List<SusModel.ChatInfo> list = new ArrayList<>();
+      JSONArray arr = j.getJSONArray("chats");
+      for (int i = 0; i < arr.length(); i++) list.add(parseChat(arr.getJSONObject(i)));
+      return list;
+    }, callback);
+  }
+
+  @Override
+  public void history (long chatId, long beforeId, int limit, Callback<SusModel.HistoryPage> callback) {
+    HttpUrl.Builder u = url("/api/v1/chats/" + chatId + "/messages").newBuilder()
+      .addQueryParameter("limit", String.valueOf(limit));
+    if (beforeId > 0) u.addQueryParameter("before", String.valueOf(beforeId));
+    call(request(u.build()).get().build(), j -> {
+      SusModel.HistoryPage page = new SusModel.HistoryPage();
+      JSONArray arr = j.getJSONArray("messages");
+      for (int i = 0; i < arr.length(); i++) {
+        SusModel.MessageInfo m = parseMessage(arr.getJSONObject(i));
+        m.chatId = chatId;
+        page.messages.add(m);
+      }
+      page.hasMore = j.optBoolean("hasMore", false);
+      return page;
+    }, callback);
+  }
+
+  @Override
+  public void sendText (long chatId, String clientId, String text, Callback<SusModel.MessageInfo> callback) {
+    JSONObject json = new JSONObject();
+    try {
+      json.put("clientId", clientId);
+      json.put("text", text);
+    } catch (JSONException e) {
+      callback.onResult(null, new SusException(0, e.getMessage()));
+      return;
+    }
+    call(request(url("/api/v1/chats/" + chatId + "/messages")).post(body(json)).build(), j -> {
+      SusModel.MessageInfo m = parseMessage(j);
+      m.chatId = chatId;
+      return m;
+    }, callback);
+  }
+
+  @Override
+  public void createChat (String title, Callback<SusModel.ChatInfo> callback) {
+    JSONObject json = new JSONObject();
+    try {
+      if (title != null) json.put("title", title);
+    } catch (JSONException ignored) { }
+    call(request(url("/api/v1/chats")).post(body(json)).build(), GatewayBackend::parseChat, callback);
+  }
+
+  @Override
+  public void updateChat (long chatId, String title, Boolean archived, Boolean pinned, Callback<SusModel.ChatInfo> callback) {
+    JSONObject json = new JSONObject();
+    try {
+      if (title != null) json.put("title", title);
+      if (archived != null) json.put("archived", archived.booleanValue());
+      if (pinned != null) json.put("pinned", pinned.booleanValue());
+    } catch (JSONException ignored) { }
+    call(request(url("/api/v1/chats/" + chatId)).patch(body(json)).build(), GatewayBackend::parseChat, callback);
+  }
+
+  @Override
+  public void deleteChat (long chatId, Callback<Void> callback) {
+    call(request(url("/api/v1/chats/" + chatId)).delete().build(), j -> null, callback);
+  }
+
+  @Override
+  public void markRead (long chatId, long messageId) {
+    JSONObject json = new JSONObject();
+    try {
+      json.put("messageId", messageId);
+    } catch (JSONException ignored) { }
+    call(request(url("/api/v1/chats/" + chatId + "/read")).post(body(json)).build(), j -> null, (r, e) -> { });
+  }
+
+  @Override
+  public void startEvents (EventListener listener) {
+    this.listener = listener;
+    connectEvents();
+  }
+
+  private void connectEvents () {
+    if (closed) return;
+    HttpUrl http = url("/api/v1/events");
+    String wsUrl = (http.isHttps() ? "wss" : "ws") + http.toString().substring(http.scheme().length());
+    Request r = new Request.Builder().url(wsUrl).header("Authorization", "Bearer " + token).build();
+    socket = this.http.newWebSocket(r, new WebSocketListener() {
+      @Override
+      public void onOpen (WebSocket webSocket, Response response) {
+        backoffMs = 1000;
+        EventListener l = listener;
+        if (l != null) l.onConnectionState(true);
+      }
+
+      @Override
+      public void onMessage (WebSocket webSocket, String text) {
+        EventListener l = listener;
+        if (l == null) return;
+        try {
+          dispatch(new JSONObject(text), l);
+        } catch (JSONException e) {
+          SusEngine.log("bad event: %s", e.getMessage());
+        }
+      }
+
+      @Override
+      public void onClosed (WebSocket webSocket, int code, String reason) {
+        onDrop(code == 4401);
+      }
+
+      @Override
+      public void onFailure (WebSocket webSocket, Throwable t, Response response) {
+        onDrop(response != null && response.code() == 401);
+      }
+    });
+  }
+
+  static void dispatch (JSONObject event, EventListener l) throws JSONException {
+    switch (event.optString("type")) {
+      case "chat":
+        l.onChatUpdated(parseChat(event.getJSONObject("chat")));
+        break;
+      case "chat.deleted":
+        l.onChatDeleted(event.getLong("chatId"));
+        break;
+      case "message": {
+        SusModel.MessageInfo m = parseMessage(event.getJSONObject("message"));
+        if (m.chatId == 0) m.chatId = event.optLong("chatId", 0);
+        l.onMessage(m);
+        break;
+      }
+      case "typing":
+        l.onTyping(event.getLong("chatId"), event.optBoolean("active", false));
+        break;
+      default:
+        break;
+    }
+  }
+
+  private void onDrop (boolean unauthorized) {
+    socket = null;
+    EventListener l = listener;
+    if (closed) return;
+    if (unauthorized) {
+      if (l != null) l.onLoggedOut();
+      return;
+    }
+    if (l != null) l.onConnectionState(false);
+    int delay = backoffMs;
+    backoffMs = Math.min(backoffMs * 2, 30_000);
+    try {
+      reconnect.schedule(this::connectEvents, delay, TimeUnit.MILLISECONDS);
+    } catch (java.util.concurrent.RejectedExecutionException ignored) { }
+  }
+
+  @Override
+  public void logout () {
+    call(request(url("/api/v1/auth/logout")).post(body(new JSONObject())).build(), j -> null, (r, e) -> { });
+  }
+
+  @Override
+  public void close () {
+    closed = true;
+    listener = null;
+    WebSocket s = socket;
+    if (s != null) s.close(1000, "bye");
+    reconnect.shutdownNow();
+  }
+}

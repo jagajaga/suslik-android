@@ -1,0 +1,55 @@
+"""Tiny helper over `uiautomator dump` XML: prints "x y" tap coordinates.
+
+ui.py <dump.xml> edit <n>   n-th EditText on screen (top to bottom)
+ui.py <dump.xml> done       floating done button (bottom-right clickable, not an EditText)
+ui.py <dump.xml> send       right-most clickable view in the bottom input bar
+ui.py <dump.xml> firstrow   first row below the toolbar
+"""
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+
+def nodes(path):
+    root = ET.parse(path).getroot()
+    out = []
+    for n in root.iter('node'):
+        m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', n.get('bounds', ''))
+        if not m:
+            continue
+        x1, y1, x2, y2 = map(int, m.groups())
+        out.append((n, x1, y1, x2, y2))
+    return out
+
+
+def screen(ns):
+    return max(x2 for _, _, _, x2, _ in ns), max(y2 for _, _, _, _, y2 in ns)
+
+
+def main():
+    path, what = sys.argv[1], sys.argv[2]
+    ns = nodes(path)
+    w, h = screen(ns)
+    if what == 'edit':
+        idx = int(sys.argv[3])
+        edits = sorted([t for t in ns if t[0].get('class') == 'android.widget.EditText'], key=lambda t: t[2])
+        if idx >= len(edits):
+            sys.exit(1)
+        _, x1, y1, x2, y2 = edits[idx]
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+    elif what in ('done', 'send'):
+        cands = [t for t in ns if t[0].get('clickable') == 'true' and t[0].get('class') != 'android.widget.EditText'
+                 and t[3] - t[1] < w // 3 and t[1] > w // 2 and t[2] > h // 2]
+        if not cands:
+            sys.exit(1)
+        _, x1, y1, x2, y2 = max(cands, key=lambda t: (t[4], t[3]))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+    elif what == 'firstrow':
+        # Below the action bar (~56dp) and the status bar; rows are ~72dp.
+        print(w // 2, int(h * 0.16))
+    else:
+        sys.exit(2)
+
+
+if __name__ == '__main__':
+    main()

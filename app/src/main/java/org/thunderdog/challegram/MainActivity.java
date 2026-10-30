@@ -415,7 +415,8 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
         if (c != null && c.isSameAccount(account) && c.isUnauthorized() && c instanceof PhoneController && !((PhoneController) c).isAccountAdd())
           return;
       }
-      PhoneController c = new PhoneController(this, account.tdlib());
+      // Suslik: own sign-in screen instead of Telegram's phone login.
+      ViewController<?> c = new me.jagajaga.suslik.ui.SusLoginController(this, account.tdlib());
       navigation.setControllerAnimated(c, true, false);
       return;
     }
@@ -632,15 +633,12 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     ViewController<?> c = generateUnauthorizedController(account.tdlib());
     if (c != null) {
       navigation.initController(c);
-      c = new PhoneController(this, account.tdlib());
+      c = new me.jagajaga.suslik.ui.SusLoginController(this, account.tdlib());
       navigation.insertController(c, 0);
       return;
     }
-    if (IntroController.isIntroAttemptedButFailed() || !IntroController.hasDefaultGlConfig()) {
-      navigation.initController(new PhoneController(this, account.tdlib()));
-    } else {
-      navigation.initController(new IntroController(this, account.tdlib()));
-    }
+    // Suslik: no Telegram intro or phone login.
+    navigation.initController(new me.jagajaga.suslik.ui.SusLoginController(this, account.tdlib()));
   }
 
   // Stack initialization (authorized)

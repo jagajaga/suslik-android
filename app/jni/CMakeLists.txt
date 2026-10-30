@@ -26,11 +26,8 @@ set(THIRDPARTY_DIR "${PROJECT_SOURCE_DIR}/third_party")
 set(TDLIB_DIR "${TGX_ROOT_DIR}/tdlib")
 set(UTILS_DIR "${THIRDPARTY_DIR}/jni-utils")
 
-if(ANDROID_MIN_SDK_VERSION GREATER_EQUAL 21)
-  set(ENABLE_TGVOIP yes)
-else()
-  set(ENABLE_TGVOIP no)
-endif()
+# Suslik: calls are not part of the app.
+set(ENABLE_TGVOIP no)
 
 # Using webp only if building for 32-bit platform
 #if (${ANDROID_ABI} STREQUAL "armeabi-v7a" OR ${ANDROID_ABI} STREQUAL "x86")
@@ -99,30 +96,7 @@ endif()
 
 # == Libraries ==
 
-# tdjni
-
-add_library(crypto SHARED IMPORTED)
-set_target_properties(crypto PROPERTIES IMPORTED_LOCATION
-  ${TDLIB_DIR}/openssl/${ANDROID_NDK_REVISION}/${ANDROID_PLATFORM}/${ANDROID_ABI}/lib/libcryptox.so
-)
-add_library(ssl SHARED IMPORTED)
-set_target_properties(ssl PROPERTIES IMPORTED_LOCATION
-  ${TDLIB_DIR}/openssl/${ANDROID_NDK_REVISION}/${ANDROID_PLATFORM}/${ANDROID_ABI}/lib/libsslx.so
-)
-if(${CMAKE_VERSION} VERSION_GREATER_EQUAL "3.11.0")
-  target_include_directories(crypto INTERFACE
-    ${TDLIB_DIR}/openssl/${ANDROID_NDK_REVISION}/${ANDROID_PLATFORM}/${ANDROID_ABI}/include
-  )
-  target_include_directories(ssl INTERFACE
-    ${TDLIB_DIR}/openssl/${ANDROID_NDK_REVISION}/${ANDROID_PLATFORM}/${ANDROID_ABI}/include
-  )
-endif()
-
-add_library(tdjni SHARED IMPORTED)
-set_target_properties(tdjni PROPERTIES IMPORTED_LOCATION
-  ${TDLIB_DIR}/src/main/libs/${ANDROID_NDK_REVISION}/${ANDROID_PLATFORM}/${ANDROID_ABI}/libtdjni.so
-)
-target_link_libraries(tdjni INTERFACE crypto ssl)
+# Suslik: no native TDLib / OpenSSL.
 
 # opus
 include("${PROJECT_SOURCE_DIR}/BuildOpus.cmake")
@@ -251,9 +225,6 @@ target_compile_options(${NATIVE_LIB} PRIVATE
 # == Linking dependencies ==
 
 target_link_libraries(${NATIVE_LIB}
-  crypto
-  ssl
-  tdjni
   jni-utils
   FLAC
   yuv

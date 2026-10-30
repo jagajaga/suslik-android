@@ -18,13 +18,7 @@ fun loadLibraries() {
   if (BuildConfig.SHARED_STL) {
     loadLibrary("c++_shared")
   }
-  loadLibrary("cryptox")
-  loadLibrary("sslx")
-  loadLibrary("tdjni")
   loadLibrary("leveldbjni")
-  if (BuildConfig.CALLS_AVAILABLE) {
-    loadLibrary("tgcallsjni")
-  }
   loadLibrary("tgxjni")
   trace("setup") {
     N.setupLibraries()

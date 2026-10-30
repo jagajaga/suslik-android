@@ -449,6 +449,11 @@ public class UI {
       showToast(TD.toErrorString(obj), Toast.LENGTH_SHORT);
       return;
     }
+    if (me.jagajaga.suslik.core.SusFunctions.isUnsupported((TdApi.Error) obj)) {
+      // Suslik: a Telegram feature the gateway does not provide; not the user's problem.
+      Log.w("Suslik: %s", ((TdApi.Error) obj).message);
+      return;
+    }
     String string = TD.toErrorString(obj);
     if (string != null) {
       Log.critical("TDLib Error: %s", Log.generateException(2), string);

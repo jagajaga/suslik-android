@@ -1435,4 +1435,11 @@
   <item type="id" name="btn_playback_speed_1_2" />
   <item type="id" name="btn_playback_speed_1_5" />
   <item type="id" name="btn_playback_speed_2_0" />
+  <!-- Suslik -->
+  <item type="id" name="controller_suslikLogin" />
+  <item type="id" name="edit_suslikServer" />
+  <item type="id" name="edit_suslikPassword" />
+  <item type="id" name="edit_suslikCode" />
+  <item type="id" name="btn_suslikPasskey" />
+  <item type="id" name="btn_suslikNewChat" />
 </resources>

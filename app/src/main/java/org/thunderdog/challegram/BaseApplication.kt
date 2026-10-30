@@ -37,6 +37,8 @@ class BaseApplication : TgxApplication(), Configuration.Provider {
   override fun onCreate() {
     super.onCreate()
     scope = MainScope()
+    // Suslik: route engine diagnostics to logcat (never contains credentials).
+    me.jagajaga.suslik.core.SusEngine.setLogger { message -> android.util.Log.i("Suslik", message) }
 
     PushManagerBridge.initialize(
       scope,

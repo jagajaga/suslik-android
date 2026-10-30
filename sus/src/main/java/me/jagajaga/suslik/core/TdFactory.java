@@ -1,0 +1,204 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core;
+
+import org.drinkless.tdlib.TdApi;
+
+/**
+ * Builds TdApi objects for Suslik data. Every non-nullable TdApi field is filled, because the
+ * Telegram X UI reads them without null checks.
+ *
+ * Mapping: each conversation is a private chat with its own bot user whose id equals the chat
+ * id, so every conversation gets the regular 1:1 bot chat UI and its own title and avatar.
+ */
+public final class TdFactory {
+  private TdFactory () { }
+
+  /** The owner. Chat ids from the gateway start well above this. */
+  public static final long MY_USER_ID = 1;
+
+  /** TDLib server message ids are the server id shifted by 20 bits. */
+  public static final int MESSAGE_ID_SHIFT = 20;
+
+  public static long toTdMessageId (long gatewayId) {
+    return gatewayId << MESSAGE_ID_SHIFT;
+  }
+
+  public static long toGatewayMessageId (long tdMessageId) {
+    return tdMessageId >> MESSAGE_ID_SHIFT;
+  }
+
+  public static TdApi.User me (String ownerName) {
+    TdApi.User user = baseUser(MY_USER_ID, ownerName);
+    user.type = new TdApi.UserTypeRegular();
+    user.status = new TdApi.UserStatusOnline(Integer.MAX_VALUE);
+    return user;
+  }
+
+  public static TdApi.User botUser (SusModel.ChatInfo chat) {
+    TdApi.User user = baseUser(chat.id, chatTitle(chat));
+    TdApi.UserTypeBot bot = new TdApi.UserTypeBot();
+    bot.inlineQueryPlaceholder = "";
+    user.type = bot;
+    user.status = new TdApi.UserStatusEmpty();
+    return user;
+  }
+
+  private static TdApi.User baseUser (long id, String firstName) {
+    TdApi.User user = new TdApi.User();
+    user.id = id;
+    user.firstName = firstName;
+    user.lastName = "";
+    user.phoneNumber = "";
+    user.languageCode = "";
+    user.haveAccess = true;
+    user.accentColorId = (int) (Math.abs(id) % 7);
+    user.profileAccentColorId = -1;
+    return user;
+  }
+
+  public static String chatTitle (SusModel.ChatInfo chat) {
+    return chat.title == null || chat.title.trim().isEmpty() ? "New chat" : chat.title.trim();
+  }
+
+  public static TdApi.UserFullInfo botFullInfo (SusModel.ChatInfo chat, String botName) {
+    TdApi.UserFullInfo info = new TdApi.UserFullInfo();
+    info.giftSettings = new TdApi.GiftSettings(false, new TdApi.AcceptedGiftTypes(false, false, false, false, false));
+    TdApi.BotInfo bot = new TdApi.BotInfo();
+    bot.shortDescription = botName == null ? "" : botName;
+    bot.description = "";
+    bot.commands = new TdApi.BotCommand[0];
+    bot.privacyPolicyUrl = "";
+    info.botInfo = bot;
+    info.bio = new TdApi.FormattedText("", new TdApi.TextEntity[0]);
+    return info;
+  }
+
+  public static TdApi.UserFullInfo myFullInfo () {
+    TdApi.UserFullInfo info = new TdApi.UserFullInfo();
+    info.giftSettings = new TdApi.GiftSettings(false, new TdApi.AcceptedGiftTypes(false, false, false, false, false));
+    info.bio = new TdApi.FormattedText("", new TdApi.TextEntity[0]);
+    return info;
+  }
+
+  public static TdApi.ChatList chatList (SusModel.ChatInfo chat) {
+    return chat.archived ? new TdApi.ChatListArchive() : new TdApi.ChatListMain();
+  }
+
+  /** Ordering like TDLib: newer activity first; unique per chat. */
+  public static long order (SusModel.ChatInfo chat) {
+    long time = Math.max(chat.updatedAt, 1);
+    return (time << 20) | (chat.id & 0xFFFFF);
+  }
+
+  public static TdApi.ChatPosition position (SusModel.ChatInfo chat) {
+    return new TdApi.ChatPosition(chatList(chat), order(chat), chat.pinned, null);
+  }
+
+  public static TdApi.Chat chat (SusModel.ChatInfo info, TdApi.Message lastMessage) {
+    TdApi.Chat chat = new TdApi.Chat();
+    chat.id = info.id;
+    chat.type = new TdApi.ChatTypePrivate(info.id);
+    chat.title = chatTitle(info);
+    chat.accentColorId = (int) (Math.abs(info.id) % 7);
+    chat.profileAccentColorId = -1;
+    chat.permissions = permissions();
+    chat.lastMessage = lastMessage;
+    chat.positions = new TdApi.ChatPosition[] {position(info)};
+    chat.chatLists = new TdApi.ChatList[] {chatList(info)};
+    chat.canBeDeletedOnlyForSelf = true;
+    chat.unreadCount = info.unreadCount;
+    chat.lastReadInboxMessageId = toTdMessageId(info.lastReadId);
+    chat.lastReadOutboxMessageId = lastMessage != null ? lastMessage.id : 0;
+    chat.notificationSettings = notificationSettings();
+    chat.availableReactions = new TdApi.ChatAvailableReactionsSome(new TdApi.ReactionType[0], 0);
+    chat.videoChat = new TdApi.VideoChat(0, false, null);
+    chat.clientData = "";
+    return chat;
+  }
+
+  public static TdApi.ChatPermissions permissions () {
+    TdApi.ChatPermissions p = new TdApi.ChatPermissions();
+    p.canSendBasicMessages = true;
+    p.canSendAudios = true;
+    p.canSendDocuments = true;
+    p.canSendPhotos = true;
+    p.canSendVideos = true;
+    p.canSendVideoNotes = true;
+    p.canSendVoiceNotes = true;
+    p.canSendOtherMessages = false;
+    p.canAddLinkPreviews = true;
+    return p;
+  }
+
+  public static TdApi.ChatNotificationSettings notificationSettings () {
+    TdApi.ChatNotificationSettings s = new TdApi.ChatNotificationSettings();
+    s.useDefaultMuteFor = true;
+    s.useDefaultSound = true;
+    s.useDefaultShowPreview = true;
+    s.showPreview = true;
+    s.useDefaultMuteStories = true;
+    s.useDefaultStorySound = true;
+    s.useDefaultShowStoryPoster = true;
+    s.useDefaultDisablePinnedMessageNotifications = true;
+    s.useDefaultDisableMentionNotifications = true;
+    return s;
+  }
+
+  public static TdApi.ScopeNotificationSettings scopeNotificationSettings () {
+    TdApi.ScopeNotificationSettings s = new TdApi.ScopeNotificationSettings();
+    s.showPreview = true;
+    return s;
+  }
+
+  public static TdApi.Message message (SusModel.MessageInfo info) {
+    TdApi.Message m = new TdApi.Message();
+    m.id = toTdMessageId(info.id);
+    m.chatId = info.chatId;
+    m.senderId = new TdApi.MessageSenderUser(info.fromBot ? info.chatId : MY_USER_ID);
+    m.isOutgoing = !info.fromBot;
+    m.canBeSaved = true;
+    m.date = (int) info.date;
+    m.unreadReactions = new TdApi.UnreadReaction[0];
+    m.senderTag = "";
+    m.authorSignature = "";
+    m.summaryLanguageCode = "";
+    m.content = content(info);
+    return m;
+  }
+
+  public static TdApi.MessageContent content (SusModel.MessageInfo info) {
+    String text = info.text == null ? "" : info.text;
+    if (info.streaming && text.isEmpty()) {
+      text = "…";
+    }
+    TdApi.FormattedText formatted = info.fromBot ? Markdown.parse(text) : new TdApi.FormattedText(text, SyncFunctions.findEntities(text));
+    if (formatted.text.isEmpty()) {
+      formatted = new TdApi.FormattedText(" ", new TdApi.TextEntity[0]);
+    }
+    return new TdApi.MessageText(formatted, null, null);
+  }
+
+  public static TdApi.Message pendingMessage (long chatId, long tdMessageId, String text, int sendingId) {
+    TdApi.Message m = new TdApi.Message();
+    m.id = tdMessageId;
+    m.chatId = chatId;
+    m.senderId = new TdApi.MessageSenderUser(MY_USER_ID);
+    m.isOutgoing = true;
+    m.canBeSaved = true;
+    m.date = (int) (System.currentTimeMillis() / 1000L);
+    m.sendingState = new TdApi.MessageSendingStatePending(sendingId);
+    m.unreadReactions = new TdApi.UnreadReaction[0];
+    m.senderTag = "";
+    m.authorSignature = "";
+    m.summaryLanguageCode = "";
+    m.content = new TdApi.MessageText(new TdApi.FormattedText(text, SyncFunctions.findEntities(text)), null, null);
+    return m;
+  }
+
+  public static TdApi.Error error (int code, String message) {
+    return new TdApi.Error(code, message);
+  }
+}
