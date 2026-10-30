@@ -1,0 +1,37 @@
+.DS_Store
+
+.gradle
+.kotlin
+.idea
+
+build
+.cxx
+.externalNativeBuild
+obj
+
+*.apk
+*.iml
+
+/builds
+
+/captures
+/local.properties
+
+/tests/*/checks
+
+libc++_shared.so
+
+# Suslik: Firebase client config, written by CI from a secret, never committed
+/app/google-services.json
+
+# Keys, tokens and local settings never land in the repo (public-safety)
+keys/
+*.token
+*.key
+.env
+.env.*
+*.jks
+*.keystore
+*.p12
+*.p8
+local.properties
