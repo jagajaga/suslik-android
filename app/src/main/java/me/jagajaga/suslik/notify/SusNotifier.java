@@ -43,13 +43,15 @@ import me.jagajaga.suslik.ui.SusStrings;
  */
 public final class SusNotifier implements SusEngine.Notifier {
   private static final String TAG = "Suslik";
-  static final String CHANNEL_MESSAGES = "suslik_messages";
+  public static final String CHANNEL_MESSAGES = "suslik_messages";
   static final String CHANNEL_CONNECTION = "suslik_connection";
   /** Tag of chat notifications, so that Telegram X's own cancel-by-id never touches them. */
   private static final String NOTIFICATION_TAG = "suslik.chat";
   private static final String PREFS = "suslik_notify";
   private static final String KEY_KEEP_CONNECTED = "keep_connected";
   private static final String KEY_SIGNED_IN = "signed_in";
+  private static final String KEY_ENABLED = "enabled";
+  private static final String KEY_PREVIEW = "preview";
   /** Replies kept per chat notification. */
   private static final int LINES = 6;
 
@@ -121,6 +123,24 @@ public final class SusNotifier implements SusEngine.Notifier {
     }
   }
 
+  /** Whether finished replies are notified at all (the app's own switch, under Android's). */
+  public static boolean isEnabled (Context context) {
+    return prefs(context).getBoolean(KEY_ENABLED, true);
+  }
+
+  public static void setEnabled (Context context, boolean enabled) {
+    prefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply();
+  }
+
+  /** Whether the notification shows the reply text, or only that a reply came. */
+  public static boolean isPreviewEnabled (Context context) {
+    return prefs(context).getBoolean(KEY_PREVIEW, true);
+  }
+
+  public static void setPreviewEnabled (Context context, boolean enabled) {
+    prefs(context).edit().putBoolean(KEY_PREVIEW, enabled).apply();
+  }
+
   static boolean isSignedIn (Context context) {
     return prefs(context).getBoolean(KEY_SIGNED_IN, false);
   }
@@ -146,8 +166,11 @@ public final class SusNotifier implements SusEngine.Notifier {
   @Override
   public void onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId) {
     NotificationManager nm = context.getSystemService(NotificationManager.class);
-    if (nm == null || !nm.areNotificationsEnabled()) {
+    if (nm == null || !nm.areNotificationsEnabled() || !isEnabled(context)) {
       return;
+    }
+    if (!isPreviewEnabled(context)) {
+      preview = SusStrings.get(SusStrings.NOTIFY_PREVIEW_HIDDEN);
     }
     int id = notificationId(chatId);
     boolean shown = isShown(nm, id);

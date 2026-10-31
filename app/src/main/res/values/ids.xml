@@ -1448,6 +1448,14 @@
   <item type="id" name="btn_suslikAvatarEmoji" />
   <item type="id" name="btn_suslikUpdate" />
   <item type="id" name="controller_suslikSettings" />
+  <item type="id" name="controller_suslikNotifications" />
+  <item type="id" name="btn_suslikNotifications" />
+  <item type="id" name="btn_suslikNotifyBlocked" />
+  <item type="id" name="btn_suslikNotifyEnabled" />
+  <item type="id" name="btn_suslikNotifyPreview" />
+  <item type="id" name="btn_suslikNotifySound" />
+  <item type="id" name="btn_suslikNotifySystem" />
+  <item type="id" name="btn_suslikNotifyBackground" />
   <item type="id" name="btn_suslikShare" />
   <item type="id" name="btn_suslikTable" />
   <item type="id" name="controller_suslikTable" />

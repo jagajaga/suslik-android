@@ -65,7 +65,9 @@ public class SusSettingsController extends RecyclerViewController<Void> implemen
           view.setData(loaded ? account : SusStrings.get(SusStrings.LOADING));
         } else if (id == R.id.btn_suslikServer) {
           view.setData(server);
-        } else if (id == R.id.btn_suslikCache) {
+        } else if (id == R.id.btn_suslikNotifications) {
+      navigateTo(new SusNotificationsController(context, tdlib));
+    } else if (id == R.id.btn_suslikCache) {
           view.setData(cacheSize);
         } else if (id == R.id.btn_suslikVersion) {
           view.setData(versionName());
@@ -187,6 +189,8 @@ public class SusSettingsController extends RecyclerViewController<Void> implemen
     items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikAppearance, R.drawable.baseline_palette_24, SusStrings.get(SusStrings.APPEARANCE), false));
     items.add(new ListItem(ListItem.TYPE_SEPARATOR));
     items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikInterface, R.drawable.baseline_extension_24, SusStrings.get(SusStrings.INTERFACE), false));
+    items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+    items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikNotifications, R.drawable.baseline_notifications_24, SusStrings.get(SusStrings.NOTIFICATIONS), false));
     items.add(new ListItem(ListItem.TYPE_SEPARATOR));
     items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikCache, R.drawable.baseline_delete_24, SusStrings.get(SusStrings.CLEAR_CACHE), false));
     items.add(new ListItem(ListItem.TYPE_SEPARATOR));
