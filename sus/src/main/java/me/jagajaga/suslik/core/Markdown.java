@@ -962,8 +962,10 @@ public final class Markdown {
         Frag f = block(c, tight, quoteDepth);
         if (f.length() == 0) continue;
         if (prev != null) {
-          // Code blocks, tables and quotes are drawn as boxes with their own margins.
-          boolean single = tight || (prev.kind == K.HEADING && prev.level >= 3) || boxed(prev, quoteDepth) || boxed(c, quoteDepth)
+          // Telegram X draws code blocks and tables as plain monospace text (no box), so they get
+          // a blank line around them like paragraphs, or they run into their neighbours.
+          boolean quoteBox = (prev.kind == K.QUOTE || c.kind == K.QUOTE) && quoteDepth == 0; // quotes do get a box
+          boolean single = tight || quoteBox || (prev.kind == K.HEADING && prev.level >= 3)
             || (prev.kind == K.LIST && c.kind == K.LIST && !prev.loose && !Parser.endsWithBlank(prev));
           out.sb.append(single ? "\n" : "\n\n");
         }

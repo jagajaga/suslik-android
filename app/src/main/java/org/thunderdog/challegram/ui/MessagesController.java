@@ -5272,6 +5272,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private boolean canReplyToSelectedMessages () {
+    if (true) return false; // Suslik: the bot has no reply-to; selection offers copy/delete
     MessageWithProperties msg = getSingleSelectedMessage();
     return pagerScrollPosition == 0 && msg != null && TD.canReplyTo(msg.message) && canWriteMessages();
   }

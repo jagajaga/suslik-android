@@ -198,6 +198,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
   }
 
   public void checkSettingsClickBait () {
+    if (true) return; // Suslik: no Telegram account warnings on the Settings item
     if (!UI.inUiThread()) {
       runOnUiThreadOptional(this::checkSettingsClickBait);
       return;
@@ -283,7 +284,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
 
     // Suslik: no contacts, calls, saved messages or invites; passkey and updates instead.
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikPasskey, R.drawable.baseline_vpn_key_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.ADD_PASSKEY), false));
-    this.settingsClickBait = getSettingsClickBait();
+    this.settingsClickBait = null; // Suslik: no Telegram account warnings on the Settings item
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_settings, R.drawable.baseline_settings_24, R.string.Settings));
 
     this.proxyAvailable = Settings.instance().getAvailableProxyCount() > 0;
