@@ -544,7 +544,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
   private void showExperimentalAlert () {
     // Builds of tests are experimental too, and the alert would stop UI tests at launch
-    if (BuildConfig.EXPERIMENTAL && !BuildConfig.DEBUG && !Config.ENABLE_TEST_HOOKS) {
+    if (false) { // Suslik: our builds are not Telegram X experiments
       ViewController<?> c = navigation.getCurrentStackItem();
       if (c != null) {
         c.openAlert(R.string.ExperimentalBuildTitle,
