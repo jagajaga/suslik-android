@@ -281,21 +281,17 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       headerView.getExpanderView().setExpanded(true, false);
     }
 
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_contacts, R.drawable.baseline_perm_contact_calendar_24, R.string.Contacts));
-    if (Settings.instance().chatFoldersEnabled()) {
-      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_calls, R.drawable.baseline_call_24, R.string.Calls));
-    }
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_savedMessages, R.drawable.baseline_bookmark_24, R.string.SavedMessages));
+    // Suslik: no contacts, calls, saved messages or invites; passkey and updates instead.
+    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikPasskey, R.drawable.baseline_vpn_key_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.ADD_PASSKEY), false));
     this.settingsClickBait = getSettingsClickBait();
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_settings, R.drawable.baseline_settings_24, R.string.Settings));
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_invite, R.drawable.baseline_person_add_24, R.string.InviteFriends));
 
     this.proxyAvailable = Settings.instance().getAvailableProxyCount() > 0;
     if (proxyAvailable) {
       proxyItem.setSelected(Settings.instance().getEffectiveProxyId() != Settings.PROXY_ID_NONE);
       items.add(proxyItem);
     }
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_help, R.drawable.baseline_help_24, R.string.Help));
+    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikUpdate, R.drawable.baseline_system_update_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.CHECK_UPDATES), false));
     items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM_WITH_RADIO, R.id.btn_night, R.drawable.baseline_brightness_2_24, R.string.NightMode, R.id.btn_night, Theme.isDark()));
     if (Test.NEED_CLICK) {
@@ -784,7 +780,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       adapter.getItems().addAll(1, items);
       adapter.notifyItemRangeInserted(1, items.size());
     } else {
-      int count = adapter.indexOfViewById(R.id.btn_contacts) - 1;
+      int count = adapter.indexOfViewById(R.id.btn_suslikPasskey) - 1;
       adapter.removeRange(1, count);
     }
   }
@@ -847,6 +843,12 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
         needAnimationDelay = true;
         account.context().changePreferredAccountId(account.id, TdlibManager.SWITCH_REASON_USER_CLICK);
       }
+    } else if (viewId == R.id.btn_suslikPasskey) {
+      ViewController<?> c = context.navigation().getCurrentStackItem();
+      if (c != null) me.jagajaga.suslik.ui.SusPasskeys.register(c);
+    } else if (viewId == R.id.btn_suslikUpdate) {
+      ViewController<?> c = context.navigation().getCurrentStackItem();
+      if (c != null) me.jagajaga.suslik.ui.SusUpdater.check(c, true);
     } else if (viewId == R.id.btn_contacts) {
       openContacts();
       // openEmptyChat();
@@ -939,7 +941,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     if (this.proxyAvailable != isAvailable) {
       this.proxyAvailable = isAvailable;
       if (isAvailable) {
-        int i = adapter.indexOfViewByIdReverse(R.id.btn_help);
+        int i = adapter.indexOfViewByIdReverse(R.id.btn_suslikUpdate);
         adapter.addItem(i, proxyItem);
       } else {
         int i = adapter.indexOfViewById(R.id.btn_proxy);

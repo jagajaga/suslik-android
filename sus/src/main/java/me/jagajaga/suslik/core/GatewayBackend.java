@@ -178,7 +178,11 @@ public final class GatewayBackend implements SusBackend {
       callback.onResult(null, new SusException(0, e.getMessage()));
       return;
     }
-    call(request(url("/api/v1/auth/login")).post(body(json)).build(), j -> {
+    call(request(url("/api/v1/auth/login")).post(body(json)).build(), this::sessionFrom, callback);
+  }
+
+  private SusModel.Session sessionFrom (JSONObject j) throws JSONException {
+    {
       SusModel.Session s = new SusModel.Session();
       s.serverUrl = baseUrl;
       s.token = j.getString("token");
@@ -188,7 +192,33 @@ public final class GatewayBackend implements SusBackend {
       s.botName = bot != null ? bot.optString("name", "") : "";
       token = s.token;
       return s;
-    }, callback);
+    }
+  }
+
+  @Override
+  public void postJson (String path, String json, Callback<String> callback) {
+    JSONObject body;
+    try {
+      body = json == null || json.isEmpty() ? new JSONObject() : new JSONObject(json);
+    } catch (JSONException e) {
+      callback.onResult(null, new SusException(0, e.getMessage()));
+      return;
+    }
+    call(request(url(path)).post(body(body)).build(), JSONObject::toString, callback);
+  }
+
+  @Override
+  public void passkeyLogin (String requestId, String responseJson, String deviceName, Callback<SusModel.Session> callback) {
+    JSONObject json = new JSONObject();
+    try {
+      json.put("requestId", requestId);
+      json.put("response", new JSONObject(responseJson));
+      json.put("deviceName", deviceName == null ? "Android" : deviceName);
+    } catch (JSONException e) {
+      callback.onResult(null, new SusException(0, e.getMessage()));
+      return;
+    }
+    call(request(url("/api/v1/auth/passkey/verify")).post(body(json)).build(), this::sessionFrom, callback);
   }
 
   @Override

@@ -900,6 +900,9 @@ dependencies {
   // TDLib: https://github.com/tdlib/td/blob/master/CHANGELOG.md
   implementation(project(":tdlib"))
   implementation(project(":sus"))
+  // Suslik: passkeys through Android Credential Manager.
+  implementation(libs.androidx.credentials.core)
+  implementation(libs.androidx.credentials.play.services)
   implementation(project(":vkryl:core"))
   implementation(project(":vkryl:leveldb"))
   implementation(project(":vkryl:android"))

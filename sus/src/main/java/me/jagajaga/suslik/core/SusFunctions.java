@@ -54,6 +54,39 @@ public final class SusFunctions {
     }
   }
 
+  /**
+   * Passkey (WebAuthn) steps against the gateway. LOGIN_OPTIONS / REGISTER_OPTIONS return the
+   * gateway's JSON ({requestId, options}) as TdApi.Text; LOGIN_VERIFY signs in (like Login)
+   * and REGISTER_VERIFY adds a passkey to the signed-in account, both returning Ok.
+   */
+  public static final class Passkey extends TdApi.Function<TdApi.Object> {
+    public static final int CONSTRUCTOR = 0x5a5a0004;
+    public static final int LOGIN_OPTIONS = 1, LOGIN_VERIFY = 2, REGISTER_OPTIONS = 3, REGISTER_VERIFY = 4;
+    public int step;
+    public String serverUrl;
+    public String requestId;
+    public String responseJson;
+    public String deviceName;
+
+    public Passkey (int step, String serverUrl, String requestId, String responseJson, String deviceName) {
+      this.step = step;
+      this.serverUrl = serverUrl;
+      this.requestId = requestId;
+      this.responseJson = responseJson;
+      this.deviceName = deviceName;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+
+    @Override
+    public String toString () {
+      return "SusPasskey { step = " + step + " }";
+    }
+  }
+
   /** Server URL the current session talks to, as TdApi.Text. */
   public static final class GetServerUrl extends TdApi.Function<TdApi.Text> {
     public static final int CONSTRUCTOR = 0x5a5a0003;

@@ -29,6 +29,12 @@ public interface SusBackend {
 
   void login (String password, String totp, String deviceName, Callback<SusModel.Session> callback);
 
+  /** POSTs a JSON body to an API path and returns the JSON response text. */
+  void postJson (String path, String json, Callback<String> callback);
+
+  /** Signs in with a passkey assertion (WebAuthn response JSON). */
+  void passkeyLogin (String requestId, String responseJson, String deviceName, Callback<SusModel.Session> callback);
+
   void listChats (Callback<List<SusModel.ChatInfo>> callback);
 
   void history (long chatId, long beforeId, int limit, Callback<SusModel.HistoryPage> callback);
