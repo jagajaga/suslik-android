@@ -46,6 +46,13 @@ def main():
             sys.exit(1)
         _, x1, y1, x2, y2 = max(cands, key=lambda t: (t[4], t[3]))
         print((x1 + x2) // 2, (y1 + y2) // 2)
+    elif what == 'editlen':
+        # length of the n-th EditText's text (password fields show one bullet per character)
+        idx = int(sys.argv[3])
+        edits = sorted([t for t in ns if t[0].get('class') == 'android.widget.EditText'], key=lambda t: t[2])
+        if idx >= len(edits):
+            sys.exit(1)
+        print(len(edits[idx][0].get('text', '')))
     elif what == 'text':
         # first node whose text or content-description contains the string
         needle = sys.argv[3].lower()
