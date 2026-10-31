@@ -178,7 +178,7 @@ public final class TdFactory {
     if (info.streaming && text.isEmpty()) {
       text = "…";
     }
-    TdApi.FormattedText formatted = info.fromBot ? Markdown.parse(text) : new TdApi.FormattedText(text, SyncFunctions.findEntities(text));
+    TdApi.FormattedText formatted = Markdown.parse(text);
     if (formatted.text.isEmpty()) {
       formatted = new TdApi.FormattedText(" ", new TdApi.TextEntity[0]);
     }
@@ -193,7 +193,7 @@ public final class TdFactory {
       text.append("📎 ").append(info.attachments.get(i).name);
     }
     String t = text.toString();
-    TdApi.FormattedText caption = info.fromBot ? Markdown.parse(t) : new TdApi.FormattedText(t, SyncFunctions.findEntities(t));
+    TdApi.FormattedText caption = Markdown.parse(t);
     return files.content(info.attachments.get(0), caption);
   }
 
@@ -210,7 +210,7 @@ public final class TdFactory {
     m.senderTag = "";
     m.authorSignature = "";
     m.summaryLanguageCode = "";
-    m.content = new TdApi.MessageText(new TdApi.FormattedText(text, SyncFunctions.findEntities(text)), null, null);
+    m.content = new TdApi.MessageText(Markdown.parse(text), null, null);
     return m;
   }
 
