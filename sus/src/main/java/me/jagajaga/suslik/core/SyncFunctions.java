@@ -112,7 +112,8 @@ public final class SyncFunctions {
     while (m.find()) {
       out.add(new TdApi.TextEntity(m.start(1), m.end(1) - m.start(1), new TdApi.TextEntityTypeUrl()));
     }
-    m = EMAIL.matcher(text);
+    // No '@', no address: skips the e-mail pattern, which backtracks quadratically on long words.
+    m = EMAIL.matcher(text.indexOf('@') >= 0 ? text : "");
     while (m.find()) {
       boolean overlaps = false;
       for (TdApi.TextEntity e : out) {
