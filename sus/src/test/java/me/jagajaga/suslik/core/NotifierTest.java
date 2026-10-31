@@ -51,7 +51,7 @@ public class NotifierTest {
   }
 
   /** The demo backend with a hand on the event stream, to replay what a gateway may send. */
-  private static final class Scripted extends ScriptedBase { }
+  private static class Scripted extends ScriptedBase { }
 
   private static class ScriptedBase implements SusBackend {
     final FakeBackend demo = new FakeBackend(10);
@@ -260,6 +260,97 @@ public class NotifierTest {
     backend.lastOverride.put(chatId, read902);
     backend.demo.markRead(chatId, 902);
     call(cold, new TdApi.LogOut());
+  }
+
+  @Test
+  public void deleteRemovesEveryPartAndAsksTheServerButNeverForUnsentMessages () throws Exception {
+    java.util.List<long[]> deleted = new java.util.concurrent.CopyOnWriteArrayList<>();
+    Scripted backend = new Scripted() {
+      @Override public void deleteMessages (long chatId, long[] ids) { deleted.add(ids); }
+    };
+    SusEngine.setBackendFactory((serverUrl, token) -> backend);
+    File dir = Files.createTempDirectory("sus").toFile();
+    TdApi.SetTdlibParameters p = new TdApi.SetTdlibParameters();
+    p.databaseDirectory = dir.getAbsolutePath();
+    p.filesDirectory = dir.getAbsolutePath();
+    Client client = Client.create(updates::add, Throwable::printStackTrace, Throwable::printStackTrace);
+    call(client, p);
+    call(client, new SusFunctions.Login("demo", "demo", "123456", "test"));
+    call(client, new TdApi.LoadChats(new TdApi.ChatListMain(), 20));
+    long chatId = ((TdApi.Chats) call(client, new TdApi.GetChats(new TdApi.ChatListMain(), 10))).chatIds[0];
+    TdApi.Messages history = (TdApi.Messages) call(client, new TdApi.GetChatHistory(chatId, 0, 0, 50, false));
+    assertTrue(history.messages.length > 0);
+    long target = history.messages[0].id;
+
+    // a bot reply with three files arrives: three parts
+    SusModel.MessageInfo files = new SusModel.MessageInfo(TdFactory.toGatewayMessageId(target) + 1, chatId, true, "three files", System.currentTimeMillis() / 1000);
+    for (String n : new String[] {"a.pdf", "b.pdf", "c.pdf"}) {
+      SusModel.AttachmentInfo a = new SusModel.AttachmentInfo();
+      a.fileId = n; a.name = n; a.mimeType = "application/pdf"; a.size = 10;
+      files.attachments.add(a);
+    }
+    backend.listener.onMessage(files);
+    long base = TdFactory.toTdMessageId(files.id);
+    awaitUpdate(o -> o instanceof TdApi.UpdateNewMessage && ((TdApi.UpdateNewMessage) o).message.id == base + 2);
+    updates.clear();
+
+    // deleting the middle part deletes the whole reply, here and on the server
+    call(client, new TdApi.DeleteMessages(chatId, new long[] {base + 1}, false));
+    awaitUpdate(o -> o instanceof TdApi.UpdateDeleteMessages
+      && java.util.Arrays.stream(((TdApi.UpdateDeleteMessages) o).messageIds).boxed().collect(java.util.stream.Collectors.toSet()).containsAll(java.util.Arrays.asList(base, base + 1, base + 2)));
+    assertEquals(1, deleted.size());
+    assertEquals(files.id, deleted.get(0)[0]);
+    assertTrue(call(client, new TdApi.GetMessage(chatId, base)) instanceof TdApi.Error);
+
+    // a message that never reached the server is only removed here
+    call(client, new TdApi.DeleteMessages(chatId, new long[] {TdFactory.toTdMessageId(TdFactory.toGatewayMessageId(target)) + TdFactory.PENDING_ID_BASE + 3}, false));
+    assertEquals(1, deleted.size());
+
+    // deleted on another device
+    backend.listener.onMessagesDeleted(chatId, new long[] {TdFactory.toGatewayMessageId(target)});
+    awaitUpdate(o -> o instanceof TdApi.UpdateDeleteMessages && ((TdApi.UpdateDeleteMessages) o).messageIds[0] == target);
+    call(client, new TdApi.LogOut());
+  }
+
+  @Test
+  public void forwardSendsTextAndFilesOfEachMessageOnceInOrder () throws Exception {
+    java.util.List<String> sends = new java.util.concurrent.CopyOnWriteArrayList<>();
+    Scripted backend = new Scripted() {
+      @Override public void sendText (long chatId, String clientId, String text, java.util.List<String> fileIds, Callback<SusModel.MessageInfo> cb) {
+        sends.add(chatId + "|" + text + "|" + String.join(",", fileIds));
+        demo.sendText(chatId, clientId, text, java.util.Collections.emptyList(), cb);
+      }
+    };
+    SusEngine.setBackendFactory((serverUrl, token) -> backend);
+    File dir = Files.createTempDirectory("sus").toFile();
+    TdApi.SetTdlibParameters p = new TdApi.SetTdlibParameters();
+    p.databaseDirectory = dir.getAbsolutePath();
+    p.filesDirectory = dir.getAbsolutePath();
+    Client client = Client.create(updates::add, Throwable::printStackTrace, Throwable::printStackTrace);
+    call(client, p);
+    call(client, new SusFunctions.Login("demo", "demo", "123456", "test"));
+    call(client, new TdApi.LoadChats(new TdApi.ChatListMain(), 20));
+    long[] ids = ((TdApi.Chats) call(client, new TdApi.GetChats(new TdApi.ChatListMain(), 10))).chatIds;
+    long from = ids[0], to = ids[1];
+    call(client, new TdApi.GetChatHistory(from, 0, 0, 50, false));
+    SusModel.MessageInfo withFiles = new SusModel.MessageInfo(5000, from, true, "two files", System.currentTimeMillis() / 1000);
+    for (String n : new String[] {"f1", "f2"}) {
+      SusModel.AttachmentInfo a = new SusModel.AttachmentInfo();
+      a.fileId = n; a.name = n + ".pdf"; a.mimeType = "application/pdf"; a.size = 1;
+      withFiles.attachments.add(a);
+    }
+    backend.listener.onMessage(withFiles);
+    long base = TdFactory.toTdMessageId(5000);
+    awaitUpdate(o -> o instanceof TdApi.UpdateNewMessage && ((TdApi.UpdateNewMessage) o).message.id == base + 1);
+    TdApi.Messages history = (TdApi.Messages) call(client, new TdApi.GetChatHistory(from, 0, 0, 50, false));
+    long older = history.messages[history.messages.length - 1].id;
+
+    // both parts of the album and an older message: two sends, oldest first, files by id
+    assertTrue(call(client, new SusFunctions.Forward(from, new long[] {base + 1, older, base}, to)) instanceof TdApi.Ok);
+    assertEquals(2, sends.size());
+    assertTrue(sends.get(0), sends.get(0).startsWith(to + "|") && sends.get(0).endsWith("|"));
+    assertEquals(to + "|two files|f1,f2", sends.get(1));
+    call(client, new TdApi.LogOut());
   }
 
   @Test

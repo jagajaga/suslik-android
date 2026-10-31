@@ -25,6 +25,8 @@ public interface SusBackend {
     void onConnectionState (boolean connected);
     /** Server says the token is no longer valid. */
     void onLoggedOut ();
+    /** Messages were deleted (on this or another device). */
+    default void onMessagesDeleted (long chatId, long[] gatewayIds) { }
   }
 
   void login (String username, String password, String totp, String deviceName, Callback<SusModel.Session> callback);
@@ -62,6 +64,9 @@ public interface SusBackend {
   void deleteChat (long chatId, Callback<Void> callback);
 
   void markRead (long chatId, long messageId);
+
+  /** Deletes messages in Suslik on every device (the bot's own transcript keeps them). */
+  default void deleteMessages (long chatId, long[] gatewayIds) { }
 
   void startEvents (EventListener listener);
 

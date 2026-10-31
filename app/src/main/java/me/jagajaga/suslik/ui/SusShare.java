@@ -4,9 +4,17 @@
  */
 package me.jagajaga.suslik.ui;
 
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.webkit.MimeTypeMap;
 import android.widget.Toast;
 
 import org.drinkless.tdlib.TdApi;
@@ -15,78 +23,333 @@ import org.thunderdog.challegram.navigation.ViewController;
 import org.thunderdog.challegram.tool.UI;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.List;
 
-/** "Share" on a message: hands its text, or its file with the right type, to Android's share sheet. */
+import me.jagajaga.suslik.core.SusFunctions;
+
+/**
+ * Messages to other apps: share text (the original Markdown) or the real files with their types
+ * (one or many: a whole album), open a file with another app, save files to Downloads / Gallery,
+ * export a chat. Files not on the device yet are downloaded first.
+ */
 public final class SusShare {
   private SusShare () { }
 
-  private static TdApi.File fileOf (TdApi.MessageContent c) {
-    if (c instanceof TdApi.MessageDocument) return ((TdApi.MessageDocument) c).document.document;
+  /** A file of a message, as the user knows it. */
+  static final class Item {
+    final TdApi.File file;
+    final String mime;
+    final String name;
+
+    Item (TdApi.File file, String mime, String name) {
+      this.file = file;
+      this.mime = mime == null || mime.isEmpty() ? "application/octet-stream" : mime;
+      this.name = name;
+    }
+  }
+
+  static Item itemOf (TdApi.MessageContent c) {
+    if (c instanceof TdApi.MessageDocument) {
+      TdApi.Document d = ((TdApi.MessageDocument) c).document;
+      return new Item(d.document, d.mimeType, d.fileName);
+    }
     if (c instanceof TdApi.MessagePhoto) {
       TdApi.PhotoSize[] sizes = ((TdApi.MessagePhoto) c).photo.sizes;
-      return sizes.length > 0 ? sizes[sizes.length - 1].photo : null;
+      return sizes.length > 0 ? new Item(sizes[sizes.length - 1].photo, "image/jpeg", null) : null;
     }
-    if (c instanceof TdApi.MessageVideo) return ((TdApi.MessageVideo) c).video.video;
-    if (c instanceof TdApi.MessageVoiceNote) return ((TdApi.MessageVoiceNote) c).voiceNote.voice;
-    if (c instanceof TdApi.MessageAudio) return ((TdApi.MessageAudio) c).audio.audio;
+    if (c instanceof TdApi.MessageVideo) {
+      TdApi.Video v = ((TdApi.MessageVideo) c).video;
+      return new Item(v.video, v.mimeType, v.fileName);
+    }
+    if (c instanceof TdApi.MessageVoiceNote) {
+      TdApi.VoiceNote v = ((TdApi.MessageVoiceNote) c).voiceNote;
+      return new Item(v.voice, v.mimeType, null);
+    }
+    if (c instanceof TdApi.MessageAudio) {
+      TdApi.Audio a = ((TdApi.MessageAudio) c).audio;
+      return new Item(a.audio, a.mimeType, a.fileName);
+    }
     return null;
   }
 
-  private static String mimeOf (TdApi.MessageContent c) {
-    if (c instanceof TdApi.MessageDocument) return ((TdApi.MessageDocument) c).document.mimeType;
-    if (c instanceof TdApi.MessagePhoto) return "image/jpeg";
-    if (c instanceof TdApi.MessageVideo) return ((TdApi.MessageVideo) c).video.mimeType;
-    if (c instanceof TdApi.MessageVoiceNote) return ((TdApi.MessageVoiceNote) c).voiceNote.mimeType;
-    if (c instanceof TdApi.MessageAudio) return ((TdApi.MessageAudio) c).audio.mimeType;
-    return "application/octet-stream";
+  /** The visible text or caption of a message (no Markdown markers). */
+  public static TdApi.FormattedText formattedOf (TdApi.MessageContent c) {
+    if (c instanceof TdApi.MessageText) return ((TdApi.MessageText) c).text;
+    if (c instanceof TdApi.MessageDocument) return ((TdApi.MessageDocument) c).caption;
+    if (c instanceof TdApi.MessagePhoto) return ((TdApi.MessagePhoto) c).caption;
+    if (c instanceof TdApi.MessageVideo) return ((TdApi.MessageVideo) c).caption;
+    if (c instanceof TdApi.MessageVoiceNote) return ((TdApi.MessageVoiceNote) c).caption;
+    if (c instanceof TdApi.MessageAudio) return ((TdApi.MessageAudio) c).caption;
+    return null;
   }
 
-  private static String textOf (TdApi.MessageContent c) {
-    if (c instanceof TdApi.MessageText) return ((TdApi.MessageText) c).text.text;
-    if (c instanceof TdApi.MessageDocument) return ((TdApi.MessageDocument) c).caption.text;
-    if (c instanceof TdApi.MessagePhoto) return ((TdApi.MessagePhoto) c).caption.text;
-    if (c instanceof TdApi.MessageVideo) return ((TdApi.MessageVideo) c).caption.text;
-    if (c instanceof TdApi.MessageVoiceNote) return ((TdApi.MessageVoiceNote) c).caption.text;
-    if (c instanceof TdApi.MessageAudio) return ((TdApi.MessageAudio) c).caption.text;
-    return "";
+  public static boolean hasText (TdApi.Message[] messages) {
+    for (TdApi.Message m : messages) {
+      TdApi.FormattedText t = formattedOf(m.content);
+      if (t != null && t.text != null && !t.text.trim().isEmpty()) return true;
+    }
+    return false;
   }
 
-  public static void share (ViewController<?> c, TdApi.Message[] messages) {
-    if (messages == null || messages.length == 0) return;
-    TdApi.File file = messages.length == 1 ? fileOf(messages[0].content) : null;
-    if (file != null) {
-      String mime = mimeOf(messages[0].content);
-      String caption = textOf(messages[0].content);
-      if (file.local != null && file.local.isDownloadingCompleted && new File(file.local.path).isFile()) {
-        shareFile(c, new File(file.local.path), mime, caption);
-      } else {
-        UI.showToast(SusStrings.get(SusStrings.DOWNLOADING), Toast.LENGTH_SHORT);
-        c.tdlib().client().send(new TdApi.DownloadFile(file.id, 1, 0, 0, true), r -> UI.post(() -> {
-          if (r instanceof TdApi.File && ((TdApi.File) r).local.isDownloadingCompleted) {
-            shareFile(c, new File(((TdApi.File) r).local.path), mime, caption);
-          } else if (r instanceof TdApi.Error) {
-            UI.showToast(((TdApi.Error) r).message, Toast.LENGTH_LONG);
-          }
-        }));
-      }
+  public static boolean hasFiles (TdApi.Message[] messages) {
+    for (TdApi.Message m : messages) if (itemOf(m.content) != null) return true;
+    return false;
+  }
+
+  private interface Ready {
+    void onReady (List<File> files, List<Item> items);
+  }
+
+  /** Downloads whatever is missing (in order), then hands over the local files. Main thread. */
+  private static void ensureDownloaded (ViewController<?> c, List<Item> items, Ready ready) {
+    List<File> files = new ArrayList<>();
+    downloadNext(c, items, 0, files, ready, false);
+  }
+
+  private static void downloadNext (ViewController<?> c, List<Item> items, int i, List<File> out, Ready ready, boolean toasted) {
+    if (c.isDestroyed()) return;
+    if (i >= items.size()) {
+      ready.onReady(out, items);
       return;
     }
-    StringBuilder text = new StringBuilder();
-    for (TdApi.Message m : messages) {
-      String t = textOf(m.content);
-      if (t == null || t.trim().isEmpty()) continue;
-      if (text.length() > 0) text.append("\n\n");
-      text.append(t);
+    TdApi.File f = items.get(i).file;
+    if (f.local != null && f.local.isDownloadingCompleted && new File(f.local.path).isFile()) {
+      out.add(new File(f.local.path));
+      downloadNext(c, items, i + 1, out, ready, toasted);
+      return;
     }
-    if (text.length() == 0) return;
-    Intent intent = new Intent(Intent.ACTION_SEND);
-    intent.setType("text/plain");
-    intent.putExtra(Intent.EXTRA_TEXT, text.toString());
-    c.context().startActivity(Intent.createChooser(intent, SusStrings.get(SusStrings.SHARE)));
+    if (!toasted) UI.showToast(SusStrings.get(SusStrings.DOWNLOADING), Toast.LENGTH_SHORT);
+    c.tdlib().client().send(new TdApi.DownloadFile(f.id, 1, 0, 0, true), r -> UI.post(() -> {
+      if (r instanceof TdApi.File && ((TdApi.File) r).local.isDownloadingCompleted) {
+        out.add(new File(((TdApi.File) r).local.path));
+        downloadNext(c, items, i + 1, out, ready, true);
+      } else if (r instanceof TdApi.Error) {
+        UI.showToast(((TdApi.Error) r).message, Toast.LENGTH_LONG);
+      }
+    }));
   }
 
-  /** Exports the whole chat as Markdown (built by the gateway) and shares it as a .md file. */
+  private static List<Item> itemsOf (TdApi.Message[] messages) {
+    List<Item> items = new ArrayList<>();
+    for (TdApi.Message m : messages) {
+      Item it = itemOf(m.content);
+      if (it != null) items.add(it);
+    }
+    return items;
+  }
+
+  private static long[] idsOf (TdApi.Message[] messages) {
+    long[] ids = new long[messages.length];
+    for (int i = 0; i < messages.length; i++) ids[i] = messages[i].id;
+    return ids;
+  }
+
+  /** The messages' original Markdown (as plain text), or their visible text if unavailable. */
+  static void markdownOf (ViewController<?> c, TdApi.Message[] messages, java.util.function.Consumer<String> result) {
+    if (messages.length == 0) {
+      result.accept("");
+      return;
+    }
+    c.tdlib().client().send(new SusFunctions.GetMessageMarkdown(messages[0].chatId, idsOf(messages)), r -> UI.post(() -> {
+      String text = r instanceof TdApi.Text ? ((TdApi.Text) r).text : "";
+      if (text.isEmpty()) {
+        StringBuilder b = new StringBuilder();
+        for (TdApi.Message m : messages) {
+          TdApi.FormattedText t = formattedOf(m.content);
+          if (t == null || t.text == null || t.text.trim().isEmpty()) continue;
+          if (b.length() > 0) b.append("\n\n");
+          b.append(t.text.trim());
+        }
+        text = b.toString();
+      }
+      result.accept(text);
+    }));
+  }
+
+  /** Share one or many messages: their files (all of an album) with the text, or just the text. */
+  public static void share (ViewController<?> c, TdApi.Message[] messages) {
+    if (messages == null || messages.length == 0) return;
+    List<Item> items = itemsOf(messages);
+    markdownOf(c, messages, text -> {
+      if (items.isEmpty()) {
+        if (text.isEmpty()) return;
+        Intent intent = new Intent(Intent.ACTION_SEND);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TEXT, text);
+        startChooser(c, intent);
+        return;
+      }
+      ensureDownloaded(c, items, (files, its) -> shareFiles(c, files, its, text));
+    });
+  }
+
+  private static void startChooser (ViewController<?> c, Intent intent) {
+    try {
+      c.context().startActivity(Intent.createChooser(intent, SusStrings.get(SusStrings.SHARE)));
+    } catch (ActivityNotFoundException e) {
+      UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+    }
+  }
+
+  /** Copies under files/media/share (exposed by the FileProvider), named as the user knows them. */
+  private static List<Uri> shareableCopies (ViewController<?> c, List<File> files, List<Item> items) {
+    File dir = new File(c.context().getFilesDir(), "media/share");
+    dir.mkdirs();
+    File[] old = dir.listFiles();
+    if (old != null) for (File f : old) f.delete();
+    List<Uri> uris = new ArrayList<>();
+    for (int i = 0; i < files.size(); i++) {
+      File file = files.get(i);
+      String name = displayName(file, items.get(i));
+      File copy = new File(dir, uniqueName(dir, name));
+      try {
+        java.nio.file.Files.copy(file.toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+      } catch (Exception e) {
+        UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+        return null;
+      }
+      Uri uri = U.contentUriFromFile(copy);
+      if (uri == null) return null;
+      uris.add(uri);
+    }
+    return uris;
+  }
+
+  private static String displayName (File file, Item item) {
+    String name = item.name != null && !item.name.trim().isEmpty() ? item.name.trim() : file.getName();
+    name = name.replace('/', '_');
+    if (!name.contains(".")) {
+      String ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(item.mime);
+      if (ext != null) name += "." + ext;
+    }
+    return name;
+  }
+
+  private static String uniqueName (File dir, String name) {
+    if (!new File(dir, name).exists()) return name;
+    int dot = name.lastIndexOf('.');
+    String base = dot > 0 ? name.substring(0, dot) : name, ext = dot > 0 ? name.substring(dot) : "";
+    for (int i = 2; ; i++) {
+      String n = base + " (" + i + ")" + ext;
+      if (!new File(dir, n).exists()) return n;
+    }
+  }
+
+  private static String commonMime (List<Item> items) {
+    String first = items.get(0).mime;
+    boolean same = true, sameTop = true;
+    String top = first.contains("/") ? first.substring(0, first.indexOf('/')) : first;
+    for (Item it : items) {
+      same &= it.mime.equals(first);
+      sameTop &= it.mime.startsWith(top + "/");
+    }
+    return same ? first : sameTop ? top + "/*" : "*/*";
+  }
+
+  private static void shareFiles (ViewController<?> c, List<File> files, List<Item> items, String caption) {
+    List<Uri> uris = shareableCopies(c, files, items);
+    if (uris == null || uris.isEmpty()) return;
+    Intent intent;
+    if (uris.size() == 1) {
+      intent = new Intent(Intent.ACTION_SEND);
+      intent.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+    } else {
+      intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+      intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, new ArrayList<>(uris));
+    }
+    intent.setType(commonMime(items));
+    if (caption != null && !caption.trim().isEmpty()) intent.putExtra(Intent.EXTRA_TEXT, caption);
+    ClipData clip = ClipData.newRawUri(null, uris.get(0));
+    for (int i = 1; i < uris.size(); i++) clip.addItem(new ClipData.Item(uris.get(i)));
+    intent.setClipData(clip);
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    startChooser(c, intent);
+  }
+
+  /** "Open with…": the file in another app chosen by the user. */
+  public static void openWith (ViewController<?> c, TdApi.Message message) {
+    Item item = itemOf(message.content);
+    if (item == null) return;
+    List<Item> one = new ArrayList<>();
+    one.add(item);
+    ensureDownloaded(c, one, (files, items) -> {
+      List<Uri> uris = shareableCopies(c, files, items);
+      if (uris == null || uris.isEmpty()) return;
+      Intent view = new Intent(Intent.ACTION_VIEW);
+      view.setDataAndType(uris.get(0), item.mime);
+      view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+      try {
+        c.context().startActivity(Intent.createChooser(view, SusStrings.get(SusStrings.OPEN_WITH)));
+      } catch (ActivityNotFoundException e) {
+        UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+      }
+    });
+  }
+
+  /** Saves the files of messages: photos and videos to the Gallery, everything else to Downloads. */
+  public static void saveToDownloads (ViewController<?> c, TdApi.Message[] messages) {
+    List<Item> items = itemsOf(messages);
+    if (items.isEmpty()) return;
+    ensureDownloaded(c, items, (files, its) -> {
+      int saved = 0;
+      String error = null;
+      for (int i = 0; i < files.size(); i++) {
+        try {
+          save(c.context(), files.get(i), displayName(files.get(i), its.get(i)), its.get(i).mime);
+          saved++;
+        } catch (Exception e) {
+          error = e.getMessage();
+        }
+      }
+      if (saved > 0) {
+        UI.showToast(SusStrings.get(saved == 1 ? SusStrings.SAVED_ONE : SusStrings.SAVED_MANY).replace("%d", Integer.toString(saved)), Toast.LENGTH_SHORT);
+      } else if (error != null) {
+        UI.showToast(error, Toast.LENGTH_LONG);
+      }
+    });
+  }
+
+  private static void save (Context context, File file, String name, String mime) throws Exception {
+    boolean image = mime.startsWith("image/"), video = mime.startsWith("video/");
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      ContentResolver resolver = context.getContentResolver();
+      Uri collection = image ? MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        : video ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        : MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+      String dir = (image ? Environment.DIRECTORY_PICTURES : video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_DOWNLOADS) + "/Suslik";
+      ContentValues values = new ContentValues();
+      values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+      values.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+      values.put(MediaStore.MediaColumns.RELATIVE_PATH, dir);
+      values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+      Uri uri = resolver.insert(collection, values);
+      if (uri == null) throw new IllegalStateException("cannot save " + name);
+      try (InputStream in = new FileInputStream(file); OutputStream out = resolver.openOutputStream(uri)) {
+        if (out == null) throw new IllegalStateException("cannot save " + name);
+        byte[] buf = new byte[64 * 1024];
+        for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+      } catch (Exception e) {
+        resolver.delete(uri, null, null);
+        throw e;
+      }
+      values.clear();
+      values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+      resolver.update(uri, values, null, null);
+    } else {
+      @SuppressWarnings("deprecation")
+      File dir = new File(Environment.getExternalStoragePublicDirectory(
+        image ? Environment.DIRECTORY_PICTURES : video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_DOWNLOADS), "Suslik");
+      if (!dir.isDirectory() && !dir.mkdirs()) throw new IllegalStateException("cannot create " + dir);
+      File out = new File(dir, uniqueName(dir, name));
+      java.nio.file.Files.copy(file.toPath(), out.toPath());
+      android.media.MediaScannerConnection.scanFile(context, new String[] {out.getPath()}, new String[] {mime}, null);
+    }
+  }
+
   public static void exportChat (ViewController<?> c, long chatId) {
     UI.showToast(SusStrings.get(SusStrings.DOWNLOADING), Toast.LENGTH_SHORT);
     c.tdlib().client().send(new me.jagajaga.suslik.core.SusFunctions.Api("GET", "/api/v1/chats/" + chatId + "/export", null), r -> UI.post(() -> {
@@ -102,35 +365,15 @@ public final class SusShare {
         dir.mkdirs();
         File out = new File(dir, name.isEmpty() ? "chat.md" : name);
         java.nio.file.Files.write(out.toPath(), json.optString("markdown").getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        shareFile(c, out, "text/markdown", null);
-        out.delete(); // shareFile shares its own copy
+        List<File> fs = new ArrayList<>();
+        fs.add(out);
+        List<Item> its = new ArrayList<>();
+        its.add(new Item(null, "text/markdown", out.getName()));
+        shareFiles(c, fs, its, null);
+        out.delete(); // a shareable copy was made
       } catch (Exception e) {
         UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
       }
     }));
-  }
-
-  private static void shareFile (ViewController<?> c, File file, String mime, String caption) {
-    // Shareable copy under files/media (exposed by the FileProvider), named as the user knows it.
-    File dir = new File(c.context().getFilesDir(), "media/share");
-    dir.mkdirs();
-    File[] old = dir.listFiles();
-    if (old != null) for (File f : old) f.delete();
-    File copy = new File(dir, file.getName());
-    try {
-      java.nio.file.Files.copy(file.toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-    } catch (Exception e) {
-      UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
-      return;
-    }
-    Uri uri = U.contentUriFromFile(copy);
-    if (uri == null) return;
-    Intent intent = new Intent(Intent.ACTION_SEND);
-    intent.setType(mime == null || mime.isEmpty() ? "application/octet-stream" : mime);
-    intent.putExtra(Intent.EXTRA_STREAM, uri);
-    if (caption != null && !caption.trim().isEmpty()) intent.putExtra(Intent.EXTRA_TEXT, caption);
-    intent.setClipData(ClipData.newRawUri(file.getName(), uri));
-    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-    c.context().startActivity(Intent.createChooser(intent, SusStrings.get(SusStrings.SHARE)));
   }
 }

@@ -474,6 +474,18 @@ public final class GatewayBackend implements SusBackend {
   }
 
   @Override
+  public void deleteMessages (long chatId, long[] gatewayIds) {
+    JSONObject json = new JSONObject();
+    try {
+      org.json.JSONArray ids = new org.json.JSONArray();
+      for (long id : gatewayIds) ids.put(id);
+      json.put("messageIds", ids);
+    } catch (JSONException ignored) { }
+    call(request(url("/api/v1/chats/" + chatId + "/messages/delete")).post(body(json)).build(), j -> null,
+      (r, e) -> { if (e != null) SusEngine.log("delete messages failed: %s", e.getMessage()); });
+  }
+
+  @Override
   public void startEvents (EventListener listener) {
     this.listener = listener;
     connectEvents();
@@ -621,6 +633,13 @@ public final class GatewayBackend implements SusBackend {
       case "chat.deleted":
         l.onChatDeleted(event.getLong("chatId"));
         break;
+      case "messages.deleted": {
+        org.json.JSONArray arr = event.getJSONArray("messageIds");
+        long[] ids = new long[arr.length()];
+        for (int i = 0; i < ids.length; i++) ids[i] = arr.getLong(i);
+        l.onMessagesDeleted(event.getLong("chatId"), ids);
+        break;
+      }
       case "message": {
         SusModel.MessageInfo m = parseMessage(event.getJSONObject("message"));
         if (m.chatId == 0) m.chatId = event.optLong("chatId", 0);

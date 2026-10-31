@@ -174,4 +174,43 @@ public final class SusFunctions {
       return CONSTRUCTOR;
     }
   }
+
+  /**
+   * Sends copies of messages (their text and files, by gateway file id) into another chat as the
+   * user's own messages. Answers Ok after all were sent, or the first error.
+   */
+  public static final class Forward extends TdApi.Function<TdApi.Ok> {
+    public static final int CONSTRUCTOR = 0x5a5a0008;
+    public long fromChatId;
+    public long[] messageIds;
+    public long toChatId;
+
+    public Forward (long fromChatId, long[] messageIds, long toChatId) {
+      this.fromChatId = fromChatId;
+      this.messageIds = messageIds;
+      this.toChatId = toChatId;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
+
+  /** The original Markdown of messages (each once, oldest first, separated by a blank line). */
+  public static final class GetMessageMarkdown extends TdApi.Function<TdApi.Text> {
+    public static final int CONSTRUCTOR = 0x5a5a0009;
+    public long chatId;
+    public long[] messageIds;
+
+    public GetMessageMarkdown (long chatId, long[] messageIds) {
+      this.chatId = chatId;
+      this.messageIds = messageIds;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
 }

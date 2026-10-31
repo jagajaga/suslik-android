@@ -275,6 +275,23 @@ public final class TdFactory {
     return m;
   }
 
+  /**
+   * What the app may do with a message: copy, save, share/forward (to other apps or another
+   * Suslik chat), reply by quoting, and delete on this device. The gateway cannot edit, pin or
+   * delete messages for everyone (they live in OpenClaw's transcript).
+   */
+  public static TdApi.MessageProperties properties (TdApi.Message m) {
+    TdApi.MessageProperties p = new TdApi.MessageProperties();
+    boolean sent = m.sendingState == null;
+    p.canBeCopied = true;
+    p.canBeSaved = true;
+    p.canBeForwarded = sent;
+    p.canBeReplied = sent;
+    p.canBeDeletedOnlyForSelf = true;
+    p.customEmojiIds = new long[0];
+    return p;
+  }
+
   public static TdApi.Error error (int code, String message) {
     return new TdApi.Error(code, message);
   }

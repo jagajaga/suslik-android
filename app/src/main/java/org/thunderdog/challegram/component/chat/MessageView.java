@@ -625,7 +625,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
 
   /** Suslik: only actions our server supports, plus sharing to other apps. */
   private static final int[] SUSLIK_MESSAGE_OPTIONS = {
-    R.id.btn_messageCopy, R.id.btn_messageDelete, R.id.btn_messageResend, R.id.btn_saveFile,
+    R.id.btn_messageCopy, R.id.btn_messageDelete, R.id.btn_messageResend,
     R.id.btn_downloadFile, R.id.btn_pauseFile, R.id.btn_deleteFile, R.id.btn_messageMore
   };
 
@@ -663,6 +663,10 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
       ids.append(R.id.btn_suslikShare);
       icons.append(R.drawable.baseline_share_24);
       strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.SHARE));
+    }
+    if (!isMore) {
+      // Suslik: select, select text, reply as a quote, forward, open with, save to Downloads.
+      me.jagajaga.suslik.ui.SusMessageActions.addOptions(msg.getAllMessages(), !msg.isNotSent(), ids, icons, strings);
     }
     return tag;
   }

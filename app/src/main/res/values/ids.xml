@@ -1445,6 +1445,13 @@
   <item type="id" name="btn_suslikNewChat" />
   <item type="id" name="btn_suslikArchived" />
   <item type="id" name="btn_suslikExport" />
+  <item type="id" name="controller_suslikText" />
+  <item type="id" name="btn_suslikSelectText" />
+  <item type="id" name="btn_suslikReply" />
+  <item type="id" name="btn_suslikForward" />
+  <item type="id" name="btn_suslikOpenWith" />
+  <item type="id" name="btn_suslikSave" />
+  <item type="id" name="btn_suslikShareSheet" />
   <item type="id" name="btn_suslikMute" />
   <item type="id" name="btn_suslikRename" />
   <item type="id" name="btn_suslikAvatarRegenerate" />

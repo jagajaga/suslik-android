@@ -3775,11 +3775,18 @@ public class MessagesController extends ViewController<MessagesController.Argume
             TdApi.Message message = selectedMessageIds.valueAt(i).getMessage(messageId);
             messages[i] = message;
           }
-          shareMessages(messages, true);
+          // Suslik: Android's share sheet or another Suslik chat (no Telegram forwarding).
+          java.util.Arrays.sort(messages, (a, b) -> Long.compare(a.id, b.id));
+          me.jagajaga.suslik.ui.SusMessageActions.shareOrForward(this, messages, () -> finishSelectMode(-1));
         }
       }
     } else if (id == R.id.menu_btn_reply) {
       MessageWithProperties m = getSingleSelectedMessage();
+      if (m != null && true) { // Suslik: quote into the composer
+        me.jagajaga.suslik.ui.SusMessageActions.handle(this, R.id.btn_suslikReply, new TdApi.Message[] {m.message});
+        finishSelectMode(-1);
+        return;
+      }
       if (m != null) {
         showReply(m, null, 0, "", true, true);
         finishSelectMode(-1);
@@ -5272,8 +5279,23 @@ public class MessagesController extends ViewController<MessagesController.Argume
     return arePinnedMessages() && canPinAnyMessage(false);
   }
 
+  /** Suslik: puts a quote at the start of the composer, keeps what was typed, opens the keyboard. */
+  public void suslikInsertQuote (String quote) {
+    if (inputView == null || quote == null || quote.isEmpty()) return;
+    android.text.Editable e = inputView.getText();
+    if (e == null) return;
+    e.insert(0, quote);
+    inputView.setSelection(e.length());
+    inputView.requestFocus();
+    Keyboard.show(inputView);
+  }
+
   private boolean canReplyToSelectedMessages () {
-    if (true) return false; // Suslik: the bot has no reply-to; selection offers copy/delete
+    // Suslik: reply = quote the message into the composer (the bot has no reply-to).
+    if (true) {
+      MessageWithProperties single = getSingleSelectedMessage();
+      return pagerScrollPosition == 0 && single != null && single.message.sendingState == null && canWriteMessages();
+    }
     MessageWithProperties msg = getSingleSelectedMessage();
     return pagerScrollPosition == 0 && msg != null && TD.canReplyTo(msg.message) && canWriteMessages();
   }
@@ -5571,6 +5593,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
       if (id == R.id.btn_suslikShare) {
         me.jagajaga.suslik.ui.SusShare.share(this, selectedMessage.getAllMessages());
+        return true;
+      }
+      if (me.jagajaga.suslik.ui.SusMessageActions.handle(this, id, selectedMessage.getAllMessages())) {
         return true;
       }
       if (id == R.id.btn_emojiPackInfoButton) {
