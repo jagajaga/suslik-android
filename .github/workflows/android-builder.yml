@@ -1,0 +1,272 @@
+name: Android (build server)
+
+# Fast dev build on the dedicated build server (runner "suslik-builder", labels
+# self-hosted + suslik-builder): the workspace is kept between runs (incremental builds), the
+# Gradle daemon stays warm across jobs, build/configuration caches and ccache live on local
+# disk. Non-minified arm64 release, published for in-app update on every green push.
+# Active when the repository variable USE_BUILDER is "true" (android.yml then skips its build).
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['docs/**', '*.md', '.github/scripts/**', '.github/workflows/emulator.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: android-builder-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Build and publish (build server)
+    # Self-hosted: only this repository's own pushes, never a pull request or a fork (scripts/check_workflows.py).
+    if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request' && vars.USE_BUILDER == 'true'
+    runs-on: [self-hosted, suslik-builder]
+    timeout-minutes: 30
+    defaults:
+      run:
+        # One persistent checkout on the build server: builds are incremental.
+        working-directory: /var/lib/build/ws
+    steps:
+      # No marketplace actions here: plain git (actions can't be unpacked on this runner).
+      - name: Checkout (persistent workspace)
+        working-directory: /var/lib/build
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p ws && cd ws
+          [ -d .git ] || { git init -q && git remote add origin "https://github.com/${{ github.repository }}"; }
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" fetch -q --depth 1 origin "${{ github.sha }}"
+          git checkout -q --force "${{ github.sha }}"
+          git log -1 --format='%h %s'
+
+      - name: Submodules (only when they changed)
+        run: |
+          # meetingsync/core used to come from a private submodule (third_party/meeting-sync) read with a
+          # deploy key; it is in the tree now, so drop the old key and checkout if this machine still has them.
+          rm -rf /var/lib/build/meeting-sync.key third_party/meeting-sync .git/modules/third_party/meeting-sync
+          want=$(git ls-tree -r HEAD | awk '$2=="commit"{print $3" "$4}' | sha1sum)
+          have=$(cat .git/suslik-submodules 2>/dev/null || true)
+          if [ "$want" != "$have" ]; then
+            git submodule sync -q
+            git -c protocol.version=2 submodule update --init --depth 1 --jobs 8
+            git -C vkryl/leveldb submodule update --init --depth 1
+            echo "$want" > .git/suslik-submodules
+          else
+            echo "submodules unchanged"
+          fi
+
+      - name: Gradle settings for this machine
+        run: |
+          # The build slice is capped (memory-capped, no swap): above the high mark
+          # the kernel throttles everything, sockets included (stalled git fetch, hung L8). So:
+          # Gradle heap 4 GB, Kotlin 1.5 GB, 4 workers, -j4 natives, and warm daemons leave after
+          # 30 idle minutes instead of holding ~9 GB.
+          mkdir -p "$GRADLE_USER_HOME" /var/lib/build/tmp
+          cat > "$GRADLE_USER_HOME/gradle.properties" <<'PROPS'
+          org.gradle.daemon=true
+          org.gradle.daemon.idletimeout=1800000
+          org.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC -Djava.io.tmpdir=/var/lib/build/tmp -Dfile.encoding=UTF-8
+          kotlin.daemon.jvmargs=-Xmx1536m
+          kotlin.compiler.execution.strategy=in-process
+          org.gradle.workers.max=4
+          org.gradle.caching=true
+          org.gradle.configuration-cache=true
+          PROPS
+          # Daemons started with other settings would linger next to the new one: stop them.
+          sum=$(sha256sum "$GRADLE_USER_HOME/gradle.properties" | cut -c1-16)
+          if [ "$(cat /var/lib/build/.gradle-props.sum 2>/dev/null)" != "$sum" ]; then
+            ./gradlew --stop -q || true
+            echo "$sum" > /var/lib/build/.gradle-props.sum
+          fi
+
+      - name: local.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          {
+            echo "sdk.dir=$ANDROID_HOME"
+            echo "app.id=me.jagajaga.suslik"
+            echo "app.name=Суслик"
+            echo "app.download_url=https://suslik.example.net/secure/suslik-app/"
+            echo "app.sources_url=https://github.com/jagajaga/suslik-android"
+            echo "app.experimental=true"
+            echo "app.dontobfuscate=true"
+            # Minutes since 2026-10-01 UTC: increasing across both workflows (versionCode = this * 1000 + abi).
+            echo "app.version=$(( ( $(date +%s) - 1790812800 ) / 60 ))"
+            echo "tgx.extension=none"
+          } > local.properties.new
+          umask 077
+          echo "$KEYSTORE_BASE64" | base64 -d > /var/lib/build/suslik.jks
+          printf 'keystore.file=%s\nkeystore.password=%s\nkey.alias=suslik\nkey.password=%s\n' \
+            /var/lib/build/suslik.jks "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > /var/lib/build/keystore.properties
+          echo "keystore.file=/var/lib/build/keystore.properties" >> local.properties.new
+          # Only touch the file when it changed (it is a configuration-cache input).
+          cmp -s local.properties.new local.properties || mv local.properties.new local.properties
+          rm -f local.properties.new
+
+      - name: Firebase client config (Google push; never committed)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          umask 077
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json.new
+            # Only touch the file when it changed (it is a build input).
+            cmp -s app/google-services.json.new app/google-services.json || mv app/google-services.json.new app/google-services.json
+            rm -f app/google-services.json.new
+            echo "Google push: on"
+          else
+            rm -f app/google-services.json
+            echo "Google push: off (no GOOGLE_SERVICES_JSON_BASE64 secret)"
+          fi
+
+      - name: Native screens only (no Compose, no hand-made rows)
+        run: scripts/check-native.sh
+
+      - name: Same features as the Mac app (features.yml, feature markers)
+        run: scripts/check-features.sh
+
+      - name: Build APK (warm daemon)
+        env:
+          SUSLIK_NATIVE_JOBS: '4'
+          MAKEFLAGS: '-j4'
+          CMAKE_BUILD_PARALLEL_LEVEL: '4'
+          SUSLIK_CCACHE: '1'
+          RUNNER_TRACKING_ID: ''   # let the Gradle daemon survive the end of the job
+        run: |
+          start=$(date +%s)
+          export TMPDIR=/var/lib/build/tmp
+          version=$(sh scripts/next-version.sh android)
+          echo "version $version"
+          if ! ./gradlew -Pabi=arm64 -PsuslikVersion="$version" :app:assembleLatestRelease; then
+            for f in app/build/generated/tgx/*-build/latest/arm64-v8a/build.log; do [ -f "$f" ] && { echo "== $f"; tail -40 "$f"; }; done
+            exit 1
+          fi
+          echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+
+      - name: APK size
+        run: |
+          apk=$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          extract=$("$AAPT2" dump xmltree --file AndroidManifest.xml "$apk" | sed -n 's/.*extractNativeLibs([^)]*)=\(.*\)/\1/p' | head -1)
+          bytes=$(stat -c %s "$apk")
+          line="apk $(awk -v b="$bytes" 'BEGIN{printf "%.1f", b/1000000}') MB ($bytes bytes), gradle ${BUILD_SECONDS}s, extractNativeLibs=${extract:-unset}"
+          { echo "### $line"; echo '```'; ls -l "$apk"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "$line"
+          # Method and class counts, biggest packages, and manifest components with no class in the APK.
+          DEXDUMP=$(ls -d "$ANDROID_HOME"/build-tools/*/dexdump | sort -V | tail -1)
+          tmp=$(mktemp -d -p /var/lib/build/tmp); (cd "$tmp" && unzip -q "$OLDPWD/$apk" 'classes*.dex')
+          methods=0; for f in "$tmp"/classes*.dex; do m=$("$DEXDUMP" -f "$f" 2>/dev/null | awk '/^method_ids_size/{print $3}'); methods=$((methods + m)); done
+          for f in "$tmp"/classes*.dex; do "$DEXDUMP" "$f" 2>/dev/null | sed -n "s/^ *Class descriptor *: 'L\(.*\);'/\1/p"; done > "$tmp/classes.txt"
+          { echo "methods $methods, classes $(wc -l < "$tmp/classes.txt")"; sed -E 's#^(([^/]+/){1,3}).*#\1#' "$tmp/classes.txt" | sort | uniq -c | sort -rn | head -40; } | tee -a "$GITHUB_STEP_SUMMARY"
+          "$AAPT2" dump xmltree --file AndroidManifest.xml "$apk" | awk '/E: (activity|service|receiver|provider)( |$)/{c=1;next} c&&/android:name/{print;c=0}' | sed -n 's/.*="\([^"]*\)".*/\1/p' | tr . / | while read -r c; do grep -qx "$c" "$tmp/classes.txt" || echo "::warning::manifest component missing from the APK: $c"; done
+          grep -E '^com/google/android/' "$tmp/classes.txt" | sed -E 's#^(([^/]+/){5}).*#\1#' | sort | uniq -c | sort -rn | head -20 | tee -a "$GITHUB_STEP_SUMMARY"
+          # Removed on purpose (only Firebase Messaging and Credential Manager may bring Google Play code).
+          if grep -E '^(com/google/android/recaptcha|com/google/mlkit|com/android/billingclient|com/google/android/gms/(maps|location|safetynet|internal/mlkit)|com/google/android/play/core|com/google/zxing)/' "$tmp/classes.txt" | head -5 | grep .; then
+            echo "::error::a removed Google dependency is back in the APK"; rm -rf "$tmp"; exit 1
+          fi
+          rm -rf "$tmp"
+
+      - name: Native screens only, in the APK
+        run: scripts/check-native.sh "$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)"
+
+      # For a manual run of emulator.yml (never required for publishing): the newest APK of any branch.
+      - name: Hand the APK to the emulator workflow
+        continue-on-error: true
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          apk=$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)
+          api=https://api.github.com/repos/${{ github.repository }}/releases
+          auth="Authorization: Bearer $TOKEN"
+          name="emulator-apk-$(echo '${{ github.ref_name }}' | tr -c 'a-zA-Z0-9\n' '-')"
+          for old in $(curl -fsS -H "$auth" "$api?per_page=30" | NAME="$name" python3 -c 'import json,os,sys; [print(r["id"]) for r in json.load(sys.stdin) if r["name"]==os.environ["NAME"]]'); do curl -fsS -H "$auth" -X DELETE "$api/$old"; done
+          id=$(curl -fsS -H "$auth" -X POST "$api" -d "{\"tag_name\":\"$name\",\"name\":\"$name\",\"draft\":true,\"body\":\"${{ github.sha }}\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+          curl -fsS -H "$auth" -H 'Content-Type: application/octet-stream' --data-binary @"$apk" "https://uploads.github.com/repos/${{ github.repository }}/releases/$id/assets?name=suslik-emulator.apk" -o /dev/null
+
+  # Publish gate: the exact APK of this commit must start, reach the chat list and open a chat on the CI emulator
+  # before version.json changes (0.29.1.46563 hung on start and went out to the owner's phone). Then publish it.
+  # On GitHub's hosted runners (KVM, jobs in parallel); only builds use the build server.
+  gate:
+    name: Launch smoke (gate)
+    needs: apk
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/spike'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - name: The APK built from this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          name="emulator-apk-$(echo '${{ github.ref_name }}' | tr -c 'a-zA-Z0-9\n' '-')"
+          rel=$(gh api "repos/${{ github.repository }}/releases?per_page=30" --jq "[.[]|select(.name==\"$name\")][0]")
+          sha=$(echo "$rel" | python3 -c 'import json,sys; print(json.load(sys.stdin)["body"])')
+          [ "$sha" = "${{ github.sha }}" ] || { echo "::error::draft $name holds $sha, not ${{ github.sha }}"; exit 1; }
+          id=$(echo "$rel" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+          aid=$(gh api repos/${{ github.repository }}/releases/$id/assets --jq '.[0].id')
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' "https://api.github.com/repos/${{ github.repository }}/releases/assets/$aid" -o suslik.apk
+          ls -l suslik.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Start, chat list, a chat
+        timeout-minutes: 20
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SUSLIK_GATE: '1'
+          CAPTURE_PAGES: ' '
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 4
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash .github/scripts/smoke.sh suslik.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-screenshots
+          path: shots
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gated-apk
+          path: suslik.apk
+          retention-days: 3
+
+  publish:
+    name: Publish for in-app update
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gated-apk
+      - name: Publish
+        env:
+          TOKEN: ${{ secrets.SUSLIK_PUBLISH_TOKEN }}
+        run: |
+          apk=suslik.apk
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          badging=$("$AAPT2" dump badging "$apk" | head -1)
+          if "$AAPT2" dump badging "$apk" | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
+          code=$(echo "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          name=$(echo "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          curl --fail-with-body -sS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/vnd.android.package-archive' \
+            --data-binary @"$apk" "https://suslik.example.net/secure/suslik-app/api/v1/app/publish?versionCode=$code&versionName=$name"
+          echo
+          pushed=$(date -d "${{ github.event.head_commit.timestamp || github.event.repository.pushed_at }}" +%s 2>/dev/null || echo 0)
+          echo "### $name ($code) published $(( $(date +%s) - pushed ))s after the commit, after the launch gate" >> "$GITHUB_STEP_SUMMARY"
+          echo "published $name ($code) $(( $(date +%s) - pushed ))s after the commit"
