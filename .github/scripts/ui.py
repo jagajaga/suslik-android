@@ -4,6 +4,7 @@ ui.py <dump.xml> edit <n>   n-th EditText on screen (top to bottom)
 ui.py <dump.xml> done       floating done button (bottom-right clickable, not an EditText)
 ui.py <dump.xml> send       right-most clickable view in the bottom input bar
 ui.py <dump.xml> fab        floating action button (same rule as done)
+ui.py <dump.xml> text <s>   node whose text/description contains s
 ui.py <dump.xml> firstrow   first row below the toolbar
 """
 import re
@@ -45,6 +46,14 @@ def main():
             sys.exit(1)
         _, x1, y1, x2, y2 = max(cands, key=lambda t: (t[4], t[3]))
         print((x1 + x2) // 2, (y1 + y2) // 2)
+    elif what == 'text':
+        # first node whose text or content-description contains the string
+        needle = sys.argv[3].lower()
+        for n, x1, y1, x2, y2 in ns:
+            if needle in (n.get('text', '') + ' ' + n.get('content-desc', '')).lower():
+                print((x1 + x2) // 2, (y1 + y2) // 2)
+                return
+        sys.exit(1)
     elif what == 'firstrow':
         # Below the action bar (~56dp) and the status bar; rows are ~72dp.
         print(w // 2, int(h * 0.16))
