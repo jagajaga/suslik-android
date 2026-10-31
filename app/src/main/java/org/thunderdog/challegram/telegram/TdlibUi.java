@@ -5229,7 +5229,7 @@ public class TdlibUi extends Handler {
     colors.append(ViewController.OptionColor.NORMAL);
     icons.append(R.drawable.baseline_edit_24);
 
-    if (!tdlib.isSelfChat(chatId)) {
+    if (false && !tdlib.isSelfChat(chatId)) { // Suslik: no per-chat Telegram notification settings
       ids.append(R.id.btn_notifications);
       strings.append(hasNotifications ? R.string.MuteNotifications : R.string.EnableNotifications);
       colors.append(ViewController.OptionColor.NORMAL);
@@ -5251,7 +5251,7 @@ public class TdlibUi extends Handler {
       icons.append(isArchived ? R.drawable.baseline_unarchive_24 : R.drawable.baseline_archive_24);
     }
 
-    if (Settings.instance().chatFoldersEnabled()) {
+    if (false && Settings.instance().chatFoldersEnabled()) { // Suslik: no folders
       if (TD.isChatListMain(chatList) || TD.isChatListArchive(chatList)) {
         ids.append(R.id.btn_addChatToFolder);
         strings.append(R.string.AddToFolder);
@@ -5275,7 +5275,7 @@ public class TdlibUi extends Handler {
       icons.append(canRead ? Config.ICON_MARK_AS_READ : Config.ICON_MARK_AS_UNREAD);
     }
 
-    if (!hasPasscode && tdlib.canClearHistory(chat)) {
+    if (false && !hasPasscode && tdlib.canClearHistory(chat)) { // Suslik: history lives in the bot
       ids.append(R.id.btn_clearChatHistory);
       strings.append(R.string.ClearHistory);
       colors.append(ViewController.OptionColor.NORMAL);
@@ -5286,7 +5286,7 @@ public class TdlibUi extends Handler {
     icons.append(R.drawable.baseline_delete_24);
     switch (chat.type.getConstructor()) {
       case TdApi.ChatTypePrivate.CONSTRUCTOR: {
-        strings.append(tdlib.isBotChat(chat) ? R.string.DeleteAndStop : R.string.DeleteChat);
+        strings.append(R.string.DeleteChat); // Suslik: never "stop" the bot
         break;
       }
       case TdApi.ChatTypeSecret.CONSTRUCTOR: {

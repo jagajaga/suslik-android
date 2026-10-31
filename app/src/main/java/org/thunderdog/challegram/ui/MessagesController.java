@@ -286,6 +286,7 @@ import me.vkryl.core.lambda.CancellableRunnable;
 import me.vkryl.core.lambda.Future;
 import me.vkryl.core.lambda.RunnableBool;
 import me.vkryl.core.lambda.RunnableData;
+import tgx.td.ChatPosition;
 import tgx.td.ChatId;
 import tgx.td.MessageId;
 import tgx.td.Td;
@@ -1919,6 +1920,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private void openChatProfile (TdApi.Chat chat) {
+    if (true) { // Suslik: the chat header offers the chat's own actions, not a Telegram profile
+      tdlib.ui().showChatOptions(this, ChatPosition.CHAT_LIST_MAIN, chat.id, null, new TdApi.MessageSourceChatHistory(), false, false, null);
+      return;
+    }
     ProfileController controller = new ProfileController(context, tdlib);
     controller.setShareCustomHeaderView(true);
     controller.setArguments(new ProfileController.Args(chat, /* threadInfo */ null, false));
