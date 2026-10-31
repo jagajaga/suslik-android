@@ -165,7 +165,8 @@ public final class SusNotifier implements SusEngine.Notifier {
     }
     String sender = botName != null && !botName.trim().isEmpty() ? botName.trim() : chatTitle;
     Person me = new Person.Builder().setName(SusStrings.get(SusStrings.NOTIFY_YOU)).setKey("me").build();
-    Person bot = new Person.Builder().setName(sender).setKey("bot").build();
+    android.graphics.drawable.Icon botIcon = android.graphics.drawable.Icon.createWithResource(context, R.drawable.suslik_avatar);
+    Person bot = new Person.Builder().setName(sender).setKey("bot").setIcon(botIcon).build();
     Notification.MessagingStyle style = new Notification.MessagingStyle(me);
     if (!sender.equals(chatTitle)) {
       // Shows the chat title above "Bot: reply" lines.
@@ -177,6 +178,7 @@ public final class SusNotifier implements SusEngine.Notifier {
     }
     Notification n = new Notification.Builder(context, CHANNEL_MESSAGES)
       .setSmallIcon(R.drawable.suslik_notification)
+      .setLargeIcon(botIcon) // the bot's picture
       .setContentTitle(chatTitle)
       .setContentText(preview)
       .setStyle(style)
