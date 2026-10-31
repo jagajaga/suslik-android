@@ -14,6 +14,9 @@ on:
         default: google_apis
       options:
         default: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+      mode:
+        description: gateway (test account) or demo (offline, no network)
+        default: gateway
       emulator_build:
         description: Emulator build number (empty = latest stable)
         default: ''
@@ -48,9 +51,9 @@ jobs:
         timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          SUSLIK_TEST_USERNAME: ${{ secrets.SUSLIK_TEST_USERNAME }}
-          SUSLIK_TEST_PASSWORD: ${{ secrets.SUSLIK_TEST_PASSWORD }}
-          SUSLIK_TEST_TOTP: ${{ secrets.SUSLIK_TEST_TOTP }}
+          SUSLIK_TEST_USERNAME: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_USERNAME || '' }}
+          SUSLIK_TEST_PASSWORD: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_PASSWORD || '' }}
+          SUSLIK_TEST_TOTP: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_TOTP || '' }}
         with:
           api-level: ${{ inputs.api_level }}
           arch: x86_64
