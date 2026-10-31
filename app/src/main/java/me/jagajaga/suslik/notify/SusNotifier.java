@@ -1,0 +1,311 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.notify;
+
+import android.app.Activity;
+import android.app.Application;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Person;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.service.notification.StatusBarNotification;
+import android.util.Log;
+
+import org.thunderdog.challegram.MainActivity;
+import org.thunderdog.challegram.R;
+import org.thunderdog.challegram.telegram.TdlibManager;
+import org.thunderdog.challegram.tool.Intents;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import me.jagajaga.suslik.core.SusEngine;
+import me.jagajaga.suslik.ui.SusStrings;
+
+/**
+ * Suslik's own notifications (Telegram X's pipeline needs TDLib notification updates, which
+ * the engine does not emit): one notification per chat for finished bot replies, the
+ * connection service while signed in, and the app's foreground/background and network signals
+ * for the engine. Installed once from {@code BaseApplication.onCreate}.
+ */
+public final class SusNotifier implements SusEngine.Notifier {
+  private static final String TAG = "Suslik";
+  static final String CHANNEL_MESSAGES = "suslik_messages";
+  static final String CHANNEL_CONNECTION = "suslik_connection";
+  /** Tag of chat notifications, so that Telegram X's own cancel-by-id never touches them. */
+  private static final String NOTIFICATION_TAG = "suslik.chat";
+  private static final String PREFS = "suslik_notify";
+  private static final String KEY_KEEP_CONNECTED = "keep_connected";
+  private static final String KEY_SIGNED_IN = "signed_in";
+  /** Replies kept per chat notification. */
+  private static final int LINES = 6;
+
+  private static volatile SusNotifier instance;
+
+  private static final class Line {
+    final String text;
+    final long time;
+
+    Line (String text, long time) {
+      this.text = text;
+      this.time = time;
+    }
+  }
+
+  private final Context context;
+  private final Handler main = new Handler(Looper.getMainLooper());
+  /** Recent replies per chat notification; guarded by itself. */
+  private final Map<Long, List<Line>> lines = new HashMap<>();
+  private final PushTransport transport = new PushTransport.KeepConnected();
+  private int startedActivities;
+
+  private SusNotifier (Context context) {
+    this.context = context;
+  }
+
+  public static void install (Application app) {
+    if (instance != null) {
+      return;
+    }
+    SusNotifier n = new SusNotifier(app.getApplicationContext());
+    instance = n;
+    createChannels(app);
+    SusEngine.setAppInBackground(true); // until an activity starts
+    app.registerActivityLifecycleCallbacks(n.lifecycle);
+    try {
+      ConnectivityManager cm = app.getSystemService(ConnectivityManager.class);
+      if (cm != null) cm.registerDefaultNetworkCallback(n.network);
+    } catch (RuntimeException e) {
+      Log.w(TAG, "no network callback: " + e);
+    }
+    SusEngine.setNotifier(n);
+  }
+
+  /** The transport in use; see {@link PushTransport} for adding Firebase/UnifiedPush. */
+  PushTransport transport () {
+    return transport;
+  }
+
+  // Settings
+
+  private static SharedPreferences prefs (Context context) {
+    return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+  }
+
+  /** Whether to keep the connection (and notifications) going while the app is closed. */
+  public static boolean isKeepConnected (Context context) {
+    return prefs(context).getBoolean(KEY_KEEP_CONNECTED, true);
+  }
+
+  public static void setKeepConnected (Context context, boolean enabled) {
+    prefs(context).edit().putBoolean(KEY_KEEP_CONNECTED, enabled).apply();
+    SusNotifier n = instance;
+    PushTransport t = n != null ? n.transport : new PushTransport.KeepConnected();
+    if (enabled) {
+      t.start(context);
+    } else {
+      t.stop(context);
+    }
+  }
+
+  static boolean isSignedIn (Context context) {
+    return prefs(context).getBoolean(KEY_SIGNED_IN, false);
+  }
+
+  static void createChannels (Context context) {
+    NotificationManager nm = context.getSystemService(NotificationManager.class);
+    if (nm == null) return;
+    NotificationChannel messages = new NotificationChannel(CHANNEL_MESSAGES, SusStrings.get(SusStrings.NOTIFY_CHANNEL_MESSAGES), NotificationManager.IMPORTANCE_DEFAULT);
+    nm.createNotificationChannel(messages);
+    NotificationChannel connection = new NotificationChannel(CHANNEL_CONNECTION, SusStrings.get(SusStrings.NOTIFY_CHANNEL_CONNECTION), NotificationManager.IMPORTANCE_LOW);
+    connection.setSound(null, null);
+    connection.enableVibration(false);
+    connection.setShowBadge(false);
+    nm.createNotificationChannel(connection);
+  }
+
+  // SusEngine.Notifier (engine thread)
+
+  private static int notificationId (long chatId) {
+    return (int) (chatId ^ (chatId >>> 32));
+  }
+
+  @Override
+  public void onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId) {
+    NotificationManager nm = context.getSystemService(NotificationManager.class);
+    if (nm == null || !nm.areNotificationsEnabled()) {
+      return;
+    }
+    int id = notificationId(chatId);
+    boolean shown = isShown(nm, id);
+    List<Line> recent;
+    synchronized (lines) {
+      List<Line> list = lines.get(chatId);
+      if (list == null || !shown) {
+        // swiped away (or never shown): start afresh
+        list = new ArrayList<>();
+        lines.put(chatId, list);
+      }
+      list.add(new Line(preview, System.currentTimeMillis()));
+      while (list.size() > LINES) list.remove(0);
+      recent = new ArrayList<>(list);
+    }
+    String sender = botName != null && !botName.trim().isEmpty() ? botName.trim() : chatTitle;
+    Person me = new Person.Builder().setName(SusStrings.get(SusStrings.NOTIFY_YOU)).setKey("me").build();
+    Person bot = new Person.Builder().setName(sender).setKey("bot").build();
+    Notification.MessagingStyle style = new Notification.MessagingStyle(me);
+    if (!sender.equals(chatTitle)) {
+      // Shows the chat title above "Bot: reply" lines.
+      style.setConversationTitle(chatTitle);
+      style.setGroupConversation(true);
+    }
+    for (Line line : recent) {
+      style.addMessage(new Notification.MessagingStyle.Message(line.text, line.time, bot));
+    }
+    Notification n = new Notification.Builder(context, CHANNEL_MESSAGES)
+      .setSmallIcon(R.mipmap.app_notification)
+      .setContentTitle(chatTitle)
+      .setContentText(preview)
+      .setStyle(style)
+      .setCategory(Notification.CATEGORY_MESSAGE)
+      .setWhen(System.currentTimeMillis())
+      .setShowWhen(true)
+      .setAutoCancel(true)
+      .setNumber(recent.size())
+      .setContentIntent(openChat(chatId, id))
+      .build();
+    try {
+      nm.notify(NOTIFICATION_TAG, id, n);
+    } catch (RuntimeException e) {
+      Log.w(TAG, "cannot notify: " + e);
+    }
+  }
+
+  private static boolean isShown (NotificationManager nm, int id) {
+    try {
+      for (StatusBarNotification s : nm.getActiveNotifications()) {
+        if (s.getId() == id && NOTIFICATION_TAG.equals(s.getTag())) return true;
+      }
+    } catch (RuntimeException ignored) { }
+    return false;
+  }
+
+  /** Same intent MainActivity handles for Telegram X's own chat notifications. */
+  private PendingIntent openChat (long chatId, int requestCode) {
+    int accountId;
+    try {
+      accountId = TdlibManager.instance().currentAccount().id;
+    } catch (Throwable t) {
+      accountId = 0;
+    }
+    Intent intent = new Intent(context, MainActivity.class);
+    Intents.secureIntent(intent, true);
+    intent.setAction(Intents.ACTION_OPEN_CHAT + "." + accountId + "." + chatId);
+    intent.putExtra("account_id", accountId);
+    intent.putExtra("chat_id", chatId);
+    return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+  }
+
+  @Override
+  public void onChatRead (long chatId) {
+    synchronized (lines) {
+      lines.remove(chatId);
+    }
+    NotificationManager nm = context.getSystemService(NotificationManager.class);
+    if (nm != null) {
+      nm.cancel(NOTIFICATION_TAG, notificationId(chatId));
+    }
+  }
+
+  @Override
+  public void onSignedIn () {
+    prefs(context).edit().putBoolean(KEY_SIGNED_IN, true).apply();
+    main.post(() -> transport.start(context));
+  }
+
+  @Override
+  public void onSignedOut () {
+    prefs(context).edit().putBoolean(KEY_SIGNED_IN, false).apply();
+    main.post(() -> transport.stop(context));
+    synchronized (lines) {
+      lines.clear();
+    }
+    NotificationManager nm = context.getSystemService(NotificationManager.class);
+    if (nm == null) return;
+    try {
+      for (StatusBarNotification s : nm.getActiveNotifications()) {
+        if (NOTIFICATION_TAG.equals(s.getTag())) nm.cancel(NOTIFICATION_TAG, s.getId());
+      }
+    } catch (RuntimeException ignored) { }
+  }
+
+  @Override
+  public void onConnectionState (boolean connected) {
+    SusConnectionService.setConnected(context, connected);
+  }
+
+  // App signals
+
+  private final Application.ActivityLifecycleCallbacks lifecycle = new Application.ActivityLifecycleCallbacks() {
+    @Override
+    public void onActivityStarted (Activity activity) {
+      if (++startedActivities == 1) {
+        SusEngine.setAppInBackground(false);
+      }
+    }
+
+    @Override
+    public void onActivityStopped (Activity activity) {
+      if (startedActivities > 0 && --startedActivities == 0 && !activity.isChangingConfigurations()) {
+        SusEngine.setAppInBackground(true);
+        // Still within the grace period after leaving the foreground, so this may start.
+        transport.start(context);
+      }
+    }
+
+    @Override public void onActivityCreated (Activity activity, Bundle savedInstanceState) { }
+    @Override public void onActivityResumed (Activity activity) { }
+    @Override public void onActivityPaused (Activity activity) { }
+    @Override public void onActivitySaveInstanceState (Activity activity, Bundle outState) { }
+    @Override public void onActivityDestroyed (Activity activity) { }
+  };
+
+  /** Reconnects at once when the default network changes (Wi-Fi to mobile and back). */
+  private final ConnectivityManager.NetworkCallback network = new ConnectivityManager.NetworkCallback() {
+    private Network current;
+    private boolean seen;
+
+    @Override
+    public synchronized void onAvailable (Network n) {
+      Network previous = current;
+      current = n;
+      if (!seen) {
+        seen = true; // the network we started on
+        return;
+      }
+      if (!n.equals(previous)) {
+        SusEngine.onNetworkChanged();
+      }
+    }
+
+    @Override
+    public synchronized void onLost (Network n) {
+      if (n.equals(current)) {
+        current = null;
+      }
+    }
+  };
+}
