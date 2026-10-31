@@ -15,6 +15,10 @@ on:
       options:
         default: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   emulator:
     runs-on: ubuntu-latest
