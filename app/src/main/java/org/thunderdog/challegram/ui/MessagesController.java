@@ -1165,6 +1165,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     mediaButton = new CameraAccessImageView(context, this);
     mediaButton.setId(R.id.msg_attach);
+    mediaButton.setContentDescription("Attach"); // Suslik: accessibility + UI tests
     mediaButton.setScaleType(ImageView.ScaleType.CENTER);
     mediaButton.setImageResource(R.drawable.deproko_baseline_attach_26);
     mediaButton.setColorFilter(Theme.iconColor());
@@ -1255,6 +1256,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     sendButton.setOnClickListener(this);
     addThemeInvalidateListener(sendButton);
     sendButton.setId(R.id.msg_send);
+    sendButton.setContentDescription("Send"); // Suslik: accessibility + UI tests
     sendButton.setVisibility(View.INVISIBLE);
     sendButton.setAlpha(0f);
     sendButton.setLayoutParams(params);
