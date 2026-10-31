@@ -93,6 +93,28 @@ public final class SusFunctions {
     }
   }
 
+  /**
+   * Plain gateway API call for Suslik's own screens (settings, devices, passkeys): method,
+   * path under /api/v1 and optional JSON body. Returns the JSON response as TdApi.Text.
+   */
+  public static final class Api extends TdApi.Function<TdApi.Text> {
+    public static final int CONSTRUCTOR = 0x5a5a0005;
+    public String method;
+    public String path;
+    public String body;
+
+    public Api (String method, String path, String body) {
+      this.method = method;
+      this.path = path;
+      this.body = body;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
+
   /** Server URL the current session talks to, as TdApi.Text. */
   public static final class GetServerUrl extends TdApi.Function<TdApi.Text> {
     public static final int CONSTRUCTOR = 0x5a5a0003;

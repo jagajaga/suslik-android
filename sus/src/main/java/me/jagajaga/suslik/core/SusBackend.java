@@ -29,6 +29,9 @@ public interface SusBackend {
 
   void login (String username, String password, String totp, String deviceName, Callback<SusModel.Session> callback);
 
+  /** Any JSON API call (GET/POST/PATCH/DELETE) on the gateway; returns the response text. */
+  void request (String method, String path, String json, Callback<String> callback);
+
   /** POSTs a JSON body to an API path and returns the JSON response text. */
   void postJson (String path, String json, Callback<String> callback);
 

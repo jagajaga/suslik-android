@@ -548,6 +548,12 @@ public class TdlibContactManager implements CleanupStartupDelegate {
   }
 
   public void startSyncIfNeeded (final BaseActivity context, final boolean force, @Nullable final Runnable callback) {
+    if (true) { // Suslik: no contacts
+      if (callback != null) {
+        callback.run();
+      }
+      return;
+    }
     if (UI.TEST_MODE == UI.TEST_MODE_USER) {
       ArrayList<TdApi.ImportedContact> contacts = new ArrayList<>(Config.MAX_ROBOT_ID);
       addRobots(contacts);
@@ -754,6 +760,12 @@ public class TdlibContactManager implements CleanupStartupDelegate {
   private DialogInterface showingAlert;
 
   private void showAlert (final BaseActivity context, final int flags, final @Nullable Runnable callback) {
+    if (true) { // Suslik: no contacts, never ask to sync them
+      if (callback != null) {
+        callback.run();
+      }
+      return;
+    }
     if (state != STATE_NOT_STARTED || getHideOption() == HIDE_OPTION_NEVER) {
       if (callback != null) {
         callback.run();

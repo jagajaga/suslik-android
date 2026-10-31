@@ -1315,6 +1315,10 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   private boolean syncContactsInitiated;
 
   private void syncContacts (Runnable after) {
+    if (true) { // Suslik: there are no contacts to sync
+      U.run(after);
+      return;
+    }
     if (!syncContactsInitiated) {
       tdlib.contacts().startSyncIfNeeded(context(), false, () -> {
         syncContactsInitiated = true;
@@ -1502,7 +1506,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   @Override
   protected int getPagerItemCount () {
-    return hasFolders() ? pagerChatLists.size() : 2;
+    return hasFolders() ? pagerChatLists.size() : 1; // Suslik: chats only, no calls tab
   }
 
   protected long getPagerItemId (int position) {
@@ -1805,8 +1809,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       throw new UnsupportedOperationException();
     }
     return new CharSequence[] {
-      getMenuSectionName(MAIN_PAGER_ITEM_ID, /* pagerItemPosition */ 0, /* hasFolders */ false, ChatFolderStyle.LABEL_ONLY, /* upperCase */ true),
-      Lang.uppercase(Lang.getString(R.string.Calls))/*, UI.getString(R.string.Contacts).toUpperCase()*/
+      getMenuSectionName(MAIN_PAGER_ITEM_ID, /* pagerItemPosition */ 0, /* hasFolders */ false, ChatFolderStyle.LABEL_ONLY, /* upperCase */ true)
     };
   }
 
@@ -1862,11 +1865,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   private List<ViewPagerTopView.Item> getDefaultSectionItems () {
     if (defaultSectionItems == null) {
-      String callsItem = Lang.uppercase(Lang.getString(R.string.Calls));
-      defaultSectionItems = Arrays.asList(
-        getDefaultMainItem(),
-        new ViewPagerTopView.Item(callsItem)
-      );
+      defaultSectionItems = Arrays.asList(getDefaultMainItem()); // Suslik: no calls tab
     }
     return defaultSectionItems;
   }

@@ -979,7 +979,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
   }*/
 
   private void openSettings () {
-    openController(new SettingsController(context, context.currentTdlib()));
+    openController(new me.jagajaga.suslik.ui.SusSettingsController(context, context.currentTdlib())); // Suslik
   }
 
   private void openContacts () {

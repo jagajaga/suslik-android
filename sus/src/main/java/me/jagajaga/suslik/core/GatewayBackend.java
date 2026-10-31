@@ -197,6 +197,23 @@ public final class GatewayBackend implements SusBackend {
   }
 
   @Override
+  public void request (String method, String path, String json, Callback<String> callback) {
+    String m = method == null ? "GET" : method.toUpperCase(java.util.Locale.ROOT);
+    Request.Builder rb = request(url(path));
+    RequestBody body = null;
+    if (!m.equals("GET")) {
+      try {
+        body = body(json == null || json.isEmpty() ? new JSONObject() : new JSONObject(json));
+      } catch (JSONException e) {
+        callback.onResult(null, new SusException(0, e.getMessage()));
+        return;
+      }
+    }
+    rb.method(m, m.equals("GET") ? null : body);
+    call(rb.build(), JSONObject::toString, callback);
+  }
+
+  @Override
   public void postJson (String path, String json, Callback<String> callback) {
     JSONObject body;
     try {

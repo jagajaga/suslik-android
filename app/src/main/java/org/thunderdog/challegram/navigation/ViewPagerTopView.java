@@ -1078,7 +1078,9 @@ public class ViewPagerTopView extends FrameLayoutFix implements RtlCheckListener
       int selectionTop = this.drawSelectionAtTop ? 0 : viewHeight - selectionHeight;
       int selectionBottom = selectionTop + selectionHeight;
 
-      c.drawRect(selectionLeft, selectionTop, selectionRight, selectionBottom, Paints.fillingPaint(disabledFactor == 0f ? selectionColor : ColorUtils.fromToArgb(selectionColor, textFromColor, disabledFactor)));
+      if (getItemCount() > 1) { // Suslik: a single section is a title, not a tab
+        c.drawRect(selectionLeft, selectionTop, selectionRight, selectionBottom, Paints.fillingPaint(disabledFactor == 0f ? selectionColor : ColorUtils.fromToArgb(selectionColor, textFromColor, disabledFactor)));
+      }
 
       int cx = rtl ? totalWidth : 0;
       int itemIndex = 0;

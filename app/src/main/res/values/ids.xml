@@ -1445,4 +1445,15 @@
   <item type="id" name="btn_suslikNewChat" />
   <item type="id" name="btn_suslikRename" />
   <item type="id" name="btn_suslikUpdate" />
+  <item type="id" name="controller_suslikSettings" />
+  <item type="id" name="btn_suslikShare" />
+  <item type="id" name="btn_suslikAccount" />
+  <item type="id" name="btn_suslikServer" />
+  <item type="id" name="btn_suslikPasskeyItem" />
+  <item type="id" name="btn_suslikDevice" />
+  <item type="id" name="btn_suslikAppearance" />
+  <item type="id" name="btn_suslikInterface" />
+  <item type="id" name="btn_suslikCache" />
+  <item type="id" name="btn_suslikVersion" />
+  <item type="id" name="btn_suslikSignOut" />
 </resources>

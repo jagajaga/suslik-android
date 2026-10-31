@@ -623,7 +623,46 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
     return false;
   }
 
+  /** Suslik: only actions our server supports, plus sharing to other apps. */
+  private static final int[] SUSLIK_MESSAGE_OPTIONS = {
+    R.id.btn_messageCopy, R.id.btn_messageDelete, R.id.btn_messageResend, R.id.btn_saveFile,
+    R.id.btn_downloadFile, R.id.btn_pauseFile, R.id.btn_deleteFile, R.id.btn_messageMore
+  };
+
   public static Object fillMessageOptions (MessagesController m, TGMessage msg, @Nullable TdApi.ChatMember sender, IntList ids, IntList icons, StringList strings, boolean isMore) {
+    IntList allIds = new IntList(8);
+    IntList allIcons = new IntList(8);
+    StringList allStrings = new StringList(8);
+    Object tag = fillTelegramMessageOptions(m, msg, sender, allIds, allIcons, allStrings, isMore);
+    String[] names = allStrings.get();
+    boolean shared = false;
+    for (int i = 0; i < allIds.size(); i++) {
+      int id = allIds.get(i);
+      boolean keep = false;
+      for (int allowed : SUSLIK_MESSAGE_OPTIONS) {
+        if (allowed == id) { keep = true; break; }
+      }
+      if (id == R.id.btn_messageCopy && !shared && !msg.isNotSent()) {
+        ids.append(R.id.btn_suslikShare);
+        icons.append(R.drawable.baseline_share_24);
+        strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.SHARE));
+        shared = true;
+      }
+      if (keep && i < names.length) {
+        ids.append(id);
+        icons.append(allIcons.get(i));
+        strings.append(names[i]);
+      }
+    }
+    if (!shared && !msg.isNotSent() && !isMore) {
+      ids.append(R.id.btn_suslikShare);
+      icons.append(R.drawable.baseline_share_24);
+      strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.SHARE));
+    }
+    return tag;
+  }
+
+  private static Object fillTelegramMessageOptions (MessagesController m, TGMessage msg, @Nullable TdApi.ChatMember sender, IntList ids, IntList icons, StringList strings, boolean isMore) {
     TdApi.Message newestMessage = msg.getNewestMessage();
     TdApi.MessageContent content = newestMessage.content;
     int messageCount = msg.getMessageCount();

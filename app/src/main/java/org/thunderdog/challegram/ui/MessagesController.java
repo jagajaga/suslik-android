@@ -5557,6 +5557,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
       if (selectedMessage == null) {
         return false;
       }
+      if (id == R.id.btn_suslikShare) {
+        me.jagajaga.suslik.ui.SusShare.share(this, selectedMessage.getAllMessages());
+        return true;
+      }
       if (id == R.id.btn_emojiPackInfoButton) {
         cancelSheduledKeyboardOpeningAndHideAllKeyboards();
         tdlib.ui().showStickerSets(MessagesController.this, ((EmojiPacksInfoView) itemView).getEmojiPacksIds(), true, null);
@@ -6025,6 +6029,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   public boolean showActionBotButton (String argument) {
+    if (true) { // Suslik: no /start; the composer is there from the first moment
+      return false;
+    }
     if (tdlib.isBotChat(chat)) {
       this.botStartArgument = argument;
       showActionButton(R.string.BotStart, ACTION_BOT_START);

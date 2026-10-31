@@ -96,6 +96,17 @@ final class SusFiles {
     return e;
   }
 
+  /** After the cache was cleared: downloaded gateway files must be fetched again. */
+  void forgetDownloads () {
+    for (Entry e : byId.values()) {
+      if (e.downloaded && !e.gatewayId.isEmpty() && !new File(e.localPath).isFile()) {
+        e.downloaded = false;
+        e.downloadedSize = 0;
+        e.localPath = "";
+      }
+    }
+  }
+
   File cacheDir () {
     return cacheDir;
   }
