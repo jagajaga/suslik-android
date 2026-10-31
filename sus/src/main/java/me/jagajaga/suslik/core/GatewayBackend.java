@@ -168,9 +168,10 @@ public final class GatewayBackend implements SusBackend {
   // SusBackend
 
   @Override
-  public void login (String password, String totp, String deviceName, Callback<SusModel.Session> callback) {
+  public void login (String username, String password, String totp, String deviceName, Callback<SusModel.Session> callback) {
     JSONObject json = new JSONObject();
     try {
+      json.put("username", username == null ? "" : username.trim());
       json.put("password", password == null ? "" : password);
       json.put("totp", totp == null ? "" : totp.replace(" ", ""));
       json.put("deviceName", deviceName == null ? "Android" : deviceName);

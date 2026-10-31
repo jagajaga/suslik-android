@@ -27,7 +27,7 @@ public interface SusBackend {
     void onLoggedOut ();
   }
 
-  void login (String password, String totp, String deviceName, Callback<SusModel.Session> callback);
+  void login (String username, String password, String totp, String deviceName, Callback<SusModel.Session> callback);
 
   /** POSTs a JSON body to an API path and returns the JSON response text. */
   void postJson (String path, String json, Callback<String> callback);

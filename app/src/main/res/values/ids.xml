@@ -1438,6 +1438,7 @@
   <!-- Suslik -->
   <item type="id" name="controller_suslikLogin" />
   <item type="id" name="edit_suslikServer" />
+  <item type="id" name="edit_suslikUsername" />
   <item type="id" name="edit_suslikPassword" />
   <item type="id" name="edit_suslikCode" />
   <item type="id" name="btn_suslikPasskey" />

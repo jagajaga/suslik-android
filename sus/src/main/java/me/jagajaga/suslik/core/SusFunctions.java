@@ -17,9 +17,15 @@ public final class SusFunctions {
   public static final class Login extends TdApi.Function<TdApi.Ok> {
     public static final int CONSTRUCTOR = 0x5a5a0001;
     public String serverUrl;
+    public String username = "";
     public String password;
     public String totp;
     public String deviceName;
+
+    public Login (String serverUrl, String username, String password, String totp, String deviceName) {
+      this(serverUrl, password, totp, deviceName);
+      this.username = username == null ? "" : username;
+    }
 
     public Login (String serverUrl, String password, String totp, String deviceName) {
       this.serverUrl = serverUrl;
