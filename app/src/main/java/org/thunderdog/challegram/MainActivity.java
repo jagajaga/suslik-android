@@ -1251,7 +1251,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     } else if (id == R.id.controller_messages) {
       restore = new MessagesController(context, tdlib);
     } else if (id == R.id.controller_profile) {
-      restore = new ProfileController(context, tdlib);
+      return null; // Suslik: no Telegram profile page
     } else if (id == R.id.controller_themeSettings) {
       restore = new SettingsThemeController(context, tdlib);
     } else if (id == R.id.controller_newChannel) {
@@ -1263,7 +1263,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     } else if (id == R.id.controller_privacySettings) {
       restore = new SettingsPrivacyController(context, tdlib);
     } else if (id == R.id.controller_chatSettings) {
-      restore = new SettingsDataController(context, tdlib);
+      return null; // Suslik: the Data screen is gone; never restore it
     } else if (id == R.id.controller_privacyKey) {
       restore = new SettingsPrivacyKeyController(context, tdlib);
     } else if (id == R.id.controller_privacyException) {

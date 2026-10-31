@@ -388,7 +388,7 @@ public class SettingsCacheController extends RecyclerViewController<SettingsData
 
   public void onDataErased () {
     setIsBusyGlobally(false);
-    if (navigationController != null) {
+    if (false && navigationController != null) { // Suslik: no Data screen to put back under us
       SettingsDataController dataController = new SettingsDataController(context, tdlib);
       setArguments(dataController);
       dataController.getValue();
@@ -491,7 +491,7 @@ public class SettingsCacheController extends RecyclerViewController<SettingsData
     } else if (viewId == R.id.btn_logsSize) {
       if (fastStats == null)
         return;
-      if (Settings.instance().hasLogsEnabled()) {
+      if (false) { // Suslik: no "Turn off all logs" checkbox, clearing is all there is
         showSettings(new SettingsWrapBuilder(R.id.btn_logsSize).addHeaderItem(Lang.getString(R.string.AppLogsClear)).setSaveColorId(ColorId.textNegative).setSaveStr(Lang.getString(R.string.ClearX, Strings.buildSize(fastStats.getLogsSize()))).setRawItems(new ListItem[] {new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_tdlib_resetLogSettings, 0, R.string.AppLogsDisable, false)}).setIntDelegate((id, result) -> {
           boolean reset = result.get(R.id.btn_tdlib_resetLogSettings) == R.id.btn_tdlib_resetLogSettings;
           if (reset) {
@@ -557,7 +557,7 @@ public class SettingsCacheController extends RecyclerViewController<SettingsData
       long entrySize = sizes.valueAt(i);
       int entryCount = counts.keyAt(i) == entryKey ? counts.valueAt(i) : counts.get(entryKey);
 
-      if (entrySize == 0) {
+      if (entrySize == 0 || entryKey == TGStorageStats.FILE_TYPE_SECRET) { // Suslik: no secret chats
         continue;
       }
 
@@ -1035,7 +1035,7 @@ public class SettingsCacheController extends RecyclerViewController<SettingsData
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
       }
       items.add(new ListItem(VIEW_TYPE, R.id.btn_otherChats, 0, chatsList.isEmpty() ? R.string.Chats : R.string.OtherChats));
-      if (!needShowAllChats && shownChatCount == CHAT_ID_LIMIT) {
+      if (false) { // Suslik: no "Show other chats"
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_showOtherChats, 0, R.string.ShowOtherChats));
       }

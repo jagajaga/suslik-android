@@ -277,7 +277,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     ArrayList<ListItem> items = new ArrayList<>();
     items.add(new ListItem(ListItem.TYPE_DRAWER_EMPTY));
 
-    if ((showingAccounts = Settings.instance().isAccountListOpened())) {
+    if ((showingAccounts = false)) { // Suslik: one account, no "Add account"
       fillAccountItems(items);
       headerView.getExpanderView().setExpanded(true, false);
     }
@@ -287,7 +287,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     this.settingsClickBait = null; // Suslik: no Telegram account warnings on the Settings item
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_settings, R.drawable.baseline_settings_24, R.string.Settings));
 
-    this.proxyAvailable = Settings.instance().getAvailableProxyCount() > 0;
+    this.proxyAvailable = false; // Suslik: the gateway is reached directly, no Telegram proxies
     if (proxyAvailable) {
       proxyItem.setSelected(Settings.instance().getEffectiveProxyId() != Settings.PROXY_ID_NONE);
       items.add(proxyItem);
@@ -770,6 +770,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
   }
 
   public void setShowAccounts (boolean showAccounts) {
+    if (true) return; // Suslik: one account
     if (this.showingAccounts == showAccounts) {
       return;
     }
@@ -939,6 +940,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
 
   @Override
   public void onProxyAvailabilityChanged (boolean isAvailable) {
+    if (true) return; // Suslik: no proxy item
     if (this.proxyAvailable != isAvailable) {
       this.proxyAvailable = isAvailable;
       if (isAvailable) {

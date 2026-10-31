@@ -1948,6 +1948,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private void manageGroup () {
+    if (true) return; // Suslik: no groups
     ProfileController controller = new ProfileController(context, tdlib);
     controller.setArguments(new ProfileController.Args(chat, /*messageThread*/ null, true));
     navigateTo(controller);

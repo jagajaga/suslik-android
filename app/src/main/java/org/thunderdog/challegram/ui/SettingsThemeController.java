@@ -26,6 +26,7 @@ import android.view.View;
 import android.widget.Toast;
 
 import androidx.annotation.IdRes;
+import androidx.annotation.StringRes;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -196,7 +197,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
               break;
           }
         } else if (itemId == R.id.btn_cameraType) {
-          if (Config.CAMERA_X_AVAILABLE) {
+          if (Config.CAMERA_X_AVAILABLE && mode != MODE_INTERFACE_OPTIONS) {
             int type = Settings.instance().getCameraType();
             switch (type) {
               case Settings.CAMERA_TYPE_LEGACY:
@@ -382,15 +383,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
 
       items.add(new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.theme_chat_classic, 0, R.string.ChatStyleBubbles, R.id.theme_chat, chatStyle == ThemeManager.CHAT_STYLE_BUBBLES));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_forcePlainChannels, 0, R.string.ChatStyleBubblesChannel, R.id.btn_forcePlainChannels, !tdlib.settings().forcePlainModeInChannels()));
-
-      if (!tdlib.account().isDebug()) {
-        if (BuildConfig.DEBUG) {
-          items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-          items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_icon, 0, R.string.Icons).setDrawModifier(new DrawableModifier(R.drawable.baseline_star_20, R.drawable.baseline_account_balance_wallet_20, R.drawable.baseline_location_on_20, R.drawable.baseline_favorite_20)));
-        }
-      }
+      // Suslik: no channels (bubbles in channels) and no icon sets.
 
       items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
       items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_chatListStyle, 0, R.string.ChatListStyle));
@@ -419,7 +412,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       }
 
       addThemeGroup(items, installedThemes, false);
-      addThemeGroup(items, myThemes, true);
+      addThemeGroup(items, myThemes, false); // Suslik: no theme editor ("Create new theme")
 
       lightSensorAvailable = false;
       maxSensorValue = SensorManager.LIGHT_CLOUDY / 5;
@@ -504,168 +497,40 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
         }
       });
     } else if (mode == MODE_INTERFACE_OPTIONS) {
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_autoplayGIFs, 0, R.string.AutoplayGifs));
+      // Suslik: only what makes sense for one private chat with the bot. Telegram-only rows
+      // (GIF autoplay, vibrations, RTL, in-app updates, content restrictions, Instant View,
+      // embeds, size unit, video messages, calls, camera extras, decoders, HLS, audio
+      // compression, Batman transitions) are gone.
+      List<ListItem> general = new ArrayList<>();
       if (Config.IN_APP_BROWSER_AVAILABLE) {
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_useInAppBrowser, 0, R.string.UseInAppBrowser, Settings.instance().useInAppBrowser()));
+        general.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_useInAppBrowser, 0, R.string.UseInAppBrowser, Settings.instance().useInAppBrowser()));
       }
       if (Config.FORCE_TOUCH_ENABLED && Config.HOLD_TO_PREVIEW_AVAILABLE) {
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_useHoldToPreview, 0, R.string.HoldToPreview, Settings.instance().needPreviewChatOnHold()));
+        general.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_useHoldToPreview, 0, R.string.HoldToPreview, Settings.instance().needPreviewChatOnHold()));
       }
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_customVibrations, 0, R.string.CustomVibrations));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_reduceMotion, 0, R.string.ReduceMotion, Settings.instance().needReduceMotion()));
-      if (Lang.rtl() || Lang.getLanguageDirection() != Lang.LANGUAGE_DIRECTION_LTR) {
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_switchRtl, 0, R.string.RtlLayout));
-      }
-      /*if (Config.ALLOW_SYSTEM_EMOJI) {
-        items.add(new SettingItem(SettingItem.TYPE_SEPARATOR_FULL));
-        items.add(new SettingItem(SettingItem.TYPE_RADIO_SETTING, R.id.btn_systemEmoji, 0, R.string.AndroidEmoji));
-      }*/
-      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+      general.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_reduceMotion, 0, R.string.ReduceMotion, Settings.instance().needReduceMotion()));
+      addSuslikSection(items, 0, general);
 
-      if (AppInstallationUtil.isAppSideLoaded(AppContext.get())) {
-        items.addAll(Arrays.asList(
-          new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.InAppUpdates),
-          new ListItem(ListItem.TYPE_SHADOW_TOP),
-          new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_updateAutomatically, 0, R.string.AutoUpdate)
-        ));
-        if (Settings.instance().getAutoUpdateMode() != Settings.AUTO_UPDATE_MODE_NEVER) {
-          items.addAll(newAutoUpdateConfigurationItems());
-        }
-      } else {
-        items.addAll(Arrays.asList(
-          new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.AppUpdates),
-          new ListItem(ListItem.TYPE_SHADOW_TOP),
-          new ListItem(ListItem.TYPE_SETTING, R.id.btn_checkUpdates, 0, R.string.CheckForUpdates),
-          new ListItem(ListItem.TYPE_SEPARATOR_FULL),
-          new ListItem(ListItem.TYPE_SETTING, R.id.btn_subscribeToBeta, 0, R.string.SubscribeToBeta)
-        ));
-      }
-      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-      context().appUpdater().addListener(this);
-
-      items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.Chats));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-
-      boolean sideLoaded = AppInstallationUtil.isAppSideLoaded(AppContext.get());
-      if (tdlib.canIgnoreSensitiveContentRestriction() && (sideLoaded || tdlib.ignoreSensitiveContentRestrictions())) {
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_restrictSensitiveContent, 0, R.string.DisplaySensitiveContent));
-      }
-      if (sideLoaded || !Settings.instance().needRestrictContent()) {
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_ignoreContentRestrictions, 0, R.string.IgnoreRestrictions));
-      }
-      if (Settings.instance().getNewSetting(Settings.SETTING_FLAG_EXPLICIT_DICE)) {
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_toggleNewSetting, 0, R.string.UseExplicitDice).setLongId(Settings.SETTING_FLAG_EXPLICIT_DICE));
-      }
-      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-      items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_chatSwipes, 0, R.string.ChatQuickActions));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_sendByEnter, 0, R.string.SendByEnter));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_hideChatKeyboard, 0, R.string.HideChatKeyboard));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_saveToGallery, 0, R.string.SaveOutgoingPhotos));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_instantViewMode, 0, R.string.AutoInstantView));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_toggleNewSetting, 0, R.string.OpenEmbed).setLongId(Settings.SETTING_FLAG_NO_EMBEDS).setBoolValue(true));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-      items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Lang.getMarkdownString(this, R.string.OpenEmbedDesc), false));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-      items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_sizeUnit, 0, R.string.SizeUnit));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_mosaic, 0, R.string.RememberAlbumSetting));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_separateMedia, 0, R.string.SeparateMediaTab));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_markdown, 0, R.string.EditMarkdown));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+      addSuslikSection(items, R.string.Chats, Arrays.asList(
+        new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_chatSwipes, 0, R.string.ChatQuickActions),
+        new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_sendByEnter, 0, R.string.SendByEnter),
+        new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_hideChatKeyboard, 0, R.string.HideChatKeyboard),
+        new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_saveToGallery, 0, R.string.SaveOutgoingPhotos),
+        new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_mosaic, 0, R.string.RememberAlbumSetting),
+        new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_markdown, 0, R.string.EditMarkdown)
+      ));
       items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Lang.getMarkdownString(this, R.string.EditMarkdownHint2), false));
 
-      items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.VoiceMessages));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-      items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_earpieceMode, 0, R.string.EarpieceMode));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+      addSuslikSection(items, R.string.VoiceMessages, Collections.singletonList(
+        new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_earpieceMode, 0, R.string.EarpieceMode)
+      ));
 
-      items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.VideoMessages));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-      items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_earpieceModeVideo, 0, R.string.EarpieceMode));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_rearRounds, 0, R.string.UseRearRoundVideos));
-      if (!Device.NEED_HQ_ROUND_VIDEOS && Config.ROUND_VIDEOS_RECORD_SUPPORTED) {
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_hqRounds, 0, R.string.UseHqRoundVideos));
-      }
-      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-
-      items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.Calls));
-
-      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_confirmCalls, 0, R.string.ConfirmCalls));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-      items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.ConfirmCallsDesc));
-
+      List<ListItem> other = new ArrayList<>();
+      other.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_systemFonts, 0, R.string.UseSystemFonts));
       if (Config.CUSTOM_CAMERA_AVAILABLE) {
-        items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.Camera));
-        items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-        if (Config.CAMERA_X_AVAILABLE) {
-          items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_cameraType, 0, R.string.CameraType));
-        } else {
-          items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_cameraType, 0, R.string.CameraUseSystem));
-        }
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_cameraSetting, 0, R.string.CameraKeepMedia).setLongId(Settings.SETTING_FLAG_CAMERA_KEEP_DISCARDED_MEDIA));
-        boolean hasSettings = Settings.instance().getCameraType() != Settings.CAMERA_TYPE_SYSTEM;
-        if (hasSettings) {
-          List<ListItem> cameraSettings = getCameraSettings();
-          items.addAll(cameraSettings);
-        }
-        items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-        if (hasSettings) {
-          items.add(newCameraFlipInfoItem());
-        }
+        other.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_cameraType, 0, R.string.CameraUseSystem));
       }
-
-      items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.Other));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_systemFonts, 0, R.string.UseSystemFonts));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_forceExoPlayerExtensions, 0, R.string.ForceBuiltinDecoding));
-      if (Config.HLS_VIDEO_ENABLED) {
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_toggleNewSetting, 0, R.string.DisableHlsVideo).setLongId(Settings.SETTING_FLAG_FORCE_DISABLE_HLS_VIDEO));
-      }
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_audioCompression, 0, R.string.CompressAudio));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-
-      tdlib.getTesterLevel(testerLevel -> runOnUiThreadOptional(() -> {
-        boolean needBatman = testerLevel >= Tdlib.TesterLevel.MIN_LEVEL_FOR_BATMAN_EFFECT || Settings.instance().getNewSetting(Settings.SETTING_FLAG_BATMAN_POLL_TRANSITIONS);
-        int index = adapter.indexOfViewById(R.id.btn_secret_batmanTransitions);
-        boolean hasBatman = index != -1;
-        if (needBatman != hasBatman) {
-          if (needBatman) {
-            index = adapter.indexOfViewByIdReverse(R.id.btn_systemFonts);
-            if (index != -1) {
-              adapter.getItems().addAll(index, Arrays.asList(
-                new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_secret_batmanTransitions, 0, R.string.BatmanTransitions),
-                new ListItem(ListItem.TYPE_SEPARATOR_FULL)
-              ));
-              adapter.notifyItemRangeInserted(index, 2);
-            }
-          } else {
-            adapter.removeRange(index, 2);
-          }
-        }
-      }));
+      addSuslikSection(items, R.string.Other, other);
     } else if (mode == MODE_CAMERA_SETTINGS) {
       // TODO
     } else {
@@ -1024,7 +889,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
         return true;
       });
     } else if (viewId == R.id.btn_cameraType) {
-      if (Config.CAMERA_X_AVAILABLE) {
+      if (Config.CAMERA_X_AVAILABLE && mode != MODE_INTERFACE_OPTIONS) { // Suslik: System/Legacy toggle only
         int type = Settings.instance().getCameraType();
         showSettings(R.id.btn_cameraType, new ListItem[] {
           new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_cameraTypeX, 0, R.string.CameraTypeXBeta, R.id.btn_cameraType, type == Settings.CAMERA_TYPE_X),
@@ -1486,7 +1351,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
 
   @Override
   public boolean onLongClick (View v) {
-    if (v.getId() == R.id.btn_theme) {
+    if (v.getId() == R.id.btn_theme && false) { // Suslik: presets only, no theme editor (create/copy/edit)
       ListItem item = (ListItem) v.getTag();
       showThemeOptions(item);
       return true;
@@ -1556,6 +1421,27 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
     return null;
   }
 
+  // Suslik: optional header + card of rows joined by separators; nothing at all when empty,
+  // so a section can never be left as an orphan header or an empty card.
+  private static void addSuslikSection (List<ListItem> items, @StringRes int header, List<ListItem> rows) {
+    if (rows.isEmpty()) {
+      return;
+    }
+    if (header != 0) {
+      items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, header));
+    }
+    if (header != 0 || !items.isEmpty()) { // the first card of a screen starts flush, like Telegram's
+      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
+    }
+    for (int i = 0; i < rows.size(); i++) {
+      if (i > 0) {
+        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+      }
+      items.add(rows.get(i));
+    }
+    items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+  }
+
   private void addThemeGroup (List<ListItem> items, List<ThemeInfo> themes, boolean areCustom) {
     if (themes.isEmpty() && !areCustom)
       return;
@@ -1615,7 +1501,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       throw new IllegalArgumentException();
     int index = adapter.indexOfViewById(R.id.btn_themeCreate);
     if (index == -1)
-      throw new IllegalArgumentException();
+      return; // Suslik: no "Create new theme" row to anchor to; the list picks it up when reopened
     index -= myThemes.size() * 2;
     if (theme.isInstalled()) {
       installedThemes.add(0, theme);

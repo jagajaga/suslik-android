@@ -320,7 +320,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
     if (hasPrioritySetting != need) {
       saveRecyclerPosition();
       if (need) {
-        int i = adapter.indexOfViewById(R.id.btn_notifications_led);
+        int i = lastScopeRowIndex(); // Suslik: no LED row to hang it off
         if (i == -1)
           return;
         adapter.getItems().add(i + 1, new ListItem(ListItem.TYPE_SEPARATOR_FULL));
@@ -330,7 +330,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
         int i = adapter.indexOfViewById(R.id.btn_notifications_priorityOrImportance);
         if (i == -1)
           return;
-        adapter.removeRange(i, 2);
+        adapter.removeRange(i - 1, 2); // Suslik: the row and the separator before it
       }
       this.hasPrioritySetting = need;
       applySavedRecyclerPosition();
@@ -338,6 +338,17 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
   }
 
   private boolean hasVibrateAndSound;
+
+  // Suslik: index of the last row of the scope card before the (optional) priority row.
+  private int lastScopeRowIndex () {
+    int[] ids = {R.id.btn_notifications_sound, R.id.btn_notifications_contentPreview, R.id.btn_notifications_preview};
+    for (int id : ids) {
+      int i = adapter.indexOfViewById(id);
+      if (i != -1)
+        return i;
+    }
+    return -1;
+  }
 
   private void checkVibrateAndSoundSettings () {
     boolean need = needVibrateAndSoundSettings();
@@ -353,6 +364,29 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
         soundId = R.id.btn_notifications_sound;
       }
       saveRecyclerPosition();
+      if (customChatId == 0) {
+        // Suslik: on the scope page Vibrate and Sound follow the preview rows (there is no LED row).
+        if (need) {
+          int i = adapter.indexOfViewById(R.id.btn_notifications_contentPreview);
+          if (i == -1)
+            i = adapter.indexOfViewById(R.id.btn_notifications_preview);
+          if (i == -1)
+            return;
+          adapter.getItems().add(i + 1, new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+          adapter.getItems().add(i + 2, new ListItem(ListItem.TYPE_VALUED_SETTING, vibrateId, 0, R.string.Vibrate));
+          adapter.getItems().add(i + 3, new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+          adapter.getItems().add(i + 4, new ListItem(ListItem.TYPE_VALUED_SETTING, soundId, 0, R.string.Sound));
+          adapter.notifyItemRangeInserted(i + 1, 4);
+        } else {
+          int i = adapter.indexOfViewById(vibrateId);
+          if (i == -1)
+            return;
+          adapter.removeRange(i - 1, 4);
+        }
+        this.hasVibrateAndSound = need;
+        applySavedRecyclerPosition();
+        return;
+      }
       if (need) {
         int i = adapter.indexOfViewById(nextId);
         if (i == -1)
@@ -527,7 +561,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
         itemsToAdd.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
         itemsToAdd.add(errorHint = new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, makeErrorDescription(status), false));
 
-        if (viewType != ListItem.TYPE_HEADER_PADDED) {
+        if (viewType != ListItem.TYPE_HEADER_PADDED && viewType != ListItem.TYPE_SHADOW_TOP) { // Suslik: the next card already has its top shadow
           itemsToAdd.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
         }
 
@@ -539,7 +573,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
           adapter.notifyItemChanged(index);
         }
       } else {
-        boolean keepHeader = notificationModeHint != null;
+        boolean keepHeader = true; // Suslik: no header follows the error card, the next card keeps its shadow
         adapter.removeRange(0, keepHeader ? 3 : 4);
 
         int index = adapter.getItems().size();
@@ -1045,20 +1079,19 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
       }
       items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_customChat_priorityOrImportance, 0, Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? R.string.NotificationImportance : R.string.NotificationsPriority));
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_customChat_led, 0, R.string.NotificationsLed));
+      // Suslik: no LED row
       if (Config.SECRET_PREVIEWS_AVAILABLE || !ChatId.isSecret(customChatId)) {
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         items.add(new ListItem(ChatId.isSecret(customChatId) ? ListItem.TYPE_RADIO_SETTING : ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_customChat_preview, 0, R.string.MessagePreview));
       }
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && (customHasMore = tdlib.notifications().hasCustomChatSettings(customChatId))) {
+      if (false) { // Suslik: no "More settings" (system channel) row
         customHasMore = true;
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_customChat_channel, 0, R.string.NotificationChannelMore));
       }
       items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
-      if (callChatId != 0) {
+      if (false) { // Suslik: no calls
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.VoiceCalls));
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_customChat_calls_vibrate, 0, R.string.Vibrate));
@@ -1074,7 +1107,8 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
       if (isChannel && canDisablePinned) {
         canDisablePinned = tdlib.notifications().arePinnedMessagesDisabled(customChatId); // This is needed, because in beta version it was possible for a while
       }
-      boolean canDisableMentions = tdlib.canDisableMentions(customChatId);
+      boolean canDisableMentions = false; // Suslik: no mentions or pinned messages
+      canDisablePinned = false;
       if (canDisablePinned || canDisableMentions) {
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.Prioritize));
       }
@@ -1102,21 +1136,16 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
           items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
           items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_notifications_contentPreview, 0, R.string.MessageContentPreview));
         }
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+        // Suslik: no LED and no "More settings" row; every row is preceded by its separator.
         if (hasVibrateAndSound = needVibrateAndSoundSettings()) {
+          items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
           items.add(new ListItem(ListItem.TYPE_VALUED_SETTING, R.id.btn_notifications_vibrate, 0, R.string.Vibrate));
           items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
           items.add(new ListItem(ListItem.TYPE_VALUED_SETTING, R.id.btn_notifications_sound, 0, R.string.Sound));
-          items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         }
-        items.add(new ListItem(ListItem.TYPE_VALUED_SETTING, R.id.btn_notifications_led, 0, R.string.NotificationsLed));
         if (hasPrioritySetting = needPriorityOrImportanceSetting()) {
           items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
           items.add(newPrioritySetting());
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-          items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-          items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_notifications_channel, 0, R.string.NotificationChannelMore));
         }
         items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
@@ -1141,6 +1170,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
 
         switch (scope.getConstructor()) {
           case TdApi.NotificationSettingsScopePrivateChats.CONSTRUCTOR: {
+            if (true) break; // Suslik: no secret chats
             items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
             items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_hideSecretChats, 0, R.string.ShowSecret));
             items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
@@ -1168,10 +1198,10 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
             throw Td.unsupported(scope);
         }
 
-        items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_notifications_includeDismissed, 0, R.string.IncludeDismissed).setIntValue(includeFlag));
-        items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-        items.add(dismissedHint = new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Settings.instance().checkNotificationFlag(includeFlag) ? R.string.IncludeDismissedHintOff : R.string.IncludeDismissedHintOn));
+        // Suslik: no "Include dismissed"
+        if (false) {
+          items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_notifications_includeDismissed, 0, R.string.IncludeDismissed).setIntValue(includeFlag));
+        }
       } else {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
           if (inErrorMode = needErrorMode()) {
@@ -1184,7 +1214,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
         }
 
         final int notificationMode = getNotificationMode();
-        if (notificationMode == NOTIFICATION_MODE_SELECTED || tdlib.context().isMultiUser()) {
+        if (false) { // Suslik: one account, no account notification modes
           hasOptions = true;
 
           items.add(new ListItem(items.isEmpty() ? ListItem.TYPE_HEADER_PADDED : ListItem.TYPE_HEADER, 0, 0, R.string.NotificationsMode));
@@ -1216,16 +1246,8 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
           }
         }
 
-        if (!items.isEmpty()) {
-          items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.NotificationSettings));
-          items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-        }
-        items.add(new ListItem(ListItem.TYPE_VALUED_SETTING, R.id.btn_notifications_snooze, R.drawable.baseline_person_24, R.string.PrivateChats).setData(tdlib.notifications().scopePrivate()));
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_VALUED_SETTING, R.id.btn_notifications_snooze, R.drawable.baseline_group_24, R.string.Groups).setData(tdlib.notifications().scopeGroup()));
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_VALUED_SETTING, R.id.btn_notifications_snooze, R.drawable.baseline_bullhorn_24, R.string.Channels).setData(tdlib.notifications().scopeChannel()));
-        items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+        // Suslik: no Private chats / Groups / Channels sections (the on/off, preview, sound and
+        // vibrate rows come back flattened onto this page with the Notifications entry).
 
         if (!Config.FOREGROUND_SYNC_ALWAYS_ENABLED) {
           items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
@@ -1234,10 +1256,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
           items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Lang.getMarkdownString(this, R.string.ForegroundSyncDesc)));
         }
 
-        items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-        items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_archiveSettings, 0, R.string.ArchiveSettings));
-        items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-        items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.ArchiveSettingsDesc));
+        // Suslik: no Archive settings
 
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
         items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_inApp_chatSounds, 0, R.string.InChatSound));
@@ -1249,7 +1268,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
         // items.add(new SettingItem(SettingItem.TYPE_DESCRIPTION, 0, 0, R.string.UndoAllCustom));
       }
 
-      if (callChatId != 0) {
+      if (false) { // Suslik: no calls
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.VoiceCalls));
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_calls_vibrate, 0, R.string.Vibrate));
@@ -1261,46 +1280,12 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
       if (scope == null) {
         // items.add(new SettingItem(SettingItem.TYPE_HEADER, 0, 0, R.string.Events));
 
-        items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_events_contactJoined, 0, R.string.EventNewContact2));
-        items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-        items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.EventNewContactInfo));
-
-        items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_events_sentScheduled, 0, R.string.EventScheduledMessage));
-        items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-        items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.EventScheduledMessageDesc));
-
-        items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.UnknownChats));
-
-        if (tdlib.autoArchiveAvailable()) {
-          items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-          items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_archiveMuteNonContacts, 0, R.string.ArchiveNonContacts));
-          items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-          items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.ArchiveNonContactsInfo));
-          tdlib.send(new TdApi.GetArchiveChatListSettings(), (archiveSettings, error) -> runOnUiThreadOptional(() -> {
-            if (archiveSettings != null) {
-              this.archiveChatListSettings = archiveSettings;
-              adapter.updateValuedSettingById(R.id.btn_archiveMuteNonContacts);
-            }
-          }));
-        }
-
-        items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_silenceNonContacts, 0, R.string.MuteNonContacts));
-        items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-        items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.MuteNonContactsInfo));
-
+        // Suslik: no New contacts, Sent scheduled, Unknown chats.
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.BadgeCounter));
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
         addBadgeCounterItems(items);
 
-        items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.NotificationAdvanced));
-        boolean split = Settings.instance().needSplitNotificationCategories();
-        items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-        items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_mergeCategories, 0, R.string.NotificationMerge));
-        items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-        items.add(mergeInfo = new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, split ? R.string.NotificationMergeOn : R.string.NotificationMergeOff));
+        // Suslik: no "Merge categories" (and so no "Advanced" header)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
           if (!inErrorMode) {
@@ -1326,10 +1311,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
   }
 
   private static void addBadgeCounterItems (List<ListItem> items) {
-    items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_appBadgeCountMuted, 0, R.string.BadgeCounterMuted).setIntValue(Settings.BADGE_FLAG_MUTED));
-    items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-    items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_appBadgeCountArchive, 0, R.string.BadgeCounterArchive).setIntValue(Settings.BADGE_FLAG_ARCHIVED));
-    items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+    // Suslik: no "Include muted" / "Include archived"
     items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_appBadgeCountMessages, 0, R.string.BadgeCounterMessages).setIntValue(Settings.BADGE_FLAG_MESSAGES));
     items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
     items.add(new ListItem(ListItem.TYPE_DESCRIPTION, R.id.btn_appBadgeCountMessagesInfo, 0, (Settings.instance().getBadgeFlags() & Settings.BADGE_FLAG_MESSAGES) != 0 ? R.string.BadgeCounterMessagesOff : R.string.BadgeCounterMessagesOn));
@@ -2127,7 +2109,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
   private void onNotificationSettingsChanged () {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       if (customChatId != 0) {
-        boolean hasCustomSettings = tdlib.notifications().hasCustomChatSettings(customChatId);
+        boolean hasCustomSettings = false; // Suslik: no "More settings" row
         if (hasCustomSettings != this.customHasMore) {
           this.customHasMore = hasCustomSettings;
           if (hasCustomSettings) {

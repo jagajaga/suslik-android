@@ -2345,6 +2345,12 @@ public class TdlibUi extends Handler {
     if (context.context().isNavigationBusy()) {
       return;
     }
+    // Suslik: a chat has no Telegram profile page; its own actions sheet is the chat info.
+    ViewController<?> current = context instanceof ViewController<?> ? (ViewController<?>) context : context.context().navigation().getCurrentStackItem();
+    if (current != null) {
+      showChatOptions(current, ChatPosition.CHAT_LIST_MAIN, chat.id, null, new TdApi.MessageSourceChatHistory(), false, false, null);
+    }
+    if (true) return;
     NavigationController navigation = context.context().navigation();
     ProfileController profileController = new ProfileController(context.context(), context.tdlib());
     try {
@@ -4029,7 +4035,7 @@ public class TdlibUi extends Handler {
               break;
             }
             case TdApi.SettingsSectionDataAndStorage.CONSTRUCTOR: {
-              result = new SettingsDataController(context.context(), context.tdlib());
+              result = null; // Suslik: no Telegram "Data and storage" screen
               break;
             }
             case TdApi.SettingsSectionQrCode.CONSTRUCTOR:
