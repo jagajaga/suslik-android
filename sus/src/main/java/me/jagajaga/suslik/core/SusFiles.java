@@ -33,6 +33,7 @@ final class SusFiles {
     }
   }
 
+  static final String MISSING_NOTE = "file no longer available";
   private final Map<Integer, Entry> byId = new HashMap<>();
   private final Map<String, Entry> byGateway = new HashMap<>();
   private int nextId = 1;
@@ -149,6 +150,14 @@ final class SusFiles {
 
   /** TdApi content for a message with an attachment; the text becomes the caption. */
   TdApi.MessageContent content (SusModel.AttachmentInfo a, TdApi.FormattedText caption) {
+    if (a.missing) {
+      // A small card instead of a broken file: not downloadable, says why.
+      Entry gone = new Entry(nextId++);
+      byId.put(gone.id, gone);
+      gone.name = a.name;
+      TdApi.File f = new TdApi.File(gone.id, 0, 0, new TdApi.LocalFile("", false, false, false, false, 0, 0, 0), new TdApi.RemoteFile("", "gone-" + gone.id, false, false, 0));
+      return new TdApi.MessageDocument(new TdApi.Document(a.name + " — " + MISSING_NOTE, "application/octet-stream", null, null, f), caption);
+    }
     Entry e = forAttachment(a);
     TdApi.File f = td(e);
     switch (kind(a.mimeType)) {

@@ -44,6 +44,8 @@ public final class SusModel {
     public String mimeType = "application/octet-stream";
     public long size;
     public int width, height, duration;
+    /** The server no longer has this file. */
+    public boolean missing;
     /** Set on this device for files it uploaded itself (no download needed). */
     public String localPath;
   }

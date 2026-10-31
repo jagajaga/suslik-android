@@ -159,6 +159,7 @@ public final class GatewayBackend implements SusBackend {
         info.width = a.optInt("width", 0);
         info.height = a.optInt("height", 0);
         info.duration = a.optInt("duration", 0);
+        info.missing = a.optBoolean("missing", false);
         m.attachments.add(info);
       }
     }
