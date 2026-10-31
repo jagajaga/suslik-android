@@ -245,29 +245,20 @@ public class MediaLayout extends FrameLayoutFix implements
         break;
       }
       default: {
-        this.needVote = tdlib().canSendPolls(getTargetChatId());
+        this.needVote = false;
+        // Suslik: files and the gallery only (no contacts, location, polls or inline bots).
         if (rtl) {
           items = new MediaBottomBar.BarItem[]{
-            needVote ?
-              new MediaBottomBar.BarItem(R.drawable.baseline_poll_24, R.string.CreatePoll, ColorId.attachInlineBot) :
-              new MediaBottomBar.BarItem(R.drawable.deproko_baseline_bots_24, R.string.InlineBot, ColorId.attachInlineBot),
-            new MediaBottomBar.BarItem(R.drawable.baseline_location_on_24, R.string.Location, ColorId.attachLocation, Screen.dp(1f)),
             new MediaBottomBar.BarItem(R.drawable.baseline_image_24, R.string.Gallery, ColorId.attachPhoto),
-            new MediaBottomBar.BarItem(R.drawable.baseline_insert_drive_file_24, R.string.File, ColorId.attachFile),
-            new MediaBottomBar.BarItem(R.drawable.baseline_person_24, R.string.AttachContact, ColorId.attachContact, Screen.dp(1f))
+            new MediaBottomBar.BarItem(R.drawable.baseline_insert_drive_file_24, R.string.File, ColorId.attachFile)
           };
         } else {
           items = new MediaBottomBar.BarItem[]{
-            new MediaBottomBar.BarItem(R.drawable.baseline_person_24, R.string.AttachContact, ColorId.attachContact, Screen.dp(1f)),
             new MediaBottomBar.BarItem(R.drawable.baseline_insert_drive_file_24, R.string.File, ColorId.attachFile),
-            new MediaBottomBar.BarItem(R.drawable.baseline_image_24, R.string.Gallery, ColorId.attachPhoto),
-            new MediaBottomBar.BarItem(R.drawable.baseline_location_on_24, R.string.Location, ColorId.attachLocation, Screen.dp(1f)),
-            needVote ?
-              new MediaBottomBar.BarItem(R.drawable.baseline_poll_24, R.string.CreatePoll, ColorId.attachInlineBot) :
-              new MediaBottomBar.BarItem(R.drawable.deproko_baseline_bots_24, R.string.InlineBot, ColorId.attachInlineBot)
+            new MediaBottomBar.BarItem(R.drawable.baseline_image_24, R.string.Gallery, ColorId.attachPhoto)
           };
         }
-        index = 2;
+        index = rtl ? 0 : 1; // Suslik: gallery
         mode = MODE_DEFAULT;
         break;
       }
@@ -473,9 +464,7 @@ public class MediaLayout extends FrameLayoutFix implements
         return itemsAdapter.createControllerForIndex(index);
       }
     }
-    if (rtl) {
-      index = controllers.length - index - 1;
-    }
+    index = suslikSlot(index);
     switch (index) {
       case 0: return new MediaBottomContactsController(this);
       case 1: return new MediaBottomFilesController(this);
@@ -484,6 +473,12 @@ public class MediaLayout extends FrameLayoutFix implements
       case 4: return new MediaBottomInlineBotsController(this);
       default: throw new IllegalArgumentException("Unknown index passed: " + index);
     }
+  }
+
+  /** Suslik: bar position (File, Gallery; mirrored in RTL) -> Telegram X's section number. */
+  private int suslikSlot (int barIndex) {
+    int ltr = rtl ? controllers.length - barIndex - 1 : barIndex;
+    return ltr == 0 ? 1 : 2;
   }
 
   private MediaBottomBaseController<?> getCurrentController () {
@@ -694,7 +689,7 @@ public class MediaLayout extends FrameLayoutFix implements
       return false;
     }
 
-    switch (toIndex) {
+    switch (mode == MODE_DEFAULT ? suslikSlot(toIndex) : toIndex) {
       case 3: {
         boolean googleMapsInstalled;
         try {
