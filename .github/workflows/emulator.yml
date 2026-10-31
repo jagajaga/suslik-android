@@ -14,6 +14,9 @@ on:
         default: google_apis
       options:
         default: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+      emulator_build:
+        description: Emulator build number (empty = latest stable)
+        default: ''
 
 permissions:
   contents: read
@@ -57,6 +60,7 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: ${{ inputs.options }}
+          emulator-build: ${{ inputs.emulator_build }}
           script: bash .github/scripts/smoke.sh suslik-emulator.apk shots
       - name: Emulator crash reports
         if: always()
