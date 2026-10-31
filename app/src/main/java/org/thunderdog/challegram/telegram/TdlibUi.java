@@ -5223,6 +5223,12 @@ public class TdlibUi extends Handler {
       icons.append(R.drawable.baseline_playlist_add_check_24);
     }
 
+    // Suslik: every chat is a conversation with the bot and can be renamed.
+    ids.append(R.id.btn_suslikRename);
+    strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.RENAME_CHAT));
+    colors.append(ViewController.OptionColor.NORMAL);
+    icons.append(R.drawable.baseline_edit_24);
+
     if (!tdlib.isSelfChat(chatId)) {
       ids.append(R.id.btn_notifications);
       strings.append(hasNotifications ? R.string.MuteNotifications : R.string.EnableNotifications);
@@ -5666,7 +5672,10 @@ public class TdlibUi extends Handler {
     TdApi.Chat chat = tdlib.chat(chatId);
     if (chat == null)
       return false;
-    if (actionId == R.id.btn_notifications) {
+    if (actionId == R.id.btn_suslikRename) {
+      me.jagajaga.suslik.ui.SusActions.rename(context, chatId);
+      return true;
+    } else if (actionId == R.id.btn_notifications) {
       tdlib.ui().toggleMute(context, chatId, false, after);
       return true;
     } else if (actionId == R.id.btn_pinUnpinChat) {

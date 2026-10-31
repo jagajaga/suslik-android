@@ -1442,4 +1442,5 @@
   <item type="id" name="edit_suslikCode" />
   <item type="id" name="btn_suslikPasskey" />
   <item type="id" name="btn_suslikNewChat" />
+  <item type="id" name="btn_suslikRename" />
 </resources>

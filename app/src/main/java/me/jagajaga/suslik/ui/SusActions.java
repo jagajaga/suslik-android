@@ -29,4 +29,20 @@ public final class SusActions {
       }
     });
   }
+
+  /** Asks for a new name and renames the chat (stored on the gateway). */
+  public static void rename (ViewController<?> context, long chatId) {
+    String current = context.tdlib().chatTitle(chatId);
+    context.openInputAlert(SusStrings.get(SusStrings.RENAME_CHAT), SusStrings.get(SusStrings.NEW_CHAT_TITLE),
+      org.thunderdog.challegram.R.string.Save, org.thunderdog.challegram.R.string.Cancel, current, (inputView, result) -> {
+        String title = result.trim();
+        if (title.isEmpty()) return false;
+        context.tdlib().client().send(new TdApi.SetChatTitle(chatId, title), r -> {
+          if (r.getConstructor() == TdApi.Error.CONSTRUCTOR) {
+            UI.showToast(((TdApi.Error) r).message, android.widget.Toast.LENGTH_LONG);
+          }
+        });
+        return true;
+      }, true);
+  }
 }
