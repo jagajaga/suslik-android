@@ -130,7 +130,7 @@ public final class SusConnectionService extends Service {
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     PendingIntent tap = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     return new Notification.Builder(this, SusNotifier.CHANNEL_CONNECTION)
-      .setSmallIcon(R.mipmap.app_notification)
+      .setSmallIcon(R.drawable.suslik_notification)
       .setContentTitle(title)
       .setContentText(SusStrings.get(SusStrings.NOTIFY_CONNECTION_HINT))
       .setContentIntent(tap)

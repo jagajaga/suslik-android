@@ -176,7 +176,7 @@ public final class SusNotifier implements SusEngine.Notifier {
       style.addMessage(new Notification.MessagingStyle.Message(line.text, line.time, bot));
     }
     Notification n = new Notification.Builder(context, CHANNEL_MESSAGES)
-      .setSmallIcon(R.mipmap.app_notification)
+      .setSmallIcon(R.drawable.suslik_notification)
       .setContentTitle(chatTitle)
       .setContentText(preview)
       .setStyle(style)
