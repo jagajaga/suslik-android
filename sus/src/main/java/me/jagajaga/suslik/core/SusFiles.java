@@ -86,6 +86,20 @@ final class SusFiles {
     return e;
   }
 
+  /** A file the app is about to write (TDLib "file generation", e.g. a voice recording). */
+  Entry forGeneration (String name) {
+    Entry e = new Entry(nextId++);
+    byId.put(e.id, e);
+    e.name = name;
+    e.localPath = new File(new File(cacheDir, "generated"), e.id + "-" + name).getPath();
+    new File(cacheDir, "generated").mkdirs();
+    return e;
+  }
+
+  File cacheDir () {
+    return cacheDir;
+  }
+
   void bindGatewayId (Entry e, String gatewayId) {
     e.gatewayId = gatewayId;
     byGateway.put(gatewayId, e);
