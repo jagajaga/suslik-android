@@ -927,8 +927,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       c.initWithMode(ContactsController.MODE_CALL);
       navigateTo(c);
     } else if (id == R.id.btn_float_compose) {
-      if (navigationController != null && headerView != null && !navigationController.isAnimating() && !headerView.isAnimating() && composeWrap != null) {
-        composeWrap.toggle();
+      // Suslik: one tap starts a new conversation with the bot (no groups, channels or contacts).
+      if (navigationController != null && !navigationController.isAnimating()) {
+        me.jagajaga.suslik.ui.SusActions.newChat(this);
       }
       return false;
     } else if (id == R.id.btn_float_newChannel) {
