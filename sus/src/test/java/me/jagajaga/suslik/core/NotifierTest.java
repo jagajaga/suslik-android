@@ -57,6 +57,7 @@ public class NotifierTest {
 
     @Override public void login (String u, String p, String t, String d, Callback<SusModel.Session> cb) { demo.login(u, p, t, d, cb); }
     @Override public void postJson (String path, String json, Callback<String> cb) { demo.postJson(path, json, cb); }
+    @Override public void request (String method, String path, String json, Callback<String> cb) { demo.request(method, path, json, cb); }
     @Override public void passkeyLogin (String r, String j, String d, Callback<SusModel.Session> cb) { demo.passkeyLogin(r, j, d, cb); }
     @Override public void listChats (Callback<java.util.List<SusModel.ChatInfo>> cb) { demo.listChats(cb); }
     @Override public void history (long chatId, long beforeId, int limit, Callback<SusModel.HistoryPage> cb) { demo.history(chatId, beforeId, limit, cb); }

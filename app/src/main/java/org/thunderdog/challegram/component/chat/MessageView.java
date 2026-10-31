@@ -654,12 +654,31 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
         strings.append(names[i]);
       }
     }
+    if (!isMore && hasTable(msg.getNewestMessage())) {
+      ids.append(R.id.btn_suslikTable);
+      icons.append(R.drawable.baseline_table_chart_24);
+      strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.OPEN_TABLE));
+    }
     if (!shared && !msg.isNotSent() && !isMore) {
       ids.append(R.id.btn_suslikShare);
       icons.append(R.drawable.baseline_share_24);
       strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.SHARE));
     }
     return tag;
+  }
+
+  /** Suslik: tables are drawn as monospace blocks with box-drawing column separators. */
+  private static boolean hasTable (TdApi.Message message) {
+    if (message == null || !(message.content instanceof TdApi.MessageText)) return false;
+    TdApi.FormattedText text = ((TdApi.MessageText) message.content).text;
+    if (text == null || text.entities == null) return false;
+    for (TdApi.TextEntity e : text.entities) {
+      if (e.type instanceof TdApi.TextEntityTypePre && e.offset + e.length <= text.text.length()
+        && text.text.substring(e.offset, e.offset + e.length).contains("│")) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static Object fillTelegramMessageOptions (MessagesController m, TGMessage msg, @Nullable TdApi.ChatMember sender, IntList ids, IntList icons, StringList strings, boolean isMore) {

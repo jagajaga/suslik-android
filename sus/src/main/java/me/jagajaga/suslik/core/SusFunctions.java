@@ -115,6 +115,26 @@ public final class SusFunctions {
     }
   }
 
+  /**
+   * The tables in a message's Markdown, as JSON
+   * {"tables":[{"header":[..],"rows":[[..]],"alignments":[..]}]} in TdApi.Text.
+   */
+  public static final class GetMessageTables extends TdApi.Function<TdApi.Text> {
+    public static final int CONSTRUCTOR = 0x5a5a0006;
+    public long chatId;
+    public long messageId;
+
+    public GetMessageTables (long chatId, long messageId) {
+      this.chatId = chatId;
+      this.messageId = messageId;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
+
   /** Server URL the current session talks to, as TdApi.Text. */
   public static final class GetServerUrl extends TdApi.Function<TdApi.Text> {
     public static final int CONSTRUCTOR = 0x5a5a0003;

@@ -1447,6 +1447,8 @@
   <item type="id" name="btn_suslikUpdate" />
   <item type="id" name="controller_suslikSettings" />
   <item type="id" name="btn_suslikShare" />
+  <item type="id" name="btn_suslikTable" />
+  <item type="id" name="controller_suslikTable" />
   <item type="id" name="btn_suslikAccount" />
   <item type="id" name="btn_suslikServer" />
   <item type="id" name="btn_suslikPasskeyItem" />

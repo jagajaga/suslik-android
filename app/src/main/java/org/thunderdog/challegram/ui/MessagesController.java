@@ -5562,6 +5562,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
       if (selectedMessage == null) {
         return false;
       }
+      if (id == R.id.btn_suslikTable) {
+        TdApi.Message m = selectedMessage.getNewestMessage();
+        me.jagajaga.suslik.ui.SusTableController.open(this, m.chatId, m.id);
+        return true;
+      }
       if (id == R.id.btn_suslikShare) {
         me.jagajaga.suslik.ui.SusShare.share(this, selectedMessage.getAllMessages());
         return true;
