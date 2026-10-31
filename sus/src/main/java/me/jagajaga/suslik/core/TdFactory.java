@@ -89,6 +89,9 @@ public final class TdFactory {
 
   /** Ordering like TDLib: newer activity first; unique per chat. */
   public static long order (SusModel.ChatInfo chat) {
+    if (chat.lastMessage == null) {
+      return 0; // a new chat stays out of the list until its first message
+    }
     long time = Math.max(chat.updatedAt, 1);
     return (time << 20) | (chat.id & 0xFFFFF);
   }
