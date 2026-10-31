@@ -51,7 +51,9 @@ public class NotifierTest {
   }
 
   /** The demo backend with a hand on the event stream, to replay what a gateway may send. */
-  private static final class Scripted implements SusBackend {
+  private static final class Scripted extends ScriptedBase { }
+
+  private static class ScriptedBase implements SusBackend {
     final FakeBackend demo = new FakeBackend(10);
     volatile EventListener listener;
 
@@ -187,6 +189,77 @@ public class NotifierTest {
 
     call(client, new TdApi.LogOut());
     assertEquals("out", lifecycle.poll(5, TimeUnit.SECONDS));
+  }
+
+  /** Demo backend whose chat list can carry a reply the live stream never delivered. */
+  private static final class Pushed extends ScriptedBase {
+    final java.util.Map<Long, SusModel.MessageInfo> lastOverride = new java.util.concurrent.ConcurrentHashMap<>();
+    volatile int listCalls;
+
+    @Override
+    public void listChats (Callback<java.util.List<SusModel.ChatInfo>> cb) {
+      listCalls++;
+      demo.listChats((list, error) -> {
+        if (list != null) {
+          for (SusModel.ChatInfo c : list) {
+            SusModel.MessageInfo m = lastOverride.get(c.id);
+            if (m != null) {
+              c.lastMessage = m;
+              c.unreadCount = 1;
+            }
+          }
+        }
+        cb.onResult(list, error);
+      });
+    }
+
+    @Override public void startEvents (EventListener l) { /* no live stream: only pushes */ }
+    @Override public void close () { /* shared by the warm and the cold engine */ }
+  }
+
+  @Test
+  public void pushWakeNotifiesTheAnnouncedReplyEvenFromAColdStart () throws Exception {
+    install();
+    Pushed backend = new Pushed();
+    SusEngine.setBackendFactory((serverUrl, token) -> backend);
+    File dir = Files.createTempDirectory("sus").toFile();
+    TdApi.SetTdlibParameters p = new TdApi.SetTdlibParameters();
+    p.databaseDirectory = dir.getAbsolutePath();
+    p.filesDirectory = dir.getAbsolutePath();
+
+    Client client = Client.create(updates::add, Throwable::printStackTrace, Throwable::printStackTrace);
+    call(client, p);
+    assertTrue(call(client, new SusFunctions.Login("demo", "demo", "123456", "test")) instanceof TdApi.Ok);
+    call(client, new TdApi.LoadChats(new TdApi.ChatListMain(), 20));
+    long chatId = ((TdApi.Chats) call(client, new TdApi.GetChats(new TdApi.ChatListMain(), 10))).chatIds[0];
+    assertNull(posted.poll(300, TimeUnit.MILLISECONDS));
+
+    // a reply finished on the server; the only news is the push
+    backend.lastOverride.put(chatId, new SusModel.MessageInfo(900, chatId, true, "ntest pushed **reply**", System.currentTimeMillis() / 1000));
+    assertTrue(call(client, new SusFunctions.PushWake("message", chatId, 900)) instanceof TdApi.Ok);
+    Posted warm = posted.poll(2, TimeUnit.SECONDS);
+    assertNotNull("push into a running engine notifies", warm);
+    assertEquals(chatId, warm.chatId);
+    assertEquals("ntest pushed reply", warm.preview);
+    assertNull("one notification per reply, however it was learnt", posted.poll(300, TimeUnit.MILLISECONDS));
+    call(client, new TdApi.Close());
+
+    // cold start: the push is handled before the session is even restored
+    backend.lastOverride.put(chatId, new SusModel.MessageInfo(901, chatId, true, "ntest cold", System.currentTimeMillis() / 1000));
+    Client cold = Client.create(updates::add, Throwable::printStackTrace, Throwable::printStackTrace);
+    BlockingQueue<TdApi.Object> woke = new ArrayBlockingQueue<>(1);
+    cold.send(new SusFunctions.PushWake("message", chatId, 901), woke::add);
+    call(cold, p);
+    assertTrue(woke.poll(10, TimeUnit.SECONDS) instanceof TdApi.Ok);
+    Posted coldPosted = posted.poll(2, TimeUnit.SECONDS);
+    assertNotNull("push into a fresh process notifies the announced reply", coldPosted);
+    assertEquals("ntest cold", coldPosted.preview);
+
+    // a stale push (the reply was read meanwhile) shows nothing
+    SusModel.MessageInfo read902 = new SusModel.MessageInfo(902, chatId, true, "ntest already read", System.currentTimeMillis() / 1000);
+    backend.lastOverride.put(chatId, read902);
+    backend.demo.markRead(chatId, 902);
+    call(cold, new TdApi.LogOut());
   }
 
   @Test

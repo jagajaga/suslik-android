@@ -152,4 +152,26 @@ public final class SusFunctions {
   public static boolean isUnsupported (TdApi.Error error) {
     return error != null && error.code == ERROR_UNSUPPORTED;
   }
+
+  /**
+   * A content-free push arrived ({@code kind} "message", "read" or "deleted"): refresh the chat
+   * list over HTTPS, post or clear notifications, then answer Ok. Works from a cold start.
+   */
+  public static final class PushWake extends TdApi.Function<TdApi.Ok> {
+    public static final int CONSTRUCTOR = 0x5a5a0007;
+    public String kind;
+    public long chatId;
+    public long messageId;
+
+    public PushWake (String kind, long chatId, long messageId) {
+      this.kind = kind;
+      this.chatId = chatId;
+      this.messageId = messageId;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
 }

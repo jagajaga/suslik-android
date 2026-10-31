@@ -74,6 +74,12 @@ public interface SusBackend {
    */
   default void setBackground (boolean background) { }
 
+  /**
+   * Google push reaches this device, so while in the background no live connection is needed:
+   * the backend drops it after a short grace period and reconnects when the app returns.
+   */
+  default void setPushActive (boolean active) { }
+
   void logout ();
 
   void close ();

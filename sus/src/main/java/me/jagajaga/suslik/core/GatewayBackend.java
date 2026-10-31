@@ -497,10 +497,67 @@ public final class GatewayBackend implements SusBackend {
     connectEvents();
   }
 
+  /** Background + push: keep no socket (see {@link #setPushActive}). */
+  private boolean suspended () {
+    return background && pushActive;
+  }
+
+  private volatile boolean pushActive;
+  private java.util.concurrent.ScheduledFuture<?> pendingSuspend;
+  /** Lets a reply that is streaming when the app is left finish over the socket. */
+  static long SUSPEND_GRACE_MS = 30_000;
+
+  @Override
+  public void setPushActive (boolean active) {
+    this.pushActive = active;
+    if (active && background) {
+      scheduleSuspend();
+    } else if (!active) {
+      synchronized (this) {
+        if (!closed && listener != null && socket == null) connectEvents();
+      }
+    }
+  }
+
+  private synchronized void scheduleSuspend () {
+    if (pendingSuspend != null) pendingSuspend.cancel(false);
+    try {
+      pendingSuspend = reconnect.schedule(this::suspendNow, SUSPEND_GRACE_MS, TimeUnit.MILLISECONDS);
+    } catch (java.util.concurrent.RejectedExecutionException ignored) { }
+  }
+
+  private void suspendNow () {
+    WebSocket s;
+    synchronized (this) {
+      if (!suspended() || closed) return;
+      s = socket;
+      socket = null;
+      if (pendingReconnect != null) {
+        pendingReconnect.cancel(false);
+        pendingReconnect = null;
+      }
+    }
+    if (s != null) {
+      SusEngine.log("live stream paused in the background (push is on)");
+      s.close(1000, "background");
+      EventListener l = listener;
+      if (l != null) l.onConnectionState(false);
+    }
+  }
+
   @Override
   public void setBackground (boolean background) {
     this.background = background;
+    if (background && pushActive) {
+      scheduleSuspend();
+    }
     if (!background) {
+      synchronized (this) {
+        if (pendingSuspend != null) {
+          pendingSuspend.cancel(false);
+          pendingSuspend = null;
+        }
+      }
       synchronized (this) {
         // Back in front: do not sit out the rest of a long backoff.
         if (!closed && listener != null && socket == null) {
@@ -513,7 +570,7 @@ public final class GatewayBackend implements SusBackend {
 
   /** Opens the live stream (pings every 20 s, 45 s while in the background). */
   private synchronized void connectEvents () {
-    if (closed || socket != null) return;
+    if (closed || socket != null || suspended()) return;
     if (pendingReconnect != null) {
       pendingReconnect.cancel(false);
       pendingReconnect = null;
@@ -584,7 +641,7 @@ public final class GatewayBackend implements SusBackend {
       if (webSocket != socket) return; // replaced (network change) or already handled
       socket = null;
       if (closed) return;
-      if (!unauthorized) {
+      if (!unauthorized && !suspended()) {
         int delay = backoffMs;
         backoffMs = Math.min(backoffMs * 2, 30_000);
         try {

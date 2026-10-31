@@ -52,6 +52,7 @@ public final class SusNotifier implements SusEngine.Notifier {
   private static final String KEY_SIGNED_IN = "signed_in";
   private static final String KEY_ENABLED = "enabled";
   private static final String KEY_PREVIEW = "preview";
+  private static final String KEY_MUTED = "muted_chats";
   /** Replies kept per chat notification. */
   private static final int LINES = 6;
 
@@ -71,7 +72,7 @@ public final class SusNotifier implements SusEngine.Notifier {
   private final Handler main = new Handler(Looper.getMainLooper());
   /** Recent replies per chat notification; guarded by itself. */
   private final Map<Long, List<Line>> lines = new HashMap<>();
-  private final PushTransport transport = new PushTransport.KeepConnected();
+  private final PushTransport transport = SusPush.isBuiltIn() ? new FirebasePushTransport(new PushTransport.KeepConnected()) : new PushTransport.KeepConnected();
   private int startedActivities;
 
   private SusNotifier (Context context) {
@@ -86,6 +87,7 @@ public final class SusNotifier implements SusEngine.Notifier {
     instance = n;
     createChannels(app);
     SusEngine.setAppInBackground(true); // until an activity starts
+    SusEngine.setPushActive(SusPush.isActive(app)); // no background socket on a cold start when push works
     app.registerActivityLifecycleCallbacks(n.lifecycle);
     try {
       ConnectivityManager cm = app.getSystemService(ConnectivityManager.class);
@@ -114,12 +116,11 @@ public final class SusNotifier implements SusEngine.Notifier {
 
   public static void setKeepConnected (Context context, boolean enabled) {
     prefs(context).edit().putBoolean(KEY_KEEP_CONNECTED, enabled).apply();
-    SusNotifier n = instance;
-    PushTransport t = n != null ? n.transport : new PushTransport.KeepConnected();
-    if (enabled) {
-      t.start(context);
-    } else {
-      t.stop(context);
+    // Only the fallback connection: with Google push on there is no service to start or stop.
+    if (enabled && !SusPush.isActive(context)) {
+      SusConnectionService.start(context);
+    } else if (!enabled) {
+      SusConnectionService.stop(context);
     }
   }
 
@@ -139,6 +140,17 @@ public final class SusNotifier implements SusEngine.Notifier {
 
   public static void setPreviewEnabled (Context context, boolean enabled) {
     prefs(context).edit().putBoolean(KEY_PREVIEW, enabled).apply();
+  }
+
+  /** Chats whose replies are not notified (kept on this device). */
+  public static boolean isChatMuted (Context context, long chatId) {
+    return prefs(context).getStringSet(KEY_MUTED, java.util.Collections.emptySet()).contains(Long.toString(chatId));
+  }
+
+  public static void setChatMuted (Context context, long chatId, boolean muted) {
+    java.util.Set<String> set = new java.util.HashSet<>(prefs(context).getStringSet(KEY_MUTED, java.util.Collections.emptySet()));
+    if (muted) set.add(Long.toString(chatId)); else set.remove(Long.toString(chatId));
+    prefs(context).edit().putStringSet(KEY_MUTED, set).apply();
   }
 
   static boolean isSignedIn (Context context) {
@@ -166,8 +178,16 @@ public final class SusNotifier implements SusEngine.Notifier {
   @Override
   public void onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId) {
     NotificationManager nm = context.getSystemService(NotificationManager.class);
-    if (nm == null || !nm.areNotificationsEnabled() || !isEnabled(context)) {
+    if (nm == null || !nm.areNotificationsEnabled() || !isEnabled(context) || isChatMuted(context, chatId)) {
       return;
+    }
+    // The live stream and a push can both announce the same reply (and a push can be redelivered).
+    String seenKey = "notified_" + chatId;
+    synchronized (lines) {
+      if (prefs(context).getLong(seenKey, 0) >= messageId) {
+        return;
+      }
+      prefs(context).edit().putLong(seenKey, messageId).apply();
     }
     if (!isPreviewEnabled(context)) {
       preview = SusStrings.get(SusStrings.NOTIFY_PREVIEW_HIDDEN);

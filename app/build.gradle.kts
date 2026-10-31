@@ -355,6 +355,33 @@ android {
 
     buildConfigField("boolean", "EXPERIMENTAL", config.isExperimentalBuild.toString())
 
+    // Suslik: Google push. Client values come from app/google-services.json when CI provides
+    // it (never committed); without it every value is empty and the app keeps its own
+    // background connection. Read here instead of applying the google-services plugin.
+    run {
+      val gs = file("google-services.json")
+      var fcmAppId = ""; var fcmApiKey = ""; var fcmProject = ""; var fcmSender = ""
+      if (gs.isFile) {
+        @Suppress("UNCHECKED_CAST")
+        val json = groovy.json.JsonSlurper().parse(gs) as Map<String, Any?>
+        val info = json["project_info"] as? Map<String, Any?> ?: emptyMap()
+        val clients = json["client"] as? List<Map<String, Any?>> ?: emptyList()
+        val client = clients.firstOrNull {
+          ((it["client_info"] as? Map<*, *>)?.get("android_client_info") as? Map<*, *>)?.get("package_name") == "me.jagajaga.suslik"
+        }
+        if (client != null) {
+          fcmAppId = ((client["client_info"] as Map<*, *>)["mobilesdk_app_id"] as? String).orEmpty()
+          fcmApiKey = ((client["api_key"] as? List<*>)?.firstOrNull() as? Map<*, *>)?.get("current_key") as? String ?: ""
+          fcmProject = (info["project_id"] as? String).orEmpty()
+          fcmSender = (info["project_number"] as? String).orEmpty()
+        }
+      }
+      buildConfigField("String", "SUSLIK_FCM_APP_ID", "\"$fcmAppId\"")
+      buildConfigField("String", "SUSLIK_FCM_API_KEY", "\"$fcmApiKey\"")
+      buildConfigField("String", "SUSLIK_FCM_PROJECT_ID", "\"$fcmProject\"")
+      buildConfigField("String", "SUSLIK_FCM_SENDER_ID", "\"$fcmSender\"")
+    }
+
     buildConfigInt("TARGET_SDK_INT", config.build.targetSdkVersion)
 
     buildConfigInt("TELEGRAM_API_ID", config.telegramApiId)
