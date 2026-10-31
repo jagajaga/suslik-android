@@ -257,7 +257,7 @@ abstract class BuildLibvpxTask : BuildNativeLibraryTask() {
       mapOf(
         "make" to arrayOf(
           resolveBinary("make", msys2Dir),
-          "-j${Runtime.getRuntime().availableProcessors()}",
+          "-j${System.getenv("SUSLIK_NATIVE_JOBS")?.toIntOrNull() ?: Runtime.getRuntime().availableProcessors()}",
           *makeParams.toTypedArray(),
           "install"
         )

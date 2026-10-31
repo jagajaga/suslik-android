@@ -311,11 +311,11 @@ abstract class BuildFfmpegTask : BuildNativeLibraryTask() {
       ),
       "make" to arrayOf(
         resolveBinary("make", msys2Dir),
-        "-j${Runtime.getRuntime().availableProcessors()}"
+        "-j${System.getenv("SUSLIK_NATIVE_JOBS")?.toIntOrNull() ?: Runtime.getRuntime().availableProcessors()}"
       ),
       "install" to arrayOf(
         resolveBinary("make", msys2Dir),
-        "-j${Runtime.getRuntime().availableProcessors()}",
+        "-j${System.getenv("SUSLIK_NATIVE_JOBS")?.toIntOrNull() ?: Runtime.getRuntime().availableProcessors()}",
         "install"
       )
     )
