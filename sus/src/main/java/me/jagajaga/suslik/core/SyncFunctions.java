@@ -65,6 +65,9 @@ public final class SyncFunctions {
         String name = ((TdApi.CleanFileName) f).fileName;
         return new TdApi.Text(name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").trim());
       }
+      case TdApi.GetLanguagePackString.CONSTRUCTOR:
+        // No language packs: Telegram X then uses its built-in strings.
+        return new TdApi.Error(404, "Not found");
       default:
         return new TdApi.Error(SusFunctions.ERROR_UNSUPPORTED, SusFunctions.UNSUPPORTED_PREFIX + ": " + f.getClass().getSimpleName());
     }
@@ -87,6 +90,7 @@ public final class SyncFunctions {
       case TdApi.GetFileExtension.CONSTRUCTOR:
       case TdApi.GetCountryFlagEmoji.CONSTRUCTOR:
       case TdApi.CleanFileName.CONSTRUCTOR:
+      case TdApi.GetLanguagePackString.CONSTRUCTOR:
         return true;
       default:
         return false;
