@@ -1444,6 +1444,8 @@
   <item type="id" name="btn_suslikPasskey" />
   <item type="id" name="btn_suslikNewChat" />
   <item type="id" name="btn_suslikRename" />
+  <item type="id" name="btn_suslikAvatarRegenerate" />
+  <item type="id" name="btn_suslikAvatarEmoji" />
   <item type="id" name="btn_suslikUpdate" />
   <item type="id" name="controller_suslikSettings" />
   <item type="id" name="btn_suslikShare" />

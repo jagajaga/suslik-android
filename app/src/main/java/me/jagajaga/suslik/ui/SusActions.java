@@ -45,4 +45,16 @@ public final class SusActions {
         return true;
       }, true);
   }
+
+  /** Asks the gateway for a new avatar picture, or to show only the emoji. */
+  public static void avatar (ViewController<?> context, long chatId, boolean regenerate) {
+    String path = "/api/v1/chats/" + chatId + (regenerate ? "/avatar/regenerate" : "/avatar/emoji");
+    context.tdlib().client().send(new SusFunctions.Api("POST", path, "{}"), r -> {
+      if (r.getConstructor() == TdApi.Error.CONSTRUCTOR) {
+        UI.showToast(((TdApi.Error) r).message, android.widget.Toast.LENGTH_LONG);
+      } else if (regenerate) {
+        UI.showToast(SusStrings.get(SusStrings.AVATAR_QUEUED), android.widget.Toast.LENGTH_SHORT);
+      }
+    });
+  }
 }

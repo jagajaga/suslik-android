@@ -5228,6 +5228,14 @@ public class TdlibUi extends Handler {
     strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.RENAME_CHAT));
     colors.append(ViewController.OptionColor.NORMAL);
     icons.append(R.drawable.baseline_edit_24);
+    ids.append(R.id.btn_suslikAvatarRegenerate);
+    strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.AVATAR_REGENERATE));
+    colors.append(ViewController.OptionColor.NORMAL);
+    icons.append(R.drawable.baseline_image_24);
+    ids.append(R.id.btn_suslikAvatarEmoji);
+    strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.AVATAR_EMOJI));
+    colors.append(ViewController.OptionColor.NORMAL);
+    icons.append(R.drawable.baseline_emoticon_outline_24);
 
     if (false && !tdlib.isSelfChat(chatId)) { // Suslik: no per-chat Telegram notification settings
       ids.append(R.id.btn_notifications);
@@ -5674,6 +5682,12 @@ public class TdlibUi extends Handler {
       return false;
     if (actionId == R.id.btn_suslikRename) {
       me.jagajaga.suslik.ui.SusActions.rename(context, chatId);
+      return true;
+    } else if (actionId == R.id.btn_suslikAvatarRegenerate) {
+      me.jagajaga.suslik.ui.SusActions.avatar(context, chatId, true);
+      return true;
+    } else if (actionId == R.id.btn_suslikAvatarEmoji) {
+      me.jagajaga.suslik.ui.SusActions.avatar(context, chatId, false);
       return true;
     } else if (actionId == R.id.btn_notifications) {
       tdlib.ui().toggleMute(context, chatId, false, after);
