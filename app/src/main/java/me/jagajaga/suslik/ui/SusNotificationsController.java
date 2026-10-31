@@ -61,6 +61,8 @@ public class SusNotificationsController extends RecyclerViewController<Void> imp
           view.getToggler().setRadioEnabled(SusNotifier.isPreviewEnabled(c), isUpdate);
         } else if (id == R.id.btn_suslikNotifyBackground) {
           view.getToggler().setRadioEnabled(SusNotifier.isKeepConnected(c), isUpdate);
+        } else if (id == R.id.btn_suslikNotifyPush) {
+          view.setData(SusStrings.get(SusStrings.NOTIFY_PUSH_VALUE));
         } else if (id == R.id.btn_inApp_chatSounds) {
           view.getToggler().setRadioEnabled(tdlib.notifications().areInAppChatSoundsEnabled(), isUpdate);
         }
@@ -89,6 +91,8 @@ public class SusNotificationsController extends RecyclerViewController<Void> imp
 
   private List<ListItem> buildItems () {
     List<ListItem> items = new ArrayList<>();
+    items.add(new ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL));
+    items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
     if (blocked) {
       items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikNotifyBlocked, R.drawable.baseline_error_24, SusStrings.get(SusStrings.NOTIFY_BLOCKED), false).setTextColorId(ColorId.textNegative));
       items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
@@ -109,9 +113,16 @@ public class SusNotificationsController extends RecyclerViewController<Void> imp
     items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, SusStrings.get(SusStrings.NOTIFY_SOUND_STYLE_HINT), false));
 
     items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-    items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_suslikNotifyBackground, 0, SusStrings.get(SusStrings.NOTIFY_BACKGROUND), false));
-    items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-    items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, SusStrings.get(SusStrings.NOTIFY_BACKGROUND_HINT), false));
+    if (me.jagajaga.suslik.notify.SusPush.isActive(context())) {
+      // Google push works: the background connection is only a fallback for phones without it.
+      items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikNotifyPush, 0, SusStrings.get(SusStrings.NOTIFY_PUSH), false));
+      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+      items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, SusStrings.get(SusStrings.NOTIFY_PUSH_HINT), false));
+    } else {
+      items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_suslikNotifyBackground, 0, SusStrings.get(SusStrings.NOTIFY_BACKGROUND), false));
+      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+      items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, SusStrings.get(SusStrings.NOTIFY_BACKGROUND_HINT), false));
+    }
     return items;
   }
 

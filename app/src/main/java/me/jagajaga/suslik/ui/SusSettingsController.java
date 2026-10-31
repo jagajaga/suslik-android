@@ -114,6 +114,24 @@ public class SusSettingsController extends RecyclerViewController<Void> implemen
     void onJson (JSONObject json) throws Exception;
   }
 
+  private boolean focusedOnce;
+
+  @Override
+  public void onFocus () {
+    super.onFocus();
+    if (focusedOnce) {
+      loadCacheSize(); // back from Storage, which may have cleared it
+    }
+    focusedOnce = true;
+  }
+
+  private void loadCacheSize () {
+    api("GET", "local:cache-size", null, json -> {
+      cacheSize = String.format(Locale.ROOT, "%.1f MB", json.optLong("bytes") / 1048576.0);
+      adapter.updateValuedSettingById(R.id.btn_suslikCache);
+    });
+  }
+
   private void load () {
     tdlib.client().send(new SusFunctions.GetServerUrl(), r -> UI.post(() -> {
       if (r instanceof TdApi.Text && !isDestroyed()) {
@@ -134,10 +152,7 @@ public class SusSettingsController extends RecyclerViewController<Void> implemen
       devices = json.optJSONArray("devices") != null ? json.getJSONArray("devices") : new JSONArray();
       buildCells();
     });
-    api("GET", "local:cache-size", null, json -> {
-      cacheSize = String.format(Locale.ROOT, "%.1f MB", json.optLong("bytes") / 1048576.0);
-      adapter.updateValuedSettingById(R.id.btn_suslikCache);
-    });
+    loadCacheSize();
   }
 
   private void buildCells () {
@@ -192,7 +207,7 @@ public class SusSettingsController extends RecyclerViewController<Void> implemen
     items.add(new ListItem(ListItem.TYPE_SEPARATOR));
     items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikNotifications, R.drawable.baseline_notifications_24, SusStrings.get(SusStrings.NOTIFICATIONS), false));
     items.add(new ListItem(ListItem.TYPE_SEPARATOR));
-    items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikCache, R.drawable.baseline_delete_24, SusStrings.get(SusStrings.CLEAR_CACHE), false));
+    items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikCache, R.drawable.baseline_data_usage_24, SusStrings.get(SusStrings.STORAGE), false));
     items.add(new ListItem(ListItem.TYPE_SEPARATOR));
     items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikVersion, R.drawable.baseline_info_24, SusStrings.get(SusStrings.VERSION), false));
     items.add(new ListItem(ListItem.TYPE_SEPARATOR));
@@ -236,10 +251,7 @@ public class SusSettingsController extends RecyclerViewController<Void> implemen
       c.setArguments(new SettingsThemeController.Args(SettingsThemeController.MODE_INTERFACE_OPTIONS));
       navigateTo(c);
     } else if (id == R.id.btn_suslikCache) {
-      api("POST", "local:clear-cache", null, json -> {
-        UI.showToast(SusStrings.get(SusStrings.CACHE_CLEARED), Toast.LENGTH_SHORT);
-        load();
-      });
+      navigateTo(new SusStorageController(context, tdlib));
     } else if (id == R.id.btn_suslikUpdate) {
       SusUpdater.check(this, true);
     } else if (id == R.id.btn_suslikSignOut) {

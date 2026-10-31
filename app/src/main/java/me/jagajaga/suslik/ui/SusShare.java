@@ -86,6 +86,30 @@ public final class SusShare {
     c.context().startActivity(Intent.createChooser(intent, SusStrings.get(SusStrings.SHARE)));
   }
 
+  /** Exports the whole chat as Markdown (built by the gateway) and shares it as a .md file. */
+  public static void exportChat (ViewController<?> c, long chatId) {
+    UI.showToast(SusStrings.get(SusStrings.DOWNLOADING), Toast.LENGTH_SHORT);
+    c.tdlib().client().send(new me.jagajaga.suslik.core.SusFunctions.Api("GET", "/api/v1/chats/" + chatId + "/export", null), r -> UI.post(() -> {
+      if (r instanceof TdApi.Error) {
+        UI.showToast(((TdApi.Error) r).message, Toast.LENGTH_LONG);
+        return;
+      }
+      if (!(r instanceof TdApi.Text) || c.isDestroyed()) return;
+      try {
+        org.json.JSONObject json = new org.json.JSONObject(((TdApi.Text) r).text);
+        String name = json.optString("filename", "chat.md").replace('/', ' ');
+        File dir = new File(c.context().getCacheDir(), "export");
+        dir.mkdirs();
+        File out = new File(dir, name.isEmpty() ? "chat.md" : name);
+        java.nio.file.Files.write(out.toPath(), json.optString("markdown").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        shareFile(c, out, "text/markdown", null);
+        out.delete(); // shareFile shares its own copy
+      } catch (Exception e) {
+        UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+      }
+    }));
+  }
+
   private static void shareFile (ViewController<?> c, File file, String mime, String caption) {
     // Shareable copy under files/media (exposed by the FileProvider), named as the user knows it.
     File dir = new File(c.context().getFilesDir(), "media/share");

@@ -5242,6 +5242,15 @@ public class TdlibUi extends Handler {
     strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.AVATAR_EMOJI));
     colors.append(ViewController.OptionColor.NORMAL);
     icons.append(R.drawable.baseline_emoticon_outline_24);
+    boolean suslikMuted = me.jagajaga.suslik.notify.SusNotifier.isChatMuted(context.context(), chatId);
+    ids.append(R.id.btn_suslikMute);
+    strings.append(me.jagajaga.suslik.ui.SusStrings.get(suslikMuted ? me.jagajaga.suslik.ui.SusStrings.UNMUTE_CHAT : me.jagajaga.suslik.ui.SusStrings.MUTE_CHAT));
+    colors.append(ViewController.OptionColor.NORMAL);
+    icons.append(suslikMuted ? R.drawable.baseline_notifications_24 : R.drawable.baseline_notifications_off_24);
+    ids.append(R.id.btn_suslikExport);
+    strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.EXPORT_CHAT));
+    colors.append(ViewController.OptionColor.NORMAL);
+    icons.append(R.drawable.baseline_share_24);
 
     if (false && !tdlib.isSelfChat(chatId)) { // Suslik: no per-chat Telegram notification settings
       ids.append(R.id.btn_notifications);
@@ -5322,6 +5331,11 @@ public class TdlibUi extends Handler {
     CharSequence chatName;
     switch (chat.type.getConstructor()) {
       case TdApi.ChatTypePrivate.CONSTRUCTOR: {
+        if (true) { // Suslik: the chat's own title, and where it came from
+          chatName = "telegram".equals(me.jagajaga.suslik.core.SusEngine.chatOrigin(chatId))
+            ? tdlib.chatTitle(chatId) + "\n" + me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.FROM_TELEGRAM) : tdlib.chatTitle(chatId);
+          break;
+        }
         String userFirstName = tdlib.cache().userFirstName(tdlib.chatUserId(chat));
         chatName = tdlib.isSelfChat(chatId) ? Lang.getString(R.string.ChatWithYourself) : Lang.getStringBold(R.string.ChatWithUser, userFirstName);
         break;
@@ -5694,6 +5708,13 @@ public class TdlibUi extends Handler {
       return true;
     } else if (actionId == R.id.btn_suslikAvatarEmoji) {
       me.jagajaga.suslik.ui.SusActions.avatar(context, chatId, false);
+      return true;
+    } else if (actionId == R.id.btn_suslikMute) {
+      boolean muted = me.jagajaga.suslik.notify.SusNotifier.isChatMuted(context.context(), chatId);
+      me.jagajaga.suslik.notify.SusNotifier.setChatMuted(context.context(), chatId, !muted);
+      return true;
+    } else if (actionId == R.id.btn_suslikExport) {
+      me.jagajaga.suslik.ui.SusShare.exportChat(context, chatId);
       return true;
     } else if (actionId == R.id.btn_notifications) {
       tdlib.ui().toggleMute(context, chatId, false, after);

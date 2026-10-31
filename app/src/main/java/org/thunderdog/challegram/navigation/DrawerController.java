@@ -282,7 +282,9 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       headerView.getExpanderView().setExpanded(true, false);
     }
 
-    // Suslik: no contacts, calls, saved messages or invites; passkey and updates instead.
+    // Suslik: no contacts, calls, saved messages or invites; new chat, archive, passkey and updates instead.
+    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikNewChat, R.drawable.baseline_edit_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.NEW_CHAT), false));
+    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikArchived, R.drawable.baseline_archive_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.ARCHIVED_CHATS), false));
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikPasskey, R.drawable.baseline_vpn_key_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.ADD_PASSKEY), false));
     this.settingsClickBait = null; // Suslik: no Telegram account warnings on the Settings item
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_settings, R.drawable.baseline_settings_24, R.string.Settings));
@@ -782,7 +784,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       adapter.getItems().addAll(1, items);
       adapter.notifyItemRangeInserted(1, items.size());
     } else {
-      int count = adapter.indexOfViewById(R.id.btn_suslikPasskey) - 1;
+      int count = adapter.indexOfViewById(R.id.btn_suslikNewChat) - 1;
       adapter.removeRange(1, count);
     }
   }
@@ -845,6 +847,14 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
         needAnimationDelay = true;
         account.context().changePreferredAccountId(account.id, TdlibManager.SWITCH_REASON_USER_CLICK);
       }
+    } else if (viewId == R.id.btn_suslikNewChat) {
+      ViewController<?> c = context.navigation().getCurrentStackItem();
+      close(0f, null);
+      if (c != null) me.jagajaga.suslik.ui.SusActions.newChat(c);
+    } else if (viewId == R.id.btn_suslikArchived) {
+      org.thunderdog.challegram.ui.ChatsController c = new org.thunderdog.challegram.ui.ChatsController(context, context.currentTdlib());
+      c.setArguments(new org.thunderdog.challegram.ui.ChatsController.Arguments(new TdApi.ChatListArchive()).setNeedMessagesSearch(true));
+      openController(c);
     } else if (viewId == R.id.btn_suslikPasskey) {
       ViewController<?> c = context.navigation().getCurrentStackItem();
       if (c != null) me.jagajaga.suslik.ui.SusPasskeys.register(c);

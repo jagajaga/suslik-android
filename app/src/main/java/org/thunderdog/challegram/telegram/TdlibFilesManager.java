@@ -1172,6 +1172,44 @@ public class TdlibFilesManager implements GlobalConnectionListener {
     return false;
   }
 
+  // Suslik: one private chat kind, so auto-download is a single choice plus a size limit.
+
+  public static final int SUSLIK_AUTO_DOWNLOAD_DEFAULT = 0; // Telegram X's: photos, voice, GIFs, round videos
+  public static final int SUSLIK_AUTO_DOWNLOAD_ALWAYS = 1;
+  public static final int SUSLIK_AUTO_DOWNLOAD_WIFI = 2;
+  public static final int SUSLIK_AUTO_DOWNLOAD_NEVER = 3;
+
+  public int getSuslikAutoDownloadMode () {
+    if (downloadInPrivateChats == 0)
+      return SUSLIK_AUTO_DOWNLOAD_NEVER;
+    if (downloadInPrivateChats != DOWNLOAD_ALL_MEDIAS)
+      return SUSLIK_AUTO_DOWNLOAD_DEFAULT;
+    return downloadMobileExclude == DOWNLOAD_ALL_MEDIAS ? SUSLIK_AUTO_DOWNLOAD_WIFI : SUSLIK_AUTO_DOWNLOAD_ALWAYS;
+  }
+
+  /** The size limit that applies on Wi-Fi, which is what every mode but Never uses. */
+  public int getSuslikAutoDownloadLimit () {
+    return downloadLimitOverWiFi;
+  }
+
+  public void setSuslikAutoDownload (int mode, int sizeLimit) {
+    int mobileExclude = mode == SUSLIK_AUTO_DOWNLOAD_WIFI ? DOWNLOAD_ALL_MEDIAS : 0;
+    switch (mode) {
+      case SUSLIK_AUTO_DOWNLOAD_NEVER:
+        setDownloadInPrivateChats(0);
+        break;
+      case SUSLIK_AUTO_DOWNLOAD_DEFAULT:
+        setDownloadInPrivateChats((DOWNLOAD_DEFAULTS >> DOWNLOAD_PRIVATE_SHIFT) & 0xff);
+        break;
+      default:
+        setDownloadInPrivateChats(DOWNLOAD_ALL_MEDIAS);
+        break;
+    }
+    setLimitsOverWiFi(0, sizeLimit);
+    setLimitsOverMobile(mobileExclude, sizeLimit);
+    setLimitsOverRoaming(mobileExclude, sizeLimit);
+  }
+
   private static long getDownloadLimit (int limit) {
     switch (limit) {
       case DOWNLOAD_LIMIT_1MB: return ByteUnit.MIB.toBytes(1);
