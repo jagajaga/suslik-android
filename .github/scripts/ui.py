@@ -3,6 +3,7 @@
 ui.py <dump.xml> edit <n>   n-th EditText on screen (top to bottom)
 ui.py <dump.xml> done       floating done button (bottom-right clickable, not an EditText)
 ui.py <dump.xml> send       right-most clickable view in the bottom input bar
+ui.py <dump.xml> fab        floating action button (same rule as done)
 ui.py <dump.xml> firstrow   first row below the toolbar
 """
 import re
@@ -37,7 +38,7 @@ def main():
             sys.exit(1)
         _, x1, y1, x2, y2 = edits[idx]
         print((x1 + x2) // 2, (y1 + y2) // 2)
-    elif what in ('done', 'send'):
+    elif what in ('done', 'send', 'fab'):
         cands = [t for t in ns if t[0].get('clickable') == 'true' and t[0].get('class') != 'android.widget.EditText'
                  and t[3] - t[1] < w // 3 and t[1] > w // 2 and t[2] > h // 2]
         if not cands:
