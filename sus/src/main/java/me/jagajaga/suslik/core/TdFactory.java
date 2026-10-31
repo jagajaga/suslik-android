@@ -4,6 +4,9 @@
  */
 package me.jagajaga.suslik.core;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.drinkless.tdlib.TdApi;
 
 /**
@@ -28,6 +31,19 @@ public final class TdFactory {
 
   public static long toGatewayMessageId (long tdMessageId) {
     return tdMessageId >> MESSAGE_ID_SHIFT;
+  }
+
+  /**
+   * One gateway message with several files is shown as several TdApi messages (an album):
+   * part i has id {@code toTdMessageId(id) + i}. The upper half of the low bits is left to
+   * messages still being sent ({@link #PENDING_ID_BASE}).
+   */
+  public static final long MAX_PARTS = 1L << (MESSAGE_ID_SHIFT - 1);
+  public static final long PENDING_ID_BASE = MAX_PARTS;
+
+  /** Read up to gateway message gatewayId, with all of its parts. */
+  public static long readUpToTdId (long gatewayId) {
+    return gatewayId <= 0 ? 0 : toTdMessageId(gatewayId) + MAX_PARTS - 1;
   }
 
   public static TdApi.User me (String ownerName) {
@@ -128,7 +144,7 @@ public final class TdFactory {
     chat.chatLists = new TdApi.ChatList[] {chatList(info)};
     chat.canBeDeletedOnlyForSelf = true;
     chat.unreadCount = info.unreadCount;
-    chat.lastReadInboxMessageId = toTdMessageId(info.lastReadId);
+    chat.lastReadInboxMessageId = readUpToTdId(info.lastReadId);
     chat.lastReadOutboxMessageId = lastMessage != null ? lastMessage.id : 0;
     chat.notificationSettings = notificationSettings();
     chat.availableReactions = new TdApi.ChatAvailableReactionsSome(new TdApi.ReactionType[0], 0);
@@ -175,7 +191,41 @@ public final class TdFactory {
     return message(info, null);
   }
 
+  /** The message as the app shows it: its last part (the one with the text) when it has several files. */
   static TdApi.Message message (SusModel.MessageInfo info, SusFiles files) {
+    List<TdApi.Message> parts = messages(info, files);
+    return parts.get(parts.size() - 1);
+  }
+
+  /** Every TdApi message of a gateway message, oldest part first (see {@link #MAX_PARTS}). */
+  static List<TdApi.Message> messages (SusModel.MessageInfo info, SusFiles files) {
+    int n = files != null ? (int) Math.min(info.attachments.size(), MAX_PARTS) : 0;
+    if (n <= 1) {
+      return java.util.Collections.singletonList(single(info, files));
+    }
+    boolean visual = isVisual(info.attachments.get(0));
+    boolean sameKind = true;
+    for (int i = 1; i < n; i++) sameKind &= isVisual(info.attachments.get(i)) == visual;
+    long base = toTdMessageId(info.id);
+    TdApi.FormattedText caption = Markdown.parse(info.text == null ? "" : info.text);
+    TdApi.FormattedText none = new TdApi.FormattedText("", new TdApi.TextEntity[0]);
+    List<TdApi.Message> out = new ArrayList<>(n);
+    for (int i = 0; i < n; i++) {
+      TdApi.Message m = single(info, null);
+      m.id = base + i;
+      m.mediaAlbumId = sameKind ? base : 0; // Telegram never mixes photos/videos with files in an album
+      m.content = files.content(info.attachments.get(i), i == n - 1 ? caption : none);
+      out.add(m);
+    }
+    return out;
+  }
+
+  private static boolean isVisual (SusModel.AttachmentInfo a) {
+    String t = a.mimeType == null ? "" : a.mimeType;
+    return t.startsWith("image/") || t.startsWith("video/");
+  }
+
+  private static TdApi.Message single (SusModel.MessageInfo info, SusFiles files) {
     TdApi.Message m = new TdApi.Message();
     m.id = toTdMessageId(info.id);
     m.chatId = info.chatId;
@@ -203,16 +253,9 @@ public final class TdFactory {
     return new TdApi.MessageText(formatted, null, null);
   }
 
-  /** First attachment as rich media, the text as its caption, further files named below it. */
+  /** The only attachment as rich media, the text as its caption. */
   static TdApi.MessageContent mediaContent (SusModel.MessageInfo info, SusFiles files) {
-    StringBuilder text = new StringBuilder(info.text == null ? "" : info.text);
-    for (int i = 1; i < info.attachments.size(); i++) {
-      if (text.length() > 0) text.append('\n');
-      text.append("📎 ").append(info.attachments.get(i).name);
-    }
-    String t = text.toString();
-    TdApi.FormattedText caption = Markdown.parse(t);
-    return files.content(info.attachments.get(0), caption);
+    return files.content(info.attachments.get(0), Markdown.parse(info.text == null ? "" : info.text));
   }
 
   public static TdApi.Message pendingMessage (long chatId, long tdMessageId, String text, int sendingId) {
