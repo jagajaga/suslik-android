@@ -986,12 +986,14 @@ public class TdlibCache implements LiveLocationManager.OutputDelegate, CleanupSt
   }
 
   public Letters userLetters (TdApi.User user) {
+    String emoji = user != null ? me.jagajaga.suslik.core.SusEngine.avatarEmoji(user.id) : null; // Suslik: bot chats show their topic emoji
+    if (emoji != null) return new Letters(emoji);
     return TD.getLetters(user);
   }
 
   public Letters userLetters (long userId) {
     TdApi.User user = user(userId);
-    return user != null ? TD.getLetters(user) : TD.getLetters();
+    return user != null ? userLetters(user) : TD.getLetters();
   }
 
   public AvatarPlaceholder.Metadata selfPlaceholderMetadata () {

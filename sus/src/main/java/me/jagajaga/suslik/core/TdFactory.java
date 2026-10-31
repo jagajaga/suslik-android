@@ -37,8 +37,23 @@ public final class TdFactory {
     return user;
   }
 
+  /** Telegram X's built-in accent colours, one per topic category (consistent, not random). */
+  static int accentFor (SusModel.ChatInfo chat) {
+    switch (chat.avatarCategory == null ? "" : chat.avatarCategory) {
+      case "mail": case "writing": return 5;        // blue
+      case "fundraising": case "finance": return 3; // green
+      case "meetings": case "learning": return 4;   // cyan
+      case "legal": case "research": return 2;      // purple
+      case "travel": case "shopping": return 1;     // orange
+      case "code": return 5;
+      case "health": case "personal": case "home": return 6; // pink
+      default: return chat.avatarCategory == null || chat.avatarCategory.isEmpty() ? (int) (Math.abs(chat.id) % 7) : 4;
+    }
+  }
+
   public static TdApi.User botUser (SusModel.ChatInfo chat) {
     TdApi.User user = baseUser(chat.id, chatTitle(chat));
+    user.accentColorId = accentFor(chat);
     TdApi.UserTypeBot bot = new TdApi.UserTypeBot();
     bot.inlineQueryPlaceholder = "";
     user.type = bot;
@@ -105,7 +120,7 @@ public final class TdFactory {
     chat.id = info.id;
     chat.type = new TdApi.ChatTypePrivate(info.id);
     chat.title = chatTitle(info);
-    chat.accentColorId = (int) (Math.abs(info.id) % 7);
+    chat.accentColorId = accentFor(info);
     chat.profileAccentColorId = -1;
     chat.permissions = permissions();
     chat.lastMessage = lastMessage;

@@ -3050,6 +3050,8 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
   public Letters chatLetters (TdApi.Chat chat) {
     if (chat != null) {
+      String emoji = me.jagajaga.suslik.core.SusEngine.avatarEmoji(chat.id); // Suslik: topic emoji
+      if (emoji != null) return new Letters(emoji);
       switch (chat.type.getConstructor()) {
         case TdApi.ChatTypePrivate.CONSTRUCTOR:
         case TdApi.ChatTypeSecret.CONSTRUCTOR: {
@@ -3066,6 +3068,8 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
   public Letters chatLetters (long chatId) {
     if (chatId != 0) {
+      String emoji = me.jagajaga.suslik.core.SusEngine.avatarEmoji(chatId); // Suslik: topic emoji
+      if (emoji != null) return new Letters(emoji);
       switch (ChatId.getType(chatId)) {
         case TdApi.ChatTypePrivate.CONSTRUCTOR:
         case TdApi.ChatTypeSecret.CONSTRUCTOR: {

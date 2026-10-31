@@ -13,6 +13,12 @@ public final class SusModel {
 
   /** One conversation = one OpenClaw session. */
   public static final class ChatInfo {
+    /** Avatar from the gateway: an emoji on a category colour, and a picture once generated. */
+    public String avatarEmoji = "";
+    public String avatarCategory = "";
+    public String avatarFileId = "";
+    public int avatarVersion;
+
     /** Stable numeric id assigned by the gateway (also used as the TdApi chat id). */
     public long id;
     /** OpenClaw session key, shown nowhere but useful for debugging. */

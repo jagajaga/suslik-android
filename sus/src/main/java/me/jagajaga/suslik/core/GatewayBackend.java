@@ -137,6 +137,13 @@ public final class GatewayBackend implements SusBackend {
     c.lastReadId = j.optLong("lastReadId", 0);
     c.unreadCount = j.optInt("unreadCount", 0);
     c.origin = j.optString("origin", "app");
+    JSONObject avatar = j.optJSONObject("avatar");
+    if (avatar != null) {
+      c.avatarEmoji = avatar.optString("emoji", "");
+      c.avatarCategory = avatar.optString("category", "");
+      c.avatarFileId = avatar.isNull("fileId") ? "" : avatar.optString("fileId", "");
+      c.avatarVersion = avatar.optInt("version", 0);
+    }
     JSONObject last = j.optJSONObject("lastMessage");
     if (last != null) {
       c.lastMessage = parseMessage(last);
