@@ -7,6 +7,8 @@ package me.jagajaga.suslik.core;
 /** Failure reported by the gateway (or the network), with an HTTP-like code. */
 public class SusException extends Exception {
   public final int code;
+  /** For upload conflicts: the byte offset the server already has, or -1. */
+  public long offset = -1;
 
   public SusException (int code, String message) {
     super(message);

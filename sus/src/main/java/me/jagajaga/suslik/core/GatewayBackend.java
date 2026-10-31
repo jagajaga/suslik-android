@@ -220,11 +220,14 @@ public final class GatewayBackend implements SusBackend {
   }
 
   @Override
-  public void sendText (long chatId, String clientId, String text, Callback<SusModel.MessageInfo> callback) {
+  public void sendText (long chatId, String clientId, String text, List<String> fileIds, Callback<SusModel.MessageInfo> callback) {
     JSONObject json = new JSONObject();
     try {
       json.put("clientId", clientId);
       json.put("text", text);
+      JSONArray ids = new JSONArray();
+      if (fileIds != null) for (String id : fileIds) ids.put(id);
+      json.put("attachments", ids);
     } catch (JSONException e) {
       callback.onResult(null, new SusException(0, e.getMessage()));
       return;
@@ -234,6 +237,143 @@ public final class GatewayBackend implements SusBackend {
       m.chatId = chatId;
       return m;
     }, callback);
+  }
+
+  // Files
+
+  private static final int CHUNK = 4 << 20;
+  private static final MediaType OCTETS = MediaType.get("application/offset+octet-stream");
+  private final java.util.concurrent.ExecutorService io = Executors.newFixedThreadPool(3, r -> {
+    Thread t = new Thread(r, "Suslik files");
+    t.setDaemon(true);
+    return t;
+  });
+
+  private JSONObject execJson (Request request) throws IOException, SusException {
+    try (Response response = http.newCall(request).execute(); ResponseBody body = response.body()) {
+      String text = body != null ? body.string() : "";
+      JSONObject json;
+      try {
+        json = text.isEmpty() ? new JSONObject() : new JSONObject(text);
+      } catch (JSONException e) {
+        json = new JSONObject();
+      }
+      if (!response.isSuccessful()) {
+        SusException e = new SusException(response.code(), json.optString("error", "HTTP " + response.code()));
+        e.offset = json.optLong("offset", -1);
+        throw e;
+      }
+      return json;
+    }
+  }
+
+  @Override
+  public void upload (java.io.File file, SusModel.AttachmentInfo meta, Progress progress, Callback<SusModel.AttachmentInfo> callback) {
+    io.execute(() -> {
+      try {
+        long size = file.length();
+        JSONObject create = new JSONObject();
+        create.put("name", meta.name);
+        create.put("mimeType", meta.mimeType);
+        create.put("size", size);
+        create.put("width", meta.width);
+        create.put("height", meta.height);
+        create.put("duration", meta.duration);
+        JSONObject up = execJson(request(url("/api/v1/uploads")).post(body(create)).build());
+        String id = up.getString("fileId");
+        long offset = 0;
+        int failures = 0;
+        byte[] buf = new byte[CHUNK];
+        try (java.io.RandomAccessFile in = new java.io.RandomAccessFile(file, "r")) {
+          while (offset < size && !closed) {
+            int n = (int) Math.min(CHUNK, size - offset);
+            in.seek(offset);
+            in.readFully(buf, 0, n);
+            try {
+              JSONObject st = execJson(request(url("/api/v1/uploads/" + id))
+                .header("Upload-Offset", String.valueOf(offset))
+                .patch(RequestBody.create(buf, OCTETS, 0, n)).build());
+              offset = st.getLong("offset");
+              failures = 0;
+              progress.onProgress(offset, size);
+            } catch (SusException e) {
+              if (e.code == 409 && e.offset >= 0) {
+                offset = e.offset; // server knows better: resume from there
+              } else if (e.code >= 500 && ++failures < 8) {
+                Thread.sleep(Math.min(30_000, 1000L << failures));
+              } else {
+                throw e;
+              }
+            } catch (IOException e) {
+              if (++failures >= 8) throw e;
+              Thread.sleep(Math.min(30_000, 1000L << failures));
+              // Ask where the server got to before continuing.
+              try {
+                offset = execJson(request(url("/api/v1/uploads/" + id)).get().build()).getLong("offset");
+              } catch (IOException | SusException ignored) { }
+            }
+          }
+        }
+        SusModel.AttachmentInfo result = new SusModel.AttachmentInfo();
+        result.fileId = id;
+        result.name = up.optString("name", meta.name);
+        result.mimeType = up.optString("mimeType", meta.mimeType);
+        result.size = size;
+        result.width = meta.width;
+        result.height = meta.height;
+        result.duration = meta.duration;
+        result.localPath = file.getAbsolutePath();
+        callback.onResult(result, null);
+      } catch (SusException e) {
+        callback.onResult(null, e);
+      } catch (Exception e) {
+        callback.onResult(null, new SusException(0, "Upload failed: " + e.getMessage()));
+      }
+    });
+  }
+
+  @Override
+  public void download (String fileId, java.io.File dest, Progress progress, Callback<java.io.File> callback) {
+    io.execute(() -> {
+      java.io.File part = new java.io.File(dest.getPath() + ".part");
+      try {
+        java.io.File dir = dest.getParentFile();
+        if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new IOException("no storage");
+        long have = part.exists() ? part.length() : 0;
+        Request.Builder rb = request(url("/api/v1/files/" + fileId)).get();
+        if (have > 0) rb.header("Range", "bytes=" + have + "-");
+        try (Response response = http.newCall(rb.build()).execute(); ResponseBody body = response.body()) {
+          if (response.code() != 200 && response.code() != 206) {
+            throw new SusException(response.code(), response.code() == 404 ? "File is no longer available" : "HTTP " + response.code());
+          }
+          boolean append = response.code() == 206;
+          if (!append) have = 0;
+          long total = have + (body != null ? body.contentLength() : 0);
+          try (java.io.InputStream in = body.byteStream(); java.io.FileOutputStream out = new java.io.FileOutputStream(part, append)) {
+            byte[] buf = new byte[65536];
+            long done = have;
+            long lastReport = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+              out.write(buf, 0, n);
+              done += n;
+              long now = System.currentTimeMillis();
+              if (now - lastReport > 150) {
+                lastReport = now;
+                progress.onProgress(done, total);
+              }
+            }
+          }
+        }
+        if (!part.renameTo(dest)) throw new IOException("cannot save file");
+        progress.onProgress(dest.length(), dest.length());
+        callback.onResult(dest, null);
+      } catch (SusException e) {
+        callback.onResult(null, e);
+      } catch (Exception e) {
+        callback.onResult(null, new SusException(0, "Download failed: " + e.getMessage()));
+      }
+    });
   }
 
   @Override
@@ -362,5 +502,6 @@ public final class GatewayBackend implements SusBackend {
     WebSocket s = socket;
     if (s != null) s.close(1000, "bye");
     reconnect.shutdownNow();
+    io.shutdown();
   }
 }

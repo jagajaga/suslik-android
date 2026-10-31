@@ -33,7 +33,18 @@ public interface SusBackend {
 
   void history (long chatId, long beforeId, int limit, Callback<SusModel.HistoryPage> callback);
 
-  void sendText (long chatId, String clientId, String text, Callback<SusModel.MessageInfo> callback);
+  /** Sends text with optional already-uploaded files (gateway file ids, may be empty). */
+  void sendText (long chatId, String clientId, String text, List<String> fileIds, Callback<SusModel.MessageInfo> callback);
+
+  interface Progress {
+    void onProgress (long done, long total);
+  }
+
+  /** Uploads a local file (resumable, any size); the result's fileId can be attached to a message. */
+  void upload (java.io.File file, SusModel.AttachmentInfo meta, Progress progress, Callback<SusModel.AttachmentInfo> callback);
+
+  /** Downloads a gateway file into dest (via a temporary file, renamed when complete). */
+  void download (String fileId, java.io.File dest, Progress progress, Callback<java.io.File> callback);
 
   void createChat (String title, Callback<SusModel.ChatInfo> callback);
 

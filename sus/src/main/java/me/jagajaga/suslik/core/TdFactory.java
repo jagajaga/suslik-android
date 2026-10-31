@@ -154,6 +154,10 @@ public final class TdFactory {
   }
 
   public static TdApi.Message message (SusModel.MessageInfo info) {
+    return message(info, null);
+  }
+
+  static TdApi.Message message (SusModel.MessageInfo info, SusFiles files) {
     TdApi.Message m = new TdApi.Message();
     m.id = toTdMessageId(info.id);
     m.chatId = info.chatId;
@@ -165,7 +169,7 @@ public final class TdFactory {
     m.senderTag = "";
     m.authorSignature = "";
     m.summaryLanguageCode = "";
-    m.content = content(info);
+    m.content = files != null && !info.attachments.isEmpty() ? mediaContent(info, files) : content(info);
     return m;
   }
 
@@ -179,6 +183,18 @@ public final class TdFactory {
       formatted = new TdApi.FormattedText(" ", new TdApi.TextEntity[0]);
     }
     return new TdApi.MessageText(formatted, null, null);
+  }
+
+  /** First attachment as rich media, the text as its caption, further files named below it. */
+  static TdApi.MessageContent mediaContent (SusModel.MessageInfo info, SusFiles files) {
+    StringBuilder text = new StringBuilder(info.text == null ? "" : info.text);
+    for (int i = 1; i < info.attachments.size(); i++) {
+      if (text.length() > 0) text.append('\n');
+      text.append("📎 ").append(info.attachments.get(i).name);
+    }
+    String t = text.toString();
+    TdApi.FormattedText caption = info.fromBot ? Markdown.parse(t) : new TdApi.FormattedText(t, SyncFunctions.findEntities(t));
+    return files.content(info.attachments.get(0), caption);
   }
 
   public static TdApi.Message pendingMessage (long chatId, long tdMessageId, String text, int sendingId) {
