@@ -551,6 +551,10 @@ android {
             "-D${it.key}=${it.value.get().asFile.absoluteFile.invariantSeparatorsPath}"
           }.toTypedArray()
           arguments(*dirs)
+          // Suslik CI: compile through ccache when available, so unchanged native code is a cache hit.
+          if (providers.environmentVariable("SUSLIK_CCACHE").isPresent) {
+            arguments("-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache")
+          }
         }
 
         sourceSets.getByName(variant.flavor) {
