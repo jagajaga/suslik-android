@@ -62,6 +62,15 @@ public interface SusBackend {
 
   void startEvents (EventListener listener);
 
+  /** The device switched networks: drop a possibly dead live connection and reconnect now. */
+  default void onNetworkChanged () { }
+
+  /**
+   * The app went to (or came back from) the background. A backend may ping less often while
+   * in the background and should reconnect at once, skipping any backoff, when it returns.
+   */
+  default void setBackground (boolean background) { }
+
   void logout ();
 
   void close ();

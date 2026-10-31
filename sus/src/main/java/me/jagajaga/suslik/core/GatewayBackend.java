@@ -37,6 +37,10 @@ public final class GatewayBackend implements SusBackend {
     .readTimeout(60, TimeUnit.SECONDS)
     .pingInterval(20, TimeUnit.SECONDS)
     .build();
+  /** Same pool, fewer keep-alive pings for the live stream while the app is in the background. */
+  private static final OkHttpClient BACKGROUND = SHARED.newBuilder()
+    .pingInterval(45, TimeUnit.SECONDS)
+    .build();
 
   private final String baseUrl;
   private volatile String token;
@@ -47,9 +51,12 @@ public final class GatewayBackend implements SusBackend {
     return t;
   });
   private volatile boolean closed;
-  private volatile WebSocket socket;
   private volatile EventListener listener;
+  // Live stream state, guarded by `this`. `socket` is null only while waiting to reconnect.
+  private WebSocket socket;
+  private java.util.concurrent.ScheduledFuture<?> pendingReconnect;
   private int backoffMs = 1000;
+  private volatile boolean background;
 
   public GatewayBackend (String baseUrl, String token) {
     if (HttpUrl.parse(baseUrl) == null) {
@@ -447,15 +454,56 @@ public final class GatewayBackend implements SusBackend {
     connectEvents();
   }
 
-  private void connectEvents () {
-    if (closed) return;
+  @Override
+  public void onNetworkChanged () {
+    WebSocket old;
+    synchronized (this) {
+      if (closed || listener == null) return;
+      old = socket;
+      socket = null;
+      backoffMs = 1000;
+    }
+    if (old != null) {
+      // The old socket may be bound to a network that is gone; its failure callback is ignored.
+      old.cancel();
+      EventListener l = listener;
+      if (l != null) l.onConnectionState(false);
+    }
+    connectEvents();
+  }
+
+  @Override
+  public void setBackground (boolean background) {
+    this.background = background;
+    if (!background) {
+      synchronized (this) {
+        // Back in front: do not sit out the rest of a long backoff.
+        if (!closed && listener != null && socket == null) {
+          backoffMs = 1000;
+          connectEvents();
+        }
+      }
+    }
+  }
+
+  /** Opens the live stream (pings every 20 s, 45 s while in the background). */
+  private synchronized void connectEvents () {
+    if (closed || socket != null) return;
+    if (pendingReconnect != null) {
+      pendingReconnect.cancel(false);
+      pendingReconnect = null;
+    }
     HttpUrl http = url("/api/v1/events");
     String wsUrl = (http.isHttps() ? "wss" : "ws") + http.toString().substring(http.scheme().length());
     Request r = new Request.Builder().url(wsUrl).header("Authorization", "Bearer " + token).build();
-    socket = this.http.newWebSocket(r, new WebSocketListener() {
+    OkHttpClient client = background ? BACKGROUND : this.http;
+    socket = client.newWebSocket(r, new WebSocketListener() {
       @Override
       public void onOpen (WebSocket webSocket, Response response) {
-        backoffMs = 1000;
+        synchronized (GatewayBackend.this) {
+          if (webSocket != socket) return;
+          backoffMs = 1000;
+        }
         EventListener l = listener;
         if (l != null) l.onConnectionState(true);
       }
@@ -473,12 +521,12 @@ public final class GatewayBackend implements SusBackend {
 
       @Override
       public void onClosed (WebSocket webSocket, int code, String reason) {
-        onDrop(code == 4401);
+        onDrop(webSocket, code == 4401);
       }
 
       @Override
       public void onFailure (WebSocket webSocket, Throwable t, Response response) {
-        onDrop(response != null && response.code() == 401);
+        onDrop(webSocket, response != null && response.code() == 401);
       }
     });
   }
@@ -505,20 +553,26 @@ public final class GatewayBackend implements SusBackend {
     }
   }
 
-  private void onDrop (boolean unauthorized) {
-    socket = null;
+  private void onDrop (WebSocket webSocket, boolean unauthorized) {
     EventListener l = listener;
-    if (closed) return;
-    if (unauthorized) {
-      if (l != null) l.onLoggedOut();
-      return;
+    synchronized (this) {
+      if (webSocket != socket) return; // replaced (network change) or already handled
+      socket = null;
+      if (closed) return;
+      if (!unauthorized) {
+        int delay = backoffMs;
+        backoffMs = Math.min(backoffMs * 2, 30_000);
+        try {
+          pendingReconnect = reconnect.schedule(this::connectEvents, delay, TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.RejectedExecutionException ignored) { }
+      }
     }
-    if (l != null) l.onConnectionState(false);
-    int delay = backoffMs;
-    backoffMs = Math.min(backoffMs * 2, 30_000);
-    try {
-      reconnect.schedule(this::connectEvents, delay, TimeUnit.MILLISECONDS);
-    } catch (java.util.concurrent.RejectedExecutionException ignored) { }
+    if (l == null) return;
+    if (unauthorized) {
+      l.onLoggedOut();
+    } else {
+      l.onConnectionState(false);
+    }
   }
 
   @Override
@@ -530,7 +584,12 @@ public final class GatewayBackend implements SusBackend {
   public void close () {
     closed = true;
     listener = null;
-    WebSocket s = socket;
+    WebSocket s;
+    synchronized (this) {
+      s = socket;
+      socket = null;
+      if (pendingReconnect != null) pendingReconnect.cancel(false);
+    }
     if (s != null) s.close(1000, "bye");
     reconnect.shutdownNow();
     io.shutdown();
