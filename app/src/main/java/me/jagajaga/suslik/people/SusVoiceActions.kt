@@ -102,7 +102,7 @@ object SusVoiceActions {
     val colors = actions.map { if (it == SampleAction.NOT_THEM) ViewController.OptionColor.RED else ViewController.OptionColor.NORMAL }.toIntArray()
     val icons = actions.map {
       when (it) {
-        SampleAction.PLAY -> R.drawable.baseline_play_arrow_24
+        SampleAction.PLAY -> R.drawable.baseline_volume_up_24
         SampleAction.OPEN_MEETING -> R.drawable.baseline_graphic_eq_24
         SampleAction.NOT_THEM -> R.drawable.baseline_remove_circle_24
         SampleAction.SPLIT -> R.drawable.baseline_content_cut_24
