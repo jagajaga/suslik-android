@@ -63,6 +63,7 @@ abstract class RecordingListPage(context: Context, tdlib: Tdlib, protected val o
 /** Until the transcript chat exists. */
 class RecordingWaitPage(context: Context, tdlib: Tdlib, owner: SusRecordingController) : RecordingListPage(context, tdlib, owner) {
   override fun getId(): Int = R.id.controller_suslikRecordingTranscript
+  override fun onClick(v: View) {}
   override fun rows(d: MeetingData.Detail): List<ListItem> = listOf(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL),
     ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, if (d.turns.isEmpty()) tr("No transcript yet", "Расшифровки пока нет") else tr("Loading…", "Загрузка…"), false))
 }

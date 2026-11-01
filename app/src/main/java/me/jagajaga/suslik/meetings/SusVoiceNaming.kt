@@ -66,7 +66,7 @@ object SusVoiceNaming {
       .apply { setMargins(Screen.dp(l), Screen.dp(t), Screen.dp(r), Screen.dp(b)) }
 
     val top = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-    Views.setThemedBackground(top, ColorId.filling, owner)
+    org.thunderdog.challegram.support.ViewSupport.setThemedBackground(top, ColorId.filling, owner)
     top.addView(text(18f, ColorId.text, true).apply { text = tr("Who is %s?", "Кто такой %s?").format(sp.label) }, lp(18f, 18f, 18f, 4f))
     val heard = text(14.5f, ColorId.textLight).apply { text = tr("Naming the voice applies everywhere.", "Имя голоса применится везде.") }
     top.addView(heard, lp(18f, 0f, 18f, 12f))
@@ -90,8 +90,8 @@ object SusVoiceNaming {
     content.addView(top)
 
     val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-    Views.setThemedBackground(list, ColorId.filling, owner)
-    content.addView(View(ctx).also { Views.setThemedBackground(it, ColorId.background, owner) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(12f)))
+    org.thunderdog.challegram.support.ViewSupport.setThemedBackground(list, ColorId.filling, owner)
+    content.addView(View(ctx).also { org.thunderdog.challegram.support.ViewSupport.setThemedBackground(it, ColorId.background, owner) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(12f)))
     content.addView(list)
 
     fun answer(name: String, personId: String?) {

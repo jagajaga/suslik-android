@@ -158,7 +158,7 @@ object Previews {
   private val memory = HashMap<String, String>()
   private val inFlight = HashSet<String>()
 
-  private fun prefs() = org.thunderdog.challegram.U.getAppContext().getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+  private fun prefs() = org.thunderdog.challegram.tool.UI.getAppContext().getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
 
   fun cached(id: String): String? = memory[id] ?: runCatching { prefs().getString(id, null) }.getOrNull()?.also { memory[id] = it }
 
