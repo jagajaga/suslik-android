@@ -85,7 +85,9 @@ public final class SusNotifier implements SusEngine.Notifier {
   /** The demo's sample notifications (design 13): a reply in a chat, as the engine would announce it. */
   public static void demoReply (long chatId, String chatTitle, String text) {
     SusNotifier n = instance;
-    if (n != null) n.onBotMessage(chatId, chatTitle, "", text, System.currentTimeMillis());
+    if (n == null) return;
+    n.onChatRead(chatId); // one line, not the lines of earlier demo runs
+    n.onBotMessage(chatId, chatTitle, "", text, System.currentTimeMillis());
   }
 
   public static void install (Application app) {
