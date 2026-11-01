@@ -26,6 +26,7 @@ import me.jagajaga.suslik.core.SusLink
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusLinks
+import me.jagajaga.suslik.ui.SusProfilePager
 import org.drinkless.tdlib.TdApi
 import org.json.JSONArray
 import org.json.JSONObject
@@ -73,8 +74,7 @@ import androidx.core.graphics.ColorUtils
  * and tabs INFO / MEETINGS / CHATS / NOTES swiped like shared media. Each tab is a Telegram X list; the
  * visible one drives the header, and the others follow it when switched to.
  */
-class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>(context, tdlib), Menu, MoreDelegate,
-  View.OnClickListener, androidx.viewpager.widget.ViewPager.OnPageChangeListener, ViewPagerTopView.OnItemClickListener {
+class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(context, tdlib) {
 
   private var personId = ""
   private var startTab: Int? = null
@@ -86,72 +86,14 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
   }
 
   override fun getId(): Int = R.id.controller_suslikPerson
-  override fun getBackButton(): Int = BackHeaderButton.TYPE_BACK
   override fun getMenuId(): Int = R.id.menu_suslikPerson
   override fun getFloatingButtonId(): Int = R.drawable.baseline_chat_bubble_24
-  /** The chat button sits inside the coloured header, clear of the tabs under it (design 09). */
-  override fun getFloatingButtonOffsetY(): Int = -Screen.dp(40f)
-  override fun getCustomHeaderCell(): View? = headerCell
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private var page: PersonPage? = null
   private var error: String? = null
   private var mentions: List<TdApi.Message>? = null
   private var notes: List<NoteEntry>? = null
-
-  private lateinit var headerCell: ComplexHeaderView
-  private lateinit var pager: RtlViewPager
-  private lateinit var tabsWrap: FrameLayoutFix
-  private lateinit var tabs: ViewPagerHeaderViewCompact
-  private val pages = ArrayList<Page>()
-
-  // ---------------------------------------------------------------- header
-
-  private val sizeDiff get() = Size.getHeaderSizeDifference(true)
-  private val tabsHeight get() = Size.getHeaderDrawerSize()
-  private var factor = 1f
-  private var focused = false
-
-  override fun getHeaderHeight(): Int = (Size.getHeaderPortraitSize() + sizeDiff * factor).toInt()
-  override fun getMaximumHeaderHeight(): Int = Size.getHeaderBigPortraitSize(true)
-  override fun getHeaderIconColorId(): Int = if (::headerCell.isInitialized && !headerCell.isCollapsed) ColorId.white else ColorId.headerIcon
-
-  private fun applyFactor(f: Float) {
-    factor = f
-    headerCell.setScaleFactor(f, f, f, true)
-    tabsWrap.translationY = sizeDiff * f
-    showAvatar()
-    if (focused) {
-      navigationController?.floatingButton?.setHeightFactor(f, 0f, true)
-      headerView?.setBackgroundHeight(getHeaderHeight())
-    }
-  }
-
-  private fun updateButtonsColor() {
-    val h = headerView ?: return
-    h.backButton.setColor(ColorUtils.blendARGB(Theme.headerBackColor(), Color.WHITE, headerCell.avatarExpandFactor))
-    h.updateButtonsTransform(menuId, this, transformFactor)
-  }
-
-  override fun applyHeaderMenuTransform(menu: LinearLayout, factor: Float) {
-    super.applyHeaderMenuTransform(menu, factor)
-    for (i in 0 until menu.childCount) {
-      (menu.getChildAt(i) as? HeaderButton)?.setThemeColorId(ColorId.headerIcon, ColorId.white, headerCell.avatarExpandFactor)
-    }
-  }
-
-  override fun onFocus() {
-    super.onFocus()
-    focused = true
-    navigationController?.floatingButton?.setOffsetY(floatingButtonOffsetY.toFloat())
-    applyFactor(factor)
-  }
-
-  override fun onBlur() {
-    super.onBlur()
-    focused = false
-    navigationController?.floatingButton?.setOffsetY(0f)
-  }
 
   override fun fillMenuItems(id: Int, header: HeaderView, menu: LinearLayout) {
     if (id == R.id.menu_suslikPerson) header.addMoreButton(menu, this)
@@ -169,83 +111,17 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
     if (id == R.id.btn_suslikPersonMap) link(SusLink.mapOfPerson(page?.voiceId ?: personId))
   }
 
-  // ---------------------------------------------------------------- layout
+  override fun tabTitles(): List<String> = TABS.indices.map { tabTitle(it) }
+  override fun startTab(): Int = startTab ?: TAB_MEETINGS
 
-  override fun onCreateView(context: Context): View {
-    headerCell = ComplexHeaderView(context, tdlib, this)
-    headerCell.setAvatarExpandListener { _, _, _, _, _ ->
-      updateButtonsColor()
-      showAvatar()
-    }
-    headerCell.setInnerMargins(Screen.dp(56f), Screen.dp(49f))
-    headerCell.initWithController(this, true)
-    headerCell.setPhotoOpenDisabled(true)
-    headerCell.setText(tr("Loading…", "Загрузка…"), "")
-
-    val content = FrameLayoutFix(context)
-    ViewSupport.setThemedBackground(content, ColorId.background, this)
-    content.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-
-    for (i in TABS.indices) pages += Page(i)
-    pager = RtlViewPager(context)
-    pager.overScrollMode = View.OVER_SCROLL_NEVER
-    pager.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-    pager.adapter = object : PagerAdapter() {
-      override fun getCount() = pages.size
-      override fun isViewFromObject(view: View, o: Any) = view === o
-      override fun instantiateItem(container: ViewGroup, position: Int): Any = pages[position].list.also { container.addView(it) }
-      override fun destroyItem(container: ViewGroup, position: Int, o: Any) = container.removeView(o as View)
-    }
-    pager.addOnPageChangeListener(this)
-    content.addView(pager)
-
-    tabsWrap = FrameLayoutFix(context)
-    tabsWrap.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, tabsHeight + Screen.dp(6f))
-    tabs = ViewPagerHeaderViewCompact(context)
-    ViewSupport.setThemedBackground(tabs, ColorId.headerBackground, this)
-    tabs.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, tabsHeight)
-    tabs.recyclerView.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-    val top = tabs.topView
-    top.setFitsParentWidth(true)
-    top.setItems(TABS.indices.map { tabTitle(it).uppercase() }.toTypedArray())
-    top.setOnItemClickListener(this)
-    top.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
-    addThemeInvalidateListener(top)
-    tabsWrap.addView(tabs)
-    val shadow = ShadowView(context)
-    shadow.setSimpleBottomTransparentShadow(false)
-    shadow.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(6f)).also { it.topMargin = tabsHeight }
-    addThemeInvalidateListener(shadow)
-    tabsWrap.addView(shadow)
-    content.addView(tabsWrap)
-
-    val first = startTab ?: TAB_MEETINGS
-    pager.setCurrentItem(first, false)
-    top.setSelectionFactor(first.toFloat())
-    applyFactor(1f)
-    load()
-    return content
-  }
-
-  override fun attachNavigationController(navigationController: NavigationController) {
-    super.attachNavigationController(navigationController)
-    if (focused) navigationController.floatingButton?.setHeightFactor(factor, 0f, false)
-  }
-
-  /** Swipe back from the header, from the first tab, or from the screen edge (as on a Telegram X profile). */
-  override fun canSlideBackFrom(navigationController: NavigationController, x: Float, y: Float): Boolean {
-    val tabsTop = HeaderView.getSize(true) + tabsWrap.translationY
-    return y < tabsTop || (pager.currentItem == 0 && pagerOffset == 0f) || x <= Screen.dp(12f)
-  }
+  override fun onViewReady(content: me.vkryl.android.widget.FrameLayoutFix) = load()
 
   override fun destroy() {
     super.destroy()
     scope.cancel()
-    headerCell.performDestroy()
-    pages.forEach { p -> p.list.adapter = null }
   }
 
-  // ---------------------------------------------------------------- tabs and pages
+  override fun filledHeader(view: android.widget.TextView) = PeopleText.filledHeader(view, this)
 
   private fun tabTitle(i: Int) = when (i) {
     TAB_INFO -> tr("Info", "Инфо")
@@ -254,120 +130,13 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
     else -> tr("Notes", "Заметки")
   }
 
-  /** How far a page is scrolled into its header spacer (more than [sizeDiff] = header collapsed). */
-  private fun scrollOf(p: Page): Int {
-    val first = (p.list.layoutManager as LinearLayoutManager).findViewByPosition(0) ?: return Int.MAX_VALUE / 2
-    return -first.top
-  }
-
-  private fun factorOf(p: Page) = 1f - minOf(scrollOf(p), sizeDiff).toFloat() / sizeDiff
-
-  /** Brings [target] to the current page's header position, so switching tabs never moves the header. */
-  private fun align(target: Int) {
-    val t = pages.getOrNull(target) ?: return
-    val cur = pages[pager.currentItem]
-    if (t === cur) return
-    val s = minOf(scrollOf(cur), sizeDiff)
-    val ts = scrollOf(t)
-    if ((s < sizeDiff || ts < sizeDiff) && ts != s) (t.list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, -s)
-  }
-
-  private var pagerOffset = 0f
-  private var aligned = -1
-
-  override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
-    pagerOffset = positionOffset
-    if (positionOffset != 0f) {
-      val other = if (position == pager.currentItem) position + 1 else position
-      if (aligned != other) {
-        aligned = other
-        align(other)
-      }
-    } else {
-      aligned = -1
-    }
-    tabs.topView.setSelectionFactor(position + positionOffset)
-  }
-
-  override fun onPageSelected(position: Int) {
-    applyFactor(factorOf(pages[position]))
-  }
-
-  override fun onPageScrollStateChanged(state: Int) {}
-
-  override fun onPagerItemClick(index: Int) {
-    if (pager.currentItem != index) {
-      tabs.topView.setFromTo(pager.currentItem, index)
-      align(index)
-      pager.setCurrentItem(index, true)
-    }
-  }
-
-  private inner class Page(val index: Int) {
-    val adapter: SettingsAdapter
-    val list = CustomRecyclerView(context())
-    private val footer = ListItem(ListItem.TYPE_PADDING).setHeight(0)
-
-    init {
-      list.layoutManager = LinearLayoutManager(context(), RecyclerView.VERTICAL, false)
-      list.itemAnimator = null
-      list.overScrollMode = View.OVER_SCROLL_NEVER
-      list.isVerticalScrollBarEnabled = false
-      list.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-      adapter = object : SettingsAdapter(this@SusPersonController) {
-        override fun setValuedSetting(item: ListItem, view: SettingView, isUpdate: Boolean) = bindSetting(item, view)
-        override fun initCustom(parent: ViewGroup, customViewType: Int): SettingHolder = SettingHolder(createRow(customViewType))
-        override fun modifyCustom(holder: SettingHolder, position: Int, item: ListItem, customViewType: Int, view: View, isUpdate: Boolean) =
-          bindRow(item, view)
-        override fun setHeaderText(item: ListItem, view: android.widget.TextView, isUpdate: Boolean) {
-          super.setHeaderText(item, view, isUpdate)
-          PeopleText.filledHeader(view, this@SusPersonController)
-        }
-      }
-      list.adapter = adapter
-      list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-        override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-          if (index == pager.currentItem && pagerOffset == 0f) {
-            val f = factorOf(this@Page)
-            if (f != factor) applyFactor(f)
-          }
-        }
-      })
-      list.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom -> if (bottom - top != oldBottom - oldTop) list.post { fitFooter() } }
-      set(emptyList())
-    }
-
-    fun set(rows: List<ListItem>) {
-      val items = ArrayList<ListItem>(rows.size + 2)
-      items += ListItem(ListItem.TYPE_PADDING).setHeight(sizeDiff + tabsHeight)
-      items += rows
-      items += footer
-      adapter.setItems(items, false)
-      list.post { fitFooter() }
-    }
-
-    /** A blank tail on short pages, so every page can scroll the header away like the profile's. */
-    fun fitFooter() {
-      if (list.height == 0) return
-      val lm = list.layoutManager as LinearLayoutManager
-      // A laid-out row knows its height (wrapping descriptions); the rest by type.
-      val content = (0 until adapter.itemCount - 1).sumOf { i -> lm.findViewByPosition(i)?.height ?: heightOf(adapter.items[i]) }
-      val need = maxOf(0, list.height + sizeDiff - content)
-      if (need != footer.height) {
-        footer.setHeight(need)
-        adapter.notifyItemChanged(adapter.itemCount - 1)
-      }
-    }
-  }
-
-  private fun heightOf(item: ListItem): Int = when (item.viewType) {
+  override fun rowHeight(item: ListItem): Int? = when (item.viewType) {
     ROW_CHAT -> if (item.id == R.id.btn_suslikPeopleRow) Screen.dp(80f) else Screen.dp(72f)
     ROW_VOICE -> Screen.dp(76f)
-    ListItem.TYPE_DESCRIPTION_CENTERED -> Screen.dp(56f)
-    else -> runCatching { SettingHolder.measureHeightForType(item) }.getOrElse { Screen.dp(56f) }
+    else -> null
   }
 
-  private fun createRow(type: Int): View = when (type) {
+  override fun createRow(type: Int): View = when (type) {
     TYPE_VOICE -> VoiceSampleView(context()).apply {
       layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(76f))
       ViewSupport.setThemedBackground(this, ColorId.filling, this@SusPersonController)
@@ -381,7 +150,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
     }
   }
 
-  private fun bindRow(item: ListItem, view: View) {
+  override fun bindRow(item: ListItem, view: View) {
     view.tag = item
     when (val d = item.data) {
       is MeetingEntry -> (view as BetterChatView).apply {
@@ -409,7 +178,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
 
   private fun searchQuery() = page?.let { People.searchNames(it.name, it.aliases).firstOrNull() } ?: ""
 
-  private fun bindSetting(item: ListItem, view: SettingView) {
+  override fun bindSetting(item: ListItem, view: SettingView) {
     when (val d = item.data) {
       is Contact -> view.setData(d.value)
       is NoteEntry -> view.setData(d.path.substringBeforeLast('/', "").ifEmpty { tr("Vault", "Хранилище") })
@@ -430,8 +199,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
       fill()
       if (p == null) return@launch
       if (startTab == null && p.meetings.isEmpty()) {
-        pager.setCurrentItem(TAB_INFO, false)
-        tabs.topView.setSelectionFactor(TAB_INFO.toFloat())
+        selectTab(TAB_INFO, false)
       }
       launch {
         mentions = runCatching { PeopleData.mentions(tdlib, People.searchNames(p.name, p.aliases)) }
@@ -449,29 +217,13 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
   private fun showHeader() {
     val p = page
     if (p == null) {
-      headerCell.setText(tr("Person", "Человек"), error ?: "")
+      setHeader(tr("Person", "Человек"), error ?: "")
       return
     }
     val subtitle = listOfNotNull(p.company, p.lastMet?.let { tr("last met ", "виделись ") + PeopleText.date(context(), it) }
       ?: PeopleText.meetings(p.meetings.size).takeIf { p.meetings.isNotEmpty() }).joinToString(" · ")
-    headerCell.setText(p.name, subtitle)
-    avatarExpanded = null
-    showAvatar()
-    headerCell.post { showAvatar() }
-  }
-
-  private var avatarExpanded: Boolean? = null
-
-  /** Initials in the small round avatar; the expanded header is their plain colour (design 09). */
-  private fun showAvatar() {
-    val p = page ?: return
-    val expanded = !headerCell.isCollapsed
-    if (avatarExpanded == expanded) return
-    avatarExpanded = expanded
-    val accent = PeopleText.accent(tdlib, p.id, p.accent)
-    headerCell.avatarReceiver.requestPlaceholder(tdlib, if (expanded) AvatarPlaceholder.Metadata(accent, null as Letters?, 0, 0)
-      else AvatarPlaceholder.Metadata(accent, Letters(People.initials(p.name))), AvatarReceiver.Options.FULL_SIZE)
-    headerCell.invalidate()
+    setHeader(p.name, subtitle)
+    setCover(PeopleText.accent(tdlib, p.id, p.accent), Letters(People.initials(p.name)))
   }
 
   private fun empty(text: String) = listOf(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL), ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, text, false))
@@ -480,21 +232,21 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
     val p = page
     if (p == null) {
       val e = error ?: return
-      pages.forEach { it.set(empty(e)) }
+      TABS.indices.forEach { setRows(it, empty(e)) }
       return
     }
-    pages[TAB_INFO].set(infoRows(p))
-    pages[TAB_MEETINGS].set(if (p.meetings.isEmpty()) empty(tr("No recordings with them yet", "Записей с этим человеком пока нет"))
+    setRows(TAB_INFO, infoRows(p))
+    setRows(TAB_MEETINGS, if (p.meetings.isEmpty()) empty(tr("No recordings with them yet", "Записей с этим человеком пока нет"))
       else p.meetings.flatMapIndexed { i, m -> listOfNotNull(if (i > 0) ListItem(ListItem.TYPE_SEPARATOR) else null,
         ListItem(ROW_CHAT, R.id.btn_suslikPeopleRow).setData(m)) } + ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     val chats = mentions
-    pages[TAB_CHATS].set(when {
+    setRows(TAB_CHATS, when {
       chats == null -> emptyList()
       chats.isEmpty() -> empty(tr("Not mentioned in any chat yet", "Пока не упоминается в чатах"))
       else -> chats.flatMapIndexed { i, m -> listOfNotNull(if (i > 0) ListItem(ListItem.TYPE_SEPARATOR) else null, ListItem(ROW_CHAT, R.id.btn_suslikPersonOther).setData(m)) } + ListItem(ListItem.TYPE_SHADOW_BOTTOM)
     })
     val n = notes
-    pages[TAB_NOTES].set(when {
+    setRows(TAB_NOTES, when {
       n == null -> emptyList()
       n.isEmpty() -> empty(tr("No notes about them yet", "Заметок о человеке пока нет"))
       else -> buildList {

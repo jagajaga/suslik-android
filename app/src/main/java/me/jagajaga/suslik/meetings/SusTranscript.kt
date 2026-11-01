@@ -24,6 +24,12 @@ object SusTranscript {
   /** Telegram X accent id for a speaker: the same person always gets the same colour (here, in People and the sheet). */
   fun accent(name: String): Int = Math.floorMod(name.hashCode(), 7)
 
+  /** A voice nobody named yet: the theme's neutral avatar colour (Telegram X's archive grey), names stay link-blue. */
+  const val UNNAMED_ACCENT = org.thunderdog.challegram.telegram.TdlibAccentColor.InternalId.ARCHIVE
+
+  fun unnamedColor(): org.thunderdog.challegram.telegram.TdlibAccentColor =
+    org.thunderdog.challegram.telegram.TdlibAccentColor(UNNAMED_ACCENT)
+
   /** A voice nobody named yet. */
   fun unnamed(s: MeetingData.Speaker): Boolean = !s.owner && !s.named
 
@@ -33,7 +39,7 @@ object SusTranscript {
   /** Builds (or refreshes) the transcript chat; [then] gets it on the main thread. */
   fun put(tdlib: Tdlib, d: MeetingData.Detail, then: (TdApi.Chat?) -> Unit) {
     val speakers = d.speakers.map { s ->
-      LocalChats.Speaker(s.speaker, speakerName(s), if (unnamed(s)) 5 else accent(s.label), s.owner, if (unnamed(s)) "?" else null)
+      LocalChats.Speaker(s.speaker, speakerName(s), if (unnamed(s)) UNNAMED_ACCENT else accent(s.label), s.owner, if (unnamed(s)) "?" else null)
     }.toTypedArray()
     val lines = d.turns.map { LocalChats.Line(it.speaker, it.start, it.text) }.toTypedArray()
     val base = (d.start ?: 0L) / 1000L

@@ -1,0 +1,417 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.ui
+
+import android.content.Context
+import android.graphics.Color
+import android.view.View
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import androidx.core.graphics.ColorUtils
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager.widget.PagerAdapter
+import org.thunderdog.challegram.component.base.SettingView
+import org.thunderdog.challegram.data.AvatarPlaceholder
+import org.thunderdog.challegram.loader.AvatarReceiver
+import org.thunderdog.challegram.navigation.BackHeaderButton
+import org.thunderdog.challegram.navigation.ComplexHeaderView
+import org.thunderdog.challegram.navigation.HeaderButton
+import org.thunderdog.challegram.navigation.HeaderView
+import org.thunderdog.challegram.navigation.Menu
+import org.thunderdog.challegram.navigation.MoreDelegate
+import org.thunderdog.challegram.navigation.NavigationController
+import org.thunderdog.challegram.navigation.ViewController
+import org.thunderdog.challegram.navigation.ViewPagerHeaderViewCompact
+import org.thunderdog.challegram.navigation.ViewPagerTopView
+import org.thunderdog.challegram.support.ViewSupport
+import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.telegram.TdlibAccentColor
+import org.thunderdog.challegram.theme.ColorId
+import org.thunderdog.challegram.theme.Theme
+import org.thunderdog.challegram.tool.Screen
+import org.thunderdog.challegram.ui.ListItem
+import org.thunderdog.challegram.ui.SettingHolder
+import org.thunderdog.challegram.ui.SettingsAdapter
+import org.thunderdog.challegram.unsorted.Size
+import org.thunderdog.challegram.util.text.Letters
+import org.thunderdog.challegram.v.CustomRecyclerView
+import org.thunderdog.challegram.widget.ShadowView
+import org.thunderdog.challegram.widget.rtl.RtlViewPager
+import me.vkryl.android.widget.FrameLayoutFix
+
+/**
+ * The one profile-style page of Suslik (person, design 09; recording, design 04-07), built like Telegram X's profile:
+ * ComplexHeaderView in the subject's colour (big, collapsing into the bar as the visible tab scrolls) with title and
+ * subtitle, Telegram X's floating button inside the coloured header, and tabs swiped like shared media. A tab is a
+ * Telegram X list (ListItem rows through SettingsAdapter) or a whole Telegram X screen (a recording's transcript
+ * chat), which keeps the header collapsed. Switching tabs never moves the header: lists follow the visible one.
+ */
+abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<Void>(context, tdlib), Menu, MoreDelegate,
+  View.OnClickListener, androidx.viewpager.widget.ViewPager.OnPageChangeListener, ViewPagerTopView.OnItemClickListener {
+
+  /** Tab titles (shown upper-case). */
+  protected abstract fun tabTitles(): List<String>
+  /** The tab shown first. */
+  protected open fun startTab(): Int = 0
+  /** A tab that is a Telegram X screen instead of a list (its view and controller), or null. Asked again on [refreshTab]. */
+  protected open fun screenTab(tab: Int): Pair<View, ViewController<*>>? = null
+  protected open fun bindSetting(item: ListItem, view: SettingView) {}
+  protected open fun createRow(type: Int): View = throw UnsupportedOperationException()
+  protected open fun bindRow(item: ListItem, view: View) {}
+  /** Height of a row not laid out yet, for short pages' footers; null = Telegram X's own measure. */
+  protected open fun rowHeight(item: ListItem): Int? = null
+  protected open fun onTabSelected(tab: Int) {}
+  protected open fun onHeaderFactor(factor: Float) {}
+
+  override fun getBackButton(): Int = BackHeaderButton.TYPE_BACK
+  override fun getCustomHeaderCell(): View? = headerCell
+  /** The floating button sits inside the coloured header, clear of the tabs under it. */
+  override fun getFloatingButtonOffsetY(): Int = -Screen.dp(40f)
+
+  protected lateinit var headerCell: ComplexHeaderView
+    private set
+  protected lateinit var pager: RtlViewPager
+    private set
+  private lateinit var tabsWrap: FrameLayoutFix
+  private lateinit var tabs: ViewPagerHeaderViewCompact
+  private val pages = ArrayList<Page>()
+
+  protected val sizeDiff: Int get() = Size.getHeaderSizeDifference(true)
+  protected val tabsHeight: Int get() = Size.getHeaderDrawerSize()
+  protected var factor = 1f
+    private set
+  private var focused = false
+
+  override fun getHeaderHeight(): Int = (Size.getHeaderPortraitSize() + sizeDiff * factor).toInt()
+  override fun getMaximumHeaderHeight(): Int = Size.getHeaderBigPortraitSize(true)
+  override fun getHeaderIconColorId(): Int = if (::headerCell.isInitialized && !headerCell.isCollapsed) ColorId.white else ColorId.headerIcon
+
+  val currentTab: Int get() = if (::pager.isInitialized) pager.currentItem else startTab()
+
+  // ---------------------------------------------------------------- header
+
+  private var coverAccent: TdlibAccentColor? = null
+  private var coverLetters: Letters? = null
+  private var avatarExpanded: Boolean? = null
+
+  /** Title and subtitle; [expandedSubtitle] (when given) is what the big header shows instead. */
+  protected fun setHeader(title: String, subtitle: CharSequence, expandedSubtitle: CharSequence? = null) {
+    headerCell.setText(title, subtitle)
+    if (expandedSubtitle != null) headerCell.setExpandedSubtitle(expandedSubtitle)
+  }
+
+  /** The header's colour; [letters] (initials or an emoji) show in the small round avatar once collapsed. */
+  protected fun setCover(accent: TdlibAccentColor, letters: Letters?) {
+    coverAccent = accent
+    coverLetters = letters
+    avatarExpanded = null
+    showAvatar()
+    headerCell.post { showAvatar() }
+  }
+
+  private fun showAvatar() {
+    val accent = coverAccent ?: return
+    val expanded = !headerCell.isCollapsed
+    if (avatarExpanded == expanded) return
+    avatarExpanded = expanded
+    headerCell.avatarReceiver.requestPlaceholder(tdlib, if (expanded) AvatarPlaceholder.Metadata(accent, null as Letters?, 0, 0)
+      else AvatarPlaceholder.Metadata(accent, coverLetters), AvatarReceiver.Options.FULL_SIZE)
+    headerCell.invalidate()
+  }
+
+  private fun applyFactor(f: Float) {
+    factor = f
+    headerCell.setScaleFactor(f, f, f, true)
+    tabsWrap.translationY = sizeDiff * f
+    showAvatar()
+    if (focused) {
+      navigationController?.floatingButton?.setHeightFactor(f, 0f, true)
+      headerView?.setBackgroundHeight(getHeaderHeight())
+    }
+    onHeaderFactor(f)
+  }
+
+  private fun updateButtonsColor() {
+    val h = headerView ?: return
+    h.backButton.setColor(ColorUtils.blendARGB(Theme.headerBackColor(), Color.WHITE, headerCell.avatarExpandFactor))
+    h.updateButtonsTransform(menuId, this, transformFactor)
+  }
+
+  override fun applyHeaderMenuTransform(menu: LinearLayout, factor: Float) {
+    super.applyHeaderMenuTransform(menu, factor)
+    for (i in 0 until menu.childCount) {
+      (menu.getChildAt(i) as? HeaderButton)?.setThemeColorId(ColorId.headerIcon, ColorId.white, headerCell.avatarExpandFactor)
+    }
+  }
+
+  override fun onFocus() {
+    super.onFocus()
+    focused = true
+    navigationController?.floatingButton?.setOffsetY(floatingButtonOffsetY.toFloat())
+    applyFactor(factor)
+    pages.getOrNull(pager.currentItem)?.screen?.second?.onFocus()
+  }
+
+  override fun onBlur() {
+    super.onBlur()
+    focused = false
+    navigationController?.floatingButton?.setOffsetY(0f)
+    pages.forEach { p -> p.screen?.second?.takeIf { it.isFocused }?.onBlur() }
+  }
+
+  override fun attachNavigationController(navigationController: NavigationController) {
+    super.attachNavigationController(navigationController)
+    if (focused) navigationController.floatingButton?.setHeightFactor(factor, 0f, false)
+  }
+
+  // ---------------------------------------------------------------- layout
+
+  override fun onCreateView(context: Context): View {
+    headerCell = ComplexHeaderView(context, tdlib, this)
+    headerCell.setAvatarExpandListener { _, _, _, _, _ ->
+      updateButtonsColor()
+      showAvatar()
+    }
+    headerCell.setInnerMargins(Screen.dp(56f), Screen.dp(49f) * (if (menuId != 0) 2 else 1))
+    headerCell.initWithController(this, true)
+    headerCell.setPhotoOpenDisabled(true)
+    headerCell.setText("", "")
+
+    val content = FrameLayoutFix(context)
+    ViewSupport.setThemedBackground(content, ColorId.background, this)
+    content.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+
+    val titles = tabTitles()
+    for (i in titles.indices) pages += Page(i)
+    pager = RtlViewPager(context)
+    pager.overScrollMode = View.OVER_SCROLL_NEVER
+    pager.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    pager.adapter = object : PagerAdapter() {
+      override fun getCount() = pages.size
+      override fun isViewFromObject(view: View, o: Any) = view === o
+      override fun getItemPosition(o: Any): Int = pages.indexOfFirst { it.view === o }.takeIf { it >= 0 } ?: POSITION_NONE
+      override fun instantiateItem(container: ViewGroup, position: Int): Any = pages[position].view.also {
+        (it.parent as? ViewGroup)?.removeView(it)
+        container.addView(it)
+      }
+      override fun destroyItem(container: ViewGroup, position: Int, o: Any) = container.removeView(o as View)
+    }
+    pager.addOnPageChangeListener(this)
+    content.addView(pager)
+
+    tabsWrap = FrameLayoutFix(context)
+    tabsWrap.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, tabsHeight + Screen.dp(6f))
+    tabs = ViewPagerHeaderViewCompact(context)
+    ViewSupport.setThemedBackground(tabs, ColorId.headerBackground, this)
+    tabs.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, tabsHeight)
+    tabs.recyclerView.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    val top = tabs.topView
+    top.setFitsParentWidth(true)
+    top.setItems(titles.map { it.uppercase() }.toTypedArray())
+    top.setOnItemClickListener(this)
+    top.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
+    addThemeInvalidateListener(top)
+    tabsWrap.addView(tabs)
+    val shadow = ShadowView(context)
+    shadow.setSimpleBottomTransparentShadow(false)
+    shadow.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(6f)).also { it.topMargin = tabsHeight }
+    addThemeInvalidateListener(shadow)
+    tabsWrap.addView(shadow)
+    content.addView(tabsWrap)
+
+    val first = startTab().coerceIn(0, pages.size - 1)
+    pager.setCurrentItem(first, false)
+    top.setSelectionFactor(first.toFloat())
+    applyFactor(if (pages[first].screen != null) 0f else 1f)
+    onViewReady(content)
+    return content
+  }
+
+  /** The view exists; load data here. */
+  protected open fun onViewReady(content: FrameLayoutFix) {}
+
+  /** Swipe back from the header, from the first tab, or from the screen edge (as on a Telegram X profile). */
+  override fun canSlideBackFrom(navigationController: NavigationController, x: Float, y: Float): Boolean {
+    val tabsTop = HeaderView.getSize(true) + tabsWrap.translationY
+    return y < tabsTop || (pager.currentItem == 0 && pagerOffset == 0f) || x <= Screen.dp(12f)
+  }
+
+  override fun destroy() {
+    super.destroy()
+    headerCell.performDestroy()
+    pages.forEach { p ->
+      p.list.adapter = null
+      p.screen?.second?.destroy()
+    }
+  }
+
+  // ---------------------------------------------------------------- tabs and pages
+
+  /** Shows these rows in a list tab. */
+  protected fun setRows(tab: Int, rows: List<ListItem>) = pages.getOrNull(tab)?.set(rows)
+
+  /** A screen tab changed (e.g. the transcript chat arrived): asks [screenTab] again. */
+  protected fun refreshTab(tab: Int) {
+    val p = pages.getOrNull(tab) ?: return
+    p.screen?.second?.let { if (it.isFocused) it.onBlur() }
+    p.attachScreen()
+    pager.adapter?.notifyDataSetChanged()
+    if (tab == pager.currentItem) {
+      if (p.screen != null) applyFactor(0f)
+      if (focused) p.screen?.second?.onFocus()
+    }
+  }
+
+  protected fun selectTab(index: Int, animated: Boolean) {
+    if (!::pager.isInitialized || pager.currentItem == index) return
+    tabs.topView.setFromTo(pager.currentItem, index)
+    align(index)
+    pager.setCurrentItem(index, animated)
+    if (!animated) tabs.topView.setSelectionFactor(index.toFloat())
+  }
+
+  /** How far a list is scrolled into its header spacer (more than [sizeDiff] = header collapsed); a screen tab is collapsed. */
+  private fun scrollOf(p: Page): Int {
+    if (p.screen != null) return sizeDiff
+    val first = (p.list.layoutManager as LinearLayoutManager).findViewByPosition(0) ?: return Int.MAX_VALUE / 2
+    return -first.top
+  }
+
+  private fun factorOf(p: Page) = 1f - minOf(scrollOf(p), sizeDiff).toFloat() / sizeDiff
+
+  /** Brings [target] to the current page's header position, so switching tabs never moves the header. */
+  private fun align(target: Int) {
+    val t = pages.getOrNull(target) ?: return
+    if (t.screen != null) return
+    val cur = pages[pager.currentItem]
+    if (t === cur) return
+    val s = minOf(scrollOf(cur), sizeDiff)
+    val ts = scrollOf(t)
+    if ((s < sizeDiff || ts < sizeDiff) && ts != s) (t.list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, -s)
+  }
+
+  private var pagerOffset = 0f
+  private var aligned = -1
+
+  override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
+    pagerOffset = positionOffset
+    if (positionOffset != 0f) {
+      val other = if (position == pager.currentItem) position + 1 else position
+      if (aligned != other) {
+        aligned = other
+        align(other)
+      }
+      // A screen tab coming in takes the header down with the swipe.
+      val a = factorOf(pages[position])
+      val b = pages.getOrNull(position + 1)?.let { factorOf(it) } ?: a
+      applyFactor(a + (b - a) * positionOffset)
+    } else {
+      aligned = -1
+    }
+    tabs.topView.setSelectionFactor(position + positionOffset)
+  }
+
+  override fun onPageSelected(position: Int) {
+    applyFactor(factorOf(pages[position]))
+    pages.forEachIndexed { i, p ->
+      val c = p.screen?.second ?: return@forEachIndexed
+      if (i == position && focused && !c.isFocused) c.onFocus() else if (i != position && c.isFocused) c.onBlur()
+    }
+    onTabSelected(position)
+  }
+
+  override fun onPageScrollStateChanged(state: Int) {}
+
+  override fun onPagerItemClick(index: Int) = selectTab(index, true)
+
+  private inner class Page(val index: Int) {
+    val adapter: SettingsAdapter
+    val list = CustomRecyclerView(context())
+    var screen: Pair<View, ViewController<*>>? = null
+    private val screenWrap = FrameLayoutFix(context())
+    val view: View get() = if (screen != null) screenWrap else list
+    private val footer = ListItem(ListItem.TYPE_PADDING).setHeight(0)
+
+    init {
+      list.layoutManager = LinearLayoutManager(context(), RecyclerView.VERTICAL, false)
+      list.itemAnimator = null
+      list.overScrollMode = View.OVER_SCROLL_NEVER
+      list.isVerticalScrollBarEnabled = false
+      list.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+      screenWrap.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+      adapter = object : SettingsAdapter(this@SusProfilePager) {
+        override fun setValuedSetting(item: ListItem, view: SettingView, isUpdate: Boolean) = bindSetting(item, view)
+        override fun initCustom(parent: ViewGroup, customViewType: Int): SettingHolder = SettingHolder(createRow(customViewType))
+        override fun modifyCustom(holder: SettingHolder, position: Int, item: ListItem, customViewType: Int, view: View, isUpdate: Boolean) =
+          bindRow(item, view)
+        override fun setHeaderText(item: ListItem, view: android.widget.TextView, isUpdate: Boolean) {
+          super.setHeaderText(item, view, isUpdate)
+          filledHeader(view)
+        }
+      }
+      list.adapter = adapter
+      list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+        override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+          if (index == pager.currentItem && pagerOffset == 0f) {
+            val f = factorOf(this@Page)
+            if (f != factor) applyFactor(f)
+          }
+        }
+      })
+      list.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom -> if (bottom - top != oldBottom - oldTop) list.post { fitFooter() } }
+      attachScreen()
+      set(emptyList())
+    }
+
+    fun attachScreen() {
+      val s = screenTab(index)
+      if (s?.second === screen?.second) return
+      screen?.second?.destroy()
+      screenWrap.removeAllViews()
+      screen = s
+      if (s != null) {
+        val c = s.second
+        c.setParentWrapper(this@SusProfilePager)
+        c.bindThemeListeners(this@SusProfilePager)
+        (s.first.parent as? ViewGroup)?.removeView(s.first)
+        // Under the tabs; the header above is collapsed while this tab shows.
+        screenWrap.addView(s.first, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).also { it.topMargin = tabsHeight })
+        navigationController?.let { c.onAttachStateChanged(it, true) }
+      }
+    }
+
+    fun set(rows: List<ListItem>) {
+      val items = ArrayList<ListItem>(rows.size + 2)
+      items += ListItem(ListItem.TYPE_PADDING).setHeight(sizeDiff + tabsHeight)
+      items += rows
+      items += footer
+      adapter.setItems(items, false)
+      list.post { fitFooter() }
+    }
+
+    /** A blank tail on short pages, so every page can scroll the header away like the profile's. */
+    fun fitFooter() {
+      if (list.height == 0) return
+      val lm = list.layoutManager as LinearLayoutManager
+      val content = (0 until adapter.itemCount - 1).sumOf { i -> lm.findViewByPosition(i)?.height ?: heightOf(adapter.items[i]) }
+      val need = maxOf(0, list.height + sizeDiff - content)
+      if (need != footer.height) {
+        footer.setHeight(need)
+        adapter.notifyItemChanged(adapter.itemCount - 1)
+      }
+    }
+  }
+
+  private fun heightOf(item: ListItem): Int = rowHeight(item)
+    ?: if (item.viewType == ListItem.TYPE_DESCRIPTION_CENTERED) Screen.dp(56f)
+    else runCatching { SettingHolder.measureHeightForType(item) }.getOrElse { Screen.dp(56f) }
+
+  /** Section headers on the page's filling, as on a Telegram X profile (no grey band). */
+  protected open fun filledHeader(view: android.widget.TextView) {}
+
+  override fun fillMenuItems(id: Int, header: HeaderView, menu: LinearLayout) {}
+  override fun onMenuItemPressed(id: Int, view: View) {}
+}
