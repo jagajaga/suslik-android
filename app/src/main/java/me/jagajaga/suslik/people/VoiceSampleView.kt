@@ -32,11 +32,27 @@ class VoiceSampleView(context: Context) : View(context) {
   private var player: MediaPlayer? = null
   private var playing = false
 
+  private var boundKey: String? = null
+
   fun bind(voiceId: String, caption: String, source: () -> Pair<String, Map<String, String>>?) {
     if (this.caption != caption) this.caption = caption
-    waveform.setData(People.waveform(voiceId))
-    waveform.setExpand(1f)
     this.source = source
+    if (boundKey != voiceId) {
+      boundKey = voiceId
+      // The clip's real loudness once decoded (VoiceLevels); a neutral shape until then and in the demo (no audio).
+      waveform.setData(VoiceLevels.cached(voiceId) ?: People.waveform(voiceId))
+      waveform.setExpand(1f)
+      if (VoiceLevels.cached(voiceId) == null) source()?.let { (url, headers) ->
+        VoiceLevels.load(voiceId, url, headers) { levels ->
+          if (boundKey == voiceId) {
+            waveform.setData(levels)
+            waveform.setExpand(1f)
+            requestLayout()
+            invalidate()
+          }
+        }
+      }
+    }
     requestLayout()
     invalidate()
   }

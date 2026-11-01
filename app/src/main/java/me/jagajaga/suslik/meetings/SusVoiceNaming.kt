@@ -65,7 +65,7 @@ object SusVoiceNaming {
     // The voice's sample: the same component as on a person's page (People).
     val samplePath = "/v1/recordings/${d.id}/speakers/${sp.speaker}/sample"
     val sample = me.jagajaga.suslik.people.VoiceSampleView(ctx)
-    sample.bind(sp.voice ?: sp.person ?: "${d.id}:${sp.speaker}", tr("Sample · %s", "Образец · %s").format(sp.label)) { MeetingData.media(samplePath) }
+    sample.bind("${d.id}:${sp.speaker}", tr("Sample · %s", "Образец · %s").format(sp.label)) { MeetingData.media(samplePath) }
     owner.addThemeInvalidateListener(sample)
     popup.setDismissListener { sample.release() }
     top.addView(sample, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Screen.dp(4f) })

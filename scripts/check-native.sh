@@ -30,6 +30,10 @@ fi
 if hits=$(grep -rnE '(androidx\.appcompat\.widget\.Toolbar|android\.widget\.Toolbar|ActionBar\b|: *HeaderView\(|extends HeaderView\b)' "$SRC" 2>/dev/null) && [ -n "$hits" ]; then
   err "own toolbar/header in Suslik code: use the controller's HeaderView (getName, DoubleHeaderView, menus):"; echo "$hits"
 fi
+# Profile-style pages (person, recording): one component, ui/SusProfilePager.kt. A third big header fails here.
+if hits=$(grep -rnE '(ComplexHeaderView\(|ComplexRecyclerView\(|override fun getMaximumHeaderHeight|: *ViewPagerController<|ViewPagerHeaderView(Compact)?\()' "$SRC" 2>/dev/null | grep -v '/ui/SusProfilePager.kt:') && [ -n "$hits" ]; then
+  err "own profile header / tab pager in Suslik code: extend ui/SusProfilePager (the person and recording pages do):"; echo "$hits"
+fi
 # Custom View classes: only the reviewed ones.
 allowed=$(grep -vE '^\s*(#|$)' scripts/native-views.txt | awk '{print $1}')
 while IFS= read -r line; do
