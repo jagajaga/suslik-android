@@ -82,6 +82,12 @@ public final class SusNotifier implements SusEngine.Notifier {
     this.context = context;
   }
 
+  /** The demo's sample notifications (design 13): a reply in a chat, as the engine would announce it. */
+  public static void demoReply (long chatId, String chatTitle, String text) {
+    SusNotifier n = instance;
+    if (n != null) n.onBotMessage(chatId, chatTitle, "", text, System.currentTimeMillis());
+  }
+
   public static void install (Application app) {
     if (instance != null) {
       return;
@@ -218,25 +224,18 @@ public final class SusNotifier implements SusEngine.Notifier {
       while (list.size() > LINES) list.remove(0);
       recent = new ArrayList<>(list);
     }
-    String sender = botName != null && !botName.trim().isEmpty() ? botName.trim() : chatTitle;
-    Person me = new Person.Builder().setName(SusStrings.get(SusStrings.NOTIFY_YOU)).setKey("me").build();
-    android.graphics.drawable.Icon botIcon = android.graphics.drawable.Icon.createWithResource(context, R.drawable.suslik_avatar);
-    Person bot = new Person.Builder().setName(sender).setKey("bot").setIcon(botIcon).build();
-    Notification.MessagingStyle style = new Notification.MessagingStyle(me);
-    if (!sender.equals(chatTitle)) {
-      // Shows the chat title above "Bot: reply" lines.
-      style.setConversationTitle(chatTitle);
-      style.setGroupConversation(true);
-    }
+    // Design 13: the chat's picture, "Суслик · <chat> · 2 min" in the header line, the replies as text.
+    StringBuilder text = new StringBuilder();
     for (Line line : recent) {
-      style.addMessage(new Notification.MessagingStyle.Message(line.text, line.time, bot));
+      if (text.length() > 0) text.append('\n');
+      text.append(line.text);
     }
     Notification n = new Notification.Builder(context, CHANNEL_MESSAGES)
       .setSmallIcon(R.drawable.suslik_notification)
-      .setLargeIcon(botIcon) // the bot's picture
-      .setContentTitle(chatTitle)
-      .setContentText(preview)
-      .setStyle(style)
+      .setLargeIcon(SusNotifyLook.chat(context, chatId))
+      .setSubText(chatTitle)
+      .setContentText(text)
+      .setStyle(new Notification.BigTextStyle().bigText(text))
       .setCategory(Notification.CATEGORY_MESSAGE)
       .setWhen(System.currentTimeMillis())
       .setShowWhen(true)

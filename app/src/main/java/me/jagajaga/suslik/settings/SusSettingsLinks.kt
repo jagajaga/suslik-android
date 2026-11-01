@@ -20,6 +20,7 @@ object SusSettingsLinks {
       }
       return
     }
+    if (SusDemo.isActive && page != null && me.jagajaga.suslik.ui.SusDemoLinks.open(activity, page)) return
     if (SusDemo.isActive) SusDemo.seedUploads(activity)
     val nav = activity.navigation()
     nav.navigateTo(when (page) {

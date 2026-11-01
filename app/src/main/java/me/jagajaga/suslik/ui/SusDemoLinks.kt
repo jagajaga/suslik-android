@@ -1,0 +1,817 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.ui
+
+import me.jagajaga.suslik.inbox.InboxItem
+import me.jagajaga.suslik.inbox.SusInbox
+import me.jagajaga.suslik.notify.SusNotifier
+import org.thunderdog.challegram.MainActivity
+import org.thunderdog.challegram.R
+
+/**
+ * Demo-only pages for the emulator captures (suslik://settings/demo-…): the side menu open over Chats, the sample
+ * notifications of design 13, the meeting chat of design 18. Nothing here runs outside the offline demo.
+ */
+object SusDemoLinks {
+  fun open(activity: MainActivity, page: String): Boolean {
+    if (!me.jagajaga.suslik.settings.SusDemo.isActive) return false
+    // The server the update demo downloads from (the captures pass their own; nothing is built in).
+    if (page.startsWith("demo-update-server=")) {
+      SusUpdater.demoServer = page.substringAfter('=')
+      return true
+    }
+    // The Memory page with the memory import in one of the demo server's states (core DemoMemoryImport: importing,
+    // paused, subscription, done, monthly, waiting, off); later visits keep that state.
+    if (page.startsWith("demo-memory-import-")) {
+      if (!me.jagajaga.suslik.core.DemoMemoryImport.setState(page.removePrefix("demo-memory-import-"))) return false
+      me.jagajaga.suslik.memory.SusMemoryBadge.forget()
+      (activity.navigation().currentStackItem as? me.jagajaga.suslik.memory.SusMemoryController)?.refreshNow()
+        ?: me.jagajaga.suslik.memory.SusMemoryController.open(activity)
+      return true
+    }
+    // feature: memory.page
+    // The Memory page's demo states, set without opening anything (the side menu's badge is checked first): calm
+    // (importing, every source fresh: no badge), attention (paused by its cap; Telegram's import on and its backup 8
+    // days behind: the badge) and reset (the demo's start: importing, Telegram's import off, so its backup is nobody's
+    // worry). A backup is only behind for a source he turned on.
+    if (page == "demo-memory-calm" || page == "demo-memory-attention" || page == "demo-memory-reset") {
+      me.jagajaga.suslik.core.DemoMemoryImport.setState(if (page == "demo-memory-attention") "paused" else "importing")
+      me.jagajaga.suslik.core.DemoGraphs.setHealthFresh(page == "demo-memory-calm")
+      if (page == "demo-memory-attention") me.jagajaga.suslik.core.DemoConnect.INSTANCE.demoImported("telegram")
+      if (page == "demo-memory-reset") me.jagajaga.suslik.core.DemoConnect.INSTANCE.reset()
+      me.jagajaga.suslik.connect.SusConnect.reset()
+      me.jagajaga.suslik.memory.SusMemoryBadge.forget()
+      (activity.navigation().currentStackItem as? me.jagajaga.suslik.memory.SusMemoryController)?.refreshNow()
+      return true
+    }
+    when (page) {
+      // Settings → Secrets (secure/): back to the seeded server and a phone not set up; test values in the open form
+      // (adb typing drops characters); every tap after that is a real one.
+      "demo-secrets-reset" -> {
+        me.jagajaga.suslik.core.DemoSecrets.INSTANCE.reset()
+        me.jagajaga.suslik.core.DemoSecrets.shot = runCatching { activity.assets.open("demo/secrets-shot.png").use { it.readBytes() } }.getOrNull()
+        me.jagajaga.suslik.secure.SusPhoneKey.forget()
+        me.jagajaga.suslik.secure.SusSecrets.reset()
+      }
+      // A set-up server's Secrets: API keys only (`only: ["keys"]`), payments and self-administration unpublished.
+      "demo-secrets-only-keys" -> {
+        me.jagajaga.suslik.core.DemoSecrets.INSTANCE.setOnlyKeys(true)
+        me.jagajaga.suslik.secure.SusSecrets.reset()
+      }
+      // Settings ▸ Connections (connect/): the demo connector's starting states (Google connected, WhatsApp needs its key,
+      // Telegram and the bot not signed in, meeting notes off, Tailscale switching on); then states only a person on the
+      // other side makes (the account's two-step password, the first message to the bot), test values in the open form,
+      // and the WhatsApp key set.
+      "demo-connect-reset" -> {
+        me.jagajaga.suslik.core.DemoConnect.INSTANCE.reset()
+        me.jagajaga.suslik.connect.SusConnect.reset()
+      }
+      "demo-connect-telegram-password" -> if (!me.jagajaga.suslik.core.DemoConnect.INSTANCE.askTelegramPassword()) return false
+      "demo-connect-bot-message" -> if (!me.jagajaga.suslik.core.DemoConnect.INSTANCE.botMessaged()) return false
+      "demo-connect-fill" -> if ((activity.navigation().currentStackItem as? me.jagajaga.suslik.connect.SusConnectionController)?.fillDemo() != true) return false
+      // The first-run import offer over the demo's folder suggestions, offered again (the captures of the chat list).
+      "demo-import-offer" -> {
+        me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.demoPreferImport = true
+        activity.getSharedPreferences("suslik_folders", android.content.Context.MODE_PRIVATE).edit().remove("import_offer_dismissed").apply()
+        me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.refreshLive()
+      }
+      // What a person does outside the app: Yes in Telegram ("Log in to a new device?"), with or without a cloud password
+      // after it; the WhatsApp key copied in WhatsApp (64 digits in groups of 4, as WhatsApp shows them, and a line break).
+      "demo-connect-telegram-yes" -> if (!me.jagajaga.suslik.core.DemoConnect.INSTANCE.telegramConfirmed(false)) return false
+      "demo-connect-telegram-yes-password" -> if (!me.jagajaga.suslik.core.DemoConnect.INSTANCE.telegramConfirmed(true)) return false
+      "demo-connect-copy-key" -> {
+        val key = (1..16).joinToString(" ") { i -> String.format(java.util.Locale.ROOT, "%04d", (i * 7919) % 10000) }.let { it.substring(0, 39) + "\n" + it.substring(40) }
+        (activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+          .setPrimaryClip(android.content.ClipData.newPlainText("WhatsApp", key))
+      }
+      "demo-connect-whatsapp-key" -> me.jagajaga.suslik.core.DemoSecrets.INSTANCE.markSet("WHATSAPP_DECRYPTION_KEY", "9e1f")
+      "demo-secrets-fill-card" -> (activity.navigation().currentStackItem as? me.jagajaga.suslik.secure.SusCardController)?.fillDemo() ?: return false
+      "demo-secrets-fill-limits" -> (activity.navigation().currentStackItem as? me.jagajaga.suslik.secure.SusLimitsController)?.fillDemo() ?: return false
+      // A value for the key page open now: a well-formed test value, or one the host would refuse (to see the check).
+      "demo-secrets-fill-value", "demo-secrets-fill-bad" -> (activity.navigation().currentStackItem as? me.jagajaga.suslik.secure.SusSecretKeyController)
+        ?.fillDemo(if (page.endsWith("-bad")) "xapp-1-A0DEMO-0000-demo" else "demo-value-WXYZ") ?: return false
+      // The real folder watcher in the demo (CI: a recording put into MediaStore with the app in the background and
+      // Doze forced; the time to the upload request is read from logcat). Uploads go to a closed local port.
+      "demo-upload-watch", "demo-upload-watch-instant" -> {
+        val ctx = activity.applicationContext
+        me.jagajaga.suslik.settings.SusDemo.useWatcher(ctx)
+        me.jagajaga.meetingsync.Prefs(ctx).existingAsked = true
+        me.jagajaga.suslik.meetings.SusUploads.setEnabled(ctx, true)
+        me.jagajaga.suslik.meetings.SusUploads.setInstant(ctx, page.endsWith("-instant"))
+      }
+      "demo-upload-instant-off" -> me.jagajaga.suslik.meetings.SusUploads.setInstant(activity.applicationContext, false)
+      "demo-upload-timeline" -> android.util.Log.i("Suslik", "upload timeline: " + me.jagajaga.suslik.meetings.SusUploads.diagnostics(activity))
+      // The cache captures: reads slow or failing, so People and Meetings show what the phone saved.
+      "demo-net-normal", "demo-net-slow", "demo-net-offline" -> me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, page.removePrefix("demo-net-"))
+      "demo-battery-ok", "demo-battery-optimized" -> me.jagajaga.suslik.settings.SusDemo.setBatteryOk(activity, page == "demo-battery-ok")
+      // The menu checks (smoke page "menus"): the sample data again, kept from here on across restarts, as a server would.
+      "demo-menus-reset" -> {
+        // The long-press menu itself, as the owner opens it: Telegram X shows a chat preview on hold unless this is off.
+        org.thunderdog.challegram.unsorted.Settings.instance().setNeedPreviewChatsOnHold(false)
+        me.jagajaga.suslik.core.FakeBackend.resetMenuState()
+        activity.currentTdlib().stressTest(1)
+      }
+      // The card checks (smoke page cards-pick): the sample cards open again, nothing ticked or unfolded by the app.
+      "demo-cards-reset" -> {
+        me.jagajaga.suslik.core.CardDraft.forgetAll()
+        me.jagajaga.suslik.core.CardFold.forgetAll()
+        me.jagajaga.suslik.core.FakeBackend.stopMenuState()
+        activity.currentTdlib().stressTest(1)
+      }
+      "demo-menus-preview" -> org.thunderdog.challegram.unsorted.Settings.instance().setNeedPreviewChatsOnHold(true)
+      "demo-menus-off" -> {
+        org.thunderdog.challegram.unsorted.Settings.instance().setNeedPreviewChatsOnHold(true)
+        me.jagajaga.suslik.core.FakeBackend.stopMenuState()
+        activity.currentTdlib().stressTest(1)
+      }
+      // Folders (smoke page "folders"): the tabs in order, and the tab menu of the tab on screen.
+      "demo-folders-tab-0", "demo-folders-tab-1", "demo-folders-tab-2", "demo-folders-tab-3", "demo-folders-tab-4" -> {
+        val main = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MainController ?: return false
+        main.suslikSelectTab(page.removePrefix("demo-folders-tab-").toInt())
+      }
+      "demo-folders-tabs", "demo-folders-tabmenu" -> {
+        val main = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MainController ?: return false
+        if (page == "demo-folders-tabs") main.suslikLogTabs() else return main.suslikOpenTabMenu()
+      }
+      "demo-menus-where" -> {
+        val top = activity.navigation().currentStackItem
+        val list = top as? org.thunderdog.challegram.ui.ChatsController
+          ?: (top as? org.thunderdog.challegram.ui.MainController)?.suslikCurrentChats()
+        list?.suslikDemoRows() ?: android.util.Log.i("Suslik", "menus rows end list=none")
+      }
+      "demo-menu" -> {
+        SusDrawer.openChats(activity)
+        activity.getDrawer()?.let { d -> org.thunderdog.challegram.tool.UI.post({ d.open() }, 600) }
+      }
+      // One at a time: Android bundles two of an app's notifications into a collapsed group.
+      "demo-notify-inbox", "demo-notify-chat" -> {
+        activity.getSystemService(android.app.NotificationManager::class.java)?.cancelAll()
+        if (page == "demo-notify-chat") {
+          SusNotifier.demoReply(chatIdByTitle(activity, "Chat A"), "Chat A", "Answer 1: Company A, Company B, Company C.")
+        } else {
+          SusInbox.show(activity.applicationContext, InboxItem("demo-notify", "Reminder 1", "Due today. Want me to draft the email?",
+            "reminder", false, null, listOf("draft" to "Draft it", "snooze" to "Snooze 1h"), System.currentTimeMillis() / 1000, false))
+        }
+      }
+      // A naming in progress (SusNaming) through the demo's naming job, frozen for the captures: Voice #412 named
+      // Frederico Rios mid-way on People → Voices to name; Speaker 3's voice named Conrad Doyle while its meetings are
+      // relabelled, on Conrad's page; "-live": not frozen.
+      "demo-naming-voices", "demo-naming-voices-live", "demo-naming-person", "demo-naming-person-live" -> {
+        val naming = me.jagajaga.suslik.people.SusNaming
+        naming.demoReset()
+        val voices = page.startsWith("demo-naming-voices")
+        me.jagajaga.suslik.meetings.MeetingsDemo.freezeNext = if (page.endsWith("-live")) null else if (voices) 4000L else 6900L
+        val (voice, label, person, name) = if (voices) listOf("v_u412", "Voice #412", "v_frederico", "Frederico Rios")
+          else listOf("v_u3", "Speaker 3", "v_conrad", "Conrad Doyle")
+        naming.start("name", me.jagajaga.suslik.core.VoiceNaming.Asked.voice("name", voice, person, name), "/v1/voices/$voice/name",
+          org.json.JSONObject().put("name", name).put("person_id", person), name, label)
+        me.jagajaga.suslik.meetings.MeetingsDemo.freezeNext = null
+        activity.navigation().navigateTo(if (voices) me.jagajaga.suslik.people.SusVoicesController(activity, activity.currentTdlib())
+          else me.jagajaga.suslik.people.SusPersonController(activity, activity.currentTdlib()).setPerson(person, "meetings"))
+      }
+      "demo-naming-reset" -> me.jagajaga.suslik.people.SusNaming.demoReset()
+      // Meetings with the owner's list of 2026-11-24 (MeetingsDemo.day): imports dated in another zone, one undated.
+      "demo-meetings-day" -> {
+        me.jagajaga.suslik.meetings.MeetingsDemo.day = true
+        me.jagajaga.suslik.ui.SusDrawer.openSection(activity, me.jagajaga.suslik.meetings.SusMeetingsController(activity, activity.currentTdlib()))
+      }
+      // The person page's voice fixes (People): a sample's option sheet, and the voice picker of "Same voice as…".
+      "demo-voice-sample" -> {
+        val c = me.jagajaga.suslik.people.SusPersonController(activity, activity.currentTdlib()).setPerson(me.jagajaga.suslik.people.PeopleDemo.BLAKE, "info")
+        activity.navigation().navigateTo(c)
+        org.thunderdog.challegram.tool.UI.post({ c.demoSampleSheet() }, 1500)
+      }
+      "demo-voice-merge" -> {
+        val p = me.jagajaga.suslik.people.PeopleDemo.person(me.jagajaga.suslik.people.PeopleDemo.BLAKE)
+        activity.navigation().navigateTo(me.jagajaga.suslik.people.SusVoicePickerController(activity, activity.currentTdlib())
+          .setup(p, me.jagajaga.suslik.settings.tr("Same voice as…", "Тот же голос, что…"),
+            me.jagajaga.suslik.settings.tr("${p.name} and the voice you pick become one: samples, meetings and names together.",
+              "${p.name} и выбранный голос станут одним: образцы, встречи и имена вместе.")) {})
+      }
+      // The update download (Settings → Updates): the real published APK, slowed down so a capture lands mid-way;
+      // "-cut" drops the connection at 35 %, "-retry" then resumes it with a range.
+      "demo-update", "demo-update-cut", "demo-update-retry" -> {
+        SusUpdater.demoStart(activity, page != "demo-update-retry", if (page == "demo-update-cut") 0.35f else 0f)
+        if (activity.navigation().currentStackItem !is me.jagajaga.suslik.settings.SusUpdatesController) {
+          activity.navigation().navigateTo(me.jagajaga.suslik.settings.SusUpdatesController(activity, activity.currentTdlib()))
+        }
+      }
+      // Liquid glass captures (design/liquid-coverage.md): one surface each. Chat details in "Trip to Varmond" (three
+      // days of messages, two unread): reply/edit bar, selection, search, emoji panel, attach menu, chat actions sheet,
+      // the "hold to record" tooltip, scrolled up (scroll-to-bottom button, date pills); and the app-wide ones.
+      "demo-surface-searchhere" -> (activity.navigation().currentStackItem ?: return false).suslikDemoOpenSearch()
+      "demo-surface-toast" -> org.thunderdog.challegram.tool.UI.showToast(me.jagajaga.suslik.settings.tr("Copied to the clipboard", "Скопировано"), android.widget.Toast.LENGTH_LONG)
+      "demo-surface-alert" -> (activity.navigation().currentStackItem ?: return false).openAlert(R.string.Confirm,
+        me.jagajaga.suslik.settings.tr("Sign out of Суслик on this phone? Your chats stay on the server.", "Выйти из Суслика на этом телефоне? Чаты останутся на сервере."), { _, _ -> })
+      "demo-surface-rename" -> chatIdByTitle(activity, "Trip to Varmond").takeIf { it != 0L }?.let { SusActions.rename(activity.navigation().currentStackItem ?: return false, it) }
+      "demo-surface-more" -> (activity.navigation().currentStackItem ?: return false).showMore(intArrayOf(R.id.btn_suslikUpdates, R.id.btn_suslikLogout),
+        arrayOf(me.jagajaga.suslik.settings.tr("Check for updates", "Проверить обновления"), me.jagajaga.suslik.settings.tr("Sign out", "Выйти")), 0)
+      "demo-surface-options" -> (activity.navigation().currentStackItem ?: return false).showOptions(
+        me.jagajaga.suslik.settings.tr("Trip to Varmond", "Trip to Varmond"),
+        intArrayOf(R.id.btn_suslikUpdates, R.id.btn_suslikLogout, R.id.btn_suslikUpdates),
+        arrayOf(me.jagajaga.suslik.settings.tr("Rename", "Переименовать"), me.jagajaga.suslik.settings.tr("Export as Markdown", "Экспорт в Markdown"),
+          me.jagajaga.suslik.settings.tr("Delete chat", "Удалить чат")),
+        intArrayOf(org.thunderdog.challegram.navigation.ViewController.OptionColor.NORMAL, org.thunderdog.challegram.navigation.ViewController.OptionColor.NORMAL,
+          org.thunderdog.challegram.navigation.ViewController.OptionColor.RED),
+        intArrayOf(R.drawable.baseline_edit_24, R.drawable.baseline_share_24, R.drawable.baseline_delete_24)) { _, _ -> true }
+      // Replies (emulator check, smoke page "reply"): where the bubbles are, in logcat ("reply geometry: …").
+      // Empties the open chat's message field (a word adb typed late must not run into the next step's text).
+      "demo-reply-clear-input" -> (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.suslikDemoClearInput() ?: return false
+      "demo-reply-where", "demo-reply-where-newest" -> (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.suslikDemoReplyGeometry(page.endsWith("-newest")) ?: return false
+      "demo-meeting-chat" -> chatIdByTitle(activity, "Meeting 1").takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) }
+      // A plain chat with the bot (no static subtitle: the title centred), and the same chat while the bot types.
+      // Read aloud (SusReadAloud, demo: no audio, the state on a timer): the reading chat with its newest answer playing,
+      // or paused after 2 s.
+      "demo-read-aloud", "demo-read-aloud-paused" -> chatIdByTitle(activity, "Reading demo").takeIf { it != 0L }?.let {
+        activity.suslikOpenChat(it, 0)
+        org.thunderdog.challegram.tool.UI.post({
+          val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return@post
+          val a = c.manager.adapter ?: return@post
+          val m = (0 until a.messageCount).asSequence().mapNotNull { a.getMessage(it) }.firstOrNull { it.suslikHasAnswerRow() } ?: return@post
+          SusReadAloud.stopAll()
+          SusAnswerRow.readAloud(m)
+          if (page.endsWith("-paused")) org.thunderdog.challegram.tool.UI.post({ SusAnswerRow.readAloud(m) }, 2500)
+        }, 2500)
+      }
+      "demo-reading" -> chatIdByTitle(activity, "Reading demo").takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) }
+      "demo-chat", "demo-chat-typing" -> chatIdByTitle(activity, "Code review").takeIf { it != 0L }?.let {
+        activity.suslikOpenChat(it, 0)
+        if (page == "demo-chat-typing") org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.core.FakeBackend.demoTyping("Code review", 20_000) }, 1500)
+      }
+      // Drafts (sus Drafts): the capture types them for real; this empties them first, so each pass starts clean.
+      "demo-drafts-clear" -> {
+        val tdlib = activity.currentTdlib()
+        for (id in 101L..150L) if (tdlib.chat(id)?.draftMessage != null) tdlib.client().send(org.drinkless.tdlib.TdApi.SetChatDraftMessage(id, null, null)) { }
+      }
+      // Failed sends (CI): the demo chat the failure checks write in.
+      "demo-send-chat" -> chatIdByTitle(activity, "Chat A").takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) }
+      // The menu of the newest failed message in the open chat, as a tap opens it (the CI emulator lags so much that
+      // adb's taps often arrive as long-presses).
+      "demo-send-menu" -> {
+        val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
+        val lm = c.manager.layoutManager
+        var best: org.thunderdog.challegram.component.chat.MessageView? = null
+        for (i in 0 until lm.childCount) {
+          val v = lm.getChildAt(i)
+          val mv = v as? org.thunderdog.challegram.component.chat.MessageView
+            ?: (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).map { g.getChildAt(it) }.filterIsInstance<org.thunderdog.challegram.component.chat.MessageView>().firstOrNull() }
+          val m = mv?.message ?: continue
+          if (m.isFailed && (best == null || m.id > best.message.id)) best = mv
+        }
+        best?.suslikOpenMenu() ?: return false
+      }
+      // The owner's "the reply never appears after I come back" (sus CatchUp): opens "Code review" and sends from
+      // code (adb typing is unreliable). The demo's live stream then pauses 2 s after Home, as with Google push.
+      // "-wait": the bot answers 20 s later, while the app is away; "-stream": the answer streams for ~10 s and is cut
+      // mid-way.
+      // Owner messages the bot has not got (gateway delivery): one failed (red mark, Resend), one waiting (clock).
+      "demo-delivery" -> chatIdByTitle(activity, "Code review").takeIf { it != 0L }?.let {
+        activity.suslikOpenChat(it, 0)
+        org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.core.FakeBackend.demoDelivery("Code review") }, 1500)
+      }
+      // A photo sent the way the owner sent his (0.29.1.46714, chat 101): Telegram X's own path
+      // (MessagesController.sendPhotoCompressed, a generated photo from the camera's private folder), uploaded slowly
+      // enough to see the progress. Then the bot's photo (received: downloaded), a client restart (Telegram X closes an
+      // unused TDLib client and starts a new one in the same process), and the phone losing its copies.
+      "demo-photo" -> chatIdByTitle(activity, "Code review").takeIf { it != 0L }?.let { chatId ->
+        me.jagajaga.suslik.core.FakeBackend.demoUploadStepMs = 900
+        activity.suslikOpenChat(chatId, 0)
+        org.thunderdog.challegram.tool.UI.post({
+          val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController
+          val file = demoPhoto(org.thunderdog.challegram.U.generatePicturePath(true), false)
+          lastDemoPhoto = file
+          android.util.Log.i("Suslik", "demo photo: sending ${file.length()} bytes")
+          c?.sendPhotoCompressed(file.path, null, false)
+        }, 2500)
+      }
+      // The same photo picked the way a phone without storage permission hands it over (owner, 0.29.1.47672: system
+      // photo picker / gallery or screenshot share): a content:// URI from MediaStore, sent as Telegram X's share does
+      // (MainController.addShareUri), so Telegram X's generator has to read the URI.
+      "demo-photo-share" -> chatIdByTitle(activity, "Code review").takeIf { it != 0L }?.let { chatId ->
+        me.jagajaga.suslik.core.FakeBackend.demoUploadStepMs = 900
+        activity.suslikOpenChat(chatId, 0)
+        org.thunderdog.challegram.tool.UI.post({
+          val tmp = demoPhoto(java.io.File(activity.cacheDir, "share-src.jpg"), false)
+          val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "Screenshot_20261103_101500_Suslik.jpg")
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Screenshots")
+          }
+          val uri = activity.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+          if (uri == null) {
+            android.util.Log.i("Suslik", "demo photo share: MediaStore insert failed")
+          } else {
+            activity.contentResolver.openOutputStream(uri)?.use { out -> tmp.inputStream().use { it.copyTo(out) } }
+            tmp.delete()
+            val path = uri.toString()
+            val opts = org.thunderdog.challegram.loader.ImageReader.getImageSize(path)
+            val inSample = org.thunderdog.challegram.loader.ImageReader.calculateInSampleSize(opts, 1280, 1280)
+            val input = org.thunderdog.challegram.filegen.PhotoGenerationInfo.newFile(path, 0)
+            val photo = org.drinkless.tdlib.TdApi.InputMessagePhoto(org.drinkless.tdlib.TdApi.InputPhoto(input, null, null, null, opts.outWidth / inSample, opts.outHeight / inSample), null, false, null, false)
+            android.util.Log.i("Suslik", "demo photo share: sending ${uri.scheme} ${opts.outWidth}x${opts.outHeight}")
+            // Through Tdlib.sendMessage like the app's share: Telegram X adds the sending bubble from the answer.
+            activity.currentTdlib().sendMessage(chatId, null, null, org.drinkless.tdlib.TdApi.MessageSendOptions(), photo)
+          }
+        }, 6000) // after the chat has loaded (an earlier send races the first history load on the slow emulator)
+      }
+      // Attaching (ui/SusPaste, the system picker, one message for the bot). "-clip" opens the chat and puts a screenshot
+      // on the real clipboard: the check long-presses the field and taps the system's Paste ("-paste" is the same menu
+      // item when the system shows none). "-keyboard" is what a keyboard does: commitContent on the field's input
+      // connection. "-picker" opens the real system picker on Downloads, holding 3 pictures and a PDF. "-big" attaches a
+      // file over a lowered upload limit and a small one; "-nolimit" restores it. "-text" puts text on the clipboard.
+      "demo-attach", "demo-attach-clip" -> chatIdByTitle(activity, "Code review").takeIf { it != 0L }?.let { chatId ->
+        me.jagajaga.suslik.core.FakeBackend.demoUploadStepMs = 350
+        activity.suslikOpenChat(chatId, 0)
+        org.thunderdog.challegram.tool.UI.post({
+          val uri = demoPick(activity, "Screenshot_20261105_101500.png", "image/png", 0)
+          val cm = activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+          cm.setPrimaryClip(android.content.ClipData.newUri(activity.contentResolver, "Screenshot", uri))
+          android.util.Log.i("Suslik", "demo attach: screenshot on the clipboard")
+        }, 4000)
+      }
+      "demo-attach-files", "demo-attach-limits" -> chatIdByTitle(activity, "Code review").takeIf { it != 0L }?.let { chatId ->
+        me.jagajaga.suslik.core.FakeBackend.demoUploadStepMs = 350
+        activity.suslikOpenChat(chatId, 0)
+      }
+      "demo-attach-text" -> {
+        val cm = activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("text", "plain text from the clipboard"))
+      }
+      "demo-attach-paste" -> (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.suslikInputView()?.onTextContextMenuItem(android.R.id.paste)
+      "demo-attach-keyboard" -> {
+        val input = (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.suslikInputView()
+        val uri = demoPick(activity, "sticker.webp", "image/webp", 1)
+        val info = android.view.inputmethod.EditorInfo()
+        val connection = input?.onCreateInputConnection(info)
+        val done = connection != null && androidx.core.view.inputmethod.InputConnectionCompat.commitContent(connection, info,
+          androidx.core.view.inputmethod.InputContentInfoCompat(uri, android.content.ClipDescription("sticker", arrayOf("image/webp")), null), 0, null)
+        android.util.Log.i("Suslik", "demo attach: the field took the keyboard's picture: $done")
+      }
+      "demo-attach-picker" -> (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.let { c ->
+        demoPick(activity, "suslik-pick-1.jpg", "image/jpeg", 2)
+        demoPick(activity, "suslik-pick-2.png", "image/png", 3)
+        demoPick(activity, "suslik-pick-3.webp", "image/webp", 4)
+        demoPick(activity, "suslik-pick-отчёт.pdf", "application/pdf", 5)
+        org.thunderdog.challegram.component.attach.MediaBottomFilesController.openSystemPicker(activity,
+          android.provider.DocumentsContract.buildRootUri("com.android.providers.downloads.documents", "downloads")) { uris ->
+          android.util.Log.i("Suslik", "demo attach: the picker gave ${uris.size} files")
+          SusPaste.attachFiles(c, uris)
+        }
+      }
+      "demo-attach-big" -> (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.let { c ->
+        me.jagajaga.suslik.core.FakeBackend.demoUploadLimit(1L shl 20)
+        val big = demoPick(activity, "suslik-pick-big.mov", "video/quicktime", 6)
+        val small = demoPick(activity, "suslik-pick-small.jpg", "image/jpeg", 7)
+        SusPaste.attachFiles(c, listOf(big, small))
+      }
+      // Past the gateway's limit of a message: 20 go as one, 2 are failed bubbles with the error, Resend sends them.
+      "demo-attach-many" -> (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.let { c ->
+        SusPaste.attachFiles(c, (1..22).map { demoPick(activity, "suslik-many-$it.jpg", "image/jpeg", it) })
+      }
+      "demo-attach-nolimit" -> me.jagajaga.suslik.core.FakeBackend.demoUploadLimit(4096L shl 20)
+      "demo-photo-bot" -> {
+        val file = demoPhoto(java.io.File(activity.cacheDir, "bot-photo.jpg"), true)
+        android.util.Log.i("Suslik", "demo bot photo: " + me.jagajaga.suslik.core.FakeBackend.demoBotPhoto("Code review", file, 1280, 960))
+      }
+      // A bot reply whose file is attached a few seconds after its text (the gateway's late transcript row): the
+      // bubble must become the file. Logs what the chat shows for it ("late file bubble: …").
+      "demo-late-file" -> chatIdByTitle(activity, "Code review").takeIf { it != 0L }?.let { chatId ->
+        activity.suslikOpenChat(chatId, 0)
+        val file = java.io.File(activity.cacheDir, "late-report.pdf")
+        file.writeBytes("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n".toByteArray())
+        org.thunderdog.challegram.tool.UI.post({
+          android.util.Log.i("Suslik", "late file: sent " + me.jagajaga.suslik.core.FakeBackend.demoBotLateFile("Code review", file, "PDF is ready, 6 pages.", 3000))
+          org.thunderdog.challegram.tool.UI.post({
+            val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return@post
+            val a = c.manager.adapter ?: return@post
+            val m = (0 until a.messageCount).asSequence().mapNotNull { a.getMessage(it) }.filter { !it.isOutgoing }.maxByOrNull { it.id }
+            android.util.Log.i("Suslik", "late file bubble: " + (m?.javaClass?.simpleName ?: "none") + " " + (m?.message?.content?.javaClass?.simpleName ?: ""))
+          }, 7000)
+        }, 2500)
+      }
+      // The sent-photo check (smoke page sent-photo, part of the publish gate): the owner's screenshot (pushed into
+      // MediaStore by the check, a 1440x3120 JPEG named with spaces) sent through the real UI. "-chat" opens the chat
+      // with an upload slow enough to see the sending bubble; "-clip" puts the screenshot on the clipboard as the
+      // screenshot toolbar's Copy does (the check then long-presses the field and taps the system's Paste); "-keyboard"
+      // is a keyboard's screenshot suggestion (commitContent). "-where" logs where the newest sent photo is drawn.
+      // "-pause": the live stream drops 1 s after the app leaves the front and comes back with it (a reconnect).
+      "demo-sent-photo-chat" -> chatIdByTitle(activity, "Code review").takeIf { it != 0L }?.let {
+        me.jagajaga.suslik.core.FakeBackend.demoUploadStepMs = 4_000 // 20 s of sending: time to look at it on the slow CI emulator
+        me.jagajaga.suslik.core.FakeBackend.keepMessages()
+        activity.suslikOpenChat(it, 0)
+      }
+      "demo-sent-photo-clip", "demo-sent-photo-keyboard" -> {
+        val uri = newestScreenshot(activity) ?: run {
+          android.util.Log.i("Suslik", "sent photo: no screenshot in MediaStore")
+          return false
+        }
+        if (page.endsWith("-clip")) {
+          val cm = activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+          cm.setPrimaryClip(android.content.ClipData.newUri(activity.contentResolver, "Screenshot", uri))
+          android.util.Log.i("Suslik", "sent photo: screenshot on the clipboard")
+        } else {
+          val input = (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.suslikInputView()
+          val info = android.view.inputmethod.EditorInfo()
+          val connection = input?.onCreateInputConnection(info)
+          val done = connection != null && androidx.core.view.inputmethod.InputConnectionCompat.commitContent(connection, info,
+            androidx.core.view.inputmethod.InputContentInfoCompat(uri, android.content.ClipDescription("Screenshot", arrayOf("image/jpeg")), null), 0, null)
+          android.util.Log.i("Suslik", "sent photo: the field took the keyboard's screenshot: $done")
+        }
+      }
+      "demo-photo-where" -> (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.suslikDemoPhotoGeometry() ?: run {
+        android.util.Log.i("Suslik", "sent photo: no chat open")
+      }
+      "demo-sent-photo-pause" -> me.jagajaga.suslik.core.FakeBackend.demoPauseAfterMs = 1_000
+      "demo-photo-restart" -> activity.currentTdlib().stressTest(1)
+      "demo-photo-gone" -> {
+        lastDemoPhoto?.delete()
+        activity.currentTdlib().client().send(me.jagajaga.suslik.core.SusFunctions.Api("POST", "local:clear-cache", null)) { }
+        android.util.Log.i("Suslik", "demo photo: the phone's copies deleted")
+      }
+      "demo-resume-wait", "demo-resume-stream" ->chatIdByTitle(activity, "Code review").takeIf { it != 0L }?.let { chatId ->
+        val stream = page == "demo-resume-stream"
+        me.jagajaga.suslik.core.FakeBackend.demoPauseAfterMs = 2_000
+        me.jagajaga.suslik.core.FakeBackend.demoReplyDelayMs = if (stream) 800 else 20_000
+        activity.suslikOpenChat(chatId, 0)
+        val text = if (stream) "Walk me through the upload handler step by step: offsets, retries, checksums, what the server " +
+          "stores after each chunk, how a cut connection resumes, and what the phone shows meanwhile. Then the same for downloads, " +
+          "then for voice notes, and finish with the three things most likely to break on a train with a weak signal, in order." else "Are you still there?"
+        org.thunderdog.challegram.tool.UI.post({
+          val input = org.drinkless.tdlib.TdApi.InputMessageText(org.drinkless.tdlib.TdApi.FormattedText(text, arrayOf()), null, true)
+          activity.currentTdlib().client().send(org.drinkless.tdlib.TdApi.SendMessage(chatId, null, null, null, null, input)) { }
+        }, 2500)
+      }
+      // The chat's newest bot reply is hidden on the server while the stream is paused (no event): back in front, the
+      // catch-up must take it off the open chat (sus CatchUp.gone; resume.sh mode "hidden").
+      "demo-resume-hidden" -> chatIdByTitle(activity, "Code review").takeIf { it != 0L }?.let { chatId ->
+        me.jagajaga.suslik.core.FakeBackend.demoPauseAfterMs = 2_000
+        me.jagajaga.suslik.core.FakeBackend.demoHideOnPauseChat = chatId
+        activity.suslikOpenChat(chatId, 0)
+      }
+      // Thinking steps (ui/SusThinking*): the bot working in "Code review" — live (about 11 s of steps, then the reply),
+      // or frozen at <ms> for a still ("-expanded" opens the steps list); past 10800 ms it ends with the reply and its pill.
+      // suslik://settings/demo-send-fail-<mode>: how the demo server fails the next sends (FakeBackend.setSendFailure:
+      // off, 400, 503, 503x2, net, lost…), to see a failed bubble, its menu, Resend and the automatic retry.
+      // Interactive cards (design/mockups/interactive): one demo chat per mockup; "pick" is the owner's 24-row card.
+      "demo-widget", "demo-widget-probe", "demo-widget-frames", "demo-widget-bot" -> {
+        val title = when (page) { "demo-widget-probe" -> "Widget sandbox"; "demo-widget-frames" -> "Widget frames"; "demo-widget-bot" -> "Bot sudoku"; else -> "Sudoku" }
+        val chat = chatIdByTitle(activity, title).takeIf { it != 0L } ?: return false
+        activity.suslikOpenChat(chat, 0)
+      }
+      // The CI flow's eyes: the live page's place on screen, in the log (smoke page widget-flow).
+      "demo-widget-where" -> me.jagajaga.suslik.ui.widgets.SusWidgetHost.logWhere()
+      "demo-widget-crash" -> me.jagajaga.suslik.ui.widgets.SusWidgetHost.killRenderer()
+      "demo-cards-checklist", "demo-cards-confirm", "demo-cards-choice", "demo-cards-form", "demo-cards-answered", "demo-cards-pick" -> {
+        val title = when (page) {
+          "demo-cards-confirm" -> "Promotions cleanup"
+          "demo-cards-choice" -> "Follow-up with Blake"
+          "demo-cards-form" -> "Dinner on Thursday"
+          "demo-cards-answered" -> "Inbox since Friday"
+          "demo-cards-pick" -> "Утренние дайджесты писем"
+          else -> "Mail triage"
+        }
+        val chat = chatIdByTitle(activity, title).takeIf { it != 0L } ?: return false
+        activity.suslikOpenChat(chat, 0)
+      }
+      // The demo draft reply card (smoke page cards-draft): the chat, and its Edit's editor over it.
+      "demo-cards-draft", "demo-cards-draft-edit" -> {
+        val chat = chatIdByTitle(activity, "Встреча с Орловыми по поводу сада").takeIf { it != 0L } ?: return false
+        activity.suslikOpenChat(chat, 0)
+        if (page == "demo-cards-draft-edit") org.thunderdog.challegram.tool.UI.post({
+          val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController
+          val id = me.jagajaga.suslik.core.TdFactory.toTdMessageId(4)
+          val card = me.jagajaga.suslik.core.SusEngine.heldCard(chat, id, "c_abcdef012345")
+          if (c != null && card != null) me.jagajaga.suslik.ui.cards.SusCardEdit.open(c, chat, id, card)
+          else android.util.Log.i("Suslik", "card edit: no chat or card on screen")
+        }, 2500)
+      }
+      // Where the lowest card on screen has its controls (smoke pages cards-pick, cards-all, cards-tap), one log line
+      // each: "cards at top Y bottom Y answered B", "cards at fold X Y <words>", "cards at item0 X Y", "cards at submit X Y".
+      // Graphs (smoke page graphs-flow): where the dots of the graph on screen are, to tap them for real.
+      // The live meeting screen (smoke page "live"): a room with a fed transcript and an answer, the Mac on a call
+      // followed here, a phone call on, nothing live; Stop; where its rows are.
+      "demo-live-room", "demo-live-mac", "demo-live-call", "demo-live-idle" -> {
+        me.jagajaga.suslik.live.SusLive.demo(activity, page.removePrefix("demo-live-"))
+        me.jagajaga.suslik.live.SusLiveController.open(activity)
+      }
+      "demo-live-stop" -> me.jagajaga.suslik.live.SusLive.demo(activity, "stop")
+      "demo-live-where" -> (activity.navigation().currentStackItem as? me.jagajaga.suslik.live.SusLiveController)?.logWhere() ?: return false
+      "demo-graph-where" -> (activity.navigation().currentStackItem as? me.jagajaga.suslik.graphs.SusGraphsController)?.logWhere() ?: return false
+      "demo-cards-where" -> {
+        val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
+        val lines = cardWhere(c.getWrapUnchecked())
+        if (lines.isEmpty()) android.util.Log.i("Suslik", "cards at: none on screen")
+        for (l in lines) android.util.Log.i("Suslik", "cards at $l")
+      }
+      // "Forward to" for the newest message of the chat on screen (smoke page forward-sheet).
+      "demo-forward" -> {
+        val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
+        val a = c.manager.adapter ?: return false
+        val m = (0 until a.messageCount).asSequence().mapNotNull { a.getMessage(it) }.maxByOrNull { it.id } ?: return false
+        SusMessageActions.forward(c, arrayOf(m.message))
+      }
+      // Tables and code at the bubble's width (smoke page "tables"): the chat, and where a link drawn on a bubble is.
+      "demo-tables" -> chatIdByTitle(activity, "Tables and code").takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) }
+      // The bot's links to its workspace documents (smoke page "workspace").
+      // feature: notes
+      "demo-workspace-chat" -> chatIdByTitle(activity, "Mutual connections").takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) }
+      // A drag over a bot bubble in a chat too short to scroll (smoke page "tables"): it must not open the message menu.
+      "demo-short-chat" -> chatIdByTitle(activity, "Code review").takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) }
+      "demo-where-bot" -> {
+        val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
+        val lm = c.manager.layoutManager
+        var found = false
+        for (i in 0 until lm.childCount) {
+          val v = lm.getChildAt(i) ?: continue
+          val mv = v as? org.thunderdog.challegram.component.chat.MessageView
+            ?: (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).map { g.getChildAt(it) }.firstOrNull { it is org.thunderdog.challegram.component.chat.MessageView } as? org.thunderdog.challegram.component.chat.MessageView }
+            ?: continue
+          val msg = mv.message ?: continue
+          if (msg.isOutgoing) continue
+          val o = (msg as? org.thunderdog.challegram.data.TGMessageText)?.suslikTextOrigin() ?: intArrayOf(40, mv.height - 120) // a captioned photo: on the caption
+          val at = IntArray(2)
+          mv.getLocationOnScreen(at)
+          val canScroll = c.messagesView.canScrollVertically(1) || c.messagesView.canScrollVertically(-1)
+          android.util.Log.i("Suslik", "bot bubble text at ${at[0] + o[0] + 40} ${at[1] + o[1] + 20} (${msg.javaClass.simpleName}, list can scroll: $canScroll)")
+          found = true
+          break
+        }
+        if (!found) android.util.Log.i("Suslik", "bot bubble: none on screen (${c.chat?.title}, ${lm.childCount} rows: ${(0 until lm.childCount).joinToString { i -> ((lm.getChildAt(i) as? org.thunderdog.challegram.component.chat.MessageView)?.message?.let { it.javaClass.simpleName + (if (it.isOutgoing) " out" else " in") }) ?: "?" }})")
+      }
+      // Every glass-header page at its very top (smoke page "topgap"): the first row starts below the header.
+      "demo-open-files" -> SusDrawer.openSection(activity, me.jagajaga.suslik.files.SusFilesController(activity, activity.currentTdlib()))
+      "demo-top-gap" -> {
+        val c = activity.navigation().currentStackItem ?: return false
+        val root = c.wrapUnchecked ?: return false
+        val lists = ArrayList<androidx.recyclerview.widget.RecyclerView>()
+        fun walk(v: android.view.View) {
+          if (v is androidx.recyclerview.widget.RecyclerView && v.isShown) lists.add(v)
+          if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(root)
+        val list = lists.maxByOrNull { it.width.toLong() * it.height } ?: run {
+          android.util.Log.i("Suslik", "top gap ${c.javaClass.simpleName}: no list"); return true
+        }
+        val lm = list.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+        val reversed = lm?.reverseLayout == true
+        val n = list.adapter?.itemCount ?: 0
+        if (n > 0) list.scrollToPosition(if (reversed) n - 1 else 0)
+        list.postDelayed({ list.scrollBy(0, -1_000_000) }, 500) // as far up as it goes
+        list.postDelayed({
+          val nav = root.parent as? android.view.View
+          val navAt = IntArray(2)
+          nav?.getLocationOnScreen(navAt)
+          val headerBottom = navAt[1] + (nav?.paddingTop ?: 0)
+          var first = Int.MAX_VALUE
+          val at = IntArray(2)
+          for (i in 0 until list.childCount) {
+            val ch = list.getChildAt(i)
+            if (ch.height == 0) continue
+            ch.getLocationOnScreen(at)
+            first = minOf(first, at[1])
+          }
+          android.util.Log.i("Suslik", "top gap ${c.javaClass.simpleName}: first $first header $headerBottom (pad ${list.paddingTop}, can scroll up ${list.canScrollVertically(-1)})")
+        }, 1500)
+      }
+      "demo-tables-bottom" -> { // the newest message, as a chat opens
+        val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
+        c.manager.layoutManager.scrollToPosition(0)
+      }
+      "demo-tables-top" -> { // the first (oldest) message: the narrow table that fits
+        val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
+        val n = c.manager.adapter?.itemCount ?: 0
+        if (n > 0) {
+          c.manager.layoutManager.scrollToPosition(n - 1)
+          // As far as it goes, after the jump has been laid out (and older messages it loaded): clear of the header.
+          c.messagesView.postDelayed({
+            val lm = c.manager.layoutManager
+            for (i in 0 until lm.childCount) {
+              val mv = lm.getChildAt(i) as? org.thunderdog.challegram.component.chat.MessageView ?: continue
+              val t = mv.message as? org.thunderdog.challegram.data.TGMessageText ?: continue
+              if (t.text?.text?.contains("Item 3") != true) continue
+              c.messagesView.scrollBy(0, mv.top - c.messagesView.height / 4) // the narrow table well clear of the header
+              break
+            }
+          }, 800)
+        }
+      }
+      "demo-tables-where-open", "demo-tables-where-full", "demo-tables-where-gradle", "demo-tables-where-skill",
+      "demo-tables-where-report" -> {
+        val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
+        // gradle: the cut build-log line; skill: the skill named in Code review's "💾 Learned" notice (smoke page skill-notice);
+        // report: the message-456 link in "Mutual connections" (smoke page workspace)
+        val word = if (page.endsWith("-open")) "Open" else if (page.endsWith("-full")) "Full" else if (page.endsWith("-skill")) "community"
+          else if (page.endsWith("-report")) "mutual" else "gradle"
+        val lm = c.manager.layoutManager
+        var found = false
+        for (i in 0 until lm.childCount) {
+          val v = lm.getChildAt(i) ?: continue
+          val mv = v as? org.thunderdog.challegram.component.chat.MessageView
+            ?: (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).map { g.getChildAt(it) }.firstOrNull { it is org.thunderdog.challegram.component.chat.MessageView } as? org.thunderdog.challegram.component.chat.MessageView }
+            ?: continue
+          val m = mv.message as? org.thunderdog.challegram.data.TGMessageText ?: continue
+          val p = m.suslikLinkPoint(word) ?: continue
+          val at = IntArray(2)
+          mv.getLocationOnScreen(at)
+          val list = IntArray(2)
+          c.messagesView.getLocationOnScreen(list)
+          val y = at[1] + p[1]
+          // Only a link inside the list's visible part counts (a view being laid out or animated away does not).
+          if (!mv.isAttachedToWindow || y < list[1] + mv.resources.displayMetrics.density * 72 || y > list[1] + c.messagesView.height - mv.resources.displayMetrics.density * 24) {
+            android.util.Log.i("Suslik", "tables link $word skipped at ${at[0] + p[0]} $y (view top ${at[1]}, list ${list[1]}..${list[1] + c.messagesView.height})")
+            // Bring it to the middle of the list; the next ask finds it there, once the list is still.
+            if (mv.isAttachedToWindow) c.messagesView.scrollBy(0, y - (list[1] + c.messagesView.height / 2))
+            continue
+          }
+          val state = if (c.messagesView.scrollState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE) "idle" else "moving"
+          android.util.Log.i("Suslik", "tables link $word $state at ${at[0] + p[0]} $y")
+          found = true
+          break
+        }
+        if (!found) android.util.Log.i("Suslik", "tables link $word: none on screen")
+      }
+      // Text selection in a long reply (smoke page "selection", SusSelectionDemo): the chat, a text size, where a word is.
+      "demo-select-chat" -> chatIdByTitle(activity, SusSelectionDemo.title()).takeIf { it != 0L }?.let { SusSelectionDemo.open(activity, it) } ?: return false
+      // Inline chips at the end of a line (smoke page "chipwrap", SusChipWrapDemo): the chat, where the reply's lines are.
+      "demo-chipwrap-chat" -> chatIdByTitle(activity, SusChipWrapDemo.title()).takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) } ?: return false
+      "demo-chipwrap-where-top", "demo-chipwrap-where-bottom" -> SusChipWrapDemo.where(activity, page.removePrefix("demo-chipwrap-where-"))
+      // Comments on selected text (smoke page "comments"): in "Trip to Varmond", for the chat on screen once it is open.
+      "demo-comments-chat" -> chatIdByTitle(activity, "Trip to Varmond").takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) }
+      "demo-comments-clear", "demo-comments-seed", "demo-comments-select", "demo-comments-compose", "demo-comments-sheet",
+      "demo-comments-options", "demo-comments-edit", "demo-comments-send", "demo-comments-where" -> {
+        val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
+        return me.jagajaga.suslik.ui.comments.SusComments.demo(c, page.removePrefix("demo-comments-"))
+      }
+      // Visual QA captures: the gateway's bot away ("Bot offline" under a chat's title) and back.
+      "demo-bot-offline", "demo-bot-online" -> me.jagajaga.suslik.core.FakeBackend.demoBot(page == "demo-bot-online")
+      // Visual QA captures: fixes of data problems made with no network (Memory: "waiting to sync"), and the network back.
+      "demo-people-offline", "demo-people-online" -> me.jagajaga.suslik.core.FakeBackend.demoPeopleReachable(page == "demo-people-online")
+      else -> if (page.startsWith("demo-select-font-")) {
+        return SusSelectionDemo.font(activity, page.removePrefix("demo-select-font-").toFloatOrNull() ?: return false)
+      } else if (page.startsWith("demo-select-where-")) {
+        SusSelectionDemo.where(activity, android.net.Uri.decode(page.removePrefix("demo-select-where-")))
+      } else if (page.startsWith("demo-graph-")) {
+        // Circles (smoke page graphs-zoom): demo-graph-zoom-2.5, demo-graph-focus-<circle id>, demo-graph-select-<node id>.
+        val graphs = activity.navigation().currentStackItem as? me.jagajaga.suslik.graphs.SusGraphsController ?: return false
+        graphs.demoGraph(page.removePrefix("demo-graph-"))
+      } else if (page.startsWith("demo-files-set-")) {
+        // Files (smoke page "files"): "demo-files-set-sort=name", "…-type=pdf", "…-q=seat 12A", "…-clear" on the open list.
+        val files = activity.navigation().currentStackItem as? me.jagajaga.suslik.files.SusFilesController ?: return false
+        files.demoSet(page.removePrefix("demo-files-set-"))
+      } else if (page.startsWith("demo-find")) {
+        // Universal search with this query in the field (adb typing drops characters): "demo-find" alone empties it.
+        val top = activity.navigation().currentStackItem ?: return false
+        top.suslikDemoSearch(page.removePrefix("demo-find").removePrefix("-"))
+      } else if (page.startsWith("demo-surface-")) {
+        val what = page.removePrefix("demo-surface-")
+        val chat = chatIdByTitle(activity, "Trip to Varmond").takeIf { it != 0L } ?: return false
+        val current = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController
+        if (current != null && current.chatId == chat) return current.suslikDemoSurface(what)
+        activity.suslikOpenChat(chat, 0)
+        if (what != "chat") org.thunderdog.challegram.tool.UI.post({
+          (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.suslikDemoSurface(what)
+        }, 3500)
+      } else if (page.startsWith("demo-background")) {
+        // Background work (ui/SusBackgroundCards): in "Chat A", a task running for 6 min 12 s with a
+        // helper, after a done and a failed one; -expanded opens its steps and Stop, -sheet shows the done one's sheet,
+        // -list stays on the chat list ("working in background…").
+        val chat = chatIdByTitle(activity, "Chat A").takeIf { it != 0L } ?: return false
+        val ru = java.util.Locale.getDefault().language == "ru"
+        SusBackgroundCards.demoExpanded = page.contains("-expanded")
+        me.jagajaga.suslik.core.FakeBackend.demoBackground("Chat A", 6 * 60_000L + 12_000L, true, ru)
+        if (!page.contains("-list")) org.thunderdog.challegram.tool.UI.post({
+          activity.suslikOpenChat(chat, 0)
+          if (page.contains("-sheet")) org.thunderdog.challegram.tool.UI.post({ SusBackgroundCards.demoSheet() }, 3000)
+        }, 800)
+      } else if (page.startsWith("demo-thinking")) {
+        val chat = chatIdByTitle(activity, "Code review").takeIf { it != 0L } ?: return false
+        val frozen = Regex("-at-(\\d+)").find(page)?.groupValues?.get(1)?.toLongOrNull() ?: -1L
+        SusThinkingDecoration.demoExpanded = page.contains("-expanded")
+        activity.suslikOpenChat(chat, 0)
+        val ru = java.util.Locale.getDefault().language == "ru"
+        org.thunderdog.challegram.tool.UI.post({
+          me.jagajaga.suslik.core.FakeBackend.demoThinking("Code review",
+            if (ru) "Что получилось из ужина с Виктором?" else "What came out of the dinner with Victor?", frozen, ru)
+          if (page.contains("-sheet")) org.thunderdog.challegram.tool.UI.post({
+            (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.let { c ->
+              me.jagajaga.suslik.core.ThinkingSteps.latest(chat)?.let { SusThinkingSheet.show(c, it) }
+            }
+          }, 5000)
+        }, 1500)
+      } else if (page.startsWith("demo-send-fail-")) {
+        me.jagajaga.suslik.core.FakeBackend.setSendFailure(page.removePrefix("demo-send-fail-"))
+        android.util.Log.i("Suslik", "demo send failure: ${page.removePrefix("demo-send-fail-")}")
+      } else {
+        return false
+      }
+    }
+    return true
+  }
+
+  private var lastDemoPhoto: java.io.File? = null
+
+  /** The newest picture under Pictures/Screenshots (the sent-photo check pushes one there), as a content:// URI. */
+  private fun newestScreenshot(activity: MainActivity): android.net.Uri? {
+    val store = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+    return activity.contentResolver.query(store, arrayOf(android.provider.MediaStore.MediaColumns._ID),
+      android.provider.MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?", arrayOf("Pictures/Screenshots%"),
+      android.provider.MediaStore.MediaColumns.DATE_ADDED + " DESC")?.use {
+      if (it.moveToFirst()) android.content.ContentUris.withAppendedId(store, it.getLong(0)) else null
+    }
+  }
+
+  /** A numbered picture (or a PDF, or a 2 MB file) in the phone's shared storage, replacing an older one of that name. */
+  private fun demoPick(activity: MainActivity, name: String, mime: String, number: Int): android.net.Uri {
+    val resolver = activity.contentResolver
+    val store = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+    resolver.delete(store, android.provider.MediaStore.MediaColumns.DISPLAY_NAME + "=?", arrayOf(name))
+    val values = android.content.ContentValues().apply {
+      put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
+      put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime)
+      put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Download")
+    }
+    val uri = resolver.insert(store, values)!!
+    resolver.openOutputStream(uri)!!.use { out ->
+      when {
+        mime == "application/pdf" -> {
+          val pdf = android.graphics.pdf.PdfDocument()
+          val page = pdf.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, 1).create())
+          page.canvas.drawText("Suslik demo report", 72f, 96f, android.graphics.Paint().apply { textSize = 24f })
+          pdf.finishPage(page)
+          pdf.writeTo(out)
+          pdf.close()
+        }
+        mime.startsWith("video/") -> out.write(ByteArray(2 shl 20))
+        else -> {
+          val w = if (number % 2 == 0) 1080 else 1280
+          val h = if (number == 0) 2400 else if (number % 2 == 0) 1440 else 960
+          val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+          val canvas = android.graphics.Canvas(bitmap)
+          val palette = intArrayOf(0xFF3949AB.toInt(), 0xFFD81B60.toInt(), 0xFF00897B.toInt(), 0xFFF4511E.toInt(), 0xFF5E35B1.toInt(), 0xFF43A047.toInt(), 0xFF6D4C41.toInt(), 0xFF546E7A.toInt())
+          canvas.drawColor(palette[number % palette.size])
+          val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            textAlign = android.graphics.Paint.Align.CENTER
+            textSize = minOf(w, h) / 2f
+          }
+          canvas.drawText(number.toString(), w / 2f, h / 2f + paint.textSize / 3f, paint)
+          val format = when (mime) {
+            "image/png" -> android.graphics.Bitmap.CompressFormat.PNG
+            "image/webp" -> android.graphics.Bitmap.CompressFormat.WEBP_LOSSY
+            else -> android.graphics.Bitmap.CompressFormat.JPEG
+          }
+          bitmap.compress(format, 90, out)
+          bitmap.recycle()
+        }
+      }
+    }
+    return uri
+  }
+
+  /** A camera-sized JPEG with bands and a disc, so a capture shows at once whether the picture is drawn. */
+  private fun demoPhoto(file: java.io.File, landscape: Boolean): java.io.File {
+    val w = if (landscape) 1280 else 960
+    val h = if (landscape) 960 else 1280
+    val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    val colors = if (landscape) intArrayOf(0xFF2E7D32.toInt(), 0xFFF9A825.toInt(), 0xFF00838F.toInt()) else intArrayOf(0xFFE65100.toInt(), 0xFF6A1B9A.toInt(), 0xFF00897B.toInt())
+    val band = h / colors.size + 1
+    for (i in colors.indices) {
+      paint.color = colors[i]
+      canvas.drawRect(0f, (i * band).toFloat(), w.toFloat(), ((i + 1) * band).toFloat(), paint)
+    }
+    paint.color = 0xFFFFFFFF.toInt()
+    canvas.drawCircle(w / 2f, h / 2f, minOf(w, h) / 4f, paint)
+    file.parentFile?.mkdirs()
+    java.io.FileOutputStream(file).use { bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+    bitmap.recycle()
+    return file
+  }
+
+  /** The lowest drawn card in the chat's views: where its controls are on screen ([SusCardBlock.where]). */
+  private fun cardWhere(v: android.view.View?): List<String> {
+    var best: List<String> = emptyList()
+    var bestY = Int.MIN_VALUE
+    fun walk(x: android.view.View?) {
+      if (x is org.thunderdog.challegram.component.chat.MessageView) {
+        val w = x.message?.susCard?.where() ?: return
+        val y = w.firstOrNull()?.split(' ')?.getOrNull(1)?.toIntOrNull() ?: return
+        if (y > bestY) { bestY = y; best = w }
+        return
+      }
+      if (x is android.view.ViewGroup) for (i in 0 until x.childCount) walk(x.getChildAt(i))
+    }
+    walk(v)
+    return best
+  }
+
+  private fun chatIdByTitle(activity: MainActivity, title: String): Long {
+    val tdlib = activity.currentTdlib()
+    for (id in 101L..150L) if (tdlib.chat(id)?.title == title) return id
+    return 0L
+  }
+
+}
