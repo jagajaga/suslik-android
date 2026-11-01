@@ -104,6 +104,7 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   override fun onClick(v: View) {
     val voice = (v.tag as? ListItem)?.data as? VoiceEntry ?: return
-    SusPersonEdit.voice(this, voice) { load() }
+    // One naming flow (design 06): the same sheet as in a recording's transcript.
+    me.jagajaga.suslik.meetings.SusVoiceNaming.showVoice(this, voice.id, voice.label, { PeopleData.sample(context(), voice.id) }) { load() }
   }
 }

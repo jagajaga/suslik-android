@@ -122,8 +122,16 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
     headerCell.invalidate()
   }
 
+  private var allowanceSet = false
+
   private fun applyFactor(f: Float) {
     factor = f
+    if (!allowanceSet) {
+      // Not "by scroll" once: ComplexHeaderView then allows its full-colour expanded block (the profile's big header);
+      // later scroll changes collapse it into the round avatar and back, animated.
+      allowanceSet = true
+      headerCell.setScaleFactor(if (f == 0f) 0.001f else f, 0f, f, false)
+    }
     headerCell.setScaleFactor(f, f, f, true)
     tabsWrap.translationY = sizeDiff * f
     showAvatar()

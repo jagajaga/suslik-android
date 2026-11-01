@@ -38,7 +38,18 @@ import me.vkryl.android.widget.FrameLayoutFix
  * Answers go to meeting-sync's voice naming API; naming applies to every meeting with this voice.
  */
 object SusVoiceNaming {
-  fun show(owner: SusRecordingController, d: MeetingData.Detail, sp: MeetingData.Speaker, after: () -> Unit) {
+  /** A speaker of a recording (transcript, recording's People tab). */
+  fun show(owner: org.thunderdog.challegram.navigation.ViewController<*>, d: MeetingData.Detail, sp: MeetingData.Speaker, after: () -> Unit) =
+    show(owner, sp.label, sp.voice ?: sp.person, "${d.id}:${sp.speaker}", { MeetingData.media("/v1/recordings/${d.id}/speakers/${sp.speaker}/sample") },
+      "/v1/recordings/${d.id}/speakers/${sp.speaker}/name", after)
+
+  /** A voice heard in several meetings (People → Voices to name). [sample] is where its clip streams from. */
+  fun showVoice(owner: org.thunderdog.challegram.navigation.ViewController<*>, voiceId: String, label: String,
+                sample: () -> Pair<String, Map<String, String>>?, after: () -> Unit) =
+    show(owner, label, voiceId, "voice:$voiceId", sample, "/v1/voices/$voiceId/name", after)
+
+  private fun show(owner: org.thunderdog.challegram.navigation.ViewController<*>, label: String, voiceOrNull: String?, sampleKey: String,
+                   sampleSource: () -> Pair<String, Map<String, String>>?, namePath: String, after: () -> Unit) {
     val ctx = owner.context()
     val tdlib = owner.tdlib()
     val popup = PopupLayout(ctx)
@@ -58,14 +69,13 @@ object SusVoiceNaming {
 
     val top = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     org.thunderdog.challegram.support.ViewSupport.setThemedBackground(top, ColorId.filling, owner)
-    top.addView(text(18f, ColorId.text, true).apply { text = tr("Who is %s?", "Кто такой %s?").format(sp.label) }, lp(18f, 18f, 18f, 4f))
+    top.addView(text(18f, ColorId.text, true).apply { text = tr("Who is %s?", "Кто такой %s?").format(label) }, lp(18f, 18f, 18f, 4f))
     val heard = text(14.5f, ColorId.textLight).apply { text = tr("Naming the voice applies everywhere.", "Имя голоса применится везде.") }
     top.addView(heard, lp(18f, 0f, 18f, 12f))
 
     // The voice's sample: the same component as on a person's page (People).
-    val samplePath = "/v1/recordings/${d.id}/speakers/${sp.speaker}/sample"
     val sample = me.jagajaga.suslik.people.VoiceSampleView(ctx)
-    sample.bind("${d.id}:${sp.speaker}", tr("Sample · %s", "Образец · %s").format(sp.label)) { MeetingData.media(samplePath) }
+    sample.bind(sampleKey, tr("Sample · %s", "Образец · %s").format(label)) { sampleSource() }
     owner.addThemeInvalidateListener(sample)
     popup.setDismissListener { sample.release() }
     top.addView(sample, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Screen.dp(4f) })
@@ -79,7 +89,7 @@ object SusVoiceNaming {
     fun answer(name: String, personId: String?) {
       popup.hideWindow(true)
       val body = JSONObject().put("name", name).apply { personId?.let { put("person_id", it) } }
-      MeetingData.post("/v1/recordings/${d.id}/speakers/${sp.speaker}/name", body) { r, err ->
+      MeetingData.post(namePath, body) { r, err ->
         if (r == null) UI.showToast(err ?: "?", Toast.LENGTH_LONG)
         else {
           UI.showToast(if (name == "me") tr("Marked as you", "Отмечено: это вы") else tr("Named %s", "Назван: %s").format(r.optString("name").ifBlank { name }), Toast.LENGTH_SHORT)
@@ -108,7 +118,7 @@ object SusVoiceNaming {
       Views.setClickable(this)
       setOnClickListener {
         popup.hideWindow(true)
-        owner.openInputAlert(tr("Who is %s?", "Кто такой %s?").format(sp.label), tr("Name", "Имя"), R.string.Done, R.string.Cancel, null, { _, result ->
+        owner.openInputAlert(tr("Who is %s?", "Кто такой %s?").format(label), tr("Name", "Имя"), R.string.Done, R.string.Cancel, null, { _, result ->
           val name = result.trim()
           if (name.isEmpty()) false else { answer(name, null); true }
         }, true)
@@ -137,13 +147,13 @@ object SusVoiceNaming {
     buttons.addView(button(tr("It's me", "Это я")) { answer("me", null) })
     buttons.addView(button(tr("Skip", "Пропустить")) {
       popup.hideWindow(true)
-      val voice = sp.voice ?: sp.person ?: return@button
+      val voice = voiceOrNull ?: return@button
       MeetingData.post("/v1/voices/$voice/skip", JSONObject()) { _, err -> if (err != null) UI.showToast(err, Toast.LENGTH_SHORT) }
     })
     list.addView(buttons, lp(6f, 4f, 6f, 10f))
 
     // suggestions + "heard in N meetings" from the voice
-    val voice = sp.voice ?: sp.person
+    val voice = voiceOrNull
     if (voice != null) MeetingData.get("/v1/voices/$voice") { o, _ ->
       val v = o?.let { runCatching { MeetingData.parseVoice(it) }.getOrNull() } ?: return@get
       if (v.meetings > 1) heard.text = tr("Heard in %d meetings. Naming the voice applies everywhere.", "Слышен на %d встречах. Имя голоса применится везде.").format(v.meetings)
