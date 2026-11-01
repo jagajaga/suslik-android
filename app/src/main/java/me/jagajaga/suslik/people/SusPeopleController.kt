@@ -45,6 +45,14 @@ internal object PeopleText {
       if (sameYear) "MMMd" else "MMMdyyyy"), ms).toString()
   }
   fun personSubtitle(context: Context, p: PersonEntry) = People.subtitle(p, { date(context, it) }, ::meetings, tr("last", "последняя"))
+  /** A section header on the list's filling, in the neutral accent. */
+  fun filledHeader(view: android.widget.TextView, theme: org.thunderdog.challegram.navigation.ViewController<*>) {
+    if (view.background == null) {
+      org.thunderdog.challegram.support.ViewSupport.setThemedBackground(view, org.thunderdog.challegram.theme.ColorId.filling, theme)
+      theme.addThemeTextColorListener(view, org.thunderdog.challegram.theme.ColorId.textNeutral)
+    }
+    view.setTextColor(org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.textNeutral))
+  }
   fun accent(tdlib: Tdlib, id: String, accent: Int?): TdlibAccentColor = if (accent != null) tdlib.accentColor(accent) else tdlib.accentColorForString(id)
 }
 
@@ -90,7 +98,7 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
           "Пока никого. Назовите голос в любой записи, и человек появится здесь."), false))
       }
       for ((letter, people) in People.sections(d.people)) {
-        add(ListItem(ListItem.TYPE_HEADER, 0, 0, letter, false))
+        add(ListItem(ListItem.TYPE_HEADER, 0, 0, letter, false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
         people.forEachIndexed { i, p ->
           if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
           add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikPeopleRow).setData(Row(p)))
@@ -110,7 +118,7 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     }
     rows(local)
     if (more.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Everyone", "Все"), false))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Everyone", "Все"), false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
       rows(more)
     }
   }
@@ -130,7 +138,8 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     when (val d = item.data) {
       is VoicesRow -> {
         row.setTitleColorSet(TextColorSets.Regular.NEUTRAL)
-        row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER), R.drawable.baseline_graphic_eq_24))
+        row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER), null,
+          R.drawable.baseline_graphic_eq_24, 0, org.thunderdog.challegram.theme.ColorId.textNeutral))
         row.setTitle(tr("Voices to name", "Голоса без имени"))
         row.setSubtitle(People.voicesSummary(d.unknown,
           { tr(People.en(it, "unknown voice", "unknown voices"), People.ru(it, "неизвестный голос", "неизвестных голоса", "неизвестных голосов")) },
@@ -152,6 +161,9 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     super.onCreateView(context, recyclerView)
     load()
   }
+
+  /** Letter headers sit on the list itself, like a contact list (design 08), not between shadows. */
+  override fun bindHeader(item: ListItem, view: android.widget.TextView) = PeopleText.filledHeader(view, this)
 
   private var focusedOnce = false
 

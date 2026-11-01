@@ -62,6 +62,9 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
   protected open fun createRow(): View = throw UnsupportedOperationException()
   protected open fun bindRow(item: ListItem, view: View) {}
 
+  /** Section headers (TYPE_HEADER), e.g. to put them on the list's filling. */
+  protected open fun bindHeader(item: ListItem, view: android.widget.TextView) {}
+
   /** Called once the list exists. */
   protected open fun onReady() {}
 
@@ -71,6 +74,10 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
       override fun setChatData(item: ListItem, position: Int, chatView: BetterChatView) = bindChat(item, chatView)
       override fun initCustom(parent: ViewGroup): SettingHolder = SettingHolder(createRow())
       override fun setCustom(item: ListItem, holder: SettingHolder, position: Int) = bindRow(item, holder.itemView)
+      override fun setHeaderText(item: ListItem, view: android.widget.TextView, isUpdate: Boolean) {
+        super.setHeaderText(item, view, isUpdate)
+        bindHeader(item, view)
+      }
     }
     adapter.setItems(items(), false)
     recyclerView.adapter = adapter

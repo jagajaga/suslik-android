@@ -166,7 +166,10 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
 
   override fun onCreateView(context: Context): View {
     headerCell = ComplexHeaderView(context, tdlib, this)
-    headerCell.setAvatarExpandListener { _, _, _, _, _ -> updateButtonsColor() }
+    headerCell.setAvatarExpandListener { _, _, _, _, _ ->
+      updateButtonsColor()
+      showAvatar()
+    }
     headerCell.setInnerMargins(Screen.dp(56f), Screen.dp(49f))
     headerCell.initWithController(this, true)
     headerCell.setPhotoOpenDisabled(true)
@@ -309,6 +312,10 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
         override fun initCustom(parent: ViewGroup, customViewType: Int): SettingHolder = SettingHolder(createRow(customViewType))
         override fun modifyCustom(holder: SettingHolder, position: Int, item: ListItem, customViewType: Int, view: View, isUpdate: Boolean) =
           bindRow(item, view)
+        override fun setHeaderText(item: ListItem, view: android.widget.TextView, isUpdate: Boolean) {
+          super.setHeaderText(item, view, isUpdate)
+          PeopleText.filledHeader(view, this@SusPersonController)
+        }
       }
       list.adapter = adapter
       list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -441,8 +448,21 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
     val subtitle = listOfNotNull(p.company, p.lastMet?.let { tr("last met ", "виделись ") + PeopleText.date(context(), it) }
       ?: PeopleText.meetings(p.meetings.size).takeIf { p.meetings.isNotEmpty() }).joinToString(" · ")
     headerCell.setText(p.name, subtitle)
-    headerCell.avatarReceiver.requestPlaceholder(tdlib, AvatarPlaceholder.Metadata(PeopleText.accent(tdlib, p.id, p.accent), Letters(People.initials(p.name))),
-      AvatarReceiver.Options.FULL_SIZE)
+    avatarExpanded = null
+    showAvatar()
+  }
+
+  private var avatarExpanded: Boolean? = null
+
+  /** Initials in the small round avatar; the expanded header is their plain colour (design 09). */
+  private fun showAvatar() {
+    val p = page ?: return
+    val expanded = headerCell.avatarExpandFactor > 0f
+    if (avatarExpanded == expanded) return
+    avatarExpanded = expanded
+    val accent = PeopleText.accent(tdlib, p.id, p.accent)
+    headerCell.avatarReceiver.requestPlaceholder(tdlib, if (expanded) AvatarPlaceholder.Metadata(accent, null as Letters?, 0, 0)
+      else AvatarPlaceholder.Metadata(accent, Letters(People.initials(p.name))), AvatarReceiver.Options.FULL_SIZE)
     headerCell.invalidate()
   }
 
@@ -478,7 +498,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
             add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
             add(ListItem(ListItem.TYPE_SHADOW_TOP))
           }
-          add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Linked from", "Ссылаются"), false))
+          add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Linked from", "Ссылаются"), false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
           linked.forEachIndexed { i, e -> if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR)); add(noteRow(e)) }
         }
         add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
@@ -490,7 +510,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
 
   private fun infoRows(p: PersonPage): List<ListItem> = buildList {
     if (p.voiceId != null && p.clips > 0) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Voice", "Голос"), false))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Voice", "Голос"), false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
       add(ListItem(ROW_VOICE, R.id.btn_suslikPersonVoice).setData(p))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
