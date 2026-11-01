@@ -71,7 +71,7 @@ public class FloatingButton extends View implements Destroyable, RootFrameLayout
 
     isShowing = true;
 
-    setTranslationY(heightDiff);
+    setTranslationY(heightDiff + offsetY);
     setAlpha(0f);
     setScaleX(MIN_SCALE);
     setScaleY(MIN_SCALE);
@@ -196,7 +196,7 @@ public class FloatingButton extends View implements Destroyable, RootFrameLayout
     toHeightFactor = heightFactor2;
     translateFully = translation;
     if (toHeightFactor == fromHeightFactor) {
-      setTranslationY((1f - heightFactor) * heightDiff);
+      setTranslationY((1f - heightFactor) * heightDiff + offsetY);
     } else {
       setHeightFactor(heightFactor, scaleFactor, animate);
     }
@@ -208,9 +208,9 @@ public class FloatingButton extends View implements Destroyable, RootFrameLayout
       this.heightFactor = heightFactor;
       this.scaleFactor = scaleFactor;
       if (translateFully) {
-        setTranslationY((1f - heightFactor) * heightDiff - Size.getHeaderPortraitSize() * fromHeightFactor * (1f - heightFactor));
+        setTranslationY((1f - heightFactor) * heightDiff - Size.getHeaderPortraitSize() * fromHeightFactor * (1f - heightFactor) + offsetY);
       } else if (animate || fromHeightFactor != toHeightFactor) {
-        setTranslationY((1f - heightFactor) * heightDiff);
+        setTranslationY((1f - heightFactor) * heightDiff + offsetY);
       }
       if (animate) {
         if (heightFactor == 0f) {
@@ -327,9 +327,19 @@ public class FloatingButton extends View implements Destroyable, RootFrameLayout
     }
   }
 
+  // Suslik: a screen may sit its button higher in the big header (ViewController.getFloatingButtonOffsetY).
+  private float offsetY;
+
+  public void setOffsetY (float offsetY) {
+    if (this.offsetY != offsetY) {
+      setTranslationY(getTranslationY() - this.offsetY + offsetY);
+      this.offsetY = offsetY;
+    }
+  }
+
   public void updatePosition (int height) {
     float heightFactor = (float) (height - Size.getHeaderPortraitSize()) / (float) Size.getMaximumHeaderSizeDifference();
-    setTranslationY((1f - heightFactor) * heightDiff);
+    setTranslationY((1f - heightFactor) * heightDiff + offsetY);
   }
 
   public void show (ViewController<?> c) {
@@ -341,7 +351,8 @@ public class FloatingButton extends View implements Destroyable, RootFrameLayout
 
     setTouchEnabled(true);
     setIcons(0, icon);
-    setTranslationY((1f - heightFactor) * heightDiff);
+    offsetY = c.getFloatingButtonOffsetY();
+    setTranslationY((1f - heightFactor) * heightDiff + offsetY);
 
     showFactor = 0f;
 

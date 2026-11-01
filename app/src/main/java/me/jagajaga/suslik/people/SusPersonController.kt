@@ -89,6 +89,8 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
   override fun getBackButton(): Int = BackHeaderButton.TYPE_BACK
   override fun getMenuId(): Int = R.id.menu_suslikPerson
   override fun getFloatingButtonId(): Int = R.drawable.baseline_chat_bubble_24
+  /** The chat button sits inside the coloured header, clear of the tabs under it (design 09). */
+  override fun getFloatingButtonOffsetY(): Int = -Screen.dp(40f)
   override fun getCustomHeaderCell(): View? = headerCell
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -176,7 +178,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
     headerCell.setText(tr("Loading…", "Загрузка…"), "")
 
     val content = FrameLayoutFix(context)
-    ViewSupport.setThemedBackground(content, ColorId.filling, this)
+    ViewSupport.setThemedBackground(content, ColorId.background, this)
     content.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
 
     for (i in TABS.indices) pages += Page(i)
@@ -478,12 +480,12 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
     pages[TAB_INFO].set(infoRows(p))
     pages[TAB_MEETINGS].set(if (p.meetings.isEmpty()) empty(tr("No recordings with them yet", "Записей с этим человеком пока нет"))
       else p.meetings.flatMapIndexed { i, m -> listOfNotNull(if (i > 0) ListItem(ListItem.TYPE_SEPARATOR) else null,
-        ListItem(ROW_CHAT, R.id.btn_suslikPeopleRow).setData(m)) })
+        ListItem(ROW_CHAT, R.id.btn_suslikPeopleRow).setData(m)) } + ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     val chats = mentions
     pages[TAB_CHATS].set(when {
       chats == null -> emptyList()
       chats.isEmpty() -> empty(tr("Not mentioned in any chat yet", "Пока не упоминается в чатах"))
-      else -> chats.flatMapIndexed { i, m -> listOfNotNull(if (i > 0) ListItem(ListItem.TYPE_SEPARATOR) else null, ListItem(ROW_CHAT, R.id.btn_suslikPersonOther).setData(m)) }
+      else -> chats.flatMapIndexed { i, m -> listOfNotNull(if (i > 0) ListItem(ListItem.TYPE_SEPARATOR) else null, ListItem(ROW_CHAT, R.id.btn_suslikPersonOther).setData(m)) } + ListItem(ListItem.TYPE_SHADOW_BOTTOM)
     })
     val n = notes
     pages[TAB_NOTES].set(when {

@@ -1367,7 +1367,12 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     return HeaderView.DEFAULT_STATUS_COLOR;
   }
 
-  protected int getFloatingButtonId () {
+  /** Suslik: how far (px, negative = up) the floating button sits from its place on the big header's edge. */
+  public int getFloatingButtonOffsetY () {
+    return 0;
+  }
+
+    protected int getFloatingButtonId () {
     return 0;
   }
 

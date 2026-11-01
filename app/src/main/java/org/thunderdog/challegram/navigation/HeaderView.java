@@ -2133,6 +2133,7 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
       if (floatingButtonId != 0) {
         FloatingButton button = navigation.getFloatingButton();
         button.setIcons(0, floatingButtonId);
+        button.setOffsetY(item.getFloatingButtonOffsetY());
         button.initHeightFactor(getHeightFactor(), 0f, 1f, false, false);
       }
     }
