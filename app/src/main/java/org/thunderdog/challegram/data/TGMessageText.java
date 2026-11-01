@@ -321,6 +321,11 @@ public class TGMessageText extends TGMessage {
 
   private TextWrapper effectiveWrapper;
 
+  @Override
+  public @Nullable org.thunderdog.challegram.util.text.Text getSuslikSelectableText () {
+    return effectiveWrapper != null ? effectiveWrapper.getCurrent() : null; // Suslik: in-bubble selection
+  }
+
   private static final int MAX_WEB_PAGE_MEDIA_COUNT = Integer.MAX_VALUE / 4;
   private long textMediaKeyOffset;
 

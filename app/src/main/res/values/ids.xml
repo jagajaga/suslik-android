@@ -1447,6 +1447,7 @@
   <item type="id" name="btn_suslikExport" />
   <item type="id" name="controller_suslikText" />
   <item type="id" name="btn_suslikSelectText" />
+  <item type="id" name="menu_btn_suslikSelectText" />
   <item type="id" name="btn_suslikReply" />
   <item type="id" name="btn_suslikForward" />
   <item type="id" name="btn_suslikOpenWith" />

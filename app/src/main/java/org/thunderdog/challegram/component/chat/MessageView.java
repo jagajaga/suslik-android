@@ -427,6 +427,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
   @Override
   public void onDraw (Canvas c) {
     msg.draw(this, c, avatarReceiver, replyReceiver, replyTextMediaReceiver, previewReceiver, contentReceiver, gifReceiver, complexReceiver);
+    me.jagajaga.suslik.ui.SusTextSelection.draw(this, c, msg); // Suslik: in-bubble text selection
   }
 
   public AvatarReceiver getAvatarReceiver () {
@@ -1584,6 +1585,9 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
   public boolean onTouchEvent (MotionEvent e) {
     if (msg == null) {
       return false;
+    }
+    if (me.jagajaga.suslik.ui.SusTextSelection.onTouch(this, msg, e)) { // Suslik: selection handles first
+      return true;
     }
     if (msg.getChatId() == 0 && !(msg instanceof TGMessageBotInfo)) {
       return false;

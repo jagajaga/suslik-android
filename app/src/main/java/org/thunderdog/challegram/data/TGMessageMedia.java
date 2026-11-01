@@ -57,6 +57,11 @@ public class TGMessageMedia extends TGMessage {
   // private MediaWrapper mediaWrapper;
   private @Nullable TextWrapper wrapper;
 
+  @Override
+  public @Nullable org.thunderdog.challegram.util.text.Text getSuslikSelectableText () {
+    return wrapper != null ? wrapper.getCurrent() : null; // Suslik: in-bubble selection of the caption
+  }
+
   // Timer stuff
 
   private String timerText;

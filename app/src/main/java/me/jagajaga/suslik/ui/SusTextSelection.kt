@@ -1,0 +1,279 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ *
+ * Behaviour modelled on official Telegram for Android's TextSelectionHelper (DrKLO/Telegram,
+ * GPLv2 or later); independent implementation on top of Telegram X's own text engine.
+ */
+package me.jagajaga.suslik.ui
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
+import android.os.Build
+import android.os.SystemClock
+import android.view.ActionMode
+import android.view.Menu
+import android.view.MenuItem
+import android.view.MotionEvent
+import android.view.View
+import android.widget.Magnifier
+import android.widget.Toast
+import me.jagajaga.suslik.core.SelectionLayout
+import org.thunderdog.challegram.component.chat.MessageView
+import org.thunderdog.challegram.data.TGMessage
+import org.thunderdog.challegram.theme.ColorId
+import org.thunderdog.challegram.theme.Theme
+import org.thunderdog.challegram.tool.Screen
+import org.thunderdog.challegram.tool.UI
+import org.thunderdog.challegram.ui.MessagesController
+import java.lang.ref.WeakReference
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * Selection of text inside a message bubble: highlight, two drag handles with a magnifier,
+ * word snapping until the finger rests inside a word, and a floating Copy / Share / Select all
+ * toolbar. One selection at a time; it follows the bubble while the chat scrolls.
+ */
+object SusTextSelection {
+  private var message: TGMessage? = null
+  private var viewRef: WeakReference<MessageView>? = null
+  private var selStart = 0
+  private var selEnd = 0
+  private var layout: SelectionLayout? = null
+  private var actionMode: ActionMode? = null
+  private var magnifier: Magnifier? = null
+
+  private const val NONE = 0
+  private const val START = 1
+  private const val END = 2
+  private var dragging = NONE
+  private var charPrecision = false
+  private var lastOffset = -1
+  private var restingSince = 0L
+
+  private val startHandle = RectF()
+  private val endHandle = RectF()
+  private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val path = Path()
+
+  fun isActive(msg: TGMessage?): Boolean = msg != null && msg === message
+
+  /** Turns the message's text into a live selection (all of it). False if it cannot be mapped. */
+  @JvmStatic
+  fun start(controller: MessagesController, msg: TGMessage): Boolean {
+    val text = msg.suslikSelectableText ?: return false
+    val l = text.buildSelectionLayout() ?: return false
+    if (l.isEmpty) return false
+    dismiss()
+    message = msg
+    layout = l
+    selStart = l.firstOffset()
+    selEnd = l.lastOffset()
+    msg.invalidate()
+    // The toolbar needs the view that shows the bubble; it is known after the next draw.
+    UI.post { currentView()?.let { showToolbar(it) } }
+    return true
+  }
+
+  private fun currentView(): MessageView? = viewRef?.get()?.takeIf { it.message === message }
+
+  @JvmStatic
+  fun dismiss() {
+    val msg = message ?: return
+    message = null
+    layout = null
+    dragging = NONE
+    hideMagnifier()
+    val mode = actionMode
+    actionMode = null
+    mode?.finish()
+    msg.invalidate()
+  }
+
+  private fun selectedText(): String {
+    val text = message?.suslikSelectableText?.text ?: return ""
+    val a = max(0, min(min(selStart, selEnd), text.length))
+    val b = max(0, min(max(selStart, selEnd), text.length))
+    return text.substring(a, b)
+  }
+
+  // Drawing (MessageView.onDraw, after the bubble)
+
+  @JvmStatic
+  fun draw(view: MessageView, c: Canvas, msg: TGMessage) {
+    if (msg !== message) return
+    val l = msg.suslikSelectableText?.buildSelectionLayout() ?: return
+    layout = l
+    viewRef = WeakReference(view)
+    fill.color = Theme.getColor(ColorId.textSelectionHighlight)
+    for (r in l.rects(selStart, selEnd)) c.drawRect(r[0], r[1], r[2], r[3], fill)
+    handlePaint.color = Theme.getColor(ColorId.textLink)
+    val radius = Screen.dp(9f).toFloat()
+    val a = l.caret(min(selStart, selEnd), false)
+    val b = l.caret(max(selStart, selEnd), true)
+    drawHandle(c, a.x, a.bottom, radius, true, startHandle)
+    drawHandle(c, b.x, b.bottom, radius, false, endHandle)
+  }
+
+  /** A teardrop hanging below the line: a circle with one square corner touching the caret. */
+  private fun drawHandle(c: Canvas, x: Float, bottom: Float, r: Float, left: Boolean, hit: RectF) {
+    c.drawRect(x - Screen.dp(1f), bottom - Screen.dp(2f), x + Screen.dp(1f), bottom, handlePaint)
+    val cx = if (left) x - r else x + r
+    val cy = bottom + r
+    path.reset()
+    path.addCircle(cx, cy, r, Path.Direction.CW)
+    if (left) path.addRect(cx, bottom, x, cy, Path.Direction.CW) else path.addRect(x, bottom, cx, cy, Path.Direction.CW)
+    c.drawPath(path, handlePaint)
+    val slop = Screen.dp(14f)
+    hit.set(cx - r - slop, bottom - slop, cx + r + slop, cy + r + slop)
+  }
+
+  // Touch (MessageView.onTouchEvent, before anything else)
+
+  /** True if the event belongs to the selection. A touch on another bubble ends the selection. */
+  @JvmStatic
+  fun onTouch(view: MessageView, msg: TGMessage, e: MotionEvent): Boolean {
+    val active = message ?: return false
+    if (msg !== active) {
+      if (e.actionMasked == MotionEvent.ACTION_DOWN) dismiss()
+      return false
+    }
+    val l = layout ?: return false
+    when (e.actionMasked) {
+      MotionEvent.ACTION_DOWN -> {
+        val startFirst = selStart <= selEnd
+        dragging = when {
+          startHandle.contains(e.x, e.y) -> if (startFirst) START else END
+          endHandle.contains(e.x, e.y) -> if (startFirst) END else START
+          else -> NONE
+        }
+        if (dragging == NONE) {
+          // a tap inside the selection keeps it; anywhere else ends it
+          val inside = l.rects(selStart, selEnd).any { it[0] <= e.x && e.x <= it[2] && it[1] <= e.y && e.y <= it[3] }
+          if (!inside) dismiss()
+          return inside
+        }
+        if (selStart > selEnd) { val t = selStart; selStart = selEnd; selEnd = t }
+        charPrecision = false
+        lastOffset = -1
+        restingSince = SystemClock.uptimeMillis()
+        view.parent?.requestDisallowInterceptTouchEvent(true)
+        actionMode?.hide(Long.MAX_VALUE)
+        return true
+      }
+      MotionEvent.ACTION_MOVE -> {
+        if (dragging == NONE) return false
+        // the finger is on the handle, below the line: aim at the line above it
+        val aimY = e.y - Screen.dp(9f) * 2f - Screen.dp(8f)
+        var offset = l.offsetAt(e.x, aimY)
+        val text = active.suslikSelectableText?.text ?: return true
+        val now = SystemClock.uptimeMillis()
+        if (offset != lastOffset) {
+          lastOffset = offset
+          restingSince = now
+        } else if (!charPrecision && now - restingSince > 350) {
+          charPrecision = true // resting inside a word: from now on, single characters
+        }
+        if (!charPrecision) offset = SelectionLayout.snapToWord(text, offset, dragging == END)
+        if (dragging == START) selStart = min(offset, selEnd - 1).coerceAtLeast(l.firstOffset())
+        else selEnd = max(offset, selStart + 1).coerceAtMost(l.lastOffset())
+        val caret = l.caret(if (dragging == START) selStart else selEnd, dragging == END)
+        showMagnifier(view, caret.x, (caret.top + caret.bottom) / 2f)
+        view.invalidate()
+        return true
+      }
+      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+        if (dragging == NONE) return false
+        dragging = NONE
+        hideMagnifier()
+        view.parent?.requestDisallowInterceptTouchEvent(false)
+        if (actionMode == null) showToolbar(view) else { actionMode?.invalidateContentRect(); actionMode?.hide(0) }
+        return true
+      }
+    }
+    return dragging != NONE
+  }
+
+  private fun showMagnifier(view: View, x: Float, y: Float) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+    val m = magnifier ?: Magnifier(view).also { magnifier = it }
+    m.show(x, y)
+  }
+
+  private fun hideMagnifier() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss()
+    magnifier = null
+  }
+
+  // Floating toolbar
+
+  private const val ITEM_COPY = 1
+  private const val ITEM_SHARE = 2
+  private const val ITEM_ALL = 3
+
+  private fun showToolbar(view: MessageView) {
+    if (message == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+    actionMode = view.startActionMode(object : ActionMode.Callback2() {
+      override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+        menu.add(Menu.NONE, ITEM_COPY, 0, android.R.string.copy)
+        menu.add(Menu.NONE, ITEM_SHARE, 1, SusStrings.get(SusStrings.SHARE))
+        menu.add(Menu.NONE, ITEM_ALL, 2, android.R.string.selectAll)
+        return true
+      }
+
+      override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = false
+
+      override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+        val ctx = view.context
+        when (item.itemId) {
+          ITEM_COPY -> {
+            copy(ctx, selectedText())
+            dismiss()
+          }
+          ITEM_SHARE -> {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, selectedText())
+            ctx.startActivity(Intent.createChooser(send, SusStrings.get(SusStrings.SHARE)))
+            dismiss()
+          }
+          ITEM_ALL -> {
+            layout?.let { selStart = it.firstOffset(); selEnd = it.lastOffset() }
+            view.invalidate()
+            mode.invalidateContentRect()
+          }
+        }
+        return true
+      }
+
+      override fun onDestroyActionMode(mode: ActionMode) {
+        if (actionMode === mode) {
+          actionMode = null
+          dismiss() // back pressed or toolbar closed: the selection goes with it
+        }
+      }
+
+      override fun onGetContentRect(mode: ActionMode, v: View, outRect: Rect) {
+        val rects = layout?.rects(selStart, selEnd).orEmpty()
+        if (rects.isEmpty()) { outRect.set(0, 0, v.width, v.height); return }
+        var l = Float.MAX_VALUE; var t = Float.MAX_VALUE; var r = -Float.MAX_VALUE; var b = -Float.MAX_VALUE
+        for (q in rects) { l = min(l, q[0]); t = min(t, q[1]); r = max(r, q[2]); b = max(b, q[3]) }
+        outRect.set(l.toInt(), t.toInt(), r.toInt(), b.toInt())
+      }
+    }, ActionMode.TYPE_FLOATING)
+  }
+
+  private fun copy(ctx: Context, text: String) {
+    if (text.isEmpty()) return
+    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+    cm.setPrimaryClip(ClipData.newPlainText("text", text))
+    if (Build.VERSION.SDK_INT < 33) UI.showToast(org.thunderdog.challegram.R.string.CopiedText, Toast.LENGTH_SHORT)
+  }
+}

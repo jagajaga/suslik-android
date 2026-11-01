@@ -5158,6 +5158,11 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     //return !isChannel() && messageReactions.getTotalCount() > 0 && (msg.forwardInfo == null || msg.forwardInfo.origin.getConstructor() != TdApi.MessageOriginChannel.CONSTRUCTOR);
   }
 
+  /** Suslik: the text of this bubble that can be selected in place (text, caption), or null. */
+  public @Nullable org.thunderdog.challegram.util.text.Text getSuslikSelectableText () {
+    return null;
+  }
+
   public boolean canBeSelected () {
     return (!isNotSent() || canResend()) && (flags & FLAG_UNSUPPORTED) == 0 && allowInteraction() && !isSponsoredMessage() && !messagesController().inSearchMode();
   }

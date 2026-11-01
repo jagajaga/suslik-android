@@ -241,6 +241,16 @@ public class TGMessageFile extends TGMessage {
     }
   }
   private final List<CaptionedFile> filesList = new ArrayList<>();
+
+  @Override
+  public @Nullable org.thunderdog.challegram.util.text.Text getSuslikSelectableText () {
+    // Suslik: in-bubble selection of the caption (an album's text is on its last file)
+    for (int i = filesList.size() - 1; i >= 0; i--) {
+      TextWrapper w = filesList.get(i).captionWrapper;
+      if (w != null && w.getCurrent() != null && !w.getText().isEmpty()) return w.getCurrent();
+    }
+    return null;
+  }
   private final ListAnimator<CaptionedFile> files = new ListAnimator<>(animator -> {
     if (rebuildContentDimensions()) {
       requestLayout();

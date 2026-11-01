@@ -3633,6 +3633,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
       header.addCopyButton(menu, this, iconColorId)
         .setVisibility((value = canCopySelectedMessages()) ? View.VISIBLE : View.GONE);
       if (value) totalButtonsCount++;
+      // Suslik: select text inside the (single) selected bubble
+      header.addButton(menu, R.id.menu_btn_suslikSelectText, R.drawable.baseline_format_text_24, iconColorId, this, Screen.dp(52f))
+        .setVisibility((value = canSelectTextOfSelectedMessage()) ? View.VISIBLE : View.GONE);
+      if (value) totalButtonsCount++;
       header.addForwardButton(menu, this, iconColorId)
         .setVisibility((value = canShareSelectedMessages()) ? View.VISIBLE : View.GONE);
       if (value) totalButtonsCount++;
@@ -3746,6 +3750,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
     } else if (id == R.id.menu_btn_viewScheduled) {
       viewScheduledMessages(false);
+    } else if (id == R.id.menu_btn_suslikSelectText) {
+      TGMessage single = selectedMessageIds != null && selectedMessageIds.size() == 1 ? selectedMessageIds.valueAt(0) : null;
+      finishSelectMode(-1);
+      if (single != null && !me.jagajaga.suslik.ui.SusTextSelection.start(this, single)) {
+        me.jagajaga.suslik.ui.SusMessageActions.handle(this, R.id.btn_suslikSelectText, single.getAllMessages());
+      }
     } else if (id == R.id.menu_btn_copy) {
       if (selectedMessageIds != null) {
         copySelectedMessages();
@@ -4196,6 +4206,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @Override
   public void onBlur () {
+    me.jagajaga.suslik.ui.SusTextSelection.dismiss(); // Suslik
     saveDraft();
 
     super.onBlur();
@@ -5068,6 +5079,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
       if (value) totalButtonsCount++;
       headerView.updateButton(R.id.menu_messageActions, R.id.menu_btn_copy, (value = canCopySelectedMessages()) ? View.VISIBLE : View.GONE, 0);
       if (value) totalButtonsCount++;
+      headerView.updateButton(R.id.menu_messageActions, R.id.menu_btn_suslikSelectText, (value = canSelectTextOfSelectedMessage()) ? View.VISIBLE : View.GONE, 0);
+      if (value) totalButtonsCount++;
       headerView.updateButton(R.id.menu_messageActions, R.id.menu_btn_retry, (value = canResendSelectedMessages()) ? View.VISIBLE : View.GONE, 0);
       if (value) totalButtonsCount++;
       headerView.updateButton(R.id.menu_messageActions, R.id.menu_btn_delete, (value = canDeleteSelectedMessages()) ? View.VISIBLE : View.GONE, 0);
@@ -5288,6 +5301,13 @@ public class MessagesController extends ViewController<MessagesController.Argume
     inputView.setSelection(e.length());
     inputView.requestFocus();
     Keyboard.show(inputView);
+  }
+
+  /** Suslik: one bubble selected and it has text (or a caption). */
+  private boolean canSelectTextOfSelectedMessage () {
+    if (pagerScrollPosition != 0 || selectedMessageIds == null || selectedMessageIds.size() != 1) return false;
+    TGMessage m = selectedMessageIds.valueAt(0);
+    return m != null && me.jagajaga.suslik.ui.SusShare.hasText(m.getAllMessages());
   }
 
   private boolean canReplyToSelectedMessages () {
@@ -5594,6 +5614,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
       if (id == R.id.btn_suslikShare) {
         me.jagajaga.suslik.ui.SusShare.share(this, selectedMessage.getAllMessages());
         return true;
+      }
+      if (id == R.id.btn_suslikSelectText && me.jagajaga.suslik.ui.SusTextSelection.start(this, selectedMessage)) {
+        return true; // in the bubble; the full-screen view below is only for text the engine cannot map
       }
       if (me.jagajaga.suslik.ui.SusMessageActions.handle(this, id, selectedMessage.getAllMessages())) {
         return true;

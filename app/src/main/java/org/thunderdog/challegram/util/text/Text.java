@@ -2481,6 +2481,42 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
   }
 
   private int lastStartX, lastEndX, lastEndXBottomPadding, lastStartY;
+  private boolean suslikDrawn;
+
+  /**
+   * Suslik: the laid-out runs of this text where it was last drawn, for in-bubble text selection
+   * (see {@link me.jagajaga.suslik.core.SelectionLayout}); null before the first draw. Parts that are
+   * not cut from the text itself (ellipsis, suffix) are left out.
+   */
+  public @Nullable me.jagajaga.suslik.core.SelectionLayout buildSelectionLayout () {
+    if (parts == null || originalText == null || !suslikDrawn) return null;
+    final boolean center = (textFlags & FLAG_ALIGN_CENTER) != 0;
+    final java.util.List<TextPart> runParts = new java.util.ArrayList<>();
+    me.jagajaga.suslik.core.SelectionLayout layout = new me.jagajaga.suslik.core.SelectionLayout(originalText.length(), (runIndex, count) -> {
+      TextPart p = runParts.get(runIndex);
+      TextPaint paint = modifyTextPaint(getTextPaint(p.getEntity()));
+      return paint.measureText(p.getLine(), p.getStart(), p.getStart() + count);
+    });
+    for (TextPart part : parts) {
+      if (part.getLine() != originalText || part.getEnd() <= part.getStart()) continue;
+      final TextPaint paint = getTextPaint(part.getEntity());
+      final Paint.FontMetricsInt fm = getFontMetrics(paint.getTextSize());
+      int x;
+      if (center) {
+        int width = getLineWidth(part.getLineIndex());
+        int cx = lastStartX + maxWidth / 2;
+        x = part.makeX(cx - width / 2, cx + width / 2, 0);
+      } else {
+        x = part.makeX(lastStartX, lastEndX, lastEndXBottomPadding);
+      }
+      float top = lastStartY + part.getY() + paint.baselineShift + getPartVerticalOffset(part);
+      float height = part.getHeight() == -1 ? fm.descent - fm.ascent : part.getHeight();
+      boolean atomic = part.isStaticElement() || part.hasMedia() || part.isRecognizedEmoji();
+      runParts.add(part);
+      layout.addRun(part.getStart(), part.getEnd(), part.getLineIndex(), x, top, top + height, part.getWidth(), atomic, part.isRtl());
+    }
+    return layout;
+  }
 
   public void beginDrawBatch (@Nullable ComplexReceiver receiver, int externalBatchId) {
     if (receiver != null) {
@@ -2565,6 +2601,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     }
 
     lastStartY = startY;
+    suslikDrawn = true;
 
     if (lastStartX != startX || lastEndX != endX || lastEndXBottomPadding != endXBottomPadding) {
       this.backgrounds = null;
