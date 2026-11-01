@@ -1,0 +1,5 @@
+# Custom View classes allowed in Suslik code (scripts/check-native.sh). Everything else on screen is Telegram X's:
+# ListItem rows through SettingsAdapter, BetterChatView chat rows, HeaderView / DoubleHeaderView headers,
+# Instant View pages, the pinned-message bar. Add a class here only when no Telegram X component draws it,
+# with the reason. Format: <ClassName>  <why>
+SusChipsView      note chips (design 11): Telegram X has no chip; drawn with theme colours on fillingActive
