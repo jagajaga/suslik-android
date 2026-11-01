@@ -143,12 +143,14 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
   override fun onFocus() {
     super.onFocus()
     focused = true
+    navigationController?.floatingButton?.setOffsetY(floatingButtonOffsetY.toFloat())
     applyFactor(factor)
   }
 
   override fun onBlur() {
     super.onBlur()
     focused = false
+    navigationController?.floatingButton?.setOffsetY(0f)
   }
 
   override fun fillMenuItems(id: Int, header: HeaderView, menu: LinearLayout) {
