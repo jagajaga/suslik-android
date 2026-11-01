@@ -158,13 +158,25 @@ object Previews {
   private val memory = HashMap<String, String>()
   private val inFlight = HashSet<String>()
 
-  private fun prefs() = org.thunderdog.challegram.tool.UI.getAppContext().getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+  private var app: android.content.Context? = null
 
-  fun cached(id: String): String? = memory[id] ?: runCatching { prefs().getString(id, null) }.getOrNull()?.also { memory[id] = it }
+  /** Called by the screens before they parse anything. */
+  fun init(context: android.content.Context) {
+    if (app == null) app = context.applicationContext
+  }
+
+  private fun prefs(): android.content.SharedPreferences? = app?.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+
+  fun cached(id: String): String? {
+    memory[id]?.let { return it }
+    val stored: String = prefs()?.getString(id, null) ?: return null
+    memory[id] = stored
+    return stored
+  }
 
   fun put(id: String, text: String) {
     memory[id] = text
-    prefs().edit().putString(id, text).apply()
+    prefs()?.edit()?.putString(id, text)?.apply()
   }
 
   /** Loads the preview of a done recording; [then] when it arrived. */

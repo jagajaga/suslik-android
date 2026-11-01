@@ -129,6 +129,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
 
   override fun onCreateView(context: Context, recyclerView: CustomRecyclerView) {
     super.onCreateView(context, recyclerView)
+    Previews.init(context)
     if (SusDemo.isActive) SusDemo.seedUploads(context)
     scope.launch { Prefs.changes.collect { if (ready) rebuild() } }
     load()
