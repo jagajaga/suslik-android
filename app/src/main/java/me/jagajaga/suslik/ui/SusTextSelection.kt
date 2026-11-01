@@ -16,6 +16,10 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.drawable.Drawable
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
+import androidx.recyclerview.widget.RecyclerView
 import android.os.Build
 import android.os.SystemClock
 import android.view.ActionMode
@@ -64,6 +68,88 @@ object SusTextSelection {
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
   private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val path = Path()
+  private var attached: RecyclerView? = null
+  /** Handle anchors in the bubble's coordinates: start x/bottom, end x/bottom. */
+  private val anchors = FloatArray(4)
+  private var hasAnchors = false
+
+  /** Handles live in the list's overlay, so they are never clipped by the bubble's row. */
+  private val overlay = object : Drawable() {
+    override fun draw(c: Canvas) {
+      val v = currentView() ?: return
+      if (!hasAnchors) return
+      val dx = v.left + v.translationX
+      val dy = v.top + v.translationY
+      handlePaint.color = Theme.getColor(ColorId.textLink)
+      val radius = Screen.dp(9f).toFloat()
+      drawHandle(c, anchors[0] + dx, anchors[1] + dy, radius, true, startHandle)
+      drawHandle(c, anchors[2] + dx, anchors[3] + dy, radius, false, endHandle)
+    }
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+  }
+
+  private val scroll = object : RecyclerView.OnScrollListener() {
+    override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+      rv.invalidate()
+      actionMode?.invalidateContentRect() // the toolbar follows the bubble
+    }
+  }
+
+  /** Catches touches on the handles anywhere in the list (they may hang below the bubble's row). */
+  private val touches = object : RecyclerView.OnItemTouchListener {
+    override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+      if (message == null || e.actionMasked != MotionEvent.ACTION_DOWN) return false
+      val v = currentView() ?: return false
+      val startFirst = selStart <= selEnd
+      dragging = when {
+        startHandle.contains(e.x, e.y) -> if (startFirst) START else END
+        endHandle.contains(e.x, e.y) -> if (startFirst) END else START
+        else -> NONE
+      }
+      if (dragging == NONE) return false
+      if (selStart > selEnd) { val t = selStart; selStart = selEnd; selEnd = t }
+      charPrecision = false
+      lastOffset = -1
+      restingSince = SystemClock.uptimeMillis()
+      rv.parent?.requestDisallowInterceptTouchEvent(true)
+      actionMode?.hide(Long.MAX_VALUE)
+      v.invalidate()
+      return true
+    }
+
+    override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {
+      val v = currentView() ?: run { dragging = NONE; return }
+      when (e.actionMasked) {
+        MotionEvent.ACTION_MOVE -> drag(v, e.x - v.left - v.translationX, e.y - v.top - v.translationY)
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> endDrag(v)
+      }
+    }
+
+    override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {}
+  }
+
+  private fun attach(rv: RecyclerView?) {
+    if (rv === attached) return
+    detach()
+    if (rv == null) return
+    attached = rv
+    overlay.setBounds(0, 0, Int.MAX_VALUE / 2, Int.MAX_VALUE / 2)
+    rv.overlay.add(overlay)
+    rv.addOnScrollListener(scroll)
+    rv.addOnItemTouchListener(touches)
+  }
+
+  private fun detach() {
+    val rv = attached ?: return
+    attached = null
+    rv.overlay.remove(overlay)
+    rv.removeOnScrollListener(scroll)
+    rv.removeOnItemTouchListener(touches)
+    rv.invalidate()
+  }
 
   fun isActive(msg: TGMessage?): Boolean = msg != null && msg === message
 
@@ -93,6 +179,8 @@ object SusTextSelection {
     layout = null
     dragging = NONE
     hideMagnifier()
+    hasAnchors = false
+    detach()
     val mode = actionMode
     actionMode = null
     mode?.finish()
@@ -116,12 +204,16 @@ object SusTextSelection {
     viewRef = WeakReference(view)
     fill.color = Theme.getColor(ColorId.textSelectionHighlight)
     for (r in l.rects(selStart, selEnd)) c.drawRect(r[0], r[1], r[2], r[3], fill)
-    handlePaint.color = Theme.getColor(ColorId.textLink)
-    val radius = Screen.dp(9f).toFloat()
     val a = l.caret(min(selStart, selEnd), false)
     val b = l.caret(max(selStart, selEnd), true)
-    drawHandle(c, a.x, a.bottom, radius, true, startHandle)
-    drawHandle(c, b.x, b.bottom, radius, false, endHandle)
+    val moved = !hasAnchors || anchors[0] != a.x || anchors[1] != a.bottom || anchors[2] != b.x || anchors[3] != b.bottom
+    anchors[0] = a.x; anchors[1] = a.bottom; anchors[2] = b.x; anchors[3] = b.bottom
+    hasAnchors = true
+    val rv = view.findParentRecyclerView()
+    val newlyAttached = rv != null && rv !== attached
+    attach(rv)
+    // redraw the overlay only when the handles moved (an unconditional invalidate here would loop)
+    if (moved || newlyAttached) attached?.let { list -> list.post { list.invalidate() } }
   }
 
   /** A teardrop hanging below the line: a circle with one square corner touching the caret. */
@@ -144,63 +236,48 @@ object SusTextSelection {
   fun onTouch(view: MessageView, msg: TGMessage, e: MotionEvent): Boolean {
     val active = message ?: return false
     if (msg !== active) {
-      if (e.actionMasked == MotionEvent.ACTION_DOWN) dismiss()
+      if (e.actionMasked == MotionEvent.ACTION_DOWN && dragging == NONE) dismiss()
       return false
     }
+    if (dragging != NONE) return true
     val l = layout ?: return false
-    when (e.actionMasked) {
-      MotionEvent.ACTION_DOWN -> {
-        val startFirst = selStart <= selEnd
-        dragging = when {
-          startHandle.contains(e.x, e.y) -> if (startFirst) START else END
-          endHandle.contains(e.x, e.y) -> if (startFirst) END else START
-          else -> NONE
-        }
-        if (dragging == NONE) {
-          // a tap inside the selection keeps it; anywhere else ends it
-          val inside = l.rects(selStart, selEnd).any { it[0] <= e.x && e.x <= it[2] && it[1] <= e.y && e.y <= it[3] }
-          if (!inside) dismiss()
-          return inside
-        }
-        if (selStart > selEnd) { val t = selStart; selStart = selEnd; selEnd = t }
-        charPrecision = false
-        lastOffset = -1
-        restingSince = SystemClock.uptimeMillis()
-        view.parent?.requestDisallowInterceptTouchEvent(true)
-        actionMode?.hide(Long.MAX_VALUE)
-        return true
-      }
-      MotionEvent.ACTION_MOVE -> {
-        if (dragging == NONE) return false
-        // the finger is on the handle, below the line: aim at the line above it
-        val aimY = e.y - Screen.dp(9f) * 2f - Screen.dp(8f)
-        var offset = l.offsetAt(e.x, aimY)
-        val text = active.suslikSelectableText?.text ?: return true
-        val now = SystemClock.uptimeMillis()
-        if (offset != lastOffset) {
-          lastOffset = offset
-          restingSince = now
-        } else if (!charPrecision && now - restingSince > 350) {
-          charPrecision = true // resting inside a word: from now on, single characters
-        }
-        if (!charPrecision) offset = SelectionLayout.snapToWord(text, offset, dragging == END)
-        if (dragging == START) selStart = min(offset, selEnd - 1).coerceAtLeast(l.firstOffset())
-        else selEnd = max(offset, selStart + 1).coerceAtMost(l.lastOffset())
-        val caret = l.caret(if (dragging == START) selStart else selEnd, dragging == END)
-        showMagnifier(view, caret.x, (caret.top + caret.bottom) / 2f)
-        view.invalidate()
-        return true
-      }
-      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-        if (dragging == NONE) return false
-        dragging = NONE
-        hideMagnifier()
-        view.parent?.requestDisallowInterceptTouchEvent(false)
-        if (actionMode == null) showToolbar(view) else { actionMode?.invalidateContentRect(); actionMode?.hide(0) }
-        return true
-      }
+    if (e.actionMasked == MotionEvent.ACTION_DOWN) {
+      // a tap inside the selection keeps it; anywhere else in the bubble ends it
+      val inside = l.rects(selStart, selEnd).any { it[0] <= e.x && e.x <= it[2] && it[1] <= e.y && e.y <= it[3] }
+      if (!inside) dismiss()
+      return inside
     }
-    return dragging != NONE
+    return false
+  }
+
+  private fun drag(view: MessageView, x: Float, y: Float) {
+    if (dragging == NONE) return
+    val l = layout ?: return
+    val text = message?.suslikSelectableText?.text ?: return
+    // the finger is on the handle, below the line: aim at the line above it
+    val aimY = y - Screen.dp(9f) * 2f - Screen.dp(8f)
+    var offset = l.offsetAt(x, aimY)
+    val now = SystemClock.uptimeMillis()
+    if (offset != lastOffset) {
+      lastOffset = offset
+      restingSince = now
+    } else if (!charPrecision && now - restingSince > 350) {
+      charPrecision = true // resting inside a word: from now on, single characters
+    }
+    if (!charPrecision) offset = SelectionLayout.snapToWord(text, offset, dragging == END)
+    if (dragging == START) selStart = min(offset, selEnd - 1).coerceAtLeast(l.firstOffset())
+    else selEnd = max(offset, selStart + 1).coerceAtMost(l.lastOffset())
+    val caret = l.caret(if (dragging == START) selStart else selEnd, dragging == END)
+    showMagnifier(view, caret.x, (caret.top + caret.bottom) / 2f)
+    view.invalidate()
+  }
+
+  private fun endDrag(view: MessageView) {
+    if (dragging == NONE) return
+    dragging = NONE
+    hideMagnifier()
+    attached?.parent?.requestDisallowInterceptTouchEvent(false)
+    if (actionMode == null) showToolbar(view) else { actionMode?.invalidateContentRect(); actionMode?.hide(0) }
   }
 
   private fun showMagnifier(view: View, x: Float, y: Float) {
