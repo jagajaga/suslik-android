@@ -143,7 +143,7 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         row.setTitle(tr("Voices to name", "Голоса без имени"))
         row.setSubtitle(People.voicesSummary(d.unknown,
           { tr(People.en(it, "unknown voice", "unknown voices"), People.ru(it, "неизвестный голос", "неизвестных голоса", "неизвестных голосов")) },
-          { tr("$it with suggestions", "$it с подсказками") }))
+          { tr("$it suggested", "$it с подсказкой") }))
         row.setUnreadCount(d.unknown.size, false, false)
       }
       is Row -> {

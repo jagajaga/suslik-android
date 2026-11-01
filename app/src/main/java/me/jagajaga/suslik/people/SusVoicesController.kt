@@ -64,7 +64,7 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     val row = view as BetterChatView
     val v = item.data as VoiceEntry
     view.tag = item
-    row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER), Letters("?")))
+    row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.ARCHIVE), Letters("?")))
     row.setTitle(v.label)
     row.setTime(v.lastSeen?.let { PeopleText.date(context(), it) })
     row.setSubtitle(v.suggestion ?: PeopleText.meetings(v.meetings))
