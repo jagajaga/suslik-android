@@ -370,7 +370,7 @@ public class InstantViewController extends ViewController<InstantViewController.
       @Override
       protected int getFillingColor (RecyclerView parent, int i, @NonNull View view) {
         PageBlock pageBlock = getPageBlock(view);
-        int colorId = pageBlock != null ? pageBlock.getBackgroundColorId() : ColorId.NONE;
+        int colorId = pageBlock != null ? pageBlock.getBackgroundColorId() : isLocalPage() ? ColorId.filling : ColorId.NONE; // Suslik: own rows of a local page sit on the page
         if (colorId == ColorId.NONE) {
           return 0;
         }
@@ -422,7 +422,7 @@ public class InstantViewController extends ViewController<InstantViewController.
       }
     });
 
-    adapter = new SettingsAdapter(this);
+    adapter = onCreateAdapter();
     buildCells(pageBlocks, false);
 
     recyclerView.setAdapter(adapter);
@@ -479,6 +479,7 @@ public class InstantViewController extends ViewController<InstantViewController.
       }
       items.add(new ListItem(block.getRelatedViewType()).setData(block));
     }
+    onBuildItems(items);
 
     this.mediaBlocks = mediaBlocks;
     // recyclerView.setItemAnimator(null);
@@ -489,7 +490,7 @@ public class InstantViewController extends ViewController<InstantViewController.
     }
     // recyclerView.setItemAnimator(new CustomItemAnimator(Anim.DECELERATE_INTERPOLATOR, 180l));
 
-    if (!isReplace) {
+    if (!isReplace && !isLocalPage()) {
       tdlib.send(new TdApi.GetWebPageInstantView(getUrl(), false), (webPageInstantView, error) -> {
         if (error != null) {
           UI.showError(error);
@@ -516,6 +517,36 @@ public class InstantViewController extends ViewController<InstantViewController.
 
   public String getUrl () {
     return getArgumentsStrict().linkPreview.url;
+  }
+
+  // Suslik: pages built on the phone (vault notes) through the same blocks.
+
+  /** A page built locally: nothing to fetch from TDLib. */
+  protected boolean isLocalPage () {
+    return false;
+  }
+
+  /** The list adapter; a subclass may handle extra row types (rows it adds in {@link #onBuildItems}). */
+  protected SettingsAdapter onCreateAdapter () {
+    return new SettingsAdapter(this);
+  }
+
+  /** The page's rows, in order, before they are shown; a subclass may add its own. */
+  protected void onBuildItems (List<ListItem> items) { }
+
+  /** Shows a new version of a local page in place. */
+  protected final void replacePage (TdApi.WebPageInstantView instantView) {
+    if (adapter == null || isDestroyed()) {
+      getArgumentsStrict().instantView = instantView;
+      return;
+    }
+    try {
+      List<PageBlock> blocks = parsePageBlocks(instantView);
+      getArgumentsStrict().instantView = instantView;
+      buildCells(blocks, true);
+    } catch (PageBlock.UnsupportedPageBlockException e) {
+      Log.e("Suslik: unsupported block in a local page", e);
+    }
   }
 
   public String getDisplayUrl () {

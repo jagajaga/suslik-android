@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik: Notes, side menu, Map, meeting chats (own file: no shared table to collide in). -->
+<resources>
+  <item type="id" name="controller_suslikNotes" />
+  <item type="id" name="controller_suslikNoteFolder" />
+  <item type="id" name="controller_suslikNote" />
+  <item type="id" name="controller_suslikMap" />
+  <item type="id" name="btn_suslikChats" />
+  <item type="id" name="btn_suslikNoteToday" />
+  <item type="id" name="btn_suslikNoteFolder" />
+  <item type="id" name="btn_suslikNoteRow" />
+  <item type="id" name="btn_suslikNoteChips" />
+  <item type="id" name="btn_suslikNoteCopyLink" />
+  <item type="id" name="btn_suslikNoteShare" />
+  <item type="id" name="btn_suslikMapPlace" />
+  <item type="id" name="btn_suslikMapMeeting" />
+  <item type="id" name="menu_suslikNote" />
+  <item type="id" name="menu_suslikMap" />
+</resources>

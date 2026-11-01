@@ -319,6 +319,8 @@ public final class SusNotifier implements SusEngine.Notifier {
   @Override
   public void onSignedOut () {
     prefs(context).edit().putBoolean(KEY_SIGNED_IN, false).apply();
+    me.jagajaga.suslik.notes.SusNotes.clear(); // recently opened notes
+    me.jagajaga.suslik.ui.SusDrawer.clear(context); // the account line of the side menu
     main.post(() -> transport.stop(context));
     synchronized (lines) {
       lines.clear();

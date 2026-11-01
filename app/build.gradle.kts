@@ -922,6 +922,8 @@ dependencies {
   implementation(libs.androidx.navigation.compose)
   implementation(libs.compose.icons.core) // extended icons it uses come from :meetingsync-ui (meetingsync/icons)
   implementation(libs.androidx.lifecycle.runtime.compose)
+  // Suslik: the meetings map (MapLibre, arm64 only).
+  implementation(libs.maplibre)
   // Suslik: passkeys through Android Credential Manager.
   implementation(libs.androidx.credentials.core)
   implementation(libs.androidx.credentials.play.services)

@@ -111,6 +111,16 @@ public class DrawerItemView extends BaseView implements FactorAnimator.Target, A
   @Override
   public void onFactorChangeFinished (int id, float finalFactor, FactorAnimator callee) { }
 
+  // Suslik: the side menu marks the section on screen (active filling, accent icon).
+  private boolean isActive;
+
+  public void setActive (boolean isActive, boolean animated) {
+    if (this.isActive != isActive) {
+      this.isActive = isActive;
+      invalidate();
+    }
+  }
+
   public void setItemHeight (int height) {
     setLayoutParams(new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height));
   }
@@ -309,8 +319,11 @@ public class DrawerItemView extends BaseView implements FactorAnimator.Target, A
     if (isDragging) {
       c.drawColor(ColorUtils.alphaColor(.85f, Theme.fillingColor()));
     }
+    if (isActive) {
+      c.drawColor(Theme.getColor(ColorId.fillingActive));
+    }
     if (icon != null) {
-      Drawables.draw(c, icon, rtl ? viewWidth - iconLeft - icon.getMinimumWidth() : iconLeft, iconTop, Paints.getIconGrayPorterDuffPaint());
+      Drawables.draw(c, icon, rtl ? viewWidth - iconLeft - icon.getMinimumWidth() : iconLeft, iconTop, isActive ? Paints.getPorterDuffPaint(Theme.getColor(ColorId.iconActive)) : Paints.getIconGrayPorterDuffPaint());
     }
     if (trimmedText != null) {
       trimmedText.draw(c, textLeft, textLeft + trimmedText.getWidth(), 0, Screen.dp(17f));

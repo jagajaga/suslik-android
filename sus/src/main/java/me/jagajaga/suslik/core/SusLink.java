@@ -15,7 +15,9 @@ import java.net.URLEncoder;
  *   suslik://meeting/&lt;recordingId&gt;           a recording's page in Meetings
  *   suslik://people[/voices]                 the People list, or its voices to name
  *   suslik://person/&lt;personId&gt;[?tab=&lt;tab&gt;]     a person's page (tab: info, meetings, chats, notes)
+ *   suslik://notes                          the Notes page
  *   suslik://note/&lt;vault path&gt;               a note (path percent-encoded, '/' kept)
+ *   suslik://map[/person/&lt;id&gt;|/meeting/&lt;id&gt;]  the meetings map (one person's, or centred on a meeting)
  *   suslik://inbox[/&lt;id&gt;]                     the inbox, or one notification in it
  *   suslik://settings[/&lt;page&gt;]                 Settings, or one of its pages
  * </pre>
@@ -24,14 +26,14 @@ import java.net.URLEncoder;
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
-  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS }
+  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS, MAP }
 
   public final Kind kind;
   /** CHAT: the chat; 0 otherwise. */
   public final long chatId;
   /** CHAT: the gateway message id to show, 0 for none (the first unread / the end). */
   public final long messageId;
-  /** MEETING/PERSON/INBOX: the id; NOTE: the vault path; PEOPLE/SETTINGS: the page; null otherwise (and for the lists). */
+  /** MEETING/PERSON/INBOX: the id; NOTE: the vault path; PEOPLE/SETTINGS: the page; MAP: "person:&lt;id&gt;" or "meeting:&lt;id&gt;"; null otherwise (and for the lists). */
   public final String id;
   /** MEETING: the recording's tab (summary, transcript, people, notes, naming); PERSON: the tab to open on; null for the default. */
   public final String tab;
@@ -59,6 +61,16 @@ public final class SusLink {
   public static SusLink person (String id, String tab) { return new SusLink(Kind.PERSON, 0, 0, id, tab != null && !tab.isEmpty() ? tab : null); }
   public static SusLink people (String page) { return new SusLink(Kind.PEOPLE, 0, 0, page != null && !page.isEmpty() ? page : null); }
   public static SusLink note (String path) { return new SusLink(Kind.NOTE, 0, 0, path); }
+  public static SusLink notes () { return new SusLink(Kind.NOTE, 0, 0, null); }
+  public static SusLink map () { return new SusLink(Kind.MAP, 0, 0, null); }
+  public static SusLink mapOfPerson (String personId) { return new SusLink(Kind.MAP, 0, 0, "person:" + personId); }
+  public static SusLink mapAtMeeting (String recordingId) { return new SusLink(Kind.MAP, 0, 0, "meeting:" + recordingId); }
+
+  /** MAP: the person whose meetings it shows, or null. */
+  public String mapPerson () { return kind == Kind.MAP && id != null && id.startsWith("person:") ? id.substring(7) : null; }
+
+  /** MAP: the meeting it is centred on, or null. */
+  public String mapMeeting () { return kind == Kind.MAP && id != null && id.startsWith("meeting:") ? id.substring(8) : null; }
   public static SusLink inbox (String id) { return new SusLink(Kind.INBOX, 0, 0, id); }
 
   private static String enc (String s, boolean keepSlash) {
@@ -87,7 +99,12 @@ public final class SusLink {
         : SCHEME + "://meeting/" + enc(id, false) + (tab != null && !tab.isEmpty() ? "?tab=" + enc(tab, false) : "");
       case PEOPLE: return SCHEME + "://people" + (id != null ? "/" + enc(id, false) : "");
       case PERSON: return SCHEME + "://person/" + enc(id, false) + (tab != null ? "?tab=" + enc(tab, false) : "");
-      case NOTE: return SCHEME + "://note/" + enc(id, true);
+      case NOTE: return id == null || id.isEmpty() ? SCHEME + "://notes" : SCHEME + "://note/" + enc(id, true);
+      case MAP: {
+        if (id == null) return SCHEME + "://map";
+        int colon = id.indexOf(':');
+        return SCHEME + "://map/" + id.substring(0, colon) + "/" + enc(id.substring(colon + 1), false);
+      }
       case INBOX: return SCHEME + "://inbox" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
       case SETTINGS: return SCHEME + "://settings" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
       default: throw new IllegalStateException();
@@ -166,6 +183,17 @@ public final class SusLink {
         String p = dec(path);
         if (p == null || p.isEmpty() || p.startsWith("/") || p.contains("\\") || ("/" + p + "/").contains("/../")) return null;
         return note(p);
+      }
+      case "notes":
+        return path.isEmpty() ? notes() : null;
+      case "map": {
+        if (path.isEmpty()) return map();
+        int at = path.indexOf('/');
+        if (at <= 0 || path.indexOf('/', at + 1) >= 0) return null;
+        String what = path.substring(0, at);
+        String id = dec(path.substring(at + 1));
+        if (id == null || id.isEmpty()) return null;
+        return "person".equals(what) ? mapOfPerson(id) : "meeting".equals(what) ? mapAtMeeting(id) : null;
       }
       case "settings": {
         if (path.isEmpty()) return settings(null);
