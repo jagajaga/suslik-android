@@ -25,8 +25,10 @@ object SusLinks {
       SusLink.Kind.CHATS -> activity.suslikOpenChats()
       SusLink.Kind.MEETING -> me.jagajaga.suslik.meetings.SusMeetings.open(activity, me.jagajaga.suslik.meetings.SusMeetings.SECTION_MEETINGS, "recording/${link.id}")
       SusLink.Kind.PERSON -> me.jagajaga.suslik.meetings.SusMeetings.open(activity, me.jagajaga.suslik.meetings.SusMeetings.SECTION_PEOPLE, "person/${link.id}")
-      // Sections that are still being built open the chat list for now.
-      SusLink.Kind.NOTE, SusLink.Kind.INBOX -> activity.suslikOpenChats()
+      SusLink.Kind.INBOX -> if (link.id.isNullOrEmpty()) me.jagajaga.suslik.inbox.SusInbox.openList(activity)
+        else me.jagajaga.suslik.inbox.SusInbox.open(activity, link.id)
+      // Notes are still being built: the chat list for now.
+      SusLink.Kind.NOTE -> activity.suslikOpenChats()
     }
   }
 

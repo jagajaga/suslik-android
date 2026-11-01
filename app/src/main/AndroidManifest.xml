@@ -161,6 +161,11 @@
       android:exported="false"
       android:theme="@android:style/Theme.Material.NoActionBar"
       android:windowSoftInputMode="adjustResize" />
+    <!-- Suslik: the bot's inbox -->
+    <activity
+      android:name="me.jagajaga.suslik.inbox.SusInboxActivity"
+      android:exported="false"
+      android:theme="@android:style/Theme.Material.NoActionBar" />
     <!-- Suslik: Reply and Mark as read on chat notifications -->
     <receiver android:name="me.jagajaga.suslik.notify.SusNotificationActions" android:exported="false" />
     <!-- Suslik: the gateway's content-free pushes (Telegram X's own push service is not used). -->

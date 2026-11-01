@@ -39,6 +39,12 @@ public final class SusFirebaseService extends FirebaseMessagingService {
       SusNotifier.showTest(this, "Google push");
       return;
     }
+    if ("inbox".equals(kind)) {
+      String id = data.get("id");
+      Log.i(TAG, "push inbox priority=" + message.getPriority());
+      if (id != null && !id.isEmpty()) me.jagajaga.suslik.inbox.SusInbox.onPushBlocking(this, id);
+      return;
+    }
     long chatId = parse(data.get("chatId"));
     long messageId = parse(data.get("messageId"));
     long started = System.currentTimeMillis();

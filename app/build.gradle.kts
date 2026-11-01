@@ -935,6 +935,8 @@ dependencies {
   // Meetings / People: meeting-sync's shared Compose screens (third_party/meeting-sync)
   implementation(project(":meetingsync-ui"))
   implementation(libs.androidx.navigation.compose)
+  implementation(libs.compose.icons) // Inbox (already shipped with the Meetings screens)
+  implementation(libs.androidx.lifecycle.runtime.compose)
   // Suslik: passkeys through Android Credential Manager.
   implementation(libs.androidx.credentials.core)
   implementation(libs.androidx.credentials.play.services)

@@ -29,6 +29,9 @@ public interface SusBackend {
     default void onMessagesDeleted (long chatId, long[] gatewayIds) { }
     /** The server asked for a test notification. */
     default void onNotifyTest () { }
+
+    /** The bot put a notification in the inbox (only its id; the app fetches it). */
+    default void onInbox (String id) { }
   }
 
   void login (String username, String password, String totp, String deviceName, Callback<SusModel.Session> callback);

@@ -265,6 +265,11 @@ public final class SusNotifier implements SusEngine.Notifier {
     showTest(context, via);
   }
 
+  @Override
+  public void onInboxItem (String id) {
+    me.jagajaga.suslik.inbox.SusInbox.onArrived(context, id);
+  }
+
   /** "suslik-admin notify-test": a notification on the replies channel saying how it arrived. */
   public static void showTest (Context context, String via) {
     NotificationManager nm = context.getSystemService(NotificationManager.class);

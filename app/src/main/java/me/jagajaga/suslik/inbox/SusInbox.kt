@@ -1,0 +1,199 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.inbox
+
+import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.util.Log
+import android.widget.Toast
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import me.jagajaga.suslik.core.SusFunctions
+import me.jagajaga.suslik.core.SusLink
+import me.jagajaga.suslik.notify.SusNotificationActions
+import me.jagajaga.suslik.notify.SusNotifier
+import me.jagajaga.suslik.ui.SusLinks
+import me.jagajaga.suslik.ui.SusStrings
+import org.drinkless.tdlib.TdApi
+import org.json.JSONObject
+import org.thunderdog.challegram.MainActivity
+import org.thunderdog.challegram.R
+import org.thunderdog.challegram.telegram.TdlibManager
+import org.thunderdog.challegram.tool.UI
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** One notification the bot sent on its own (gateway /api/v1/inbox). */
+data class InboxItem(
+  val id: String, val title: String, val body: String, val kind: String, val high: Boolean,
+  val target: String?, val actions: List<Pair<String, String>>, val createdAt: Long, val read: Boolean,
+) {
+  companion object {
+    fun parse(o: JSONObject): InboxItem {
+      val acts = o.optJSONArray("actions")
+      return InboxItem(
+        o.getString("id"), o.optString("title"), o.optString("body"), o.optString("kind", "info"),
+        o.optString("priority") == "high", o.optString("target").takeIf { it.isNotEmpty() && it != "null" },
+        (0 until (acts?.length() ?: 0)).map { acts!!.getJSONObject(it).let { a -> a.getString("id") to a.getString("label") } },
+        o.optLong("createdAt"), o.optBoolean("read"),
+      )
+    }
+  }
+}
+
+/**
+ * The bot's inbox: phone notifications for new items (from a content-free push or the live
+ * connection), opening an item (its link, or the chat seeded with it), and the calls the list uses.
+ */
+object SusInbox {
+  private const val TAG = "Suslik"
+  const val NOTIFICATION_TAG = "suslik.inbox"
+  private const val CHANNEL = "suslik_inbox"
+  private const val CHANNEL_URGENT = "suslik_inbox_urgent"
+
+  private val changes = MutableStateFlow(0)
+  /** Bumped when an item arrives or changes, so an open list reloads. */
+  val changed: StateFlow<Int> get() = changes
+  fun bump() { changes.value++ }
+
+  /** A gateway call through the engine's session; [done] gets the JSON text or null (with the error). */
+  fun call(method: String, path: String, body: String?, done: (String?, String?) -> Unit) {
+    try {
+      TdlibManager.instance().current().client().send(SusFunctions.Api(method, path, body)) { r ->
+        if (r is TdApi.Text) done(r.text, null) else done(null, (r as? TdApi.Error)?.message ?: "?")
+      }
+    } catch (t: Throwable) {
+      done(null, t.toString())
+    }
+  }
+
+  private fun path(id: String, action: String = "") = "/api/v1/inbox/" + Uri.encode(id) + action
+
+  fun notificationId(id: String) = id.hashCode()
+
+  fun cancel(context: Context, id: String) {
+    context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_TAG, notificationId(id))
+  }
+
+  /** A new item: fetch it and show it. From the live connection (engine thread, does not block). */
+  @JvmStatic
+  fun onArrived(context: Context, id: String) {
+    bump()
+    call("GET", path(id), null) { json, err ->
+      if (json != null) show(context.applicationContext, InboxItem.parse(JSONObject(json)))
+      else Log.w(TAG, "inbox $id: $err")
+    }
+  }
+
+  /** The same from a push, on Firebase's thread: waits (a few seconds at most) so Android keeps us alive. */
+  @JvmStatic
+  fun onPushBlocking(context: Context, id: String) {
+    val done = CountDownLatch(1)
+    bump()
+    call("GET", path(id), null) { json, err ->
+      try {
+        if (json != null) show(context.applicationContext, InboxItem.parse(JSONObject(json)))
+        else Log.w(TAG, "inbox push $id: $err")
+      } finally {
+        done.countDown()
+      }
+    }
+    if (!done.await(15, TimeUnit.SECONDS)) Log.w(TAG, "inbox push $id: no answer in time")
+  }
+
+  private fun channels(nm: NotificationManager) {
+    if (nm.getNotificationChannel(CHANNEL) == null) {
+      nm.createNotificationChannel(NotificationChannel(CHANNEL, SusStrings.get(SusStrings.NOTIFY_CHANNEL_INBOX), NotificationManager.IMPORTANCE_DEFAULT))
+    }
+    if (nm.getNotificationChannel(CHANNEL_URGENT) == null) {
+      nm.createNotificationChannel(NotificationChannel(CHANNEL_URGENT, SusStrings.get(SusStrings.NOTIFY_CHANNEL_INBOX_URGENT), NotificationManager.IMPORTANCE_HIGH))
+    }
+  }
+
+  fun show(context: Context, item: InboxItem) {
+    if (item.read || !SusNotifier.isEnabled(context)) return
+    val nm = context.getSystemService(NotificationManager::class.java) ?: return
+    channels(nm)
+    val nid = notificationId(item.id)
+    val text = plain(item.body)
+    val open = PendingIntent.getActivity(context, nid, SusLinks.intent(context, SusLink.inbox(item.id)),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val b = Notification.Builder(context, if (item.high) CHANNEL_URGENT else CHANNEL)
+      .setSmallIcon(R.drawable.suslik_notification)
+      .setContentTitle(item.title)
+      .setWhen(if (item.createdAt > 0) item.createdAt * 1000 else System.currentTimeMillis())
+      .setShowWhen(true)
+      .setAutoCancel(true)
+      .setCategory(if (item.kind == "reminder") Notification.CATEGORY_REMINDER else Notification.CATEGORY_RECOMMENDATION)
+      .setContentIntent(open)
+    if (text.isNotEmpty()) b.setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
+    // Android shows three buttons: the bot's own first, then Reply.
+    item.actions.take(2).forEach { (actionId, label) -> b.addAction(SusNotificationActions.inboxAction(context, item.id, actionId, label, nid)) }
+    b.addAction(SusNotificationActions.inboxReply(context, item.id, nid))
+    try {
+      nm.notify(NOTIFICATION_TAG, nid, b.build())
+    } catch (e: RuntimeException) {
+      Log.w(TAG, "cannot notify: $e")
+    }
+  }
+
+  /** Markdown to what a notification can show: no markers, links as their text. */
+  fun plain(md: String): String = md
+    .replace(Regex("\\[([^\\]]+)]\\([^)]+\\)"), "$1")
+    .replace(Regex("(\\*\\*|__|~~|`+)"), "")
+    .replace(Regex("(?m)^#{1,6}\\s+"), "")
+    .replace(Regex("(?m)^\\s*[-*]\\s+"), "• ")
+    .trim()
+
+  @JvmStatic
+  fun openList(context: Context) {
+    context.startActivity(Intent(context, SusInboxActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+  }
+
+  /**
+   * Opens an item: its link when it has one, else the Suslik chat seeded with it (made on first open),
+   * which sits over the chat list. Marks it read either way.
+   */
+  @JvmStatic
+  fun open(activity: Activity, id: String) {
+    cancel(activity, id)
+    call("POST", path(id, "/open"), "{}") { json, err ->
+      bump()
+      if (json == null) {
+        UI.post { UI.showToast(err ?: "?", Toast.LENGTH_LONG) }
+        return@call
+      }
+      val o = JSONObject(json)
+      val target = o.optString("target").takeIf { it.isNotEmpty() && it != "null" }
+      val chatId = o.optLong("chatId")
+      UI.post {
+        when {
+          target != null && target.startsWith("https://") ->
+            runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
+          target != null -> SusLink.parse(target)?.takeIf { it.kind != SusLink.Kind.INBOX }?.let { activity.startActivity(SusLinks.intent(activity, it)) }
+          chatId != 0L -> awaitChat(chatId, 0) {
+            UI.post {
+              if (activity is MainActivity) activity.suslikOpenChat(chatId, 0)
+              else activity.startActivity(SusLinks.intent(activity, SusLink.chat(chatId, 0)))
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** A new seeded chat reaches the engine over the live stream; wait for it rather than open nothing. */
+  private fun awaitChat(chatId: Long, attempt: Int, then: () -> Unit) {
+    TdlibManager.instance().current().client().send(TdApi.GetChat(chatId)) { r ->
+      if (r is TdApi.Chat || attempt >= 15) then() else UI.post({ awaitChat(chatId, attempt + 1, then) }, 200)
+    }
+  }
+}

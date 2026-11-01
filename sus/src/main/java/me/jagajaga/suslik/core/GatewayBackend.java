@@ -638,6 +638,12 @@ public final class GatewayBackend implements SusBackend {
       case "notify.test":
         l.onNotifyTest();
         break;
+      case "inbox": {
+        JSONObject item = event.optJSONObject("item");
+        String id = item != null ? item.optString("id", "") : "";
+        if (!id.isEmpty()) l.onInbox(id);
+        break;
+      }
       case "messages.deleted": {
         org.json.JSONArray arr = event.getJSONArray("messageIds");
         long[] ids = new long[arr.length()];
