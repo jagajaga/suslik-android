@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <item type="id" name="controller_suslikPeople" />
+  <item type="id" name="controller_suslikPerson" />
+  <item type="id" name="controller_suslikVoices" />
+  <item type="id" name="btn_suslikPeopleRow" />
+  <item type="id" name="btn_suslikVoicesToName" />
+  <item type="id" name="btn_suslikPersonPhone" />
+  <item type="id" name="btn_suslikPersonEmail" />
+  <item type="id" name="btn_suslikPersonOther" />
+  <item type="id" name="btn_suslikPersonAliases" />
+  <item type="id" name="btn_suslikPersonNote" />
+  <item type="id" name="btn_suslikPersonVoice" />
+  <item type="id" name="btn_suslikPersonEdit" />
+  <item type="id" name="menu_suslikPerson" />
+</resources>

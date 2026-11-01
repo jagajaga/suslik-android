@@ -1,0 +1,216 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.people
+
+import android.content.Context
+import android.view.View
+import android.widget.LinearLayout
+import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import me.jagajaga.suslik.settings.SusList
+import me.jagajaga.suslik.settings.tr
+import org.thunderdog.challegram.R
+import org.thunderdog.challegram.data.AvatarPlaceholder
+import org.thunderdog.challegram.navigation.BackHeaderButton
+import org.thunderdog.challegram.navigation.HeaderView
+import org.thunderdog.challegram.navigation.Menu
+import org.thunderdog.challegram.support.RippleSupport
+import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.telegram.TdlibAccentColor
+import org.thunderdog.challegram.tool.Screen
+import org.thunderdog.challegram.tool.Views
+import org.thunderdog.challegram.ui.ListItem
+import org.thunderdog.challegram.util.text.Highlight
+import org.thunderdog.challegram.util.text.Letters
+import org.thunderdog.challegram.util.text.TextColorSets
+import org.thunderdog.challegram.v.CustomRecyclerView
+import org.thunderdog.challegram.widget.BetterChatView
+
+/** Plurals and dates shared by the People screens. */
+internal object PeopleText {
+  fun meetings(n: Int) = tr(People.en(n, "meeting", "meetings"), People.ru(n, "встреча", "встречи", "встреч"))
+  fun date(context: Context, iso: String): String {
+    val ms = People.millis(iso) ?: return ""
+    val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+    val sameYear = People.date(iso)?.first == year
+    return android.text.format.DateFormat.format(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(),
+      if (sameYear) "MMMd" else "MMMdyyyy"), ms).toString()
+  }
+  fun personSubtitle(context: Context, p: PersonEntry) = People.subtitle(p, { date(context, it) }, ::meetings, tr("last", "последняя"))
+  fun accent(tdlib: Tdlib, id: String, accent: Int?): TdlibAccentColor = if (accent != null) tdlib.accentColor(accent) else tdlib.accentColorForString(id)
+}
+
+/**
+ * People (design 08): Telegram X's contact list look — "Voices to name" on top with its count, then everyone
+ * named in a meeting under letter headers, rows with coloured initials, name and "N meetings · last <date>".
+ * Search in the header looks through the list and the whole people registry (name, email, phone).
+ */
+class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu {
+  override fun getId(): Int = R.id.controller_suslikPeople
+  override fun getName(): CharSequence = tr("People", "Люди")
+  override fun getBackButton(): Int = BackHeaderButton.TYPE_MENU
+  override fun getMenuId(): Int = R.id.menu_search
+  override fun getSearchHint(): Int = R.string.Search
+
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+  private var data: PeopleList? = null
+  private var error: String? = null
+  private var query = ""
+  private var everyone: List<PersonEntry> = emptyList()
+  private var searchJob: Job? = null
+
+  private class Row(val person: PersonEntry)
+  private class VoicesRow(val unknown: List<VoiceEntry>)
+
+  override fun items(): List<ListItem> = buildList {
+    val d = data
+    if (d == null) {
+      error?.let {
+        add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+        add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, it, false))
+      }
+      return@buildList
+    }
+    if (query.isEmpty()) {
+      if (d.unknown.isNotEmpty()) {
+        add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikVoicesToName).setData(VoicesRow(d.unknown)))
+        add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+        add(ListItem(ListItem.TYPE_SHADOW_TOP))
+      }
+      if (d.people.isEmpty()) {
+        add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, tr("Nobody named yet. Name a voice in any recording and they appear here.",
+          "Пока никого. Назовите голос в любой записи, и человек появится здесь."), false))
+      }
+      for ((letter, people) in People.sections(d.people)) {
+        add(ListItem(ListItem.TYPE_HEADER, 0, 0, letter, false))
+        people.forEachIndexed { i, p ->
+          if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
+          add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikPeopleRow).setData(Row(p)))
+        }
+      }
+      return@buildList
+    }
+    val local = d.people.filter { People.matches(it, query) }
+    val more = everyone.filter { e -> local.none { it.name.equals(e.name, true) } }
+    if (local.isEmpty() && more.isEmpty()) {
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, tr("Nobody found", "Никого не нашлось"), false))
+    }
+    fun rows(list: List<PersonEntry>) = list.forEachIndexed { i, p ->
+      if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
+      add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikPeopleRow).setData(Row(p)))
+    }
+    rows(local)
+    if (more.isNotEmpty()) {
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Everyone", "Все"), false))
+      rows(more)
+    }
+  }
+
+  override fun createRow(): View = BetterChatView(context(), tdlib).apply {
+    layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
+    Views.setClickable(this)
+    RippleSupport.setSimpleWhiteBackground(this, this@SusPeopleController)
+    setOnClickListener(this@SusPeopleController)
+    attach()
+  }
+
+  override fun bindRow(item: ListItem, view: View) {
+    val row = view as BetterChatView
+    view.tag = item
+    row.setTime(null)
+    when (val d = item.data) {
+      is VoicesRow -> {
+        row.setTitleColorSet(TextColorSets.Regular.NEUTRAL)
+        row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER), R.drawable.baseline_graphic_eq_24))
+        row.setTitle(tr("Voices to name", "Голоса без имени"))
+        row.setSubtitle(People.voicesSummary(d.unknown,
+          { tr(People.en(it, "unknown voice", "unknown voices"), People.ru(it, "неизвестный голос", "неизвестных голоса", "неизвестных голосов")) },
+          { tr("$it with suggestions", "$it с подсказками") }))
+        row.setUnreadCount(d.unknown.size, false, false)
+      }
+      is Row -> {
+        val p = d.person
+        row.setTitleColorSet(TextColorSets.Regular.NORMAL)
+        row.setAvatar(null, AvatarPlaceholder.Metadata(PeopleText.accent(tdlib, p.id, p.accent), Letters(People.initials(p.name))))
+        row.setTitle(p.name, if (query.isNotEmpty()) Highlight.valueOf(p.name, query) else null)
+        row.setSubtitle(PeopleText.personSubtitle(context(), p))
+        row.setUnreadCount(0, false, false)
+      }
+    }
+  }
+
+  override fun onCreateView(context: Context, recyclerView: CustomRecyclerView) {
+    super.onCreateView(context, recyclerView)
+    load()
+  }
+
+  private var focusedOnce = false
+
+  override fun onFocus() {
+    super.onFocus()
+    if (focusedOnce) load() // a voice named on its page moves from "to name" into the list
+    focusedOnce = true
+  }
+
+  override fun destroy() {
+    super.destroy()
+    scope.cancel()
+  }
+
+  private fun load() {
+    scope.launch {
+      runCatching { PeopleData.list(context()) }
+        .onSuccess { data = it; error = null }
+        .onFailure { if (data == null) error = it.message ?: it.javaClass.simpleName }
+      rebuild()
+    }
+  }
+
+  override fun onClick(v: View) {
+    when (val d = (v.tag as? ListItem)?.data) {
+      is VoicesRow -> navigateTo(SusVoicesController(context(), tdlib))
+      is Row -> navigateTo(SusPersonController(context(), tdlib).setPerson(d.person.id))
+    }
+  }
+
+  override fun fillMenuItems(id: Int, header: HeaderView, menu: LinearLayout) {
+    if (id == R.id.menu_search) header.addSearchButton(menu, this)
+  }
+
+  override fun onMenuItemPressed(id: Int, view: View) {
+    if (id == R.id.menu_btn_search) openSearchMode()
+  }
+
+  override fun onSearchInputChanged(query: String) {
+    super.onSearchInputChanged(query)
+    this.query = query.trim()
+    everyone = emptyList()
+    rebuild()
+    searchJob?.cancel()
+    val q = this.query
+    if (q.length >= 2) searchJob = scope.launch {
+      delay(300)
+      everyone = runCatching { PeopleData.search(context(), q) }.getOrDefault(emptyList())
+      if (q == this@SusPeopleController.query) rebuild()
+    }
+  }
+
+  override fun onLeaveSearchMode() {
+    super.onLeaveSearchMode()
+    searchJob?.cancel()
+    if (query.isNotEmpty()) {
+      query = ""
+      everyone = emptyList()
+      rebuild()
+    }
+  }
+}

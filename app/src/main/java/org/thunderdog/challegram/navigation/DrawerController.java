@@ -858,7 +858,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       me.jagajaga.suslik.meetings.SusMeetings.open(context, me.jagajaga.suslik.meetings.SusMeetings.SECTION_MEETINGS, null);
     } else if (viewId == R.id.btn_suslikPeople) {
       close(0f, null);
-      me.jagajaga.suslik.meetings.SusMeetings.open(context, me.jagajaga.suslik.meetings.SusMeetings.SECTION_PEOPLE, null);
+      me.jagajaga.suslik.people.SusPeople.open(context, null);
     } else if (viewId == R.id.btn_suslikNotes) {
       close(0f, null);
       me.jagajaga.suslik.notes.SusNotes.open(context, null);

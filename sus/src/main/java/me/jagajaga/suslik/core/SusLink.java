@@ -13,7 +13,8 @@ import java.net.URLEncoder;
  *   suslik://chats                          the chat list
  *   suslik://chat/&lt;chatId&gt;[?message=&lt;id&gt;]   a chat, scrolled to (and highlighting) a message
  *   suslik://meeting/&lt;recordingId&gt;           a recording's page in Meetings
- *   suslik://person/&lt;personId&gt;               a person's page
+ *   suslik://people[/voices]                 the People list, or its voices to name
+ *   suslik://person/&lt;personId&gt;[?tab=&lt;tab&gt;]     a person's page (tab: info, meetings, chats, notes)
  *   suslik://note/&lt;vault path&gt;               a note (path percent-encoded, '/' kept)
  *   suslik://inbox[/&lt;id&gt;]                     the inbox, or one notification in it
  *   suslik://settings[/&lt;page&gt;]                 Settings, or one of its pages
@@ -23,21 +24,28 @@ import java.net.URLEncoder;
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
-  public enum Kind { CHATS, CHAT, MEETING, PERSON, NOTE, INBOX, SETTINGS }
+  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS }
 
   public final Kind kind;
   /** CHAT: the chat; 0 otherwise. */
   public final long chatId;
   /** CHAT: the gateway message id to show, 0 for none (the first unread / the end). */
   public final long messageId;
-  /** MEETING/PERSON/INBOX: the id; NOTE: the vault path; null otherwise (and for the inbox list). */
+  /** MEETING/PERSON/INBOX: the id; NOTE: the vault path; PEOPLE/SETTINGS: the page; null otherwise (and for the lists). */
   public final String id;
+  /** PERSON: the tab to open on, null for the default one. */
+  public final String tab;
 
   private SusLink (Kind kind, long chatId, long messageId, String id) {
+    this(kind, chatId, messageId, id, null);
+  }
+
+  private SusLink (Kind kind, long chatId, long messageId, String id, String tab) {
     this.kind = kind;
     this.chatId = chatId;
     this.messageId = messageId;
     this.id = id;
+    this.tab = tab;
   }
 
   public static SusLink settings (String page) { return new SusLink(Kind.SETTINGS, 0, 0, page); }
@@ -45,6 +53,8 @@ public final class SusLink {
   public static SusLink chat (long chatId, long messageId) { return new SusLink(Kind.CHAT, chatId, Math.max(0, messageId), null); }
   public static SusLink meeting (String id) { return new SusLink(Kind.MEETING, 0, 0, id); }
   public static SusLink person (String id) { return new SusLink(Kind.PERSON, 0, 0, id); }
+  public static SusLink person (String id, String tab) { return new SusLink(Kind.PERSON, 0, 0, id, tab != null && !tab.isEmpty() ? tab : null); }
+  public static SusLink people (String page) { return new SusLink(Kind.PEOPLE, 0, 0, page != null && !page.isEmpty() ? page : null); }
   public static SusLink note (String path) { return new SusLink(Kind.NOTE, 0, 0, path); }
   public static SusLink inbox (String id) { return new SusLink(Kind.INBOX, 0, 0, id); }
 
@@ -71,7 +81,8 @@ public final class SusLink {
       case CHATS: return SCHEME + "://chats";
       case CHAT: return SCHEME + "://chat/" + chatId + (messageId > 0 ? "?message=" + messageId : "");
       case MEETING: return SCHEME + "://meeting/" + enc(id, false);
-      case PERSON: return SCHEME + "://person/" + enc(id, false);
+      case PEOPLE: return SCHEME + "://people" + (id != null ? "/" + enc(id, false) : "");
+      case PERSON: return SCHEME + "://person/" + enc(id, false) + (tab != null ? "?tab=" + enc(tab, false) : "");
       case NOTE: return SCHEME + "://note/" + enc(id, true);
       case INBOX: return SCHEME + "://inbox" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
       case SETTINGS: return SCHEME + "://settings" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
@@ -130,7 +141,12 @@ public final class SusLink {
         if (path.isEmpty() || path.contains("/")) return null;
         String id = dec(path);
         if (id == null || id.isEmpty()) return null;
-        return "meeting".equals(host) ? meeting(id) : person(id);
+        if ("meeting".equals(host)) return meeting(id);
+        String tab = null;
+        for (String kv : query.split("&")) {
+          if (kv.startsWith("tab=")) tab = dec(kv.substring("tab=".length()));
+        }
+        return person(id, tab);
       }
       case "note": {
         String p = dec(path);
@@ -142,6 +158,12 @@ public final class SusLink {
         if (path.contains("/")) return null;
         String page = dec(path);
         return page == null || page.isEmpty() ? null : settings(page);
+      }
+      case "people": {
+        if (path.isEmpty()) return people(null);
+        if (path.contains("/")) return null;
+        String page = dec(path);
+        return page == null || page.isEmpty() ? null : people(page);
       }
       case "inbox": {
         if (path.isEmpty()) return inbox(null);
@@ -158,11 +180,11 @@ public final class SusLink {
   public boolean equals (Object o) {
     if (!(o instanceof SusLink)) return false;
     SusLink l = (SusLink) o;
-    return kind == l.kind && chatId == l.chatId && messageId == l.messageId && java.util.Objects.equals(id, l.id);
+    return kind == l.kind && chatId == l.chatId && messageId == l.messageId && java.util.Objects.equals(id, l.id) && java.util.Objects.equals(tab, l.tab);
   }
 
   @Override
   public int hashCode () {
-    return java.util.Objects.hash(kind, chatId, messageId, id);
+    return java.util.Objects.hash(kind, chatId, messageId, id, tab);
   }
 }

@@ -208,6 +208,17 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     }
   }
 
+  private TextColorSet titleColorSet = TextColorSets.Regular.NORMAL;
+
+  /** A title in another theme colour (e.g. TextColorSets.Regular.NEUTRAL for an entry row). */
+  public void setTitleColorSet (TextColorSet colorSet) {
+    if (this.titleColorSet != colorSet) {
+      this.titleColorSet = colorSet;
+      setTrimmedTitle();
+      invalidate();
+    }
+  }
+
   public void setHasDot (boolean hasDot) {
     if (this.hasDot != hasDot) {
       this.hasDot = hasDot;
@@ -343,7 +354,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
       title,
       (int) avail,
       Paints.robotoStyleProvider(17f),
-      TextColorSets.Regular.NORMAL,
+      titleColorSet,
       null
     ).singleLine()
      .highlight(titleHighlight)
