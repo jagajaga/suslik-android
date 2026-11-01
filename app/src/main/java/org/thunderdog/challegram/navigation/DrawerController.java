@@ -282,14 +282,13 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       headerView.getExpanderView().setExpanded(true, false);
     }
 
-    // Suslik: no contacts, calls, saved messages or invites; new chat, archive, passkey and updates instead.
+    // Suslik: no contacts, calls, saved messages or invites; new chat, archive, meetings, people, notes, inbox instead (passkeys and updates live in Settings).
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikNewChat, R.drawable.baseline_edit_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.NEW_CHAT), false));
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikArchived, R.drawable.baseline_archive_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.ARCHIVED_CHATS), false));
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikMeetings, R.drawable.baseline_mic_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.MEETINGS), false));
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikPeople, R.drawable.baseline_group_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.PEOPLE), false));
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikNotes, R.drawable.baseline_book_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.NOTES), false));
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikInbox, R.drawable.baseline_notifications_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.INBOX), false));
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikPasskey, R.drawable.baseline_vpn_key_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.ADD_PASSKEY), false));
     this.settingsClickBait = null; // Suslik: no Telegram account warnings on the Settings item
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_settings, R.drawable.baseline_settings_24, R.string.Settings));
 
@@ -298,7 +297,6 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       proxyItem.setSelected(Settings.instance().getEffectiveProxyId() != Settings.PROXY_ID_NONE);
       items.add(proxyItem);
     }
-    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikUpdate, R.drawable.baseline_system_update_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.CHECK_UPDATES), false));
     items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM_WITH_RADIO, R.id.btn_night, R.drawable.baseline_brightness_2_24, R.string.NightMode, R.id.btn_night, Theme.isDark()));
     if (Test.NEED_CLICK) {
@@ -871,12 +869,6 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       org.thunderdog.challegram.ui.ChatsController c = new org.thunderdog.challegram.ui.ChatsController(context, context.currentTdlib());
       c.setArguments(new org.thunderdog.challegram.ui.ChatsController.Arguments(new TdApi.ChatListArchive()).setNeedMessagesSearch(true));
       openController(c);
-    } else if (viewId == R.id.btn_suslikPasskey) {
-      ViewController<?> c = context.navigation().getCurrentStackItem();
-      if (c != null) me.jagajaga.suslik.ui.SusPasskeys.register(c);
-    } else if (viewId == R.id.btn_suslikUpdate) {
-      ViewController<?> c = context.navigation().getCurrentStackItem();
-      if (c != null) me.jagajaga.suslik.ui.SusUpdater.check(c, true);
     } else if (viewId == R.id.btn_contacts) {
       openContacts();
       // openEmptyChat();
@@ -970,7 +962,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     if (this.proxyAvailable != isAvailable) {
       this.proxyAvailable = isAvailable;
       if (isAvailable) {
-        int i = adapter.indexOfViewByIdReverse(R.id.btn_suslikUpdate);
+        int i = adapter.indexOfViewByIdReverse(R.id.btn_night);
         adapter.addItem(i, proxyItem);
       } else {
         int i = adapter.indexOfViewById(R.id.btn_proxy);
@@ -1008,7 +1000,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
   }*/
 
   private void openSettings () {
-    openController(new me.jagajaga.suslik.ui.SusSettingsController(context, context.currentTdlib())); // Suslik
+    openController(new me.jagajaga.suslik.settings.SusSettingsController(context, context.currentTdlib())); // Suslik: the one Settings page
   }
 
   private void openContacts () {

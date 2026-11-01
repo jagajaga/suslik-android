@@ -1462,42 +1462,14 @@
   <item type="id" name="btn_suslikRename" />
   <item type="id" name="btn_suslikAvatarRegenerate" />
   <item type="id" name="btn_suslikAvatarEmoji" />
-  <item type="id" name="btn_suslikUpdate" />
   <item type="id" name="controller_suslikSettings" />
-  <item type="id" name="controller_suslikNotifications" />
-  <item type="id" name="controller_suslikStorage" />
-  <item type="id" name="btn_suslikStorageUsed" />
-  <item type="id" name="btn_suslikStorageClear" />
-  <item type="id" name="btn_suslikAutoDownload" />
-  <item type="id" name="btn_suslikAutoDownloadLimit" />
-  <item type="id" name="btn_suslikAutoDlAlways" />
-  <item type="id" name="btn_suslikAutoDlWifi" />
-  <item type="id" name="btn_suslikAutoDlNever" />
-  <item type="id" name="btn_suslikAutoDlDefault" />
-  <item type="id" name="btn_suslikLimit5" />
-  <item type="id" name="btn_suslikLimit15" />
-  <item type="id" name="btn_suslikLimit50" />
-  <item type="id" name="btn_suslikLimit100" />
-  <item type="id" name="btn_suslikLimit500" />
-  <item type="id" name="btn_suslikLimitNone" />
-  <item type="id" name="btn_suslikNotifications" />
-  <item type="id" name="btn_suslikNotifyBlocked" />
-  <item type="id" name="btn_suslikNotifyEnabled" />
-  <item type="id" name="btn_suslikNotifyPreview" />
-  <item type="id" name="btn_suslikNotifySound" />
-  <item type="id" name="btn_suslikNotifySystem" />
-  <item type="id" name="btn_suslikNotifyBackground" />
-  <item type="id" name="btn_suslikNotifyPush" />
+  <item type="id" name="btn_suslikOption0" />
+  <item type="id" name="btn_suslikOption1" />
+  <item type="id" name="btn_suslikOption2" />
+  <item type="id" name="btn_suslikOption3" />
+  <item type="id" name="btn_suslikOption4" />
+  <item type="id" name="btn_suslikOption5" />
   <item type="id" name="btn_suslikShare" />
   <item type="id" name="btn_suslikTable" />
   <item type="id" name="controller_suslikTable" />
-  <item type="id" name="btn_suslikAccount" />
-  <item type="id" name="btn_suslikServer" />
-  <item type="id" name="btn_suslikPasskeyItem" />
-  <item type="id" name="btn_suslikDevice" />
-  <item type="id" name="btn_suslikAppearance" />
-  <item type="id" name="btn_suslikInterface" />
-  <item type="id" name="btn_suslikCache" />
-  <item type="id" name="btn_suslikVersion" />
-  <item type="id" name="btn_suslikSignOut" />
 </resources>
