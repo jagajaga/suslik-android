@@ -29,9 +29,20 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.jagajaga.meetingsync.FileEntry
 import me.jagajaga.meetingsync.Folder
+import me.jagajaga.meetingsync.Monitor
 import me.jagajaga.meetingsync.NetworkMode
 import me.jagajaga.meetingsync.Prefs
+import me.jagajaga.meetingsync.RemoteRecording
+import me.jagajaga.meetingsync.Selection
+import me.jagajaga.meetingsync.ServerApi
+import me.jagajaga.meetingsync.UploadBook
+import me.jagajaga.suslik.meetings.SusUploads
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.meetings.SusMeetings
 import me.jagajaga.suslik.notify.SusNotifier
@@ -83,7 +94,10 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : ViewController<Voi
     val activity = context()
     val registry = activity.activityResultRegistry
     pickFolder = registry.register("suslik-settings-folder", ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) onFolderChosen(uri) }
-    askAudio = registry.register("suslik-settings-audio", ActivityResultContracts.RequestMultiplePermissions()) { refreshLocal() }
+    askAudio = registry.register("suslik-settings-audio", ActivityResultContracts.RequestMultiplePermissions()) {
+      refreshLocal()
+      if (SusUploads.isEnabled(context())) offerExisting()
+    }
     host.registry.currentState = Lifecycle.State.STARTED
     val view = ComposeView(context)
     view.setViewTreeLifecycleOwner(host)
@@ -93,6 +107,8 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : ViewController<Voi
     view.setContent { SettingsContent(ui, actions, palette) }
     refreshLocal()
     load()
+    // Every upload state change (the worker runs in this process) redraws "Sent from this phone".
+    host.lifecycleScope.launch { Prefs.changes.collect { refreshLocal() } }
     return view
   }
 
@@ -102,6 +118,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : ViewController<Voi
     palette = themePalette() // back from Appearance: the theme may have changed
     refreshLocal()
     loadCacheSize()
+    loadServerRows()
   }
 
   override fun onBlur() {
@@ -211,7 +228,67 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : ViewController<Voi
       folder = if (default) s(SusStrings.MEET_DEFAULT_FOLDER) else prefs.folderLabel,
       needsPermission = default && !Folder.canReadMedia(ctx), usingDefault = default,
       network = networkName(prefs.network), shrink = prefs.shrink,
+      uploading = SusUploads.isEnabled(ctx), otherApp = SusUploads.otherAppInstalled(ctx),
+      rows = UploadBook.rows(prefs.uploads(), serverRows, System.currentTimeMillis()).take(15),
     )
+  }
+
+  /** What the server has done with this phone's uploads since (processing, processed, failed). */
+  private var serverRows: List<RemoteRecording>? = null
+
+  private fun loadServerRows() {
+    if (!owner || Prefs(context()).uploads().isEmpty()) return
+    host.lifecycleScope.launch {
+      val rows = withContext(Dispatchers.IO) { runCatching { Prefs(context()).let { ServerApi(it.server, it.token).recent(limit = 300) } }.getOrNull() }
+      if (rows != null && !isDestroyed) {
+        serverRows = rows
+        refreshLocal()
+      }
+    }
+  }
+
+  /** Once per watched folder: upload what is already there too, or only new recordings from now on? */
+  private fun offerExisting() {
+    val ctx = context()
+    val prefs = Prefs(ctx)
+    if (prefs.existingAsked) {
+      startWatching()
+      return
+    }
+    host.lifecycleScope.launch {
+      val existing = withContext(Dispatchers.IO) { runCatching { Folder.listWatched(ctx, prefs) }.getOrNull() } ?: return@launch // no access yet
+      val seen = prefs.seen()
+      val unsent: List<FileEntry> = existing.filter { Selection.isAudio(it) && it.size >= Selection.MIN_BYTES && Selection.key(it) !in seen }
+      if (isDestroyed) return@launch
+      if (unsent.isEmpty()) {
+        prefs.existingAsked = true
+        startWatching()
+        return@launch
+      }
+      showOptions(String.format(Locale.ROOT, s(SusStrings.MEET_EXISTING_TITLE), unsent.size) + "\n\n" + s(SusStrings.MEET_EXISTING_TEXT),
+        intArrayOf(R.id.btn_done, R.id.btn_cancel), arrayOf(s(SusStrings.MEET_EXISTING_ALL), s(SusStrings.MEET_EXISTING_NEW)),
+        intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
+        intArrayOf(R.drawable.baseline_cloud_upload_24, R.drawable.baseline_mic_24)) { _, id ->
+        if (id == R.id.btn_cancel) prefs.markSeen(unsent.map { Selection.key(it) })
+        if (id == R.id.btn_done || id == R.id.btn_cancel) {
+          prefs.existingAsked = true
+          startWatching()
+        }
+        true
+      }
+    }
+  }
+
+  private fun startWatching() {
+    val ctx = context()
+    Monitor.start(ctx)
+    Monitor.scanNow(ctx)
+    refreshLocal()
+  }
+
+  private fun requeue() {
+    val app = context().applicationContext
+    host.lifecycleScope.launch(Dispatchers.IO) { runCatching { Monitor.requeueWaiting(app) } }
   }
 
   private fun versionName(ctx: Context): String = runCatching {
@@ -306,19 +383,35 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : ViewController<Voi
       runCatching { pickFolder?.launch(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Recordings/Voice Recorder")) }
         .onFailure { UI.showToast(it.message, Toast.LENGTH_LONG) }
     },
-    useDefaultFolder = { Prefs(context()).treeUri = null; refreshLocal() },
-    grantAudio = {
-      askAudio?.launch(if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
-        else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE))
+    useDefaultFolder = {
+      Prefs(context()).treeUri = null
+      refreshLocal()
+      if (SusUploads.isEnabled(context())) offerExisting()
     },
+    grantAudio = { grantAudio() },
     pickNetwork = {
       val modes = NetworkMode.entries
       choose(modes.map(::networkName)) { i ->
         Prefs(context()).network = modes[i]
         refreshLocal()
+        if (SusUploads.isEnabled(context())) requeue()
       }
     },
     setShrink = { Prefs(context()).shrink = it; refreshLocal() },
+    setUploading = { on ->
+      val ctx = context()
+      SusUploads.setEnabled(ctx, on)
+      refreshLocal()
+      if (on) {
+        val prefs = Prefs(ctx)
+        if (prefs.treeUri == null && !Folder.canReadMedia(ctx)) grantAudio() else offerExisting()
+      }
+    },
+    checkNow = {
+      Monitor.scanNow(context())
+      requeue()
+      UI.showToast(s(SusStrings.MEET_CHECKING), Toast.LENGTH_SHORT)
+    },
     openRecording = { id -> SusMeetings.open(context(), SusMeetings.SECTION_MEETINGS, "recording/$id") },
     clearCache = {
       confirm(s(SusStrings.STORAGE_CLEAR_CONFIRM), s(SusStrings.CLEAR_CACHE), R.drawable.baseline_delete_24) {
@@ -355,6 +448,11 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : ViewController<Voi
     signOut = { confirm(s(SusStrings.SIGN_OUT_CONFIRM), s(SusStrings.SIGN_OUT), R.drawable.baseline_logout_24) { tdlib.signOut() } },
   )
 
+  private fun grantAudio() {
+    askAudio?.launch(if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+      else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE))
+  }
+
   private fun onFolderChosen(uri: Uri) {
     val ctx = context()
     runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -362,5 +460,6 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : ViewController<Voi
     prefs.treeUri = uri.toString()
     prefs.folderLabel = Folder.label(uri)
     refreshLocal()
+    if (SusUploads.isEnabled(ctx)) offerExisting()
   }
 }

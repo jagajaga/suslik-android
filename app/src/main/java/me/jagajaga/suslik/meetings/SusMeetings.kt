@@ -77,8 +77,20 @@ object SusMeetings {
     MeetingSync.host = object : MeetingSyncHost {
       override val defaultServer = ""
       override val defaultToken = ""
-      override val fixedServer: String? get() = SusEngine.sessionServer()?.trimEnd('/')?.let { "$it/api/v1/meetings" }
-      override val fixedToken: String? get() = SusEngine.sessionToken()
+      override val fixedServer: String? get() = awaitSession().let { SusEngine.sessionServer() }?.trimEnd('/')?.let { "$it/api/v1/meetings" }
+      override val fixedToken: String? get() = awaitSession().let { SusEngine.sessionToken() }
+      override val uploadChannelId: String get() = SusUploads.CHANNEL
+      override val uploadSmallIcon: Int get() = org.thunderdog.challegram.R.drawable.suslik_notification
+    }
+  }
+
+  /** An upload worker may run in a process the app never opened: start the engine so it loads the stored session. */
+  private fun awaitSession() {
+    if (SusEngine.sessionToken() != null || android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return
+    runCatching { TdlibManager.instance().current() }
+    for (i in 0 until 50) {
+      if (SusEngine.sessionToken() != null) return
+      Thread.sleep(100)
     }
   }
 

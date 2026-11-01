@@ -65,6 +65,7 @@ class BaseApplication : TgxApplication(), Configuration.Provider {
     // Suslik: own notifications for bot replies + the connection service (see SusNotifier).
     me.jagajaga.suslik.notify.SusNotifier.install(this)
     me.jagajaga.suslik.meetings.SusMeetings.install() // Meetings: shared code talks to the gateway with this session
+    me.jagajaga.suslik.meetings.SusUploads.install(this) // Meetings: this phone's recordings (off until turned on)
 
     if (!BuildConfig.EXPERIMENTAL) {
       val deviceTokenRetriever = DeviceTokenRetrieverInstance.get()
