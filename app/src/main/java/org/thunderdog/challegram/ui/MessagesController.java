@@ -3751,8 +3751,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
     } else if (id == R.id.menu_btn_viewScheduled) {
       viewScheduledMessages(false);
     } else if (id == R.id.menu_btn_suslikSelectText) {
+      // Suslik: text selection inside the bubble; message selection stays (Back returns to it)
       TGMessage single = selectedMessageIds != null && selectedMessageIds.size() == 1 ? selectedMessageIds.valueAt(0) : null;
-      finishSelectMode(-1);
       if (single != null && !me.jagajaga.suslik.ui.SusTextSelection.start(this, single)) {
         me.jagajaga.suslik.ui.SusMessageActions.handle(this, R.id.btn_suslikSelectText, single.getAllMessages());
       }

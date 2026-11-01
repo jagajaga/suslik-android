@@ -27,6 +27,8 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.HapticFeedbackConstants
 import android.widget.Magnifier
 import android.widget.Toast
 import me.jagajaga.suslik.core.SelectionLayout
@@ -38,6 +40,7 @@ import org.thunderdog.challegram.tool.Screen
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.MessagesController
 import java.lang.ref.WeakReference
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -62,6 +65,14 @@ object SusTextSelection {
   private var charPrecision = false
   private var lastOffset = -1
   private var restingSince = 0L
+
+  // Telegram-style: long-press on the text of a selected message starts selection at the word.
+  private var pendingLongPress: Runnable? = null
+  private var downX = 0f
+  private var downY = 0f
+  private var gestureDrag = false
+  private var anchorStart = 0
+  private var anchorEnd = 0
 
   private val startHandle = RectF()
   private val endHandle = RectF()
@@ -231,9 +242,110 @@ object SusTextSelection {
 
   // Touch (MessageView.onTouchEvent, before anything else)
 
+  private fun isSelectedInSelectMode(msg: TGMessage): Boolean {
+    val c = msg.messagesController() ?: return false
+    return c.inSelectMode() && c.isMessageSelected(msg.chatId, msg.id, msg)
+  }
+
+  /** The point is on the laid-out text of msg (with a little slop). */
+  private fun overText(msg: TGMessage, x: Float, y: Float): Boolean {
+    val l = msg.suslikSelectableText?.buildSelectionLayout() ?: return false
+    val slop = Screen.dp(6f)
+    return l.rects(l.firstOffset(), l.lastOffset()).any { it[0] - slop <= x && x <= it[2] + slop && it[1] - slop <= y && y <= it[3] + slop }
+  }
+
+  private fun cancelPendingLongPress() {
+    pendingLongPress?.let { UI.removePendingRunnable(it) }
+    pendingLongPress = null
+  }
+
+  /** Starts a selection of the word at (x, y) in msg's text, for a drag that continues in this gesture. */
+  private fun startAt(view: MessageView, msg: TGMessage, x: Float, y: Float): Boolean {
+    val text = msg.suslikSelectableText ?: return false
+    val l = text.buildSelectionLayout() ?: return false
+    if (l.isEmpty) return false
+    if (message !== msg) dismiss()
+    val offset = l.offsetAt(x, y).coerceIn(l.firstOffset(), l.lastOffset())
+    var w = SelectionLayout.wordAt(text.text, offset)
+    if (w[1] <= w[0]) w = intArrayOf(offset, min(offset + 1, l.lastOffset()))
+    message = msg
+    layout = l
+    viewRef = WeakReference(view)
+    selStart = max(w[0], l.firstOffset()); selEnd = min(w[1], l.lastOffset())
+    anchorStart = selStart; anchorEnd = selEnd
+    gestureDrag = true
+    charPrecision = false
+    lastOffset = -1
+    restingSince = SystemClock.uptimeMillis()
+    actionMode?.finish()
+    actionMode = null
+    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    view.parent?.requestDisallowInterceptTouchEvent(true)
+    view.suslikCancelTouch() // Telegram X must not also toggle the message's selection
+    view.invalidate()
+    val caret = l.caret(selEnd, true)
+    showMagnifier(view, caret.x, (caret.top + caret.bottom) / 2f)
+    return true
+  }
+
+  /** Dragging right after the long-press: extend from the anchor word by words (characters once resting). */
+  private fun gestureMove(view: MessageView, x: Float, y: Float) {
+    val l = layout ?: return
+    val text = message?.suslikSelectableText?.text ?: return
+    var o = l.offsetAt(x, y)
+    val now = SystemClock.uptimeMillis()
+    if (o != lastOffset) { lastOffset = o; restingSince = now } else if (!charPrecision && now - restingSince > 350) charPrecision = true
+    when {
+      o >= anchorEnd -> {
+        if (!charPrecision) o = SelectionLayout.snapToWord(text, o, true)
+        selStart = anchorStart; selEnd = o.coerceAtMost(l.lastOffset())
+      }
+      o <= anchorStart -> {
+        if (!charPrecision) o = SelectionLayout.snapToWord(text, o, false)
+        selStart = o.coerceAtLeast(l.firstOffset()); selEnd = anchorEnd
+      }
+      else -> { selStart = anchorStart; selEnd = anchorEnd }
+    }
+    val caret = l.caret(o.coerceIn(l.firstOffset(), l.lastOffset()), o >= anchorEnd)
+    showMagnifier(view, caret.x, (caret.top + caret.bottom) / 2f)
+    view.invalidate()
+  }
+
   /** True if the event belongs to the selection. A touch on another bubble ends the selection. */
   @JvmStatic
   fun onTouch(view: MessageView, msg: TGMessage, e: MotionEvent): Boolean {
+    // the drag that began with the long-press
+    if (gestureDrag && msg === message) {
+      when (e.actionMasked) {
+        MotionEvent.ACTION_MOVE -> gestureMove(view, e.x, e.y)
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+          gestureDrag = false
+          hideMagnifier()
+          view.parent?.requestDisallowInterceptTouchEvent(false)
+          showToolbar(view)
+        }
+      }
+      return true
+    }
+    when (e.actionMasked) {
+      MotionEvent.ACTION_DOWN -> {
+        cancelPendingLongPress()
+        if (isSelectedInSelectMode(msg) && overText(msg, e.x, e.y)) {
+          downX = e.x; downY = e.y
+          val r = Runnable {
+            pendingLongPress = null
+            startAt(view, msg, downX, downY)
+          }
+          pendingLongPress = r
+          UI.post(r, ViewConfiguration.getLongPressTimeout().toLong())
+        }
+      }
+      MotionEvent.ACTION_MOVE -> if (pendingLongPress != null) {
+        val slop = ViewConfiguration.get(view.context).scaledTouchSlop
+        if (abs(e.x - downX) > slop || abs(e.y - downY) > slop) cancelPendingLongPress()
+      }
+      MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> cancelPendingLongPress()
+    }
     val active = message ?: return false
     if (msg !== active) {
       if (e.actionMasked == MotionEvent.ACTION_DOWN && dragging == NONE) dismiss()
@@ -242,10 +354,10 @@ object SusTextSelection {
     if (dragging != NONE) return true
     val l = layout ?: return false
     if (e.actionMasked == MotionEvent.ACTION_DOWN) {
-      // a tap inside the selection keeps it; anywhere else in the bubble ends it
+      // a tap inside the selection keeps it; anywhere else in the bubble ends it (back to message selection)
       val inside = l.rects(selStart, selEnd).any { it[0] <= e.x && e.x <= it[2] && it[1] <= e.y && e.y <= it[3] }
       if (!inside) dismiss()
-      return inside
+      return inside && pendingLongPress == null
     }
     return false
   }

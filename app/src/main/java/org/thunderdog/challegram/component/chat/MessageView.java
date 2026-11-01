@@ -1503,6 +1503,21 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
     animator.animateTo(1f);
   }
 
+  private boolean suslikSkipSelection;
+
+  /** Suslik: text selection took over this gesture; end Telegram X's own handling of it. */
+  public void suslikCancelTouch () {
+    long now = android.os.SystemClock.uptimeMillis();
+    MotionEvent cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, touchX, touchY, 0);
+    suslikSkipSelection = true;
+    try {
+      onTouchEvent(cancel);
+    } finally {
+      suslikSkipSelection = false;
+      cancel.recycle();
+    }
+  }
+
   private void onLongPress () {
     if ((flags & FLAG_CAUGHT_CLICK) != 0) {
       if (performLongPress()) {
@@ -1586,7 +1601,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
     if (msg == null) {
       return false;
     }
-    if (me.jagajaga.suslik.ui.SusTextSelection.onTouch(this, msg, e)) { // Suslik: selection handles first
+    if (!suslikSkipSelection && me.jagajaga.suslik.ui.SusTextSelection.onTouch(this, msg, e)) { // Suslik: text selection first
       return true;
     }
     if (msg.getChatId() == 0 && !(msg instanceof TGMessageBotInfo)) {
