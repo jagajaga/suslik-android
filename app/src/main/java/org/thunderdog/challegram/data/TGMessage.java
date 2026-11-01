@@ -4082,7 +4082,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       startX += pTimeWidth;
     }
 
-    if (isOutgoingBubble() || (isSending && getViewCountMode() != VIEW_COUNT_MAIN)) {
+    if ((isOutgoingBubble() || (isSending && getViewCountMode() != VIEW_COUNT_MAIN)) && !me.jagajaga.suslik.core.LocalChats.isLocal(msg.chatId)) { // Suslik: transcript lines have no delivery state
       int top;
 
       startX += Screen.dp(3.5f);
@@ -4159,7 +4159,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       width += reactionsCounterDrawable.getMinimumWidth() + messageReactions.getVisibility() * Screen.dp(3);
       width += reactionsCounter.getScaledOrTargetWidth(Screen.dp(COUNTER_ICON_MARGIN + COUNTER_ADD_MARGIN), isTarget);
     }
-    if (!isFailed() && (isOutgoingBubble() || (isSending && getViewCountMode() != VIEW_COUNT_MAIN))) {
+    if (!isFailed() && (isOutgoingBubble() || (isSending && getViewCountMode() != VIEW_COUNT_MAIN)) && !me.jagajaga.suslik.core.LocalChats.isLocal(msg.chatId)) {
       width += /*Screen.dp(3.5f) +*/ Icons.getSingleTickWidth() /*- Screen.dp(3.5f)*/; // singleTick bitmap contains padding
     }
     if (includePadding) {

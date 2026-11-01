@@ -95,6 +95,22 @@ public class AvatarPlaceholder {
 
   private final float radius;
   private final Text letters;
+  private final @Nullable String emoji;
+  private static final android.text.TextPaint emojiPaint = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  static {
+    emojiPaint.setTextAlign(android.graphics.Paint.Align.CENTER);
+  }
+
+  /** Suslik: Telegram X's Text draws emoji only with a media receiver, which placeholders don't have. */
+  private static boolean isEmoji (String text) {
+    if (text == null || text.isEmpty()) return false;
+    for (int i = 0; i < text.length(); ) {
+      int cp = text.codePointAt(i);
+      if (Character.isLetterOrDigit(cp) || cp == '?' || cp == '+' || cp == '#') return false;
+      i += Character.charCount(cp);
+    }
+    return true;
+  }
   private final Drawable drawable;
 
   @NonNull
@@ -110,6 +126,7 @@ public class AvatarPlaceholder {
     }
     this.metadata = metadata;
     this.radius = radius;
+    this.emoji = metadata.letters != null && isEmoji(metadata.letters.text) ? metadata.letters.text : null;
     this.letters = metadata.letters == null ? null : new Text.Builder(metadata.letters.text, Screen.dp(radius) * 3, Paints.robotoStyleProvider((int) (radius * .75f)), TextColorSets.Regular.AVATAR_CONTENT).allBold().singleLine().build();
     if (provider != null) {
       this.drawable = provider.getSparseDrawable(metadata.drawableRes, ColorId.avatar_content);
@@ -148,7 +165,12 @@ public class AvatarPlaceholder {
     if (drawCircle) {
       c.drawCircle(centerX, centerY, radiusPx, Paints.fillingPaint(ColorUtils.alphaColor(alpha, metadata.accentColor.getPrimaryColor())));
     }
-    if (letters != null) {
+    if (emoji != null) { // Suslik: an emoji picture (topic, recording) in the system's emoji font
+      emojiPaint.setTextSize(radiusPx * 0.95f);
+      emojiPaint.setAlpha((int) (255 * alpha));
+      android.graphics.Paint.FontMetrics fm = emojiPaint.getFontMetrics();
+      c.drawText(emoji, centerX, centerY - (fm.ascent + fm.descent) / 2f, emojiPaint);
+    } else if (letters != null) {
       int currentRadiusPx = Screen.dp(this.radius);
       float scale = radiusPx < currentRadiusPx ? radiusPx / (float) currentRadiusPx : 1f;
       scale *= Math.min(1f, (radiusPx * 2f) / (float) (Math.max(letters.getWidth(), letters.getHeight())));
