@@ -56,7 +56,10 @@ public final class SusFirebaseService extends FirebaseMessagingService {
   @Override
   public void onNewToken (@NonNull String token) {
     if (!SusNotifier.isSignedIn(this)) return;
-    SusPush.sendToken(this, token, true, ok -> SusPush.setActive(this, ok));
+    SusPush.sendToken(this, token, true, ok -> {
+      SusPush.setActive(this, ok);
+      SusDiagnostics.report(this);
+    });
   }
 
   private static long parse (String s) {

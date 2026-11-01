@@ -300,6 +300,7 @@ public final class SusNotifier implements SusEngine.Notifier {
   @Override
   public void onConnectionState (boolean connected) {
     SusConnectionService.setConnected(context, connected);
+    if (connected) SusDiagnostics.report(context); // each connect: version and push state
   }
 
   // App signals

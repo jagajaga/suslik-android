@@ -60,6 +60,10 @@ public final class SusConnectionService extends Service {
     }
   }
 
+  public static boolean isRunning () {
+    return running != null;
+  }
+
   /** Engine's live stream state, shown in the ongoing notification. Any thread. */
   static void setConnected (Context context, boolean isConnected) {
     connected = isConnected;

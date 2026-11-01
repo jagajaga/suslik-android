@@ -30,6 +30,7 @@ final class FirebasePushTransport implements PushTransport {
     if (!SusPush.ensureFirebase(app)) {
       SusPush.setActive(app, false);
       fallback.start(app);
+      SusDiagnostics.report(app);
       return;
     }
     if (SusPush.isActive(app)) {
@@ -45,6 +46,7 @@ final class FirebasePushTransport implements PushTransport {
       } else {
         fallback.start(app);
       }
+      SusDiagnostics.report(app);
     }));
   }
 

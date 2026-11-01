@@ -34,6 +34,8 @@ public final class SusPush {
   private static final String KEY_ACTIVE = "active";
   private static final String KEY_TOKEN = "token";
   private static final String KEY_REGISTERED_AT = "registered_at";
+  private static final String KEY_LAST_ERROR = "last_error";
+  private static final String KEY_TOKEN_OBTAINED = "token_obtained";
   /** Re-register an unchanged token at most this often (the gateway may have been reset). */
   private static final long REREGISTER_MS = 24 * 60 * 60 * 1000L;
 
@@ -49,17 +51,57 @@ public final class SusPush {
   }
 
   static boolean hasPlayServices (Context context) {
+    return playServicesStatus(context) == ConnectionResult.SUCCESS;
+  }
+
+  /** Google Play services availability code (ConnectionResult), -1 if it cannot be asked. */
+  public static int playServicesStatus (Context context) {
     try {
-      return GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS;
+      return GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context.getApplicationContext());
     } catch (Throwable t) {
-      return false;
+      return -1;
     }
+  }
+
+  public static String playServicesName (Context context) {
+    int code = playServicesStatus(context);
+    switch (code) {
+      case ConnectionResult.SUCCESS: return "SUCCESS";
+      case ConnectionResult.SERVICE_MISSING: return "SERVICE_MISSING";
+      case ConnectionResult.SERVICE_UPDATING: return "SERVICE_UPDATING";
+      case ConnectionResult.SERVICE_VERSION_UPDATE_REQUIRED: return "SERVICE_VERSION_UPDATE_REQUIRED";
+      case ConnectionResult.SERVICE_DISABLED: return "SERVICE_DISABLED";
+      case ConnectionResult.SERVICE_INVALID: return "SERVICE_INVALID";
+      case -1: return "UNAVAILABLE";
+      default: return "CODE_" + code;
+    }
+  }
+
+  /** Why push is not working, for diagnostics ("" when it is). */
+  public static String lastError (Context context) {
+    return prefs(context).getString(KEY_LAST_ERROR, "");
+  }
+
+  public static boolean tokenObtained (Context context) {
+    return prefs(context).getBoolean(KEY_TOKEN_OBTAINED, false);
+  }
+
+  static void setError (Context context, String error) {
+    prefs(context).edit().putString(KEY_LAST_ERROR, error == null ? "" : error).apply();
+    if (error != null && !error.isEmpty()) Log.w(TAG, "push: " + error);
   }
 
   /** Sets up Firebase once. False when this build or this phone cannot do Google push. */
   static synchronized boolean ensureFirebase (Context context) {
     Context app = context.getApplicationContext();
-    if (!isBuiltIn() || !hasPlayServices(app)) return false;
+    if (!isBuiltIn()) {
+      setError(app, "this build has no Firebase configuration");
+      return false;
+    }
+    if (!hasPlayServices(app)) {
+      setError(app, "Google Play services: " + playServicesName(app));
+      return false;
+    }
     try {
       if (FirebaseApp.getApps(app).isEmpty()) {
         FirebaseApp.initializeApp(app, new FirebaseOptions.Builder()
@@ -71,7 +113,7 @@ public final class SusPush {
       }
       return true;
     } catch (Throwable t) {
-      Log.w(TAG, "firebase setup failed: " + t);
+      setError(app, "Firebase setup failed: " + t);
       return false;
     }
   }
@@ -100,14 +142,16 @@ public final class SusPush {
     try {
       FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
         if (!task.isSuccessful() || task.getResult() == null || task.getResult().isEmpty()) {
-          Log.w(TAG, "no fcm token: " + task.getException());
+          prefs(app).edit().putBoolean(KEY_TOKEN_OBTAINED, false).apply();
+          setError(app, "no FCM token: " + task.getException());
           result.onResult(false);
           return;
         }
+        prefs(app).edit().putBoolean(KEY_TOKEN_OBTAINED, true).apply();
         sendToken(app, task.getResult(), false, result);
       });
     } catch (Throwable t) {
-      Log.w(TAG, "fcm token failed: " + t);
+      setError(app, "FCM token request failed: " + t);
       result.onResult(false);
     }
   }
@@ -131,6 +175,7 @@ public final class SusPush {
     try {
       tdlib = TdlibManager.instance().current();
     } catch (Throwable t) {
+      setError(context, "no account to register with: " + t);
       result.onResult(false);
       return;
     }
@@ -138,8 +183,9 @@ public final class SusPush {
       boolean ok = r instanceof TdApi.Text;
       if (ok) {
         p.edit().putString(KEY_TOKEN, token).putLong(KEY_REGISTERED_AT, now).apply();
+        setError(context, "");
       } else {
-        Log.w(TAG, "gateway did not take the fcm token: " + (r instanceof TdApi.Error ? ((TdApi.Error) r).code + " " + ((TdApi.Error) r).message : r));
+        setError(context, "gateway did not take the token: " + (r instanceof TdApi.Error ? ((TdApi.Error) r).code + " " + ((TdApi.Error) r).message : String.valueOf(r)));
       }
       result.onResult(ok);
     });
