@@ -27,6 +27,8 @@ public interface SusBackend {
     void onLoggedOut ();
     /** Messages were deleted (on this or another device). */
     default void onMessagesDeleted (long chatId, long[] gatewayIds) { }
+    /** The server asked for a test notification. */
+    default void onNotifyTest () { }
   }
 
   void login (String username, String password, String totp, String deviceName, Callback<SusModel.Session> callback);

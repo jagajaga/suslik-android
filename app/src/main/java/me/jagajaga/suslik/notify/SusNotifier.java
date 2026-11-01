@@ -265,6 +265,30 @@ public final class SusNotifier implements SusEngine.Notifier {
   }
 
   @Override
+  public void onTestNotification (String via) {
+    showTest(context, via);
+  }
+
+  /** "suslik-admin notify-test": a notification on the replies channel saying how it arrived. */
+  public static void showTest (Context context, String via) {
+    NotificationManager nm = context.getSystemService(NotificationManager.class);
+    if (nm == null) return;
+    Notification n = new Notification.Builder(context, CHANNEL_MESSAGES)
+      .setSmallIcon(R.drawable.suslik_notification)
+      .setContentTitle(SusStrings.get(SusStrings.NOTIFY_TEST_TITLE))
+      .setContentText(SusStrings.get(SusStrings.NOTIFY_TEST_TEXT).replace("%s", via))
+      .setWhen(System.currentTimeMillis())
+      .setShowWhen(true)
+      .setAutoCancel(true)
+      .build();
+    try {
+      nm.notify("suslik.test", 1, n);
+    } catch (RuntimeException e) {
+      Log.w(TAG, "cannot notify: " + e);
+    }
+  }
+
+  @Override
   public void onChatRead (long chatId) {
     synchronized (lines) {
       lines.remove(chatId);

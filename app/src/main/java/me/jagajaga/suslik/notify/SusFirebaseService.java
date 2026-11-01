@@ -35,6 +35,10 @@ public final class SusFirebaseService extends FirebaseMessagingService {
     Map<String, String> data = message.getData();
     String kind = data.get("kind");
     if (kind == null || !SusNotifier.isSignedIn(this)) return;
+    if ("test".equals(kind)) {
+      SusNotifier.showTest(this, "Google push");
+      return;
+    }
     long chatId = parse(data.get("chatId"));
     long messageId = parse(data.get("messageId"));
     long started = System.currentTimeMillis();

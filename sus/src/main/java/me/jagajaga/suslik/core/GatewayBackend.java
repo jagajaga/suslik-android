@@ -633,6 +633,9 @@ public final class GatewayBackend implements SusBackend {
       case "chat.deleted":
         l.onChatDeleted(event.getLong("chatId"));
         break;
+      case "notify.test":
+        l.onNotifyTest();
+        break;
       case "messages.deleted": {
         org.json.JSONArray arr = event.getJSONArray("messageIds");
         long[] ids = new long[arr.length()];
