@@ -746,6 +746,16 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
     // Custom
 
+    // Suslik: suslik:// links
+    if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null && me.jagajaga.suslik.core.SusLink.SCHEME.equalsIgnoreCase(intent.getData().getScheme())) {
+      me.jagajaga.suslik.core.SusLink link = me.jagajaga.suslik.core.SusLink.parse(intent.getData().toString());
+      if (link != null) {
+        me.jagajaga.suslik.ui.SusLinks.route(this, link);
+        return true;
+      }
+      return false;
+    }
+
     if (action.startsWith(Intents.ACTION_OPEN_MAIN)) {
       int accountId = intent.getIntExtra("account_id", TdlibAccount.NO_ID);
       if (accountId == TdlibAccount.NO_ID) {
@@ -1380,6 +1390,16 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
         navigation.setControllerAnimated(replaced, false, false);
       }
     }
+  }
+
+  /** Suslik: the chat list (bottom of the stack). */
+  public void suslikOpenChats () {
+    openMainController(TdlibManager.instance().currentAccount().id);
+  }
+
+  /** Suslik: a chat over the chat list, scrolled to and highlighting tdMessageId (0: first unread). */
+  public void suslikOpenChat (long chatId, long tdMessageId) {
+    openMessagesController(TdlibManager.instance().currentAccount().id, chatId, tdMessageId);
   }
 
   private void openMessagesController (int accountId, long chatId, long specificMessageId) {

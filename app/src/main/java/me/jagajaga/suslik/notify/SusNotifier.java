@@ -46,7 +46,7 @@ public final class SusNotifier implements SusEngine.Notifier {
   public static final String CHANNEL_MESSAGES = "suslik_messages";
   static final String CHANNEL_CONNECTION = "suslik_connection";
   /** Tag of chat notifications, so that Telegram X's own cancel-by-id never touches them. */
-  private static final String NOTIFICATION_TAG = "suslik.chat";
+  static final String NOTIFICATION_TAG = "suslik.chat";
   private static final String PREFS = "suslik_notify";
   private static final String KEY_KEEP_CONNECTED = "keep_connected";
   private static final String KEY_SIGNED_IN = "signed_in";
@@ -61,10 +61,13 @@ public final class SusNotifier implements SusEngine.Notifier {
   private static final class Line {
     final String text;
     final long time;
+    /** TdApi message id of the reply. */
+    final long messageId;
 
-    Line (String text, long time) {
+    Line (String text, long time, long messageId) {
       this.text = text;
       this.time = time;
+      this.messageId = messageId;
     }
   }
 
@@ -202,7 +205,7 @@ public final class SusNotifier implements SusEngine.Notifier {
         list = new ArrayList<>();
         lines.put(chatId, list);
       }
-      list.add(new Line(preview, System.currentTimeMillis()));
+      list.add(new Line(preview, System.currentTimeMillis(), messageId));
       while (list.size() > LINES) list.remove(0);
       recent = new ArrayList<>(list);
     }
@@ -230,7 +233,10 @@ public final class SusNotifier implements SusEngine.Notifier {
       .setShowWhen(true)
       .setAutoCancel(true)
       .setNumber(recent.size())
-      .setContentIntent(openChat(chatId, id))
+      // the chat at the first reply of this notification (the first unread), highlighted
+      .setContentIntent(openChat(chatId, id, recent.get(0).messageId))
+      .addAction(SusNotificationActions.reply(context, chatId, id))
+      .addAction(SusNotificationActions.markRead(context, chatId, messageId, id))
       .build();
     try {
       nm.notify(NOTIFICATION_TAG, id, n);
@@ -248,20 +254,10 @@ public final class SusNotifier implements SusEngine.Notifier {
     return false;
   }
 
-  /** Same intent MainActivity handles for Telegram X's own chat notifications. */
-  private PendingIntent openChat (long chatId, int requestCode) {
-    int accountId;
-    try {
-      accountId = TdlibManager.instance().currentAccount().id;
-    } catch (Throwable t) {
-      accountId = 0;
-    }
-    Intent intent = new Intent(context, MainActivity.class);
-    Intents.secureIntent(intent, true);
-    intent.setAction(Intents.ACTION_OPEN_CHAT + "." + accountId + "." + chatId);
-    intent.putExtra("account_id", accountId);
-    intent.putExtra("chat_id", chatId);
-    return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+  /** suslik://chat/<id>?message=<first reply>: the chat over the chat list, at that reply. */
+  private PendingIntent openChat (long chatId, int requestCode, long tdMessageId) {
+    me.jagajaga.suslik.core.SusLink link = me.jagajaga.suslik.core.SusLink.chat(chatId, me.jagajaga.suslik.core.TdFactory.toGatewayMessageId(tdMessageId));
+    return PendingIntent.getActivity(context, requestCode, me.jagajaga.suslik.ui.SusLinks.intent(context, link), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
   }
 
   @Override
@@ -280,6 +276,7 @@ public final class SusNotifier implements SusEngine.Notifier {
       .setWhen(System.currentTimeMillis())
       .setShowWhen(true)
       .setAutoCancel(true)
+      .setContentIntent(PendingIntent.getActivity(context, 2, me.jagajaga.suslik.ui.SusLinks.intent(context, me.jagajaga.suslik.core.SusLink.chats()), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE))
       .build();
     try {
       nm.notify("suslik.test", 1, n);

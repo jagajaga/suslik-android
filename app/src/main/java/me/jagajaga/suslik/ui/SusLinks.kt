@@ -1,0 +1,38 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.ui
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import me.jagajaga.suslik.core.SusLink
+import me.jagajaga.suslik.core.TdFactory
+import org.thunderdog.challegram.MainActivity
+import org.thunderdog.challegram.tool.Intents
+
+/**
+ * Opens suslik:// links (see [SusLink]) with a proper back stack: the target sits on its section's
+ * list (a chat over the chat list), so Back returns there instead of leaving the app. Works from a
+ * cold start (MainActivity builds the stack) and from the background.
+ */
+object SusLinks {
+  @JvmStatic
+  fun route(activity: MainActivity, link: SusLink) {
+    when (link.kind) {
+      SusLink.Kind.CHAT -> activity.suslikOpenChat(link.chatId, if (link.messageId > 0) TdFactory.toTdMessageId(link.messageId) else 0)
+      SusLink.Kind.CHATS -> activity.suslikOpenChats()
+      // Sections that are still being built open the chat list for now.
+      SusLink.Kind.MEETING, SusLink.Kind.PERSON, SusLink.Kind.NOTE, SusLink.Kind.INBOX -> activity.suslikOpenChats()
+    }
+  }
+
+  /** An intent that opens the link in Suslik (for PendingIntents and share targets). */
+  @JvmStatic
+  fun intent(context: Context, link: SusLink): Intent =
+    Intent(Intent.ACTION_VIEW, Uri.parse(link.toUri()), context, MainActivity::class.java).also {
+      Intents.secureIntent(it, true)
+      it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    }
+}
