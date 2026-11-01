@@ -40,8 +40,8 @@ public final class SusConnectionService extends Service {
   /** Starts the service if the user has it on and is signed in. Never throws. */
   public static void start (Context context) {
     Context app = context.getApplicationContext();
-    if (!SusNotifier.isKeepConnected(app) || !SusNotifier.isSignedIn(app)) {
-      return;
+    if (!SusNotifier.isKeepConnected(app) || !SusNotifier.isSignedIn(app) || SusPush.isActive(app)) {
+      return; // Google push delivers replies: no background connection needed
     }
     try {
       app.startForegroundService(new Intent(app, SusConnectionService.class));
@@ -91,6 +91,12 @@ public final class SusConnectionService extends Service {
   @Override
   public int onStartCommand (Intent intent, int flags, int startId) {
     if (!goForeground()) {
+      stopSelf();
+      return START_NOT_STICKY;
+    }
+    if (SusPush.isActive(this)) {
+      // Started before push came up (or by an older start request): push makes it unnecessary.
+      stopForeground(STOP_FOREGROUND_REMOVE);
       stopSelf();
       return START_NOT_STICKY;
     }

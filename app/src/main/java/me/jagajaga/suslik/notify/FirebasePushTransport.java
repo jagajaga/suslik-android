@@ -46,7 +46,8 @@ final class FirebasePushTransport implements PushTransport {
       } else {
         fallback.start(app);
       }
-      SusDiagnostics.report(app);
+      // after the service has had a moment to stop, so the report shows the real state
+      main.postDelayed(() -> SusDiagnostics.report(app), 3000);
     }));
   }
 
