@@ -16,6 +16,11 @@ android {
     named("main") {
       java.directories += "$shared/java"
       kotlin.directories += "$shared/java"
+      // The few material-icons-extended icons the app uses, copied verbatim (Apache-2.0) from
+      // material-icons-extended-android 1.7.6 sources (compose BOM 2024.12.01) into their original
+      // packages: the full artifact is ~11 400 dex classes. A new extended icon -> copy its file here
+      // (only icons that material-icons-core lacks, or it is a redeclaration).
+      kotlin.directories += "../icons"
     }
   }
 }
@@ -25,7 +30,7 @@ dependencies {
   api(platform(libs.compose.bom))
   api(libs.compose.ui)
   api(libs.compose.material3)
-  implementation(libs.compose.icons)
+  api(libs.compose.icons.core) // + ../icons; api: the app uses both
   implementation(libs.compose.ui.tooling.preview)
   api(libs.androidx.activity.compose)
   implementation(libs.androidx.navigation.compose)
