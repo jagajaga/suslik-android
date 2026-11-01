@@ -36,7 +36,9 @@ public final class SusMessageActions {
     }
     if (!isSent) return;
     add(ids, icons, strings, R.id.btn_suslikReply, R.drawable.baseline_reply_24, SusStrings.REPLY);
-    add(ids, icons, strings, R.id.btn_suslikForward, R.drawable.baseline_forward_24, SusStrings.FORWARD);
+    if (!me.jagajaga.suslik.core.LocalChats.isLocal(messages[0].chatId)) { // a transcript line exists only on this phone
+      add(ids, icons, strings, R.id.btn_suslikForward, R.drawable.baseline_forward_24, SusStrings.FORWARD);
+    }
     if (SusShare.hasFiles(messages)) {
       if (messages.length == 1) {
         add(ids, icons, strings, R.id.btn_suslikOpenWith, R.drawable.baseline_open_in_browser_24, SusStrings.OPEN_WITH);
@@ -63,6 +65,10 @@ public final class SusMessageActions {
       SusTextController.open(c, text);
       return true;
     } else if (id == R.id.btn_suslikReply) {
+      if (me.jagajaga.suslik.core.LocalChats.isLocal(c.getChatId())) { // a transcript: reply in the meeting's chat
+        SusShare.markdownOf(c, messages, text -> me.jagajaga.suslik.meetings.SusTranscript.replyInChat(c, quote(text)));
+        return true;
+      }
       SusShare.markdownOf(c, messages, text -> c.suslikInsertQuote(quote(text)));
       return true;
     } else if (id == R.id.btn_suslikForward) {

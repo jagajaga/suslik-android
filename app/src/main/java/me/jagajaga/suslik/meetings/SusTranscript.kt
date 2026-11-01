@@ -74,4 +74,21 @@ object SusTranscript {
     seek(lineIndex(m.id))
     return true
   }
+
+  /**
+   * Reply to transcript lines: the transcript has no composer, so the quote goes to the composer of the chat that
+   * discusses this meeting (opened or made by the gateway).
+   */
+  @JvmStatic
+  fun replyInChat(c: org.thunderdog.challegram.ui.MessagesController, quote: String) {
+    val page = c.parentOrSelf as? SusRecordingController ?: return
+    val activity = c.context()
+    SusMeetings.discuss(activity, listOf(page.recordingId)) {}
+    fun tryInsert(attempt: Int) {
+      val top = activity.navigation()?.currentStackItem as? org.thunderdog.challegram.ui.MessagesController
+      if (top != null && top !== c && !LocalChats.isLocal(top.chatId)) top.suslikInsertQuote(quote)
+      else if (attempt < 20) UI.post({ tryInsert(attempt + 1) }, 250)
+    }
+    UI.post({ tryInsert(0) }, 500)
+  }
 }
