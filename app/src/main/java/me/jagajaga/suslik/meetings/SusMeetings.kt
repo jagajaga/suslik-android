@@ -148,7 +148,12 @@ object SusMeetings {
     return true
   }
 
-  fun openMap(context: Context, focus: String?) = openCompose(context, SECTION_MAP, focus?.let { "map?focus=$it" })
+  /** The meetings map (native, notes/map), centred on [focus] when given. */
+  fun openMap(context: Context, focus: String?) {
+    val a = context as? org.thunderdog.challegram.MainActivity
+    if (a != null) a.navigation().navigateTo(me.jagajaga.suslik.map.SusMapController(a, a.currentTdlib(), null, focus))
+    else openCompose(context, SECTION_MAP, focus?.let { "map?focus=$it" })
+  }
 
   fun openUploads(context: Context) {
     (context as? org.thunderdog.challegram.MainActivity)?.let {
