@@ -56,6 +56,8 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   protected abstract fun tabTitles(): List<String>
   /** The tab shown first. */
   protected open fun startTab(): Int = 0
+  /** Whether the page opens with the header already collapsed (a recording opened on its People tab, design 07). */
+  protected open fun startCollapsed(): Boolean = false
   /** A tab that is a Telegram X screen instead of a list (its view and controller), or null. Asked again on [refreshTab]. */
   protected open fun screenTab(tab: Int): Pair<View, ViewController<*>>? = null
   protected open fun bindSetting(item: ListItem, view: SettingView) {}
@@ -84,6 +86,8 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   protected var factor = 1f
     private set
   private var focused = false
+  /** Opened collapsed and the user has not scrolled or switched tabs yet: the start tab stays scrolled past the header. */
+  private var collapseStart = false
 
   override fun getHeaderHeight(): Int = (Size.getHeaderPortraitSize() + sizeDiff * factor).toInt()
   override fun getMaximumHeaderHeight(): Int = Size.getHeaderBigPortraitSize(true)
@@ -235,7 +239,8 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
     val first = startTab().coerceIn(0, pages.size - 1)
     pager.setCurrentItem(first, false)
     top.setSelectionFactor(first.toFloat())
-    applyFactor(if (pages[first].screen != null) 0f else 1f)
+    collapseStart = startCollapsed() && pages[first].screen == null
+    applyFactor(if (pages[first].screen != null || collapseStart) 0f else 1f)
     onViewReady(content)
     return content
   }
@@ -277,6 +282,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
 
   protected fun selectTab(index: Int, animated: Boolean) {
     if (!::pager.isInitialized || pager.currentItem == index) return
+    collapseStart = false
     tabs.topView.setFromTo(pager.currentItem, index)
     align(index)
     pager.setCurrentItem(index, animated)
@@ -325,6 +331,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   }
 
   override fun onPageSelected(position: Int) {
+    collapseStart = false
     applyFactor(factorOf(pages[position]))
     pages.forEachIndexed { i, p ->
       val c = p.screen?.second ?: return@forEachIndexed
@@ -364,7 +371,14 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
       }
       list.adapter = adapter
       list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+        override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+          if (newState == RecyclerView.SCROLL_STATE_DRAGGING) collapseStart = false
+        }
         override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+          if (collapseStart && index == pager.currentItem) {
+            keepCollapsed()
+            return
+          }
           if (index == pager.currentItem && pagerOffset == 0f) {
             val f = factorOf(this@Page)
             if (f != factor) applyFactor(f)
@@ -412,6 +426,14 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
         footer.setHeight(need)
         adapter.notifyItemChanged(adapter.itemCount - 1)
       }
+      if (collapseStart && index == pager.currentItem) list.post { keepCollapsed() }
+    }
+
+    /** Opened collapsed: the list scrolled exactly past the header spacer, header at its compact size. */
+    fun keepCollapsed() {
+      if (!collapseStart) return
+      if (scrollOf(this) != sizeDiff) (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, -sizeDiff)
+      if (factor != 0f) applyFactor(0f)
     }
   }
 

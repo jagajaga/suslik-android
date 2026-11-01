@@ -133,6 +133,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   override fun rowHeight(item: ListItem): Int? = when (item.viewType) {
     ROW_CHAT -> if (item.id == R.id.btn_suslikPeopleRow) Screen.dp(80f) else Screen.dp(72f)
     ROW_VOICE -> Screen.dp(76f)
+    ROW_SAMPLE -> Screen.dp(84f)
     else -> null
   }
 
@@ -140,6 +141,10 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     TYPE_VOICE -> VoiceSampleView(context()).apply {
       layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(76f))
       ViewSupport.setThemedBackground(this, ColorId.filling, this@SusPersonController)
+    }
+    TYPE_SAMPLE -> VoiceSampleView(context()).apply {
+      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(84f))
+      RippleSupport.setSimpleWhiteBackground(this, this@SusPersonController)
     }
     else -> BetterChatView(context(), tdlib).apply {
       layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
@@ -168,13 +173,23 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
         setSubtitleLines(1)
         tdlib.chat(d.chatId)?.let { chat -> setMessage(TGFoundMessage(tdlib, TdApi.ChatListMain(), chat, d, searchQuery())) }
       }
-      is PersonPage -> (view as VoiceSampleView).bind(d.voiceId ?: d.id, tr("Sample", "Образец") + " · " + People.clipsLine(d.clips, d.clipMeetings,
+      is VoiceSample -> (view as VoiceSampleView).let { row ->
+        val p = page ?: return
+        row.bind(d.source, sampleCaption(d)) { PeopleData.sampleClip(context(), d) }
+        row.setRow(VoiceSamples.title(d, tr("Telegram voice note", "Голосовое из Telegram"), tr("Recording", "Запись"))) {
+          SusVoiceActions.sample(this, p, d, { row.play() }) { load() }
+        }
+      }
+      is PersonPage -> (view as VoiceSampleView).also { it.setRow(null, null) }.bind(d.voiceId ?: d.id, tr("Sample", "Образец") + " · " + People.clipsLine(d.clips, d.clipMeetings,
         { tr(People.en(it, "clip", "clips"), People.ru(it, "фрагмент", "фрагмента", "фрагментов")) },
         { tr("from " + People.en(it, "meeting", "meetings"), "из " + People.ru(it, "встречи", "встреч", "встреч")) })) {
         PeopleData.sample(context(), d.voiceId ?: d.id)
       }
     }
   }
+
+  private fun sampleCaption(s: VoiceSample) = VoiceSamples.caption(s, { PeopleText.date(context(), it) }, { me.jagajaga.meetingsync.Clock.format(it) },
+    { tr("match $it%", "совпадение $it%") }, tr("confirmed", "подтверждён"), tr("linked only", "только связан"))
 
   private fun searchQuery() = page?.let { People.searchNames(it.name, it.aliases).firstOrNull() } ?: ""
 
@@ -269,10 +284,27 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   private fun noteRow(n: NoteEntry) = ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikPersonNote, R.drawable.baseline_description_24, n.title, false).setData(n)
 
   private fun infoRows(p: PersonPage): List<ListItem> = buildList {
-    if (p.voiceId != null && p.clips > 0) {
+    if (p.voiceId != null && (p.clips > 0 || p.samples.isNotEmpty())) {
       add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Voice", "Голос"), false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
-      add(ListItem(ROW_VOICE, R.id.btn_suslikPersonVoice).setData(p))
+      if (p.clips > 0) add(ListItem(ROW_VOICE, R.id.btn_suslikPersonVoice).setData(p))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+      // What the voice is built from: each sample plays in its row; tapping beside the play button opens its fixes.
+      if (p.samples.isNotEmpty()) {
+        add(ListItem(ListItem.TYPE_SHADOW_TOP))
+        add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Built from", "Собран из"), false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
+        p.samples.forEachIndexed { i, s ->
+          if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
+          add(ListItem(ROW_SAMPLE, R.id.btn_suslikVoiceSample).setData(s))
+        }
+        add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+      }
+      add(ListItem(ListItem.TYPE_SHADOW_TOP))
+      add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceMerge, R.drawable.baseline_group_add_24, tr("Same voice as…", "Тот же голос, что…"), false))
+      add(ListItem(ListItem.TYPE_SEPARATOR))
+      add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceNotSame, R.drawable.baseline_block_24, tr("Not the same as…", "Не тот же, что…"), false))
+      add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+      add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, tr("Tap a recording to listen, to say it isn't ${if (p.owner) "you" else p.name}, or to split it off.",
+        "Нажмите на запись, чтобы прослушать, отметить, что это не ${if (p.owner) "вы" else p.name}, или отделить её."), false))
     }
     val rows = ArrayList<ListItem>()
     p.contacts.forEach { c ->
@@ -299,6 +331,15 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   // ---------------------------------------------------------------- actions
 
   override fun onClick(v: View) {
+    val p = page
+    if (p != null && v.id == R.id.btn_suslikVoiceMerge) {
+      SusVoiceActions.merge(this, p) { kept -> if (!p.id.startsWith("p_") && kept != personId) personId = kept; load() }
+      return
+    }
+    if (p != null && v.id == R.id.btn_suslikVoiceNotSame) {
+      SusVoiceActions.notSame(this, p) { load() }
+      return
+    }
     when (val data = (v.tag as? ListItem)?.data) {
       is MeetingEntry -> link(SusLink.meeting(data.id))
       is TdApi.Message -> tdlib.ui().openChat(this, data.chatId, TdlibUi.ChatOpenParameters().keepStack().highlightMessage(MessageId(data.chatId, data.id)))
@@ -378,7 +419,9 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
 
     private const val TYPE_CHAT = 0
     private const val TYPE_VOICE = 1
+    private const val TYPE_SAMPLE = 2
     private const val ROW_CHAT = ListItem.TYPE_CUSTOM - TYPE_CHAT
     private const val ROW_VOICE = ListItem.TYPE_CUSTOM - TYPE_VOICE
+    private const val ROW_SAMPLE = ListItem.TYPE_CUSTOM - TYPE_SAMPLE
   }
 }

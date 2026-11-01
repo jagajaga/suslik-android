@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <item type="id" name="controller_suslikVoicePicker" />
+  <item type="id" name="btn_suslikVoiceSample" />
+  <item type="id" name="btn_suslikVoiceChoice" />
+  <item type="id" name="btn_suslikVoiceMerge" />
+  <item type="id" name="btn_suslikVoiceNotSame" />
+  <item type="id" name="btn_suslikSamplePlay" />
+  <item type="id" name="btn_suslikSampleOpen" />
+  <item type="id" name="btn_suslikSampleNot" />
+  <item type="id" name="btn_suslikSampleSplit" />
+  <item type="id" name="btn_suslikSampleMove" />
+</resources>

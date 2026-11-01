@@ -69,7 +69,28 @@ object PeopleData {
       aliases = full?.person?.aliases.orEmpty(),
       meetings = recordings.map(::meeting),
       registryId = full?.person?.id?.takeIf { it.startsWith("p_") },
+      samples = VoiceSamples.ordered(detail?.samples.orEmpty().map { s ->
+        VoiceSample(s.source, s.kind, s.job, s.speaker, s.title, s.date, s.seconds, s.inVoiceprint, s.confirmed, s.score)
+      }),
+      similar = detail?.similar.orEmpty().map { VoiceChoice(it.id, it.label, it.named, false, 0, it.score) },
+      owner = detail?.voice?.owner == true,
     )
+  }
+
+  /** URL and headers of one sample's clips (a meeting speaker); null for a voice note and in the demo. */
+  fun sampleClip(context: Context, s: VoiceSample): Pair<String, Map<String, String>>? {
+    if (SusDemo.isActive) return null
+    val path = VoiceSamples.audioPath(s) ?: return null
+    val p = Prefs(context)
+    return p.server.trimEnd('/') + path to mapOf("Authorization" to "Bearer " + p.token)
+  }
+
+  /** Voices to merge [page]'s voice with or move a sample to ([VoiceSamples.choices] order). */
+  suspend fun choices(context: Context, page: PersonPage): List<VoiceChoice> = withContext(Dispatchers.IO) {
+    val self = page.voiceId ?: page.id
+    if (SusDemo.isActive) return@withContext VoiceSamples.choices(self, PeopleDemo.choices(), page.similar)
+    val voices = api(context).voices().map { VoiceChoice(it.id, it.label, it.name != null, it.owner, it.meetings) }
+    VoiceSamples.choices(self, voices, page.similar)
   }
 
   private fun meeting(r: RemoteRecording) = MeetingEntry(r.id, r.title ?: r.filename.substringBeforeLast('.'), r.meetingStart, r.durationS,

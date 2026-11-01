@@ -24,6 +24,8 @@ import org.thunderdog.challegram.tool.UI
 /**
  * A person's voice sample, drawn like a Telegram X voice message: the file-coloured play circle and the
  * voice waveform, with "Sample · 9 clips from 2 meetings" under it. Tap plays the sample.
+ * With a [title] (one sample of the voice section: the meeting's name above the waveform) and a row action, the
+ * circle plays and the rest of the row opens the sample's actions (long press too).
  */
 class VoiceSampleView(context: Context) : View(context) {
   private val waveform = Waveform(null, Waveform.MODE_RECT, false)
@@ -33,6 +35,21 @@ class VoiceSampleView(context: Context) : View(context) {
   private var playing = false
 
   private var boundKey: String? = null
+  private var title: String? = null
+  private var onRow: (() -> Unit)? = null
+  private var downX = 0f
+
+  /** A sample row: [title] above the waveform, [onRow] for taps beside the play circle; null for the voice's own sample. */
+  fun setRow(title: String?, onRow: (() -> Unit)?) {
+    this.title = title
+    this.onRow = onRow
+    isLongClickable = onRow != null
+    requestLayout()
+    invalidate()
+  }
+
+  private val rowHeight get() = Screen.dp(if (title != null) 84f else 76f)
+  private val centerY get() = Screen.dp(if (title != null) 42f else 34f)
 
   fun bind(voiceId: String, caption: String, source: () -> Pair<String, Map<String, String>>?) {
     if (this.caption != caption) this.caption = caption
@@ -58,29 +75,52 @@ class VoiceSampleView(context: Context) : View(context) {
   }
 
   init {
-    setOnClickListener { toggle() }
+    setOnClickListener { if (onRow != null && downX > textLeft - Screen.dp(8f)) onRow?.invoke() else toggle() }
+    setOnLongClickListener { onRow?.let { it(); true } ?: false }
+  }
+
+  override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+    if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) downX = event.x
+    return super.onTouchEvent(event)
   }
 
   private val radius get() = Screen.dp(23f)
   private val textLeft get() = Screen.dp(74f)
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-    super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(Screen.dp(76f), MeasureSpec.EXACTLY))
+    super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY))
     waveform.layout(minOf(measuredWidth - textLeft - Screen.dp(16f), Screen.dp(250f)))
   }
 
   override fun onDraw(c: Canvas) {
     val cx = Screen.dp(16f) + radius
-    val cy = Screen.dp(34f)
+    val cy = centerY
     c.drawCircle(cx.toFloat(), cy.toFloat(), radius.toFloat(), Paints.fillingPaint(Theme.getColor(ColorId.file)))
     val icon = Drawables.get(resources, if (playing) R.drawable.baseline_pause_36_white else R.drawable.baseline_play_arrow_36_white)
     Drawables.draw(c, icon, cx - icon.minimumWidth / 2f, cy - icon.minimumHeight / 2f, Paints.getPorterDuffPaint(Theme.getColor(ColorId.fileContent)))
     val p = player
     val progress = if (p != null && playing) runCatching { p.currentPosition.toFloat() / p.duration.coerceAtLeast(1) }.getOrDefault(0f) else 0f
-    waveform.draw(c, progress.coerceIn(0f, 1f), textLeft, Screen.dp(26f))
-    c.drawText(caption, textLeft.toFloat(), Screen.dp(56f).toFloat(), Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight)))
+    val t = title
+    if (t != null) {
+      val paint = Paints.getMediumTextPaint(15f, Theme.getColor(ColorId.text), false)
+      c.drawText(ellipsize(t, paint), textLeft.toFloat(), Screen.dp(26f).toFloat(), paint)
+      waveform.draw(c, progress.coerceIn(0f, 1f), textLeft, Screen.dp(44f))
+      c.drawText(ellipsize(caption, Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight))), textLeft.toFloat(), Screen.dp(71f).toFloat(),
+        Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight)))
+    } else {
+      waveform.draw(c, progress.coerceIn(0f, 1f), textLeft, Screen.dp(26f))
+      c.drawText(ellipsize(caption, Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight))), textLeft.toFloat(), Screen.dp(56f).toFloat(),
+        Paints.getRegularTextPaint(13f, Theme.getColor(ColorId.textLight)))
+    }
     if (playing) postInvalidateOnAnimation()
   }
+
+  private fun ellipsize(text: String, paint: android.graphics.Paint): String =
+    android.text.TextUtils.ellipsize(text, android.text.TextPaint(paint), (measuredWidth - textLeft - Screen.dp(16f)).toFloat().coerceAtLeast(0f),
+      android.text.TextUtils.TruncateAt.END).toString()
+
+  /** Plays or pauses the sample. */
+  fun play() = toggle()
 
   private fun toggle() {
     val p = player
