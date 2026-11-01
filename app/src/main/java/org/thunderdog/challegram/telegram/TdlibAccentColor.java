@@ -42,6 +42,7 @@ public final class TdlibAccentColor {
     InternalId.SAVED_MESSAGES,
     InternalId.REPLIES,
     InternalId.ARCHIVE,
+    InternalId.NEUTRAL,
     InternalId.ARCHIVE_PINNED,
     InternalId.REGULAR,
     InternalId.FILE_REGULAR,
@@ -56,7 +57,8 @@ public final class TdlibAccentColor {
       ARCHIVE_PINNED = -5,
       REGULAR = -6,
       FILE_REGULAR = -7,
-      PLACEHOLDER = -8;
+      PLACEHOLDER = -8,
+      NEUTRAL = -9; // Suslik: someone not known yet (an unnamed voice): grey avatar, author-blue name
   }
 
   @Retention(RetentionPolicy.SOURCE)
@@ -204,6 +206,18 @@ public final class TdlibAccentColor {
               return ColorId.avatarInactive_big;
             case UseCase.LINE:
               return ColorId.lineInactive;
+          }
+          break;
+        case InternalId.NEUTRAL:
+          switch (useCase) {
+            case UseCase.NAME:
+              return ColorId.messageAuthor;
+            case UseCase.LINE:
+              return ColorId.messageVerticalLine;
+            case UseCase.PRIMARY:
+              return ColorId.avatarInactive;
+            case UseCase.PRIMARY_BIG:
+              return ColorId.avatarInactive_big;
           }
           break;
         case InternalId.SAVED_MESSAGES:

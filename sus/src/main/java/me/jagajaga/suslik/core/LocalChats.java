@@ -296,6 +296,9 @@ public final class LocalChats {
   private TdApi.Object search (TdApi.SearchChatMessages q) {
     Local l = byChat.get(q.chatId);
     if (l == null) return null;
+    if (q.filter != null && !(q.filter instanceof TdApi.SearchMessagesFilterEmpty)) {
+      return new TdApi.FoundChatMessages(0, new TdApi.Message[0], 0); // nothing pinned, no media
+    }
     String needle = q.query == null ? "" : q.query.trim().toLowerCase(Locale.ROOT);
     List<TdApi.Message> out = new ArrayList<>();
     int start = q.fromMessageId == 0 ? l.messages.size() - 1 : indexOf(q.fromMessageId) - 1;

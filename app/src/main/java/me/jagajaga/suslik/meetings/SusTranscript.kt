@@ -24,8 +24,8 @@ object SusTranscript {
   /** Telegram X accent id for a speaker: the same person always gets the same colour (here, in People and the sheet). */
   fun accent(name: String): Int = Math.floorMod(name.hashCode(), 7)
 
-  /** A voice nobody named yet: the theme's neutral avatar colour (Telegram X's archive grey), names stay link-blue. */
-  const val UNNAMED_ACCENT = org.thunderdog.challegram.telegram.TdlibAccentColor.InternalId.ARCHIVE
+  /** A voice nobody named yet: the theme's neutral avatar colour (avatarInactive), names stay link-blue. */
+  const val UNNAMED_ACCENT = org.thunderdog.challegram.telegram.TdlibAccentColor.InternalId.NEUTRAL
 
   fun unnamedColor(): org.thunderdog.challegram.telegram.TdlibAccentColor =
     org.thunderdog.challegram.telegram.TdlibAccentColor(UNNAMED_ACCENT)
