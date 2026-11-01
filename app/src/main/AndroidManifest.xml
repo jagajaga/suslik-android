@@ -138,6 +138,10 @@
     tools:targetApi="37"
     tools:ignore="RtlEnabled">
 
+    <!-- Suslik: Google push uses FirebaseMessaging.getToken(); never the legacy installation-id mode. -->
+    <meta-data
+      android:name="firebase_messaging_installation_id_enabled"
+      tools:node="remove" />
     <meta-data
       android:name="firebase_analytics_collection_deactivated"
       android:value="true" />

@@ -111,6 +111,7 @@ public final class SusPush {
           .setGcmSenderId(BuildConfig.SUSLIK_FCM_SENDER_ID)
           .build());
       }
+      FirebaseMessaging.getInstance().setAutoInitEnabled(true);
       return true;
     } catch (Throwable t) {
       setError(app, "Firebase setup failed: " + t);

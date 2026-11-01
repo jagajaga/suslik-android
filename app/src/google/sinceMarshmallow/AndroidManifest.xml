@@ -2,8 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
   android:installLocation="auto">
   <application>
-    <meta-data
-      android:name="firebase_messaging_installation_id_enabled"
-      android:value="true" />
+    <!-- Suslik: no firebase_messaging_installation_id_enabled. It switches FCM to the legacy
+         register() API and makes FirebaseMessaging.getToken() fail with "API disabled". -->
   </application>
 </manifest>
