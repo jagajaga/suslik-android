@@ -31,6 +31,16 @@ import org.thunderdog.challegram.widget.BetterChatView
 
 internal fun str(id: Int): String = SusStrings.get(id)
 
+/** A row's time like the chat list: "now", today's time, else the date. */
+internal fun rowTime(context: Context, millis: Long): String {
+  val now = System.currentTimeMillis()
+  return when {
+    now - millis < 60_000 -> str(SusStrings.UP_NOW)
+    android.text.format.DateUtils.isToday(millis) -> android.text.format.DateFormat.getTimeFormat(context).format(millis)
+    else -> android.text.format.DateFormat.format("MMM d", millis).toString()
+  }
+}
+
 /** Telegram X's own list screen (RecyclerViewController + SettingsAdapter + ListItem), as every settings page uses it. */
 abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<Void>(context, tdlib), View.OnClickListener {
   protected lateinit var adapter: SettingsAdapter
@@ -41,19 +51,6 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
 
   /** Current values of valued/toggle rows. */
   protected open fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {}
-
-  /** A radio on the left of the row, its text on the icon column's text line (design 15). */
-  protected fun alignRadioLeft(view: SettingView) {
-    val radio = view.findRadioView() ?: return
-    (radio.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { p ->
-      val wanted = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.LEFT
-      if (p.gravity != wanted) {
-        p.gravity = wanted
-        radio.layoutParams = p
-      }
-    }
-    view.forcePadding(org.thunderdog.challegram.tool.Screen.dp(73f), 0)
-  }
 
   /** Rows of type TYPE_CHAT_BETTER. */
   protected open fun bindChat(item: ListItem, view: BetterChatView) {}
@@ -67,10 +64,7 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
 
   override fun onCreateView(context: Context, recyclerView: CustomRecyclerView) {
     adapter = object : SettingsAdapter(this@SusList) {
-      override fun setValuedSetting(item: ListItem, view: SettingView, isUpdate: Boolean) {
-        if (item.viewType == ListItem.TYPE_RADIO_OPTION_LEFT) alignRadioLeft(view)
-        bind(item, view, isUpdate)
-      }
+      override fun setValuedSetting(item: ListItem, view: SettingView, isUpdate: Boolean) = bind(item, view, isUpdate)
       override fun setChatData(item: ListItem, position: Int, chatView: BetterChatView) = bindChat(item, chatView)
       override fun initCustom(parent: ViewGroup): SettingHolder = SettingHolder(createRow())
       override fun setCustom(item: ListItem, holder: SettingHolder, position: Int) = bindRow(item, holder.itemView)

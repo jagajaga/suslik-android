@@ -147,7 +147,8 @@ object SusInbox {
 
   @JvmStatic
   fun openList(context: Context) {
-    context.startActivity(Intent(context, SusInboxActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+    (context as? MainActivity)?.let { it.navigation().navigateTo(SusInboxController(it, it.currentTdlib())) }
+      ?: context.startActivity(SusLinks.intent(context, SusLink.inbox(null)))
   }
 
   /**

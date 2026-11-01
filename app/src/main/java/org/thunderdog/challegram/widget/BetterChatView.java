@@ -488,7 +488,11 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
       }
     }
     if (time != null) {
-      c.drawText(time, rtl ? ChatView.getTimePaddingRight() : width - ChatView.getTimePaddingRight() - timeWidth, Screen.dp(28f), ChatView.getTimePaint());
+      c.drawText(time, rtl ? ChatView.getTimePaddingRight() : width - ChatView.getTimePaddingRight() - timeWidth, Screen.dp(28f) + textDy(), ChatView.getTimePaint());
+    }
+    if (hasDot) {
+      float dotX = rtl ? ChatView.getTimePaddingRight() + Screen.dp(5f) : width - ChatView.getTimePaddingRight() - Screen.dp(5f);
+      c.drawCircle(dotX, Screen.dp(47f) + textDy() + (displaySubtitle != null && displaySubtitle.getLineCount() > 1 ? Screen.dp(10f) : 0), Screen.dp(5f), Paints.fillingPaint(Theme.getColor(ColorId.badge)));
     }
 
     counter.draw(c, rtl ? ChatView.getTimePaddingRight() + Screen.dp(11.5f) : width - ChatView.getTimePaddingRight() - Screen.dp(11.5f), getMeasuredHeight() / 2f, rtl ? Gravity.LEFT : Gravity.RIGHT, 1f);

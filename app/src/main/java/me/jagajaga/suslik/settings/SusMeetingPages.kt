@@ -86,11 +86,11 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     add(ListItem(ListItem.TYPE_HEADER, 0, 0, str(SusStrings.MEET_NETWORK), false).setTextColorId(ColorId.textNeutral))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    add(ListItem(ListItem.TYPE_RADIO_OPTION_LEFT, R.id.btn_suslikOption0, 0, str(SusStrings.NET_WIFI), R.id.btn_suslikMeetNetwork, network == NetworkMode.WIFI))
+    add(ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikOption0, 0, str(SusStrings.NET_WIFI), R.id.btn_suslikMeetNetwork, network == NetworkMode.WIFI))
     add(ListItem(ListItem.TYPE_SEPARATOR))
-    add(ListItem(ListItem.TYPE_RADIO_OPTION_LEFT, R.id.btn_suslikOption1, 0, str(SusStrings.NET_MOBILE), R.id.btn_suslikMeetNetwork, network == NetworkMode.MOBILE))
+    add(ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikOption1, 0, str(SusStrings.NET_MOBILE), R.id.btn_suslikMeetNetwork, network == NetworkMode.MOBILE))
     add(ListItem(ListItem.TYPE_SEPARATOR))
-    add(ListItem(ListItem.TYPE_RADIO_OPTION_LEFT, R.id.btn_suslikOption2, 0, str(SusStrings.NET_ROAMING), R.id.btn_suslikMeetNetwork, network == NetworkMode.ROAMING))
+    add(ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikOption2, 0, str(SusStrings.NET_ROAMING), R.id.btn_suslikMeetNetwork, network == NetworkMode.ROAMING))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikMeetShrink, 0, str(SusStrings.MEET_SHRINK), false))
@@ -310,15 +310,6 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
   private fun left(seconds: Long) = if (seconds < 60) String.format(str(SusStrings.UP_LEFT_S), seconds)
     else String.format(str(SusStrings.UP_LEFT_MIN), (seconds + 30) / 60)
 
-  private fun when_(t: Long): String {
-    val now = System.currentTimeMillis()
-    return when {
-      now - t < 60_000 -> str(SusStrings.UP_NOW)
-      android.text.format.DateUtils.isToday(t) -> DateFormat.getTimeFormat(context()).format(t)
-      else -> DateFormat.format("MMM d", t).toString()
-    }
-  }
-
   override fun createRow(): View = UploadRowView(context(), tdlib).apply {
     id = R.id.btn_suslikUploadRow
     layoutParams = androidx.recyclerview.widget.RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
@@ -336,7 +327,7 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
     val size = f?.uploadSize ?: f?.size ?: 0L
     val processedTitle = row.text.takeIf { it.startsWith("Processed · ") }?.removePrefix("Processed · ")
     view.setTitle(processedTitle ?: row.name.substringBeforeLast('.'))
-    view.setTime(when_(row.time))
+    view.setTime(rowTime(context(), row.time))
     view.setSubtitle(when {
       row.tone == UploadRow.Tone.Done -> String.format(str(SusStrings.UP_PROCESSED), mb(size))
       row.text.startsWith("Processing · ") -> String.format(str(SusStrings.UP_PROCESSING), row.text.removePrefix("Processing · "))
