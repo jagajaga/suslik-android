@@ -167,10 +167,15 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   }
 
   private fun load() {
+    if (me.jagajaga.suslik.settings.SusDemo.isActive) { // sample data at once: nothing to wait for
+      data = PeopleDemo.list()
+      rebuild()
+      return
+    }
     scope.launch {
       runCatching { PeopleData.list(context()) }
         .onSuccess { data = it; error = null }
-        .onFailure { if (data == null) error = it.message ?: it.javaClass.simpleName }
+        .onFailure { android.util.Log.w("Suslik", "people: list", it); if (data == null) error = it.message ?: it.javaClass.simpleName }
       rebuild()
     }
   }

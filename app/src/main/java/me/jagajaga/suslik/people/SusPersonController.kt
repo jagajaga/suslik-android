@@ -337,7 +337,9 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
     /** A blank tail on short pages, so every page can scroll the header away like the profile's. */
     fun fitFooter() {
       if (list.height == 0) return
-      val content = (0 until adapter.itemCount - 1).sumOf { heightOf(adapter.items[it]) }
+      val lm = list.layoutManager as LinearLayoutManager
+      // A laid-out row knows its height (wrapping descriptions); the rest by type.
+      val content = (0 until adapter.itemCount - 1).sumOf { i -> lm.findViewByPosition(i)?.height ?: heightOf(adapter.items[i]) }
       val need = maxOf(0, list.height + sizeDiff - content)
       if (need != footer.height) {
         footer.setHeight(need)
@@ -349,7 +351,8 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
   private fun heightOf(item: ListItem): Int = when (item.viewType) {
     ROW_CHAT -> if (item.id == R.id.btn_suslikPeopleRow) Screen.dp(80f) else Screen.dp(72f)
     ROW_VOICE -> Screen.dp(76f)
-    else -> SettingHolder.measureHeightForType(item)
+    ListItem.TYPE_DESCRIPTION_CENTERED -> Screen.dp(56f)
+    else -> runCatching { SettingHolder.measureHeightForType(item) }.getOrElse { Screen.dp(56f) }
   }
 
   private fun createRow(type: Int): View = when (type) {
@@ -406,9 +409,10 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
 
   private fun load() {
     scope.launch {
-      runCatching { PeopleData.person(context(), personId) }
+      if (SusDemo.isActive) page = PeopleDemo.person(personId) // sample data at once
+      else runCatching { PeopleData.person(context(), personId) }
         .onSuccess { page = it; error = null }
-        .onFailure { error = it.message ?: it.javaClass.simpleName }
+        .onFailure { android.util.Log.w("Suslik", "people: person $personId", it); error = it.message ?: it.javaClass.simpleName }
       val p = page
       showHeader()
       fill()
@@ -417,8 +421,16 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
         pager.setCurrentItem(TAB_INFO, false)
         tabs.topView.setSelectionFactor(TAB_INFO.toFloat())
       }
-      launch { mentions = runCatching { PeopleData.mentions(tdlib, People.searchNames(p.name, p.aliases)) }.getOrDefault(emptyList()); fill() }
-      launch { notes = runCatching { PeopleData.notes(p) }.getOrDefault(emptyList()); fill() }
+      launch {
+        mentions = runCatching { PeopleData.mentions(tdlib, People.searchNames(p.name, p.aliases)) }
+          .onFailure { android.util.Log.w("Suslik", "people: mentions", it) }.getOrDefault(emptyList())
+        fill()
+      }
+      if (SusDemo.isActive) notes = PeopleDemo.notes(p.id)
+      else launch {
+        notes = runCatching { PeopleData.notes(p) }.onFailure { android.util.Log.w("Suslik", "people: notes", it) }.getOrDefault(emptyList())
+        fill()
+      }
     }
   }
 

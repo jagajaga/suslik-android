@@ -90,6 +90,11 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   }
 
   private fun load() {
+    if (me.jagajaga.suslik.settings.SusDemo.isActive) {
+      voices = PeopleDemo.list().unknown
+      rebuild()
+      return
+    }
     scope.launch {
       runCatching { PeopleData.list(context()) }
         .onSuccess { voices = it.unknown; error = null }
