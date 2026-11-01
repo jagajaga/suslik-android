@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ids of the native Meetings and Recording screens. -->
+<resources>
+  <item name="controller_suslikMeetings" type="id"/>
+  <item name="controller_suslikRecording" type="id"/>
+  <item name="controller_suslikRecordingSummary" type="id"/>
+  <item name="controller_suslikRecordingTranscript" type="id"/>
+  <item name="controller_suslikRecordingPeople" type="id"/>
+  <item name="controller_suslikRecordingNotes" type="id"/>
+  <item name="menu_suslikMeetings" type="id"/>
+  <item name="menu_suslikRecording" type="id"/>
+  <item name="menu_btn_suslikMap" type="id"/>
+  <item name="btn_suslikMeetingRow" type="id"/>
+  <item name="btn_suslikMeetingUpload" type="id"/>
+  <item name="btn_suslikMeetingText" type="id"/>
+  <item name="btn_suslikMeetingAction" type="id"/>
+  <item name="btn_suslikMeetingDiscuss" type="id"/>
+  <item name="btn_suslikMeetingPlace" type="id"/>
+  <item name="btn_suslikMeetingSpeaker" type="id"/>
+  <item name="btn_suslikMeetingInvited" type="id"/>
+  <item name="btn_suslikMeetingNote" type="id"/>
+  <item name="btn_suslikMeetingMap" type="id"/>
+  <item name="btn_suslikMeetingRevoice" type="id"/>
+  <item name="btn_suslikMeetingShare" type="id"/>
+  <item name="btn_suslikVoiceSuggestion" type="id"/>
+  <item name="btn_suslikVoiceOther" type="id"/>
+  <item name="btn_suslikVoiceMe" type="id"/>
+  <item name="btn_suslikVoiceSkip" type="id"/>
+</resources>

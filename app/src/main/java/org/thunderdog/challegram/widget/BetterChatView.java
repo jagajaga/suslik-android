@@ -227,6 +227,19 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     }
   }
 
+  private String sideText;
+  private float sideTextWidth;
+
+  /** Suslik: a short label at the right of the subtitle (a recording's length), in the time's style. */
+  public void setSideText (@Nullable String text) {
+    if (!StringUtils.equalsOrBothEmpty(this.sideText, text)) {
+      this.sideText = StringUtils.isEmpty(text) ? null : text;
+      this.sideTextWidth = this.sideText != null ? U.measureText(this.sideText, ChatView.getTimePaint()) : 0f;
+      setTrimmedSubtitle();
+      invalidate();
+    }
+  }
+
   /** Avatar offset from the standard layout. */
   private int rowDy () {
     int height = getMeasuredHeight();
@@ -396,6 +409,9 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     if (hasDot) {
       avail -= Screen.dp(20f);
     }
+    if (sideText != null) {
+      avail -= sideTextWidth + Screen.dp(12f);
+    }
 
     if (avail <= 0 || subtitle == null || subtitle.isEmpty()) {
       this.displaySubtitle = null;
@@ -500,6 +516,10 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     }
     if (time != null) {
       c.drawText(time, rtl ? ChatView.getTimePaddingRight() : width - ChatView.getTimePaddingRight() - timeWidth, Screen.dp(28f) + textDy(), ChatView.getTimePaint());
+    }
+    if (sideText != null) {
+      float sideY = Screen.dp(39f) + textDy() + (displaySubtitle != null && displaySubtitle.getLineCount() > 1 ? Screen.dp(10f) : 0) + Screen.dp(13f);
+      c.drawText(sideText, rtl ? ChatView.getTimePaddingRight() : width - ChatView.getTimePaddingRight() - sideTextWidth, sideY, ChatView.getTimePaint());
     }
     if (hasDot) {
       float dotX = rtl ? ChatView.getTimePaddingRight() + Screen.dp(5f) : width - ChatView.getTimePaddingRight() - Screen.dp(5f);

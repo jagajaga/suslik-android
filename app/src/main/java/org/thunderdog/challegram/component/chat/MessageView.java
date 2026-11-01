@@ -575,6 +575,10 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
       return true;
     }
 
+    if (me.jagajaga.suslik.meetings.SusTranscript.onLineClick(msg.getMessage())) { // Suslik: a transcript line seeks the audio
+      return true;
+    }
+
     if (msg.onMessageClick(this, m)) {
       return true;
     }

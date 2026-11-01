@@ -23,7 +23,7 @@ object SusLinks {
     when (link.kind) {
       SusLink.Kind.CHAT -> activity.suslikOpenChat(link.chatId, if (link.messageId > 0) TdFactory.toTdMessageId(link.messageId) else 0)
       SusLink.Kind.CHATS -> activity.suslikOpenChats()
-      SusLink.Kind.MEETING -> me.jagajaga.suslik.meetings.SusMeetings.open(activity, me.jagajaga.suslik.meetings.SusMeetings.SECTION_MEETINGS, "recording/${link.id}")
+      SusLink.Kind.MEETING -> me.jagajaga.suslik.meetings.SusMeetings.openLink(activity, link.id, link.tab)
       SusLink.Kind.PEOPLE -> me.jagajaga.suslik.people.SusPeople.open(activity, link.id)
       SusLink.Kind.PERSON -> me.jagajaga.suslik.people.SusPeople.openPerson(activity, link.id, link.tab)
       SusLink.Kind.INBOX -> if (link.id.isNullOrEmpty()) me.jagajaga.suslik.inbox.SusInbox.openList(activity)

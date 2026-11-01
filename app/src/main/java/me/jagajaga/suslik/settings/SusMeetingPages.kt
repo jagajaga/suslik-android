@@ -258,7 +258,7 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
 }
 
 /** A chat-list row whose avatar carries the upload's progress ring (design 16). */
-private class UploadRowView(context: Context, tdlib: Tdlib) : BetterChatView(context, tdlib) {
+internal class UploadRowView(context: Context, tdlib: Tdlib) : BetterChatView(context, tdlib) {
   var progress: Float? = null
     set(value) {
       if (field != value) {

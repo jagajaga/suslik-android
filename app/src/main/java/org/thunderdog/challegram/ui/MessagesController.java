@@ -3146,7 +3146,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (isUpdate) {
       updateInputHint();
     }
-    if (isInForceTouchMode()) {
+    if (isInForceTouchMode() || me.jagajaga.suslik.core.LocalChats.isLocal(chat.id)) { // Suslik: transcripts are read-only
       setInputVisible(false, false);
       return;
     }

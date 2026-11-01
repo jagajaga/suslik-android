@@ -629,6 +629,10 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     } else if (isSponsoredMessage()) {
       return Lang.getString(sponsoredMessage.isRecommended ? R.string.RecommendedSign : R.string.SponsoredSign);
     }
+    String offset = me.jagajaga.suslik.core.LocalChats.timeLabel(msg.chatId, msg.date); // Suslik: transcript lines show their place in the recording
+    if (offset != null) {
+      return offset;
+    }
     StringBuilder b = new StringBuilder();
     String signature;
     if (isChannel() && !StringUtils.isEmpty(msg.authorSignature)) {
@@ -2978,6 +2982,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
           break;
         }
         case CLICK_TYPE_AVATAR: {
+          if (me.jagajaga.suslik.meetings.SusTranscript.onSenderClick(msg)) break; // Suslik
           onAvatarClick(view);
           break;
         }
@@ -3221,6 +3226,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   private boolean onNameClick (View view, Text text, TextPart part, @Nullable TdlibUi.UrlOpenParameters openParameters) {
+    if (me.jagajaga.suslik.meetings.SusTranscript.onSenderClick(msg)) { // Suslik: a transcript speaker: their page, or "who is this?"
+      return true;
+    }
     if (part.getEntity() != null && part.getEntity().getTag() instanceof Long) {
       manager.controller().setInputInlineBot(msg.viaBotUserId, viaBotUsername);
       return true;

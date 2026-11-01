@@ -97,9 +97,58 @@ object SusMeetings {
   const val SECTION_MEETINGS = "recordings"
   const val SECTION_PEOPLE = "people"
 
-  /** Opens a section, optionally at a target over its list ("recording/<id>", "person/<id>"). */
+  const val SECTION_MAP = "map?person={person}&focus={focus}"
+
+  /**
+   * Opens a section, optionally at a target over its list ("recording/<id>", "person/<id>"). Meetings and recordings
+   * are native Telegram X screens over the chat list (Back returns to the list); the rest is still Meeting Sync's.
+   */
   @JvmStatic
   fun open(context: Context, section: String, target: String? = null) {
+    val activity = context as? org.thunderdog.challegram.MainActivity
+    if (section == SECTION_MEETINGS && activity != null && openNative(activity, target)) return
+    if (section == SECTION_MEETINGS && activity == null) {
+      // From a notification or another activity: through MainActivity, which routes here again.
+      context.startActivity(SusLinks.intent(context, if (target?.startsWith("recording/") == true) SusLink.meeting(target.removePrefix("recording/")) else SusLink.meetings()))
+      return
+    }
+    openCompose(context, section, target)
+  }
+
+  /** suslik://meetings, suslik://meeting/<id>[?tab=summary|transcript|people|notes|naming]. */
+  @JvmStatic
+  fun openLink(activity: org.thunderdog.challegram.MainActivity, id: String?, tab: String?) {
+    openNative(activity, id?.let { "recording/$it" }, tab)
+  }
+
+  private fun openNative(activity: org.thunderdog.challegram.MainActivity, target: String?, tab: String? = null): Boolean {
+    val nav = activity.navigation() ?: return false
+    val tdlib = activity.currentTdlib()
+    val id = target?.takeIf { it.startsWith("recording/") }?.removePrefix("recording/")
+    if (id == null) {
+      if (nav.currentStackItem !is SusMeetingsController) nav.navigateTo(SusMeetingsController(activity, tdlib))
+      return true
+    }
+    val current = nav.currentStackItem
+    if (current is SusRecordingController && current.recordingId == id) return true
+    val hadList = nav.stack.findLastById(org.thunderdog.challegram.R.id.controller_suslikMeetings) != null
+    val page = SusRecordingController.create(activity, tdlib, id, null, tab)
+    if (nav.navigateTo(page) && !hadList) {
+      // The recording sits on the Meetings list, so Back goes there.
+      nav.stack.insertBack(SusMeetingsController(activity, tdlib))
+    }
+    return true
+  }
+
+  fun openMap(context: Context, focus: String?) = openCompose(context, SECTION_MAP, focus?.let { "map?focus=$it" })
+
+  fun openUploads(context: Context) {
+    (context as? org.thunderdog.challegram.MainActivity)?.let {
+      it.navigation().navigateTo(me.jagajaga.suslik.settings.SusUploadsController(it, it.currentTdlib()))
+    }
+  }
+
+  private fun openCompose(context: Context, section: String, target: String?) {
     context.startActivity(Intent(context, SusMeetingsActivity::class.java)
       .putExtra("section", section).putExtra("target", target)
       .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
