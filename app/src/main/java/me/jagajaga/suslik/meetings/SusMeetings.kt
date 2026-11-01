@@ -22,6 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -179,7 +182,7 @@ class SusMeetingsActivity : ComponentActivity() {
 private fun PersonMentions(ref: PersonRef) {
   val ctx = LocalContext.current
   val names = remember(ref) { (listOf(ref.name) + ref.aliases).map { it.trim() }.filter { it.length >= 3 && it != "?" }.distinct().take(4) }
-  var hits by androidx.compose.runtime.remember(ref) { androidx.compose.runtime.mutableStateOf<List<Mention>?>(null) }
+  var hits by remember(ref) { mutableStateOf<List<Mention>?>(null) }
   LaunchedEffect(names) { hits = searchMentions(names) }
   androidx.compose.foundation.layout.Column(Modifier.padding(top = androidx.compose.ui.unit.Dp(8f))) {
     androidx.compose.material3.Text(SusStrings.get(SusStrings.MENTIONED_IN_CHATS), style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
