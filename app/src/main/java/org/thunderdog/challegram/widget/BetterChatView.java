@@ -186,13 +186,49 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
   }
 
   private void layoutReceiver (int width) {
+    int top = Screen.dp(10f) + rowDy();
     if (Lang.rtl()) {
       int x = Screen.dp(11f);
       int avatarWidth = Screen.dp(52f);
-      avatarReceiver.setBounds(width - x - avatarWidth, Screen.dp(10f), width - x, Screen.dp(10f) + Screen.dp(52f));
+      avatarReceiver.setBounds(width - x - avatarWidth, top, width - x, top + Screen.dp(52f));
     } else {
-      avatarReceiver.setBounds(Screen.dp(11f), Screen.dp(10f), Screen.dp(11f) + Screen.dp(52f), Screen.dp(10f) + Screen.dp(52f));
+      avatarReceiver.setBounds(Screen.dp(11f), top, Screen.dp(11f) + Screen.dp(52f), top + Screen.dp(52f));
     }
+  }
+
+  // Suslik: rows taller than the standard 72dp keep their content centered, and may have a two-line subtitle and a dot.
+
+  private int subtitleLines = 1;
+  private boolean hasDot;
+
+  public void setSubtitleLines (int lines) {
+    if (this.subtitleLines != lines) {
+      this.subtitleLines = lines;
+      setTrimmedSubtitle();
+    }
+  }
+
+  public void setHasDot (boolean hasDot) {
+    if (this.hasDot != hasDot) {
+      this.hasDot = hasDot;
+      setTrimmedSubtitle();
+      invalidate();
+    }
+  }
+
+  /** Avatar offset from the standard layout. */
+  private int rowDy () {
+    int height = getMeasuredHeight();
+    return height > Screen.dp(72f) ? (height - Screen.dp(72f)) / 2 : 0;
+  }
+
+  /** Text offset: a second subtitle line takes space from above and below. */
+  private int textDy () {
+    int dy = rowDy();
+    if (displaySubtitle != null && displaySubtitle.getLineCount() > 1) {
+      dy -= Screen.dp(10f);
+    }
+    return dy;
   }
 
   public void setTime (String time) {
@@ -346,6 +382,9 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
       avail -= Screen.dp(18f);
     }
     avail -= counter.getScaledWidth(Screen.dp(8f) + Screen.dp(23f));
+    if (hasDot) {
+      avail -= Screen.dp(20f);
+    }
 
     if (avail <= 0 || subtitle == null || subtitle.isEmpty()) {
       this.displaySubtitle = null;
@@ -353,7 +392,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
       return;
     }
 
-    this.displaySubtitle = new Text.Builder(
+    Text.Builder subtitleBuilder = new Text.Builder(
       subtitle,
       (int) avail,
       Paints.robotoStyleProvider(16f),
@@ -365,7 +404,13 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
           }
         }
       }
-    ).singleLine()
+    );
+    if (subtitleLines > 1) {
+      subtitleBuilder.maxLineCount(subtitleLines);
+    } else {
+      subtitleBuilder.singleLine();
+    }
+    this.displaySubtitle = subtitleBuilder
      .highlight(subtitleHighlight)
      .textFlags(Text.FLAG_ELLIPSIZE_NEWLINE)
      .ignoreContinuousNewLines()
@@ -413,7 +458,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     if (noSubtitle) {
       titleTop = (getHeight() - displayTitle.getHeight()) / 2;
     } else {
-      titleTop = Screen.dp(12f) + Screen.dp(1f);
+      titleTop = Screen.dp(12f) + Screen.dp(1f) + textDy();
     }
     if (displayTitle != null) {
       boolean isSecret = (flags & FLAG_SECRET) != 0;
@@ -434,7 +479,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
         if (subtitleIcon != 0) {
           subtitleLeft += Screen.dp(20f);
         }
-        int subtitleTop = Screen.dp(39f) + subtitleOffset;
+        int subtitleTop = Screen.dp(39f) + subtitleOffset + textDy();
         TextColorSet colorSet = BitwiseUtils.hasFlag(flags, FLAG_ONLINE) ? TextColorSets.Regular.NEUTRAL : null;
         displaySubtitle.draw(c, subtitleLeft, subtitleTop, colorSet, 1f, subtitleMediaReceiver);
       }
