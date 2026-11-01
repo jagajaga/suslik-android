@@ -42,19 +42,6 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
   /** Current values of valued/toggle rows. */
   protected open fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {}
 
-  /** A radio on the left of the row, its text on the icon column's text line (design 15). */
-  protected fun alignRadioLeft(view: SettingView) {
-    val radio = view.findRadioView() ?: return
-    (radio.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { p ->
-      val wanted = android.view.Gravity.CENTER_VERTICAL or android.view.Gravity.LEFT
-      if (p.gravity != wanted) {
-        p.gravity = wanted
-        radio.layoutParams = p
-      }
-    }
-    view.forcePadding(org.thunderdog.challegram.tool.Screen.dp(73f), 0)
-  }
-
   /** Rows of type TYPE_CHAT_BETTER. */
   protected open fun bindChat(item: ListItem, view: BetterChatView) {}
 
@@ -67,10 +54,7 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
 
   override fun onCreateView(context: Context, recyclerView: CustomRecyclerView) {
     adapter = object : SettingsAdapter(this@SusList) {
-      override fun setValuedSetting(item: ListItem, view: SettingView, isUpdate: Boolean) {
-        if (item.viewType == ListItem.TYPE_RADIO_OPTION_LEFT) alignRadioLeft(view)
-        bind(item, view, isUpdate)
-      }
+      override fun setValuedSetting(item: ListItem, view: SettingView, isUpdate: Boolean) = bind(item, view, isUpdate)
       override fun setChatData(item: ListItem, position: Int, chatView: BetterChatView) = bindChat(item, chatView)
       override fun initCustom(parent: ViewGroup): SettingHolder = SettingHolder(createRow())
       override fun setCustom(item: ListItem, holder: SettingHolder, position: Int) = bindRow(item, holder.itemView)
