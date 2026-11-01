@@ -120,7 +120,7 @@ object SusVoiceNaming {
       }
     }
 
-    adapter = object : SettingsAdapter(tdlib, click, owner) {
+    adapter = object : SettingsAdapter(owner, click, owner) {
       override fun initCustom(parent: ViewGroup, customViewType: Int): SettingHolder = SettingHolder(when (customViewType) {
         TYPE_SAMPLE -> me.jagajaga.suslik.people.VoiceSampleView(ctx).apply {
           layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(76f))
