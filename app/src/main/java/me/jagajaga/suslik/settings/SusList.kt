@@ -31,6 +31,9 @@ import org.thunderdog.challegram.widget.BetterChatView
 
 internal fun str(id: Int): String = SusStrings.get(id)
 
+/** A UI string in place (English, Russian), for new screens: no shared table to collide in. */
+fun tr(en: String, ru: String): String = if (java.util.Locale.getDefault().language == "ru") ru else en
+
 /** A row's time like the chat list: "now", today's time, else the date. */
 internal fun rowTime(context: Context, millis: Long): String {
   val now = System.currentTimeMillis()
