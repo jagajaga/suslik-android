@@ -747,6 +747,13 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     // Custom
 
     // Suslik: suslik:// links
+    if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null && "suslik://demo-sign-in".equals(intent.getData().toString())) {
+      ViewController<?> current = navigation != null ? navigation.getCurrentStackItem() : null;
+      if (current instanceof me.jagajaga.suslik.ui.SusLoginController) {
+        ((me.jagajaga.suslik.ui.SusLoginController) current).signInDemo();
+      }
+      return true;
+    }
     if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null && me.jagajaga.suslik.core.SusLink.SCHEME.equalsIgnoreCase(intent.getData().getScheme())) {
       me.jagajaga.suslik.core.SusLink link = me.jagajaga.suslik.core.SusLink.parse(intent.getData().toString());
       if (link != null) {
