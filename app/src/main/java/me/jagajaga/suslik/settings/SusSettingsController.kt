@@ -5,10 +5,13 @@
 package me.jagajaga.suslik.settings
 
 import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import android.view.View
 import android.widget.LinearLayout
 import me.jagajaga.meetingsync.NetworkMode
 import me.jagajaga.meetingsync.Prefs
+import me.jagajaga.suslik.core.NotifyHealth
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.meetings.SusUploads
 import me.jagajaga.suslik.notify.SusNotifier
@@ -106,6 +109,9 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       })
       R.id.btn_suslikDevices -> view.setData(if (devices < 0) str(SusStrings.LOADING) else String.format(Locale.ROOT, str(SusStrings.COUNT_DEVICES), devices))
       R.id.btn_suslikNotifications -> view.setData(str(when {
+        SusNotifier.problem(ctx) == NotifyHealth.Problem.BLOCKED -> SusStrings.NOTIFY_BLOCKED
+        SusNotifier.problem(ctx) == NotifyHealth.Problem.CHANNEL_BLOCKED -> SusStrings.NOTIFY_CHANNEL_BLOCKED
+        SusNotifier.problem(ctx) == NotifyHealth.Problem.NO_DELIVERY -> SusStrings.NOTIFY_NO_DELIVERY
         !SusNotifier.isEnabled(ctx) -> SusStrings.NOTIFY_SUMMARY_OFF
         SusPush.isActive(ctx) || SusDemo.isActive -> SusStrings.NOTIFY_SUMMARY_PUSH
         else -> SusStrings.NOTIFY_SUMMARY_CONN
@@ -158,6 +164,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     if (focusedOnce) {
       reload()
       refresh(R.id.btn_suslikNotifications, R.id.btn_suslikThemes, R.id.btn_suslikMeetingSettings)
+      (context() as? org.thunderdog.challegram.MainActivity)?.suslikUpdateBadge()
     }
     focusedOnce = true
   }
@@ -166,7 +173,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     when (v.id) {
       R.id.btn_suslikPasskeys -> navigateTo(SusPasskeysController(context(), tdlib))
       R.id.btn_suslikDevices -> navigateTo(SusDevicesController(context(), tdlib))
-      R.id.btn_suslikNotifications -> navigateTo(SusNotificationsController(context(), tdlib))
+      R.id.btn_suslikNotifications -> if (!fixNotifications()) navigateTo(SusNotificationsController(context(), tdlib))
       R.id.btn_suslikThemes -> navigateTo(SettingsThemeController(context(), tdlib))
       R.id.btn_suslikInterfaceOptions -> navigateTo(SettingsThemeController(context(), tdlib).apply {
         setArguments(SettingsThemeController.Args(SettingsThemeController.MODE_INTERFACE_OPTIONS))
@@ -176,6 +183,23 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       R.id.btn_suslikUpdates -> navigateTo(SusUpdatesController(context(), tdlib))
       R.id.btn_suslikLogout -> signOut()
     }
+  }
+
+  /** When notifications can't arrive, tapping the row that says so fixes it. */
+  private fun fixNotifications(): Boolean {
+    val ctx = context()
+    when (SusNotifier.problem(ctx)) {
+      NotifyHealth.Problem.NONE -> return false
+      NotifyHealth.Problem.NO_DELIVERY -> {
+        SusNotifier.setKeepConnected(ctx, true)
+        refresh(R.id.btn_suslikNotifications)
+        (ctx as? org.thunderdog.challegram.MainActivity)?.suslikUpdateBadge()
+      }
+      NotifyHealth.Problem.CHANNEL_BLOCKED -> openSystem(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, SusNotifier.CHANNEL_MESSAGES))
+      NotifyHealth.Problem.BLOCKED -> openSystem(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+    }
+    return true
   }
 
   private fun signOut() = confirm(str(SusStrings.SIGN_OUT_CONFIRM), str(SusStrings.SIGN_OUT), R.drawable.baseline_logout_24) { tdlib.signOut() }

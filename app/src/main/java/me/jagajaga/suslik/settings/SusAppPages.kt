@@ -83,9 +83,15 @@ class SusNotificationsController(context: Context, tdlib: Tdlib) : SusList(conte
   override fun onClick(v: View) {
     val c = context()
     when (v.id) {
-      R.id.btn_suslikNotifyOn -> SusNotifier.setEnabled(c, adapter.toggleView(v))
+      R.id.btn_suslikNotifyOn -> {
+        SusNotifier.setEnabled(c, adapter.toggleView(v))
+        (c as? org.thunderdog.challegram.MainActivity)?.suslikUpdateBadge()
+      }
       R.id.btn_suslikNotifyText -> SusNotifier.setPreviewEnabled(c, adapter.toggleView(v))
-      R.id.btn_suslikNotifyKeepConnected -> SusNotifier.setKeepConnected(c, adapter.toggleView(v))
+      R.id.btn_suslikNotifyKeepConnected -> {
+        SusNotifier.setKeepConnected(c, adapter.toggleView(v))
+        (c as? org.thunderdog.challegram.MainActivity)?.suslikUpdateBadge()
+      }
       R.id.btn_inApp_chatSounds -> {
         tdlib.notifications().toggleInAppChatSoundsEnabled()
         refresh(R.id.btn_inApp_chatSounds)

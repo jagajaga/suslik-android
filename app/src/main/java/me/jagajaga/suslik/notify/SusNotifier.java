@@ -127,6 +127,15 @@ public final class SusNotifier implements SusEngine.Notifier {
     }
   }
 
+  /** Whether reply notifications can really reach this phone. */
+  public static me.jagajaga.suslik.core.NotifyHealth.Problem problem (Context context) {
+    NotificationManager nm = context.getSystemService(NotificationManager.class);
+    boolean android = nm == null || nm.areNotificationsEnabled();
+    NotificationChannel channel = nm != null ? nm.getNotificationChannel(CHANNEL_MESSAGES) : null;
+    boolean channelOn = channel == null || channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    return me.jagajaga.suslik.core.NotifyHealth.problem(isEnabled(context), android, channelOn, SusPush.isActive(context), isKeepConnected(context));
+  }
+
   /** Whether finished replies are notified at all (the app's own switch, under Android's). */
   public static boolean isEnabled (Context context) {
     return prefs(context).getBoolean(KEY_ENABLED, true);

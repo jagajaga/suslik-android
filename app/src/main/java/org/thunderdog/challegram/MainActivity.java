@@ -248,29 +248,29 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
   private CancellableRunnable lastAccountSwitchTask;
 
+  /** Suslik: a notification setting changed, the menu badge may have to follow. */
+  public void suslikUpdateBadge () {
+    updateCounter();
+  }
+
   private void updateCounter () {
     Tdlib tdlib = currentTdlib();
     boolean animated = getActivityState() == UI.State.RESUMED;
-    @Tdlib.ResolvableProblem int problemType = tdlib.findResolvableProblem();
     BackHeaderButton backButton = navigation.getHeaderView().getBackButton();
-    if (problemType != Tdlib.ResolvableProblem.NONE) {
-      @ColorId int colorId;
-      if (problemType == Tdlib.ResolvableProblem.SET_BIRTHDATE) {
-        colorId = ColorId.headerBadge;
-      } else {
-        colorId = ColorId.headerBadgeFailed;
-      }
-      backButton.setMenuBadge(colorId, animated);
-    } else {
-      TdlibBadgeCounter counter = TdlibManager.instance().getTotalUnreadBadgeCounter(tdlib.accountId());
-      if (counter.getCount() > 0) {
-        backButton.setMenuBadge(
-          counter.isMuted() ? ColorId.headerBadgeMuted : ColorId.headerBadge,
-          animated
-        );
-      } else {
+    TdlibBadgeCounter counter = TdlibManager.instance().getTotalUnreadBadgeCounter(tdlib.accountId());
+    switch (me.jagajaga.suslik.core.NotifyHealth.badge(me.jagajaga.suslik.notify.SusNotifier.problem(this), counter.getCount(), counter.isMuted())) { // Suslik
+      case PROBLEM:
+        backButton.setMenuBadge(ColorId.headerBadgeFailed, animated);
+        break;
+      case UNREAD:
+        backButton.setMenuBadge(ColorId.headerBadge, animated);
+        break;
+      case UNREAD_MUTED:
+        backButton.setMenuBadge(ColorId.headerBadgeMuted, animated);
+        break;
+      case NONE:
         backButton.hideMenuBadge(animated);
-      }
+        break;
     }
   }
 
@@ -1512,6 +1512,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
   public void onResume () {
     super.onResume();
     Log.i("MainActivity.onResume");
+    updateCounter(); // Suslik: back from Android's notification settings
     // Log.e("%s", Strings.getHexColor(U.compositeColor(Theme.headerColor(), Theme.getColor(ColorId.statusBar)), false));
     tdlib.contacts().makeSilentPermissionCheck(this);
     tdlib.context().global().notifyResolvableProblemAvailabilityMightHaveChanged();
