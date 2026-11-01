@@ -183,7 +183,9 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
       updateButtonsColor()
       showAvatar()
     }
-    headerCell.setInnerMargins(Screen.dp(56f), Screen.dp(49f) * (if (menuId != 0) 2 else 1))
+    // Right room: the menu buttons when collapsed, the floating button (inside the header) when expanded.
+    val menuRoom = Screen.dp(49f) * (if (menuId != 0) 2 else 1)
+    headerCell.setInnerMargins(Screen.dp(56f), if (floatingButtonId != 0) maxOf(menuRoom, Screen.dp(56f + 16f + 16f)) else menuRoom)
     headerCell.initWithController(this, true)
     headerCell.setPhotoOpenDisabled(true)
     headerCell.setText("", "")
