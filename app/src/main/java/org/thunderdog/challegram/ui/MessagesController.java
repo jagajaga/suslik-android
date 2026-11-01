@@ -8005,7 +8005,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
       return;
     }
     suslikMeetingBar = true;
-    android.util.Log.i("Suslik", "meeting bar: on screen " + isFocused() + ", top bar visible " + topBar.isVisible(pinnedMessagesItem) + ", height " + pinnedMessagesBar.getTotalHeight());
     pinnedMessagesBar.setContextChatId(0);
     pinnedMessagesBar.setSuslikEntry(tdlib, message, title, R.drawable.baseline_graphic_eq_24);
     // Before the chat is on screen a non-animated change does not lay the bar out: force it, as the live location bar does.
@@ -8015,7 +8014,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
       topBar.forceItemVisibility(pinnedMessagesItem, true, 1f);
     }
     topBar.notifyItemHeightChanged(pinnedMessagesItem);
-    android.util.Log.i("Suslik", "meeting bar: after, visible " + topBar.isVisible(pinnedMessagesItem) + ", total " + topBar.getTotalVisualHeight());
   }
 
   public void showHidePinnedMessage (boolean show, @Nullable TdApi.Message message) {
