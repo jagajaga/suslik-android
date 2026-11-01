@@ -100,12 +100,7 @@ object SusMeetings {
       current.showTab(tab)
       return true
     }
-    val hadList = nav.stack.findLastById(org.thunderdog.challegram.R.id.controller_suslikMeetings) != null
-    val page = SusRecordingController.create(activity, tdlib, id, null, tab)
-    if (nav.navigateTo(page) && !hadList) {
-      // The recording sits on the Meetings list, so Back goes there.
-      nav.stack.insertBack(SusMeetingsController(activity, tdlib))
-    }
+    nav.navigateTo(SusRecordingController.create(activity, tdlib, id, null, tab))
     return true
   }
 
