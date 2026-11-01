@@ -334,7 +334,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
           // Suslik: the section on screen is highlighted; Inbox shows its unread count.
           view.setUnreadCount(me.jagajaga.suslik.ui.SusDrawer.unreadCount(itemId), false, isUpdate);
         }
-        view.setActive(itemId == me.jagajaga.suslik.ui.SusDrawer.activeId(context), isUpdate);
+        view.setActive(itemId == me.jagajaga.suslik.ui.SusDrawer.activeId(DrawerController.this.context()), isUpdate);
       }
     };
     adapter.setOnLongClickListener(this);
