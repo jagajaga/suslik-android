@@ -807,7 +807,6 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
           }
 
           if (testerLevel >= Tdlib.TesterLevel.DEVELOPER) {
-            items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
             if (tdlib.isAuthorized()) {
               items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
               items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_secret_sendAllChangeLogs, 0, "Send all change logs", false));
