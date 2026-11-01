@@ -161,6 +161,12 @@
       android:exported="false"
       android:theme="@android:style/Theme.Material.NoActionBar"
       android:windowSoftInputMode="adjustResize" />
+    <!-- Suslik: Notes (the owner's Obsidian vault, read-only) -->
+    <activity
+      android:name="me.jagajaga.suslik.notes.SusNotesActivity"
+      android:exported="false"
+      android:theme="@android:style/Theme.Material.NoActionBar"
+      android:windowSoftInputMode="adjustResize" />
     <!-- Suslik: the bot's inbox -->
     <activity
       android:name="me.jagajaga.suslik.inbox.SusInboxActivity"

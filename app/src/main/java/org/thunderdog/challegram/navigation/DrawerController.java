@@ -287,6 +287,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikArchived, R.drawable.baseline_archive_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.ARCHIVED_CHATS), false));
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikMeetings, R.drawable.baseline_mic_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.MEETINGS), false));
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikPeople, R.drawable.baseline_group_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.PEOPLE), false));
+    items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikNotes, R.drawable.baseline_book_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.NOTES), false));
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikInbox, R.drawable.baseline_notifications_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.INBOX), false));
     items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_suslikPasskey, R.drawable.baseline_vpn_key_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.ADD_PASSKEY), false));
     this.settingsClickBait = null; // Suslik: no Telegram account warnings on the Settings item
@@ -860,6 +861,9 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     } else if (viewId == R.id.btn_suslikPeople) {
       close(0f, null);
       me.jagajaga.suslik.meetings.SusMeetings.open(context, me.jagajaga.suslik.meetings.SusMeetings.SECTION_PEOPLE, null);
+    } else if (viewId == R.id.btn_suslikNotes) {
+      close(0f, null);
+      me.jagajaga.suslik.notes.SusNotes.open(context, null);
     } else if (viewId == R.id.btn_suslikInbox) {
       close(0f, null);
       me.jagajaga.suslik.inbox.SusInbox.openList(context);

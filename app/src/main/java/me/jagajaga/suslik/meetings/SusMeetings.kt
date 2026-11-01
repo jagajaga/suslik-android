@@ -45,6 +45,7 @@ import me.jagajaga.meetingsync.ui.PendingIndicator
 import me.jagajaga.meetingsync.ui.PeopleScreen
 import me.jagajaga.meetingsync.ui.PersonScreen
 import me.jagajaga.meetingsync.ui.LocalPersonExtras
+import me.jagajaga.meetingsync.ui.LocalRecordingExtras
 import me.jagajaga.meetingsync.ui.PersonRef
 import me.jagajaga.meetingsync.ui.RecordingScreen
 import me.jagajaga.meetingsync.ui.RecordingsScreen
@@ -144,7 +145,8 @@ class SusMeetingsActivity : ComponentActivity() {
     val discuss = remember { DiscussTarget(SusStrings.get(SusStrings.DISCUSS)) { ids, after -> SusMeetings.discuss(ctx, ids, after) } }
     // A deep link builds the stack: the section's list, then the target over it (Back goes to the list).
     LaunchedEffect(target) { if (target != null) nav.navigate(target) }
-    CompositionLocalProvider(LocalServerWork provides work, LocalDiscussTarget provides discuss, LocalPersonExtras provides { ref -> PersonMentions(ref) }) {
+    CompositionLocalProvider(LocalServerWork provides work, LocalDiscussTarget provides discuss, LocalPersonExtras provides { ref -> PersonMentions(ref); me.jagajaga.suslik.notes.PersonNotes(ref.id, ref.name) },
+      LocalRecordingExtras provides { id -> me.jagajaga.suslik.notes.MeetingNotes(id) }) {
       Scaffold(snackbarHost = { SnackbarHost(snack) { WorkSnackbar(it) } }) { pad ->
         Box(Modifier.padding(pad).consumeWindowInsets(pad)) {
           NavHost(nav, startDestination = section) {

@@ -1447,6 +1447,7 @@
   <item type="id" name="btn_suslikMeetings" />
   <item type="id" name="btn_suslikPeople" />
   <item type="id" name="btn_suslikInbox" />
+  <item type="id" name="btn_suslikNotes" />
   <item type="id" name="btn_suslikOpenMeeting" />
   <item type="id" name="btn_suslikExport" />
   <item type="id" name="controller_suslikText" />

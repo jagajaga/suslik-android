@@ -65,15 +65,7 @@ object SusInbox {
   fun bump() { changes.value++ }
 
   /** A gateway call through the engine's session; [done] gets the JSON text or null (with the error). */
-  fun call(method: String, path: String, body: String?, done: (String?, String?) -> Unit) {
-    try {
-      TdlibManager.instance().current().client().send(SusFunctions.Api(method, path, body)) { r ->
-        if (r is TdApi.Text) done(r.text, null) else done(null, (r as? TdApi.Error)?.message ?: "?")
-      }
-    } catch (t: Throwable) {
-      done(null, t.toString())
-    }
-  }
+  fun call(method: String, path: String, body: String?, done: (String?, String?) -> Unit) = me.jagajaga.suslik.ui.SusApi.call(method, path, body, done)
 
   private fun path(id: String, action: String = "") = "/api/v1/inbox/" + Uri.encode(id) + action
 
