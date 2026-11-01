@@ -45,9 +45,11 @@ if [ $# -ge 1 ] && [ -f "$1" ]; then
   DEXDUMP=${DEXDUMP:-$(ls -d "${ANDROID_HOME:-/nonexistent}"/build-tools/*/dexdump 2>/dev/null | sort -V | tail -1)}
   if [ -n "$DEXDUMP" ]; then
     tmp=$(mktemp -d); (cd "$tmp" && unzip -q "$OLDPWD/$1" 'classes*.dex')
-    n=$(for f in "$tmp"/classes*.dex; do "$DEXDUMP" "$f" 2>/dev/null | grep -cE "Class descriptor *: 'L(androidx/compose/|me/jagajaga/meetingsync/ui/)"; done | awk '{s+=$1} END {print s+0}')
+    found=$(for f in "$tmp"/classes*.dex; do "$DEXDUMP" "$f" 2>/dev/null | sed -nE "s/^ *Class descriptor *: 'L((androidx\/compose\/|me\/jagajaga\/meetingsync\/ui\/)[^;]*);'/\1/p"; done)
     rm -rf "$tmp"
-    [ "$n" -gt 0 ] && err "the APK contains $n Compose / meetingsync-ui classes"
+    if [ -n "$found" ]; then
+      err "the APK contains $(echo "$found" | wc -l) Compose / meetingsync-ui classes:"; echo "$found" | head -20
+    fi
   else
     echo "check-native: no dexdump, APK classes not checked"
   fi
