@@ -213,4 +213,32 @@ public final class SusFunctions {
       return CONSTRUCTOR;
     }
   }
+
+  /**
+   * A read-only chat that lives only in this process (a meeting transcript): each speaker is a group member with
+   * a name and colour, the owner's lines are outgoing. Telegram X renders it like any chat. Returns the TdApi.Chat;
+   * putting the same key again replaces its content (same chat id).
+   */
+  public static final class PutLocalChat extends TdApi.Function<TdApi.Chat> {
+    public static final int CONSTRUCTOR = 0x5a5a000a;
+    public String key;
+    public String title;
+    /** Unix seconds of the first line's zero (a line's date is base + its offset). */
+    public long baseDate;
+    public LocalChats.Speaker[] speakers;
+    public LocalChats.Line[] lines;
+
+    public PutLocalChat (String key, String title, long baseDate, LocalChats.Speaker[] speakers, LocalChats.Line[] lines) {
+      this.key = key;
+      this.title = title;
+      this.baseDate = baseDate;
+      this.speakers = speakers;
+      this.lines = lines;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
 }
