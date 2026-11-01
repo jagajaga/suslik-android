@@ -47,6 +47,8 @@ if [ $# -ge 1 ] && [ -f "$1" ]; then
     tmp=$(mktemp -d); (cd "$tmp" && unzip -q "$OLDPWD/$1" 'classes*.dex')
     found=$(for f in "$tmp"/classes*.dex; do "$DEXDUMP" "$f" 2>/dev/null | sed -nE "s/^ *Class descriptor *: 'L((androidx\/compose\/|me\/jagajaga\/meetingsync\/ui\/)[^;]*);'/\1/p"; done)
     rm -rf "$tmp"
+    # AndroidX libraries (collection, lifecycle) carry Compose's stability annotations; those are not Compose.
+    found=$(echo "$found" | grep -vE '^androidx/compose/runtime/(Immutable|Stable|StableMarker|annotation/.*)$' | grep . || true)
     if [ -n "$found" ]; then
       err "the APK contains $(echo "$found" | wc -l) Compose / meetingsync-ui classes:"; echo "$found" | head -20
     fi
