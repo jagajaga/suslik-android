@@ -79,6 +79,12 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
 
     @Override
     protected void onDraw (Canvas c) {
+      if (suslikIcon != 0) { // Suslik: an action icon instead of the collapse arrows
+        android.graphics.drawable.Drawable d = org.thunderdog.challegram.tool.Drawables.get(getResources(), suslikIcon);
+        float x = getPaddingLeft() + (getMeasuredWidth() - getPaddingLeft() - getPaddingRight()) / 2f - d.getMinimumWidth() / 2f;
+        org.thunderdog.challegram.tool.Drawables.draw(c, d, x, getMeasuredHeight() / 2f - d.getMinimumHeight() / 2f, Paints.getPorterDuffPaint(Theme.getColor(ColorId.iconActive)));
+        return;
+      }
       DrawAlgorithms.drawCollapse(c, getPaddingLeft() + (getMeasuredWidth() - getPaddingLeft() - getPaddingRight()) / 2f, getMeasuredHeight() / 2f, Theme.iconColor(), isExpanded.getFloatValue(), 1f - canExpand.getFloatValue());
     }
   }
@@ -230,6 +236,12 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
 
     collapseButton = new CollapseButton(context);
     collapseButton.setOnClickListener(v -> {
+      if (suslikIcon != 0) { // Suslik: the icon does what tapping the entry does
+        if (messageListener != null && staticList != null && !staticList.isEmpty()) {
+          messageListener.onMessageClick(this, staticList.get(0).message, null);
+        }
+        return;
+      }
       if (canExpand.getValue() || isExpanded.getValue()) {
         isExpanded.toggleValue(true);
       } else {
@@ -255,7 +267,24 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
     this.ignoreAlbums = ignoreAlbums;
   }
 
+  private @androidx.annotation.DrawableRes int suslikIcon;
+
+  /**
+   * Suslik: one entry that is not a pinned message (a meeting chat's recording): its own title, and [icon] on the
+   * right where the collapse arrows are, doing what tapping the entry does.
+   */
+  public void setSuslikEntry (Tdlib tdlib, TdApi.Message message, String title, @androidx.annotation.DrawableRes int icon) {
+    suslikIcon = icon;
+    collapseButton.setVisibility(View.VISIBLE);
+    collapseButton.invalidate();
+    Entry entry = new Entry(tdlib, message, null);
+    entry.forcedTitle = title;
+    setStaticMessageList(Collections.singletonList(entry), RecyclerView.NO_POSITION);
+    updateContentInsets();
+  }
+
   public void setCollapseButtonVisible (boolean isVisible) {
+    suslikIcon = 0; // Suslik
     collapseButton.setVisibility(isVisible ? View.VISIBLE : View.GONE);
     updateContentInsets();
   }
@@ -633,6 +662,8 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
     public final MessagesController.MessageInputContext linkPreviewContext;
     public final String linkPreviewUrl;
     public @Nullable MediaToReplacePickerManager.LocalPickedFile localPickedFile;
+    /** Suslik: shown instead of "Pinned message". */
+    public @Nullable String forcedTitle;
 
     public Entry (Tdlib tdlib, TdApi.Message message, @Nullable TdApi.InputTextQuote quote) {
       this.tdlib = tdlib;
@@ -812,7 +843,9 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
   }
 
   private static ListItem itemOf (@NonNull Entry entry) {
-    return new ListItem(ListItem.TYPE_MESSAGE_PREVIEW, R.id.message).setData(entry);
+    ListItem item = new ListItem(ListItem.TYPE_MESSAGE_PREVIEW, R.id.message).setData(entry);
+    if (entry.forcedTitle != null) item.setStringValue(entry.forcedTitle); // Suslik
+    return item;
   }
 
   private static ListItem itemOf (Tdlib tdlib, TdApi.Message message) {

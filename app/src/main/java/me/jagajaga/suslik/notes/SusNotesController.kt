@@ -202,6 +202,9 @@ class SusNotesController(context: Context, tdlib: Tdlib) : NotesList(context, td
     load()
   }
 
+  /** Opens header search (from a note's search button). */
+  fun startSearch() = openSearchMode()
+
   private var focusedOnce = false
 
   override fun onFocus() {

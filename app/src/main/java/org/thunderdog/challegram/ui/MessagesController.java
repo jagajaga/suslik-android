@@ -895,6 +895,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     pinnedMessagesBar.setMessageListener(new PinnedMessagesBar.MessageListener() {
       @Override
       public void onMessageClick (PinnedMessagesBar view, TdApi.Message message, TdApi.InputTextQuote quote) {
+        if (me.jagajaga.suslik.ui.SusMeetingBar.onClick(MessagesController.this, message)) return; // Suslik: the meeting's recording
         highlightMessage(new MessageId(message.chatId, message.id));
       }
 
@@ -2866,6 +2867,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (previewSearchSender == null) {
       manager.openChat(chat, messageThread, messageTopicId, previewSearchFilter, this, areScheduled, !inPreviewMode && !isInForceTouchMode());
     }
+    me.jagajaga.suslik.ui.SusMeetingBar.attach(this, chat.id); // Suslik: a chat about a meeting shows it under the header
 
     updateShadowColor();
     if (scheduleButton != null && scheduleButton.setVisible(messageThread == null && tdlib.chatHasScheduled(chat.id))) {
@@ -7988,6 +7990,24 @@ public class MessagesController extends ViewController<MessagesController.Argume
         tdlib.send(new TdApi.PinChatMessage(chatId, m.getSmallestId(), disableNotification, onlyForSelf), tdlib.typedOkHandler());
       })
     .setRawItems(new ListItem[] {item}).setSaveStr(R.string.Pin));
+  }
+
+  private boolean suslikMeetingBar;
+
+  /** Suslik: the meeting a chat discusses, in the pinned-message bar (null hides it); tapping it opens the recording. */
+  public void suslikShowMeetingBar (@Nullable TdApi.Message message, String title) {
+    if (pinnedMessagesBar == null) return;
+    if (message == null) {
+      if (suslikMeetingBar) {
+        suslikMeetingBar = false;
+        topBar.setItemVisible(pinnedMessagesItem, false, isFocused());
+      }
+      return;
+    }
+    suslikMeetingBar = true;
+    pinnedMessagesBar.setContextChatId(0);
+    pinnedMessagesBar.setSuslikEntry(tdlib, message, title, R.drawable.baseline_graphic_eq_24);
+    topBar.setItemVisible(pinnedMessagesItem, true, isFocused());
   }
 
   public void showHidePinnedMessage (boolean show, @Nullable TdApi.Message message) {

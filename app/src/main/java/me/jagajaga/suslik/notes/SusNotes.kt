@@ -77,7 +77,7 @@ object SusNotes {
   private const val RECENT = "recent"
   private const val RECENT_MAX = 12
 
-  private fun prefs() = UI.getAppContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+  private fun prefs() = UI.getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
   fun recent(): List<NoteRow> {
     if (SusDemo.isActive) return NotesDemo.recent
@@ -88,7 +88,7 @@ object SusNotes {
     if (SusDemo.isActive) return
     val row = NoteRow(n.path, n.title, n.mtime, null)
     val list = listOf(row) + recent().filter { it.path != n.path }
-    prefs().edit().putString(RECENT, JSONArray(list.take(RECENT_MAX).map { it.toJson() }).toString()).apply()
+    prefs().edit().putString(RECENT, JSONArray().apply { list.take(RECENT_MAX).forEach { put(it.toJson()) } }.toString()).apply()
   }
 
   /** Signed out: forget what was opened. */

@@ -126,7 +126,7 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
       R.id.menu_btn_search -> {
         // Search the vault: the Notes page, searching.
         val c = SusNotesController(context(), tdlib)
-        c.addOneShotFocusListener { c.openSearchMode() }
+        c.addOneShotFocusListener { c.startSearch() }
         navigateTo(c)
       }
       R.id.menu_btn_more -> showMore(intArrayOf(R.id.btn_suslikNoteShare, R.id.btn_suslikNoteCopyLink),
