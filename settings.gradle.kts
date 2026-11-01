@@ -28,7 +28,6 @@ include(
   ":tdlib",
   ":sus",
   ":meetingsync-core",
-  ":meetingsync-ui",
 
   ":vkryl:td",
   ":vkryl:android",
@@ -47,7 +46,6 @@ include(
   ":tests:microbenchmark"
 )
 
-// Meetings: meeting-sync's shared Android modules (git submodule third_party/meeting-sync, pinned),
+// Meetings: meeting-sync's shared Android module (API, uploader, folder watcher; its Compose module is not used) (git submodule third_party/meeting-sync, pinned),
 // built here with this project's toolchain (build files in meetingsync/).
 project(":meetingsync-core").projectDir = file("meetingsync/core")
-project(":meetingsync-ui").projectDir = file("meetingsync/ui")

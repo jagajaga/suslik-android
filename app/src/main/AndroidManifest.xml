@@ -152,12 +152,6 @@
       android:name="google_analytics_adid_collection_enabled"
       android:value="false" />
 
-    <!-- Suslik: Meetings and People (meeting-sync's shared Compose screens) -->
-    <activity
-      android:name="me.jagajaga.suslik.meetings.SusMeetingsActivity"
-      android:exported="false"
-      android:theme="@android:style/Theme.Material.NoActionBar"
-      android:windowSoftInputMode="adjustResize" />
     <!-- Suslik: the bot's inbox -->
     <!-- Suslik: Reply and Mark as read on chat notifications -->
     <receiver android:name="me.jagajaga.suslik.notify.SusNotificationActions" android:exported="false" />

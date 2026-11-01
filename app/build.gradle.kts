@@ -17,7 +17,6 @@ plugins {
   id(libs.plugins.android.application.get().pluginId)
   id(libs.plugins.androidx.baselineprofile.get().pluginId)
   id("tgx-config")
-  id("org.jetbrains.kotlin.plugin.compose") // Meetings: Compose screens
   id("tgx-module")
 }
 
@@ -917,11 +916,9 @@ dependencies {
   // TDLib: https://github.com/tdlib/td/blob/master/CHANGELOG.md
   implementation(project(":tdlib"))
   implementation(project(":sus"))
-  // Meetings / People: meeting-sync's shared Compose screens (third_party/meeting-sync)
-  implementation(project(":meetingsync-ui"))
-  implementation(libs.androidx.navigation.compose)
-  implementation(libs.compose.icons.core) // extended icons it uses come from :meetingsync-ui (meetingsync/icons)
-  implementation(libs.androidx.lifecycle.runtime.compose)
+  // Meetings / People: meeting-sync's API, uploader and folder watcher (third_party/meeting-sync); the screens are
+  // Telegram X's (no Compose: scripts/check-native.sh fails the build if it comes back).
+  implementation(project(":meetingsync-core"))
   // Suslik: the meetings map (MapLibre, arm64 only).
   implementation(libs.maplibre)
   // Suslik: passkeys through Android Credential Manager.

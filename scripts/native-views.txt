@@ -3,3 +3,6 @@
 # Instant View pages, the pinned-message bar. Add a class here only when no Telegram X component draws it,
 # with the reason. Format: <ClassName>  <why>
 SusChipsView      note chips (design 11): Telegram X has no chip; drawn with theme colours on fillingActive
+VoiceSampleView   person page (design 09): Telegram X's voice-message waveform and play circle, outside a chat bubble
+SusPlayerBar      recording page (design 05): Telegram X's audio-bar look with speed and a draggable seek line
+SummaryText       recording summary paragraphs (design 04): to replace with Instant View blocks like notes (open item)

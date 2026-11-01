@@ -23,7 +23,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.SusLink
-import me.jagajaga.suslik.meetings.SusMeetings
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusLinks
@@ -155,13 +154,12 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
 
   override fun onMenuItemPressed(id: Int, view: View) {
     if (id == R.id.menu_btn_more) {
-      showMore(intArrayOf(R.id.btn_suslikPersonEdit), arrayOf(tr("Edit: name, aliases, voice", "Изменить: имя, другие имена, голос")), 0)
+      showMore(intArrayOf(R.id.btn_suslikPersonEdit), arrayOf(tr("Edit: name, other names", "Изменить: имя, другие имена")), 0)
     }
   }
 
   override fun onMoreItemPressed(id: Int) {
-    // Renaming, aliases and voice corrections still live on the Meeting Sync page.
-    if (id == R.id.btn_suslikPersonEdit) SusMeetings.open(context(), SusMeetings.SECTION_PEOPLE, "person/$personId")
+    if (id == R.id.btn_suslikPersonEdit) page?.let { SusPersonEdit.show(this, it) { load() } }
   }
 
   // ---------------------------------------------------------------- layout

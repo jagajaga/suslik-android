@@ -1,0 +1,82 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.people
+
+import android.widget.Toast
+import me.jagajaga.meetingsync.Prefs
+import me.jagajaga.meetingsync.ServerApi
+import me.jagajaga.suslik.settings.SusDemo
+import me.jagajaga.suslik.settings.tr
+import org.thunderdog.challegram.R
+import org.thunderdog.challegram.navigation.ViewController
+import org.thunderdog.challegram.tool.UI
+import kotlin.concurrent.thread
+
+/**
+ * Editing people in Telegram X's own option sheets and input alerts (what Meeting Sync's Compose page did): rename,
+ * other names (aliases), naming or skipping an unknown voice. Calls go to meeting-sync through the gateway proxy.
+ */
+object SusPersonEdit {
+  private val ids = intArrayOf(R.id.btn_suslikOption0, R.id.btn_suslikOption1, R.id.btn_suslikOption2, R.id.btn_suslikOption3)
+
+  private fun options(c: ViewController<*>, titles: List<String>, picked: (Int) -> Unit) {
+    val use = ids.copyOf(titles.size)
+    c.showOptions(use, titles.toTypedArray()) { _, id ->
+      use.indexOf(id).takeIf { it >= 0 }?.let(picked)
+      true
+    }
+  }
+
+  private fun ask(c: ViewController<*>, title: String, value: String?, then: (String) -> Unit) {
+    c.openInputAlert(title, tr("Name", "Имя"), R.string.Done, R.string.Cancel, value, { _, result ->
+      val v = result.trim()
+      if (v.isNotEmpty()) then(v)
+      v.isNotEmpty()
+    }, true)
+  }
+
+  /** Runs [call] on a worker thread against meeting-sync, then [after] on the UI thread. */
+  private fun call(c: ViewController<*>, call: (ServerApi) -> Unit, after: () -> Unit) {
+    if (SusDemo.isActive) {
+      UI.showToast(tr("Demo: nothing is saved", "Демо: ничего не сохраняется"), Toast.LENGTH_SHORT)
+      return
+    }
+    val app = c.context().applicationContext
+    thread(name = "suslik-person-edit", isDaemon = true) {
+      val r = runCatching { call(Prefs(app).let { ServerApi(it.server, it.token) }) }
+      UI.post {
+        r.onSuccess { if (!c.isDestroyed) after() }.onFailure { UI.showToast(it.message ?: it.toString(), Toast.LENGTH_LONG) }
+      }
+    }
+  }
+
+  /** A person's page, "Edit": rename, add another name, remove one. */
+  fun show(c: ViewController<*>, p: PersonPage, after: () -> Unit) {
+    val reg = p.registryId
+    val items = ArrayList<Pair<String, () -> Unit>>()
+    items.add(tr("Rename", "Переименовать") to {
+      ask(c, tr("Rename", "Переименовать"), p.name) { name ->
+        call(c, { api -> if (reg != null) api.renamePerson(reg, name) else api.nameVoice(p.voiceId ?: p.id, name) }, after)
+      }
+    })
+    if (reg != null) {
+      items.add(tr("Add another name", "Добавить другое имя") to {
+        ask(c, tr("Another name", "Другое имя"), null) { alias -> call(c, { it.aliasPerson(reg, alias) }, after) }
+      })
+      if (p.aliases.isNotEmpty()) items.add(tr("Remove a name", "Убрать имя") to {
+        options(c, p.aliases) { i -> call(c, { it.aliasPerson(reg, p.aliases[i], remove = true) }, after) }
+      })
+    }
+    options(c, items.map { it.first }) { items[it].second() }
+  }
+
+  /** An unknown voice: name it (a new or known person) or skip it. */
+  fun voice(c: ViewController<*>, v: VoiceEntry, after: () -> Unit) {
+    options(c, listOf(tr("Name this voice", "Назвать голос"), tr("Skip", "Пропустить"))) { i ->
+      if (i == 0) ask(c, tr("Who is it?", "Кто это?"), null) { name -> call(c, { it.nameVoice(v.id, name) }, after) }
+      else call(c, { it.skipVoice(v.id) }, after)
+    }
+  }
+}

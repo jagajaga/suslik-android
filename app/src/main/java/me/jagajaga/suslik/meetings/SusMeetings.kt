@@ -5,55 +5,9 @@
 package me.jagajaga.suslik.meetings
 
 import android.content.Context
-import android.content.Intent
-import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.navigation.NavType
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
 import me.jagajaga.meetingsync.MeetingSync
 import me.jagajaga.meetingsync.MeetingSyncHost
-import me.jagajaga.meetingsync.ui.AppTheme
-import me.jagajaga.meetingsync.ui.DiscussTarget
-import me.jagajaga.meetingsync.ui.Load
-import me.jagajaga.meetingsync.ui.LocalDiscussTarget
-import me.jagajaga.meetingsync.ui.LocalServerWork
-import me.jagajaga.meetingsync.ui.MapScreen
-import me.jagajaga.meetingsync.ui.PendingIndicator
-import me.jagajaga.meetingsync.ui.PeopleScreen
-import me.jagajaga.meetingsync.ui.PersonScreen
-import me.jagajaga.meetingsync.ui.LocalPersonExtras
-import me.jagajaga.meetingsync.ui.LocalRecordingExtras
-import me.jagajaga.meetingsync.ui.PersonRef
-import me.jagajaga.meetingsync.ui.RecordingScreen
-import me.jagajaga.meetingsync.ui.RecordingsScreen
-import me.jagajaga.meetingsync.ui.SameScreen
-import me.jagajaga.meetingsync.ui.ServerWork
-import me.jagajaga.meetingsync.ui.WorkSnackbar
-import me.jagajaga.meetingsync.ui.api
-import me.jagajaga.meetingsync.ui.rememberLoad
 import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.SusLink
@@ -63,11 +17,10 @@ import org.drinkless.tdlib.TdApi
 import org.json.JSONArray
 import org.json.JSONObject
 import org.thunderdog.challegram.telegram.TdlibManager
-import org.thunderdog.challegram.theme.Theme
 import org.thunderdog.challegram.tool.UI
 
 /**
- * Meetings and People: Meeting Sync's own Compose screens (shared module, third_party/meeting-sync),
+ * Meetings and People: Telegram X screens (SusMeetingsController, SusRecordingController, people/, map/), meetingsync-core's API
  * talking to meeting-sync through suslik-gateway with this device's Suslik session.
  */
 object SusMeetings {
@@ -100,8 +53,9 @@ object SusMeetings {
   const val SECTION_MAP = "map?person={person}&focus={focus}"
 
   /**
-   * Opens a section, optionally at a target over its list ("recording/<id>", "person/<id>"). Meetings and recordings
-   * are native Telegram X screens over the chat list (Back returns to the list); the rest is still Meeting Sync's.
+   * Opens a section, optionally at a target over its list ("recording/<id>", "person/<id>", "map?focus=<id>"):
+   * Meetings and recordings here, People through [me.jagajaga.suslik.people.SusPeople], the map through
+   * [me.jagajaga.suslik.map.SusMapController]. All Telegram X screens; Back returns to the list.
    */
   @JvmStatic
   fun open(context: Context, section: String, target: String? = null) {
@@ -112,7 +66,14 @@ object SusMeetings {
       context.startActivity(SusLinks.intent(context, if (target?.startsWith("recording/") == true) SusLink.meeting(target.removePrefix("recording/")) else SusLink.meetings()))
       return
     }
-    openCompose(context, section, target)
+    if (section == SECTION_PEOPLE) {
+      val person = target?.takeIf { it.startsWith("person/") }?.removePrefix("person/")
+      if (person != null) me.jagajaga.suslik.people.SusPeople.openPerson(context, person) else me.jagajaga.suslik.people.SusPeople.open(context, null)
+      return
+    }
+    if (section == SECTION_MAP) {
+      openMap(context, target?.substringAfter("focus=", "")?.ifEmpty { null })
+    }
   }
 
   /** suslik://meetings, suslik://meeting/<id>[?tab=summary|transcript|people|notes|naming]. */
@@ -148,23 +109,17 @@ object SusMeetings {
     return true
   }
 
-  /** The meetings map (native, notes/map), centred on [focus] when given. */
+  /** The meetings map (design 17), centred on a meeting when given. */
   fun openMap(context: Context, focus: String?) {
-    val a = context as? org.thunderdog.challegram.MainActivity
-    if (a != null) a.navigation().navigateTo(me.jagajaga.suslik.map.SusMapController(a, a.currentTdlib(), null, focus))
-    else openCompose(context, SECTION_MAP, focus?.let { "map?focus=$it" })
+    val link = if (focus != null) SusLink.mapAtMeeting(focus) else SusLink.map()
+    (context as? org.thunderdog.challegram.MainActivity)?.let { me.jagajaga.suslik.map.SusMapController.open(it, link) }
+      ?: context.startActivity(SusLinks.intent(context, link))
   }
 
   fun openUploads(context: Context) {
     (context as? org.thunderdog.challegram.MainActivity)?.let {
       it.navigation().navigateTo(me.jagajaga.suslik.settings.SusUploadsController(it, it.currentTdlib()))
     }
-  }
-
-  private fun openCompose(context: Context, section: String, target: String?) {
-    context.startActivity(Intent(context, SusMeetingsActivity::class.java)
-      .putExtra("section", section).putExtra("target", target)
-      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
   }
 
   /** "Discuss": the gateway makes a Suslik chat bound to the recordings; open it once the engine has it. */
@@ -194,112 +149,4 @@ object SusMeetings {
       else UI.post({ awaitChat(client, chatId, attempt + 1, then) }, 200)
     }
   }
-}
-
-class SusMeetingsActivity : ComponentActivity() {
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    enableEdgeToEdge()
-    val section = intent.getStringExtra("section") ?: SusMeetings.SECTION_MEETINGS
-    val target = intent.getStringExtra("target")
-    setContent {
-      AppTheme(dark = Theme.isDark(), dynamic = false) {
-        MeetingsNav(section, if (savedInstanceState == null) target else null)
-      }
-    }
-  }
-
-  @Composable
-  private fun MeetingsNav(section: String, target: String?) {
-    val nav = rememberNavController()
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val snack = remember { SnackbarHostState() }
-    val work = remember { ServerWork(scope, snack) { api(ctx) } }
-    val discuss = remember { DiscussTarget(SusStrings.get(SusStrings.DISCUSS)) { ids, after -> SusMeetings.discuss(ctx, ids, after) } }
-    // A deep link builds the stack: the section's list, then the target over it (Back goes to the list).
-    LaunchedEffect(target) { if (target != null) nav.navigate(target) }
-    CompositionLocalProvider(LocalServerWork provides work, LocalDiscussTarget provides discuss, LocalPersonExtras provides { ref -> PersonMentions(ref); me.jagajaga.suslik.notes.PersonNotes(ref.id, ref.name) },
-      LocalRecordingExtras provides { id -> me.jagajaga.suslik.notes.MeetingNotes(id) }) {
-      Scaffold(snackbarHost = { SnackbarHost(snack) { WorkSnackbar(it) } }) { pad ->
-        Box(Modifier.padding(pad).consumeWindowInsets(pad)) {
-          NavHost(nav, startDestination = section) {
-            composable("recordings") { RecordingsScreen(0) { nav.navigate("recording/$it") } }
-            composable("recording/{id}") { e ->
-              RecordingScreen(e.arguments!!.getString("id")!!, onBack = { if (!nav.popBackStack()) finish() },
-                onPerson = { nav.navigate("person/$it") }, onMap = { nav.navigate("map?focus=$it") })
-            }
-            composable("people") { PeopleScreen(onOpen = { nav.navigate("person/$it") }, onReview = { nav.navigate("same") }) }
-            composable("same") { SameScreen(onBack = { if (!nav.popBackStack()) finish() }, onPerson = { nav.navigate("person/$it") }) }
-            composable("person/{id}") { e ->
-              PersonScreen(e.arguments!!.getString("id")!!, onBack = { if (!nav.popBackStack()) finish() },
-                onRecording = { nav.navigate("recording/$it") }, onMap = { pid -> nav.navigate("map?person=$pid") },
-                onPerson = { nav.navigate("person/$it") })
-            }
-            composable("map?person={person}&focus={focus}", arguments = listOf(
-              navArgument("person") { type = NavType.StringType; nullable = true; defaultValue = null },
-              navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null },
-            )) { e ->
-              val person = e.arguments?.getString("person")
-              val label = (rememberLoad(person) { a -> person?.let { a.voiceDetail(it).voice.label } }.state.value as? Load.Ok)?.value
-              MapScreen(person, label, e.arguments?.getString("focus"), onClearPerson = { nav.navigate("map") },
-                onOpen = { nav.navigate("recording/$it") })
-            }
-          }
-          PendingIndicator(work.pending)
-        }
-      }
-    }
-  }
-}
-
-/** On a person's page: messages in Suslik chats that mention them (by name or alias); tap opens the chat there. */
-@Composable
-private fun PersonMentions(ref: PersonRef) {
-  val ctx = LocalContext.current
-  val names = remember(ref) { (listOf(ref.name) + ref.aliases).map { it.trim() }.filter { it.length >= 3 && it != "?" }.distinct().take(4) }
-  var hits by remember(ref) { mutableStateOf<List<Mention>?>(null) }
-  LaunchedEffect(names) { hits = searchMentions(names) }
-  androidx.compose.foundation.layout.Column(Modifier.padding(top = androidx.compose.ui.unit.Dp(8f))) {
-    androidx.compose.material3.Text(SusStrings.get(SusStrings.MENTIONED_IN_CHATS), style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
-    val list = hits
-    when {
-      list == null -> androidx.compose.material3.LinearProgressIndicator(Modifier.padding(top = androidx.compose.ui.unit.Dp(8f)))
-      list.isEmpty() -> androidx.compose.material3.Text(SusStrings.get(SusStrings.NOT_MENTIONED), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-      else -> list.forEach { m ->
-        androidx.compose.material3.ListItem(
-          headlineContent = { androidx.compose.material3.Text(m.chatTitle, maxLines = 1) },
-          supportingContent = { androidx.compose.material3.Text(m.snippet, maxLines = 2) },
-          modifier = Modifier.clickable { ctx.startActivity(SusLinks.intent(ctx, SusLink.chat(m.chatId, m.messageId))) },
-        )
-      }
-    }
-  }
-}
-
-private data class Mention(val chatId: Long, val messageId: Long, val chatTitle: String, val snippet: String)
-
-/** Gateway search (all chats, newest first) for each name; one hit per message, at most 12. */
-private suspend fun searchMentions(names: List<String>): List<Mention> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-  val tdlib = TdlibManager.instance().current()
-  val out = LinkedHashMap<String, Mention>()
-  for (name in names) {
-    val json = kotlinx.coroutines.suspendCancellableCoroutine<String?> { cont ->
-      tdlib.client().send(SusFunctions.Api("GET", "/api/v1/search?q=" + java.net.URLEncoder.encode(name, "UTF-8") + "&limit=20", null)) { r ->
-        cont.resumeWith(Result.success((r as? TdApi.Text)?.text))
-      }
-    } ?: continue
-    val arr = runCatching { JSONObject(json).getJSONArray("messages") }.getOrNull() ?: continue
-    for (i in 0 until arr.length()) {
-      val m = arr.getJSONObject(i)
-      val chatId = m.optLong("chatId"); val id = m.optLong("id")
-      val text = m.optString("text")
-      val at = text.indexOf(name, ignoreCase = true).coerceAtLeast(0)
-      val snippet = text.substring((at - 40).coerceAtLeast(0), (at + 80).coerceAtMost(text.length)).replace(Regex("\\s+"), " ").trim()
-      out.putIfAbsent("$chatId:$id", Mention(chatId, id, tdlib.chatTitle(chatId) ?: "", snippet))
-      if (out.size >= 12) break
-    }
-  }
-  out.values.toList()
 }

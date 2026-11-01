@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import me.jagajaga.suslik.meetings.SusMeetings
 import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
@@ -105,7 +104,6 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   override fun onClick(v: View) {
     val voice = (v.tag as? ListItem)?.data as? VoiceEntry ?: return
-    // Naming still lives on the voice's Meeting Sync page until the naming sheet is rebuilt natively.
-    SusMeetings.open(context(), SusMeetings.SECTION_PEOPLE, "person/${voice.id}")
+    SusPersonEdit.voice(this, voice) { load() }
   }
 }
