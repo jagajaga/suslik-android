@@ -646,6 +646,8 @@ public class PasswordController extends ViewController<PasswordController.Args> 
     return contentView;
   }
 
+  private String lastVerificationError;
+
   private void sendFirebaseSmsIfNeeded (boolean forced) {
     TdApi.AuthenticationCodeType codeType = authenticationCodeType();
     if (codeType == null || codeType.getConstructor() != TdApi.AuthenticationCodeTypeFirebaseAndroid.CONSTRUCTOR || isFirebaseSmsSent) {

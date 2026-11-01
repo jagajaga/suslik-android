@@ -947,7 +947,6 @@ public class TGMessageLocation extends TGMessage implements LiveLocationManager.
             if (venue != null) {
               args.title = venue.title;
               args.address = venue.address;
-              args.iconImage = previewFile;
             }
             ViewUtils.onClick(view);
             if (isSecretChat()) {
