@@ -15,6 +15,8 @@ object SusSettingsLinks {
     val tdlib = activity.currentTdlib()
     if (page == "theme-night" || page == "theme-light") {
       if (SusDemo.isActive) {
+        // The captures switch themes by link: no "Disable Auto Night Mode?" question in the way.
+        org.thunderdog.challegram.unsorted.Settings.instance().setAutoNightMode(org.thunderdog.challegram.unsorted.Settings.NIGHT_MODE_NONE)
         val manager = ThemeManager.instance()
         manager.changeGlobalTheme(tdlib, manager.getTheme(if (page == "theme-night") ThemeId.NIGHT_BLUE else ThemeId.BLUE), false, null)
       }

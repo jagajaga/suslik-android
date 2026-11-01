@@ -159,6 +159,7 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
       applyStyle()
     }
     ThemeManager.instance().addThemeListener(this)
+    org.thunderdog.challegram.telegram.TGLegacyManager.instance().addEmojiListener(emojiListener)
     load()
     return content
   }
@@ -271,7 +272,7 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
     if (!cameraSet && loaded) {
       cameraSet = true
       val center = selected ?: return
-      val near = MapPlaces.around(places, center)
+      val near = MapPlaces.around(places, center, km = 8.0)
       val bottom = panel.layoutParams.height + Screen.dp(24f)
       if (near.size <= 1) {
         m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(center.lat, center.lng), 14.0))
@@ -366,9 +367,13 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
     return x < Screen.dp(24f) || y >= panelTop
   }
 
+  /** Emoji pictures arrive after the rows are drawn: redraw the avatars then. */
+  private val emojiListener = org.thunderdog.challegram.telegram.TGLegacyManager.EmojiLoadListener { _ -> if (::panel.isInitialized) Views.invalidateChildren(panel) }
+
   override fun destroy() {
     super.destroy()
     ThemeManager.instance().removeThemeListener(this)
+    org.thunderdog.challegram.telegram.TGLegacyManager.instance().removeEmojiListener(emojiListener)
     if (::mapView.isInitialized) {
       mapView.onPause()
       mapView.onStop()

@@ -46,11 +46,12 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
   private var headerCell: DoubleHeaderView? = null
 
   init {
+    if (note.personId != null && SusDemo.isActive) meetings = NotesDemo.personMeetings(note.personId)
     val url = NotePage.uri(note.path)
     val preview = TdApi.LinkPreview(url, url, note.title, note.title, TdApi.FormattedText("", arrayOf()), "",
       TdApi.LinkPreviewTypeArticle(null), false, false, false, true, false, 2)
     setArguments(Args(preview, page(), null))
-    if (note.personId != null) loadMeetings(note.personId)
+    if (note.personId != null && !SusDemo.isActive) loadMeetings(note.personId)
   }
 
   private fun meta(): String = listOfNotNull(
