@@ -159,12 +159,14 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
 
   override fun onMenuItemPressed(id: Int, view: View) {
     if (id == R.id.menu_btn_more) {
-      showMore(intArrayOf(R.id.btn_suslikPersonEdit), arrayOf(tr("Edit: name, other names", "Изменить: имя, другие имена")), 0)
+      showMore(intArrayOf(R.id.btn_suslikPersonEdit, R.id.btn_suslikPersonMap),
+        arrayOf(tr("Edit: name, other names", "Изменить: имя, другие имена"), tr("Meetings on the map", "Встречи на карте")), 0)
     }
   }
 
   override fun onMoreItemPressed(id: Int) {
     if (id == R.id.btn_suslikPersonEdit) page?.let { SusPersonEdit.show(this, it) { load() } }
+    if (id == R.id.btn_suslikPersonMap) link(SusLink.mapOfPerson(page?.voiceId ?: personId))
   }
 
   // ---------------------------------------------------------------- layout

@@ -12,5 +12,6 @@
   <item type="id" name="btn_suslikPersonNote" />
   <item type="id" name="btn_suslikPersonVoice" />
   <item type="id" name="btn_suslikPersonEdit" />
+  <item type="id" name="btn_suslikPersonMap" />
   <item type="id" name="menu_suslikPerson" />
 </resources>
