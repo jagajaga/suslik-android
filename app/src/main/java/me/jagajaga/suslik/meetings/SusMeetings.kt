@@ -130,7 +130,10 @@ object SusMeetings {
       return true
     }
     val current = nav.currentStackItem
-    if (current is SusRecordingController && current.recordingId == id) return true
+    if (current is SusRecordingController && current.recordingId == id) {
+      current.showTab(tab)
+      return true
+    }
     val hadList = nav.stack.findLastById(org.thunderdog.challegram.R.id.controller_suslikMeetings) != null
     val page = SusRecordingController.create(activity, tdlib, id, null, tab)
     if (nav.navigateTo(page) && !hadList) {
