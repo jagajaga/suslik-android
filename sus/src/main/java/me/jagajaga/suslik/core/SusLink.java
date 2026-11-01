@@ -16,13 +16,14 @@ import java.net.URLEncoder;
  *   suslik://person/&lt;personId&gt;               a person's page
  *   suslik://note/&lt;vault path&gt;               a note (path percent-encoded, '/' kept)
  *   suslik://inbox[/&lt;id&gt;]                     the inbox, or one notification in it
+ *   suslik://settings[/&lt;page&gt;]                 Settings, or one of its pages
  * </pre>
  * Message ids are the gateway's (per chat, from 1), not TdApi ids.
  */
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
-  public enum Kind { CHATS, CHAT, MEETING, PERSON, NOTE, INBOX }
+  public enum Kind { CHATS, CHAT, MEETING, PERSON, NOTE, INBOX, SETTINGS }
 
   public final Kind kind;
   /** CHAT: the chat; 0 otherwise. */
@@ -39,6 +40,7 @@ public final class SusLink {
     this.id = id;
   }
 
+  public static SusLink settings (String page) { return new SusLink(Kind.SETTINGS, 0, 0, page); }
   public static SusLink chats () { return new SusLink(Kind.CHATS, 0, 0, null); }
   public static SusLink chat (long chatId, long messageId) { return new SusLink(Kind.CHAT, chatId, Math.max(0, messageId), null); }
   public static SusLink meeting (String id) { return new SusLink(Kind.MEETING, 0, 0, id); }
@@ -72,6 +74,7 @@ public final class SusLink {
       case PERSON: return SCHEME + "://person/" + enc(id, false);
       case NOTE: return SCHEME + "://note/" + enc(id, true);
       case INBOX: return SCHEME + "://inbox" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
+      case SETTINGS: return SCHEME + "://settings" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
       default: throw new IllegalStateException();
     }
   }
@@ -133,6 +136,12 @@ public final class SusLink {
         String p = dec(path);
         if (p == null || p.isEmpty() || p.startsWith("/") || p.contains("\\") || ("/" + p + "/").contains("/../")) return null;
         return note(p);
+      }
+      case "settings": {
+        if (path.isEmpty()) return settings(null);
+        if (path.contains("/")) return null;
+        String page = dec(path);
+        return page == null || page.isEmpty() ? null : settings(page);
       }
       case "inbox": {
         if (path.isEmpty()) return inbox(null);

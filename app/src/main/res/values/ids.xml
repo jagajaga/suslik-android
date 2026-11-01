@@ -1462,6 +1462,49 @@
   <item type="id" name="btn_suslikAvatarRegenerate" />
   <item type="id" name="btn_suslikAvatarEmoji" />
   <item type="id" name="controller_suslikSettings" />
+  <item type="id" name="controller_suslikPasskeys" />
+  <item type="id" name="controller_suslikDevices" />
+  <item type="id" name="controller_suslikNotificationsPage" />
+  <item type="id" name="controller_suslikStoragePage" />
+  <item type="id" name="controller_suslikUpdates" />
+  <item type="id" name="controller_suslikMeetingSettings" />
+  <item type="id" name="controller_suslikUploads" />
+  <item type="id" name="btn_suslikProfile" />
+  <item type="id" name="btn_suslikPasskeys" />
+  <item type="id" name="btn_suslikDevices" />
+  <item type="id" name="btn_suslikNotifications" />
+  <item type="id" name="btn_suslikThemes" />
+  <item type="id" name="btn_suslikInterfaceOptions" />
+  <item type="id" name="btn_suslikMeetingSettings" />
+  <item type="id" name="btn_suslikStoragePage" />
+  <item type="id" name="btn_suslikUpdates" />
+  <item type="id" name="btn_suslikLogout" />
+  <item type="id" name="btn_suslikPasskeyEntry" />
+  <item type="id" name="btn_suslikPasskeyAdd" />
+  <item type="id" name="btn_suslikDeviceEntry" />
+  <item type="id" name="btn_suslikNotifySettings" />
+  <item type="id" name="btn_suslikNotifyOn" />
+  <item type="id" name="btn_suslikNotifyText" />
+  <item type="id" name="btn_suslikNotifySoundPage" />
+  <item type="id" name="btn_suslikNotifyPushState" />
+  <item type="id" name="btn_suslikNotifyKeepConnected" />
+  <item type="id" name="btn_suslikStorageSize" />
+  <item type="id" name="btn_suslikStorageWipe" />
+  <item type="id" name="btn_suslikAutoDl" />
+  <item type="id" name="btn_suslikAutoDlMax" />
+  <item type="id" name="btn_suslikUpdateVersion" />
+  <item type="id" name="btn_suslikUpdateCheck" />
+  <item type="id" name="btn_suslikUpdateMode" />
+  <item type="id" name="btn_suslikMeetUpload" />
+  <item type="id" name="btn_suslikMeetAllowAudio" />
+  <item type="id" name="btn_suslikMeetFolder" />
+  <item type="id" name="btn_suslikMeetFolderDefault" />
+  <item type="id" name="btn_suslikMeetNetwork" />
+  <item type="id" name="btn_suslikMeetShrink" />
+  <item type="id" name="btn_suslikMeetSent" />
+  <item type="id" name="btn_suslikMeetSpeed" />
+  <item type="id" name="btn_suslikMeetScan" />
+  <item type="id" name="btn_suslikUploadRow" />
   <item type="id" name="btn_suslikOption0" />
   <item type="id" name="btn_suslikOption1" />
   <item type="id" name="btn_suslikOption2" />

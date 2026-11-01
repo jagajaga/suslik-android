@@ -28,6 +28,7 @@ object SusLinks {
       SusLink.Kind.INBOX -> if (link.id.isNullOrEmpty()) me.jagajaga.suslik.inbox.SusInbox.openList(activity)
         else me.jagajaga.suslik.inbox.SusInbox.open(activity, link.id)
       SusLink.Kind.NOTE -> me.jagajaga.suslik.notes.SusNotes.open(activity, link.id)
+      SusLink.Kind.SETTINGS -> me.jagajaga.suslik.settings.SusSettingsLinks.open(activity, link.id)
     }
   }
 

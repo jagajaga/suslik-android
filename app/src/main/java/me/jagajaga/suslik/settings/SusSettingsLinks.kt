@@ -1,0 +1,36 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.settings
+
+import org.thunderdog.challegram.MainActivity
+import org.thunderdog.challegram.theme.ThemeId
+import org.thunderdog.challegram.theme.ThemeManager
+
+/** suslik://settings[/page]: Settings over the chat list. In the demo also suslik://settings/theme-night|theme-light. */
+object SusSettingsLinks {
+  @JvmStatic
+  fun open(activity: MainActivity, page: String?) {
+    val tdlib = activity.currentTdlib()
+    if (page == "theme-night" || page == "theme-light") {
+      if (SusDemo.isActive) {
+        val manager = ThemeManager.instance()
+        manager.changeGlobalTheme(tdlib, manager.getTheme(if (page == "theme-night") ThemeId.NIGHT_BLUE else ThemeId.BLUE), false, null)
+      }
+      return
+    }
+    if (SusDemo.isActive) SusDemo.seedUploads(activity)
+    val nav = activity.navigation()
+    nav.navigateTo(when (page) {
+      "passkeys" -> SusPasskeysController(activity, tdlib)
+      "devices" -> SusDevicesController(activity, tdlib)
+      "notifications" -> SusNotificationsController(activity, tdlib)
+      "meetings" -> SusMeetingSettingsController(activity, tdlib)
+      "uploads" -> SusUploadsController(activity, tdlib)
+      "storage" -> SusStorageController(activity, tdlib)
+      "updates" -> SusUpdatesController(activity, tdlib)
+      else -> SusSettingsController(activity, tdlib)
+    })
+  }
+}

@@ -1,0 +1,120 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.settings
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Toast
+import me.jagajaga.suslik.core.SusFunctions
+import me.jagajaga.suslik.ui.SusStrings
+import org.drinkless.tdlib.TdApi
+import org.json.JSONObject
+import org.thunderdog.challegram.R
+import org.thunderdog.challegram.component.base.SettingView
+import org.thunderdog.challegram.core.Lang
+import org.thunderdog.challegram.navigation.ViewController
+import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.tool.UI
+import org.thunderdog.challegram.ui.ListItem
+import org.thunderdog.challegram.ui.RecyclerViewController
+import org.thunderdog.challegram.ui.SettingHolder
+import org.thunderdog.challegram.ui.SettingsAdapter
+import org.thunderdog.challegram.v.CustomRecyclerView
+import org.thunderdog.challegram.widget.BetterChatView
+
+internal fun str(id: Int): String = SusStrings.get(id)
+
+/** Telegram X's own list screen (RecyclerViewController + SettingsAdapter + ListItem), as every settings page uses it. */
+abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<Void>(context, tdlib), View.OnClickListener {
+  protected lateinit var adapter: SettingsAdapter
+    private set
+
+  /** The page's rows. */
+  protected abstract fun items(): List<ListItem>
+
+  /** Current values of valued/toggle rows. */
+  protected open fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {}
+
+  /** Rows of type TYPE_CHAT_BETTER. */
+  protected open fun bindChat(item: ListItem, view: BetterChatView) {}
+
+  /** Rows of type TYPE_CUSTOM_SINGLE: a Telegram X view extended by the page. */
+  protected open fun createRow(): View = throw UnsupportedOperationException()
+  protected open fun bindRow(item: ListItem, view: View) {}
+
+  /** Called once the list exists. */
+  protected open fun onReady() {}
+
+  override fun onCreateView(context: Context, recyclerView: CustomRecyclerView) {
+    adapter = object : SettingsAdapter(this@SusList) {
+      override fun setValuedSetting(item: ListItem, view: SettingView, isUpdate: Boolean) = bind(item, view, isUpdate)
+      override fun setChatData(item: ListItem, position: Int, chatView: BetterChatView) = bindChat(item, chatView)
+      override fun initCustom(parent: ViewGroup): SettingHolder = SettingHolder(createRow())
+      override fun setCustom(item: ListItem, holder: SettingHolder, position: Int) = bindRow(item, holder.itemView)
+    }
+    adapter.setItems(items(), false)
+    recyclerView.adapter = adapter
+    onReady()
+  }
+
+  protected val ready: Boolean get() = ::adapter.isInitialized && !isDestroyed
+
+  /** Rows came or went. */
+  protected fun rebuild() {
+    if (ready) adapter.setItems(items(), false)
+  }
+
+  protected fun refresh(vararg ids: Int) {
+    if (ready) ids.forEach { adapter.updateValuedSettingById(it) }
+  }
+
+  protected fun api(method: String, path: String, body: String? = null, onJson: (JSONObject) -> Unit) {
+    tdlib.client().send(SusFunctions.Api(method, path, body)) { r ->
+      UI.post {
+        if (isDestroyed) return@post
+        when (r) {
+          is TdApi.Text -> runCatching { onJson(JSONObject(r.text)) }.onFailure { UI.showToast(it.message, Toast.LENGTH_SHORT) }
+          is TdApi.Error -> UI.showToast(r.message, Toast.LENGTH_LONG)
+        }
+      }
+    }
+  }
+
+  private val optionIds = intArrayOf(R.id.btn_suslikOption0, R.id.btn_suslikOption1, R.id.btn_suslikOption2,
+    R.id.btn_suslikOption3, R.id.btn_suslikOption4, R.id.btn_suslikOption5)
+
+  /** Telegram X's option sheet; [picked] gets the index of the chosen title. */
+  protected fun choose(titles: List<String>, picked: (Int) -> Unit) {
+    val ids = optionIds.copyOf(titles.size)
+    showOptions(ids, titles.toTypedArray()) { _, id ->
+      ids.indexOf(id).takeIf { it >= 0 }?.let(picked)
+      true
+    }
+  }
+
+  /** A red confirmation ("Sign out" / "Delete" + Cancel). */
+  protected fun confirm(question: String, action: String, icon: Int, then: () -> Unit) {
+    showOptions(question, intArrayOf(R.id.btn_delete, R.id.btn_cancel), arrayOf(action, Lang.getString(R.string.Cancel)),
+      intArrayOf(ViewController.OptionColor.RED, ViewController.OptionColor.NORMAL), intArrayOf(icon, R.drawable.baseline_cancel_24)) { _, id ->
+      if (id == R.id.btn_delete) then()
+      true
+    }
+  }
+
+  protected fun openSystem(intent: Intent) {
+    val ctx = context()
+    try {
+      ctx.startActivity(intent)
+    } catch (e: RuntimeException) {
+      if (e !is ActivityNotFoundException && e !is SecurityException) throw e
+      runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))) }
+    }
+  }
+}
