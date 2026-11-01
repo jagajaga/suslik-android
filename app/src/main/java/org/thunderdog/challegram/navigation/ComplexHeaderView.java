@@ -624,7 +624,17 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
   }
 
   private int getExpandedMaxTextWidth () {
-    return (int) ((float) (getMeasuredWidth() - Screen.dp(11f) * 2) / avatarTextScale) - (BitwiseUtils.hasFlag(flags, FLAG_SHOW_VERIFY) ? Screen.dp(20f) : 0);
+    return (int) ((float) (getMeasuredWidth() - Screen.dp(11f) * 2 - suslikExpandedRightRoom) / avatarTextScale) - (BitwiseUtils.hasFlag(flags, FLAG_SHOW_VERIFY) ? Screen.dp(20f) : 0);
+  }
+
+  // Suslik: room kept free right of the expanded title (the floating button inside the header).
+  private int suslikExpandedRightRoom;
+
+  public void setSuslikExpandedRightRoom (int room) {
+    if (this.suslikExpandedRightRoom != room) {
+      this.suslikExpandedRightRoom = room;
+      buildLayout();
+    }
   }
 
   /*private int calculateTextMaxWidth (boolean allowScale) {

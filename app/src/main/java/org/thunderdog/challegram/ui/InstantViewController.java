@@ -339,38 +339,16 @@ public class InstantViewController extends ViewController<InstantViewController.
     return recyclerView;
   }
 
-  @Nullable
-  private PageBlock getPageBlock (View view) {
-    ListItem item = (ListItem) view.getTag();
-    return item != null && item.getData() instanceof PageBlock ? (PageBlock) item.getData() : null;
-  }
-
-  @Override
-  protected View onCreateView (Context context) {
-    List<PageBlock> pageBlocks;
-    try {
-      pageBlocks = parsePageBlocks(getArgumentsStrict().instantView);
-    } catch (PageBlock.UnsupportedPageBlockException e) {
-      throw new UnsupportedOperationException();
-    }
-
-    FrameLayout contentView = new FrameLayout(context);
-    contentView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-    ViewSupport.setThemedBackground(contentView, ColorId.background, this);
-
-    recyclerView = (RecyclerView) Views.inflate(context(), R.layout.recycler, contentView);
-    recyclerView.setHasFixedSize(true);
-    recyclerView.setLayoutManager(new LinearLayoutManager(context, RecyclerView.VERTICAL, false));
-    recyclerView.setOverScrollMode(Config.HAS_NICE_OVER_SCROLL_EFFECT ? View.OVER_SCROLL_IF_CONTENT_SCROLLS : View.OVER_SCROLL_NEVER);
-    recyclerView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-    recyclerView.setItemAnimator(null);
-    contentView.addView(recyclerView);
-
-    recyclerView.addItemDecoration(new FillingDecoration(recyclerView, this) {
+  /**
+   * Suslik: Instant View's list decoration (page filling, list indents and bullets), shared with Suslik's own lists that
+   * show page blocks (a recording's summary). [fillOwnRows]: rows that are not page blocks get the page filling too.
+   */
+  public static FillingDecoration newPageDecoration (RecyclerView recyclerView, ViewController<?> themeProvider, boolean fillOwnRows) {
+    return new FillingDecoration(recyclerView, themeProvider) {
       @Override
       protected int getFillingColor (RecyclerView parent, int i, @NonNull View view) {
         PageBlock pageBlock = getPageBlock(view);
-        int colorId = pageBlock != null ? pageBlock.getBackgroundColorId() : isLocalPage() ? ColorId.filling : ColorId.NONE; // Suslik: own rows of a local page sit on the page
+        int colorId = pageBlock != null ? pageBlock.getBackgroundColorId() : fillOwnRows ? ColorId.filling : ColorId.NONE; // Suslik: own rows of a local page sit on the page
         if (colorId == ColorId.NONE) {
           return 0;
         }
@@ -420,7 +398,37 @@ public class InstantViewController extends ViewController<InstantViewController.
           }
         }
       }
-    });
+    };
+  }
+
+  @Nullable
+  private static PageBlock getPageBlock (View view) {
+    Object tag = view.getTag();
+    return tag instanceof ListItem && ((ListItem) tag).getData() instanceof PageBlock ? (PageBlock) ((ListItem) tag).getData() : null;
+  }
+
+  @Override
+  protected View onCreateView (Context context) {
+    List<PageBlock> pageBlocks;
+    try {
+      pageBlocks = parsePageBlocks(getArgumentsStrict().instantView);
+    } catch (PageBlock.UnsupportedPageBlockException e) {
+      throw new UnsupportedOperationException();
+    }
+
+    FrameLayout contentView = new FrameLayout(context);
+    contentView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    ViewSupport.setThemedBackground(contentView, ColorId.background, this);
+
+    recyclerView = (RecyclerView) Views.inflate(context(), R.layout.recycler, contentView);
+    recyclerView.setHasFixedSize(true);
+    recyclerView.setLayoutManager(new LinearLayoutManager(context, RecyclerView.VERTICAL, false));
+    recyclerView.setOverScrollMode(Config.HAS_NICE_OVER_SCROLL_EFFECT ? View.OVER_SCROLL_IF_CONTENT_SCROLLS : View.OVER_SCROLL_NEVER);
+    recyclerView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    recyclerView.setItemAnimator(null);
+    contentView.addView(recyclerView);
+
+    recyclerView.addItemDecoration(newPageDecoration(recyclerView, this, isLocalPage()));
 
     adapter = onCreateAdapter();
     buildCells(pageBlocks, false);

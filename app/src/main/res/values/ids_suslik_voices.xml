@@ -2,6 +2,8 @@
 <resources>
   <item type="id" name="controller_suslikVoicePicker" />
   <item type="id" name="btn_suslikVoiceSample" />
+  <item type="id" name="btn_suslikVoiceTitle" />
+  <item type="id" name="btn_suslikVoiceHeard" />
   <item type="id" name="btn_suslikVoiceChoice" />
   <item type="id" name="btn_suslikVoiceMerge" />
   <item type="id" name="btn_suslikVoiceNotSame" />

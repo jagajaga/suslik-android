@@ -76,22 +76,21 @@ object SusVoiceNaming {
 
     // Telegram X's own rows through SettingsAdapter: title, sample, suggestions, "Someone else…", "It's me", "Skip".
     lateinit var adapter: SettingsAdapter
+    // Design 06: title, "Heard in N meetings…" and the sample on the sheet's filling; then one block with the
+    // suggestions under a blue "Suggestions" header, "Someone else…", "It's me", "Skip for now".
     fun items(): List<ListItem> = buildList {
-      add(ListItem(ListItem.TYPE_HEADER_PADDED, 0, 0, tr("Who is %s?", "Кто такой %s?").format(label), false))
-      add(ListItem(ListItem.TYPE_SHADOW_TOP))
+      add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikVoiceTitle, 0, tr("Who is %s?", "Кто такой %s?").format(label), false).setTextColorId(ColorId.text))
+      add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikVoiceHeard, 0, heard, false).setTextColorId(ColorId.textLight))
       add(rowSample)
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-      add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, heard, false))
-      if (suggestions.isNotEmpty()) {
-        add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Suggestions", "Варианты"), false))
-        add(ListItem(ListItem.TYPE_SHADOW_TOP))
-        suggestions.forEachIndexed { i, sug ->
-          if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-          add(ListItem(ListItem.TYPE_CUSTOM - TYPE_PERSON, R.id.btn_suslikVoiceSuggestion).setData(sug))
-        }
-        add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-      }
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
+      if (suggestions.isNotEmpty()) {
+        add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Suggestions", "Варианты"), false).setTextColorId(ColorId.textNeutral))
+        suggestions.forEach { sug ->
+          add(ListItem(ListItem.TYPE_CUSTOM - TYPE_PERSON, R.id.btn_suslikVoiceSuggestion).setData(sug))
+          add(ListItem(ListItem.TYPE_SEPARATOR))
+        }
+      }
       add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceOther, R.drawable.baseline_person_24, tr("Someone else…", "Кто-то другой…"), false).setTextColorId(ColorId.textNeutral))
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceMe, R.drawable.baseline_account_circle_24, tr("It's me", "Это я"), false))
@@ -99,7 +98,6 @@ object SusVoiceNaming {
         add(ListItem(ListItem.TYPE_SEPARATOR))
         add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceSkip, R.drawable.baseline_close_24, tr("Skip for now", "Пропустить"), false))
       }
-      add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
 
     val click = View.OnClickListener { v ->
@@ -121,6 +119,24 @@ object SusVoiceNaming {
     }
 
     adapter = object : SettingsAdapter(owner, click, owner) {
+      override fun setHeaderText(item: ListItem, view: android.widget.TextView, isUpdate: Boolean) {
+        super.setHeaderText(item, view, isUpdate)
+        // Headers sit on the sheet's filling (Telegram X's own header rows, restyled for the sheet's title and note).
+        if (view.background == null) org.thunderdog.challegram.support.ViewSupport.setThemedBackground(view, ColorId.filling, owner)
+        when (item.id) {
+          R.id.btn_suslikVoiceTitle -> {
+            view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 20f)
+            view.setPadding(Screen.dp(20f), Screen.dp(14f), Screen.dp(20f), 0)
+            view.layoutParams?.height = Screen.dp(52f)
+          }
+          R.id.btn_suslikVoiceHeard -> {
+            view.typeface = org.thunderdog.challegram.tool.Fonts.getRobotoRegular()
+            view.setPadding(Screen.dp(20f), 0, Screen.dp(20f), Screen.dp(4f))
+          }
+          else -> view.setPadding(Screen.dp(20f), Screen.dp(8f), Screen.dp(20f), 0)
+        }
+      }
+
       override fun initCustom(parent: ViewGroup, customViewType: Int): SettingHolder = SettingHolder(when (customViewType) {
         TYPE_SAMPLE -> me.jagajaga.suslik.people.VoiceSampleView(ctx).apply {
           layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(76f))
@@ -145,7 +161,9 @@ object SusVoiceNaming {
             view.id = R.id.btn_suslikVoiceSuggestion
             view.setTitle(sug.name)
             view.setSubtitle(listOfNotNull(sug.score?.let { tr("%d%% match", "совпадение %d%%").format(Math.round(it * 100)) }, sug.why).joinToString(" · "))
-            view.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(SusTranscript.accent(sug.name)),
+            // The colour People gives them (demo people have fixed colours), else the transcript's by name.
+            val accent = if (me.jagajaga.suslik.settings.SusDemo.isActive) me.jagajaga.suslik.people.PeopleDemo.list().people.firstOrNull { it.name == sug.name }?.accent else null
+            view.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(accent ?: SusTranscript.accent(sug.name)),
               Letters(sug.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() })))
           }
         }
@@ -164,11 +182,14 @@ object SusVoiceNaming {
     owner.addThemeInvalidateListener(shadow)
     val root = FrameLayoutFix(ctx)
     root.addView(shadow, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(7f), Gravity.TOP))
-    root.addView(list, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP, 0, Screen.dp(7f), 0, 0))
+    root.addView(list, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP, 0, Screen.dp(7f), 0, Screen.dp(24f)))
+    // Room under the last row (clear of the gesture bar), in the rows' colour.
+    root.addView(View(ctx).also { org.thunderdog.challegram.support.ViewSupport.setThemedBackground(it, ColorId.filling, owner) },
+      FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(24f), Gravity.BOTTOM))
     root.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
-    fun height(n: Int) = Screen.dp(7f) + Screen.dp(52f) + Screen.dp(76f) + Screen.dp(12f + 50f) + n * Screen.dp(72f) + (if (n > 0) Screen.dp(44f + 12f) else 0) +
-      Screen.dp(56f) * (if (voiceOrNull != null) 3 else 2) + Screen.dp(24f)
-    popup.showSimplePopupView(root, minOf(height(2), Screen.currentHeight() * 3 / 4))
+    fun height(n: Int) = Screen.dp(7f) + Screen.dp(52f) + Screen.dp(56f) + Screen.dp(76f) + Screen.dp(12f) + n * Screen.dp(73f) + (if (n > 0) Screen.dp(40f) else 0) +
+      Screen.dp(57f) * (if (voiceOrNull != null) 3 else 2) + Screen.dp(24f)
+    popup.showSimplePopupView(root, minOf(height(2), Screen.currentHeight() * 17 / 20))
 
     // "Heard in N meetings" and the suggestions from the voice.
     if (voiceOrNull != null) MeetingData.get("/v1/voices/$voiceOrNull") { o, _ ->

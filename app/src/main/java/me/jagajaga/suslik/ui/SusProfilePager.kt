@@ -190,6 +190,8 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
     // Right room: the menu buttons when collapsed, the floating button (inside the header) when expanded.
     val menuRoom = Screen.dp(49f) * (if (menuId != 0) 2 else 1)
     headerCell.setInnerMargins(Screen.dp(56f), if (floatingButtonId != 0) maxOf(menuRoom, Screen.dp(56f + 16f + 16f)) else menuRoom)
+    // The expanded title (bigger, full width in Telegram X) stops short of the floating button at narrow widths too.
+    if (floatingButtonId != 0) headerCell.setSuslikExpandedRightRoom(Screen.dp(16f + 56f + 8f))
     headerCell.initWithController(this, true)
     headerCell.setPhotoOpenDisabled(true)
     headerCell.setText("", "")
@@ -228,6 +230,8 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
     top.setOnItemClickListener(this)
     top.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
     addThemeInvalidateListener(top)
+    // Tabs fill the width as in designs 04/07/09, and all four still fit at 360 dp (no tab cut at the edges).
+    tabs.addOnLayoutChangeListener { _, l, _, r, _, ol, _, orr, _ -> if (r - l != orr - ol) top.post { top.suslikFitPadding(r - l, Screen.dp(8f)) } }
     tabsWrap.addView(tabs)
     val shadow = ShadowView(context)
     shadow.setSimpleBottomTransparentShadow(false)
@@ -370,6 +374,8 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
         }
       }
       list.adapter = adapter
+      // Page blocks (a recording's summary) drawn as on an Instant View page: filling, list indents and bullets.
+      list.addItemDecoration(org.thunderdog.challegram.ui.InstantViewController.newPageDecoration(list, this@SusProfilePager, false))
       list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
         override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
           if (newState == RecyclerView.SCROLL_STATE_DRAGGING) collapseStart = false

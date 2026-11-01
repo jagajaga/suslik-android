@@ -373,6 +373,18 @@ public class ViewPagerTopView extends FrameLayoutFix implements RtlCheckListener
     }
   }
 
+  /** Suslik: spreads wrap-content items over [parentWidth] (padding shrunk on narrow screens, never below [minPadding]). */
+  public void suslikFitPadding (int parentWidth, @Px int minPadding) {
+    if (items == null || items.isEmpty() || parentWidth <= 0) {
+      return;
+    }
+    int sum = 0;
+    for (Item item : items) {
+      sum += item.width;
+    }
+    setItemPadding(Math.max(minPadding, (parentWidth - sum) / (items.size() * 2)));
+  }
+
   public void setItemSpacing (@Px int itemSpacing) {
     if (this.itemSpacing != itemSpacing) {
       this.itemSpacing = itemSpacing;
