@@ -68,7 +68,7 @@ class SusPasskeysController(context: Context, tdlib: Tdlib) : SusList(context, t
 
 class SusDevicesController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikDevices
-  override fun getName(): CharSequence = str(SusStrings.DEVICES)
+  override fun getName(): CharSequence = str(SusStrings.DEVICES_SHORT)
 
   private var devices: List<JSONObject> = emptyList()
 

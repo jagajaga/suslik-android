@@ -58,7 +58,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(row(R.id.btn_suslikPasskeys, R.drawable.baseline_vpn_key_24, str(SusStrings.PASSKEYS)))
     add(ListItem(ListItem.TYPE_SEPARATOR))
-    add(row(R.id.btn_suslikDevices, R.drawable.baseline_devices_other_24, str(SusStrings.DEVICES)))
+    add(row(R.id.btn_suslikDevices, R.drawable.baseline_devices_other_24, str(SusStrings.DEVICES_SHORT)))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(row(R.id.btn_suslikNotifications, R.drawable.baseline_notifications_24, str(SusStrings.NOTIFICATIONS)))
@@ -107,7 +107,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       R.id.btn_suslikDevices -> view.setData(if (devices < 0) str(SusStrings.LOADING) else String.format(Locale.ROOT, str(SusStrings.COUNT_DEVICES), devices))
       R.id.btn_suslikNotifications -> view.setData(str(when {
         !SusNotifier.isEnabled(ctx) -> SusStrings.NOTIFY_SUMMARY_OFF
-        SusPush.isActive(ctx) -> SusStrings.NOTIFY_SUMMARY_PUSH
+        SusPush.isActive(ctx) || SusDemo.isActive -> SusStrings.NOTIFY_SUMMARY_PUSH
         else -> SusStrings.NOTIFY_SUMMARY_CONN
       }))
       R.id.btn_suslikThemes -> view.setData(ThemeManager.instance().currentThemeId().let { id ->
@@ -148,7 +148,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   private fun reload() {
     api("GET", "/api/v1/passkeys") { j -> passkeys = j.optJSONArray("passkeys")?.length() ?: 0; refresh(R.id.btn_suslikPasskeys) }
     api("GET", "/api/v1/devices") { j -> devices = j.optJSONArray("devices")?.length() ?: 0; refresh(R.id.btn_suslikDevices) }
-    api("GET", "local:cache-size") { j -> cacheBytes = j.optLong("bytes"); refresh(R.id.btn_suslikStoragePage) }
+    api("GET", "local:cache-size") { j -> cacheBytes = if (SusDemo.isActive) SusDemo.CACHE_BYTES else j.optLong("bytes"); refresh(R.id.btn_suslikStoragePage) }
   }
 
   private var focusedOnce = false

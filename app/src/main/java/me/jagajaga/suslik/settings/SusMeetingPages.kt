@@ -74,7 +74,7 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     if (SusUploads.otherAppInstalled(ctx)) add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, str(SusStrings.MEET_OTHER_APP), false))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    if (p.treeUri == null && !Folder.canReadMedia(ctx)) {
+    if (p.treeUri == null && !Folder.canReadMedia(ctx) && !SusDemo.isActive) {
       add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikMeetAllowAudio, R.drawable.baseline_error_24, str(SusStrings.MEET_ALLOW_AUDIO), false).setTextColorId(ColorId.textNegative))
       add(ListItem(ListItem.TYPE_SEPARATOR))
     }
@@ -84,8 +84,8 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
       add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikMeetFolderDefault, R.drawable.baseline_mic_24, str(SusStrings.MEET_USE_DEFAULT), false))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-    add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(ListItem(ListItem.TYPE_HEADER, 0, 0, str(SusStrings.MEET_NETWORK), false).setTextColorId(ColorId.textNeutral))
+    add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(ListItem(ListItem.TYPE_RADIO_OPTION_LEFT, R.id.btn_suslikOption0, 0, str(SusStrings.NET_WIFI), R.id.btn_suslikMeetNetwork, network == NetworkMode.WIFI))
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(ListItem(ListItem.TYPE_RADIO_OPTION_LEFT, R.id.btn_suslikOption1, 0, str(SusStrings.NET_MOBILE), R.id.btn_suslikMeetNetwork, network == NetworkMode.MOBILE))
@@ -307,6 +307,9 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
 
   private fun mb(bytes: Long) = UploadBook.mb(bytes)
 
+  private fun left(seconds: Long) = if (seconds < 60) String.format(str(SusStrings.UP_LEFT_S), seconds)
+    else String.format(str(SusStrings.UP_LEFT_MIN), (seconds + 30) / 60)
+
   private fun when_(t: Long): String {
     val now = System.currentTimeMillis()
     return when {
@@ -340,7 +343,7 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
       row.text.startsWith("Failed on the server · ") -> String.format(str(SusStrings.UP_FAILED), row.text.removePrefix("Failed on the server · "))
       f?.state == FileUpload.State.Uploading -> buildList {
         add(String.format(str(SusStrings.UP_UPLOADING), mb(f.sent), mb(size)))
-        f.speed?.takeIf { it > 0 }?.let { add(UploadBook.speed(it)); add(UploadBook.eta(size - f.sent, it)) }
+        f.speed?.takeIf { it > 0 }?.let { add(UploadBook.speed(it)); add(left((size - f.sent) / it)) }
       }.joinToString(" · ")
       f?.state == FileUpload.State.Queued -> String.format(str(SusStrings.UP_WAITING), mb(size))
       f?.state == FileUpload.State.WaitingNetwork -> String.format(str(SusStrings.UP_NETWORK), mb(size))
@@ -352,10 +355,10 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
     val (accent, icon) = when (row.tone) {
       UploadRow.Tone.Done -> tdlib.accentColor(5) to R.drawable.baseline_check_24
       UploadRow.Tone.Problem -> tdlib.accentColor(0) to R.drawable.baseline_error_24
-      UploadRow.Tone.Neutral -> TdlibAccentColor(TdlibAccentColor.InternalId.INACTIVE) to R.drawable.baseline_check_24
+      UploadRow.Tone.Neutral -> TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER) to R.drawable.baseline_check_24
       UploadRow.Tone.Working ->
-        (if (f?.state == FileUpload.State.Uploading) TdlibAccentColor(TdlibAccentColor.InternalId.INACTIVE) to R.drawable.baseline_file_upload_24
-        else TdlibAccentColor(TdlibAccentColor.InternalId.INACTIVE) to R.drawable.baseline_mic_24)
+        (if (f?.state == FileUpload.State.Uploading) TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER) to R.drawable.baseline_file_upload_24
+        else TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER) to R.drawable.baseline_mic_24)
     }
     view.setAvatar(null, AvatarPlaceholder.Metadata(accent, icon))
     view.progress = if (f?.state == FileUpload.State.Uploading) row.progress else null

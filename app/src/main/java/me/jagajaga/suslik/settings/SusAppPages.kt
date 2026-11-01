@@ -184,7 +184,7 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateCheck, R.drawable.baseline_system_update_24, str(SusStrings.CHECK_UPDATES), false))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-    add(ListItem(ListItem.TYPE_HEADER, 0, 0, str(SusStrings.UPDATE_MODE), false))
+    add(ListItem(ListItem.TYPE_HEADER, 0, 0, str(SusStrings.UPDATE_MODE), false).setTextColorId(ColorId.textNeutral))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(ListItem(ListItem.TYPE_RADIO_OPTION_LEFT, R.id.btn_suslikOption0, 0, str(SusStrings.UPDATE_MODE_ASK), R.id.btn_suslikUpdateMode, mode == SusUpdater.MODE_ASK))
     add(ListItem(ListItem.TYPE_SEPARATOR))
