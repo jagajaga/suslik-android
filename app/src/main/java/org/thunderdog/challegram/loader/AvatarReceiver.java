@@ -1220,6 +1220,16 @@ public class AvatarReceiver implements Receiver, ChatListener, TdlibCache.UserDa
 
     float currentRadiusPx = Math.min(getWidth(), getHeight()) / 2f;
 
+    if (org.thunderdog.challegram.data.AvatarPlaceholder.isEmoji(letters.text)) { // Suslik: emoji pictures in the system's emoji font
+      android.text.TextPaint p = org.thunderdog.challegram.data.AvatarPlaceholder.emojiPaint;
+      float r = primaryPlaceholderRadius != 0f ? Math.min(Screen.dp(primaryPlaceholderRadius), currentRadiusPx) : currentRadiusPx;
+      p.setTextSize(r * 0.95f);
+      p.setAlpha((int) (255 * alpha));
+      android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
+      c.drawText(letters.text, centerX(), centerY() - (fm.ascent + fm.descent) / 2f, p);
+      return;
+    }
+
     float textSizeDp = (int) ((primaryPlaceholderRadius != 0 ? primaryPlaceholderRadius : Screen.px(currentRadiusPx)) * .75f);
 
     if (displayingLetters == null || !displayingLetters.getText().equals(letters.text) || displayingLettersTextSize != textSizeDp) {

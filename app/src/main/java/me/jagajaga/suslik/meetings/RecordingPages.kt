@@ -222,7 +222,7 @@ class RecordingPeoplePage(context: Context, tdlib: Tdlib, owner: SusRecordingCon
           }
           SusTranscript.unnamed(sp) -> {
             row.setTitle(sp.label + " · " + tr("Name this voice", "Назвать голос"))
-            row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER), Letters("?")))
+            row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.ARCHIVE), Letters("?")))
           }
           else -> {
             row.setTitle(sp.label)

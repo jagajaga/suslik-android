@@ -121,8 +121,13 @@ object SusMeetings {
     openNative(activity, id?.let { "recording/$it" }, tab)
   }
 
-  private fun openNative(activity: org.thunderdog.challegram.MainActivity, target: String?, tab: String? = null): Boolean {
+  private fun openNative(activity: org.thunderdog.challegram.MainActivity, target: String?, tab: String? = null, attempt: Int = 0): Boolean {
     val nav = activity.navigation() ?: return false
+    if ((nav.isAnimating || nav.headerView?.isAnimating == true) && attempt < 20) {
+      // A link that arrives mid-transition (theme change, another push) waits for it; pushing then leaves the stack half-built.
+      UI.post({ openNative(activity, target, tab, attempt + 1) }, 150)
+      return true
+    }
     val tdlib = activity.currentTdlib()
     val id = target?.takeIf { it.startsWith("recording/") }?.removePrefix("recording/")
     if (id == null) {

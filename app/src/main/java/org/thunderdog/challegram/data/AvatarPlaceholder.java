@@ -96,13 +96,13 @@ public class AvatarPlaceholder {
   private final float radius;
   private final Text letters;
   private final @Nullable String emoji;
-  private static final android.text.TextPaint emojiPaint = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+  public static final android.text.TextPaint emojiPaint = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
   static {
     emojiPaint.setTextAlign(android.graphics.Paint.Align.CENTER);
   }
 
   /** Suslik: Telegram X's Text draws emoji only with a media receiver, which placeholders don't have. */
-  private static boolean isEmoji (String text) {
+  public static boolean isEmoji (String text) {
     if (text == null || text.isEmpty()) return false;
     for (int i = 0; i < text.length(); ) {
       int cp = text.codePointAt(i);
