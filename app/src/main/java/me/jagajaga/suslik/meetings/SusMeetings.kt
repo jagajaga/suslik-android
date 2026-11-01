@@ -11,6 +11,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -40,6 +41,8 @@ import me.jagajaga.meetingsync.ui.MapScreen
 import me.jagajaga.meetingsync.ui.PendingIndicator
 import me.jagajaga.meetingsync.ui.PeopleScreen
 import me.jagajaga.meetingsync.ui.PersonScreen
+import me.jagajaga.meetingsync.ui.LocalPersonExtras
+import me.jagajaga.meetingsync.ui.PersonRef
 import me.jagajaga.meetingsync.ui.RecordingScreen
 import me.jagajaga.meetingsync.ui.RecordingsScreen
 import me.jagajaga.meetingsync.ui.SameScreen
@@ -138,7 +141,7 @@ class SusMeetingsActivity : ComponentActivity() {
     val discuss = remember { DiscussTarget(SusStrings.get(SusStrings.DISCUSS)) { ids, after -> SusMeetings.discuss(ctx, ids, after) } }
     // A deep link builds the stack: the section's list, then the target over it (Back goes to the list).
     LaunchedEffect(target) { if (target != null) nav.navigate(target) }
-    CompositionLocalProvider(LocalServerWork provides work, LocalDiscussTarget provides discuss) {
+    CompositionLocalProvider(LocalServerWork provides work, LocalDiscussTarget provides discuss, LocalPersonExtras provides { ref -> PersonMentions(ref) }) {
       Scaffold(snackbarHost = { SnackbarHost(snack) { WorkSnackbar(it) } }) { pad ->
         Box(Modifier.padding(pad).consumeWindowInsets(pad)) {
           NavHost(nav, startDestination = section) {
@@ -169,4 +172,55 @@ class SusMeetingsActivity : ComponentActivity() {
       }
     }
   }
+}
+
+/** On a person's page: messages in Suslik chats that mention them (by name or alias); tap opens the chat there. */
+@Composable
+private fun PersonMentions(ref: PersonRef) {
+  val ctx = LocalContext.current
+  val names = remember(ref) { (listOf(ref.name) + ref.aliases).map { it.trim() }.filter { it.length >= 3 && it != "?" }.distinct().take(4) }
+  var hits by androidx.compose.runtime.remember(ref) { androidx.compose.runtime.mutableStateOf<List<Mention>?>(null) }
+  LaunchedEffect(names) { hits = searchMentions(names) }
+  androidx.compose.foundation.layout.Column(Modifier.padding(top = androidx.compose.ui.unit.Dp(8f))) {
+    androidx.compose.material3.Text(SusStrings.get(SusStrings.MENTIONED_IN_CHATS), style = androidx.compose.material3.MaterialTheme.typography.titleSmall)
+    val list = hits
+    when {
+      list == null -> androidx.compose.material3.LinearProgressIndicator(Modifier.padding(top = androidx.compose.ui.unit.Dp(8f)))
+      list.isEmpty() -> androidx.compose.material3.Text(SusStrings.get(SusStrings.NOT_MENTIONED), style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+      else -> list.forEach { m ->
+        androidx.compose.material3.ListItem(
+          headlineContent = { androidx.compose.material3.Text(m.chatTitle, maxLines = 1) },
+          supportingContent = { androidx.compose.material3.Text(m.snippet, maxLines = 2) },
+          modifier = Modifier.clickable { ctx.startActivity(SusLinks.intent(ctx, SusLink.chat(m.chatId, m.messageId))) },
+        )
+      }
+    }
+  }
+}
+
+private data class Mention(val chatId: Long, val messageId: Long, val chatTitle: String, val snippet: String)
+
+/** Gateway search (all chats, newest first) for each name; one hit per message, at most 12. */
+private suspend fun searchMentions(names: List<String>): List<Mention> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+  val tdlib = TdlibManager.instance().current()
+  val out = LinkedHashMap<String, Mention>()
+  for (name in names) {
+    val json = kotlinx.coroutines.suspendCancellableCoroutine<String?> { cont ->
+      tdlib.client().send(SusFunctions.Api("GET", "/api/v1/search?q=" + java.net.URLEncoder.encode(name, "UTF-8") + "&limit=20", null)) { r ->
+        cont.resumeWith(Result.success((r as? TdApi.Text)?.text))
+      }
+    } ?: continue
+    val arr = runCatching { JSONObject(json).getJSONArray("messages") }.getOrNull() ?: continue
+    for (i in 0 until arr.length()) {
+      val m = arr.getJSONObject(i)
+      val chatId = m.optLong("chatId"); val id = m.optLong("id")
+      val text = m.optString("text")
+      val at = text.indexOf(name, ignoreCase = true).coerceAtLeast(0)
+      val snippet = text.substring((at - 40).coerceAtLeast(0), (at + 80).coerceAtMost(text.length)).replace(Regex("\\s+"), " ").trim()
+      out.putIfAbsent("$chatId:$id", Mention(chatId, id, tdlib.chatTitle(chatId) ?: "", snippet))
+      if (out.size >= 12) break
+    }
+  }
+  out.values.toList()
 }

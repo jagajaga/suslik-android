@@ -5247,6 +5247,12 @@ public class TdlibUi extends Handler {
     strings.append(me.jagajaga.suslik.ui.SusStrings.get(suslikMuted ? me.jagajaga.suslik.ui.SusStrings.UNMUTE_CHAT : me.jagajaga.suslik.ui.SusStrings.MUTE_CHAT));
     colors.append(ViewController.OptionColor.NORMAL);
     icons.append(suslikMuted ? R.drawable.baseline_notifications_24 : R.drawable.baseline_notifications_off_24);
+    if (!me.jagajaga.suslik.core.SusEngine.chatMeetings(chatId).isEmpty()) {
+      ids.append(R.id.btn_suslikOpenMeeting);
+      strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.OPEN_MEETING));
+      colors.append(ViewController.OptionColor.NORMAL);
+      icons.append(R.drawable.baseline_mic_24);
+    }
     ids.append(R.id.btn_suslikExport);
     strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.EXPORT_CHAT));
     colors.append(ViewController.OptionColor.NORMAL);
@@ -5712,6 +5718,12 @@ public class TdlibUi extends Handler {
     } else if (actionId == R.id.btn_suslikMute) {
       boolean muted = me.jagajaga.suslik.notify.SusNotifier.isChatMuted(context.context(), chatId);
       me.jagajaga.suslik.notify.SusNotifier.setChatMuted(context.context(), chatId, !muted);
+      return true;
+    } else if (actionId == R.id.btn_suslikOpenMeeting) {
+      java.util.List<String> meetings = me.jagajaga.suslik.core.SusEngine.chatMeetings(chatId);
+      if (!meetings.isEmpty()) {
+        me.jagajaga.suslik.meetings.SusMeetings.open(context.context(), me.jagajaga.suslik.meetings.SusMeetings.SECTION_MEETINGS, "recording/" + meetings.get(0));
+      }
       return true;
     } else if (actionId == R.id.btn_suslikExport) {
       me.jagajaga.suslik.ui.SusShare.exportChat(context, chatId);

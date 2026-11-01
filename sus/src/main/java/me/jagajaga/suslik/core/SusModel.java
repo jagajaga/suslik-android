@@ -33,6 +33,8 @@ public final class SusModel {
     public int unreadCount;
     /** "app" for chats created in Suslik, "telegram" etc. for sessions that came from elsewhere. */
     public String origin = "app";
+    /** Meeting Sync recordings this chat discusses ("Discuss" in Meetings); empty for others. */
+    public java.util.List<String> meetingIds = new java.util.ArrayList<>();
     public MessageInfo lastMessage;
 
     public ChatInfo () { }
