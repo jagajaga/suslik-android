@@ -163,7 +163,6 @@ import me.vkryl.core.lambda.RunnableData;
 import me.vkryl.core.reference.ReferenceList;
 import me.vkryl.core.reference.ReferenceUtils;
 import nl.dionsegijn.konfetti.xml.KonfettiView;
-import tgx.app.RecaptchaProviderRegistry;
 
 @SuppressWarnings("deprecation")
 public abstract class BaseActivity extends FragmentActivity implements View.OnTouchListener, FactorAnimator.Target, Keyboard.OnStateChangeListener, ThemeChangeListener, SensorEventListener, TGPlayerController.TrackChangeListener, TGLegacyManager.EmojiLoadListener, Lang.Listener, Handler.Callback {
@@ -471,7 +470,6 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     AppState.initApplication();
     AppState.ensureReady();
 
-    RecaptchaProviderRegistry.setApplication(this.getApplication());
 
     appUpdater = new AppUpdater(this);
     roundVideoController = new RoundVideoController(this);
@@ -2385,10 +2383,6 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
   protected void onActivityResult (int requestCode, int resultCode, Intent data) {
     // TODO rework to registerForActivityResult
     super.onActivityResult(requestCode, resultCode, data);
-    if (requestCode == Intents.ACTIVITY_RESULT_GOOGLE_PLAY_UPDATE) {
-      appUpdater.onGooglePlayFlowActivityResult(resultCode, data);
-      return;
-    }
     final int handlerIndex = activityResultHandlers.indexOfKey(requestCode);
     if (handlerIndex >= 0) {
       ActivityResultHandler handler = activityResultHandlers.valueAt(handlerIndex);

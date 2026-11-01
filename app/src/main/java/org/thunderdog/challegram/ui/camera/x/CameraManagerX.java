@@ -56,7 +56,6 @@ import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.ui.camera.CameraDelegate;
 import org.thunderdog.challegram.ui.camera.CameraFeatures;
 import org.thunderdog.challegram.ui.camera.CameraManager;
-import org.thunderdog.challegram.ui.camera.CameraQrBridge;
 import org.thunderdog.challegram.unsorted.Settings;
 
 import java.io.File;
@@ -91,7 +90,6 @@ public class CameraManagerX extends CameraManager<PreviewView> {
   private Camera camera;
   private int flashMode = ImageCapture.FLASH_MODE_OFF;
   private boolean originalFacing;
-  private CameraQrBridge cameraQrBridge;
 
   @Override
   public void openCamera () {
@@ -206,32 +204,11 @@ public class CameraManagerX extends CameraManager<PreviewView> {
       .setResolutionSelector(resolutionSelector)
       .build();
 
-    ImageAnalysis imageAnalyzer;
-
-    boolean needQrScanner = delegate.useQrScanner();
-    if (needQrScanner) {
-      imageAnalyzer = new ImageAnalysis.Builder()
-        .setTargetRotation(getSurfaceRotation())
-        .setResolutionSelector(resolutionSelector)
-        .build();
-      if (cameraQrBridge == null) {
-        cameraQrBridge = new CameraQrBridge(this);
-      }
-      imageAnalyzer.setAnalyzer(cameraQrBridge.getBackgroundExecutor(), proxy -> cameraQrBridge.processImage(proxy));
-    } else {
-      imageAnalyzer = null;
-    }
-
     try {
       configureCameraX();
       // A variable number of use-cases can be passed here -
       // camera provides access to CameraControl & CameraInfo
-      if (needQrScanner) {
-        // We probably don't want to take photos or videos while scanning QR codes. (Also, there are 3 use case limit in CameraX)
-        this.camera = cameraProvider.bindToLifecycle((LifecycleOwner) context, cameraSelector, preview, imageAnalyzer);
-      } else {
         this.camera = cameraProvider.bindToLifecycle((LifecycleOwner) context, cameraSelector, preview, imageCapture, videoCapture);
-      }
     } catch (Exception e) {
       Log.e(Log.TAG_CAMERA, "Use case binding failed", e);
       return;
@@ -564,10 +541,6 @@ public class CameraManagerX extends CameraManager<PreviewView> {
 
   @Override
   public void destroy () {
-    if (cameraQrBridge != null) {
-      cameraQrBridge.destroy();
-      cameraQrBridge = null;
-    }
   }
 
   private boolean isPaused;

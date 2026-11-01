@@ -37,14 +37,6 @@ import androidx.collection.SparseArrayCompat;
 import androidx.core.os.CancellationSignal;
 import androidx.core.util.Pair;
 
-import com.google.android.gms.tasks.Task;
-import com.google.android.play.core.integrity.IntegrityManager;
-import com.google.android.play.core.integrity.IntegrityManagerFactory;
-import com.google.android.play.core.integrity.IntegrityTokenRequest;
-import com.google.android.play.core.integrity.IntegrityTokenResponse;
-import com.google.android.recaptcha.RecaptchaAction;
-import com.google.android.recaptcha.RecaptchaTasksClient;
-import com.google.firebase.FirebaseOptions;
 
 import org.drinkless.tdlib.Client;
 import org.drinkless.tdlib.TdApi;
@@ -134,7 +126,6 @@ import me.vkryl.core.lambda.RunnableData;
 import me.vkryl.core.lambda.RunnableInt;
 import me.vkryl.core.lambda.RunnableLong;
 import me.vkryl.core.util.ConditionalExecutor;
-import tgx.app.RecaptchaProviderRegistry;
 import tgx.td.ChatId;
 import tgx.td.ChatPosition;
 import tgx.td.JSON;
@@ -5992,22 +5983,8 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     return deviceToken == null ? Settings.instance().getDeviceToken() : deviceToken;
   }
 
-  public String safetyNetApiKey () {
-    // TODO: server config
-    return BuildConfig.SAFETYNET_API_KEY;
-  }
-
   public TdApi.PhoneNumberAuthenticationSettings phoneNumberAuthenticationSettings (Context context) {
-    TdApi.FirebaseAuthenticationSettings firebaseAuthenticationSettings = null;
-    String safetyNetApiKey = safetyNetApiKey();
-    if (StringUtils.isEmpty(safetyNetApiKey)) {
-      TDLib.Tag.safetyNet("Ignoring Firebase authentication, because SafetyNet API_KEY is unset");
-    } else if (Config.REQUIRE_FIREBASE_SERVICES_FOR_SAFETYNET && !U.isGooglePlayServicesAvailable(context)) {
-      TDLib.Tag.safetyNet("Ignoring Firebase authentication, because Firebase services are unavailable");
-    } else {
-      TDLib.Tag.safetyNet("Enabling Firebase authentication for the next request");
-      firebaseAuthenticationSettings = new TdApi.FirebaseAuthenticationSettingsAndroid();
-    }
+    TdApi.FirebaseAuthenticationSettings firebaseAuthenticationSettings = null; // Suslik: no phone login
     return new TdApi.PhoneNumberAuthenticationSettings(
       false, // TODO transparently request permission & enter flash call
       true,
@@ -6093,7 +6070,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       params.put("data", fingerprint);
     }
     params.put("tz_offset", timeZoneOffset);
-    params.put("recaptcha", BuildConfig.RECAPTCHA_VERSION);
 
     Map<String, Object> git = new LinkedHashMap<>();
     git.put("remote", BuildConfig.REMOTE_URL.replaceAll("^(https?://)?github\\.com/", ""));
@@ -9184,121 +9160,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     ui().sendMessage(ui().obtainMessage(MSG_ACTION_DISPATCH_TERMS_OF_SERVICE, update));
   }
 
-  public interface ApplicationVerificationCallback {
-    void onApplicationVerificationResult (@NonNull String data);
-  }
-
-  public static final class ApplicationVerificationException extends RuntimeException {
-    public ApplicationVerificationException (@NonNull String message) {
-      super(message);
-    }
-
-    public ApplicationVerificationException (@NonNull String message, Throwable cause) {
-      super(message, cause);
-    }
-
-    public static String formatPlayIntegrityMessage (Exception e) {
-      if (e == null) return "NULL";
-      String str = "";
-      if (e.getClass() != null && e.getClass().getSimpleName() != null) {
-        str = e.getClass().getSimpleName();
-        if (str == null) str = "";
-      }
-      if (e.getMessage() != null) {
-        if (str.length() > 0) str += " ";
-        str += e.getMessage();
-      }
-      return str.toUpperCase(Locale.ROOT).replaceAll(" ", "_");
-    }
-
-    public static String formatReCaptchaMessage (Exception e) {
-      if (e == null) return "NULL";
-      if (e.getMessage() == null) return "MSG_NULL";
-      return e.getMessage().replaceAll(" ", "_").toUpperCase(Locale.ROOT);
-    }
-  }
-
-  public void requestPlayIntegrity (long verificationId, String nonce, ApplicationVerificationCallback callback) {
-    TDLib.Tag.playIntegrity("Received Play Integrity request verificationId=%d", verificationId);
-    RunnableData<Exception> onError = e -> {
-      TDLib.Tag.playIntegrity("failure verificationId=%d: %s", verificationId, Log.toString(e));
-      final String error;
-      if (e instanceof ApplicationVerificationException) {
-        error = e.getMessage();
-      } else {
-        error = "PLAYINTEGRITY_FAILED_EXCEPTION_" + ApplicationVerificationException.formatPlayIntegrityMessage(e);
-      }
-      callback.onApplicationVerificationResult(error);
-    };
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT) {
-      onError.runWithData(new ApplicationVerificationException("PLAYINTEGRITY_FAILED_SDK_TOO_LOW_" + Build.VERSION.SDK_INT));
-      return;
-    }
-    long projectId = 0;
-    try {
-      FirebaseOptions options = FirebaseOptions.fromResource(AppContext.get());
-      String projectIdRaw = options != null ? options.getGcmSenderId() : "";
-      if (!StringUtils.isEmpty(projectIdRaw)) {
-        projectId = Long.parseLong(projectIdRaw);
-      } else {
-        throw new IllegalStateException();
-      }
-    } catch (Exception e) {
-      onError.runWithData(new ApplicationVerificationException("PLAYINTEGRITY_FAILED_EXCEPTION_NOPROJECT"));
-      return;
-    }
-    try {
-      IntegrityTokenRequest request = IntegrityTokenRequest.builder()
-        .setNonce(nonce)
-        .setCloudProjectNumber(projectId)
-        .build();
-      IntegrityManager integrityManager = IntegrityManagerFactory.create(AppContext.get());
-      Task<IntegrityTokenResponse> integrityTokenResponse = integrityManager.requestIntegrityToken(request);
-      integrityTokenResponse
-        .addOnSuccessListener(r -> {
-          final String token = r.token();
-          if (token != null) {
-            TDLib.Tag.playIntegrity("success verificationId=%d: %s", verificationId, token);
-            callback.onApplicationVerificationResult(token);
-          } else {
-            onError.runWithData(new ApplicationVerificationException("PLAYINTEGRITY_FAILED_EXCEPTION_NULL"));
-          }
-        })
-        .addOnFailureListener(onError::runWithData);
-    } catch (Exception e) {
-      onError.runWithData(e);
-    }
-  }
-
-  public void requestRecaptcha (long verificationId, String action, String recaptchaKeyId, ApplicationVerificationCallback callback) {
-    TDLib.Tag.recaptcha("Received ReCaptcha request verificationId=%d action=%s", verificationId, action);
-    RunnableData<ApplicationVerificationException> onError = e -> {
-      TDLib.Tag.recaptcha("failure verificationId=%d: %s", verificationId, Log.toString(e));
-      callback.onApplicationVerificationResult(e.getMessage());
-    };
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT) {
-      onError.runWithData(new ApplicationVerificationException("RECAPTCHA_FAILED_SDK_TOO_LOW_" + Build.VERSION.SDK_INT));
-      return;
-    }
-    RunnableData<RecaptchaTasksClient> actor = client -> {
-      client.executeTask(RecaptchaAction.custom(action))
-        .addOnSuccessListener(token -> {
-          if (token != null) {
-            TDLib.Tag.recaptcha("success verificationId=%d", verificationId);
-            callback.onApplicationVerificationResult(token);
-          } else {
-            onError.runWithData(new ApplicationVerificationException("RECAPTCHA_FAILED_TOKEN_NULL"));
-          }
-        })
-        .addOnFailureListener(taskError ->
-          onError.runWithData(new ApplicationVerificationException("RECAPTCHA_FAILED_TASK_EXCEPTION_" + ApplicationVerificationException.formatReCaptchaMessage(taskError), taskError))
-        );
-    };
-    RecaptchaProviderRegistry.execute(recaptchaKeyId, actor, clientError ->
-      onError.runWithData(new ApplicationVerificationException("RECAPTCHA_FAILED_GETCLIENT_EXCEPTION_" + ApplicationVerificationException.formatReCaptchaMessage(clientError), clientError))
-    );
-  }
-
   private TdApi.AgeVerificationParameters ageVerificationParameters;
 
   @TdlibThread
@@ -9319,18 +9180,14 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
   private void updateApplicationVerificationRequired (TdApi.UpdateApplicationVerificationRequired update) {
     incrementJobReferenceCount(JOB_ID_VERIFICATION);
     Runnable after = () -> this.decrementJobReferenceCount(JOB_ID_VERIFICATION);
-    requestPlayIntegrity(update.verificationId, update.nonce, data ->
-      send(new TdApi.SetApplicationVerificationToken(update.verificationId, data), typedOkHandler(after))
-    );
+    send(new TdApi.SetApplicationVerificationToken(update.verificationId, "PLAYINTEGRITY_UNSUPPORTED"), typedOkHandler(after)); // Suslik: no Play Integrity
   }
 
   @TdlibThread
   private void updateApplicationRecaptchaVerificationRequired (TdApi.UpdateApplicationRecaptchaVerificationRequired update) {
     incrementJobReferenceCount(JOB_ID_RECAPTCHA);
     Runnable after = () -> this.decrementJobReferenceCount(JOB_ID_RECAPTCHA);
-    requestRecaptcha(update.verificationId, update.action, update.recaptchaKeyId, data ->
-      send(new TdApi.SetApplicationVerificationToken(update.verificationId, data), typedOkHandler(after))
-    );
+    send(new TdApi.SetApplicationVerificationToken(update.verificationId, "RECAPTCHA_UNSUPPORTED"), typedOkHandler(after)); // Suslik: no reCAPTCHA
   }
 
   @TdlibThread

@@ -35,7 +35,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.collection.LongSparseArray;
 
-import com.google.android.gms.maps.MapsInitializer;
 
 import org.drinkless.tdlib.TdApi;
 import org.thunderdog.challegram.BaseActivity;
@@ -113,7 +112,6 @@ public class MediaLayout extends FrameLayoutFix implements
   public static final long REVEAL_HIDE_DURATION = 285l;
 
   public static final int MODE_DEFAULT = 0;
-  public static final int MODE_LOCATION = 1;
   public static final int MODE_GALLERY = 2;
   public static final int MODE_CUSTOM_POPUP = 3;
   public static final int MODE_AVATAR_PICKER = 4;
@@ -221,13 +219,6 @@ public class MediaLayout extends FrameLayoutFix implements
     final int index;
 
     switch (mode) {
-      case MODE_LOCATION: {
-        items = new MediaBottomBar.BarItem[] {
-          new MediaBottomBar.BarItem(R.drawable.baseline_location_on_24, R.string.Location, ColorId.attachLocation, Screen.dp(1f))
-        };
-        index = 0;
-        break;
-      }
       case MODE_AVATAR_PICKER:
       case MODE_GALLERY: {
         items = new MediaBottomBar.BarItem[] {
@@ -451,9 +442,6 @@ public class MediaLayout extends FrameLayoutFix implements
 
   public MediaBottomBaseController<?> createControllerForIndex (int index) {
     switch (mode) {
-      case MODE_LOCATION: {
-        return new MediaBottomLocationController(this);
-      }
       case MODE_AVATAR_PICKER:
       case MODE_GALLERY: {
         MediaBottomGalleryController c = new MediaBottomGalleryController(this);
@@ -469,7 +457,6 @@ public class MediaLayout extends FrameLayoutFix implements
       case 0: return new MediaBottomContactsController(this);
       case 1: return new MediaBottomFilesController(this);
       case 2: return new MediaBottomGalleryController(this);
-      case 3: return new MediaBottomLocationController(this);
       case 4: return new MediaBottomInlineBotsController(this);
       default: throw new IllegalArgumentException("Unknown index passed: " + index);
     }
@@ -633,18 +620,6 @@ public class MediaLayout extends FrameLayoutFix implements
   @Override
   public void onActivityPermissionResult (int code, boolean granted) {
     switch (code) {
-      case BaseActivity.REQUEST_FINE_LOCATION: {
-        if (granted) {
-          MediaBottomLocationController c = (MediaBottomLocationController) getControllerForIndex(inSpecificMode() ? 0 : 3);
-          c.onLocationPermissionOk();
-        } else {
-          ViewController<?> c = UI.getCurrentStackItem(getContext());
-          if (c != null) {
-            c.openMissingLocationPermissionAlert(false);
-          }
-        }
-        break;
-      }
       case BaseActivity.REQUEST_USE_CAMERA: {
         if (granted) {
           openCamera();
@@ -690,25 +665,6 @@ public class MediaLayout extends FrameLayoutFix implements
     }
 
     switch (mode == MODE_DEFAULT ? suslikSlot(toIndex) : toIndex) {
-      case 3: {
-        boolean googleMapsInstalled;
-        try {
-          MapsInitializer.initialize(getContext());
-          googleMapsInstalled = DeviceUtils.isApplicationInstalled(getContext(), U.PACKAGE_GOOGLE_MAPS, false);
-        } catch (Throwable t) {
-          googleMapsInstalled = false;
-        }
-        if (!googleMapsInstalled) {
-          ViewController<?> c = UI.getCurrentStackItem(getContext());
-          if (c != null) {
-            c.openMissingGoogleMapsAlert();
-          } else {
-            UI.showToast(R.string.NoGoogleMaps, Toast.LENGTH_LONG);
-          }
-          return false;
-        }
-        break;
-      }
       case 1: {
         if (!ignorePermissionsRequest && UI.getContext(getContext()).permissions().requestReadExternalStorage(Permissions.ReadType.ALL, grantType -> {
           // ignore grantType
@@ -1354,9 +1310,7 @@ public class MediaLayout extends FrameLayoutFix implements
     pickDateOrProceed((sendOptions, disableMarkdown) -> {
       if (target != null) {
         TdApi.Location location = new TdApi.Location(latitude, longitude, accuracy);
-        if (inSpecificMode()) {
-          target.sendPickedLocation(location, sendOptions);
-        } else if (livePeriod != 0) {
+        if (livePeriod != 0) {
           target.send(new TdApi.InputMessageLiveLocation(new TdApi.LiveLocation(location, livePeriod, heading, 0)), true, sendOptions, null);
         } else {
           target.send(new TdApi.InputMessageLocation(location), true, sendOptions, null);

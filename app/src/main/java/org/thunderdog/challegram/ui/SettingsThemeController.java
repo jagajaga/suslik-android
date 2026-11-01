@@ -230,14 +230,6 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
               v.setData(R.string.ChatListStyle1);
               break;
           }
-        } else if (itemId == R.id.btn_autoNightModeScheduled_location) {
-          if (isUpdate) {
-            v.setEnabledAnimated(locationHelper == null);
-          } else {
-            v.setEnabled(locationHelper == null);
-          }
-          v.setName(locationHelper == null ? R.string.AutoNightModeScheduledByLocation : R.string.AutoNightModeScheduledByLocationProgress);
-          v.invalidate();
         } else if (itemId == R.id.btn_earpieceMode || itemId == R.id.btn_earpieceModeVideo) {
           switch (Settings.instance().getEarpieceMode(item.getId() == R.id.btn_earpieceModeVideo)) {
             case Settings.EARPIECE_MODE_ALWAYS:
@@ -474,9 +466,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
           items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
           items.add(newScheduleItem(true));
           items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-          items.add(newScheduleItem(false));
-          items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-          items.add(newScheduleLocationItem());
+          items.add(newScheduleItem(false)); // Suslik: no "set by my location", the app has no location access
           items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
           items.add(new ListItem(ListItem.TYPE_DESCRIPTION, R.id.btn_autoNightMode_description, 0, Lang.getString(R.string.AutoNightModeDescriptionScheduled), false));
           break;
@@ -661,10 +651,6 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
     }
   }
 
-  private static ListItem newScheduleLocationItem () {
-    return new ListItem(ListItem.TYPE_SETTING, R.id.btn_autoNightModeScheduled_location);
-  }
-
   private static List<ListItem> newAutoUpdateConfigurationItems () {
     return Arrays.asList(
       new ListItem(ListItem.TYPE_SEPARATOR_FULL),
@@ -730,7 +716,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
         adapter.notifyItemChanged(descriptionPosition);
       }
       if (autoNightMode == Settings.NIGHT_MODE_NONE || autoNightMode == Settings.NIGHT_MODE_SYSTEM) {
-        int itemCount = oldNightMode == Settings.NIGHT_MODE_NONE || oldNightMode == Settings.NIGHT_MODE_SYSTEM ? 0 : oldNightMode == Settings.NIGHT_MODE_SCHEDULED ? 5 + 2 : 1 + 2;
+        int itemCount = oldNightMode == Settings.NIGHT_MODE_NONE || oldNightMode == Settings.NIGHT_MODE_SYSTEM ? 0 : oldNightMode == Settings.NIGHT_MODE_SCHEDULED ? 3 + 2 : 1 + 2;
         if (itemCount > 0) {
           adapter.removeRange(descriptionPosition - itemCount, itemCount);
         }
@@ -745,17 +731,15 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
             items.add(index++, newScheduleItem(true));
             items.add(index++, new ListItem(ListItem.TYPE_SEPARATOR_FULL));
             items.add(index++, newScheduleItem(false));
-            items.add(index++, new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-            items.add(index++, newScheduleLocationItem());
             break;
         }
         items.add(index++, new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
         adapter.notifyItemRangeInserted(descriptionPosition, index - descriptionPosition);
       } else if (oldNightMode == Settings.NIGHT_MODE_SCHEDULED) {
-        int centerPosition = descriptionPosition - 5;
+        int centerPosition = descriptionPosition - 3;
         items.set(centerPosition, newBrightnessItem());
         adapter.notifyItemChanged(centerPosition);
-        adapter.removeRange(centerPosition + 1, 3);
+        adapter.removeRange(centerPosition + 1, 1);
         adapter.removeItem(centerPosition - 1);
       } else if (oldNightMode == Settings.NIGHT_MODE_AUTO) {
         int adjustPosition = descriptionPosition - 2;
@@ -764,10 +748,8 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
         items.add(adjustPosition, newScheduleItem(true));
         adapter.notifyItemInserted(adjustPosition);
         adjustPosition += 2;
-        items.add(adjustPosition, newScheduleLocationItem());
-        items.add(adjustPosition, new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         items.add(adjustPosition, newScheduleItem(false));
-        adapter.notifyItemRangeInserted(adjustPosition, 3);
+        adapter.notifyItemInserted(adjustPosition);
       }
       if ((autoNightMode != Settings.NIGHT_MODE_NONE && autoNightMode != Settings.NIGHT_MODE_SCHEDULED) && byUserRequest) {
         ((LinearLayoutManager) getRecyclerView().getLayoutManager()).scrollToPositionWithOffset(items.size() - 1, 0);
@@ -956,47 +938,6 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       Settings.instance().setNeedHqRoundVideos(adapter.toggleView(v));
     } else if (viewId == R.id.btn_rearRounds) {
       Settings.instance().setStartRoundWithRear(adapter.toggleView(v));
-    } else if (viewId == R.id.btn_autoNightModeScheduled_location) {
-      if (locationHelper == null) {
-        locationHelper = LocationHelper.requestLocation(context, 10000, true, true, (errorCode, location) -> {
-          if (locationHelper == null) {
-            return;
-          }
-          locationHelper = null;
-          adapter.updateValuedSettingById(R.id.btn_autoNightModeScheduled_location);
-          if (Settings.instance().getNightMode() != Settings.NIGHT_MODE_SCHEDULED) {
-            return;
-          }
-          if (errorCode != LocationHelper.ERROR_CODE_NONE) {
-            UI.showToast(R.string.DetectLocationError, Toast.LENGTH_SHORT);
-          } else {
-            Calendar sunrise = SunriseSunsetCalculator.getSunrise(location.getLatitude(), location.getLongitude(), TimeZone.getDefault(), DateUtils.getNowCalendar(), 0);
-            Calendar sunset = SunriseSunsetCalculator.getSunset(location.getLatitude(), location.getLongitude(), TimeZone.getDefault(), DateUtils.getNowCalendar(), 0);
-
-            if (sunrise == null || sunset == null) {
-              context.tooltipManager()
-                .builder(v)
-                .icon(R.drawable.baseline_info_24)
-                .show(tdlib, R.string.AutoNightModeScheduledByLocationPolarNight);
-              return;
-            }
-
-            int startHour = sunset.get(Calendar.HOUR_OF_DAY);
-            int startMinute = sunset.get(Calendar.MINUTE);
-
-            int endHour = sunrise.get(Calendar.HOUR_OF_DAY);
-            int endMinute = sunrise.get(Calendar.MINUTE);
-
-            UI.showToast(R.string.Done, Toast.LENGTH_SHORT);
-
-            if (Settings.instance().setNightModeSchedule(BitwiseUtils.mergeLong(BitwiseUtils.mergeTimeToInt(startHour, startMinute, 0), BitwiseUtils.mergeTimeToInt(endHour, endMinute, 0)))) {
-              adapter.updateValuedSettingById(R.id.btn_autoNightModeScheduled_timeOff);
-              adapter.updateValuedSettingById(R.id.btn_autoNightModeScheduled_timeOn);
-            }
-          }
-        });
-        adapter.updateValuedSettingById(R.id.btn_autoNightModeScheduled_location);
-      }
     } else if (viewId == R.id.btn_autoNightModeNone || viewId == R.id.btn_autoNightModeAuto || viewId == R.id.btn_autoNightModeScheduled || viewId == R.id.btn_autoNightModeSystem) {
       if (adapter.processToggle(v)) {
         int value = adapter.getCheckIntResults().get(R.id.btn_autoNightMode);
