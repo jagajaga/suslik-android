@@ -8007,7 +8007,13 @@ public class MessagesController extends ViewController<MessagesController.Argume
     suslikMeetingBar = true;
     pinnedMessagesBar.setContextChatId(0);
     pinnedMessagesBar.setSuslikEntry(tdlib, message, title, R.drawable.baseline_graphic_eq_24);
-    topBar.setItemVisible(pinnedMessagesItem, true, isFocused());
+    // Before the chat is on screen a non-animated change does not lay the bar out: force it, as the live location bar does.
+    if (isFocused()) {
+      topBar.setItemVisible(pinnedMessagesItem, true, true);
+    } else {
+      topBar.forceItemVisibility(pinnedMessagesItem, true, 1f);
+    }
+    topBar.notifyItemHeightChanged(pinnedMessagesItem);
   }
 
   public void showHidePinnedMessage (boolean show, @Nullable TdApi.Message message) {
