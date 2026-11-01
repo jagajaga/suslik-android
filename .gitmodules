@@ -93,3 +93,7 @@
 	url = https://github.com/TelegramMessenger/libprisma
 	shallow = true
   branch = master
+[submodule "third_party/meeting-sync"]
+	path = third_party/meeting-sync
+	url = ../meeting-sync.git
+	shallow = true

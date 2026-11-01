@@ -52,6 +52,12 @@ google-truth = "1.4.5"
 # latest
 
 okhttp-latest = "5.5.0"
+# Meetings (meeting-sync's shared modules, third_party/meeting-sync)
+compose-bom = "2024.12.01"
+androidx-navigation-compose = "2.8.5"
+androidx-lifecycle-compose = "2.8.7"
+androidx-activity-compose = "1.9.3"
+maplibre = "11.11.0"
 androidx-credentials = "1.5.0"
 
 androidx-core-latest = "1.19.1"
@@ -290,6 +296,17 @@ huawei-hms = { module = "com.huawei.hms:push", version.ref = "huawei-hms" }
 
 okhttp-legacy = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp-legacy" }
 okhttp-latest = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp-latest" }
+compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
+compose-ui = { module = "androidx.compose.ui:ui" }
+compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
+compose-material3 = { module = "androidx.compose.material3:material3" }
+compose-icons = { module = "androidx.compose.material:material-icons-extended" }
+androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity-compose" }
+androidx-navigation-compose = { module = "androidx.navigation:navigation-compose", version.ref = "androidx-navigation-compose" }
+androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidx-lifecycle-compose" }
+androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "androidx-lifecycle-compose" }
+maplibre = { module = "org.maplibre.gl:android-sdk", version.ref = "maplibre" }
+kotlin-compose-gradle-plugin = { module = "org.jetbrains.kotlin:compose-compiler-gradle-plugin", version.ref = "kotlin" }
 androidx-credentials-core = { module = "androidx.credentials:credentials", version.ref = "androidx-credentials" }
 androidx-credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "androidx-credentials" }
 

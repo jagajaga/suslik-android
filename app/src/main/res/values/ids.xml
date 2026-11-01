@@ -1444,6 +1444,8 @@
   <item type="id" name="btn_suslikPasskey" />
   <item type="id" name="btn_suslikNewChat" />
   <item type="id" name="btn_suslikArchived" />
+  <item type="id" name="btn_suslikMeetings" />
+  <item type="id" name="btn_suslikPeople" />
   <item type="id" name="btn_suslikExport" />
   <item type="id" name="controller_suslikText" />
   <item type="id" name="btn_suslikSelectText" />

@@ -17,6 +17,7 @@ plugins {
   id(libs.plugins.android.application.get().pluginId)
   id(libs.plugins.androidx.baselineprofile.get().pluginId)
   id("tgx-config")
+  id("org.jetbrains.kotlin.plugin.compose") // Meetings: Compose screens
   id("tgx-module")
 }
 
@@ -931,6 +932,9 @@ dependencies {
   // TDLib: https://github.com/tdlib/td/blob/master/CHANGELOG.md
   implementation(project(":tdlib"))
   implementation(project(":sus"))
+  // Meetings / People: meeting-sync's shared Compose screens (third_party/meeting-sync)
+  implementation(project(":meetingsync-ui"))
+  implementation(libs.androidx.navigation.compose)
   // Suslik: passkeys through Android Credential Manager.
   implementation(libs.androidx.credentials.core)
   implementation(libs.androidx.credentials.play.services)

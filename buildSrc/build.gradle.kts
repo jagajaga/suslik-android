@@ -46,6 +46,7 @@ dependencies {
   implementation(libs.vkryl.annotation)
   implementation(libs.android.gradle.plugin)
   implementation(libs.kotlin.gradle.plugin)
+  implementation(libs.kotlin.compose.gradle.plugin) // Meetings: Compose screens
   implementation(libs.okhttp.latest)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.jgit)

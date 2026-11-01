@@ -23,8 +23,10 @@ object SusLinks {
     when (link.kind) {
       SusLink.Kind.CHAT -> activity.suslikOpenChat(link.chatId, if (link.messageId > 0) TdFactory.toTdMessageId(link.messageId) else 0)
       SusLink.Kind.CHATS -> activity.suslikOpenChats()
+      SusLink.Kind.MEETING -> me.jagajaga.suslik.meetings.SusMeetings.open(activity, me.jagajaga.suslik.meetings.SusMeetings.SECTION_MEETINGS, "recording/${link.id}")
+      SusLink.Kind.PERSON -> me.jagajaga.suslik.meetings.SusMeetings.open(activity, me.jagajaga.suslik.meetings.SusMeetings.SECTION_PEOPLE, "person/${link.id}")
       // Sections that are still being built open the chat list for now.
-      SusLink.Kind.MEETING, SusLink.Kind.PERSON, SusLink.Kind.NOTE, SusLink.Kind.INBOX -> activity.suslikOpenChats()
+      SusLink.Kind.NOTE, SusLink.Kind.INBOX -> activity.suslikOpenChats()
     }
   }
 

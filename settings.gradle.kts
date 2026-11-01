@@ -27,6 +27,8 @@ includeBuild("vkryl/annotation")
 include(
   ":tdlib",
   ":sus",
+  ":meetingsync-core",
+  ":meetingsync-ui",
 
   ":vkryl:td",
   ":vkryl:android",
@@ -44,3 +46,8 @@ include(
   ":tests:benchmark",
   ":tests:microbenchmark"
 )
+
+// Meetings: meeting-sync's shared Android modules (git submodule third_party/meeting-sync, pinned),
+// built here with this project's toolchain (build files in meetingsync/).
+project(":meetingsync-core").projectDir = file("meetingsync/core")
+project(":meetingsync-ui").projectDir = file("meetingsync/ui")
