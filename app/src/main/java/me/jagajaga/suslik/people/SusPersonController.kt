@@ -120,6 +120,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
     factor = f
     headerCell.setScaleFactor(f, f, f, true)
     tabsWrap.translationY = sizeDiff * f
+    showAvatar()
     if (focused) {
       navigationController?.floatingButton?.setHeightFactor(f, 0f, true)
       headerView?.setBackgroundHeight(getHeaderHeight())
@@ -452,6 +453,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
     headerCell.setText(p.name, subtitle)
     avatarExpanded = null
     showAvatar()
+    headerCell.post { showAvatar() }
   }
 
   private var avatarExpanded: Boolean? = null
@@ -459,7 +461,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
   /** Initials in the small round avatar; the expanded header is their plain colour (design 09). */
   private fun showAvatar() {
     val p = page ?: return
-    val expanded = headerCell.avatarExpandFactor > 0f
+    val expanded = !headerCell.isCollapsed
     if (avatarExpanded == expanded) return
     avatarExpanded = expanded
     val accent = PeopleText.accent(tdlib, p.id, p.accent)
