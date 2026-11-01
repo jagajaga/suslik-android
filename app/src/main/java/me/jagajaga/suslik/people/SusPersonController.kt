@@ -66,7 +66,7 @@ import org.thunderdog.challegram.widget.ShadowView
 import org.thunderdog.challegram.widget.rtl.RtlViewPager
 import tgx.td.MessageId
 import me.vkryl.android.widget.FrameLayoutFix
-import me.vkryl.core.ColorUtils
+import androidx.core.graphics.ColorUtils
 
 /**
  * A person's page (design 09), built like Telegram X's profile: the big header in their colour (photo-style,
@@ -127,7 +127,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
 
   private fun updateButtonsColor() {
     val h = headerView ?: return
-    h.backButton.setColor(ColorUtils.fromToArgb(Theme.headerBackColor(), Color.WHITE, headerCell.avatarExpandFactor))
+    h.backButton.setColor(ColorUtils.blendARGB(Theme.headerBackColor(), Color.WHITE, headerCell.avatarExpandFactor))
     h.updateButtonsTransform(menuId, this, transformFactor)
   }
 
@@ -199,7 +199,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : ViewController<Void>
     tabs.recyclerView.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     val top = tabs.topView
     top.setFitsParentWidth(true)
-    top.setItems(TABS.map { tabTitle(it).uppercase() }.toTypedArray())
+    top.setItems(TABS.indices.map { tabTitle(it).uppercase() }.toTypedArray())
     top.setOnItemClickListener(this)
     top.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
     addThemeInvalidateListener(top)
