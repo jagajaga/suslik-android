@@ -11984,30 +11984,10 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
   @ResolvableProblem
   public int findResolvableProblem () {
-    final boolean haveNotificationsProblem = notifications().hasLocalNotificationProblem();
-    final TdApi.SuggestedAction singleAction = singleSettingsSuggestion();
-    final boolean haveSuggestions = singleAction != null || haveAnySettingsSuggestions();
-    final int totalCount = (singleAction != null ? 1 : haveSuggestions ? 2 : 0) + (haveNotificationsProblem ? 1 : 0);
-    if (totalCount > 1) {
-      return ResolvableProblem.MIXED;
-    } else if (haveNotificationsProblem) {
-      return ResolvableProblem.NOTIFICATIONS;
-    } else if (singleAction != null) {
-      switch (singleAction.getConstructor()) {
-        case TdApi.SuggestedActionCheckPassword.CONSTRUCTOR:
-          return ResolvableProblem.CHECK_PASSWORD;
-        case TdApi.SuggestedActionCheckPhoneNumber.CONSTRUCTOR:
-          return ResolvableProblem.CHECK_PHONE_NUMBER;
-        case TdApi.SuggestedActionSetBirthdate.CONSTRUCTOR:
-          return ResolvableProblem.SET_BIRTHDATE;
-        case TdApi.SuggestedActionSetLoginEmailAddress.CONSTRUCTOR:
-          return ResolvableProblem.SET_LOGIN_EMAIL;
-        default:
-          Td.assertSuggestedAction_17e8d183();
-          throw Td.unsupported(singleAction);
-      }
-    }
-    return ResolvableProblem.NONE;
+    // Suslik: only whether our own notifications can really arrive. Telegram X's push state and account suggestions
+    // (password, phone, birthdate, email) don't apply here.
+    return me.jagajaga.suslik.notify.SusNotifier.problem(AppContext.get()) != me.jagajaga.suslik.core.NotifyHealth.Problem.NONE
+      ? ResolvableProblem.NOTIFICATIONS : ResolvableProblem.NONE;
   }
 
   public String getMessageSenderTitle (TdApi.MessageSender sender) {

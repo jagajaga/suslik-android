@@ -62,7 +62,8 @@ data class SettingsPalette(
 data class Entry(val id: String, val title: String, val subtitle: String, val current: Boolean = false)
 
 data class NotifyUi(
-  val blocked: Boolean = false, val enabled: Boolean = true, val preview: Boolean = true, val chatSounds: Boolean = true,
+  /** Why notifications can't arrive, as the row that fixes it; null when they can. */
+  val problem: String? = null, val enabled: Boolean = true, val preview: Boolean = true, val chatSounds: Boolean = true,
   /** Google push works on this phone: the background connection is not needed (and not offered). */
   val googlePush: Boolean = false, val background: Boolean = false,
 )
@@ -96,7 +97,7 @@ data class SettingsUi(
 class SettingsActions(
   val addPasskey: () -> Unit = {}, val removePasskey: (Entry) -> Unit = {}, val signOutDevice: (Entry) -> Unit = {},
   val setNotify: (Boolean) -> Unit = {}, val setPreview: (Boolean) -> Unit = {}, val setChatSounds: (Boolean) -> Unit = {},
-  val setBackground: (Boolean) -> Unit = {}, val openSound: () -> Unit = {}, val openSystem: () -> Unit = {},
+  val setBackground: (Boolean) -> Unit = {}, val openSound: () -> Unit = {}, val openSystem: () -> Unit = {}, val fixNotifications: () -> Unit = {},
   val openAppearance: () -> Unit = {}, val openInterface: () -> Unit = {},
   val chooseFolder: () -> Unit = {}, val useDefaultFolder: () -> Unit = {}, val grantAudio: () -> Unit = {},
   val pickNetwork: () -> Unit = {}, val setShrink: (Boolean) -> Unit = {}, val setUploading: (Boolean) -> Unit = {},
@@ -136,8 +137,8 @@ fun SettingsContent(ui: SettingsUi, a: SettingsActions, p: SettingsPalette, list
 
     val n = ui.notify
     section(p, s(SusStrings.NOTIFICATIONS)) {
-      if (n.blocked) {
-        Setting(p, R.drawable.baseline_error_24, s(SusStrings.NOTIFY_BLOCKED), color = p.negative, onClick = a.openSystem)
+      if (n.problem != null) {
+        Setting(p, R.drawable.baseline_error_24, n.problem, color = p.negative, onClick = a.fixNotifications)
         Separator(p)
       }
       Toggle(p, R.drawable.baseline_notifications_24, s(SusStrings.NOTIFY_ENABLED), n.enabled, a.setNotify)

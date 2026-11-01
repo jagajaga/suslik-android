@@ -43,6 +43,7 @@ import me.jagajaga.meetingsync.Selection
 import me.jagajaga.meetingsync.ServerApi
 import me.jagajaga.meetingsync.UploadBook
 import me.jagajaga.suslik.meetings.SusUploads
+import me.jagajaga.suslik.core.NotifyHealth
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.meetings.SusMeetings
 import me.jagajaga.suslik.notify.SusNotifier
@@ -204,12 +205,18 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : ViewController<Voi
   private fun refreshLocal() {
     if (isDestroyed) return
     val ctx = context()
+    (ctx as? org.thunderdog.challegram.MainActivity)?.suslikUpdateBadge()
     val nm = ctx.getSystemService(NotificationManager::class.java)
     val files = tdlib.files()
     val mode = files.suslikAutoDownloadMode
     ui = ui.copy(
       notify = NotifyUi(
-        blocked = nm != null && !nm.areNotificationsEnabled(), enabled = SusNotifier.isEnabled(ctx),
+        problem = when (SusNotifier.problem(ctx)) {
+          NotifyHealth.Problem.BLOCKED -> s(SusStrings.NOTIFY_BLOCKED)
+          NotifyHealth.Problem.CHANNEL_BLOCKED -> s(SusStrings.NOTIFY_CHANNEL_BLOCKED)
+          NotifyHealth.Problem.NO_DELIVERY -> s(SusStrings.NOTIFY_NO_DELIVERY)
+          NotifyHealth.Problem.NONE -> null
+        }, enabled = SusNotifier.isEnabled(ctx),
         preview = SusNotifier.isPreviewEnabled(ctx), chatSounds = tdlib.notifications().areInAppChatSoundsEnabled(),
         googlePush = SusPush.isActive(ctx), background = SusNotifier.isKeepConnected(ctx),
       ),
@@ -373,6 +380,15 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : ViewController<Voi
         .putExtra(Settings.EXTRA_CHANNEL_ID, SusNotifier.CHANNEL_MESSAGES))
     },
     openSystem = { open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context().packageName)) },
+    fixNotifications = {
+      val ctx = context()
+      when (SusNotifier.problem(ctx)) {
+        NotifyHealth.Problem.NO_DELIVERY -> { SusNotifier.setKeepConnected(ctx, true); refreshLocal() }
+        NotifyHealth.Problem.CHANNEL_BLOCKED -> open(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+          .putExtra(Settings.EXTRA_CHANNEL_ID, SusNotifier.CHANNEL_MESSAGES))
+        else -> open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+      }
+    },
     openAppearance = { navigateTo(SettingsThemeController(context(), tdlib)) },
     openInterface = {
       val c = SettingsThemeController(context(), tdlib)
