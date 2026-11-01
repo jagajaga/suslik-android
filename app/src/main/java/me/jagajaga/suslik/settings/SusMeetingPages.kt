@@ -350,8 +350,8 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
       else -> row.text
     })
     val (accent, icon) = when (row.tone) {
-      UploadRow.Tone.Done -> tdlib.accentColor(TdApi.BuiltInAccentColorId.BLUE) to R.drawable.baseline_check_24
-      UploadRow.Tone.Problem -> tdlib.accentColor(TdApi.BuiltInAccentColorId.RED) to R.drawable.baseline_error_24
+      UploadRow.Tone.Done -> tdlib.accentColor(5) to R.drawable.baseline_check_24
+      UploadRow.Tone.Problem -> tdlib.accentColor(0) to R.drawable.baseline_error_24
       UploadRow.Tone.Neutral -> TdlibAccentColor(TdlibAccentColor.InternalId.INACTIVE) to R.drawable.baseline_check_24
       UploadRow.Tone.Working ->
         (if (f?.state == FileUpload.State.Uploading) TdlibAccentColor(TdlibAccentColor.InternalId.INACTIVE) to R.drawable.baseline_file_upload_24

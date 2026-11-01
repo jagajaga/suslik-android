@@ -86,7 +86,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     val me = tdlib.myUser()
     val photo = me?.profilePhoto?.small
     val placeholder: AvatarPlaceholder.Metadata = if (me != null) tdlib.cache().userPlaceholderMetadata(me, false)
-      else AvatarPlaceholder.Metadata(tdlib.accentColor(TdApi.BuiltInAccentColorId.BLUE))
+      else AvatarPlaceholder.Metadata(tdlib.accentColor(5))
     view.setAvatar(if (photo != null) ImageFile(tdlib, photo) else null, placeholder)
     view.setTitle(account.ifEmpty { str(SusStrings.LOADING) })
     view.setSubtitle(listOf(host(server), str(SusStrings.SIGNED_IN)).filter { it.isNotEmpty() }.joinToString(" · "))
