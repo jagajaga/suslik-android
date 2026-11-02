@@ -1120,23 +1120,6 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
     return filling;
   }
 
-  private me.jagajaga.suslik.ui.glass.GlassLiveBlur suslikGlassBlur;
-
-  /** Suslik: the frosted bar's live blur of the content under the header (one per window). */
-  public void setSuslikGlassBlur (me.jagajaga.suslik.ui.glass.GlassLiveBlur blur) {
-    this.suslikGlassBlur = blur;
-  }
-
-  public @Nullable me.jagajaga.suslik.ui.glass.GlassLiveBlur getSuslikGlassBlur () {
-    return suslikGlassBlur;
-  }
-
-  /** Suslik: the screen on top has a frosted glass bar. */
-  public boolean isSuslikGlassBar () {
-    ViewController<?> c = stack != null && !stack.isEmpty() ? stack.getCurrent() : null;
-    return c != null && c.isSuslikGlassBar() && suslikGlassBlur != null;
-  }
-
   /** Suslik: how much the header's glass buttons are white "cover" glass (see Glass.coverFactor). */
   public float getSuslikGlassCoverFactor () {
     ViewController<?> c = stack != null && !stack.isEmpty() ? stack.getCurrent() : null;

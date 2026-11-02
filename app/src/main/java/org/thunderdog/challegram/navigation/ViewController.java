@@ -1003,7 +1003,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
   // FUTURE
 
   protected @ColorId int getHeaderIconColorId () {
-    return isSuslikGlassBar() ? ColorId.icon : ColorId.headerIcon;
+    return ColorId.headerIcon;
   }
 
   protected @ColorId int getSelectHeaderIconColorId () {
@@ -1351,7 +1351,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
   }
 
   protected @ColorId int getHeaderColorId () {
-    return isSuslikGlassBar() ? ColorId.filling : ColorId.headerBackground; // Suslik: the frosted bar is the page's glass
+    return ColorId.headerBackground;
   }
 
   @Deprecated
@@ -1360,7 +1360,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
   }
 
   protected int getHeaderTextColorId () {
-    return isSuslikGlassBar() ? ColorId.text : ColorId.headerText;
+    return ColorId.headerText;
   }
 
   protected final int getNewStatusBarColor () {
@@ -1495,35 +1495,6 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     flags &= ~FLAG_IN_SEARCH_MODE;
     flags &= ~FLAG_IN_CUSTOM_MODE;
     setFlags(flags);
-  }
-
-  /** Suslik: the screen's view that scrolls under the frosted glass bar (see GlassLiveBlur.scrollUnder), or null. */
-  private View suslikUnderView;
-
-  /** Suslik: [list] scrolls under the frosted glass bar; [screenView] is this screen's view in the navigation. */
-  protected final void setSuslikScrollUnder (View screenView, androidx.recyclerview.widget.RecyclerView list) {
-    if (me.jagajaga.suslik.ui.glass.GlassLiveBlur.scrollUnder(screenView, list)) {
-      suslikUnderView = screenView;
-      list.addOnScrollListener(new androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
-        @Override
-        public void onScrolled (@NonNull androidx.recyclerview.widget.RecyclerView recyclerView, int dx, int dy) {
-          if (isSuslikGlassBar() && navigationController != null && navigationController.getHeaderView() != null) {
-            navigationController.getHeaderView().invalidate(); // the frosted bar shows what moves under it
-          }
-        }
-      });
-    }
-  }
-
-  /** Suslik: the header is a frosted glass bar over this screen's content (which scrolls under it). */
-  public boolean isSuslikGlassBar () {
-    // Decided before the view is attached too: the header takes its colours when the screen is pushed.
-    return suslikUnderView != null && me.jagajaga.suslik.ui.glass.Glass.on() && (suslikUnderView.getParent() == null || suslikUnderView.getParent() instanceof NavigationLayout);
-  }
-
-  /** Suslik: how much of the bar's colour covers the blurred content (0 = pills float on the content, as in a chat). */
-  public float getSuslikGlassBarAlpha () {
-    return 1f;
   }
 
   /** Suslik: 0..1 = the header's glass buttons sit on a coloured cover by this much; -1 = decided by the header's colour. */

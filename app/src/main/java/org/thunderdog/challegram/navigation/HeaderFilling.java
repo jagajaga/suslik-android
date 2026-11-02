@@ -400,12 +400,7 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
     if (hasVisibleOngoingBar()) {
       drawOngoingBar(c);
     }
-    me.jagajaga.suslik.ui.glass.GlassLiveBlur glassBlur = headerView != null && headerView.isSuslikGlassBar() ? headerView.getSuslikGlassBlur() : null;
-    if (glassBlur != null && fillFactor == 1f && hideFactor == 0f && glassBlur.record(c, (int) fillingBottom)) {
-      // Suslik (design/mockups/liquid): a frosted glass bar over the content scrolling under it; no drop shadow.
-      ViewController<?> current = navigationController != null ? navigationController.getCurrentStackItem() : null;
-      glassBlur.drawBar(c, width, (int) fillingBottom, color, current != null ? current.getSuslikGlassBarAlpha() : 1f);
-    } else if (fillFactor == 1f && hideFactor == 0f) {
+    if (fillFactor == 1f && hideFactor == 0f) {
       c.drawRect(0f, 0f, width, fillingBottom, Paints.fillingPaint(color));
       if (radiusFactor != 0f && radiusColor != 0) {
         c.save();

@@ -395,7 +395,6 @@ public class NavigationController implements Future<View>, ThemeChangeListener, 
     headerView = new HeaderView(context);
     headerView.initWithController(this);
     headerView.setId(R.id.nav_header);
-    headerView.setSuslikGlassBlur(new me.jagajaga.suslik.ui.glass.GlassLiveBlur(headerView, contentWrapper)); // Suslik: frosted bar
 
     rootView.addView(contentWrapper);
 

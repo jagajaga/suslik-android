@@ -1548,12 +1548,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     return false;
   }
 
-  /** Suslik: the chat list scrolls under the frosted glass bar. */
-  public void suslikScrollUnder (androidx.recyclerview.widget.RecyclerView list) {
-    View view = getValue();
-    if (view != null) setSuslikScrollUnder(view, list);
-  }
-
   private ChatsController newChatsController (TdApi.ChatList chatList, @Filter int filter) {
     ChatsController chats = new ChatsController(this.context, tdlib).setParent(this);
     ChatFilter chatFilter;
