@@ -829,6 +829,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
       replyBarView.initWithCallback(this, this);
       replyBarView.setOnClickListener(this);
       replyBarView.setLayoutParams(params);
+      if (suslikGlassComposer) {
+        replyBarView.setAlpha(0f); // Suslik: hidden behind the glass capsule until a reply or edit slides it up
+      }
     }
 
     params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -7039,6 +7042,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
     bottomShadowView.setTranslationY(y + offset + keyboardOffset);
     if (replyBarView != null) {
       replyBarView.setTranslationY(y + keyboardOffset);
+      // Suslik: Telegram X parks the reply bar behind the opaque composer; the glass capsule would show it through
+      // (its filling as a strip around the capsule and its preview's loading spinner over the camera icon).
+      replyBarView.setAlpha(suslikGlassComposer && replyBarVisible.getFloatValue() == 0f ? 0f : 1f);
     }
     checkScrollButtonOffsets();
     onMessagesFrameChanged();
