@@ -434,6 +434,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
         }
       }
       list.adapter = adapter
+      me.jagajaga.suslik.ui.glass.GlassCards.attach(list) // rounded inset cards (design/mockups/liquid)
       // Page blocks (a recording's summary) drawn as on an Instant View page: filling, list indents and bullets.
       list.addItemDecoration(org.thunderdog.challegram.ui.InstantViewController.newPageDecoration(list, this@SusProfilePager) { v ->
         (v.tag as? ListItem)?.viewType == ListItem.TYPE_HEADER // section headers join the block they head
