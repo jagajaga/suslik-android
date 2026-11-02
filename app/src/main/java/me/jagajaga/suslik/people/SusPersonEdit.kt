@@ -82,7 +82,8 @@ object SusPersonEdit {
       if (c.isDestroyed) return@get
       val suggestions = o?.let { runCatching { me.jagajaga.suslik.meetings.MeetingData.parseVoice(it).suggestions.take(3) }.getOrNull() }.orEmpty()
       me.jagajaga.suslik.meetings.SusVoiceNaming.pickPerson(c, label, suggestions) { name, personId ->
-        call(c, { it.nameVoice(voiceId, name, personId) }, after)
+        SusVoiceProgress.start(c, if (name == "me") tr("you", "вы") else name, "name", "/v1/voices/" + me.jagajaga.suslik.ui.SusApi.q(voiceId) + "/name",
+          org.json.JSONObject().put("name", name).apply { personId?.let { put("person_id", it) } }) { after() }
       }
     }
   }

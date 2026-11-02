@@ -69,13 +69,8 @@ object SusVoiceNaming {
     fun answer(name: String, personId: String?) {
       popup.hideWindow(true)
       val body = JSONObject().put("name", name).apply { personId?.let { put("person_id", it) } }
-      MeetingData.post(namePath, body) { r, err ->
-        if (r == null) UI.showToast(err ?: "?", Toast.LENGTH_LONG)
-        else {
-          UI.showToast(if (name == "me") tr("Marked as you", "Отмечено: это вы") else tr("Named %s", "Назван: %s").format(r.optString("name").ifBlank { name }), Toast.LENGTH_SHORT)
-          after()
-        }
-      }
+      // meeting-sync learns the voice, looks for it in other recordings and relabels them: shown live.
+      me.jagajaga.suslik.people.SusVoiceProgress.start(owner, if (name == "me") tr("you", "вы") else name, "name", namePath, body) { after() }
     }
 
     var heard = tr("Naming the voice applies everywhere.", "Имя голоса применится везде.")

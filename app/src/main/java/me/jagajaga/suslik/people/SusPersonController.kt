@@ -114,10 +114,17 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   override fun tabTitles(): List<String> = TABS.indices.map { tabTitle(it) }
   override fun startTab(): Int = startTab ?: TAB_MEETINGS
 
-  override fun onViewReady(content: me.vkryl.android.widget.FrameLayoutFix) = load()
+  /** A voice change finished somewhere (a naming sheet, a match confirmed): show the page as it is now. */
+  private val voiceChanged: () -> Unit = { if (!isDestroyed) load() }
+
+  override fun onViewReady(content: me.vkryl.android.widget.FrameLayoutFix) {
+    VoiceTaskEvents.add(voiceChanged)
+    load()
+  }
 
   override fun destroy() {
     super.destroy()
+    VoiceTaskEvents.remove(voiceChanged)
     scope.cancel()
   }
 

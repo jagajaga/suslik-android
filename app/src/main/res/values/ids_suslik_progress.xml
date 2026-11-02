@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <item type="id" name="btn_suslikProgressTitle" />
+  <item type="id" name="btn_suslikProgressNote" />
+  <item type="id" name="btn_suslikProgressStep" />
+  <item type="id" name="btn_suslikProgressSummary" />
+  <item type="id" name="btn_suslikProgressMatch" />
+  <item type="id" name="btn_suslikProgressRetry" />
+  <item type="id" name="btn_suslikProgressClose" />
+  <item type="id" name="btn_suslikProgressSame" />
+  <item type="id" name="btn_suslikProgressNot" />
+  <item type="id" name="btn_suslikProgressOpen" />
+  <item type="id" name="btn_suslikProgressMeeting" />
+</resources>

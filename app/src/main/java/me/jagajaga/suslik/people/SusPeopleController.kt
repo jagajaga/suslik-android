@@ -158,8 +158,12 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   override fun onCreateView(context: Context, recyclerView: CustomRecyclerView) {
     super.onCreateView(context, recyclerView)
+    VoiceTaskEvents.add(voiceChanged)
     load()
   }
+
+  /** A voice was named or joined while this list is open (the naming sheet over it): refresh in place. */
+  private val voiceChanged: () -> Unit = { if (!isDestroyed) load() }
 
   /** Letter headers sit on the list itself, like a contact list (design 08), not between shadows. */
   override fun bindHeader(item: ListItem, view: android.widget.TextView) = PeopleText.filledHeader(view, this)
@@ -174,6 +178,7 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   override fun destroy() {
     super.destroy()
+    VoiceTaskEvents.remove(voiceChanged)
     scope.cancel()
   }
 

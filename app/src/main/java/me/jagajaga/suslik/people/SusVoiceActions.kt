@@ -120,20 +120,12 @@ object SusVoiceActions {
           tr("Not ${who(p)}", "Не ${who(p)}"), R.drawable.baseline_remove_circle_24, true) {
           // A counter-example: voices like it are not matched to them again, what was learned from it is dropped,
           // and the meeting speaker is matched again (to someone else or a new voice).
-          call(c, { it.notSample(voice, s.source) }) { r ->
-            val now = r.optString("label").takeIf { l -> l.isNotBlank() && l != "null" }
-            UI.showToast(tr("Noted: not ${who(p)}", "Учтено: не ${who(p)}") + (now?.let { " — " + tr("now $it", "теперь $it") } ?: "") + relabelled(r),
-              Toast.LENGTH_LONG)
-            reload()
-          }
+          SusVoiceProgress.start(c, p.name, "not", "/v1/voices/" + SusApi.q(voice) + "/samples/" + SusApi.q(s.source) + "/not", JSONObject()) { reload() }
         }
         R.id.btn_suslikSampleSplit -> confirm(c, tr("Split off from ${p.name}? This recording becomes a separate voice and is never merged back automatically.",
           "Отделить от ${p.name}? Эта запись станет отдельным голосом и не будет объединена обратно автоматически."),
           tr("Split off", "Отделить"), R.drawable.baseline_content_cut_24, false) {
-          call(c, { it.splitSample(s.source) }) { r ->
-            UI.showToast(tr("Split off from ${who(p)}", "Отделено от ${who(p)}") + relabelled(r), Toast.LENGTH_LONG)
-            reload()
-          }
+          SusVoiceProgress.start(c, p.name, "split", "/v1/voices/split", JSONObject().put("source", s.source)) { reload() }
         }
         R.id.btn_suslikSampleMove -> pick(c, p, tr("Move to…", "Перенести в…"),
           tr("“$title” leaves ${p.name}'s voice and joins the one you pick.", "«$title» уйдёт из голоса ${p.name} в выбранный голос.")) { target ->
@@ -158,9 +150,8 @@ object SusVoiceActions {
     val voice = p.voiceId ?: p.id
     pick(c, p, tr("Same voice as…", "Тот же голос, что…"),
       tr("${p.name} and the voice you pick become one: samples, meetings and names together.", "${p.name} и выбранный голос станут одним: образцы, встречи и имена вместе.")) { target ->
-      call(c, { it.mergeVoice(voice, target.id) }) { r ->
-        UI.showToast(tr("United with ${label(target)}", "Объединено с ${label(target)}") + relabelled(r), Toast.LENGTH_LONG)
-        after(r.optString("person").ifBlank { voice })
+      SusVoiceProgress.start(c, label(target), "merge", "/v1/voices/" + SusApi.q(voice) + "/merge", JSONObject().put("into", target.id)) { t ->
+        after(t.resultVoice ?: voice)
       }
     }
   }
@@ -170,21 +161,8 @@ object SusVoiceActions {
     val voice = p.voiceId ?: p.id
     pick(c, p, tr("Not the same as…", "Не тот же, что…"),
       tr("They will never be merged or suggested as one person again.", "Их больше не будут объединять или предлагать как одного человека.")) { target ->
-      if (SusDemo.isActive) {
-        UI.showToast(tr("Demo: nothing is saved", "Демо: ничего не сохраняется"), Toast.LENGTH_SHORT)
-        return@pick
-      }
       // POST /v1/voices/<id>/not {person}: meetingsync-core has no call for it, so straight through the gateway proxy.
-      SusApi.call("POST", MeetingData.PREFIX + "/v1/voices/" + SusApi.q(voice) + "/not", JSONObject().put("person", target.id).toString()) { json, err ->
-        UI.post {
-          if (json == null) UI.showToast(err ?: "?", Toast.LENGTH_LONG)
-          else {
-            UI.showToast(tr("Noted: ${p.name} is not ${label(target)}", "Учтено: ${p.name} — не ${label(target)}") +
-              relabelled(runCatching { JSONObject(json) }.getOrDefault(JSONObject())), Toast.LENGTH_LONG)
-            if (!c.isDestroyed) after()
-          }
-        }
-      }
+      SusVoiceProgress.start(c, p.name, "not", "/v1/voices/" + SusApi.q(voice) + "/not", JSONObject().put("person", target.id)) { after() }
     }
   }
 
