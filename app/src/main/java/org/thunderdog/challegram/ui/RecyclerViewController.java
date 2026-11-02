@@ -122,13 +122,13 @@ public abstract class RecyclerViewController<T> extends TelegramViewController<T
     return new FrameLayoutFix(context);
   }
 
+  @SuppressLint("InflateParams")
+  @Override
   /** Suslik: whether this list scrolls under the frosted glass bar (off for lists with their own header). */
   protected boolean needSuslikScrollUnder () {
     return true;
   }
 
-  @SuppressLint("InflateParams")
-  @Override
   protected View onCreateView (Context context) {
     FrameLayout wrap = createFrameLayout(context);
     if (needContentBackground()) {
