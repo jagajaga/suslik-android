@@ -24,7 +24,7 @@ import org.thunderdog.challegram.theme.Theme
 
 /**
  * The one glass surface (design/mockups/liquid, CSS class `.g`): translucent fill, a specular sheen from the top left,
- * a 1 px rim light on top and a darker rim below, fine noise over all of it, and a soft dithered drop shadow outside
+ * a 1 px rim light on top and a faint border round it, and a soft dithered drop shadow outside
  * the shape. When [Glass.on] is false it draws Telegram X's opaque look instead ([fallbackColorId], no shadow).
  *
  * Shapes: [SHAPE_CIRCLE] (diameter [sizeDp], centred; 0 = fits the bounds), [SHAPE_CAPSULE], [SHAPE_ROUND] ([radiusDp]).
@@ -177,10 +177,8 @@ class GlassDrawable @JvmOverloads constructor(
       c.drawRoundRect(rect, r, r, sheenPaint)
     }
 
-    // Grain: the dither of the sheen, the backdrop and the fill.
-    val noise = Glass.noisePaint()
-    noise.alpha = (255 * a).toInt()
-    c.drawRoundRect(rect, r, r, noise)
+    // No grain overlay: the sheen and rim gradients are dithered by their paints (±½ level, ordered), the backdrop by
+    // its blur; a flat fill has nothing to band.
 
     // Rim: light along the top edge, a faint darker line along the bottom.
     val sw = Math.max(1f, Glass.dp(1f))

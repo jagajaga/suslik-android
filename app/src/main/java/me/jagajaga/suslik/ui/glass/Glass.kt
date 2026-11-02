@@ -32,7 +32,7 @@ import java.util.Random
 
 /**
  * Suslik's "liquid glass" (design/mockups/liquid): the one place that decides whether glass is drawn and how it looks.
- * Every glass surface is a [GlassDrawable] (fill, specular sheen, rim light, dithered shadow, noise) and every blur
+ * Every glass surface is a [GlassDrawable] (fill, specular sheen, rim light, dithered shadow; no grain overlay) and every blur
  * comes from [GlassBackdrop]; `scripts/check-native.sh` fails when Suslik or Telegram X code builds its own.
  *
  * Glass is off (Telegram X's opaque look, drawn by the same components) when the user turns off Settings → Interface →
@@ -289,19 +289,26 @@ object Glass {
       STYLE_COVER -> Palette(Color.argb(0x42, 255, 255, 255), Color.argb(0x8C, 255, 255, 255), Color.argb(0x1A, 0, 0, 0),
         Color.argb(0x59, 255, 255, 255), Color.argb(0x2E, 0, 0, 0))
       STYLE_THUMB -> if (dark) Palette(Color.argb(0x29, 255, 255, 255), Color.argb(0x38, 255, 255, 255), Color.argb(0x12, 255, 255, 255),
-        Color.argb(0x14, 255, 255, 255), Color.argb(0x61, 0, 0, 0))
+        Color.argb(0x14, 255, 255, 255), Color.argb(0x40, 0, 0, 0))
         else Palette(Color.argb(0xF2, 255, 255, 255), Color.argb(0xF2, 255, 255, 255), Color.argb(0x12, 0, 0, 0),
         Color.argb(0x00, 255, 255, 255), Color.argb(0x29, 30, 50, 80))
       else -> {
-        val a = when (style) { STYLE_DENSE -> if (dark) 0xBD else 0xC2; STYLE_PANEL -> if (dark) 0xA8 else 0x8F; else -> if (dark) 0x8C else 0x94 }
-        val base = if (dark) ColorUtils.blendARGB(filling, Color.WHITE, .03f) else filling
-        if (dark) Palette(ColorUtils.setAlphaComponent(base, a), Color.argb(0x38, 255, 255, 255), Color.argb(0x12, 255, 255, 255),
-          Color.argb(0x21, 255, 255, 255), Color.argb(0x61, 0, 0, 0))
-        else Palette(ColorUtils.setAlphaComponent(base, a), Color.argb(0xF2, 255, 255, 255), Color.argb(0x12, 0, 0, 0),
-          Color.argb(0x8C, 255, 255, 255), Color.argb(0x29, 30, 50, 80))
+        // Clear glass (design/mockups/liquid CSS --glass / --glass2): in the dark themes a cool translucent tint of the
+        // theme (its filling leaning to the accent's blue), in the light ones near-white at low alpha; the blurred
+        // content shows through. Dense surfaces (text on them) stay opaque enough for 4.5:1 over busy content.
+        val a = when (style) { STYLE_DENSE -> if (dark) 0xB3 else 0xB8; STYLE_PANEL -> if (dark) 0xA8 else 0x8F; else -> if (dark) 0x8C else 0x8F }
+        val base = if (dark) ColorUtils.blendARGB(ColorUtils.blendARGB(filling, accent(), .16f), Color.WHITE, .02f) else Color.WHITE
+        if (dark) Palette(ColorUtils.setAlphaComponent(base, a), Color.argb(0x3D, 255, 255, 255), Color.argb(0x14, 255, 255, 255),
+          Color.argb(0x1C, 255, 255, 255), Color.argb(0x47, 0, 0, 0))
+        else Palette(ColorUtils.setAlphaComponent(base, a), Color.argb(0xF2, 255, 255, 255), Color.argb(0x14, 20, 40, 70),
+          Color.argb(0x80, 255, 255, 255), Color.argb(0x1F, 30, 50, 80))
       }
     }
   }
+
+  /** The frosted bar's tint for a header colour: in the dark themes the theme's filling leaning to the accent (no grey). */
+  @JvmStatic fun barTint(color: Int): Int =
+    if (Theme.isDark() && color == Theme.fillingColor()) ColorUtils.blendARGB(color, accent(), .16f) else color
 
   /** The style a Telegram X circle button of [colorId] becomes: accent colours tint, light ones are plain glass. */
   @JvmStatic fun circleStyle(colorId: Int): Int {
@@ -313,33 +320,6 @@ object Glass {
 
   // ---------------------------------------------------------------- noise
 
-  private var noise: Bitmap? = null
-
-  /**
-   * Fine zero-mean grain over every glass surface and blur, 64 px tile: each pixel nudges what is under it by up to
-   * about ±3 levels, so 8-bit gradients (sheen, blurred backdrop, shadows) dissolve into grain instead of rings.
-   */
-  @JvmStatic fun noisePaint(): Paint {
-    val p = noisePaint
-    if (p.shader == null) {
-      val size = 64
-      val bmp = noise ?: Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).also { b ->
-        val r = Random(55L)
-        val px = IntArray(size * size)
-        for (i in px.indices) {
-          val g = (r.nextFloat() + r.nextFloat()) - 1f // triangular, zero-mean
-          val a = (Math.abs(g) * 16f).toInt().coerceIn(0, 255)
-          px[i] = if (g >= 0) Color.argb(a, 255, 255, 255) else Color.argb(a, 0, 0, 0)
-        }
-        b.setPixels(px, 0, size, 0, 0, size, size)
-        noise = b
-      }
-      p.shader = BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-    }
-    return p
-  }
-
-  private val noisePaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
   @JvmStatic fun dp(v: Float): Float = Screen.dp(v).toFloat()
 
@@ -402,9 +382,6 @@ object Glass {
     }
     coverPaint.alpha = (255 * alpha).toInt()
     c.drawRect(l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), coverPaint)
-    val noise = noisePaint()
-    noise.alpha = (255 * alpha).toInt()
-    c.drawRect(l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), noise)
   }
 
   private val pill by lazy { GlassDrawable(GlassDrawable.SHAPE_CAPSULE, STYLE_DENSE, ColorId.filling) }
@@ -435,9 +412,6 @@ object Glass {
     pathPaint.style = Paint.Style.FILL
     pathPaint.color = ColorUtils.setAlphaComponent(fill, (Color.alpha(fill) * .88f * alpha).toInt())
     c.drawPath(path, pathPaint)
-    val noise = noisePaint()
-    noise.alpha = (255 * alpha).toInt()
-    c.drawPath(path, noise)
     pathPaint.style = Paint.Style.STROKE
     pathPaint.strokeWidth = Math.max(1f, dp(1f))
     pathPaint.shader = android.graphics.LinearGradient(0f, bounds.top, 0f, bounds.bottom, intArrayOf(Color.argb((0x59 * alpha).toInt(), 255, 255, 255), Color.argb((0x12 * alpha).toInt(), 255, 255, 255)),

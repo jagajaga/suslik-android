@@ -42,11 +42,6 @@ class GlassScrim(host: View) {
     val a = dim + (glassDim - dim) * cov
     paint.color = Color.argb((255 * a).toInt().coerceIn(0, 255), 0, 0, 0)
     c.drawRect(rect, paint)
-    if (cov > 0f) {
-      val noise = Glass.noisePaint()
-      noise.alpha = (255 * cov).toInt()
-      c.drawRect(rect, noise)
-    }
     return true
   }
 
