@@ -28,7 +28,10 @@ import java.util.Locale
 @SuppressLint("ViewConstructor")
 class SusPlayerBar(context: Context, private val owner: SusRecordingController) : View(context) {
   companion object {
-    const val HEIGHT_DP = 52f
+    const val HEIGHT_DP = 58f
+    /** The glass capsule's inset from the bar's edges. */
+    const val INSET_X_DP = 10f
+    const val INSET_Y_DP = 5f
   }
 
   private var title = ""
@@ -46,6 +49,14 @@ class SusPlayerBar(context: Context, private val owner: SusRecordingController) 
     owner.addThemeInvalidateListener(this)
   }
 
+  private val capsule = me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_CAPSULE,
+    me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling).also {
+    it.inset.set(Screen.dp(INSET_X_DP), Screen.dp(INSET_Y_DP), Screen.dp(INSET_X_DP), Screen.dp(INSET_Y_DP))
+    it.shadow = true
+    it.shadowBlurDp = 3f // fades out inside the inset
+    it.shadowDyDp = 1f
+  }
+
   fun set(title: String, playing: Boolean, position: Double, length: Double, speed: Float) {
     this.title = title
     this.playing = playing
@@ -60,12 +71,21 @@ class SusPlayerBar(context: Context, private val owner: SusRecordingController) 
   override fun onDraw(c: Canvas) {
     val w = width.toFloat()
     val h = height.toFloat()
-    c.drawColor(Theme.fillingColor())
+    val glass = me.jagajaga.suslik.ui.glass.Glass.on()
+    if (glass) {
+      // liquid (design/mockups/liquid): a glass capsule on the page, under the glass tab strip
+      c.drawColor(Theme.backgroundColor())
+      capsule.setBounds(0, 0, width, height)
+      capsule.draw(c)
+    } else {
+      c.drawColor(Theme.fillingColor())
+    }
     val active = Theme.getColor(ColorId.iconActive)
     // play / pause
     val icon = Drawables.get(resources, if (playing) R.drawable.baseline_pause_24 else R.drawable.baseline_play_arrow_36_white)
     val size = Screen.dp(24f).toFloat()
-    val cx = Screen.dp(28f).toFloat()
+    val dx = if (glass) Screen.dp(INSET_X_DP).toFloat() else 0f // content inside the capsule's rounded ends
+    val cx = Screen.dp(28f) + dx
     val cy = (h - Screen.dp(2f)) / 2f
     c.save()
     c.translate(cx - size / 2f, cy - size / 2f)
@@ -76,19 +96,26 @@ class SusPlayerBar(context: Context, private val owner: SusRecordingController) 
     val sp = speedText()
     speedPaint.color = active
     val spW = speedPaint.measureText(sp)
-    c.drawText(sp, w - Screen.dp(16f) - spW, cy + Screen.dp(5f), speedPaint)
+    c.drawText(sp, w - Screen.dp(16f) - dx - spW, cy + Screen.dp(5f), speedPaint)
     // texts
-    val left = Screen.dp(56f).toFloat()
-    val avail = w - left - spW - Screen.dp(32f)
+    val left = Screen.dp(56f) + dx
+    val avail = w - left - spW - Screen.dp(32f) - dx
     titlePaint.color = Theme.textAccentColor()
     subPaint.color = Theme.textDecentColor()
     c.drawText(TextUtils.ellipsize(title, titlePaint, avail, TextUtils.TruncateAt.END).toString(), left, cy - Screen.dp(3f), titlePaint)
     c.drawText(tr("%s of %s", "%s из %s").format(MeetingData.length(position), MeetingData.length(length)), left, cy + Screen.dp(16f), subPaint)
-    // seek line
+    // seek line (inside the capsule, along its bottom, with glass)
     val line = Screen.dp(2f).toFloat()
-    c.drawRect(0f, h - line, w, h, Paints.fillingPaint(Theme.getColor(ColorId.seekEmpty)))
     val f = if (length > 0) (position / length).toFloat().coerceIn(0f, 1f) else 0f
-    c.drawRect(0f, h - line, w * f, h, Paints.fillingPaint(Theme.getColor(ColorId.seekDone)))
+    if (glass) {
+      val l = Screen.dp(INSET_X_DP + 18f).toFloat(); val r = w - Screen.dp(INSET_X_DP + 18f)
+      val y = h - Screen.dp(INSET_Y_DP + 2.5f)
+      c.drawRect(l, y - line, r, y, Paints.fillingPaint(Theme.getColor(ColorId.seekEmpty)))
+      c.drawRect(l, y - line, l + (r - l) * f, y, Paints.fillingPaint(Theme.getColor(ColorId.seekDone)))
+    } else {
+      c.drawRect(0f, h - line, w, h, Paints.fillingPaint(Theme.getColor(ColorId.seekEmpty)))
+      c.drawRect(0f, h - line, w * f, h, Paints.fillingPaint(Theme.getColor(ColorId.seekDone)))
+    }
   }
 
   private var downX = 0f
@@ -120,7 +147,8 @@ class SusPlayerBar(context: Context, private val owner: SusRecordingController) 
   }
 
   private fun seekTo(x: Float) {
-    position = (x / width).coerceIn(0f, 1f) * length
+    val pad = if (me.jagajaga.suslik.ui.glass.Glass.on()) Screen.dp(INSET_X_DP + 18f).toFloat() else 0f // the line inside the capsule
+    position = ((x - pad) / (width - 2 * pad)).coerceIn(0f, 1f) * length
     invalidate()
   }
 }
