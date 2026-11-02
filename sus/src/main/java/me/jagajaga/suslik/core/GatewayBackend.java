@@ -163,6 +163,12 @@ public final class GatewayBackend implements SusBackend {
     m.date = j.optLong("date", 0);
     m.streaming = j.optBoolean("streaming", false);
     m.clientId = j.isNull("clientId") ? null : j.optString("clientId", null);
+    m.delivery = j.isNull("delivery") ? null : j.optString("delivery", null);
+    JSONObject de = j.optJSONObject("deliveryError");
+    if (de != null) {
+      m.deliveryStatus = de.optInt("status", 0);
+      m.deliveryError = de.optString("error", "");
+    }
     JSONArray atts = j.optJSONArray("attachments");
     if (atts != null) {
       for (int i = 0; i < atts.length(); i++) {

@@ -238,6 +238,7 @@ public final class TdFactory {
     m.authorSignature = "";
     m.summaryLanguageCode = "";
     m.content = files != null && !info.attachments.isEmpty() ? mediaContent(info, files) : content(info);
+    m.sendingState = Delivery.sendingState(info);
     return m;
   }
 
@@ -256,6 +257,13 @@ public final class TdFactory {
   /** The only attachment as rich media, the text as its caption. */
   static TdApi.MessageContent mediaContent (SusModel.MessageInfo info, SusFiles files) {
     return files.content(info.attachments.get(0), Markdown.parse(info.text == null ? "" : info.text));
+  }
+
+  /** sendingId of a message the gateway holds but the bot has not got yet (delivery "waiting"): "waiting for the bot". */
+  public static final int WAITING_FOR_BOT = -0x5a5a;
+
+  public static boolean isWaitingForBot (TdApi.Message m) {
+    return m != null && m.sendingState instanceof TdApi.MessageSendingStatePending && ((TdApi.MessageSendingStatePending) m.sendingState).sendingId == WAITING_FOR_BOT;
   }
 
   public static TdApi.Message pendingMessage (long chatId, long tdMessageId, String text, int sendingId) {

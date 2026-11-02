@@ -105,7 +105,13 @@ final class CatchUp {
     return held.tailMap(from, false).size() < -offset;
   }
 
-  static boolean sameContent (SusModel.MessageInfo a, SusModel.MessageInfo b) {
+  /** Same text, streaming state and files (what the bubble shows). */
+  static boolean sameBody (SusModel.MessageInfo a, SusModel.MessageInfo b) {
     return a.streaming == b.streaming && (a.text == null ? b.text == null : a.text.equals(b.text)) && a.attachments.size() == b.attachments.size();
+  }
+
+  /** Same body and the same delivery state. */
+  static boolean sameContent (SusModel.MessageInfo a, SusModel.MessageInfo b) {
+    return sameBody(a, b) && !Delivery.changed(a, b);
   }
 }

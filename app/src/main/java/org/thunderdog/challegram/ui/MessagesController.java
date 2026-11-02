@@ -4632,6 +4632,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
         }
       }
     }
+    if (me.jagajaga.suslik.core.TdFactory.isWaitingForBot(msg.getMessage())) {
+      // Suslik: stored by the server, the bot has not got it yet (it goes out by itself when the bot is back).
+      if (b.length() > 0) b.append(". ");
+      b.append(me.jagajaga.suslik.settings.SusListKt.tr("Waiting for the bot", "Ждёт бота"));
+    }
     if (msg.isFailed()) {
       String[] errors = msg.getFailureMessages();
       if (errors != null) {

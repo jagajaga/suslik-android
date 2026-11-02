@@ -71,6 +71,11 @@ public final class SusModel {
     public boolean streaming;
     /** Owner's client-generated id for idempotent sends; echoed back by the gateway. */
     public String clientId;
+    /** Owner messages: "sent", "waiting" (stored, the bot not reached yet) or "failed"; null when not reported. */
+    public String delivery;
+    /** For "failed": the HTTP-like status and message the gateway gave. */
+    public int deliveryStatus;
+    public String deliveryError;
     public final List<AttachmentInfo> attachments = new ArrayList<>();
 
     public MessageInfo () { }
