@@ -124,6 +124,11 @@ public abstract class RecyclerViewController<T> extends TelegramViewController<T
 
   @SuppressLint("InflateParams")
   @Override
+  /** Suslik: whether this list scrolls under the frosted glass bar (off for lists with their own header). */
+  protected boolean needSuslikScrollUnder () {
+    return true;
+  }
+
   protected View onCreateView (Context context) {
     FrameLayout wrap = createFrameLayout(context);
     if (needContentBackground()) {
@@ -131,6 +136,7 @@ public abstract class RecyclerViewController<T> extends TelegramViewController<T
     }
     wrap.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     recyclerView = onCreateRecyclerView();
+    if (needSuslikScrollUnder() && getParentOrSelf() == this) setSuslikScrollUnder(wrap, recyclerView); // Suslik: the list scrolls under the frosted bar
     if (needRecyclerBottomInset()) {
       Views.applyBottomInset(recyclerView, extraBottomInset);
     }
