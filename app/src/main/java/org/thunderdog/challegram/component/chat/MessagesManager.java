@@ -3505,7 +3505,7 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
     int sentMessageIndex = indexOfSentMessage(message.chatId, oldMessageId);
     if (sentMessageIndex != -1) {
       sentMessages.set(sentMessageIndex, message);
-      return;
+      // Suslik: a refusal can come back before the composer has cleared; the bubble is already on screen, update it too.
     }
     tdlib.ui().post(() -> {
       if (loader.getChatId() == message.chatId) {
