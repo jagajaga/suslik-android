@@ -202,7 +202,7 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
       row = InlineResultCommon(context(), tdlib, "suslik-update-${r.code}", context().getString(R.string.AppName) + " " + r.shortName(),
         ColorId.file, R.drawable.baseline_file_download_24, R.drawable.baseline_system_update_24,
         object : FileProgressComponent.SimpleListener {
-          override fun onClick(c: FileProgressComponent, view: View, file: TdApi.File, messageId: Long): Boolean {
+          override fun onClick(c: FileProgressComponent, view: View, file: TdApi.File?, messageId: Long): Boolean {
             SusUpdater.act(context())
             return true
           }
