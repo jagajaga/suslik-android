@@ -52,10 +52,10 @@ controller EditRightsController exempt unreachable: groups and channels removed;
 controller EditSessionController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
 controller EditTextController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
 controller EditUsernameController exempt unreachable: groups and channels removed; menu items filtered
-controller EmojiLayoutRecyclerController exempt not yet glass (batch 4): emoji panel page
-controller EmojiLayoutTrendingController exempt not yet glass (batch 4): emoji panel page
-controller EmojiListController exempt not yet glass (batch 4): emoji panel page
-controller EmojiMediaListController exempt not yet glass (batch 4): emoji panel page
+controller EmojiLayoutRecyclerController glass emoji panel page, via MessagesController: the panel (EmojiLayout) is glass with rounded top corners
+controller EmojiLayoutTrendingController glass emoji panel page, via MessagesController: the panel (EmojiLayout) is glass with rounded top corners
+controller EmojiListController glass emoji panel page, via MessagesController: the panel (EmojiLayout) is glass with rounded top corners
+controller EmojiMediaListController glass emoji panel page, via MessagesController: the panel (EmojiLayout) is glass with rounded top corners
 controller EmojiStatusListController exempt unreachable: Premium only
 controller EmojiStatusSelectorEmojiPage exempt unreachable: Premium only
 controller EncryptionKeyController exempt unreachable: no secret chats or self-destructing media

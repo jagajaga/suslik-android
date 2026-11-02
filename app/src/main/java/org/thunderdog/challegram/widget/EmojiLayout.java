@@ -442,6 +442,23 @@ public class EmojiLayout extends FrameLayoutFix implements ViewPager.OnPageChang
   }
 
   private void checkBackground () {
+    if (!useDarkMode && !isOptimizedForDisplayMessageOptionsWindow && me.jagajaga.suslik.ui.glass.Glass.on()) {
+      // Suslik (design/mockups/liquid): the emoji panel is a glass panel with rounded top corners under the composer.
+      me.jagajaga.suslik.ui.glass.GlassDrawable panel = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND,
+        me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.chatKeyboard, 0f, 22f);
+      panel.fallbackFullBounds = true;
+      panel.inset.bottom = -Screen.dp(30f); // square bottom: the corners are below the panel
+      setBackground(panel);
+      if (headerView != null) {
+        me.jagajaga.suslik.ui.glass.GlassDrawable bar = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND,
+          me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, 22f);
+        bar.fallbackFullBounds = true;
+        bar.inset.bottom = -Screen.dp(30f);
+        headerView.setBackground(bar); // the emoji scrolling under the section tabs is frosted by it
+      }
+      if (themeProvider != null) themeProvider.addThemeInvalidateListener(this);
+      return;
+    }
     if (useDarkMode) {
       setBackgroundColor(Theme.getColor(ColorId.chatKeyboard, ThemeId.NIGHT_BLACK));
     } else {
