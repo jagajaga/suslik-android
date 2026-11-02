@@ -23,7 +23,7 @@ import org.thunderdog.challegram.tool.Screen
 object GlassToast {
   /** Shows [text] as a glass toast; false when it cannot (glass off, app not in front): show the system one. */
   @JvmStatic @JvmOverloads fun show(context: Context?, text: CharSequence, duration: Int,
-    gravity: Int = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, x: Int = 0, y: Int = Screen.dp(72f)): Boolean {
+    at: Int = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, x: Int = 0, y: Int = Screen.dp(72f)): Boolean {
     if (context == null || !Glass.on() || !org.thunderdog.challegram.tool.UI.isResumed()) return false
     val glass = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_DENSE, ColorId.filling)
     val shadowRoom = Screen.dp(12f)
@@ -46,7 +46,7 @@ object GlassToast {
     return try {
       @Suppress("DEPRECATION")
       Toast(context).apply {
-        setGravity(gravity, x, y)
+        setGravity(at, x, y)
         this.duration = duration
         view = root
       }.show()

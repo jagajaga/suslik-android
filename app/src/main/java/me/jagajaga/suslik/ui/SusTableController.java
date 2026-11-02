@@ -102,6 +102,7 @@ public class SusTableController extends ViewController<String> {
         }
         HorizontalScrollView h = new HorizontalScrollView(context);
         h.addView(layout);
+        me.jagajaga.suslik.ui.glass.GlassCards.asCard(h); // liquid: each table is a rounded card
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         if (t > 0) lp.topMargin = Screen.dp(20f);
         column.addView(h, lp);
@@ -114,6 +115,7 @@ public class SusTableController extends ViewController<String> {
     ScrollView scroll = new ScrollView(context);
     scroll.setBackgroundColor(Theme.backgroundColor());
     scroll.addView(column);
+    setSuslikScrollUnder(scroll, scroll); // liquid: the tables scroll under the frosted bar
     return scroll;
   }
 }

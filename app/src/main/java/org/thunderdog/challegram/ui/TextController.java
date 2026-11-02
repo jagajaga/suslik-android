@@ -204,6 +204,7 @@ public class TextController extends ViewController<TextController.Arguments> imp
     FrameLayoutFix wrapperView = new FrameLayoutFix(context);
     ViewSupport.setThemedBackground(wrapperView, ColorId.filling, this);
     wrapperView.addView(contentView);
+    setSuslikScrollUnder(wrapperView, contentView); // Suslik: the text scrolls under the frosted glass bar
 
     return wrapperView;
   }

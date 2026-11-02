@@ -440,6 +440,9 @@ public class InstantViewController extends ViewController<InstantViewController.
     TGLegacyManager.instance().addEmojiListener(this);
     ThemeManager.instance().addThemeListener(this);
 
+    // Suslik (design/mockups/liquid): the page scrolls under the frosted glass bar (ui/glass/GlassLiveBlur).
+    setSuslikScrollUnder(contentView, recyclerView);
+
     return contentView;
   }
 

@@ -100,6 +100,31 @@ class GlassCards private constructor(
       list.addItemDecoration(GlassCards(), 0) // first: its background goes under the other decorations
     }
 
+    /**
+     * A single card that is not a list section (a table on its page): the rows' colour with the cards' corners, clipped
+     * to them; nothing with glass off.
+     */
+    @JvmStatic fun asCard(v: View) {
+      if (!Glass.on()) return
+      v.background = object : android.graphics.drawable.Drawable() {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun draw(c: Canvas) {
+          p.color = Theme.fillingColor()
+          val r = Glass.dp(RADIUS_DP)
+          c.drawRoundRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat(), r, r, p)
+        }
+        override fun setAlpha(alpha: Int) {}
+        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+        @Deprecated("Deprecated in Java")
+        override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        override fun getOutline(outline: android.graphics.Outline) {
+          outline.setRoundRect(bounds, Glass.dp(RADIUS_DP))
+          outline.alpha = 0f
+        }
+      }
+      v.clipToOutline = true
+    }
+
     /** Cards inside a glass sheet ([GlassSheet]): the sheet's glass between and around them. */
     @JvmStatic fun attachInSheet(list: RecyclerView) {
       for (i in 0 until list.itemDecorationCount) if (list.getItemDecorationAt(i) is GlassCards) return

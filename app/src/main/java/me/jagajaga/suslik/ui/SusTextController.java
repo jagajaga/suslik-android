@@ -60,6 +60,7 @@ public class SusTextController extends ViewController<TdApi.FormattedText> {
     scroll.setBackgroundColor(Theme.fillingColor());
     scroll.setFillViewport(true);
     scroll.addView(text);
+    setSuslikScrollUnder(scroll, scroll); // liquid: the text scrolls under the frosted bar
     return scroll;
   }
 }

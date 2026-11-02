@@ -1520,6 +1520,22 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     }
   }
 
+  /** Suslik: a scrolling page that is not a list (a ScrollView: table, text) scrolls under the frosted glass bar. */
+  protected final void setSuslikScrollUnder (View screenView, ViewGroup scroll) {
+    final int base = scroll.getPaddingTop();
+    if (me.jagajaga.suslik.ui.glass.GlassLiveBlur.underHeader(screenView, pad -> {
+      scroll.setClipToPadding(false);
+      if (scroll.getPaddingTop() != base + pad) scroll.setPadding(scroll.getPaddingLeft(), base + pad, scroll.getPaddingRight(), scroll.getPaddingBottom());
+    })) {
+      suslikUnderView = screenView;
+      scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {
+        if (isSuslikGlassBar() && navigationController != null && navigationController.getHeaderView() != null) {
+          navigationController.getHeaderView().invalidate(); // the frosted bar shows what moves under it
+        }
+      });
+    }
+  }
+
   /** Suslik: this screen's view starts under the header (glass pills float on it); [onPad] keeps its content clear. */
   protected final void setSuslikUnderHeader (View screenView, java.util.function.IntConsumer onPad) {
     if (me.jagajaga.suslik.ui.glass.GlassLiveBlur.underHeader(screenView, onPad)) {
