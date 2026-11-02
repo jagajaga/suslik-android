@@ -74,6 +74,7 @@ grep -q 'GlassDrawable.circleSelector' $TGX/theme/Theme.java || err "Theme.circl
 grep -q 'GlassDrawable.headerButton()' $TGX/navigation/HeaderButton.java || err "HeaderButton no longer draws the round glass button"
 grep -q 'setSuslikGlassThumb' app/src/main/java/me/jagajaga/suslik/ui/SusProfilePager.kt || err "SusProfilePager no longer has glass pill tabs"
 grep -q 'GlassBackdrop.Snapshot' $TGX/navigation/DrawerController.java || err "DrawerController is no longer a glass panel"
+grep -q 'glassBlur.drawBar' $TGX/navigation/HeaderFilling.java || err "the header is no longer the frosted glass bar (HeaderFilling → GlassLiveBlur)"
 grep -q 'Glass.outlineAlpha' $TGX/tool/Views.java || err "circle buttons keep Telegram X's elevation shadow under glass (Views.initCircleButton)"
 
 # 3. The APK itself.

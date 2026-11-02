@@ -270,6 +270,8 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
   }
 
   public boolean needLightStatusBar () {
+    // Suslik: light themes have a light frosted glass bar under the status bar (design/mockups/liquid): dark icons.
+    if (me.jagajaga.suslik.ui.glass.Glass.on() && !currentTheme(false).isDark()) return true;
     return currentTheme(false).needLightStatusBar();
   }
 
