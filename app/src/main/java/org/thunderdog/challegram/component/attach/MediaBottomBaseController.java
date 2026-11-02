@@ -285,7 +285,16 @@ public abstract class MediaBottomBaseController<T> extends ViewController<T> {
       }
     });
     recyclerView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-    ViewSupport.setThemedBackground(recyclerView, getRecyclerBackgroundColorId());
+    if (me.jagajaga.suslik.ui.glass.Glass.on()) {
+      // Suslik (design/mockups/liquid): the attach sheet is glass with rounded top corners over the blurred chat.
+      me.jagajaga.suslik.ui.glass.GlassDrawable sheet = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND,
+        me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, getRecyclerBackgroundColorId(), 0f, me.jagajaga.suslik.ui.glass.Glass.SHEET_RADIUS_DP);
+      sheet.fallbackFullBounds = true;
+      sheet.inset.bottom = -Screen.dp(me.jagajaga.suslik.ui.glass.Glass.SHEET_RADIUS_DP); // square bottom: the corners are below
+      recyclerView.setBackground(sheet);
+    } else {
+      ViewSupport.setThemedBackground(recyclerView, getRecyclerBackgroundColorId());
+    }
     addThemeInvalidateListener(recyclerView);
     recyclerView.setItemAnimator(new CustomItemAnimator(AnimatorUtils.DECELERATE_INTERPOLATOR, 150l));
     recyclerView.setLayoutParams(params);

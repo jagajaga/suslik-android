@@ -11,6 +11,7 @@ base RecyclerViewController app/src/main/java/org/thunderdog/challegram/ui/Recyc
 base SusProfilePager app/src/main/java/me/jagajaga/suslik/ui/SusProfilePager.kt setSuslikGlassThumb
 base MainController app/src/main/java/org/thunderdog/challegram/ui/MainController.java GlassLiveBlur
 base MessagesController app/src/main/java/org/thunderdog/challegram/ui/MessagesController.java GlassComposer
+base MediaBottomBaseController app/src/main/java/org/thunderdog/challegram/component/attach/MediaBottomBaseController.java ui.glass.GlassDrawable
 base DrawerController app/src/main/java/org/thunderdog/challegram/navigation/DrawerController.java GlassBackdrop.Snapshot
 
 controller BottomSheetBaseRecyclerViewController exempt unreachable: bottom-sheet bases with no reachable subclass
@@ -71,10 +72,10 @@ controller JoinDialogController exempt unreachable: groups and channels removed;
 controller JoinRequestsController exempt unreachable: groups and channels removed; menu items filtered
 controller LanguageController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
 controller MainController glass root: chat list under the frosted bar, large "Chats" title, glass FAB
-controller MediaBottomBaseController exempt not yet glass (batch 4): attach menu pages
+controller MediaBottomBaseController glass attach sheet page base: a glass sheet with rounded top corners
 controller MediaBottomContactsController exempt unreachable: attach tabs removed (Files and Gallery only)
-controller MediaBottomFilesController exempt not yet glass (batch 4): attach menu Files
-controller MediaBottomGalleryController exempt not yet glass (batch 4): attach menu Gallery
+controller MediaBottomFilesController glass attach menu Files (MediaBottomBaseController glass sheet)
+controller MediaBottomGalleryController glass attach menu Gallery (MediaBottomBaseController glass sheet)
 controller MediaBottomInlineBotsController exempt unreachable: attach tabs removed (Files and Gallery only)
 controller MediaViewController exempt not yet glass (batch 5): media viewer
 controller MessageOptionsController exempt unreachable: no reactions: message menus are plain option sheets (glass)
