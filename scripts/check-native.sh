@@ -83,6 +83,75 @@ grep -q 'GlassBackdrop.Snapshot' $TGX/navigation/DrawerController.java || err "D
 grep -q 'glassBlur.drawBar' $TGX/navigation/HeaderFilling.java || err "the header is no longer the frosted glass bar (HeaderFilling → GlassLiveBlur)"
 grep -q 'Glass.outlineAlpha' $TGX/tool/Views.java || err "circle buttons keep Telegram X's elevation shadow under glass (Views.initCircleButton)"
 
+# 5. Liquid glass everywhere (design/liquid-coverage.md): every screen (ViewController subclass, found through the
+# class hierarchy) and every popup type (a file that builds a PopupLayout, a toast or an alert) is in
+# scripts/glass-surfaces.txt as glass (it, a listed glass base class, or its file uses ui/glass) or as exempt with the
+# reason. A new screen or popup without glass fails here until it is glass or listed with a reason; a listed one that
+# no longer exists fails too (the list stays the inventory).
+GS=scripts/glass-surfaces.txt
+pairs=$(find app/src/main/java \( -name '*.java' -o -name '*.kt' \) -print0 | xargs -0 perl -e '
+  local $/;
+  for my $f (@ARGV) {
+    open(my $h, "<", $f) or next; my $s = <$h>; close $h;
+    $s =~ s{//[^\n]*}{}g; $s =~ s{/\*.*?\*/}{}gs;
+    while ($s =~ /\bclass\s+([A-Za-z0-9_]+)\s*(?:<[^{]*?>)?\s*(?:\((?:[^()]|\([^()]*\))*\))?\s*(?:extends|:)\s*([A-Za-z0-9_.]+)/g) {
+      my ($c, $p) = ($1, $2); $p =~ s/.*\.//; print "$c $p $f\n";
+    }
+  }')
+controllers=$(echo "$pairs" | awk '{p[$1]=$2; f[$1]=$3} END { s["ViewController"]=1; do { ch=0; for (c in p) if (!(c in s) && (p[c] in s)) { s[c]=1; ch=1 } } while (ch); for (c in s) if (c != "ViewController") print c, f[c] }' | sort)
+listed() { grep -E "^$1 +$2 +(glass|exempt) +[^ ]" "$GS" | head -1; }
+glass_bases=$(awk '$1=="base"{print $2}' "$GS")
+# Each glass base must still carry its hook (the token after the file).
+while read -r _ name file token; do
+  [ -z "$name" ] && continue
+  grep -q -- "$token" "$file" 2>/dev/null || err "glass base $name: $file no longer has '$token' (scripts/glass-surfaces.txt)"
+done < <(awk '$1=="base"{print $1, $2, $3, $4}' "$GS")
+ancestors() { echo "$pairs" | awk -v c="$1" '{p[$1]=$2} END { while (c in p) { c = p[c]; print c } }'; }
+while read -r name file; do
+  [ -z "$name" ] && continue
+  line=$(listed controller "$name")
+  if [ -z "$line" ]; then
+    err "screen $name ($file) is not in $GS: make it liquid glass (a glass base, or ui/glass in its file) or list it as exempt with the reason"
+    continue
+  fi
+  if echo "$line" | grep -qE "^controller +$name +glass "; then
+    ok=""
+    for a in $(ancestors "$name") $name; do echo "$glass_bases" | grep -qx "$a" && ok=1; done
+    grep -qiE 'ui\.glass|Glass[A-Z(.]' "$file" && ok=1
+    # "via X": the glass is drawn by the screen that hosts it (a pager page, a popup's content), whose file uses ui/glass.
+    via=$(echo "$line" | sed -nE 's/.* via ([A-Za-z0-9_]+).*/\1/p')
+    if [ -n "$via" ]; then vf=$(echo "$pairs" | awk -v c="$via" '$1==c{print $3; exit}'); [ -n "$vf" ] && grep -qiE 'ui\.glass|Glass[A-Z(.]' "$vf" && ok=1; fi
+    [ -n "$ok" ] || err "screen $name is listed as glass but neither it nor a glass base uses ui/glass ($file)"
+  fi
+done <<< "$controllers"
+for name in $(awk '$1=="controller"{print $2}' "$GS"); do
+  echo "$controllers" | grep -q "^$name " || err "$GS lists screen $name, which no longer exists"
+done
+# Popup types: files building a PopupLayout, a raw toast or a raw AlertDialog (the shared paths are PopupLayout's
+# blurred backdrop, OptionsLayout's glass card, GlassSheet, BaseActivity.modifyAlert → GlassDialogs, UIHandler → GlassToast).
+popups=$(grep -rlE 'new PopupLayout\(|[^A-Za-z.]PopupLayout\((ctx|context|c|activity|owner)\b|Toast\.makeText|new Toast\(|AlertDialog\.Builder\(' app/src/main/java | sort)
+for f in $popups; do
+  line=$(listed popup "$f")
+  if [ -z "$line" ]; then
+    err "popup source $f is not in $GS: a glass sheet/menu/alert/toast (ui/glass), or list it as exempt with the reason"
+  elif echo "$line" | grep -qE "^popup +[^ ]+ +glass " && ! grep -qiE 'ui\.glass|Glass[A-Z(.]|showOptions|showAlert|modifyAlert|showSimplePopupView' "$f"; then
+    err "popup source $f is listed as glass but builds its popup without the glass paths"
+  fi
+done
+for f in $(awk '$1=="popup"{print $2}' "$GS"); do
+  echo "$popups" | grep -qx "$f" || err "$GS lists popup source $f, which no longer builds a popup"
+done
+TGX=app/src/main/java/org/thunderdog/challegram
+grep -q 'glassScrim.capture' $TGX/widget/PopupLayout.java || err "popups lost their blurred backdrop (PopupLayout → GlassScrim)"
+grep -q 'suslikGlassCard' $TGX/navigation/OptionsLayout.java || err "option sheets are no longer glass cards (OptionsLayout)"
+grep -q 'ui.glass.GlassDrawable' $TGX/navigation/MenuMoreWrap.java || err "the ⋮ menu is no longer glass (MenuMoreWrap)"
+grep -q 'GlassDialogs.apply' $TGX/BaseActivity.java || err "alerts are no longer glass (BaseActivity.modifyAlert → GlassDialogs)"
+grep -q 'GlassToast.show' $TGX/tool/UIHandler.java || err "toasts are no longer glass (UIHandler → GlassToast)"
+grep -q 'Glass.drawPath' $TGX/navigation/TooltipOverlayView.java || err "tooltips are no longer glass (TooltipOverlayView)"
+grep -q 'Glass.drawPill' $TGX/data/TGMessage.java || err "date pills / the unread chip are no longer glass (TGMessage)"
+grep -q 'GlassComposer' $TGX/ui/MessagesController.java || err "the composer and its mic circle are no longer glass (MessagesController → GlassComposer)"
+grep -q 'hasSuslikLargeTitle' $TGX/navigation/HeaderView.java || err "top-level sections lost the large title (HeaderView)"
+
 # 3. The APK itself.
 if [ $# -ge 1 ] && [ -f "$1" ]; then
   DEXDUMP=${DEXDUMP:-$(ls -d "${ANDROID_HOME:-/nonexistent}"/build-tools/*/dexdump 2>/dev/null | sort -V | tail -1)}

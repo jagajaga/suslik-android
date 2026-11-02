@@ -718,6 +718,9 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
     if (v.getTag() != null && v.getTag() instanceof String) {
       String text = (String) v.getTag();
       if (!StringUtils.isEmpty(text)) {
+        if (me.jagajaga.suslik.ui.glass.GlassToast.show(getContext(), text, Toast.LENGTH_SHORT, Gravity.RIGHT | Gravity.TOP, v.getRight(), HeaderView.getSize(true) - Screen.dp(8f))) {
+          return true; // Suslik: a glass toast
+        }
         Toast toast = Toast.makeText(getContext(), text, Toast.LENGTH_SHORT);
         toast.setGravity(Gravity.RIGHT | Gravity.TOP, v.getRight(), HeaderView.getSize(true) - Screen.dp(8f));
         toast.show();
