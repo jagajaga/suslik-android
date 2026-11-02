@@ -157,6 +157,8 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
             view.setChecked(item.isSelected(), isUpdate);
         } else if (itemId == R.id.btn_icon) {
           v.setData(R.string.IconsBuiltIn);
+        } else if (itemId == R.id.btn_suslikTelegramMirror) {
+          v.getToggler().setRadioEnabled(me.jagajaga.suslik.settings.SusTelegramMirror.isEnabled(context()), isUpdate);
         } else if (itemId == R.id.btn_reduceMotion) {
           v.getToggler().setRadioEnabled(Settings.instance().needReduceMotion(), isUpdate);
         } else if (itemId == R.id.btn_autoplayGIFs) {
@@ -510,6 +512,16 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
         new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_markdown, 0, R.string.EditMarkdown)
       ));
       items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Lang.getMarkdownString(this, R.string.EditMarkdownHint2), false));
+      // Suslik: the gateway's Telegram copy of the chats (owner only; shown once the server offered it).
+      if (me.jagajaga.suslik.settings.SusTelegramMirror.isAvailable(context)) {
+        addSuslikSection(items, 0, Collections.singletonList(
+          new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_suslikTelegramMirror, 0, me.jagajaga.suslik.settings.SusTelegramMirror.title(), false)
+        ));
+        items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, me.jagajaga.suslik.settings.SusTelegramMirror.hint(), false));
+      }
+      me.jagajaga.suslik.settings.SusTelegramMirror.load(context, tdlib, () -> {
+        if (!isDestroyed()) adapter.updateValuedSettingById(R.id.btn_suslikTelegramMirror);
+      });
 
       addSuslikSection(items, R.string.VoiceMessages, Collections.singletonList(
         new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_earpieceMode, 0, R.string.EarpieceMode)
@@ -971,6 +983,10 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       ViewSupport.showTimePicker(timePickerDialog);
     } else if (viewId == R.id.btn_markdown) {
       Settings.instance().setNewSetting(Settings.SETTING_FLAG_EDIT_MARKDOWN, adapter.toggleView(v));
+    } else if (viewId == R.id.btn_suslikTelegramMirror) {
+      me.jagajaga.suslik.settings.SusTelegramMirror.setEnabled(context(), tdlib, adapter.toggleView(v), () -> {
+        if (!isDestroyed()) adapter.updateValuedSettingById(R.id.btn_suslikTelegramMirror);
+      });
     } else if (viewId == R.id.btn_forceExoPlayerExtensions) {
       Settings.instance().setNewSetting(Settings.SETTING_FLAG_FORCE_EXO_PLAYER_EXTENSIONS, adapter.toggleView(v));
     } else if (viewId == R.id.btn_audioCompression) {

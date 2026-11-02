@@ -151,6 +151,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
 
   private fun reload() {
     api("GET", "/api/v1/passkeys") { j -> passkeys = j.optJSONArray("passkeys")?.length() ?: 0; refresh(R.id.btn_suslikPasskeys) }
+    SusTelegramMirror.load(context(), tdlib, null) // so Interface → Chats knows whether to offer the Telegram copy
     api("GET", "/api/v1/devices") { j -> devices = j.optJSONArray("devices")?.length() ?: 0; refresh(R.id.btn_suslikDevices) }
     api("GET", "local:cache-size") { j -> cacheBytes = if (SusDemo.isActive) SusDemo.CACHE_BYTES else j.optLong("bytes"); refresh(R.id.btn_suslikStoragePage) }
   }

@@ -33,6 +33,9 @@ object SusSettingsLinks {
       "uploads" -> SusUploadsController(activity, tdlib)
       "storage" -> SusStorageController(activity, tdlib)
       "updates" -> SusUpdatesController(activity, tdlib)
+      "interface" -> org.thunderdog.challegram.ui.SettingsThemeController(activity, tdlib).apply {
+        setArguments(org.thunderdog.challegram.ui.SettingsThemeController.Args(org.thunderdog.challegram.ui.SettingsThemeController.MODE_INTERFACE_OPTIONS))
+      }
       else -> SusSettingsController(activity, tdlib)
     }
     // Settings itself is a top-level section (menu button); its pages go over whatever is on screen.
