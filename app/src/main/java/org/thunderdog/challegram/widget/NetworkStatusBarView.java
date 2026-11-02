@@ -288,11 +288,29 @@ public class NetworkStatusBarView extends FrameLayoutFix implements Destroyable,
       this.factor = factor;
       statusWrap.setAlpha(factor);
       statusWrap.setTranslationY(-Screen.getStatusBarHeight() + (int) ((float) Screen.getStatusBarHeight() * getVisibilityFactor()));
-      if (Config.USE_TRANSPARENT_STATUS_BAR && Settings.instance().useEdgeToEdge()) {
-        backgroundDrawable.setAlphaFactor(factor);
-      }
+      updateSuslikBackground();
       checkLowProfile();
     }
+  }
+
+  // Suslik (design/mockups/liquid): over a frosted glass bar the status bar is clear (the bar runs up under the status
+  // icons, no darker strip); the strip comes back with the network label ("Connecting…") or any other screen.
+  private boolean suslikClear;
+
+  public void setSuslikClear (boolean clear) {
+    if (this.suslikClear != clear) {
+      this.suslikClear = clear;
+      updateSuslikBackground();
+    }
+  }
+
+  private void updateSuslikBackground () {
+    if (suslikClear || (Config.USE_TRANSPARENT_STATUS_BAR && Settings.instance().useEdgeToEdge())) {
+      backgroundDrawable.setAlphaFactor(factor);
+    } else {
+      backgroundDrawable.setAlphaFactor(1f);
+    }
+    invalidate();
   }
 
   private void checkLowProfile () {

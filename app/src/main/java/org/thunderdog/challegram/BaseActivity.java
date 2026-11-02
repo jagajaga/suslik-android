@@ -846,6 +846,11 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
 
   protected @Nullable NetworkStatusBarView statusBar;
 
+  /** Suslik: whether the screen in front has a full frosted glass bar (the status bar strip is then clear). */
+  public void setSuslikStatusClear (boolean clear) {
+    if (statusBar != null) statusBar.setSuslikClear(clear);
+  }
+
   public final void setWindowFlags (int flags, int mask) {
     getWindow().setFlags(flags, mask);
   }

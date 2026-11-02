@@ -401,10 +401,13 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
       drawOngoingBar(c);
     }
     me.jagajaga.suslik.ui.glass.GlassLiveBlur glassBlur = headerView != null && headerView.isSuslikGlassBar() ? headerView.getSuslikGlassBlur() : null;
+    boolean suslikClear = false;
     if (glassBlur != null && fillFactor == 1f && hideFactor == 0f && glassBlur.record(c, (int) fillingBottom)) {
       // Suslik (design/mockups/liquid): a frosted glass bar over the content scrolling under it; no drop shadow.
       ViewController<?> current = navigationController != null ? navigationController.getCurrentStackItem() : null;
-      glassBlur.drawBar(c, width, (int) fillingBottom, color, current != null ? current.getSuslikGlassBarAlpha() : 1f);
+      float barAlpha = current != null ? current.getSuslikGlassBarAlpha() : 1f;
+      glassBlur.drawBar(c, width, (int) fillingBottom, color, barAlpha);
+      suslikClear = barAlpha >= 1f;
     } else if (fillFactor == 1f && hideFactor == 0f) {
       c.drawRect(0f, 0f, width, fillingBottom, Paints.fillingPaint(color));
       if (radiusFactor != 0f && radiusColor != 0) {
@@ -427,6 +430,7 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
         c.drawRect(0f, 0f, width, fillingBottom * fillFactor, Paints.fillingPaint(color));
       }
     }
+    suslikStatusClear(suslikClear);
     if (navigationController != null) {
       ViewController<?> current = navigationController.getCurrentStackItem();
       if (current != null) {
@@ -439,6 +443,16 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
         c.drawRect(0, 0, width, offset, Paints.fillingPaint(Theme.getColor(ColorId.statusBar)));
       }
     }*/
+  }
+
+  private boolean suslikStatusClear;
+
+  /** Suslik: tells the status bar strip whether the frosted bar runs up under it (clear) or not. */
+  private void suslikStatusClear (boolean clear) {
+    if (suslikStatusClear != clear && headerView != null) {
+      suslikStatusClear = clear;
+      org.thunderdog.challegram.tool.UI.getContext(headerView.getContext()).setSuslikStatusClear(clear);
+    }
   }
 
   private void invalidate () {
