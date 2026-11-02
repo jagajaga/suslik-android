@@ -52,14 +52,17 @@ object SusPersonEdit {
     }
   }
 
-  /** A person's page, "Edit": rename, add another name, remove one. */
+  /** A person's page, "Edit": who the voice is (the person picker), rename the person, add another name, remove one. */
   fun show(c: ViewController<*>, p: PersonPage, after: () -> Unit) {
     val reg = p.registryId
+    val voice = p.voiceId
     val items = ArrayList<Pair<String, () -> Unit>>()
-    items.add(tr("Rename", "Переименовать") to {
-      ask(c, tr("Rename", "Переименовать"), p.name) { name ->
-        call(c, { api -> if (reg != null) api.renamePerson(reg, name) else api.nameVoice(p.voiceId ?: p.id, name) }, after)
-      }
+    // A voice only (nobody linked yet) is named by picking who it is; a person's voice can be someone else's.
+    if (voice != null && !p.owner) items.add((if (reg == null) tr("Name this voice", "Назвать голос") else tr("This voice is someone else…", "Это голос другого человека…")) to {
+      nameVoice(c, voice, p.name, after)
+    })
+    if (reg != null) items.add(tr("Rename", "Переименовать") to {
+      ask(c, tr("Rename", "Переименовать"), p.name) { name -> call(c, { api -> api.renamePerson(reg, name) }, after) }
     })
     if (reg != null) {
       items.add(tr("Add another name", "Добавить другое имя") to {
@@ -69,14 +72,18 @@ object SusPersonEdit {
         options(c, p.aliases) { i -> call(c, { it.aliasPerson(reg, p.aliases[i], remove = true) }, after) }
       })
     }
+    if (items.isEmpty()) return
     options(c, items.map { it.first }) { items[it].second() }
   }
 
-  /** An unknown voice: name it (a new or known person) or skip it. */
-  fun voice(c: ViewController<*>, v: VoiceEntry, after: () -> Unit) {
-    options(c, listOf(tr("Name this voice", "Назвать голос"), tr("Skip", "Пропустить"))) { i ->
-      if (i == 0) ask(c, tr("Who is it?", "Кто это?"), null) { name -> call(c, { it.nameVoice(v.id, name) }, after) }
-      else call(c, { it.skipVoice(v.id) }, after)
+  /** Names [voiceId] (heard as [label]) as a person picked in the person picker, with the voice's suggestions on top. */
+  fun nameVoice(c: ViewController<*>, voiceId: String, label: String, after: () -> Unit) {
+    me.jagajaga.suslik.meetings.MeetingData.get("/v1/voices/" + me.jagajaga.suslik.ui.SusApi.q(voiceId)) { o, _ ->
+      if (c.isDestroyed) return@get
+      val suggestions = o?.let { runCatching { me.jagajaga.suslik.meetings.MeetingData.parseVoice(it).suggestions.take(3) }.getOrNull() }.orEmpty()
+      me.jagajaga.suslik.meetings.SusVoiceNaming.pickPerson(c, label, suggestions) { name, personId ->
+        call(c, { it.nameVoice(voiceId, name, personId) }, after)
+      }
     }
   }
 }

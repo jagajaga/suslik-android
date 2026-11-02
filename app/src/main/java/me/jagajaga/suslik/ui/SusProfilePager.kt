@@ -127,6 +127,10 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
     val expanded = factor > 0f && !headerCell.isCollapsed
     if (avatarExpanded == expanded) return
     avatarExpanded = expanded
+    // AvatarReceiver ignores a placeholder with the same accent and options as the one it shows (it compares ids, not
+    // letters), so going from the expanded block (no letters) to the collapsed circle kept the empty circle — the
+    // transcript tab's bar. Clear it first so the new placeholder is taken.
+    headerCell.avatarReceiver.requestPlaceholder(tdlib, null, AvatarReceiver.Options.FULL_SIZE)
     headerCell.avatarReceiver.requestPlaceholder(tdlib, if (expanded) AvatarPlaceholder.Metadata(accent, null as Letters?, 0, 0)
       else AvatarPlaceholder.Metadata(accent, coverLetters), AvatarReceiver.Options.FULL_SIZE)
     headerCell.invalidate()

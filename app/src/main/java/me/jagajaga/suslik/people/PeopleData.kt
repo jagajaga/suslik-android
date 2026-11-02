@@ -50,6 +50,34 @@ object PeopleData {
     api(context).searchPeople(query, 30).filter { !it.owner }.map { PersonEntry(it.id, it.name, it.recordings, null, aliases = it.aliases) }
   }
 
+  /** Voice id → its last meeting (ISO), for the picker's "N meetings · last <date>". */
+  suspend fun lastSeenByVoice(context: Context): Map<String, String> = withContext(Dispatchers.IO) {
+    if (SusDemo.isActive) return@withContext emptyMap() // the demo's people carry their dates
+    api(context).voices().mapNotNull { v -> v.lastSeen?.let { v.id to it } }.toMap()
+  }
+
+  /**
+   * People a voice can be named as, for the picker: meeting-sync's registry search (names in any script and word order,
+   * other names, emails, phones; an empty [query] lists everyone with a meeting voice). Without the registry (it is
+   * optional on the server), the named voices instead, which link by name only.
+   */
+  suspend fun pickable(context: Context, query: String, lastSeen: Map<String, String>): List<PersonChoice> = withContext(Dispatchers.IO) {
+    if (SusDemo.isActive) return@withContext PeopleDemo.pickable().let { all ->
+      if (query.isBlank()) all.filter { it.meetings > 0 } else PersonSearch.rank(all, query, keepOthers = false).map { it.choice }
+    }
+    val api = api(context)
+    runCatching {
+      api.searchPeople(query.trim(), 50).filter { !it.owner }.map { p ->
+        PersonChoice(p.id, p.name, p.aliases, p.id.takeIf { it.startsWith("p_") }, p.recordings,
+          p.voices.mapNotNull { lastSeen[it] }.maxOrNull(), p.hints + p.sources.filter { it != "voice" })
+      }
+    }.getOrElse { failure ->
+      android.util.Log.w("Suslik", "picker: registry search failed, using named voices", failure)
+      val named = api.voices().filter { it.name != null && !it.owner }.map { v -> PersonChoice(v.id, v.name!!, meetings = v.meetings, lastSeen = v.lastSeen) }
+      if (query.isBlank()) named else PersonSearch.rank(named, query, keepOthers = false).map { it.choice }
+    }
+  }
+
   suspend fun person(context: Context, id: String): PersonPage = withContext(Dispatchers.IO) {
     if (SusDemo.isActive) return@withContext PeopleDemo.person(id)
     val api = api(context)

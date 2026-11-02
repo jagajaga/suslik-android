@@ -45,6 +45,14 @@ object SusVoiceNaming {
                 sample: () -> Pair<String, Map<String, String>>?, after: () -> Unit) =
     show(owner, label, voiceId, "voice:$voiceId", sample, "/v1/voices/$voiceId/name", after)
 
+  /** The person picker for a voice called [label]: [suggestions] and "It's me" on top, the registry as you type. */
+  fun pickPerson(owner: org.thunderdog.challegram.navigation.ViewController<*>, label: String, suggestions: List<MeetingData.Suggestion>,
+                 allowMe: Boolean = true, picked: (name: String, personId: String?) -> Unit) {
+    val a = owner.context() as? org.thunderdog.challegram.MainActivity ?: return
+    a.navigation().navigateTo(me.jagajaga.suslik.people.SusPersonPicker(a, a.currentTdlib()).setup(tr("Who is %s?", "Кто такой %s?").format(label),
+      suggestions.map { me.jagajaga.suslik.people.SusPersonPicker.Hint(it.name, it.personId, it.score, it.why) }, allowMe, picked))
+  }
+
   private const val TYPE_SAMPLE = 0
   private const val TYPE_PERSON = 1
 
@@ -110,10 +118,8 @@ object SusVoiceNaming {
         }
         R.id.btn_suslikVoiceOther -> {
           popup.hideWindow(true)
-          owner.openInputAlert(tr("Who is %s?", "Кто такой %s?").format(label), tr("Name", "Имя"), R.string.Done, R.string.Cancel, null, { _, result ->
-            val name = result.trim()
-            if (name.isEmpty()) false else { answer(name, null); true }
-          }, true)
+          // A person from the registry (or a new one), picked like a contact; not a bare name field.
+          pickPerson(owner, label, suggestions) { name, personId -> answer(name, personId) }
         }
       }
     }
@@ -177,6 +183,13 @@ object SusVoiceNaming {
     list.itemAnimator = null
     list.overScrollMode = View.OVER_SCROLL_NEVER
     list.adapter = adapter
+    // Rows are drawn, not text views: name them for accessibility (and for the CI capture, which taps "Someone else…").
+    list.addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+      override fun onChildViewAttachedToWindow(view: View) {
+        (view as? org.thunderdog.challegram.component.base.SettingView)?.let { it.contentDescription = it.name }
+      }
+      override fun onChildViewDetachedFromWindow(view: View) {}
+    })
     org.thunderdog.challegram.support.ViewSupport.setThemedBackground(list, ColorId.background, owner)
 
     val shadow = ShadowView(ctx).apply { setSimpleTopShadow(true) }
