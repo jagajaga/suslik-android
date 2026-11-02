@@ -1,0 +1,207 @@
+# Liquid glass coverage (design/liquid-coverage.md, scripts/check-native.sh section 5).
+# Every screen (a ViewController subclass) and every popup source (a file that builds a PopupLayout, a raw toast or an
+# AlertDialog) is listed here, glass or exempt with the reason. The guard fails on a new one that is not listed, on a
+# listed one that is gone, and on a "glass" one that neither inherits a glass base nor uses ui/glass in its file.
+#
+#   base <Class> <file> <hook>              a class whose subclasses are glass through it; <hook> must stay in <file>
+#   controller <Class> glass|exempt <how / why>     ("via <Class>": drawn by the screen hosting it)
+#   popup <file> glass|exempt <how / why>
+
+base RecyclerViewController app/src/main/java/org/thunderdog/challegram/ui/RecyclerViewController.java GlassCards.attach
+base SusProfilePager app/src/main/java/me/jagajaga/suslik/ui/SusProfilePager.kt setSuslikGlassThumb
+base MainController app/src/main/java/org/thunderdog/challegram/ui/MainController.java GlassLiveBlur
+base MessagesController app/src/main/java/org/thunderdog/challegram/ui/MessagesController.java GlassComposer
+base DrawerController app/src/main/java/org/thunderdog/challegram/navigation/DrawerController.java GlassBackdrop.Snapshot
+
+controller BottomSheetBaseRecyclerViewController exempt unreachable: bottom-sheet bases with no reachable subclass
+controller BottomSheetViewController exempt unreachable: bottom-sheet bases with no reachable subclass
+controller CallController exempt unreachable: calls removed (ARCHITECTURE "Removed")
+controller CallListController exempt unreachable: calls removed (ARCHITECTURE "Removed")
+controller CameraController exempt full-screen camera viewfinder: the live picture is the whole screen and its controls sit on it, as in the system camera; nothing scrolls, no sheet
+controller ChatFolderInviteLinkController exempt unreachable: chat folders are off (hasFolders false)
+controller ChatFolderInviteLinkControllerPage exempt unreachable: chat folders are off (hasFolders false)
+controller ChatFoldersFeatureController exempt unreachable: chat folders are off (hasFolders false)
+controller ChatJoinRequestsController exempt unreachable: groups and channels removed; menu items filtered
+controller ChatLinkMembersController exempt unreachable: groups and channels removed; menu items filtered
+controller ChatLinksController exempt unreachable: groups and channels removed; menu items filtered
+controller ChatStatisticsController exempt unreachable: groups and channels removed; menu items filtered
+controller ChatsController glass the chat list page via MainController (frosted bar, glass header buttons and FAB)
+controller ContactsController exempt reached only through PeopleController → add contact; contacts are removed (ARCHITECTURE "Removed")
+controller Controller exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller CountryController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller CreateChannelController exempt unreachable: groups and channels removed; menu items filtered
+controller CreateChannelLinkController exempt unreachable: groups and channels removed; menu items filtered
+controller CreateGroupController exempt unreachable: groups and channels removed; menu items filtered
+controller CreatePollController exempt unreachable: polls removed
+controller DisposableMediaViewController exempt unreachable: no secret chats or self-destructing media
+controller DisposableMediaViewControllerAudio exempt unreachable: no secret chats or self-destructing media
+controller DisposableMediaViewControllerVideo exempt unreachable: no secret chats or self-destructing media
+controller DrawerController glass side menu: glass panel over the blurred screen
+controller EditBaseController exempt base of sign-in (listed with SusLoginController)
+controller EditBioController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller EditChatFolderController exempt unreachable: chat folders are off (hasFolders false)
+controller EditChatFolderInviteLinkController exempt unreachable: chat folders are off (hasFolders false)
+controller EditChatLinkController exempt unreachable: groups and channels removed; menu items filtered
+controller EditDeleteAccountReasonController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller EditEnabledReactionsController exempt unreachable: groups and channels removed; menu items filtered
+controller EditLanguageController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller EditLinkedChatController exempt unreachable: groups and channels removed; menu items filtered
+controller EditNameController exempt unreachable: Telegram sign-in states never emitted (sign-in is SusLoginController)
+controller EditProxyController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller EditRightsController exempt unreachable: groups and channels removed; menu items filtered
+controller EditSessionController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller EditTextController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller EditUsernameController exempt unreachable: groups and channels removed; menu items filtered
+controller EmojiLayoutRecyclerController exempt not yet glass (batch 4): emoji panel page
+controller EmojiLayoutTrendingController exempt not yet glass (batch 4): emoji panel page
+controller EmojiListController exempt not yet glass (batch 4): emoji panel page
+controller EmojiMediaListController exempt not yet glass (batch 4): emoji panel page
+controller EmojiStatusListController exempt unreachable: Premium only
+controller EmojiStatusSelectorEmojiPage exempt unreachable: Premium only
+controller EncryptionKeyController exempt unreachable: no secret chats or self-destructing media
+controller FakeControllerForBottomHeader exempt unreachable: no reactions: message menus are plain option sheets (glass)
+controller GameController exempt unreachable: games, FAQ and web pages removed
+controller GiftCodeController exempt unreachable: Premium only
+controller HashtagChatController exempt unreachable: no hashtag entities
+controller HashtagController exempt unreachable: no hashtag entities
+controller InstantViewController exempt not yet glass (batch 5): base of the note page
+controller IntroController exempt unreachable: Telegram sign-in states never emitted (sign-in is SusLoginController)
+controller InviteLinkController exempt unreachable: groups and channels removed; menu items filtered
+controller JoinDialogController exempt unreachable: groups and channels removed; menu items filtered
+controller JoinRequestsController exempt unreachable: groups and channels removed; menu items filtered
+controller LanguageController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller MainController glass root: chat list under the frosted bar, large "Chats" title, glass FAB
+controller MediaBottomBaseController exempt not yet glass (batch 4): attach menu pages
+controller MediaBottomContactsController exempt unreachable: attach tabs removed (Files and Gallery only)
+controller MediaBottomFilesController exempt not yet glass (batch 4): attach menu Files
+controller MediaBottomGalleryController exempt not yet glass (batch 4): attach menu Gallery
+controller MediaBottomInlineBotsController exempt unreachable: attach tabs removed (Files and Gallery only)
+controller MediaViewController exempt not yet glass (batch 5): media viewer
+controller MessageOptionsController exempt unreachable: no reactions: message menus are plain option sheets (glass)
+controller MessageOptionsPagerController exempt unreachable: no reactions: message menus are plain option sheets (glass)
+controller MessageOptionsReactedController exempt unreachable: no reactions: message menus are plain option sheets (glass)
+controller MessageOptionsSeenController exempt unreachable: no reactions: message menus are plain option sheets (glass)
+controller MessageSeenController exempt unreachable: groups and channels removed; menu items filtered
+controller MessageStatisticsController exempt unreachable: groups and channels removed; menu items filtered
+controller MessagesController glass chat: header pills, composer capsule, mic circle, reply card, date pills, unread chip, search capsule, glass scroll/mention buttons
+controller NotesList glass base of the notes lists (SusList)
+controller Page exempt unreachable: bottom-sheet bases with no reachable subclass
+controller PasscodeController exempt unreachable: no passcode setup entry
+controller PasscodeSetupController exempt unreachable: no passcode setup entry
+controller PasswordController exempt unreachable: Telegram sign-in states never emitted (sign-in is SusLoginController)
+controller PeopleController glass contacts list from the empty chat list (RecyclerViewController)
+controller PhoneController exempt phone sign-in is removed (ARCHITECTURE "Removed"); only behind contacts
+controller PlaybackController exempt not yet glass (batch 5): audio playlist
+controller PollResultsController exempt unreachable: polls removed
+controller PrivacyExceptionController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller ProfileController exempt unreachable: no profile page (chat actions sheet instead)
+controller ReactionsPickerController exempt unreachable: no reactions: message menus are plain option sheets (glass)
+controller RecyclerViewController glass the list base: frosted bar, inset cards
+controller RequestController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SelectChatsController exempt unreachable: chat folders are off (hasFolders false)
+controller SetSenderController exempt unreachable: no message sender choice
+controller SetSenderControllerPage exempt unreachable: no message sender choice
+controller Settings2FAController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsArchiveChatListController glass archive settings (RecyclerViewController)
+controller SettingsBlockedController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsBugController glass crash / logs screen (RecyclerViewController)
+controller SettingsCacheController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsCloudController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsCloudEmojiController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsCloudIconController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsDataController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsFoldersController exempt unreachable: chat folders are off (hasFolders false)
+controller SettingsLanguageController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsLanguageTranslateController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsLogFilesController glass log files (RecyclerViewController)
+controller SettingsLogOutController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsNetworkStatsController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsNotificationController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsPhoneController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsPrivacyController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsPrivacyKeyController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsProxyController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsSessionsController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsStickersAndEmojiController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsStickersController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SettingsThemeController glass Settings → Interface (RecyclerViewController)
+controller SettingsWebsitesController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller ShareController exempt not yet glass (batch 5): share-into-Suslik picker
+controller SharedBaseController exempt unreachable: no profile page (chat actions sheet instead)
+controller SharedChatsController exempt unreachable: no profile page (chat actions sheet instead)
+controller SharedCommonController exempt unreachable: no profile page (chat actions sheet instead)
+controller SharedMediaController exempt unreachable: no profile page (chat actions sheet instead)
+controller SharedMembersController exempt unreachable: no profile page (chat actions sheet instead)
+controller SharedRestrictionController exempt unreachable: no profile page (chat actions sheet instead)
+controller SimpleMediaViewController exempt full-bleed avatar preview on long-press: a photo, no chrome
+controller SimpleViewPagerController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
+controller SinglePageBottomSheetViewController exempt unreachable: bottom-sheet bases with no reachable subclass
+controller SponsoredMessagesInfoController exempt unreachable: sponsored messages never sent
+controller StickersController exempt unreachable: stickers unsupported
+controller StickersListController exempt unreachable: stickers unsupported
+controller StickersTrendingController exempt unreachable: stickers unsupported
+controller SusDevicesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusInboxController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusList glass base of the list pages (RecyclerViewController)
+controller SusLoginController exempt not yet glass (batch 5): sign-in
+controller SusMapController exempt not yet glass (batch 5): map page
+controller SusMeetingSettingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusMeetingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusNoteController exempt not yet glass (batch 5): note page (Instant View)
+controller SusNoteFolderController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusNotesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusNotificationsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusPasskeysController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusPeopleController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusPersonController glass profile pager: cover with glass buttons and chat button, glass pill tabs, cards
+controller SusPersonPicker glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusProfilePager glass the shared profile pager
+controller SusRecordingController glass profile pager: cover with glass buttons and play button, glass pill tabs, cards
+controller SusSettingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusStorageController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusTableController exempt not yet glass (batch 5): table page
+controller SusTextController exempt not yet glass (batch 5): select-text page
+controller SusUpdatesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusUploadsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusVoicePickerController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusVoicesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller TelegramFaqController exempt unreachable: games, FAQ and web pages removed
+controller TelegramViewController glass base of the chat list and the share picker, drawn via MainController
+controller TextController exempt not yet glass (batch 5): text file viewer
+controller ThemeController exempt theme editor removed (no "Create theme", long-press disabled)
+controller ThemeListController exempt theme editor removed
+controller TranslationControllerV2 exempt unreachable: translate filtered from menus
+controller ViewPagerController exempt abstract pager base: its screens are listed (MainController, the profile pagers)
+controller WaitForPremiumController exempt unreachable: Telegram sign-in states never emitted (sign-in is SusLoginController)
+controller WebkitController exempt unreachable: games, FAQ and web pages removed
+controller Wrapper exempt unreachable: Premium only
+
+popup app/src/main/java/me/jagajaga/suslik/meetings/SusVoiceNaming.kt glass naming sheet: GlassSheet card over the blurred backdrop
+popup app/src/main/java/me/jagajaga/suslik/people/SusVoiceProgress.kt glass voice progress sheet: GlassSheet card
+popup app/src/main/java/me/jagajaga/suslik/ui/SusThinkingSheet.kt glass thinking steps sheet: GlassSheet card
+popup app/src/main/java/org/thunderdog/challegram/BaseActivity.java glass alerts and input dialogs: modifyAlert → GlassDialogs; hosts every PopupLayout (blurred GlassScrim)
+popup app/src/main/java/org/thunderdog/challegram/component/attach/MediaLayout.java exempt not yet glass (batch 4): attach menu
+popup app/src/main/java/org/thunderdog/challegram/component/preview/PreviewLayout.java glass long-press chat preview: PopupLayout backdrop blur, the preview is the chat itself (glass composer, pills)
+popup app/src/main/java/org/thunderdog/challegram/component/sticker/StickerSetWrap.java exempt unreachable: stickers unsupported
+popup app/src/main/java/org/thunderdog/challegram/mediaview/disposable/DisposableMediaViewController.java exempt unreachable: no self-destructing media
+popup app/src/main/java/org/thunderdog/challegram/mediaview/MediaViewController.java exempt not yet glass (batch 5): media viewer
+popup app/src/main/java/org/thunderdog/challegram/mediaview/VideoPlayerView.java glass its error alert goes through showAlert → GlassDialogs
+popup app/src/main/java/org/thunderdog/challegram/navigation/HeaderFilling.java glass playback speed menu: MenuMoreWrap (glass) over the blurred backdrop
+popup app/src/main/java/org/thunderdog/challegram/navigation/HeaderView.java glass ⋮ menus (MenuMoreWrap glass), button labels as GlassToast
+popup app/src/main/java/org/thunderdog/challegram/navigation/ViewController.java glass showOptions / showPopup → OptionsLayout glass card; showSettings; openInputAlert → GlassDialogs
+popup app/src/main/java/org/thunderdog/challegram/telegram/CallManager.java exempt unreachable: calls removed
+popup app/src/main/java/org/thunderdog/challegram/telegram/TdlibContactManager.java exempt unreachable: contacts removed
+popup app/src/main/java/org/thunderdog/challegram/telegram/TdlibUi.java glass option sheets and alerts through showOptions / showAlert (glass)
+popup app/src/main/java/org/thunderdog/challegram/theme/ThemeManager.java glass its alert goes through showAlert → GlassDialogs
+popup app/src/main/java/org/thunderdog/challegram/tool/UIHandler.java glass toasts: GlassToast
+popup app/src/main/java/org/thunderdog/challegram/ui/BottomSheetViewController.java exempt unreachable: no reactions, no subclass is opened
+popup app/src/main/java/org/thunderdog/challegram/ui/ChatFolderIconSelector.java exempt unreachable: chat folders are off
+popup app/src/main/java/org/thunderdog/challegram/ui/MainController.java glass its popups are option sheets (glass)
+popup app/src/main/java/org/thunderdog/challegram/ui/MessagesController.java glass message menus are option sheets (glass), attach and emoji listed separately
+popup app/src/main/java/org/thunderdog/challegram/ui/PhoneController.java exempt unreachable: phone sign-in removed
+popup app/src/main/java/org/thunderdog/challegram/ui/SettingsLanguageController.java exempt unreachable: Telegram language settings removed
+popup app/src/main/java/org/thunderdog/challegram/ui/SettingsNotificationController.java exempt unreachable: Telegram notification settings removed
+popup app/src/main/java/org/thunderdog/challegram/ui/ShareController.java exempt not yet glass (batch 5): share-into-Suslik picker
+popup app/src/main/java/org/thunderdog/challegram/util/HapticMenuHelper.java glass send button long-press menu: MenuMoreWrap (glass)
+popup app/src/main/java/org/thunderdog/challegram/voip/gui/VoIPFeedbackActivity.java exempt unreachable: calls removed
