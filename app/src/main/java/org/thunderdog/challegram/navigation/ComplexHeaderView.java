@@ -872,11 +872,18 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
     return (int) ((float) (trimmedTitleExpanded != null ? trimmedTitleExpanded.getHeight() : trimmedTitle != null ? trimmedTitle.getHeight() : 0) * avatarTextScale);
   }
 
+  /** Suslik: on the glass pill the text is the theme's text colour, whatever colours the header had when it was set up. */
+  private boolean suslikTextOnPill () {
+    return suslikGlassPill != null && me.jagajaga.suslik.ui.glass.Glass.on() && getAvatarExpandFactor() == 0f && suslikGlassPill.coverFactor < .5f;
+  }
+
   private int getTitleColor () {
+    if (suslikTextOnPill()) return Theme.getColor(ColorId.text);
     return ColorUtils.fromToArgb(this.titleColor, Color.WHITE, getAvatarExpandFactor());
   }
 
   private int getSubtitleColor () {
+    if (suslikTextOnPill()) return Theme.getColor(ColorId.textLight);
     return ColorUtils.fromToArgb(this.subtitleColor, ColorUtils.alphaColor(Theme.getSubtitleAlpha(), Color.WHITE), getAvatarExpandFactor());
   }
 
