@@ -182,6 +182,9 @@ class SusPersonPicker(context: Context, tdlib: Tdlib) : SusList(context, tdlib),
     }
   }
 
+  /** Section headers on the list's filling, as on People (design 08). */
+  override fun bindHeader(item: ListItem, view: android.widget.TextView) = PeopleText.filledHeader(view, this)
+
   private fun demoAccent(name: String): Int? =
     if (me.jagajaga.suslik.settings.SusDemo.isActive) PeopleDemo.list().people.firstOrNull { it.name == name }?.accent else null
 
