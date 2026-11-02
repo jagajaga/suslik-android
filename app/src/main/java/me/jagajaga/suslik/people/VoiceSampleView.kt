@@ -38,6 +38,15 @@ class VoiceSampleView(context: Context) : View(context) {
   private var title: String? = null
   private var onRow: (() -> Unit)? = null
   private var downX = 0f
+  /** False for a sample without audio (a Telegram voice note): a grey microphone instead of the play button. */
+  private var playable = true
+
+  fun setPlayable(playable: Boolean) {
+    if (this.playable != playable) {
+      this.playable = playable
+      invalidate()
+    }
+  }
 
   /** A sample row: [title] above the waveform, [onRow] for taps beside the play circle; null for the voice's own sample. */
   fun setRow(title: String?, onRow: (() -> Unit)?) {
@@ -75,7 +84,7 @@ class VoiceSampleView(context: Context) : View(context) {
   }
 
   init {
-    setOnClickListener { if (onRow != null && downX > textLeft - Screen.dp(8f)) onRow?.invoke() else toggle() }
+    setOnClickListener { if (onRow != null && (!playable || downX > textLeft - Screen.dp(8f))) onRow?.invoke() else toggle() }
     setOnLongClickListener { onRow?.let { it(); true } ?: false }
   }
 
@@ -95,8 +104,8 @@ class VoiceSampleView(context: Context) : View(context) {
   override fun onDraw(c: Canvas) {
     val cx = Screen.dp(16f) + radius
     val cy = centerY
-    c.drawCircle(cx.toFloat(), cy.toFloat(), radius.toFloat(), Paints.fillingPaint(Theme.getColor(ColorId.file)))
-    val icon = Drawables.get(resources, if (playing) R.drawable.baseline_pause_36_white else R.drawable.baseline_play_arrow_36_white)
+    c.drawCircle(cx.toFloat(), cy.toFloat(), radius.toFloat(), Paints.fillingPaint(Theme.getColor(if (playable) ColorId.file else ColorId.avatarInactive)))
+    val icon = Drawables.get(resources, if (!playable) R.drawable.baseline_mic_24 else if (playing) R.drawable.baseline_pause_36_white else R.drawable.baseline_play_arrow_36_white)
     Drawables.draw(c, icon, cx - icon.minimumWidth / 2f, cy - icon.minimumHeight / 2f, Paints.getPorterDuffPaint(Theme.getColor(ColorId.fileContent)))
     val p = player
     val progress = if (p != null && playing) runCatching { p.currentPosition.toFloat() / p.duration.coerceAtLeast(1) }.getOrDefault(0f) else 0f

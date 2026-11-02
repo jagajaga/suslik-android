@@ -176,11 +176,12 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
       is VoiceSample -> (view as VoiceSampleView).let { row ->
         val p = page ?: return
         row.bind(d.source, sampleCaption(d)) { PeopleData.sampleClip(context(), d) }
+        row.setPlayable(VoiceSamples.audioPath(d) != null)
         row.setRow(VoiceSamples.title(d, tr("Telegram voice note", "Голосовое из Telegram"), tr("Recording", "Запись"))) {
           SusVoiceActions.sample(this, p, d, { row.play() }) { load() }
         }
       }
-      is PersonPage -> (view as VoiceSampleView).also { it.setRow(null, null) }.bind(d.voiceId ?: d.id, tr("Sample", "Образец") + " · " + People.clipsLine(d.clips, d.clipMeetings,
+      is PersonPage -> (view as VoiceSampleView).also { it.setRow(null, null); it.setPlayable(true) }.bind(d.voiceId ?: d.id, tr("Sample", "Образец") + " · " + People.clipsLine(d.clips, d.clipMeetings,
         { tr(People.en(it, "clip", "clips"), People.ru(it, "фрагмент", "фрагмента", "фрагментов")) },
         { tr("from " + People.en(it, "meeting", "meetings"), "из " + People.ru(it, "встречи", "встреч", "встреч")) })) {
         PeopleData.sample(context(), d.voiceId ?: d.id)
@@ -190,6 +191,13 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
 
   private fun sampleCaption(s: VoiceSample) = VoiceSamples.caption(s, { PeopleText.date(context(), it) }, { me.jagajaga.meetingsync.Clock.format(it) },
     { tr("match $it%", "совпадение $it%") }, tr("confirmed", "подтверждён"), tr("linked only", "только связан"))
+
+  /** Demo captures (suslik://settings/demo-voice-sample): the first sample's option sheet. */
+  fun demoSampleSheet() {
+    val p = page ?: return
+    val s = p.samples.firstOrNull() ?: return
+    SusVoiceActions.sample(this, p, s, {}) {}
+  }
 
   private fun searchQuery() = page?.let { People.searchNames(it.name, it.aliases).firstOrNull() } ?: ""
 

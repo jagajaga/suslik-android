@@ -341,14 +341,15 @@ public class InstantViewController extends ViewController<InstantViewController.
 
   /**
    * Suslik: Instant View's list decoration (page filling, list indents and bullets), shared with Suslik's own lists that
-   * show page blocks (a recording's summary). [fillOwnRows]: rows that are not page blocks get the page filling too.
+   * show page blocks (a recording's summary). [fillOwnRow]: which rows that are not page blocks get the page filling too
+   * (gaps between filled rows are filled as well).
    */
-  public static FillingDecoration newPageDecoration (RecyclerView recyclerView, ViewController<?> themeProvider, boolean fillOwnRows) {
+  public static FillingDecoration newPageDecoration (RecyclerView recyclerView, ViewController<?> themeProvider, java.util.function.Predicate<View> fillOwnRow) {
     return new FillingDecoration(recyclerView, themeProvider) {
       @Override
       protected int getFillingColor (RecyclerView parent, int i, @NonNull View view) {
         PageBlock pageBlock = getPageBlock(view);
-        int colorId = pageBlock != null ? pageBlock.getBackgroundColorId() : fillOwnRows ? ColorId.filling : ColorId.NONE; // Suslik: own rows of a local page sit on the page
+        int colorId = pageBlock != null ? pageBlock.getBackgroundColorId() : fillOwnRow.test(view) ? ColorId.filling : ColorId.NONE; // Suslik: own rows of a local page sit on the page
         if (colorId == ColorId.NONE) {
           return 0;
         }
@@ -428,7 +429,8 @@ public class InstantViewController extends ViewController<InstantViewController.
     recyclerView.setItemAnimator(null);
     contentView.addView(recyclerView);
 
-    recyclerView.addItemDecoration(newPageDecoration(recyclerView, this, isLocalPage()));
+    final boolean fillOwnRows = isLocalPage();
+    recyclerView.addItemDecoration(newPageDecoration(recyclerView, this, view -> fillOwnRows));
 
     adapter = onCreateAdapter();
     buildCells(pageBlocks, false);
