@@ -94,6 +94,17 @@ final class CatchUp {
     return m.text == null ? 0 : m.text.length();
   }
 
+  /**
+   * A history request anchored at [from] (gateway id) with [offset] &lt; 0 wants newer messages than the window
+   * holds, and the window does not reach the chat's newest message: they must be fetched (Telegram X opens a chat
+   * with unread messages at the read position, so this is how an unread reply gets on screen).
+   */
+  static boolean needsNewer (NavigableMap<Long, SusModel.MessageInfo> held, long from, int offset, SusModel.MessageInfo serverLast) {
+    if (offset >= 0 || from == Long.MAX_VALUE || serverLast == null || serverLast.id <= from) return false;
+    if (!held.isEmpty() && held.lastKey() >= serverLast.id) return false;
+    return held.tailMap(from, false).size() < -offset;
+  }
+
   static boolean sameContent (SusModel.MessageInfo a, SusModel.MessageInfo b) {
     return a.streaming == b.streaming && (a.text == null ? b.text == null : a.text.equals(b.text)) && a.attachments.size() == b.attachments.size();
   }

@@ -102,6 +102,18 @@ public class CatchUpTest {
   }
 
   @Test
+  public void needsNewerWhenOpenedAtTheReadPositionBelowAnUnreadReply () {
+    SusModel.MessageInfo head = msg(15, "reply", false);
+    assertTrue("nothing held, anchored at 14", CatchUp.needsNewer(held(), 14, -10, head));
+    assertTrue("window ends at the anchor", CatchUp.needsNewer(held(msg(13, "a", false), msg(14, "b", false)), 14, -10, head));
+    assertFalse("window reaches the head", CatchUp.needsNewer(held(msg(14, "b", false), head), 14, -10, head));
+    assertFalse("no newer side asked for", CatchUp.needsNewer(held(), 14, 0, head));
+    assertFalse("from the newest end", CatchUp.needsNewer(held(), Long.MAX_VALUE, -10, head));
+    assertFalse("anchor is the head", CatchUp.needsNewer(held(), 15, -10, head));
+    assertFalse("enough newer held already", CatchUp.needsNewer(held(msg(14, "b", false), msg(15, "c", false), msg(16, "d", false)), 14, -2, msg(20, "z", false)));
+  }
+
+  @Test
   public void newerThanFlagsAGapOnlyWhenOneCanExist () {
     SusModel.HistoryPage newest = new SusModel.HistoryPage();
     for (long id = 51; id <= 100; id++) newest.messages.add(msg(id, "m", false));
