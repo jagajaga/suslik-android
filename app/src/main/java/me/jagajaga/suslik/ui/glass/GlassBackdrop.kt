@@ -24,6 +24,9 @@ import android.view.View
 abstract class GlassBackdrop {
   abstract fun draw(c: Canvas, rect: RectF, radius: Float, alpha: Float)
 
+  /** How much of the backdrop is there (0 = not yet: the glass is then near-opaque, so nothing sharp shows through). */
+  open fun coverage(): Float = 1f
+
   /**
    * A blurred copy of the window as it was when [capture] ran, drawn at its place on screen: the surface moves over it
    * (the drawer slides in) and the copy stays put.
@@ -80,6 +83,11 @@ abstract class GlassBackdrop {
     }
 
     val isReady: Boolean get() = bitmap != null
+
+    override fun coverage(): Float {
+      if (bitmap == null) return 0f
+      return ((android.os.SystemClock.uptimeMillis() - fadeStart) / 180f).coerceIn(0f, 1f)
+    }
 
     override fun draw(c: Canvas, rect: RectF, radius: Float, alpha: Float) {
       val b = bitmap ?: return
