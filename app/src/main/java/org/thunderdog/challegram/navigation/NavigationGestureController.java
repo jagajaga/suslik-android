@@ -120,8 +120,8 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
 
     listenSlidingBack = ((drawer != null && drawer.isVisible()) || (!isScrolling && canSlideBack(c, startX, startY)));
     slidingVertical = listenSlidingBack && c.usePopupMode();
-    if (startX < navigation.getValue().getMeasuredWidth() / 5) {
-      // Suslik: one line per touch near the left edge, so the CI navigation check can tell why a swipe did (not) act.
+    if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive() && startX < navigation.getValue().getMeasuredWidth() / 5) {
+      // Suslik, demo only: one line per touch near the left edge, so the CI navigation check can tell why a swipe did (not) act.
       android.util.Log.i("SusNav", "down x=" + (int) startX + " " + c.getClass().getSimpleName() + " stack=" + navigation.getStackSize() + " swipe=" + c.suslikSwipe(navigation.getStackSize()) + " from=" + c.canSlideBackFrom(navigation, startX, startY) + " listen=" + listenSlidingBack + " scrolling=" + isScrolling);
     }
 
@@ -294,7 +294,7 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
         // Suslik: only a conversation swipes back; a top-level section opens the side menu (SusNavigation).
         ViewController<?> top = navigation.getCurrentStackItem();
         slidingBack = top != null && top.suslikSwipe(navigation.getStackSize()) == me.jagajaga.suslik.ui.SusNavigation.Swipe.BACK;
-        android.util.Log.i("SusNav", "swipe " + (slidingBack ? "back" : "drawer") + " on " + (top != null ? top.getClass().getSimpleName() : null));
+        if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) android.util.Log.i("SusNav", "swipe " + (slidingBack ? "back" : "drawer") + " on " + (top != null ? top.getClass().getSimpleName() : null));
 
         setInputBlocked(true);
 
