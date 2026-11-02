@@ -378,6 +378,23 @@ object Glass {
 
   @JvmStatic fun accent(): Int = Theme.getColor(ColorId.iconActive)
 
+  private val pill by lazy { GlassDrawable(GlassDrawable.SHAPE_CAPSULE, STYLE_DENSE, ColorId.filling) }
+
+  /**
+   * A glass pill drawn straight on a canvas (a chat's date pills and its "Unread messages" chip, which Telegram X
+   * paints itself rather than as views), [alpha] 0..1. No drop shadow: these fade in and out every frame and a shadow
+   * is built once per size and alpha. Drawn at the origin, so its gradients are made once per size, not per position.
+   */
+  @JvmStatic fun drawPill(c: android.graphics.Canvas, rect: android.graphics.RectF, alpha: Float) {
+    if (alpha <= 0f) return
+    val s = c.save()
+    c.translate(rect.left, rect.top)
+    pill.setBounds(0, 0, Math.round(rect.width()), Math.round(rect.height()))
+    pill.alphaFactor = alpha
+    pill.draw(c)
+    c.restoreToCount(s)
+  }
+
   private val pathPaint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.isDither = true }
 
   /**

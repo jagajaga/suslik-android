@@ -1909,19 +1909,28 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     RectF rectF = Paints.getRectF();
     int textX, textY;
     TextPaint textPaint;
+    final boolean glass = me.jagajaga.suslik.ui.glass.Glass.on();
     if (useBubbles()) {
       int color = getBubbleDateBackgroundColor();
-      int textColor = getBubbleDateTextColor();
+      int textColor = glass ? Theme.getColor(ColorId.text) : getBubbleDateTextColor();
 
-      int padding = Screen.dp(8f);
+      int padding = Screen.dp(glass ? 11f : 8f);
       rectF.set(centerX - pDateWidth / 2 - padding, startY + Screen.dp(5f), centerX + pDateWidth / 2 + padding, startY + Screen.dp(5f) + Screen.dp(26f));
       int radius = Screen.dp(Theme.getBubbleDateRadius());
-      c.drawRoundRect(rectF, radius, radius, Paints.fillingPaint(ColorUtils.alphaColor(alpha, color)));
+      if (glass) {
+        me.jagajaga.suslik.ui.glass.Glass.drawPill(c, rectF, alpha); // Suslik (design/mockups/liquid): a glass date pill
+      } else {
+        c.drawRoundRect(rectF, radius, radius, Paints.fillingPaint(ColorUtils.alphaColor(alpha, color)));
+      }
       textX = centerX - pDateWidth / 2;
       textY = startY + xDateTop - Screen.dp(3f);
       textPaint = Paints.getBoldPaint13((flags & FLAG_DATE_FAKE_BOLD) != 0, textColor);
     } else {
-      if (detachFactor > 0f) {
+      if (detachFactor > 0f && glass) {
+        int padding = Screen.dp(11f);
+        rectF.set(centerX - pDateWidth / 2 - padding, startY + Screen.dp(8f), centerX + pDateWidth / 2 + padding, startY + Screen.dp(8f) + Screen.dp(26f));
+        me.jagajaga.suslik.ui.glass.Glass.drawPill(c, rectF, alpha * detachFactor); // Suslik: a glass date pill
+      } else if (detachFactor > 0f) {
         int padding = Screen.dp(10f);
         rectF.set(centerX - pDateWidth / 2 - padding, startY + Screen.dp(8f), centerX + pDateWidth / 2 + padding, startY + Screen.dp(8f) + Screen.dp(26f));
         int radius = Screen.dp(Theme.getDateRadius());
@@ -1984,13 +1993,21 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       }
       int bottom = xBadgeHeight + top;
       float shadow = Theme.getBubbleUnreadShadow();
+      TextPaint mBadge = getBadgePaint(uBadge.needFakeBold);
+      if (me.jagajaga.suslik.ui.glass.Glass.on()) {
+        // Suslik (design/mockups/liquid): "Unread messages" is a glass chip, not a full-width band.
+        float tw = U.measureText(uBadge.text, mBadge);
+        RectF chip = Paints.getRectF();
+        chip.set(pBadgeX - Screen.dp(14f), top + Screen.dp(2f), pBadgeX + tw + Screen.dp(14f), bottom - Screen.dp(2f));
+        me.jagajaga.suslik.ui.glass.Glass.drawPill(c, chip, 1f);
+      } else {
       if (shadow > 0f) {
         ShadowView.drawTopShadow(c, 0, width, top, shadow);
         ShadowView.drawBottomShadow(c, 0, width, bottom, shadow);
       }
       c.drawRect(0, top, width, bottom, Paints.fillingPaint(getUnreadSeparatorBackgroundColor()));
-      TextPaint mBadge = getBadgePaint(uBadge.needFakeBold);
-      int color = getUnreadSeparatorContentColor();
+      }
+      int color = me.jagajaga.suslik.ui.glass.Glass.on() ? Theme.getColor(ColorId.textNeutral) : getUnreadSeparatorContentColor();
       mBadge.setColor(color);
       c.drawText(uBadge.text, pBadgeX, xBadgeTop + top, mBadge);
       if (isFirstUnread()) {
