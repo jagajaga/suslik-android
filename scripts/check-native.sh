@@ -68,8 +68,9 @@ fi
 if hits=$(grep -rnE '(class|object) [A-Za-z0-9_]*Glass[A-Za-z0-9_]*' app/src/main/java 2>/dev/null | grep -v "^$GLASS") && [ -n "$hits" ]; then
   err "a glass class outside ui/glass/: glass is GlassDrawable, GlassBackdrop and GlassPress only:"; echo "$hits"
 fi
-# Cards: one decoration (GlassCards). A list decoration or rounded background of Suslik's own is a second card style.
-if hits=$(grep -rnE 'ItemDecoration\(\)|extends RecyclerView\.ItemDecoration|drawRoundRect' "$SRC" 2>/dev/null | grep -v "^$GLASS" | grep -v '/ui/SusChipsView.kt:') && [ -n "$hits" ]; then
+# Cards: one decoration (GlassCards). A list decoration or rounded background of Suslik's own is a second card style
+# (allowed: SusChipsView chips, SusThinkingDecoration's live "thinking" pill in a chat: not list sections).
+if hits=$(grep -rnE 'ItemDecoration\(\)|extends RecyclerView\.ItemDecoration|drawRoundRect' "$SRC" 2>/dev/null | grep -v "^$GLASS" | grep -v '/ui/SusChipsView.kt:' | grep -v '/ui/SusThinkingDecoration.kt:') && [ -n "$hits" ]; then
   err "own card / list decoration in Suslik code: sections are GlassCards (ui/glass/), attached by RecyclerViewController and SusProfilePager:"; echo "$hits"
 fi
 grep -q 'GlassCards.attach' app/src/main/java/org/thunderdog/challegram/ui/RecyclerViewController.java || err "Telegram X lists no longer get the shared rounded cards (RecyclerViewController → GlassCards)"
