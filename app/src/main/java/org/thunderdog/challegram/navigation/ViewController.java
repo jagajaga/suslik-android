@@ -710,6 +710,11 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     }
   }
 
+  /** Suslik demo (liquid glass captures): the header's search field, as its search button opens it. */
+  public final void suslikDemoOpenSearch () {
+    openSearchMode();
+  }
+
   protected final void openSearchMode () {
     if (headerView != null) {
       headerView.openSearchMode();

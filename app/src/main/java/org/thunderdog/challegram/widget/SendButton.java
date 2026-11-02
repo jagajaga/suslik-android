@@ -120,6 +120,20 @@ public class SendButton extends View implements FactorAnimator.Target, TooltipOv
     setInInlineProgress(inInlineProgress);
   }
 
+  // Suslik (design/mockups/liquid): on the composer's tinted glass circle (ui/glass/GlassComposer) the icons are white.
+  private boolean suslikOnTint;
+  private Paint suslikWhite;
+
+  public void setSuslikOnTint (boolean onTint) {
+    this.suslikOnTint = onTint;
+    invalidate();
+  }
+
+  private Paint suslikWhitePaint () {
+    if (suslikWhite == null) suslikWhite = Paints.createPorterDuffPaint(null, 0xffffffff);
+    return suslikWhite;
+  }
+
   @Override
   protected void onDraw (Canvas c) {
     final int cx = getMeasuredWidth() / 2;
@@ -132,8 +146,9 @@ public class SendButton extends View implements FactorAnimator.Target, TooltipOv
 
     if (sendScale > 0f) {
       if (editFactor != 1f) {
-        final Paint paint = Paints.getSendButtonPaint();
-        final Paint paintBg = PorterDuffPaint.get(ColorId.iconLight);
+        final boolean onTint = suslikOnTint && me.jagajaga.suslik.ui.glass.GlassComposer.onTint();
+        final Paint paint = onTint ? suslikWhitePaint() : Paints.getSendButtonPaint();
+        final Paint paintBg = onTint ? suslikWhitePaint() : PorterDuffPaint.get(ColorId.iconLight);
         final int sourceAlpha = Color.alpha(Theme.chatSendButtonColor());
         final boolean saved = editFactor != 0f || sendScale != 1f;
         if (saved) {
@@ -180,7 +195,8 @@ public class SendButton extends View implements FactorAnimator.Target, TooltipOv
       }
       final float editScaleFactor = editFactor * sendScale;
       if (editScaleFactor != 0f) {
-        final int color = ColorUtils.color((int) (255f * editScaleFactor), ColorUtils.fromToArgb(Theme.iconLightColor(), Theme.chatSendButtonColor(), activeFactor));
+        final int color = suslikOnTint && me.jagajaga.suslik.ui.glass.GlassComposer.onTint() ? ColorUtils.color((int) (255f * editScaleFactor), 0xffffffff) :
+          ColorUtils.color((int) (255f * editScaleFactor), ColorUtils.fromToArgb(Theme.iconLightColor(), Theme.chatSendButtonColor(), activeFactor));
 
         c.save();
 
@@ -207,8 +223,9 @@ public class SendButton extends View implements FactorAnimator.Target, TooltipOv
           c.drawRect(left, top1, right1, bottom1, Paints.fillingPaint(color));
           c.drawRect(left, top2, right2, cy, Paints.fillingPaint(color));
         } else {
-          final int inactiveColor = ColorUtils.color((int) (255f * editScaleFactor), Theme.iconLightColor());
-          final int activeColor = ColorUtils.color((int) (255f * editScaleFactor), Theme.chatSendButtonColor());
+          final boolean white = suslikOnTint && me.jagajaga.suslik.ui.glass.GlassComposer.onTint();
+          final int inactiveColor = ColorUtils.color((int) (255f * editScaleFactor * (white ? .55f : 1f)), white ? 0xffffffff : Theme.iconLightColor());
+          final int activeColor = ColorUtils.color((int) (255f * editScaleFactor), white ? 0xffffffff : Theme.chatSendButtonColor());
 
           int diff1x = right1 - left;
           int diff2y = cy - top2;

@@ -153,9 +153,7 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
     }
   }
 
-  @Override
-  protected void onLayout (boolean changed, int l, int t, int r, int b) {
-    super.onLayout(changed, l, t, r, b);
+  private void suslikLayoutCard () {
     if (suslikGlass && suslikGlassCard != null) {
       View first = getChildAt(0);
       int top = first instanceof org.thunderdog.challegram.widget.ShadowView ? first.getMeasuredHeight() : 0;
@@ -382,6 +380,7 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
   @Override
   protected void onLayout (boolean changed, int l, int t, int r, int b) {
     super.onLayout(changed, l, t, r, b);
+    suslikLayoutCard();
     if (pendingAction != null) {
       pendingAction.run();
       pendingAction = null;

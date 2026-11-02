@@ -795,14 +795,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
       inputView.setLinkTextColor(Theme.textLinkColor());
       addThemeLinkTextColorListener(inputView, ColorId.textLink);
       if (suslikGlassComposer) {
-        me.jagajaga.suslik.ui.glass.GlassDrawable composer = new me.jagajaga.suslik.ui.glass.GlassDrawable(
-          me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND, me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, 22f);
-        composer.fallbackFullBounds = true;
-        composer.shadow = true;
-        composer.shadowBlurDp = 4f; // fades out inside the 5 dp around the capsule
-        composer.shadowDyDp = 1f;
-        composer.inset.set(Screen.dp(6f), Screen.dp(5f), Screen.dp(6f), Screen.dp(5f));
-        inputView.setBackground(composer);
+        // The capsule, and the mic / send button as its own tinted glass circle (ui/glass/GlassComposer).
+        suslikComposer = new me.jagajaga.suslik.ui.glass.GlassComposer();
+        inputView.setBackground(suslikComposer);
         addThemeInvalidateListener(inputView);
       } else {
         ViewSupport.setThemedBackground(inputView, ColorId.filling, this);
@@ -823,7 +818,13 @@ public class MessagesController extends ViewController<MessagesController.Argume
       params.addRule(RelativeLayout.ALIGN_TOP, R.id.msg_bottom);
 
       replyBarView = new ReplyBarView(context(), tdlib);
-      ViewSupport.setThemedBackground(replyBarView, ColorId.filling, this);
+      if (suslikGlassComposer) {
+        // Suslik (design/mockups/liquid): the reply / edit bar is a glass card on top of the capsule, as wide as it.
+        replyBarView.setBackground(me.jagajaga.suslik.ui.glass.GlassComposer.replyCard());
+        addThemeInvalidateListener(replyBarView);
+      } else {
+        ViewSupport.setThemedBackground(replyBarView, ColorId.filling, this);
+      }
       replyBarView.setId(R.id.msg_bottomReply);
       replyBarView.setAnimationsDisabled(true);
       replyBarView.initWithCallback(this, this);
@@ -1241,6 +1242,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     recordButton = new VoiceVideoButtonView(context);
     recordButton.setPadding(0, 0, Screen.dp(2f), 0);
     recordButton.setHasTouchControls(true);
+    recordButton.setSuslikOnTint(suslikGlassComposer); // Suslik: white on the composer's glass circle
     addThemeInvalidateListener(recordButton);
     recordButton.setLayoutParams(lp);
 
@@ -1268,6 +1270,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     sendButton = new SendButton(context, areScheduled ? R.drawable.dotvhs_baseline_send_schedule_24 : R.drawable.deproko_baseline_send_24);
     sendButton.setIgnoreDrawMessageSender();
+    sendButton.setSuslikOnTint(suslikGlassComposer); // Suslik: white on the composer's glass circle
     sendButton.setOnClickListener(this);
     addThemeInvalidateListener(sendButton);
     sendButton.setId(R.id.msg_send);
@@ -9059,6 +9062,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   private int suslikHeaderPad;
   private boolean suslikGlassComposer;
+  private @Nullable me.jagajaga.suslik.ui.glass.GlassComposer suslikComposer;
 
   /** Suslik: the bar is not drawn over a chat: only the header's glass pills float on the messages. */
   @Override

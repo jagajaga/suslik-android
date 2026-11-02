@@ -113,6 +113,20 @@ public class VoiceVideoButtonView extends View implements FactorAnimator.Target,
 
   private Paint paint;
 
+  // Suslik (design/mockups/liquid): on the composer's tinted glass circle (ui/glass/GlassComposer) the icon is white.
+  private boolean suslikOnTint;
+  private Paint suslikWhite;
+
+  public void setSuslikOnTint (boolean onTint) {
+    this.suslikOnTint = onTint;
+    invalidate();
+  }
+
+  private Paint suslikWhitePaint () {
+    if (suslikWhite == null) suslikWhite = Paints.createPorterDuffPaint(null, 0xffffffff);
+    return suslikWhite;
+  }
+
   private Paint getIconPaint () {
     int color = Theme.getColor(ColorId.circleButtonRegularIcon);
     if (paint == null || paint.getColor() != color)
@@ -129,7 +143,8 @@ public class VoiceVideoButtonView extends View implements FactorAnimator.Target,
     final float videoFactor = inVideoMode.getFloatValue();
     final float searchFactor = inSearchMode.getFloatValue();
 
-    final Paint paint = hasTouchControls ? Paints.getIconGrayPorterDuffPaint() : getIconPaint();
+    final Paint paint = suslikOnTint && me.jagajaga.suslik.ui.glass.GlassComposer.onTint() ? suslikWhitePaint() :
+      hasTouchControls ? Paints.getIconGrayPorterDuffPaint() : getIconPaint();
     final int savedAlpha = paint.getAlpha();
     final float generalFactor = (1f - sendFactor);
     if (generalFactor > 0f) {
