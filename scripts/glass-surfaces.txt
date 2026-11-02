@@ -92,7 +92,7 @@ controller PasscodeSetupController exempt unreachable: no passcode setup entry
 controller PasswordController exempt unreachable: Telegram sign-in states never emitted (sign-in is SusLoginController)
 controller PeopleController glass contacts list from the empty chat list (RecyclerViewController)
 controller PhoneController exempt phone sign-in is removed (ARCHITECTURE "Removed"); only behind contacts
-controller PlaybackController exempt not yet glass (batch 5): audio playlist
+controller PlaybackController exempt Telegram X's full-screen player for audio-file messages (the bot sends none; meetings play in the transcript's glass player capsule); its header buttons are glass
 controller PollResultsController exempt unreachable: polls removed
 controller PrivacyExceptionController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
 controller ProfileController exempt unreachable: no profile page (chat actions sheet instead)
