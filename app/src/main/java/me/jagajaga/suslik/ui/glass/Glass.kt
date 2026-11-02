@@ -53,14 +53,13 @@ object Glass {
   private var prefEnabled: Boolean? = null
   private var powerSave = false
   private var lowRam = false
-  private var slowFrames = false
   private var keepOnSlowFrames = false
   private var initialized = false
 
   /** Whether glass is drawn now. Cheap: called from draw(). */
   @JvmStatic fun on(): Boolean {
     if (!initialized) init()
-    return enabledSetting() && !powerSave && !lowRam && !slowFrames
+    return enabledSetting() && !powerSave && !lowRam
   }
 
   /** Why glass is off right now (for the Interface row's subtitle and the log), or null when it is on. */
@@ -70,9 +69,17 @@ object Glass {
       !enabledSetting() -> null
       powerSave -> tr("Off in battery saver", "Выключено в режиме энергосбережения")
       lowRam -> tr("Off on this phone (low memory)", "Выключено на этом телефоне (мало памяти)")
-      slowFrames -> tr("Off: the screen was slow with it", "Выключено: экран с ним тормозил")
-      else -> null
+      else -> liveBarNote()
     }
+  }
+
+  /** Why the frosted bar is paused (Settings → Interface), or null when it runs. */
+  @JvmStatic fun liveBarNote(): String? {
+    if (!liveBarPaused()) return null
+    val at = prefs().getLong("live_failed_at", 0L)
+    val day = if (at > 0) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(at)) else "?"
+    return tr("Frosted bar paused: the app stopped responding on $day. It comes back by itself after the next normal start.",
+      "Матовая панель приостановлена: приложение зависло $day. Она вернётся сама после следующего нормального запуска.")
   }
 
   @JvmStatic fun enabledSetting(): Boolean =
@@ -81,19 +88,16 @@ object Glass {
   @JvmStatic fun setEnabled(enabled: Boolean) {
     prefEnabled = enabled
     UI.getContext().applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply()
-    if (enabled) { slowFrames = false; clearLiveBarFailure() }
+    if (enabled) clearLiveBarFailure()
     refreshAll()
   }
 
-  /** The emulator captures (software GPU) keep glass on whatever the frame time; the times are still logged. */
+  /** The emulator captures and the publish gate: the frosted bar is never paused (the frame times are still logged). */
   @JvmStatic fun keepOnSlowFrames() {
     keepOnSlowFrames = true
     prefs().edit().putBoolean("keep", true).commit()
     clearLiveBarFailure()
-    if (slowFrames) {
-      slowFrames = false
-      refreshAll()
-    }
+    refreshAll()
   }
 
   @JvmStatic fun title(): String = tr("Liquid glass", "Жидкое стекло")
@@ -146,15 +150,16 @@ object Glass {
   private val handler by lazy { Handler(Looper.getMainLooper()) }
 
   /**
-   * Watches the activity's frame times. After [WARMUP_MS], if the 95th percentile of the last 240 drawn frames is over
-   * twice the display's frame interval, glass goes off for this run (the opaque look draws the same screens with no
-   * translucency or blur) and the log says so.
+   * Watches the activity's frame times and logs the 50th / 95th percentile of every 240 drawn frames. It never turns
+   * glass off: on the owner's 120 Hz phone ordinary scrolling is over twice the frame interval now and then, and that
+   * switched every glass surface off for the rest of the run (0.29.1.46714). Only a real hang pauses anything
+   * ([watchMainThread]: the frosted bar).
    */
   @JvmStatic fun watchFrames(activity: Activity) {
     if (!initialized) init()
     activities[activity] = true
     watchMainThread()
-    watchStartup()
+    watchNormalStart()
     watchStart = android.os.SystemClock.uptimeMillis()
     val refresh = activity.display?.refreshRate ?: 60f
     val budgetNs = (2_000_000_000.0 / refresh).toLong()
@@ -167,34 +172,32 @@ object Glass {
         val sorted = frameTimes.copyOf().also { it.sort() }
         val p95 = sorted[(sorted.size * 95) / 100]
         val p50 = sorted[sorted.size / 2]
-        Log.i(TAG, "frames p50 ${p50 / 100_000 / 10f} ms, p95 ${p95 / 100_000 / 10f} ms (budget ${budgetNs / 100_000 / 10f} ms), glass ${if (on()) "on" else "off"}")
-        if (p95 > budgetNs && !slowFrames && !keptOn() && on()) {
-          slowFrames = true
-          Log.w(TAG, "slow frames (p95 ${p95 / 1_000_000} ms): glass off for this run")
-          refreshAll()
-        }
+        Log.i(TAG, "frames p50 ${p50 / 100_000 / 10f} ms, p95 ${p95 / 100_000 / 10f} ms (2 frames = ${budgetNs / 100_000 / 10f} ms), glass ${if (on()) "on" else "off"}, frosted bar ${if (liveBarOn()) "on" else "paused"}")
       }
     }, handler)
   }
 
   private const val WARMUP_MS = 8000L
 
+  /**
+   * Whether the frosted bar (GlassLiveBlur, the only live blur) may run: glass on, and the app has not hung since the
+   * last normal start. A hang ([watchMainThread]: the main thread blocked past GlassHangRule.HANG_MS, as in 0.29.1.46563) pauses it
+   * for the rest of that run and the next start; a start that then runs normally for [NORMAL_START_MS] brings it back
+   * from the start after. Nothing else turns it off: not a slow first frame (a cold start after an update), not frame
+   * times. The Interface switch (off and on) and the captures' glass-keep link clear a pause at once.
+   */
+  @JvmStatic fun liveBarOn(): Boolean = on() && !liveBarPaused()
+
   private var liveBarFailed: Boolean? = null
 
-  /**
-   * Whether the frosted bar may run (GlassLiveBlur): glass on, and the last start reached its first frame within 2 s.
-   * A start that did not (the main thread stuck, as in 0.29.1.46563) turns it off on the next starts; the Interface
-   * switch (off and on again) or the captures' glass-keep link bring it back.
-   */
-  @JvmStatic fun liveBarOn(): Boolean {
-    if (!on()) return false
+  private fun liveBarPaused(): Boolean {
     val failed = liveBarFailed ?: prefs().getBoolean("live_failed", false).also { liveBarFailed = it }
-    return !failed || keptOn()
+    return failed && !keptOn()
   }
 
   private fun prefs() = UI.getContext().applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-  /** The demo's glass-keep link (captures, the publish gate): glass stays on whatever the emulator's frame times. */
+  /** The demo's glass-keep link (captures, the publish gate): the frosted bar is never paused. */
   private fun keptOn(): Boolean = keepOnSlowFrames || prefs().getBoolean("keep", false)
 
   private fun clearLiveBarFailure() {
@@ -202,18 +205,41 @@ object Glass {
     prefs().edit().putBoolean("live_failed", false).apply()
   }
 
-  /** Startup watchdog: the main thread must answer within 2 s of the activity's start, else the frosted bar goes off. */
-  private fun watchStartup() {
-    val answered = java.util.concurrent.atomic.AtomicBoolean(false)
-    handler.post { answered.set(true) }
-    Thread({
-      Thread.sleep(2000)
-      if (!answered.get() && !keptOn()) {
-        Log.w(TAG, "first frame not reached in 2 s: frosted bar off from the next start")
-        liveBarFailed = true
-        prefs().edit().putBoolean("live_failed", true).commit()
+  private fun onHang(blockedMs: Long) {
+    if (keptOn() || liveBarFailed == true) return
+    Log.w(TAG, "main thread blocked $blockedMs ms: frosted bar paused until a normal start")
+    liveBarFailed = true
+    prefs().edit().putBoolean("live_failed", true).putLong("live_failed_at", System.currentTimeMillis()).commit()
+    refreshAll()
+  }
+
+  /**
+   * A start after a pause that runs [NORMAL_START_MS] without a hang clears the pause: the frosted bar is back from the
+   * next start (this run keeps the opaque bar, so nothing changes under the user's finger).
+   */
+  private fun watchNormalStart() {
+    if (normalStartWatched) return
+    normalStartWatched = true
+    if (!prefs().getBoolean("live_failed", false)) return
+    handler.postDelayed({
+      if (hangsThisRun == 0) {
+        Log.i(TAG, "normal start: the frosted bar comes back from the next start")
+        prefs().edit().putBoolean("live_failed", false).apply()
       }
-    }, "SusGlassStartup").also { it.isDaemon = true }.start()
+    }, NORMAL_START_MS)
+  }
+
+  private var normalStartWatched = false
+  @Volatile private var hangsThisRun = 0
+
+  private const val NORMAL_START_MS = 20_000L
+
+  /** Demo (captures): the state after a hang, to see the Interface page's note; glass-keep undoes it. */
+  @JvmStatic fun demoPause() {
+    keepOnSlowFrames = false
+    liveBarFailed = true
+    prefs().edit().putBoolean("keep", false).putBoolean("live_failed", true).putLong("live_failed_at", System.currentTimeMillis()).commit()
+    refreshAll()
   }
 
   /** Logs the main thread's stack when it is blocked for 3 s (a hang shows where it is, not only "ANR"). */
@@ -224,6 +250,7 @@ object Glass {
     val beat = java.util.concurrent.atomic.AtomicLong(android.os.SystemClock.uptimeMillis())
     Thread({
       var reported = 0L
+      var hungAt = 0L
       while (true) {
         handler.post { beat.set(android.os.SystemClock.uptimeMillis()) }
         Thread.sleep(1000)
@@ -232,11 +259,17 @@ object Glass {
           reported = beat.get()
           Log.w(TAG, "main thread blocked ${late} ms:\n" + main.stackTrace.take(40).joinToString("\n") { "  at $it" })
         }
+        if (GlassHangRule.isHang(late, android.os.SystemClock.uptimeMillis() - processStart) && hungAt != beat.get()) {
+          hungAt = beat.get()
+          hangsThisRun++
+          onHang(late)
+        }
       }
     }, "SusGlassWatchdog").also { it.isDaemon = true }.start()
   }
 
   private var watchdog = false
+  private val processStart = android.os.Process.getStartUptimeMillis()
 
   // ---------------------------------------------------------------- palette
 

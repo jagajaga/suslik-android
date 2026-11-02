@@ -28,6 +28,7 @@ object SusSettingsLinks {
         "glass-on" -> me.jagajaga.suslik.ui.glass.Glass.setEnabled(true)
         "glass-off" -> me.jagajaga.suslik.ui.glass.Glass.setEnabled(false)
         "glass-keep" -> me.jagajaga.suslik.ui.glass.Glass.keepOnSlowFrames()
+        "glass-pause" -> me.jagajaga.suslik.ui.glass.Glass.demoPause()
       }
       return
     }

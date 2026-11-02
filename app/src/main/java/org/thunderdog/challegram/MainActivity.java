@@ -127,7 +127,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     super.onCreate(savedInstanceState);
 
     Log.i("MainActivity.onCreate");
-    me.jagajaga.suslik.ui.glass.Glass.watchFrames(this); // Suslik: glass goes opaque when frames are slow
+    me.jagajaga.suslik.ui.glass.Glass.watchFrames(this); // Suslik: frame times logged; a hang pauses the frosted bar
 
     handler = new Handler(Looper.getMainLooper());
 
