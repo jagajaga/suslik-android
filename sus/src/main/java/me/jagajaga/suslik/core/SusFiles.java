@@ -36,7 +36,13 @@ final class SusFiles {
   static final String MISSING_NOTE = "file no longer available";
   private final Map<Integer, Entry> byId = new HashMap<>();
   private final Map<String, Entry> byGateway = new HashMap<>();
-  private int nextId = 1;
+  /**
+   * File ids are never reused in a process. Telegram X keeps per-id state for the whole process (ImageLoader
+   * workers, TdlibFilesManager pending downloads and their last TdApi.File, cancelled files, listeners), as
+   * TDLib's ids are stable; but Telegram X closes an unused client and starts a new one (Tdlib pause), and a
+   * new engine counting from 1 again handed an old id to a different file, which then took the old file's state.
+   */
+  private static final java.util.concurrent.atomic.AtomicInteger NEXT_ID = new java.util.concurrent.atomic.AtomicInteger(1);
   private File cacheDir = new File(".");
 
   void setCacheDir (File dir) {
@@ -51,7 +57,7 @@ final class SusFiles {
   Entry forAttachment (SusModel.AttachmentInfo a) {
     Entry e = a.fileId != null && !a.fileId.isEmpty() ? byGateway.get(a.fileId) : null;
     if (e == null) {
-      e = new Entry(nextId++);
+      e = new Entry(NEXT_ID.getAndIncrement());
       byId.put(e.id, e);
       e.gatewayId = a.fileId == null ? "" : a.fileId;
       if (!e.gatewayId.isEmpty()) byGateway.put(e.gatewayId, e);
@@ -64,7 +70,7 @@ final class SusFiles {
     e.width = a.width;
     e.height = a.height;
     e.duration = a.duration;
-    if (!e.downloaded) {
+    if (!hasLocal(e)) {
       String local = a.localPath;
       File cached = cachedFile(e);
       if (local != null && new File(local).isFile()) {
@@ -78,7 +84,7 @@ final class SusFiles {
 
   /** A local file this device is about to upload. */
   Entry forLocal (File file, String name, String mimeType) {
-    Entry e = new Entry(nextId++);
+    Entry e = new Entry(NEXT_ID.getAndIncrement());
     byId.put(e.id, e);
     e.name = name;
     e.mimeType = mimeType;
@@ -89,7 +95,7 @@ final class SusFiles {
 
   /** A file the app is about to write (TDLib "file generation", e.g. a voice recording). */
   Entry forGeneration (String name) {
-    Entry e = new Entry(nextId++);
+    Entry e = new Entry(NEXT_ID.getAndIncrement());
     byId.put(e.id, e);
     e.name = name;
     e.localPath = new File(new File(cacheDir, "generated"), e.id + "-" + name).getPath();
@@ -105,6 +111,20 @@ final class SusFiles {
         e.downloadedSize = 0;
         e.localPath = "";
       }
+    }
+  }
+
+  /** Whether the entry's local copy is really there (a file this phone sent can be deleted under us). */
+  static boolean hasLocal (Entry e) {
+    return e.downloaded && !e.localPath.isEmpty() && new File(e.localPath).isFile();
+  }
+
+  /** A downloaded entry whose file is gone becomes remote again (downloadable when it has a gateway id). */
+  static void dropMissing (Entry e) {
+    if (e.downloaded && !hasLocal(e) && !e.downloading) {
+      e.downloaded = false;
+      e.downloadedSize = 0;
+      e.localPath = "";
     }
   }
 
@@ -132,6 +152,7 @@ final class SusFiles {
   }
 
   TdApi.File td (Entry e) {
+    dropMissing(e);
     TdApi.LocalFile local = new TdApi.LocalFile(e.downloaded ? e.localPath : "", !e.gatewayId.isEmpty(), e.downloaded,
       e.downloading, e.downloaded, 0, e.downloaded ? e.size : e.downloadedSize, e.downloaded ? e.size : e.downloadedSize);
     TdApi.RemoteFile remote = new TdApi.RemoteFile(e.gatewayId, e.gatewayId.isEmpty() ? "local-" + e.id : e.gatewayId,
@@ -150,15 +171,20 @@ final class SusFiles {
 
   /** TdApi content for a message with an attachment; the text becomes the caption. */
   TdApi.MessageContent content (SusModel.AttachmentInfo a, TdApi.FormattedText caption) {
-    if (a.missing) {
+    return content(a, caption, null);
+  }
+
+  /** The same, showing [own] (a file this phone is sending) instead of the attachment's own entry. */
+  TdApi.MessageContent content (SusModel.AttachmentInfo a, TdApi.FormattedText caption, Entry own) {
+    if (a.missing && own == null) {
       // A small card instead of a broken file: not downloadable, says why.
-      Entry gone = new Entry(nextId++);
+      Entry gone = new Entry(NEXT_ID.getAndIncrement());
       byId.put(gone.id, gone);
       gone.name = a.name;
       TdApi.File f = new TdApi.File(gone.id, 0, 0, new TdApi.LocalFile("", false, false, false, false, 0, 0, 0), new TdApi.RemoteFile("", "gone-" + gone.id, false, false, 0));
       return new TdApi.MessageDocument(new TdApi.Document(a.name + " — " + MISSING_NOTE, "application/octet-stream", null, null, f), caption);
     }
-    Entry e = forAttachment(a);
+    Entry e = own != null ? own : forAttachment(a);
     TdApi.File f = td(e);
     switch (kind(a.mimeType)) {
       case "photo": {
