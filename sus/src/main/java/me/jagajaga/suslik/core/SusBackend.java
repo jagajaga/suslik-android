@@ -32,6 +32,9 @@ public interface SusBackend {
 
     /** The bot put a notification in the inbox (only its id; the app fetches it). */
     default void onInbox (String id) { }
+
+    /** What the bot is doing in a turn ("thinking steps"): live only, never a message or a notification. */
+    default void onActivity (ThinkingSteps.Run run) { }
   }
 
   void login (String username, String password, String totp, String deviceName, Callback<SusModel.Session> callback);

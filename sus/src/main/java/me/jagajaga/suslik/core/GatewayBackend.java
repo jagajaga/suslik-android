@@ -660,6 +660,11 @@ public final class GatewayBackend implements SusBackend {
       case "typing":
         l.onTyping(event.getLong("chatId"), event.optBoolean("active", false));
         break;
+      case "activity": {
+        JSONObject a = event.optJSONObject("activity");
+        if (a != null && a.optLong("chatId") != 0) l.onActivity(ThinkingSteps.parse(a));
+        break;
+      }
       default:
         break;
     }

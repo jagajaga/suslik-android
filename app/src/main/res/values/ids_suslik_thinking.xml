@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ids of thinking steps (ui/SusThinking*): the reply's "Show steps" and the steps sheet. -->
+<resources>
+  <item name="btn_suslikShowSteps" type="id"/>
+  <item name="btn_suslikStepsTitle" type="id"/>
+  <item name="btn_suslikStepsNote" type="id"/>
+  <item name="btn_suslikStepsRow" type="id"/>
+  <item name="btn_suslikStepsClose" type="id"/>
+</resources>

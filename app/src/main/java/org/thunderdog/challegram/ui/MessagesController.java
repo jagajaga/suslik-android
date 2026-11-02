@@ -2868,6 +2868,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       manager.openChat(chat, messageThread, messageTopicId, previewSearchFilter, this, areScheduled, !inPreviewMode && !isInForceTouchMode());
     }
     me.jagajaga.suslik.ui.SusMeetingBar.attach(this, chat.id); // Suslik: a chat about a meeting shows it under the header
+    me.jagajaga.suslik.ui.SusThinking.attach(this, messagesView, chat.id); // Suslik: the bot's thinking steps in the list
 
     updateShadowColor();
     if (scheduleButton != null && scheduleButton.setVisible(messageThread == null && tdlib.chatHasScheduled(chat.id))) {
@@ -5604,6 +5605,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
       if (id == R.id.btn_suslikShare) {
         me.jagajaga.suslik.ui.SusShare.share(this, selectedMessage.getAllMessages());
+        return true;
+      }
+      if (id == R.id.btn_suslikShowSteps && me.jagajaga.suslik.ui.SusThinking.showSteps(this, selectedMessage.getAllMessages())) {
         return true;
       }
       if (id == R.id.btn_suslikSelectText && me.jagajaga.suslik.ui.SusTextSelection.start(this, selectedMessage)) {

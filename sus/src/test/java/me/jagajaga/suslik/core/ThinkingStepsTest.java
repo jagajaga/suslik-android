@@ -1,0 +1,145 @@
+package me.jagajaga.suslik.core;
+
+import org.json.JSONObject;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+/** Thinking steps: the gateway's activity snapshots, the per-chat state the UI reads, the stored "Thought for" runs. */
+public class ThinkingStepsTest {
+  @Before public void clean () { ThinkingSteps.reset(); }
+  @After public void after () { ThinkingSteps.reset(); }
+
+  private static final String SNAP = "{\"type\":\"activity\",\"activity\":{\"chatId\":7,\"runId\":\"r1\",\"phase\":\"working\",\"active\":true," +
+    "\"startedAt\":1000,\"endedAt\":null,\"answerAt\":null,\"thoughtMs\":500,\"messageId\":null,\"steps\":[" +
+    "{\"id\":\"t1\",\"kind\":\"thinking\",\"label\":\"Thinking\",\"summary\":\"You want the dinner notes\",\"startedAt\":1000,\"endedAt\":1400,\"status\":\"done\"}," +
+    "{\"id\":\"s2\",\"kind\":\"memory\",\"label\":\"Search memory for Victor\",\"startedAt\":1400,\"endedAt\":null,\"status\":\"running\"}]}}";
+
+  private static final class Recorder implements SusBackend.EventListener {
+    final List<ThinkingSteps.Run> runs = new ArrayList<>();
+    @Override public void onChatUpdated (SusModel.ChatInfo chat) { }
+    @Override public void onChatDeleted (long chatId) { }
+    @Override public void onMessage (SusModel.MessageInfo message) { }
+    @Override public void onTyping (long chatId, boolean active) { }
+    @Override public void onConnectionState (boolean connected) { }
+    @Override public void onLoggedOut () { }
+    @Override public void onActivity (ThinkingSteps.Run run) { runs.add(run); }
+  }
+
+  @Test
+  public void activityEventIsParsed () throws Exception {
+    Recorder r = new Recorder();
+    GatewayBackend.dispatch(new JSONObject(SNAP), r);
+    GatewayBackend.dispatch(new JSONObject("{\"type\":\"activity\",\"activity\":{}}"), r); // no chat: dropped
+    assertEquals(1, r.runs.size());
+    ThinkingSteps.Run run = r.runs.get(0);
+    assertEquals(7, run.chatId);
+    assertTrue(run.working());
+    assertEquals(0, run.messageId);
+    assertEquals(2, run.steps.size());
+    assertEquals("memory", run.current().kind);
+    assertEquals("Search memory for Victor…", ThinkingSteps.currentText(run, false));
+    assertEquals("You want the dinner notes", run.steps.get(0).summary);
+  }
+
+  @Test
+  public void liveThenDoneThenStoredForTheReply () throws Exception {
+    File f = File.createTempFile("thinking", ".json");
+    assertTrue(f.delete());
+    ThinkingSteps.setStorage(f);
+    ThinkingSteps.Run working = ThinkingSteps.parse(new JSONObject(SNAP).getJSONObject("activity"));
+    ThinkingSteps.update(working);
+    assertTrue(ThinkingSteps.isThinking(7));
+    assertNotNull(ThinkingSteps.live(7));
+
+    JSONObject answering = new JSONObject(SNAP).getJSONObject("activity").put("phase", "answering").put("answerAt", 24_000);
+    ThinkingSteps.update(ThinkingSteps.parse(answering));
+    assertFalse("the reply is being written: typing, not thinking", ThinkingSteps.isThinking(7));
+    assertNotNull(ThinkingSteps.live(7));
+
+    JSONObject done = new JSONObject(SNAP).getJSONObject("activity").put("phase", "done").put("messageId", 42).put("thoughtMs", 23_000).put("endedAt", 30_000);
+    ThinkingSteps.update(ThinkingSteps.parse(done));
+    assertNull(ThinkingSteps.live(7));
+    assertEquals("Thought for 23 s", ThinkingSteps.thoughtFor(ThinkingSteps.forMessage(7, 42), false));
+    // A late "working" snapshot of the finished run does not bring it back.
+    ThinkingSteps.update(working);
+    assertNull(ThinkingSteps.live(7));
+
+    // Survives a restart (the file), and is forgotten with the chat.
+    ThinkingSteps.reset();
+    ThinkingSteps.setStorage(f);
+    assertEquals(2, ThinkingSteps.forMessage(7, 42).steps.size());
+    assertNull(ThinkingSteps.forMessage(7, 41));
+    ThinkingSteps.forgetChat(7);
+    ThinkingSteps.reset();
+    ThinkingSteps.setStorage(f);
+    assertNull(ThinkingSteps.forMessage(7, 42));
+    Files.deleteIfExists(f.toPath());
+  }
+
+  @Test
+  public void storeKeepsTheNewest () {
+    for (int i = 1; i <= ThinkingSteps.KEEP + 5; i++) {
+      ThinkingSteps.update(ThinkingSteps.demo(1, "r" + i, 0, 20_000, i, false));
+    }
+    assertNull(ThinkingSteps.forMessage(1, 5));
+    assertNotNull(ThinkingSteps.forMessage(1, 6));
+    assertNotNull(ThinkingSteps.forMessage(1, ThinkingSteps.KEEP + 5));
+  }
+
+  @Test
+  public void wording () {
+    assertEquals("23 s", ThinkingSteps.duration(23_400, false));
+    assertEquals("1 s", ThinkingSteps.duration(80, false));
+    assertEquals("1 min 5 s", ThinkingSteps.duration(65_000, false));
+    assertEquals("2 min", ThinkingSteps.duration(120_000, false));
+    assertEquals("12 min", ThinkingSteps.duration(725_000, false));
+    assertEquals("23 с", ThinkingSteps.duration(23_000, true));
+    assertEquals("0:07", ThinkingSteps.elapsed(ThinkingSteps.demo(1, "r", 1_000, 0, 0, false), 8_000));
+    assertEquals("1 step", ThinkingSteps.stepsCount(1, false));
+    assertEquals("5 steps", ThinkingSteps.stepsCount(5, false));
+    assertEquals("2 шага", ThinkingSteps.stepsCount(2, true));
+    assertEquals("11 шагов", ThinkingSteps.stepsCount(11, true));
+    assertEquals("21 шаг", ThinkingSteps.stepsCount(21, true));
+  }
+
+  @Test
+  public void currentTextPrefersALiveThinkingSummary () {
+    ThinkingSteps.Run r = ThinkingSteps.demo(1, "r", 0, 0, 0, false);
+    assertEquals("Thinking…", ThinkingSteps.currentText(r, false));
+    r = ThinkingSteps.demo(1, "r", 0, 700, 0, false);
+    assertEquals("Thinking…", ThinkingSteps.currentText(r, false)); // summary not there yet
+    r = ThinkingSteps.demo(1, "r", 0, 1_200, 0, false);
+    assertEquals("You want to know what came out of the dinner with Victor…", ThinkingSteps.currentText(r, false));
+    r = ThinkingSteps.demo(1, "r", 0, 3_000, 0, false);
+    assertEquals("Searching your meetings for “Victor Lindqvist”…", ThinkingSteps.currentText(r, false));
+  }
+
+  @Test
+  public void demoTurn () {
+    ThinkingSteps.Run mid = ThinkingSteps.demo(1, "r", 0, 6_000, 0, false);
+    assertTrue(mid.working());
+    assertEquals(3, mid.steps.size());
+    assertEquals("done", mid.steps.get(1).status);
+    assertTrue(mid.steps.get(2).running());
+    ThinkingSteps.Run answering = ThinkingSteps.demo(1, "r", 0, ThinkingSteps.DEMO_ANSWER_MS, 0, false);
+    assertEquals(ThinkingSteps.ANSWERING, answering.phase);
+    for (ThinkingSteps.Step s : answering.steps) assertFalse(s.running());
+    ThinkingSteps.Run done = ThinkingSteps.demo(1, "r", 0, 14_000, 9, false);
+    assertTrue(done.done());
+    assertEquals("Thought for 11 s", ThinkingSteps.thoughtFor(done, false));
+    assertEquals(5, ThinkingSteps.visibleSteps(done, 8).size());
+    assertEquals("d5", ThinkingSteps.visibleSteps(done, 2).get(1).id);
+  }
+}

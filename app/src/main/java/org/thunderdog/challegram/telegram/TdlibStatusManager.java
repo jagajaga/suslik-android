@@ -272,7 +272,15 @@ public class TdlibStatusManager implements CleanupStartupDelegate {
       }
 
       this.effectiveText = isUser ? Lang.getString(res) : Lang.getString(res, prefix);
+      // Suslik: while the bot works through its steps it is "thinking…", not "typing…" (thinking steps).
+      suslikThinking = res == R.string.Typing && me.jagajaga.suslik.core.ThinkingSteps.isThinking(chatId);
+      if (suslikThinking) {
+        this.effectiveText = me.jagajaga.suslik.ui.SusThinking.statusText();
+      }
     }
+
+    /** Suslik: the text said "thinking" when last made; a repeated typing update re-reads it when that changed. */
+    private boolean suslikThinking;
 
     public void setAll (TdApi.ChatAction action) {
       int size = actions.size();
@@ -289,6 +297,9 @@ public class TdlibStatusManager implements CleanupStartupDelegate {
       for (Action pendingAction : actions) {
         if (Td.equalsTo(senderId, pendingAction.senderId)) {
           if (Td.equalsTo(pendingAction.action, action)) {
+            if (action.getConstructor() == TdApi.ChatActionTyping.CONSTRUCTOR && suslikThinking != me.jagajaga.suslik.core.ThinkingSteps.isThinking(chatId)) {
+              applyChanges(CHANGE_FLAG_TEXT); // Suslik: "thinking…" ↔ "typing…"
+            }
             return;
           }
           foundIndex = i;

@@ -669,6 +669,12 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
       icons.append(R.drawable.baseline_table_chart_24);
       strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.OPEN_TABLE));
     }
+    if (!isMore && me.jagajaga.suslik.ui.SusThinking.stepsOf(msg.getAllMessages()) != null) {
+      // Suslik: the reply's thinking steps, again (the "Thought for N s" pill opens the same sheet)
+      ids.append(R.id.btn_suslikShowSteps);
+      icons.append(R.drawable.baseline_bubble_chart_24);
+      strings.append(me.jagajaga.suslik.ui.SusThinking.showStepsLabel());
+    }
     if (!shared && (!msg.isNotSent() || msg.isFailed()) && !isMore) {
       ids.append(R.id.btn_suslikShare);
       icons.append(R.drawable.baseline_share_24);
