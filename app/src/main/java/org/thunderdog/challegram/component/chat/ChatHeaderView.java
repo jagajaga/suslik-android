@@ -25,14 +25,16 @@ import org.thunderdog.challegram.loader.AvatarReceiver;
 import org.thunderdog.challegram.navigation.ComplexHeaderView;
 import org.thunderdog.challegram.navigation.HeaderView;
 import org.thunderdog.challegram.navigation.ViewController;
+import org.thunderdog.challegram.telegram.ConnectionListener;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.theme.ThemeDeprecated;
 import org.thunderdog.challegram.tool.Screen;
 
+import me.jagajaga.suslik.ui.SusChatSubtitle;
 import me.vkryl.core.StringUtils;
 import tgx.td.ChatId;
 
-public class ChatHeaderView extends ComplexHeaderView {
+public class ChatHeaderView extends ComplexHeaderView implements ConnectionListener {
   public interface Callback {
     void onChatHeaderClick ();
   }
@@ -41,6 +43,7 @@ public class ChatHeaderView extends ComplexHeaderView {
 
   public ChatHeaderView (Context context, Tdlib tdlib, @Nullable ViewController<?> parent) {
     super(context, tdlib, parent);
+    this.tdlib = tdlib; // Suslik: known before setChat, for the connection listener
     setPhotoOpenDisabled(true);
     setOnClickListener(v -> {
       if (callback != null) {
@@ -58,7 +61,12 @@ public class ChatHeaderView extends ComplexHeaderView {
     if (!StringUtils.equalsOrBothEmpty(forcedSubtitle, subtitle)) {
       this.forcedSubtitle = subtitle;
       setNoStatus(!StringUtils.isEmpty(subtitle));
-      if (hasSubtitle()) {
+      if (statusChat != null && tdlib != null) {
+        // Suslik: a chat with the bot has no subtitle of its own, so "is there one yet" (hasSubtitle) no longer
+        // tells whether the chat is bound; a forced line arriving later (search counts) must still show, and
+        // clearing it brings back what the chat itself shows.
+        setSubtitle(!StringUtils.isEmpty(subtitle) ? subtitle : chatSubtitle(statusChat));
+      } else if (hasSubtitle()) {
         setSubtitle(subtitle);
       }
     }
@@ -105,6 +113,7 @@ public class ChatHeaderView extends ComplexHeaderView {
     setShowMute(tdlib.chatNeedsMuteIcon(chat));
     setShowLock(ChatId.isSecret(chat.id));
     if (messageThread != null) {
+      statusChat = null; // Suslik: the thread's own line, not the chat's
       setEmojiStatus(null);
       setText(messageThread.chatHeaderTitle(), !StringUtils.isEmpty(forcedSubtitle) ? forcedSubtitle : messageThread.chatHeaderSubtitle());
       setExpandedSubtitle(null);
@@ -112,7 +121,7 @@ public class ChatHeaderView extends ComplexHeaderView {
       attachChatStatus(messageThread.getChatId(), messageThread.getMessageTopicId());
     } else {
       setEmojiStatus(tdlib.isSelfChat(chat) ? null : tdlib.chatUser(chat));
-      setText(tdlib.chatTitle(chat), !StringUtils.isEmpty(forcedSubtitle) ? forcedSubtitle : tdlib.status().chatStatus(chat));
+      setText(tdlib.chatTitle(chat), !StringUtils.isEmpty(forcedSubtitle) ? forcedSubtitle : chatSubtitle(chat));
       setExpandedSubtitle(tdlib.status().chatStatusExpanded(chat));
       setUseRedHighlight(tdlib.isRedTeam(chat.id));
       attachChatStatus(chat.id, null);
@@ -122,10 +131,51 @@ public class ChatHeaderView extends ComplexHeaderView {
   // Updates (new)
 
   private Tdlib tdlib;
+  private TdApi.Chat statusChat;
+
+  // Suslik: a chat with the bot has no static subtitle; the connection shows there while it is not up.
+  private CharSequence chatSubtitle (TdApi.Chat chat) {
+    this.statusChat = chat;
+    return SusChatSubtitle.choose(tdlib.status().chatStatus(chat), tdlib.connectionState(), () -> tdlib.connectionStateText());
+  }
+
+  private Tdlib connectionTdlib;
+
+  @Override
+  protected void onAttachedToWindow () {
+    super.onAttachedToWindow();
+    if (tdlib != null && connectionTdlib == null) {
+      connectionTdlib = tdlib;
+      connectionTdlib.listeners().subscribeToConnectivityUpdates(this);
+    }
+  }
+
+  @Override
+  protected void onDetachedFromWindow () {
+    super.onDetachedFromWindow();
+    if (connectionTdlib != null) {
+      connectionTdlib.listeners().unsubscribeFromConnectivityUpdates(this);
+      connectionTdlib = null;
+    }
+  }
+
+  @Override
+  public void onConnectionStateChanged (int newState, int oldState) {
+    post(() -> {
+      if (statusChat != null && tdlib != null) {
+        updateUserStatus(statusChat);
+      }
+    });
+  }
+
+  @Override
+  public void onConnectionDisplayStatusChanged () {
+    onConnectionStateChanged(0, 0);
+  }
 
   public void updateUserStatus (TdApi.Chat chat) {
     if (StringUtils.isEmpty(forcedSubtitle)) {
-      setSubtitle(tdlib.status().chatStatus(chat));
+      setSubtitle(chatSubtitle(chat));
       setExpandedSubtitle(tdlib.status().chatStatusExpanded(chat));
     }
   }

@@ -916,6 +916,11 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
         baseTitleTop += ((calculateHeaderHeight() - Screen.dp(28f) - Screen.dp(5f) - getTitleHeight()) - baseTitleTop) * avatarExpandFactor;
         baseSubtitleTop += ((calculateHeaderHeight() - Screen.dp(28f)) - baseSubtitleTop) * avatarExpandFactor;
       }
+      // Suslik: nothing under the title (a chat with the bot) → the title sits in the middle of the bar, as in
+      // Telegram; a status ("typing…") lifts it back and rises into the subtitle place with it.
+      float centreDy = trimmedTitle == null ? 0f : me.jagajaga.suslik.ui.SusChatSubtitle.titleOffset(trimmedSubtitle != null, statusVisibility, scaleFactor, avatarExpandFactor,
+        HeaderView.getSize(false) / 2f - trimmedTitle.getHeight() / 2f - Screen.dp(7f)); // bar's middle (the avatar's) minus the title's usual top
+      baseTitleTop += centreDy;
 
       if (trimmedTitle != null) {
         c.save();
@@ -1021,7 +1026,7 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
       if (statusVisibility > 0f) {
         Text text = status.drawingText();
         if (text != null) {
-          float top = baseSubtitleTop - Screen.dp(13f) * textAlpha;
+          float top = trimmedSubtitle != null ? baseSubtitleTop - Screen.dp(13f) * textAlpha : baseSubtitleTop + centreDy;
           int statusTextColor;
           float darkness = Theme.getDarkFactor();
           int knownColorId = 0;

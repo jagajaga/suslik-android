@@ -668,8 +668,9 @@ public class TdlibStatusManager implements CleanupStartupDelegate {
     }
     switch (user.type.getConstructor()) {
       case TdApi.UserTypeBot.CONSTRUCTOR: {
-        // Suslik: every chat is with our own bot; no "bot" label.
-        return "Суслик";
+        // Suslik: every chat is with our own bot, so no label at all (not "bot", not "Суслик"); the chat header
+        // centres the title and shows only live states there (me.jagajaga.suslik.ui.SusChatSubtitle).
+        return "";
       }
       case TdApi.UserTypeDeleted.CONSTRUCTOR: {
         return Lang.getString(R.string.deletedUser);

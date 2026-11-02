@@ -662,6 +662,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
             }
           }
           setSubtitle(subtitle);
+          setNoSubtitle(StringUtils.isEmpty(subtitle)); // Suslik: a chat with the bot has none; centre the title
         }
         setIsOnline(!tdlib.isSelfUserId(userId) && tdlib.cache().isOnline(userId));
       } else {
