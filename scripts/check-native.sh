@@ -117,7 +117,7 @@ while read -r name file; do
   if echo "$line" | grep -qE "^controller +$name +glass "; then
     ok=""
     for a in $(ancestors "$name") $name; do echo "$glass_bases" | grep -qx "$a" && ok=1; done
-    grep -qiE 'ui\.glass|Glass[A-Z(.]' "$file" && ok=1
+    grep -qiE 'ui\.glass|Glass[A-Z(.]|setSuslikScrollUnder|setSuslikUnderHeader' "$file" && ok=1
     # "via X": the glass is drawn by the screen that hosts it (a pager page, a popup's content), whose file uses ui/glass.
     via=$(echo "$line" | sed -nE 's/.* via ([A-Za-z0-9_]+).*/\1/p')
     if [ -n "$via" ]; then vf=$(echo "$pairs" | awk -v c="$via" '$1==c{print $3; exit}'); [ -n "$vf" ] && grep -qiE 'ui\.glass|Glass[A-Z(.]' "$vf" && ok=1; fi

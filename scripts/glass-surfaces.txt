@@ -37,7 +37,7 @@ controller DisposableMediaViewController exempt unreachable: no secret chats or 
 controller DisposableMediaViewControllerAudio exempt unreachable: no secret chats or self-destructing media
 controller DisposableMediaViewControllerVideo exempt unreachable: no secret chats or self-destructing media
 controller DrawerController glass side menu: glass panel over the blurred screen
-controller EditBaseController exempt base of sign-in (listed with SusLoginController)
+controller EditBaseController glass base of sign-in: glass Done button (CircleButton), via SusLoginController
 controller EditBioController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
 controller EditChatFolderController exempt unreachable: chat folders are off (hasFolders false)
 controller EditChatFolderInviteLinkController exempt unreachable: chat folders are off (hasFolders false)
@@ -64,7 +64,7 @@ controller GameController exempt unreachable: games, FAQ and web pages removed
 controller GiftCodeController exempt unreachable: Premium only
 controller HashtagChatController exempt unreachable: no hashtag entities
 controller HashtagController exempt unreachable: no hashtag entities
-controller InstantViewController exempt not yet glass (batch 5): base of the note page
+controller InstantViewController glass base of the note page: the page scrolls under the frosted bar
 controller IntroController exempt unreachable: Telegram sign-in states never emitted (sign-in is SusLoginController)
 controller InviteLinkController exempt unreachable: groups and channels removed; menu items filtered
 controller JoinDialogController exempt unreachable: groups and channels removed; menu items filtered
@@ -127,7 +127,7 @@ controller SettingsStickersAndEmojiController exempt unreachable: Telegram setti
 controller SettingsStickersController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
 controller SettingsThemeController glass Settings → Interface (RecyclerViewController)
 controller SettingsWebsitesController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
-controller ShareController exempt not yet glass (batch 5): share-into-Suslik picker
+controller ShareController glass share-into-Suslik picker: a glass sheet over the blurred backdrop, glass header buttons
 controller SharedBaseController exempt unreachable: no profile page (chat actions sheet instead)
 controller SharedChatsController exempt unreachable: no profile page (chat actions sheet instead)
 controller SharedCommonController exempt unreachable: no profile page (chat actions sheet instead)
@@ -144,11 +144,11 @@ controller StickersTrendingController exempt unreachable: stickers unsupported
 controller SusDevicesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusInboxController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusList glass base of the list pages (RecyclerViewController)
-controller SusLoginController exempt not yet glass (batch 5): sign-in
-controller SusMapController exempt not yet glass (batch 5): map page
+controller SusLoginController glass sign-in: the fields as an inset card, glass Done button (CircleButton)
+controller SusMapController glass map page: glass header buttons, the place panel a floating glass card over the map
 controller SusMeetingSettingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusMeetingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
-controller SusNoteController exempt not yet glass (batch 5): note page (Instant View)
+controller SusNoteController glass note page via InstantViewController: scrolls under the frosted bar, glass header buttons
 controller SusNoteFolderController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusNotesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusNotificationsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
@@ -160,15 +160,15 @@ controller SusProfilePager glass the shared profile pager
 controller SusRecordingController glass profile pager: cover with glass buttons and play button, glass pill tabs, cards
 controller SusSettingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusStorageController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
-controller SusTableController exempt not yet glass (batch 5): table page
-controller SusTextController exempt not yet glass (batch 5): select-text page
+controller SusTableController glass table page: tables as rounded cards scrolling under the frosted bar
+controller SusTextController glass select-text page: scrolls under the frosted bar
 controller SusUpdatesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusUploadsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusVoicePickerController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusVoicesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller TelegramFaqController exempt unreachable: games, FAQ and web pages removed
 controller TelegramViewController glass base of the chat list and the share picker, drawn via MainController
-controller TextController exempt not yet glass (batch 5): text file viewer
+controller TextController glass text file viewer: scrolls under the frosted bar
 controller ThemeController exempt theme editor removed (no "Create theme", long-press disabled)
 controller ThemeListController exempt theme editor removed
 controller TranslationControllerV2 exempt unreachable: translate filtered from menus
@@ -202,6 +202,6 @@ popup app/src/main/java/org/thunderdog/challegram/ui/MessagesController.java gla
 popup app/src/main/java/org/thunderdog/challegram/ui/PhoneController.java exempt unreachable: phone sign-in removed
 popup app/src/main/java/org/thunderdog/challegram/ui/SettingsLanguageController.java exempt unreachable: Telegram language settings removed
 popup app/src/main/java/org/thunderdog/challegram/ui/SettingsNotificationController.java exempt unreachable: Telegram notification settings removed
-popup app/src/main/java/org/thunderdog/challegram/ui/ShareController.java exempt not yet glass (batch 5): share-into-Suslik picker
+popup app/src/main/java/org/thunderdog/challegram/ui/ShareController.java glass the picker sheet is glass (its folder menu is unreachable: folders off)
 popup app/src/main/java/org/thunderdog/challegram/util/HapticMenuHelper.java glass send button long-press menu: MenuMoreWrap (glass)
 popup app/src/main/java/org/thunderdog/challegram/voip/gui/VoIPFeedbackActivity.java exempt unreachable: calls removed

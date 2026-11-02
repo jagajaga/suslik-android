@@ -78,7 +78,11 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
 
   private lateinit var mapView: MapView
   private var map: MapLibreMap? = null
+  /** Liquid glass (ui/glass): decided when the page is built. */
+  private val glass = me.jagajaga.suslik.ui.glass.Glass.on()
   private lateinit var panel: CustomRecyclerView
+  /** How far the glass panel floats above the bottom edge (0 without glass). */
+  private fun panelLift(): Int = if (glass) Screen.dp(me.jagajaga.suslik.ui.glass.Glass.SHEET_MARGIN_DP + 16f) else 0
   private lateinit var panelShadow: ShadowView
   private lateinit var adapter: SettingsAdapter
   private var headerCell: DoubleHeaderView? = null
@@ -123,7 +127,16 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
     panel = Views.inflate(context, R.layout.recycler_custom, content) as CustomRecyclerView
     panel.layoutManager = LinearLayoutManager(context, RecyclerView.VERTICAL, false)
     panel.layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, Gravity.BOTTOM)
-    ViewSupport.setThemedBackground(panel, ColorId.filling, this)
+    if (glass) {
+      // liquid: the place and its meetings on a floating glass card over the map (as the option sheets)
+      panel.background = me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND,
+        me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, me.jagajaga.suslik.ui.glass.Glass.SHEET_RADIUS_DP)
+      panel.clipToOutline = true
+      val m = Screen.dp(me.jagajaga.suslik.ui.glass.Glass.SHEET_MARGIN_DP)
+      (panel.layoutParams as FrameLayout.LayoutParams).setMargins(m, 0, m, m + Screen.dp(16f))
+    } else {
+      ViewSupport.setThemedBackground(panel, ColorId.filling, this)
+    }
     adapter = object : SettingsAdapter(this) {
       override fun setValuedSetting(item: ListItem, view: SettingView, isUpdate: Boolean) {
         view.setData(item.stringValue)
@@ -214,9 +227,9 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
     val height = wanted.coerceAtMost((parentHeight * 0.42f).toInt().coerceAtLeast(Screen.dp(PLACE_HEIGHT + ROW_HEIGHT)))
     panel.layoutParams = (panel.layoutParams as FrameLayout.LayoutParams).also { it.height = height }
     panelShadow.layoutParams = (panelShadow.layoutParams as FrameLayout.LayoutParams).also { it.bottomMargin = height }
-    panelShadow.visibility = if (height > 0) View.VISIBLE else View.GONE
+    panelShadow.visibility = if (height > 0 && !glass) View.VISIBLE else View.GONE
     map?.let { m ->
-      m.uiSettings.setAttributionMargins(Screen.dp(8f), 0, 0, height + Screen.dp(4f))
+      m.uiSettings.setAttributionMargins(Screen.dp(8f), 0, 0, height + Screen.dp(4f) + panelLift())
     }
   }
 
@@ -273,7 +286,7 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
       cameraSet = true
       val center = selected ?: return
       val near = MapPlaces.around(places, center, km = 8.0)
-      val bottom = panel.layoutParams.height + Screen.dp(24f)
+      val bottom = panel.layoutParams.height + Screen.dp(24f) + panelLift()
       if (near.size <= 1) {
         m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(center.lat, center.lng), 14.0))
       } else {

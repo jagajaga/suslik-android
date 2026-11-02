@@ -1043,9 +1043,23 @@ public class ShareController extends TelegramViewController<ShareController.Args
         launchExpansionAnimation();
       }
 
+      // Suslik (design/mockups/liquid): the picker is a glass sheet over the popup's blurred backdrop.
+      private me.jagajaga.suslik.ui.glass.GlassDrawable suslikSheet;
+
       @Override
       public void draw (Canvas c) {
         int top = detectTopRecyclerEdge();
+        if (me.jagajaga.suslik.ui.glass.Glass.on()) {
+          if (suslikSheet == null) {
+            suslikSheet = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND,
+              me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, me.jagajaga.suslik.ui.glass.Glass.SHEET_RADIUS_DP);
+          }
+          // Rounded top corners; the bottom ones are below the screen.
+          suslikSheet.setBounds(0, top, getMeasuredWidth(), getMeasuredHeight() + Screen.dp(me.jagajaga.suslik.ui.glass.Glass.SHEET_RADIUS_DP));
+          suslikSheet.draw(c);
+          super.draw(c);
+          return;
+        }
         if (top == 0) {
           c.drawColor(Theme.fillingColor());
         } else {
