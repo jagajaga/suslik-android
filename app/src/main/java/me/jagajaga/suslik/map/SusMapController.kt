@@ -103,6 +103,12 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
 
   private fun subtitle(): String = if (!loaded) tr("Loading…", "Загрузка…") else MapPlaces.summary(places, Locale.getDefault().language != "ru")
 
+  // liquid: the bar in the glass bars' colours (white / Night Blue's filling), as every other page; the map's GL surface
+  // cannot be recorded into the frosted blur, so it is the bar's colour without the blur.
+  override fun getHeaderColorId(): Int = if (glass) ColorId.filling else super.getHeaderColorId()
+  override fun getHeaderIconColorId(): Int = if (glass) ColorId.icon else super.getHeaderIconColorId()
+  override fun getHeaderTextColorId(): Int = if (glass) ColorId.text else super.getHeaderTextColorId()
+
   override fun getCustomHeaderCell(): View = headerCell ?: DoubleHeaderView(context()).also {
     it.setThemedTextColor(this)
     it.initWithMargin(Screen.dp(49f), true)

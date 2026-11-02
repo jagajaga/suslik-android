@@ -97,9 +97,10 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
   override fun isLocalPage(): Boolean = true
 
   // The page looks like every other screen: the theme's header, not Instant View's own.
-  override fun getHeaderColorId(): Int = ColorId.headerBackground
-  override fun getHeaderIconColorId(): Int = ColorId.headerIcon
-  override fun getHeaderTextColorId(): Int = ColorId.headerText
+  // With liquid glass: the frosted bar's colours (the page scrolls under it), as every list page.
+  override fun getHeaderColorId(): Int = if (isSuslikGlassBar) ColorId.filling else ColorId.headerBackground
+  override fun getHeaderIconColorId(): Int = if (isSuslikGlassBar) ColorId.icon else ColorId.headerIcon
+  override fun getHeaderTextColorId(): Int = if (isSuslikGlassBar) ColorId.text else ColorId.headerText
 
   private fun subtitle(): String = note.folder.ifEmpty { tr("Notes", "Заметки") }
 
