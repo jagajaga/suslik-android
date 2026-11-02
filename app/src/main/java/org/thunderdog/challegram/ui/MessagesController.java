@@ -9073,7 +9073,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
   /** Suslik: the bar is not drawn over a chat: only the header's glass pills float on the messages. */
   @Override
   public float getSuslikGlassBarAlpha () {
-    return 0f;
+    // Selecting messages or searching, the header is a row of controls and a field, not pills: a frosted bar.
+    return inSelectMode() || inSearchMode() ? 1f : 0f;
   }
 
   public int getTopOffset () {
