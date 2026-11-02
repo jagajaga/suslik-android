@@ -15,6 +15,8 @@
 package org.thunderdog.challegram.widget;
 
 import android.content.Context;
+
+import androidx.annotation.Nullable;
 import android.graphics.Canvas;
 import android.view.View;
 
@@ -39,8 +41,22 @@ public class RippleRevealView extends View {
     }
   }
 
+  // Suslik (design/mockups/liquid): the chat's search controls as a glass capsule like the composer's.
+  private @Nullable me.jagajaga.suslik.ui.glass.GlassDrawable suslikGlass;
+
+  public void setSuslikGlass (@Nullable me.jagajaga.suslik.ui.glass.GlassDrawable glass) {
+    this.suslikGlass = glass;
+    invalidate();
+  }
+
   @Override
   protected void onDraw (Canvas c) {
+    if (revealFactor > 0f && suslikGlass != null && me.jagajaga.suslik.ui.glass.Glass.on()) {
+      suslikGlass.setBounds(0, getPaddingTop(), getMeasuredWidth(), getMeasuredHeight() - getPaddingBottom());
+      suslikGlass.alphaFactor = revealFactor;
+      suslikGlass.draw(c);
+      return;
+    }
     if (revealFactor > 0f) {
       final int color = Theme.getColor(colorId);
       c.drawColor(ColorUtils.alphaColor(revealFactor, color));

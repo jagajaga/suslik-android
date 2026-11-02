@@ -602,6 +602,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
       Views.setLayoutHeight(searchControlsLayout, Screen.dp(48f) + extraBottomInset);
     }
     Views.setPaddingBottom(searchControlsReveal, extraBottomInset);
+    if (suslikGlassComposer) {
+      me.jagajaga.suslik.ui.glass.GlassDrawable searchGlass = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND,
+        me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, 22f);
+      searchGlass.inset.set(Screen.dp(6f), Screen.dp(5f), Screen.dp(6f), Screen.dp(5f));
+      searchControlsReveal.setSuslikGlass(searchGlass); // Suslik: the search controls float as a glass capsule
+    }
     if (searchControlsLayout != null && needSearchControlsTranslate()) {
       searchControlsLayout.setTranslationY((Screen.dp(49f) + extraBottomInset) * (1f - searchControlsFactor));
     }
