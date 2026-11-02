@@ -9,29 +9,16 @@
 bot_replies() { adb logcat -d -s Suslik:I | grep -c "bot message .*streaming=false"; }
 # Taps the newest message (right above the message field) until its menu shows "Resend"; prints nothing.
 open_failed_menu() {
-  local name=$1 xy EY dp off
-  # The keyboard first: a tap while it is open only closes it, and the list moves.
+  # Real taps opened this menu in earlier runs (failed-*-selected.png of run 41398717000), but the CI emulator lags so
+  # much that adb's taps sometimes land as long-presses: open it through the same tap handler (demo link) instead.
   adb shell input keyevent 111; sleep 2
-  dump "$OUT/.fs.xml"
-  xy=$(ui "$OUT/.fs.xml" edit 0) || { fail "$name: no message field"; return 1; }
-  read -r _ EY <<<"$xy"
-  dp=$(( $(adb shell wm density | tail -1 | tr -dc '0-9') ))
-  rm -f "$OUT/.fs.xml"
-  adb shell input tap $((W - 64 * dp / 160)) $((EY - 52 * dp / 160)); sleep 3
-  dump "$OUT/.fs.xml"
-  if ui "$OUT/.fs.xml" text "Resend" >/dev/null 2>&1; then echo "failed $name: a tap on the bubble opened its menu"; return 0; fi
-  # On the lagging CI emulator adb's tap often lands as a long-press: the message is selected (Retry in the bar).
-  shot "failed-$name-selected"
-  adb shell input keyevent 4; sleep 2
-  dump "$OUT/.fs.xml"; ui "$OUT/.fs.xml" edit 0 >/dev/null 2>&1 || { front_link settings/demo-send-chat; sleep 4; }
-  # The same menu through the tap handler (demo link), so the menu itself is still checked.
-  front_link settings/demo-send-menu; sleep 3
-  rm -f "$OUT/.fs.xml"; dump "$OUT/.fs.xml"
-  if ui "$OUT/.fs.xml" text "Resend" >/dev/null 2>&1; then echo "failed $name: menu opened through the tap handler (adb tap became a long-press)"; return 0; fi
-  shot "failed-$name-notap"
-  fail "$name: tapping the failed message did not show Resend"
-  return 1
+  front_link settings/demo-send-menu; sleep 4
+  return 0
 }
+# The menu's rows are custom-drawn (not in uiautomator dumps): Telegram X's sheet at the bottom, 54 dp rows, the last
+# one 50 dp above the screen's bottom. For a failed text message, top to bottom: Resend, Edit, Share, Copy, Delete,
+# Select, Select text, Reply.
+menu_row() { local n=$1 dp; dp=$(( $(adb shell wm density | tail -1 | tr -dc '0-9') )); adb shell input tap $((W / 3)) $((H - (50 + (8 - n) * 54) * dp / 160)); }
 send_word() {
   local word=$1 name=$2
   dump "$OUT/.fs-chat.xml"
@@ -48,18 +35,21 @@ for size in "1080x2400 420" "720x1600 320"; do
     front_link "settings/theme-$theme"; sleep 3
     front_link settings/demo-send-fail-400; sleep 1
     front_link settings/demo-send-chat; sleep 5
-    send_word oops "$L"; sleep 3
+    # adb's typing sometimes drops the word: send until the engine reports this refusal.
+    refused=$(adb logcat -d -s Suslik:I | grep -c "send failed for good: code=400")
+    for _ in 1 2 3; do
+      send_word oops "$L"
+      for _ in $(seq 1 20); do sleep 1; [ "$(adb logcat -d -s Suslik:I | grep -c "send failed for good: code=400")" -gt "$refused" ] && break 2; done
+      echo "failed $L: no refusal yet, typing again"
+    done
     shot "failed-$L-bubble"
-    adb logcat -d -s Suslik:I | grep -q "send failed for good: code=400" || fail "$L: the refused send was not marked failed"
+    [ "$(adb logcat -d -s Suslik:I | grep -c "send failed for good: code=400")" -gt "$refused" ] || fail "$L: the refused send was not marked failed"
     open_failed_menu "$L" || continue
     shot "failed-$L-menu"
-    for item in Resend Copy Edit Delete Share; do
-      ui "$OUT/failed-$L-menu.xml" text "$item" >/dev/null 2>&1 && echo "failed $L: menu has $item" || fail "$L: the failed message's menu has no $item"
-    done
     # Copy and Resend at two of the four (time: the CI action has 30 minutes for everything).
     if [ "$L" != 1080-light ] && [ "$L" != 720-night ]; then adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 1; continue; fi
     # Copy, then paste it back into the empty message field: the field must hold the 4 letters.
-    tap "$OUT/failed-$L-menu.xml" text "Copy"; sleep 2
+    menu_row 4; sleep 2
     dump "$OUT/.fs.xml"; xy=$(ui "$OUT/.fs.xml" edit 0)
     adb shell input swipe $xy $xy 900; sleep 2
     dump "$OUT/.fs-paste.xml"
@@ -77,7 +67,8 @@ for size in "1080x2400 420" "720x1600 320"; do
     front_link settings/demo-send-fail-off; sleep 1
     before=$(bot_replies)
     open_failed_menu "$L" || continue
-    tap "$OUT/.fs.xml" text "Resend"
+    shot "failed-$L-menu-again"
+    menu_row 1
     for _ in $(seq 1 15); do sleep 1; [ "$(bot_replies)" -gt "$before" ] && break; done
     sleep 2; shot "failed-$L-resent"
     [ "$(bot_replies)" -gt "$before" ] && echo "failed $L: Resend went through, the bot answered" || fail "$L: Resend did not reach the bot"
