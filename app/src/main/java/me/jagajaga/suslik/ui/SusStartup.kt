@@ -29,5 +29,6 @@ object SusStartup {
     }
     // Sample data of the native screens for the offline demo (server "demo").
     FakeBackend.extraRoutes = FakeBackend.DemoRoutes { _, path, _ -> me.jagajaga.suslik.notes.NotesDemo.answer(path) }
+    FakeBackend.demoMeetings = FakeBackend.DemoMeetings { id -> me.jagajaga.suslik.meetings.MeetingsDemo.contextMeeting(id) }
   }
 }

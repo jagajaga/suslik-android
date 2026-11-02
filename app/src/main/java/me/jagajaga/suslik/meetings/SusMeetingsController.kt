@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import me.jagajaga.meetingsync.FileUpload
 import me.jagajaga.meetingsync.Prefs
 import me.jagajaga.meetingsync.UploadBook
+import me.jagajaga.suslik.core.MeetingSelection
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.UploadRowView
@@ -26,11 +27,13 @@ import org.thunderdog.challegram.R
 import org.thunderdog.challegram.data.AvatarPlaceholder
 import org.thunderdog.challegram.navigation.HeaderView
 import org.thunderdog.challegram.navigation.Menu
+import org.thunderdog.challegram.navigation.SelectDelegate
 import org.thunderdog.challegram.support.RippleSupport
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.telegram.TdlibAccentColor
 import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.tool.Screen
+import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.tool.Views
 import org.thunderdog.challegram.ui.ListItem
 import org.thunderdog.challegram.util.text.Letters
@@ -39,8 +42,12 @@ import org.thunderdog.challegram.v.CustomRecyclerView
 /**
  * Meetings (design 03): recordings in chat-list rows, newest recording first, with their picture, title, summary,
  * date and length; this phone's upload in progress on top with its ring; map and search in the header.
+ *
+ * Long-pressing a meeting selects it as Telegram X selects chats: the header becomes a counter with a close button,
+ * rows get check marks, taps add or remove rows, and "Ask Суслик" (header icon, and the floating button as in Telegram
+ * X's member picker) starts one chat whose context is the selected meetings (gateway POST /api/v1/discussions).
  */
-class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu {
+class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu, SelectDelegate, View.OnLongClickListener {
   override fun getId(): Int = R.id.controller_suslikMeetings
   override fun getName(): CharSequence = tr("Meetings", "Встречи")
   override fun getMenuId(): Int = R.id.menu_suslikMeetings
@@ -50,6 +57,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   private var all: List<MeetingData.Recording>? = null
   private var error: String? = null
   private var query = ""
+  private val selection = MeetingSelection()
 
   private fun uploading(): FileUpload? = Prefs(context()).uploads().values
     .filter { it.state == FileUpload.State.Uploading || it.state == FileUpload.State.Retrying || it.state == FileUpload.State.WaitingNetwork }
@@ -83,6 +91,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     Views.setClickable(this)
     RippleSupport.setSimpleWhiteBackground(this, this@SusMeetingsController)
     setOnClickListener(this@SusMeetingsController)
+    setOnLongClickListener(this@SusMeetingsController)
     attach()
   }
 
@@ -107,6 +116,8 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         row.setSideText(null)
         row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER), R.drawable.baseline_file_upload_24))
         row.progress = if (size > 0) (d.sent.toFloat() / size).coerceIn(0f, 1f) else 0f
+        row.setIsChecked(false, false)
+        row.contentDescription = d.name
         row.id = R.id.btn_suslikMeetingUpload
       }
       is MeetingData.Recording -> {
@@ -115,11 +126,13 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         val (emoji, accent) = MeetingLook.of(d)
         row.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(accent), Letters(emoji)))
         row.setTitle(d.title ?: d.filename.substringBeforeLast('.'))
+        row.contentDescription = d.title ?: d.filename // drawn text: for TalkBack and the CI capture's taps
         row.setSubtitle(d.summary ?: MeetingLook.status(d))
         row.setTime(d.start?.let { rowTime(context(), it) } ?: "")
         row.setSideText(d.duration?.let { MeetingData.length(it) })
         row.progress = null
         row.id = R.id.btn_suslikMeetingRow
+        row.setIsChecked(selection.contains(d.id), false)
         if (d.summary == null) Previews.fetch(d) { rebuild() }
       }
     }
@@ -151,6 +164,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     if (o != null) {
       all = MeetingData.parseList(o)
       error = null
+      onSelectionChanged(selection.retain(all.orEmpty().filter { it.done }.map { it.id }))
     } else if (all == null) {
       all = emptyList()
       error = err
@@ -159,13 +173,98 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   }
 
   override fun onClick(v: View) {
-    when (val d = (v.tag as? ListItem)?.data) {
+    val tapped = (v.tag as? ListItem)?.data
+    if (selection.isActive) {
+      if (tapped is MeetingData.Recording) select(tapped, longPress = false)
+      return
+    }
+    when (val d = tapped) {
       is MeetingData.Recording -> navigateTo(SusRecordingController.create(context(), tdlib, d.id, d))
       is FileUpload -> SusMeetings.openUploads(context())
     }
   }
 
+  override fun onLongClick(v: View): Boolean {
+    val d = (v.tag as? ListItem)?.data as? MeetingData.Recording ?: return false
+    if (inSearchMode()) return false // Telegram X's header cannot count a selection over its search field
+    select(d, longPress = true)
+    return true
+  }
+
+  private fun select(r: MeetingData.Recording, longPress: Boolean) {
+    if (!r.done) {
+      UI.showToast(tr("This recording is still being processed", "Эта запись ещё обрабатывается"), android.widget.Toast.LENGTH_SHORT)
+      return
+    }
+    onSelectionChanged(if (longPress) selection.longPress(r.id) else selection.tap(r.id))
+  }
+
+  private fun onSelectionChanged(change: MeetingSelection.Change) {
+    when (change) {
+      MeetingSelection.Change.OPENED -> {
+        openSelectMode(selection.count())
+        floatingButton?.let { if (getFloatingButtonId() != 0) it.show(this) }
+      }
+      MeetingSelection.Change.COUNT -> setSelectedCount(selection.count())
+      MeetingSelection.Change.CLOSED -> {
+        closeSelectMode()
+        floatingButton?.hide()
+      }
+      MeetingSelection.Change.FULL -> UI.showToast(tr("Up to %d meetings in one chat", "Не больше %d встреч в одном чате").format(MeetingSelection.MAX), android.widget.Toast.LENGTH_SHORT)
+      MeetingSelection.Change.NONE -> return
+    }
+    updateChecks()
+  }
+
+  /** Check marks on the rows on screen follow the selection (animated, as in Telegram X's chat list). */
+  private fun updateChecks() {
+    if (!ready) return
+    val list = recyclerView ?: return
+    for (i in 0 until list.childCount) {
+      val row = list.getChildAt(i) as? UploadRowView ?: continue
+      val r = (row.tag as? ListItem)?.data as? MeetingData.Recording ?: continue
+      row.setIsChecked(selection.contains(r.id), true)
+    }
+  }
+
+  /** Back, the header's close button: Telegram X calls this before the header leaves selection. */
+  override fun finishSelectMode(position: Int) {
+    selection.clear()
+    floatingButton?.hide()
+    updateChecks()
+  }
+
+  override fun onLeaveSelectMode() {
+    super.onLeaveSelectMode()
+    if (selection.isActive) finishSelectMode(-1)
+  }
+
+  override fun getSelectMenuId(): Int = R.id.menu_suslikMeetingsSelect
+
+  override fun getFloatingButtonId(): Int = if (selection.isActive) R.drawable.baseline_chat_bubble_24 else 0
+
+  override fun onFloatingButtonPressed() = askSuslik()
+
+  /** One chat whose context is the selected meetings; the selection ends once it opens. */
+  private fun askSuslik() {
+    val ids = selection.ids()
+    if (ids.isEmpty()) return
+    SusMeetings.discuss(context(), ids) {
+      if (!isDestroyed && inSelectMode()) {
+        selection.clear()
+        closeSelectMode()
+        floatingButton?.hide()
+        updateChecks()
+      }
+    }
+  }
+
   override fun fillMenuItems(id: Int, header: HeaderView, menu: LinearLayout) {
+    if (id == R.id.menu_suslikMeetingsSelect) {
+      header.addButton(menu, R.id.menu_btn_suslikAskMeetings, R.drawable.baseline_chat_bubble_24, getSelectHeaderIconColorId(), this, Screen.dp(52f))
+        .contentDescription = tr("Ask Суслик about the selected meetings", "Спросить Суслика о выбранных встречах")
+      return
+    }
     if (id == R.id.menu_suslikMeetings) {
       header.addButton(menu, R.id.menu_btn_suslikMap, R.drawable.baseline_map_24, getHeaderIconColorId(), this, Screen.dp(49f))
       header.addSearchButton(menu, this)
@@ -176,6 +275,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     when (id) {
       R.id.menu_btn_search -> openSearchMode()
       R.id.menu_btn_suslikMap -> SusMeetings.openMap(context(), null)
+      R.id.menu_btn_suslikAskMeetings -> askSuslik()
     }
   }
 

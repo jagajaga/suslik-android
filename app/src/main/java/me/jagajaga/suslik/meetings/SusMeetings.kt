@@ -120,7 +120,7 @@ object SusMeetings {
   /** "Discuss": the gateway makes a Suslik chat bound to the recordings; open it once the engine has it. */
   fun discuss(context: Context, ids: List<String>, after: () -> Unit) {
     val client = TdlibManager.instance().current().client()
-    val body = JSONObject().put("recordingIds", JSONArray(ids)).toString()
+    val body = JSONObject().put("recordingIds", JSONArray(ids)).put("lang", if (java.util.Locale.getDefault().language == "ru") "ru" else "en").toString()
     UI.showToast(SusStrings.get(SusStrings.DISCUSS_OPENING), Toast.LENGTH_SHORT)
     client.send(SusFunctions.Api("POST", "/api/v1/discussions", body)) { r ->
       if (r !is TdApi.Text) {

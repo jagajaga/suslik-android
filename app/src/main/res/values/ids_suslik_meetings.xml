@@ -26,4 +26,7 @@
   <item name="btn_suslikVoiceOther" type="id"/>
   <item name="btn_suslikVoiceMe" type="id"/>
   <item name="btn_suslikVoiceSkip" type="id"/>
+  <!-- Selecting meetings to start a chat about them. -->
+  <item name="menu_suslikMeetingsSelect" type="id"/>
+  <item name="menu_btn_suslikAskMeetings" type="id"/>
 </resources>

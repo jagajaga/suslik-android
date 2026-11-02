@@ -3180,6 +3180,13 @@ public class TdlibUi extends Handler {
   }
   
   public void openUrl (final TdlibDelegate context, final String url, @Nullable UrlOpenParameters options, @Nullable RunnableBool after) {
+    // Suslik: suslik:// links in messages (e.g. the meetings of a chat started from Meetings) open in place, no prompt.
+    me.jagajaga.suslik.core.SusLink suslikLink = url != null ? me.jagajaga.suslik.core.SusLink.parse(url) : null;
+    if (suslikLink != null && context.context() instanceof org.thunderdog.challegram.MainActivity) {
+      me.jagajaga.suslik.ui.SusLinks.route((org.thunderdog.challegram.MainActivity) context.context(), suslikLink);
+      if (after != null) after.runWithBool(true);
+      return;
+    }
     openTelegramUrl(context, url, options, processed -> {
       if (!processed) {
         openExternalUrl(context, url, options, after);
