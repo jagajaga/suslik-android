@@ -83,6 +83,8 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
   private var run: ThinkingSteps.Run? = null
   /** Message the live element hangs under (frozen once the reply starts, so it stays in the same gap). */
   private var anchor: TGMessage? = null
+  /** The newest message while the bot worked (the reply may land a frame before "answering" does). */
+  private var workingAnchor: TGMessage? = null
   private var expanded = false
 
   /** 0 = gone, 1 = the live element; between = appearing or turning into the pill. */
@@ -113,6 +115,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     if (chatId == id) return
     chatId = id
     anchor = null
+    workingAnchor = null
     expanded = demoExpanded
     expand = if (expanded) 1f else 0f
     presenceAnim?.cancel()
@@ -138,6 +141,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
       run = next
       if (fresh) {
         anchor = null
+        workingAnchor = null
         leaving = false
         if (cur == null || cur.runId != next.runId) expanded = demoExpanded
         expand = if (expanded) 1f else 0f
@@ -157,7 +161,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     run = next
     if (!leaving) {
       leaving = true
-      anchor = anchor ?: newestMessage()
+      anchor = anchor ?: workingAnchor ?: newestMessage()
       animatePresence(0f)
     } else if (presence == 0f) {
       settle()
@@ -170,6 +174,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     if (presence > 0f || !r.done()) return
     run = null
     anchor = null
+    workingAnchor = null
     leaving = false
     relayout()
   }
@@ -260,7 +265,10 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     val m = (view as? MessageView)?.message ?: return
     if (m.chatId != chatId) return
     val r = run
-    if (r != null && (presence > 0f || leaving) && isAnchor(m, parent.getChildAdapterPosition(view))) outRect.bottom = gap(r)
+    if (r != null && (presence > 0f || leaving) && isAnchor(m, parent.getChildAdapterPosition(view))) {
+      outRect.bottom = gap(r)
+      if (!leaving) workingAnchor = m
+    }
     if (pillRun(m) != null) outRect.top = pillArea.roundToInt()
   }
 
@@ -298,7 +306,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
           drawPill(canvas, r, left, top + dp(4f), ((1f - presence) - 0.35f).coerceIn(0f, 0.65f) / 0.65f, dateBg, dateText)
         }
         if (presence > 0f) {
-          drawLive(canvas, r, left, top + gapV, parent.width, bubbles)
+          drawLive(canvas, r, left, top + gapV, top + gap(r), parent.width, bubbles)
           animating = true
         }
       }
@@ -320,9 +328,11 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     if (alpha >= 1f) pillRects.add(RectF(tmp).apply { inset(-dp(6f), -dp(4f)) } to r)
   }
 
-  private fun drawLive(canvas: Canvas, r: ThinkingSteps.Run, left: Float, top: Float, parentWidth: Int, bubbles: Boolean) {
+  private fun drawLive(canvas: Canvas, r: ThinkingSteps.Run, left: Float, top: Float, clipBottom: Float, parentWidth: Int, bubbles: Boolean) {
     val now = System.currentTimeMillis()
-    val alpha = (presence / 0.8f).coerceIn(0f, 1f) // the content goes first, the space follows
+    // Leaving: the content fades out in the first part, then the space closes (never over the reply under it).
+    val alpha = if (leaving) ((presence - 0.4f) / 0.6f).coerceIn(0f, 1f) else (presence / 0.8f).coerceIn(0f, 1f)
+    if (alpha <= 0f) return
     val pad = dp(12f)
     val icon = dp(18f)
     val maxW = min(parentWidth - left - dp(48f), dp(440f))
@@ -346,7 +356,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     val accent = Theme.getColor(ColorId.bubbleIn_textLink)
     val radius = min(dp(Theme.getBubbleDefaultRadius()), headerH / 2)
     canvas.save()
-    canvas.clipRect(liveRect.left - dp(2f), liveRect.top - dp(2f), liveRect.right + dp(2f), liveRect.bottom + dp(2f))
+    canvas.clipRect(liveRect.left - dp(2f), liveRect.top - dp(2f), liveRect.right + dp(2f), min(liveRect.bottom + dp(2f), clipBottom))
     if (bubbles) {
       fill.color = withAlpha(bg, alpha)
       canvas.drawRoundRect(liveRect, radius, radius, fill)
