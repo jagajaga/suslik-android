@@ -88,6 +88,7 @@ object Glass {
   /** The emulator captures (software GPU) keep glass on whatever the frame time; the times are still logged. */
   @JvmStatic fun keepOnSlowFrames() {
     keepOnSlowFrames = true
+    prefs().edit().putBoolean("keep", true).commit()
     clearLiveBarFailure()
     if (slowFrames) {
       slowFrames = false
@@ -167,7 +168,7 @@ object Glass {
         val p95 = sorted[(sorted.size * 95) / 100]
         val p50 = sorted[sorted.size / 2]
         Log.i(TAG, "frames p50 ${p50 / 100_000 / 10f} ms, p95 ${p95 / 100_000 / 10f} ms (budget ${budgetNs / 100_000 / 10f} ms), glass ${if (on()) "on" else "off"}")
-        if (p95 > budgetNs && !slowFrames && !keepOnSlowFrames && on()) {
+        if (p95 > budgetNs && !slowFrames && !keptOn() && on()) {
           slowFrames = true
           Log.w(TAG, "slow frames (p95 ${p95 / 1_000_000} ms): glass off for this run")
           refreshAll()
@@ -188,10 +189,13 @@ object Glass {
   @JvmStatic fun liveBarOn(): Boolean {
     if (!on()) return false
     val failed = liveBarFailed ?: prefs().getBoolean("live_failed", false).also { liveBarFailed = it }
-    return !failed
+    return !failed || keptOn()
   }
 
   private fun prefs() = UI.getContext().applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+  /** The demo's glass-keep link (captures, the publish gate): glass stays on whatever the emulator's frame times. */
+  private fun keptOn(): Boolean = keepOnSlowFrames || prefs().getBoolean("keep", false)
 
   private fun clearLiveBarFailure() {
     liveBarFailed = false
@@ -204,7 +208,7 @@ object Glass {
     handler.post { answered.set(true) }
     Thread({
       Thread.sleep(2000)
-      if (!answered.get()) {
+      if (!answered.get() && !keptOn()) {
         Log.w(TAG, "first frame not reached in 2 s: frosted bar off from the next start")
         liveBarFailed = true
         prefs().edit().putBoolean("live_failed", true).commit()
