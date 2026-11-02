@@ -730,9 +730,13 @@ public class MessagesController extends ViewController<MessagesController.Argume
     params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0);
     params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
 
+    // Suslik (design/mockups/liquid, chat): the composer is a floating glass capsule over the wallpaper.
+    suslikGlassComposer = me.jagajaga.suslik.ui.glass.Glass.on() && previewMode == PREVIEW_MODE_NONE && !isInForceTouchMode();
     bottomSpace = new FillingSpace(context);
     bottomSpace.setLayoutParams(params);
-    bottomSpace.setThemedBackground(ColorId.filling, this);
+    if (!suslikGlassComposer) {
+      bottomSpace.setThemedBackground(ColorId.filling, this);
+    }
 
     params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
     params.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
@@ -790,7 +794,19 @@ public class MessagesController extends ViewController<MessagesController.Argume
       addThemeHintTextColorListener(inputView, ColorId.textPlaceholder);
       inputView.setLinkTextColor(Theme.textLinkColor());
       addThemeLinkTextColorListener(inputView, ColorId.textLink);
-      ViewSupport.setThemedBackground(inputView, ColorId.filling, this);
+      if (suslikGlassComposer) {
+        me.jagajaga.suslik.ui.glass.GlassDrawable composer = new me.jagajaga.suslik.ui.glass.GlassDrawable(
+          me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND, me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, 22f);
+        composer.fallbackFullBounds = true;
+        composer.shadow = true;
+        composer.shadowBlurDp = 4f; // fades out inside the 5 dp around the capsule
+        composer.shadowDyDp = 1f;
+        composer.inset.set(Screen.dp(6f), Screen.dp(5f), Screen.dp(6f), Screen.dp(5f));
+        inputView.setBackground(composer);
+        addThemeInvalidateListener(inputView);
+      } else {
+        ViewSupport.setThemedBackground(inputView, ColorId.filling, this);
+      }
       inputView.setHighlightColor(Theme.fillingTextSelectionColor());
       addThemeHighlightColorListener(inputView, ColorId.textSelectionHighlight);
       bindLocaleChanger(inputView.setController(this));
@@ -1093,6 +1109,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
     bottomShadowView.setAlignBottom();
     addThemeInvalidateListener(bottomShadowView);
     bottomShadowView.setId(R.id.msg_bottomShadow);
+    if (suslikGlassComposer) {
+      bottomShadowView.setAlpha(0f); // Suslik: no bar edge above the floating composer
+    }
 
     params = new RelativeLayout.LayoutParams(Screen.dp(55f), Screen.dp(49f));
     params.addRule(RelativeLayout.ALIGN_PARENT_TOP);
@@ -9033,6 +9052,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private int suslikHeaderPad;
+  private boolean suslikGlassComposer;
 
   /** Suslik: the bar is not drawn over a chat: only the header's glass pills float on the messages. */
   @Override
