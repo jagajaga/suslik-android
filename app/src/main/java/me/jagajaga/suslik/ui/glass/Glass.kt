@@ -263,6 +263,14 @@ object Glass {
   /** Telegram X's elevation shadow of a button: none under glass (it draws its own, dithered), full when opaque. */
   @JvmStatic fun outlineAlpha(v: View): Float = if (on() && glassOf(v.background) != null) 0f else 1f
 
+  /** Draws the shadow of a view's glass background (see [GlassDrawable.shadowByHost]); call before super.draw(). */
+  @JvmStatic fun drawBackgroundShadow(c: android.graphics.Canvas, v: View) {
+    val g = glassOf(v.background) ?: return
+    if (!g.shadowByHost) return
+    g.setBounds(0, 0, v.width, v.height)
+    g.drawShadow(c)
+  }
+
   /** Lets a glass view's shadow reach past its bounds (its parent stops clipping children). */
   @JvmStatic fun unclipParent(v: View) {
     (v.parent as? ViewGroup)?.clipChildren = false

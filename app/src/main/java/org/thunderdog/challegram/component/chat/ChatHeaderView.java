@@ -53,6 +53,7 @@ public class ChatHeaderView extends ComplexHeaderView implements ConnectionListe
     setUseDefaultClickListener(true);
     setBackgroundResource(ThemeDeprecated.headerSelector());
     setInnerMargins(Screen.dp(56f), Screen.dp(49f));
+    setSuslikGlassPill(true); // Suslik (design/mockups/liquid): the chat's title on a glass pill
   }
 
   private CharSequence forcedSubtitle;

@@ -295,6 +295,7 @@ public class FloatingButton extends View implements Destroyable, RootFrameLayout
   @Override
   public void draw (Canvas c) {
     int s = glassPress.save(c, this);
+    me.jagajaga.suslik.ui.glass.Glass.drawBackgroundShadow(c, this); // Suslik: unclipped glass shadow
     super.draw(c);
     glassPress.restore(c, s);
   }

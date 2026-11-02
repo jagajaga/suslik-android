@@ -50,6 +50,7 @@ class GlassDrawable @JvmOverloads constructor(
       val glass = GlassDrawable(SHAPE_CIRCLE, Glass.STYLE_TINT, colorId, sizeDp)
       glass.tintColorId = colorId
       glass.shadow = true
+      glass.shadowByHost = true
       return RippleDrawable(ColorStateList(arrayOf(StateSet.WILD_CARD), intArrayOf(0x40a0a0a0)), glass,
         GlassDrawable(SHAPE_CIRCLE, Glass.STYLE_BAR, 0, sizeDp).also { it.maskOnly = true })
     }
@@ -72,6 +73,11 @@ class GlassDrawable @JvmOverloads constructor(
   @JvmField var shadowBlurDp = 18f
   @JvmField var shadowDyDp = 5f
   @JvmField var shadowAlpha = 1f
+  /**
+   * The view draws the shadow itself ([drawShadow] from its draw()): a view's background is recorded clipped to the
+   * view, which cut a circle button's shadow into a visible square.
+   */
+  @JvmField var shadowByHost = false
   @JvmField var coverFactor = 0f
   @JvmField var alphaFactor = 1f
   @JvmField var maskOnly = false
@@ -131,7 +137,7 @@ class GlassDrawable @JvmOverloads constructor(
     if (a <= 0f) return
     val p = palette()
 
-    if (shadow) GlassShadow.draw(c, rect, r, Glass.dp(shadowBlurDp), Glass.dp(shadowDyDp), mul(p.shadow, a * shadowAlpha), shadowPaint)
+    if (shadow && !shadowByHost) GlassShadow.draw(c, rect, r, Glass.dp(shadowBlurDp), Glass.dp(shadowDyDp), mul(p.shadow, a * shadowAlpha), shadowPaint)
 
     backdrop?.draw(c, rect, r, a)
 
@@ -173,6 +179,15 @@ class GlassDrawable @JvmOverloads constructor(
     rimPaint.alpha = (255 * a).toInt()
     val h = sw / 2f
     c.drawRoundRect(rect.left + h, rect.top + h, rect.right - h, rect.bottom - h, r - h, r - h, rimPaint)
+  }
+
+  /** Draws only the shadow (for [shadowByHost]), in the host view's own canvas, where it is not clipped to the view. */
+  fun drawShadow(c: Canvas) {
+    if (!shadow || maskOnly || !Glass.on()) return
+    computeRect()
+    if (rect.width() <= 0f || rect.height() <= 0f) return
+    val a = alpha / 255f * alphaFactor
+    GlassShadow.draw(c, rect, radius(), Glass.dp(shadowBlurDp), Glass.dp(shadowDyDp), mul(palette().shadow, a * shadowAlpha), shadowPaint)
   }
 
   private fun palette(): Glass.Palette {

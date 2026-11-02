@@ -1070,6 +1070,16 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     }
     me.jagajaga.suslik.ui.SusDrawer.onShow(context, adapter); // Suslik: current section, inbox count
     if (glassSnapshot != null) glassSnapshot.capture(context); // Suslik: the screen under the glass panel, blurred once
+    if (glassSnapshot != null) contentView.postDelayed(() -> { // TEMP diagnostics: drawer rows invisible on glass
+      for (int i = 0; i < recyclerView.getChildCount(); i++) {
+        View v = recyclerView.getChildAt(i);
+        android.util.Log.i("SusGlass", "drawer row " + i + " " + v.getClass().getSimpleName() + " y=" + v.getTop() + " h=" + v.getHeight() + " a=" + v.getAlpha() + " vis=" + v.getVisibility() + " tx=" + v.getTranslationX() + " bg=" + v.getBackground() + " anim=" + recyclerView.isAnimating());
+      }
+      for (int i = 0; i < contentView.getChildCount(); i++) {
+        View v = contentView.getChildAt(i);
+        android.util.Log.i("SusGlass", "drawer child " + i + " " + v.getClass().getSimpleName() + " " + v.getLeft() + "," + v.getTop() + "-" + v.getRight() + "," + v.getBottom() + " a=" + v.getAlpha() + " bg=" + v.getBackground());
+      }
+    }, 2500);
     if (navigationController != null) {
       navigationController.preventLayout();
     }

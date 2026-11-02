@@ -478,6 +478,21 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
   }
 
   private int innerLeftMargin, innerRightMargin, innerRightMarginStart = -1;
+  private me.jagajaga.suslik.ui.glass.GlassDrawable suslikGlassPill;
+
+  /** Suslik: draw the collapsed header (avatar, title, status) on a glass pill. */
+  public void setSuslikGlassPill (boolean pill) {
+    if (pill && suslikGlassPill == null) {
+      suslikGlassPill = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_CAPSULE, me.jagajaga.suslik.ui.glass.Glass.STYLE_BAR);
+      suslikGlassPill.shadow = true;
+      suslikGlassPill.shadowBlurDp = 5f;
+      suslikGlassPill.shadowDyDp = 1f;
+      suslikGlassPill.shadowAlpha = .6f;
+    } else if (!pill) {
+      suslikGlassPill = null;
+    }
+    invalidate();
+  }
 
   private int getInnerRightMargin () {
     return !BitwiseUtils.hasFlag(flags, FLAG_HAD_FULL_EXPAND) && innerRightMarginStart != -1 ? innerRightMarginStart : innerRightMargin;
@@ -881,6 +896,14 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
       final float scaleFactor = calculateRealScaleFactor();
       final float textScaleFactor = MathUtils.fromTo(1f + scaleFactor * .1f, avatarTextScale, avatarExpandFactor);
 
+      if (suslikGlassPill != null && me.jagajaga.suslik.ui.glass.Glass.on() && avatarExpandFactor == 0f) {
+        // Suslik (design/mockups/liquid, chat): avatar, title and status on a floating glass pill.
+        HeaderView header = Views.findAncestor(this, HeaderView.class, false);
+        suslikGlassPill.coverFactor = header != null ? header.getSuslikGlassCoverFactor() : 0f; // white glass on a coloured bar
+        int top = currentHeaderOffset + Screen.dp(6f);
+        suslikGlassPill.setBounds(innerLeftMargin, top, viewWidth - getInnerRightMargin(), top + Screen.dp(44f));
+        suslikGlassPill.draw(c);
+      }
       layoutReceiver();
       if (receiver.needPlaceholder()) {
         receiver.drawPlaceholderRounded(c, receiver.getDisplayRadius(), Theme.headerPlaceholderColor());
