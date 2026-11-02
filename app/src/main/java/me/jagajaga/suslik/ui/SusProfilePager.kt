@@ -90,6 +90,8 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   private val stripRoomTop: Int get() = if (glassTabs) Screen.dp(16f) else 0
   private val stripRoomBottom: Int get() = if (glassTabs) Screen.dp(32f) else Screen.dp(6f)
   private var stripExtension: android.graphics.drawable.ColorDrawable? = null
+  /** What the glass strip shows through it while it lies on the cover's edge: the cover above, the page below. */
+  private val stripBackdrop = me.jagajaga.suslik.ui.glass.GlassBackdrop.Edge()
   protected val tabsHeight: Int get() = Size.getHeaderDrawerSize()
   protected var factor = 1f
     private set
@@ -165,6 +167,11 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
     tabsWrap.translationY = sizeDiff * f - stripRoomTop
     // The cover reaches down behind the top half of the glass strip, so the strip sits on its edge.
     stripExtension?.color = coverAccent?.let { ColorUtils.setAlphaComponent(it.primaryBigColor, (255 * f).toInt()) } ?: 0
+    coverAccent?.let { stripBackdrop.top = it.primaryBigColor }
+    stripBackdrop.bottom = Theme.getColor(ColorId.background)
+    stripBackdrop.edgeY = tabsHeight / 2f
+    stripBackdrop.alpha = f
+    if (::tabsWrap.isInitialized) tabsWrap.invalidate()
     showAvatar()
     if (focused) {
       navigationController?.floatingButton?.setHeightFactor(f, 0f, true)
@@ -253,6 +260,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
       // A glass capsule 12 dp from the edges, the selected tab a glass thumb 4 dp inside it, tabs in title case.
       val strip = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_DENSE, ColorId.headerBackground)
       strip.shadow = true
+      strip.backdrop = stripBackdrop
       val ext = android.graphics.drawable.ColorDrawable(0)
       stripExtension = ext
       val layers = android.graphics.drawable.LayerDrawable(arrayOf(ext, strip))

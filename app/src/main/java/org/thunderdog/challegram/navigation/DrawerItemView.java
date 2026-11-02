@@ -327,10 +327,10 @@ public class DrawerItemView extends BaseView implements FactorAnimator.Target, A
         if (glassThumb == null) {
           glassThumb = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_CAPSULE, me.jagajaga.suslik.ui.glass.Glass.STYLE_THUMB);
           glassThumb.shadow = true;
-          glassThumb.shadowBlurDp = 6f; // reaches into the rows around it: the drawer's list does not clip its rows
-          glassThumb.shadowDyDp = 2f;
+          glassThumb.shadowBlurDp = 3f; // fades out inside the row (rows clip: a separator row fills its whole canvas)
+          glassThumb.shadowDyDp = 1f;
         }
-        int h = Screen.dp(2f);
+        int h = Screen.dp(3f);
         glassThumb.setBounds(Screen.dp(10f), h, viewWidth - Screen.dp(10f), getMeasuredHeight() - h);
         glassThumb.draw(c);
       } else {

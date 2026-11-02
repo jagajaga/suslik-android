@@ -268,6 +268,7 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
   }
 
   private @androidx.annotation.DrawableRes int suslikIcon;
+  private me.jagajaga.suslik.ui.glass.GlassDrawable suslikGlass;
 
   /**
    * Suslik: one entry that is not a pinned message (a meeting chat's recording): its own title, and [icon] on the
@@ -275,6 +276,18 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
    */
   public void setSuslikEntry (Tdlib tdlib, TdApi.Message message, String title, @androidx.annotation.DrawableRes int icon) {
     suslikIcon = icon;
+    if (suslikGlass == null && me.jagajaga.suslik.ui.glass.Glass.on()) {
+      // Suslik (design/mockups/liquid, chat): the meeting bar is a floating glass pill over the messages.
+      suslikGlass = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_CAPSULE, me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling);
+      suslikGlass.fallbackFullBounds = true;
+      suslikGlass.shadow = true;
+      suslikGlass.shadowBlurDp = 3f; // fades out inside the 4 dp around the pill
+      suslikGlass.shadowDyDp = 1f;
+      suslikGlass.inset.set(Screen.dp(12f), Screen.dp(4f), Screen.dp(12f), Screen.dp(4f));
+      setBackground(suslikGlass);
+      recyclerView.setBackground(null);
+      requestLayout();
+    }
     collapseButton.setVisibility(View.VISIBLE);
     collapseButton.invalidate();
     Entry entry = new Entry(tdlib, message, null);
@@ -302,6 +315,7 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
 
   @Override
   protected void onDraw (Canvas c) {
+    if (suslikGlass != null && me.jagajaga.suslik.ui.glass.Glass.on()) return; // Suslik: the glass pill is the background
     c.drawRect(0, getRecyclerHeight(), getMeasuredWidth(), getMeasuredHeight(), Paints.fillingPaint(Theme.fillingColor()));
   }
 
@@ -421,8 +435,9 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
     l += getPaddingLeft();
     r -= getPaddingRight();
     showAllButton.layout(l, b - Screen.dp(36f), r, b);
-    recyclerView.layout(l, t, r, getRecyclerHeight());
-    collapseButton.layout(r - collapseButton.getMeasuredWidth(), b - collapseButton.getMeasuredHeight(), r, b);
+    int glassInset = suslikGlass != null && me.jagajaga.suslik.ui.glass.Glass.on() ? Screen.dp(14f) : 0; // Suslik: inside the pill
+    recyclerView.layout(l + glassInset, t, r - glassInset, getRecyclerHeight());
+    collapseButton.layout(r - glassInset - collapseButton.getMeasuredWidth(), b - collapseButton.getMeasuredHeight(), r - glassInset, b);
   }
 
   private void updateContentInset (MessagePreviewView view, int position) {

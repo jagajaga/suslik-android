@@ -43,7 +43,7 @@ abstract class GlassBackdrop {
       if (capturing || !Glass.on()) return
       val decor = activity.window?.decorView ?: return
       val w = decor.width; val h = decor.height
-      if (w <= 0 || h <= 0) return
+      if (w <= 0 || h <= 0) { android.util.Log.w("SusGlass", "snapshot: window not laid out"); return }
       val scale = SCALE
       val bw = Math.max(1, w / scale); val bh = Math.max(1, h / scale)
       val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
@@ -51,9 +51,14 @@ abstract class GlassBackdrop {
       try {
         PixelCopy.request(activity.window, Rect(0, 0, w, h), bmp, { result ->
           capturing = false
-          if (result != PixelCopy.SUCCESS) return@request
+          if (result != PixelCopy.SUCCESS) {
+            android.util.Log.w("SusGlass", "snapshot: PixelCopy failed ($result)")
+            return@request
+          }
           Thread {
+            val t0 = android.os.SystemClock.uptimeMillis()
             blur(bmp, Math.max(2, (Glass.dp(22f) / scale).toInt()))
+            android.util.Log.i("SusGlass", "snapshot ${bmp.width}x${bmp.height} blurred in ${android.os.SystemClock.uptimeMillis() - t0} ms")
             Handler(Looper.getMainLooper()).post {
               bitmap?.recycle()
               bitmap = bmp
@@ -65,6 +70,7 @@ abstract class GlassBackdrop {
         }, Handler(Looper.getMainLooper()))
       } catch (e: IllegalArgumentException) {
         capturing = false
+        android.util.Log.w("SusGlass", "snapshot: PixelCopy refused", e)
       }
     }
 
@@ -94,6 +100,36 @@ abstract class GlassBackdrop {
       paint.alpha = (255 * alpha * t).toInt()
       c.drawBitmap(b, null, dst, paint)
       c.restoreToCount(s)
+    }
+  }
+
+  /**
+   * A known flat backdrop seen blurred: [top] above [edgeY] (px from the shape's top), [bottom] below, the edge
+   * softened over ±[soft] px as a blur would. For a strip lying on the edge of a cover: what is under it is two flat
+   * colours, so drawing them blurred costs nothing and looks the same as a real blur. [alpha] 0 = nothing (the strip is
+   * then over the scrolling content).
+   */
+  class Edge : GlassBackdrop() {
+    @JvmField var top = 0
+    @JvmField var bottom = 0
+    @JvmField var edgeY = 0f
+    @JvmField var soft = Glass.dp(10f)
+    @JvmField var alpha = 1f
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private val path = Path()
+    private var key = 0L
+
+    override fun draw(c: Canvas, rect: RectF, radius: Float, alpha: Float) {
+      val a = this.alpha * alpha
+      if (a <= 0f) return
+      val y = rect.top + edgeY
+      val k = (top.toLong() * 31 + bottom) * 31 + (y * 8).toLong() + rect.hashCode() * 7L + (soft * 4).toLong()
+      if (k != key || paint.shader == null) {
+        key = k
+        paint.shader = android.graphics.LinearGradient(0f, y - soft, 0f, y + soft, top, bottom, android.graphics.Shader.TileMode.CLAMP)
+      }
+      paint.alpha = (255 * a).toInt()
+      c.drawRoundRect(rect, radius, radius, paint)
     }
   }
 
