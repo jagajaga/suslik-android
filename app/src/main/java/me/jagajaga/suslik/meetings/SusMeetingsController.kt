@@ -24,7 +24,6 @@ import me.jagajaga.suslik.settings.rowTime
 import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.data.AvatarPlaceholder
-import org.thunderdog.challegram.navigation.BackHeaderButton
 import org.thunderdog.challegram.navigation.HeaderView
 import org.thunderdog.challegram.navigation.Menu
 import org.thunderdog.challegram.support.RippleSupport
@@ -44,7 +43,6 @@ import org.thunderdog.challegram.v.CustomRecyclerView
 class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu {
   override fun getId(): Int = R.id.controller_suslikMeetings
   override fun getName(): CharSequence = tr("Meetings", "Встречи")
-  override fun getBackButton(): Int = BackHeaderButton.TYPE_MENU
   override fun getMenuId(): Int = R.id.menu_suslikMeetings
   override fun getSearchHint(): Int = R.string.Search
 

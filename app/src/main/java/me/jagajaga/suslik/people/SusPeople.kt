@@ -16,7 +16,8 @@ object SusPeople {
   fun open(context: Context, page: String? = null) {
     val a = context as? MainActivity ?: return context.startActivity(SusLinks.intent(context, SusLink.people(page)))
     val tdlib = a.currentTdlib()
-    a.navigation().navigateTo(if (page == "voices") SusVoicesController(a, tdlib) else SusPeopleController(a, tdlib))
+    if (page == "voices") a.navigation().navigateTo(SusVoicesController(a, tdlib))
+    else me.jagajaga.suslik.ui.SusDrawer.openSection(a, SusPeopleController(a, tdlib))
   }
 
   /** A person's page over whatever is on screen; Back returns there. */

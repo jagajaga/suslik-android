@@ -92,7 +92,7 @@ object SusMeetings {
     val tdlib = activity.currentTdlib()
     val id = target?.takeIf { it.startsWith("recording/") }?.removePrefix("recording/")
     if (id == null) {
-      if (nav.currentStackItem !is SusMeetingsController) nav.navigateTo(SusMeetingsController(activity, tdlib))
+      if (nav.currentStackItem !is SusMeetingsController) me.jagajaga.suslik.ui.SusDrawer.openSection(activity, SusMeetingsController(activity, tdlib))
       return true
     }
     val current = nav.currentStackItem

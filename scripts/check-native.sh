@@ -44,6 +44,17 @@ while IFS= read -r line; do
   echo "$allowed" | grep -qx "$name" || err "custom View $name ($file) is not in scripts/native-views.txt: use a Telegram X row/view, or add it there with the reason it has to exist"
 done < <(grep -rnE 'class [A-Za-z0-9_]+(\([^)]*\))? *(: *|extends +)(android\.view\.)?(View|ViewGroup|TextView|ImageView|LinearLayout|FrameLayout|RelativeLayout|FrameLayoutFix)\b' "$SRC" 2>/dev/null)
 
+# Navigation (ui/SusNavigation.kt): top-level sections get the menu button from SusDrawer.openSection, never by
+# hard-coding it (a hard-coded menu button had no side menu behind it); swipe-back is decided by SusNavigation
+# (conversations only, list pinned by SusNavigationTest), so Telegram X's gesture/back hooks must keep asking it.
+if hits=$(grep -rnE 'BackHeaderButton\.TYPE_MENU' "$SRC" 2>/dev/null) && [ -n "$hits" ]; then
+  err "Suslik code hard-codes the menu button: open the section with SusDrawer.openSection (it marks it top-level):"; echo "$hits"
+fi
+NAVD=app/src/main/java/org/thunderdog/challegram/navigation
+[ "$(grep -c 'suslikSwipe(' $NAVD/NavigationGestureController.java)" -ge 3 ] || err "NavigationGestureController no longer asks SusNavigation (suslikSwipe) before swiping back"
+grep -q 'isSuslikTopLevel()' $NAVD/HeaderView.java || err "HeaderView no longer gives top-level sections the menu button"
+grep -q 'isSuslikTopLevel()' $NAVD/NavigationController.java || err "Back on a top-level section no longer opens the side menu (NavigationController)"
+
 # 3. The APK itself.
 if [ $# -ge 1 ] && [ -f "$1" ]; then
   DEXDUMP=${DEXDUMP:-$(ls -d "${ANDROID_HOME:-/nonexistent}"/build-tools/*/dexdump 2>/dev/null | sort -V | tail -1)}

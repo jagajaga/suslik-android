@@ -15,7 +15,6 @@ import me.jagajaga.suslik.ui.SusStrings
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
-import org.thunderdog.challegram.navigation.BackHeaderButton
 import org.thunderdog.challegram.navigation.HeaderView
 import org.thunderdog.challegram.navigation.Menu
 import org.thunderdog.challegram.telegram.Tdlib
@@ -154,7 +153,6 @@ class SusNotesController(context: Context, tdlib: Tdlib) : NotesList(context, td
   override val sectionId: Int get() = R.id.btn_suslikNotes
   override fun getId(): Int = R.id.controller_suslikNotes
   override fun getName(): CharSequence = SusStrings.get(SusStrings.NOTES)
-  override fun getBackButton(): Int = BackHeaderButton.TYPE_MENU
 
   private var folders: List<NoteFolder>? = null
   private var today: NoteRow? = null

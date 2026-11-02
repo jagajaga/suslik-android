@@ -25,7 +25,7 @@ object SusSettingsLinks {
     if (SusDemo.isActive && page != null && me.jagajaga.suslik.ui.SusDemoLinks.open(activity, page)) return
     if (SusDemo.isActive) SusDemo.seedUploads(activity)
     val nav = activity.navigation()
-    nav.navigateTo(when (page) {
+    val c = when (page) {
       "passkeys" -> SusPasskeysController(activity, tdlib)
       "devices" -> SusDevicesController(activity, tdlib)
       "notifications" -> SusNotificationsController(activity, tdlib)
@@ -34,6 +34,8 @@ object SusSettingsLinks {
       "storage" -> SusStorageController(activity, tdlib)
       "updates" -> SusUpdatesController(activity, tdlib)
       else -> SusSettingsController(activity, tdlib)
-    })
+    }
+    // Settings itself is a top-level section (menu button); its pages go over whatever is on screen.
+    if (c is SusSettingsController) me.jagajaga.suslik.ui.SusDrawer.openSection(activity, c) else nav.navigateTo(c)
   }
 }

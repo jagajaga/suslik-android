@@ -2732,6 +2732,9 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
         return BackHeaderButton.TYPE_BACK;
       }
     }
+    if (c.isSuslikTopLevel()) {
+      return BackHeaderButton.TYPE_MENU; // Suslik: a top-level section has the menu button
+    }
     return c.getBackButton();
   }
 

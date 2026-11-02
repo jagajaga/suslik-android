@@ -575,6 +575,19 @@ public class NavigationController implements Future<View>, ThemeChangeListener, 
       if (c.performOnBackPressed(fromTop, commit)) {
         return BackPressMode.CUSTOM_ACTION_PERFORMED;
       }
+      if (c.isSuslikTopLevel()) {
+        // Suslik: Back on a top-level section (Meetings, People, …) opens the side menu; it never jumps to Chats.
+        DrawerController drawer = UI.getContext(getContext()).getDrawer();
+        if (drawer != null) {
+          if (drawer.isVisible()) {
+            return BackPressMode.SYSTEM_ACTION_REQUIRED; // the activity closes the side menu
+          }
+          if (commit) {
+            drawer.open();
+          }
+          return BackPressMode.CUSTOM_ACTION_PERFORMED;
+        }
+      }
       if (getStackSize() > 1) {
         if (commit) {
           navigateBack();

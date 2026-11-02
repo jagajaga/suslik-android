@@ -24,7 +24,6 @@ import org.thunderdog.challegram.component.base.SettingView
 import org.thunderdog.challegram.core.Lang
 import org.thunderdog.challegram.data.AvatarPlaceholder
 import org.thunderdog.challegram.loader.ImageFile
-import org.thunderdog.challegram.navigation.BackHeaderButton
 import org.thunderdog.challegram.navigation.HeaderView
 import org.thunderdog.challegram.navigation.Menu
 import org.thunderdog.challegram.navigation.MoreDelegate
@@ -44,7 +43,6 @@ import java.util.Locale
 class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu, MoreDelegate {
   override fun getId(): Int = R.id.controller_suslikSettings
   override fun getName(): CharSequence = str(SusStrings.SETTINGS)
-  override fun getBackButton(): Int = BackHeaderButton.TYPE_MENU
   override fun getMenuId(): Int = R.id.menu_more
 
   private var account = ""

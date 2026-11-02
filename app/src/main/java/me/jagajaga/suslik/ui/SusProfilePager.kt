@@ -95,6 +95,10 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
 
   val currentTab: Int get() = if (::pager.isInitialized) pager.currentItem else startTab()
 
+  /** The tab on screen is a conversation (the transcript chat): swiping back works there (see [SusNavigation]). */
+  fun showsConversation(): Boolean =
+    ::pager.isInitialized && SusNavigation.isConversationScreen(pages.getOrNull(pager.currentItem)?.screen?.second?.javaClass)
+
   // ---------------------------------------------------------------- header
 
   private var coverAccent: TdlibAccentColor? = null

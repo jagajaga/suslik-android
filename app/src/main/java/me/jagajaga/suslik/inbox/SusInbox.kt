@@ -149,7 +149,7 @@ object SusInbox {
 
   @JvmStatic
   fun openList(context: Context) {
-    (context as? MainActivity)?.let { it.navigation().navigateTo(SusInboxController(it, it.currentTdlib())) }
+    (context as? MainActivity)?.let { me.jagajaga.suslik.ui.SusDrawer.openSection(it, SusInboxController(it, it.currentTdlib())) }
       ?: context.startActivity(SusLinks.intent(context, SusLink.inbox(null)))
   }
 

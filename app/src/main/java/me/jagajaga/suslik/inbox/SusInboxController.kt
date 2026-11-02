@@ -22,7 +22,6 @@ import me.jagajaga.suslik.ui.SusStrings
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.data.AvatarPlaceholder
-import org.thunderdog.challegram.navigation.BackHeaderButton
 import org.thunderdog.challegram.navigation.HeaderView
 import org.thunderdog.challegram.navigation.Menu
 import org.thunderdog.challegram.support.RippleSupport
@@ -46,7 +45,6 @@ import org.thunderdog.challegram.widget.BetterChatView
 class SusInboxController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu {
   override fun getId(): Int = R.id.controller_suslikInbox
   override fun getName(): CharSequence = SusStrings.get(SusStrings.INBOX)
-  override fun getBackButton(): Int = BackHeaderButton.TYPE_MENU
   override fun getMenuId(): Int = R.id.menu_search
   override fun getSearchHint(): Int = R.string.Search
 

@@ -982,7 +982,9 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
   }*/
 
   private void openSettings () {
-    openController(new me.jagajaga.suslik.settings.SusSettingsController(context, context.currentTdlib())); // Suslik: the one Settings page
+    // Suslik: the one Settings page, a top-level section like Meetings or People
+    me.jagajaga.suslik.ui.SusDrawer.openSection(context, new me.jagajaga.suslik.settings.SusSettingsController(context, context.currentTdlib()));
+    close(0f, null);
   }
 
   private void openContacts () {

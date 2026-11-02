@@ -1498,7 +1498,26 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
   }
 
   protected boolean useDrawer () {
-    return false;
+    return suslikTopLevel; // Suslik: top-level sections have the side menu
+  }
+
+  // Suslik: a top-level section opened from the side menu (me.jagajaga.suslik.ui.SusNavigation): the header shows
+  // the menu button, Back and a swipe open the side menu instead of going back to the chat list.
+  private boolean suslikTopLevel;
+
+  public final void setSuslikTopLevel (boolean topLevel) {
+    this.suslikTopLevel = topLevel;
+  }
+
+  public final boolean isSuslikTopLevel () {
+    return suslikTopLevel;
+  }
+
+  /** Suslik: what a horizontal swipe does on this screen (me.jagajaga.suslik.ui.SusNavigation). */
+  final me.jagajaga.suslik.ui.SusNavigation.Swipe suslikSwipe (int stackSize) {
+    boolean conversation = me.jagajaga.suslik.ui.SusNavigation.isConversation(this, () ->
+      this instanceof me.jagajaga.suslik.ui.SusProfilePager && ((me.jagajaga.suslik.ui.SusProfilePager) this).showsConversation());
+    return me.jagajaga.suslik.ui.SusNavigation.swipe(conversation, useDrawer(), usePopupMode(), stackSize);
   }
 
   // Header utils
