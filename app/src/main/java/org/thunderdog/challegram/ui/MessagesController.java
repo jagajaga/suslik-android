@@ -12881,6 +12881,22 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
     }
     switch (what) {
+      case "media": {
+        // The demo's one photo (the hotel terrace in "Trip to Varmond"), as tapping it opens it.
+        LinearLayoutManager l = manager.getLayoutManager();
+        for (int i = 0; i < l.getChildCount(); i++) {
+          View v = l.getChildAt(i);
+          if (v instanceof org.thunderdog.challegram.component.chat.MessageView) {
+            TGMessage m = ((org.thunderdog.challegram.component.chat.MessageView) v).getMessage();
+            if (m instanceof org.thunderdog.challegram.data.TGMessageMedia) {
+              org.thunderdog.challegram.mediaview.MediaViewController.openFromMessage((org.thunderdog.challegram.data.TGMessageMedia) m, m.getId());
+              return true;
+            }
+          }
+        }
+        if (messagesView != null) messagesView.scrollBy(0, -Screen.currentHeight()); // further up; the link again opens it
+        return false;
+      }
       case "reply":
         if (newestIn == null) return false;
         newMessageOptionDelegate(newestIn, null, null).onOptionItemPressed(sendButton, R.id.btn_messageReply);
