@@ -49,6 +49,7 @@ object Glass {
   const val STYLE_COVER = 3     // white glass over a coloured cover (recording, person)
   const val STYLE_THUMB = 4     // the selected tab / drawer item
   const val STYLE_PANEL = 5     // the drawer panel over its blurred snapshot
+  const val STYLE_MEDIA = 6     // dark glass over a photo or video (the media viewer), whatever the app's theme
 
   /** Floating sheets (option sheets, Suslik's bottom sheets, alerts): corner radius and the gap to the screen edges. */
   const val SHEET_RADIUS_DP = 26f
@@ -286,6 +287,8 @@ object Glass {
     return when (style) {
       STYLE_TINT -> Palette(ColorUtils.setAlphaComponent(tint, if (dark) 0xC7 else 0xD1), Color.argb(0x8C, 255, 255, 255),
         Color.argb(0x1F, 0, 0, 0), Color.argb(0x50, 255, 255, 255), ColorUtils.setAlphaComponent(tint, 0x59))
+      STYLE_MEDIA -> Palette(Color.argb(0x99, 16, 20, 26), Color.argb(0x33, 255, 255, 255), Color.argb(0x10, 255, 255, 255),
+        Color.argb(0x14, 255, 255, 255), Color.argb(0x40, 0, 0, 0))
       STYLE_COVER -> Palette(Color.argb(0x42, 255, 255, 255), Color.argb(0x8C, 255, 255, 255), Color.argb(0x1A, 0, 0, 0),
         Color.argb(0x59, 255, 255, 255), Color.argb(0x2E, 0, 0, 0))
       STYLE_THUMB -> if (dark) Palette(Color.argb(0x29, 255, 255, 255), Color.argb(0x38, 255, 255, 255), Color.argb(0x12, 255, 255, 255),

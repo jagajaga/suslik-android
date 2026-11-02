@@ -5304,8 +5304,18 @@ public class MediaViewController extends ViewController<MediaViewController.Args
         scrollView.setMaxHeight(Text.getLineHeight(TGMessage.getTextStyleProvider(), true) * 10 + Screen.dp(14f));
         scrollView.addView(captionWrap);
         scrollView.setAlpha(0f);
-        scrollView.setBackgroundColor(Theme.getColor(ColorId.transparentEditor));
-        scrollView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        if (me.jagajaga.suslik.ui.glass.Glass.on()) {
+          // Suslik (design/mockups/liquid): the caption floats on dark glass over the photo, inset from the edges.
+          me.jagajaga.suslik.ui.glass.GlassDrawable captionGlass = new me.jagajaga.suslik.ui.glass.GlassDrawable(
+            me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND, me.jagajaga.suslik.ui.glass.Glass.STYLE_MEDIA, ColorId.transparentEditor, 0f, 18f);
+          scrollView.setBackground(captionGlass);
+          scrollView.setClipToOutline(true);
+          int m = Screen.dp(me.jagajaga.suslik.ui.glass.Glass.SHEET_MARGIN_DP);
+          scrollView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM, m, 0, m, m));
+        } else {
+          scrollView.setBackgroundColor(Theme.getColor(ColorId.transparentEditor));
+          scrollView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        }
         this.captionWrapView = scrollView;
 
         bottomWrap.addView(this.captionWrapView);

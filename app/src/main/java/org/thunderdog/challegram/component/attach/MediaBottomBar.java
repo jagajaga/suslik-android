@@ -435,7 +435,18 @@ public class MediaBottomBar extends FrameLayoutFix implements GestureDetector.On
         int backgroundColor = Theme.getColor(items[index].backgroundColorId);
 
 
-        if (factor == 0f) {
+        final boolean glass = me.jagajaga.suslik.ui.glass.Glass.on();
+        if (glass) {
+          // Suslik (design/mockups/liquid): the tab bar is the sheet's glass; the chosen tab is the accent, not the bar.
+          if (suslikGlass == null) {
+            suslikGlass = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND,
+              me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, 0f);
+            suslikGlass.fallbackFullBounds = true;
+          }
+          suslikGlass.setBounds(0, 0, barWidth, barHeight);
+          suslikGlass.inset.set(-Screen.dp(2f), 0, -Screen.dp(2f), -Screen.dp(2f)); // only its top rim shows
+          suslikGlass.draw(c);
+        } else if (factor == 0f) {
           c.drawRect(0, 0, barWidth, barHeight, Paints.fillingPaint(backgroundColor));
         } else {
           int toColor = Theme.getColor(toItem.backgroundColorId);
@@ -458,7 +469,7 @@ public class MediaBottomBar extends FrameLayoutFix implements GestureDetector.On
 
           int iconCenterY = item.factor == 0f ? centerY : centerY - (int) ((float) (iconActivePadding - item.paddingTop) * item.factor);
           int iconAlpha = item.factor == 1f ? 255 : 255 - (int) ((255f * .25f) * (1f - item.factor));
-          int color = Theme.getColor(ColorId.attachText);
+          int color = glass ? ColorUtils.fromToArgb(Theme.getColor(ColorId.icon), Theme.getColor(ColorId.iconActive), item.factor) : Theme.getColor(ColorId.attachText);
           Paint bitmapPaint = iconPaint != null && iconColor == color ? iconPaint : (iconPaint = Paints.createPorterDuffPaint(iconPaint, iconColor = color));
           bitmapPaint.setAlpha(iconAlpha);
           if (item.icon != null) {
@@ -498,6 +509,8 @@ public class MediaBottomBar extends FrameLayoutFix implements GestureDetector.On
         }
       }
     }
+
+    private me.jagajaga.suslik.ui.glass.GlassDrawable suslikGlass;
 
     @Override
     public void setAlpha (int alpha) {

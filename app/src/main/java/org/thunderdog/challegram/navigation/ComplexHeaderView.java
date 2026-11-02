@@ -478,6 +478,7 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
   }
 
   private int innerLeftMargin, innerRightMargin, innerRightMarginStart = -1;
+  private static final float SUSLIK_PILL_TOP_DP = 6f, SUSLIK_PILL_HEIGHT_DP = 44f, SUSLIK_PILL_AVATAR_GAP_DP = 2f;
   private me.jagajaga.suslik.ui.glass.GlassDrawable suslikGlassPill;
   private me.jagajaga.suslik.ui.glass.GlassBackdrop suslikPillBackdrop;
 
@@ -552,6 +553,14 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
     float baseRadius = Screen.dp(getBaseAvatarRadiusDp());
     float baseCenterX = innerLeftMargin + Screen.dp(4f) + baseRadius;
     float baseCenterY = currentHeaderOffset + HeaderView.getSize(false) / 2;
+    if (suslikGlassPill != null && me.jagajaga.suslik.ui.glass.Glass.on()) {
+      // Suslik: the avatar sits concentric in the glass pill's rounded end (pill 44 dp tall, centred on the bar, so its
+      // end is a 22 dp radius at 22 dp from its left edge), the same gap on every side.
+      float pillRadius = Screen.dp(SUSLIK_PILL_HEIGHT_DP / 2f);
+      baseRadius = pillRadius - Screen.dp(SUSLIK_PILL_AVATAR_GAP_DP);
+      baseCenterX = innerLeftMargin + pillRadius;
+      baseCenterY = currentHeaderOffset + Screen.dp(SUSLIK_PILL_TOP_DP) + pillRadius;
+    }
 
     float scaleFactor = calculateRealScaleFactor();
 
@@ -902,8 +911,8 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
         HeaderView header = Views.findAncestor(this, HeaderView.class, false);
         suslikGlassPill.coverFactor = header != null ? header.getSuslikGlassCoverFactor() : 0f; // white glass on a coloured bar
         suslikGlassPill.backdrop = suslikPillBackdrop = header != null ? header.getSuslikPillBackdrop(this, suslikPillBackdrop) : null;
-        int top = currentHeaderOffset + Screen.dp(6f);
-        suslikGlassPill.setBounds(innerLeftMargin, top, viewWidth - getInnerRightMargin(), top + Screen.dp(44f));
+        int top = currentHeaderOffset + Screen.dp(SUSLIK_PILL_TOP_DP);
+        suslikGlassPill.setBounds(innerLeftMargin, top, viewWidth - getInnerRightMargin(), top + Screen.dp(SUSLIK_PILL_HEIGHT_DP));
         suslikGlassPill.draw(c);
       }
       layoutReceiver();

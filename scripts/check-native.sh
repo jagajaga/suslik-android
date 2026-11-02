@@ -134,8 +134,13 @@ for f in $popups; do
   line=$(listed popup "$f")
   if [ -z "$line" ]; then
     err "popup source $f is not in $GS: a glass sheet/menu/alert/toast (ui/glass), or list it as exempt with the reason"
-  elif echo "$line" | grep -qE "^popup +[^ ]+ +glass " && ! grep -qiE 'ui\.glass|Glass[A-Z(.]|showOptions|showAlert|modifyAlert|showSimplePopupView|MenuMoreWrap|showMoreView' "$f"; then
-    err "popup source $f is listed as glass but builds its popup without the glass paths"
+  elif echo "$line" | grep -qE "^popup +[^ ]+ +glass "; then
+    # "via <file>": the popup's surfaces are drawn by that file (its pages, its bar), which must use ui/glass.
+    via=$(echo "$line" | sed -nE 's/.* via (app\/[^ ]+).*/\1/p')
+    if ! grep -qiE 'ui\.glass|Glass[A-Z(.]|showOptions|showAlert|modifyAlert|showSimplePopupView|MenuMoreWrap|showMoreView' "$f" &&
+       ! { [ -n "$via" ] && grep -qiE 'ui\.glass|Glass[A-Z(.]' "$via"; }; then
+      err "popup source $f is listed as glass but builds its popup without the glass paths"
+    fi
   fi
 done
 for f in $(awk '$1=="popup"{print $2}' "$GS"); do

@@ -77,7 +77,7 @@ controller MediaBottomContactsController exempt unreachable: attach tabs removed
 controller MediaBottomFilesController glass attach menu Files (MediaBottomBaseController glass sheet)
 controller MediaBottomGalleryController glass attach menu Gallery (MediaBottomBaseController glass sheet)
 controller MediaBottomInlineBotsController exempt unreachable: attach tabs removed (Files and Gallery only)
-controller MediaViewController exempt not yet glass (batch 5): media viewer
+controller MediaViewController glass media viewer: glass header buttons, the caption on dark media glass (STYLE_MEDIA), popup without a backdrop copy (the viewer is black)
 controller MessageOptionsController exempt unreachable: no reactions: message menus are plain option sheets (glass)
 controller MessageOptionsPagerController exempt unreachable: no reactions: message menus are plain option sheets (glass)
 controller MessageOptionsReactedController exempt unreachable: no reactions: message menus are plain option sheets (glass)
@@ -182,11 +182,11 @@ popup app/src/main/java/me/jagajaga/suslik/meetings/SusVoiceNaming.kt glass nami
 popup app/src/main/java/me/jagajaga/suslik/people/SusVoiceProgress.kt glass voice progress sheet: GlassSheet card
 popup app/src/main/java/me/jagajaga/suslik/ui/SusThinkingSheet.kt glass thinking steps sheet: GlassSheet card
 popup app/src/main/java/org/thunderdog/challegram/BaseActivity.java glass alerts and input dialogs: modifyAlert → GlassDialogs; hosts every PopupLayout (blurred GlassScrim)
-popup app/src/main/java/org/thunderdog/challegram/component/attach/MediaLayout.java exempt not yet glass (batch 4): attach menu
+popup app/src/main/java/org/thunderdog/challegram/component/attach/MediaLayout.java glass attach sheet over the blurred backdrop, its tab bar via app/src/main/java/org/thunderdog/challegram/component/attach/MediaBottomBar.java and its pages (MediaBottomBaseController)
 popup app/src/main/java/org/thunderdog/challegram/component/preview/PreviewLayout.java glass long-press chat preview: PopupLayout backdrop blur, the preview is the chat itself (glass composer, pills)
 popup app/src/main/java/org/thunderdog/challegram/component/sticker/StickerSetWrap.java exempt unreachable: stickers unsupported
 popup app/src/main/java/org/thunderdog/challegram/mediaview/disposable/DisposableMediaViewController.java exempt unreachable: no self-destructing media
-popup app/src/main/java/org/thunderdog/challegram/mediaview/MediaViewController.java exempt not yet glass (batch 5): media viewer
+popup app/src/main/java/org/thunderdog/challegram/mediaview/MediaViewController.java glass the viewer's own popup: black backdrop by design (PopupLayout skips the blurred copy for it), glass caption and buttons
 popup app/src/main/java/org/thunderdog/challegram/mediaview/VideoPlayerView.java glass its error alert goes through showAlert → GlassDialogs
 popup app/src/main/java/org/thunderdog/challegram/navigation/HeaderFilling.java glass playback speed menu: MenuMoreWrap (glass) over the blurred backdrop
 popup app/src/main/java/org/thunderdog/challegram/navigation/HeaderView.java glass ⋮ menus (MenuMoreWrap glass), button labels as GlassToast
