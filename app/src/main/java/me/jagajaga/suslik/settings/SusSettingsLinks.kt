@@ -22,6 +22,15 @@ object SusSettingsLinks {
       }
       return
     }
+    if (SusDemo.isActive && page != null && page.startsWith("glass-")) {
+      // Captures and frame-time runs: glass on/off, and kept on the emulator's software GPU whatever its frame time.
+      when (page) {
+        "glass-on" -> me.jagajaga.suslik.ui.glass.Glass.setEnabled(true)
+        "glass-off" -> me.jagajaga.suslik.ui.glass.Glass.setEnabled(false)
+        "glass-keep" -> me.jagajaga.suslik.ui.glass.Glass.keepOnSlowFrames()
+      }
+      return
+    }
     if (SusDemo.isActive && page != null && me.jagajaga.suslik.ui.SusDemoLinks.open(activity, page)) return
     if (SusDemo.isActive) SusDemo.seedUploads(activity)
     val nav = activity.navigation()

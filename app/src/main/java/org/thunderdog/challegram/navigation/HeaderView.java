@@ -119,6 +119,7 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
     backButton = new BackHeaderButton(context);
     backButton.setParentHeader(this);
     backButton.setOnClickListener(backButton);
+    backButton.setGlass(true); // Suslik: round glass button (design/mockups/liquid)
     backButton.setVisibility(View.GONE);
     backButton.setLayoutParams(FrameLayoutFix.newParams(Screen.dp(56f), Size.getHeaderPortraitSize(), Gravity.TOP | (Lang.rtl() ? Gravity.RIGHT : Gravity.LEFT)));
 
@@ -692,6 +693,7 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
 
   public HeaderButton genButton (@IdRes int id, @DrawableRes int image, @ColorId int themeColorId, @Nullable ViewController<?> themeProvider, int width, int resource, OnClickListener listener) {
     HeaderButton btn = new HeaderButton(getContext());
+    btn.setGlass(true); // Suslik: round glass button (design/mockups/liquid)
     btn.setButtonBackground(resource);
     btn.setId(id);
     if (image != 0) {
@@ -1116,6 +1118,13 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
 
   public HeaderFilling getFilling () {
     return filling;
+  }
+
+  /** Suslik: how much the header's glass buttons are white "cover" glass (see Glass.coverFactor). */
+  public float getSuslikGlassCoverFactor () {
+    ViewController<?> c = stack != null && !stack.isEmpty() ? stack.getCurrent() : null;
+    float f = c != null ? c.getSuslikGlassCover() : -1f;
+    return f >= 0f ? f : me.jagajaga.suslik.ui.glass.Glass.coverFactor(filling.getColor());
   }
 
   public float getCurrentHeight () {

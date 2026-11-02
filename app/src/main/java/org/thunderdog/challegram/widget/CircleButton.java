@@ -419,6 +419,22 @@ public class CircleButton extends View implements FactorAnimator.Target, Reactio
     invalidate();
   }
 
+  // Suslik: springy press of glass circle buttons (the chat list's compose button, scroll-to-bottom, …).
+  private final me.jagajaga.suslik.ui.glass.GlassPress glassPress = new me.jagajaga.suslik.ui.glass.GlassPress(.92f);
+
+  @Override
+  public void draw (Canvas c) {
+    int s = glassPress.save(c, this);
+    super.draw(c);
+    glassPress.restore(c, s);
+  }
+
+  @Override
+  public void setPressed (boolean pressed) {
+    super.setPressed(pressed);
+    if (me.jagajaga.suslik.ui.glass.Glass.glassOf(getBackground()) != null) glassPress.setPressed(this, pressed);
+  }
+
   @Override
   protected void onDraw (Canvas c) {
     int width = getMeasuredWidth();
@@ -598,6 +614,7 @@ public class CircleButton extends View implements FactorAnimator.Target, Reactio
   @Override
   protected void onAttachedToWindow () {
     super.onAttachedToWindow();
+    if (me.jagajaga.suslik.ui.glass.Glass.glassOf(getBackground()) != null) me.jagajaga.suslik.ui.glass.Glass.unclipParent(this); // Suslik: glass shadow
     if (gifReceiver != null) {
       gifReceiver.attach();
     }

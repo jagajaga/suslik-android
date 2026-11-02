@@ -834,6 +834,9 @@ public class Theme {
 
   @RequiresApi(Build.VERSION_CODES.LOLLIPOP)
   private static Drawable circleRippleSelector (final float size, final @ColorId int colorId) {
+    if (true) { // Suslik: every circle button is glass (design/mockups/liquid); opaque when glass is off
+      return me.jagajaga.suslik.ui.glass.GlassDrawable.circleSelector(size, colorId);
+    }
     return new android.graphics.drawable.RippleDrawable(
       new ColorStateList(new int[][] {StateSet.WILD_CARD}, new int[] {0x40a0a0a0}),
       new CircleDrawable(colorId, size, false),

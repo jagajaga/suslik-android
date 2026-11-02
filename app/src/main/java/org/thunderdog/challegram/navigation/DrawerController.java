@@ -231,9 +231,18 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     super.dispatchSystemInsets(parentView, originalParams, legacyInsets, insets, insetsWithoutIme, systemInsets, systemInsetsWithoutIme, fitsSystemWindows);
     originalParams.bottomMargin = 0;
     originalParams.leftMargin = 0;
-    recyclerView.setPadding(systemInsets.left, 0, 0, systemInsets.bottom);
+    int glassInset = glassDrawer ? Screen.dp(10f) : 0; // Suslik: rows inside the glass panel
+    recyclerView.setPadding(systemInsets.left + glassInset, 0, 0, systemInsets.bottom + glassInset);
     recyclerView.setClipToPadding(systemInsets.left == 0 && systemInsets.bottom == 0);
-    headerView.setPadding(systemInsets.left, 0, 0, 0);
+    headerView.setPadding(systemInsets.left + glassInset, 0, 0, 0);
+  }
+
+  private boolean glassDrawer;
+  private me.jagajaga.suslik.ui.glass.GlassBackdrop.Snapshot glassSnapshot;
+
+  /** Suslik: the drawer is drawn as a glass panel right now (header and rows on it, not on their own colours). */
+  public boolean isSuslikGlass () {
+    return glassDrawer && me.jagajaga.suslik.ui.glass.Glass.on();
   }
 
   private int currentWidth () {
@@ -264,6 +273,22 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     shadowView.setLayoutParams(FrameLayoutFix.newParams(shadowWidth, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.RIGHT));
     addThemeInvalidateListener(shadowView);
     contentView.addView(shadowView);
+
+    // Suslik (design/mockups/liquid): a rounded glass panel 10 dp from the screen edges over a blurred copy of the
+    // screen under it, the section on screen as a glass pill. Opaque, edge to edge, when glass is off.
+    glassDrawer = me.jagajaga.suslik.ui.glass.Glass.on();
+    if (glassDrawer) {
+      int inset = Screen.dp(10f);
+      me.jagajaga.suslik.ui.glass.GlassDrawable panel = new me.jagajaga.suslik.ui.glass.GlassDrawable(
+        me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND, me.jagajaga.suslik.ui.glass.Glass.STYLE_PANEL, ColorId.filling, 0f, 28f);
+      panel.inset.set(inset, inset, shadowWidth, inset);
+      panel.fallbackFullBounds = true;
+      glassSnapshot = new me.jagajaga.suslik.ui.glass.GlassBackdrop.Snapshot(contentView);
+      panel.backdrop = glassSnapshot;
+      contentView.setBackground(panel);
+      addThemeInvalidateListener(contentView);
+      shadowView.setVisibility(View.GONE);
+    }
 
     headerView = new DrawerHeaderView(context, this);
 
@@ -355,8 +380,11 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     });
     recyclerView.setItemAnimator(null);
     recyclerView.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
-    ViewSupport.setThemedBackground(recyclerView, ColorId.filling, this);
-    addThemeFillingColorListener(recyclerView);
+    if (glassDrawer) recyclerView.setClipChildren(false); // Suslik: the active row's glass pill casts a shadow on its neighbours
+    if (!glassDrawer) { // Suslik: the glass panel (or its opaque fallback) is the background
+      ViewSupport.setThemedBackground(recyclerView, ColorId.filling, this);
+      addThemeFillingColorListener(recyclerView);
+    }
     recyclerView.setLayoutManager(new LinearLayoutManager(context, RecyclerView.VERTICAL, false));
     recyclerView.setAdapter(adapter);
     recyclerView.setLayoutParams(params);
@@ -1041,6 +1069,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       headerView.onAppear();
     }
     me.jagajaga.suslik.ui.SusDrawer.onShow(context, adapter); // Suslik: current section, inbox count
+    if (glassSnapshot != null) glassSnapshot.capture(context); // Suslik: the screen under the glass panel, blurred once
     if (navigationController != null) {
       navigationController.preventLayout();
     }
@@ -1312,6 +1341,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
 
       View overlay = context().getOverlayView();
       contentView.setTranslationX(translation);
+      if (glassSnapshot != null && glassSnapshot.isReady()) contentView.invalidate(); // Suslik: the blurred copy stays put while the panel slides
       if (overlay != null) {
         overlay.setAlpha(.6f * factor);
       }

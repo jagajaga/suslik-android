@@ -1497,6 +1497,11 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     setFlags(flags);
   }
 
+  /** Suslik: 0..1 = the header's glass buttons sit on a coloured cover by this much; -1 = decided by the header's colour. */
+  public float getSuslikGlassCover () {
+    return -1f;
+  }
+
   protected boolean useDrawer () {
     return suslikTopLevel; // Suslik: top-level sections have the side menu
   }

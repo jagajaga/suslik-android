@@ -56,6 +56,12 @@ public class FloatingButton extends View implements Destroyable, RootFrameLayout
 
     heightDiff = -Size.getMaximumHeaderSizeDifference();
     RippleSupport.setCircleBackground(this, 56f, 4f, ColorId.headerButton, true, null);
+    // Suslik: white glass over the page's cover (design/mockups/liquid: the recording's play, the person's chat button).
+    me.jagajaga.suslik.ui.glass.GlassDrawable glass = me.jagajaga.suslik.ui.glass.Glass.glassOf(getBackground());
+    if (glass != null) {
+      glass.style = me.jagajaga.suslik.ui.glass.Glass.STYLE_COVER;
+      glass.autoStyle = false;
+    }
 
     int padding = Screen.dp(4f);
     int size = Screen.dp(56f);
@@ -82,6 +88,7 @@ public class FloatingButton extends View implements Destroyable, RootFrameLayout
   @Override
   protected void onAttachedToWindow () {
     super.onAttachedToWindow();
+    me.jagajaga.suslik.ui.glass.Glass.unclipParent(this); // Suslik: the glass shadow reaches past the button
     rootView = Views.findAncestor(this, RootFrameLayout.class, true);
     if (rootView != null) {
       rootView.addInsetsChangeListener(this);
@@ -282,12 +289,33 @@ public class FloatingButton extends View implements Destroyable, RootFrameLayout
     }
   }
 
+  // Suslik: springy press of the glass button.
+  private final me.jagajaga.suslik.ui.glass.GlassPress glassPress = new me.jagajaga.suslik.ui.glass.GlassPress(.92f);
+
+  @Override
+  public void draw (Canvas c) {
+    int s = glassPress.save(c, this);
+    super.draw(c);
+    glassPress.restore(c, s);
+  }
+
+  @Override
+  public void setPressed (boolean pressed) {
+    super.setPressed(pressed);
+    glassPress.setPressed(this, pressed);
+  }
+
+  private static Paint iconPaint () {
+    // Suslik: a white icon on the white glass over the cover; Telegram X's colours when glass is off.
+    return me.jagajaga.suslik.ui.glass.Glass.on() ? Paints.getPorterDuffPaint(0xFFFFFFFF) : Paints.getHeaderFloatIconPorterDuffPaint();
+  }
+
   @Override
   protected void onDraw (Canvas c) {
     if (icon != null) {
-      draw(c, iconRes, icon, center, iconTop, Paints.getHeaderFloatIconPorterDuffPaint(), 1f);
+      draw(c, iconRes, icon, center, iconTop, iconPaint(), 1f);
     } else if (leftIcon != null || rightIcon != null) {
-      Paint paint = Paints.getHeaderFloatIconPorterDuffPaint();
+      Paint paint = iconPaint();
       if (leftIcon != null)
         draw(c, leftIconRes, leftIcon, center, leftIconTop, paint, 1f - MathUtils.clamp(factor));
       if (rightIcon != null)

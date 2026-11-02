@@ -157,6 +157,8 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
             view.setChecked(item.isSelected(), isUpdate);
         } else if (itemId == R.id.btn_icon) {
           v.setData(R.string.IconsBuiltIn);
+        } else if (itemId == R.id.btn_suslikLiquidGlass) {
+          v.getToggler().setRadioEnabled(me.jagajaga.suslik.ui.glass.Glass.enabledSetting(), isUpdate);
         } else if (itemId == R.id.btn_suslikTelegramMirror) {
           v.getToggler().setRadioEnabled(me.jagajaga.suslik.settings.SusTelegramMirror.isEnabled(context()), isUpdate);
         } else if (itemId == R.id.btn_reduceMotion) {
@@ -501,7 +503,13 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
         general.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_useHoldToPreview, 0, R.string.HoldToPreview, Settings.instance().needPreviewChatOnHold()));
       }
       general.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_reduceMotion, 0, R.string.ReduceMotion, Settings.instance().needReduceMotion()));
+      // Suslik: the liquid glass look (design/mockups/liquid); the opaque Telegram X look when off.
+      general.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_suslikLiquidGlass, 0, me.jagajaga.suslik.ui.glass.Glass.title(), me.jagajaga.suslik.ui.glass.Glass.enabledSetting()));
       addSuslikSection(items, 0, general);
+      String glassOff = me.jagajaga.suslik.ui.glass.Glass.offReason();
+      if (glassOff != null) {
+        items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, glassOff, false));
+      }
 
       addSuslikSection(items, R.string.Chats, Arrays.asList(
         new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_chatSwipes, 0, R.string.ChatQuickActions),
@@ -983,6 +991,8 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       ViewSupport.showTimePicker(timePickerDialog);
     } else if (viewId == R.id.btn_markdown) {
       Settings.instance().setNewSetting(Settings.SETTING_FLAG_EDIT_MARKDOWN, adapter.toggleView(v));
+    } else if (viewId == R.id.btn_suslikLiquidGlass) {
+      me.jagajaga.suslik.ui.glass.Glass.setEnabled(adapter.toggleView(v));
     } else if (viewId == R.id.btn_suslikTelegramMirror) {
       me.jagajaga.suslik.settings.SusTelegramMirror.setEnabled(context(), tdlib, adapter.toggleView(v), () -> {
         if (!isDestroyed()) adapter.updateValuedSettingById(R.id.btn_suslikTelegramMirror);

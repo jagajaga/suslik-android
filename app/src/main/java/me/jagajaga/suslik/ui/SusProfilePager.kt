@@ -41,6 +41,8 @@ import org.thunderdog.challegram.v.CustomRecyclerView
 import org.thunderdog.challegram.widget.ShadowView
 import org.thunderdog.challegram.widget.rtl.RtlViewPager
 import me.vkryl.android.widget.FrameLayoutFix
+import me.jagajaga.suslik.ui.glass.Glass
+import me.jagajaga.suslik.ui.glass.GlassDrawable
 
 /**
  * The one profile-style page of Suslik (person, design 09; recording, design 04-07), built like Telegram X's profile:
@@ -82,6 +84,12 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   private val pages = ArrayList<Page>()
 
   protected val sizeDiff: Int get() = Size.getHeaderSizeDifference(true)
+  /** Glass pill tabs (design/mockups/liquid): decided when the page is built; the opaque strip otherwise. */
+  private val glassTabs = Glass.on()
+  /** Room above the glass strip for its shadow (hidden under the header) and below it. */
+  private val stripRoomTop: Int get() = if (glassTabs) Screen.dp(16f) else 0
+  private val stripRoomBottom: Int get() = if (glassTabs) Screen.dp(32f) else Screen.dp(6f)
+  private var stripExtension: android.graphics.drawable.ColorDrawable? = null
   protected val tabsHeight: Int get() = Size.getHeaderDrawerSize()
   protected var factor = 1f
     private set
@@ -91,6 +99,13 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
 
   override fun getHeaderHeight(): Int = (Size.getHeaderPortraitSize() + sizeDiff * factor).toInt()
   override fun getMaximumHeaderHeight(): Int = Size.getHeaderBigPortraitSize(true)
+  /** Header glass buttons are white "cover" glass while the cover shows (see HeaderButton). */
+  override fun getSuslikGlassCover(): Float {
+    if (!::headerCell.isInitialized) return -1f
+    val bar = headerView?.filling?.color?.let { Glass.coverFactor(it) } ?: 0f
+    return maxOf(headerCell.avatarExpandFactor, bar)
+  }
+
   override fun getHeaderIconColorId(): Int = if (::headerCell.isInitialized && !headerCell.isCollapsed) ColorId.white else ColorId.headerIcon
 
   val currentTab: Int get() = if (::pager.isInitialized) pager.currentItem else startTab()
@@ -147,7 +162,9 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
       headerCell.setScaleFactor(if (f == 0f) 0.001f else f, 0f, f, false)
     }
     headerCell.setScaleFactor(f, f, f, true)
-    tabsWrap.translationY = sizeDiff * f
+    tabsWrap.translationY = sizeDiff * f - stripRoomTop
+    // The cover reaches down behind the top half of the glass strip, so the strip sits on its edge.
+    stripExtension?.color = coverAccent?.let { ColorUtils.setAlphaComponent(it.primaryBigColor, (255 * f).toInt()) } ?: 0
     showAvatar()
     if (focused) {
       navigationController?.floatingButton?.setHeightFactor(f, 0f, true)
@@ -229,25 +246,47 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
     content.addView(pager)
 
     tabsWrap = FrameLayoutFix(context)
-    tabsWrap.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, tabsHeight + Screen.dp(6f))
+    tabsWrap.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, stripRoomTop + tabsHeight + stripRoomBottom)
     tabs = ViewPagerHeaderViewCompact(context)
-    ViewSupport.setThemedBackground(tabs, ColorId.headerBackground, this)
-    tabs.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, tabsHeight)
-    tabs.recyclerView.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     val top = tabs.topView
+    if (glassTabs) {
+      // A glass capsule 12 dp from the edges, the selected tab a glass thumb 4 dp inside it, tabs in title case.
+      val strip = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_DENSE, ColorId.headerBackground)
+      strip.shadow = true
+      val ext = android.graphics.drawable.ColorDrawable(0)
+      stripExtension = ext
+      val layers = android.graphics.drawable.LayerDrawable(arrayOf(ext, strip))
+      layers.setLayerInset(0, 0, 0, 0, tabsHeight - tabsHeight / 2 + stripRoomBottom)
+      layers.setLayerInset(1, Screen.dp(12f), stripRoomTop, Screen.dp(12f), stripRoomBottom)
+      tabsWrap.background = layers
+      tabs.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, tabsHeight).also {
+        it.topMargin = stripRoomTop
+        it.leftMargin = Screen.dp(16f); it.rightMargin = Screen.dp(16f)
+      }
+      top.setSuslikGlassThumb(true)
+      top.setTextFromToColorId(ColorId.textLight, ColorId.textNeutral)
+    } else {
+      ViewSupport.setThemedBackground(tabs, ColorId.headerBackground, this)
+      tabs.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, tabsHeight)
+    }
+    tabs.recyclerView.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
     top.setFitsParentWidth(true)
-    top.setItems(titles.map { it.uppercase() }.toTypedArray())
+    top.setItems(titles.map { if (glassTabs) it.lowercase().replaceFirstChar { c -> c.uppercase() } else it.uppercase() }.toTypedArray())
     top.setOnItemClickListener(this)
     top.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
     addThemeInvalidateListener(top)
     // Tabs fill the width as in designs 04/07/09, and all four still fit at 360 dp (no tab cut at the edges).
     tabs.addOnLayoutChangeListener { _, l, _, r, _, ol, _, orr, _ -> if (r - l != orr - ol) top.post { top.suslikFitPadding(r - l, Screen.dp(8f)) } }
     tabsWrap.addView(tabs)
-    val shadow = ShadowView(context)
-    shadow.setSimpleBottomTransparentShadow(false)
-    shadow.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(6f)).also { it.topMargin = tabsHeight }
-    addThemeInvalidateListener(shadow)
-    tabsWrap.addView(shadow)
+    if (!glassTabs) {
+      val shadow = ShadowView(context)
+      shadow.setSimpleBottomTransparentShadow(false)
+      shadow.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(6f)).also { it.topMargin = tabsHeight }
+      addThemeInvalidateListener(shadow)
+      tabsWrap.addView(shadow)
+    } else {
+      addThemeInvalidateListener(tabsWrap)
+    }
     content.addView(tabsWrap)
 
     val first = startTab().coerceIn(0, pages.size - 1)
@@ -264,7 +303,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
 
   /** Swipe back from the header, from the first tab, or from the screen edge (as on a Telegram X profile). */
   override fun canSlideBackFrom(navigationController: NavigationController, x: Float, y: Float): Boolean {
-    val tabsTop = HeaderView.getSize(true) + tabsWrap.translationY
+    val tabsTop = HeaderView.getSize(true) + tabsWrap.translationY + stripRoomTop
     return y < tabsTop || (pager.currentItem == 0 && pagerOffset == 0f) || x <= Screen.dp(12f)
   }
 

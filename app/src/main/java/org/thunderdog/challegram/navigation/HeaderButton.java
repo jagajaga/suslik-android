@@ -55,6 +55,51 @@ public class HeaderButton extends View {
     Views.setClickable(this);
   }
 
+  // Suslik: round glass behind the icon (design/mockups/liquid), springy press; Telegram X's look when glass is off.
+  private me.jagajaga.suslik.ui.glass.GlassDrawable glass;
+  private me.jagajaga.suslik.ui.glass.GlassPress glassPress;
+
+  /** Suslik: this header button sits on a round glass button. */
+  public void setGlass (boolean glass) {
+    if (glass && this.glass == null) {
+      this.glass = me.jagajaga.suslik.ui.glass.GlassDrawable.headerButton();
+      this.glassPress = new me.jagajaga.suslik.ui.glass.GlassPress(.9f);
+    } else if (!glass) {
+      this.glass = null;
+    }
+    invalidate();
+  }
+
+  protected final void drawGlass (Canvas c) {
+    if (glass != null && me.jagajaga.suslik.ui.glass.Glass.on() && getAlpha() > 0f) {
+      // White glass over a coloured header (a cover, or Blue's blue bar), the bar's glass over a plain one.
+      HeaderView header = Views.findAncestor(this, HeaderView.class, false);
+      glass.coverFactor = header != null ? header.getSuslikGlassCoverFactor() : 0f;
+      glass.setBounds(0, 0, getMeasuredWidth(), getMeasuredHeight());
+      glass.draw(c);
+    }
+  }
+
+  @Override
+  public void draw (Canvas c) {
+    int s = glassPress != null ? glassPress.save(c, this) : -1;
+    super.draw(c);
+    if (glassPress != null) glassPress.restore(c, s);
+  }
+
+  @Override
+  public void setPressed (boolean pressed) {
+    super.setPressed(pressed);
+    if (glassPress != null) glassPress.setPressed(this, pressed);
+  }
+
+  @Override
+  protected void onAttachedToWindow () {
+    super.onAttachedToWindow();
+    // The glass button's shadow reaches past this view's edges.
+    if (glass != null && getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) getParent()).setClipChildren(false);
+  }
+
   public void setTouchDownListener (OnTouchDownListener listener) {
     this.touchDownListener = listener;
   }
@@ -142,6 +187,7 @@ public class HeaderButton extends View {
 
   @Override
   protected void onDraw (Canvas c) {
+    if (drawable != null || this instanceof BackHeaderButton) drawGlass(c);
     if (progressFactor > 0f) {
       if (progress != null) {
         progress.forceColor(ColorUtils.alphaColor(progressFactor, getColor(Theme.progressColor())));

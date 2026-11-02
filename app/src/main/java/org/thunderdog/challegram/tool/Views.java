@@ -728,6 +728,7 @@ public class Views {
           int p = Screen.dp(padding);
           int s = Screen.dp(size);
           outline.setOval(p, p, p + s, p + s);
+          outline.setAlpha(me.jagajaga.suslik.ui.glass.Glass.outlineAlpha(view)); // Suslik: glass draws its own shadow
         }
       });
     }

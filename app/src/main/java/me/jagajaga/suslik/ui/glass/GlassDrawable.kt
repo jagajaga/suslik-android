@@ -1,0 +1,211 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.ui.glass
+
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RadialGradient
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.RippleDrawable
+import android.util.StateSet
+import androidx.core.graphics.ColorUtils
+import org.thunderdog.challegram.theme.Theme
+
+/**
+ * The one glass surface (design/mockups/liquid, CSS class `.g`): translucent fill, a specular sheen from the top left,
+ * a 1 px rim light on top and a darker rim below, fine noise over all of it, and a soft dithered drop shadow outside
+ * the shape. When [Glass.on] is false it draws Telegram X's opaque look instead ([fallbackColorId], no shadow).
+ *
+ * Shapes: [SHAPE_CIRCLE] (diameter [sizeDp], centred; 0 = fits the bounds), [SHAPE_CAPSULE], [SHAPE_ROUND] ([radiusDp]).
+ * [inset] shrinks the shape inside the bounds (room for the shadow). [coverFactor] blends towards [Glass.STYLE_COVER]
+ * (header buttons over a coloured cover that collapses into the bar). A [GlassBackdrop] is drawn inside the shape,
+ * under the fill, when set.
+ */
+class GlassDrawable @JvmOverloads constructor(
+  @JvmField var shape: Int,
+  @JvmField var style: Int,
+  @JvmField var fallbackColorId: Int = 0,
+  @JvmField var sizeDp: Float = 0f,
+  @JvmField var radiusDp: Float = 0f,
+) : Drawable() {
+
+  companion object {
+    const val SHAPE_CIRCLE = 0
+    const val SHAPE_CAPSULE = 1
+    const val SHAPE_ROUND = 2
+
+    /** Telegram X's circle button background ([org.thunderdog.challegram.theme.Theme.circleSelector]) as glass, with its ripple. */
+    @JvmStatic fun circleSelector(sizeDp: Float, colorId: Int): Drawable {
+      val glass = GlassDrawable(SHAPE_CIRCLE, Glass.STYLE_TINT, colorId, sizeDp)
+      glass.tintColorId = colorId
+      glass.shadow = true
+      return RippleDrawable(ColorStateList(arrayOf(StateSet.WILD_CARD), intArrayOf(0x40a0a0a0)), glass,
+        GlassDrawable(SHAPE_CIRCLE, Glass.STYLE_BAR, 0, sizeDp).also { it.maskOnly = true })
+    }
+
+    /** A round glass button behind a header icon (back, menu, search, ⋮): 44 dp, as in the mockups' `.circ`. */
+    @JvmStatic fun headerButton(): GlassDrawable = GlassDrawable(SHAPE_CIRCLE, Glass.STYLE_BAR, 0, 44f).also {
+      // A tight shadow: it has to fade out inside the 56 dp bar (the bar clips what reaches below it).
+      it.shadow = true
+      it.shadowBlurDp = 5f
+      it.shadowDyDp = 1f
+      it.shadowAlpha = .6f
+    }
+  }
+
+  /** Accent for [Glass.STYLE_TINT] (theme colour id; 0 = the theme's active icon colour). */
+  @JvmField var tintColorId = 0
+  /** Circle buttons pick plain or tinted glass by their Telegram X colour ([Glass.circleStyle]). */
+  @JvmField var autoStyle = true
+  @JvmField var shadow = false
+  @JvmField var shadowBlurDp = 18f
+  @JvmField var shadowDyDp = 5f
+  @JvmField var shadowAlpha = 1f
+  @JvmField var coverFactor = 0f
+  @JvmField var alphaFactor = 1f
+  @JvmField var maskOnly = false
+  /** The opaque look fills the whole bounds, square (the drawer panel: Telegram X's drawer is edge to edge). */
+  @JvmField var fallbackFullBounds = false
+  @JvmField var backdrop: GlassBackdrop? = null
+  /** Extra inset of the shape inside the bounds, px. */
+  @JvmField val inset = Rect()
+
+  private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.isDither = true }
+  private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.style = Paint.Style.STROKE; it.isDither = true }
+  private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+  private val rect = RectF()
+  private var sheenKey = 0L
+  private var rimKey = 0L
+  private val matrix = Matrix()
+  private var alpha = 255
+
+  /** The shape's rectangle inside [bounds] (for callers drawing on top). */
+  fun shapeRect(out: RectF) { computeRect(); out.set(rect) }
+
+  private fun computeRect() {
+    val b = bounds
+    rect.set((b.left + inset.left).toFloat(), (b.top + inset.top).toFloat(), (b.right - inset.right).toFloat(), (b.bottom - inset.bottom).toFloat())
+    if (shape == SHAPE_CIRCLE) {
+      val d = if (sizeDp > 0f) Glass.dp(sizeDp) else Math.min(rect.width(), rect.height())
+      val cx = rect.centerX(); val cy = rect.centerY()
+      rect.set(cx - d / 2f, cy - d / 2f, cx + d / 2f, cy + d / 2f)
+    }
+  }
+
+  fun radius(): Float = when (shape) {
+    SHAPE_CIRCLE, SHAPE_CAPSULE -> Math.min(rect.width(), rect.height()) / 2f
+    else -> Math.min(Glass.dp(radiusDp), Math.min(rect.width(), rect.height()) / 2f)
+  }
+
+  override fun draw(c: Canvas) {
+    computeRect()
+    if (rect.width() <= 0f || rect.height() <= 0f) return
+    val r = radius()
+    if (maskOnly) {
+      fillPaint.shader = null
+      fillPaint.color = Color.BLACK
+      c.drawRoundRect(rect, r, r, fillPaint)
+      return
+    }
+    val a = alpha / 255f * alphaFactor
+    if (!Glass.on()) {
+      if (fallbackColorId != 0) {
+        fillPaint.shader = null
+        fillPaint.color = ColorUtils.setAlphaComponent(Theme.getColor(fallbackColorId), (Color.alpha(Theme.getColor(fallbackColorId)) * a).toInt())
+        if (fallbackFullBounds) c.drawRect(bounds, fillPaint) else c.drawRoundRect(rect, r, r, fillPaint)
+      }
+      return
+    }
+    if (a <= 0f) return
+    val p = palette()
+
+    if (shadow) GlassShadow.draw(c, rect, r, Glass.dp(shadowBlurDp), Glass.dp(shadowDyDp), mul(p.shadow, a * shadowAlpha), shadowPaint)
+
+    backdrop?.draw(c, rect, r, a)
+
+    fillPaint.shader = null
+    fillPaint.color = mul(p.fill, a)
+    c.drawRoundRect(rect, r, r, fillPaint)
+
+    // Specular sheen: radial-gradient(140% 90% at 30% -20%, sheen 0%, transparent 55%).
+    if (Color.alpha(p.sheen) > 0) {
+      val key = rect.hashCode().toLong() * 31 + p.sheen
+      if (key != sheenKey || sheenPaint.shader == null) {
+        sheenKey = key
+        val g = RadialGradient(0f, 0f, 1f, intArrayOf(p.sheen, ColorUtils.setAlphaComponent(p.sheen, Color.alpha(p.sheen) / 2), p.sheen and 0xFFFFFF),
+          floatArrayOf(0f, .3f, .55f), Shader.TileMode.CLAMP)
+        matrix.reset()
+        matrix.setScale(rect.width() * 1.4f, rect.height() * .9f)
+        matrix.postTranslate(rect.left + rect.width() * .3f, rect.top - rect.height() * .2f)
+        g.setLocalMatrix(matrix)
+        sheenPaint.shader = g
+      }
+      sheenPaint.alpha = (255 * a).toInt()
+      c.drawRoundRect(rect, r, r, sheenPaint)
+    }
+
+    // Grain: the dither of the sheen, the backdrop and the fill.
+    val noise = Glass.noisePaint()
+    noise.alpha = (255 * a).toInt()
+    c.drawRoundRect(rect, r, r, noise)
+
+    // Rim: light along the top edge, a faint darker line along the bottom.
+    val sw = Math.max(1f, Glass.dp(1f))
+    val key = rect.hashCode().toLong() * 31 + p.rim * 17L + p.rim2
+    if (key != rimKey || rimPaint.shader == null) {
+      rimKey = key
+      rimPaint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, intArrayOf(p.rim, p.rim2, p.rim2, ColorUtils.setAlphaComponent(p.rim2, Math.min(255, Color.alpha(p.rim2) * 2))),
+        floatArrayOf(0f, .35f, .8f, 1f), Shader.TileMode.CLAMP)
+    }
+    rimPaint.strokeWidth = sw
+    rimPaint.alpha = (255 * a).toInt()
+    val h = sw / 2f
+    c.drawRoundRect(rect.left + h, rect.top + h, rect.right - h, rect.bottom - h, r - h, r - h, rimPaint)
+  }
+
+  private fun palette(): Glass.Palette {
+    var s = style
+    var tint = 0
+    if (s == Glass.STYLE_TINT || autoStyle && tintColorId != 0) {
+      if (autoStyle && tintColorId != 0) s = Glass.circleStyle(tintColorId)
+      tint = if (tintColorId != 0) Theme.getColor(tintColorId) else Glass.accent()
+    }
+    val p = Glass.palette(s, tint)
+    if (coverFactor <= 0f) return p
+    val cv = Glass.palette(Glass.STYLE_COVER)
+    val f = Math.min(1f, coverFactor)
+    return Glass.Palette(ColorUtils.blendARGB(p.fill, cv.fill, f), ColorUtils.blendARGB(p.rim, cv.rim, f), ColorUtils.blendARGB(p.rim2, cv.rim2, f),
+      ColorUtils.blendARGB(p.sheen, cv.sheen, f), ColorUtils.blendARGB(p.shadow, cv.shadow, f))
+  }
+
+  private fun mul(color: Int, a: Float): Int = if (a >= 1f) color else ColorUtils.setAlphaComponent(color, (Color.alpha(color) * a).toInt())
+
+  override fun setAlpha(alpha: Int) {
+    if (this.alpha != alpha) { this.alpha = alpha; invalidateSelf() }
+  }
+
+  override fun getAlpha(): Int = alpha
+  override fun setColorFilter(colorFilter: ColorFilter?) {}
+  @Deprecated("Deprecated in Java")
+  override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+
+  override fun getOutline(outline: android.graphics.Outline) {
+    computeRect()
+    val r = radius()
+    outline.setRoundRect(rect.left.toInt(), rect.top.toInt(), rect.right.toInt(), rect.bottom.toInt(), r)
+    // Glass draws its own dithered shadow; the opaque look keeps Telegram X's elevation shadow.
+    outline.alpha = if (Glass.on() && !maskOnly) 0f else 1f
+  }
+}

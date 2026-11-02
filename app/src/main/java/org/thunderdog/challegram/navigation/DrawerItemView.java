@@ -113,6 +113,7 @@ public class DrawerItemView extends BaseView implements FactorAnimator.Target, A
 
   // Suslik: the side menu marks the section on screen (active filling, accent icon).
   private boolean isActive;
+  private me.jagajaga.suslik.ui.glass.GlassDrawable glassThumb;
 
   public void setActive (boolean isActive, boolean animated) {
     if (this.isActive != isActive) {
@@ -320,7 +321,21 @@ public class DrawerItemView extends BaseView implements FactorAnimator.Target, A
       c.drawColor(ColorUtils.alphaColor(.85f, Theme.fillingColor()));
     }
     if (isActive) {
-      c.drawColor(Theme.getColor(ColorId.fillingActive));
+      org.thunderdog.challegram.BaseActivity a = org.thunderdog.challegram.tool.UI.getContext(getContext());
+      if (a != null && a.getDrawer() != null && a.getDrawer().isSuslikGlass()) {
+        // Suslik (design/mockups/liquid): the section on screen is a glass pill on the glass panel.
+        if (glassThumb == null) {
+          glassThumb = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_CAPSULE, me.jagajaga.suslik.ui.glass.Glass.STYLE_THUMB);
+          glassThumb.shadow = true;
+          glassThumb.shadowBlurDp = 6f; // reaches into the rows around it: the drawer's list does not clip its rows
+          glassThumb.shadowDyDp = 2f;
+        }
+        int h = Screen.dp(2f);
+        glassThumb.setBounds(Screen.dp(10f), h, viewWidth - Screen.dp(10f), getMeasuredHeight() - h);
+        glassThumb.draw(c);
+      } else {
+        c.drawColor(Theme.getColor(ColorId.fillingActive));
+      }
     }
     if (icon != null) {
       Drawables.draw(c, icon, rtl ? viewWidth - iconLeft - icon.getMinimumWidth() : iconLeft, iconTop, isActive ? Paints.getPorterDuffPaint(Theme.getColor(ColorId.iconActive)) : Paints.getIconGrayPorterDuffPaint());

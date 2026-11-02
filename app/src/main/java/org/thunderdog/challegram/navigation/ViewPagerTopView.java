@@ -397,6 +397,19 @@ public class ViewPagerTopView extends FrameLayoutFix implements RtlCheckListener
 
   private boolean fitsParentWidth;
 
+  private me.jagajaga.suslik.ui.glass.GlassDrawable suslikThumb;
+
+  /** Suslik: draw the selection as a glass thumb (glass pill tabs) instead of Telegram X's underline. */
+  public void setSuslikGlassThumb (boolean thumb) {
+    suslikThumb = thumb ? new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_CAPSULE, me.jagajaga.suslik.ui.glass.Glass.STYLE_THUMB) : null;
+    if (suslikThumb != null) {
+      suslikThumb.shadow = true;
+      suslikThumb.shadowBlurDp = 3f; // fades out within the 4 dp around the thumb (the strip clips it)
+      suslikThumb.shadowDyDp = 1f;
+    }
+    invalidate();
+  }
+
   public void setFitsParentWidth (boolean fits) {
     this.fitsParentWidth = fits;
   }
@@ -1090,7 +1103,12 @@ public class ViewPagerTopView extends FrameLayoutFix implements RtlCheckListener
       int selectionTop = this.drawSelectionAtTop ? 0 : viewHeight - selectionHeight;
       int selectionBottom = selectionTop + selectionHeight;
 
-      if (getItemCount() > 1) { // Suslik: a single section is a title, not a tab
+      if (getItemCount() > 1 && suslikThumb != null && me.jagajaga.suslik.ui.glass.Glass.on()) {
+        // Suslik: the selected tab is a glass thumb inside the glass strip (design/mockups/liquid, recording/person).
+        int inset = Screen.dp(4f);
+        suslikThumb.setBounds(selectionLeft, inset, selectionRight, viewHeight - inset);
+        suslikThumb.draw(c);
+      } else if (getItemCount() > 1) { // Suslik: a single section is a title, not a tab
         c.drawRect(selectionLeft, selectionTop, selectionRight, selectionBottom, Paints.fillingPaint(disabledFactor == 0f ? selectionColor : ColorUtils.fromToArgb(selectionColor, textFromColor, disabledFactor)));
       }
 
