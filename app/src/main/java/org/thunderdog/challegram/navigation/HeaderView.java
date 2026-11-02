@@ -1230,7 +1230,12 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
     if (textTitle == null || item == null)
       return;
     boolean updated;
-    int top = Screen.dp(15f) + currentHeaderOffset;
+    // Suslik (design/mockups/liquid): a top-level section (Chats, Meetings, People…) has a large left-aligned title.
+    boolean large = textTitle instanceof TextView && item.hasSuslikLargeTitle();
+    if (textTitle instanceof TextView) {
+      ((TextView) textTitle).setTextSize(TypedValue.COMPLEX_UNIT_DIP, large ? 24f : 19f);
+    }
+    int top = Screen.dp(large ? 11f : 15f) + currentHeaderOffset;
     if (item.getBackButton() != BackHeaderButton.TYPE_NONE) {
       if (Lang.rtl()) {
         updated = Views.setMargins((FrameLayout.LayoutParams) textTitle.getLayoutParams(), menuWidth, top, Screen.dp(68f), 0);

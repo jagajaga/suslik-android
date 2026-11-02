@@ -420,6 +420,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       }
       return null;
     }
+    if (headerCell != null && !hasFolders() && me.jagajaga.suslik.ui.glass.Glass.on()) {
+      return null; // Suslik (design/mockups/liquid): one list, so the large "Chats" title instead of a one-tab strip
+    }
     if (headerCell != null) {
       View headerCellView = headerCell.getView();
       if (bottomBar != null && headerCellView.getParent() == bottomBar) {

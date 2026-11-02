@@ -1522,6 +1522,11 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     }
   }
 
+  /** Suslik: a top-level section (side menu, or the chat list) has the mockups' large left-aligned title while glass is on. */
+  public boolean hasSuslikLargeTitle () {
+    return (isSuslikTopLevel() || getBackButton() == BackHeaderButton.TYPE_MENU) && me.jagajaga.suslik.ui.glass.Glass.on() && !inSearchMode();
+  }
+
   /** Suslik: the header is a frosted glass bar over this screen's content (which scrolls under it). */
   public boolean isSuslikGlassBar () {
     // Decided before the view is attached too: the header takes its colours when the screen is pushed.
