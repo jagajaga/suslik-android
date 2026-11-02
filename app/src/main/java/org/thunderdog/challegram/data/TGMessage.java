@@ -668,7 +668,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     if (isImported()) {
       b.append(Lang.getString(R.string.ImportedSign)).append(" ");
     }
-    if (TD.isFailed(msg)) {
+    if (TD.isFailed(msg) && !useBubbles()) {
       b.append(Lang.getString(R.string.failed));
     } else if (isScheduled()) {
       int date = msg.schedulingState.getConstructor() == TdApi.MessageSchedulingStateSendAtDate.CONSTRUCTOR ? ((TdApi.MessageSchedulingStateSendAtDate) msg.schedulingState).sendDate : 0;
@@ -4095,7 +4095,8 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       }
 
       if (isFailed) {
-        // TODO failure icon
+        // Suslik: Telegram's failed mark — a red circle with a white "!" where the ticks go, after the time.
+        drawFailedMark(c, startX + Icons.getSingleTickWidth() / 2f - Screen.dp(1.5f), startY + Screen.dp(10.5f));
       } else if (isSending) {
         Drawables.draw(c, Icons.getClockIcon(iconColorId), startX - Screen.dp(Icons.CLOCK_SHIFT_X), top - Screen.dp(Icons.CLOCK_SHIFT_Y), iconPaint);
       } else {
@@ -4104,6 +4105,17 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       }
       startX += Icons.getSingleTickWidth();
     }
+  }
+
+  /** Suslik: the red "!" of a message that failed to send, centred on (cx, cy). */
+  private static void drawFailedMark (Canvas c, float cx, float cy) {
+    float r = Screen.dp(7.5f);
+    c.drawCircle(cx, cy, r, Paints.fillingPaint(Theme.getColor(ColorId.fillingNegative)));
+    android.graphics.Paint white = Paints.fillingPaint(0xffffffff);
+    float w = Screen.dp(1.8f);
+    android.graphics.RectF bar = new android.graphics.RectF(cx - w / 2f, cy - Screen.dp(4.5f), cx + w / 2f, cy + Screen.dp(1.2f));
+    c.drawRoundRect(bar, w / 2f, w / 2f, white);
+    c.drawCircle(cx, cy + Screen.dp(3.4f), Screen.dp(1.1f), white);
   }
 
   protected final int computeBubbleTimePartWidth (boolean includePadding) {
@@ -4159,7 +4171,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       width += reactionsCounterDrawable.getMinimumWidth() + messageReactions.getVisibility() * Screen.dp(3);
       width += reactionsCounter.getScaledOrTargetWidth(Screen.dp(COUNTER_ICON_MARGIN + COUNTER_ADD_MARGIN), isTarget);
     }
-    if (!isFailed() && (isOutgoingBubble() || (isSending && getViewCountMode() != VIEW_COUNT_MAIN)) && !me.jagajaga.suslik.core.LocalChats.isLocal(msg.chatId)) {
+    if ((isOutgoingBubble() || (isSending && getViewCountMode() != VIEW_COUNT_MAIN)) && !me.jagajaga.suslik.core.LocalChats.isLocal(msg.chatId)) { // Suslik: a failed message shows its red mark there
       width += /*Screen.dp(3.5f) +*/ Icons.getSingleTickWidth() /*- Screen.dp(3.5f)*/; // singleTick bitmap contains padding
     }
     if (includePadding) {

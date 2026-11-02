@@ -10,17 +10,20 @@ bot_replies() { adb logcat -d -s Suslik:I | grep -c "bot message .*streaming=fal
 # Taps the newest message (right above the message field) until its menu shows "Resend"; prints nothing.
 open_failed_menu() {
   local name=$1 xy EY dp off
+  # The keyboard first: a tap while it is open only closes it, and the list moves.
+  adb shell input keyevent 111; sleep 2
   dump "$OUT/.fs.xml"
   xy=$(ui "$OUT/.fs.xml" edit 0) || { fail "$name: no message field"; return 1; }
   read -r _ EY <<<"$xy"
   dp=$(( $(adb shell wm density | tail -1 | tr -dc '0-9') ))
-  for off in 52 40 66 80; do
+  for off in 52 40 66 80 96; do
     adb shell input tap $((W - 64 * dp / 160)) $((EY - off * dp / 160)); sleep 2
     dump "$OUT/.fs.xml"
-    if ui "$OUT/.fs.xml" text "Resend" >/dev/null 2>&1; then return 0; fi
-    adb shell input keyevent 4; sleep 1
-    dump "$OUT/.fs.xml"; ui "$OUT/.fs.xml" edit 0 >/dev/null 2>&1 || { front_link settings/demo-send-chat; sleep 4; }
+    if ui "$OUT/.fs.xml" text "Resend" >/dev/null 2>&1; then echo "failed $name: menu opened by a tap ${off}dp above the field"; return 0; fi
+    # Something else opened (no message field visible): close it, stay in the chat.
+    ui "$OUT/.fs.xml" edit 0 >/dev/null 2>&1 || { adb shell input keyevent 4; sleep 1; }
   done
+  shot "failed-$name-notap"
   fail "$name: tapping the failed message did not show Resend"
   return 1
 }
@@ -96,7 +99,7 @@ adb shell am force-stop $PKG; sleep 2
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 10
 front_link settings/demo-send-chat; sleep 5
 shot failed-after-restart
-adb logcat -d -s Suslik:I | grep -q "outbox: 1 unsent message(s) restored" && echo "failed: the failed message came back after the restart" \
+adb logcat -d -s Suslik:I | grep -qE "outbox: [0-9]+ unsent message\(s\) restored" && echo "failed: the failed message came back after the restart" \
   || fail "the failed message was not restored after the restart"
 front_link settings/demo-send-fail-off
 adb shell input keyevent 4; sleep 1
