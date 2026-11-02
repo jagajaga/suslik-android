@@ -44,7 +44,6 @@ class GlassDrawable @JvmOverloads constructor(
     const val SHAPE_CIRCLE = 0
     const val SHAPE_CAPSULE = 1
     const val SHAPE_ROUND = 2
-    private const val OPAQUE_ALPHA = 0xF2
 
     /** Telegram X's circle button background ([org.thunderdog.challegram.theme.Theme.circleSelector]) as glass, with its ripple. */
     @JvmStatic fun circleSelector(sizeDp: Float, colorId: Int): Drawable {
@@ -143,13 +142,7 @@ class GlassDrawable @JvmOverloads constructor(
     backdrop?.draw(c, rect, r, a)
 
     fillPaint.shader = null
-    val bd = backdrop
-    val fill = if (bd == null) p.fill else {
-      // Until the blurred copy is there the glass is near-opaque: the sharp content under it must not show through.
-      val cov = bd.coverage()
-      ColorUtils.setAlphaComponent(p.fill, (Color.alpha(p.fill) + (OPAQUE_ALPHA - Color.alpha(p.fill)) * (1f - cov)).toInt())
-    }
-    fillPaint.color = mul(fill, a)
+    fillPaint.color = mul(p.fill, a)
     c.drawRoundRect(rect, r, r, fillPaint)
 
     // Specular sheen: radial-gradient(140% 90% at 30% -20%, sheen 0%, transparent 55%).
