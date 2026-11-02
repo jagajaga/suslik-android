@@ -94,6 +94,12 @@ public class ReplyBarView extends FrameLayoutFix implements View.OnClickListener
 
   private PinnedMessagesBar pinnedMessagesBar;
 
+  /** Suslik (design/mockups/liquid): the bar is a glass card (its background); the preview inside has none. */
+  public void setSuslikGlass (android.graphics.drawable.Drawable card) {
+    setBackground(card);
+    if (pinnedMessagesBar != null) pinnedMessagesBar.setSuslikTransparent();
+  }
+
   public void initWithCallback (Callback callbacK, ViewController<?> themeProvider) {
     this.callback = callbacK;
     themeProvider.addThemeInvalidateListener(this);

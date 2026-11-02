@@ -824,16 +824,17 @@ public class MessagesController extends ViewController<MessagesController.Argume
       params.addRule(RelativeLayout.ALIGN_TOP, R.id.msg_bottom);
 
       replyBarView = new ReplyBarView(context(), tdlib);
-      if (suslikGlassComposer) {
-        // Suslik (design/mockups/liquid): the reply / edit bar is a glass card on top of the capsule, as wide as it.
-        replyBarView.setBackground(me.jagajaga.suslik.ui.glass.GlassComposer.replyCard());
-        addThemeInvalidateListener(replyBarView);
-      } else {
+      if (!suslikGlassComposer) {
         ViewSupport.setThemedBackground(replyBarView, ColorId.filling, this);
       }
       replyBarView.setId(R.id.msg_bottomReply);
       replyBarView.setAnimationsDisabled(true);
       replyBarView.initWithCallback(this, this);
+      if (suslikGlassComposer) {
+        // Suslik (design/mockups/liquid): the reply / edit bar is a glass card on top of the composer row.
+        replyBarView.setSuslikGlass(me.jagajaga.suslik.ui.glass.GlassComposer.replyCard());
+        addThemeInvalidateListener(replyBarView);
+      }
       replyBarView.setOnClickListener(this);
       replyBarView.setLayoutParams(params);
       if (suslikGlassComposer) {

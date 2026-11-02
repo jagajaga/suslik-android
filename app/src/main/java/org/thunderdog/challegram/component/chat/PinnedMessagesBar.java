@@ -296,6 +296,16 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
     updateContentInsets();
   }
 
+  private boolean suslikTransparent;
+
+  /** Suslik: no background of its own (the reply bar's preview sits on the bar's glass card). */
+  public void setSuslikTransparent () {
+    suslikTransparent = true;
+    setBackground(null);
+    recyclerView.setBackground(null);
+    invalidate();
+  }
+
   public void setCollapseButtonVisible (boolean isVisible) {
     suslikIcon = 0; // Suslik
     collapseButton.setVisibility(isVisible ? View.VISIBLE : View.GONE);
@@ -315,7 +325,7 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
 
   @Override
   protected void onDraw (Canvas c) {
-    if (suslikGlass != null && me.jagajaga.suslik.ui.glass.Glass.on()) return; // Suslik: the glass pill is the background
+    if (suslikTransparent || suslikGlass != null && me.jagajaga.suslik.ui.glass.Glass.on()) return; // Suslik: glass is the background
     c.drawRect(0, getRecyclerHeight(), getMeasuredWidth(), getMeasuredHeight(), Paints.fillingPaint(Theme.fillingColor()));
   }
 
