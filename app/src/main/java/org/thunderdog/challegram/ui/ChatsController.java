@@ -490,7 +490,9 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
     chatsViewport = tdlib.messageViewer().createViewport(new TdApi.MessageSourceChatList(), this);
     chatsView = (ChatsRecyclerView) Views.inflate(context(), R.layout.recycler_chats, contentView);
-    if (parentController != null) parentController.suslikScrollUnder(chatsView); // Suslik: the chat list scrolls under the frosted bar
+    // Suslik: the chat list scrolls under the frosted bar. Posted: this page is built inside MainController's own
+    // onCreateView, and asking for its view here built it again, forever (0.29.1.46563 hung on start).
+    if (parentController != null) chatsView.post(() -> parentController.suslikScrollUnder(chatsView));
     chatsView.setId(R.id.chats_list);
     chatsView.setMeasureListener((v, oldWidth, oldHeight, newWidth, newHeight) -> {
       if (newHeight != oldHeight && adapter.hasArchive() && hideArchive && adapter.getItemCount() > 0) {

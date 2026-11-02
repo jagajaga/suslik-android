@@ -81,13 +81,14 @@ object Glass {
   @JvmStatic fun setEnabled(enabled: Boolean) {
     prefEnabled = enabled
     UI.getContext().applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply()
-    if (enabled) slowFrames = false
+    if (enabled) { slowFrames = false; clearLiveBarFailure() }
     refreshAll()
   }
 
   /** The emulator captures (software GPU) keep glass on whatever the frame time; the times are still logged. */
   @JvmStatic fun keepOnSlowFrames() {
     keepOnSlowFrames = true
+    clearLiveBarFailure()
     if (slowFrames) {
       slowFrames = false
       refreshAll()
@@ -152,6 +153,7 @@ object Glass {
     if (!initialized) init()
     activities[activity] = true
     watchMainThread()
+    watchStartup()
     watchStart = android.os.SystemClock.uptimeMillis()
     val refresh = activity.display?.refreshRate ?: 60f
     val budgetNs = (2_000_000_000.0 / refresh).toLong()
@@ -175,6 +177,40 @@ object Glass {
   }
 
   private const val WARMUP_MS = 8000L
+
+  private var liveBarFailed: Boolean? = null
+
+  /**
+   * Whether the frosted bar may run (GlassLiveBlur): glass on, and the last start reached its first frame within 2 s.
+   * A start that did not (the main thread stuck, as in 0.29.1.46563) turns it off on the next starts; the Interface
+   * switch (off and on again) or the captures' glass-keep link bring it back.
+   */
+  @JvmStatic fun liveBarOn(): Boolean {
+    if (!on()) return false
+    val failed = liveBarFailed ?: prefs().getBoolean("live_failed", false).also { liveBarFailed = it }
+    return !failed
+  }
+
+  private fun prefs() = UI.getContext().applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+  private fun clearLiveBarFailure() {
+    liveBarFailed = false
+    prefs().edit().putBoolean("live_failed", false).apply()
+  }
+
+  /** Startup watchdog: the main thread must answer within 2 s of the activity's start, else the frosted bar goes off. */
+  private fun watchStartup() {
+    val answered = java.util.concurrent.atomic.AtomicBoolean(false)
+    handler.post { answered.set(true) }
+    Thread({
+      Thread.sleep(2000)
+      if (!answered.get()) {
+        Log.w(TAG, "first frame not reached in 2 s: frosted bar off from the next start")
+        liveBarFailed = true
+        prefs().edit().putBoolean("live_failed", true).commit()
+      }
+    }, "SusGlassStartup").also { it.isDaemon = true }.start()
+  }
 
   /** Logs the main thread's stack when it is blocked for 3 s (a hang shows where it is, not only "ANR"). */
   @JvmStatic fun watchMainThread() {

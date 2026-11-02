@@ -184,6 +184,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   @Override
   protected View onCreateView (Context context) {
+    suslikGlassBar = me.jagajaga.suslik.ui.glass.GlassLiveBlur.LIVE && me.jagajaga.suslik.ui.glass.Glass.liveBarOn(); // Suslik
     initPagerSections();
     return super.onCreateView(context);
   }
@@ -1548,10 +1549,17 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     return false;
   }
 
+  /** Suslik: decided when the screen is built (the header takes its colours then); the list joins once laid out. */
+  private boolean suslikGlassBar;
+
+  @Override
+  public boolean isSuslikGlassBar () {
+    return suslikGlassBar && me.jagajaga.suslik.ui.glass.Glass.on();
+  }
+
   /** Suslik: the chat list scrolls under the frosted glass bar. */
   public void suslikScrollUnder (androidx.recyclerview.widget.RecyclerView list) {
-    View view = getValue();
-    if (view != null) setSuslikScrollUnder(view, list);
+    if (!isDestroyed() && getWrapUnchecked() != null) setSuslikScrollUnder(getWrapUnchecked(), list); // never builds the view
   }
 
   private ChatsController newChatsController (TdApi.ChatList chatList, @Filter int filter) {
