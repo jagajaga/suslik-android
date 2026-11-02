@@ -58,6 +58,7 @@ public class HeaderButton extends View {
   // Suslik: round glass behind the icon (design/mockups/liquid), springy press; Telegram X's look when glass is off.
   private me.jagajaga.suslik.ui.glass.GlassDrawable glass;
   private me.jagajaga.suslik.ui.glass.GlassPress glassPress;
+  private me.jagajaga.suslik.ui.glass.GlassBackdrop glassBackdrop;
 
   /** Suslik: this header button sits on a round glass button. */
   public void setGlass (boolean glass) {
@@ -75,6 +76,7 @@ public class HeaderButton extends View {
       // White glass over a coloured header (a cover, or Blue's blue bar), the bar's glass over a plain one.
       HeaderView header = Views.findAncestor(this, HeaderView.class, false);
       glass.coverFactor = header != null ? header.getSuslikGlassCoverFactor() : 0f;
+      glass.backdrop = glassBackdrop = header != null ? header.getSuslikPillBackdrop(this, glassBackdrop) : null; // blur when floating on a chat
       glass.setBounds(0, 0, getMeasuredWidth(), getMeasuredHeight());
       glass.draw(c);
     }

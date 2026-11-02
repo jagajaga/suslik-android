@@ -479,6 +479,7 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
 
   private int innerLeftMargin, innerRightMargin, innerRightMarginStart = -1;
   private me.jagajaga.suslik.ui.glass.GlassDrawable suslikGlassPill;
+  private me.jagajaga.suslik.ui.glass.GlassBackdrop suslikPillBackdrop;
 
   /** Suslik: draw the collapsed header (avatar, title, status) on a glass pill. */
   public void setSuslikGlassPill (boolean pill) {
@@ -900,6 +901,7 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
         // Suslik (design/mockups/liquid, chat): avatar, title and status on a floating glass pill.
         HeaderView header = Views.findAncestor(this, HeaderView.class, false);
         suslikGlassPill.coverFactor = header != null ? header.getSuslikGlassCoverFactor() : 0f; // white glass on a coloured bar
+        suslikGlassPill.backdrop = suslikPillBackdrop = header != null ? header.getSuslikPillBackdrop(this, suslikPillBackdrop) : null;
         int top = currentHeaderOffset + Screen.dp(6f);
         suslikGlassPill.setBounds(innerLeftMargin, top, viewWidth - getInnerRightMargin(), top + Screen.dp(44f));
         suslikGlassPill.draw(c);
