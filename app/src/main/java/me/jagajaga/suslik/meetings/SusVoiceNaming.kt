@@ -123,6 +123,7 @@ object SusVoiceNaming {
         super.setHeaderText(item, view, isUpdate)
         // Headers sit on the sheet's filling (Telegram X's own header rows, restyled for the sheet's title and note).
         if (view.background == null) org.thunderdog.challegram.support.ViewSupport.setThemedBackground(view, ColorId.filling, owner)
+        owner.addOrUpdateThemeTextColorListener(view, item.getTextColorId(ColorId.textNeutral))
         when (item.id) {
           R.id.btn_suslikVoiceTitle -> {
             view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 20f)

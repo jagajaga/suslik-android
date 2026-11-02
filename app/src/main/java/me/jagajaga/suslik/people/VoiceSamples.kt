@@ -33,6 +33,8 @@ data class VoiceChoice(
   val meetings: Int,
   /** How alike it sounds (0..1) when meeting-sync lists it as similar, else null. */
   val similarity: Double? = null,
+  /** A fixed Telegram X accent (demo people); null = the one People picks from the id. */
+  val accent: Int? = null,
 )
 
 /** What can be done with one sample, in the order the option sheet lists them. */
@@ -102,7 +104,7 @@ object VoiceSamples {
   fun choices(self: String, voices: List<VoiceChoice>, similar: List<VoiceChoice>): List<VoiceChoice> {
     val alike = similar.filter { it.id != self }.associateBy { it.id }
     val known = voices.filter { it.id != self }.associateBy { it.id }
-    val alikeRows = alike.values.map { s -> (known[s.id] ?: s).copy(similarity = s.similarity, label = known[s.id]?.label ?: s.label) }
+    val alikeRows = alike.values.map { s -> (known[s.id] ?: s).copy(similarity = s.similarity) }
       .sortedByDescending { it.similarity ?: 0.0 }
     val rest = known.values.filter { it.id !in alike && (it.named || it.owner) }
       .sortedWith(compareBy<VoiceChoice> { !it.owner }.thenBy { it.label.lowercase() })

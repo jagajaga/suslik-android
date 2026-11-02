@@ -255,7 +255,10 @@ class SusVoicePickerController(context: Context, tdlib: Tdlib) : SusList(context
     val v = item.data as VoiceChoice
     view.tag = item
     val name = if (v.owner) tr("You", "Вы") else v.label
-    row.setAvatar(null, if (v.named || v.owner) AvatarPlaceholder.Metadata(PeopleText.accent(tdlib, v.id, null), Letters(People.initials(name)))
+    // The same colours as People (and "You" as on a recording's People tab: your initials in blue).
+    val me = tdlib.myUser()?.let { (it.firstName + " " + it.lastName).trim() }?.takeIf { it.isNotEmpty() } ?: name
+    row.setAvatar(null, if (v.owner) AvatarPlaceholder.Metadata(tdlib.accentColor(5), Letters(People.initials(me)))
+      else if (v.named) AvatarPlaceholder.Metadata(PeopleText.accent(tdlib, v.id, v.accent), Letters(People.initials(name)))
       else AvatarPlaceholder.Metadata(me.jagajaga.suslik.meetings.SusTranscript.unnamedColor(), Letters("?")))
     row.setTitle(name)
     row.setTime(null)

@@ -49,8 +49,9 @@ internal object PeopleText {
   fun filledHeader(view: android.widget.TextView, theme: org.thunderdog.challegram.navigation.ViewController<*>) {
     if (view.background == null) {
       org.thunderdog.challegram.support.ViewSupport.setThemedBackground(view, org.thunderdog.challegram.theme.ColorId.filling, theme)
-      theme.addThemeTextColorListener(view, org.thunderdog.challegram.theme.ColorId.textNeutral)
     }
+    // Telegram X registered the header for background_text: retarget that listener, or a theme change turns it grey.
+    theme.addOrUpdateThemeTextColorListener(view, org.thunderdog.challegram.theme.ColorId.textNeutral)
     view.setTextColor(org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.textNeutral))
   }
   fun accent(tdlib: Tdlib, id: String, accent: Int?): TdlibAccentColor = if (accent != null) tdlib.accentColor(accent) else tdlib.accentColorForString(id)

@@ -118,7 +118,9 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
 
   private fun showAvatar() {
     val accent = coverAccent ?: return
-    val expanded = !headerCell.isCollapsed
+    // Fully collapsed (a screen tab, or opened collapsed) always shows the letters, whatever ComplexHeaderView's own
+    // collapse state says before its first layout (it left an empty circle in the bar).
+    val expanded = factor > 0f && !headerCell.isCollapsed
     if (avatarExpanded == expanded) return
     avatarExpanded = expanded
     headerCell.avatarReceiver.requestPlaceholder(tdlib, if (expanded) AvatarPlaceholder.Metadata(accent, null as Letters?, 0, 0)
