@@ -122,6 +122,11 @@ public abstract class RecyclerViewController<T> extends TelegramViewController<T
     return new FrameLayoutFix(context);
   }
 
+  /** Suslik: whether this list's sections are rounded inset cards. */
+  protected boolean needSuslikCards () {
+    return true;
+  }
+
   /** Suslik: whether this list scrolls under the frosted glass bar (off for lists with their own header). */
   protected boolean needSuslikScrollUnder () {
     return true;
@@ -165,6 +170,9 @@ public abstract class RecyclerViewController<T> extends TelegramViewController<T
       }
     });
     onCreateView(context, recyclerView);
+    if (needSuslikCards() && recyclerView.getAdapter() instanceof SettingsAdapter) {
+      me.jagajaga.suslik.ui.glass.GlassCards.attach(recyclerView); // Suslik: rounded inset cards (design/mockups/liquid)
+    }
     wrap.addView(recyclerView);
     if (needPersistentScrollPosition()) {
       restorePersistentScrollPosition();

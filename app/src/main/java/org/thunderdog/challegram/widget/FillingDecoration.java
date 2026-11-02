@@ -145,7 +145,8 @@ public class FillingDecoration extends RecyclerView.ItemDecoration {
     if (view instanceof ShadowView) {
       fillingBottom += ((ShadowView) view).getShadowTop();
     }
-    c.drawRect(0, Math.max(0, fillingTop), parent.getMeasuredWidth(), Math.min(parent.getMeasuredHeight(), fillingBottom), Paints.fillingPaint(fillingColor));
+    int inset = me.jagajaga.suslik.ui.glass.GlassCards.insetOf(parent); // Suslik: the filling is the card's, inside its margins
+    c.drawRect(inset, Math.max(0, fillingTop), parent.getMeasuredWidth() - inset, Math.min(parent.getMeasuredHeight(), fillingBottom), Paints.fillingPaint(fillingColor));
   }
 
   protected boolean needSeparateDecorations () {
