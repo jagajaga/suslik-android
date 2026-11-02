@@ -29,11 +29,13 @@ public final class SusMessageActions {
   private SusMessageActions () { }
 
   /** Adds the actions that make sense for these messages (one bubble: one message or an album). */
-  public static void addOptions (TdApi.Message[] messages, boolean isSent, IntList ids, IntList icons, StringList strings) {
+  public static void addOptions (TdApi.Message[] messages, boolean isSent, boolean isFailed, IntList ids, IntList icons, StringList strings) {
     add(ids, icons, strings, R.id.btn_messageSelect, R.drawable.baseline_playlist_add_check_24, SusStrings.SELECT);
     if (SusShare.hasText(messages)) {
       add(ids, icons, strings, R.id.btn_suslikSelectText, R.drawable.baseline_format_text_24, SusStrings.SELECT_TEXT);
     }
+    // A failed message is text on this phone: quoting it works, forwarding (a server copy) does not.
+    if (isFailed) add(ids, icons, strings, R.id.btn_suslikReply, R.drawable.baseline_reply_24, SusStrings.REPLY);
     if (!isSent) return;
     add(ids, icons, strings, R.id.btn_suslikReply, R.drawable.baseline_reply_24, SusStrings.REPLY);
     if (!me.jagajaga.suslik.core.LocalChats.isLocal(messages[0].chatId)) { // a transcript line exists only on this phone

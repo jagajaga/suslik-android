@@ -630,7 +630,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
 
   /** Suslik: only actions our server supports, plus sharing to other apps. */
   private static final int[] SUSLIK_MESSAGE_OPTIONS = {
-    R.id.btn_messageCopy, R.id.btn_messageDelete, R.id.btn_messageResend,
+    R.id.btn_messageCopy, R.id.btn_messageDelete, R.id.btn_messageResend, R.id.btn_messageEdit,
     R.id.btn_downloadFile, R.id.btn_pauseFile, R.id.btn_deleteFile, R.id.btn_messageMore
   };
 
@@ -647,7 +647,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
       for (int allowed : SUSLIK_MESSAGE_OPTIONS) {
         if (allowed == id) { keep = true; break; }
       }
-      if (id == R.id.btn_messageCopy && !shared && !msg.isNotSent()) {
+      if (id == R.id.btn_messageCopy && !shared && (!msg.isNotSent() || msg.isFailed())) {
         ids.append(R.id.btn_suslikShare);
         icons.append(R.drawable.baseline_share_24);
         strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.SHARE));
@@ -664,14 +664,14 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
       icons.append(R.drawable.baseline_table_chart_24);
       strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.OPEN_TABLE));
     }
-    if (!shared && !msg.isNotSent() && !isMore) {
+    if (!shared && (!msg.isNotSent() || msg.isFailed()) && !isMore) {
       ids.append(R.id.btn_suslikShare);
       icons.append(R.drawable.baseline_share_24);
       strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.SHARE));
     }
     if (!isMore) {
       // Suslik: select, select text, reply as a quote, forward, open with, save to Downloads.
-      me.jagajaga.suslik.ui.SusMessageActions.addOptions(msg.getAllMessages(), !msg.isNotSent(), ids, icons, strings);
+      me.jagajaga.suslik.ui.SusMessageActions.addOptions(msg.getAllMessages(), !msg.isNotSent(), msg.isFailed(), ids, icons, strings);
     }
     return tag;
   }
@@ -935,7 +935,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
 
     // Edit
 
-    if (!isMore && msg.canEditText() && isSent) {
+    if (!isMore && msg.canEditText() && (isSent || msg.isFailed())) { // Suslik: a failed message can be corrected and sent again
       ids.append(R.id.btn_messageEdit);
       strings.append(R.string.edit);
       icons.append(R.drawable.baseline_edit_24);
@@ -1443,7 +1443,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
   }
 
   private boolean performLongPress () {
-    if (msg instanceof TGMessageBotInfo || msg.isNotSent()) {
+    if (msg instanceof TGMessageBotInfo || (msg.isNotSent() && !msg.isFailed())) { // Suslik: a failed message selects like a sent one
       return false;
     }
     ViewController<?> c = ViewController.findRoot(this);

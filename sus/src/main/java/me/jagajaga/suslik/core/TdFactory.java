@@ -288,6 +288,8 @@ public final class TdFactory {
     p.canBeForwarded = sent;
     p.canBeReplied = sent;
     p.canBeDeletedOnlyForSelf = true;
+    // A message that failed to send can be corrected and sent again (SusEngine.editUnsent); sent ones cannot.
+    p.canBeEdited = m.sendingState instanceof TdApi.MessageSendingStateFailed;
     p.customEmojiIds = new long[0];
     return p;
   }
