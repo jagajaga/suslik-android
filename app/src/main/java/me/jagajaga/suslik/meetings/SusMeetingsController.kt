@@ -44,8 +44,10 @@ import org.thunderdog.challegram.v.CustomRecyclerView
  * date and length; this phone's upload in progress on top with its ring; map and search in the header.
  *
  * Long-pressing a meeting selects it as Telegram X selects chats: the header becomes a counter with a close button,
- * rows get check marks, taps add or remove rows, and "Ask Суслик" (header icon, and the floating button as in Telegram
- * X's member picker) starts one chat whose context is the selected meetings (gateway POST /api/v1/discussions).
+ * rows get check marks, taps add or remove rows, and "Ask Суслик" in the selection header starts one chat whose context
+ * is the selected meetings (gateway POST /api/v1/discussions). The chat opens over this list, so Back returns here.
+ * No floating button: Telegram X's selection modes act from the header only, and its header-edge button would cover
+ * that action.
  */
 class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu, SelectDelegate, View.OnLongClickListener {
   override fun getId(): Int = R.id.controller_suslikMeetings
@@ -203,12 +205,10 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     when (change) {
       MeetingSelection.Change.OPENED -> {
         openSelectMode(selection.count())
-        floatingButton?.let { if (getFloatingButtonId() != 0) it.show(this) }
       }
       MeetingSelection.Change.COUNT -> setSelectedCount(selection.count())
       MeetingSelection.Change.CLOSED -> {
         closeSelectMode()
-        floatingButton?.hide()
       }
       MeetingSelection.Change.FULL -> UI.showToast(tr("Up to %d meetings in one chat", "Не больше %d встреч в одном чате").format(MeetingSelection.MAX), android.widget.Toast.LENGTH_SHORT)
       MeetingSelection.Change.NONE -> return
@@ -230,7 +230,6 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   /** Back, the header's close button: Telegram X calls this before the header leaves selection. */
   override fun finishSelectMode(position: Int) {
     selection.clear()
-    floatingButton?.hide()
     updateChecks()
   }
 
@@ -241,19 +240,17 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
 
   override fun getSelectMenuId(): Int = R.id.menu_suslikMeetingsSelect
 
-  override fun getFloatingButtonId(): Int = if (selection.isActive) R.drawable.baseline_chat_bubble_24 else 0
-
-  override fun onFloatingButtonPressed() = askSuslik()
-
   /** One chat whose context is the selected meetings; the selection ends once it opens. */
   private fun askSuslik() {
     val ids = selection.ids()
     if (ids.isEmpty()) return
-    SusMeetings.discuss(context(), ids) {
+    SusMeetings.discuss(context(), ids, open = { chatId ->
+      // After the header has left selection (its animation would swallow the push).
+      UI.post({ if (!isDestroyed) tdlib.ui().openChat(this, chatId, org.thunderdog.challegram.telegram.TdlibUi.ChatOpenParameters().keepStack()) }, 350)
+    }) {
       if (!isDestroyed && inSelectMode()) {
         selection.clear()
         closeSelectMode()
-        floatingButton?.hide()
         updateChecks()
       }
     }

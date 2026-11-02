@@ -18,7 +18,7 @@ public final class MeetingContextText {
   public static final class Meeting {
     public final String id;
     public final String title;
-    /** "Oct 29, 14:05", or empty. */
+    /** The day, "Oct 29" (no time: Telegram X breaks lines at ':'), or empty. */
     public final String date;
     public final double durationS;
 

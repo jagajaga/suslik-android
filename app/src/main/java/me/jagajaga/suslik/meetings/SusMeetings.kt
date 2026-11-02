@@ -118,7 +118,7 @@ object SusMeetings {
   }
 
   /** "Discuss": the gateway makes a Suslik chat bound to the recordings; open it once the engine has it. */
-  fun discuss(context: Context, ids: List<String>, after: () -> Unit) {
+  fun discuss(context: Context, ids: List<String>, open: ((Long) -> Unit)? = null, after: () -> Unit) {
     val client = TdlibManager.instance().current().client()
     val body = JSONObject().put("recordingIds", JSONArray(ids)).put("lang", if (java.util.Locale.getDefault().language == "ru") "ru" else "en").toString()
     UI.showToast(SusStrings.get(SusStrings.DISCUSS_OPENING), Toast.LENGTH_SHORT)
@@ -131,7 +131,7 @@ object SusMeetings {
       awaitChat(client, chatId, 0) {
         UI.post {
           after()
-          context.startActivity(SusLinks.intent(context, SusLink.chat(chatId, 0)))
+          if (open != null) open(chatId) else context.startActivity(SusLinks.intent(context, SusLink.chat(chatId, 0)))
         }
       }
     }
