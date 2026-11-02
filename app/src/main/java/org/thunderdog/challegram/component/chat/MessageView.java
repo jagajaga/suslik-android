@@ -601,6 +601,11 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
     return onMessageClickImpl(x, y, null);
   }
 
+  /** Suslik (demo captures): the menu a tap on this message opens. */
+  public boolean suslikOpenMenu () {
+    return msg != null && onMessageClickImpl(0, 0, null);
+  }
+
   private boolean onMessageClickImpl (float x, float y, @Nullable TdApi.ChatMember sender) {
     MessagesController m = msg.messagesController();
     boolean isSent = !msg.isNotSent();

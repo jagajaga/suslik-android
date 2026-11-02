@@ -5207,9 +5207,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private boolean canResendSelectedMessages () {
-    if (chat != null && chat.canBeReported && selectedMessageIds != null && !isEventLog()) {
+    // Suslik: one failed message too, and in any chat (Telegram X also required a reportable chat and two messages).
+    if (chat != null && selectedMessageIds != null && !isEventLog()) {
       int size = selectedMessageIds.size();
-      if (size > 1) {
+      if (size > 0) {
         for (int i = 0; i < size; i++) {
           if (!selectedMessageIds.valueAt(i).canResend()) {
             return false;

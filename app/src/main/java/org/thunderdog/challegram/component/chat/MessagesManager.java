@@ -2085,6 +2085,8 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
     int index = adapter.indexOfMessageContainer(oldMessageId);
     if (index != -1 && adapter.getItem(index).setSendFailed(message, oldMessageId)) {
       invalidateViewAt(index);
+      // Suslik: the failed mark takes the clock's place at the same width, so no layout pass redraws the row; rebind it.
+      adapter.notifyItemChanged(index);
 
       ThreadInfo messageThread = loader.getMessageThread();
       if (messageThread != null) {
