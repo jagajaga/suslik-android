@@ -1515,13 +1515,6 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     }
   }
 
-  /** Suslik: this screen's view starts under the header (glass pills float on it); [onPad] keeps its content clear. */
-  protected final void setSuslikUnderHeader (View screenView, java.util.function.IntConsumer onPad) {
-    if (me.jagajaga.suslik.ui.glass.GlassLiveBlur.underHeader(screenView, onPad)) {
-      suslikUnderView = screenView;
-    }
-  }
-
   /** Suslik: the header is a frosted glass bar over this screen's content (which scrolls under it). */
   public boolean isSuslikGlassBar () {
     // Decided before the view is attached too: the header takes its colours when the screen is pushed.
