@@ -171,6 +171,8 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
     stripBackdrop.bottom = Theme.getColor(ColorId.background)
     stripBackdrop.edgeY = tabsHeight / 2f
     stripBackdrop.alpha = f
+    // The bar's drop shadow would draw a line across the cover where the glass strip meets it.
+    if (glassTabs && focused) headerView?.filling?.setShadowAlpha(1f - f)
     if (::tabsWrap.isInitialized) tabsWrap.invalidate()
     showAvatar()
     if (focused) {
@@ -204,6 +206,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   override fun onBlur() {
     super.onBlur()
     focused = false
+    if (glassTabs) headerView?.filling?.setShadowAlpha(1f)
     navigationController?.floatingButton?.setOffsetY(0f)
     pages.forEach { p -> p.screen?.second?.takeIf { it.isFocused }?.onBlur() }
   }

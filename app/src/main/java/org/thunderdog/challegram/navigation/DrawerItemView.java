@@ -341,7 +341,8 @@ public class DrawerItemView extends BaseView implements FactorAnimator.Target, A
       Drawables.draw(c, icon, rtl ? viewWidth - iconLeft - icon.getMinimumWidth() : iconLeft, iconTop, isActive ? Paints.getPorterDuffPaint(Theme.getColor(ColorId.iconActive)) : Paints.getIconGrayPorterDuffPaint());
     }
     if (trimmedText != null) {
-      trimmedText.draw(c, textLeft, textLeft + trimmedText.getWidth(), 0, Screen.dp(17f));
+      // Suslik (design/mockups/liquid): the section on screen is named in the accent colour on its glass pill.
+      trimmedText.draw(c, textLeft, textLeft + trimmedText.getWidth(), 0, Screen.dp(17f), isActive && glassThumb != null && me.jagajaga.suslik.ui.glass.Glass.on() ? TextColorSets.Regular.NEUTRAL : null);
     }
     emojiStatusHelper.draw(c, textLeft + (trimmedText != null ? trimmedText.getWidth() + Screen.dp(6) : 0), Screen.dp(17f));
     if (receiver != null) {
