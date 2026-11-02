@@ -52,6 +52,17 @@ public interface SusBackend {
 
   void history (long chatId, long beforeId, int limit, Callback<SusModel.HistoryPage> callback);
 
+  /**
+   * Catch-up after the live stream was down: up to [limit] messages with ids above [afterId], oldest
+   * first, in their current state (a reply that was streaming comes back finished). {@code hasMore}:
+   * there are more after the last one; {@code gapBefore}: the server could not answer from [afterId]
+   * on, so messages between it and the first one returned may be missing.
+   * The default asks for the newest page and keeps what is newer than [afterId].
+   */
+  default void historyAfter (long chatId, long afterId, int limit, Callback<SusModel.HistoryPage> callback) {
+    history(chatId, 0, limit, (page, error) -> callback.onResult(page != null ? SusModel.HistoryPage.newerThan(page, afterId) : null, error));
+  }
+
   /** Sends text with optional already-uploaded files (gateway file ids, may be empty). */
   void sendText (long chatId, String clientId, String text, List<String> fileIds, Callback<SusModel.MessageInfo> callback);
 

@@ -285,6 +285,31 @@ public final class GatewayBackend implements SusBackend {
   }
 
   @Override
+  public void historyAfter (long chatId, long afterId, int limit, Callback<SusModel.HistoryPage> callback) {
+    HttpUrl u = url("/api/v1/chats/" + chatId + "/messages").newBuilder()
+      .addQueryParameter("after", String.valueOf(afterId))
+      .addQueryParameter("limit", String.valueOf(limit)).build();
+    call(request(u).get().build(), j -> parseAfterPage(j, chatId, afterId), callback);
+  }
+
+  /**
+   * An `after=` answer. A gateway that does not know `after` (no "after" echoed) sent its newest
+   * page instead; that is read like {@link SusModel.HistoryPage#newerThan}.
+   */
+  static SusModel.HistoryPage parseAfterPage (JSONObject j, long chatId, long afterId) throws JSONException {
+    SusModel.HistoryPage page = new SusModel.HistoryPage();
+    JSONArray arr = j.getJSONArray("messages");
+    for (int i = 0; i < arr.length(); i++) {
+      SusModel.MessageInfo m = parseMessage(arr.getJSONObject(i));
+      m.chatId = chatId;
+      page.messages.add(m);
+    }
+    page.hasMore = j.optBoolean("hasMore", false);
+    if (!j.has("after")) return SusModel.HistoryPage.newerThan(page, afterId);
+    return page;
+  }
+
+  @Override
   public void sendText (long chatId, String clientId, String text, List<String> fileIds, Callback<SusModel.MessageInfo> callback) {
     JSONObject json = new JSONObject();
     try {

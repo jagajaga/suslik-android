@@ -1,0 +1,100 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.NavigableMap;
+import java.util.TreeMap;
+
+/**
+ * Catching up on a chat after the live stream was down (app in the background with push on, screen
+ * off, network change, a dead socket). The chat list says which chats moved; for each chat whose
+ * messages this phone holds, the messages after a cursor are fetched and applied as ordinary updates.
+ * Pure rules, JVM-tested (CatchUpTest); the engine does the fetching.
+ */
+final class CatchUp {
+  private CatchUp () { }
+
+  /** Pages of {@link #PAGE} after one cursor before the chat is reloaded from its head instead. */
+  static final int MAX_PAGES = 10;
+  static final int PAGE = 100;
+
+  /**
+   * Where to fetch from: the newest message held, or just before the oldest held message that is
+   * still streaming (its final text may have arrived while the stream was down).
+   */
+  static long cursor (NavigableMap<Long, SusModel.MessageInfo> held) {
+    if (held.isEmpty()) return 0;
+    long cursor = held.lastKey();
+    for (SusModel.MessageInfo m : held.values()) {
+      if (m.streaming) {
+        cursor = Math.min(cursor, m.id - 1);
+        break; // values are in id order: the first streaming one is the oldest
+      }
+    }
+    return cursor;
+  }
+
+  /**
+   * Whether a chat whose messages this phone holds is behind the server's chat row. Chats with
+   * nothing held need nothing: their history is fetched fresh when opened.
+   */
+  static boolean needed (NavigableMap<Long, SusModel.MessageInfo> held, SusModel.MessageInfo serverLast) {
+    if (held.isEmpty()) return false;
+    for (SusModel.MessageInfo m : held.values()) {
+      if (m.streaming) return true;
+    }
+    if (serverLast == null) return false;
+    if (serverLast.id > held.lastKey()) return true;
+    SusModel.MessageInfo mine = held.get(serverLast.id);
+    return mine != null && !sameContent(mine, serverLast);
+  }
+
+  /**
+   * What to apply from a fetched page, in id order: one copy per id (the most finished one), none
+   * that the phone already holds as is, none that would take a reply back to an earlier state.
+   */
+  static List<SusModel.MessageInfo> toApply (NavigableMap<Long, SusModel.MessageInfo> held, List<SusModel.MessageInfo> fetched) {
+    TreeMap<Long, SusModel.MessageInfo> byId = new TreeMap<>();
+    for (SusModel.MessageInfo m : fetched) {
+      SusModel.MessageInfo other = byId.get(m.id);
+      if (other == null || !behind(m, other)) byId.put(m.id, m); // on a tie the later copy wins
+    }
+    List<SusModel.MessageInfo> out = new ArrayList<>();
+    for (SusModel.MessageInfo m : byId.values()) {
+      SusModel.MessageInfo mine = held.get(m.id);
+      if (mine != null && (sameContent(mine, m) || stale(mine, m))) continue;
+      out.add(m);
+    }
+    return out;
+  }
+
+  /**
+   * A copy of a reply that is behind the one held: still streaming and a strict prefix of what is
+   * shown (a late streaming event, or the gateway's paced reveal, arriving after the final text).
+   */
+  static boolean stale (SusModel.MessageInfo held, SusModel.MessageInfo incoming) {
+    if (held == null || !incoming.streaming) return false;
+    String shown = held.text == null ? "" : held.text;
+    String next = incoming.text == null ? "" : incoming.text;
+    if (!held.streaming) return shown.startsWith(next);
+    return shown.length() > next.length() && shown.startsWith(next);
+  }
+
+  /** [a] is less finished than [b]: streaming while [b] is not, or streaming with shorter text. */
+  private static boolean behind (SusModel.MessageInfo a, SusModel.MessageInfo b) {
+    if (a.streaming != b.streaming) return a.streaming;
+    return a.streaming && length(a) < length(b);
+  }
+
+  private static int length (SusModel.MessageInfo m) {
+    return m.text == null ? 0 : m.text.length();
+  }
+
+  static boolean sameContent (SusModel.MessageInfo a, SusModel.MessageInfo b) {
+    return a.streaming == b.streaming && (a.text == null ? b.text == null : a.text.equals(b.text)) && a.attachments.size() == b.attachments.size();
+  }
+}

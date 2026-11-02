@@ -87,6 +87,21 @@ public final class SusModel {
   public static final class HistoryPage {
     public final List<MessageInfo> messages = new ArrayList<>();
     public boolean hasMore;
+    /** For {@code historyAfter} pages: messages before the first one returned may be missing. */
+    public boolean gapBefore;
+
+    /**
+     * An after-[afterId] page made from the newest page: its messages above [afterId]. When all of
+     * the page is newer and older messages exist, the ones in between were not in it (gapBefore).
+     */
+    public static HistoryPage newerThan (HistoryPage newest, long afterId) {
+      HistoryPage page = new HistoryPage();
+      for (MessageInfo m : newest.messages) {
+        if (m.id > afterId) page.messages.add(m);
+      }
+      page.gapBefore = newest.hasMore && page.messages.size() == newest.messages.size() && !page.messages.isEmpty() && page.messages.get(0).id > afterId + 1;
+      return page;
+    }
   }
 
   /** Result of a successful login. */
