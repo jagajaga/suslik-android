@@ -151,6 +151,7 @@ object Glass {
   @JvmStatic fun watchFrames(activity: Activity) {
     if (!initialized) init()
     activities[activity] = true
+    watchMainThread()
     watchStart = android.os.SystemClock.uptimeMillis()
     val refresh = activity.display?.refreshRate ?: 60f
     val budgetNs = (2_000_000_000.0 / refresh).toLong()
@@ -174,6 +175,28 @@ object Glass {
   }
 
   private const val WARMUP_MS = 8000L
+
+  /** Logs the main thread's stack when it is blocked for 3 s (a hang shows where it is, not only "ANR"). */
+  @JvmStatic fun watchMainThread() {
+    if (watchdog) return
+    watchdog = true
+    val main = Looper.getMainLooper().thread
+    val beat = java.util.concurrent.atomic.AtomicLong(android.os.SystemClock.uptimeMillis())
+    Thread({
+      var reported = 0L
+      while (true) {
+        handler.post { beat.set(android.os.SystemClock.uptimeMillis()) }
+        Thread.sleep(1000)
+        val late = android.os.SystemClock.uptimeMillis() - beat.get()
+        if (late > 3000 && reported != beat.get()) {
+          reported = beat.get()
+          Log.w(TAG, "main thread blocked ${late} ms:\n" + main.stackTrace.take(40).joinToString("\n") { "  at $it" })
+        }
+      }
+    }, "SusGlassWatchdog").also { it.isDaemon = true }.start()
+  }
+
+  private var watchdog = false
 
   // ---------------------------------------------------------------- palette
 
