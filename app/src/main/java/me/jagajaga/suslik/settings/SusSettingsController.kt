@@ -51,6 +51,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   private var devices = -1
   private var cacheBytes = -1L
   private var hasUpdate: Boolean? = null
+  private val onUpdate = Runnable { refresh(R.id.btn_suslikUpdates) }
   private var owner = false
 
   override fun items(): List<ListItem> = buildList {
@@ -124,7 +125,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
           NetworkMode.ROAMING -> SusStrings.NET_SHORT_ANY
         })))
       R.id.btn_suslikStoragePage -> view.setData(if (cacheBytes < 0) str(SusStrings.LOADING) else String.format(str(SusStrings.STORAGE_USED_VALUE), formatSize(cacheBytes)))
-      R.id.btn_suslikUpdates -> {
+      R.id.btn_suslikUpdates -> SusUpdater.summary()?.let { view.setData(it) } ?: run {
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty().substringBefore('-') }.getOrDefault("")
         view.setData(String.format(str(when (hasUpdate) {
           true -> SusStrings.VERSION_UPDATE
@@ -147,6 +148,12 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     }
     reload()
     SusUpdater.peek(tdlib, context()) { hasUpdate = it; refresh(R.id.btn_suslikUpdates) }
+    SusUpdater.addListener(onUpdate)
+  }
+
+  override fun destroy() {
+    super.destroy()
+    SusUpdater.removeListener(onUpdate)
   }
 
   private fun reload() {

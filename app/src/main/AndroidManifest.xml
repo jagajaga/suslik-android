@@ -181,6 +181,11 @@
 
     <!-- Suslik: keeps the gateway WebSocket alive for notifications while the app is closed.
          remoteMessaging on Android 14+, dataSync on Android 13 (chosen at runtime). -->
+    <!-- Suslik: the self-update download with its progress notification (SusUpdater) -->
+    <service
+      android:name="me.jagajaga.suslik.ui.SusUpdateService"
+      android:exported="false"
+      android:foregroundServiceType="dataSync" />
     <service
       android:name="me.jagajaga.suslik.notify.SusConnectionService"
       android:exported="false"

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik: the update download row in Settings → Updates (own file: no shared table to collide in). -->
+<resources>
+  <item type="id" name="btn_suslikUpdateRow" />
+</resources>

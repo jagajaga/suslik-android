@@ -21,6 +21,9 @@ import org.thunderdog.challegram.telegram.TdlibFilesManager
 import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
+import org.thunderdog.challegram.data.InlineResultCommon
+import org.thunderdog.challegram.widget.FileProgressComponent
+import org.drinkless.tdlib.TdApi
 
 /** Replies are notified by SusNotifier, not Telegram X's pipeline; Android owns sound, vibration and style. */
 class SusNotificationsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
@@ -177,19 +180,72 @@ class SusStorageController(context: Context, tdlib: Tdlib) : SusList(context, td
   }
 }
 
-/** Version, check now, and what happens by itself. */
+/**
+ * Version, check now, the new version's download (Telegram X's file row: arrow, progress arc with a cross, retry,
+ * install; "12.3 of 29.2 MB · 1.2 MB/s · 15 s left"), and what happens by itself.
+ */
 class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikUpdates
   override fun getName(): CharSequence = str(SusStrings.UPDATES)
 
+  private var shownState = -1
+  private var row: InlineResultCommon? = null
+  private var rowCode = 0L
+  private val onChange = Runnable { onUpdateChanged() }
+
+  private fun hasRow(state: Int) = SusUpdater.release() != null && state != SusUpdater.IDLE && state != SusUpdater.CHECKING
+
+  private fun updateRow(): InlineResultCommon? {
+    val r = SusUpdater.release() ?: return null
+    if (row == null || rowCode != r.code) {
+      rowCode = r.code
+      row = InlineResultCommon(context(), tdlib, "suslik-update-${r.code}", context().getString(R.string.AppName) + " " + r.shortName(),
+        ColorId.file, R.drawable.baseline_file_download_24, R.drawable.baseline_system_update_24,
+        object : FileProgressComponent.SimpleListener {
+          override fun onClick(c: FileProgressComponent, view: View, file: TdApi.File, messageId: Long): Boolean {
+            SusUpdater.act(context())
+            return true
+          }
+        })
+    }
+    return row!!.also { fill(it) }
+  }
+
+  private fun fill(r: InlineResultCommon) {
+    val fileState = when (SusUpdater.state()) {
+      SusUpdater.DOWNLOADING -> TdlibFilesManager.STATE_IN_PROGRESS
+      SusUpdater.FAILED -> TdlibFilesManager.STATE_FAILED
+      SusUpdater.READY -> TdlibFilesManager.STATE_DOWNLOADED_OR_UPLOADED
+      else -> TdlibFilesManager.STATE_PAUSED
+    }
+    r.suslikSetDownload(fileState, SusUpdater.done(), SusUpdater.total(), *SusUpdater.lines())
+  }
+
   override fun items(): List<ListItem> = buildList {
     val mode = SusUpdater.mode(context())
+    val state = SusUpdater.state()
+    shownState = state
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikUpdateVersion, R.drawable.baseline_info_24, str(SusStrings.VERSION), false))
     add(ListItem(ListItem.TYPE_SEPARATOR))
-    add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateCheck, R.drawable.baseline_system_update_24, str(SusStrings.CHECK_UPDATES), false))
+    add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateCheck, R.drawable.baseline_system_update_24,
+      if (state == SusUpdater.CHECKING) tr("Checking for updates…", "Проверяю обновления…") else str(SusStrings.CHECK_UPDATES), false))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+    val update = if (hasRow(state)) updateRow() else null
+    if (update != null) {
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("New version", "Новая версия"), false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_SHADOW_TOP))
+      add(ListItem(ListItem.TYPE_CUSTOM_INLINE, R.id.btn_suslikUpdateRow).setData(update))
+      add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+      add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, when (state) {
+        SusUpdater.DOWNLOADING -> tr("You can leave this screen: the download goes on, with its progress in the notifications. The file is checked before it is installed.",
+          "Можно уйти с этого экрана: загрузка продолжится, её ход виден в уведомлениях. Перед установкой файл проверяется.")
+        SusUpdater.FAILED -> tr("Retrying continues from where the download stopped.", "Повтор продолжит загрузку с того места, где она остановилась.")
+        SusUpdater.READY -> tr("The file's size and checksum match the published version.", "Размер и контрольная сумма файла совпадают с опубликованной версией.")
+        else -> tr("Tap to download. You can leave this screen while it downloads.", "Нажмите, чтобы скачать. Во время загрузки можно уйти с этого экрана.")
+      }, false))
+    }
     add(ListItem(ListItem.TYPE_HEADER, 0, 0, str(SusStrings.UPDATE_MODE), false).setTextColorId(ColorId.textNeutral))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikOption0, 0, str(SusStrings.UPDATE_MODE_ASK), R.id.btn_suslikUpdateMode, mode == SusUpdater.MODE_ASK))
@@ -199,6 +255,22 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     add(ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikOption2, 0, str(SusStrings.UPDATE_MODE_OFF), R.id.btn_suslikUpdateMode, mode == SusUpdater.MODE_OFF))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, str(SusStrings.UPDATE_MODE_HINT), false))
+  }
+
+  /** A new state rebuilds the rows (header, hint); progress only redraws the file row. */
+  private fun onUpdateChanged() {
+    if (!ready) return
+    if (SusUpdater.state() != shownState) rebuild() else row?.let { fill(it) }
+  }
+
+  override fun onReady() {
+    SusUpdater.addListener(onChange)
+    if (SusUpdater.state() != shownState) rebuild()
+  }
+
+  override fun destroy() {
+    super.destroy()
+    SusUpdater.removeListener(onChange)
   }
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
@@ -211,6 +283,7 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
   override fun onClick(v: View) {
     when (v.id) {
       R.id.btn_suslikUpdateCheck -> SusUpdater.check(this, true)
+      R.id.btn_suslikUpdateRow -> SusUpdater.act(context())
       R.id.btn_suslikOption0, R.id.btn_suslikOption1, R.id.btn_suslikOption2 -> {
         adapter.processToggle(v)
         SusUpdater.setMode(context(), when (v.id) {

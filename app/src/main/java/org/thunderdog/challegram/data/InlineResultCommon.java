@@ -503,6 +503,65 @@ public class InlineResultCommon extends InlineResult<TdApi.InlineQueryResult> im
     this.fileProgress.setMimeType(data.document.mimeType);
   }
 
+  // Suslik: a download that is not a TDLib file (the app update, me.jagajaga.suslik.ui.SusUpdater) drawn as Telegram X's
+  // file row: the same circle (arrow, progress arc with a cross, retry, done icon), bold title and grey subtitle.
+  // Taps on the circle go to the listener; the page handles taps on the row.
+  private String[] suslikDescriptions;
+
+  public InlineResultCommon (BaseActivity context, Tdlib tdlib, String id, String title, @ColorId int colorId, @DrawableRes int pausedIcon, @DrawableRes int doneIcon, FileProgressComponent.SimpleListener listener) {
+    super(context, tdlib, TYPE_DOCUMENT, id, null);
+    this.title = title;
+    this.description = "";
+    this.ignoreDescriptionUpdates = true;
+    this.targetFile = new TdApi.File(-55555, 0, 0, new TdApi.LocalFile("", false, false, false, false, 0, 0, 0), new TdApi.RemoteFile(id, "", false, false, 0));
+    this.fileProgress = new FileProgressComponent(context, tdlib, TdlibFilesManager.DOWNLOAD_FLAG_FILE, false, 0, 0);
+    this.fileProgress.setViewProvider(currentViews);
+    this.fileProgress.setSimpleListener(listener);
+    this.fileProgress.setIgnoreLoaderClicks(true);
+    this.fileProgress.setBackgroundColorId(colorId);
+    this.fileProgress.setPausedIconRes(pausedIcon);
+    this.fileProgress.setDownloadedIconRes(doneIcon);
+    this.fileProgress.setIsLocal();
+    this.fileProgress.setFile(targetFile);
+  }
+
+  /**
+   * Suslik: shows a state ({@link TdlibFilesManager#STATE_PAUSED}, STATE_IN_PROGRESS, STATE_FAILED,
+   * STATE_DOWNLOADED_OR_UPLOADED), the bytes so far, and the first of {@code descriptions} that fits the row
+   * (longest first, e.g. with and without the speed).
+   */
+  public void suslikSetDownload (@TdlibFilesManager.FileDownloadState int state, long done, long total, String... descriptions) {
+    targetFile.size = targetFile.expectedSize = Math.max(0, total);
+    targetFile.local.downloadedSize = targetFile.local.downloadedPrefixSize = Math.max(0, done);
+    targetFile.local.isDownloadingActive = state == TdlibFilesManager.STATE_IN_PROGRESS;
+    targetFile.local.isDownloadingCompleted = state == TdlibFilesManager.STATE_DOWNLOADED_OR_UPLOADED;
+    if (fileProgress.isLoading() != (state == TdlibFilesManager.STATE_IN_PROGRESS) || fileProgress.isFailed() != (state == TdlibFilesManager.STATE_FAILED) || fileProgress.isLoaded() != (state == TdlibFilesManager.STATE_DOWNLOADED_OR_UPLOADED)) {
+      fileProgress.setCurrentState(state, true);
+    }
+    if (state == TdlibFilesManager.STATE_IN_PROGRESS) {
+      fileProgress.onFileLoadProgress(targetFile);
+    }
+    suslikDescriptions = descriptions;
+    suslikFitDescription();
+    invalidate();
+  }
+
+  private void suslikFitDescription () {
+    if (suslikDescriptions == null || suslikDescriptions.length == 0) return;
+    String pick = suslikDescriptions[suslikDescriptions.length - 1];
+    if (lastAvailWidth > 0) {
+      for (String d : suslikDescriptions) {
+        Text t = new Text.Builder(d, lastAvailWidth, Paints.getSubtitleStyleProvider(), TextColorSets.Regular.LIGHT).singleLine().build();
+        if (!t.isEllipsized()) {
+          pick = d;
+          break;
+        }
+      }
+    }
+    description = pick;
+    trimmedDesc = lastAvailWidth > 0 && !StringUtils.isEmpty(pick) ? new Text.Builder(pick, lastAvailWidth, Paints.getSubtitleStyleProvider(), TextColorSets.Regular.LIGHT).singleLine().build() : null;
+  }
+
   public boolean performClick (View v) {
     return fileProgress != null && fileProgress.performClick(v);
   }
@@ -546,6 +605,7 @@ public class InlineResultCommon extends InlineResult<TdApi.InlineQueryResult> im
     }
     trimmedTitle = !StringUtils.isEmpty(title) ? new Text.Builder(title, lastAvailWidth, Paints.getTitleStyleProvider(), TextColorSets.Regular.NORMAL).singleLine().allBold().build() : null;
     trimmedDesc = !StringUtils.isEmpty(description) ? new Text.Builder(description, lastAvailWidth, Paints.getSubtitleStyleProvider(), TextColorSets.Regular.LIGHT).singleLine().build() : null;
+    suslikFitDescription();
   }
 
   public InlineResultCommon setDisableProgressInteract (boolean disableProgressInteract) {
