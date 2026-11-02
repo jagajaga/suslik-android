@@ -430,6 +430,11 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
         c.drawRect(0f, 0f, width, fillingBottom * fillFactor, Paints.fillingPaint(color));
       }
     }
+    if (!suslikClear && navigationController != null && me.jagajaga.suslik.ui.glass.Glass.on()) {
+      // A cover (recording, person) runs up under the status icons too, as in the mockups.
+      ViewController<?> cur = navigationController.getCurrentStackItem();
+      suslikClear = cur != null && cur.getSuslikGlassCover() >= .5f;
+    }
     suslikStatusClear(suslikClear);
     if (navigationController != null) {
       ViewController<?> current = navigationController.getCurrentStackItem();
