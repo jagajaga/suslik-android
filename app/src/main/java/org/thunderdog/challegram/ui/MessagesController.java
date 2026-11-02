@@ -1458,6 +1458,14 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     contentView.addView(topBar);
     contentView.addView(bottomBar);
+    if (!isInForceTouchMode() && previewMode == PREVIEW_MODE_NONE) {
+      // Suslik (design/mockups/liquid, chat): messages run under the header; its glass pills and the meeting pill float on them.
+      setSuslikUnderHeader(contentView, pad -> {
+        suslikHeaderPad = pad;
+        Views.setTopMargin(topBar, pad);
+        onMessagesFrameChanged();
+      });
+    }
     contentView.addView(reactionsButtonWrap);
     contentView.addView(mentionButtonWrap);
     contentView.addView(scrollToBottomButtonWrap);
@@ -9024,8 +9032,16 @@ public class MessagesController extends ViewController<MessagesController.Argume
     return inputView == null || inputView.getText().length() == 0;
   }
 
+  private int suslikHeaderPad;
+
+  /** Suslik: the bar is not drawn over a chat: only the header's glass pills float on the messages. */
+  @Override
+  public float getSuslikGlassBarAlpha () {
+    return 0f;
+  }
+
   public int getTopOffset () {
-    int total = topBar.getTotalVisualHeight();
+    int total = topBar.getTotalVisualHeight() + (isSuslikGlassBar() ? suslikHeaderPad : 0);
     total *= (1f - getSearchTransformFactor());
     return total;
   }

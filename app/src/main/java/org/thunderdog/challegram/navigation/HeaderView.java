@@ -1137,6 +1137,14 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
     return c != null && c.isSuslikGlassBar() && suslikGlassBlur != null;
   }
 
+  /** Suslik: the header has no bar, its glass pills float on the content (a chat): they blur what is under them. */
+  public @Nullable me.jagajaga.suslik.ui.glass.GlassBackdrop getSuslikPillBackdrop (View view, @Nullable me.jagajaga.suslik.ui.glass.GlassBackdrop cached) {
+    if (!isSuslikGlassBar()) return null;
+    ViewController<?> c = stack.getCurrent();
+    if (c == null || c.getSuslikGlassBarAlpha() >= 1f) return null;
+    return cached != null ? cached : suslikGlassBlur.backdropFor(view);
+  }
+
   /** Suslik: how much the header's glass buttons are white "cover" glass (see Glass.coverFactor). */
   public float getSuslikGlassCoverFactor () {
     ViewController<?> c = stack != null && !stack.isEmpty() ? stack.getCurrent() : null;
