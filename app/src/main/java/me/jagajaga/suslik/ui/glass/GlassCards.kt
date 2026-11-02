@@ -22,7 +22,10 @@ import org.thunderdog.challegram.ui.ListItem
  * insets them and paints the page's background over the section shadows and outside the rounded corners. With glass
  * off it does nothing (Telegram X's full-width sections).
  */
-class GlassCards private constructor() : RecyclerView.ItemDecoration() {
+class GlassCards private constructor(
+  /** In a glass sheet: the gaps and corners are cleared (the list is on its own layer), so the sheet's glass shows. */
+  private val clear: Boolean = false,
+) : RecyclerView.ItemDecoration() {
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val path = Path()
   private val oval = RectF()
@@ -36,7 +39,7 @@ class GlassCards private constructor() : RecyclerView.ItemDecoration() {
 
   /** The page's background under the cards (the screen behind some lists is the rows' white). */
   override fun onDraw(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
-    if (!Glass.on()) return
+    if (!Glass.on() || clear) return
     paint.color = Theme.backgroundColor()
     c.drawRect(0f, 0f, parent.width.toFloat(), parent.height.toFloat(), paint)
   }
@@ -44,6 +47,7 @@ class GlassCards private constructor() : RecyclerView.ItemDecoration() {
   override fun onDrawOver(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
     if (!Glass.on()) return
     paint.color = Theme.backgroundColor()
+    paint.xfermode = if (clear) CLEAR else null
     val r = Glass.dp(RADIUS_DP)
     val w = parent.width.toFloat()
     for (i in 0 until parent.childCount) {
@@ -79,6 +83,7 @@ class GlassCards private constructor() : RecyclerView.ItemDecoration() {
   }
 
   companion object {
+    private val CLEAR = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
     const val MARGIN_DP = 12f
     const val RADIUS_DP = 18f
 
@@ -93,6 +98,13 @@ class GlassCards private constructor() : RecyclerView.ItemDecoration() {
     @JvmStatic fun attach(list: RecyclerView) {
       for (i in 0 until list.itemDecorationCount) if (list.getItemDecorationAt(i) is GlassCards) return
       list.addItemDecoration(GlassCards(), 0) // first: its background goes under the other decorations
+    }
+
+    /** Cards inside a glass sheet ([GlassSheet]): the sheet's glass between and around them. */
+    @JvmStatic fun attachInSheet(list: RecyclerView) {
+      for (i in 0 until list.itemDecorationCount) if (list.getItemDecorationAt(i) is GlassCards) return
+      list.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+      list.addItemDecoration(GlassCards(clear = true), 0)
     }
   }
 }

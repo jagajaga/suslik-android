@@ -62,8 +62,17 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
   private final ViewController<?> parent;
   private final @Nullable ThemeDelegate forcedTheme;
 
+  /** Suslik: a glass card (decided once, when the sheet opens; forced themes, e.g. the media viewer's, stay opaque). */
+  private final boolean suslikGlass;
+  private me.jagajaga.suslik.ui.glass.GlassDrawable suslikGlassCard;
+
+  public boolean isSuslikGlass () {
+    return suslikGlass;
+  }
+
   public OptionsLayout (Context context, ViewController<?> parent, @Nullable ThemeDelegate forcedTheme) {
     super(context);
+    this.suslikGlass = forcedTheme == null && me.jagajaga.suslik.ui.glass.Glass.on();
     this.parent = parent;
     this.forcedTheme = forcedTheme;
 
@@ -84,7 +93,13 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
     textView.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     addView(textView);
 
-    ViewUtils.setBackground(this, new Drawable() {
+    if (suslikGlass) {
+      // Suslik (design/mockups/liquid): a floating glass card, inset from the edges, rows clipped to its corners.
+      suslikGlassCard = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND,
+        me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, me.jagajaga.suslik.ui.glass.Glass.SHEET_RADIUS_DP);
+      ViewUtils.setBackground(this, suslikGlassCard);
+      setClipToOutline(true);
+    } else ViewUtils.setBackground(this, new Drawable() {
       @Override
       public void draw (@NonNull Canvas c) {
         View view = getChildAt(0);
@@ -119,8 +134,37 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
 
   @Override
   public void onApplyMarginInsets (View child, FrameLayout.LayoutParams params, Rect legacyInsets, Rect insets, Rect insetsWithoutIme) {
+    if (suslikGlass) {
+      int m = Screen.dp(me.jagajaga.suslik.ui.glass.Glass.SHEET_MARGIN_DP);
+      Views.setMargins(params, insets.left + m, 0, insets.right + m, insetsWithoutIme.bottom + m);
+      Views.setPaddingBottom(this, 0);
+      return;
+    }
     Views.setMargins(params, insets.left, 0, insets.right, 0);
     Views.setPaddingBottom(this, insetsWithoutIme.bottom);
+  }
+
+  @Override
+  public void onViewAdded (View child) {
+    super.onViewAdded(child);
+    if (suslikGlass && child instanceof org.thunderdog.challegram.widget.ShadowView) {
+      // Suslik: no paper shadows on glass; a separator stays as a gap inside the card.
+      child.setVisibility(View.INVISIBLE);
+    }
+  }
+
+  @Override
+  protected void onLayout (boolean changed, int l, int t, int r, int b) {
+    super.onLayout(changed, l, t, r, b);
+    if (suslikGlass && suslikGlassCard != null) {
+      View first = getChildAt(0);
+      int top = first instanceof org.thunderdog.challegram.widget.ShadowView ? first.getMeasuredHeight() : 0;
+      if (suslikGlassCard.inset.top != top) {
+        suslikGlassCard.inset.top = top;
+        invalidateOutline();
+        invalidate();
+      }
+    }
   }
 
   @Override

@@ -123,7 +123,15 @@ public class MenuMoreWrap extends MenuMoreWrapAbstract implements Animated {
 
     setMinimumWidth(Screen.dp(196f));
     Drawable drawable;
-    if (forcedTheme != null) {
+    if (forcedTheme == null && me.jagajaga.suslik.ui.glass.Glass.on()) {
+      // Suslik (design/mockups/liquid): a glass menu inside the nine-patch's shadow padding, items clipped to it.
+      me.jagajaga.suslik.ui.glass.GlassDrawable glass = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND,
+        me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, 18f);
+      int p = Screen.dp(PADDING);
+      glass.inset.set(p, p, p, p);
+      drawable = glass;
+      setClipToOutline(true); // ripples and the scroll-select highlight stay inside the rounded corners
+    } else if (forcedTheme != null) {
       drawable = ViewSupport.getDrawableFilter(getContext(), R.drawable.bg_popup_fixed, new PorterDuffColorFilter(forcedTheme.getColor(ColorId.overlayFilling), PorterDuff.Mode.MULTIPLY));
     } else {
       drawable = ViewSupport.getDrawableFilter(getContext(), R.drawable.bg_popup_fixed, new PorterDuffColorFilter(Theme.headerFloatBackgroundColor(), PorterDuff.Mode.MULTIPLY));
@@ -131,7 +139,7 @@ public class MenuMoreWrap extends MenuMoreWrapAbstract implements Animated {
     ViewUtils.setBackground(this, drawable);
 
     if (themeProvider != null && forcedTheme == null) {
-      themeProvider.addThemeSpecialFilterListener(drawable, ColorId.overlayFilling);
+      if (!(drawable instanceof me.jagajaga.suslik.ui.glass.GlassDrawable)) themeProvider.addThemeSpecialFilterListener(drawable, ColorId.overlayFilling);
       themeProvider.addThemeInvalidateListener(this);
     }
 

@@ -753,7 +753,10 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
       patchAlertButton(dialog.findViewById(android.R.id.button2), theme, ColorId.textNeutral);
     if (!patchAlertButton(dialog.getButton(DialogInterface.BUTTON_NEGATIVE), theme, ColorId.textNeutral))
       patchAlertButton(dialog.findViewById(android.R.id.button3), theme, ColorId.textNeutral);
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+    if (context instanceof android.app.Activity && theme == ThemeManager.instance().currentTheme(false) && me.jagajaga.suslik.ui.glass.Glass.on()) {
+      // Suslik (design/mockups/liquid): a glass card over the blurred screen.
+      me.jagajaga.suslik.ui.glass.GlassDialogs.apply((android.app.Activity) context, dialog);
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
       Drawable drawable = dialog.getWindow().getDecorView().getBackground();
       if (drawable != null) {
         drawable.setColorFilter(new PorterDuffColorFilter(theme.getColor(ColorId.overlayFilling), PorterDuff.Mode.SRC_IN));

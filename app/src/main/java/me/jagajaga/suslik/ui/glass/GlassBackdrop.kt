@@ -40,6 +40,10 @@ abstract class GlassBackdrop {
     private var fade = 0f
     private var fadeStart = 0L
     private var capturing = false
+    /** Where the copied window was on screen (a dialog's window draws the activity's copy at the right place). */
+    private val origin = IntArray(2)
+    private var capturedW = 0
+    private var capturedH = 0
 
     /** Copies the window now (asynchronously); [host] is redrawn when the blurred copy is ready. */
     fun capture(activity: Activity) {
@@ -47,9 +51,11 @@ abstract class GlassBackdrop {
       val decor = activity.window?.decorView ?: return
       val w = decor.width; val h = decor.height
       if (w <= 0 || h <= 0) { android.util.Log.w("SusGlass", "snapshot: window not laid out"); return }
+      decor.getLocationOnScreen(origin)
       val scale = SCALE
       val bw = Math.max(1, w / scale); val bh = Math.max(1, h / scale)
       val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+      capturedW = w; capturedH = h
       capturing = true
       try {
         PixelCopy.request(activity.window, Rect(0, 0, w, h), bmp, { result ->
@@ -95,16 +101,14 @@ abstract class GlassBackdrop {
       val t = ((android.os.SystemClock.uptimeMillis() - fadeStart) / 180f).coerceIn(0f, 1f)
       if (t < 1f) host.postInvalidateOnAnimation()
       host.getLocationOnScreen(loc)
-      val root = host.rootView
-      val rl = IntArray(2).also { root.getLocationOnScreen(it) }
       path.reset()
       path.addRoundRect(rect, radius, radius, Path.Direction.CW)
       val s = c.save()
       c.clipPath(path)
       // Window coordinates → the host's: the copy stays where it was on screen.
-      dst.set((rl[0] - loc[0]).toFloat() - host.translationX * 0f, (rl[1] - loc[1]).toFloat(), 0f, 0f)
-      dst.right = dst.left + root.width
-      dst.bottom = dst.top + root.height
+      dst.set((origin[0] - loc[0]).toFloat(), (origin[1] - loc[1]).toFloat(), 0f, 0f)
+      dst.right = dst.left + capturedW
+      dst.bottom = dst.top + capturedH
       paint.alpha = (255 * alpha * t).toInt()
       c.drawBitmap(b, null, dst, paint)
       c.restoreToCount(s)

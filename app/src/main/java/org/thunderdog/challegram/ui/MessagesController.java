@@ -12845,4 +12845,62 @@ public class MessagesController extends ViewController<MessagesController.Argume
       showKeyboard();
     }
   }
+
+  // Suslik demo (the emulator captures of the liquid glass surfaces, suslik://settings/demo-surface-<what>): puts the
+  // open chat in the state that shows one surface. Nothing calls it outside the offline demo.
+  public boolean suslikDemoSurface (String what) {
+    TGMessage newestIn = null, newestOut = null;
+    LinearLayoutManager lm = manager.getLayoutManager();
+    for (int i = 0; i < lm.getChildCount(); i++) {
+      View v = lm.getChildAt(i);
+      org.thunderdog.challegram.component.chat.MessageView mv = v instanceof org.thunderdog.challegram.component.chat.MessageView ? (org.thunderdog.challegram.component.chat.MessageView) v : null;
+      if (mv == null && v instanceof ViewGroup) {
+        for (int j = 0; j < ((ViewGroup) v).getChildCount() && mv == null; j++) {
+          View child = ((ViewGroup) v).getChildAt(j);
+          if (child instanceof org.thunderdog.challegram.component.chat.MessageView) mv = (org.thunderdog.challegram.component.chat.MessageView) child;
+        }
+      }
+      TGMessage m = mv != null ? mv.getMessage() : null;
+      if (m == null) continue;
+      if (m.isOutgoing()) {
+        if (newestOut == null || m.getId() > newestOut.getId()) newestOut = m;
+      } else if (newestIn == null || m.getId() > newestIn.getId()) {
+        newestIn = m;
+      }
+    }
+    switch (what) {
+      case "reply":
+        if (newestIn == null) return false;
+        newMessageOptionDelegate(newestIn, null, null).onOptionItemPressed(sendButton, R.id.btn_messageReply);
+        return true;
+      case "edit":
+        if (newestOut == null) return false;
+        newMessageOptionDelegate(newestOut, null, null).onOptionItemPressed(sendButton, R.id.btn_messageEdit);
+        return true;
+      case "select":
+        if (newestIn == null) return false;
+        selectMessage(newestIn.getId(), newestIn, 0, 0);
+        return true;
+      case "search":
+        openSearchMode();
+        return true;
+      case "emoji":
+        openEmojiKeyboard();
+        return true;
+      case "attach":
+        openMediaView(false, false);
+        return true;
+      case "actions":
+        openChatProfile(getChatId());
+        return true;
+      case "hint":
+        showBottomHint(R.string.HoldToAudio);
+        return true;
+      case "scroll":
+        if (messagesView == null) return false;
+        messagesView.scrollBy(0, -Screen.currentHeight() * 2);
+        return true;
+    }
+    return false;
+  }
 }

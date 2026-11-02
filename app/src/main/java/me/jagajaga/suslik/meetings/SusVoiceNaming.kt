@@ -123,7 +123,7 @@ object SusVoiceNaming {
       override fun setHeaderText(item: ListItem, view: android.widget.TextView, isUpdate: Boolean) {
         super.setHeaderText(item, view, isUpdate)
         // Headers sit on the sheet's filling (Telegram X's own header rows, restyled for the sheet's title and note).
-        if (view.background == null) org.thunderdog.challegram.support.ViewSupport.setThemedBackground(view, ColorId.filling, owner)
+        if (view.background == null && !me.jagajaga.suslik.ui.glass.GlassSheet.on()) org.thunderdog.challegram.support.ViewSupport.setThemedBackground(view, ColorId.filling, owner)
         owner.addOrUpdateThemeTextColorListener(view, item.getTextColorId(ColorId.textNeutral))
         when (item.id) {
           R.id.btn_suslikVoiceTitle -> {
@@ -193,9 +193,11 @@ object SusVoiceNaming {
     root.addView(shadow, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(7f), Gravity.TOP))
     root.addView(list, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP, 0, Screen.dp(7f), 0, Screen.dp(24f)))
     // Room under the last row (clear of the gesture bar), in the rows' colour.
-    root.addView(View(ctx).also { org.thunderdog.challegram.support.ViewSupport.setThemedBackground(it, ColorId.filling, owner) },
+    val filler = View(ctx).also { org.thunderdog.challegram.support.ViewSupport.setThemedBackground(it, ColorId.filling, owner) }
+    root.addView(filler,
       FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(24f), Gravity.BOTTOM))
     root.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+    me.jagajaga.suslik.ui.glass.GlassSheet.apply(root, list, shadow, filler) // liquid: a floating glass card
     fun height(n: Int) = Screen.dp(7f) + Screen.dp(52f) + Screen.dp(56f) + Screen.dp(76f) + Screen.dp(12f) + n * Screen.dp(73f) + (if (n > 0) Screen.dp(40f) else 0) +
       Screen.dp(57f) * (if (voiceOrNull != null) 3 else 2) + Screen.dp(24f)
     popup.showSimplePopupView(root, minOf(height(2), Screen.currentHeight() * 17 / 20))

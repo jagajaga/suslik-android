@@ -267,6 +267,8 @@ public class UIHandler extends Handler {
   public void handleMessage (Message msg) {
     switch (msg.what) {
       case SHOW_TOAST: {
+        // Suslik (design/mockups/liquid): a glass capsule while the app is in front.
+        if (me.jagajaga.suslik.ui.glass.GlassToast.show(UI.getContext(), (CharSequence) msg.obj, msg.arg1)) break;
         Toast.makeText(UI.getContext(), (CharSequence) msg.obj, msg.arg1).show();
         break;
       }

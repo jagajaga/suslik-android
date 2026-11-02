@@ -37,6 +37,7 @@ object SusThinkingSheet {
     val ctx = owner.context()
     val ru = ru()
     val pop = PopupLayout(ctx)
+    val glass = me.jagajaga.suslik.ui.glass.GlassSheet.on()
     pop.init(true)
     pop.setNeedRootInsets()
     val items = ArrayList<ListItem>()
@@ -59,7 +60,7 @@ object SusThinkingSheet {
     val a = object : SettingsAdapter(owner, click, owner) {
       override fun setHeaderText(item: ListItem, view: android.widget.TextView, isUpdate: Boolean) {
         super.setHeaderText(item, view, isUpdate)
-        if (view.background == null) ViewSupport.setThemedBackground(view, ColorId.filling, owner)
+        if (view.background == null && !glass) ViewSupport.setThemedBackground(view, ColorId.filling, owner)
         owner.addOrUpdateThemeTextColorListener(view, item.getTextColorId(ColorId.textNeutral))
         view.setTextColor(org.thunderdog.challegram.theme.Theme.getColor(item.getTextColorId(ColorId.textNeutral)))
         when (item.id) {
@@ -102,9 +103,10 @@ object SusThinkingSheet {
     val root = FrameLayoutFix(ctx)
     root.addView(shadow, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(7f), Gravity.TOP))
     root.addView(list, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP, 0, Screen.dp(7f), 0, Screen.dp(24f)))
-    root.addView(View(ctx).also { ViewSupport.setThemedBackground(it, ColorId.filling, owner) },
-      FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(24f), Gravity.BOTTOM))
+    val filler = View(ctx).also { ViewSupport.setThemedBackground(it, ColorId.filling, owner) }
+    root.addView(filler, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(24f), Gravity.BOTTOM))
     root.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
+    if (glass) me.jagajaga.suslik.ui.glass.GlassSheet.apply(root, list, shadow, filler) // liquid: a floating glass card
     pop.showSimplePopupView(root, minOf(Screen.dp(560f), Screen.currentHeight() * 17 / 20))
   }
 }

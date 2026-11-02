@@ -377,6 +377,10 @@ public class PopupLayout extends RootFrameLayout implements FactorAnimator.Targe
   }
 
   public void showBoundWindow (View anchorView) {
+    // Suslik (design/mockups/liquid): the popup's backdrop is the screen as it is now, blurred (ui/glass/GlassScrim).
+    if (!(boundController instanceof org.thunderdog.challegram.mediaview.MediaViewController)) {
+      backgroundView.glassScrim.capture(UI.getContext(getContext()));
+    }
     if (hideKeyboard || Device.HIDE_POPUP_KEYBOARD) {
       ViewController<?> c = UI.getContext(getContext()).navigation().getCurrentStackItem();
       if (c != null) {
@@ -416,6 +420,7 @@ public class PopupLayout extends RootFrameLayout implements FactorAnimator.Targe
   private void dismissWindow () {
     if (!isDismissed) {
       isDismissed = true;
+      backgroundView.glassScrim.clear(); // Suslik
       ((BaseActivity) getContext()).removeWindowFromList(this);
       removeWindow();
 
@@ -516,6 +521,9 @@ public class PopupLayout extends RootFrameLayout implements FactorAnimator.Targe
     }
 
     animationType = ANIMATION_TYPE_SIMPLE;
+    if (view instanceof org.thunderdog.challegram.navigation.OptionsLayout && ((org.thunderdog.challegram.navigation.OptionsLayout) view).isSuslikGlass()) {
+      height += Screen.dp(me.jagajaga.suslik.ui.glass.Glass.SHEET_MARGIN_DP) * 2; // Suslik: the floating card starts below the screen
+    }
     view.setTranslationY(currentHeight = height);
     addView(boundView = view);
     ((BaseActivity) getContext()).showPopupWindow(this);
@@ -858,10 +866,15 @@ public class PopupLayout extends RootFrameLayout implements FactorAnimator.Targe
       }
     }
 
+    final me.jagajaga.suslik.ui.glass.GlassScrim glassScrim = new me.jagajaga.suslik.ui.glass.GlassScrim(this);
+
     @Override
     protected void onDraw (Canvas c) {
-      final int color = ColorUtils.color((int) (255f * (Theme.getPopupOverlayAlpha())), 0);
       int offset = HeaderView.getTopOffset();
+      if (glassScrim.draw(c, getMeasuredWidth(), getMeasuredHeight(), useStatusBar ? offset : 0, Theme.getPopupOverlayAlpha())) {
+        return; // Suslik: blurred backdrop
+      }
+      final int color = ColorUtils.color((int) (255f * (Theme.getPopupOverlayAlpha())), 0);
       if (useStatusBar && offset != 0) {
         c.drawRect(0, offset, getMeasuredWidth(), getMeasuredHeight(), Paints.fillingPaint(color));
       } else {

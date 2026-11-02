@@ -87,6 +87,14 @@ class GlassDrawable @JvmOverloads constructor(
   @JvmField var backdrop: GlassBackdrop? = null
   /** Extra inset of the shape inside the bounds, px. */
   @JvmField val inset = Rect()
+  /** The padding the drawable reports (a dialog's decor keeps its content inset), or none. */
+  @JvmField var padding: Rect? = null
+
+  override fun getPadding(out: Rect): Boolean {
+    val p = padding ?: return super.getPadding(out)
+    out.set(p)
+    return true
+  }
 
   private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val sheenPaint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.isDither = true }

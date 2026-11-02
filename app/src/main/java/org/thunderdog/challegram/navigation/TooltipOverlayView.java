@@ -958,6 +958,10 @@ public class TooltipOverlayView extends ViewGroup {
         saveCount = -1;
       }
       int outlineColor = ColorUtils.alphaColor(alpha, colorProvider.tooltipOutlineColor());
+      if (me.jagajaga.suslik.ui.glass.Glass.on()) {
+        // Suslik (design/mockups/liquid): the tooltip is glass of its colour.
+        me.jagajaga.suslik.ui.glass.Glass.drawPath(c, backgroundPath, contentRect, colorProvider.tooltipColor(), alpha);
+      } else {
       if (Color.alpha(outlineColor) > 0) {
         parentView.paint.setStyle(Paint.Style.STROKE);
         parentView.paint.setStrokeWidth(Screen.dp(2f));
@@ -967,6 +971,7 @@ public class TooltipOverlayView extends ViewGroup {
       }
       parentView.paint.setColor(ColorUtils.alphaColor(alpha, colorProvider.tooltipColor()));
       c.drawPath(backgroundPath, parentView.paint);
+      }
 
       boolean hasIcon = hasIcon();
 

@@ -50,6 +50,10 @@ object Glass {
   const val STYLE_THUMB = 4     // the selected tab / drawer item
   const val STYLE_PANEL = 5     // the drawer panel over its blurred snapshot
 
+  /** Floating sheets (option sheets, Suslik's bottom sheets, alerts): corner radius and the gap to the screen edges. */
+  const val SHEET_RADIUS_DP = 26f
+  const val SHEET_MARGIN_DP = 8f
+
   private var prefEnabled: Boolean? = null
   private var powerSave = false
   private var lowRam = false
@@ -373,4 +377,27 @@ object Glass {
   }
 
   @JvmStatic fun accent(): Int = Theme.getColor(ColorId.iconActive)
+
+  private val pathPaint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.isDither = true }
+
+  /**
+   * Glass on a free shape (a tooltip with its arrow): [fill] a little translucent, grain, and a rim light along the
+   * top of [bounds]. Same materials as [GlassDrawable], for shapes that are not a rounded rectangle.
+   */
+  @JvmStatic fun drawPath(c: android.graphics.Canvas, path: android.graphics.Path, bounds: android.graphics.RectF, fill: Int, alpha: Float) {
+    pathPaint.shader = null
+    pathPaint.style = Paint.Style.FILL
+    pathPaint.color = ColorUtils.setAlphaComponent(fill, (Color.alpha(fill) * .88f * alpha).toInt())
+    c.drawPath(path, pathPaint)
+    val noise = noisePaint()
+    noise.alpha = (255 * alpha).toInt()
+    c.drawPath(path, noise)
+    pathPaint.style = Paint.Style.STROKE
+    pathPaint.strokeWidth = Math.max(1f, dp(1f))
+    pathPaint.shader = android.graphics.LinearGradient(0f, bounds.top, 0f, bounds.bottom, intArrayOf(Color.argb((0x59 * alpha).toInt(), 255, 255, 255), Color.argb((0x12 * alpha).toInt(), 255, 255, 255)),
+      null, Shader.TileMode.CLAMP)
+    c.drawPath(path, pathPaint)
+    pathPaint.shader = null
+    pathPaint.style = Paint.Style.FILL
+  }
 }
