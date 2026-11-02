@@ -97,21 +97,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
 
   private fun host(url: String) = if (SusDemo.isActive) SusDemo.HOST else url.substringAfter("://").substringBefore('/')
 
-  /** Coloured icon tiles of the liquid look (design/mockups/liquid/settings-*.png); 0 = Telegram X's grey icon. */
-  private fun iconTile(id: Int): Int = when (id) {
-    R.id.btn_suslikPasskeys -> 0xFFF5A33A.toInt()
-    R.id.btn_suslikDevices -> 0xFF4CAF50.toInt()
-    R.id.btn_suslikNotifications -> 0xFFE5484D.toInt()
-    R.id.btn_suslikThemes, R.id.btn_suslikUpdates -> 0xFF3390EC.toInt()
-    R.id.btn_suslikInterfaceOptions -> 0xFF8E99A4.toInt()
-    R.id.btn_suslikMeetingSettings -> 0xFF8B6CE0.toInt()
-    R.id.btn_suslikStoragePage -> 0xFF22B3A0.toInt()
-    R.id.btn_suslikLogout -> 0xFFE5484D.toInt()
-    else -> 0
-  }
-
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
-    view.setSuslikIconTile(iconTile(item.id))
     val ctx = context()
     when (item.id) {
       R.id.btn_suslikPasskeys -> view.setData(when {

@@ -338,16 +338,6 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
     layoutProgress();
   }
 
-  private int suslikIconTile;
-
-  /** Suslik: draw the icon in white on a rounded tile of [color] while glass is on (0 = Telegram X's grey icon). */
-  public void setSuslikIconTile (int color) {
-    if (this.suslikIconTile != color) {
-      this.suslikIconTile = color;
-      invalidate();
-    }
-  }
-
   public void setIconOverlay (IconOverlay overlay) {
     this.overlay = overlay;
   }
@@ -887,19 +877,7 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
         c.save();
         c.rotate(MathUtils.fromTo(0, 90, iconRotated.getFloatValue()), cx, cy);
       }
-      boolean tile = suslikIconTile != 0 && me.jagajaga.suslik.ui.glass.Glass.on();
-      if (tile) {
-        // Suslik (design/mockups/liquid, settings): the icon in white on a coloured rounded tile.
-        float cx = x + icon.getMinimumWidth() / 2f, cy = y + icon.getMinimumHeight() / 2f, h = Screen.dp(15f);
-        Paints.getRectF().set(cx - h, cy - h, cx + h, cy + h);
-        c.drawRoundRect(Paints.getRectF(), Screen.dp(9f), Screen.dp(9f), Paints.fillingPaint(suslikIconTile));
-        c.save();
-        c.scale(.8f, .8f, cx, cy);
-      }
-      Drawables.draw(c, icon, x, y, tile ? PorterDuffPaint.get(ColorId.white, iconAlpha) : lastIconResource == 0 ? Paints.getBitmapPaint() : iconColorId != 0 ? PorterDuffPaint.get(iconColorId, iconAlpha) : Paints.getIconGrayPorterDuffPaint());
-      if (tile) {
-        c.restore();
-      }
+      Drawables.draw(c, icon, x, y, lastIconResource == 0 ? Paints.getBitmapPaint() : iconColorId != 0 ? PorterDuffPaint.get(iconColorId, iconAlpha) : Paints.getIconGrayPorterDuffPaint());
       if (needRotateIcon) {
         c.restore();
       }
