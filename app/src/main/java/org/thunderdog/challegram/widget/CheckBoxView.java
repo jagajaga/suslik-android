@@ -199,15 +199,9 @@ public class CheckBoxView extends View {
     staticOuterPaint.setColor(ColorUtils.alphaColor(alpha, color));
     c.drawRoundRect(staticRect, radius, radius, staticOuterPaint);
     if (rectFactor != 0f) {
-      final int alphaColor = ColorUtils.alphaColor(alpha, color);
-      int w = (int) ((staticRect.right - staticRect.left - offset * 2) * .5f * rectFactor);
-      int h = (int) ((staticRect.bottom - staticRect.top - offset * 2) * .5f * rectFactor);
-      int l = (int) (staticRect.left + offset + w);
-      int r = (int) (staticRect.right - offset - w);
-      c.drawRect(staticRect.left + offset, staticRect.top + offset, l, staticRect.bottom - offset, Paints.fillingPaint(alphaColor));
-      c.drawRect(r, staticRect.top + offset, staticRect.right - offset, staticRect.bottom - offset, Paints.fillingPaint(alphaColor));
-      c.drawRect(l, staticRect.top + offset, r, staticRect.top + offset + h, Paints.fillingPaint(alphaColor));
-      c.drawRect(l, staticRect.bottom - offset - h, r, staticRect.bottom - offset, Paints.fillingPaint(alphaColor));
+      // One filled shape (the view's four growing rectangles left a 1 px seam down the middle when drawn at rest).
+      final int alphaColor = ColorUtils.alphaColor(alpha * rectFactor, color);
+      c.drawRoundRect(staticRect, radius, radius, Paints.fillingPaint(alphaColor));
       if (checkFactor != 0f) {
         float cx = (staticRect.left + staticRect.right) * .5f;
         float cy = (staticRect.top + staticRect.bottom) * .5f;

@@ -71,7 +71,7 @@ object SusCardSheet {
     val rows = ArrayList<ListItem>()
     card.items.forEachIndexed { i, it ->
       if (i > 0) items.add(ListItem(ListItem.TYPE_SEPARATOR))
-      val row = ListItem(ListItem.TYPE_CHECKBOX_OPTION_MULTILINE, R.id.btn_suslikCardItem, 0, label(it), d.isChecked(it.id)).setData(it)
+      val row = ListItem(ListItem.TYPE_CHECKBOX_OPTION_DOUBLE_LINE, R.id.btn_suslikCardItem, 0, it.label, d.isChecked(it.id)).setData(it)
       rows.add(row)
       items.add(row)
     }
@@ -107,6 +107,12 @@ object SusCardSheet {
       }
     }
     adapter = object : SettingsAdapter(owner, click, owner) {
+      override fun setValuedSetting(item: ListItem, view: org.thunderdog.challegram.component.base.SettingView, isUpdate: Boolean) {
+        val it = item.data as? Card.Item ?: return super.setValuedSetting(item, view, isUpdate)
+        val first = it.detail.split('\n', limit = 2).first().trim()
+        view.setData(listOf(first, it.meta).filter { s -> s.isNotEmpty() }.joinToString(" \u00B7 "))
+      }
+
       override fun setHeaderText(item: ListItem, view: TextView, isUpdate: Boolean) {
         super.setHeaderText(item, view, isUpdate)
         if (view.background == null && !glass) ViewSupport.setThemedBackground(view, ColorId.filling, owner)
@@ -160,7 +166,12 @@ object SusCardSheet {
       }
     }
     val footer = FrameLayoutFix(ctx)
-    ViewSupport.setThemedBackground(footer, ColorId.filling, owner)
+    if (glass) {
+      // Inside the glass card, over the list's last rows: near-opaque so rows scrolling under it do not show through.
+      footer.background = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, 0f).also { it.overContent = true }
+    } else {
+      ViewSupport.setThemedBackground(footer, ColorId.filling, owner)
+    }
     footer.addView(submit, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(48f), Gravity.TOP, Screen.dp(14f), Screen.dp(12f), Screen.dp(14f), 0))
 
     val shadow = ShadowView(ctx).apply { setSimpleTopShadow(true) }
@@ -168,35 +179,15 @@ object SusCardSheet {
     val root = FrameLayoutFix(ctx)
     val maxH = minOf(Screen.dp(640f), Screen.currentHeight() * 17 / 20)
     root.addView(shadow, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(7f), Gravity.TOP))
-    root.addView(list, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, maxH - Screen.dp(7f) - footerH, Gravity.TOP, 0, Screen.dp(7f), 0, 0))
-    root.addView(footer, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, footerH, Gravity.BOTTOM))
+    // The list runs to the bottom (its last rows scroll clear of the button): the glass card is the list's box.
+    list.setPadding(0, 0, 0, footerH)
+    list.clipToPadding = false
+    root.addView(list, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, maxH - Screen.dp(7f), Gravity.TOP, 0, Screen.dp(7f), 0, 0))
+    val m = if (glass) Glass.dp(Glass.SHEET_MARGIN_DP).toInt() else 0
+    root.addView(footer, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, footerH, Gravity.BOTTOM, m, 0, m, 0))
     root.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, maxH, Gravity.BOTTOM)
     refresh()
-    if (glass) GlassSheet.apply(root, list, shadow, footer) // liquid: a floating glass card
+    if (glass) GlassSheet.apply(root, list, shadow) // liquid: a floating glass card
     pop.showSimplePopupView(root, maxH)
-  }
-
-  /** "Label  meta" bold, the detail under it (its second line lighter and smaller). */
-  private fun label(it: Card.Item): CharSequence {
-    val b = SpannableStringBuilder()
-    b.append(it.label)
-    b.setSpan(org.thunderdog.challegram.core.Lang.newBoldSpan(false), 0, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    if (it.meta.isNotEmpty()) {
-      val s = b.length
-      b.append("  ").append(it.meta)
-      b.setSpan(ForegroundColorSpan(Theme.getColor(ColorId.textLight)), s, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-      b.setSpan(RelativeSizeSpan(.85f), s, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-    }
-    val lines = it.detail.split('\n', limit = 2).map { l -> l.trim() }.filter { l -> l.isNotEmpty() }
-    lines.forEachIndexed { i, l ->
-      b.append('\n')
-      val s = b.length
-      b.append(l)
-      if (i > 0) {
-        b.setSpan(ForegroundColorSpan(Theme.getColor(ColorId.textLight)), s, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        b.setSpan(RelativeSizeSpan(.92f), s, b.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-      }
-    }
-    return b
   }
 }

@@ -441,6 +441,12 @@ public class TGInlineKeyboard {
     /** Suslik interactive cards (sus CardMarkup): the button's style, and a dimmed button of an answered card. */
     private static final int SUSLIK_DEFAULT = 0, SUSLIK_PRIMARY = 1, SUSLIK_DANGER = 2, SUSLIK_FROZEN_OTHER = 3;
     private int suslikStyle;
+    /** A button of a Suslik card: drawn like an incoming bubble (readable on any wallpaper), not a dim overlay. */
+    private boolean suslikCard;
+
+    private static boolean isSuslikCard (TdApi.InlineKeyboardButton button) {
+      return button.type instanceof TdApi.InlineKeyboardButtonTypeCallback && me.jagajaga.suslik.core.CardMarkup.parseData(((TdApi.InlineKeyboardButtonTypeCallback) button.type).data) != null;
+    }
 
     private static int suslikStyleOf (TdApi.InlineKeyboardButton button) {
       if (me.jagajaga.suslik.core.CardMarkup.isFrozenOther(button)) return SUSLIK_FROZEN_OTHER;
@@ -460,6 +466,7 @@ public class TGInlineKeyboard {
       this.wrapper = new EmojiString(text, maxWidth, textPaint);
       this.type = button.type;
       this.suslikStyle = suslikStyleOf(button);
+      this.suslikCard = isSuslikCard(button);
       if (type.getConstructor() == TdApi.InlineKeyboardButtonTypeBuy.CONSTRUCTOR) {
         currencyChar = CurrencyUtils.getCurrencyChar(((TdApi.MessageInvoice) parent.getMessage().content).currency);
         currencyCharWidth = U.measureText(currencyChar, Paints.getBoldTextPaint(CURRENCY_TEXT_SIZE_DP));
@@ -489,6 +496,7 @@ public class TGInlineKeyboard {
     public void set (TdApi.InlineKeyboardButton button, int maxWidth) {
       this.type = button.type;
       this.suslikStyle = suslikStyleOf(button);
+      this.suslikCard = isSuslikCard(button);
       String text = uppercase(cleanButtonText(button.text));
       final boolean reset = !wrapper.getText().equals(text);
       if (reset || wrapper.getMaxWidth() != maxWidth) {
@@ -564,7 +572,7 @@ public class TGInlineKeyboard {
       int fillingColor = 0;
 
       if (useBubbleMode) {
-        fillingColor = context.context.getBubbleButtonBackgroundColor();
+        fillingColor = suslikCard ? Theme.getColor(ColorId.bubbleIn_background) : context.context.getBubbleButtonBackgroundColor();
         if (suslikStyle == SUSLIK_PRIMARY) {
           fillingColor = Theme.getColor(ColorId.iconActive); // the chosen answer (✓ Yes) and the bot's primary option
         } else if (suslikStyle == SUSLIK_FROZEN_OTHER) {
@@ -579,7 +587,7 @@ public class TGInlineKeyboard {
 
       //noinspection ConstantConditions
       float selectionColorFactor = ALLOW_INVERSE ? (ALLOW_ALWAYS_ACTIVE && isAlwaysActive() ? selectionFactor : activeFactor) : (ALLOW_ALWAYS_ACTIVE ? selectionFactor : 0f); // : Utils.color((int) (255f * (1f - fadeFactor)), selectionChanger.getColor(inverseFactor));
-      int selectionColor = useBubbleMode ? context.context.getBubbleButtonRippleColor() : ColorUtils.fromToArgb(ColorUtils.color(0x1a, inlineOutlineColor), inlineOutlineColor, selectionColorFactor);
+      int selectionColor = useBubbleMode ? (suslikCard ? ColorUtils.alphaColor(.12f, Theme.getColor(ColorId.bubbleIn_text)) : context.context.getBubbleButtonRippleColor()) : ColorUtils.fromToArgb(ColorUtils.color(0x1a, inlineOutlineColor), inlineOutlineColor, selectionColorFactor);
       if (fadeFactor != 0f) {
         selectionColor = ColorUtils.color((int) ((float) Color.alpha(selectionColor) * (1f - fadeFactor)), selectionColor);
       }
@@ -610,7 +618,7 @@ public class TGInlineKeyboard {
 
       //noinspection ConstantConditions
       final float textColorFactor = ALLOW_INVERSE ? (selectionFactor * activeFactor * (1f - fadeFactor)) : ALLOW_ALWAYS_ACTIVE ? selectionFactor * (1f - fadeFactor) : 0f;
-      final int textColor0 = useBubbleMode ? context.context.getBubbleButtonTextColor() : ColorUtils.fromToArgb(customColorId != ColorId.NONE ? Theme.getColor(customColorId) :Theme.inlineTextColor(isOutBubble), Theme.inlineTextActiveColor(), textColorFactor);
+      final int textColor0 = useBubbleMode ? (suslikCard ? Theme.getColor(ColorId.bubbleIn_text) : context.context.getBubbleButtonTextColor()) : ColorUtils.fromToArgb(customColorId != ColorId.NONE ? Theme.getColor(customColorId) :Theme.inlineTextColor(isOutBubble), Theme.inlineTextActiveColor(), textColorFactor);
       final int textColor = suslikStyle == SUSLIK_PRIMARY && useBubbleMode ? 0xffffffff
         : suslikStyle == SUSLIK_DANGER ? Theme.getColor(ColorId.textNegative)
         : suslikStyle == SUSLIK_FROZEN_OTHER ? ColorUtils.alphaColor(.5f, textColor0) : textColor0;
