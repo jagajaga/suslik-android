@@ -38,6 +38,9 @@ public class RepliesTest {
   public void setUp () throws Exception {
     FakeBackend.setSendFailure("off");
     FakeBackend.lastReply = null;
+    // The engine's own demo factory: other tests leave theirs installed (a fixed backend, no resumed server), and a
+    // client restart here must find the demo server as it was left, as in the app.
+    SusEngine.setBackendFactory((url, token) -> token != null ? FakeBackend.resumed() : new FakeBackend());
     dir = Files.createTempDirectory("sus-replies").toFile();
   }
 

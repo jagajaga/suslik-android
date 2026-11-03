@@ -12906,7 +12906,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
       TGMessage m = mv.getMessage();
       if (m.isOutgoing()) {
         if (newestOut == null || m.getId() > newestOut.getMessage().getId()) newestOut = mv;
-      } else if (m.getMessage().content instanceof TdApi.MessageText && (topIn == null || m.getId() < topIn.getMessage().getId())) {
+      } else if (m.getMessage().content instanceof TdApi.MessageText && screen.top > Screen.currentHeight() / 5 // clear of the glass header, which takes the touch
+        && (topIn == null || m.getId() < topIn.getMessage().getId())) {
         topIn = mv;
       }
     }
