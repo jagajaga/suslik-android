@@ -52,7 +52,9 @@ public class ChatHeaderView extends ComplexHeaderView implements ConnectionListe
     });
     setUseDefaultClickListener(true);
     setBackgroundResource(ThemeDeprecated.headerSelector());
-    setInnerMargins(Screen.dp(56f), Screen.dp(49f));
+    // Suslik (design/mockups/liquid): the title pill keeps the same 6 dp gap to the ⋮ glass circle as to the back circle
+    // (back: 56 dp button, circle 6–50 dp; ⋮: 49 dp button, circle from 46.5 dp off the edge).
+    setInnerMargins(Screen.dp(56f), me.jagajaga.suslik.ui.glass.Glass.on() ? Screen.dp(46.5f + 6f) : Screen.dp(49f));
     setSuslikGlassPill(true); // Suslik (design/mockups/liquid): the chat's title on a glass pill
   }
 

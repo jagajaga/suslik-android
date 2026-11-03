@@ -47,6 +47,8 @@ class GlassDrawable @JvmOverloads constructor(
     private const val OPAQUE_ALPHA = 0xF2
     /** Glass over scrolling content without a blur under it (see [overContent]). */
     const val FLOAT_ALPHA = 0xF0
+    /** The same, with a live blur under it. */
+    const val FLOAT_OVER_BLUR_ALPHA = 0xD9
 
     /** Telegram X's circle button background ([org.thunderdog.challegram.theme.Theme.circleSelector]) as glass, with its ripple. */
     @JvmStatic fun circleSelector(sizeDp: Float, colorId: Int): Drawable {
@@ -168,7 +170,9 @@ class GlassDrawable @JvmOverloads constructor(
     val fill = if (bd == null) { if (float) ColorUtils.setAlphaComponent(p.fill, Math.max(Color.alpha(p.fill), FLOAT_ALPHA)) else p.fill } else {
       // Until the blurred copy is there the glass is near-opaque: the sharp content under it must not show through.
       val cov = bd.coverage()
-      ColorUtils.setAlphaComponent(p.fill, (Color.alpha(p.fill) + (OPAQUE_ALPHA - Color.alpha(p.fill)) * (1f - cov)).toInt())
+      // Over blurred messages (a chat's pills) denser, so a bubble under it is only a faint tint.
+      val base = if (float) Math.max(Color.alpha(p.fill), FLOAT_OVER_BLUR_ALPHA) else Color.alpha(p.fill)
+      ColorUtils.setAlphaComponent(p.fill, (base + (OPAQUE_ALPHA - base) * (1f - cov)).toInt())
     }
     fillPaint.color = mul(fill, a)
     c.drawRoundRect(rect, r, r, fillPaint)
