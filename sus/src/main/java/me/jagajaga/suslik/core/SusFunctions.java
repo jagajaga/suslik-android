@@ -241,4 +241,35 @@ public final class SusFunctions {
       return CONSTRUCTOR;
     }
   }
+
+  /**
+   * Answers an interactive card (gateway {@code POST /api/v1/chats/:id/cards/:cardId/answer}). [messageId] is the
+   * TDLib id of the bot message carrying it, [body] the answer without clientId ({@link CardDraft#answerBody}).
+   * Returns Ok once the gateway took it (the frozen card and the owner's answer bubble arrive as message updates);
+   * Error 409 "Already answered" when another answer was first (the card is then shown frozen with that answer).
+   */
+  public static final class AnswerCard extends TdApi.Function<TdApi.Ok> {
+    public static final int CONSTRUCTOR = 0x5a5a000b;
+    public long chatId;
+    public long messageId;
+    public String cardId;
+    public String body;
+
+    public AnswerCard (long chatId, long messageId, String cardId, String body) {
+      this.chatId = chatId;
+      this.messageId = messageId;
+      this.cardId = cardId;
+      this.body = body;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+
+    @Override
+    public String toString () {
+      return "SusAnswerCard { chatId = " + chatId + ", messageId = " + messageId + " }"; // never log the answer
+    }
+  }
 }

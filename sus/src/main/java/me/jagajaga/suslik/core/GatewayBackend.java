@@ -104,7 +104,9 @@ public final class GatewayBackend implements SusBackend {
               JSONObject err = new JSONObject(text);
               message = err.optString("error", err.optString("detail", message));
             } catch (JSONException ignored) { }
-            callback.onResult(null, new SusException(response.code(), message));
+            SusException failure = new SusException(response.code(), message);
+            failure.body = text;
+            callback.onResult(null, failure);
             if (response.code() == 401 && token != null) {
               EventListener l = listener;
               if (l != null) l.onLoggedOut();
@@ -169,6 +171,7 @@ public final class GatewayBackend implements SusBackend {
       m.deliveryStatus = de.optInt("status", 0);
       m.deliveryError = de.optString("error", "");
     }
+    m.card = Card.parse(j.optJSONObject("card"));
     JSONArray atts = j.optJSONArray("attachments");
     if (atts != null) {
       for (int i = 0; i < atts.length(); i++) {

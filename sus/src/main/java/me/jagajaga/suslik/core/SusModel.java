@@ -77,8 +77,23 @@ public final class SusModel {
     public int deliveryStatus;
     public String deliveryError;
     public final List<AttachmentInfo> attachments = new ArrayList<>();
+    /** Bot messages: the interactive card attached to the reply (open or answered), or null. */
+    public Card card;
 
     public MessageInfo () { }
+
+    /** A shallow copy (attachments shared by value), to apply a change as a new state of the message. */
+    public MessageInfo copy () {
+      MessageInfo m = new MessageInfo(id, chatId, fromBot, text, date);
+      m.streaming = streaming;
+      m.clientId = clientId;
+      m.delivery = delivery;
+      m.deliveryStatus = deliveryStatus;
+      m.deliveryError = deliveryError;
+      m.attachments.addAll(attachments);
+      m.card = card;
+      return m;
+    }
 
     public MessageInfo (long id, long chatId, boolean fromBot, String text, long date) {
       this.id = id;

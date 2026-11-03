@@ -215,6 +215,7 @@ public final class TdFactory {
       m.id = base + i;
       m.mediaAlbumId = sameKind ? base : 0; // Telegram never mixes photos/videos with files in an album
       m.content = files.content(info.attachments.get(i), i == n - 1 ? caption : none);
+      if (i != n - 1) m.replyMarkup = null; // the card goes with the part that has the text
       out.add(m);
     }
     return out;
@@ -239,6 +240,7 @@ public final class TdFactory {
     m.summaryLanguageCode = "";
     m.content = files != null && !info.attachments.isEmpty() ? mediaContent(info, files) : content(info);
     m.sendingState = Delivery.sendingState(info);
+    m.replyMarkup = info.fromBot ? CardMarkup.markup(info.card) : null;
     return m;
   }
 

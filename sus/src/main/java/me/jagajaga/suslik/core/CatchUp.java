@@ -107,7 +107,13 @@ final class CatchUp {
 
   /** Same text, streaming state and files (what the bubble shows). */
   static boolean sameBody (SusModel.MessageInfo a, SusModel.MessageInfo b) {
-    return a.streaming == b.streaming && (a.text == null ? b.text == null : a.text.equals(b.text)) && a.attachments.size() == b.attachments.size();
+    return a.streaming == b.streaming && (a.text == null ? b.text == null : a.text.equals(b.text)) && a.attachments.size() == b.attachments.size()
+      && sameCard(a.card, b.card);
+  }
+
+  /** A card that came, went, or changed (answered on another device or in Telegram) is a change of the message. */
+  static boolean sameCard (Card a, Card b) {
+    return a == null ? b == null : b != null && a.json.equals(b.json);
   }
 
   /** Same body and the same delivery state. */

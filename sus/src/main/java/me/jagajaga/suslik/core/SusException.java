@@ -9,6 +9,8 @@ public class SusException extends Exception {
   public final int code;
   /** For upload conflicts: the byte offset the server already has, or -1. */
   public long offset = -1;
+  /** The error response's body as the gateway sent it (JSON), or null (a 409 on a card answer carries the card). */
+  public String body;
 
   public SusException (int code, String message) {
     super(message);
