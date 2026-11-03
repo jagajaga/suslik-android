@@ -128,6 +128,16 @@ done <<< "$controllers"
 for name in $(awk '$1=="controller"{print $2}' "$GS"); do
   echo "$controllers" | grep -q "^$name " || err "$GS lists screen $name, which no longer exists"
 done
+# Settings pages: every screen in Suslik's settings package is a SusList (the card and frosted-bar base), and no screen
+# anywhere turns the cards or the frosted bar off for itself (Settings → Meetings was reported in the old look).
+while read -r name file; do
+  case "$file" in */me/jagajaga/suslik/settings/*)
+    ancestors "$name" | grep -qx SusList || [ "$name" = SusList ] || err "settings page $name ($file) does not extend SusList: no inset cards or frosted bar" ;;
+  esac
+done <<< "$controllers"
+if hits=$(grep -rnE 'override fun needSuslik(Cards|ScrollUnder)|boolean needSuslik(Cards|ScrollUnder) \(' app/src/main/java | grep -v '/ui/RecyclerViewController.java:') && [ -n "$hits" ]; then
+  err "a screen turns its glass cards or frosted bar off: list pages all get them (RecyclerViewController):"; echo "$hits"
+fi
 # Popup types: files building a PopupLayout, a raw toast or a raw AlertDialog (the shared paths are PopupLayout's
 # blurred backdrop, OptionsLayout's glass card, GlassSheet, BaseActivity.modifyAlert → GlassDialogs, UIHandler → GlassToast).
 popups=$(grep -rlE 'new PopupLayout\(|[^A-Za-z.]PopupLayout\((ctx|context|c|activity|owner)\b|Toast\.makeText|new Toast\(|AlertDialog\.Builder\(' app/src/main/java | sort)

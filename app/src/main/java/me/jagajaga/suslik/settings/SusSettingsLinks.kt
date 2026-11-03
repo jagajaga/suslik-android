@@ -29,6 +29,10 @@ object SusSettingsLinks {
         "glass-off" -> me.jagajaga.suslik.ui.glass.Glass.setEnabled(false)
         "glass-keep" -> me.jagajaga.suslik.ui.glass.Glass.keepOnSlowFrames()
         "glass-pause" -> me.jagajaga.suslik.ui.glass.Glass.demoPause()
+        "glass-off-meetings" -> { // the Meetings page with glass off, to compare with a screenshot of the opaque look
+          me.jagajaga.suslik.ui.glass.Glass.setEnabled(false)
+          activity.navigation().navigateTo(SusMeetingSettingsController(activity, tdlib))
+        }
       }
       return
     }
@@ -43,6 +47,7 @@ object SusSettingsLinks {
       "uploads" -> SusUploadsController(activity, tdlib)
       "storage" -> SusStorageController(activity, tdlib)
       "updates" -> SusUpdatesController(activity, tdlib)
+      "themes" -> org.thunderdog.challegram.ui.SettingsThemeController(activity, tdlib)
       "interface" -> org.thunderdog.challegram.ui.SettingsThemeController(activity, tdlib).apply {
         setArguments(org.thunderdog.challegram.ui.SettingsThemeController.Args(org.thunderdog.challegram.ui.SettingsThemeController.MODE_INTERFACE_OPTIONS))
       }
