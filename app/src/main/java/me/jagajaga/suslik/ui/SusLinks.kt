@@ -20,6 +20,22 @@ import org.thunderdog.challegram.tool.Intents
 object SusLinks {
   @JvmStatic
   fun route(activity: MainActivity, link: SusLink) {
+    // Opened while the app was closed (Back from the chat list finishes the activity): nothing is on the navigation yet,
+    // and MainActivity skips its own start because the link was handled. Put the chat list there first, then open the
+    // link over it; without this a settings link (and the demo links that act on the screen in front) left an empty
+    // window.
+    val nav = activity.navigation()
+    if (link.kind != SusLink.Kind.CHATS && (nav == null || nav.isEmpty)) {
+      activity.suslikOpenChats()
+      val tdlib = org.thunderdog.challegram.telegram.TdlibManager.instance().current()
+      tdlib.awaitInitialization { org.thunderdog.challegram.tool.UI.post({ routeNow(activity, link) }, 300) }
+      return
+    }
+    routeNow(activity, link)
+  }
+
+  private fun routeNow(activity: MainActivity, link: SusLink) {
+    if (activity.isFinishing) return
     // The side menu may be open (Back on a section opens it): a link opens its screen in front of it, not under it.
     activity.getDrawer()?.takeIf { it.isVisible }?.close(0f, null)
     when (link.kind) {
