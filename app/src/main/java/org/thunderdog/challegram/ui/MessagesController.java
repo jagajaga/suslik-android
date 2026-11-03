@@ -12877,6 +12877,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
    * bubbles are drawn on a canvas and missing from UI dumps. "in": the topmost incoming text bubble fully on screen
    * (what the check swipes); "out": the newest outgoing bubble and its reply header, if it has one (what it taps).
    */
+  /** Suslik (emulator reply check): an empty message field, the reply bar left as it is. */
+  public void suslikDemoClearInput () {
+    if (inputView != null) inputView.setText("");
+  }
+
   public void suslikDemoReplyGeometry (boolean newestFirst) {
     if (newestFirst) {
       // The chat may have opened at its unread messages: the newest ones (the sent reply) first.
