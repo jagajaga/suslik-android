@@ -613,6 +613,7 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
       boolean newShowDraft = showDraft();
       setCounter(true);
       if (showDraft != newShowDraft) {
+        setTime(); // Suslik: the row's time is the draft's while the draft shows (was left at the last message's)
         setText();
       }
       return true;
