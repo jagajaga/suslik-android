@@ -12897,6 +12897,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
         if (messagesView != null) messagesView.scrollBy(0, -Screen.currentHeight()); // further up; the link again opens it
         return false;
       }
+      case "unread":
+        // The "New messages" separator above the newest reply, as a chat opened at its first unread message shows it.
+        if (newestIn == null) return false;
+        newestIn.setShowUnreadBadge(true);
+        return true;
       case "reply":
         if (newestIn == null) return false;
         newMessageOptionDelegate(newestIn, null, null).onOptionItemPressed(sendButton, R.id.btn_messageReply);

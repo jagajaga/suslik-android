@@ -1995,24 +1995,39 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       float shadow = Theme.getBubbleUnreadShadow();
       TextPaint mBadge = getBadgePaint(uBadge.needFakeBold);
       if (me.jagajaga.suslik.ui.glass.Glass.on()) {
-        // Suslik (design/mockups/liquid): "Unread messages" is a glass chip, not a full-width band.
+        // Suslik (design/mockups/liquid): "Unread messages" as a compact centred glass pill: the text and the chevron
+        // inside it, both centred on the pill's middle, the same padding on both sides, in the theme's text colour.
+        final boolean icon = isFirstUnread();
+        final int color = Theme.getColor(ColorId.text);
         float tw = U.measureText(uBadge.text, mBadge);
+        int iconW = icon ? iBadge.getMinimumWidth() : 0, iconH = icon ? iBadge.getMinimumHeight() : 0;
+        float gap = icon ? Screen.dp(4f) : 0f;
+        float pad = Screen.dp(12f);
+        float content = tw + gap + iconW;
+        float cy = (top + bottom) / 2f;
         RectF chip = Paints.getRectF();
-        chip.set(pBadgeX - Screen.dp(14f), top + Screen.dp(2f), pBadgeX + tw + Screen.dp(14f), bottom - Screen.dp(2f));
+        chip.set(width / 2f - content / 2f - pad, cy - Screen.dp(12f), width / 2f + content / 2f + pad, cy + Screen.dp(12f));
         me.jagajaga.suslik.ui.glass.Glass.drawPill(c, chip, 1f);
+        mBadge.setColor(color);
+        Paint.FontMetrics fm = mBadge.getFontMetrics();
+        float textX = chip.left + pad;
+        c.drawText(uBadge.text, textX, cy - (fm.ascent + fm.descent) / 2f, mBadge);
+        if (icon) {
+          Drawables.draw(c, iBadge, textX + tw + gap, cy - iconH / 2f, Paints.getUnreadSeparationPaint(color));
+        }
       } else {
       if (shadow > 0f) {
         ShadowView.drawTopShadow(c, 0, width, top, shadow);
         ShadowView.drawBottomShadow(c, 0, width, bottom, shadow);
       }
       c.drawRect(0, top, width, bottom, Paints.fillingPaint(getUnreadSeparatorBackgroundColor()));
-      }
-      int color = me.jagajaga.suslik.ui.glass.Glass.on() ? Theme.getColor(ColorId.textNeutral) : getUnreadSeparatorContentColor();
+      int color = getUnreadSeparatorContentColor();
       mBadge.setColor(color);
       c.drawText(uBadge.text, pBadgeX, xBadgeTop + top, mBadge);
       if (isFirstUnread()) {
         int iconTop = Screen.dp(4.5f);
         Drawables.draw(c, iBadge, pBadgeIconX, iconTop + top, Paints.getUnreadSeparationPaint(color));
+      }
       }
     }
 
