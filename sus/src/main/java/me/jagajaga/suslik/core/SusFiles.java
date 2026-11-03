@@ -33,6 +33,9 @@ final class SusFiles {
     }
   }
 
+  /** Photos handed out that are not on this phone yet; the engine fetches them (see SusEngine.prefetchPhotos). */
+  final java.util.LinkedHashSet<Entry> unseenPhotos = new java.util.LinkedHashSet<>();
+
   static final String MISSING_NOTE = "file no longer available";
   private final Map<Integer, Entry> byId = new HashMap<>();
   private final Map<String, Entry> byGateway = new HashMap<>();
@@ -185,6 +188,7 @@ final class SusFiles {
       return new TdApi.MessageDocument(new TdApi.Document(a.name + " — " + MISSING_NOTE, "application/octet-stream", null, null, f), caption);
     }
     Entry e = own != null ? own : forAttachment(a);
+    if (own == null && !hasLocal(e) && !e.gatewayId.isEmpty() && "photo".equals(kind(a.mimeType)) && unseenPhotos.add(e)) FileStats.photosRemote.incrementAndGet();
     TdApi.File f = td(e);
     switch (kind(a.mimeType)) {
       case "photo": {

@@ -53,6 +53,16 @@ public final class SusDiagnostics {
     j.put("backgroundConnection", SusNotifier.isKeepConnected(app));
     PowerManager pm = app.getSystemService(PowerManager.class);
     j.put("batteryOptimized", pm != null && !pm.isIgnoringBatteryOptimizations(app.getPackageName()));
+    // Photos and files on this phone (counts only): what was sent, kept, asked for and downloaded, and how Telegram X's
+    // own auto-download is set, so an empty photo bubble can be explained without the phone.
+    JSONObject files = new JSONObject(me.jagajaga.suslik.core.FileStats.json());
+    try {
+      org.thunderdog.challegram.telegram.Tdlib tdlib = TdlibManager.instance().current();
+      files.put("autoDownloadMode", tdlib.files().getSuslikAutoDownloadMode());
+      files.put("dataSaver", tdlib.files().isDataSaverActive());
+      files.put("connection", tdlib.context().watchDog().getConnectionType());
+    } catch (Throwable ignored) { }
+    j.put("files", files);
     return j;
   }
 
