@@ -2003,7 +2003,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
         int iconW = icon ? iBadge.getMinimumWidth() : 0, iconH = icon ? iBadge.getMinimumHeight() : 0;
         float gap = icon ? Screen.dp(4f) : 0f;
         float pad = Screen.dp(12f);
-        float content = tw + gap + iconW;
+        // The chevron drawable has ~4 dp of transparent margin on its right: measured on CI (1080 and 720), the right
+        // padding came out 4 dp wider than the left without this.
+        float content = tw + gap + iconW - (icon ? Screen.dp(4f) : 0);
         float cy = (top + bottom) / 2f;
         RectF chip = Paints.getRectF();
         chip.set(width / 2f - content / 2f - pad, cy - Screen.dp(12f), width / 2f + content / 2f + pad, cy + Screen.dp(12f));
