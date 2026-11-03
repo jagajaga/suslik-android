@@ -241,7 +241,41 @@ public final class TdFactory {
     m.content = files != null && !info.attachments.isEmpty() ? mediaContent(info, files) : content(info);
     m.sendingState = Delivery.sendingState(info);
     m.replyMarkup = info.fromBot ? CardMarkup.markup(info.card) : null;
+    m.replyTo = replyTo(info.chatId, info.replyTo, info.replyQuote);
     return m;
+  }
+
+  /**
+   * TDLib's reply header of a message answering gateway message [gatewayId] in the same chat (null for none): the
+   * first part of that message, with the quoted part when the owner selected one. Who wrote it is filled in by the
+   * engine, which holds the target ({@code SusEngine.fillReply}).
+   */
+  public static TdApi.MessageReplyTo replyTo (long chatId, long gatewayId, String quote) {
+    if (gatewayId <= 0) return null;
+    TdApi.MessageReplyToMessage r = new TdApi.MessageReplyToMessage();
+    r.chatId = chatId;
+    r.messageId = toTdMessageId(gatewayId);
+    if (quote != null && !quote.isEmpty()) r.quote = new TdApi.TextQuote(new TdApi.FormattedText(quote, new TdApi.TextEntity[0]), 0, true);
+    return r;
+  }
+
+  /**
+   * The gateway message a reply in the composer answers ({@code InputMessageReplyToMessage.messageId}), or 0: none,
+   * another chat's message, or a message still being sent (its local id has no gateway id yet).
+   */
+  public static long replyTargetGatewayId (TdApi.InputMessageReplyTo r) {
+    if (!(r instanceof TdApi.InputMessageReplyToMessage)) return 0;
+    long td = ((TdApi.InputMessageReplyToMessage) r).messageId;
+    if (td <= 0 || (td & ((1L << MESSAGE_ID_SHIFT) - 1)) >= PENDING_ID_BASE) return 0;
+    return toGatewayMessageId(td);
+  }
+
+  /** The part of the replied message the owner selected, or null for the whole message. */
+  public static String replyQuote (TdApi.InputMessageReplyTo r) {
+    if (!(r instanceof TdApi.InputMessageReplyToMessage)) return null;
+    TdApi.InputTextQuote q = ((TdApi.InputMessageReplyToMessage) r).quote;
+    String t = q != null && q.text != null && q.text.text != null ? q.text.text.trim() : "";
+    return t.isEmpty() ? null : t;
   }
 
   public static TdApi.MessageContent content (SusModel.MessageInfo info) {

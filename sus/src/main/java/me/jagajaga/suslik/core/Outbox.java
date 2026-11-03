@@ -44,6 +44,9 @@ final class Outbox {
     SusModel.AttachmentInfo file;
     /** The gateway's id for the uploaded attachment, once uploaded (a retry then skips the upload). */
     String uploadedFileId;
+    /** A reply: the gateway id of the message it answers (0 = none) and the part of it quoted, if any. */
+    long replyTo;
+    String replyQuote;
 
     // In memory only.
     /** An attempt is on the wire. */
@@ -120,6 +123,8 @@ final class Outbox {
     o.put("errorCode", item.errorCode);
     o.put("errorMessage", item.errorMessage);
     if (item.uploadedFileId != null) o.put("uploadedFileId", item.uploadedFileId);
+    if (item.replyTo > 0) o.put("replyTo", item.replyTo);
+    if (item.replyQuote != null && !item.replyQuote.isEmpty()) o.put("replyQuote", item.replyQuote);
     if (item.file != null) {
       JSONObject f = new JSONObject();
       f.put("name", item.file.name);
@@ -147,6 +152,8 @@ final class Outbox {
     item.errorCode = o.optInt("errorCode");
     item.errorMessage = o.optString("errorMessage", "");
     item.uploadedFileId = o.isNull("uploadedFileId") ? null : o.optString("uploadedFileId", null);
+    item.replyTo = o.optLong("replyTo");
+    item.replyQuote = o.isNull("replyQuote") ? null : o.optString("replyQuote", null);
     JSONObject f = o.optJSONObject("file");
     if (f != null) {
       SusModel.AttachmentInfo a = new SusModel.AttachmentInfo();

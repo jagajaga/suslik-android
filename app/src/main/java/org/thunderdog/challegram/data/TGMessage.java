@@ -5847,6 +5847,11 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return !isFakeMessage() && !isEventLog() && !isThreadHeader();
   }
 
+  /** Suslik (emulator checks): the reply header's last drawn bounds in the message view, or null without one. */
+  public float[] suslikReplyBounds () {
+    return replyData != null ? replyData.suslikBounds(useBubbles() && !useBubble()) : null;
+  }
+
   public boolean canReplyTo () {
     return TD.canReplyTo(msg) && allowInteraction();
   }

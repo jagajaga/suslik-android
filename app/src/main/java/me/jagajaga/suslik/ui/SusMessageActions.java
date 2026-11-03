@@ -21,8 +21,8 @@ import org.thunderdog.challegram.util.StringList;
 import me.jagajaga.suslik.core.SusFunctions;
 
 /**
- * Suslik's message actions on top of Telegram X's menu: select, select text, reply (quote into
- * the composer), forward to another Suslik chat, open a file with another app and save files.
+ * Suslik's message actions on top of Telegram X's menu: select, select text, reply (Telegram's reply bar; a failed
+ * message or a transcript line is quoted into a composer instead), forward to another Suslik chat, open a file with another app and save files.
  * Share / Copy / Delete stay Telegram X's (Share is Suslik's own, see {@link SusShare}).
  */
 public final class SusMessageActions {
@@ -71,7 +71,14 @@ public final class SusMessageActions {
         SusShare.markdownOf(c, messages, text -> me.jagajaga.suslik.meetings.SusTranscript.replyInChat(c, quote(text)));
         return true;
       }
-      SusShare.markdownOf(c, messages, text -> c.suslikInsertQuote(quote(text)));
+      TdApi.Message target = messages[messages.length - 1];
+      if (target.sendingState == null) {
+        // Telegram's reply bar: the sent bubble gets the quote header and the bot learns what it answers.
+        c.suslikReply(target, null);
+      } else {
+        // A failed message has no server copy to answer: it is quoted into the composer instead.
+        SusShare.markdownOf(c, messages, text -> c.suslikInsertQuote(quote(text)));
+      }
       return true;
     } else if (id == R.id.btn_suslikForward) {
       forward(c, messages);

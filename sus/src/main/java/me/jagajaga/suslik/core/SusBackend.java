@@ -66,6 +66,14 @@ public interface SusBackend {
   /** Sends text with optional already-uploaded files (gateway file ids, may be empty). */
   void sendText (long chatId, String clientId, String text, List<String> fileIds, Callback<SusModel.MessageInfo> callback);
 
+  /**
+   * A reply: [replyTo] is the gateway id of the message it answers (0 = none), [quote] the part of it the owner
+   * selected (null = the whole message). Backends that cannot reply (test doubles) send plain text.
+   */
+  default void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, Callback<SusModel.MessageInfo> callback) {
+    sendText(chatId, clientId, text, fileIds, callback);
+  }
+
   interface Progress {
     void onProgress (long done, long total);
   }

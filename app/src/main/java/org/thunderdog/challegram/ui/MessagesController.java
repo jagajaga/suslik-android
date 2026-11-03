@@ -3826,9 +3826,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
     } else if (id == R.id.menu_btn_reply) {
       MessageWithProperties m = getSingleSelectedMessage();
-      if (m != null && true) { // Suslik: quote into the composer
-        me.jagajaga.suslik.ui.SusMessageActions.handle(this, R.id.btn_suslikReply, new TdApi.Message[] {m.message});
+      if (m != null && true) { // Suslik: Telegram's reply bar (a transcript line: a quote in the meeting's chat)
         finishSelectMode(-1);
+        me.jagajaga.suslik.ui.SusMessageActions.handle(this, R.id.btn_suslikReply, new TdApi.Message[] {m.message});
         return;
       }
       if (m != null) {
@@ -5329,6 +5329,18 @@ public class MessagesController extends ViewController<MessagesController.Argume
     return arePinnedMessages() && canPinAnyMessage(false);
   }
 
+  /**
+   * Suslik: Telegram's reply bar for [message] (the menu's and the selection bar's Reply, a quote from selected
+   * text), as a swipe opens it; the send then carries the reply (sus SusEngine, gateway replyTo).
+   */
+  public void suslikReply (TdApi.Message message, @Nullable TdApi.InputTextQuote quote) {
+    if (message == null || inputView == null) return;
+    tdlib.client().send(new TdApi.GetMessageProperties(message.chatId, message.id), result -> runOnUiThreadOptional(() -> {
+      if (!(result instanceof TdApi.MessageProperties)) return;
+      showReply(new MessageWithProperties(message, (TdApi.MessageProperties) result), quote, 0, "", true, true);
+    }));
+  }
+
   /** Suslik: puts a quote at the start of the composer, keeps what was typed, opens the keyboard. */
   public void suslikInsertQuote (String quote) {
     if (inputView == null || quote == null || quote.isEmpty()) return;
@@ -5348,7 +5360,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private boolean canReplyToSelectedMessages () {
-    // Suslik: reply = quote the message into the composer (the bot has no reply-to).
+    // Suslik: one sent message (the gateway knows it), or a failed one (quoted into the composer).
     if (true) {
       MessageWithProperties single = getSingleSelectedMessage();
       return pagerScrollPosition == 0 && single != null && single.message.sendingState == null && canWriteMessages();
@@ -12860,6 +12872,45 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   // Suslik demo (the emulator captures of the liquid glass surfaces, suslik://settings/demo-surface-<what>): puts the
   // open chat in the state that shows one surface. Nothing calls it outside the offline demo.
+  /**
+   * Suslik (emulator reply check, demo link settings/demo-reply-where): logs where the bubbles are on screen, since
+   * bubbles are drawn on a canvas and missing from UI dumps. "in": the topmost incoming text bubble fully on screen
+   * (what the check swipes); "out": the newest outgoing bubble and its reply header, if it has one (what it taps).
+   */
+  public void suslikDemoReplyGeometry () {
+    LinearLayoutManager lm = manager.getLayoutManager();
+    int[] at = new int[2];
+    android.graphics.Rect screen = new android.graphics.Rect();
+    org.thunderdog.challegram.component.chat.MessageView topIn = null, newestOut = null;
+    for (int i = 0; i < lm.getChildCount(); i++) {
+      View v = lm.getChildAt(i);
+      org.thunderdog.challegram.component.chat.MessageView mv = v instanceof org.thunderdog.challegram.component.chat.MessageView ? (org.thunderdog.challegram.component.chat.MessageView) v : null;
+      if (mv == null && v instanceof ViewGroup) {
+        for (int j = 0; j < ((ViewGroup) v).getChildCount() && mv == null; j++) {
+          View child = ((ViewGroup) v).getChildAt(j);
+          if (child instanceof org.thunderdog.challegram.component.chat.MessageView) mv = (org.thunderdog.challegram.component.chat.MessageView) child;
+        }
+      }
+      if (mv == null || mv.getMessage() == null || !mv.getGlobalVisibleRect(screen) || screen.height() < mv.getHeight()) continue;
+      TGMessage m = mv.getMessage();
+      if (m.isOutgoing()) {
+        if (newestOut == null || m.getId() > newestOut.getMessage().getId()) newestOut = mv;
+      } else if (m.getMessage().content instanceof TdApi.MessageText && (topIn == null || m.getId() < topIn.getMessage().getId())) {
+        topIn = mv;
+      }
+    }
+    if (topIn != null) {
+      topIn.getLocationOnScreen(at);
+      android.util.Log.i("Suslik", "reply geometry: in " + topIn.getMessage().getId() + " " + at[0] + " " + at[1] + " " + (at[0] + topIn.getWidth()) + " " + (at[1] + topIn.getHeight()));
+    }
+    if (newestOut != null) {
+      newestOut.getLocationOnScreen(at);
+      float[] h = newestOut.getMessage().suslikReplyBounds();
+      String header = h == null ? "none" : Math.round(at[0] + (h[0] + h[2]) / 2) + " " + Math.round(at[1] + (h[1] + h[3]) / 2);
+      android.util.Log.i("Suslik", "reply geometry: out " + newestOut.getMessage().getId() + " " + at[0] + " " + at[1] + " " + (at[0] + newestOut.getWidth()) + " " + (at[1] + newestOut.getHeight()) + " header " + header);
+    }
+  }
+
   public boolean suslikDemoSurface (String what) {
     TGMessage newestIn = null, newestOut = null;
     LinearLayoutManager lm = manager.getLayoutManager();
@@ -12906,6 +12957,19 @@ public class MessagesController extends ViewController<MessagesController.Argume
         if (newestIn == null) return false;
         newMessageOptionDelegate(newestIn, null, null).onOptionItemPressed(sendButton, R.id.btn_messageReply);
         return true;
+      case "reply-menu":
+        // The long-press menu's Reply (Suslik's item), on the newest bot message.
+        if (newestIn == null) return false;
+        return me.jagajaga.suslik.ui.SusMessageActions.handle(this, R.id.btn_suslikReply, newestIn.getAllMessages());
+      case "reply-quote": {
+        // Quote on selected text: the first three words of the newest bot message (SusTextSelection's Quote).
+        if (newestIn == null || !(newestIn.getNewestMessage().content instanceof TdApi.MessageText)) return false;
+        String text = ((TdApi.MessageText) newestIn.getNewestMessage().content).text.text;
+        String[] words = text.trim().split("\\s+");
+        String part = String.join(" ", java.util.Arrays.copyOf(words, Math.min(3, words.length)));
+        suslikReply(newestIn.getNewestMessage(), new TdApi.InputTextQuote(new TdApi.FormattedText(part, new TdApi.TextEntity[0]), Math.max(0, text.indexOf(part))));
+        return true;
+      }
       case "edit":
         if (newestOut == null) return false;
         newMessageOptionDelegate(newestOut, null, null).onOptionItemPressed(sendButton, R.id.btn_messageEdit);

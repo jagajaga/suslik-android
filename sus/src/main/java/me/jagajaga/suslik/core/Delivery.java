@@ -70,6 +70,8 @@ final class Delivery {
     c.deliveryStatus = m.deliveryStatus;
     c.deliveryError = m.deliveryError;
     c.attachments.addAll(m.attachments);
+    c.replyTo = m.replyTo;
+    c.replyQuote = m.replyQuote;
     return c;
   }
 

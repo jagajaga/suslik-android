@@ -303,6 +303,11 @@ public class ReplyComponent implements Client.ResultHandler, Destroyable {
 
   public int lastX, lastY;
 
+  /** Suslik (emulator checks): where the header was last drawn, {left, top, right, bottom} in the message view. */
+  public float[] suslikBounds (boolean needWhite) {
+    return new float[] {lastX, lastY, lastX + width(needWhite), lastY + mHeight};
+  }
+
   public boolean isInside (float x, float y, boolean needWhite) {
     return x >= lastX && x <= lastX + width(needWhite) && y >= lastY && y <= lastY + mHeight;
   }

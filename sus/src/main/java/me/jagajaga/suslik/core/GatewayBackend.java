@@ -172,6 +172,12 @@ public final class GatewayBackend implements SusBackend {
       m.deliveryError = de.optString("error", "");
     }
     m.card = Card.parse(j.optJSONObject("card"));
+    JSONObject reply = j.optJSONObject("replyTo");
+    if (reply != null) {
+      m.replyTo = reply.optLong("messageId", 0);
+      String quote = reply.optString("quote", "");
+      m.replyQuote = quote.isEmpty() ? null : quote;
+    }
     JSONArray atts = j.optJSONArray("attachments");
     if (atts != null) {
       for (int i = 0; i < atts.length(); i++) {
@@ -320,13 +326,14 @@ public final class GatewayBackend implements SusBackend {
 
   @Override
   public void sendText (long chatId, String clientId, String text, List<String> fileIds, Callback<SusModel.MessageInfo> callback) {
-    JSONObject json = new JSONObject();
+    sendText(chatId, clientId, text, fileIds, 0, null, callback);
+  }
+
+  @Override
+  public void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, Callback<SusModel.MessageInfo> callback) {
+    JSONObject json;
     try {
-      json.put("clientId", clientId);
-      json.put("text", text);
-      JSONArray ids = new JSONArray();
-      if (fileIds != null) for (String id : fileIds) ids.put(id);
-      json.put("attachments", ids);
+      json = sendBody(clientId, text, fileIds, replyTo, quote);
     } catch (JSONException e) {
       callback.onResult(null, new SusException(0, e.getMessage()));
       return;
@@ -336,6 +343,23 @@ public final class GatewayBackend implements SusBackend {
       m.chatId = chatId;
       return m;
     }, callback);
+  }
+
+  /** Body of POST /api/v1/chats/:id/messages; a reply names its target (and the quoted part) as `replyTo`. */
+  static JSONObject sendBody (String clientId, String text, List<String> fileIds, long replyTo, String quote) throws JSONException {
+    JSONObject json = new JSONObject();
+    json.put("clientId", clientId);
+    json.put("text", text);
+    JSONArray ids = new JSONArray();
+    if (fileIds != null) for (String id : fileIds) ids.put(id);
+    json.put("attachments", ids);
+    if (replyTo > 0) {
+      JSONObject r = new JSONObject();
+      r.put("messageId", replyTo);
+      if (quote != null && !quote.isEmpty()) r.put("quote", quote);
+      json.put("replyTo", r);
+    }
+    return json;
   }
 
   // Files
