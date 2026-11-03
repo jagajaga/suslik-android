@@ -22,6 +22,7 @@ import org.thunderdog.challegram.theme.ColorId
 class GlassComposer : Drawable() {
   val capsule = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, 22f).also {
     it.fallbackFullBounds = true
+    it.overContent = true // messages scroll under it
     it.shadow = true
     it.shadowBlurDp = 4f // fades out inside the 5 dp around the capsule
     it.shadowDyDp = 1f
@@ -82,6 +83,7 @@ class GlassComposer : Drawable() {
      */
     @JvmStatic fun replyCard(): GlassDrawable = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, 18f).also {
       it.fallbackFullBounds = true
+      it.overContent = true
       it.inset.set(Glass.dp(6f).toInt(), Glass.dp(3f).toInt(), Glass.dp(6f).toInt(), 0)
     }
 

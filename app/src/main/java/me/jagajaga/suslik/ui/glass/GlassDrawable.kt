@@ -45,6 +45,8 @@ class GlassDrawable @JvmOverloads constructor(
     const val SHAPE_CAPSULE = 1
     const val SHAPE_ROUND = 2
     private const val OPAQUE_ALPHA = 0xF2
+    /** Glass over scrolling content without a blur under it (see [overContent]). */
+    const val FLOAT_ALPHA = 0xF0
 
     /** Telegram X's circle button background ([org.thunderdog.challegram.theme.Theme.circleSelector]) as glass, with its ripple. */
     @JvmStatic fun circleSelector(sizeDp: Float, colorId: Int): Drawable {
@@ -85,6 +87,14 @@ class GlassDrawable @JvmOverloads constructor(
   /** The opaque look fills the whole bounds, square (the drawer panel: Telegram X's drawer is edge to edge). */
   @JvmField var fallbackFullBounds = false
   @JvmField var backdrop: GlassBackdrop? = null
+  /**
+   * Text on it floats over content that scrolls under it (a chat's header and meeting pills, date pills, the composer,
+   * the reply card). Without a live blur under it the glass is near-opaque ([FLOAT_ALPHA]), so the messages under it
+   * show only as a faint ghost and its own text keeps its contrast (0.29.1.47601: message text read through the
+   * meeting pill).
+   */
+  @JvmField var overContent = false
+
   /** Extra inset of the shape inside the bounds, px. */
   @JvmField val inset = Rect()
   /** The padding the drawable reports (a dialog's decor keeps its content inset), or none. */
@@ -152,7 +162,7 @@ class GlassDrawable @JvmOverloads constructor(
 
     fillPaint.shader = null
     val bd = backdrop
-    val fill = if (bd == null) p.fill else {
+    val fill = if (bd == null) { if (overContent) ColorUtils.setAlphaComponent(p.fill, Math.max(Color.alpha(p.fill), FLOAT_ALPHA)) else p.fill } else {
       // Until the blurred copy is there the glass is near-opaque: the sharp content under it must not show through.
       val cov = bd.coverage()
       ColorUtils.setAlphaComponent(p.fill, (Color.alpha(p.fill) + (OPAQUE_ALPHA - Color.alpha(p.fill)) * (1f - cov)).toInt())

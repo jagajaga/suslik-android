@@ -280,6 +280,7 @@ public class PinnedMessagesBar extends ViewGroup implements Destroyable, Message
       // Suslik (design/mockups/liquid, chat): the meeting bar is a floating glass pill over the messages.
       suslikGlass = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_CAPSULE, me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling);
       suslikGlass.fallbackFullBounds = true;
+      suslikGlass.overContent = true; // messages scroll under it
       suslikGlass.shadow = true;
       suslikGlass.shadowBlurDp = 3f; // fades out inside the 4 dp around the pill
       suslikGlass.shadowDyDp = 1f;

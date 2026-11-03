@@ -387,7 +387,7 @@ object Glass {
     c.drawRect(l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), coverPaint)
   }
 
-  private val pill by lazy { GlassDrawable(GlassDrawable.SHAPE_CAPSULE, STYLE_DENSE, ColorId.filling) }
+  private val pill by lazy { GlassDrawable(GlassDrawable.SHAPE_CAPSULE, STYLE_DENSE, ColorId.filling).also { it.overContent = true } }
 
   /**
    * A glass pill drawn straight on a canvas (a chat's date pills and its "Unread messages" chip, which Telegram X

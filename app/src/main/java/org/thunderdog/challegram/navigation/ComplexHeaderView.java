@@ -487,6 +487,7 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
     if (pill && suslikGlassPill == null) {
       suslikGlassPill = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_CAPSULE, me.jagajaga.suslik.ui.glass.Glass.STYLE_BAR);
       suslikGlassPill.shadow = true;
+      suslikGlassPill.overContent = true; // messages scroll under it (blurred when the frosted bar runs)
       suslikGlassPill.shadowBlurDp = 5f;
       suslikGlassPill.shadowDyDp = 1f;
       suslikGlassPill.shadowAlpha = .6f;
