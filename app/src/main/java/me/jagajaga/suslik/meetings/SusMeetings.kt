@@ -117,18 +117,34 @@ object SusMeetings {
     }
   }
 
-  /** "Discuss": the gateway makes a Suslik chat bound to the recordings; open it once the engine has it. */
-  fun discuss(context: Context, ids: List<String>, open: ((Long) -> Unit)? = null, after: () -> Unit) {
+  /** One "Discuss" / "Ask Суслик" request at a time; each carries its own client key (the gateway is idempotent on it). */
+  private val discussRequest = me.jagajaga.suslik.core.DiscussRequest()
+
+  val isDiscussing: Boolean get() = discussRequest.isRunning
+
+  /**
+   * "Discuss": the gateway makes a Suslik chat bound to the recordings; open it once the engine has it. Taps while a
+   * request is on its way are ignored; `finished` runs on the UI thread once it answered, chat or error.
+   */
+  fun discuss(context: Context, ids: List<String>, open: ((Long) -> Unit)? = null, finished: (() -> Unit)? = null, after: () -> Unit) {
+    val clientKey = discussRequest.start() ?: return
+    val done = {
+      discussRequest.finish(clientKey)
+      UI.post { finished?.invoke() }
+    }
     val client = TdlibManager.instance().current().client()
-    val body = JSONObject().put("recordingIds", JSONArray(ids)).put("lang", if (java.util.Locale.getDefault().language == "ru") "ru" else "en").toString()
+    val body = JSONObject().put("recordingIds", JSONArray(ids)).put("lang", if (java.util.Locale.getDefault().language == "ru") "ru" else "en")
+      .put("clientKey", clientKey).toString()
     UI.showToast(SusStrings.get(SusStrings.DISCUSS_OPENING), Toast.LENGTH_SHORT)
     client.send(SusFunctions.Api("POST", "/api/v1/discussions", body)) { r ->
       if (r !is TdApi.Text) {
+        done()
         UI.post { UI.showToast((r as? TdApi.Error)?.message ?: "?", Toast.LENGTH_LONG) }
         return@send
       }
       val chatId = JSONObject(r.text).optLong("id")
       awaitChat(client, chatId, 0) {
+        done()
         UI.post {
           after()
           if (open != null) open(chatId) else context.startActivity(SusLinks.intent(context, SusLink.chat(chatId, 0)))

@@ -377,17 +377,23 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   }
 
   /** The chat button: the chat about this person (made once: bound to their recordings when there are any). */
+  /** A chat about the person is being made: further taps wait for it instead of making another. */
+  private var creatingChat = false
+
   override fun onFloatingButtonPressed() {
     val p = page ?: return
+    if (creatingChat) return
     val prefs = context().getSharedPreferences("suslik_people", Context.MODE_PRIVATE)
     val key = "chat:" + (p.registryId ?: p.id)
+    creatingChat = true
     scope.launch {
       val known = prefs.getLong(key, 0L)
       if (known != 0L && call(TdApi.GetChat(known)) is TdApi.Chat) {
+        creatingChat = false
         openChat(known)
         return@launch
       }
-      val chatId = createChat(p)
+      val chatId = try { createChat(p) } finally { creatingChat = false }
       if (chatId == 0L) return@launch
       prefs.edit().putLong(key, chatId).apply()
       openChat(chatId)
@@ -397,7 +403,8 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   private suspend fun createChat(p: PersonPage): Long {
     if (p.meetings.isNotEmpty() && !SusDemo.isActive) {
       UI.showToast(tr("Opening a chat about ${p.name}…", "Открываю чат о человеке…"), Toast.LENGTH_SHORT)
-      val body = JSONObject().put("recordingIds", JSONArray(p.meetings.take(20).map { it.id })).toString()
+      // The gateway returns the chat this key made, so a retried request never makes a second one.
+      val body = JSONObject().put("recordingIds", JSONArray(p.meetings.take(20).map { it.id })).put("clientKey", "person:${p.id}:${java.util.UUID.randomUUID()}").toString()
       val r = call(SusFunctions.Api("POST", "/api/v1/discussions", body))
       val chatId = (r as? TdApi.Text)?.let { runCatching { JSONObject(it.text).optLong("id") }.getOrNull() } ?: 0L
       if (chatId == 0L) {

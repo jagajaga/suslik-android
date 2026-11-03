@@ -241,10 +241,16 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   override fun getSelectMenuId(): Int = R.id.menu_suslikMeetingsSelect
 
   /** One chat whose context is the selected meetings; the selection ends once it opens. */
-  private fun askSuslik() {
+  private fun askSuslik(button: View?) {
     val ids = selection.ids()
-    if (ids.isEmpty()) return
-    SusMeetings.discuss(context(), ids, open = { chatId ->
+    if (ids.isEmpty() || SusMeetings.isDiscussing) return
+    // One chat per tap: the button stays off until the gateway answered (it takes a few seconds).
+    button?.isEnabled = false
+    button?.alpha = 0.4f
+    SusMeetings.discuss(context(), ids, finished = {
+      button?.isEnabled = true
+      button?.alpha = 1f
+    }, open = { chatId ->
       // After the header has left selection (its animation would swallow the push).
       UI.post({ if (!isDestroyed) tdlib.ui().openChat(this, chatId, org.thunderdog.challegram.telegram.TdlibUi.ChatOpenParameters().keepStack()) }, 350)
     }) {
@@ -272,7 +278,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     when (id) {
       R.id.menu_btn_search -> openSearchMode()
       R.id.menu_btn_suslikMap -> SusMeetings.openMap(context(), null)
-      R.id.menu_btn_suslikAskMeetings -> askSuslik()
+      R.id.menu_btn_suslikAskMeetings -> askSuslik(view)
     }
   }
 
