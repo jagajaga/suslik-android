@@ -77,6 +77,10 @@ public class RepliesTest {
     long pending = TdFactory.toTdMessageId(7) + TdFactory.PENDING_ID_BASE + 3;
     assertEquals("a message still being sent has no gateway id", 0, TdFactory.replyTargetGatewayId(new TdApi.InputMessageReplyToMessage(pending, null, 0, null)));
     assertEquals(0, TdFactory.replyTargetGatewayId(null));
+    assertEquals("Telegram X's external form for this same chat", 7,
+      TdFactory.replyTargetGatewayId(new TdApi.InputMessageReplyToExternalMessage(5, TdFactory.toTdMessageId(7), null, 0, null), 5));
+    assertEquals("another chat's message is no reply here", 0,
+      TdFactory.replyTargetGatewayId(new TdApi.InputMessageReplyToExternalMessage(6, TdFactory.toTdMessageId(7), null, 0, null), 5));
     assertNull(TdFactory.replyQuote(new TdApi.InputMessageReplyToMessage(1, new TdApi.InputTextQuote(new TdApi.FormattedText("  ", new TdApi.TextEntity[0]), 0), 0, null)));
   }
 

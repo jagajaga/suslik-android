@@ -264,16 +264,23 @@ public final class TdFactory {
    * another chat's message, or a message still being sent (its local id has no gateway id yet).
    */
   public static long replyTargetGatewayId (TdApi.InputMessageReplyTo r) {
-    if (!(r instanceof TdApi.InputMessageReplyToMessage)) return 0;
-    long td = ((TdApi.InputMessageReplyToMessage) r).messageId;
+    return replyTargetGatewayId(r, 0);
+  }
+
+  /** Also Telegram X's "external" form naming this same chat ([chatId]), which it uses before the reply has a topic. */
+  public static long replyTargetGatewayId (TdApi.InputMessageReplyTo r, long chatId) {
+    long td;
+    if (r instanceof TdApi.InputMessageReplyToMessage) td = ((TdApi.InputMessageReplyToMessage) r).messageId;
+    else if (r instanceof TdApi.InputMessageReplyToExternalMessage && chatId != 0 && ((TdApi.InputMessageReplyToExternalMessage) r).chatId == chatId) td = ((TdApi.InputMessageReplyToExternalMessage) r).messageId;
+    else return 0;
     if (td <= 0 || (td & ((1L << MESSAGE_ID_SHIFT) - 1)) >= PENDING_ID_BASE) return 0;
     return toGatewayMessageId(td);
   }
 
   /** The part of the replied message the owner selected, or null for the whole message. */
   public static String replyQuote (TdApi.InputMessageReplyTo r) {
-    if (!(r instanceof TdApi.InputMessageReplyToMessage)) return null;
-    TdApi.InputTextQuote q = ((TdApi.InputMessageReplyToMessage) r).quote;
+    TdApi.InputTextQuote q = r instanceof TdApi.InputMessageReplyToMessage ? ((TdApi.InputMessageReplyToMessage) r).quote
+      : r instanceof TdApi.InputMessageReplyToExternalMessage ? ((TdApi.InputMessageReplyToExternalMessage) r).quote : null;
     String t = q != null && q.text != null && q.text.text != null ? q.text.text.trim() : "";
     return t.isEmpty() ? null : t;
   }
