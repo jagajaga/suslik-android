@@ -100,6 +100,27 @@ public class RadioView extends View implements FactorAnimator.Target {
     }
   }
 
+  private static Paint staticRadioPaint;
+
+  /**
+   * Suslik: this radio drawn on a canvas (interactive cards inside a message), centred at [cx, cy], [scale] of its
+   * 22 dp size, [checked], [alpha] 0..1. Same look as {@link #onDraw} at rest.
+   */
+  public static void drawStatic (Canvas c, float cx, float cy, float scale, boolean checked, float alpha) {
+    if (staticRadioPaint == null) {
+      staticRadioPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+      staticRadioPaint.setStyle(Paint.Style.STROKE);
+    }
+    staticRadioPaint.setStrokeWidth(Screen.dp(2f) * scale);
+    final int color = Theme.getColor(ColorId.controlInactive);
+    final int filling = Theme.radioFillingColor();
+    staticRadioPaint.setColor(ColorUtils.alphaColor(alpha, checked ? filling : color));
+    c.drawCircle(cx, cy, Screen.dp(9f) * scale, staticRadioPaint);
+    if (checked) {
+      c.drawCircle(cx, cy, Screen.dp(5f) * scale, Paints.fillingPaint(ColorUtils.alphaColor(alpha, filling)));
+    }
+  }
+
   @Override
   protected void onDraw (Canvas c) {
     final int paddingLeft = getPaddingLeft();

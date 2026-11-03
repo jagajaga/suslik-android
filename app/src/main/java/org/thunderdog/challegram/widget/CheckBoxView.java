@@ -170,6 +170,62 @@ public class CheckBoxView extends View {
     Views.restore(c, restoreToCount);
   }
 
+  private static Paint staticOuterPaint;
+  private static final RectF staticRect = new RectF();
+
+  /**
+   * Suslik: this checkbox drawn on a canvas (interactive cards inside a message), [size] px square at [left, top],
+   * [factor] 0 (empty) .. 1 (ticked), [alpha] 0..1, [disabled] in the inactive colour. Same look as {@link #onDraw}.
+   */
+  public static void drawStatic (Canvas c, float left, float top, int size, float factor, float alpha, boolean disabled) {
+    if (staticOuterPaint == null) {
+      staticOuterPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+      staticOuterPaint.setStyle(Paint.Style.STROKE);
+    }
+    final float scaleUp = size / (float) Screen.dp(18f);
+    final int restoreToCount = Views.save(c);
+    c.translate(left, top);
+    c.scale(scaleUp, scaleUp);
+    final int base = Screen.dp(18f);
+    final int strokeWidth = Screen.dp(2f);
+    final int offset = (int) ((float) strokeWidth * .5f);
+    final int radius = strokeWidth;
+    float rectFactor = Math.min(factor / FACTOR_DIFF, 1f);
+    float checkFactor = factor <= FACTOR_DIFF ? 0f : (factor - FACTOR_DIFF) / (1f - FACTOR_DIFF);
+    staticOuterPaint.setStrokeWidth(strokeWidth);
+    staticRect.set(offset, offset, base - offset * 2, base - offset * 2);
+    int color = ColorUtils.fromToArgb(Theme.radioOutlineColor(), Theme.radioFillingColor(), disabled ? 0f : rectFactor);
+    if (disabled && rectFactor > 0f) color = Theme.radioFillingColor();
+    staticOuterPaint.setColor(ColorUtils.alphaColor(alpha, color));
+    c.drawRoundRect(staticRect, radius, radius, staticOuterPaint);
+    if (rectFactor != 0f) {
+      final int alphaColor = ColorUtils.alphaColor(alpha, color);
+      int w = (int) ((staticRect.right - staticRect.left - offset * 2) * .5f * rectFactor);
+      int h = (int) ((staticRect.bottom - staticRect.top - offset * 2) * .5f * rectFactor);
+      int l = (int) (staticRect.left + offset + w);
+      int r = (int) (staticRect.right - offset - w);
+      c.drawRect(staticRect.left + offset, staticRect.top + offset, l, staticRect.bottom - offset, Paints.fillingPaint(alphaColor));
+      c.drawRect(r, staticRect.top + offset, staticRect.right - offset, staticRect.bottom - offset, Paints.fillingPaint(alphaColor));
+      c.drawRect(l, staticRect.top + offset, r, staticRect.top + offset + h, Paints.fillingPaint(alphaColor));
+      c.drawRect(l, staticRect.bottom - offset - h, r, staticRect.bottom - offset, Paints.fillingPaint(alphaColor));
+      if (checkFactor != 0f) {
+        float cx = (staticRect.left + staticRect.right) * .5f;
+        float cy = (staticRect.top + staticRect.bottom) * .5f;
+        c.translate(-Screen.dp(.5f), 0);
+        c.rotate(-45f, cx, cy);
+        final int x1 = Screen.dp(4f);
+        final int y1 = Screen.dp(11f);
+        final int lineSize = Screen.dp(1.5f);
+        int w2 = (int) ((float) Screen.dp(12f) * checkFactor);
+        int h1 = (int) ((float) Screen.dp(6f) * checkFactor);
+        final int checkColor = ColorUtils.alphaColor(alpha, Theme.radioCheckColor());
+        c.drawRect(x1, y1 - h1, x1 + lineSize, y1, Paints.fillingPaint(checkColor));
+        c.drawRect(x1, y1 - lineSize, x1 + w2, y1, Paints.fillingPaint(checkColor));
+      }
+    }
+    Views.restore(c, restoreToCount);
+  }
+
   @Override
   public boolean onTouchEvent (MotionEvent event) {
     boolean isEnabled = isEnabled();

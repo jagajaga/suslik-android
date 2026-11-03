@@ -230,6 +230,8 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   protected TGSource forwardInfo;
   protected ReplyComponent replyData;
   protected TGInlineKeyboard inlineKeyboard;
+  /** Suslik: an interactive card (choice, checklist, form, confirm) drawn under the bubble (sus CardMarkup). */
+  protected me.jagajaga.suslik.ui.cards.SusCardBlock susCard;
   protected final TGReactions messageReactions;
   protected final TGCommentButton commentButton;
   protected MessageQuickActionSwipeHelper swipeHelper;
@@ -1337,6 +1339,18 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return useBubbles() ? alignBubbleRight() ? getActualRightContentEdge() - inlineKeyboard.getWidth() : getActualLeftContentEdge() : pRealContentX;
   }
 
+  public final me.jagajaga.suslik.ui.cards.SusCardBlock getSusCard () {
+    return susCard;
+  }
+
+  public final boolean hasSusCard () {
+    return susCard != null && !susCard.isEmpty();
+  }
+
+  private int measureSusCardLeft () {
+    return useBubbles() ? alignBubbleRight() ? getActualRightContentEdge() - susCard.getWidth() : getActualLeftContentEdge() : pRealContentX;
+  }
+
   private int measureKeyboardTop () {
     return useBubbles() ? bottomContentEdge + TGInlineKeyboard.getButtonSpacing() : pContentY + getContentHeight() + getPaddingBottom() + (hasFooter() ? getFooterHeight() + getFooterPaddingTop() + getFooterPaddingBottom() : 0);
   }
@@ -1392,7 +1406,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   private int getBubbleViewPaddingBottom () {
-    return useBubble() ? (isBottomMessage() || (inlineKeyboard != null && !inlineKeyboard.isEmpty()) ? xBubbleViewPadding : xBubbleViewPaddingSmall) : xBubbleViewPadding;
+    return useBubble() ? (isBottomMessage() || (inlineKeyboard != null && !inlineKeyboard.isEmpty()) || hasSusCard() ? xBubbleViewPadding : xBubbleViewPaddingSmall) : xBubbleViewPadding;
   }
 
   protected final int getPaddingBottom () {
@@ -1415,6 +1429,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       if (inlineKeyboard != null && !inlineKeyboard.isEmpty()) {
         height += inlineKeyboard.getHeight() + TGInlineKeyboard.getButtonSpacing();
       }
+      if (hasSusCard()) {
+        height += susCard.getHeight() + TGInlineKeyboard.getButtonSpacing();
+      }
       if (useReactionBubbles()) {
         if (useMediaBubbleReactions()) {
           height += messageReactions.getAnimatedHeight() + xReactionBubblePaddingTop * messageReactions.getVisibility();
@@ -1430,6 +1447,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       int height = pContentY + getContentHeight() + getPaddingBottom() + extraPadding;
       if (inlineKeyboard != null && !inlineKeyboard.isEmpty()) {
         height += inlineKeyboard.getHeight() + xPaddingBottom;
+      }
+      if (hasSusCard()) {
+        height += susCard.getHeight() + xPaddingBottom;
       }
       boolean useReactionBubbles = useReactionBubbles();
       if (useReactionBubbles) {
@@ -2311,6 +2331,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     if (inlineKeyboard != null && !inlineKeyboard.isEmpty()) {
       inlineKeyboard.draw(view, c, measureKeyboardLeft(), measureKeyboardTop());
     }
+    if (hasSusCard()) {
+      susCard.draw(view, c, measureSusCardLeft(), measureKeyboardTop());
+    }
 
     // Reaction bubbles
     if (useReactionBubbles) {
@@ -3064,6 +3087,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     if (!isEventLog() && inlineKeyboard != null && !inlineKeyboard.isEmpty() && inlineKeyboard.onTouchEvent(view, e)) {
       return true;
     }
+    if (!isEventLog() && hasSusCard() && susCard.onTouchEvent(view, e, measureSusCardLeft(), measureKeyboardTop())) {
+      return true;
+    }
     if (useReactionBubbles()) {
       if (messageReactions.onTouchEvent(view, e)) {
         return true;
@@ -3184,6 +3210,21 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
 
   private void buildMarkup () {
     TdApi.Message replyMarkupMessage = findReplyMarkupMessage();
+    me.jagajaga.suslik.core.Card card = replyMarkupMessage != null ? me.jagajaga.suslik.core.CardMarkup.card(replyMarkupMessage.replyMarkup) : null;
+    if (card != null) {
+      // Suslik: a card drawn under the bubble instead of a keyboard.
+      if (inlineKeyboard != null) {
+        inlineKeyboard.clear();
+      }
+      if (susCard == null) {
+        susCard = new me.jagajaga.suslik.ui.cards.SusCardBlock(this);
+      }
+      int maxWidth = useBubbles() && useBubble() ? pRealContentMaxWidth + getBubblePaddingLeft() + getBubblePaddingRight() : pRealContentMaxWidth;
+      susCard.set(card, replyMarkupMessage.id, maxWidth);
+      return;
+    } else if (susCard != null) {
+      susCard.clear();
+    }
     if (replyMarkupMessage != null && replyMarkupMessage.replyMarkup != null && replyMarkupMessage.replyMarkup.getConstructor() == TdApi.ReplyMarkupInlineKeyboard.CONSTRUCTOR) {
       if (inlineKeyboard == null) {
         inlineKeyboard = new TGInlineKeyboard(this, true);

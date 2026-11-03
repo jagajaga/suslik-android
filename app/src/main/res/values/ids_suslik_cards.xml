@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik interactive cards: the checklist bottom sheet (ui/cards/SusCardSheet.kt). -->
+<resources>
+  <item name="btn_suslikCardTitle" type="id"/>
+  <item name="btn_suslikCardNote" type="id"/>
+  <item name="btn_suslikCardAll" type="id"/>
+  <item name="btn_suslikCardNone" type="id"/>
+  <item name="btn_suslikCardItem" type="id"/>
+</resources>

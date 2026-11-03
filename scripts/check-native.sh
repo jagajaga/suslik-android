@@ -69,8 +69,9 @@ if hits=$(grep -rnE '(class|object) [A-Za-z0-9_]*Glass[A-Za-z0-9_]*' app/src/mai
   err "a glass class outside ui/glass/: glass is GlassDrawable, GlassBackdrop and GlassPress only:"; echo "$hits"
 fi
 # Cards: one decoration (GlassCards). A list decoration or rounded background of Suslik's own is a second card style
-# (allowed: SusChipsView chips, SusThinkingDecoration's live "thinking" pill in a chat: not list sections).
-if hits=$(grep -rnE 'ItemDecoration\(\)|extends RecyclerView\.ItemDecoration|drawRoundRect' "$SRC" 2>/dev/null | grep -v "^$GLASS" | grep -v '/ui/SusChipsView.kt:' | grep -v '/ui/SusThinkingDecoration.kt:') && [ -n "$hits" ]; then
+# (allowed: SusChipsView chips, SusThinkingDecoration's live "thinking" pill in a chat, SusCardBlock's form field boxes
+# inside an interactive card in a chat (the card itself is GlassDrawable): not list sections).
+if hits=$(grep -rnE 'ItemDecoration\(\)|extends RecyclerView\.ItemDecoration|drawRoundRect' "$SRC" 2>/dev/null | grep -v "^$GLASS" | grep -v '/ui/SusChipsView.kt:' | grep -v '/ui/SusThinkingDecoration.kt:' | grep -v '/ui/cards/SusCardBlock.kt:.*drawRoundRect(r, rad, rad') && [ -n "$hits" ]; then
   err "own card / list decoration in Suslik code: sections are GlassCards (ui/glass/), attached by RecyclerViewController and SusProfilePager:"; echo "$hits"
 fi
 grep -q 'GlassCards.attach' app/src/main/java/org/thunderdog/challegram/ui/RecyclerViewController.java || err "Telegram X lists no longer get the shared rounded cards (RecyclerViewController → GlassCards)"
@@ -154,6 +155,7 @@ grep -q 'GlassDialogs.apply' $TGX/BaseActivity.java || err "alerts are no longer
 grep -q 'GlassToast.show' $TGX/tool/UIHandler.java || err "toasts are no longer glass (UIHandler → GlassToast)"
 grep -q 'Glass.drawPath' $TGX/navigation/TooltipOverlayView.java || err "tooltips are no longer glass (TooltipOverlayView)"
 grep -q 'Glass.drawPill' $TGX/data/TGMessage.java || err "date pills / the unread chip are no longer glass (TGMessage)"
+grep -q 'SusCardBlock' $TGX/data/TGMessage.java || err "interactive cards are no longer drawn under their bubble (TGMessage → SusCardBlock)"
 grep -q 'GlassComposer' $TGX/ui/MessagesController.java || err "the composer and its mic circle are no longer glass (MessagesController → GlassComposer)"
 grep -q 'hasSuslikLargeTitle' $TGX/navigation/HeaderView.java || err "top-level sections lost the large title (HeaderView)"
 

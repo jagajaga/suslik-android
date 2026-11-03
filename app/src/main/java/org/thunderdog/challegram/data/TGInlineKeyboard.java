@@ -438,6 +438,16 @@ public class TGInlineKeyboard {
     private boolean isCustom;
     private String currencyChar;
     private float currencyCharWidth;
+    /** Suslik interactive cards (sus CardMarkup): the button's style, and a dimmed button of an answered card. */
+    private static final int SUSLIK_DEFAULT = 0, SUSLIK_PRIMARY = 1, SUSLIK_DANGER = 2, SUSLIK_FROZEN_OTHER = 3;
+    private int suslikStyle;
+
+    private static int suslikStyleOf (TdApi.InlineKeyboardButton button) {
+      if (me.jagajaga.suslik.core.CardMarkup.isFrozenOther(button)) return SUSLIK_FROZEN_OTHER;
+      if (button.style instanceof TdApi.ButtonStylePrimary) return SUSLIK_PRIMARY;
+      if (button.style instanceof TdApi.ButtonStyleDanger) return SUSLIK_DANGER;
+      return SUSLIK_DEFAULT;
+    }
 
     public Button (TGInlineKeyboard context, @NonNull TGMessage parent, TdApi.InlineKeyboardButton button, int maxWidth) {
       this.context = context;
@@ -449,6 +459,7 @@ public class TGInlineKeyboard {
       TextPaint textPaint = Paints.getBoldPaint14(needFakeBold);
       this.wrapper = new EmojiString(text, maxWidth, textPaint);
       this.type = button.type;
+      this.suslikStyle = suslikStyleOf(button);
       if (type.getConstructor() == TdApi.InlineKeyboardButtonTypeBuy.CONSTRUCTOR) {
         currencyChar = CurrencyUtils.getCurrencyChar(((TdApi.MessageInvoice) parent.getMessage().content).currency);
         currencyCharWidth = U.measureText(currencyChar, Paints.getBoldTextPaint(CURRENCY_TEXT_SIZE_DP));
@@ -477,6 +488,7 @@ public class TGInlineKeyboard {
 
     public void set (TdApi.InlineKeyboardButton button, int maxWidth) {
       this.type = button.type;
+      this.suslikStyle = suslikStyleOf(button);
       String text = uppercase(cleanButtonText(button.text));
       final boolean reset = !wrapper.getText().equals(text);
       if (reset || wrapper.getMaxWidth() != maxWidth) {
@@ -552,7 +564,13 @@ public class TGInlineKeyboard {
       int fillingColor = 0;
 
       if (useBubbleMode) {
-        c.drawRoundRect(rounder, radius, radius, Paints.fillingPaint(fillingColor = context.context.getBubbleButtonBackgroundColor()));
+        fillingColor = context.context.getBubbleButtonBackgroundColor();
+        if (suslikStyle == SUSLIK_PRIMARY) {
+          fillingColor = Theme.getColor(ColorId.iconActive); // the chosen answer (✓ Yes) and the bot's primary option
+        } else if (suslikStyle == SUSLIK_FROZEN_OTHER) {
+          fillingColor = ColorUtils.alphaColor(.6f, fillingColor);
+        }
+        c.drawRoundRect(rounder, radius, radius, Paints.fillingPaint(fillingColor));
       } else {
         Paint paint = Paints.getInlineButtonOuterPaint();
         paint.setColor(inlineOutlineColor);
@@ -592,7 +610,10 @@ public class TGInlineKeyboard {
 
       //noinspection ConstantConditions
       final float textColorFactor = ALLOW_INVERSE ? (selectionFactor * activeFactor * (1f - fadeFactor)) : ALLOW_ALWAYS_ACTIVE ? selectionFactor * (1f - fadeFactor) : 0f;
-      final int textColor = useBubbleMode ? context.context.getBubbleButtonTextColor() : ColorUtils.fromToArgb(customColorId != ColorId.NONE ? Theme.getColor(customColorId) :Theme.inlineTextColor(isOutBubble), Theme.inlineTextActiveColor(), textColorFactor);
+      final int textColor0 = useBubbleMode ? context.context.getBubbleButtonTextColor() : ColorUtils.fromToArgb(customColorId != ColorId.NONE ? Theme.getColor(customColorId) :Theme.inlineTextColor(isOutBubble), Theme.inlineTextActiveColor(), textColorFactor);
+      final int textColor = suslikStyle == SUSLIK_PRIMARY && useBubbleMode ? 0xffffffff
+        : suslikStyle == SUSLIK_DANGER ? Theme.getColor(ColorId.textNegative)
+        : suslikStyle == SUSLIK_FROZEN_OTHER ? ColorUtils.alphaColor(.5f, textColor0) : textColor0;
 
       int textX = cx + getButtonPadding();
       if (customIconRes != 0) {

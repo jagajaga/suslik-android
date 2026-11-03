@@ -258,6 +258,23 @@ public class TogglerView extends View implements FactorAnimator.Target, TooltipO
     outRect.set((int) (origX - origRadius - bound), (int) (origY - origRadius - bound), (int) (origX + origRadius + bound), (int) (origY + origRadius + bound));
   }
 
+  private static final android.graphics.RectF staticRect = new android.graphics.RectF();
+
+  /**
+   * Suslik: this toggle drawn on a canvas (interactive cards inside a message): track [width] x [height] px at
+   * [left, top], knob on the right when [on], [alpha] 0..1. Telegram X's toggle colours.
+   */
+  public static void drawStatic (Canvas c, float left, float top, float width, float height, boolean on, float alpha) {
+    float r = height / 2f;
+    staticRect.set(left, top, left + width, top + height);
+    int track = on ? Theme.togglerActiveFillingColor() : Theme.togglerInactiveFillingColor();
+    c.drawRoundRect(staticRect, r, r, Paints.fillingPaint(ColorUtils.alphaColor(alpha, track)));
+    float knob = r - Screen.dp(2f);
+    float cx = on ? left + width - r : left + r;
+    int knobColor = on ? Theme.togglerActiveColor() : Theme.togglerInactiveColor();
+    c.drawCircle(cx, top + r, knob, Paints.fillingPaint(ColorUtils.alphaColor(alpha, knobColor)));
+  }
+
   @Override
   public void onDraw (Canvas c) {
     final float factor = this.isEnabled.getFloatValue();
