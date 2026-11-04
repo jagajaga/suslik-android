@@ -6,6 +6,8 @@
 # once (nothing leaves the phone).
 #   open:  the app stopped (am force-stop) while the recording is saved, then opened: time from the launch.
 #   again: the same upload, now waiting in WorkManager's backoff after its failure, app stopped and opened again.
+#   doze A-D: the app in the background, screen off, Doze forced; battery optimised (process alive / killed),
+#   battery exemption, "Upload instantly". Time from the recording being published.
 # Usage: upload-latency.sh <outdir>
 set -u
 OUT=$1
@@ -81,6 +83,37 @@ home; sleep 2; adb shell am force-stop $PKG; sleep 3
 t0=$(now_ms); open_app
 measure "again (upload in backoff, app stopped)" "$t0" 30
 sleep 5
+
+# In the background with the screen off and Doze forced (dumpsys deviceidle force-idle): time from the recording
+# being published to the first request (it includes the 60 s settle time).
+screen_off() { adb shell input keyevent 223; }
+screen_on() { adb shell input keyevent 224; sleep 1; adb shell wm dismiss-keyguard 2>/dev/null; }
+idle() { adb shell dumpsys battery unplug >/dev/null; adb shell dumpsys deviceidle force-idle | tr -d '\r'; }
+unidle() { adb shell dumpsys deviceidle unforce >/dev/null; adb shell dumpsys battery reset >/dev/null; }
+background() { # $1 = label, $2 = seconds
+  local t0
+  screen_off; idle
+  t0=$(now_ms); save_recording # from before the write: an upper bound
+  measure "$1" "$t0" "$2"
+  unidle; screen_on
+}
+home; sleep 15
+echo "standby bucket: $(adb shell am get-standby-bucket $PKG | tr -d '\r')"
+background "doze A: battery optimised, process alive" 150
+home; sleep 3; adb shell am kill $PKG; sleep 3
+echo "process after kill: '$(adb shell pidof $PKG | tr -d '\r')'"
+background "doze B: battery optimised, process killed" 150
+adb shell dumpsys deviceidle whitelist +$PKG >/dev/null
+open_app; sleep 8; home; sleep 10
+background "doze C: battery exemption" 150
+adb shell dumpsys deviceidle whitelist -$PKG >/dev/null
+link demo-upload-watch-instant; sleep 5
+home; sleep 8
+adb shell cmd statusbar expand-notifications; sleep 2
+adb exec-out screencap -p > "$OUT/uploads-instant-notification.png"
+adb shell cmd statusbar collapse; sleep 1
+background "doze D: Upload instantly, battery optimised" 150
+link demo-upload-instant-off; sleep 2
 link demo-upload-timeline; sleep 2
 adb logcat -d -s Suslik:I | grep "upload timeline:" | tail -1 | sed 's/.*upload timeline: /timeline: /'
 link uploads; sleep 4

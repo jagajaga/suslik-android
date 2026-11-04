@@ -37,11 +37,30 @@ public final class SusConnectionService extends Service {
   private static volatile SusConnectionService running;
   private static volatile boolean connected;
 
-  /** Starts the service if the user has it on and is signed in. Never throws. */
+  /**
+   * Whether the service should run: replies need the live connection (no Google push), or the owner turned on
+   * Settings → Meetings → "Upload instantly" (keeps the process alive so a new recording is seen at once).
+   */
+  static boolean wanted (Context app) {
+    return me.jagajaga.suslik.core.UploadPower.serviceWanted(SusNotifier.isSignedIn(app), SusNotifier.isKeepConnected(app),
+      SusPush.isActive(app), me.jagajaga.suslik.meetings.SusUploads.isEnabled(app), me.jagajaga.suslik.meetings.SusUploads.isInstant(app));
+  }
+
+  /** Starts or stops the service to match {@link #wanted}. Never throws. */
+  public static void refresh (Context context) {
+    Context app = context.getApplicationContext();
+    if (wanted(app)) {
+      start(app);
+    } else {
+      stopNow(app);
+    }
+  }
+
+  /** Starts the service if it is wanted (see {@link #wanted}). Never throws. */
   public static void start (Context context) {
     Context app = context.getApplicationContext();
-    if (!SusNotifier.isKeepConnected(app) || !SusNotifier.isSignedIn(app) || SusPush.isActive(app)) {
-      return; // Google push delivers replies: no background connection needed
+    if (!wanted(app)) {
+      return; // Google push delivers replies and no instant uploads: no background service needed
     }
     try {
       app.startForegroundService(new Intent(app, SusConnectionService.class));
@@ -51,8 +70,18 @@ public final class SusConnectionService extends Service {
     }
   }
 
+  /** The connection is no longer needed (push works, or signed out): stops unless instant uploads still want it. */
   public static void stop (Context context) {
     Context app = context.getApplicationContext();
+    if (wanted(app)) {
+      SusConnectionService s = running;
+      if (s != null) s.updateNotification();
+      return;
+    }
+    stopNow(app);
+  }
+
+  private static void stopNow (Context app) {
     try {
       app.stopService(new Intent(app, SusConnectionService.class));
     } catch (RuntimeException e) {
@@ -71,9 +100,13 @@ public final class SusConnectionService extends Service {
     if (s == null) {
       return;
     }
-    NotificationManager nm = context.getSystemService(NotificationManager.class);
+    s.updateNotification();
+  }
+
+  private void updateNotification () {
+    NotificationManager nm = getSystemService(NotificationManager.class);
     if (nm != null) {
-      nm.notify(NOTIFICATION_ID, s.buildNotification());
+      nm.notify(NOTIFICATION_ID, buildNotification());
     }
   }
 
@@ -94,7 +127,7 @@ public final class SusConnectionService extends Service {
       stopSelf();
       return START_NOT_STICKY;
     }
-    if (SusPush.isActive(this)) {
+    if (!wanted(this)) {
       // Started before push came up (or by an older start request): push makes it unnecessary.
       stopForeground(STOP_FOREGROUND_REMOVE);
       stopSelf();
@@ -133,7 +166,14 @@ public final class SusConnectionService extends Service {
 
   private Notification buildNotification () {
     String appName = getString(R.string.AppName);
-    String title = String.format(SusStrings.get(connected ? SusStrings.NOTIFY_CONNECTED : SusStrings.NOTIFY_RECONNECTING), appName);
+    // Kept for instant uploads only (Google push carries the replies): say that, not the connection state.
+    boolean uploadsOnly = SusPush.isActive(this) || !SusNotifier.isKeepConnected(this);
+    String title = uploadsOnly
+      ? String.format(me.jagajaga.suslik.settings.SusListKt.tr("%s uploads new recordings instantly", "%s сразу отправляет новые записи"), appName)
+      : String.format(SusStrings.get(connected ? SusStrings.NOTIFY_CONNECTED : SusStrings.NOTIFY_RECONNECTING), appName);
+    String text = uploadsOnly
+      ? me.jagajaga.suslik.settings.SusListKt.tr("Turn off in Settings → Meetings", "Выключить: Настройки → Встречи")
+      : SusStrings.get(SusStrings.NOTIFY_CONNECTION_HINT);
     Intent open = new Intent(this, MainActivity.class)
       .setAction(Intent.ACTION_MAIN)
       .addCategory(Intent.CATEGORY_LAUNCHER)
@@ -142,7 +182,7 @@ public final class SusConnectionService extends Service {
     return new Notification.Builder(this, SusNotifier.CHANNEL_CONNECTION)
       .setSmallIcon(R.drawable.suslik_notification)
       .setContentTitle(title)
-      .setContentText(SusStrings.get(SusStrings.NOTIFY_CONNECTION_HINT))
+      .setContentText(text)
       .setContentIntent(tap)
       .setOngoing(true)
       .setShowWhen(false)

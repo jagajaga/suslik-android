@@ -29,4 +29,6 @@
   <!-- Selecting meetings to start a chat about them. -->
   <item name="menu_suslikMeetingsSelect" type="id"/>
   <item name="menu_btn_suslikAskMeetings" type="id"/>
+  <item name="btn_suslikMeetBattery" type="id"/>
+  <item name="btn_suslikMeetInstant" type="id"/>
 </resources>

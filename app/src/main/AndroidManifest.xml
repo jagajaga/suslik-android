@@ -73,6 +73,8 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <!-- Suslik: SusConnectionService keeps the gateway connection for notifications (Android 14+) -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+  <!-- Suslik: Settings → Meetings asks to be let off battery optimisation so recordings upload at once (self-distributed, not Play) -->
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
   <uses-permission android:name="android.permission.CHANGE_CONFIGURATION"
     tools:ignore="ProtectedPermissions" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

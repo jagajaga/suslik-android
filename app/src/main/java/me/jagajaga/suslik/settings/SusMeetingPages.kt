@@ -36,6 +36,7 @@ import me.jagajaga.meetingsync.UploadBook
 import me.jagajaga.meetingsync.UploadRow
 import me.jagajaga.suslik.meetings.SusMeetings
 import me.jagajaga.suslik.meetings.SusUploads
+import me.jagajaga.suslik.core.UploadPower
 import me.jagajaga.suslik.ui.SusStrings
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
@@ -71,7 +72,21 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
     val p = prefs()
     val network = p.network
     add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikMeetUpload, 0, str(SusStrings.MEET_UPLOAD), false))
-    add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+    if (SusUploads.isEnabled(ctx)) {
+      // How soon a new recording goes out: Android's battery state for the app, and the explicit "instantly" option.
+      add(ListItem(ListItem.TYPE_SEPARATOR))
+      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikMeetBattery, R.drawable.baseline_schedule_24, tr("Background activity", "Работа в фоне"), false))
+      add(ListItem(ListItem.TYPE_SEPARATOR))
+      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikMeetInstant, 0, tr("Upload instantly", "Отправлять сразу"), false))
+      add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+      if (SusUploads.isSamsung || SusDemo.isActive) {
+        add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, tr(
+          "Samsung: also add Суслик to Settings → Battery → Background usage limits → Never sleeping apps.",
+          "Samsung: добавьте Суслик ещё в Настройки → Батарея → Ограничения в фоне → Приложения без спящего режима."), false))
+      }
+    } else {
+      add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+    }
     if (SusUploads.otherAppInstalled(ctx)) add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, str(SusStrings.MEET_OTHER_APP), false))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     if (p.treeUri == null && !Folder.canReadMedia(ctx) && !SusDemo.isActive) {
@@ -114,6 +129,19 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
         view.setData(str(SusStrings.MEET_UPLOAD_SUB))
         view.toggler.setRadioEnabled(SusUploads.isEnabled(ctx), isUpdate)
       }
+      R.id.btn_suslikMeetBattery -> {
+        val state = if (SusDemo.isActive) SusDemo.battery(ctx) else SusUploads.battery(ctx)
+        view.setData(when (state) {
+          UploadPower.Battery.UNRESTRICTED -> tr("Allowed · uploads start within a minute", "Разрешена · запись уходит за минуту")
+          UploadPower.Battery.OPTIMIZED -> tr("Battery optimised · uploads can wait hours", "Экономия батареи · запись может ждать часами")
+          UploadPower.Battery.RESTRICTED -> tr("Restricted · uploads may not run", "Ограничена · запись может не уйти")
+        })
+        view.setDataColorId(if (state == UploadPower.Battery.UNRESTRICTED) 0 else ColorId.textNegative)
+      }
+      R.id.btn_suslikMeetInstant -> {
+        view.setData(tr("Keeps a small notification", "Оставляет небольшое уведомление"))
+        view.toggler.setRadioEnabled(SusUploads.isInstant(ctx), isUpdate)
+      }
       R.id.btn_suslikMeetShrink -> {
         view.setData(str(if (p.shrink) SusStrings.MEET_SHRINK_SUB else SusStrings.MEET_SHRINK_OFF))
         view.toggler.setRadioEnabled(p.shrink, isUpdate)
@@ -140,6 +168,7 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
   override fun onFocus() {
     super.onFocus()
     refresh(R.id.btn_suslikMeetSent)
+    refresh(R.id.btn_suslikMeetBattery) // back from the system's battery screen
   }
 
   override fun destroy() {
@@ -196,10 +225,38 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
     }
   }
 
+  /** Set when uploads are turned on: once watching starts, ask to be let off battery optimisation. */
+  private var askBattery = false
+
   private fun startWatching() {
     val ctx = context()
     Monitor.start(ctx)
     Monitor.scanNow(ctx)
+    if (askBattery) {
+      askBattery = false
+      if (!SusDemo.isActive && SusUploads.battery(ctx) == UploadPower.Battery.OPTIMIZED) askExemption()
+    }
+  }
+
+  /** One line why, then Android's own "let the app run in the background" dialog. */
+  private fun askExemption() {
+    showOptions(tr("To send a recording as soon as it is saved, Суслик needs to run in the background.",
+      "Чтобы отправлять запись сразу после сохранения, Суслику нужно работать в фоне."),
+      intArrayOf(R.id.btn_done, R.id.btn_cancel), arrayOf(tr("Allow", "Разрешить"), tr("Not now", "Не сейчас")),
+      intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
+      intArrayOf(R.drawable.baseline_schedule_24, R.drawable.baseline_close_24)) { _, id ->
+      if (id == R.id.btn_done) openBatteryScreen(UploadPower.Battery.OPTIMIZED)
+      true
+    }
+  }
+
+  /** The right system screen: the exemption request while optimised, else the app's page (Battery → Unrestricted). */
+  private fun openBatteryScreen(state: UploadPower.Battery) {
+    val ctx = context()
+    val intent = if (UploadPower.askExemption(state)) SusUploads.exemptionRequest(ctx) else SusUploads.appSettings(ctx)
+    runCatching { ctx.startActivity(intent) }
+      .recoverCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+      .onFailure { UI.showToast(it.message, Toast.LENGTH_LONG) }
   }
 
   private fun requeue() {
@@ -216,10 +273,16 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
         if (!SusDemo.isActive) SusUploads.setEnabled(ctx, on) else SusDemo.setUploading(ctx, on)
         rebuild()
         if (on) {
+          askBattery = true
           if (p.treeUri == null && !Folder.canReadMedia(ctx)) grantAudio() else offerExisting()
         }
       }
       R.id.btn_suslikMeetAllowAudio -> grantAudio()
+      R.id.btn_suslikMeetBattery -> if (!SusDemo.isActive) openBatteryScreen(SusUploads.battery(ctx))
+      R.id.btn_suslikMeetInstant -> {
+        val on = adapter.toggleView(v)
+        if (!SusDemo.isActive) SusUploads.setInstant(ctx, on) else SusDemo.setInstant(ctx, on)
+      }
       R.id.btn_suslikMeetFolder -> runCatching {
         pickFolder?.launch(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Recordings/Voice Recorder"))
       }.onFailure { UI.showToast(it.message, Toast.LENGTH_LONG) }
