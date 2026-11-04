@@ -348,6 +348,7 @@ public final class SusNotifier implements SusEngine.Notifier {
     public void onActivityStarted (Activity activity) {
       if (++startedActivities == 1) {
         SusEngine.setAppInBackground(false);
+        me.jagajaga.suslik.meetings.SusUploads.onForeground(context); // a recording made meanwhile goes out now
       }
     }
 

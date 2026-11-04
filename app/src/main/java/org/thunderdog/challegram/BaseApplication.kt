@@ -64,7 +64,7 @@ class BaseApplication : TgxApplication(), Configuration.Provider {
     AppContext.init(applicationContext)
     // Suslik: own notifications for bot replies + the connection service (see SusNotifier).
     me.jagajaga.suslik.notify.SusNotifier.install(this)
-    me.jagajaga.suslik.meetings.SusMeetings.install() // Meetings: shared code talks to the gateway with this session
+    me.jagajaga.suslik.meetings.SusMeetings.install(this) // Meetings: shared code talks to the gateway with this session
     me.jagajaga.suslik.meetings.SusUploads.install(this) // Meetings: this phone's recordings (off until turned on)
     me.jagajaga.suslik.ui.SusStartup.install(this) // Suslik's picture for the owner, demo data of the native screens
 

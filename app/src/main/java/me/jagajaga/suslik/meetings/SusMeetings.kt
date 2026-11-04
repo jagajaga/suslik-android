@@ -26,11 +26,15 @@ import org.thunderdog.challegram.tool.UI
 object SusMeetings {
   /** Points the shared code at the gateway's proxy with the signed-in session (no meeting-sync token on the phone). */
   @JvmStatic
-  fun install() {
+  fun install(context: Context) {
+    val app = context.applicationContext
     MeetingSync.host = object : MeetingSyncHost {
       override val defaultServer = ""
       override val defaultToken = ""
-      override val fixedServer: String? get() = awaitSession().let { SusEngine.sessionServer() }?.trimEnd('/')?.let { "$it/api/v1/meetings" }
+      override val fixedServer: String? get() = awaitSession().let { SusEngine.sessionServer() }?.let { server ->
+        if (server == me.jagajaga.suslik.core.FakeBackend.DEMO_URL && me.jagajaga.suslik.settings.SusDemo.watcher(app)) me.jagajaga.suslik.settings.SusDemo.WATCH_SERVER
+        else server.trimEnd('/') + "/api/v1/meetings"
+      }
       override val fixedToken: String? get() = awaitSession().let { SusEngine.sessionToken() }
       override val uploadChannelId: String get() = SusUploads.CHANNEL
       override val uploadSmallIcon: Int get() = org.thunderdog.challegram.R.drawable.suslik_notification

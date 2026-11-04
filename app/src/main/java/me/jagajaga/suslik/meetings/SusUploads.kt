@@ -8,9 +8,17 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.app.ActivityManager
+import android.app.usage.UsageStatsManager
+import android.os.Build
+import android.os.PowerManager
 import androidx.work.WorkManager
 import me.jagajaga.meetingsync.Monitor
+import me.jagajaga.meetingsync.Wake
+import me.jagajaga.meetingsync.WatchLog
+import me.jagajaga.suslik.core.UploadPower
 import me.jagajaga.suslik.ui.SusStrings
+import org.json.JSONObject
 
 /**
  * Meeting recordings from this phone: Meeting Sync's folder watcher and resumable uploader (meetingsync-core:
@@ -45,7 +53,44 @@ object SusUploads {
   fun install(context: Context) {
     context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
       NotificationChannel(CHANNEL, SusStrings.get(SusStrings.UPLOAD_CHANNEL), NotificationManager.IMPORTANCE_LOW))
-    if (isEnabled(context)) runCatching { Monitor.start(context) }
+    if (isEnabled(context)) runCatching {
+      Monitor.start(context)
+      Monitor.onForeground(context, Wake.START) // the process started: whatever is waiting goes out now
+    }
+  }
+
+  /**
+   * The app came to the foreground: the minimum guarantee that a recording goes out once the app is opened. Queued
+   * and partial uploads are queued again without WorkManager's backoff, and every recording not yet sent is queued
+   * as expedited work, at once (meetingsync-core `Monitor.onForeground`).
+   */
+  @JvmStatic
+  fun onForeground(context: Context) {
+    if (isEnabled(context)) runCatching { Monitor.onForeground(context.applicationContext) }
+  }
+
+  private fun standbyBucket(context: Context): Int =
+    if (Build.VERSION.SDK_INT >= 28) runCatching { context.getSystemService(UsageStatsManager::class.java)?.appStandbyBucket ?: 0 }.getOrDefault(0) else 0
+
+  /** For the device diagnostics: the watcher's timeline and the phone's power state. Counts and times only. */
+  @JvmStatic
+  fun diagnostics(context: Context): JSONObject {
+    val app = context.applicationContext
+    val j = WatchLog.read(app).json()
+    j.put("enabled", isEnabled(app))
+    val pm = app.getSystemService(PowerManager::class.java)
+    val am = app.getSystemService(ActivityManager::class.java)
+    val ignoring = pm?.isIgnoringBatteryOptimizations(app.packageName) == true
+    val restricted = Build.VERSION.SDK_INT >= 28 && am?.isBackgroundRestricted == true
+    val bucket = standbyBucket(app)
+    j.put("batteryOptimized", !ignoring)
+    j.put("battery", UploadPower.battery(ignoring, restricted, bucket).name.lowercase())
+    j.put("standbyBucket", UploadPower.bucketName(bucket))
+    j.put("backgroundRestricted", restricted)
+    j.put("powerSave", pm?.isPowerSaveMode == true)
+    j.put("deviceIdle", pm?.isDeviceIdleMode == true)
+    j.put("otherApp", otherAppInstalled(app))
+    return j
   }
 
   fun otherAppInstalled(context: Context): Boolean = try {

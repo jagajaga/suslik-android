@@ -63,6 +63,12 @@ public final class SusDiagnostics {
       files.put("connection", tdlib.context().watchDog().getConnectionType());
     } catch (Throwable ignored) { }
     j.put("files", files);
+    // Recording uploads from this phone: the watcher's timeline (what woke it, last scan / enqueue / upload worker /
+    // request, saved → request latencies), standby bucket, background restriction, battery optimisation. Counts
+    // and times only.
+    try {
+      j.put("uploads", me.jagajaga.suslik.meetings.SusUploads.diagnostics(app));
+    } catch (Throwable ignored) { }
     return j;
   }
 
