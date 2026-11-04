@@ -32,16 +32,21 @@ RESULTS=()
 # Writes and publishes a recording; prints the device time it was published.
 save_recording() {
   SEQ=$((SEQ + 1))
-  local f="/tmp/latency-$SEQ.wav" name
+  local f="/tmp/latency-$SEQ.wav" name id
   wav "$f"
   name="Voice $(adb shell 'date +%y%m%d_%H%M%S' | tr -d '\r')_$SEQ.wav"
+  # Written through the shell's FUSE view (as an app writes it): MediaStore gets a pending row ...
   adb push "$f" /data/local/tmp/rec.wav >/dev/null
   adb shell cp /data/local/tmp/rec.wav "'$DIR/$name'"
-  # Published (is_pending 0) by a scan, as when a recorder saves.
+  sleep 1
+  id=$(adb shell content query --uri content://media/external/audio/media --projection _id --where "\"_display_name='$name'\"" \
+    | sed -n 's/.*_id=\([0-9]*\).*/\1/p' | head -1)
+  # ... which is published (is_pending 0) the way a recorder does when it saves; else a scan publishes it.
+  if [ -n "$id" ]; then adb shell content update --uri "content://media/external/audio/media/$id" --bind is_pending:i:0 2>&1 | head -1; fi
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "'file://$DIR/$name'" >/dev/null
-  sleep 2
+  sleep 1
   adb shell content query --uri content://media/external/audio/media --projection relative_path:is_pending:mime_type:_size \
-    --where "\"_display_name='$name'\"" | sed 's/^/  MediaStore: /' | head -2 >&2
+    --where "\"_display_name='$name'\"" | sed 's/^/  MediaStore: /' | head -2
 }
 # $1 = label, $2 = device ms to measure from, $3 = seconds to wait
 measure() {
@@ -105,21 +110,22 @@ background() { # $1 = label, $2 = seconds
 home; sleep 15
 echo "standby bucket: $(adb shell am get-standby-bucket $PKG | tr -d '\r')"
 FRESH=1 # from here on, a request counts only for the recording just saved
-background "doze A: battery optimised, process alive" 150
+background "doze A: battery optimised, process alive" 120
 # Android killing the cached process (root on the google_apis image; am kill refuses while work runs).
-home; sleep 3; adb root >/dev/null 2>&1; sleep 3; adb shell kill -9 "$(adb shell pidof $PKG | tr -d '\r')"; sleep 3
+home; sleep 3; adb root >/dev/null 2>&1; sleep 4; adb wait-for-device; adb shell kill -9 "$(adb shell pidof $PKG | tr -d '\r')"
+adb unroot >/dev/null 2>&1; sleep 4; adb wait-for-device; sleep 2
 echo "process after kill: '$(adb shell pidof $PKG | tr -d '\r')'"
-background "doze B: battery optimised, process killed" 150
+background "doze B: battery optimised, process killed" 120
 adb shell dumpsys deviceidle whitelist +$PKG >/dev/null
 open_app; sleep 8; home; sleep 10
-background "doze C: battery exemption" 150
+background "doze C: battery exemption" 120
 adb shell dumpsys deviceidle whitelist -$PKG >/dev/null
 link demo-upload-watch-instant; sleep 5
 home; sleep 8
 adb shell cmd statusbar expand-notifications; sleep 2
 adb exec-out screencap -p > "$OUT/uploads-instant-notification.png"
 adb shell cmd statusbar collapse; sleep 1
-background "doze D: Upload instantly, battery optimised" 150
+background "doze D: Upload instantly, battery optimised" 120
 link demo-upload-instant-off; sleep 2
 link demo-upload-timeline; sleep 2
 adb logcat -d -s Suslik:I | grep "upload timeline:" | tail -1 | sed 's/.*upload timeline: /timeline: /'
