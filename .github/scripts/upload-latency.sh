@@ -27,6 +27,7 @@ with open(sys.argv[1], "wb") as f:
 PY
 }
 SEQ=0
+FRESH=""
 RESULTS=()
 # Writes and publishes a recording; prints the device time it was published.
 save_recording() {
@@ -47,7 +48,11 @@ measure() {
   local label=$1 t0=$2 limit=$3 line at secs
   line=""
   for _ in $(seq 1 $((limit * 2))); do
-    line=$(adb logcat -d -v epoch -s MeetingSync:I | awk -v t="$t0" '$1 * 1000 >= t && /upload request/' | head -1)
+    # This recording's request: its age at the request ("N s after ... saved") is no more than the time since t0
+    # (older uploads still retrying against the closed port log requests too).
+    line=$(adb logcat -d -v epoch -s MeetingSync:I | awk -v t="$t0" -v fresh="$FRESH" '$1 * 1000 >= t && /upload request/ {
+      for (i = 1; i <= NF; i++) if ($i == "request") age = $(i + 1)
+      if (fresh == "" || age <= $1 - t / 1000 + 3) print }' | head -1)
     [ -n "$line" ] && break
     sleep 0.5
   done
@@ -99,8 +104,10 @@ background() { # $1 = label, $2 = seconds
 }
 home; sleep 15
 echo "standby bucket: $(adb shell am get-standby-bucket $PKG | tr -d '\r')"
+FRESH=1 # from here on, a request counts only for the recording just saved
 background "doze A: battery optimised, process alive" 150
-home; sleep 3; adb shell am kill $PKG; sleep 3
+# Android killing the cached process (root on the google_apis image; am kill refuses while work runs).
+home; sleep 3; adb root >/dev/null 2>&1; sleep 3; adb shell kill -9 "$(adb shell pidof $PKG | tr -d '\r')"; sleep 3
 echo "process after kill: '$(adb shell pidof $PKG | tr -d '\r')'"
 background "doze B: battery optimised, process killed" 150
 adb shell dumpsys deviceidle whitelist +$PKG >/dev/null
