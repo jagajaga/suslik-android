@@ -34,10 +34,9 @@ save_recording() {
   name="Voice $(adb shell 'date +%y%m%d_%H%M%S' | tr -d '\r')_$SEQ.wav"
   adb push "$f" /data/local/tmp/rec.wav >/dev/null
   adb shell cp /data/local/tmp/rec.wav "'$DIR/$name'"
+  # Published (is_pending 0) by a scan, as when a recorder saves.
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "'file://$DIR/$name'" >/dev/null
   sleep 2
-  # A row the shell created through FUSE stays pending: publish it the way a recorder does on save.
-  adb shell content update --uri content://media/external/audio/media --bind is_pending:i:0 --where "\"_display_name='$name'\"" 2>&1 | head -2
   adb shell content query --uri content://media/external/audio/media --projection relative_path:is_pending:mime_type:_size \
     --where "\"_display_name='$name'\"" | sed 's/^/  MediaStore: /' | head -2 >&2
 }
