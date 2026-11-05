@@ -375,10 +375,13 @@ class SusCardBlock(private val msg: TGMessage) {
     }
   }
 
-  /** A toggle: label on the left, Telegram X's toggle on the right. */
+  /** A toggle: label on the left (wrapping to three lines, never cut), Telegram X's toggle on the right. */
   private inner class ToggleRow(val field: Card.Field, w: Int) : Row(5) {
+    private val labelW = w - dp(16f) - dp(14f) - dp(40f) - dp(12f)
+    private var label: StaticLayout = layoutOf(field.label, regular(15.5f), labelW)
+
     init {
-      h = dp(44f) + dp(4f)
+      h = max(dp(44f) + dp(4f), label.getLineBottom(min(label.lineCount, MAX_TOGGLE_LINES) - 1) + dp(24f))
       targets.add(RectF(0f, 0f, w.toFloat(), h.toFloat()))
     }
 
@@ -390,9 +393,15 @@ class SusCardBlock(private val msg: TGMessage) {
     override fun draw(c: Canvas, d: CardDraft) {
       val alpha = if (d.frozen()) .55f else 1f
       if (pressedIs(this, 0)) { fill.color = pressColor(); c.drawRect(0f, y.toFloat(), width.toFloat(), (y + h).toFloat(), fill) }
-      val p = regular(15.5f); p.color = withAlpha(textColor(), alpha)
       val tw = dp(40f); val th = dp(24f)
-      line(c, field.label, dp(16f).toFloat(), y.toFloat(), h, p, width - dp(16f) - dp(14f) - tw - dp(12f).toFloat())
+      paintFor(label).color = withAlpha(textColor(), alpha)
+      val lines = min(label.lineCount, MAX_TOGGLE_LINES)
+      val textH = label.getLineBottom(lines - 1)
+      val s = c.save()
+      c.translate(dp(16f).toFloat(), y + (h - textH) / 2f)
+      c.clipRect(0, 0, labelW, textH)
+      label.draw(c)
+      c.restoreToCount(s)
       TogglerView.drawStatic(c, (width - dp(14f) - tw).toFloat(), y + (h - th) / 2f, tw.toFloat(), th.toFloat(), d.value(field.id) == true, alpha)
     }
   }
@@ -470,16 +479,26 @@ class SusCardBlock(private val msg: TGMessage) {
         val p = medium(15.5f)
         when (what) {
           1 -> {
+            // Enabled: the solid accent with its own readable text. Missing required fields: a plain neutral capsule and
+            // quiet text, still 4.5:1 (a half-transparent accent with white text read as "disabled" even when filled in).
             val enabled = d.canSubmit()
-            val g = if (card.kind == Card.CONFIRM && card.danger) dangerGlass else tintGlass
-            glass(c, g, r, (if (enabled) 1f else .5f) * (if (down) .8f else 1f))
-            p.color = Color.WHITE
+            val danger = card.kind == Card.CONFIRM && card.danger
+            val fillColor: Int
+            if (enabled || d.sending) {
+              val g = if (danger) dangerGlass else tintGlass
+              glass(c, g, r, if (down) .8f else 1f)
+              fillColor = Theme.getColor(if (danger) ColorId.iconNegative else primaryColorId())
+              p.color = onFill(fillColor)
+            } else {
+              glass(c, thumbGlass, r, 1f)
+              p.color = quietOn(Theme.fillingColor())
+            }
             val label = if (d.sending) "…" else d.submitText(ru())
             val withCheck = card.kind == Card.CHECKLIST
             val ic = if (withCheck) dp(20f) + dp(8f) else 0
             val tw = min(p.measureText(label), r.width() - ic - dp(24f))
             val x = r.centerX() - (tw + ic) / 2f
-            if (withCheck) icon(c, R.drawable.baseline_check_24, x, r.centerY() - dp(10f), dp(20f), Color.WHITE)
+            if (withCheck) icon(c, R.drawable.baseline_check_24, x, r.centerY() - dp(10f), dp(20f), p.color)
             line(c, label, x + ic, r.top, r.height().roundToInt(), p, tw + 1f)
           }
           0 -> {
@@ -678,6 +697,25 @@ class SusCardBlock(private val msg: TGMessage) {
 
     private fun withAlpha(color: Int, a: Float): Int = if (a >= 1f) color else ColorUtils.setAlphaComponent(color, (Color.alpha(color) * a).roundToInt())
 
+    private const val MAX_TOGGLE_LINES = 3
+
+    /** The primary button's fill: the owner's green in Deep glass, the send button's accent in the other themes. */
+    private fun primaryColorId() = if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) ColorId.bubbleOut_background else ColorId.chatSendButton
+
+    private fun contrast(a: Int, b: Int): Double {
+      val la = ColorUtils.calculateLuminance(a); val lb = ColorUtils.calculateLuminance(b)
+      return (max(la, lb) + .05) / (min(la, lb) + .05)
+    }
+
+    /** White on [fill] when that holds 4.5:1, else the darkest text. */
+    private fun onFill(fill: Int): Int = if (contrast(Color.WHITE, ColorUtils.setAlphaComponent(fill, 255)) >= 4.5) Color.WHITE else 0xFF0A1F16.toInt()
+
+    /** The light text colour on [under] if it holds 4.5:1, else the full text colour. */
+    private fun quietOn(under: Int): Int {
+      val light = lightColor()
+      return if (contrast(light, ColorUtils.setAlphaComponent(under, 255)) >= 4.5) light else textColor()
+    }
+
     private fun textColor() = Theme.getColor(ColorId.text)
     private fun lightColor() = Theme.getColor(ColorId.textLight)
     private fun iconColor() = Theme.getColor(ColorId.icon)
@@ -696,7 +734,7 @@ class SusCardBlock(private val msg: TGMessage) {
       cardGlass.shadow = deep
       cardGlass.shadowBlurDp = 26f
       cardGlass.shadowDyDp = 10f
-      tintGlass.tintColorId = if (deep) ColorId.bubbleOut_background else 0
+      tintGlass.tintColorId = primaryColorId()
     }
     private val dangerGlass = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_TINT, ColorId.iconNegative).also { it.autoStyle = false; it.tintColorId = ColorId.iconNegative }
     private val thumbGlass = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_THUMB, ColorId.background)
