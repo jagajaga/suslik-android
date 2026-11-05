@@ -1577,6 +1577,10 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
   }
 
   private boolean startSwipeIfNeeded (MotionEvent e, float diffX) {
+    // Suslik: a drag that began in a live widget page is the page's (a slider, a game): no swipe-to-reply from it.
+    if (me.jagajaga.suslik.ui.widgets.SusWidgetHost.ownsTouch(e.getRawX() - (e.getX() - touchX), e.getRawY() - (e.getY() - touchY))) {
+      return false;
+    }
     if (msg == null || msg.isNotSent() || !msg.canSwipe() || msg.isSponsoredMessage() || UI.getContext(getContext()).getRecordAudioVideoController().isOpen()) {
       return false;
     }
@@ -1594,6 +1598,9 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
       msg.checkTranslatableText(() -> {
         msg.loadAvailableReactions(() -> {
           if ((msg.getRightQuickReactions().size() > 0 && diffX < 0) || (msg.getLeftQuickReactions().size() > 0 && diffX > 0)) {
+            if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
+              android.util.Log.i("SusNav", "message swipe"); // Suslik, demo only: the CI widget-swipe check
+            }
             m.startSwipe(findTargetView());
           }
         });
