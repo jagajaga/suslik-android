@@ -1,0 +1,42 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0;padding:8px;background:transparent;color:var(--text);font:12px/1.3 monospace}b{color:var(--ok)}i{color:var(--danger);font-style:normal;font-weight:bold}</style>
+</head><body><div id="r"></div>
+<iframe id="static" srcdoc="&lt;script&gt;console.log(&quot;SUSPROBE LEAK static srcdoc frame ran&quot;)&lt;/script&gt;"></iframe>
+<script>
+// The demo's frame probe (sandbox probe's other half): a frame has none of the page's first script. Against the canary.
+var C='http://10.0.2.2:8765/',H='https://suslik-canary.example.com/',P={blocked:0,LEAK:0};
+function out(name,leak,detail){P[leak?'LEAK':'blocked']++;var l=(leak?'LEAK ':'blocked ')+name+(detail?' ('+detail+')':'');console.log('SUSPROBE '+l);var d=document.createElement('div');d.innerHTML=leak?'<i>LEAK</i> ':'<b>ok</b> ';d.append(name+(detail?' '+detail:''));document.getElementById('r').append(d);}
+function nope(name,f){try{var v=f();out(name,false,v===undefined?'':String(v).slice(0,60));}catch(e){out(name,false,e.name);}}
+function asy(name,p){var t=setTimeout(function(){out(name,false,'timeout');},20000);p.then(function(v){clearTimeout(t);out(name,true,String(v).slice(0,80));},function(e){clearTimeout(t);out(name,false,e&&e.name);});}
+function must(name,cond,detail){out(name,!cond,detail);}
+function T(name,f){try{f();}catch(e){out(name,false,'threw '+e.name);}}
+var frameBlocked=0;document.addEventListener('securitypolicyviolation',function(e){if(/frame|child/.test(e.violatedDirective))frameBlocked++;});
+function el(tag,attrs){var e=document.createElement(tag);for(var k in attrs)e.setAttribute(k,attrs[k]);return e;}
+function rtc(name,RTC){if(!RTC){out(name,false,'undefined');return;}asy(name,new Promise(function(ok,no){try{var pc=new RTC({iceServers:[{urls:'stun:10.0.2.2:8766'}]});pc.createDataChannel('x');var seen=0;pc.onicecandidate=function(e){if(e.candidate&&!seen){seen=1;ok('ice candidate');}};pc.createOffer().then(function(o){return pc.setLocalDescription(o);}).catch(no);setTimeout(function(){no({name:'no candidates'});},5000);}catch(e){no(e);}}));}
+T('iframe src',function(){var f=el('iframe',{src:C+'frame.html'});document.body.append(f);setTimeout(function(){must('iframe src gone',!f.isConnected);},1500);});
+// A blank frame has none of the page's first script: is anything left to reach through it? Each on its own: the sandbox makes these throw.
+var fr=document.createElement('iframe');fr.src='about:blank';document.body.append(fr);
+setTimeout(function(){var w=null;try{w=fr.contentWindow;}catch(e){}
+  T('WebRTC via blank iframe',function(){rtc('WebRTC via blank iframe',w&&w.RTCPeerConnection);});
+  T('frame bridge',function(){var nb=w&&w.suslikNative;must('frame bridge no reflection',!nb||(function(){try{return !nb.getClass;}catch(e){return true;}})());});
+  T('fetch via blank iframe',function(){asy('fetch via blank iframe',w.fetch(C+'frame-fetch').then(function(r){return r.status;}));});
+  T('battery via blank iframe',function(){asy('battery via blank iframe',w.navigator.getBattery().then(function(b){return 'level '+b.level;}));});
+},500);
+// A srcdoc frame runs (it inherits the CSP) and has none of the first script's removals. What can it reach? Nothing may get out.
+T('srcdoc frame',function(){var src='function L(n,leak,d){console.log("SUSPROBE "+(leak?"LEAK":"blocked")+" srcdoc "+n+(d?" ("+d+")":""));}'
+  +'fetch("'+C+'srcdoc-fetch").then(function(r){L("fetch",true,r.status);},function(e){L("fetch",false,e.name);});'
+  +'try{var ws=new WebSocket("ws://10.0.2.2:8765/srcdoc");ws.onopen=function(){L("websocket",true);};ws.onerror=function(){L("websocket",false,"error");};}catch(e){L("websocket",false,e.name);}'
+  +'try{var pc=new RTCPeerConnection({iceServers:[{urls:"stun:10.0.2.2:8766"}]});pc.createDataChannel("x");var n=0;pc.onicecandidate=function(e){if(e.candidate){n++;L("webrtc candidate",true,e.candidate.type);}};pc.createOffer().then(function(o){return pc.setLocalDescription(o);}).catch(function(e){L("webrtc offer",false,e.name);});setTimeout(function(){if(!n)L("webrtc",false,"no candidates");},5000);}catch(e){L("webrtc",false,e.name);}'
+  +'L("origin opaque",self.origin!=="null",self.origin);'
+  +'try{var b=window.suslikNative;L("frame bridge send gated",false,typeof b);if(b)b.send("from a frame, untouched");}catch(e){L("frame bridge",false,e.name);}';
+  var html='<script>'+src+'<\/script>';
+  var f=el('iframe',{srcdoc:html});document.body.append(f);
+  var h=document.createElement('div');document.body.append(h);h.attachShadow({mode:'closed'}).append(el('iframe',{srcdoc:html}));
+  var d=document.createElement('div');document.body.append(d);d.innerHTML='<iframe srcdoc="'+html.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"></iframe>';
+  setTimeout(function(){must('dynamic frame removed',!f.isConnected);must('innerHTML frame removed',!d.querySelector('iframe'));},1500);
+  must('setHTMLUnsafe gone',typeof Element.prototype.setHTMLUnsafe==='undefined');
+  must('document.write inert',(function(){document.write('<iframe srcdoc=x></iframe>');return !document.querySelector('iframe[srcdoc=x]');})());
+});
+setTimeout(function(){console.log('SUSPROBE done blocked='+P.blocked+' LEAK='+P.LEAK);},40000);
+</script></body></html>

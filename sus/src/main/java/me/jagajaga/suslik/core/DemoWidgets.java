@@ -22,8 +22,8 @@ import java.util.regex.Pattern;
 final class DemoWidgets {
   private DemoWidgets () { }
 
-  static final String SUDOKU_CHAT = "Sudoku", PROBE_CHAT = "Widget sandbox", BOT_CHAT = "Bot sudoku";
-  static final String SUDOKU = "w_demosudoku", PROBE = "w_demoprobe", SECOND = "w_demosudoku2", BOT = "w_demobot";
+  static final String SUDOKU_CHAT = "Sudoku", PROBE_CHAT = "Widget sandbox", BOT_CHAT = "Bot sudoku", FRAMES_CHAT = "Widget frames";
+  static final String SUDOKU = "w_demosudoku", PROBE = "w_demoprobe", SECOND = "w_demosudoku2", BOT = "w_demobot", FRAMES = "w_demoframes";
 
   static void seed (FakeBackend fb, long now) {
     long at = now - 86400L * 6;
@@ -53,6 +53,14 @@ final class DemoWidgets {
     bot.avatarEmoji = "🤖";
     bot.avatarCategory = "personal";
 
+    SusModel.ChatInfo frames = fb.addChat(FRAMES_CHAT, at - 900, "Show the frame probe");
+    List<SusModel.MessageInfo> fl = fb.messagesOf(frames.id);
+    SusModel.MessageInfo fm = new SusModel.MessageInfo(fl.size() + 1, frames.id, true, "Every frame this page can make.", at - 870);
+    fm.widget = widget(FRAMES, "Frame probe", 620, "frames.html");
+    fl.add(fm);
+    frames.avatarEmoji = "🛡️";
+    frames.avatarCategory = "code";
+
     SusModel.ChatInfo probe = fb.addChat(PROBE_CHAT, at - 600, "Show the sandbox probe");
     List<SusModel.MessageInfo> pl = fb.messagesOf(probe.id);
     SusModel.MessageInfo p = new SusModel.MessageInfo(pl.size() + 1, probe.id, true, "Every way out this page can think of.", at - 570);
@@ -73,7 +81,7 @@ final class DemoWidgets {
   }
 
   private static String fileOf (String id) {
-    return PROBE.equals(id) ? "probe.html" : BOT.equals(id) ? "bot-sudoku.html" : "sudoku.html";
+    return PROBE.equals(id) ? "probe.html" : BOT.equals(id) ? "bot-sudoku.html" : FRAMES.equals(id) ? "frames.html" : "sudoku.html";
   }
 
   private static final Pattern ROUTE = Pattern.compile("^/api/v1/chats/(\\d+)/widgets/([^/]+)(/result)?$");
