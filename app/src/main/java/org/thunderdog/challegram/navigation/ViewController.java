@@ -2697,6 +2697,19 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
 
     popupLayout.showSimplePopupView(optionsWrap, totalHeight);
     onCreatePopupLayout(popupLayout);
+    if (me.jagajaga.suslik.core.FakeBackend.menuStateOn()) {
+      // Suslik (demo menu checks only): the UI dump misses this popup while it animates; say where each item is.
+      optionsWrap.postDelayed(() -> {
+        int[] at = new int[2];
+        for (int i = 0; i < optionsWrap.getChildCount(); i++) {
+          View v = optionsWrap.getChildAt(i);
+          if (!(v instanceof TextView) || ((TextView) v).getText() == null) continue;
+          v.getLocationOnScreen(at);
+          android.util.Log.i("Suslik", "menus option|" + ((TextView) v).getText() + "|" + at[0] + "|" + at[1] + "|" + (at[0] + v.getWidth()) + "|" + (at[1] + v.getHeight()));
+        }
+        android.util.Log.i("Suslik", "menus options end");
+      }, 900);
+    }
     
     return popupLayout;
   }
