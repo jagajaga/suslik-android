@@ -219,7 +219,7 @@ object SusComments {
       "seed" -> {
         me.jagajaga.suslik.ui.SusTextSelection.dismiss()
         // The widest first: its fragment has to wrap lines. Not the demo bot's own answers to earlier passes.
-        val two = botBubbles(controller).filter { !it.message.suslikSelectableText!!.text.startsWith("1. About") }
+        val two = botBubbles(controller).let { all -> all.filter { !it.message.suslikSelectableText!!.text.startsWith("1. About") }.ifEmpty { all } }
           .sortedByDescending { it.message.suslikSelectableText!!.text.length }
         for (c in store.list(chatId)) store.remove(c.id)
         two.getOrNull(0)?.message?.let { m ->
