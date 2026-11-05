@@ -300,4 +300,52 @@ public final class SusFunctions {
       return "SusAnswerCard { chatId = " + chatId + ", messageId = " + messageId + " }"; // never log the answer
     }
   }
+
+  /** A widget's document (gateway GET /api/v1/chats/:id/widgets/:widgetId); the answer's text is the JSON with `html`. */
+  public static final class GetWidgetDocument extends TdApi.Function<TdApi.Text> {
+    public static final int CONSTRUCTOR = 0x5a5a000c;
+    public long chatId;
+    public String widgetId;
+
+    public GetWidgetDocument (long chatId, String widgetId) {
+      this.chatId = chatId;
+      this.widgetId = widgetId;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+
+    @Override
+    public String toString () {
+      return "SusGetWidgetDocument { chatId = " + chatId + " }";
+    }
+  }
+
+  /** What the owner confirmed a widget may say (gateway POST .../widgets/:widgetId/result); his message arrives as an update. */
+  public static final class SendWidgetResult extends TdApi.Function<TdApi.Ok> {
+    public static final int CONSTRUCTOR = 0x5a5a000d;
+    public long chatId;
+    public String widgetId;
+    public String text;
+    public String clientId;
+
+    public SendWidgetResult (long chatId, String widgetId, String text, String clientId) {
+      this.chatId = chatId;
+      this.widgetId = widgetId;
+      this.text = text;
+      this.clientId = clientId;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+
+    @Override
+    public String toString () {
+      return "SusSendWidgetResult { chatId = " + chatId + " }"; // never log the text
+    }
+  }
 }

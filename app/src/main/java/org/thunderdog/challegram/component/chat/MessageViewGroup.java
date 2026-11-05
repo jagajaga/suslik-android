@@ -55,7 +55,7 @@ public class MessageViewGroup extends ViewGroup implements Destroyable, AttachDe
     @Override
     public void draw (@NonNull Canvas c) {
       TGMessage msg = context.getMessage();
-      if (msg != null) {
+      if (msg != null && msg.needViewGroup()) { // Suslik: a widget's row draws its own, like any plain row.
         msg.drawBackground(context, c);
       }
     }
@@ -116,6 +116,29 @@ public class MessageViewGroup extends ViewGroup implements Destroyable, AttachDe
     }
   }
 
+  // Suslik: a widget's live page (me.jagajaga.suslik.ui.widgets.SusWidgetHost), over its card, moving with the row.
+  private View suslikWidgetView;
+
+  public void setSuslikWidgetView (View view, int width, int height) {
+    suslikWidgetView = view;
+    view.setLayoutParams(new LayoutParams(width, height));
+    addView(view);
+  }
+
+  @Override
+  public void onViewRemoved (View child) {
+    super.onViewRemoved(child);
+    if (child == suslikWidgetView) {
+      suslikWidgetView = null;
+    }
+  }
+
+  @Override
+  protected void onAttachedToWindow () {
+    super.onAttachedToWindow();
+    me.jagajaga.suslik.ui.widgets.SusWidgetHost.attached(this);
+  }
+
   private float swipeTranslation;
 
   public void setSwipeTranslation (float dx) {
@@ -137,6 +160,9 @@ public class MessageViewGroup extends ViewGroup implements Destroyable, AttachDe
   private void updateTranslation () {
     float dx = swipeTranslation + selectableTranslation;
     videoPlayerView.setTranslationX(dx);
+    if (suslikWidgetView != null) {
+      suslikWidgetView.setTranslationX(dx);
+    }
     TGMessage msg = messageView.getMessage();
     UI.getContext(getContext()).getRoundVideoController().onMessageTranslate(msg.getChatId(), msg.getId());
   }
@@ -227,6 +253,16 @@ public class MessageViewGroup extends ViewGroup implements Destroyable, AttachDe
       }
       LayoutParams params = view.getLayoutParams();
       int left = 0, top = 0;
+      if (view == suslikWidgetView && msg != null) {
+        left = msg.getSusWidgetContentLeft();
+        top = msg.getSusWidgetContentTop();
+        // The bubble's text can change the card's place and size (a late edit).
+        if (params.width != msg.getSusWidgetContentWidth() || params.height != msg.getSusWidgetContentHeight()) {
+          params.width = msg.getSusWidgetContentWidth();
+          params.height = msg.getSusWidgetContentHeight();
+          view.setLayoutParams(params);
+        }
+      }
       if (params.width == LayoutParams.WRAP_CONTENT) {
         left = childrenLeft;
       }
@@ -262,19 +298,24 @@ public class MessageViewGroup extends ViewGroup implements Destroyable, AttachDe
   public void attach () {
     messageView.onAttachedToRecyclerView();
     videoPlayerView.attach();
+    me.jagajaga.suslik.ui.widgets.SusWidgetHost.attached(this);
   }
 
   @Override
   public void detach () {
     messageView.onDetachedFromRecyclerView();
     videoPlayerView.detach();
+    me.jagajaga.suslik.ui.widgets.SusWidgetHost.detached(this);
   }
 
   public void setMessage (TGMessage message) {
     messageView.setMessage(message);
-    overlayView.setMessage(message);
-    videoPlayerView.setVisibility(TD.isSelfDestructTypeImmediately(message.getMessage()) ? GONE:  VISIBLE);
-    requestVideo(message);
+    // Suslik: the row of a widget only holds its page: no video, no overlay.
+    boolean plain = !message.needViewGroup();
+    overlayView.setMessage(plain ? null : message);
+    videoPlayerView.setVisibility(plain || TD.isSelfDestructTypeImmediately(message.getMessage()) ? GONE:  VISIBLE);
+    requestVideo(plain ? null : message);
+    me.jagajaga.suslik.ui.widgets.SusWidgetHost.bind(this, message);
 
     if (getMeasuredHeight() != messageView.getCurrentHeight()) {
       requestLayout();
@@ -286,7 +327,7 @@ public class MessageViewGroup extends ViewGroup implements Destroyable, AttachDe
   }
 
   public void invalidateContent (TGMessage message) {
-    requestVideo(message);
+    requestVideo(message.needViewGroup() ? message : null);
   }
 }
 

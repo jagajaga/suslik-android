@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Судоку</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: transparent; color: var(--text, #111); font: 15px/1.3 Roboto, system-ui, sans-serif; user-select: none; }
+  main { display: flex; flex-direction: column; gap: 10px; padding: 10px; max-width: 460px; margin: auto; }
+  header { display: flex; align-items: center; justify-content: space-between; min-height: 24px; color: var(--muted, #666); font-variant-numeric: tabular-nums; }
+  #board { display: grid; grid-template-columns: repeat(9, 1fr); aspect-ratio: 1; border: 2px solid var(--text, #111); border-radius: 8px; overflow: hidden; touch-action: manipulation; background: var(--card, #fff); }
+  .c { display: flex; align-items: center; justify-content: center; border: 0; padding: 0; margin: 0; background: transparent; color: var(--accent, #2f7fd6); font: inherit; font-size: min(5.6vw, 24px); border-right: 1px solid var(--border, #ccc); border-bottom: 1px solid var(--border, #ccc); min-width: 0; min-height: 0; }
+  .c:nth-child(9n) { border-right: 0; }
+  .c:nth-child(n+73) { border-bottom: 0; }
+  #boardWrap { position: relative; }
+  #lines { position: absolute; inset: 0; pointer-events: none; }
+  #lines i { position: absolute; background: var(--text, #111); }
+  #lines i:nth-child(1) { left: calc(100% / 3 - 1px); top: 0; bottom: 0; width: 2px; }
+  #lines i:nth-child(2) { left: calc(200% / 3 - 1px); top: 0; bottom: 0; width: 2px; }
+  #lines i:nth-child(3) { top: calc(100% / 3 - 1px); left: 0; right: 0; height: 2px; }
+  #lines i:nth-child(4) { top: calc(200% / 3 - 1px); left: 0; right: 0; height: 2px; }
+  .c.given { color: var(--text, #111); font-weight: 600; }
+  .c.peer { background: color-mix(in srgb, var(--accent, #2f7fd6) 10%, transparent); }
+  .c.same { background: color-mix(in srgb, var(--accent, #2f7fd6) 24%, transparent); }
+  .c.sel { background: var(--accent, #2f7fd6); color: var(--accent-fg, #fff); }
+  .c.bad { color: var(--danger, #d33); }
+  .c.sel.bad { background: var(--danger, #d33); color: #fff; }
+  #pad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  button.k { min-height: 46px; border: 1px solid var(--border, #ccc); border-radius: 10px; background: var(--card, #fff); color: var(--text, #111); font: inherit; font-size: 19px; touch-action: manipulation; }
+  button.k:active { background: var(--accent, #2f7fd6); color: var(--accent-fg, #fff); }
+  button.k[disabled] { opacity: .35; }
+  #erase { font-size: 15px; }
+  #done { display: none; flex-direction: column; gap: 8px; align-items: center; padding: 4px 0 2px; font-weight: 600; }
+  #done.on { display: flex; }
+  .act { display: flex; gap: 6px; }
+  .act button { flex: 1; min-height: 44px; border: 1px solid var(--border, #ccc); border-radius: 10px; background: transparent; color: var(--text, #111); font: inherit; touch-action: manipulation; }
+  .act button.primary, #send { background: var(--accent, #2f7fd6); color: var(--accent-fg, #fff); border: 0; min-height: 44px; border-radius: 10px; padding: 0 16px; font: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <header><span id="left"></span><span id="time">0:00</span></header>
+  <div id="boardWrap"><div id="board" role="grid" aria-label="Sudoku board"></div><div id="lines"><i></i><i></i><i></i><i></i></div></div>
+  <div id="pad"></div>
+  <div id="done"><span id="doneText"></span><button id="send">Отправить в чат</button></div>
+  <div class="act"><button id="new">Новая игра</button><button id="send2">Отправить</button></div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var KEY = 'game';
+  var board = document.getElementById('board');
+  var pad = document.getElementById('pad');
+  var $ = function (id) { return document.getElementById(id); };
+
+  // A solved grid, reshuffled so that it stays valid: digits, rows within a band, columns within a stack.
+  var BASE = '534678912672195348198342567859761423426853791713924856961537284287419635345286179';
+  function shuffle (a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function order () { var r = []; shuffle([0, 1, 2]).forEach(function (b) { shuffle([0, 1, 2]).forEach(function (x) { r.push(b * 3 + x); }); }); return r; }
+  function generate () {
+    var d = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]), rows = order(), cols = order(), sol = [];
+    rows.forEach(function (r) { cols.forEach(function (c) { sol.push(d[+BASE[r * 9 + c] - 1]); }); });
+    var cells = sol.slice(), idx = shuffle(sol.map(function (_, i) { return i; })), removed = 0;
+    for (var i = 0; i < idx.length && removed < 44; i += 1) {
+      var keep = cells[idx[i]], mirror = 80 - idx[i], keep2 = cells[mirror];
+      cells[idx[i]] = 0; cells[mirror] = 0;
+      if (countSolutions(cells.slice(), 2) === 1) { removed += idx[i] === mirror ? 1 : 2; } else { cells[idx[i]] = keep; cells[mirror] = keep2; }
+    }
+    return { sol: sol, given: cells.map(function (v) { return v !== 0; }), cells: cells, sel: -1, ms: 0, done: false };
+  }
+  function allowed (g, p, v) {
+    var r = Math.floor(p / 9), c = p % 9, br = r - r % 3, bc = c - c % 3;
+    for (var i = 0; i < 9; i++) if (g[r * 9 + i] === v || g[i * 9 + c] === v || g[(br + Math.floor(i / 3)) * 9 + bc + i % 3] === v) return false;
+    return true;
+  }
+  function countSolutions (g, limit) {
+    var best = -1, opts = null;
+    for (var p = 0; p < 81; p++) {
+      if (g[p]) continue;
+      var o = [];
+      for (var v = 1; v <= 9; v++) if (allowed(g, p, v)) o.push(v);
+      if (!o.length) return 0;
+      if (!opts || o.length < opts.length) { best = p; opts = o; if (o.length === 1) break; }
+    }
+    if (best < 0) return 1;
+    var n = 0;
+    for (var k = 0; k < opts.length && n < limit; k++) { g[best] = opts[k]; n += countSolutions(g, limit - n); }
+    g[best] = 0;
+    return n;
+  }
+
+  var s = null;
+  try { s = JSON.parse(suslik.load(KEY) || 'null'); } catch (e) { s = null; }
+  if (!s || !Array.isArray(s.cells) || s.cells.length !== 81) { s = generate(); }
+  function save () { suslik.save(KEY, JSON.stringify(s)); }
+
+  var els = [];
+  for (var i = 0; i < 81; i++) {
+    var b = document.createElement('button');
+    b.className = 'c'; b.dataset.i = i;
+    b.addEventListener('click', function () { s.sel = +this.dataset.i; render(); save(); });
+    board.appendChild(b); els.push(b);
+  }
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].forEach(function (d) {
+    var b = document.createElement('button');
+    b.className = 'k'; b.textContent = d || '⌫';
+    if (!d) b.id = 'erase';
+    b.dataset.d = d;
+    b.addEventListener('click', function () { put(d); });
+    pad.appendChild(b);
+  });
+  function put (d) {
+    if (s.sel < 0 || s.given[s.sel] || s.done) return;
+    s.cells[s.sel] = d;
+    if (s.cells.every(function (v, i) { return v === s.sol[i]; })) { s.done = true; }
+    render(); save();
+  }
+  function clock () { var t = Math.floor(s.ms / 1000); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); }
+  function conflict (p) {
+    var v = s.cells[p]; if (!v) return false;
+    var g = s.cells.slice(); g[p] = 0;
+    return !allowed(g, p, v);
+  }
+  function render () {
+    var sv = s.sel >= 0 ? s.cells[s.sel] : 0, sr = Math.floor(s.sel / 9), sc = s.sel % 9;
+    els.forEach(function (e, p) {
+      var r = Math.floor(p / 9), c = p % 9;
+      var peer = s.sel >= 0 && (r === sr || c === sc || (Math.floor(r / 3) === Math.floor(sr / 3) && Math.floor(c / 3) === Math.floor(sc / 3)));
+      e.textContent = s.cells[p] || '';
+      e.className = 'c' + (s.given[p] ? ' given' : '') + (peer ? ' peer' : '') + (sv && s.cells[p] === sv ? ' same' : '') + (p === s.sel ? ' sel' : '') + (conflict(p) ? ' bad' : '');
+      e.setAttribute('aria-label', 'r' + (r + 1) + 'c' + (c + 1) + ' ' + (s.cells[p] || 'empty'));
+    });
+    var left = s.cells.filter(function (v) { return !v; }).length;
+    $('left').textContent = s.done ? 'Решено' : 'Осталось: ' + left;
+    $('time').textContent = clock();
+    $('done').classList.toggle('on', !!s.done);
+    $('send2').style.display = s.done ? 'none' : '';
+    $('doneText').textContent = 'Решено за ' + clock();
+    var counts = {};
+    s.cells.forEach(function (v) { counts[v] = (counts[v] || 0) + 1; });
+    pad.querySelectorAll('button').forEach(function (b) { var d = +b.dataset.d; b.disabled = !!d && counts[d] >= 9 && !conflictAny(d); });
+  }
+  function conflictAny (d) { return s.cells.some(function (v, p) { return v === d && conflict(p); }); }
+
+  $('new').addEventListener('click', function () { s = generate(); render(); save(); });
+  $('send').addEventListener('click', function () { suslik.send('Решил судоку за ' + clock()); });
+  $('send2').addEventListener('click', function () {
+    var filled = s.cells.filter(function (v, i) { return v && !s.given[i]; }).length;
+    suslik.send('Судоку: заполнено ' + filled + ' клеток, время ' + clock());
+  });
+
+  var last = Date.now(), tickSaved = 0;
+  setInterval(function () {
+    var now = Date.now();
+    if (!s.done) { s.ms += now - last; }
+    last = now;
+    $('time').textContent = clock();
+    if (now - tickSaved > 5000) { tickSaved = now; save(); }
+  }, 500);
+  render(); save();
+})();
+</script>
+</body>
+</html>

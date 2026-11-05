@@ -333,6 +333,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private BotHelper botHelper;
 
   private @Nullable InputView inputView;
+
+  /** Suslik: a widget's confirmed text goes into the composer for editing (ui/widgets/SusWidgetHost). */
+  public final @Nullable InputView getSuslikInputView () {
+    return inputView;
+  }
   private final ClickHelper inputViewDisabledClickHelper = new ClickHelper(new ClickHelper.Delegate() {
     @Override
     public boolean needClickAt (View view, float x, float y) {

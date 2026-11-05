@@ -42,7 +42,7 @@ while IFS= read -r line; do
   name=$(echo "$line" | sed -nE 's/.*class ([A-Za-z0-9_]+).*/\1/p')
   [ -z "$name" ] && continue
   echo "$allowed" | grep -qx "$name" || err "custom View $name ($file) is not in scripts/native-views.txt: use a Telegram X row/view, or add it there with the reason it has to exist"
-done < <(grep -rnE 'class [A-Za-z0-9_]+(\([^)]*\))? *(: *|extends +)(android\.view\.)?(View|ViewGroup|TextView|ImageView|LinearLayout|FrameLayout|RelativeLayout|FrameLayoutFix)\b' "$SRC" 2>/dev/null)
+done < <(grep -rnE 'class [A-Za-z0-9_]+(\([^)]*\))? *(: *|extends +)(android\.view\.)?(View|ViewGroup|TextView|ImageView|LinearLayout|FrameLayout|RelativeLayout|FrameLayoutFix|WebView|android\.webkit\.WebView)\b' "$SRC" 2>/dev/null)
 
 # Navigation (ui/SusNavigation.kt): top-level sections get the menu button from SusDrawer.openSection, never by
 # hard-coding it (a hard-coded menu button had no side menu behind it); swipe-back is decided by SusNavigation
@@ -169,6 +169,31 @@ grep -q 'Glass.drawPill' $TGX/data/TGMessage.java || err "date pills / the unrea
 grep -q 'SusCardBlock' $TGX/data/TGMessage.java || err "interactive cards are no longer drawn under their bubble (TGMessage → SusCardBlock)"
 grep -q 'GlassComposer' $TGX/ui/MessagesController.java || err "the composer and its mic circle are no longer glass (MessagesController → GlassComposer)"
 grep -q 'hasSuslikLargeTitle' $TGX/navigation/HeaderView.java || err "top-level sections lost the large title (HeaderView)"
+
+# 6. WebViews. Exactly one is Suslik's own, the widget sandbox (docs/ARCHITECTURE.md "Widgets"), and it stays locked
+# down. Telegram X's existing ones are listed as `webview <file> <why>` in scripts/native-views.txt; any other file using
+# a WebView fails here, and a listed file that no longer uses one too (the list stays the inventory).
+WV=app/src/main/java/me/jagajaga/suslik/ui/widgets/SusWidgetWebView.kt
+WV_RE='\bWebView\b|\bWebViewClient\b|\bWebChromeClient\b|\bWebSettings\b|android\.webkit\.(WebView|WebChromeClient|WebSettings|CookieManager|JavascriptInterface)|JavascriptInterface|\bWebViewAssetLoader\b|androidx\.webkit'
+if hits=$(grep -rnE "$WV_RE" app/src/main/java/me sus/src/main/java 2>/dev/null | grep -v "^$WV:") && [ -n "$hits" ]; then
+  err "a WebView in Suslik code outside ui/widgets/SusWidgetWebView.kt (the one sandboxed exception; screens are native):"; echo "$hits"
+fi
+wv_listed=$(awk '$1=="webview"{print $2}' scripts/native-views.txt)
+wv_used=$(grep -rlE "$WV_RE" app/src/main/java/org 2>/dev/null | sort)
+for f in $wv_used; do echo "$wv_listed" | grep -qx "$f" || err "$f uses a WebView and is not a listed Telegram X one in scripts/native-views.txt: screens are native; a mini-app goes through SusWidgetWebView"; done
+for f in $wv_listed; do echo "$wv_used" | grep -qx "$f" || err "scripts/native-views.txt lists $f as using a WebView, and it no longer does: remove the line"; done
+if hits=$(grep -rn 'addJavascriptInterface\|@JavascriptInterface' app/src/main/java/org 2>/dev/null) && [ -n "$(echo "$hits" | grep -vE '^app/src/main/java/org/thunderdog/challegram/(ui/GameController|widget/PageBlockWrapView|v/WebViewProxy)\.java:')" ]; then
+  err "a JavaScript bridge in a Telegram X file:"; echo "$hits"
+fi
+[ -f "$WV" ] || err "$WV is gone: update this guard and native-views.txt"
+[ "$(grep -c '@JavascriptInterface' "$WV")" = 3 ] || err "the widget bridge must expose exactly save, load and send (three @JavascriptInterface in $WV): audit any other first"
+[ "$(grep -c 'addJavascriptInterface' "$WV")" = 1 ] || err "the widget WebView must add exactly one JavaScript interface"
+for needle in 'javaScriptCanOpenWindowsAutomatically = false' 'allowFileAccess = false' 'allowContentAccess = false' 'blockNetworkLoads = true' 'domStorageEnabled = false' 'setGeolocationEnabled(false)' 'request.deny()' 'WidgetPolicy.isDocument' 'WidgetPolicy.CSP' 'WidgetPolicy.navigation' 'onRenderProcessGone' 'requestDisallowInterceptTouchEvent(true)'; do
+  grep -qF "$needle" "$WV" || err "the widget sandbox lost '$needle' ($WV)"
+done
+if grep -qE 'SusWidget' app/src/main/java/me/jagajaga/suslik/ui/SusStartup.kt 2>/dev/null; then err "SusStartup touches widgets: a widget must not delay app start"; fi
+grep -q 'SusWidgetBlock' $TGX/data/TGMessage.java || err "widgets are no longer drawn under their bubble (TGMessage → SusWidgetBlock)"
+grep -q 'setSuslikWidgetView' $TGX/component/chat/MessageViewGroup.java || err "the widget's live page lost its place in the message row (MessageViewGroup)"
 
 # 3. The APK itself.
 if [ $# -ge 1 ] && [ -f "$1" ]; then

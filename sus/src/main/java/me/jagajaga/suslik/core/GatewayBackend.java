@@ -172,6 +172,7 @@ public final class GatewayBackend implements SusBackend {
       m.deliveryError = de.optString("error", "");
     }
     m.card = Card.parse(j.optJSONObject("card"));
+    m.widget = Widget.parse(j.optJSONObject("widget"));
     JSONObject reply = j.optJSONObject("replyTo");
     if (reply != null) {
       m.replyTo = reply.optLong("messageId", 0);

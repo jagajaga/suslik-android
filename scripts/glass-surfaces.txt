@@ -167,6 +167,7 @@ controller SusUpdatesController glass list page (SusList → RecyclerViewControl
 controller SusUploadsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusVoicePickerController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusVoicesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusWidgetController exempt a mini-app full screen: the bot's own page under the shared header, nothing of Suslik's to draw
 controller TelegramFaqController exempt unreachable: games, FAQ and web pages removed
 controller TelegramViewController glass base of the chat list and the share picker, drawn via MainController
 controller TextController glass text file viewer: scrolls under the frosted bar

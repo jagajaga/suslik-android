@@ -1436,6 +1436,7 @@
   <item type="id" name="btn_playback_speed_2_0" />
   <!-- Suslik -->
   <item type="id" name="controller_suslikLogin" />
+  <item type="id" name="controller_suslikWidget" />
   <item type="id" name="edit_suslikServer" />
   <item type="id" name="edit_suslikUsername" />
   <item type="id" name="edit_suslikPassword" />

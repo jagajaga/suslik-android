@@ -232,6 +232,8 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   protected TGInlineKeyboard inlineKeyboard;
   /** Suslik: an interactive card (choice, checklist, form, confirm) drawn under the bubble (sus CardMarkup). */
   protected me.jagajaga.suslik.ui.cards.SusCardBlock susCard;
+  /** Suslik: a mini-app under the bubble (sus Widget); its live page is a child of the row (MessageViewGroup). */
+  protected me.jagajaga.suslik.ui.widgets.SusWidgetBlock susWidget;
   protected final TGReactions messageReactions;
   protected final TGCommentButton commentButton;
   protected MessageQuickActionSwipeHelper swipeHelper;
@@ -1347,6 +1349,40 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return susCard != null && !susCard.isEmpty();
   }
 
+  public final me.jagajaga.suslik.ui.widgets.SusWidgetBlock getSusWidget () {
+    return susWidget;
+  }
+
+  public final boolean hasSusWidget () {
+    return susWidget != null && !susWidget.isEmpty();
+  }
+
+  /** Before the layout is built too: the adapter gives a row with a widget a view group to hold the page. */
+  public final boolean needSusWidgetRow () {
+    TdApi.Message m = findReplyMarkupMessage();
+    return m != null && m.replyMarkup != null && me.jagajaga.suslik.core.Widget.of(m.replyMarkup) != null;
+  }
+
+  private int measureSusWidgetLeft () {
+    return useBubbles() ? alignBubbleRight() ? getActualRightContentEdge() - susWidget.getWidth() : getActualLeftContentEdge() : pRealContentX;
+  }
+
+  public final int getSusWidgetContentLeft () {
+    return hasSusWidget() ? measureSusWidgetLeft() : 0;
+  }
+
+  public final int getSusWidgetContentTop () {
+    return hasSusWidget() ? measureKeyboardTop() + susWidget.getHeaderHeight() : 0;
+  }
+
+  public final int getSusWidgetContentWidth () {
+    return hasSusWidget() ? susWidget.getWidth() : 0;
+  }
+
+  public final int getSusWidgetContentHeight () {
+    return hasSusWidget() ? susWidget.getContentHeight() : 0;
+  }
+
   private int measureSusCardLeft () {
     return useBubbles() ? alignBubbleRight() ? getActualRightContentEdge() - susCard.getWidth() : getActualLeftContentEdge() : pRealContentX;
   }
@@ -1406,7 +1442,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   private int getBubbleViewPaddingBottom () {
-    return useBubble() ? (isBottomMessage() || (inlineKeyboard != null && !inlineKeyboard.isEmpty()) || hasSusCard() ? xBubbleViewPadding : xBubbleViewPaddingSmall) : xBubbleViewPadding;
+    return useBubble() ? (isBottomMessage() || (inlineKeyboard != null && !inlineKeyboard.isEmpty()) || hasSusCard() || hasSusWidget() ? xBubbleViewPadding : xBubbleViewPaddingSmall) : xBubbleViewPadding;
   }
 
   protected final int getPaddingBottom () {
@@ -1432,6 +1468,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       if (hasSusCard()) {
         height += susCard.getHeight() + TGInlineKeyboard.getButtonSpacing();
       }
+      if (hasSusWidget()) {
+        height += susWidget.getHeight() + TGInlineKeyboard.getButtonSpacing();
+      }
       if (useReactionBubbles()) {
         if (useMediaBubbleReactions()) {
           height += messageReactions.getAnimatedHeight() + xReactionBubblePaddingTop * messageReactions.getVisibility();
@@ -1450,6 +1489,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       }
       if (hasSusCard()) {
         height += susCard.getHeight() + xPaddingBottom;
+      }
+      if (hasSusWidget()) {
+        height += susWidget.getHeight() + xPaddingBottom;
       }
       boolean useReactionBubbles = useReactionBubbles();
       if (useReactionBubbles) {
@@ -2334,6 +2376,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     if (hasSusCard()) {
       susCard.draw(view, c, measureSusCardLeft(), measureKeyboardTop());
     }
+    if (hasSusWidget()) {
+      susWidget.draw(view, c, measureSusWidgetLeft(), measureKeyboardTop());
+    }
 
     // Reaction bubbles
     if (useReactionBubbles) {
@@ -3087,6 +3132,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     if (!isEventLog() && inlineKeyboard != null && !inlineKeyboard.isEmpty() && inlineKeyboard.onTouchEvent(view, e)) {
       return true;
     }
+    if (!isEventLog() && hasSusWidget() && susWidget.onTouchEvent(view, e, measureSusWidgetLeft(), measureKeyboardTop())) {
+      return true;
+    }
     if (!isEventLog() && hasSusCard() && susCard.onTouchEvent(view, e, measureSusCardLeft(), measureKeyboardTop())) {
       return true;
     }
@@ -3208,8 +3256,43 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     messageReactions.resetReactionsAnimator(animated);
   }
 
+  /** A widget came (the run ended) or went on a message already in the list: its row needs the other view type. */
+  private void onSusWidgetRowChanged () {
+    if ((flags & FLAG_LAYOUT_BUILT) == 0) {
+      return;
+    }
+    UI.post(() -> {
+      org.thunderdog.challegram.component.chat.MessagesAdapter adapter = manager().getAdapter();
+      int index = adapter != null ? adapter.indexOfMessageContainer(getId()) : -1;
+      if (index != -1) {
+        adapter.notifyItemChanged(index);
+      }
+    });
+  }
+
   private void buildMarkup () {
     TdApi.Message replyMarkupMessage = findReplyMarkupMessage();
+    me.jagajaga.suslik.core.Widget widget = replyMarkupMessage != null ? me.jagajaga.suslik.core.Widget.of(replyMarkupMessage.replyMarkup) : null;
+    boolean hadWidget = hasSusWidget();
+    if (widget != null) {
+      if (inlineKeyboard != null) {
+        inlineKeyboard.clear();
+      }
+      if (susCard != null) {
+        susCard.clear();
+      }
+      if (susWidget == null) {
+        susWidget = new me.jagajaga.suslik.ui.widgets.SusWidgetBlock(this);
+      }
+      susWidget.set(widget, useBubbles() && useBubble() ? pRealContentMaxWidth + getBubblePaddingLeft() + getBubblePaddingRight() : pRealContentMaxWidth);
+      if (!hadWidget) {
+        onSusWidgetRowChanged();
+      }
+      return;
+    } else if (hadWidget) {
+      susWidget.clear();
+      onSusWidgetRowChanged();
+    }
     me.jagajaga.suslik.core.Card card = replyMarkupMessage != null ? me.jagajaga.suslik.core.CardMarkup.card(replyMarkupMessage.replyMarkup) : null;
     if (card != null) {
       // Suslik: a card drawn under the bubble instead of a keyboard.

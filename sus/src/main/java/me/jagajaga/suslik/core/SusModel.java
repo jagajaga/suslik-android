@@ -79,6 +79,8 @@ public final class SusModel {
     public final List<AttachmentInfo> attachments = new ArrayList<>();
     /** Bot messages: the interactive card attached to the reply (open or answered), or null. */
     public Card card;
+    /** A mini-app on this bot message (Widget), or null. */
+    public Widget widget;
     /** A reply: gateway id of the message (same chat) this one answers, 0 for none; the part of it quoted, or null. */
     public long replyTo;
     public String replyQuote;
@@ -95,6 +97,7 @@ public final class SusModel {
       m.deliveryError = deliveryError;
       m.attachments.addAll(attachments);
       m.card = card;
+      m.widget = widget;
       return m;
     }
 

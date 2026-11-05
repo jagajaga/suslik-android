@@ -261,7 +261,7 @@ public final class TdFactory {
     m.summaryLanguageCode = "";
     m.content = files != null && !info.attachments.isEmpty() ? mediaContent(info, files) : content(info);
     m.sendingState = Delivery.sendingState(info);
-    m.replyMarkup = info.fromBot ? CardMarkup.markup(info.card) : null;
+    m.replyMarkup = !info.fromBot ? null : info.card != null ? CardMarkup.markup(info.card) : Widget.markup(info.widget);
     m.replyTo = replyTo(info.chatId, info.replyTo, info.replyQuote);
     return m;
   }
