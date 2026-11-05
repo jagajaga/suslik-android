@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The Android emulator on the build server (runner "suslik-builder", a build user, build.slice).
+# The Android emulator on the build server (runner "suslik-emu-runner", label suslik-emu, a build user,
+# build.slice; a build on the sibling runner shares the slice and can run next to it).
 #
 # The server has no KVM, so this is plain software emulation (TCG). Userspace only: everything lives in
 # /var/lib/build/emu, nothing needs root and nothing on the host changes. One virtual CPU on purpose: this emulator's
@@ -172,7 +173,13 @@ run() {
   mkdir -p "$out"
   local t0; t0=$(date +%s)
   start_emulator "$out/emulator.log"
-  wait_booted 900 || { echo "::error::the emulator did not boot"; return 1; }
+  # Once more if it dies on the way up: "stop" in a job still on the old script kills any emulator of this user, and such
+  # a job can reach that step just after giving up this lock. No APK has run yet, so a second try hides nothing.
+  if ! wait_booted 900; then
+    stop_emulator
+    start_emulator "$out/emulator.log"
+    wait_booted 900 || { echo "::error::the emulator did not boot"; return 1; }
+  fi
   SUSLIK_SLOW=1 bash "$HERE/smoke.sh" "$apk" "$out"; code=$?
   log "smoke exit $code after $(( $(date +%s) - t0 ))s, qemu RSS $(ps -o rss= -C qemu-system-x86_64-headless 2>/dev/null | awk '{print int($1/1024)}') MB"
   stop_emulator

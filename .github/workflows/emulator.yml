@@ -6,7 +6,8 @@ name: Emulator
 #   .github/scripts/captures.sh feat/deep-glass "chats settings surface-chat"
 # or: gh workflow run emulator.yml --ref spike -f branch=feat/deep-glass -f pages="chats settings"
 # The scripts come from --ref, the APK from the branch input. Much slower than the hosted runner was (no KVM): capture the
-# pages you changed, about 1 minute per page, width and theme. Other builds wait for this runner meanwhile.
+# pages you changed, about 1 minute per page, width and theme. Runs on the server's second runner (label suslik-emu), so
+# builds don't wait for it; other emulator runs do, one at a time.
 # Manual only: publishing never waits for it.
 on:
   workflow_dispatch:
@@ -33,7 +34,7 @@ concurrency:
 
 jobs:
   emulator:
-    runs-on: [self-hosted, suslik-builder]
+    runs-on: [self-hosted, suslik-emu]
     timeout-minutes: 120
     env:
       BRANCH: ${{ inputs.branch || github.ref_name }}
@@ -43,11 +44,13 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           rm -rf cap && mkdir cap && cd cap
-          # Only .github/scripts of this commit. The shared workspace's checkout may be another branch's: fetching there
-          # adds objects and leaves its files alone.
+          # Only .github/scripts of this commit, in a repository of this job's own. Never /var/lib/build/ws: a build on the
+          # other runner is using it, and two shallow fetches there collide on .git/shallow.lock.
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
-          git -C /var/lib/build/ws -c http.extraheader="$auth" fetch -q --depth 1 origin "${{ github.sha }}"
-          git -C /var/lib/build/ws archive --format=zip -o "$PWD/scripts.zip" "${{ github.sha }}" .github/scripts && unzip -q scripts.zip # tar can't unpack on this runner
+          git init -q . && git remote add origin "https://github.com/${{ github.repository }}"
+          git sparse-checkout set --no-cone /.github/scripts/
+          git -c http.extraheader="$auth" fetch -q --depth 1 --filter=blob:none origin "${{ github.sha }}"
+          git -c http.extraheader="$auth" checkout -q --detach "${{ github.sha }}"
           name="emulator-apk-$(echo "$BRANCH" | tr -c 'a-zA-Z0-9\n' '-')"
           api=https://api.github.com/repos/${{ github.repository }}/releases
           rel=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$api?per_page=60" | NAME="$name" python3 -c 'import json,os,sys; print(json.dumps(next(r for r in json.load(sys.stdin) if r["name"]==os.environ["NAME"])))') \
