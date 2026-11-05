@@ -140,16 +140,17 @@ object GlassPages {
   private val bubbleRect = RectF()
 
   /**
-   * A bubble in Deep glass, or false in the other looks. One fill path for the merged corners (arcs and rectangles next to
-   * each other would show their seams through a translucent fill), its shadow from [GlassShadow.drawNine].
+   * A bubble in Deep glass, or false in the other looks: one rounded rectangle, not arcs and rectangles next to each other
+   * (their seams would show through a translucent fill). The themes merge no corners, so it is the bubble's exact shape; a
+   * stroke along Telegram X's path also drew a stray edge above the corner. Its shadow comes from [GlassShadow.drawNine].
    */
   @JvmStatic fun drawBubble(c: Canvas, path: Path, rect: RectF, radius: Float, outgoing: Boolean): Boolean {
     val f = DeepGlass.family() ?: return false
     bubbleRect.set(rect)
     if (outgoing) {
-      DeepGlass.drawPanel(c, rect.left, rect.top, rect.right, rect.bottom, radius, Theme.getColor(ColorId.bubbleOut_background), 0x47FFFFFF, 0, f.bubbleOutShadow, Glass.dp(14f), Glass.dp(4f), path)
+      DeepGlass.drawPanel(c, rect.left, rect.top, rect.right, rect.bottom, radius, Theme.getColor(ColorId.bubbleOut_background), 0x47FFFFFF, 0, f.bubbleOutShadow, Glass.dp(16f), Glass.dp(5f))
     } else {
-      DeepGlass.drawPanel(c, rect.left, rect.top, rect.right, rect.bottom, radius, Theme.getColor(ColorId.bubbleIn_background), f.bubbleRim, f.bubbleRim2, f.bubbleShadow, Glass.dp(12f), Glass.dp(3f), path)
+      DeepGlass.drawPanel(c, rect.left, rect.top, rect.right, rect.bottom, radius, Theme.getColor(ColorId.bubbleIn_background), f.bubbleRim, f.bubbleRim2, f.bubbleShadow, Glass.dp(12f), Glass.dp(3f))
     }
     return true
   }

@@ -1784,6 +1784,10 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
         }
         if (!movedLastLine) {
           newLineOrEllipsis(out, in, start, end, entity);
+          // Suslik: the space that follows a chip does not indent the line it wrapped to.
+          if (BitwiseUtils.hasFlag(textFlags, FLAG_SUSLIK_READING) && currentX == 0 && in.charAt(start) == ' ') {
+            return start + 1 < end ? processPart(in, start + 1, end, out, entity, isChild, childWidth) : end;
+          }
         }
       }
     }

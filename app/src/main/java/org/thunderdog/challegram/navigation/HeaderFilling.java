@@ -412,6 +412,7 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
       // The screen sits under the header but no blur could be recorded (paused after a hang, no hardware canvas): an
       // opaque bar, never the content sharp under the header.
       c.drawRect(0f, 0f, width, fillingBottom, Paints.fillingPaint(me.jagajaga.suslik.ui.glass.Glass.barOpaque(color)));
+      suslikClear = me.jagajaga.suslik.ui.glass.DeepGlass.on(); // one bar up to the top of the screen, no darker strip behind the status icons
     } else if (fillFactor == 1f && hideFactor == 0f) {
       c.drawRect(0f, 0f, width, fillingBottom, Paints.fillingPaint(color));
       if (radiusFactor != 0f && radiusColor != 0) {
@@ -433,6 +434,9 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
       } else {
         c.drawRect(0f, 0f, width, fillingBottom * fillFactor, Paints.fillingPaint(color));
       }
+    }
+    if (!suslikClear && fillFactor == 1f && hideFactor == 0f && me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+      suslikClear = true; // glass off: the opaque bar runs under the status icons too
     }
     if (!suslikClear && navigationController != null && me.jagajaga.suslik.ui.glass.Glass.on()) {
       // A cover (recording, person) runs up under the status icons too, as in the mockups.

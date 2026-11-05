@@ -221,7 +221,8 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
   private val rowH get() = dp(32f)
   private val gapV get() = dp(4f)
   private val pillH get() = dp(22f)
-  private val pillArea get() = pillH + dp(8f)
+  // Deep glass: the line sits close above the text (the mockup's 5 dp; the reply's own top padding is part of that).
+  private val pillArea get() = if (DeepGlass.on()) pillH else pillH + dp(8f)
 
   private fun rows(r: ThinkingSteps.Run) = ThinkingSteps.visibleSteps(r, MAX_ROWS)
 
@@ -299,7 +300,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
       val ty = v.translationY
       pillRun(m)?.let { pr ->
         val bottom = v.top + ty
-        drawPill(canvas, pr, left, bottom - pillArea + dp(4f), 1f, dateBg, dateText)
+        drawPill(canvas, pr, left, bottom - pillArea + (if (DeepGlass.on()) 0f else dp(4f)), 1f, dateBg, dateText)
       }
       if (r != null && (presence > 0f || leaving) && isAnchor(m, parent.getChildAdapterPosition(v))) {
         val top = v.bottom + ty

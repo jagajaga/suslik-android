@@ -6,6 +6,7 @@ time: 1793750400
 parentTheme: 1
 lightStatusBar: 1
 wallpaperUsageId: 2
+bubbleCorner, bubbleCornerMerged: 19
 #
 background, iv_chatLinkBackground, iv_textReferenceBackground, chatBackground: #CFE3FB
 filling, overlayFilling, circleButtonChat, circleButtonOverlay: #F2F7FE
@@ -13,12 +14,12 @@ fillingPressed, unread: #DBE9FA
 chatKeyboard: #E2EDFB
 iv_textCodeBackground, bubble_date_noWallpaper, bubble_overlay_noWallpaper, bubble_mediaReply_noWallpaper, bubble_unread_noWallpaper, bubble_button_noWallpaper: #FFFFFFB8
 iv_textCodeBackgroundPressed: #FFFFFFE0
-iv_textCode, black, bubbleIn_text, iv_blockQuoteLine, iv_header, iv_pageTitle, iv_text, iv_textMarked, iv_textReference, ivHeader, playerButton, text, fillingActiveContent, bubbleIn_fillingActiveContent, bubble_dateText_noWallpaper, bubble_buttonText_noWallpaper, bubble_overlayText_noWallpaper, bubble_mediaReplyText_noWallpaper, bubble_unreadText_noWallpaper, headerText, headerIcon, headerTabActive, headerTabActiveText, statusBarContent, statusBarLegacyContent: #0D1B2A
+iv_textCode, black, bubbleIn_text, iv_blockQuoteLine, iv_header, iv_pageTitle, iv_text, iv_textMarked, iv_textReference, ivHeader, playerButton, text, fillingActiveContent, bubbleIn_fillingActiveContent, bubble_dateText_noWallpaper, bubble_buttonText_noWallpaper, bubble_overlayText_noWallpaper, bubble_mediaReplyText_noWallpaper, bubble_unreadText_noWallpaper, headerText, headerTabActive, headerTabActiveText, statusBarContent, statusBarLegacyContent: #0D1B2A
 iv_preBlockBackground: #E6F0FC
 bubbleIn_background: #FFFFFFCC
 bubbleIn_outline, bubbleIn_separator, chatSeparator, bubble_chatSeparator, shareSeparator, inputInactive, iv_separator, separator, bubbleOut_outline: #14326421
 bubbleIn_time, textLight, background_text, background_textLight, textPlaceholder, iv_caption, iv_pageAuthor, iv_pageFooter, iv_pageSubtitle, headerLightText, headerTabInactiveText, blockQuoteText, blockQuoteLine, bubbleIn_blockQuoteText, bubbleIn_blockQuoteLine, bubble_messageCheckOutlineNoWallpaper: #3F5064
-icon, iv_icon, background_icon, chatListIcon, chatListMute, headerButtonIcon, headerLightIcon, circleButtonChatIcon, circleButtonOverlayIcon: #22364C
+icon, iv_icon, background_icon, chatListIcon, chatListMute, headerButtonIcon, headerLightIcon, circleButtonChatIcon, circleButtonOverlayIcon, headerIcon: #22364C
 iconLight, controlInactive, sliderInactive, badgeMuted, headerBadgeMuted: #6E8199
 headerBackground, headerLightBackground, notification, notificationPlayer, passcode: #F3F8FE
 headerPlaceholder: #00000014

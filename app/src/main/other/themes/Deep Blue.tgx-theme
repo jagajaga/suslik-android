@@ -5,6 +5,7 @@ time: 1793750400
 @
 dark, parentTheme, shadowDepth: 1
 wallpaperUsageId: 2
+bubbleCorner, bubbleCornerMerged: 19
 #
 attachContact, attachFile, attachInlineBot, attachLocation, attachPhoto, circleButtonChat, circleButtonOverlay, filling, overlayFilling: #13264A
 bubble_mediaReply_noWallpaper, bubble_unread_noWallpaper, bubble_date, bubble_date_noWallpaper, bubble_overlay, bubble_overlay_noWallpaper: #061B3AB0
@@ -26,7 +27,7 @@ bubble_messageSelection, bubbleIn_pressed: #00000020
 bubble_messageSelectionNoWallpaper: #0000002A
 bubbleIn_progress, controlActive, inputActive, profileSectionActive, profileSectionActiveContent, progress, promo, textNeutral, textSearchQueryHighlight, togglerActive, togglerPositive, playerButtonActive: #5AB0FF
 bubbleIn_text: #F1F4F8
-bubbleOut_text, drawerText, headerButtonIcon, headerLightIcon, headerLightText, introSectionActive, iv_blockQuoteLine, iv_header, iv_pageTitle, iv_text, iv_textCode, iv_textMarked, iv_textReference, playerButton, text, themeBlackWhite, fillingActiveContent, bubbleIn_fillingActiveContent, bubbleOut_fillingActiveContent, badgeText, circleButtonRegularIcon, circleButtonThemeIcon, circleButtonActiveIcon, headerIcon, headerText, headerTabActive, headerTabActiveText, statusBarContent: #FFF
+bubbleOut_text, drawerText, headerButtonIcon, headerLightIcon, headerLightText, introSectionActive, iv_blockQuoteLine, iv_header, iv_pageTitle, iv_text, iv_textCode, iv_textMarked, iv_textReference, playerButton, text, themeBlackWhite, fillingActiveContent, bubbleIn_fillingActiveContent, bubbleOut_fillingActiveContent, badgeText, circleButtonRegularIcon, circleButtonThemeIcon, circleButtonActiveIcon, headerText, headerTabActive, headerTabActiveText, statusBarContent: #FFF
 bubbleIn_textLink, iv_textLink, iv_textMarkedLink, messageAuthor, notificationLink, textLink: #9AD0FF
 bubbleIn_textLinkPressHighlight, iv_textLinkPressHighlight, textLinkPressHighlight: #9AD0FF44
 bubbleOut_background, messageSwipeBackground: #2559E6
@@ -69,3 +70,4 @@ bubbleOut_fillingActive: #EEF3FF26
 blockQuoteText, blockQuoteLine: #BFD2E6
 bubbleIn_blockQuoteText, bubbleIn_blockQuoteLine: #A3B8D0
 bubbleOut_blockQuoteText, bubbleOut_blockQuoteLine: #A6C8E3
+headerIcon: #E4EEF8

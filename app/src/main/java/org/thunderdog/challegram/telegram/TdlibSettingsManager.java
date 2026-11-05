@@ -480,6 +480,7 @@ public class TdlibSettingsManager implements CleanupStartupDelegate {
       _chatStyle = null;
     }
     editor.apply();
+    prefs.setPreferVideoMode(false); // the mic in the composer (round videos are Telegram X's first-run default)
   }
 
   public int globalTheme () {

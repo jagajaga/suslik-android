@@ -286,7 +286,7 @@ object Glass {
     @JvmField val dense: Int = 0)
 
   private fun deepPalette(f: DeepGlass.Family, style: Int, tint: Int): Palette? = when (style) {
-    STYLE_BAR -> Palette(f.pill, f.rim, f.rim2, Color.argb(0x14, 255, 255, 255), f.pillShadow, f.opaqueDense)
+    STYLE_BAR -> Palette(f.pill, f.rim, f.rim2, Color.argb(0x14, 255, 255, 255), f.pillShadow, f.opaquePill)
     STYLE_DENSE -> Palette(f.comp, f.rim, f.rim2, Color.argb(0x10, 255, 255, 255), f.pillShadow, f.opaqueDense)
     STYLE_PANEL -> Palette(ColorUtils.setAlphaComponent(f.sheet, 0xB8), f.rim, f.rim2, 0, f.bigShadow)
     STYLE_CARD -> Palette(f.card, f.rim, f.rim2, 0, f.bigShadow, f.opaqueDense)

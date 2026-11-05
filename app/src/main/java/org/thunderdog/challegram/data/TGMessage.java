@@ -1523,7 +1523,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       }
       suslikRowShown = hasSuslikAnswerRow();
       if (suslikRowShown) {
-        height += Screen.dp(me.jagajaga.suslik.ui.SusAnswerRow.HEIGHT_DP + 2f);
+        height += Screen.dp(me.jagajaga.suslik.ui.SusAnswerRow.HEIGHT_DP - SUSLIK_ROW_RISE_DP);
       }
       if (useReactionBubbles()) {
         if (useMediaBubbleReactions()) {
@@ -1677,6 +1677,8 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   private static final float SUSLIK_PLAIN_MARGIN_DP = 18f;
+  /** How far the action row comes up into the (invisible) bubble's bottom padding: mockup's 2 dp below the text. */
+  private static final float SUSLIK_ROW_RISE_DP = 6f;
 
   private boolean useBubbleTime () {
     return !suslikPlain && !headerDisabled() && (!useForward() || (isOutgoing() || (flags & FLAG_HEADER_ENABLED) != 0)) && !(this instanceof TGMessageCall);
@@ -2435,7 +2437,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       inlineKeyboard.draw(view, c, measureKeyboardLeft(), measureKeyboardTop());
     }
     if (suslikRowShown) {
-      suslikAnswerRow().draw(c, bottomContentEdge + Screen.dp(2f), width);
+      suslikAnswerRow().draw(c, bottomContentEdge - Screen.dp(SUSLIK_ROW_RISE_DP), width - contentOffset);
     }
     if (hasSusCard()) {
       susCard.draw(view, c, measureSusCardLeft(), measureKeyboardTop());
@@ -2672,6 +2674,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   public final int getSelectableContentOffset (float selectableFactor) {
+    if (suslikPlain) {
+      return (int) (Screen.dp(14f) * selectableFactor); // Suslik: a full-width column has only its margins to give: never past the edge
+    }
     return useBubbles() && !isOutgoingBubble() && !headerDisabled() ? (int) (Screen.dp(28f) * selectableFactor) : 0;
   }
 
@@ -3199,7 +3204,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     if (!isEventLog() && hasSusWidget() && susWidget.onTouchEvent(view, e, measureSusWidgetLeft(), measureKeyboardTop())) {
       return true;
     }
-    if (suslikRowShown && suslikAnswerRow().onTouchEvent(view, e, bottomContentEdge + Screen.dp(2f))) {
+    if (suslikRowShown && suslikAnswerRow().onTouchEvent(view, e, bottomContentEdge - Screen.dp(SUSLIK_ROW_RISE_DP))) {
       return true;
     }
     if (!isEventLog() && hasSusCard() && susCard.onTouchEvent(view, e, measureSusCardLeft(), measureKeyboardTop())) {

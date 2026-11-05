@@ -58,7 +58,7 @@ object DeepGlass {
     @JvmField val comp: Int, @JvmField val sheet: Int, @JvmField val hair: Int, @JvmField val bigShadow: Int,
     @JvmField val accent: Int, @JvmField val accentShadow: Int, @JvmField val bubbleOut: Int, @JvmField val bubbleOutShadow: Int,
     @JvmField val bubbleIn: Int, @JvmField val bubbleRim: Int, @JvmField val bubbleRim2: Int, @JvmField val bubbleShadow: Int,
-    @JvmField val card: Int, @JvmField val opaqueDense: Int, @JvmField val opaqueBar: Int,
+    @JvmField val card: Int, @JvmField val opaqueDense: Int, @JvmField val opaquePill: Int, @JvmField val opaqueBar: Int,
   )
 
   private fun rgba(r: Int, g: Int, b: Int, a: Float) = Color.argb(Math.round(a * 255f), r, g, b)
@@ -68,28 +68,28 @@ object DeepGlass {
     comp = rgba(140, 230, 190, .17f), sheet = rgba(3, 17, 13, .48f), hair = rgba(255, 255, 255, .13f), bigShadow = rgba(0, 12, 8, .55f),
     accent = 0xFF2BD08C.toInt(), accentShadow = rgba(30, 190, 125, .45f), bubbleOut = 0xFF0E8056.toInt(), bubbleOutShadow = rgba(0, 55, 35, .55f),
     bubbleIn = rgba(3, 16, 12, .54f), bubbleRim = rgba(255, 255, 255, .15f), bubbleRim2 = rgba(255, 255, 255, .04f), bubbleShadow = rgba(0, 12, 8, .35f),
-    card = rgba(120, 225, 175, .17f), opaqueDense = 0xF21E4A3A.toInt(), opaqueBar = 0xFF1E6048.toInt(),
+    card = rgba(120, 225, 175, .17f), opaqueDense = 0xF21D6343.toInt(), opaquePill = 0xF22F7F60.toInt(), opaqueBar = 0xFF1F684C.toInt(),
   )
   private val GREEN_LIGHT = Family(
     bar = rgba(255, 255, 255, .62f), barShadow = rgba(15, 70, 45, .20f), pill = rgba(255, 255, 255, .66f), rim = rgba(255, 255, 255, .98f), rim2 = rgba(15, 70, 45, .07f), pillShadow = rgba(15, 70, 45, .20f),
     comp = rgba(255, 255, 255, .70f), sheet = rgba(255, 255, 255, .52f), hair = rgba(15, 70, 45, .13f), bigShadow = rgba(15, 70, 45, .24f),
     accent = 0xFF0E9A62.toInt(), accentShadow = rgba(15, 140, 90, .38f), bubbleOut = 0xFF10764D.toInt(), bubbleOutShadow = rgba(10, 100, 65, .32f),
     bubbleIn = rgba(255, 255, 255, .80f), bubbleRim = rgba(255, 255, 255, 1f), bubbleRim2 = rgba(15, 70, 45, .05f), bubbleShadow = rgba(15, 70, 45, .16f),
-    card = rgba(255, 255, 255, .80f), opaqueDense = 0xF2F3FBF7.toInt(), opaqueBar = 0xFFF3FBF7.toInt(),
+    card = rgba(255, 255, 255, .80f), opaqueDense = 0xF2F3FBF7.toInt(), opaquePill = 0xF2F3FBF7.toInt(), opaqueBar = 0xFFF3FBF7.toInt(),
   )
   private val BLUE_DARK = Family(
     bar = rgba(140, 172, 232, .30f), barShadow = rgba(2, 8, 20, .55f), pill = rgba(190, 212, 250, .11f), rim = rgba(255, 255, 255, .42f), rim2 = rgba(255, 255, 255, .08f), pillShadow = rgba(2, 8, 20, .42f),
     comp = rgba(150, 185, 240, .20f), sheet = rgba(6, 16, 34, .46f), hair = rgba(255, 255, 255, .13f), bigShadow = rgba(2, 8, 20, .55f),
     accent = 0xFF3D82FF.toInt(), accentShadow = rgba(45, 110, 250, .50f), bubbleOut = 0xFF2559E6.toInt(), bubbleOutShadow = rgba(10, 45, 160, .50f),
     bubbleIn = rgba(5, 14, 32, .52f), bubbleRim = rgba(255, 255, 255, .15f), bubbleRim2 = rgba(255, 255, 255, .04f), bubbleShadow = rgba(2, 8, 20, .35f),
-    card = rgba(120, 160, 225, .26f), opaqueDense = 0xF21F3A66.toInt(), opaqueBar = 0xFF22508E.toInt(),
+    card = rgba(120, 160, 225, .26f), opaqueDense = 0xF21F5879.toInt(), opaquePill = 0xF24470BE.toInt(), opaqueBar = 0xFF315BA5.toInt(),
   )
   private val BLUE_LIGHT = Family(
     bar = rgba(255, 255, 255, .62f), barShadow = rgba(20, 50, 100, .20f), pill = rgba(255, 255, 255, .66f), rim = rgba(255, 255, 255, .98f), rim2 = rgba(20, 50, 100, .07f), pillShadow = rgba(20, 50, 100, .20f),
     comp = rgba(255, 255, 255, .66f), sheet = rgba(255, 255, 255, .52f), hair = rgba(20, 50, 100, .13f), bigShadow = rgba(20, 50, 100, .24f),
     accent = 0xFF1F78E6.toInt(), accentShadow = rgba(20, 110, 230, .42f), bubbleOut = 0xFF1C64CC.toInt(), bubbleOutShadow = rgba(20, 90, 210, .34f),
     bubbleIn = rgba(255, 255, 255, .80f), bubbleRim = rgba(255, 255, 255, 1f), bubbleRim2 = rgba(20, 50, 100, .05f), bubbleShadow = rgba(20, 50, 100, .16f),
-    card = rgba(255, 255, 255, .86f), opaqueDense = 0xF2F3F8FE.toInt(), opaqueBar = 0xFFF3F8FE.toInt(),
+    card = rgba(255, 255, 255, .86f), opaqueDense = 0xF2F3F8FE.toInt(), opaquePill = 0xF2F3F8FE.toInt(), opaqueBar = 0xFFF3F8FE.toInt(),
   )
 
   /** The current family, or null when the current theme is not a Deep one. */

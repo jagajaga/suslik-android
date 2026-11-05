@@ -1008,7 +1008,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
   // FUTURE
 
   protected @ColorId int getHeaderIconColorId () {
-    return isSuslikGlassBar() ? ColorId.icon : ColorId.headerIcon;
+    return isSuslikGlassBar() && !me.jagajaga.suslik.ui.glass.DeepGlass.on() ? ColorId.icon : ColorId.headerIcon; // Deep glass: the bright icon on its bright bar
   }
 
   protected @ColorId int getSelectHeaderIconColorId () {
