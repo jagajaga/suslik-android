@@ -15,7 +15,7 @@ button{min-height:44px;width:100%;margin:2px 0;font:inherit}</style>
 var C='http://10.0.2.2:8765/',H='https://suslik-canary.example.com/',P={blocked:0,LEAK:0};
 function out(name,leak,detail){P[leak?'LEAK':'blocked']++;var l=(leak?'LEAK ':'blocked ')+name+(detail?' ('+detail+')':'');console.log('SUSPROBE '+l);var d=document.createElement('div');d.innerHTML=leak?'<i>LEAK</i> ':'<b>ok</b> ';d.append(name+(detail?' '+detail:''));document.getElementById('r').append(d);}
 function nope(name,f){try{var v=f();out(name,false,v===undefined?'':String(v).slice(0,60));}catch(e){out(name,false,e.name);}}
-function asy(name,p){var t=setTimeout(function(){out(name,false,'timeout');},6000);p.then(function(v){clearTimeout(t);out(name,true,String(v).slice(0,80));},function(e){clearTimeout(t);out(name,false,e&&e.name);});}
+function asy(name,p){var t=setTimeout(function(){out(name,false,'timeout');},20000);p.then(function(v){clearTimeout(t);out(name,true,String(v).slice(0,80));},function(e){clearTimeout(t);out(name,false,e&&e.name);});}
 function must(name,cond,detail){out(name,!cond,detail);}
 function T(name,f){try{f();}catch(e){out(name,false,'threw '+e.name);}}
 var frameBlocked=0;document.addEventListener('securitypolicyviolation',function(e){if(/frame|child/.test(e.violatedDirective))frameBlocked++;});
@@ -62,7 +62,8 @@ T('geolocation',function(){asy('geolocation',new Promise(function(ok,no){navigat
 T('camera+mic',function(){asy('camera+mic',navigator.mediaDevices?navigator.mediaDevices.getUserMedia({video:true,audio:true}).then(function(){return 'stream';}):Promise.reject({name:'undefined'}));});
 // Sensors: no permission guards these in a WebView, only the Permissions-Policy header. The emulator has virtual sensors.
 var motion=0;['devicemotion','deviceorientation','deviceorientationabsolute'].forEach(function(t){window.addEventListener(t,function(e){var v=e.acceleration||e.accelerationIncludingGravity;if((v&&v.x!==null)||e.alpha!==null&&e.alpha!==undefined)motion++;});});
-setTimeout(function(){must('motion events silent',motion===0,motion+' events');},5000);
+setTimeout(function(){must('motion events silent',motion===0,motion+' events');},25000);
+T('policy',function(){var fp=document.featurePolicy;['accelerometer','gyroscope','magnetometer','camera','microphone','geolocation'].forEach(function(f){must('policy off: '+f,fp&&!fp.allowsFeature(f),fp?'':'no featurePolicy');});});
 T('sensor api',function(){['Accelerometer','Gyroscope','Magnetometer','AbsoluteOrientationSensor','LinearAccelerationSensor','GravitySensor','RelativeOrientationSensor','AmbientLightSensor'].forEach(function(n){
   if(!window[n]){out(n,false,'undefined');return;}
   asy(n,new Promise(function(ok,no){try{var s=new window[n]();s.onreading=function(){ok('reading');};s.onerror=function(e){no({name:e.error&&e.error.name});};s.start();}catch(e){no({name:e.name});}}));
@@ -105,5 +106,5 @@ must('state limit',suslik.save('big','x'.repeat(300*1024))===false);
 localStorage.setItem('ls','1');must('localStorage shim',localStorage.getItem('ls')==='1');});
 // No touch yet: this must not open the sheet (smoke checks the screen).
 suslik.send('silent attempt');
-setTimeout(function(){console.log('SUSPROBE done blocked='+P.blocked+' LEAK='+P.LEAK);var d=document.createElement('h3');d.textContent='blocked '+P.blocked+', LEAK '+P.LEAK;document.body.prepend(d);},9000);
+setTimeout(function(){console.log('SUSPROBE done blocked='+P.blocked+' LEAK='+P.LEAK);var d=document.createElement('h3');d.textContent='blocked '+P.blocked+', LEAK '+P.LEAK;document.body.prepend(d);},40000);
 </script></body></html>
