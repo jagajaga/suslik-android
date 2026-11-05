@@ -10,7 +10,7 @@
 #
 #   emu-server.sh golden             builds the prepared image (once, about 20 minutes; run does it when it is missing)
 #   emu-server.sh run <apk> <outdir> boots a fresh copy of it, runs smoke.sh, always stops the emulator
-#   emu-server.sh stop               stops whatever is left over
+#   emu-server.sh stop               stops whatever is left over, unless a run holds the lock
 #
 # Why the image is prepared (same arm64 APK, same Android 14 google_apis image with ARM translation as the hosted runner):
 #  - ro.hw_timeout_multiplier=10 scales Android's own ANR timeouts: the guest runs about 20x slower than on KVM, and with
@@ -190,6 +190,9 @@ run() {
 case "${1:-}" in
   golden) exec 9> "$ROOT/.lock"; flock -w 3000 9 || exit 1; golden ;;
   run) shift; run "$@" ;;
-  stop) stop_emulator ;;
+  # Only with the lock free: a job that gave up waiting for it (or was cancelled while waiting) must not kill the emulator
+  # of the run holding it, on the other runner say. What is left behind by a dead job: its lock goes with the job's last
+  # process, and the next run stops the emulator first.
+  stop) exec 9> "$ROOT/.lock"; flock -n 9 || { log "another run holds the emulator lock: leaving its emulator alone"; exit 0; }; stop_emulator ;;
   *) echo "usage: emu-server.sh golden | run <apk> <outdir> | stop" >&2; exit 2 ;;
 esac
