@@ -74,6 +74,11 @@ public interface SusBackend {
     sendText(chatId, clientId, text, fileIds, callback);
   }
 
+  /** Comments on selected text: [prompt] is what the bot gets instead of [text]. Test doubles without it send the text. */
+  default void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, Callback<SusModel.MessageInfo> callback) {
+    sendText(chatId, clientId, text, fileIds, replyTo, quote, callback);
+  }
+
   interface Progress {
     void onProgress (long done, long total);
   }

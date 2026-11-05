@@ -331,9 +331,15 @@ public final class GatewayBackend implements SusBackend {
 
   @Override
   public void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, Callback<SusModel.MessageInfo> callback) {
+    sendText(chatId, clientId, text, fileIds, replyTo, quote, null, callback);
+  }
+
+  @Override
+  public void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, Callback<SusModel.MessageInfo> callback) {
     JSONObject json;
     try {
       json = sendBody(clientId, text, fileIds, replyTo, quote);
+      if (prompt != null && !prompt.isEmpty()) json.put("prompt", prompt);
     } catch (JSONException e) {
       callback.onResult(null, new SusException(0, e.getMessage()));
       return;

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <item name="btn_suslikCommentsTitle" type="id"/>
+  <item name="btn_suslikCommentsNote" type="id"/>
+  <item name="btn_suslikCommentsRow" type="id"/>
+  <item name="btn_suslikCommentsSend" type="id"/>
+  <item name="btn_suslikCommentJump" type="id"/>
+  <item name="btn_suslikCommentEdit" type="id"/>
+  <item name="btn_suslikCommentRemove" type="id"/>
+  <item name="msg_commentsTray" type="id"/>
+</resources>

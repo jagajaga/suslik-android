@@ -45,6 +45,34 @@ public final class SusFunctions {
     }
   }
 
+  /**
+   * Text sent together with the chat's pending comments ({@link TextComments}): an ordinary text send for Telegram X
+   * (its bubble shows {@code text}), and the engine posts {@code prompt} with it for the bot.
+   */
+  public static final class CommentsMessage extends TdApi.InputMessageText {
+    public final String prompt;
+
+    public CommentsMessage (String text, String prompt, TdApi.LinkPreviewOptions linkPreviewOptions, boolean clearDraft) {
+      super(new TdApi.FormattedText(text, new TdApi.TextEntity[0]), linkPreviewOptions, clearDraft);
+      this.prompt = prompt;
+    }
+  }
+
+  /** A chat's pending comments changed: the chat list's draft line and position follow. Returns Ok. */
+  public static final class CommentsChanged extends TdApi.Function<TdApi.Ok> {
+    public static final int CONSTRUCTOR = 0x5a5a0c01;
+    public long chatId;
+
+    public CommentsChanged (long chatId) {
+      this.chatId = chatId;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
+
   /** Create a new conversation with the bot. Returns the new TdApi.Chat. */
   public static final class CreateChat extends TdApi.Function<TdApi.Chat> {
     public static final int CONSTRUCTOR = 0x5a5a0002;

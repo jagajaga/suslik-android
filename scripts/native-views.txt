@@ -2,6 +2,7 @@
 # ListItem rows through SettingsAdapter, BetterChatView chat rows, HeaderView / DoubleHeaderView headers,
 # Instant View pages, the pinned-message bar. Add a class here only when no Telegram X component draws it,
 # with the reason. Format: <ClassName>  <why>
+SusCommentsTray   chat (design mockups/comments): the glass tray of pending comments above the composer; Telegram X's reply bar shows one message, not a count, a preview and a send button
 SusChipsView      note chips (design 11): Telegram X has no chip; drawn with theme colours on fillingActive
 VoiceSampleView   person page (design 09): Telegram X's voice-message waveform and play circle, outside a chat bubble
 SusPlayerBar      recording page (design 05): Telegram X's audio-bar look with speed and a draggable seek line

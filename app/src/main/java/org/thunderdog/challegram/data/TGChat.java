@@ -745,7 +745,13 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
 
   public boolean showDraft () {
     // TODO rich message
+    if (suslikPendingComments() > 0) return !isArchive() && chat.unreadCount == 0; // Suslik: "Draft: 3 comments"
     return !isArchive() && chat.unreadCount == 0 && chat.draftMessage != null && chat.draftMessage.content.getConstructor() == TdApi.DraftMessageContentText.CONSTRUCTOR;
+  }
+
+  /** Suslik: comments on selected text waiting in this chat (sus TextComments), shown on the draft line. */
+  private int suslikPendingComments () {
+    return me.jagajaga.suslik.core.TextComments.current().count(chat.id);
   }
 
   public boolean isUnread () {
@@ -1040,7 +1046,7 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
           }
         }
       } else {
-        int date = chat.draftMessage != null && showDraft() ? chat.draftMessage.date : chat.lastMessage != null ? chat.lastMessage.date : 0;
+        int date = suslikPendingComments() > 0 && showDraft() ? Math.max(me.jagajaga.suslik.core.TextComments.current().date(chat.id), chat.draftMessage != null ? chat.draftMessage.date : 0) : chat.draftMessage != null && showDraft() ? chat.draftMessage.date : chat.lastMessage != null ? chat.lastMessage.date : 0;
         time = date != 0 ? Lang.timeOrDateShort(date, TimeUnit.SECONDS) : "";
       }
     }
@@ -1223,7 +1229,7 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
       if (showDraft()) {
         TdApi.DraftMessage draftMessage = chat.draftMessage;
         Td.assertDraftMessageContent_f690069b();
-        needSuffix = draftMessage != null && draftMessage.content.getConstructor() == TdApi.DraftMessageContentText.CONSTRUCTOR && !Td.isEmpty(((TdApi.DraftMessageContentText) draftMessage.content).text);
+        needSuffix = suslikPendingComments() > 0 || draftMessage != null && draftMessage.content.getConstructor() == TdApi.DraftMessageContentText.CONSTRUCTOR && !Td.isEmpty(((TdApi.DraftMessageContentText) draftMessage.content).text);
         prefix = Lang.getString(R.string.Draft);
         flags |= FLAG_CONTENT_STRING;
       } else if (isOutgoing()) {
@@ -1336,6 +1342,18 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
       return;
     }
 
+    if (suslikPendingComments() > 0 && showDraft()) {
+      // Suslik: "Draft: 3 comments", then the composer's own draft if there is one.
+      flags |= FLAG_TEXT_DRAFT | FLAG_HAS_PREFIX;
+      String suslikLine = me.jagajaga.suslik.core.TextComments.countText(suslikPendingComments(), java.util.Locale.getDefault().getLanguage().equals("ru"));
+      if (chat.draftMessage != null && chat.draftMessage.content instanceof TdApi.DraftMessageContentText) {
+        TdApi.FormattedText suslikDraft = ((TdApi.DraftMessageContentText) chat.draftMessage.content).text;
+        if (!Td.isEmpty(suslikDraft)) suslikLine += " · " + suslikDraft.text;
+      }
+      setTextValue(suslikLine, new TdApi.TextEntity[0], false);
+      setPrefix();
+      return;
+    }
     if (chat.draftMessage != null && showDraft()) {
       flags |= FLAG_TEXT_DRAFT | FLAG_HAS_PREFIX;
       // TODO rich message

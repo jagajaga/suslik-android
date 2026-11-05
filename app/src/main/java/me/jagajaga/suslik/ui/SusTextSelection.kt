@@ -46,8 +46,8 @@ import kotlin.math.min
 
 /**
  * Selection of text inside a message bubble: highlight, two drag handles with a magnifier,
- * word snapping until the finger rests inside a word, and a floating Copy / Share / Select all / Quote
- * toolbar (Quote = Telegram's reply bar quoting the selected part). One selection at a time; it follows the bubble while the chat scrolls.
+ * word snapping until the finger rests inside a word, and a floating Copy / Comment / Quote / Share / Select all
+ * toolbar (Quote = Telegram's reply bar quoting the selected part; Comment = ui/comments). One selection at a time; it follows the bubble while the chat scrolls.
  */
 object SusTextSelection {
   private var message: TGMessage? = null
@@ -409,6 +409,7 @@ object SusTextSelection {
   private const val ITEM_SHARE = 2
   private const val ITEM_ALL = 3
   private const val ITEM_QUOTE = 4
+  private const val ITEM_COMMENT = 5
 
   /** Quote is offered where Telegram offers Reply: a sent message of a chat with a composer (not a transcript). */
   private fun canQuote(msg: TGMessage): Boolean =
@@ -426,14 +427,27 @@ object SusTextSelection {
     msg.messagesController().suslikReply(msg.newestMessage, q)
   }
 
+  /** The emulator: a live selection of [from, to) with its toolbar, as the gesture leaves it. */
+  @JvmStatic
+  fun demoSelect(controller: MessagesController, msg: TGMessage, from: Int, to: Int) {
+    if (start(controller, msg)) {
+      selStart = from
+      selEnd = to
+      msg.invalidate()
+    }
+  }
+
   private fun showToolbar(view: MessageView) {
     if (message == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
     actionMode = view.startActionMode(object : ActionMode.Callback2() {
       override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
+        // Copy, Comment and Quote first: the floating toolbar moves what does not fit at 360 dp into its overflow.
+        val inChat = message?.let { canQuote(it) } == true
         menu.add(Menu.NONE, ITEM_COPY, 0, android.R.string.copy)
-        menu.add(Menu.NONE, ITEM_SHARE, 1, SusStrings.get(SusStrings.SHARE))
-        menu.add(Menu.NONE, ITEM_ALL, 2, android.R.string.selectAll)
-        if (message?.let { canQuote(it) } == true) menu.add(Menu.NONE, ITEM_QUOTE, 3, me.jagajaga.suslik.settings.tr("Quote", "Цитировать"))
+        if (inChat) menu.add(Menu.NONE, ITEM_COMMENT, 1, me.jagajaga.suslik.settings.tr("Comment", "Комментарий"))
+        if (inChat) menu.add(Menu.NONE, ITEM_QUOTE, 2, me.jagajaga.suslik.settings.tr("Quote", "Цитировать"))
+        menu.add(Menu.NONE, ITEM_SHARE, 3, SusStrings.get(SusStrings.SHARE))
+        menu.add(Menu.NONE, ITEM_ALL, 4, android.R.string.selectAll)
         return true
       }
 
@@ -455,6 +469,13 @@ object SusTextSelection {
             val msg = message
             if (msg != null) quote(msg)
             dismiss()
+          }
+          ITEM_COMMENT -> {
+            val msg = message
+            val a = min(selStart, selEnd)
+            val b = max(selStart, selEnd)
+            dismiss()
+            if (msg != null) me.jagajaga.suslik.ui.comments.SusComments.compose(msg, a, b)
           }
           ITEM_ALL -> {
             layout?.let { selStart = it.firstOffset(); selEnd = it.lastOffset() }

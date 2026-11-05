@@ -840,6 +840,13 @@ public class MessagesController extends ViewController<MessagesController.Argume
       if (suslikGlassComposer) {
         replyBarView.setAlpha(0f); // Suslik: hidden behind the glass capsule until a reply or edit slides it up
       }
+
+      // Suslik: pending comments on selected text, a glass tray that slides up above the reply bar.
+      params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(me.jagajaga.suslik.ui.comments.SusCommentsTray.HEIGHT_DP));
+      params.addRule(RelativeLayout.ALIGN_TOP, R.id.msg_bottom);
+      suslikCommentsTray = new me.jagajaga.suslik.ui.comments.SusCommentsTray(context(), this);
+      suslikCommentsTray.setLayoutParams(params);
+      suslikCommentsTray.setVisibility(View.GONE);
     }
 
     params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -1481,6 +1488,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       contentView.addView(wallpaperViewBlurPreview);
     }
     if (!inPreviewMode) {
+      contentView.addView(suslikCommentsTray);
       contentView.addView(replyBarView);
     }
     contentView.addView(bottomSpace);
@@ -3179,6 +3187,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private void updateBottomBar (boolean isUpdate) {
+    suslikUpdateComments(false); // Suslik: the tray of the chat on screen
     setInputBlockFlag(FLAG_INPUT_TEXT_DISABLED, !tdlib.canSendBasicMessage(chat));
     if (sendButton != null) {
       sendButton.getSlowModeCounterController(tdlib).updateSlowModeTimer(isUpdate);
@@ -4058,6 +4067,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @Override
   public void onFocus () {
+    suslikUpdateComments(false); // Suslik: the tray of the chat on screen
     super.onFocus();
     if (promptDraftPrefillOnFocus) {
       promptDraftPrefillOnFocus = false;
@@ -7001,8 +7011,59 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (replyBarView == null) {
       return 0;
     }
-    return replyBarVisible.getFloatValue() * (1f - getSearchTransformFactor()) * (float) (replyBarView.getLayoutParams().height);
+    return replyBarVisible.getFloatValue() * (1f - getSearchTransformFactor()) * (float) (replyBarView.getLayoutParams().height) + getSuslikCommentsOffset();
   }
+
+  // Suslik: the comments tray (ui/comments) takes room above the composer the way the reply bar does: the messages
+  // move up by it, so it never covers the last message, and everything measured from the reply offset follows.
+  private me.jagajaga.suslik.ui.comments.SusCommentsTray suslikCommentsTray;
+
+  private final BoolAnimator suslikCommentsVisible = new BoolAnimator(0, new FactorAnimator.Target() {
+    @Override
+    public void onFactorChanged (int id, float factor, float fraction, FactorAnimator callee) {
+      updateReplyView();
+    }
+
+    @Override
+    public void onFactorChangeFinished (int id, float finalFactor, FactorAnimator callee) {
+      updateReplyView();
+    }
+  }, AnimatorUtils.DECELERATE_INTERPOLATOR, 200L);
+
+  private float getSuslikCommentsOffset () {
+    if (suslikCommentsTray == null) return 0;
+    return suslikCommentsVisible.getFloatValue() * (1f - getSearchTransformFactor()) * (float) suslikCommentsTray.getLayoutParams().height;
+  }
+
+  /** Suslik: shows the tray with this chat's pending comments, or hides it. */
+  public void suslikUpdateComments (boolean animated) {
+    if (suslikCommentsTray == null || bottomWrap == null) return;
+    boolean visible = chat != null && bottomWrap.getVisibility() == View.VISIBLE && me.jagajaga.suslik.core.TextComments.current().count(chat.id) > 0;
+    if (visible) suslikCommentsTray.bind(chat.id);
+    suslikCommentsVisible.setValue(visible, animated && getParentOrSelf().isAttachedToNavigationController());
+    updateReplyView();
+  }
+
+  public me.jagajaga.suslik.ui.comments.SusCommentsTray suslikCommentsTrayView () {
+    return suslikCommentsTray;
+  }
+
+  /** Suslik: the tray's Send: the comments, with what is in the field as the note (nothing is lost while editing a message). */
+  public void suslikSendComments () {
+    if (inputView == null || chat == null) return;
+    suslikCommentsSendNow = true;
+    try {
+      if (isEditingMessage()) {
+        sendText(new TdApi.FormattedText("", new TdApi.TextEntity[0]), false, false, true, true, Td.newSendOptions());
+      } else {
+        sendText(inputView.getOutputText(true), true, false, true, true, Td.newSendOptions());
+      }
+    } finally {
+      suslikCommentsSendNow = false;
+    }
+  }
+
+  private boolean suslikCommentsSendNow;
 
   private float getButtonsOffset () {
     return getReplyOffset() + getAttachedFilesOffset() + getSearchControlsOffset() + getKeyboardOffset() + (bottomWrap.getVisibility() == View.VISIBLE ? 0 : extraBottomInsetWithoutIme);
@@ -7063,10 +7124,17 @@ public class MessagesController extends ViewController<MessagesController.Argume
     messagesView.setTranslationY(y + offset + keyboardOffset);
     bottomShadowView.setTranslationY(y + offset + keyboardOffset);
     if (replyBarView != null) {
-      replyBarView.setTranslationY(y + keyboardOffset);
+      replyBarView.setTranslationY(y + getSuslikCommentsOffset() + keyboardOffset);
       // Suslik: Telegram X parks the reply bar behind the opaque composer; the glass capsule would show it through
       // (its filling as a strip around the capsule and its preview's loading spinner over the camera icon).
       replyBarView.setAlpha(suslikGlassComposer && replyBarVisible.getFloatValue() == 0f ? 0f : 1f);
+    }
+    if (suslikCommentsTray != null) {
+      float trayFactor = suslikCommentsVisible.getFloatValue() * (1f - getSearchTransformFactor());
+      suslikCommentsTray.setTranslationY(y + keyboardOffset);
+      suslikCommentsTray.setAlpha(trayFactor);
+      int trayVisibility = trayFactor > 0f ? View.VISIBLE : View.GONE;
+      if (suslikCommentsTray.getVisibility() != trayVisibility) suslikCommentsTray.setVisibility(trayVisibility);
     }
     checkScrollButtonOffsets();
     onMessagesFrameChanged();
@@ -9651,6 +9719,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   public void updateSendButton (CharSequence message, boolean animated) {
     sendButton.setIsActive(message.length() > 0 || isEditingCaption());
     checkSendButton(animated);
+    if (suslikCommentsTray != null) suslikCommentsTray.setHasNote(message.length() > 0); // Suslik: it goes along as the note
   }
 
   private void checkSendButton (boolean animated) {
@@ -9788,7 +9857,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @SuppressWarnings("unchecked")
   private void sendText (TdApi.FormattedText msg, boolean clearInput, boolean allowDice, boolean allowReply, boolean allowLinkPreview, TdApi.MessageSendOptions initialSendOptions) {
-    if ((Td.isEmpty(msg) && !(clearInput && inputView != null && inputView.getText().length() > 0)) || (isSendingText && clearInput)) {
+    // Suslik: what the composer sends takes the chat's pending comments along (ui/comments); the tray's Send may have no text.
+    final boolean suslikComments = (suslikCommentsSendNow || (clearInput && allowReply && allowLinkPreview)) && me.jagajaga.suslik.core.TextComments.current().count(getChatId()) > 0;
+    if ((Td.isEmpty(msg) && !suslikComments && !(clearInput && inputView != null && inputView.getText().length() > 0)) || (isSendingText && clearInput)) {
       return;
     }
     if (!hasSendBasicMessagePermission()) {
@@ -9805,7 +9876,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
     final TdApi.MessageTopic topicId = getMessageTopicId(replyInfo);
 
     TdApi.InputMessageContent content;
-    if (allowDice && tdlib.shouldSendAsDice(msg)) {
+    final me.jagajaga.suslik.core.TextComments.Outgoing suslikOutgoing = suslikComments
+      ? me.jagajaga.suslik.core.TextComments.current().take(chatId, msg.text, java.util.TimeZone.getDefault()) : null;
+    if (suslikOutgoing != null) {
+      content = new me.jagajaga.suslik.core.SusFunctions.CommentsMessage(suslikOutgoing.text, suslikOutgoing.prompt, linkPreviewOptions, clearInput);
+      me.jagajaga.suslik.ui.comments.SusComments.changed(this, chatId);
+    } else if (allowDice && tdlib.shouldSendAsDice(msg)) {
       int disabledRes, restrictedRes, restrictedUntilRes;
       if (ContentPreview.EMOJI_DART.textRepresentation.equals(msg.text)) {
         disabledRes = R.string.ChatDisabledDart;
@@ -9835,7 +9911,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
       obtainSilentMode(),
       forceUpdateOrderOfInstalledStickerSets
     );
-    List<TdApi.Function<?>> functions = (List<TdApi.Function<?>>) (List<?>) TD.sendMessageText(chatId, topicId, replyTo, finalSendOptions, content, tdlib.maxMessageTextLength());
+    // Suslik: one message however long the list is (the gateway has no such limit, and the prompt must not be split).
+    List<TdApi.Function<?>> functions = suslikOutgoing != null
+      ? java.util.Collections.singletonList(new TdApi.SendMessage(chatId, topicId, replyTo, finalSendOptions, null, content))
+      : (List<TdApi.Function<?>>) (List<?>) TD.sendMessageText(chatId, topicId, replyTo, finalSendOptions, content, tdlib.maxMessageTextLength());
 
     if (showSlowModeRestriction(sendButton != null ? sendButton : inputView, finalSendOptions)) {
       return;

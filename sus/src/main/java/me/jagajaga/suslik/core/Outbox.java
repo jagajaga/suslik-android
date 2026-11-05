@@ -47,6 +47,8 @@ final class Outbox {
     /** A reply: the gateway id of the message it answers (0 = none) and the part of it quoted, if any. */
     long replyTo;
     String replyQuote;
+    /** What the bot gets instead of the text (comments on selected text), null for an ordinary message. */
+    String prompt;
 
     // In memory only.
     /** An attempt is on the wire. */
@@ -125,6 +127,7 @@ final class Outbox {
     if (item.uploadedFileId != null) o.put("uploadedFileId", item.uploadedFileId);
     if (item.replyTo > 0) o.put("replyTo", item.replyTo);
     if (item.replyQuote != null && !item.replyQuote.isEmpty()) o.put("replyQuote", item.replyQuote);
+    if (item.prompt != null && !item.prompt.isEmpty()) o.put("prompt", item.prompt);
     if (item.file != null) {
       JSONObject f = new JSONObject();
       f.put("name", item.file.name);
@@ -154,6 +157,7 @@ final class Outbox {
     item.uploadedFileId = o.isNull("uploadedFileId") ? null : o.optString("uploadedFileId", null);
     item.replyTo = o.optLong("replyTo");
     item.replyQuote = o.isNull("replyQuote") ? null : o.optString("replyQuote", null);
+    item.prompt = o.isNull("prompt") ? null : o.optString("prompt", null);
     JSONObject f = o.optJSONObject("file");
     if (f != null) {
       SusModel.AttachmentInfo a = new SusModel.AttachmentInfo();

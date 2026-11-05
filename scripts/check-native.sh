@@ -70,8 +70,9 @@ if hits=$(grep -rnE '(class|object) [A-Za-z0-9_]*Glass[A-Za-z0-9_]*' app/src/mai
 fi
 # Cards: one decoration (GlassCards). A list decoration or rounded background of Suslik's own is a second card style
 # (allowed: SusChipsView chips, SusThinkingDecoration's live "thinking" pill in a chat, SusCardBlock's form field boxes
-# inside an interactive card in a chat (the card itself is GlassDrawable): not list sections).
-if hits=$(grep -rnE 'ItemDecoration\(\)|extends RecyclerView\.ItemDecoration|drawRoundRect' "$SRC" 2>/dev/null | grep -v "^$GLASS" | grep -v '/ui/SusChipsView.kt:' | grep -v '/ui/SusThinkingDecoration.kt:' | grep -v '/ui/cards/SusCardBlock.kt:.*drawRoundRect(r, rad, rad') && [ -n "$hits" ]; then
+# inside an interactive card in a chat (the card itself is GlassDrawable), SusComments' highlighter over commented
+# text in a bubble: not list sections).
+if hits=$(grep -rnE 'ItemDecoration\(\)|extends RecyclerView\.ItemDecoration|drawRoundRect' "$SRC" 2>/dev/null | grep -v "^$GLASS" | grep -v '/ui/SusChipsView.kt:' | grep -v '/ui/comments/SusComments.kt:.*drawRoundRect' | grep -v '/ui/SusThinkingDecoration.kt:' | grep -v '/ui/cards/SusCardBlock.kt:.*drawRoundRect(r, rad, rad') && [ -n "$hits" ]; then
   err "own card / list decoration in Suslik code: sections are GlassCards (ui/glass/), attached by RecyclerViewController and SusProfilePager:"; echo "$hits"
 fi
 grep -q 'GlassCards.attach' app/src/main/java/org/thunderdog/challegram/ui/RecyclerViewController.java || err "Telegram X lists no longer get the shared rounded cards (RecyclerViewController → GlassCards)"
