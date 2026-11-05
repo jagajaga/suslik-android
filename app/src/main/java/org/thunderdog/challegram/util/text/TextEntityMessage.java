@@ -207,7 +207,7 @@ public class TextEntityMessage extends TextEntity {
     if (customColorSet != null) {
       return customColorSet;
     }
-    if (suslikSourceUrl() != null) {
+    if (!suslikNoChip && suslikSourceUrl() != null) {
       if (monospaceColorSet == null || monospaceColorSet.originalColorSet() != defaultColorSet) {
         monospaceColorSet = new TextColorSetOverride(defaultColorSet) {
           @Override
@@ -239,12 +239,12 @@ public class TextEntityMessage extends TextEntity {
           // Suslik: the chip behind inline code (Deep glass only; a code block is plain text as before).
           @Override
           public int backgroundColor (boolean isPressed) {
-            return isSuslikCodeChip() ? org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.iv_textCodeBackground) : super.backgroundColor(isPressed);
+            return isSuslikCodeChip() && !suslikNoChip ? org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.iv_textCodeBackground) : super.backgroundColor(isPressed);
           }
 
           @Override
           public int backgroundColorId (boolean isPressed) {
-            return isSuslikCodeChip() ? org.thunderdog.challegram.theme.ColorId.iv_textCodeBackground : super.backgroundColorId(isPressed);
+            return isSuslikCodeChip() && !suslikNoChip ? org.thunderdog.challegram.theme.ColorId.iv_textCodeBackground : super.backgroundColorId(isPressed);
           }
         };
       }

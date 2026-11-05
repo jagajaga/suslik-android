@@ -3222,6 +3222,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     if (defaultTheme == null)
       defaultTheme = this.defaultTextColorSet;
     if (entity != null) {
+      entity.suslikNoChip = !BitwiseUtils.hasFlag(textFlags, FLAG_SUSLIK_READING); // chips only in bot text: not on an own bubble's green, not in a list row
       TextColorSet themeOverride = entity.getSpecialColorSet(defaultTheme);
       if (themeOverride != null)
         return themeOverride;

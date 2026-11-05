@@ -196,6 +196,9 @@ public abstract class TextEntity {
   }
   public abstract boolean isMonospace ();
 
+  /** Suslik: set by the text this entity is in, when it is not reading text. */
+  boolean suslikNoChip;
+
   /** Suslik: inline code (not a code block), drawn as a small rounded chip in reading text. */
   public boolean isSuslikCodeChip () {
     return false;
