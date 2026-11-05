@@ -27,7 +27,7 @@ internal object WallpaperPixels {
   @JvmField val GREEN_DARK = Spec(0x04100C, lobes4(0x155C42, 0x0B4640, 0x175A36, 0x0C4B3E, floatArrayOf(.90f, .74f, .84f, .74f), .30f))
   @JvmField val GREEN_LIGHT = Spec(0xE8F6EE, lobes4(0xA4E2C4, 0xC6EEDF, 0xC8ECBE, 0xB2E7D3, floatArrayOf(.95f, .85f, .95f, .85f), .34f))
   @JvmField val BLUE_DARK = Spec(0x060E1E, lobes4(0x1F4FA6, 0x0B4768, 0x0A5A62, 0x1F3483, floatArrayOf(.88f, .72f, .80f, .72f), .30f))
-  @JvmField val BLUE_LIGHT = Spec(0xCFE3FB, lobes4(0x6FA8F5, 0xA5E4E6, 0x6FD6C8, 0xA9B7F7, floatArrayOf(.95f, .85f, .95f, .85f), .34f))
+  @JvmField val BLUE_LIGHT = Spec(0xE6F0FC, lobes4(0xA9CBF8, 0xC7ECF0, 0xB2E6DE, 0xC6D0FA, floatArrayOf(.95f, .85f, .95f, .85f), .34f))
 
   private const val DITHER_SIZE = 64
   /** Interleaved gradient noise (Jimenez 2014) as 16-bit fractions: high-frequency, no visible pattern at ±½ level. */
