@@ -564,6 +564,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
 
   @Override
   protected void onDraw (Canvas c) {
+    if (me.jagajaga.suslik.core.FakeBackend.menuStateOn()) suslikDemoDescribe();
     if (chat == null) {
       return;
     }
@@ -757,4 +758,20 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
   public int getVisibleMessageFlags () {
     return TdlibMessageViewer.Flags.NO_SENSITIVE_SCREENSHOT_NOTIFICATION | (chat != null && chat.needRefreshInteractionInfo() ? TdlibMessageViewer.Flags.REFRESH_INTERACTION_INFO : 0);
   }
+
+  /**
+   * Suslik (demo menu checks only, smoke page "menus"): what the row shows, for the UI dump. Rows are drawn on a canvas,
+   * so a check reads the chat's title and state here; never set outside those checks.
+   */
+  private void suslikDemoDescribe () {
+    TGChat c = chat;
+    if (c == null) return;
+    TdApi.Chat td = c.isArchive() ? null : c.getChat();
+    String d = "row|" + (c.isArchive() ? "ARCHIVE" : td != null ? tdlib.chatTitle(td) : "?")
+      + "|unread=" + c.getUnreadCount() + "|muted=" + (td != null && !tdlib.chatNotificationsEnabled(td))
+      + "|pinned=" + (td != null && td.positions != null && td.positions.length > 0 && td.positions[0].isPinned)
+      + "|archived=" + (td != null && tdlib.chatArchived(td)) + "|photo=" + (td != null && td.photo != null) + "|selected=" + isSelected.getValue() + "|";
+    if (!d.contentEquals(getContentDescription() != null ? getContentDescription() : "")) setContentDescription(d);
+  }
+
 }
