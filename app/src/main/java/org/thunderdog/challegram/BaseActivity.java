@@ -3526,7 +3526,7 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
       updateNavigationBarColor();
     }
     closeThumbnails(ThemeController.class);
-    if (oldTheme.needLightStatusBar() != newTheme.needLightStatusBar()) {
+    if (oldTheme.needLightStatusBar() != newTheme.needLightStatusBar() || oldTheme.isDark() != newTheme.isDark()) { // Suslik: glass decides too (ThemeManager.needLightStatusBar)
       updateWindowDecorSystemUiVisibility();
     }
     if (oldTheme.isDark() != newTheme.isDark()) {

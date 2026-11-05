@@ -280,7 +280,8 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
         if (view instanceof ChatView) {
           offsetTop = ((ChatView) view).isDragging() || (context.animatorFlags & ANIMATOR_FLAG_DRAGGING) != 0 ? 0 : (int) view.getTranslationY();
           TGChat chat = ((ChatView) view).getChat();
-          right = view.getMeasuredWidth();
+          // Suslik: on the Deep glass sheet the rows are inset, so their lines end at the row's edge, not at its width.
+          right = me.jagajaga.suslik.ui.glass.GlassPages.cardsOn() ? view.getRight() : view.getMeasuredWidth();
           boolean needSeparator = true;
           if (chat != null) {
             int adapterPosition = parent.getChildAdapterPosition(view);
@@ -343,7 +344,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
             if (Lang.rtl()) {
               c.drawRect(0, separatorTop, right - separatorLeft, separatorTop + separatorHeight, Paints.fillingPaint(separatorColor));
             } else {
-              c.drawRect(separatorLeft, separatorTop, right, separatorTop + separatorHeight, Paints.fillingPaint(separatorColor));
+              c.drawRect(separatorLeft + (me.jagajaga.suslik.ui.glass.GlassPages.cardsOn() ? view.getLeft() : 0), separatorTop, right, separatorTop + separatorHeight, Paints.fillingPaint(separatorColor));
             }
           }
         } else if (viewType == ChatsAdapter.VIEW_TYPE_SUGGESTED_CHATS) {
@@ -366,7 +367,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
               fillingTop = Math.max(fillingTop, prevView.getBottom() + (int) prevView.getTranslationY());
             }
           }
-          if (decoratedTop < top && top > 0) {
+          if (decoratedTop < top && top > 0 && !me.jagajaga.suslik.ui.glass.GlassPages.cardsOn()) {
             c.drawRect(0, fillingTop, right, top, Paints.fillingPaint(Theme.backgroundColor()));
             needLiveLocation = true;
             liveLocationClipTop = fillingTop;
