@@ -1,14 +1,12 @@
 name: Emulator
+run-name: Emulator ${{ inputs.branch || github.ref_name }}
 
-# Runs the arm64 APK of a branch's newest build-server run (draft release "emulator-apk-<branch>") on the build server's
-# software emulator (emu-server.sh) in the offline demo with sample data, and captures the given screens in light and dark
-# at two widths. The screenshots go to a draft release "captures-<branch>". From any machine:
+# Runs the arm64 APK of a branch's newest build-server run (draft release "emulator-apk-<branch>") on an x86_64 emulator
+# with ARM translation (hosted runner, KVM), in the offline demo with sample data, and captures the given screens in light
+# and dark at two widths. The screenshots go to a draft release "captures-<branch>". From any machine:
 #   .github/scripts/captures.sh feat/deep-glass "chats settings surface-chat"
 # or: gh workflow run emulator.yml --ref spike -f branch=feat/deep-glass -f pages="chats settings"
-# The scripts come from --ref, the APK from the branch input. Much slower than the hosted runner was (no KVM): capture the
-# pages you changed, about 1 minute per page, width and theme. Runs on the server's second runner (label suslik-emu), so
-# builds don't wait for it; other emulator runs do, one at a time.
-# Manual only: publishing never waits for it.
+# The scripts come from --ref, the APK from the branch input. Manual only: publishing never waits for it.
 on:
   workflow_dispatch:
     inputs:
@@ -16,41 +14,36 @@ on:
         description: Whose APK to run (empty = the branch this runs on)
         default: ''
       pages:
-        description: Deep-link pages to capture (empty = every page, hours, avoid)
+        description: Deep-link pages to capture (empty = every page)
         default: chats settings
       gate:
         description: Set to 1 to run the publish gate's checks instead of capturing
         default: ''
+      mode:
+        description: demo (offline, no network) or gateway (test account)
+        default: demo
       minutes:
-        description: Give up after this many minutes
-        default: '60'
+        description: Give up on the emulator step after this many minutes
+        default: '30'
 
 permissions:
   contents: write
   actions: read
 
-concurrency:
-  group: emulator-self-${{ inputs.branch || github.ref_name }}
-
 jobs:
   emulator:
-    runs-on: [self-hosted, suslik-emu]
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
       BRANCH: ${{ inputs.branch || github.ref_name }}
     steps:
-      - name: The scripts and the branch's APK
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - name: The branch's APK
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          rm -rf cap && mkdir cap && cd cap
-          # Only .github/scripts of this commit, in a repository of this job's own. Never /var/lib/build/ws: a build on the
-          # other runner is using it, and two shallow fetches there collide on .git/shallow.lock.
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
-          git init -q . && git remote add origin "https://github.com/${{ github.repository }}"
-          git sparse-checkout set --no-cone /.github/scripts/
-          git -c http.extraheader="$auth" fetch -q --depth 1 --filter=blob:none origin "${{ github.sha }}"
-          git -c http.extraheader="$auth" checkout -q --detach "${{ github.sha }}"
           name="emulator-apk-$(echo "$BRANCH" | tr -c 'a-zA-Z0-9\n' '-')"
           api=https://api.github.com/repos/${{ github.repository }}/releases
           rel=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$api?per_page=60" | NAME="$name" python3 -c 'import json,os,sys; print(json.dumps(next(r for r in json.load(sys.stdin) if r["name"]==os.environ["NAME"])))') \
@@ -59,15 +52,36 @@ jobs:
           aid=$(echo "$rel" | python3 -c 'import json,sys; print(json.load(sys.stdin)["assets"][0]["id"])')
           curl -fsSL -H "Authorization: Bearer $TOKEN" -H 'Accept: application/octet-stream' "$api/assets/$aid" -o suslik-emulator.apk
           ls -l suslik-emulator.apk
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell \
+            /usr/local/share/chromium /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go /opt/microsoft /opt/google || true
+          df -h /
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Run app on emulator
-        working-directory: cap
+        timeout-minutes: ${{ fromJSON(inputs.minutes) }}
+        uses: reactivecircus/android-emulator-runner@v2
         env:
           CAPTURE_PAGES: ${{ inputs.pages }}
           SUSLIK_GATE: ${{ inputs.gate }}
-        run: timeout -k 30 "$(( ${{ inputs.minutes }} * 60 ))" bash .github/scripts/emu-server.sh run "$PWD/suslik-emulator.apk" "$PWD/shots"
+          SUSLIK_TEST_USERNAME: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_USERNAME || '' }}
+          SUSLIK_TEST_PASSWORD: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_PASSWORD || '' }}
+          SUSLIK_TEST_TOTP: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_TOTP || '' }}
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 4
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash .github/scripts/smoke.sh suslik-emulator.apk shots
       - name: Screenshots to the draft release captures-<branch>
         if: always()
-        working-directory: cap
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -81,7 +95,3 @@ jobs:
           curl -fsS -H "$auth" -H 'Content-Type: application/zip' --data-binary @shots.zip "https://uploads.github.com/repos/${{ github.repository }}/releases/$id/assets?name=shots.zip" -o /dev/null
           du -sh shots.zip
           echo "screenshots: draft release $name" >> "$GITHUB_STEP_SUMMARY"
-      - name: No emulator left behind
-        if: always()
-        working-directory: cap
-        run: '[ -f .github/scripts/emu-server.sh ] && bash .github/scripts/emu-server.sh stop || true'
