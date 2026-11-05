@@ -280,12 +280,15 @@ public class OutboxTest {
     item.attempts = 8;
     item.errorCode = 503;
     item.errorMessage = "The bot is not reachable right now";
-    item.file = new SusModel.AttachmentInfo();
-    item.file.name = "a.jpg";
-    item.file.mimeType = "image/jpeg";
-    item.file.localPath = "/tmp/a.jpg";
-    item.file.width = 10;
-    item.uploadedFileId = "f-9";
+    Outbox.Part part = new Outbox.Part();
+    part.id = item.localId;
+    part.file = new SusModel.AttachmentInfo();
+    part.file.name = "a.jpg";
+    part.file.mimeType = "image/jpeg";
+    part.file.localPath = "/tmp/a.jpg";
+    part.file.width = 10;
+    part.uploadedFileId = "f-9";
+    item.parts.add(part);
     List<Outbox.Item> list = new ArrayList<>();
     list.add(item);
     store.save(list);
@@ -300,10 +303,12 @@ public class OutboxTest {
     assertEquals(8, back.attempts);
     assertEquals(503, back.errorCode);
     assertEquals(item.errorMessage, back.errorMessage);
-    assertEquals("a.jpg", back.file.name);
-    assertEquals("/tmp/a.jpg", back.file.localPath);
-    assertEquals(10, back.file.width);
-    assertEquals("f-9", back.uploadedFileId);
+    assertEquals(1, back.parts.size());
+    assertEquals(item.localId, back.parts.get(0).id);
+    assertEquals("a.jpg", back.parts.get(0).file.name);
+    assertEquals("/tmp/a.jpg", back.parts.get(0).file.localPath);
+    assertEquals(10, back.parts.get(0).file.width);
+    assertEquals("f-9", back.parts.get(0).uploadedFileId);
     store.save(new ArrayList<>());
     assertFalse(new File(dir, Outbox.FILE_NAME).exists());
   }

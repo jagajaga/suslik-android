@@ -183,6 +183,7 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
 
   public InputView (Context context, Tdlib tdlib, ViewController<?> boundController) {
     super(context);
+    me.jagajaga.suslik.ui.SusPaste.listenForDrops(this, () -> controller); // Suslik
     this.tdlib = tdlib;
     this.refreshRateLimiter = new RefreshRateLimiter(this, Config.MAX_ANIMATED_EMOJI_REFRESH_RATE);
     this.mediaHolder = new ComplexMediaHolder<>(this);
@@ -1509,6 +1510,15 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
   }
 
   @Override
+  @Override
+  public boolean onTextContextMenuItem (int id) {
+    // Suslik: a picture or file on the clipboard attaches (ui/SusPaste); a text clip goes on as ever.
+    if (id == android.R.id.paste && me.jagajaga.suslik.ui.SusPaste.fromClipboard(controller)) {
+      return true;
+    }
+    return super.onTextContextMenuItem(id);
+  }
+
   protected InputConnection createInputConnection (EditorInfo editorInfo) {
     InputConnection ic = super.createInputConnection(editorInfo);
     if (isCaptionEditing()) {
@@ -1536,16 +1546,8 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
         }
 
         ClipDescription description = inputContentInfo.getDescription();
-        @MediaType int mediaType;
-        if (description.hasMimeType("image/webp")) {
-          mediaType = MediaType.WEBP;
-        } else if (description.hasMimeType("image/png")) {
-          mediaType = MediaType.PNG;
-        } else if (description.hasMimeType("image/gif")) {
-          mediaType = MediaType.GIF;
-        } else if (description.hasMimeType("image/jpeg")) {
-          mediaType = MediaType.JPEG;
-        } else {
+        String mimeType = description.getMimeTypeCount() > 0 ? description.getMimeType(0) : null;
+        if (mimeType == null || !mimeType.toLowerCase(java.util.Locale.ROOT).startsWith("image/")) {
           return false;
         }
 
@@ -1559,83 +1561,10 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
             return false; // return false if failed
           }
         }
-        Uri uri = inputContentInfo.getContentUri();
-        long timestamp = System.currentTimeMillis();
-        MessagesController.ReplyInfo replyInfo = controller.obtainReplyTo();
-        TdApi.InputMessageReplyTo replyTo = replyInfo != null ? replyInfo.toInputMessageReply() : null;
-        TdApi.MessageTopic topicId = controller.getMessageTopicId(replyInfo);
-        boolean silent = controller.obtainSilentMode();
-        boolean needMenu = controller.areScheduledOnly();
-
-        Background.instance().post(() -> {
-          int imageWidth, imageHeight;
-          try (InputStream is = UI.getContext().getContentResolver().openInputStream(uri)) {
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inJustDecodeBounds = true;
-            BitmapFactory.decodeStream(is, null, opts);
-            imageWidth = opts.outWidth;
-            imageHeight = opts.outHeight;
-          } catch (Throwable t) {
-            Log.e("Unable to read image", t);
-            return;
-          }
-          if (imageWidth == 0 || imageHeight == 0) {
-            Log.e("Unknown image bounds, aborting");
-            return;
-          }
-          String path = uri.toString();
-          boolean isAnimatedGif = true;
-          if (mediaType == MediaType.GIF) {
-            try (InputStream is = UI.getContext().getContentResolver().openInputStream(uri)) {
-              isAnimatedGif = U.isAnimatedGIF(is);
-            } catch (Throwable t) {
-              Log.e("Unable to read GIF", t);
-              isAnimatedGif = false;
-            }
-          }
-          final TdApi.InputMessageContent content;
-          final boolean isSecretChat = ChatId.isSecret(chatId);
-          if (mediaType == MediaType.GIF && isAnimatedGif) {
-            TdApi.InputFileGenerated generated = TD.newGeneratedFile(null, path, 0, timestamp);
-            content = tdlib.filegen().createThumbnail(new TdApi.InputMessageAnimation(new TdApi.InputAnimation(generated, null, null, 0, imageWidth, imageHeight), null, false, false), isSecretChat);
-          } else if ((mediaType != MediaType.JPEG && (mediaType == MediaType.WEBP || path.contains("sticker") || Math.max(imageWidth, imageHeight) <= 512))) {
-            TdApi.InputFileGenerated generated = PhotoGenerationInfo.newFile(path, 0, timestamp, true, 512);
-            content = tdlib.filegen().createThumbnail(new TdApi.InputMessageSticker(new TdApi.InputSticker(generated, null, imageWidth, imageHeight), null), isSecretChat);
-          } else {
-            TdApi.InputFileGenerated generated = PhotoGenerationInfo.newFile(path, 0, timestamp, false, 0);
-            content = tdlib.filegen().createThumbnail(new TdApi.InputMessagePhoto(new TdApi.InputPhoto(generated, null, null, null, imageWidth, imageHeight), null, false, null, false), isSecretChat);
-          }
-
-          UI.post(() -> {
-            if (controller.showRestriction(this, tdlib.getRestrictionText(chat, content))) {
-              return;
-            }
-            if (needMenu) {
-              tdlib.ui().showScheduleOptions(controller, chatId, false,
-                (sendOptions, disableMarkdown) -> {
-                  TdApi.MessageSendOptions finalSendOptions = Td.newSendOptions(
-                    sendOptions,
-                    controller.getInputSuggestedPostInfo(replyInfo),
-                    silent
-                  );
-                  tdlib.sendMessage(chatId, topicId, replyTo,
-                    finalSendOptions,
-                    content,
-                    null
-                  );
-                },
-                null, null);
-            } else {
-              TdApi.MessageSendOptions sendOptions = Td.newSendOptions(
-                controller.getInputSuggestedPostInfo(replyInfo),
-                silent
-              );
-              tdlib.sendMessage(chatId, topicId, replyTo, sendOptions, content);
-            }
-          });
-        });
-        // read and display inputContentInfo asynchronously.
-        // call inputContentInfo.releasePermission() as needed.
+        // Suslik: as a pasted picture: the preview with a caption, then one message (ui/SusPaste).
+        if (!me.jagajaga.suslik.ui.SusPaste.fromKeyboard(controller, inputContentInfo.getContentUri(), mimeType, needPermission ? inputContentInfo::releasePermission : null)) {
+          return false;
+        }
 
         return true;  // return true if succeeded
       };

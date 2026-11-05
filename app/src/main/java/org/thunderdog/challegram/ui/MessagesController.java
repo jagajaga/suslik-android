@@ -2240,6 +2240,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
         if (musicFunctions != null) {
           functions.addAll(musicFunctions);
         }
+        // Suslik: one message for what is sent together.
+        List<TdApi.Function<?>> merged = me.jagajaga.suslik.core.AlbumPlan.merge(functions);
+        functions.clear();
+        functions.addAll(merged);
         executeSendMessageFunctions(functions, sentMessages, sendOptions != null && sendOptions.schedulingState != null, success -> UI.post(() -> {
           if (!isTimeout[0] && getChatId() == chatId) {
             clearInputAfterSend(true, true, replyTo, true);
@@ -10363,6 +10367,25 @@ public class MessagesController extends ViewController<MessagesController.Argume
         break;
       }
     }
+  }
+
+  /** Suslik: files and music picked together, as one message when grouped. */
+  public void sendFilesAndMusic (View view, @Nullable List<String> paths, @Nullable List<MediaBottomFilesController.MusicEntry> musicFiles, boolean needGroupMedia, TdApi.MessageSendOptions sendOptions) {
+    final List<TdApi.Function<?>> music = musicFiles != null && !musicFiles.isEmpty() ? getSendMusicFunctions(view, musicFiles, needGroupMedia, true, null, sendOptions) : null;
+    sendFiles(view, paths != null ? paths : Collections.emptyList(), needGroupMedia, true, null, sendOptions, files -> {
+      List<TdApi.Function<?>> all = new ArrayList<>();
+      if (files != null) all.addAll(files);
+      if (music != null) all.addAll(music);
+      if (needGroupMedia) all = me.jagajaga.suslik.core.AlbumPlan.merge(all);
+      for (TdApi.Function<?> function : all) {
+        tdlib.client().send(function, tdlib.messageHandler());
+      }
+    });
+  }
+
+  /** Suslik: the message field, for the paste checks on the emulator. */
+  public InputView suslikInputView () {
+    return inputView;
   }
 
   public void sendFiles (View view, final List<String> paths, boolean needGroupMedia, boolean allowReply, TdApi.MessageSendOptions initialSendOptions) {

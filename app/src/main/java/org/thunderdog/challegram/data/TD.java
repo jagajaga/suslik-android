@@ -1483,7 +1483,7 @@ public class TD {
       }
       if (path.startsWith("content://")) {
         String fileName = null;
-        int expectedSize = 0;
+        long expectedSize = 0; // Suslik: long, a file over 2 GB overflowed and its size was unknown to the upload limit
         long modified = Config.ALLOW_DATE_MODIFIED_RESOLVING ? 0 : System.currentTimeMillis();
         Uri uri = Uri.parse(path);
 
@@ -1503,7 +1503,7 @@ public class TD {
           c = UI.getContext().getContentResolver().query(uri, columns, null, null, null);
           if (c != null && c.moveToFirst()) {
             String displayName = c.getString(0).trim();
-            long size = c.getInt(1);
+            long size = c.getLong(1);
             String mimeType = null; try { mimeType = c.getString(2).trim(); } catch (Throwable ignored) { }
             if (Config.ALLOW_DATE_MODIFIED_RESOLVING) {
               try { modified = Math.max(0, c.getLong(3)); } catch (Throwable ignored) { }
@@ -1522,7 +1522,7 @@ public class TD {
               }
             }
             if (size > 0) {
-              expectedSize = (int) size;
+              expectedSize = size;
             }
           }
         } catch (Throwable t) {
@@ -1580,7 +1580,7 @@ public class TD {
     return new TdApi.InputFileGenerated(file.local.path, "copy" + GenerationInfo.randomStamp(), file.size);
   }
 
-  public static TdApi.InputFileGenerated newGeneratedFile (@Nullable String fileName, String path, int expectedSize, long modifiedDate) {
+  public static TdApi.InputFileGenerated newGeneratedFile (@Nullable String fileName, String path, long expectedSize, long modifiedDate) {
     return new TdApi.InputFileGenerated(fileName, path + "," + expectedSize + "_" + modifiedDate, expectedSize);
   }
 
@@ -2996,55 +2996,8 @@ public class TD {
   }
 
   public static List<TdApi.Function<?>> toFunctions (long chatId, @Nullable TdApi.MessageTopic topicId, @Nullable TdApi.InputMessageReplyTo replyTo, TdApi.MessageSendOptions options, TdApi.InputMessageContent[] content, boolean needGroupMedia) {
-    if (content.length == 0)
-      return Collections.emptyList();
-
-    List<TdApi.Function<?>> functions = new ArrayList<>();
-
-    int remaining = content.length;
-    int processed = 0;
-    boolean canGroupAll = needGroupMedia && content.length <= TdConstants.MAX_MESSAGE_GROUP_SIZE;
-    do {
-      int maxSliceSize = needGroupMedia ? Math.min(remaining, TdConstants.MAX_MESSAGE_GROUP_SIZE) : 1;
-      int sliceSize = 0;
-
-      int combineMode = TD.getCombineMode(content[processed + sliceSize]);
-      do {
-        if (combineMode == TD.COMBINE_MODE_NONE || TD.getCombineMode(content[processed + sliceSize]) != combineMode) {
-          if (sliceSize == 0) {
-            sliceSize = 1;
-          }
-          break;
-        } else {
-          sliceSize++;
-          maxSliceSize--;
-        }
-      } while (maxSliceSize > 0);
-
-      TdApi.InputMessageContent[] slice;
-      if (canGroupAll && sliceSize == content.length) {
-        slice = content;
-      } else {
-        slice = new TdApi.InputMessageContent[sliceSize];
-        System.arraycopy(content, processed, slice, 0, sliceSize);
-      }
-
-      if (sliceSize == 1) {
-        functions.add(new TdApi.SendMessage(chatId, topicId, functions.isEmpty() ? replyTo : null, options, null, slice[0]));
-      } else {
-        for (TdApi.InputMessageContent inputContent : slice) {
-          if (inputContent.getConstructor() == TdApi.InputMessageDocument.CONSTRUCTOR) {
-            ((TdApi.InputMessageDocument) inputContent).document.disableContentTypeDetection = true;
-          }
-        }
-        functions.add(new TdApi.SendMessageAlbum(chatId, topicId, functions.isEmpty() ? replyTo : null, options, slice));
-      }
-
-      remaining -= sliceSize;
-      processed += sliceSize;
-    } while (remaining > 0);
-
-    return functions;
+    // Suslik: what is sent together is one gateway message, so one turn for the bot, whatever its kinds (see AlbumPlan).
+    return me.jagajaga.suslik.core.AlbumPlan.functions(chatId, topicId, replyTo, options, content, needGroupMedia);
   }
 
   public static void processSingle (Tdlib tdlib, long chatId, TdApi.MessageSendOptions options, List<TdApi.Function<?>> functions, TdApi.InputMessageContent content) {

@@ -37,6 +37,8 @@ final class SusFiles {
   final java.util.LinkedHashSet<Entry> unseenPhotos = new java.util.LinkedHashSet<>();
 
   static final String MISSING_NOTE = "file no longer available";
+  /** The gateway's upload limit (SUSLIK_MAX_UPLOAD_MB, default 4096); it answers 413 above whatever it is set to. */
+  static volatile long maxUploadBytes = 4096L << 20;
   private final Map<Integer, Entry> byId = new HashMap<>();
   private final Map<String, Entry> byGateway = new HashMap<>();
   /**
@@ -103,6 +105,16 @@ final class SusFiles {
     e.name = name;
     e.localPath = new File(new File(cacheDir, "generated"), e.id + "-" + name).getPath();
     new File(cacheDir, "generated").mkdirs();
+    return e;
+  }
+
+  /** The file of a send that cannot go (too large, unreadable): only its name and size, for the failed bubble. */
+  Entry forUnsendable (String name, String mimeType, long size) {
+    Entry e = new Entry(NEXT_ID.getAndIncrement());
+    byId.put(e.id, e);
+    e.name = name;
+    e.mimeType = mimeType;
+    e.size = Math.max(0, size);
     return e;
   }
 

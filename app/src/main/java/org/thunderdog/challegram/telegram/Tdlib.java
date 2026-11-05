@@ -7552,8 +7552,17 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     // TODO?
   }
 
+  private String suslikLastSendError;
+  private long suslikLastSendErrorTime;
+
   private void updateMessageSendFailed (TdApi.UpdateMessageSendFailed update) {
-    UI.showError(update.error);
+    // Suslik: an album fails file by file, one message: one toast.
+    long now = android.os.SystemClock.uptimeMillis();
+    if (!StringUtils.equalsOrBothEmpty(suslikLastSendError, update.error.message) || now - suslikLastSendErrorTime > 2000) {
+      UI.showError(update.error);
+    }
+    suslikLastSendError = update.error.message;
+    suslikLastSendErrorTime = now;
     synchronized (dataLock) {
       Settings.instance().updateScrollMessageId(accountId, update.message.chatId, update.oldMessageId, update.message.id);
     }

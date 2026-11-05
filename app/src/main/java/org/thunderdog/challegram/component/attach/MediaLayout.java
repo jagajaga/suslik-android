@@ -1145,12 +1145,8 @@ public class MediaLayout extends FrameLayoutFix implements
       needGroupMedia = !Settings.instance().rememberAlbumSetting() || Settings.instance().needGroupMedia();
     }
     if (target != null) {
-      if (files != null) {
-        target.sendFiles(view, files, needGroupMedia, true, options);
-      }
-      if (musicFiles != null) {
-        target.sendMusic(view, musicFiles, needGroupMedia, true, options);
-      }
+      // Suslik: files and music picked together are one message (one turn for the bot).
+      target.sendFilesAndMusic(view, files, musicFiles, needGroupMedia, options);
     }
     hide(isMultiSend);
   }

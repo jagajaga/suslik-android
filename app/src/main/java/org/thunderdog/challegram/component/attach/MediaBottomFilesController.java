@@ -134,11 +134,22 @@ public class MediaBottomFilesController extends MediaBottomBaseController<Void> 
         });
       }
     };
-    final Intent intent = new Intent(Intent.ACTION_GET_CONTENT)
+    openSystemPicker(context, null, callback);
+  }
+
+  /**
+   * Suslik: the system's file picker, several files of any kind at once (long-press to select). [initialUri]: where it
+   * opens (null: where the system likes).
+   */
+  public static void openSystemPicker (org.thunderdog.challegram.BaseActivity context, @Nullable Uri initialUri, RunnableData<Set<Uri>> callback) {
+    final Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
       .addCategory(Intent.CATEGORY_OPENABLE)
       .setType("*/*")
       .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
       .putExtra("android.content.extra.SHOW_ADVANCED", true);
+    if (initialUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, initialUri);
+    }
     context.putActivityResultHandler(Intents.ACTIVITY_RESULT_FILES, (requestCode, resultCode, data) -> {
       if (resultCode == Activity.RESULT_OK) {
         // Use a LinkedHashSet to maintain any ordering that may be

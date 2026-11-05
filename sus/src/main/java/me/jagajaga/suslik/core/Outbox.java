@@ -26,11 +26,27 @@ import java.util.List;
 final class Outbox {
   static final String FILE_NAME = "suslik-outbox.json";
 
+  /** One file of a message. A message has one bubble per file, in the order the owner picked them. */
+  static final class Part {
+    /** TdApi id of this file's bubble. */
+    long id;
+    SusModel.AttachmentInfo file;
+    /** The gateway's id for the uploaded file, once uploaded (a retry then skips the upload). */
+    String uploadedFileId;
+
+    // In memory only.
+    /** Telegram X is still making the file (see SusEngine.startGeneration). */
+    transient boolean generating;
+    /** The bubble's content (points at the upload's file entry), built when first shown. */
+    transient org.drinkless.tdlib.TdApi.MessageContent content;
+    transient SusFiles.Entry entry;
+  }
+
   static final class Item {
     long chatId;
     /** Sent with every attempt; the gateway's idempotency key. Never changes for a message. */
     String clientId;
-    /** TdApi id of the bubble; changes when the owner resends (the bubble moves to the bottom). */
+    /** TdApi id of the (first) bubble; changes when the owner resends (the bubble moves to the bottom). */
     long localId;
     int sendingId;
     int date;
@@ -40,10 +56,8 @@ final class Outbox {
     int attempts;
     int errorCode;
     String errorMessage = "";
-    /** The attachment, if any (null for plain text). */
-    SusModel.AttachmentInfo file;
-    /** The gateway's id for the uploaded attachment, once uploaded (a retry then skips the upload). */
-    String uploadedFileId;
+    /** The files of this one message (empty for plain text); the bot gets them in one turn. */
+    final List<Part> parts = new ArrayList<>();
     /** A reply: the gateway id of the message it answers (0 = none) and the part of it quoted, if any. */
     long replyTo;
     String replyQuote;
@@ -56,9 +70,41 @@ final class Outbox {
     /** Bumped on every scheduled retry, so an older timer does nothing. */
     transient int retryToken;
     transient boolean retryScheduled;
-    /** The bubble's content (media: points at the upload's file entry), built when first shown. */
-    transient org.drinkless.tdlib.TdApi.MessageContent content;
-    transient SusFiles.Entry entry;
+
+    /** Whether one of this message's bubbles has the TdApi id [id]. */
+    boolean owns (long id) {
+      if (parts.isEmpty()) return id == localId;
+      return part(id) != null;
+    }
+
+    Part part (long id) {
+      for (Part part : parts) if (part.id == id) return part;
+      return null;
+    }
+
+    /** The part that shows the text (TdFactory.messages does the same for a message from the server). */
+    Part last () {
+      return parts.isEmpty() ? null : parts.get(parts.size() - 1);
+    }
+
+    long[] ids () {
+      if (parts.isEmpty()) return new long[] {localId};
+      long[] out = new long[parts.size()];
+      for (int i = 0; i < out.length; i++) out[i] = parts.get(i).id;
+      return out;
+    }
+
+    /** Numbers the bubbles from [first] on; returns how many ids were taken. */
+    int assignIds (long first) {
+      localId = first;
+      for (int i = 0; i < parts.size(); i++) parts.get(i).id = first + i;
+      return Math.max(1, parts.size());
+    }
+
+    boolean anyGenerating () {
+      for (Part part : parts) if (part.generating) return true;
+      return false;
+    }
   }
 
   private final File file;
@@ -124,20 +170,25 @@ final class Outbox {
     o.put("attempts", item.attempts);
     o.put("errorCode", item.errorCode);
     o.put("errorMessage", item.errorMessage);
-    if (item.uploadedFileId != null) o.put("uploadedFileId", item.uploadedFileId);
     if (item.replyTo > 0) o.put("replyTo", item.replyTo);
     if (item.replyQuote != null && !item.replyQuote.isEmpty()) o.put("replyQuote", item.replyQuote);
     if (item.prompt != null && !item.prompt.isEmpty()) o.put("prompt", item.prompt);
-    if (item.file != null) {
-      JSONObject f = new JSONObject();
-      f.put("name", item.file.name);
-      f.put("mimeType", item.file.mimeType);
-      f.put("size", item.file.size);
-      f.put("width", item.file.width);
-      f.put("height", item.file.height);
-      f.put("duration", item.file.duration);
-      f.put("localPath", item.file.localPath);
-      o.put("file", f);
+    if (!item.parts.isEmpty()) {
+      JSONArray files = new JSONArray();
+      for (Part part : item.parts) {
+        JSONObject f = new JSONObject();
+        f.put("id", part.id);
+        f.put("name", part.file.name);
+        f.put("mimeType", part.file.mimeType);
+        f.put("size", part.file.size);
+        f.put("width", part.file.width);
+        f.put("height", part.file.height);
+        f.put("duration", part.file.duration);
+        f.put("localPath", part.file.localPath);
+        if (part.uploadedFileId != null) f.put("uploadedFileId", part.uploadedFileId);
+        files.put(f);
+      }
+      o.put("files", files);
     }
     return o;
   }
@@ -154,23 +205,36 @@ final class Outbox {
     item.attempts = o.optInt("attempts");
     item.errorCode = o.optInt("errorCode");
     item.errorMessage = o.optString("errorMessage", "");
-    item.uploadedFileId = o.isNull("uploadedFileId") ? null : o.optString("uploadedFileId", null);
     item.replyTo = o.optLong("replyTo");
     item.replyQuote = o.isNull("replyQuote") ? null : o.optString("replyQuote", null);
     item.prompt = o.isNull("prompt") ? null : o.optString("prompt", null);
-    JSONObject f = o.optJSONObject("file");
-    if (f != null) {
-      SusModel.AttachmentInfo a = new SusModel.AttachmentInfo();
-      a.name = f.optString("name", "file");
-      a.mimeType = f.optString("mimeType", "application/octet-stream");
-      a.size = f.optLong("size");
-      a.width = f.optInt("width");
-      a.height = f.optInt("height");
-      a.duration = f.optInt("duration");
-      a.localPath = f.isNull("localPath") ? null : f.optString("localPath", null);
-      item.file = a;
+    JSONArray files = o.optJSONArray("files");
+    if (files != null) {
+      for (int i = 0; i < files.length(); i++) {
+        JSONObject f = files.optJSONObject(i);
+        if (f != null) item.parts.add(partFromJson(f, f.optLong("id", item.localId + i), f.isNull("uploadedFileId") ? null : f.optString("uploadedFileId", null)));
+      }
+    } else if (o.optJSONObject("file") != null) {
+      // Written before messages could have several files.
+      item.parts.add(partFromJson(o.optJSONObject("file"), item.localId, o.isNull("uploadedFileId") ? null : o.optString("uploadedFileId", null)));
     }
     return item;
+  }
+
+  private static Part partFromJson (JSONObject f, long id, String uploadedFileId) {
+    SusModel.AttachmentInfo a = new SusModel.AttachmentInfo();
+    a.name = f.optString("name", "file");
+    a.mimeType = f.optString("mimeType", "application/octet-stream");
+    a.size = f.optLong("size");
+    a.width = f.optInt("width");
+    a.height = f.optInt("height");
+    a.duration = f.optInt("duration");
+    a.localPath = f.isNull("localPath") ? null : f.optString("localPath", null);
+    Part part = new Part();
+    part.id = id;
+    part.file = a;
+    part.uploadedFileId = uploadedFileId;
+    return part;
   }
 
   private static byte[] readAll (InputStream in) throws IOException {
