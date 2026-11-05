@@ -363,6 +363,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private HapticMenuHelper sendMenu;
   private CameraAccessImageView mediaButton;
   private boolean suslikTwoLevel;
+  private static final float SUSLIK_SEND_IDLE_ALPHA = .55f;
   private InvisibleImageView cameraButton, scheduleButton;
   private InvisibleImageView commandButton;
   private @Nullable SilentButton silentButton;
@@ -1281,7 +1282,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     recordButton = new VoiceVideoButtonView(context);
     recordButton.setPadding(0, 0, Screen.dp(2f), 0);
     recordButton.setHasTouchControls(true);
-    recordButton.setSuslikOnTint(suslikGlassComposer); // Suslik: white on the composer's glass circle
+    recordButton.setSuslikOnTint(suslikGlassComposer && !suslikTwoLevel); // Suslik: white on the composer's glass circle; two levels: a plain icon beside it
     addThemeInvalidateListener(recordButton);
     recordButton.setLayoutParams(lp);
 
@@ -1292,7 +1293,31 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (scheduleButton != null) {
       attachButtons.addView(scheduleButton);
     }
-    if (cameraButton != null) {
+    if (suslikTwoLevel) {
+      // Tools: what no longer has a place of its own in the row (the mockup's row is "+", tools, mic, send).
+      LinearLayout.LayoutParams toolsParams = new LinearLayout.LayoutParams(Screen.dp(42f), Screen.dp(49f));
+      ImageView tools = new ImageView(context);
+      tools.setId(R.id.btn_suslikComposerTools);
+      tools.setContentDescription("Tools");
+      tools.setScaleType(ImageView.ScaleType.CENTER);
+      tools.setImageResource(R.drawable.baseline_tune_24);
+      tools.setColorFilter(Theme.iconColor());
+      addThemeFilterListener(tools, ColorId.icon);
+      tools.setOnClickListener(v -> showOptions(null, new int[] {R.id.btn_suslikComposerEmoji, R.id.btn_camera},
+        new String[] {me.jagajaga.suslik.settings.SusListKt.tr("Emoji and stickers", "Эмодзи и стикеры"), me.jagajaga.suslik.settings.SusListKt.tr("Camera", "Камера")},
+        new int[] {OptionColor.NORMAL, OptionColor.NORMAL},
+        new int[] {R.drawable.baseline_emoticon_outline_24, R.drawable.baseline_camera_alt_24},
+        (itemView, id) -> {
+          if (id == R.id.btn_suslikComposerEmoji) {
+            emojiButton.performClick();
+          } else if (id == R.id.btn_camera) {
+            cameraButton.performClick();
+          }
+          return true;
+        }));
+      tools.setLayoutParams(toolsParams);
+      attachButtons.addView(tools);
+    } else if (cameraButton != null) {
       attachButtons.addView(cameraButton);
     }
     if (!suslikTwoLevel) {
@@ -1323,7 +1348,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
       // Over the bright circle, which keeps its margin inside the capsule.
       float shift = me.jagajaga.suslik.ui.glass.GlassComposer.twoLevelButtonShift() * (Lang.rtl() ? -1 : 1);
       sendButton.setTranslationX(shift);
-      attachButtons.setTranslationX(shift);
+      attachButtons.setTranslationX(shift - Screen.dp(50f) * (Lang.rtl() ? -1 : 1));
+      sendButton.setAlpha(SUSLIK_SEND_IDLE_ALPHA);
+      sendButton.setVisibility(View.VISIBLE);
     }
 
     sendMenu = new HapticMenuHelper(this, this, getThemeListeners(), null).attachToView(sendButton);
@@ -1546,9 +1573,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
     contentView.addView(goToPrevFoundMessageButtonBadge);
 
     if (previewMode == PREVIEW_MODE_NONE) {
-      contentView.addView(emojiButton);
       if (suslikTwoLevel) {
-        contentView.addView(mediaButton);
+        contentView.addView(mediaButton); // the emoji button stays off the row: Tools → Emoji presses it
+      } else {
+        contentView.addView(emojiButton);
       }
       contentView.addView(attachButtons);
       contentView.addView(sendButton);
@@ -2166,6 +2194,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
       hideBottomHint();
       openMediaView(false, false);
     } else if (viewId == R.id.msg_send) {
+      if (suslikTwoLevel && !sendShown.getValue()) {
+        return; // the idle arrow: nothing to send yet
+      }
       if (!leaveInlineMode()) {
         if (inputView != null && !isSelfChat() && !tdlib.hasPremium() && inputView.hasOnlyPremiumFeatures()) {
           showBottomHint(Strings.buildMarkdown(this, Lang.getString(R.string.MessageContainsPremiumFeatures), null), false);
@@ -3424,7 +3455,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
       if (suslikTwoLevel) mediaButton.setVisibility(View.VISIBLE);
       emojiButton.setVisibility(View.VISIBLE);
-      if (notEmpty) {
+      if (suslikTwoLevel) {
+        attachButtons.setVisibility(View.VISIBLE);
+        sendButton.setVisibility(View.VISIBLE);
+      } else if (notEmpty) {
         attachButtons.setVisibility(View.INVISIBLE);
         sendButton.setVisibility(View.VISIBLE);
         messageSenderButton.setVisibility(View.INVISIBLE);
@@ -8098,6 +8132,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   // Silent mode
 
   public int getHorizontalInputPadding () {
+    if (suslikTwoLevel) return 0; // the text has the upper level to itself
     return attachButtons.getVisibleChildrenWidth() + (canSelectSender() ? Screen.dp(47) : 0);
   }
 
@@ -9814,6 +9849,13 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private void setSendFactor (float factor) {
     if (this.sendFactor != factor) {
       this.sendFactor = factor;
+
+      if (suslikTwoLevel) {
+        // The row does not change as text appears: only the arrow on the bright circle comes up to full strength.
+        sendButton.setAlpha(SUSLIK_SEND_IDLE_ALPHA + (1f - SUSLIK_SEND_IDLE_ALPHA) * factor);
+        messageSenderButton.setSendFactor(sendFactor);
+        return;
+      }
 
       float scale = .5f * factor;
 
