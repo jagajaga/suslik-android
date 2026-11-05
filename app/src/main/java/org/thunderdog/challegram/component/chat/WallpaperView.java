@@ -140,6 +140,10 @@ public class WallpaperView extends View implements ThemeChangeListener, ChatStyl
 
   @Override
   public void onThemeChanged (ThemeDelegate oldTheme, ThemeDelegate newTheme) {
+    // Suslik: bot text has a bubble in the classic themes and none in Deep glass.
+    if (me.jagajaga.suslik.ui.glass.DeepGlass.isDeepTheme(oldTheme.getId()) != me.jagajaga.suslik.ui.glass.DeepGlass.isDeepTheme(newTheme.getId())) {
+      manager.rebuildLayouts();
+    }
     int newUsageIdentifier = Theme.getWallpaperIdentifier(newTheme);
     if (Theme.getWallpaperIdentifier(oldTheme) != newUsageIdentifier) {
       setWallpaper(tdlib.settings().getWallpaper(newUsageIdentifier), true);

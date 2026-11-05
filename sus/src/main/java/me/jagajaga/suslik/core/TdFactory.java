@@ -306,7 +306,23 @@ public final class TdFactory {
     return t.isEmpty() ? null : t;
   }
 
+  private static final java.util.Set<Long> streaming = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
+  private static long streamingKey (long chatId, long gatewayId) {
+    return chatId * 31L + gatewayId;
+  }
+
+  /** Whether a bot reply is still being written (the chat's action row waits for it). TDLib's message has no such state. */
+  public static boolean isStreaming (long chatId, long tdMessageId) {
+    return streaming.contains(streamingKey(chatId, toGatewayMessageId(tdMessageId)));
+  }
+
   public static TdApi.MessageContent content (SusModel.MessageInfo info) {
+    if (info.streaming) {
+      streaming.add(streamingKey(info.chatId, info.id));
+    } else {
+      streaming.remove(streamingKey(info.chatId, info.id));
+    }
     String text = info.text == null ? "" : info.text;
     if (info.streaming && text.isEmpty()) {
       text = "…";

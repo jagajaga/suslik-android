@@ -286,6 +286,7 @@ public class TGMessageText extends TGMessage {
           .setClickCallback(clickCallback());
       }
       wrapper.addTextFlags(Text.FLAG_BIG_EMOJI);
+      wrapper.setTextFlagEnabled(Text.FLAG_SUSLIK_READING, isSuslikPlain()); // Suslik: reading typography
       if (useBubbles()) {
         wrapper.addTextFlags(Text.FLAG_ADJUST_TO_CURRENT_WIDTH);
       }
@@ -349,6 +350,11 @@ public class TGMessageText extends TGMessage {
   }
 
   @Override
+  protected boolean allowSuslikPlain () {
+    return true;
+  }
+
+  @Override
   protected int getBubbleContentPadding () {
     return xBubblePadding + xBubblePaddingSmall;
   }
@@ -362,6 +368,7 @@ public class TGMessageText extends TGMessage {
     this.maxWidth = maxWidth;
 
     for (ListAnimator.Entry<TextWrapper> entry : visibleText) {
+      entry.item.setTextFlagEnabled(Text.FLAG_SUSLIK_READING, isSuslikPlain()); // Suslik: the wrapper may predate the layout
       entry.item.prepare(maxWidth);
     }
     visibleText.measure(false);

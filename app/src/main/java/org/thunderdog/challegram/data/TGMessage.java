@@ -857,6 +857,42 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return useBubbles() && (!disableBubble() || useForward());
   }
 
+  /**
+   * Suslik (Deep glass, design/depth.mjs): bot text lies straight on the wallpaper, one column wide, whatever its length, so
+   * a reply that grows while streaming never changes shape. All of the layout stays the bubble's (reply header, keyboard,
+   * cards, swipe, selection); only its fill is not drawn, its time moves to the action row, and a forward keeps its bubble
+   * (the quote bar and the origin need the frame). Decided when the layout is built; a change of look rebuilds layouts.
+   */
+  private boolean suslikPlain;
+
+  public final boolean isSuslikPlain () {
+    return suslikPlain;
+  }
+
+  /** Suslik: the action row under a finished answer: on its last message, unless it ends in a card or buttons. */
+  private me.jagajaga.suslik.ui.SusAnswerRow suslikAnswerRow;
+  /** Decided with the message's height, so it never draws past its view when a reply finishes. */
+  private boolean suslikRowShown;
+
+  private boolean hasSuslikAnswerRow () {
+    return suslikPlain && isBottomMessage() && !hasSusCard() && !hasSusWidget() && (inlineKeyboard == null || inlineKeyboard.isEmpty()) && me.jagajaga.suslik.ui.SusAnswerRow.wanted(this);
+  }
+
+  private me.jagajaga.suslik.ui.SusAnswerRow suslikAnswerRow () {
+    if (suslikAnswerRow == null) {
+      suslikAnswerRow = new me.jagajaga.suslik.ui.SusAnswerRow(this);
+    }
+    return suslikAnswerRow;
+  }
+
+  protected boolean allowSuslikPlain () {
+    return false;
+  }
+
+  private boolean computeSuslikPlain () {
+    return allowSuslikPlain() && useBubbles() && !isOutgoing() && !useForward() && !isEventLog() && !isSponsoredMessage() && me.jagajaga.suslik.ui.glass.DeepGlass.on();
+  }
+
   protected boolean separateReplyFromBubble () {
     return false;
   }
@@ -884,6 +920,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   // Layout
 
   private int computeBubbleLeft () {
+    if (suslikPlain) {
+      return Screen.dp(SUSLIK_PLAIN_MARGIN_DP) - getBubblePaddingLeft();
+    }
     final int x;
     if (needAvatar() && !isOutgoing()) {
       x = xBubbleLeft1 + Screen.dp(40f);
@@ -1218,11 +1257,15 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     }
 
     this.width = width;
+    this.suslikPlain = computeSuslikPlain();
 
     if (useBubbles()) {
       pRealContentX = computeBubbleLeft();
       // Suslik: bubbles may use ~95% of the width (Telegram X keeps 56dp free on the other side).
       pRealContentMaxWidth = width - (Device.NEED_BIGGER_BUBBLE_OFFSETS ? xBubbleLeft2 : xBubbleLeft1) - computeBubbleLeft() - Screen.dp(8f);
+      if (suslikPlain) {
+        pRealContentMaxWidth = width - Screen.dp(SUSLIK_PLAIN_MARGIN_DP) * 2 + getBubblePaddingLeft() + getBubblePaddingRight();
+      }
 
       if (useForward()) {
         pRealContentX += Screen.dp(11f);
@@ -1305,6 +1348,10 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
 
   public final @ColorInt int getContentReplaceColor () {
     if (useBubbles()) {
+      if (!isOutgoingBubble() && me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+        // Suslik: Deep glass's incoming surface is see-through or absent; what paints over it has to be solid.
+        return ColorUtils.compositeColor(Theme.fillingColor(), Theme.getColor(ColorId.bubbleIn_background));
+      }
       return Theme.getColor(isOutgoingBubble() ? ColorId.bubbleOut_background : ColorId.bubbleIn_background);
     } else {
       int color = Theme.getColor(ColorId.chatBackground);
@@ -1384,6 +1431,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   private int measureSusCardLeft () {
+    if (suslikPlain) {
+      return Screen.dp(8f);
+    }
     return useBubbles() ? alignBubbleRight() ? getActualRightContentEdge() - susCard.getWidth() : getActualLeftContentEdge() : pRealContentX;
   }
 
@@ -1470,6 +1520,10 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       }
       if (hasSusWidget()) {
         height += susWidget.getHeight() + TGInlineKeyboard.getButtonSpacing();
+      }
+      suslikRowShown = hasSuslikAnswerRow();
+      if (suslikRowShown) {
+        height += Screen.dp(me.jagajaga.suslik.ui.SusAnswerRow.HEIGHT_DP + 2f);
       }
       if (useReactionBubbles()) {
         if (useMediaBubbleReactions()) {
@@ -1622,8 +1676,10 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return !isOutgoing() && isDemoGroupChat();
   }
 
+  private static final float SUSLIK_PLAIN_MARGIN_DP = 18f;
+
   private boolean useBubbleTime () {
-    return !headerDisabled() && (!useForward() || (isOutgoing() || (flags & FLAG_HEADER_ENABLED) != 0)) && !(this instanceof TGMessageCall);
+    return !suslikPlain && !headerDisabled() && (!useForward() || (isOutgoing() || (flags & FLAG_HEADER_ENABLED) != 0)) && !(this instanceof TGMessageCall);
   }
 
   protected boolean centerReactions () {
@@ -2116,7 +2172,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       c.translate(contentOffset * (Lang.rtl() ? -1 : 1), 0);
     }
 
-    boolean hasBubble = useBubbles && useBubble();
+    boolean hasBubble = useBubbles && useBubble() && !suslikPlain;
     float lineFactor = 0f;
     if (hasBubble) {
       final int bubbleColor = Theme.getColor(isOutgoingBubble() && !useCircleBubble() ? ColorId.bubbleOut_background : ColorId.bubbleIn_background);
@@ -2377,6 +2433,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     // Inline keyboard
     if (inlineKeyboard != null && !inlineKeyboard.isEmpty()) {
       inlineKeyboard.draw(view, c, measureKeyboardLeft(), measureKeyboardTop());
+    }
+    if (suslikRowShown) {
+      suslikAnswerRow().draw(c, bottomContentEdge + Screen.dp(2f), width);
     }
     if (hasSusCard()) {
       susCard.draw(view, c, measureSusCardLeft(), measureKeyboardTop());
@@ -3140,6 +3199,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     if (!isEventLog() && hasSusWidget() && susWidget.onTouchEvent(view, e, measureSusWidgetLeft(), measureKeyboardTop())) {
       return true;
     }
+    if (suslikRowShown && suslikAnswerRow().onTouchEvent(view, e, bottomContentEdge + Screen.dp(2f))) {
+      return true;
+    }
     if (!isEventLog() && hasSusCard() && susCard.onTouchEvent(view, e, measureSusCardLeft(), measureKeyboardTop())) {
       return true;
     }
@@ -3308,6 +3370,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
         susCard = new me.jagajaga.suslik.ui.cards.SusCardBlock(this);
       }
       int maxWidth = useBubbles() && useBubble() ? pRealContentMaxWidth + getBubblePaddingLeft() + getBubblePaddingRight() : pRealContentMaxWidth;
+      if (suslikPlain) {
+        maxWidth = width - Screen.dp(8f) * 2;
+      }
       susCard.set(card, replyMarkupMessage.id, maxWidth);
       return;
     } else if (susCard != null) {
@@ -7656,6 +7721,10 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
 
   public final @ColorInt int getContentBackgroundColor () {
     if (useBubbles()) {
+      if (!isOutgoingBubble() && me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+        // Suslik: Deep glass's incoming surface is see-through or absent; what paints over it has to be solid.
+        return ColorUtils.compositeColor(Theme.fillingColor(), Theme.getColor(ColorId.bubbleIn_background));
+      }
       return Theme.getColor(isOutgoingBubble() ? ColorId.bubbleOut_background : ColorId.bubbleIn_background);
     } else {
       return ColorUtils.compositeColor(Theme.getColor(ColorId.chatBackground), getSelectionColor(selectionFactor));

@@ -112,6 +112,8 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
   public static final int FLAG_TRIM_END = 1 << 19;
   public static final int FLAG_NO_SPACING = 1 << 20;
   public static final int FLAG_ALWAYS_BREAK = 1 << 21;
+  /** Suslik (Deep glass, bot text): taller lines, a blank line becomes a small paragraph gap, inline code is a chip. */
+  public static final int FLAG_SUSLIK_READING = 1 << 22;
 
   private static final int FLAG_DESTROYED = 1 << 23;
   private static final int FLAG_IN_LONG_PRESS = 1 << 24;
@@ -277,6 +279,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
   private int paragraphCount;
   private int currentX, currentY;
+  private boolean suslikGapAdded;
   private int currentWidth;
 
   private TextPart lastPart;
@@ -962,7 +965,14 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
         index += length;
 
         if (indexOfNewLine != -1) {
-          if (!prevIsNewLine || !BitwiseUtils.hasFlag(textFlags, Text.FLAG_IGNORE_CONTINUOUS_NEWLINES)) {
+          if (prevIsNewLine && BitwiseUtils.hasFlag(textFlags, FLAG_SUSLIK_READING)) {
+            // Suslik: the blank line between two paragraphs is a small gap; its character stays, so selection still maps.
+            if (!suslikGapAdded) {
+              suslikGapAdded = true;
+              currentY += Screen.dp(SUSLIK_READING_PARAGRAPH_GAP_DP);
+            }
+          } else if (!prevIsNewLine || !BitwiseUtils.hasFlag(textFlags, Text.FLAG_IGNORE_CONTINUOUS_NEWLINES)) {
+            suslikGapAdded = false;
             if (BitwiseUtils.hasFlag(textFlags, Text.FLAG_IGNORE_NEWLINES)) {
               if (currentX > 0 && !out.isEmpty()) {
                 currentX += (int) makeSpaceSize(getTextPaint(null));
@@ -1788,6 +1798,9 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       TextPart part;
 
       quoteShiftCords(quoteFlags);
+      if (isSuslikChip(entity)) {
+        currentX += Screen.dp(SUSLIK_CHIP_ROOM_DP); // the chip's left side
+      }
       part = new TextPart(this, in, start, end, getLineCount(), paragraphCount);
       part.setXY(currentX, currentY);
       part.setWidth(fullWidth);
@@ -1803,6 +1816,9 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     }
 
     currentX += fullWidth;
+    if (end == (entity != null ? entity.getEnd() : -1) && isSuslikChip(entity)) {
+      currentX += Screen.dp(SUSLIK_CHIP_ROOM_DP); // its right side
+    }
 
     if (futureEnd != -1) {
       if (isChild) {
@@ -2264,7 +2280,20 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
   }
 
   public int getLineSpacing () {
+    if (BitwiseUtils.hasFlag(textFlags, FLAG_SUSLIK_READING)) {
+      return textStyleProvider.convertUnit(SUSLIK_READING_LINE_SPACING);
+    }
     return BitwiseUtils.hasFlag(textFlags, FLAG_NO_SPACING) ? 0 : textStyleProvider.convertUnit((textFlags & FLAG_ARTICLE) != 0 ? 3f : 2f);
+  }
+
+  /** 15 sp Roboto is about 17.6 sp tall: with this, the mockup's 22 sp line (design/depth.mjs `.read`). */
+  private static final float SUSLIK_READING_LINE_SPACING = 4.4f;
+  private static final float SUSLIK_READING_PARAGRAPH_GAP_DP = 8f;
+  /** Room inside a code chip on each side of its text, taken out of the line so it never lies over its neighbours. */
+  private static final float SUSLIK_CHIP_ROOM_DP = 6f;
+
+  private boolean isSuslikChip (@Nullable TextEntity entity) {
+    return entity != null && BitwiseUtils.hasFlag(textFlags, FLAG_SUSLIK_READING) && entity.isSuslikCodeChip();
   }
 
   private Paint lastSpacePaint;
@@ -2410,8 +2439,9 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
   }
 
   private void addHighlightPath (Path path, TextPart part, int startX, int endX, int endXBottomPadding, boolean center, boolean isPressed) {
-    final int bound = getBackgroundPadding(defaultTextColorSet, part.getEntity(), isPressed, true);
-    final int radius = Screen.dp(3f);
+    final boolean suslikChip = isSuslikChip(part.getEntity());
+    final int bound = suslikChip ? Screen.dp(SUSLIK_CHIP_ROOM_DP - 1f) : getBackgroundPadding(defaultTextColorSet, part.getEntity(), isPressed, true);
+    final int radius = Screen.dp(suslikChip ? 6f : 3f);
     final TextPaint paint = getTextPaint(part.getEntity());
     final Paint.FontMetricsInt fm = getFontMetrics(paint.getTextSize());
 
@@ -2428,9 +2458,10 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
     RectF highlightRect = Paints.getRectF();
     highlightRect.left = x - bound;
-    highlightRect.top = y - bound;
+    final int boundY = suslikChip ? Screen.dp(1f) : bound;
+    highlightRect.top = y - boundY;
     highlightRect.right = highlightRect.left + width + bound + bound;
-    highlightRect.bottom = y + (part.getHeight() == -1 ? fm.descent - fm.ascent : part.getHeight()) + bound;
+    highlightRect.bottom = y + (part.getHeight() == -1 ? fm.descent - fm.ascent : part.getHeight()) + boundY;
     highlightRect.offset(0, paint.baselineShift + getPartVerticalOffset(part));
     path.addRoundRect(highlightRect, radius, radius, Path.Direction.CW);
   }

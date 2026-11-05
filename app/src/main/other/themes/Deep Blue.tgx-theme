@@ -10,7 +10,9 @@ attachContact, attachFile, attachInlineBot, attachLocation, attachPhoto, circleB
 bubble_mediaReply_noWallpaper, bubble_unread_noWallpaper, bubble_date, bubble_date_noWallpaper, bubble_overlay, bubble_overlay_noWallpaper: #061B3AB0
 bubbleIn_background: #061B3A8A
 unread, headerBackground, headerLightBackground, notification, notificationPlayer, passcode: #22508E
-background, chatBackground, chatKeyboard, iv_chatLinkBackground, iv_preBlockBackground, iv_textCodeBackground, iv_textCodeBackgroundPressed: #0A1B38
+background, chatBackground, chatKeyboard, iv_chatLinkBackground, iv_preBlockBackground: #0A1B38
+iv_textCodeBackground: #FFFFFF24
+iv_textCodeBackgroundPressed: #FFFFFF38
 background_icon, badgeMuted, circleButtonChatIcon, circleButtonOverlayIcon, icon, iv_caption, iv_icon, iv_pageAuthor, iv_pageFooter, headerBadgeMuted: #ABC0D6
 bubbleIn_time, textLight, textPlaceholder, background_text, background_textLight: #BDCADB
 badge, chatSendButton, circleButtonActive, circleButtonRegular, circleButtonTheme, headerButton, snackbarUpdate: #3D82FF

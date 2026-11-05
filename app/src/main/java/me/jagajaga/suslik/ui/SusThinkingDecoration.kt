@@ -18,6 +18,7 @@ import android.view.animation.PathInterpolator
 import androidx.recyclerview.widget.RecyclerView
 import me.jagajaga.suslik.core.TdFactory
 import me.jagajaga.suslik.core.ThinkingSteps
+import me.jagajaga.suslik.ui.glass.DeepGlass
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.chat.MessageView
 import org.thunderdog.challegram.data.TGMessage
@@ -316,6 +317,28 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
 
   private fun drawPill(canvas: Canvas, r: ThinkingSteps.Run, left: Float, top: Float, alpha: Float, bg: Int, fg: Int) {
     if (alpha <= 0f) return
+    if (DeepGlass.on()) {
+      // Deep glass: a plain grey line above the reply, on the text's own left edge: no pill.
+      val line = ThinkingSteps.thoughtFor(r, ru())
+      smallPaint.typeface = Fonts.getRobotoRegular()
+      smallPaint.textSize = dp(13.5f)
+      smallPaint.color = withAlpha(Theme.getColor(ColorId.bubbleIn_time), alpha)
+      val x = dp(18f)
+      val w = smallPaint.measureText(line)
+      val cy = top + pillH / 2
+      canvas.drawText(line, x, cy - (smallPaint.descent() + smallPaint.ascent()) / 2, smallPaint)
+      // The chevron: drawn, so it sits on the text's middle in any font.
+      val cx = x + w + dp(9f)
+      arc.style = android.graphics.Paint.Style.STROKE
+      arc.strokeWidth = dp(1.6f)
+      arc.strokeCap = android.graphics.Paint.Cap.ROUND
+      arc.color = withAlpha(Theme.getColor(ColorId.bubbleIn_time), alpha)
+      canvas.drawLine(cx - dp(2.5f), cy - dp(5f), cx + dp(2.5f), cy, arc)
+      canvas.drawLine(cx + dp(2.5f), cy, cx - dp(2.5f), cy + dp(5f), arc)
+      tmp.set(x, top, cx + dp(5f), top + pillH)
+      if (alpha >= 1f) pillRects.add(RectF(tmp).apply { inset(-dp(6f), -dp(6f)) } to r)
+      return
+    }
     val text = ThinkingSteps.thoughtFor(r, ru()) + "  ›"
     smallPaint.typeface = Fonts.getRobotoMedium()
     smallPaint.textSize = dp(12f)

@@ -214,6 +214,17 @@ public class TextEntityMessage extends TextEntity {
           public int clickableTextColor (boolean isPressed) {
             return isPressed ? super.clickableTextColor(true) : defaultTextColor();
           }
+
+          // Suslik: the chip behind inline code (Deep glass only; a code block is plain text as before).
+          @Override
+          public int backgroundColor (boolean isPressed) {
+            return isSuslikCodeChip() ? org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.iv_textCodeBackground) : super.backgroundColor(isPressed);
+          }
+
+          @Override
+          public int backgroundColorId (boolean isPressed) {
+            return isSuslikCodeChip() ? org.thunderdog.challegram.theme.ColorId.iv_textCodeBackground : super.backgroundColorId(isPressed);
+          }
         };
       }
       return monospaceColorSet;
@@ -303,6 +314,11 @@ public class TextEntityMessage extends TextEntity {
   @Override
   public boolean isFullWidth () {
     return BitwiseUtils.hasFlag(flags, FLAG_FULL_WIDTH);
+  }
+
+  @Override
+  public boolean isSuslikCodeChip () {
+    return isMonospace() && !isFullWidth() && me.jagajaga.suslik.ui.glass.DeepGlass.on();
   }
 
   private static boolean isMonospace (TdApi.TextEntityType type) {

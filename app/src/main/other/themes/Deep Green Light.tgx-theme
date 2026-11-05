@@ -10,8 +10,10 @@ wallpaperUsageId: 2
 background, iv_chatLinkBackground, iv_textReferenceBackground, chatBackground, chatKeyboard: #E6F5EC
 filling, overlayFilling, circleButtonChat, circleButtonOverlay: #F2FBF6
 fillingPressed, unread: #DDF3E6
+iv_textCodeBackground, bubble_date_noWallpaper, bubble_overlay_noWallpaper, bubble_mediaReply_noWallpaper, bubble_unread_noWallpaper, bubble_button_noWallpaper: #FFFFFFB8
+iv_textCodeBackgroundPressed: #FFFFFFE0
+iv_textCode, black, bubbleIn_text, iv_blockQuoteLine, iv_header, iv_pageTitle, iv_text, iv_textMarked, iv_textReference, ivHeader, playerButton, text, fillingActiveContent, bubbleIn_fillingActiveContent, bubble_dateText_noWallpaper, bubble_buttonText_noWallpaper, bubble_overlayText_noWallpaper, bubble_mediaReplyText_noWallpaper, bubble_unreadText_noWallpaper, headerText, headerIcon, headerTabActive, headerTabActiveText, statusBarContent, statusBarLegacyContent: #0A1F16
 iv_preBlockBackground: #E8F6EE
-black, bubbleIn_text, iv_blockQuoteLine, iv_header, iv_pageTitle, iv_text, iv_textMarked, iv_textReference, ivHeader, playerButton, text, fillingActiveContent, bubbleIn_fillingActiveContent, bubble_dateText_noWallpaper, bubble_buttonText_noWallpaper, bubble_overlayText_noWallpaper, bubble_mediaReplyText_noWallpaper, bubble_unreadText_noWallpaper, headerText, headerIcon, headerTabActive, headerTabActiveText, statusBarContent, statusBarLegacyContent: #0A1F16
 bubbleIn_background: #FFFFFFCC
 bubbleIn_outline, bubbleIn_separator, chatSeparator, bubble_chatSeparator, shareSeparator, inputInactive, iv_separator, separator, bubbleOut_outline: #0F462D21
 bubbleIn_time, textLight, background_text, background_textLight, textPlaceholder, iv_caption, iv_pageAuthor, iv_pageFooter, iv_pageSubtitle, headerLightText, bubbleIn_blockQuoteText, bubbleIn_blockQuoteLine, bubble_messageCheckOutlineNoWallpaper: #3D564A
@@ -38,7 +40,6 @@ bubbleOut_textLinkPressHighlight, bubbleOut_file, bubbleOut_fillingPositive, bub
 bubbleOut_waveformInactive: #CFF7E366
 bubbleOut_fillingActive: #CFF7E326
 bubbleOut_pressed: #FFFFFF18
-bubble_date_noWallpaper, bubble_overlay_noWallpaper, bubble_mediaReply_noWallpaper, bubble_unread_noWallpaper, bubble_button_noWallpaper: #FFFFFFB8
 bubble_buttonRipple_noWallpaper: #085A3830
 tooltip: #0A1F16E6
 statusBar, statusBarLegacy: #0000

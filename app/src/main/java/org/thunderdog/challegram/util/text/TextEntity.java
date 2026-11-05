@@ -195,6 +195,11 @@ public abstract class TextEntity {
     return textPaint;
   }
   public abstract boolean isMonospace ();
+
+  /** Suslik: inline code (not a code block), drawn as a small rounded chip in reading text. */
+  public boolean isSuslikCodeChip () {
+    return false;
+  }
   public abstract boolean isSmall ();
   public abstract void performClick (View view, Text text, TextPart textPart, @Nullable Text.ClickCallback callback, boolean isFromLongPressMenu);
   public abstract boolean performLongPress (View view, Text text, TextPart textPart, boolean allowShare, @Nullable Text.ClickCallback callback);
