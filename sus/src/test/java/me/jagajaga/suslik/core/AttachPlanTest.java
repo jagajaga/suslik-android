@@ -52,15 +52,12 @@ public class AttachPlanTest {
   }
 
   @Test
-  public void aSendHoldsTwentyAndOnlyTheFirstReplies () {
+  public void allOfAPickIsOneSendEvenPastTheLimit () {
     TdApi.InputMessageReplyTo reply = new TdApi.InputMessageReplyToMessage(5, null, 0, "");
     List<TdApi.Function<?>> f = AlbumPlan.functions(1, null, reply, null, many(21), true);
-    assertEquals(2, f.size());
-    assertEquals(20, ((TdApi.SendMessageAlbum) f.get(0)).inputMessageContents.length);
+    assertEquals("the engine shows what is past the limit, it is not a second turn", 1, f.size());
+    assertEquals(21, ((TdApi.SendMessageAlbum) f.get(0)).inputMessageContents.length);
     assertEquals(reply, ((TdApi.SendMessageAlbum) f.get(0)).replyTo);
-    assertTrue(f.get(1) instanceof TdApi.SendMessage);
-    assertNull(((TdApi.SendMessage) f.get(1)).replyTo);
-    assertEquals(1, AlbumPlan.functions(1, null, null, null, many(20), true).size());
     assertEquals(1, AlbumPlan.functions(1, null, null, null, many(1), true).size());
     assertTrue(AlbumPlan.functions(1, null, null, null, many(1), true).get(0) instanceof TdApi.SendMessage);
     assertEquals(0, AlbumPlan.functions(1, null, null, null, many(0), true).size());

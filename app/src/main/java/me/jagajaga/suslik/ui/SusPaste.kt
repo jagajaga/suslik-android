@@ -208,6 +208,8 @@ object SusPaste {
         .setReceiverChatId(c.chatId)
         .setFlag(MediaViewController.Args.FLAG_DELETE_FILE_ON_EXIT)
     )
+    // A keyboard's picture comes with the keyboard up, which would cover the preview and its Send.
+    c.suslikInputView()?.let { org.thunderdog.challegram.tool.Keyboard.hide(it) }
     preview.open()
   }
 

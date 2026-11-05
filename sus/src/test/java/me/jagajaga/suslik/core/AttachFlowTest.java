@@ -339,15 +339,65 @@ public class AttachFlowTest {
   // --- The gateway's limits and failures ---
 
   @Test
-  public void morethanTwentyFilesAreSeveralMessagesAndNoneIsLost () throws Exception {
+  public void filesPastTheLimitAreAClearErrorAndTheBotStillGetsOneTurn () throws Exception {
     TdApi.InputMessageContent[] many = new TdApi.InputMessageContent[23];
-    for (int i = 0; i < many.length; i++) many[i] = document(pick("f" + i + ".txt", 20), null);
+    for (int i = 0; i < many.length; i++) many[i] = document(pick("f" + i + ".txt", 20), i == 22 ? "the caption" : null);
     TdApi.Messages pending = (TdApi.Messages) album(many);
-    assertEquals(23, pending.messages.length);
-    confirmed(pending);
+    assertEquals("none vanishes", 23, pending.messages.length);
+    List<TdApi.Message> first = new ArrayList<>();
+    for (int i = 0; i < 20; i++) first.add(pending.messages[i]);
+    confirmed(new TdApi.Messages(20, first.toArray(new TdApi.Message[0])));
+    assertEquals("one turn", 1, sends.size());
+    assertEquals(20, sends.get(0).fileIds.size());
+    assertEquals("the caption stays with what goes", "the caption", sends.get(0).text);
+    long[] extra = new long[3];
+    for (int i = 0; i < 3; i++) {
+      TdApi.Message m = pending.messages[20 + i];
+      assertTrue(m.sendingState instanceof TdApi.MessageSendingStateFailed);
+      extra[i] = m.id;
+      TdApi.UpdateMessageSendFailed failed = await(TdApi.UpdateMessageSendFailed.class, u -> u.oldMessageId == m.id, 3000);
+      assertNotNull("the error is shown", failed);
+      assertTrue(failed.error.message, failed.error.message.contains("3 files") && failed.error.message.contains("20"));
+    }
+    assertEquals("not sent behind the owner's back", 1, sends.size());
+    TdApi.Messages resent = (TdApi.Messages) call(client, new TdApi.ResendMessages(chatId, extra, null, 0));
+    confirmed(resent);
     assertEquals(2, sends.size());
-    assertEquals("the gateway's limit, and nothing lost", 23, sends.get(0).fileIds.size() + sends.get(1).fileIds.size());
-    assertEquals(20, Math.max(sends.get(0).fileIds.size(), sends.get(1).fileIds.size()));
+    assertEquals(3, sends.get(1).fileIds.size());
+  }
+
+  @Test
+  public void aContentPickPastTheLimitIsReadNowSoResendCanSendIt () throws Exception {
+    TdApi.InputMessageContent[] many = new TdApi.InputMessageContent[21];
+    for (int i = 0; i < 20; i++) many[i] = document(pick("h" + i + ".txt", 10), null);
+    many[20] = new TdApi.InputMessageDocument(new TdApi.InputDocument(contentUri("Лишний.pdf", "content://docs/21"), null, false), null);
+    TdApi.Messages pending = (TdApi.Messages) album(many);
+    long extra = pending.messages[20].id;
+    TdApi.UpdateFileGenerationStart g = await(TdApi.UpdateFileGenerationStart.class, u -> u.conversion.startsWith("content://docs/21"), 3000);
+    assertNotNull("read while the permission lasts", g);
+    assertNotNull(await(TdApi.UpdateMessageSendSucceeded.class, u -> u.oldMessageId == pending.messages[19].id, 8000));
+    // Resend pressed while it is still being made: it goes when it exists, not as "no longer on this phone".
+    TdApi.Messages resent = (TdApi.Messages) call(client, new TdApi.ResendMessages(chatId, new long[] {extra}, null, 0));
+    Thread.sleep(150);
+    assertEquals(1, sends.size());
+    generate(g, 40);
+    confirmed(resent);
+    assertEquals(2, sends.size());
+    assertEquals(1, sends.get(1).fileIds.size());
+  }
+
+  @Test
+  public void morePastTheLimitThanAMessageHoldsAreResentInTwenties () throws Exception {
+    TdApi.InputMessageContent[] many = new TdApi.InputMessageContent[45];
+    for (int i = 0; i < many.length; i++) many[i] = document(pick("g" + i + ".txt", 10), null);
+    TdApi.Messages pending = (TdApi.Messages) album(many);
+    assertEquals(45, pending.messages.length);
+    int failed = 0;
+    for (TdApi.Message m : pending.messages) if (m.sendingState instanceof TdApi.MessageSendingStateFailed) failed++;
+    assertEquals(25, failed);
+    assertNotNull(await(TdApi.UpdateMessageSendSucceeded.class, u -> u.oldMessageId == pending.messages[19].id, 8000));
+    TdApi.Messages resent = (TdApi.Messages) call(client, new TdApi.ResendMessages(chatId, new long[] {pending.messages[20].id}, null, 0));
+    assertEquals("the failed message's own files", 20, resent.messages.length);
   }
 
   @Test

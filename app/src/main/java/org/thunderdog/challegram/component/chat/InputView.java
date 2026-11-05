@@ -1522,6 +1522,8 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
   protected InputConnection createInputConnection (EditorInfo editorInfo) {
     InputConnection ic = super.createInputConnection(editorInfo);
     if (isCaptionEditing()) {
+      // Suslik: the drop listener (ui/SusPaste) makes Android 12+ offer images here; an edited caption takes none.
+      InputWrapperWrapper.setContentMimeTypes(editorInfo, new String[0]);
       return ic;
     }
     String[] mimeTypes = new String[] {

@@ -12,7 +12,8 @@ import java.util.List;
 /**
  * How files picked together become sends. The bot takes one gateway message as one turn, and a gateway message holds up
  * to {@link #MAX_FILES} files of any kinds, so everything sent together is one SendMessageAlbum, where Telegram X would
- * split it by kind (photos, music, files) and into tens. The engine draws Telegram's albums within it (TdFactory.albumIds).
+ * split it by kind (photos, music, files) and into tens. The engine draws Telegram's albums within it (TdFactory.albumIds)
+ * and shows what is past the limit as failed bubbles (SusEngine.startAttachments), never as a second turn for the bot.
  */
 public final class AlbumPlan {
   /** The gateway's limit per message (docs/API.md). */
@@ -23,21 +24,15 @@ public final class AlbumPlan {
   /** The sends of [content]; with [group] off (the attach sheet's "as separate messages") one per file. */
   public static List<TdApi.Function<?>> functions (long chatId, TdApi.MessageTopic topicId, TdApi.InputMessageReplyTo replyTo, TdApi.MessageSendOptions options, TdApi.InputMessageContent[] content, boolean group) {
     List<TdApi.Function<?>> out = new ArrayList<>();
-    int step = group ? MAX_FILES : 1;
-    for (int from = 0; from < content.length; from += step) {
-      int size = Math.min(step, content.length - from);
-      TdApi.InputMessageReplyTo reply = from == 0 ? replyTo : null;
-      if (size == 1) {
-        out.add(new TdApi.SendMessage(chatId, topicId, reply, options, null, content[from]));
-      } else {
-        TdApi.InputMessageContent[] slice = new TdApi.InputMessageContent[size];
-        System.arraycopy(content, from, slice, 0, size);
-        for (TdApi.InputMessageContent c : slice) {
-          if (c instanceof TdApi.InputMessageDocument) ((TdApi.InputMessageDocument) c).document.disableContentTypeDetection = true;
-        }
-        out.add(new TdApi.SendMessageAlbum(chatId, topicId, reply, options, slice));
-      }
+    if (content.length == 0) return out;
+    if (!group || content.length == 1) {
+      for (int i = 0; i < content.length; i++) out.add(new TdApi.SendMessage(chatId, topicId, i == 0 ? replyTo : null, options, null, content[i]));
+      return out;
     }
+    for (TdApi.InputMessageContent c : content) {
+      if (c instanceof TdApi.InputMessageDocument) ((TdApi.InputMessageDocument) c).document.disableContentTypeDetection = true;
+    }
+    out.add(new TdApi.SendMessageAlbum(chatId, topicId, replyTo, options, content));
     return out;
   }
 

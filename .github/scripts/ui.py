@@ -5,6 +5,7 @@ ui.py <dump.xml> done       floating done button (bottom-right clickable, not an
 ui.py <dump.xml> send       right-most clickable view in the bottom input bar
 ui.py <dump.xml> fab        floating action button (same rule as done)
 ui.py <dump.xml> text <s>   node whose text/description contains s
+ui.py <dump.xml> textis <s> node whose whole text is s
 ui.py <dump.xml> firstrow   first row below the toolbar
 ui.py <dump.xml> menubtn    the header's menu / back button (top-left)
 ui.py <dump.xml> title      prints the header title
@@ -62,6 +63,12 @@ def main():
         needle = sys.argv[3].lower()
         for n, x1, y1, x2, y2 in ns:
             if needle in (n.get('text', '') + ' ' + n.get('content-desc', '')).lower():
+                print((x1 + x2) // 2, (y1 + y2) // 2)
+                return
+        sys.exit(1)
+    elif what == 'textis':
+        for n, x1, y1, x2, y2 in ns:
+            if n.get('text', '') == sys.argv[3]:
                 print((x1 + x2) // 2, (y1 + y2) // 2)
                 return
         sys.exit(1)

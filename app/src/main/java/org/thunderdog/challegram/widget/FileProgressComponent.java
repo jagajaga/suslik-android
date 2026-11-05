@@ -416,7 +416,7 @@ public class FileProgressComponent implements TdlibFilesManager.FileListener, Fa
     } else {
       this.isDownloaded = this.useGenerationProgress = false;
     }
-    if (message != null && tdlib.messageSending(message)) {
+    if (message != null && tdlib.messageSending(message) && !TD.isFailed(message)) { // Suslik: a failed one shown again after a restart is not uploading
       isSendingMessage = true;
     }
     if (file != null) {
