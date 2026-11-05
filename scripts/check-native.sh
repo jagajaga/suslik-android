@@ -169,6 +169,14 @@ grep -q 'Glass.drawPill' $TGX/data/TGMessage.java || err "date pills / the unrea
 grep -q 'SusCardBlock' $TGX/data/TGMessage.java || err "interactive cards are no longer drawn under their bubble (TGMessage → SusCardBlock)"
 grep -q 'GlassComposer' $TGX/ui/MessagesController.java || err "the composer and its mic circle are no longer glass (MessagesController → GlassComposer)"
 grep -q 'hasSuslikLargeTitle' $TGX/navigation/HeaderView.java || err "top-level sections lost the large title (HeaderView)"
+# Deep glass (ui/glass/DeepGlass): one picture behind every page and chat, no noise overlay, one no-bubble rule for bot text.
+grep -q 'GlassPages.drawFilling' $TGX/FillingDrawable.java || err "page backgrounds no longer ask for the Deep glass wallpaper (FillingDrawable → GlassPages)"
+grep -q 'GlassWallpaper.draw' $TGX/component/chat/WallpaperView.java || err "chats no longer draw the Deep glass wallpaper (WallpaperView → GlassWallpaper)"
+grep -q 'isSuslikPlain' $TGX/data/TGMessageText.java || err "bot text is no longer plain on the wallpaper in Deep glass (TGMessageText)"
+grep -q 'GlassPages.drawBubble' $TGX/data/TGMessage.java || err "bubbles lost their Deep glass lift (TGMessage → GlassPages.drawBubble)"
+if hits=$(grep -nE 'Random|nextFloat|nextInt|setRenderEffect|RuntimeShader' app/src/main/java/me/jagajaga/suslik/ui/glass/WallpaperPixels.kt app/src/main/java/me/jagajaga/suslik/ui/glass/GlassWallpaper.kt) && [ -n "$hits" ]; then
+  err "the wallpaper must stay a pre-rendered bitmap with an invisible ordered dither: no random noise, no shader:"; echo "$hits"
+fi
 
 # 6. WebViews. Exactly one is Suslik's own, the widget sandbox (docs/ARCHITECTURE.md "Widgets"), and it stays locked
 # down. Telegram X's existing ones are listed as `webview <file> <why>` in scripts/native-views.txt; any other file using

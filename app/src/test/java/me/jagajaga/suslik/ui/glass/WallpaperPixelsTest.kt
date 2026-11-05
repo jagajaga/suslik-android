@@ -77,4 +77,29 @@ class WallpaperPixelsTest {
       assertTrue("g ${rgb[1]}", rgb[1] < 130f)
     }
   }
+
+  private fun lin(c: Float): Double { val v = c / 255.0; return if (v <= .03928) v / 12.92 else Math.pow((v + .055) / 1.055, 2.4) }
+  private fun luminance(r: Float, g: Float, b: Float) = .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b)
+  private fun luminance(rgb: Int) = luminance(((rgb shr 16) and 255).toFloat(), ((rgb shr 8) and 255).toFloat(), (rgb and 255).toFloat())
+
+  /** Bot text lies straight on the wallpaper: its text, quiet line and links hold 4.5:1 everywhere on the picture. */
+  @Test fun botTextHoldsContrastOverTheWholePicture() {
+    val cases = listOf(
+      WallpaperPixels.GREEN_DARK to intArrayOf(0xF1F6F3, 0xBFD2C8, 0x8DE6BB),
+      WallpaperPixels.GREEN_LIGHT to intArrayOf(0x0A1F16, 0x3D564A, 0x085A38),
+      WallpaperPixels.BLUE_DARK to intArrayOf(0xF1F4F8, 0xBDCADB, 0x9AD0FF),
+      WallpaperPixels.BLUE_LIGHT to intArrayOf(0x0D1B2A, 0x3F5064, 0x0A4C9E),
+    )
+    val rgb = FloatArray(3)
+    for ((spec, colours) in cases) for (colour in colours) {
+      var worst = 99.0
+      for (j in 0..60) for (i in 0..30) {
+        WallpaperPixels.color(spec, i / 30f, j / 60f, rgb)
+        val a = luminance(rgb[0], rgb[1], rgb[2]); val b = luminance(colour)
+        worst = Math.min(worst, (Math.max(a, b) + .05) / (Math.min(a, b) + .05))
+      }
+      assertTrue("0x${Integer.toHexString(colour)} is only $worst:1", worst >= 4.5)
+      println("0x${Integer.toHexString(colour)} worst ${"%.2f".format(worst)}:1")
+    }
+  }
 }

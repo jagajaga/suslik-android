@@ -17,14 +17,13 @@ iv_textCode, black, bubbleIn_text, iv_blockQuoteLine, iv_header, iv_pageTitle, i
 iv_preBlockBackground: #E6F0FC
 bubbleIn_background: #FFFFFFCC
 bubbleIn_outline, bubbleIn_separator, chatSeparator, bubble_chatSeparator, shareSeparator, inputInactive, iv_separator, separator, bubbleOut_outline: #14326421
-bubbleIn_time, textLight, background_text, background_textLight, textPlaceholder, iv_caption, iv_pageAuthor, iv_pageFooter, iv_pageSubtitle, headerLightText, bubbleIn_blockQuoteText, bubbleIn_blockQuoteLine, bubble_messageCheckOutlineNoWallpaper: #46586C
+bubbleIn_time, textLight, background_text, background_textLight, textPlaceholder, iv_caption, iv_pageAuthor, iv_pageFooter, iv_pageSubtitle, headerLightText, headerTabInactiveText, blockQuoteText, blockQuoteLine, bubbleIn_blockQuoteText, bubbleIn_blockQuoteLine, bubble_messageCheckOutlineNoWallpaper: #3F5064
 icon, iv_icon, background_icon, chatListIcon, chatListMute, headerButtonIcon, headerLightIcon, circleButtonChatIcon, circleButtonOverlayIcon: #22364C
 iconLight, controlInactive, sliderInactive, badgeMuted, headerBadgeMuted: #6E8199
 headerBackground, headerLightBackground, notification, notificationPlayer, passcode: #F3F8FE
-headerTabInactiveText, blockQuoteText, blockQuoteLine: #3F5064
 headerPlaceholder: #00000014
-headerBadge, bubbleIn_textLink, iv_textLink, iv_textMarkedLink, textLink, iconActive, ticks, ticksRead, checkActive, chatListAction, chatListVerify, profileSectionActiveContent, unreadText, messageAuthor, inlineText, inlineIcon, inlineOutline, textNeutral, notificationLink, textSearchQueryHighlight, tooltip_textLink, bubble_unreadText: #0F62C4
-bubbleIn_textLinkPressHighlight, iv_textLinkPressHighlight, iv_textMarkedLinkPressHighlight, textLinkPressHighlight, tooltip_textLinkPressHighlight: #0F62C440
+headerBadge, bubbleIn_textLink, iv_textLink, iv_textMarkedLink, textLink, iconActive, ticks, ticksRead, checkActive, chatListAction, chatListVerify, profileSectionActiveContent, unreadText, messageAuthor, inlineText, inlineIcon, inlineOutline, textNeutral, notificationLink, textSearchQueryHighlight, tooltip_textLink, bubble_unreadText: #0A4C9E
+bubbleIn_textLinkPressHighlight, iv_textLinkPressHighlight, iv_textMarkedLinkPressHighlight, textLinkPressHighlight, tooltip_textLinkPressHighlight: #0A4C9E40
 bubbleIn_progress, controlActive, inputActive, progress, seekDone, sliderActive, togglerActive, togglerPositive, promo, messageVerticalLine, messageCorrectChosenFilling, messageCorrectFilling, profileSectionActive, fillingPositive, file, playerButtonActive, waveformActive, badge, circleButtonActive, circleButtonRegular, circleButtonTheme, headerButton, snackbarUpdate, chatSendButton, bubbleIn_fillingPositive, bubbleIn_fillingPositive_overlay: #1F78E6
 circleButtonRegularIcon, circleButtonThemeIcon, circleButtonActiveIcon, bubbleOut_text, bubbleOut_fillingActiveContent, bubbleOut_fileContent: #FFF
 togglerActiveBackground, togglerPositiveBackground: #90C2F5
@@ -32,8 +31,8 @@ textSelectionHighlight: #A9CFF7
 waveformInactive: #D2E2F4
 seekReady, seekEmpty, fileAttach: #CFDDEE
 togglerInactiveBackground: #C3D2E4
-messageSelection: #0F62C410
-bubble_messageSelection, bubble_messageSelectionNoWallpaper: #0F62C433
+messageSelection: #0A4C9E10
+bubble_messageSelection, bubble_messageSelectionNoWallpaper: #0A4C9E33
 bubbleOut_background, messageSwipeBackground: #1C64CC
 bubbleOut_time, bubbleOut_ticks, bubbleOut_ticksRead, bubbleOut_progress, bubbleOut_separator: #EAF3FF
 bubbleOut_textLink, bubbleOut_inlineText, bubbleOut_inlineIcon, bubbleOut_inlineOutline, bubbleOut_messageAuthor, bubbleOut_chatVerticalLine, bubbleOut_chatCorrectFilling, bubbleOut_chatCorrectChosenFilling, bubbleOut_waveformActive, bubbleOut_blockQuoteText, bubbleOut_blockQuoteLine: #D2E7FF
@@ -41,6 +40,6 @@ bubbleOut_textLinkPressHighlight, bubbleOut_file, bubbleOut_fillingPositive, bub
 bubbleOut_waveformInactive: #D2E7FF66
 bubbleOut_fillingActive: #D2E7FF26
 bubbleOut_pressed: #FFFFFF18
-bubble_buttonRipple_noWallpaper: #0F62C430
+bubble_buttonRipple_noWallpaper: #0A4C9E30
 tooltip: #0D1B2AE6
 statusBar, statusBarLegacy: #0000
