@@ -11047,6 +11047,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
   @Override
   public void onChatDraftMessageChanged (final long chatId, final @Nullable TdApi.DraftMessage draftMessage) {
     runOnUiThreadOptional(() -> {
+      // Suslik: a caption may have taken the pending comments along (the engine, SusEngine.startAttachments).
+      if (getChatId() == chatId) me.jagajaga.suslik.ui.comments.SusComments.refresh(this);
       if (getChatId() == chatId && inputView != null && !inputView.textChangedSinceChatOpened() && !isSecretChat() && messageThread == null) {
         // Applying server chat draft changes only if text wasn't changed while chat was open
         updateDraftMessage(chatId, draftMessage);

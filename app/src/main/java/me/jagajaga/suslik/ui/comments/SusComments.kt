@@ -154,9 +154,15 @@ object SusComments {
   /** After any change: the tray and the bubbles on screen here, the chat list's draft line and position in the engine. */
   @JvmStatic
   fun changed(controller: MessagesController, chatId: Long) {
+    refresh(controller)
+    controller.tdlib().client().send(SusFunctions.CommentsChanged(chatId)) { }
+  }
+
+  /** The tray and the highlights, after the list changed. */
+  @JvmStatic
+  fun refresh(controller: MessagesController) {
     controller.suslikUpdateComments(true)
     invalidateBubbles(controller)
-    controller.tdlib().client().send(SusFunctions.CommentsChanged(chatId)) { }
   }
 
   private fun invalidateBubbles(controller: MessagesController) {

@@ -69,7 +69,7 @@ public class AttachFlowTest {
           return null;
         }
       }
-      if (method.getName().equals("sendText") && args.length == 7) {
+      if (method.getName().equals("sendText") && args.length == 8) {
         @SuppressWarnings("unchecked") List<String> ids = (List<String>) args[3];
         sends.add(new Send((String) args[1], (String) args[2], ids));
       }
@@ -230,6 +230,26 @@ public class AttachFlowTest {
     assertEquals(parts.get(0).mediaAlbumId, parts.get(1).mediaAlbumId);
     assertEquals(parts.get(2).mediaAlbumId, parts.get(3).mediaAlbumId);
     assertTrue(parts.get(0).mediaAlbumId != parts.get(2).mediaAlbumId);
+  }
+
+  @Test
+  public void aCaptionTakesThePendingCommentsAlong () throws Exception {
+    TextComments store = TextComments.current();
+    assertNotNull(store.add(chatId, 1L << 20, 0, 4, "Take", "really?", 1000, true));
+    FakeBackend.lastPrompt = null;
+    TdApi.Message plain = (TdApi.Message) call(client, new TdApi.SendMessage(chatId, null, null, null, null, document(pick("plain.pdf", 60), null)));
+    assertNotNull(await(TdApi.UpdateMessageSendSucceeded.class, u -> u.oldMessageId == plain.id, 8000));
+    assertEquals("no caption: they stay pending", 1, store.count(chatId));
+
+    seen.clear();
+    TdApi.Message pending = (TdApi.Message) call(client, new TdApi.SendMessage(chatId, null, null, null, null, document(pick("r.pdf", 60), "see this")));
+    assertEquals("the send took them", 0, store.count(chatId));
+    assertNotNull("the chat on screen hears of it", await(TdApi.UpdateChatDraftMessage.class, u -> u.chatId == chatId, 8000));
+    assertNotNull(await(TdApi.UpdateMessageSendSucceeded.class, u -> u.oldMessageId == pending.id, 8000));
+    assertEquals(2, sends.size());
+    assertEquals(1, sends.get(1).fileIds.size());
+    assertTrue(sends.get(1).text, sends.get(1).text.contains("see this") && sends.get(1).text.contains("really?"));
+    assertTrue(FakeBackend.lastPrompt, FakeBackend.lastPrompt.contains("see this") && FakeBackend.lastPrompt.contains("really?"));
   }
 
   @Test
