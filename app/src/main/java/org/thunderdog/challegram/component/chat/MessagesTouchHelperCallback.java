@@ -92,6 +92,9 @@ public class MessagesTouchHelperCallback extends CustomTouchHelper.Callback {
 
     if (msg.useBubbles()) {
       final TGMessage.SwipeQuickAction action = msg.getSwipeHelper().getChosenQuickAction();
+      if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) { // Suslik, demo only: the CI reply checks
+        android.util.Log.i("SusNav", "message swipe released: " + (action != null ? "action" : "no action") + " at " + Math.round(msg.getTranslation()));
+      }
       Runnable after = () -> {
         if (action != null) {
           action.onSwipe();

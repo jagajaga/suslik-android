@@ -6774,6 +6774,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
       finishSelectMode(-1);
     }
     collapsePinnedMessagesBar(true);
+    if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
+      android.util.Log.i("SusNav", "reply bar: " + msg.message.id); // Suslik, demo only: the CI reply checks
+    }
     // TODO show keyboard properly
     if (reply == null || reply.message.message.id != msg.message.id || reply.message.message.chatId != msg.message.chatId || !Td.equalsTo(reply.quote, quote) || reply.checklistTaskId != checklistTaskId || !StringUtils.equalsOrBothEmpty(reply.pollOptionId, pollOptionId)) {
       setReplyInfo(new ReplyInfo(tdlib, msg, quote, checklistTaskId, pollOptionId), true);
