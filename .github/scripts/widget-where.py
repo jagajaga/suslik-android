@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Reads the widget flow's log (SusWidget lines: "page at ..." and the demo page's SUSDEMO report) and prints screen numbers.
 
-widget-where.py <log> at             x y w h full id of the live page, exit 1 when none
+widget-where.py <log> at             x y w h full=0|1 id of the live page, exit 1 when none
 widget-where.py <log> cells          what the board holds
 widget-where.py <log> sy             how far the page itself is scrolled
 widget-where.py <log> fullbtn        x y of the card's full-screen button (drawn above the page, CI can't see it in a UI dump)
 widget-where.py <log> cell           index, x, y of the first empty cell of the player's that is on screen, exit 1 when none
 widget-where.py <log> key <regex>    x y of the first button with that text, in the page; exit 2 when it is scrolled off, printing how far
+A target must also be above $WU_BOTTOM on screen (the composer covers the rest): exit 4 when the chat has to scroll.
 """
 import json
+import os
 import re
 import sys
 
@@ -33,7 +35,7 @@ def main():
     if what == 'at':
         if not page:
             sys.exit(1)
-        print(*page)
+        print(page[0], page[1], page[2], page[3], 'full=' + page[4], page[5])
         return
     if not rep:
         sys.exit(1)
@@ -46,6 +48,7 @@ def main():
     if not page:
         sys.exit(1)
     px, py, d = int(page[0]), int(page[1]), rep['dpr']
+    bottom = int(os.environ.get('WU_BOTTOM', '100000'))
     if what == 'fullbtn':
         print(round(px + int(page[2]) - 22 * d), round(py - 22 * d))
         return
@@ -53,6 +56,8 @@ def main():
         for i, (v, g, b) in enumerate(zip(rep['v'], rep['g'], rep['c'])):
             cy = b[1] + b[3] / 2
             if v == '.' and g == '0' and 8 < cy < rep['ih'] - 8:
+                if py + cy * d > bottom:
+                    sys.exit(4)
                 print(i, round(px + (b[0] + b[2] / 2) * d), round(py + cy * d))
                 return
         sys.exit(1)
@@ -63,6 +68,8 @@ def main():
                 if cy < 8 or cy > rep['ih'] - 8:
                     print(round((cy - rep['ih'] * 0.6) * d))
                     sys.exit(2)
+                if py + cy * d > bottom:
+                    sys.exit(4)
                 print(round(px + (b[1] + b[3] / 2) * d), round(py + cy * d))
                 return
         sys.exit(1)

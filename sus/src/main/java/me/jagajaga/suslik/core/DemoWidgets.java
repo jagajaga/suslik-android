@@ -113,7 +113,10 @@ final class DemoWidgets {
 
   /** A demo page plus its report to the CI flow (smoke page widget-flow): where things are and what the board holds. */
   private static String document (String file) {
-    return read(file) + read("report.html");
+    // Before the page's own code: a navigation the probe tries and is refused can stop the parser where it stands.
+    String html = read(file), report = read("report.html");
+    int at = html.indexOf("<script");
+    return at < 0 ? html + report : html.substring(0, at) + report + html.substring(at);
   }
 
   private static String read (String file) {

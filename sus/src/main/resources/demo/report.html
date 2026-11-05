@@ -2,7 +2,7 @@
 // Demo only (sus DemoWidgets adds this to its pages): tells the CI flow, through the log, where things are and what the
 // board holds. Real widgets have no such line: SusWidgetWebView logs console text of w_demo* pages alone.
 (function () {
-  var last = '';
+  var last = '', beat = 0;
   function box (e) { var b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; }
   function report () {
     var cells = [].slice.call(document.querySelectorAll('.c,.cell'));
@@ -14,7 +14,8 @@
       c: cells.map(box),
       b: buttons.map(function (b) { return [b.textContent.trim().slice(0, 14)].concat(box(b)); }),
     });
-    if (j !== last) { last = j; console.log('SUSDEMO ' + j); }
+    // Also now and then: the flow clears the log between steps, and a page that stays live must still say what it holds.
+    if (j !== last || ++beat % 8 === 0) { last = j; console.log('SUSDEMO ' + j); }
   }
   setInterval(report, 400);
   window.addEventListener('scroll', report);
