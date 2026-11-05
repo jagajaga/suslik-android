@@ -1513,6 +1513,10 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
   public boolean onTextContextMenuItem (int id) {
     // Suslik: a picture or file on the clipboard attaches (ui/SusPaste); a text clip goes on as ever.
     if (id == android.R.id.paste && me.jagajaga.suslik.ui.SusPaste.fromClipboard(controller)) {
+      // TextView closes its Paste chip in the paste we skip; left open it floats over the preview's caption.
+      if (currentActionMode != null) {
+        currentActionMode.finish();
+      }
       return true;
     }
     return super.onTextContextMenuItem(id);

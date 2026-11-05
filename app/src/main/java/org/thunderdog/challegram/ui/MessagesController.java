@@ -12997,6 +12997,27 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (inputView != null) inputView.setText("");
   }
 
+  /** Suslik (emulator attach check, demo link settings/demo-attach-state): the composer's file rows, in the log. */
+  public void suslikDemoAttachState () {
+    StringBuilder b = new StringBuilder("demo attach: rows");
+    if (attachedFiles == null) {
+      b.append(" none");
+    } else {
+      RecyclerView r = attachedFiles.getRecyclerView();
+      b.append(" items=").append(attachedFiles.getCurrentItems() != null ? attachedFiles.getCurrentItems().size() : -1)
+        .append(" parent=").append(attachedFiles.getParent() != null)
+        .append(" factor=").append(attachedFiles.getVisibleFactor())
+        .append(" visibility=").append(r.getVisibility()).append(" alpha=").append(r.getAlpha())
+        .append(" y=").append(r.getTranslationY()).append(" h=").append(r.getMeasuredHeight())
+        .append(" children=").append(r.getChildCount());
+      for (int i = 0; i < Math.min(r.getChildCount(), 3); i++) {
+        View v = r.getChildAt(i);
+        b.append(" [").append(v.getTop()).append("..").append(v.getBottom()).append(" a").append(v.getAlpha()).append(']');
+      }
+    }
+    android.util.Log.i("Suslik", b.toString());
+  }
+
   public void suslikDemoReplyGeometry (boolean newestFirst) {
     if (newestFirst) {
       // The chat may have opened at its unread messages: the newest ones (the sent reply) first.
