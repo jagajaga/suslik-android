@@ -968,6 +968,11 @@ public class TdlibUi extends Handler {
     TdApi.ScopeNotificationSettings scopeSettings = tdlib.scopeNotificationSettings(chatId);
     if (chat == null || scopeSettings == null)
       return;
+    if (true) { // Suslik: a chat is muted or not, on the gateway; there are no durations or per-chat sounds to pick from
+      tdlib.setMuteFor(chat.id, tdlib.chatNotificationsEnabled(chat) ? MUTE_FOREVER : 0);
+      U.run(after);
+      return;
+    }
     if (scopeSettings.muteFor == 0 && !chat.notificationSettings.useDefaultMuteFor && chat.notificationSettings.muteFor > 0 && !allowCustomize) {
       // Unmuting chat while notifications are enabled globally
       tdlib.setMuteFor(chat.id, 0);
@@ -2347,7 +2352,7 @@ public class TdlibUi extends Handler {
     // Suslik: a chat has no Telegram profile page; its own actions sheet is the chat info.
     ViewController<?> current = context instanceof ViewController<?> ? (ViewController<?>) context : context.context().navigation().getCurrentStackItem();
     if (current != null) {
-      showChatOptions(current, ChatPosition.CHAT_LIST_MAIN, chat.id, null, new TdApi.MessageSourceChatHistory(), false, false, null);
+      showChatOptions(current, tdlib.chatArchived(chat) ? ChatPosition.CHAT_LIST_ARCHIVE : ChatPosition.CHAT_LIST_MAIN, chat.id, null, new TdApi.MessageSourceChatHistory(), false, false, null);
     }
     if (true) return;
     NavigationController navigation = context.context().navigation();
@@ -5234,15 +5239,21 @@ public class TdlibUi extends Handler {
     strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.RENAME_CHAT));
     colors.append(ViewController.OptionColor.NORMAL);
     icons.append(R.drawable.baseline_edit_24);
-    ids.append(R.id.btn_suslikAvatarRegenerate);
-    strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.AVATAR_REGENERATE));
-    colors.append(ViewController.OptionColor.NORMAL);
-    icons.append(R.drawable.baseline_image_24);
-    ids.append(R.id.btn_suslikAvatarEmoji);
-    strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.AVATAR_EMOJI));
-    colors.append(ViewController.OptionColor.NORMAL);
-    icons.append(R.drawable.baseline_emoticon_outline_24);
-    boolean suslikMuted = me.jagajaga.suslik.notify.SusNotifier.isChatMuted(context.context(), chatId);
+    // The main chat's picture is fixed: the gateway refuses both of these.
+    if (!me.jagajaga.suslik.core.SusEngine.chatHasFixedAvatar(chatId)) {
+      boolean hasPicture = chat.photo != null;
+      ids.append(R.id.btn_suslikAvatarRegenerate);
+      strings.append(hasPicture ? me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.AVATAR_REGENERATE) : me.jagajaga.suslik.settings.SusListKt.tr("Use picture", "Использовать картинку"));
+      colors.append(ViewController.OptionColor.NORMAL);
+      icons.append(R.drawable.baseline_image_24);
+      if (hasPicture) {
+        ids.append(R.id.btn_suslikAvatarEmoji);
+        strings.append(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.AVATAR_EMOJI));
+        colors.append(ViewController.OptionColor.NORMAL);
+        icons.append(R.drawable.baseline_emoticon_outline_24);
+      }
+    }
+    boolean suslikMuted = !hasNotifications;
     ids.append(R.id.btn_suslikMute);
     strings.append(me.jagajaga.suslik.ui.SusStrings.get(suslikMuted ? me.jagajaga.suslik.ui.SusStrings.UNMUTE_CHAT : me.jagajaga.suslik.ui.SusStrings.MUTE_CHAT));
     colors.append(ViewController.OptionColor.NORMAL);
@@ -5716,8 +5727,7 @@ public class TdlibUi extends Handler {
       me.jagajaga.suslik.ui.SusActions.avatar(context, chatId, false);
       return true;
     } else if (actionId == R.id.btn_suslikMute) {
-      boolean muted = me.jagajaga.suslik.notify.SusNotifier.isChatMuted(context.context(), chatId);
-      me.jagajaga.suslik.notify.SusNotifier.setChatMuted(context.context(), chatId, !muted);
+      toggleMute(context, chatId, false, after);
       return true;
     } else if (actionId == R.id.btn_suslikOpenMeeting) {
       java.util.List<String> meetings = me.jagajaga.suslik.core.SusEngine.chatMeetings(chatId);

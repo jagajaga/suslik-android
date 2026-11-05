@@ -26,6 +26,10 @@ public final class SusModel {
     public String title = "";
     public boolean archived;
     public boolean pinned;
+    /** No push and no notification for this chat's replies (kept on the gateway). */
+    public boolean muted;
+    /** "Mark as unread": the list's dot, until the chat is opened or read (kept on the gateway). */
+    public boolean markedUnread;
     /** Unix seconds of the last activity, used for ordering. */
     public long updatedAt;
     /** Last read message id (gateway message id). */

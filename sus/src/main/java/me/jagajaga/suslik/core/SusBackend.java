@@ -93,6 +93,16 @@ public interface SusBackend {
 
   void updateChat (long chatId, String title, Boolean archived, Boolean pinned, Callback<SusModel.ChatInfo> callback);
 
+  /** Mute and "Mark as unread" (null = leave as it is); kept on the gateway, so every device agrees. */
+  default void updateChatFlags (long chatId, Boolean muted, Boolean markedUnread, Callback<SusModel.ChatInfo> callback) {
+    callback.onResult(null, new SusException(SusFunctions.ERROR_UNSUPPORTED, "Not supported by this server"));
+  }
+
+  /** A new picture ([picture]; it arrives later as a chat update) or the emoji only. */
+  default void chatAvatar (long chatId, boolean picture, Callback<SusModel.ChatInfo> callback) {
+    callback.onResult(null, new SusException(SusFunctions.ERROR_UNSUPPORTED, "Not supported by this server"));
+  }
+
   void deleteChat (long chatId, Callback<Void> callback);
 
   void markRead (long chatId, long messageId);

@@ -2032,7 +2032,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   private void openChatProfile (TdApi.Chat chat) {
     if (true) { // Suslik: the chat header offers the chat's own actions, not a Telegram profile
-      tdlib.ui().showChatOptions(this, ChatPosition.CHAT_LIST_MAIN, chat.id, null, new TdApi.MessageSourceChatHistory(), false, false, null);
+      tdlib.ui().showChatOptions(this, tdlib.chatArchived(chat) ? ChatPosition.CHAT_LIST_ARCHIVE : ChatPosition.CHAT_LIST_MAIN, chat.id, null, new TdApi.MessageSourceChatHistory(), false, false, null);
       return;
     }
     ProfileController controller = new ProfileController(context, tdlib);

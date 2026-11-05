@@ -2923,6 +2923,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
   }
 
   public boolean canClearHistory (TdApi.Chat chat) {
+    if (true) return false; // Suslik: history lives in the bot; a chat is deleted as a whole
     return chat != null && chat.lastMessage != null && (chat.canBeDeletedOnlyForSelf || chat.canBeDeletedForAllUsers);
   }
 
@@ -4195,6 +4196,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
   }
 
   public boolean suggestStopBot (TdApi.Chat chat) {
+    if (true) return false; // Suslik: every chat is the bot; there is no "stop" to offer, only Delete
     if (chat != null && isBotChat(chat)) {
       TdApi.User user = chatUser(chat);
       return user == null || !user.isSupport;

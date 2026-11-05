@@ -45,6 +45,28 @@ public final class SusFunctions {
     }
   }
 
+  /** The chat's avatar: a new picture (queued, arrives as a chat update) or the emoji only. Returns Ok. */
+  public static final class ChatAvatar extends TdApi.Function<TdApi.Ok> {
+    public static final int CONSTRUCTOR = 0x5a5a0020;
+    public final long chatId;
+    public final boolean picture;
+
+    public ChatAvatar (long chatId, boolean picture) {
+      this.chatId = chatId;
+      this.picture = picture;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+
+    @Override
+    public String toString () {
+      return "ChatAvatar { chatId = " + chatId + ", picture = " + picture + " }";
+    }
+  }
+
   /**
    * Text sent together with the chat's pending comments ({@link TextComments}): an ordinary text send for Telegram X
    * (its bubble shows {@code text}), and the engine posts {@code prompt} with it for the bot.

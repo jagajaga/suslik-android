@@ -3360,4 +3360,11 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       ChatsController c = (ChatsController) controller;
       return Td.equalsTo(c.chatList(), chatList) && ObjectUtils.equals(filter, c.getArgumentsStrict().tag);
   }
+
+  /** Suslik (demo checks): the chat list on screen, if the current page is one. */
+  public @Nullable ChatsController suslikCurrentChats () {
+    ViewController<?> c = getCurrentPagerItem();
+    return c instanceof ChatsController ? (ChatsController) c : null;
+  }
+
 }

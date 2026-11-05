@@ -48,8 +48,7 @@ public final class SusActions {
 
   /** Asks the gateway for a new avatar picture, or to show only the emoji. */
   public static void avatar (ViewController<?> context, long chatId, boolean regenerate) {
-    String path = "/api/v1/chats/" + chatId + (regenerate ? "/avatar/regenerate" : "/avatar/emoji");
-    context.tdlib().client().send(new SusFunctions.Api("POST", path, "{}"), r -> {
+    context.tdlib().client().send(new SusFunctions.ChatAvatar(chatId, regenerate), r -> {
       if (r.getConstructor() == TdApi.Error.CONSTRUCTOR) {
         UI.showToast(((TdApi.Error) r).message, android.widget.Toast.LENGTH_LONG);
       } else if (regenerate) {

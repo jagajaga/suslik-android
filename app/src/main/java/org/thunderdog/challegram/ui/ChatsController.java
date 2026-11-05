@@ -1350,7 +1350,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
         icons.append(canUnarchive > 0 ? R.drawable.baseline_unarchive_24 : R.drawable.baseline_archive_24);
       }
 
-      if (Settings.instance().chatFoldersEnabled()) {
+      if (false && Settings.instance().chatFoldersEnabled()) { // Suslik: no folders
         if (TD.isChatListMain(chatList()) || TD.isChatListArchive(chatList())) {
           ids.append(R.id.more_btn_addToFolder);
           strings.append(R.string.AddToFolder);
@@ -1378,11 +1378,11 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
         icons.append(R.drawable.baseline_report_24);
       }
 
-      if (canUnblock > 0) {
+      if (false && canUnblock > 0) { // Suslik: nothing to block or unblock, every chat is the bot
         ids.append(R.id.more_btn_unblock);
         strings.append(R.string.Unblock);
         icons.append(R.drawable.baseline_block_24);
-      } else if (canBlock == selectedChats.size()) {
+      } else if (false && canBlock == selectedChats.size()) {
         ids.append(R.id.more_btn_block);
         strings.append(R.string.BlockContact);
         icons.append(R.drawable.baseline_block_24);
@@ -1394,9 +1394,11 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
         icons.append(R.drawable.baseline_delete_24);
       }
 
-      ids.append(R.id.more_btn_clearCache);
-      strings.append(R.string.DeleteChatCache);
-      icons.append(R.drawable.templarian_baseline_broom_24);
+      if (false) { // Suslik: per-chat cache clearing does not exist (Settings → Storage clears the cache)
+        ids.append(R.id.more_btn_clearCache);
+        strings.append(R.string.DeleteChatCache);
+        icons.append(R.drawable.templarian_baseline_broom_24);
+      }
 
       getParentOrSelf().showMore(ids.get(), strings.get(), icons.get());
     } else if (id == R.id.menu_btn_pinUnpin) {
@@ -1522,6 +1524,11 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
             UI.showToast(Lang.plural(R.string.MutedXChats, mutedCount), Toast.LENGTH_SHORT);
             onSelectionActionComplete();
           };
+
+          if (true) { // Suslik: no durations, a chat is muted or not
+            act.runWithInt(TdlibUi.MUTE_FOREVER);
+            break;
+          }
 
           int size = 3;
           IntList ids = new IntList(size);
@@ -2258,6 +2265,25 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
       }
     }
     return false;
+  }
+
+  /** Suslik (demo checks, smoke page "menus"): the rows on screen with where they are and what they show. */
+  public void suslikDemoRows () {
+    if (chatsView == null) return;
+    StringBuilder b = new StringBuilder();
+    for (int i = 0; i < chatsView.getChildCount(); i++) {
+      View v = chatsView.getChildAt(i);
+      if (!(v instanceof ChatView)) continue;
+      TGChat c = ((ChatView) v).getChat();
+      if (c == null) continue;
+      int[] at = new int[2];
+      v.getLocationOnScreen(at);
+      TdApi.Chat chat = c.isArchive() ? null : c.getChat();
+      android.util.Log.i("Suslik", "menus row|" + (c.isArchive() ? "ARCHIVE" : tdlib.chatTitle(chat)) + "|" + at[0] + "|" + at[1] + "|" + (at[0] + v.getWidth()) + "|" + (at[1] + v.getHeight())
+        + "|unread=" + c.getUnreadCount() + "|muted=" + (chat != null && !tdlib.chatNotificationsEnabled(chat)) + "|pinned=" + (chat != null && ChatPosition.isPinned(chat, chatList))
+        + "|archived=" + (chat != null && tdlib.chatArchived(chat)) + "|photo=" + (chat != null && chat.photo != null) + "|selected=" + (chat != null && isChatSelected(c)));
+    }
+    android.util.Log.i("Suslik", "menus rows end list=" + (TD.isChatListArchive(chatList()) ? "archive" : "main"));
   }
 
   private LongSparseArray<TdApi.Chat> selectedChats;

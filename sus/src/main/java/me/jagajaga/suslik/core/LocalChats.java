@@ -167,7 +167,7 @@ public final class LocalChats {
     chat.chatLists = new TdApi.ChatList[0];
     chat.lastReadInboxMessageId = chat.lastMessage != null ? chat.lastMessage.id : 0;
     chat.lastReadOutboxMessageId = chat.lastReadInboxMessageId;
-    chat.notificationSettings = TdFactory.notificationSettings();
+    chat.notificationSettings = TdFactory.notificationSettings(false);
     chat.availableReactions = new TdApi.ChatAvailableReactionsSome(new TdApi.ReactionType[0], 0);
     chat.videoChat = new TdApi.VideoChat(0, false, null);
     chat.clientData = "";

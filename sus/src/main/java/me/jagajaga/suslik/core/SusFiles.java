@@ -129,6 +129,23 @@ final class SusFiles {
     }
   }
 
+  /**
+   * "Delete from cache": the copy under this app's cache goes and the file is downloadable again. A file of a message
+   * this phone sent can live elsewhere (the camera's own file): that one stays where it is, the entry only lets go.
+   * False when nothing changed.
+   */
+  boolean deleteCachedCopy (Entry e) {
+    if (!hasLocal(e) || e.gatewayId.isEmpty() || e.downloading) return false;
+    File copy = new File(e.localPath);
+    try {
+      if (copy.getCanonicalPath().startsWith(cacheDir.getCanonicalPath() + File.separator)) copy.delete();
+    } catch (java.io.IOException ignored) { }
+    e.downloaded = false;
+    e.downloadedSize = 0;
+    e.localPath = "";
+    return true;
+  }
+
   /** Whether the entry's local copy is really there (a file this phone sent can be deleted under us). */
   static boolean hasLocal (Entry e) {
     return e.downloaded && !e.localPath.isEmpty() && new File(e.localPath).isFile();

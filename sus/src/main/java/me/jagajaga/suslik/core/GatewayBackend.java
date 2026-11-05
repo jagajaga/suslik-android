@@ -135,6 +135,8 @@ public final class GatewayBackend implements SusBackend {
     c.title = j.optString("title", "");
     c.archived = j.optBoolean("archived", false);
     c.pinned = j.optBoolean("pinned", false);
+    c.muted = j.optBoolean("muted", false);
+    c.markedUnread = j.optBoolean("markedUnread", false);
     c.updatedAt = j.optLong("updatedAt", 0);
     c.lastReadId = j.optLong("lastReadId", 0);
     c.unreadCount = j.optInt("unreadCount", 0);
@@ -530,6 +532,22 @@ public final class GatewayBackend implements SusBackend {
       if (pinned != null) json.put("pinned", pinned.booleanValue());
     } catch (JSONException ignored) { }
     call(request(url("/api/v1/chats/" + chatId)).patch(body(json)).build(), GatewayBackend::parseChat, callback);
+  }
+
+  @Override
+  public void updateChatFlags (long chatId, Boolean muted, Boolean markedUnread, Callback<SusModel.ChatInfo> callback) {
+    JSONObject json = new JSONObject();
+    try {
+      if (muted != null) json.put("muted", muted.booleanValue());
+      if (markedUnread != null) json.put("markedUnread", markedUnread.booleanValue());
+    } catch (JSONException ignored) { }
+    call(request(url("/api/v1/chats/" + chatId)).patch(body(json)).build(), GatewayBackend::parseChat, callback);
+  }
+
+  @Override
+  public void chatAvatar (long chatId, boolean picture, Callback<SusModel.ChatInfo> callback) {
+    String path = "/api/v1/chats/" + chatId + (picture ? "/avatar/regenerate" : "/avatar/emoji");
+    call(request(url(path)).post(body(new JSONObject())).build(), GatewayBackend::parseChat, callback);
   }
 
   @Override

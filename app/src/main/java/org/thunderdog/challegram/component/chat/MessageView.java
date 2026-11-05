@@ -637,7 +637,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
   /** Suslik: only actions our server supports, plus sharing to other apps. */
   private static final int[] SUSLIK_MESSAGE_OPTIONS = {
     R.id.btn_messageCopy, R.id.btn_messageDelete, R.id.btn_messageResend, R.id.btn_messageEdit,
-    R.id.btn_downloadFile, R.id.btn_pauseFile, R.id.btn_deleteFile, R.id.btn_messageMore
+    R.id.btn_downloadFile, R.id.btn_deleteFile, R.id.btn_messageMore
   };
 
   public static Object fillMessageOptions (MessagesController m, TGMessage msg, @Nullable TdApi.ChatMember sender, IntList ids, IntList icons, StringList strings, boolean isMore) {

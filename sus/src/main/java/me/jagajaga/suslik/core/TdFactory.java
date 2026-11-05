@@ -146,7 +146,8 @@ public final class TdFactory {
     chat.unreadCount = info.unreadCount;
     chat.lastReadInboxMessageId = readUpToTdId(info.lastReadId);
     chat.lastReadOutboxMessageId = lastMessage != null ? lastMessage.id : 0;
-    chat.notificationSettings = notificationSettings();
+    chat.isMarkedAsUnread = info.markedUnread;
+    chat.notificationSettings = notificationSettings(info.muted);
     chat.availableReactions = new TdApi.ChatAvailableReactionsSome(new TdApi.ReactionType[0], 0);
     chat.videoChat = new TdApi.VideoChat(0, false, null);
     chat.clientData = "";
@@ -167,9 +168,18 @@ public final class TdFactory {
     return p;
   }
 
-  public static TdApi.ChatNotificationSettings notificationSettings () {
+  /** TDLib's "forever" (Telegram X treats a year or more as forever). */
+  static final int MUTE_FOREVER = Integer.MAX_VALUE;
+
+  /** Muted or not is all a chat has: no durations, no per-chat sound. */
+  public static boolean isMuted (TdApi.ChatNotificationSettings s) {
+    return s != null && !s.useDefaultMuteFor && s.muteFor > 0;
+  }
+
+  public static TdApi.ChatNotificationSettings notificationSettings (boolean muted) {
     TdApi.ChatNotificationSettings s = new TdApi.ChatNotificationSettings();
-    s.useDefaultMuteFor = true;
+    s.useDefaultMuteFor = !muted;
+    s.muteFor = muted ? MUTE_FOREVER : 0;
     s.useDefaultSound = true;
     s.useDefaultShowPreview = true;
     s.showPreview = true;

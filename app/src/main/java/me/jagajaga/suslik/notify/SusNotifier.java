@@ -96,6 +96,7 @@ public final class SusNotifier implements SusEngine.Notifier {
     }
     SusNotifier n = new SusNotifier(app.getApplicationContext());
     instance = n;
+    me.jagajaga.suslik.core.FakeBackend.setMenuStateFile(new java.io.File(app.getFilesDir(), "demo-menu-state.json"));
     createChannels(app);
     SusEngine.setAppInBackground(true); // until an activity starts
     SusEngine.setPushActive(SusPush.isActive(app)); // no background socket on a cold start when push works
@@ -162,14 +163,20 @@ public final class SusNotifier implements SusEngine.Notifier {
     prefs(context).edit().putBoolean(KEY_PREVIEW, enabled).apply();
   }
 
-  /** Chats whose replies are not notified (kept on this device). */
-  public static boolean isChatMuted (Context context, long chatId) {
-    return prefs(context).getStringSet(KEY_MUTED, java.util.Collections.emptySet()).contains(Long.toString(chatId));
+  /** Chats muted on this device by an older version, until the engine has moved them to the gateway. */
+  @Override
+  public long[] locallyMutedChats () {
+    java.util.Set<String> set = prefs(context).getStringSet(KEY_MUTED, java.util.Collections.emptySet());
+    long[] out = new long[set.size()];
+    int n = 0;
+    for (String id : set) out[n++] = Long.parseLong(id);
+    return out;
   }
 
-  public static void setChatMuted (Context context, long chatId, boolean muted) {
+  @Override
+  public void forgetLocalMute (long chatId) {
     java.util.Set<String> set = new java.util.HashSet<>(prefs(context).getStringSet(KEY_MUTED, java.util.Collections.emptySet()));
-    if (muted) set.add(Long.toString(chatId)); else set.remove(Long.toString(chatId));
+    set.remove(Long.toString(chatId));
     prefs(context).edit().putStringSet(KEY_MUTED, set).apply();
   }
 
@@ -198,7 +205,7 @@ public final class SusNotifier implements SusEngine.Notifier {
   @Override
   public void onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId) {
     NotificationManager nm = context.getSystemService(NotificationManager.class);
-    if (nm == null || !nm.areNotificationsEnabled() || !isEnabled(context) || isChatMuted(context, chatId)) {
+    if (nm == null || !nm.areNotificationsEnabled() || !isEnabled(context)) { // a muted chat never gets here (SusEngine.maybeNotify)
       return;
     }
     // The live stream and a push can both announce the same reply (and a push can be redelivered).
