@@ -124,8 +124,15 @@ public final class TdFactory {
       return 0; // a new chat stays out of the list until its first message
     }
     long time = Math.max(chat.updatedAt, 1);
-    return (time << 20) | (chat.id & 0xFFFFF);
+    return pinnedFirst(chat, (time << 20) | (chat.id & 0xFFFFF));
   }
+
+  /** TDLib gives pinned chats the highest orders, and Telegram X sorts the list by order alone. */
+  static long pinnedFirst (SusModel.ChatInfo chat, long order) {
+    return chat.pinned && order != 0 ? order | PINNED_ORDER : order;
+  }
+
+  static final long PINNED_ORDER = 1L << 61;
 
   public static TdApi.ChatPosition position (SusModel.ChatInfo chat) {
     return new TdApi.ChatPosition(chatList(chat), order(chat), chat.pinned, null);
