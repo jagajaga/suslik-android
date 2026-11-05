@@ -25,6 +25,9 @@ on:
       minutes:
         description: Give up on the emulator step after this many minutes
         default: '30'
+      pcap:
+        description: Set to 1 to record the emulator's network to shots/net.pcap (the widget sandbox proof)
+        default: ''
 
 permissions:
   contents: write
@@ -78,7 +81,7 @@ jobs:
           cores: 4
           ram-size: 3072M
           disable-animations: true
-          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot ${{ inputs.pcap && '-tcpdump /tmp/net.pcap' || '' }}
           script: bash .github/scripts/smoke.sh suslik-emulator.apk shots
       - name: Screenshots to the draft release captures-<branch>
         if: always()
@@ -86,12 +89,13 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           [ -d shots ] || exit 0
+          cp /tmp/net.pcap shots/ 2>/dev/null || true
           python3 -c 'import shutil; shutil.make_archive("shots", "zip", ".", "shots")'
           name="captures-$(echo "$BRANCH" | tr -c 'a-zA-Z0-9\n' '-')"
           api=https://api.github.com/repos/${{ github.repository }}/releases
           auth="Authorization: Bearer $TOKEN"
           for old in $(curl -fsS -H "$auth" "$api?per_page=60" | NAME="$name" python3 -c 'import json,os,sys; [print(r["id"]) for r in json.load(sys.stdin) if r["name"]==os.environ["NAME"]]'); do curl -fsS -H "$auth" -X DELETE "$api/$old"; done
           id=$(curl -fsS -H "$auth" -X POST "$api" -d "{\"tag_name\":\"$name\",\"name\":\"$name\",\"draft\":true,\"body\":\"run ${{ github.run_id }}\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-          curl -fsS -H "$auth" -H 'Content-Type: application/zip' --data-binary @shots.zip "https://uploads.github.com/repos/${{ github.repository }}/releases/$id/assets?name=shots.zip" -o /dev/null
+          curl -fsS -H "$auth" -H 'Content-Type: application/zip' --retry 6 --retry-all-errors --retry-delay 20 --data-binary @shots.zip "https://uploads.github.com/repos/${{ github.repository }}/releases/$id/assets?name=shots.zip" -o /dev/null
           du -sh shots.zip
           echo "screenshots: draft release $name" >> "$GITHUB_STEP_SUMMARY"
