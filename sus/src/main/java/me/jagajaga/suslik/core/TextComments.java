@@ -247,12 +247,15 @@ public final class TextComments {
    * (Resend included). Null when there are none. A note alone is a plain message, not this.
    */
   public synchronized Outgoing take (long chatId, String note, TimeZone zone) {
-    List<Comment> list = list(chatId);
-    if (list.isEmpty()) return null;
-    Outgoing out = new Outgoing(displayText(list, note), prompt(list, note, zone));
-    byChat.remove(chatId);
-    save();
+    Outgoing out = outgoing(chatId, note, zone);
+    if (out != null) removeChat(chatId);
     return out;
+  }
+
+  /** What {@link #take} would hand over, with the comments still pending: the send can still be refused. */
+  public synchronized Outgoing outgoing (long chatId, String note, TimeZone zone) {
+    List<Comment> list = list(chatId);
+    return list.isEmpty() ? null : new Outgoing(displayText(list, note), prompt(list, note, zone));
   }
 
   private static final Comparator<Comment> READING_ORDER = (a, b) -> {

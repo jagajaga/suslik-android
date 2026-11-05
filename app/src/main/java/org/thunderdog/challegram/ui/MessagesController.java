@@ -9877,10 +9877,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     TdApi.InputMessageContent content;
     final me.jagajaga.suslik.core.TextComments.Outgoing suslikOutgoing = suslikComments
-      ? me.jagajaga.suslik.core.TextComments.current().take(chatId, msg.text, java.util.TimeZone.getDefault()) : null;
+      ? me.jagajaga.suslik.core.TextComments.current().outgoing(chatId, msg.text, java.util.TimeZone.getDefault()) : null;
     if (suslikOutgoing != null) {
       content = new me.jagajaga.suslik.core.SusFunctions.CommentsMessage(suslikOutgoing.text, suslikOutgoing.prompt, linkPreviewOptions, clearInput);
-      me.jagajaga.suslik.ui.comments.SusComments.changed(this, chatId);
     } else if (allowDice && tdlib.shouldSendAsDice(msg)) {
       int disabledRes, restrictedRes, restrictedUntilRes;
       if (ContentPreview.EMOJI_DART.textRepresentation.equals(msg.text)) {
@@ -9918,6 +9917,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     if (showSlowModeRestriction(sendButton != null ? sendButton : inputView, finalSendOptions)) {
       return;
+    }
+    if (suslikOutgoing != null) {
+      // Suslik: only now the send is really going: a refused one leaves the comments pending.
+      me.jagajaga.suslik.core.TextComments.current().removeChat(chatId);
+      me.jagajaga.suslik.ui.comments.SusComments.changed(this, chatId);
     }
 
     if (clearInput) {

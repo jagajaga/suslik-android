@@ -250,6 +250,16 @@ public class TextCommentsTest {
   }
 
   @Test
+  public void aSendNotYetGoingLeavesTheCommentsPending () {
+    TextComments s = new TextComments(dir);
+    add(s, MSG, "tram 12", "x");
+    TextComments.Outgoing out = s.outgoing(CHAT, "note", VARMOND);
+    assertEquals("1. *«tram 12»* → x\n\nnote", out.text);
+    assertEquals(1, s.count(CHAT));
+    assertNull(s.outgoing(99, "note", VARMOND));
+  }
+
+  @Test
   public void takingHandsTheListOverAndEmptiesTheChat () {
     TextComments s = new TextComments(dir);
     add(s, MSG, "tram 12", "x");
