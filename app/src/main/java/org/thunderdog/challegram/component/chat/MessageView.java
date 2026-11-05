@@ -1598,6 +1598,15 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
     }
 
     if (touchX > MessagesController.getSlideBackBound()) {
+      // Suslik: Reply is known with the message: start now, at the drag's offset, not after the language and
+      // reactions round trips (a drag that ended before their answer started nothing; core/SwipeStart).
+      if (me.jagajaga.suslik.core.SwipeStart.readyNow(msg.getRightQuickReactions().size(), msg.getLeftQuickReactions().size(), diffX)) {
+        if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
+          android.util.Log.i("SusNav", "message swipe"); // Suslik, demo only: the CI widget-swipe and reply checks
+        }
+        m.startSwipe(findTargetView(), diffX);
+        return true;
+      }
       msg.checkTranslatableText(() -> {
         msg.loadAvailableReactions(() -> {
           if ((msg.getRightQuickReactions().size() > 0 && diffX < 0) || (msg.getLeftQuickReactions().size() > 0 && diffX > 0)) {

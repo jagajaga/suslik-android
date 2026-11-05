@@ -6587,6 +6587,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
     messagesView.startSwipe(view);
   }
 
+  /** Suslik: starts the swipe at the drag's current offset (core/SwipeStart). */
+  public void startSwipe (View view, float dx) {
+    messagesView.startSwipe(view, dx);
+  }
+
   // Reply utils
 
   public boolean highlightMessage (MessageId messageId, boolean isScheduled) {

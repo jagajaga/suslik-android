@@ -118,6 +118,27 @@ public class MessagesRecyclerView extends RecyclerView implements FactorAnimator
     callback.setController(controller);
   }
 
+  /** Suslik: the swipe from the drag's current offset, its bubble moved there at once (core/SwipeStart). */
+  public void startSwipe (View view, float dx) {
+    RecyclerView.ViewHolder holder = swipeHolder(view);
+    if (holder != null && touchHelper.startSwipe(holder, dx)) {
+      callback.translateTo(holder, touchHelper.getSwipeDx());
+    }
+  }
+
+  private RecyclerView.ViewHolder swipeHolder (View view) {
+    if (view == null) {
+      return null;
+    }
+    RecyclerView.ViewHolder holder;
+    try {
+      holder = getChildViewHolder(view);
+    } catch (IllegalArgumentException ignored) {
+      return null;
+    }
+    return holder != null && holder.getItemViewType() != ListItem.TYPE_CHAT_EMPTY ? holder : null;
+  }
+
   public void startSwipe (View view) {
     if (view == null) {
       return;

@@ -141,7 +141,18 @@ public class MessagesTouchHelperCallback extends CustomTouchHelper.Callback {
 
   @Override
   public void onChildDraw (Canvas c, RecyclerView recyclerView, RecyclerView.ViewHolder holder, float dx, float dy, int state, boolean isActive) {
-    if (state == ItemTouchHelper.ACTION_STATE_SWIPE && MessagesHolder.isMessageType(holder.getItemViewType())) {
+    if (state == ItemTouchHelper.ACTION_STATE_SWIPE) {
+      translate(holder, dx, dy);
+    }
+  }
+
+  /** Suslik: moves a just-started swipe's bubble to its offset before the next draw (a lift may come first). */
+  public void translateTo (RecyclerView.ViewHolder holder, float dx) {
+    translate(holder, dx, 0f);
+  }
+
+  private void translate (RecyclerView.ViewHolder holder, float dx, float dy) {
+    if (MessagesHolder.isMessageType(holder.getItemViewType())) {
       final MessageView v = MessagesHolder.findMessageView(holder.itemView);
       final TGMessage msg = v.getMessage();
 

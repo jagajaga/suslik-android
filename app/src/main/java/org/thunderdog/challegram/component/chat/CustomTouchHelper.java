@@ -1113,6 +1113,25 @@ public class CustomTouchHelper extends RecyclerView.ItemDecoration
     select(viewHolder, ACTION_STATE_SWIPE);
   }
 
+  /**
+   * Suslik: {@link #startSwipe(ViewHolder)} from the drag's current offset {@code dx}, so a lift that comes straight
+   * after the move that started it still completes the swipe (core/SwipeStart). False if no swipe started.
+   */
+  public boolean startSwipe(ViewHolder viewHolder, float dx) {
+    startSwipe(viewHolder);
+    if (mSelected != viewHolder || mActionState != ACTION_STATE_SWIPE) {
+      return false;
+    }
+    mDx = me.jagajaga.suslik.core.SwipeStart.startOffset(dx, (mSelectedFlags & LEFT) != 0, (mSelectedFlags & RIGHT) != 0);
+    mRecyclerView.invalidate();
+    return true;
+  }
+
+  /** Suslik: the current swipe's horizontal offset. */
+  public float getSwipeDx() {
+    return mDx;
+  }
+
   private RecoverAnimation findAnimation(MotionEvent event) {
     if (mRecoverAnimations.isEmpty()) {
       return null;
