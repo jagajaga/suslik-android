@@ -186,9 +186,9 @@ if hits=$(grep -rn 'addJavascriptInterface\|@JavascriptInterface' app/src/main/j
   err "a JavaScript bridge in a Telegram X file:"; echo "$hits"
 fi
 [ -f "$WV" ] || err "$WV is gone: update this guard and native-views.txt"
-[ "$(grep -c '@JavascriptInterface' "$WV")" = 3 ] || err "the widget bridge must expose exactly save, load and send (three @JavascriptInterface in $WV): audit any other first"
-[ "$(grep -c 'addJavascriptInterface' "$WV")" = 1 ] || err "the widget WebView must add exactly one JavaScript interface"
-for needle in 'javaScriptCanOpenWindowsAutomatically = false' 'allowFileAccess = false' 'allowContentAccess = false' 'blockNetworkLoads = true' 'domStorageEnabled = false' 'setGeolocationEnabled(false)' 'request.deny()' 'WidgetPolicy.isDocument' 'WidgetPolicy.CSP' 'WidgetPolicy.navigation' 'onRenderProcessGone' 'requestDisallowInterceptTouchEvent(true)'; do
+[ "$(grep -o '@JavascriptInterface' "$WV" | wc -l)" = 3 ] || err "the widget bridge must expose exactly save, load and send (three @JavascriptInterface in $WV): audit any other first"
+[ "$(grep -o 'addJavascriptInterface' "$WV" | wc -l)" = 1 ] || err "the widget WebView must add exactly one JavaScript interface"
+for needle in '"Permissions-Policy" to WidgetPolicy.PERMISSIONS' '"Content-Security-Policy" to WidgetPolicy.CSP' 'javaScriptCanOpenWindowsAutomatically = false' 'allowFileAccess = false' 'allowContentAccess = false' 'blockNetworkLoads = true' 'domStorageEnabled = false' 'setGeolocationEnabled(false)' 'request.deny()' 'WidgetPolicy.isDocument' 'WidgetPolicy.CSP' 'WidgetPolicy.navigation' 'onRenderProcessGone' 'requestDisallowInterceptTouchEvent(true)'; do
   grep -qF "$needle" "$WV" || err "the widget sandbox lost '$needle' ($WV)"
 done
 if grep -qE 'SusWidget' app/src/main/java/me/jagajaga/suslik/ui/SusStartup.kt 2>/dev/null; then err "SusStartup touches widgets: a widget must not delay app start"; fi

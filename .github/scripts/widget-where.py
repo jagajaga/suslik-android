@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Reads the widget flow's log (SusWidget lines: "page at ..." and the demo page's SUSDEMO report) and prints screen numbers.
+
+widget-where.py <log> at             x y w h full id of the live page, exit 1 when none
+widget-where.py <log> cells          what the board holds
+widget-where.py <log> sy             how far the page itself is scrolled
+widget-where.py <log> fullbtn        x y of the card's full-screen button (drawn above the page, CI can't see it in a UI dump)
+widget-where.py <log> cell           index, x, y of the first empty cell of the player's that is on screen, exit 1 when none
+widget-where.py <log> key <regex>    x y of the first button with that text, in the page; exit 2 when it is scrolled off, printing how far
+"""
+import json
+import re
+import sys
+
+
+def main():
+    page, rep = None, None
+    for line in open(sys.argv[1], errors='replace'):
+        if 'page created' in line:
+            rep = None
+        m = re.search(r'page at (-?\d+) (-?\d+) (\d+) (\d+) full=(\d) id=(\S+)', line)
+        if m:
+            page = m.groups()
+        elif 'page none' in line or 'page released' in line:
+            page = None
+        i = line.find('SUSDEMO ')
+        if i >= 0:
+            try:
+                rep = json.loads(line[i + 8:])
+            except ValueError:
+                pass
+    what = sys.argv[2]
+    if what == 'at':
+        if not page:
+            sys.exit(1)
+        print(*page)
+        return
+    if not rep:
+        sys.exit(1)
+    if what == 'cells':
+        print(rep['v'])
+        return
+    if what == 'sy':
+        print(rep['sy'])
+        return
+    if not page:
+        sys.exit(1)
+    px, py, d = int(page[0]), int(page[1]), rep['dpr']
+    if what == 'fullbtn':
+        print(round(px + int(page[2]) - 22 * d), round(py - 22 * d))
+        return
+    if what == 'cell':
+        for i, (v, g, b) in enumerate(zip(rep['v'], rep['g'], rep['c'])):
+            cy = b[1] + b[3] / 2
+            if v == '.' and g == '0' and 8 < cy < rep['ih'] - 8:
+                print(i, round(px + (b[0] + b[2] / 2) * d), round(py + cy * d))
+                return
+        sys.exit(1)
+    if what == 'key':
+        for b in rep['b']:
+            if re.search(sys.argv[3], b[0], re.I):
+                cy = b[2] + b[4] / 2
+                if cy < 8 or cy > rep['ih'] - 8:
+                    print(round((cy - rep['ih'] * 0.6) * d))
+                    sys.exit(2)
+                print(round(px + (b[1] + b[3] / 2) * d), round(py + cy * d))
+                return
+        sys.exit(1)
+    sys.exit(3)
+
+
+if __name__ == '__main__':
+    main()

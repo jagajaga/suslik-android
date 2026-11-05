@@ -99,6 +99,19 @@ object SusWidgetHost {
     all.sortedByDescending { it.lastModified() }.drop(MAX_KEPT).forEach { it.deleteRecursively() }
   }
 
+  /** Numbers only, for the CI flow (demo link demo-widget-where). */
+  fun logWhere() {
+    val l = live
+    val web = l?.web
+    if (web == null || !web.isAttachedToWindow) {
+      Log.i(TAG, "page none")
+      return
+    }
+    val at = IntArray(2)
+    web.getLocationOnScreen(at)
+    Log.i(TAG, "page at ${at[0]} ${at[1]} ${web.width} ${web.height} full=${if (l.full) 1 else 0} id=${l.widget.id}")
+  }
+
   // ---------------------------------------------------------------- what the card shows
 
   fun isLive(widgetId: String) = live?.let { it.widget.id == widgetId && it.painted && !it.full } == true
@@ -403,6 +416,7 @@ object SusWidgetHost {
       l.moving = true
       (web.parent as? ViewGroup)?.removeView(web)
       runCatching { web.destroy() }
+      Log.i(TAG, "page released")
     }
     invalidate(l)
   }
@@ -559,14 +573,17 @@ object SusWidgetHost {
 
   // ---------------------------------------------------------------- theme
 
-  /** The page's colours: the app's own, as the variables the bot is told to use (plugin suslik-cards). */
+  /**
+   * The page's colours: the app's own, as the variables the bot is told to use (plugin suslik-cards). `html:root`, so
+   * that they beat a document's own `:root` fallbacks: the bot's sudoku declared dark ones, unreadable on a light card.
+   */
   private fun themeCss(): String {
     fun hex(id: Int): String {
       val c = Theme.getColor(id)
       return "#%06x".format(c and 0xFFFFFF)
     }
     val dark = Theme.isDark()
-    return ":root{color-scheme:${if (dark) "dark" else "light"};--bg:${hex(ColorId.background)};--surface:${hex(ColorId.filling)};--card:${hex(ColorId.bubbleIn_background)};" +
+    return "html:root{color-scheme:${if (dark) "dark" else "light"};--bg:${hex(ColorId.background)};--surface:${hex(ColorId.filling)};--card:${hex(ColorId.bubbleIn_background)};" +
       "--text:${hex(ColorId.text)};--muted:${hex(ColorId.textLight)};--border:${hex(ColorId.separator)};--accent:${hex(ColorId.textLink)};" +
       "--accent-fg:${hex(ColorId.fillingPositiveContent)};--ok:${hex(ColorId.online)};--warn:${if (dark) "#e0a92e" else "#c98a00"};--danger:${hex(ColorId.textNegative)}}" +
       "html,body{background:transparent;color:var(--text);font-family:Roboto,'Noto Sans',sans-serif}*{-webkit-tap-highlight-color:transparent}"

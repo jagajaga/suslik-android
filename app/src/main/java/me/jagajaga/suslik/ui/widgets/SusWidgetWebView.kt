@@ -41,7 +41,7 @@ import java.io.ByteArrayInputStream
  * sus [WidgetPolicy], pinned by WidgetTest, and on the emulator by the demo's probe page (smoke page `widgets`).
  *
  * Network: every request is answered here, the document with its CSP and anything else with a 403; network loads are
- * blocked as well. Files, content, geolocation, camera, mic, popups and dialogs are off. The page has an opaque origin.
+ * blocked as well. Files, content, sensors, geolocation, camera, mic, popups and dialogs are off. The page has an opaque origin.
  * The only way into the app is [Bridge], with exactly three calls: state of this widget, and an offer that a person
  * must confirm.
  */
@@ -139,7 +139,7 @@ class SusWidgetWebView(
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
       if (!WidgetPolicy.isDocument(request.url.toString(), widgetId)) return denied()
       return WebResourceResponse("text/html", "utf-8", 200, "OK",
-        mapOf("Content-Security-Policy" to WidgetPolicy.CSP, "Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff", "Referrer-Policy" to "no-referrer"),
+        mapOf("Content-Security-Policy" to WidgetPolicy.CSP, "Permissions-Policy" to WidgetPolicy.PERMISSIONS, "Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff", "Referrer-Policy" to "no-referrer"),
         ByteArrayInputStream(page))
     }
 
@@ -184,9 +184,9 @@ class SusWidgetWebView(
     override fun onJsBeforeUnload(view: WebView?, url: String?, message: String?, result: JsResult): Boolean { result.confirm(); return true }
     override fun onShowFileChooser(view: WebView?, callback: ValueCallback<Array<android.net.Uri>>?, params: FileChooserParams?): Boolean { callback?.onReceiveValue(null); return true }
 
-    /** Page text never reaches the log, except the demo probe's own lines for the CI proof. */
+    /** Page text never reaches the log, except the demo pages' own lines for the CI proof. */
     override fun onConsoleMessage(m: ConsoleMessage): Boolean {
-      if (widgetId == PROBE_ID && m.message().startsWith("SUSPROBE ")) Log.i(TAG, m.message())
+      if (widgetId.startsWith(DEMO_PREFIX) && (m.message().startsWith("SUSPROBE ") || m.message().startsWith("SUSDEMO "))) Log.i(TAG, m.message())
       return true
     }
   }
@@ -220,6 +220,7 @@ class SusWidgetWebView(
 
   companion object {
     private const val TAG = "SusWidget"
-    private const val PROBE_ID = "w_demoprobe"
+    /** The gateway's ids are w_ and hex (src/widgets.js), so a real widget can't take this. */
+    private const val DEMO_PREFIX = "w_demo"
   }
 }

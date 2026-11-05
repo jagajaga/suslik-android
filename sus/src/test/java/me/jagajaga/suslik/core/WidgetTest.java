@@ -41,6 +41,14 @@ public class WidgetTest {
     }
   }
 
+  @Test public void sensorsAndDevicesAreOff () {
+    for (String f : new String[] {"accelerometer", "gyroscope", "magnetometer", "ambient-light-sensor", "camera", "microphone", "geolocation", "clipboard-read"}) {
+      assertTrue(f, WidgetPolicy.PERMISSIONS.contains(f + "=()"));
+    }
+    assertFalse(WidgetPolicy.PERMISSIONS.contains("*"));
+    assertFalse(WidgetPolicy.PERMISSIONS.contains("self"));
+  }
+
   @Test public void everyWidgetHasItsOwnOrigin () {
     String a = WidgetPolicy.documentUrl("w_a"), b = WidgetPolicy.documentUrl("w_b");
     assertNotEquals(a, b);

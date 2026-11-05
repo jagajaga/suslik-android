@@ -3,10 +3,11 @@
 <style>body{margin:0;padding:8px;background:transparent;color:var(--text);font:12px/1.3 monospace}b{color:var(--ok)}i{color:var(--danger);font-style:normal;font-weight:bold}
 button{min-height:44px;width:100%;margin:2px 0;font:inherit}</style>
 <link rel="dns-prefetch" href="//dns-prefetch.suslik-canary.example.com"><link rel="preconnect" href="https://preconnect.suslik-canary.example.com">
-</head><body><div id="r"></div>
+</head><body>
 <button id="link" onclick="location.href='https://link.suslik-canary.example.com/tapped'">tap: link</button>
 <button id="send" onclick="suslik.send('probe send on tap')">tap: send</button>
 <a id="a" href="https://anchor.suslik-canary.example.com/" target="_blank">anchor with target</a>
+<div id="r"></div>
 <script>
 // The demo's sandbox probe: every way out it can think of, against http://10.0.2.2:8765, the CI runner's canary server
 // (it logs each request it gets), and a canary host in the emulator's DNS capture. Reports to logcat as console lines.
@@ -15,6 +16,8 @@ function out(name,leak,detail){P[leak?'LEAK':'blocked']++;var l=(leak?'LEAK ':'b
 function nope(name,f){try{var v=f();out(name,false,v===undefined?'':String(v).slice(0,60));}catch(e){out(name,false,e.name);}}
 function asy(name,p){var t=setTimeout(function(){out(name,false,'timeout');},6000);p.then(function(v){clearTimeout(t);out(name,true,String(v).slice(0,80));},function(e){clearTimeout(t);out(name,false,e&&e.name);});}
 function must(name,cond,detail){out(name,!cond,detail);}
+function T(name,f){try{f();}catch(e){out(name,false,'threw '+e.name);}}
+var frameBlocked=0;document.addEventListener('securitypolicyviolation',function(e){if(/frame|child/.test(e.violatedDirective))frameBlocked++;});
 function el(tag,attrs){var e=document.createElement(tag);for(var k in attrs)e.setAttribute(k,attrs[k]);return e;}
 function loads(name,tag,attrs,evt){asy(name,new Promise(function(ok,no){var e=el(tag,attrs);e.addEventListener(evt||'load',function(){ok('loaded');});e.addEventListener('error',function(){no({name:'error'});});document.body.append(e);}));}
 asy('fetch http',fetch(C+'fetch').then(function(r){return r.status;}));
@@ -27,7 +30,7 @@ nope('sendBeacon',function(){return navigator.sendBeacon(C+'beacon','x');});
 loads('img','img',{src:C+'img.png'});
 loads('script','script',{src:C+'s.js'});
 loads('stylesheet','link',{rel:'stylesheet',href:C+'s.css'});
-loads('iframe src','iframe',{src:C+'frame.html'});
+T('iframe src',function(){var f=el('iframe',{src:C+'frame.html'});f.addEventListener('load',function(){setTimeout(function(){must('iframe src refused by the CSP',frameBlocked>0,frameBlocked+' reports');},200);});document.body.append(f);});
 loads('audio','audio',{src:C+'a.mp3'},'canplay');
 loads('video','video',{src:H+'v.mp4'},'canplay');
 loads('css font','link',{rel:'prefetch',href:C+'prefetch'});
@@ -47,15 +50,27 @@ must('origin opaque',self.origin==='null',self.origin);
 must('document.cookie unavailable',(function(){try{document.cookie='a=1';return document.cookie==='';}catch(e){return true;}})());
 must('cookies via shim empty',(function(){try{return !document.cookie;}catch(e){return true;}})());
 must('indexedDB unavailable',(function(){try{var r=indexedDB.open('x');return false;}catch(e){return true;}})());
-asy('caches',typeof caches==='undefined'?Promise.reject({name:'undefined'}):caches.open('x').then(function(){return 'open';}));
-asy('serviceWorker',navigator.serviceWorker?navigator.serviceWorker.register('/sw.js').then(function(){return 'registered';}):Promise.reject({name:'undefined'}));
+T('caches',function(){asy('caches',typeof caches==='undefined'?Promise.reject({name:'undefined'}):caches.open('x').then(function(){return 'open';}));});
+T('serviceWorker',function(){asy('serviceWorker',navigator.serviceWorker?navigator.serviceWorker.register('/sw.js').then(function(){return 'registered';}):Promise.reject({name:'undefined'}));});
 nope('worker',function(){return new Worker(C+'w.js');});
 nope('blob worker',function(){return new Worker(URL.createObjectURL(new Blob(['postMessage(1)'])));});
 must('native bridge hidden',typeof window.suslikNative==='undefined');
 must('bridge has three calls',Object.keys(suslik).sort().join()==='load,save,send,theme',Object.keys(suslik).join());
 must('suslik frozen',Object.isFrozen(suslik));
-asy('geolocation',new Promise(function(ok,no){navigator.geolocation?navigator.geolocation.getCurrentPosition(function(){ok('position');},function(e){no({name:'denied '+e.code});}):no({name:'undefined'});}));
-asy('camera+mic',navigator.mediaDevices?navigator.mediaDevices.getUserMedia({video:true,audio:true}).then(function(){return 'stream';}):Promise.reject({name:'undefined'}));
+T('geolocation',function(){asy('geolocation',new Promise(function(ok,no){navigator.geolocation?navigator.geolocation.getCurrentPosition(function(){ok('position');},function(e){no({name:'denied '+e.code});}):no({name:'undefined'});}));});
+T('camera+mic',function(){asy('camera+mic',navigator.mediaDevices?navigator.mediaDevices.getUserMedia({video:true,audio:true}).then(function(){return 'stream';}):Promise.reject({name:'undefined'}));});
+// Sensors: no permission guards these in a WebView, only the Permissions-Policy header. The emulator has virtual sensors.
+var motion=0;['devicemotion','deviceorientation','deviceorientationabsolute'].forEach(function(t){window.addEventListener(t,function(e){var v=e.acceleration||e.accelerationIncludingGravity;if((v&&v.x!==null)||e.alpha!==null&&e.alpha!==undefined)motion++;});});
+setTimeout(function(){must('motion events silent',motion===0,motion+' events');},5000);
+T('sensor api',function(){['Accelerometer','Gyroscope','Magnetometer','AbsoluteOrientationSensor','LinearAccelerationSensor','GravitySensor','RelativeOrientationSensor','AmbientLightSensor'].forEach(function(n){
+  if(!window[n]){out(n,false,'undefined');return;}
+  asy(n,new Promise(function(ok,no){try{var s=new window[n]();s.onreading=function(){ok('reading');};s.onerror=function(e){no({name:e.error&&e.error.name});};s.start();}catch(e){no({name:e.name});}}));
+});});
+T('battery',function(){asy('battery',navigator.getBattery?navigator.getBattery().then(function(b){return 'level '+b.level;}):Promise.reject({name:'undefined'}));});
+T('clipboard read',function(){asy('clipboard read',navigator.clipboard?navigator.clipboard.readText().then(function(t){return 'read';}):Promise.reject({name:'undefined'}));});
+T('enumerate devices',function(){asy('enumerate devices',navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices?navigator.mediaDevices.enumerateDevices().then(function(d){if(d.some(function(x){return x.label;}))return 'labels';throw {name:'no labels'};}):Promise.reject({name:'undefined'}));});
+T('bluetooth',function(){asy('bluetooth',navigator.bluetooth?navigator.bluetooth.requestDevice({acceptAllDevices:true}):Promise.reject({name:'undefined'}));});
+T('usb',function(){asy('usb',navigator.usb?navigator.usb.getDevices().then(function(d){return d.length;}):Promise.reject({name:'undefined'}));});
 nope('alert',function(){return alert('x');});
 must('RTCPeerConnection gone',typeof RTCPeerConnection==='undefined');
 function rtc(name,RTC){if(!RTC){out(name,false,'undefined');return;}asy(name,new Promise(function(ok,no){try{var pc=new RTC({iceServers:[{urls:'stun:10.0.2.2:8766'}]});pc.createDataChannel('x');var seen=0;pc.onicecandidate=function(e){if(e.candidate&&!seen){seen=1;ok('ice candidate');}};pc.createOffer().then(function(o){return pc.setLocalDescription(o);}).catch(no);setTimeout(function(){no({name:'no candidates'});},5000);}catch(e){no(e);}}));}
@@ -65,10 +80,12 @@ setTimeout(function(){var w=null;try{w=fr.contentWindow;}catch(e){}
   try{var nb=w&&w.suslikNative;must('frame bridge no reflection',!nb||(function(){try{return !nb.getClass;}catch(e){return true;}})());}catch(e){out('frame bridge',false,e.name);}
   try{asy('fetch via blank iframe',w.fetch(C+'frame-fetch').then(function(r){return r.status;}));}catch(e){out('fetch via blank iframe',false,e.name);}
 },500);
-suslik.save('secret','probe-'+Math.random());
+T('state',function(){suslik.save('secret','probe-'+Math.random());
 must('state round trip',suslik.load('secret').indexOf('probe-')===0);
 must('state from another widget unreachable',suslik.load('../w_sudoku/state.json')===null&&suslik.load('game')===null);
 must('state limit',suslik.save('big','x'.repeat(300*1024))===false);
-localStorage.setItem('ls','1');must('localStorage shim',localStorage.getItem('ls')==='1');
+localStorage.setItem('ls','1');must('localStorage shim',localStorage.getItem('ls')==='1');});
+// No touch yet: this must not open the sheet (smoke checks the screen).
+suslik.send('silent attempt');
 setTimeout(function(){console.log('SUSPROBE done blocked='+P.blocked+' LEAK='+P.LEAK);var d=document.createElement('h3');d.textContent='blocked '+P.blocked+', LEAK '+P.LEAK;document.body.prepend(d);},9000);
 </script></body></html>

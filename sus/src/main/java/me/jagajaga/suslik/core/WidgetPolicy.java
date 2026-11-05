@@ -33,6 +33,16 @@ public final class WidgetPolicy {
     "media-src data: blob:", "connect-src 'none'", "frame-src 'none'", "child-src 'none'", "worker-src 'none'", "object-src 'none'",
     "base-uri 'none'", "form-action 'none'", "manifest-src 'none'", "webrtc 'block'", "sandbox allow-scripts allow-forms");
 
+  /**
+   * The header that turns off what a CSP does not cover. Device motion and orientation events need no permission in a
+   * web view, so without accelerometer, gyroscope and magnetometer here a page could read how the phone moves. The
+   * gateway's link page sends the same list (src/widgets.js LINK_PERMISSIONS).
+   */
+  public static final String PERMISSIONS = String.join(", ",
+    "accelerometer=()", "gyroscope=()", "magnetometer=()", "ambient-light-sensor=()", "camera=()", "microphone=()", "geolocation=()",
+    "display-capture=()", "clipboard-read=()", "clipboard-write=()", "payment=()", "usb=()", "serial=()", "bluetooth=()", "hid=()", "midi=()",
+    "publickey-credentials-get=()", "screen-wake-lock=()", "xr-spatial-tracking=()");
+
   /** The widget's own address: a host of its own, from a hash, so an id can't shape it. */
   public static String documentUrl (String widgetId) {
     return "https://w" + sha256(widgetId).substring(0, 32) + HOST_SUFFIX + "/";

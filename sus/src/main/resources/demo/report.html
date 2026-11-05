@@ -1,0 +1,22 @@
+<script>
+// Demo only (sus DemoWidgets adds this to its pages): tells the CI flow, through the log, where things are and what the
+// board holds. Real widgets have no such line: SusWidgetWebView logs console text of w_demo* pages alone.
+(function () {
+  var last = '';
+  function box (e) { var b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; }
+  function report () {
+    var cells = [].slice.call(document.querySelectorAll('.c,.cell'));
+    var buttons = [].slice.call(document.querySelectorAll('button')).filter(function (b) { return b.offsetWidth > 0 && !b.classList.contains('c'); });
+    var j = JSON.stringify({
+      sy: Math.round(window.scrollY), ih: window.innerHeight, iw: window.innerWidth, dpr: window.devicePixelRatio,
+      v: cells.map(function (c) { return c.textContent.trim().slice(0, 1) || '.'; }).join(''),
+      g: cells.map(function (c) { return c.classList.contains('given') ? '1' : '0'; }).join(''),
+      c: cells.map(box),
+      b: buttons.map(function (b) { return [b.textContent.trim().slice(0, 14)].concat(box(b)); }),
+    });
+    if (j !== last) { last = j; console.log('SUSDEMO ' + j); }
+  }
+  setInterval(report, 400);
+  window.addEventListener('scroll', report);
+})();
+</script>

@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Sudoku</title>
+<style>
+:root{--bg:#0b0b0c;--surface:#161618;--card:#1f1f22;--text:#f2f2f3;--muted:#9a9a9f;--border:#303035;--accent:#4f8cff;--accent-fg:#ffffff;--ok:#3ecf6e;--warn:#e0a92d;--danger:#ff5b5b;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;background:transparent;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+.wrap{padding:10px 10px 20px;max-width:480px;margin:0 auto;}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;}
+h1{font-size:16px;margin:0;font-weight:600;}
+.timer{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px;}
+.seg{display:flex;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;flex:1;}
+.seg button{flex:1;border:0;background:transparent;color:var(--muted);padding:8px 0;font-size:13px;min-height:40px;touch-action:manipulation;}
+.seg button.active{background:var(--accent);color:var(--accent-fg);}
+.newbtn{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;padding:8px 14px;font-size:13px;min-height:40px;white-space:nowrap;touch-action:manipulation;}
+.board{display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,1fr);width:100%;aspect-ratio:1;background:var(--border);gap:1px;border:2px solid var(--border);border-radius:10px;overflow:hidden;margin:10px 0;}
+.cell{background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:var(--fs,22px);cursor:pointer;position:relative;color:var(--text);font-weight:500;-webkit-user-select:none;user-select:none;touch-action:manipulation;}
+.cell.given{font-weight:700;}
+.cell.wrong{color:var(--danger);}
+.cell.peer{background:var(--card);}
+.cell.selected{background:var(--accent);color:var(--accent-fg);}
+.cell.selected.wrong{color:#ffd6d6;}
+.cell.samenum{background:#2d3f63;}
+.cell.br{border-right:2px solid var(--border);}
+.cell.bb{border-bottom:2px solid var(--border);}
+.notes{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);}
+.notes span{display:flex;align-items:center;justify-content:center;font-size:calc(var(--fs,22px)*0.32);color:var(--muted);}
+.status{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:8px;}
+.status .mistakes.has{color:var(--danger);}
+.controls{display:flex;gap:8px;margin-bottom:8px;}
+.ctrlbtn{flex:1;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:10px;padding:10px 0;font-size:13px;min-height:46px;touch-action:manipulation;}
+.ctrlbtn.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);}
+.numpad{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+.numpad button{min-height:48px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:18px;font-weight:600;touch-action:manipulation;}
+.numpad button:active{background:var(--accent);color:var(--accent-fg);}
+.banner{display:none;margin-top:10px;padding:12px;border-radius:10px;background:var(--card);border:1px solid var(--ok);text-align:center;}
+.banner.show{display:block;}
+.banner .big{font-size:18px;font-weight:700;color:var(--ok);margin-bottom:4px;}
+.sendbtn{margin-top:8px;border:0;background:var(--ok);color:#06240f;border-radius:10px;padding:10px 16px;font-size:14px;font-weight:600;touch-action:manipulation;}
+.gen{display:none;text-align:center;color:var(--muted);font-size:13px;margin:6px 0;}
+.gen.show{display:block;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row">
+    <h1>Sudoku</h1>
+    <div class="timer" id="timer">00:00</div>
+  </div>
+  <div class="row">
+    <div class="seg" id="diffSeg">
+      <button data-d="easy">Easy</button>
+      <button data-d="medium">Medium</button>
+      <button data-d="hard">Hard</button>
+    </div>
+    <button class="newbtn" id="newBtn">New</button>
+  </div>
+  <div class="gen" id="gen">Generating…</div>
+  <div class="status">
+    <span id="mistakes" class="mistakes">Mistakes: 0</span>
+    <span id="cluesLeft"></span>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="controls">
+    <button class="ctrlbtn" id="eraseBtn">Erase</button>
+    <button class="ctrlbtn" id="notesBtn">Notes</button>
+    <button class="ctrlbtn" id="hintBtn">Hint</button>
+  </div>
+  <div class="numpad" id="numpad"></div>
+  <div class="banner" id="banner">
+    <div class="big" id="bannerText">Solved!</div>
+    <div id="bannerSub"></div>
+    <button class="sendbtn" id="sendBtn">Send result to chat</button>
+  </div>
+</div>
+<script>
+(function(){
+  function shuffle(arr){
+    for(var i=arr.length-1;i>0;i--){
+      var j=(Math.random()*(i+1))|0;
+      var t=arr[i]; arr[i]=arr[j]; arr[j]=t;
+    }
+    return arr;
+  }
+  function generateSolved(){
+    var g=new Array(81).fill(0);
+    function valid(i,n){
+      var r=(i/9)|0,c=i%9;
+      for(var k=0;k<9;k++){
+        if(g[r*9+k]===n) return false;
+        if(g[k*9+c]===n) return false;
+      }
+      var br=((r/3)|0)*3, bc=((c/3)|0)*3;
+      for(var rr=br;rr<br+3;rr++) for(var cc=bc;cc<bc+3;cc++) if(g[rr*9+cc]===n) return false;
+      return true;
+    }
+    function fill(i){
+      if(i===81) return true;
+      var nums=shuffle([1,2,3,4,5,6,7,8,9]);
+      for(var k=0;k<9;k++){
+        var n=nums[k];
+        if(valid(i,n)){
+          g[i]=n;
+          if(fill(i+1)) return true;
+          g[i]=0;
+        }
+      }
+      return false;
+    }
+    fill(0);
+    return g;
+  }
+  function popcount(x){
+    var c=0;
+    while(x){ c+=x&1; x>>=1; }
+    return c;
+  }
+  function countSolutions(grid, limit){
+    var g=grid.slice();
+    var rows=new Array(9).fill(0), cols=new Array(9).fill(0), boxes=new Array(9).fill(0);
+    for(var i=0;i<81;i++){
+      var v=g[i];
+      if(v){
+        var r=(i/9)|0,c=i%9,b=((r/3)|0)*3+((c/3)|0);
+        var bit=1<<(v-1);
+        rows[r]|=bit; cols[c]|=bit; boxes[b]|=bit;
+      }
+    }
+    var count=0;
+    function rec(){
+      if(count>=limit) return;
+      var best=-1,bestMask=0,bestCount=10;
+      for(var i=0;i<81;i++){
+        if(g[i]===0){
+          var r=(i/9)|0,c=i%9,b=((r/3)|0)*3+((c/3)|0);
+          var mask=(~(rows[r]|cols[c]|boxes[b]))&0x1FF;
+          var cnt=popcount(mask);
+          if(cnt===0) return;
+          if(cnt<bestCount){ bestCount=cnt; best=i; bestMask=mask; if(cnt===1) break; }
+        }
+      }
+      if(best===-1){ count++; return; }
+      var r2=(best/9)|0, c2=best%9, b2=((r2/3)|0)*3+((c2/3)|0);
+      var mask2=bestMask;
+      while(mask2){
+        var bit=mask2 & (-mask2);
+        mask2^=bit;
+        var n=Math.log2(bit)+1;
+        g[best]=n; rows[r2]|=bit; cols[c2]|=bit; boxes[b2]|=bit;
+        rec();
+        g[best]=0; rows[r2]&=~bit; cols[c2]&=~bit; boxes[b2]&=~bit;
+        if(count>=limit) return;
+      }
+    }
+    rec();
+    return count;
+  }
+  function makePuzzle(solved, difficulty){
+    var targets={easy:38, medium:32, hard:26};
+    var target=targets[difficulty] || 32;
+    var puzzle=solved.slice();
+    var order=shuffle(Array.from({length:81}, function(_,k){return k;}));
+    var clues=81;
+    for(var idx=0; idx<order.length && clues>target; idx++){
+      var i=order[idx];
+      var backup=puzzle[i];
+      if(backup===0) continue;
+      puzzle[i]=0;
+      var cnt=countSolutions(puzzle,2);
+      if(cnt!==1){
+        puzzle[i]=backup;
+      } else {
+        clues--;
+      }
+    }
+    return puzzle;
+  }
+  var STORE_KEY="sudoku_v1";
+  function safeParse(s){ try{ return JSON.parse(s); }catch(e){ return null; } }
+  function saveState(){
+    try{
+      var s=window.suslik;
+      if(s && s.save){ Promise.resolve(s.save(STORE_KEY, JSON.stringify(state))).catch(function(){}); }
+      else if(window.localStorage){ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+    }catch(e){}
+  }
+  function loadState(){
+    return new Promise(function(resolve){
+      try{
+        var s=window.suslik;
+        if(s && s.load){
+          Promise.resolve(s.load(STORE_KEY)).then(function(raw){
+            resolve(raw ? safeParse(raw) : null);
+          }).catch(function(){ resolve(null); });
+          return;
+        }
+        if(window.localStorage){
+          var raw=localStorage.getItem(STORE_KEY);
+          resolve(raw ? safeParse(raw) : null);
+          return;
+        }
+      }catch(e){}
+      resolve(null);
+    });
+  }
+  var state=null;
+  function newGame(difficulty){
+    var genEl=document.getElementById("gen");
+    genEl.classList.add("show");
+    setTimeout(function(){
+      var solved=generateSolved();
+      var puzzle=makePuzzle(solved, difficulty);
+      state={
+        difficulty: difficulty,
+        puzzle: puzzle,
+        solution: solved,
+        board: puzzle.slice(),
+        notes: new Array(81).fill(0).map(function(){ return []; }),
+        selected: -1,
+        notesMode: false,
+        mistakes: 0,
+        hints: 0,
+        elapsed: 0,
+        lastTick: Date.now(),
+        completed: false
+      };
+      genEl.classList.remove("show");
+      render();
+      saveState();
+    }, 30);
+  }
+  var boardEl=document.getElementById("board");
+  var numpadEl=document.getElementById("numpad");
+  var timerEl=document.getElementById("timer");
+  var mistakesEl=document.getElementById("mistakes");
+  var cluesLeftEl=document.getElementById("cluesLeft");
+  var bannerEl=document.getElementById("banner");
+  var bannerText=document.getElementById("bannerText");
+  var bannerSub=document.getElementById("bannerSub");
+  var diffSeg=document.getElementById("diffSeg");
+  function buildBoardDom(){
+    boardEl.innerHTML="";
+    for(var i=0;i<81;i++){
+      var r=(i/9)|0, c=i%9;
+      var cell=document.createElement("div");
+      cell.className="cell";
+      cell.dataset.i=i;
+      if(c%3===2 && c!==8) cell.classList.add("br");
+      if(r%3===2 && r!==8) cell.classList.add("bb");
+      cell.addEventListener("click", function(e){
+        var i2=parseInt(e.currentTarget.dataset.i,10);
+        onCellTap(i2);
+      });
+      boardEl.appendChild(cell);
+    }
+  }
+  function buildNumpad(){
+    numpadEl.innerHTML="";
+    for(var n=1;n<=9;n++){
+      var b=document.createElement("button");
+      b.textContent=String(n);
+      b.addEventListener("click", (function(n2){ return function(){ onNumber(n2); }; })(n));
+      numpadEl.appendChild(b);
+    }
+  }
+  function render(){
+    if(!state) return;
+    var cells=boardEl.children;
+    for(var i=0;i<81;i++){
+      var cell=cells[i];
+      var v=state.board[i];
+      cell.classList.toggle("given", state.puzzle[i]!==0);
+      var wrong = v!==0 && v!==state.solution[i];
+      cell.classList.toggle("wrong", wrong);
+      cell.classList.remove("selected","peer","samenum");
+      cell.innerHTML="";
+      if(v!==0){
+        cell.textContent=String(v);
+      } else {
+        var ns=state.notes[i];
+        if(ns && ns.length){
+          var grid=document.createElement("div");
+          grid.className="notes";
+          for(var n=1;n<=9;n++){
+            var sp=document.createElement("span");
+            sp.textContent = ns.indexOf(n)>=0 ? String(n) : "";
+            grid.appendChild(sp);
+          }
+          cell.appendChild(grid);
+        }
+      }
+    }
+    var sel=state.selected;
+    if(sel>=0){
+      var sr=(sel/9)|0, sc=sel%9, sb=((sr/3)|0)*3+((sc/3)|0);
+      var selVal=state.board[sel];
+      for(var j=0;j<81;j++){
+        var r=(j/9)|0, c=j%9, b=((r/3)|0)*3+((c/3)|0);
+        if(r===sr || c===sc || b===sb) cells[j].classList.add("peer");
+        if(selVal!==0 && state.board[j]===selVal) cells[j].classList.add("samenum");
+      }
+      cells[sel].classList.remove("peer");
+      cells[sel].classList.add("selected");
+    }
+    mistakesEl.textContent="Mistakes: "+state.mistakes;
+    mistakesEl.classList.toggle("has", state.mistakes>0);
+    var given=state.puzzle.filter(function(x){return x!==0;}).length;
+    cluesLeftEl.textContent=given+" givens";
+    var segBtns=diffSeg.querySelectorAll("button");
+    for(var k=0;k<segBtns.length;k++){
+      segBtns[k].classList.toggle("active", segBtns[k].getAttribute("data-d")===state.difficulty);
+    }
+    document.getElementById("notesBtn").classList.toggle("on", state.notesMode);
+    updateTimerDisplay();
+    if(state.completed){
+      bannerEl.classList.add("show");
+      bannerText.textContent="\ud83c\udf89 Solved!";
+      bannerSub.textContent=state.difficulty+" \u00b7 "+formatTime(state.elapsed)+" \u00b7 "+state.mistakes+" mistakes";
+    } else {
+      bannerEl.classList.remove("show");
+    }
+  }
+  function formatTime(sec){
+    sec=Math.floor(sec);
+    var m=(sec/60)|0, s=sec%60;
+    return (m<10?"0":"")+m+":"+(s<10?"0":"")+s;
+  }
+  function updateTimerDisplay(){
+    timerEl.textContent=formatTime(state.elapsed);
+  }
+  function checkWin(){
+    for(var i=0;i<81;i++) if(state.board[i]!==state.solution[i]) return false;
+    return true;
+  }
+  function onCellTap(i){
+    if(!state || state.completed) return;
+    state.selected = (state.selected===i) ? -1 : i;
+    render();
+    saveState();
+  }
+  function onNumber(n){
+    if(!state || state.completed) return;
+    var i=state.selected;
+    if(i<0) return;
+    if(state.puzzle[i]!==0) return;
+    if(state.notesMode){
+      var ns=state.notes[i];
+      var pos=ns.indexOf(n);
+      if(pos>=0) ns.splice(pos,1); else ns.push(n);
+      render();
+      saveState();
+      return;
+    }
+    if(state.board[i]===n){
+      state.board[i]=0;
+    } else {
+      state.board[i]=n;
+      state.notes[i]=[];
+      if(n!==state.solution[i]) state.mistakes++;
+    }
+    if(checkWin()){ state.completed=true; }
+    render();
+    saveState();
+  }
+  function onErase(){
+    if(!state || state.completed) return;
+    var i=state.selected;
+    if(i<0 || state.puzzle[i]!==0) return;
+    state.board[i]=0;
+    state.notes[i]=[];
+    render();
+    saveState();
+  }
+  function onNotesToggle(){
+    if(!state) return;
+    state.notesMode=!state.notesMode;
+    render();
+    saveState();
+  }
+  function onHint(){
+    if(!state || state.completed) return;
+    var i=state.selected;
+    if(i<0 || state.puzzle[i]!==0 || state.board[i]===state.solution[i]){
+      var candidates=[];
+      for(var k=0;k<81;k++){
+        if(state.puzzle[k]===0 && state.board[k]!==state.solution[k]) candidates.push(k);
+      }
+      if(!candidates.length) return;
+      i=candidates[(Math.random()*candidates.length)|0];
+      state.selected=i;
+    }
+    state.board[i]=state.solution[i];
+    state.notes[i]=[];
+    state.hints++;
+    if(checkWin()) state.completed=true;
+    render();
+    saveState();
+  }
+  setInterval(function(){
+    if(!state || state.completed) return;
+    var now=Date.now();
+    state.elapsed += (now-state.lastTick)/1000;
+    state.lastTick=now;
+    updateTimerDisplay();
+  }, 1000);
+  setInterval(function(){ if(state && !state.completed) saveState(); }, 8000);
+  function resizeFont(){
+    var rect=boardEl.getBoundingClientRect();
+    var fs=Math.max(12, (rect.width/9)*0.5);
+    boardEl.style.setProperty("--fs", fs+"px");
+  }
+  window.addEventListener("resize", resizeFont);
+  buildBoardDom();
+  buildNumpad();
+  document.getElementById("eraseBtn").addEventListener("click", onErase);
+  document.getElementById("notesBtn").addEventListener("click", onNotesToggle);
+  document.getElementById("hintBtn").addEventListener("click", onHint);
+  document.getElementById("newBtn").addEventListener("click", function(){
+    var d=state ? state.difficulty : "medium";
+    newGame(d);
+  });
+  diffSeg.addEventListener("click", function(e){
+    var d=e.target.getAttribute("data-d");
+    if(!d) return;
+    newGame(d);
+  });
+  document.getElementById("sendBtn").addEventListener("click", function(){
+    if(!state) return;
+    var msg="I solved the "+state.difficulty+" sudoku in "+formatTime(state.elapsed)+" with "+state.mistakes+" mistakes!";
+    try{ window.suslik && window.suslik.send && window.suslik.send(msg); }catch(e){}
+  });
+  window.addEventListener("keydown", function(e){
+    if(!state || state.selected<0) return;
+    if(e.key>="1" && e.key<="9"){ onNumber(parseInt(e.key,10)); }
+    else if(e.key==="Backspace" || e.key==="Delete" || e.key==="0"){ onErase(); }
+  });
+  loadState().then(function(saved){
+    if(saved && saved.puzzle && saved.solution && saved.board){
+      state=saved;
+      if(!state.notes) state.notes=new Array(81).fill(0).map(function(){return [];});
+      if(typeof state.selected!=="number") state.selected=-1;
+      state.lastTick=Date.now();
+      render();
+    } else {
+      newGame("medium");
+    }
+    requestAnimationFrame(resizeFont);
+    setTimeout(resizeFont, 50);
+  });
+})();
+</script>
+</body>
+</html>

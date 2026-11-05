@@ -22,8 +22,8 @@ import java.util.regex.Pattern;
 final class DemoWidgets {
   private DemoWidgets () { }
 
-  static final String SUDOKU_CHAT = "Sudoku", PROBE_CHAT = "Widget sandbox";
-  static final String SUDOKU = "w_demosudoku", PROBE = "w_demoprobe", SECOND = "w_demosudoku2";
+  static final String SUDOKU_CHAT = "Sudoku", PROBE_CHAT = "Widget sandbox", BOT_CHAT = "Bot sudoku";
+  static final String SUDOKU = "w_demosudoku", PROBE = "w_demoprobe", SECOND = "w_demosudoku2", BOT = "w_demobot";
 
   static void seed (FakeBackend fb, long now) {
     long at = now - 86400L * 6;
@@ -44,6 +44,15 @@ final class DemoWidgets {
     chat.avatarEmoji = "🧩";
     chat.avatarCategory = "personal";
 
+    // A document the real bot wrote (a throwaway account asked "make an interactive sudoku here"), kept as it came.
+    SusModel.ChatInfo bot = fb.addChat(BOT_CHAT, at - 300, "make an interactive sudoku here");
+    List<SusModel.MessageInfo> bl = fb.messagesOf(bot.id);
+    SusModel.MessageInfo reply = new SusModel.MessageInfo(bl.size() + 1, bot.id, true, "Here is your sudoku.", at - 270);
+    reply.widget = widget(BOT, "Sudoku", 640, "bot-sudoku.html");
+    bl.add(reply);
+    bot.avatarEmoji = "🤖";
+    bot.avatarCategory = "personal";
+
     SusModel.ChatInfo probe = fb.addChat(PROBE_CHAT, at - 600, "Show the sandbox probe");
     List<SusModel.MessageInfo> pl = fb.messagesOf(probe.id);
     SusModel.MessageInfo p = new SusModel.MessageInfo(pl.size() + 1, probe.id, true, "Every way out this page can think of.", at - 570);
@@ -54,7 +63,7 @@ final class DemoWidgets {
   }
 
   private static Widget widget (String id, String title, int height, String file) {
-    String html = read(file);
+    String html = document(file);
     try {
       return Widget.parse(new JSONObject().put("id", id).put("title", title).put("height", height)
         .put("size", html.length()).put("sha256", sha256(html)));
@@ -64,7 +73,7 @@ final class DemoWidgets {
   }
 
   private static String fileOf (String id) {
-    return PROBE.equals(id) ? "probe.html" : "sudoku.html";
+    return PROBE.equals(id) ? "probe.html" : BOT.equals(id) ? "bot-sudoku.html" : "sudoku.html";
   }
 
   private static final Pattern ROUTE = Pattern.compile("^/api/v1/chats/(\\d+)/widgets/([^/]+)(/result)?$");
@@ -76,7 +85,7 @@ final class DemoWidgets {
     if (!m.matches()) return null;
     try {
       if (m.group(3) == null) {
-        String html = read(fileOf(m.group(2)));
+        String html = document(fileOf(m.group(2)));
         return new JSONObject().put("id", m.group(2)).put("sha256", sha256(html)).put("html", html).toString();
       }
       long chatId = Long.parseLong(m.group(1));
@@ -92,6 +101,11 @@ final class DemoWidgets {
     } catch (JSONException e) {
       return "{}";
     }
+  }
+
+  /** A demo page plus its report to the CI flow (smoke page widget-flow): where things are and what the board holds. */
+  private static String document (String file) {
+    return read(file) + read("report.html");
   }
 
   private static String read (String file) {
