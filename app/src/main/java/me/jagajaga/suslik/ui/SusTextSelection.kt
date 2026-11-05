@@ -213,7 +213,8 @@ object SusTextSelection {
     val l = msg.suslikSelectableText?.buildSelectionLayout() ?: return
     layout = l
     viewRef = WeakReference(view)
-    fill.color = Theme.getColor(ColorId.textSelectionHighlight)
+    // Drawn over the text, so never opaque (the light theme's textSelectionHighlight hid the selected words).
+    fill.color = (msg.textLinkColor and 0x00FFFFFF) or ((if (Theme.isDark()) 0x6B else 0x5C) shl 24)
     for (r in l.rects(selStart, selEnd)) c.drawRect(r[0], r[1], r[2], r[3], fill)
     val a = l.caret(min(selStart, selEnd), false)
     val b = l.caret(max(selStart, selEnd), true)

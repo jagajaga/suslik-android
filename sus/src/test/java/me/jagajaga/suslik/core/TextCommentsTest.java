@@ -266,6 +266,13 @@ public class TextCommentsTest {
   }
 
   @Test
+  public void theGatewayGetsThePromptOnlyWithComments () throws Exception {
+    assertEquals("P", GatewayBackend.sendBody("c", "t", null, 0, null, "P").getString("prompt"));
+    assertEquals("t", GatewayBackend.sendBody("c", "t", null, 0, null, "P").getString("text"));
+    assertFalse(GatewayBackend.sendBody("c", "t", null, 0, null, null).has("prompt"));
+  }
+
+  @Test
   public void pluralsInBothLanguages () {
     assertEquals("1 comment", TextComments.countText(1, false));
     assertEquals("3 comments", TextComments.countText(3, false));

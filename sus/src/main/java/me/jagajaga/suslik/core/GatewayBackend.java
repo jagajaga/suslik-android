@@ -338,8 +338,7 @@ public final class GatewayBackend implements SusBackend {
   public void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, Callback<SusModel.MessageInfo> callback) {
     JSONObject json;
     try {
-      json = sendBody(clientId, text, fileIds, replyTo, quote);
-      if (prompt != null && !prompt.isEmpty()) json.put("prompt", prompt);
+      json = sendBody(clientId, text, fileIds, replyTo, quote, prompt);
     } catch (JSONException e) {
       callback.onResult(null, new SusException(0, e.getMessage()));
       return;
@@ -349,6 +348,13 @@ public final class GatewayBackend implements SusBackend {
       m.chatId = chatId;
       return m;
     }, callback);
+  }
+
+  /** The same with what the bot gets instead of the text (comments on selected text); null = the text. */
+  static JSONObject sendBody (String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt) throws JSONException {
+    JSONObject json = sendBody(clientId, text, fileIds, replyTo, quote);
+    if (prompt != null && !prompt.isEmpty()) json.put("prompt", prompt);
+    return json;
   }
 
   /** Body of POST /api/v1/chats/:id/messages; a reply names its target (and the quoted part) as `replyTo`. */

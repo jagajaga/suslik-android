@@ -216,13 +216,16 @@ object SusComments {
         for (c in store.list(chatId)) store.remove(c.id)
         changed(controller, chatId)
       }
-      // Two fragments on the newest bot message (one wide enough to wrap lines), one on the bot message before it.
+      // Two fragments, one on each of the two longest bot messages on screen.
       "seed" -> {
-        val two = botBubbles(controller)
+        me.jagajaga.suslik.ui.SusTextSelection.dismiss()
+        // The widest first: its fragment has to wrap lines. Not the demo bot's own answers to earlier passes.
+        val two = botBubbles(controller).filter { !it.message.suslikSelectableText!!.text.startsWith("1. About") }
+          .sortedByDescending { it.message.suslikSelectableText!!.text.length }
         for (c in store.list(chatId)) store.remove(c.id)
         two.getOrNull(0)?.message?.let { m ->
           val t = m.suslikSelectableText!!.text
-          val wide = wordRange(t, .15f, .75f)
+          val wide = wordRange(t, .2f, .8f)
           store.add(chatId, m.newestMessage.id, wide[0], wide[1], t.substring(wide[0], wide[1]), tr("Is this still true?", "Это всё ещё так?"), m.newestMessage.date, true)
         }
         two.getOrNull(1)?.message?.let { m ->
