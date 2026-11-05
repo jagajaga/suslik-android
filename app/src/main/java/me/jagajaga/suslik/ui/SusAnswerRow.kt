@@ -37,6 +37,8 @@ class SusAnswerRow(private val msg: TGMessage) {
   private class Action(val icon: Int, val id: Int)
 
   private var pressed = -1
+  private var sourcesLeft = 0
+  private var sourcesRight = 0
   private var downX = 0f
   private var downY = 0f
 
@@ -65,6 +67,27 @@ class SusAnswerRow(private val msg: TGMessage) {
       d.setBounds(x, y, x + size, y + size)
       d.draw(c)
     }
+    // Sources: overlapping discs and the word, after the icons (the mockup's `.srcs`).
+    val sources = SusSources.of(answerMessages(msg))
+    sourcesLeft = cellLeft(ACTIONS.size) + Screen.dp(8f)
+    sourcesRight = sourcesLeft
+    if (sources.isNotEmpty()) {
+      val r = Screen.dp(8f).toFloat()
+      val step = Screen.dp(11f).toFloat()
+      val shown = sources.take(3)
+      val cy = top + rowH / 2f
+      for (i in shown.indices) {
+        SusSources.drawDisc(c, shown[i].first, sourcesLeft + r + step * i, cy, Theme.getColor(ColorId.background), 1f)
+      }
+      timePaint.typeface = Fonts.getRobotoRegular()
+      timePaint.textSize = Screen.dp(12.5f).toFloat()
+      timePaint.color = Theme.getColor(ColorId.text)
+      val label = Lang.getString(R.string.SuslikSources)
+      val x = sourcesLeft + r * 2 + step * (shown.size - 1) + Screen.dp(8f)
+      val fm0 = timePaint.fontMetrics
+      c.drawText(label, x, cy - (fm0.ascent + fm0.descent) / 2f, timePaint)
+      sourcesRight = (x + timePaint.measureText(label)).toInt()
+    }
     timePaint.typeface = Fonts.getRobotoRegular()
     timePaint.textSize = Screen.dp(11.5f).toFloat()
     timePaint.color = quiet
@@ -79,6 +102,10 @@ class SusAnswerRow(private val msg: TGMessage) {
       MotionEvent.ACTION_DOWN -> {
         if (e.y < top || e.y > top + Screen.dp(HEIGHT_DP)) return false
         val i = ((e.x - Screen.dp(LEFT_DP)) / cell).toInt()
+        if (sourcesRight > sourcesLeft && e.x >= sourcesLeft && e.x <= sourcesRight) {
+          pressed = SOURCES; downX = e.x; downY = e.y
+          return true
+        }
         if (e.x < Screen.dp(LEFT_DP) || i !in ACTIONS.indices) return false
         pressed = i; downX = e.x; downY = e.y
         msg.invalidate()
@@ -96,7 +123,7 @@ class SusAnswerRow(private val msg: TGMessage) {
         pressed = -1
         msg.invalidate()
         view.playSoundEffect(android.view.SoundEffectConstants.CLICK)
-        run(ACTIONS[i].id)
+        if (i == SOURCES) openSources() else run(ACTIONS[i].id)
         return true
       }
       MotionEvent.ACTION_CANCEL -> {
@@ -105,6 +132,19 @@ class SusAnswerRow(private val msg: TGMessage) {
       }
     }
     return false
+  }
+
+  /** One source opens at once; several are listed by their titles. */
+  private fun openSources() {
+    val c = msg.messagesController()
+    val sources = SusSources.of(answerMessages(msg))
+    val open = { url: String -> c.tdlib().ui().openUrl(c, url, null) }
+    if (sources.size == 1) { open(sources[0].first); return }
+    val ids = IntArray(sources.size) { it + 1 }
+    c.showOptions(ids, sources.map { it.second }.toTypedArray()) { _, id ->
+      open(sources[id - 1].first)
+      true
+    }
   }
 
   private fun run(id: Int) {
@@ -194,6 +234,7 @@ class SusAnswerRow(private val msg: TGMessage) {
     private const val LEFT_DP = 10f
     private const val RIGHT_DP = 18f
 
+    private const val SOURCES = 100
     private const val ACTION_COPY = 0
     private const val ACTION_REPLY = 1
     private const val ACTION_READ = 2

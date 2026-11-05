@@ -2481,10 +2481,10 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     float width = part.getWidth();
 
     RectF highlightRect = Paints.getRectF();
-    highlightRect.left = x - bound;
+    highlightRect.left = x - (suslikSource ? Screen.dp(SUSLIK_SOURCE_ROOM_DP) : bound);
     final int boundY = suslikChip ? Screen.dp(1f) : bound;
     highlightRect.top = y - boundY;
-    highlightRect.right = highlightRect.left + width + bound + bound;
+    highlightRect.right = x + width + bound;
     highlightRect.bottom = y + (part.getHeight() == -1 ? fm.descent - fm.ascent : part.getHeight()) + boundY;
     highlightRect.offset(0, paint.baselineShift + getPartVerticalOffset(part));
     path.addRoundRect(highlightRect, radius, radius, Path.Direction.CW);
@@ -2731,6 +2731,9 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
           c.restore();
         }
       }
+    }
+    if (BitwiseUtils.hasFlag(textFlags, FLAG_SUSLIK_READING)) {
+      drawSuslikSourceDiscs(c, startX, endX, endXBottomPadding, startY, alpha);
     }
     drawPressHighlight(c, startX, endX, endXBottomPadding, startY, center, pressHighlight, alpha, defaultTheme);
 
