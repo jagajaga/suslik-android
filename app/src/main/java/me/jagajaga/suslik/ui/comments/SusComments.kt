@@ -6,7 +6,6 @@ package me.jagajaga.suslik.ui.comments
 
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -61,9 +60,10 @@ object SusComments {
     val layout = selectable.buildSelectionLayout() ?: return
     fill.color = highlightColor(msg)
     val r = Screen.dp(3f).toFloat()
+    val pad = Screen.dp(1.5f).toFloat() // the first and last letters stay clear of the rounded corners
     for (range in TextComments.merged(comments, selectable.text)) {
       for (line in TextComments.joinLines(layout.rects(range[0], range[1]))) {
-        box.set(line[0], line[1], line[2], line[3])
+        box.set(line[0] - pad, line[1], line[2] + pad, line[3])
         c.drawRoundRect(box, r, r, fill)
       }
     }
@@ -74,7 +74,6 @@ object SusComments {
   private var downOn: String? = null
   private var downX = 0f
   private var downY = 0f
-  private var downAt = 0L
 
   /** The comment under a point of the bubble, by what is painted there. */
   private fun commentAt(msg: TGMessage, x: Float, y: Float): TextComments.Comment? {
@@ -103,7 +102,6 @@ object SusComments {
         val hit = commentAt(msg, e.x, e.y) ?: return false
         downOn = hit.id
         downX = e.x; downY = e.y
-        downAt = SystemClock.uptimeMillis()
       }
       MotionEvent.ACTION_MOVE -> if (downOn != null) {
         val slop = ViewConfiguration.get(view.context).scaledTouchSlop
@@ -113,7 +111,8 @@ object SusComments {
       MotionEvent.ACTION_UP -> {
         val id = downOn ?: return false
         downOn = null
-        if (SystemClock.uptimeMillis() - downAt >= ViewConfiguration.getLongPressTimeout()) return false
+        // The gesture's own times: a busy frame between the two events is not a long press.
+        if (e.eventTime - e.downTime >= ViewConfiguration.getLongPressTimeout()) return false
         view.suslikCancelTouch()
         val comment = commentsOn(msg).firstOrNull { it.id == id } ?: return true
         SusCommentsSheet.edit(controller, comment)
@@ -262,8 +261,12 @@ object SusComments {
     val at = IntArray(2)
     val tray = controller.suslikCommentsTrayView()
     var line = "comments geometry: count ${TextComments.current().count(controller.chatId)}"
+    // Only what a finger can reach: below the frosted header, above the tray.
+    val visibleTop = Screen.dp(100f)
+    var visibleBottom = Int.MAX_VALUE
     if (tray != null && tray.visibility == View.VISIBLE) {
       tray.getLocationOnScreen(at)
+      visibleBottom = at[1]
       line += " tray ${at[0]} ${at[1]} ${at[0] + tray.width} ${at[1] + tray.height}"
       tray.sendButton.getLocationOnScreen(at)
       line += " send ${at[0] + tray.sendButton.width / 2} ${at[1] + tray.sendButton.height / 2}"
@@ -277,9 +280,12 @@ object SusComments {
       val comments = commentsOn(msg)
       val selectable = msg.suslikSelectableText ?: continue
       val layout = selectable.buildSelectionLayout() ?: continue
-      val range = TextComments.merged(comments, selectable.text).firstOrNull() ?: continue
-      val first = TextComments.joinLines(layout.rects(range[0], range[1])).firstOrNull() ?: continue
-      highlight = "${(at[0] + (first[0] + first[2]) / 2).toInt()} ${(at[1] + (first[1] + first[3]) / 2).toInt()}"
+      for (range in TextComments.merged(comments, selectable.text)) {
+        for (box in TextComments.joinLines(layout.rects(range[0], range[1]))) {
+          val y = at[1] + (box[1] + box[3]) / 2
+          if (highlight == null && y > visibleTop && y < visibleBottom) highlight = "${(at[0] + (box[0] + box[2]) / 2).toInt()} ${y.toInt()}"
+        }
+      }
     }
     line += " lowest $lowest"
     if (highlight != null) line += " highlight $highlight"
