@@ -6,6 +6,8 @@ ui.py <dump.xml> send       right-most clickable view in the bottom input bar
 ui.py <dump.xml> fab        floating action button (same rule as done)
 ui.py <dump.xml> text <s>   node whose text/description contains s
 ui.py <dump.xml> textis <s> node whose whole text is s
+ui.py <dump.xml> exact <s>  node whose text is exactly s (case-insensitive): "Archive Chat", not "Unarchive Chat"
+ui.py <dump.xml> topright   the header's right-most button (the chat's ⋮)
 ui.py <dump.xml> firstrow   first row below the toolbar
 ui.py <dump.xml> menubtn    the header's menu / back button (top-left)
 ui.py <dump.xml> title      prints the header title
@@ -76,6 +78,19 @@ def main():
                 print((x1 + x2) // 2, (y1 + y2) // 2)
                 return
         sys.exit(1)
+    elif what == 'exact':
+        needle = sys.argv[3].strip().lower()
+        for n, x1, y1, x2, y2 in ns:
+            if n.get('text', '').strip().lower() == needle or n.get('content-desc', '').strip().lower() == needle:
+                print((x1 + x2) // 2, (y1 + y2) // 2)
+                return
+        sys.exit(1)
+    elif what == 'topright':
+        cands = [t for t in ns if t[0].get('clickable') == 'true' and t[3] >= w * 0.9 and t[4] < h * 0.15 and t[3] - t[1] < w // 4]
+        if not cands:
+            sys.exit(1)
+        _, x1, y1, x2, y2 = max(cands, key=lambda t: (t[3], -t[2]))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
     elif what == 'firstrow':
         # Below the action bar (~56dp) and the status bar; rows are ~72dp.
         print(w // 2, int(h * 0.16))
