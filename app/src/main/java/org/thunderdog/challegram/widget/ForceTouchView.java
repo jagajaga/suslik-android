@@ -541,6 +541,20 @@ public class ForceTouchView extends FrameLayoutFix implements
       }
 
       contentWrap.addView(buttonsList);
+      if (me.jagajaga.suslik.core.FakeBackend.menuStateOn()) {
+        // Suslik (demo menu checks only): where each action of the preview is (the UI dump misses it while held).
+        final LinearLayout list = buttonsList;
+        list.postDelayed(() -> {
+          int[] at = new int[2];
+          for (int k = 0; k < list.getChildCount(); k++) {
+            View v = list.getChildAt(k);
+            if (v.getContentDescription() == null) continue;
+            v.getLocationOnScreen(at);
+            android.util.Log.i("Suslik", "menus option|" + v.getContentDescription() + "|" + at[0] + "|" + at[1] + "|" + (at[0] + v.getWidth()) + "|" + (at[1] + v.getHeight()));
+          }
+          android.util.Log.i("Suslik", "menus options end");
+        }, 900);
+      }
       contentWrap.addView(popupWrapView);
 
       params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(6f));
