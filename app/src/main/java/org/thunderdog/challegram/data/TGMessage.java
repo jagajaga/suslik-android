@@ -890,7 +890,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   private boolean computeSuslikPlain () {
-    return allowSuslikPlain() && useBubbles() && !isOutgoing() && !useForward() && !isEventLog() && !isSponsoredMessage() && me.jagajaga.suslik.ui.glass.DeepGlass.on();
+    // Not a meeting's transcript (speakers with avatars and names, a local chat): those stay bubbles.
+    return allowSuslikPlain() && useBubbles() && !isOutgoing() && !useForward() && !isEventLog() && !isSponsoredMessage() && !needAvatar() &&
+      !me.jagajaga.suslik.core.LocalChats.isLocal(msg.chatId) && me.jagajaga.suslik.ui.glass.DeepGlass.on();
   }
 
   protected boolean separateReplyFromBubble () {

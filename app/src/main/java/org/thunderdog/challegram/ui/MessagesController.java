@@ -11865,6 +11865,14 @@ public class MessagesController extends ViewController<MessagesController.Argume
         searchSetTypeFilterButton.setAlpha(factor);
         updateSearchNavigation();
       }
+      if (suslikTwoLevel) {
+        // Suslik: the search's controls take the composer's place; the taller two-level capsule fades out under them.
+        float rest = 1f - factor;
+        bottomWrap.setAlpha(rest);
+        mediaButton.setAlpha(rest);
+        attachButtons.setAlpha(rest);
+        sendButton.setAlpha(rest * (SUSLIK_SEND_IDLE_ALPHA + (1f - SUSLIK_SEND_IDLE_ALPHA) * sendFactor));
+      }
       boolean translate = needSearchControlsTranslate();
       searchControlsReveal.setRevealFactor(translate ? 1f : factor);
       searchControlsLayout.setTranslationY(translate ? (Screen.dp(49f) + extraBottomInset) * (1f - factor) : 0f);
