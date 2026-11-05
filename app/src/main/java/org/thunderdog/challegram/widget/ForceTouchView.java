@@ -518,6 +518,7 @@ public class ForceTouchView extends FrameLayoutFix implements
           view = new ImageView(getContext());
         }
         view.setId(buttonId);
+        view.setContentDescription(actionItem.title); // Suslik: the icon's label for TalkBack (and the emulator checks)
         PopupContext popupContext = new PopupContext(popupWrapView, view, actionItem.title);
         view.setTag(popupContexts[i] = popupContext);
         view.setScaleType(ImageView.ScaleType.CENTER);
