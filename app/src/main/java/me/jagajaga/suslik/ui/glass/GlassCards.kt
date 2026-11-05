@@ -25,6 +25,8 @@ import org.thunderdog.challegram.ui.ListItem
 class GlassCards private constructor(
   /** In a glass sheet: the gaps and corners are cleared (the list is on its own layer), so the sheet's glass shows. */
   private val clear: Boolean = false,
+  /** Deep glass: a gap above a first card that starts the list right under the bar (not under a cover, which has its own). */
+  private val firstGap: Boolean = true,
 ) : RecyclerView.ItemDecoration() {
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val path = Path()
@@ -37,7 +39,7 @@ class GlassCards private constructor(
     outRect.left = m
     outRect.right = m
     // Deep glass: the first card clear of the bar, with its rim and corners in view.
-    if (!clear && DeepGlass.on() && parent.getChildAdapterPosition(view) == 0) {
+    if (!clear && firstGap && DeepGlass.on() && parent.getChildAdapterPosition(view) == 0) {
       val type = parent.getChildViewHolder(view)?.itemViewType
       if (type != ListItem.TYPE_SHADOW_TOP) outRect.top = Glass.dp(FIRST_GAP_DP).toInt()
     }
@@ -134,6 +136,15 @@ class GlassCards private constructor(
         }
       }
       v.clipToOutline = true
+    }
+
+    /**
+     * The cards of a list under a cover (SusProfilePager): no gap above the first one, the cover's collapse is measured
+     * from the list's first row (a gap there made its factor pass 1: a crash in 0.29.1 builds of this branch).
+     */
+    @JvmStatic fun attachUnderCover(list: RecyclerView) {
+      for (i in 0 until list.itemDecorationCount) if (list.getItemDecorationAt(i) is GlassCards) return
+      list.addItemDecoration(GlassCards(firstGap = false), 0)
     }
 
     /** The chat list on its sheet (Deep glass; design/depth.mjs `.sheet`): nothing in the other looks. */
