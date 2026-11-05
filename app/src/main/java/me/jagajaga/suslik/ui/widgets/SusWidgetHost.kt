@@ -100,6 +100,15 @@ object SusWidgetHost {
     all.sortedByDescending { it.lastModified() }.drop(MAX_KEPT).forEach { it.deleteRecursively() }
   }
 
+  /** Whether a touch at these screen coordinates lands in the live page, inline or full screen: then no back swipe starts. */
+  @JvmStatic fun ownsTouch(rawX: Float, rawY: Float): Boolean {
+    val web = live?.web ?: return false
+    if (!web.isAttachedToWindow || web.width <= 0 || web.height <= 0) return false
+    val at = IntArray(2)
+    web.getLocationOnScreen(at)
+    return rawX >= at[0] && rawX < at[0] + web.width && rawY >= at[1] && rawY < at[1] + web.height
+  }
+
   /** Numbers only, for the CI flow (demo link demo-widget-where). */
   fun logWhere() {
     val l = live

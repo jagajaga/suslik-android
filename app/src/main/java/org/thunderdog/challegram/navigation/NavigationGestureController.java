@@ -118,11 +118,13 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
     if (c == null || c.isIntercepted())
       return false;
 
-    listenSlidingBack = ((drawer != null && drawer.isVisible()) || (!isScrolling && canSlideBack(c, startX, startY)));
+    // Suslik: a touch that begins in a live widget page is the page's (a slider, a game): it never starts a back swipe.
+    boolean inWidget = me.jagajaga.suslik.ui.widgets.SusWidgetHost.ownsTouch(event.getRawX(), event.getRawY());
+    listenSlidingBack = !inWidget && ((drawer != null && drawer.isVisible()) || (!isScrolling && canSlideBack(c, startX, startY)));
     slidingVertical = listenSlidingBack && c.usePopupMode();
-    if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive() && startX < navigation.getValue().getMeasuredWidth() / 5) {
+    if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive() && (inWidget || startX < navigation.getValue().getMeasuredWidth() / 5)) {
       // Suslik, demo only: one line per touch near the left edge, so the CI navigation check can tell why a swipe did (not) act.
-      android.util.Log.i("SusNav", "down x=" + (int) startX + " " + c.getClass().getSimpleName() + " stack=" + navigation.getStackSize() + " swipe=" + c.suslikSwipe(navigation.getStackSize()) + " from=" + c.canSlideBackFrom(navigation, startX, startY) + " listen=" + listenSlidingBack + " scrolling=" + isScrolling);
+      android.util.Log.i("SusNav", "down x=" + (int) startX + (inWidget ? " in widget" : "") + " " + c.getClass().getSimpleName() + " stack=" + navigation.getStackSize() + " swipe=" + c.suslikSwipe(navigation.getStackSize()) + " from=" + c.canSlideBackFrom(navigation, startX, startY) + " listen=" + listenSlidingBack + " scrolling=" + isScrolling);
     }
 
     return listenSlidingBack;
