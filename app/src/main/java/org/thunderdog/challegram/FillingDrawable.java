@@ -41,6 +41,11 @@ public class FillingDrawable extends Drawable {
 
   private float cornerRadius;
 
+  /** Suslik (Deep glass): a list row inside a glass card: the card behind it shows, the row paints nothing. */
+  public boolean suslikClear;
+  /** Suslik (Deep glass): this page's background is the wallpaper, whatever its colour id. */
+  public boolean suslikWallpaper;
+
   public FillingDrawable (int colorId) {
     this.colorId = colorId;
   }
@@ -90,6 +95,10 @@ public class FillingDrawable extends Drawable {
   @Override
   public final void draw (@NonNull Canvas c) {
     if (colorId != 0) {
+      // Suslik: Deep glass; see GlassPages.
+      if (forcedTheme == null && alpha == 1f && cornerRadius == 0 && me.jagajaga.suslik.ui.glass.GlassPages.drawFilling(c, getBounds(), colorId, suslikClear, suslikWallpaper, getCallback())) {
+        return;
+      }
       if (cornerRadius != 0) {
         RectF rectF = Paints.getRectF();
         rectF.set(getBounds());

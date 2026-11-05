@@ -31,6 +31,7 @@ class GlassCards private constructor(
   private val oval = RectF()
 
   override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
+    if (!clear) GlassPages.tagRow(view) // Deep glass: the rows paint nothing, the card under them shows
     if (!Glass.on()) return
     val m = Glass.dp(MARGIN_DP).toInt()
     outRect.left = m
@@ -40,12 +41,16 @@ class GlassCards private constructor(
   /** The page's background under the cards (the screen behind some lists is the rows' white). */
   override fun onDraw(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
     if (!Glass.on() || clear) return
+    if (DeepGlass.on()) {
+      GlassPages.drawCards(c, parent, Glass.dp(MARGIN_DP), Glass.dp(RADIUS_DP))
+      return
+    }
     paint.color = Theme.backgroundColor()
     c.drawRect(0f, 0f, parent.width.toFloat(), parent.height.toFloat(), paint)
   }
 
   override fun onDrawOver(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
-    if (!Glass.on()) return
+    if (!Glass.on() || DeepGlass.on() && !clear) return
     paint.color = Theme.backgroundColor()
     paint.xfermode = if (clear) CLEAR else null
     val r = Glass.dp(RADIUS_DP)
@@ -124,6 +129,9 @@ class GlassCards private constructor(
       }
       v.clipToOutline = true
     }
+
+    /** The chat list on its sheet (Deep glass; design/depth.mjs `.sheet`): nothing in the other looks. */
+    @JvmStatic fun attachChatSheet(list: RecyclerView) = GlassPages.attachChatSheet(list)
 
     /** Cards inside a glass sheet ([GlassSheet]): the sheet's glass between and around them. */
     @JvmStatic fun attachInSheet(list: RecyclerView) {

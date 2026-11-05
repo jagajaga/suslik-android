@@ -255,6 +255,12 @@ public class Theme {
         return ColorId.themeRed;
       case ThemeId.WHITE_BLACK:
         return ColorId.themeWhiteBlack;
+      case ThemeId.DEEP_GREEN:
+      case ThemeId.DEEP_GREEN_LIGHT:
+        return ColorId.themeGreen;
+      case ThemeId.DEEP_BLUE:
+      case ThemeId.DEEP_BLUE_LIGHT:
+        return ColorId.themeBlue;
     }
     throw newError(themeId, "themeId");
   }

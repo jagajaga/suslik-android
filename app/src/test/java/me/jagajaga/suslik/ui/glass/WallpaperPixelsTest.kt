@@ -1,0 +1,80 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.ui.glass
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The wallpaper's promises: the mockup's colours, no rings (an average falls smoothly), no grain (one level at most). */
+class WallpaperPixelsTest {
+  private val specs = listOf(WallpaperPixels.GREEN_DARK, WallpaperPixels.GREEN_LIGHT, WallpaperPixels.BLUE_DARK, WallpaperPixels.BLUE_LIGHT)
+  private val w = 360
+  private val h = 800
+
+  private fun picture(spec: WallpaperPixels.Spec): IntArray {
+    val out = IntArray(w * h)
+    WallpaperPixels.render(spec, w, h) { y, row -> System.arraycopy(row, 0, out, y * w, w) }
+    return out
+  }
+
+  private fun channel(px: Int, shift: Int) = (px shr shift) and 255
+
+  @Test fun everyPixelIsOpaqueAndWithinOneLevelOfTheExactColour() {
+    val rgb = FloatArray(3)
+    for (spec in specs) {
+      val p = picture(spec)
+      for (y in 0 until h step 7) for (x in 0 until w step 5) {
+        assertEquals(0xFF, p[y * w + x] ushr 24)
+        WallpaperPixels.color(spec, (x + .5f) / w, (y + .5f) / h, rgb)
+        assertTrue("r $x,$y", Math.abs(channel(p[y * w + x], 16) - rgb[0]) <= 1.1f)
+        assertTrue("g $x,$y", Math.abs(channel(p[y * w + x], 8) - rgb[1]) <= 1.1f)
+        assertTrue("b $x,$y", Math.abs(channel(p[y * w + x], 0) - rgb[2]) <= 1.1f)
+      }
+    }
+  }
+
+  /** Neighbouring pixels differ by a dither step and never by a jump: 8× contrast shows noise at most, no contour. */
+  @Test fun noNeighbourDiffersByMoreThanTwoLevels() {
+    for (spec in specs) {
+      val p = picture(spec)
+      for (y in 0 until h) for (x in 1 until w) for (s in intArrayOf(16, 8, 0)) {
+        assertTrue(Math.abs(channel(p[y * w + x], s) - channel(p[y * w + x - 1], s)) <= 2)
+      }
+    }
+  }
+
+  /**
+   * Rings: an 8-bit gradient without dither is flat for many pixels, then jumps one level. Averaged over 32×32 px cells the
+   * dithered picture follows the exact float colour to a fraction of a level, in every cell.
+   */
+  @Test fun cellAveragesFollowTheExactGradientSoThereAreNoRings() {
+    val rgb = FloatArray(3)
+    val n = 32
+    for (spec in specs) {
+      val p = picture(spec)
+      for (cy in 0 until h / n) for (cx in 0 until w / n) {
+        val sum = DoubleArray(3)
+        val exact = DoubleArray(3)
+        for (y in cy * n until (cy + 1) * n) for (x in cx * n until (cx + 1) * n) {
+          sum[0] += channel(p[y * w + x], 16).toDouble(); sum[1] += channel(p[y * w + x], 8).toDouble(); sum[2] += channel(p[y * w + x], 0).toDouble()
+          WallpaperPixels.color(spec, (x + .5f) / w, (y + .5f) / h, rgb)
+          for (k in 0..2) exact[k] += rgb[k].toDouble()
+        }
+        for (k in 0..2) assertEquals("cell $cx,$cy channel $k", exact[k] / (n * n), sum[k] / (n * n), .15)
+      }
+    }
+  }
+
+  /** The dark greens stay pine and emerald: green leads, and nothing gets near neon. */
+  @Test fun greenIsDeepAndNotNeon() {
+    val rgb = FloatArray(3)
+    for (j in 0 until 20) for (i in 0 until 20) {
+      WallpaperPixels.color(WallpaperPixels.GREEN_DARK, i / 19f, j / 19f, rgb)
+      assertTrue(rgb[1] >= rgb[0] && rgb[1] >= rgb[2] - 1f)
+      assertTrue("g ${rgb[1]}", rgb[1] < 130f)
+    }
+  }
+}

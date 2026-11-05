@@ -13,12 +13,20 @@ object SusSettingsLinks {
   @JvmStatic
   fun open(activity: MainActivity, page: String?) {
     val tdlib = activity.currentTdlib()
-    if (page == "theme-night" || page == "theme-light") {
+    if (page != null && page.startsWith("theme-")) {
       if (SusDemo.isActive) {
         // The captures switch themes by link: no "Disable Auto Night Mode?" question in the way.
         org.thunderdog.challegram.unsorted.Settings.instance().setAutoNightMode(org.thunderdog.challegram.unsorted.Settings.NIGHT_MODE_NONE)
         val manager = ThemeManager.instance()
-        manager.changeGlobalTheme(tdlib, manager.getTheme(if (page == "theme-night") ThemeId.NIGHT_BLUE else ThemeId.BLUE), false, null)
+        manager.changeGlobalTheme(tdlib, manager.getTheme(when (page) {
+          "theme-night" -> ThemeId.DEEP_GREEN
+          "theme-light" -> ThemeId.DEEP_GREEN_LIGHT
+          "theme-blue-night" -> ThemeId.DEEP_BLUE
+          "theme-blue-light" -> ThemeId.DEEP_BLUE_LIGHT
+          "theme-classic-night" -> ThemeId.NIGHT_BLUE
+          "theme-classic-black" -> ThemeId.NIGHT_BLACK
+          else -> ThemeId.BLUE
+        }), false, null)
       }
       return
     }

@@ -411,7 +411,7 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
     } else if (headerView != null && headerView.isSuslikGlassBar() && fillFactor == 1f && hideFactor == 0f) {
       // The screen sits under the header but no blur could be recorded (paused after a hang, no hardware canvas): an
       // opaque bar, never the content sharp under the header.
-      c.drawRect(0f, 0f, width, fillingBottom, Paints.fillingPaint(ColorUtils.color(255, me.jagajaga.suslik.ui.glass.Glass.barTint(color))));
+      c.drawRect(0f, 0f, width, fillingBottom, Paints.fillingPaint(me.jagajaga.suslik.ui.glass.Glass.barOpaque(color)));
     } else if (fillFactor == 1f && hideFactor == 0f) {
       c.drawRect(0f, 0f, width, fillingBottom, Paints.fillingPaint(color));
       if (radiusFactor != 0f && radiusColor != 0) {

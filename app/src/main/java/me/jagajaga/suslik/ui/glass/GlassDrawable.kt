@@ -167,12 +167,13 @@ class GlassDrawable @JvmOverloads constructor(
     // Over content without a blur: near-opaque. Not as white cover glass on a coloured bar (it is over the bar, not the
     // messages; 0.29.1.48788 turned it solid white under a white title).
     val float = overContent && coverFactor < .5f
-    val fill = if (bd == null) { if (float) ColorUtils.setAlphaComponent(p.fill, Math.max(Color.alpha(p.fill), FLOAT_ALPHA)) else p.fill } else {
+    val dense = if (p.dense != 0) p.dense else p.fill
+    val fill = if (bd == null) { if (float) ColorUtils.setAlphaComponent(dense, Math.max(Color.alpha(p.fill), FLOAT_ALPHA)) else p.fill } else {
       // Until the blurred copy is there the glass is near-opaque: the sharp content under it must not show through.
       val cov = bd.coverage()
       // Over blurred messages (a chat's pills) denser, so a bubble under it is only a faint tint.
       val base = if (float) Math.max(Color.alpha(p.fill), FLOAT_OVER_BLUR_ALPHA) else Color.alpha(p.fill)
-      ColorUtils.setAlphaComponent(p.fill, (base + (OPAQUE_ALPHA - base) * (1f - cov)).toInt())
+      ColorUtils.setAlphaComponent(if (float || cov < 1f) dense else p.fill, (base + (OPAQUE_ALPHA - base) * (1f - cov)).toInt())
     }
     fillPaint.color = mul(fill, a)
     c.drawRoundRect(rect, r, r, fillPaint)

@@ -2121,6 +2121,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     if (hasBubble) {
       final int bubbleColor = Theme.getColor(isOutgoingBubble() && !useCircleBubble() ? ColorId.bubbleOut_background : ColorId.bubbleIn_background);
       lineFactor = Theme.getBubbleOutlineFactor();
+      if (me.jagajaga.suslik.ui.glass.GlassPages.drawBubble(c, bubblePath, bubblePathRect, Math.max(topLeftRadius, Math.max(topRightRadius, Math.max(bottomLeftRadius, bottomRightRadius))), isOutgoingBubble() && !useCircleBubble())) {
+        lineFactor = -1f; // Suslik: Deep glass, drawn with its own lift
+      }
       /*if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP && lineFactor < 1f) {
         c.save();
         int offset = Screen.dp(1.5f);
@@ -2129,10 +2132,10 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
         drawBubble(c, Paints.fillingPaint(Utils.alphaColor((1f - lineFactor) * .2f, 0xff000000)), false);
         c.restore();
       }*/
-      if (lineFactor != 1f) {
+      if (lineFactor != 1f && lineFactor != -1f) {
         drawBubbleShadow(c, 1f - lineFactor);
       }
-      if (lineFactor != 0f) {
+      if (lineFactor != 0f && lineFactor != -1f) {
         int outlineColor = getOutlineColor();
         float outlineWidthDp = Theme.getBubbleOutlineSize();
         if (outlineWidthDp > 0f) {
@@ -2140,7 +2143,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
           drawBubble(c, Paints.getProgressPaint(ColorUtils.alphaColor(lineFactor, outlineColor), outlineWidth), true, 0);
         }
       }
-      drawBubble(c, Paints.fillingPaint(bubbleColor), false, 0);
+      if (lineFactor != -1f) {
+        drawBubble(c, Paints.fillingPaint(bubbleColor), false, 0);
+      }
     }
 
     // Content universal

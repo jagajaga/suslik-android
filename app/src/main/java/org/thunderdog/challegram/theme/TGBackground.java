@@ -246,7 +246,11 @@ public class TGBackground {
       case ThemeId.BLACK_WHITE:
       case ThemeId.NIGHT_BLACK:
       case ThemeId.NIGHT_BLUE:
-        return 0; // Disabled by default
+      case ThemeId.DEEP_GREEN:
+      case ThemeId.DEEP_GREEN_LIGHT:
+      case ThemeId.DEEP_BLUE:
+      case ThemeId.DEEP_BLUE_LIGHT:
+        return 0; // Disabled by default; Suslik: Deep glass draws its own picture (ui/glass/GlassWallpaper)
 
       case ThemeId.BLUE:
       case ThemeId.CLASSIC:

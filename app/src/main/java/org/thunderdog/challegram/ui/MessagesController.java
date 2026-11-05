@@ -9164,7 +9164,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   @Override
   public float getSuslikGlassBarAlpha () {
     // Selecting messages or searching, the header is a row of controls and a field, not pills: a frosted bar.
-    return inSelectMode() || inSearchMode() ? 1f : 0f;
+    return inSelectMode() || inSearchMode() || me.jagajaga.suslik.ui.glass.DeepGlass.on() ? 1f : 0f;
   }
 
   public int getTopOffset () {

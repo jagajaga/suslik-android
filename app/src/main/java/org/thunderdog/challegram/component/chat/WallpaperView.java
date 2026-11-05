@@ -358,9 +358,15 @@ public class WallpaperView extends View implements ThemeChangeListener, ChatStyl
   }
 
   public static final int OVERLAY_ALPHA = 0x70;
+  private final android.graphics.Rect suslikBounds = new android.graphics.Rect();
 
   @Override
   protected void onDraw (Canvas c) {
+    // Suslik: Deep glass; the picture unless the user chose a chat background of their own.
+    if (wallpaper == null && previewWallpaper == null && me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+      suslikBounds.set(0, 0, getMeasuredWidth(), Math.max(getMeasuredHeight(), 1));
+      if (me.jagajaga.suslik.ui.glass.GlassWallpaper.draw(c, suslikBounds)) return;
+    }
     if (manager.useBubbles()) {
       layoutReceivers();
       if (!isAnimatingChanges()) {

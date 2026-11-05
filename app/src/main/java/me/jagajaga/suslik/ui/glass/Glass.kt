@@ -50,6 +50,7 @@ object Glass {
   const val STYLE_THUMB = 4     // the selected tab / drawer item
   const val STYLE_PANEL = 5     // the drawer panel over its blurred snapshot
   const val STYLE_MEDIA = 6     // dark glass over a photo or video (the media viewer), whatever the app's theme
+  const val STYLE_CARD = 7      // a lifted card in a chat (interactive cards): one luminance step above the wallpaper
 
   /** Floating sheets (option sheets, Suslik's bottom sheets, alerts): corner radius and the gap to the screen edges. */
   const val SHEET_RADIUS_DP = 26f
@@ -163,6 +164,7 @@ object Glass {
   @JvmStatic fun watchFrames(activity: Activity) {
     if (!initialized) init()
     activities[activity] = true
+    GlassWallpaper.prewarm()
     watchMainThread()
     watchNormalStart()
     watchStart = android.os.SystemClock.uptimeMillis()
@@ -279,9 +281,21 @@ object Glass {
   // ---------------------------------------------------------------- palette
 
   /** The colours of one glass surface for the current theme. */
-  class Palette(@JvmField val fill: Int, @JvmField val rim: Int, @JvmField val rim2: Int, @JvmField val sheen: Int, @JvmField val shadow: Int)
+  class Palette(@JvmField val fill: Int, @JvmField val rim: Int, @JvmField val rim2: Int, @JvmField val sheen: Int, @JvmField val shadow: Int,
+    /** Deep glass: the same surface where it cannot be see-through (content scrolling under it with no blur); 0 = [fill] made denser. */
+    @JvmField val dense: Int = 0)
+
+  private fun deepPalette(f: DeepGlass.Family, style: Int, tint: Int): Palette? = when (style) {
+    STYLE_BAR -> Palette(f.pill, f.rim, f.rim2, Color.argb(0x14, 255, 255, 255), f.pillShadow, f.opaqueDense)
+    STYLE_DENSE -> Palette(f.comp, f.rim, f.rim2, Color.argb(0x10, 255, 255, 255), f.pillShadow, f.opaqueDense)
+    STYLE_PANEL -> Palette(ColorUtils.setAlphaComponent(f.sheet, 0xB8), f.rim, f.rim2, 0, f.bigShadow)
+    STYLE_CARD -> Palette(f.card, f.rim, f.rim2, 0, f.bigShadow, f.opaqueDense)
+    STYLE_TINT -> if (tint == f.accent) Palette(tint, Color.argb(0x73, 255, 255, 255), Color.argb(0x1F, 0, 0, 0), Color.argb(0x30, 255, 255, 255), f.accentShadow) else null
+    else -> null
+  }
 
   @JvmStatic fun palette(style: Int, tint: Int = 0): Palette {
+    DeepGlass.family()?.let { f -> deepPalette(f, style, tint)?.let { return it } }
     val dark = Theme.isDark()
     val filling = Theme.fillingColor()
     return when (style) {
@@ -310,8 +324,24 @@ object Glass {
   }
 
   /** The frosted bar's tint for a header colour: in the dark themes the theme's filling leaning to the accent (no grey). */
-  @JvmStatic fun barTint(color: Int): Int =
-    if (Theme.isDark() && color == Theme.fillingColor()) ColorUtils.blendARGB(color, accent(), .16f) else color
+  @JvmStatic fun barTint(color: Int): Int {
+    DeepGlass.family()?.let { f -> if (isThemeBar(color)) return f.bar and 0xFFFFFF or (0xFF shl 24) }
+    return if (Theme.isDark() && color == Theme.fillingColor()) ColorUtils.blendARGB(color, accent(), .16f) else color
+  }
+
+  private fun isThemeBar(color: Int) = color == Theme.getColor(ColorId.headerBackground) || color == Theme.getColor(ColorId.headerLightBackground) || color == Theme.fillingColor()
+
+  /** How much of the bar's tint lies over the blurred content (Deep glass: the mockup's `--barf`; else GlassLiveBlur.BAR_ALPHA). */
+  @JvmStatic fun barAlpha(color: Int): Float {
+    DeepGlass.family()?.let { f -> if (isThemeBar(color)) return Color.alpha(f.bar) / 255f }
+    return GlassLiveBlur.BAR_ALPHA
+  }
+
+  /** The bar when nothing can be blurred under it: never the bright tint alone. */
+  @JvmStatic fun barOpaque(color: Int): Int {
+    DeepGlass.family()?.let { f -> if (isThemeBar(color)) return f.opaqueBar }
+    return ColorUtils.setAlphaComponent(barTint(color), 255)
+  }
 
   /** The style a Telegram X circle button of [colorId] becomes: accent colours tint, light ones are plain glass. */
   @JvmStatic fun circleStyle(colorId: Int): Int {
@@ -331,6 +361,7 @@ object Glass {
    * blue bar), 0 over one close to the theme's filling (Night Blue's bar), in between while a header changes colour.
    */
   @JvmStatic fun coverFactor(background: Int): Float {
+    if (DeepGlass.on() && isThemeBar(background)) return 0f // the Deep bars are the theme's own glass, not a coloured cover
     val f = Theme.fillingColor()
     val d = (Math.abs(Color.red(background) - Color.red(f)) + Math.abs(Color.green(background) - Color.green(f)) + Math.abs(Color.blue(background) - Color.blue(f))) / (3f * 255f)
     return ((d - .08f) / .1f).coerceIn(0f, 1f)
@@ -359,7 +390,7 @@ object Glass {
     (v.parent as? ViewGroup)?.clipChildren = false
   }
 
-  @JvmStatic fun accent(): Int = Theme.getColor(ColorId.iconActive)
+  @JvmStatic fun accent(): Int = DeepGlass.family()?.accent ?: Theme.getColor(ColorId.iconActive)
 
   private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.isDither = true }
   private var coverKey = 0L

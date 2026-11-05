@@ -421,6 +421,21 @@ public class TdlibSettingsManager implements CleanupStartupDelegate {
     if (oldTheme != theme) {
       final int accountId = tdlib.id();
       SharedPreferences.Editor editor = Settings.instance().edit();
+      // Suslik: Deep glass comes in pairs; leaving it for a classic theme takes the classic pair along.
+      if (me.jagajaga.suslik.ui.glass.DeepGlass.isDeepTheme(theme)) {
+        int other = me.jagajaga.suslik.ui.glass.DeepGlass.pair(theme, !Theme.isDarkTheme(theme));
+        if (Theme.isDarkTheme(theme)) {
+          editor.putInt(key(THEME_GLOBAL_THEME_DAYLIGHT_KEY, accountId), this._globalThemeDaylight = other);
+        } else {
+          editor.putInt(key(THEME_GLOBAL_THEME_NIGHT_KEY, accountId), this._globalThemeNight = other);
+        }
+      } else if (me.jagajaga.suslik.ui.glass.DeepGlass.isDeepTheme(oldTheme) && !ThemeManager.isCustomTheme(theme)) {
+        if (Theme.isDarkTheme(theme)) {
+          editor.putInt(key(THEME_GLOBAL_THEME_DAYLIGHT_KEY, accountId), this._globalThemeDaylight = ThemeId.CLASSIC);
+        } else {
+          editor.putInt(key(THEME_GLOBAL_THEME_NIGHT_KEY, accountId), this._globalThemeNight = ThemeId.NIGHT_BLUE);
+        }
+      }
       if (Theme.isDarkTheme(theme)) {
         editor.putInt(key(THEME_GLOBAL_THEME_NIGHT_KEY, accountId), ThemeManager.saveThemeId(this._globalThemeNight = theme));
       } else if (Theme.isDarkTheme(oldTheme)) {
@@ -438,7 +453,37 @@ public class TdlibSettingsManager implements CleanupStartupDelegate {
     }
   }
 
+  private boolean suslikMigrated;
+
+  /**
+   * Suslik: the update to Deep glass moves an account once from whatever it was on (Night Black on the owner's phone) to
+   * Deep glass, keeping light or dark as it was. A custom theme stays. Choosing a classic theme afterwards (Settings →
+   * Themes) is respected: this runs only once.
+   */
+  private void suslikMigrateToDeepGlass () {
+    if (suslikMigrated) return;
+    suslikMigrated = true;
+    final int accountId = tdlib.id();
+    final String doneKey = key("suslik_deep_glass", accountId);
+    Settings prefs = Settings.instance();
+    if (prefs.getBoolean(doneKey, false)) return;
+    int theme = ThemeManager.restoreThemeId(readDefault(prefs, THEME_GLOBAL_THEME_KEY, 0, accountId), true);
+    SharedPreferences.Editor editor = prefs.edit();
+    editor.putBoolean(doneKey, true);
+    if (!ThemeManager.isCustomTheme(theme)) {
+      int day = ThemeId.DEEP_GREEN_LIGHT, night = ThemeId.DEEP_GREEN;
+      editor.putInt(key(THEME_GLOBAL_THEME_DAYLIGHT_KEY, accountId), day);
+      editor.putInt(key(THEME_GLOBAL_THEME_NIGHT_KEY, accountId), night);
+      editor.putInt(key(THEME_GLOBAL_THEME_KEY, accountId), Theme.isDarkTheme(theme) ? night : day);
+      editor.putInt(key(THEME_CHAT_STYLE_KEY, accountId), ThemeManager.CHAT_STYLE_BUBBLES);
+      _globalTheme = _globalThemeDaylight = _globalThemeNight = null;
+      _chatStyle = null;
+    }
+    editor.apply();
+  }
+
   public int globalTheme () {
+    suslikMigrateToDeepGlass();
     if (_globalTheme == null) {
       int globalTheme = ThemeManager.restoreThemeId(readDefault(Settings.instance(), THEME_GLOBAL_THEME_KEY, 0, tdlib.id()), true);
       if (Settings.instance().getNightMode() == Settings.NIGHT_MODE_SCHEDULED) {
@@ -454,12 +499,14 @@ public class TdlibSettingsManager implements CleanupStartupDelegate {
   }
 
   public int globalDaylightTheme () {
+    suslikMigrateToDeepGlass();
     if (_globalThemeDaylight == null)
       _globalThemeDaylight = ThemeManager.restoreThemeId(readDefault(Settings.instance(), THEME_GLOBAL_THEME_DAYLIGHT_KEY, 0, tdlib.id()), true, false);
     return _globalThemeDaylight;
   }
 
   public int globalNightTheme () {
+    suslikMigrateToDeepGlass();
     if (_globalThemeNight == null)
       _globalThemeNight = ThemeManager.restoreThemeId(readDefault(Settings.instance(), THEME_GLOBAL_THEME_NIGHT_KEY, 0, tdlib.id()), true, true);
     return _globalThemeNight;

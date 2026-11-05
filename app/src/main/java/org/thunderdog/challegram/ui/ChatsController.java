@@ -311,7 +311,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
                 View nextView = parent.getLayoutManager().findViewByPosition(adapterPosition + 1);
                 final int bottom = (nextView != null ? nextView.getTop() : parent.getLayoutManager().getDecoratedBottom(view)) + offsetTop;
 
-                c.drawRect(0, top, right, bottom, Paints.fillingPaint(Theme.backgroundColor()));
+                if (!me.jagajaga.suslik.ui.glass.GlassPages.cardsOn()) c.drawRect(0, top, right, bottom, Paints.fillingPaint(Theme.backgroundColor()));
 
                 if (shadowFactor != 0f) {
                   final int alpha = (int) (255f * maxAlpha * shadowFactor);
@@ -506,7 +506,8 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
     }
     chatsView.setHasFixedSize(true);
     chatsView.addItemDecoration(new ChatPinSeparatorDecoration(this));
-    ViewSupport.setThemedBackground(chatsView, ColorId.filling, this);
+    ViewSupport.setThemedBackground(chatsView, ColorId.filling, this).suslikWallpaper = true; // Suslik: Deep glass
+    me.jagajaga.suslik.ui.glass.GlassCards.attachChatSheet(chatsView);
 
     touchHelper = new ItemTouchHelper(new ItemTouchHelper.Callback() {
       @Override

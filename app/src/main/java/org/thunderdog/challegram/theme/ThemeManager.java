@@ -45,8 +45,8 @@ import me.vkryl.core.MathUtils;
 import me.vkryl.core.reference.ReferenceList;
 
 public class ThemeManager implements FactorAnimator.Target, GlobalAccountListener {
-  public static final int DEFAULT_DARK_THEME = ThemeId.NIGHT_BLUE;
-  public static final int DEFAULT_LIGHT_THEME = ThemeId.CLASSIC;
+  public static final int DEFAULT_DARK_THEME = ThemeId.DEEP_GREEN; // Suslik: Deep glass (ui/glass/DeepGlass) is the default look
+  public static final int DEFAULT_LIGHT_THEME = ThemeId.DEEP_GREEN_LIGHT;
   public static final int DEFAULT_THEME = DEFAULT_DARK_THEME;
 
   public static final int CHAT_STYLE_UNKNOWN = 0;
@@ -111,6 +111,12 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
         return R.string.ThemePink;
       case ThemeId.WHITE_BLACK:
         return R.string.ThemeWhiteBlack;
+      case ThemeId.DEEP_GREEN:
+      case ThemeId.DEEP_GREEN_LIGHT:
+        return R.string.ThemeDeepGreen;
+      case ThemeId.DEEP_BLUE:
+      case ThemeId.DEEP_BLUE_LIGHT:
+        return R.string.ThemeDeepBlue;
     }
     throw Theme.newError(themeId, "themeId");
   }
@@ -132,7 +138,10 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
   }
 
   public List<ThemeInfo> getBuiltinThemes () {
+    final boolean suslikDark = isCurrentThemeDark();
     int[] builtInThemeIds = BuildConfig.DEBUG ? new int[] {
+      suslikDark ? ThemeId.DEEP_GREEN : ThemeId.DEEP_GREEN_LIGHT,
+      suslikDark ? ThemeId.DEEP_BLUE : ThemeId.DEEP_BLUE_LIGHT,
       ThemeId.CLASSIC,
       ThemeId.BLUE,
       ThemeId.RED,
@@ -145,6 +154,8 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
       ThemeId.BLACK_WHITE,
       ThemeId.WHITE_BLACK,
     } : new int[] {
+      suslikDark ? ThemeId.DEEP_GREEN : ThemeId.DEEP_GREEN_LIGHT,
+      suslikDark ? ThemeId.DEEP_BLUE : ThemeId.DEEP_BLUE_LIGHT,
       ThemeId.CLASSIC,
       ThemeId.BLUE,
       ThemeId.RED,
@@ -509,6 +520,10 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
       case ThemeId.RED:
       case ThemeId.WHITE_BLACK:
       case ThemeId.CLASSIC:
+      case ThemeId.DEEP_GREEN:
+      case ThemeId.DEEP_GREEN_LIGHT:
+      case ThemeId.DEEP_BLUE:
+      case ThemeId.DEEP_BLUE_LIGHT:
         return themeId;
 
       case ThemeId.TEMPORARY:
@@ -523,7 +538,7 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
         }
       }
     }
-    return ThemeId.NIGHT_BLUE;
+    return DEFAULT_DARK_THEME;
   }
 
   public static int resolveCustomThemeId (int themeId) {
@@ -636,6 +651,10 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
       case ThemeId.PINK:
       case ThemeId.CYAN:
       case ThemeId.CLASSIC:
+      case ThemeId.DEEP_GREEN:
+      case ThemeId.DEEP_GREEN_LIGHT:
+      case ThemeId.DEEP_BLUE:
+      case ThemeId.DEEP_BLUE_LIGHT:
         return savedThemeId;
       default: {
         if (allowCustom) {
