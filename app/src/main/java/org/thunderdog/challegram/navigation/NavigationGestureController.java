@@ -119,7 +119,7 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
       return false;
 
     // Suslik: a touch that begins in a live widget page is the page's (a slider, a game): it never starts a back swipe.
-    boolean inWidget = me.jagajaga.suslik.ui.widgets.SusWidgetHost.ownsTouch(event.getRawX(), event.getRawY());
+    boolean inWidget = me.jagajaga.suslik.ui.widgets.SusWidgetHost.ownsTouch(event.getRawX(), event.getRawY(), c.getValue());
     listenSlidingBack = !inWidget && ((drawer != null && drawer.isVisible()) || (!isScrolling && canSlideBack(c, startX, startY)));
     slidingVertical = listenSlidingBack && c.usePopupMode();
     if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive() && (inWidget || startX < navigation.getValue().getMeasuredWidth() / 5)) {

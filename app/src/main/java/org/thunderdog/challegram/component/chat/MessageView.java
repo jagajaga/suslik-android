@@ -1578,7 +1578,10 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
 
   private boolean startSwipeIfNeeded (MotionEvent e, float diffX) {
     // Suslik: a drag that began in a live widget page is the page's (a slider, a game): no swipe-to-reply from it.
-    if (me.jagajaga.suslik.ui.widgets.SusWidgetHost.ownsTouch(e.getRawX() - (e.getX() - touchX), e.getRawY() - (e.getY() - touchY))) {
+    if (me.jagajaga.suslik.ui.widgets.SusWidgetHost.ownsTouch(e.getRawX() - (e.getX() - touchX), e.getRawY() - (e.getY() - touchY), findParentRecyclerView())) {
+      if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
+        android.util.Log.i("SusNav", "message swipe refused: the touch began in a widget page"); // Suslik, demo only
+      }
       return false;
     }
     if (msg == null || msg.isNotSent() || !msg.canSwipe() || msg.isSponsoredMessage() || UI.getContext(getContext()).getRecordAudioVideoController().isOpen()) {

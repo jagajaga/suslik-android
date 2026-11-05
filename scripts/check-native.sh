@@ -196,8 +196,8 @@ for needle in 'addDocumentStartJavaScript(this, WidgetPolicy.GUARD' '"Permission
 done
 if grep -qE 'SusWidget' app/src/main/java/me/jagajaga/suslik/ui/SusStartup.kt 2>/dev/null; then err "SusStartup touches widgets: a widget must not delay app start"; fi
 grep -q 'SusWidgetBlock' $TGX/data/TGMessage.java || err "widgets are no longer drawn under their bubble (TGMessage → SusWidgetBlock)"
-grep -q 'SusWidgetHost.ownsTouch' $TGX/component/chat/MessageView.java || err "a sideways drag in a widget page could start swipe-to-reply again (MessageView → SusWidgetHost.ownsTouch)"
-grep -q 'SusWidgetHost.ownsTouch' $TGX/navigation/NavigationGestureController.java || err "a sideways drag in a widget page could swipe back again (NavigationGestureController → SusWidgetHost.ownsTouch)"
+grep -q 'SusWidgetHost.ownsTouch(.*findParentRecyclerView())' $TGX/component/chat/MessageView.java || err "a sideways drag in a widget page could start swipe-to-reply again (MessageView → SusWidgetHost.ownsTouch)"
+grep -q 'SusWidgetHost.ownsTouch(.*c.getValue())' $TGX/navigation/NavigationGestureController.java || err "a sideways drag in a widget page could swipe back again (NavigationGestureController → SusWidgetHost.ownsTouch)"
 grep -q 'setSuslikWidgetView' $TGX/component/chat/MessageViewGroup.java || err "the widget's live page lost its place in the message row (MessageViewGroup)"
 
 # 3. The APK itself.

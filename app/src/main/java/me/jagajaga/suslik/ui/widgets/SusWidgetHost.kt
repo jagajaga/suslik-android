@@ -100,10 +100,19 @@ object SusWidgetHost {
     all.sortedByDescending { it.lastModified() }.drop(MAX_KEPT).forEach { it.deleteRecursively() }
   }
 
-  /** Whether a touch at these screen coordinates lands in the live page, inline or full screen: then no back swipe starts. */
-  @JvmStatic fun ownsTouch(rawX: Float, rawY: Float): Boolean {
+  /**
+   * Whether a touch at these screen coordinates lands in the live page, inline or full screen: then it starts no back
+   * swipe and no swipe-to-reply. Only a page inside [scope] (the screen or the list the touch is in) counts, and only one
+   * on screen: a page left behind in a chat under another one must not take that one's gestures.
+   */
+  @JvmStatic fun ownsTouch(rawX: Float, rawY: Float, scope: View?): Boolean {
     val web = live?.web ?: return false
-    if (!web.isAttachedToWindow || web.width <= 0 || web.height <= 0) return false
+    if (!web.isAttachedToWindow || !web.isShown || web.width <= 0 || web.height <= 0) return false
+    if (scope != null) {
+      var p = web.parent
+      while (p != null && p !== scope) p = p.parent
+      if (p == null) return false
+    }
     val at = IntArray(2)
     web.getLocationOnScreen(at)
     return rawX >= at[0] && rawX < at[0] + web.width && rawY >= at[1] && rawY < at[1] + web.height
