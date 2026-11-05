@@ -316,10 +316,23 @@ object SusWidgetHost {
     row.setSuslikWidgetView(web, msg.susWidgetContentWidth, msg.susWidgetContentHeight)
   }
 
+  /**
+   * The page can't go on (renderer crashed or killed, no engine). Only the page goes: the card says so and a tap starts it
+   * again, from its saved state, never by itself, so that a page that crashes every time can't loop. Full screen would be
+   * left with nothing in it, so it goes back to the card.
+   */
   private fun fail(l: Live) {
     failed.add(l.widget.id)
+    val full = if (l.full) l.web?.let { currentController(l) as? SusWidgetController } else null
     if (live === l) release(capture = false)
     invalidate(l)
+    full?.navigateBack()
+  }
+
+  /** Demo only (link demo-widget-crash): kills the live page's renderer, what a crash in the web engine does. */
+  fun killRenderer() {
+    val web = live?.web ?: return
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) web.webViewRenderProcess?.terminate()
   }
 
   private fun invalidate(l: Live) {

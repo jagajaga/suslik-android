@@ -185,6 +185,9 @@ for f in $wv_listed; do echo "$wv_used" | grep -qx "$f" || err "scripts/native-v
 if hits=$(grep -rn 'addJavascriptInterface\|@JavascriptInterface' app/src/main/java/org 2>/dev/null) && [ -n "$(echo "$hits" | grep -vE '^app/src/main/java/org/thunderdog/challegram/(ui/GameController|widget/PageBlockWrapView|v/WebViewProxy)\.java:')" ]; then
   err "a JavaScript bridge in a Telegram X file:"; echo "$hits"
 fi
+# A renderer crash must cost one widget, not the app: returning false from onRenderProcessGone kills the whole process.
+grep -A3 'override fun onRenderProcessGone' "$WV" | grep -q 'callbacks.onGone' || err "$WV: onRenderProcessGone must hand over to the host, which destroys the page"
+grep -A4 'override fun onRenderProcessGone' "$WV" | grep -q 'return true' || err "$WV: onRenderProcessGone must return true, or a renderer crash takes the whole app down"
 [ -f "$WV" ] || err "$WV is gone: update this guard and native-views.txt"
 [ "$(grep -o '@JavascriptInterface' "$WV" | wc -l)" = 3 ] || err "the widget bridge must expose exactly save, load and send (three @JavascriptInterface in $WV): audit any other first"
 [ "$(grep -o 'addJavascriptInterface' "$WV" | wc -l)" = 1 ] || err "the widget WebView must add exactly one JavaScript interface"
