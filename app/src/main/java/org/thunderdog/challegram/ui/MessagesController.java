@@ -1882,6 +1882,13 @@ public class MessagesController extends ViewController<MessagesController.Argume
   @Override
   public void onRecordStateChanged (boolean isRecording) {
     setInputBlockFlag(FLAG_INPUT_RECORDING, isRecording);
+    if (suslikTwoLevel) {
+      // The recording's bar takes over the buttons' row. Only their alpha: the mic is holding the touch that records.
+      float alpha = isRecording ? 0f : 1f;
+      mediaButton.setAlpha(alpha);
+      attachButtons.setAlpha(alpha);
+      sendButton.setAlpha(isRecording ? 0f : SUSLIK_SEND_IDLE_ALPHA + (1f - SUSLIK_SEND_IDLE_ALPHA) * sendFactor);
+    }
   }
 
   public MessagesManager getManager () {
@@ -9290,6 +9297,16 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private long lastJunkTime;
 
   // Record
+
+  public boolean isSuslikTwoLevel () {
+    return suslikTwoLevel;
+  }
+
+  /** Suslik: where the recording's bar goes in the composer, from its top: the buttons' row of a two-level composer. */
+  public int suslikRecordRowOffset () {
+    if (!suslikTwoLevel || inputView == null) return 0;
+    return inputView.getBottom() - Screen.dp(49f) - Math.round(me.jagajaga.suslik.ui.glass.GlassComposer.twoLevelRowLift());
+  }
 
   public LinearLayout getBottomWrap () {
     return bottomWrap;

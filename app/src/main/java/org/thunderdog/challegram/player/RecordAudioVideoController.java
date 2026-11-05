@@ -164,7 +164,7 @@ public class RecordAudioVideoController implements
       return;
     }
 
-    this.inputOverlayView.setBackgroundColor(Theme.fillingColor());
+    this.inputOverlayView.setBackgroundColor(suslikTwoLevel ? 0 : Theme.fillingColor());
     this.slideHintView.setTextColor(Theme.textDecentColor());
     this.cancelView.setTextColor(Theme.getColor(ColorId.textNeutral));
     this.videoPlaceholderView.setBackgroundColor(Theme.fillingColor());
@@ -770,7 +770,25 @@ public class RecordAudioVideoController implements
     ViewController<?> c = UI.getCurrentStackItem(context);
     if (c instanceof MessagesController) {
       View view = ((MessagesController) c).getBottomWrap();
-      setOverallTranslation((Views.getLocationInWindow(view)[1] - Views.getLocationInWindow(rootLayout)[1]) - voiceVideoButtonView.getTop());
+      suslikApplyComposer((MessagesController) c);
+      setOverallTranslation((Views.getLocationInWindow(view)[1] - Views.getLocationInWindow(rootLayout)[1]) - voiceVideoButtonView.getTop() + ((MessagesController) c).suslikRecordRowOffset());
+    }
+  }
+
+  private boolean suslikTwoLevel;
+
+  /** Suslik (Deep glass): over a two-level composer the bar has no fill of its own (the capsule is under it), the mic sits on the bright circle. */
+  private void suslikApplyComposer (MessagesController c) {
+    boolean twoLevel = c.isSuslikTwoLevel();
+    if (suslikTwoLevel != twoLevel) {
+      suslikTwoLevel = twoLevel;
+      updateColors();
+    }
+    int margin = twoLevel ? -Math.round(me.jagajaga.suslik.ui.glass.GlassComposer.twoLevelButtonShift()) + Screen.dp(2f) : 0;
+    android.view.ViewGroup.MarginLayoutParams button = (android.view.ViewGroup.MarginLayoutParams) voiceVideoButtonView.getLayoutParams();
+    if (button.rightMargin != margin) {
+      button.rightMargin = margin;
+      voiceVideoButtonView.setLayoutParams(button);
     }
   }
 

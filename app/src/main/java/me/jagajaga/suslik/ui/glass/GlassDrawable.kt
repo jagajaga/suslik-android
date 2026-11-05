@@ -88,6 +88,8 @@ class GlassDrawable @JvmOverloads constructor(
   @JvmField var maskOnly = false
   /** The opaque look fills the whole bounds, square (the drawer panel: Telegram X's drawer is edge to edge). */
   @JvmField var fallbackFullBounds = false
+  /** Nothing is drawn past the bounds (a shape whose corners are meant to lie outside them). */
+  @JvmField var clipToBounds = false
   @JvmField var backdrop: GlassBackdrop? = null
   /**
    * Text on it floats over content that scrolls under it (a chat's header and meeting pills, date pills, the composer,
@@ -147,6 +149,15 @@ class GlassDrawable @JvmOverloads constructor(
       return
     }
     val a = alpha / 255f * alphaFactor
+    val clipped = if (clipToBounds) c.save().also { c.clipRect(bounds) } else -1
+    try {
+      drawSurface(c, a, r)
+    } finally {
+      if (clipped != -1) c.restoreToCount(clipped)
+    }
+  }
+
+  private fun drawSurface(c: Canvas, a: Float, r: Float) {
     if (!Glass.on()) {
       if (fallbackColorId != 0) {
         fillPaint.shader = null

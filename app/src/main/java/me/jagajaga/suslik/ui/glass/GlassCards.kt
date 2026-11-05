@@ -36,6 +36,11 @@ class GlassCards private constructor(
     val m = Glass.dp(MARGIN_DP).toInt()
     outRect.left = m
     outRect.right = m
+    // Deep glass: the first card clear of the bar, with its rim and corners in view.
+    if (!clear && DeepGlass.on() && parent.getChildAdapterPosition(view) == 0) {
+      val type = parent.getChildViewHolder(view)?.itemViewType
+      if (type != ListItem.TYPE_SHADOW_TOP) outRect.top = Glass.dp(FIRST_GAP_DP).toInt()
+    }
   }
 
   /** The page's background under the cards (the screen behind some lists is the rows' white). */
@@ -90,6 +95,7 @@ class GlassCards private constructor(
   companion object {
     private val CLEAR = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
     const val MARGIN_DP = 12f
+    private const val FIRST_GAP_DP = 8f
     const val RADIUS_DP = 18f
 
     /** The cards' side margin in [list] (px), 0 when it has none or glass is off. */

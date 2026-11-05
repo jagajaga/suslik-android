@@ -82,11 +82,25 @@ object GlassPages {
     // Is the first row on screen inside a section? Then its card began above the screen.
     val first = parent.getChildAdapterPosition(parent.getChildAt(0))
     var p = first - 1
+    var decided = false
     while (p >= 0) {
       val t = adapter.getItemViewType(p)
-      if (t == ListItem.TYPE_SHADOW_TOP) { start = -offscreen; break }
-      if (t == ListItem.TYPE_SHADOW_BOTTOM) break
+      if (t == ListItem.TYPE_SHADOW_TOP) { start = -offscreen; decided = true; break }
+      if (t == ListItem.TYPE_SHADOW_BOTTOM) { decided = true; break }
       p--
+    }
+    if (!decided && first >= 0) {
+      // Nothing above says: the next shadow does. A section's bottom first means these rows are a card with no top shadow row.
+      var q = first
+      while (q < adapter.itemCount) {
+        val t = adapter.getItemViewType(q)
+        if (t == ListItem.TYPE_SHADOW_TOP) break
+        if (t == ListItem.TYPE_SHADOW_BOTTOM) {
+          start = if (first == 0) parent.getChildAt(0).top + parent.getChildAt(0).translationY else -offscreen
+          break
+        }
+        q++
+      }
     }
     for (i in 0 until count) {
       val child = parent.getChildAt(i)

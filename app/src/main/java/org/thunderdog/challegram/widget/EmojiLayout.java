@@ -454,6 +454,8 @@ public class EmojiLayout extends FrameLayoutFix implements ViewPager.OnPageChang
           me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, 22f);
         bar.fallbackFullBounds = true;
         bar.inset.bottom = -Screen.dp(30f);
+        bar.clipToBounds = true; // the corners below the tabs must not lie over the emoji (see-through in Deep glass)
+        bar.overContent = true;
         headerView.setBackground(bar); // the emoji scrolling under the section tabs is frosted by it
       }
       if (themeProvider != null) themeProvider.addThemeInvalidateListener(this);
