@@ -548,6 +548,7 @@ class SusCardBlock(private val msg: TGMessage) {
     val card = card ?: return
     val d = CardDraft.of(card)
     this.view = view
+    applyDeep()
     val s = c.save()
     c.translate(left.toFloat(), top.toFloat())
     glass(c, cardGlass, RectF(0f, 0f, width.toFloat(), height.toFloat()))
@@ -680,13 +681,23 @@ class SusCardBlock(private val msg: TGMessage) {
     private fun textColor() = Theme.getColor(ColorId.text)
     private fun lightColor() = Theme.getColor(ColorId.textLight)
     private fun iconColor() = Theme.getColor(ColorId.icon)
-    private fun accent() = Glass.accent()
+    // Text and marks on the card: the theme's text accent in Deep glass, whose bright button accent fails 4.5:1 on a light card.
+    private fun accent() = if (me.jagajaga.suslik.ui.glass.DeepGlass.on()) Theme.getColor(ColorId.iconActive) else Glass.accent()
     private fun separatorColor() = ColorUtils.setAlphaComponent(Theme.getColor(ColorId.separator), if (Theme.isDark()) 0x80 else 0xB0)
     private fun pressColor() = ColorUtils.setAlphaComponent(Theme.getColor(ColorId.text), 0x14)
 
     // The card is one glass surface (STYLE_DENSE: text sits on it); its buttons are glass too.
     private val cardGlass = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, 18f)
     private val tintGlass = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_TINT, ColorId.iconActive).also { it.autoStyle = false }
+    /** Deep glass (`.ccard`, `.bt.yes`): the card one step above the wallpaper with a real lift, its main button the owner's green. */
+    private fun applyDeep() {
+      val deep = me.jagajaga.suslik.ui.glass.DeepGlass.on()
+      cardGlass.style = if (deep) Glass.STYLE_CARD else Glass.STYLE_DENSE
+      cardGlass.shadow = deep
+      cardGlass.shadowBlurDp = 26f
+      cardGlass.shadowDyDp = 10f
+      tintGlass.tintColorId = if (deep) ColorId.bubbleOut_background else 0
+    }
     private val dangerGlass = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_TINT, ColorId.iconNegative).also { it.autoStyle = false; it.tintColorId = ColorId.iconNegative }
     private val thumbGlass = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_THUMB, ColorId.background)
     private val stepGlass = GlassDrawable(GlassDrawable.SHAPE_CIRCLE, Glass.STYLE_THUMB, ColorId.filling)

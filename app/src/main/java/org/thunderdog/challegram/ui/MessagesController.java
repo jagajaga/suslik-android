@@ -2987,6 +2987,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       manager.openChat(chat, messageThread, messageTopicId, previewSearchFilter, this, areScheduled, !inPreviewMode && !isInForceTouchMode());
     }
     me.jagajaga.suslik.ui.SusMeetingBar.attach(this, chat.id); // Suslik: a chat about a meeting shows it under the header
+    messagesView.setClipChildren(!me.jagajaga.suslik.ui.glass.DeepGlass.on()); // Suslik: a bubble's or card's lift shadow reaches past its row
     me.jagajaga.suslik.ui.SusThinking.attach(this, messagesView, chat.id); // Suslik: the bot's thinking steps in the list
 
     updateShadowColor();

@@ -290,7 +290,7 @@ object Glass {
     STYLE_DENSE -> Palette(f.comp, f.rim, f.rim2, Color.argb(0x10, 255, 255, 255), f.pillShadow, f.opaqueDense)
     STYLE_PANEL -> Palette(ColorUtils.setAlphaComponent(f.sheet, 0xB8), f.rim, f.rim2, 0, f.bigShadow)
     STYLE_CARD -> Palette(f.card, f.rim, f.rim2, 0, f.bigShadow, f.opaqueDense)
-    STYLE_TINT -> if (tint == f.accent) Palette(tint, Color.argb(0x73, 255, 255, 255), Color.argb(0x1F, 0, 0, 0), Color.argb(0x30, 255, 255, 255), f.accentShadow) else null
+    STYLE_TINT -> if (tint == f.accent || tint == f.bubbleOut) Palette(tint, Color.argb(0x73, 255, 255, 255), Color.argb(0x1F, 0, 0, 0), Color.argb(0x30, 255, 255, 255), if (tint == f.accent) f.accentShadow else f.bubbleOutShadow) else null
     else -> null
   }
 
