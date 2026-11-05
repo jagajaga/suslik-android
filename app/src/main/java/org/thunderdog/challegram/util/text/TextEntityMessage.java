@@ -207,6 +207,27 @@ public class TextEntityMessage extends TextEntity {
     if (customColorSet != null) {
       return customColorSet;
     }
+    if (suslikSourceUrl() != null) {
+      if (monospaceColorSet == null || monospaceColorSet.originalColorSet() != defaultColorSet) {
+        monospaceColorSet = new TextColorSetOverride(defaultColorSet) {
+          @Override
+          public int clickableTextColor (boolean isPressed) {
+            return defaultTextColor();
+          }
+
+          @Override
+          public int backgroundColor (boolean isPressed) {
+            return org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.iv_textCodeBackground);
+          }
+
+          @Override
+          public int backgroundColorId (boolean isPressed) {
+            return org.thunderdog.challegram.theme.ColorId.iv_textCodeBackground;
+          }
+        };
+      }
+      return monospaceColorSet;
+    }
     if (isMonospace()) {
       if (monospaceColorSet == null || monospaceColorSet.originalColorSet() != defaultColorSet) {
         monospaceColorSet = new TextColorSetOverride(defaultColorSet) {
@@ -314,6 +335,16 @@ public class TextEntityMessage extends TextEntity {
   @Override
   public boolean isFullWidth () {
     return BitwiseUtils.hasFlag(flags, FLAG_FULL_WIDTH);
+  }
+
+  @Override
+  @Nullable
+  public String suslikSourceUrl () {
+    if (clickableEntity != null && clickableEntity.type.getConstructor() == TdApi.TextEntityTypeTextUrl.CONSTRUCTOR && me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
+      String url = ((TdApi.TextEntityTypeTextUrl) clickableEntity.type).url;
+      return me.jagajaga.suslik.ui.SusSources.isSource(url) ? url : null;
+    }
+    return null;
   }
 
   @Override

@@ -1799,7 +1799,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
       quoteShiftCords(quoteFlags);
       if (isSuslikChip(entity)) {
-        currentX += Screen.dp(SUSLIK_CHIP_ROOM_DP); // the chip's left side
+        currentX += Screen.dp(isSuslikSource(entity) ? SUSLIK_SOURCE_ROOM_DP : SUSLIK_CHIP_ROOM_DP); // the chip's left side
       }
       part = new TextPart(this, in, start, end, getLineCount(), paragraphCount);
       part.setXY(currentX, currentY);
@@ -1817,7 +1817,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
     currentX += fullWidth;
     if (end == (entity != null ? entity.getEnd() : -1) && isSuslikChip(entity)) {
-      currentX += Screen.dp(SUSLIK_CHIP_ROOM_DP); // its right side
+      currentX += Screen.dp(isSuslikSource(entity) ? SUSLIK_CHIP_ROOM_DP + 3f : SUSLIK_CHIP_ROOM_DP); // its right side
     }
 
     if (futureEnd != -1) {
@@ -2292,8 +2292,31 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
   /** Room inside a code chip on each side of its text, taken out of the line so it never lies over its neighbours. */
   private static final float SUSLIK_CHIP_ROOM_DP = 6f;
 
+  /** A source chip's left: 3 dp, its 16 dp disc, 4 dp to the label. */
+  private static final float SUSLIK_SOURCE_ROOM_DP = 23f;
+
   private boolean isSuslikChip (@Nullable TextEntity entity) {
-    return entity != null && BitwiseUtils.hasFlag(textFlags, FLAG_SUSLIK_READING) && entity.isSuslikCodeChip();
+    return entity != null && BitwiseUtils.hasFlag(textFlags, FLAG_SUSLIK_READING) && (entity.isSuslikCodeChip() || entity.suslikSourceUrl() != null);
+  }
+
+  private boolean isSuslikSource (@Nullable TextEntity entity) {
+    return entity != null && BitwiseUtils.hasFlag(textFlags, FLAG_SUSLIK_READING) && entity.suslikSourceUrl() != null;
+  }
+
+  /** The discs of this text's source chips: on the first part of each, over its chip. */
+  private void drawSuslikSourceDiscs (Canvas c, int startX, int endX, int endXBottomPadding, int startY, float alpha) {
+    TextEntity last = null;
+    for (int i = 0; i < parts.size(); i++) {
+      TextPart part = parts.get(i);
+      TextEntity entity = part.getEntity();
+      if (entity != last && isSuslikSource(entity)) {
+        final Paint.FontMetricsInt fm = getFontMetrics(getTextPaint(entity).getTextSize());
+        float cy = startY + part.getY() + (fm.descent - fm.ascent) / 2f + getPartVerticalOffset(part);
+        float cx = part.makeX(startX, endX, endXBottomPadding) - Screen.dp(SUSLIK_SOURCE_ROOM_DP - 3f - 8f);
+        me.jagajaga.suslik.ui.SusSources.drawDisc(c, entity.suslikSourceUrl(), cx, cy, 0, alpha);
+      }
+      last = entity;
+    }
   }
 
   private Paint lastSpacePaint;
@@ -2440,8 +2463,9 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
   private void addHighlightPath (Path path, TextPart part, int startX, int endX, int endXBottomPadding, boolean center, boolean isPressed) {
     final boolean suslikChip = isSuslikChip(part.getEntity());
+    final boolean suslikSource = isSuslikSource(part.getEntity());
     final int bound = suslikChip ? Screen.dp(SUSLIK_CHIP_ROOM_DP - 1f) : getBackgroundPadding(defaultTextColorSet, part.getEntity(), isPressed, true);
-    final int radius = Screen.dp(suslikChip ? 6f : 3f);
+    final int radius = Screen.dp(suslikSource ? 11f : suslikChip ? 6f : 3f);
     final TextPaint paint = getTextPaint(part.getEntity());
     final Paint.FontMetricsInt fm = getFontMetrics(paint.getTextSize());
 

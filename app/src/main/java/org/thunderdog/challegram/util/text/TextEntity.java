@@ -200,6 +200,12 @@ public abstract class TextEntity {
   public boolean isSuslikCodeChip () {
     return false;
   }
+
+  /** Suslik: the link of a source chip (ui/SusSources), or null. */
+  @Nullable
+  public String suslikSourceUrl () {
+    return null;
+  }
   public abstract boolean isSmall ();
   public abstract void performClick (View view, Text text, TextPart textPart, @Nullable Text.ClickCallback callback, boolean isFromLongPressMenu);
   public abstract boolean performLongPress (View view, Text text, TextPart textPart, boolean allowShare, @Nullable Text.ClickCallback callback);

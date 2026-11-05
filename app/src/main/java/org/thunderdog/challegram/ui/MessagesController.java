@@ -362,6 +362,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private SendButton sendButton;
   private HapticMenuHelper sendMenu;
   private CameraAccessImageView mediaButton;
+  private boolean suslikTwoLevel;
   private InvisibleImageView cameraButton, scheduleButton;
   private InvisibleImageView commandButton;
   private @Nullable SilentButton silentButton;
@@ -743,6 +744,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     // Suslik (design/mockups/liquid, chat): the composer is a floating glass capsule over the wallpaper.
     suslikGlassComposer = me.jagajaga.suslik.ui.glass.Glass.on() && previewMode == PREVIEW_MODE_NONE && !isInForceTouchMode();
+    // Suslik (Deep glass, design/depth.mjs): a bigger composer on two levels, the text above, the buttons below.
+    suslikTwoLevel = suslikGlassComposer && me.jagajaga.suslik.ui.glass.DeepGlass.on();
     bottomSpace = new FillingSpace(context);
     bottomSpace.setLayoutParams(params);
     if (!suslikGlassComposer) {
@@ -807,8 +810,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
       addThemeLinkTextColorListener(inputView, ColorId.textLink);
       if (suslikGlassComposer) {
         // The capsule, and the mic / send button as its own tinted glass circle (ui/glass/GlassComposer).
-        suslikComposer = new me.jagajaga.suslik.ui.glass.GlassComposer();
+        suslikComposer = new me.jagajaga.suslik.ui.glass.GlassComposer(suslikTwoLevel);
         inputView.setBackground(suslikComposer);
+        if (suslikTwoLevel) {
+          me.jagajaga.suslik.ui.glass.GlassComposer.applyTwoLevel(inputView);
+        }
         addThemeInvalidateListener(inputView);
       } else {
         ViewSupport.setThemedBackground(inputView, ColorId.filling, this);
@@ -837,7 +843,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       replyBarView.initWithCallback(this, this);
       if (suslikGlassComposer) {
         // Suslik (design/mockups/liquid): the reply / edit bar is a glass card on top of the composer row.
-        replyBarView.setSuslikGlass(me.jagajaga.suslik.ui.glass.GlassComposer.replyCard());
+        replyBarView.setSuslikGlass(me.jagajaga.suslik.ui.glass.GlassComposer.replyCard(suslikTwoLevel));
         addThemeInvalidateListener(replyBarView);
       }
       replyBarView.setOnClickListener(this);
@@ -1151,6 +1157,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
     emojiButton.setColorFilter(Theme.iconColor());
     addThemeFilterListener(emojiButton, ColorId.icon);
     emojiButton.setOnClickListener(this);
+    if (suslikTwoLevel) {
+      params.width = Screen.dp(46f);
+      if (Lang.rtl()) params.rightMargin = Screen.dp(56f); else params.leftMargin = Screen.dp(56f);
+    }
     emojiButton.setLayoutParams(params);
 
     params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(49f));
@@ -1206,7 +1216,17 @@ public class MessagesController extends ViewController<MessagesController.Argume
     mediaButton.setColorFilter(Theme.iconColor());
     addThemeFilterListener(mediaButton, ColorId.icon);
     mediaButton.setOnClickListener(this);
-    mediaButton.setLayoutParams(lp);
+    if (suslikTwoLevel) {
+      // The "+" at the start of the buttons' row: always there, while the mic and the camera give way to Send.
+      mediaButton.setImageResource(R.drawable.baseline_add_24);
+      RelativeLayout.LayoutParams plus = new RelativeLayout.LayoutParams(Screen.dp(46f), Screen.dp(49f));
+      plus.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+      plus.addRule(Lang.rtl() ? RelativeLayout.ALIGN_PARENT_RIGHT : RelativeLayout.ALIGN_PARENT_LEFT);
+      if (Lang.rtl()) plus.rightMargin = Screen.dp(13f); else plus.leftMargin = Screen.dp(13f);
+      mediaButton.setLayoutParams(plus);
+    } else {
+      mediaButton.setLayoutParams(lp);
+    }
 
 
     lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(49f));
@@ -1275,7 +1295,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (cameraButton != null) {
       attachButtons.addView(cameraButton);
     }
-    attachButtons.addView(mediaButton);
+    if (!suslikTwoLevel) {
+      attachButtons.addView(mediaButton);
+    }
     attachButtons.addView(recordButton);
     attachButtons.updatePivot();
 
@@ -1287,7 +1309,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       params.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
     }
 
-    sendButton = new SendButton(context, areScheduled ? R.drawable.dotvhs_baseline_send_schedule_24 : R.drawable.deproko_baseline_send_24);
+    sendButton = new SendButton(context, areScheduled ? R.drawable.dotvhs_baseline_send_schedule_24 : suslikTwoLevel ? R.drawable.baseline_arrow_upward_24 : R.drawable.deproko_baseline_send_24);
     sendButton.setIgnoreDrawMessageSender();
     sendButton.setSuslikOnTint(suslikGlassComposer); // Suslik: white on the composer's glass circle
     sendButton.setOnClickListener(this);
@@ -1297,6 +1319,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
     sendButton.setVisibility(View.INVISIBLE);
     sendButton.setAlpha(0f);
     sendButton.setLayoutParams(params);
+    if (suslikTwoLevel) {
+      // Over the bright circle, which keeps its margin inside the capsule.
+      float shift = me.jagajaga.suslik.ui.glass.GlassComposer.twoLevelButtonShift() * (Lang.rtl() ? -1 : 1);
+      sendButton.setTranslationX(shift);
+      attachButtons.setTranslationX(shift);
+    }
 
     sendMenu = new HapticMenuHelper(this, this, getThemeListeners(), null).attachToView(sendButton);
     sendAsMenu = new HapticMenuHelper(hapticSendAsMenuProvider, this, getThemeListeners(), null).selectableMode(messageSenderButton).hapticListener(messageSenderButton);
@@ -1519,6 +1547,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     if (previewMode == PREVIEW_MODE_NONE) {
       contentView.addView(emojiButton);
+      if (suslikTwoLevel) {
+        contentView.addView(mediaButton);
+      }
       contentView.addView(attachButtons);
       contentView.addView(sendButton);
       contentView.addView(messageSenderButton);
@@ -3391,6 +3422,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       if (replyBarView != null) {
         replyBarView.setVisibility(View.VISIBLE);
       }
+      if (suslikTwoLevel) mediaButton.setVisibility(View.VISIBLE);
       emojiButton.setVisibility(View.VISIBLE);
       if (notEmpty) {
         attachButtons.setVisibility(View.INVISIBLE);
@@ -3411,6 +3443,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
         replyBarView.setVisibility(View.GONE);
       }
       bottomShadowView.setVisibility(View.GONE);
+      if (suslikTwoLevel) mediaButton.setVisibility(View.GONE);
       emojiButton.setVisibility(View.GONE);
       attachButtons.setVisibility(View.GONE);
       sendButton.setVisibility(View.GONE);
@@ -7817,11 +7850,14 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private float prevButtonsY;
 
   private void updateButtonsY () {
-    float y = bottomWrap.getTop() + (inputView != null ? inputView.getBottom() : Screen.dp(49f)) - Screen.dp(49f) - getKeyboardOffset();
+    float y = bottomWrap.getTop() + (inputView != null ? inputView.getBottom() : Screen.dp(49f)) - Screen.dp(49f) - (suslikTwoLevel ? me.jagajaga.suslik.ui.glass.GlassComposer.twoLevelRowLift() : 0) - getKeyboardOffset();
 
     sendButton.setTranslationY(y);
     emojiButton.setTranslationY(y);
     attachButtons.setTranslationY(y);
+    if (suslikTwoLevel) {
+      mediaButton.setTranslationY(y);
+    }
     messageSenderButton.setTranslationY(y);
 
     if (prevButtonsY != y) {

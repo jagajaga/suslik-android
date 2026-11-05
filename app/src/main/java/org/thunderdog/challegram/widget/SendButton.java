@@ -123,6 +123,7 @@ public class SendButton extends View implements FactorAnimator.Target, TooltipOv
   // Suslik (design/mockups/liquid): on the composer's tinted glass circle (ui/glass/GlassComposer) the icons are white.
   private boolean suslikOnTint;
   private Paint suslikWhite;
+  private int suslikWhiteColor;
 
   public void setSuslikOnTint (boolean onTint) {
     this.suslikOnTint = onTint;
@@ -130,7 +131,11 @@ public class SendButton extends View implements FactorAnimator.Target, TooltipOv
   }
 
   private Paint suslikWhitePaint () {
-    if (suslikWhite == null) suslikWhite = Paints.createPorterDuffPaint(null, 0xffffffff);
+    int color = me.jagajaga.suslik.ui.glass.GlassComposer.onTintColor();
+    if (suslikWhite == null || suslikWhiteColor != color) {
+      suslikWhiteColor = color;
+      suslikWhite = Paints.createPorterDuffPaint(null, color);
+    }
     return suslikWhite;
   }
 
@@ -195,7 +200,7 @@ public class SendButton extends View implements FactorAnimator.Target, TooltipOv
       }
       final float editScaleFactor = editFactor * sendScale;
       if (editScaleFactor != 0f) {
-        final int color = suslikOnTint && me.jagajaga.suslik.ui.glass.GlassComposer.onTint() ? ColorUtils.color((int) (255f * editScaleFactor), 0xffffffff) :
+        final int color = suslikOnTint && me.jagajaga.suslik.ui.glass.GlassComposer.onTint() ? ColorUtils.color((int) (255f * editScaleFactor), me.jagajaga.suslik.ui.glass.GlassComposer.onTintColor()) :
           ColorUtils.color((int) (255f * editScaleFactor), ColorUtils.fromToArgb(Theme.iconLightColor(), Theme.chatSendButtonColor(), activeFactor));
 
         c.save();
