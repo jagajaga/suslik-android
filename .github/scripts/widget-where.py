@@ -5,6 +5,7 @@ widget-where.py <log> at             x y w h full=0|1 id of the live page, exit 
 widget-where.py <log> cells          what the board holds
 widget-where.py <log> sy             how far the page itself is scrolled
 widget-where.py <log> fullbtn        x y of the card's full-screen button (drawn above the page, CI can't see it in a UI dump)
+widget-where.py <log> sendbtn        x y of Send in the send sheet, a bottom sheet whose rows are 166 dp above the screen's bottom
 widget-where.py <log> cell           index, x, y of the first empty cell of the player's that is on screen, exit 1 when none
 widget-where.py <log> key <regex>    x y of the first button with that text, in the page; exit 2 when it is scrolled off, printing how far
 A target must also be above $WU_BOTTOM on screen (the composer covers the rest): exit 4 when the chat has to scroll.
@@ -51,6 +52,9 @@ def main():
     bottom = int(os.environ.get('WU_BOTTOM', '100000'))
     if what == 'fullbtn':
         print(round(px + int(page[2]) - 22 * d), round(py - 22 * d))
+        return
+    if what == 'sendbtn':
+        print(round(120 * d), round(int(os.environ['WU_HEIGHT']) - 166 * d))
         return
     if what == 'cell':
         for i, (v, g, b) in enumerate(zip(rep['v'], rep['g'], rep['c'])):

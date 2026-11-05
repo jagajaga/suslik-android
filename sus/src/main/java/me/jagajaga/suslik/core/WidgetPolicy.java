@@ -31,7 +31,7 @@ public final class WidgetPolicy {
   public static final String CSP = String.join("; ",
     "default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'", "img-src data: blob:", "font-src data:",
     "media-src data: blob:", "connect-src 'none'", "frame-src 'none'", "child-src 'none'", "worker-src 'none'", "object-src 'none'",
-    "base-uri 'none'", "form-action 'none'", "manifest-src 'none'", "webrtc 'block'", "sandbox allow-scripts allow-forms");
+    "base-uri 'none'", "form-action 'none'", "manifest-src 'none'", "webrtc 'block'", "require-trusted-types-for 'script'", "trusted-types default", "sandbox allow-scripts allow-forms");
 
   /**
    * The header that turns off what a CSP does not cover. Device motion and orientation events need no permission in a
@@ -104,6 +104,8 @@ public final class WidgetPolicy {
     return t.isEmpty() || t.length() > MAX_SEND ? null : t;
   }
 
+  /** Before any script can run: a link element resolves its name as soon as it is parsed (GUARD has why). */
+  private static final Pattern LINK = Pattern.compile("<(?:[\\w.-]+:)?link", Pattern.CASE_INSENSITIVE);
   private static final Pattern SHADOW = Pattern.compile("shadowrootmode", Pattern.CASE_INSENSITIVE);
   private static final Pattern DOCTYPE = Pattern.compile("^(?:﻿|\\s|<!--.*?-->)*<!doctype[^>]*>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
@@ -115,7 +117,7 @@ public final class WidgetPolicy {
     String head = "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>"
       + themeCss.replace("</", "<\\/") + "</style><script>" + bootstrap(dark) + "</script>";
     // A declarative shadow root is parsed before any script could see into it, and it can hide a frame.
-    String safe = SHADOW.matcher(html).replaceAll("data-no-shadow");
+    String safe = LINK.matcher(SHADOW.matcher(html).replaceAll("data-no-shadow")).replaceAll("<x-link");
     Matcher m = DOCTYPE.matcher(safe);
     if (m.find()) return safe.substring(0, m.end()) + head + safe.substring(m.end());
     return "<!doctype html>" + head + safe;
@@ -129,6 +131,18 @@ public final class WidgetPolicy {
    * and no bridge. Battery level and vibration have no policy either.
    */
   public static final String GUARD = "(function(){'use strict';"
+    // Link elements: rel=dns-prefetch and preconnect resolve a name the moment one is in the document, whatever the CSP says
+    // and past shouldInterceptRequest (measured in the guest's capture: a page could spell anything into a DNS query). No way
+    // to make one is left: the CSP's Trusted Types send every HTML string through this policy, the DOM calls are replaced,
+    // and XML, which could spell one through an entity, parses as HTML.
+    + "var H=function(s){return String(s).replace(/<(?:[\\w.-]+:)?link/gi,'<x-link').replace(/shadowrootmode/gi,'data-no-shadow')};"
+    + "try{if(window.trustedTypes&&!trustedTypes.defaultPolicy)trustedTypes.createPolicy('default',{createHTML:H,createScript:function(s){return s},createScriptURL:function(s){return s}})}catch(e){}"
+    + "var L=function(n){n=String(n);return /(^|:)link$/i.test(n)?'x-link':n},ce=Document.prototype.createElement,cn=Document.prototype.createElementNS,dp=DOMParser.prototype.parseFromString;"
+    + "Document.prototype.createElement=function(n,o){return ce.call(this,L(n),o)};"
+    + "Document.prototype.createElementNS=function(u,n,o){return cn.call(this,u,L(n),o)};"
+    + "DOMParser.prototype.parseFromString=function(t){return dp.call(this,t,'text/html')};"
+    + "DOMImplementation.prototype.createDocument=function(){throw new TypeError('not in a widget')};"
+    + "try{Object.defineProperty(window,'HTMLLinkElement',{value:undefined});Object.defineProperty(window,'XSLTProcessor',{value:undefined})}catch(e){}"
     + "['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel','RTCSessionDescription','RTCIceCandidate','RTCIceTransport','RTCDtlsTransport','RTCSctpTransport','RTCRtpSender','RTCRtpReceiver','RTCRtpTransceiver','WebTransport','WebSocketStream']"
     + ".forEach(function(k){try{Object.defineProperty(window,k,{value:undefined})}catch(e){}});"
     + "try{delete Navigator.prototype.getBattery;delete Navigator.prototype.vibrate}catch(e){}"

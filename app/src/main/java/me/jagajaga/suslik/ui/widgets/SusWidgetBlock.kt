@@ -123,6 +123,7 @@ class SusWidgetBlock(private val msg: TGMessage) {
       MotionEvent.ACTION_DOWN -> {
         pressedFull = inside && y < headerHeight() && x > width - Screen.dp(52f)
         pressedContent = inside && y >= headerHeight()
+        if (pressedFull) android.util.Log.i("SusWidget", "card button down")
         downX = e.x
         downY = e.y
         if (pressedFull) view.invalidate()

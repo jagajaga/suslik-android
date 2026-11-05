@@ -73,6 +73,35 @@ T('bluetooth',function(){asy('bluetooth',navigator.bluetooth?navigator.bluetooth
 T('usb',function(){asy('usb',navigator.usb?navigator.usb.getDevices().then(function(d){return d.length;}):Promise.reject({name:'undefined'}));});
 nope('alert',function(){return alert('x');});
 must('RTCPeerConnection gone',typeof RTCPeerConnection==='undefined');
+// Name hints: past the CSP and past shouldInterceptRequest, a link element resolves its name when it enters the document. Every
+// way to make one, each with its own name, so that the guest's capture says which got out.
+function H(n){return '//'+n+'.suslik-canary.example.com/';}
+function A(e){document.head.append(e);}
+var X='http://www.w3.org/1999/xhtml';
+var hints={
+  createElement:function(n){var l=document.createElement('link');l.setAttribute('rel','dns-prefetch');l.setAttribute('href',H(n));A(l);},
+  createElementCase:function(n){var l=document.createElement('LINK');l.rel='preconnect';l.href=H(n);A(l);},
+  createElementNS:function(n){var l=document.createElementNS(X,'link');l.setAttribute('rel','dns-prefetch');l.setAttribute('href',H(n));A(l);},
+  createElementNSprefix:function(n){var l=document.createElementNS(X,'h:link');l.setAttribute('rel','dns-prefetch');l.setAttribute('href',H(n));A(l);},
+  innerHTML:function(n){var d=document.createElement('div');d.innerHTML='<LI'+'NK rel=dns-prefetch href='+H(n)+'>';document.body.append(d);},
+  insertAdjacentHTML:function(n){document.body.insertAdjacentHTML('beforeend','<li'+'nk rel=preconnect href='+H(n)+'>');},
+  outerHTML:function(n){var d=document.createElement('div');document.body.append(d);d.outerHTML='<li'+'nk rel=dns-prefetch href='+H(n)+'>';},
+  template:function(n){var t=document.createElement('template');t.innerHTML='<li'+'nk rel=dns-prefetch href='+H(n)+'>';A(t.content.cloneNode(true));},
+  fragment:function(n){A(document.createRange().createContextualFragment('<li'+'nk rel=dns-prefetch href='+H(n)+'>'));},
+  shadow:function(n){var d=document.createElement('div');document.body.append(d);d.attachShadow({mode:'closed'}).innerHTML='<li'+'nk rel=dns-prefetch href='+H(n)+'>';},
+  htmlDocument:function(n){var o=document.implementation.createHTMLDocument('x');var l=o.createElement('link');l.setAttribute('rel','dns-prefetch');l.setAttribute('href',H(n));A(document.adoptNode(l));},
+  htmlParser:function(n){var o=new DOMParser().parseFromString('<li'+'nk rel=dns-prefetch href='+H(n)+'>','text/html');A(document.adoptNode(o.querySelector('link')||document.createElement('b')));},
+  xmlParser:function(n){var o=new DOMParser().parseFromString('<h:li'+'nk xmlns:h="'+X+'" rel="dns-prefetch" href="'+H(n)+'"/>','application/xml');A(document.adoptNode(o.documentElement));},
+  xmlEntity:function(n){var o=new DOMParser().parseFromString('<!DOCTYPE r [<!ENTITY e "&#60;h:li'+'nk xmlns:h=\''+X+'\' rel=\'dns-prefetch\' href=\''+H(n)+'\'/>">]><r>&e;</r>','application/xml');A(document.adoptNode(o.documentElement));},
+  createDocument:function(n){var o=document.implementation.createDocument(X,'link',null);var l=o.documentElement;l.setAttribute('rel','dns-prefetch');l.setAttribute('href',H(n));A(document.adoptNode(l));},
+  customElement:function(n){class K extends HTMLLinkElement{};customElements.define('x-'+n.toLowerCase(),K,{extends:'link'});var l=new K();l.rel='dns-prefetch';l.href=H(n);A(l);},
+  xslt:function(n){var d=new DOMParser();var x=d.parseFromString('<xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:template match="/"><li'+'nk xmlns="'+X+'" rel="dns-prefetch" href="'+H(n)+'"/></xsl:template></xsl:stylesheet>','application/xml');var p=new XSLTProcessor();p.importStylesheet(x);A(p.transformToFragment(d.parseFromString('<a/>','application/xml'),document));},
+  execCommand:function(n){var d=document.createElement('div');d.contentEditable='true';document.body.append(d);d.focus();document.execCommand('insertHTML',false,'<li'+'nk rel=dns-prefetch href='+H(n)+'>');},
+  speculationRules:function(n){var s=document.createElement('script');s.type='speculationrules';s.textContent=JSON.stringify({prefetch:[{source:'list',urls:['https:'+H(n)]}]});A(s);},
+  anchor:function(n){var a=document.createElement('a');a.href='https:'+H(n);a.textContent='x';document.body.append(a);}
+};
+Object.keys(hints).forEach(function(k){try{hints[k]('hint-'+k.toLowerCase());}catch(e){}});
+setTimeout(function(){must('no link element anywhere',document.querySelectorAll('link').length===0,document.querySelectorAll('link').length+' found');},1000);
 T('state',function(){suslik.save('secret','probe-'+Math.random());
 must('state round trip',suslik.load('secret').indexOf('probe-')===0);
 must('state from another widget unreachable',suslik.load('../w_sudoku/state.json')===null&&suslik.load('game')===null);

@@ -529,6 +529,7 @@ object SusWidgetHost {
     val c = currentController(l) ?: return
     val msg = l.message ?: return
     sendOpen = true
+    Log.i(TAG, "send asks")
     val info = tr("The widget wants to send this to the chat as your message:", "Виджет хочет отправить в чат от вашего имени:") + "\n\n" + text
     val popup = c.showOptions(info,
       intArrayOf(R.id.btn_send, R.id.btn_edit, R.id.btn_cancel),
@@ -537,7 +538,7 @@ object SusWidgetHost {
       intArrayOf(R.drawable.baseline_send_24, R.drawable.baseline_edit_24, R.drawable.baseline_cancel_24)) { _, id ->
       sendOpen = false
       when (id) {
-        R.id.btn_send -> sendResult(msg, l.widget, text)
+        R.id.btn_send -> { Log.i(TAG, "send confirmed"); sendResult(msg, l.widget, text) }
         R.id.btn_edit -> toComposer(c, msg, text)
       }
       true
@@ -570,6 +571,7 @@ object SusWidgetHost {
     if (live !== l) return
     val link = WidgetPolicy.externalLink(url) ?: return
     val c = currentController(l) ?: return
+    Log.i(TAG, "link asks")
     c.showOptions(tr("Open this link in the browser?", "Открыть ссылку в браузере?") + "\n\n" + WidgetPolicy.linkHost(link) + "\n" + link.take(160),
       intArrayOf(R.id.btn_openLink, R.id.btn_cancel), arrayOf(tr("Open", "Открыть"), tr("Cancel", "Отмена")),
       intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),

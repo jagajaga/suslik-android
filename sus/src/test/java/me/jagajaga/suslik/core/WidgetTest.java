@@ -50,12 +50,21 @@ public class WidgetTest {
     assertTrue(WidgetPolicy.GUARD.contains("delete Navigator.prototype.getBattery"));
   }
 
+  @Test public void noLinkElementsAndNoDns () {
+    assertTrue(WidgetPolicy.CSP.contains("require-trusted-types-for 'script'"));
+    assertTrue(WidgetPolicy.CSP.contains("trusted-types default"));
+    String page = WidgetPolicy.compose("<!doctype html><LINK rel=dns-prefetch href=//a.example><h:link xmlns:h=x rel=preconnect href=//b.example><link\nrel=x>", "", false);
+    assertFalse(page, page.toLowerCase(java.util.Locale.ROOT).contains("<link"));
+    assertFalse(page, page.toLowerCase(java.util.Locale.ROOT).contains(":link"));
+    for (String g : new String[] {"createPolicy('default'", "Document.prototype.createElement=", "Document.prototype.createElementNS=", "parseFromString=", "createDocument=", "'HTMLLinkElement'", "'XSLTProcessor'"}) assertTrue(g, WidgetPolicy.GUARD.contains(g));
+  }
+
   @Test public void noWebRtcAndNoFrames () {
     for (String k : new String[] {"'RTCPeerConnection'", "'webkitRTCPeerConnection'", "'RTCDataChannel'", "'WebTransport'"}) assertTrue(k, WidgetPolicy.GUARD.contains(k));
     assertTrue(WidgetPolicy.GUARD.contains("iframe,frame,object,embed"));
     assertTrue("frames lose the bridge", WidgetPolicy.GUARD.contains("window!==window.top"));
     assertTrue("the page runs it too", WidgetPolicy.bootstrap(false).startsWith(WidgetPolicy.GUARD));
-    assertFalse(WidgetPolicy.compose("<!doctype html><div><template shadowrootmode=closed><iframe srcdoc=x></iframe></template></div>", "", false).contains("shadowrootmode"));
+    assertFalse(WidgetPolicy.compose("<!doctype html><div><template shadowrootmode=closed><iframe srcdoc=x></iframe></template></div>", "", false).contains("template shadowrootmode"));
   }
 
   @Test public void everyWidgetHasItsOwnOrigin () {

@@ -144,7 +144,7 @@ class SusWidgetWebView(
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse {
       if (!WidgetPolicy.isDocument(request.url.toString(), widgetId)) return denied()
       return WebResourceResponse("text/html", "utf-8", 200, "OK",
-        mapOf("Content-Security-Policy" to WidgetPolicy.CSP, "Permissions-Policy" to WidgetPolicy.PERMISSIONS, "Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff", "Referrer-Policy" to "no-referrer"),
+        mapOf("Content-Security-Policy" to WidgetPolicy.CSP, "Permissions-Policy" to WidgetPolicy.PERMISSIONS, "X-DNS-Prefetch-Control" to "off", "Cache-Control" to "no-store", "X-Content-Type-Options" to "nosniff", "Referrer-Policy" to "no-referrer"),
         ByteArrayInputStream(page))
     }
 
