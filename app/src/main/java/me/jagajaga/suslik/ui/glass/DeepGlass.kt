@@ -14,7 +14,6 @@ import android.graphics.RectF
 import android.graphics.Shader
 import org.thunderdog.challegram.theme.ThemeId
 import org.thunderdog.challegram.theme.ThemeManager
-import org.thunderdog.challegram.theme.ThemeTemporary
 
 /**
  * "Deep glass" (design/depth.mjs, direction A with the final reading column, `F`; the default look since the owner's "very flat, everything blends"): the
@@ -28,10 +27,7 @@ object DeepGlass {
     themeId == ThemeId.DEEP_GREEN || themeId == ThemeId.DEEP_GREEN_LIGHT || themeId == ThemeId.DEEP_BLUE || themeId == ThemeId.DEEP_BLUE_LIGHT
 
   /** The theme being shown, or being animated to. */
-  private fun currentId(): Int {
-    val theme = ThemeManager.currentThemeFast() ?: ThemeManager.instance().currentTheme()
-    return if (theme is ThemeTemporary) theme.toTheme.id else theme.id
-  }
+  private fun currentId(): Int = ThemeManager.instance().suslikTargetThemeId()
 
   /** Whether the current theme is a Deep one. Cheap: called from draw(). */
   @JvmStatic fun on(): Boolean = isDeepTheme(currentId())

@@ -77,6 +77,12 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
     return false;
   }
 
+  /** Suslik: the theme on screen, or the one being animated to. */
+  public int suslikTargetThemeId () {
+    ThemeDelegate theme = currentTheme();
+    return theme instanceof ThemeTemporary ? ((ThemeTemporary) theme).getToTheme().getId() : theme.getId();
+  }
+
   public static ThemeDelegate currentThemeFast () {
     return instance != null ? instance.currentTheme(true, true) : null;
   }
