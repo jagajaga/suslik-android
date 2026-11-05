@@ -2021,6 +2021,12 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
     }
   }
 
+  /** Suslik: a send confirmed while its bubble was being parsed (MessagesController.executeSendMessageFunctions). */
+  @UiThread
+  public void suslikSendSucceeded (TdApi.Message message, long oldMessageId) {
+    updateMessageSendSucceeded(message, oldMessageId);
+  }
+
   private void updateMessageSendSucceeded (TdApi.Message message, long oldMessageId) {
     updateReturnToMessageId(oldMessageId, message.id);
     int index = adapter.indexOfMessageContainer(oldMessageId);

@@ -10018,10 +10018,17 @@ public class MessagesController extends ViewController<MessagesController.Argume
             for (int i = sentMessagesCount - 1; i >= 0; i--) {
               tdlib.listeners().unsubscribeFromUpdates(sentMessages.get(i));
             }
-            List<TGMessage> parsedMessages = manager.parseMessages(sentMessages);
+            // Suslik: a send confirmed while these are being parsed only reaches sentMessages, and the bubble would keep
+            // its clock until the chat is reopened: compare with what was parsed once they are shown.
+            final List<TdApi.Message> suslikParsedFrom = new ArrayList<>(sentMessages);
+            List<TGMessage> parsedMessages = manager.parseMessages(suslikParsedFrom);
             tdlib.ui().post(() -> {
               if (isSchedule == areScheduled) {
                 manager.addSentMessages(parsedMessages);
+                for (int i = 0; i < suslikParsedFrom.size() && i < sentMessages.size(); i++) {
+                  TdApi.Message parsedFrom = suslikParsedFrom.get(i), now = sentMessages.get(i);
+                  if (now != parsedFrom && now.id != parsedFrom.id) manager.suslikSendSucceeded(now, parsedFrom.id);
+                }
               }
               onDone.runWithBool(sentFunctionsCount[0] == expectedCount);
               if (!areScheduled && isSchedule && isFocused()) {
