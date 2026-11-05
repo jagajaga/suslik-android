@@ -1651,7 +1651,8 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
         } else {
           preventLongPress();
         }
-        if (c.inSelectMode() || !msg.onTouchEvent(this, e)) {
+        // Suslik: a tap on a failed message shows its error and Resend, not its picture (it may not exist anywhere yet).
+        if (c.inSelectMode() || msg.isFailed() || !msg.onTouchEvent(this, e)) {
           flags |= FLAG_CAUGHT_CLICK;
         } else {
           flags |= FLAG_CAUGHT_MESSAGE_TOUCH;
