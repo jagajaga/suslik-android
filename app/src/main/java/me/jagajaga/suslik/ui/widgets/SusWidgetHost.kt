@@ -61,6 +61,7 @@ object SusWidgetHost {
   private const val FLUSH_DELAY_MS = 300L
   private const val SNAPSHOT_DELAY_MS = 900L
   private const val MAX_KEPT = 200
+  private const val SHOW_ANYWAY_MS = 3000L
 
   private class Live(val widget: Widget, val chatId: Long, val state: WidgetState) {
     var web: SusWidgetWebView? = null
@@ -109,7 +110,7 @@ object SusWidgetHost {
     }
     val at = IntArray(2)
     web.getLocationOnScreen(at)
-    Log.i(TAG, "page at ${at[0]} ${at[1]} ${web.width} ${web.height} full=${if (l.full) 1 else 0} id=${l.widget.id}")
+    Log.i(TAG, "page at ${at[0]} ${at[1]} ${web.width} ${web.height} full=${if (l.full) 1 else 0} id=${l.widget.id} painted=${if (l.painted) 1 else 0}")
   }
 
   // ---------------------------------------------------------------- what the card shows
@@ -295,6 +296,14 @@ object SusWidgetHost {
     web.outlineProvider = RoundedBottom
     l.message?.let { place(l, row, it) }
     web.start()
+    // A page that runs but never says it painted (seen once on the emulator, first page of a new process) would take taps
+    // while the card still says "Starting…": show it anyway.
+    main.postDelayed({
+      if (live === l && l.web === web && !l.painted) {
+        Log.i(TAG, "page shown without a paint signal")
+        Callbacks(l).onPainted(web)
+      }
+    }, SHOW_ANYWAY_MS)
     if (pinnedId != l.widget.id) pinnedId = null
   }
 

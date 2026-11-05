@@ -21,9 +21,9 @@ def main():
     for line in open(sys.argv[1], errors='replace'):
         if 'page created' in line:
             rep = None
-        m = re.search(r'page at (-?\d+) (-?\d+) (\d+) (\d+) full=(\d) id=(\S+)', line)
+        m = re.search(r'page at (-?\d+) (-?\d+) (\d+) (\d+) full=(\d) id=(\S+)( painted=0)?', line)
         if m:
-            page = m.groups()
+            page = None if m.group(7) else m.groups()[:6]  # live but not shown yet: not on screen for a person either
         elif 'page none' in line or 'page released' in line:
             page = None
         i = line.find('SUSDEMO ')

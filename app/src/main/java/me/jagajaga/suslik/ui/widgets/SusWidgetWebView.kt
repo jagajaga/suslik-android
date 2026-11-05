@@ -159,6 +159,9 @@ class SusWidgetWebView(
 
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {}
 
+    /** The first frame of the new page is on its way: the earliest sign that there is something to show. */
+    override fun onPageCommitVisible(view: WebView, url: String?) = callbacks.onPainted(this@SusWidgetWebView)
+
     override fun onPageFinished(view: WebView, url: String?) {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
         view.postVisualStateCallback(1, object : VisualStateCallback() {
