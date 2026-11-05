@@ -104,6 +104,7 @@ public final class WidgetPolicy {
     return t.isEmpty() || t.length() > MAX_SEND ? null : t;
   }
 
+  private static final Pattern SHADOW = Pattern.compile("shadowrootmode", Pattern.CASE_INSENSITIVE);
   private static final Pattern DOCTYPE = Pattern.compile("^(?:﻿|\\s|<!--.*?-->)*<!doctype[^>]*>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
   /**
@@ -113,18 +114,40 @@ public final class WidgetPolicy {
   public static String compose (String html, String themeCss, boolean dark) {
     String head = "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>"
       + themeCss.replace("</", "<\\/") + "</style><script>" + bootstrap(dark) + "</script>";
-    Matcher m = DOCTYPE.matcher(html);
-    if (m.find()) return html.substring(0, m.end()) + head + html.substring(m.end());
-    return "<!doctype html>" + head + html;
+    // A declarative shadow root is parsed before any script could see into it, and it can hide a frame.
+    String safe = SHADOW.matcher(html).replaceAll("data-no-shadow");
+    Matcher m = DOCTYPE.matcher(safe);
+    if (m.find()) return safe.substring(0, m.end()) + head + safe.substring(m.end());
+    return "<!doctype html>" + head + safe;
   }
 
   /**
-   * Runs first in the page. suslik.* over the bridge; the bridge object itself is hidden in the closure. localStorage
-   * is the same store, because the opaque origin has none and bot-written code reaches for it. WebRTC goes: a CSP alone
-   * doesn't stop it everywhere. Links with a target become plain ones, so that a tap reaches the navigation check.
+   * Runs at document start in every frame (app: WebViewCompat.addDocumentStartJavaScript) and again first in the page.
+   * What no header closes. WebRTC above all: STUN packets leave the phone whatever the CSP says (measured: Chromium ignores
+   * `webrtc 'block'` for these), so a page could send anything to any address, and a frame would give it a fresh copy of
+   * everything removed here. So frames go too, as soon as they appear, and those that still load get the same treatment
+   * and no bridge. Battery level and vibration have no policy either.
+   */
+  public static final String GUARD = "(function(){'use strict';"
+    + "['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel','RTCSessionDescription','RTCIceCandidate','RTCIceTransport','RTCDtlsTransport','RTCSctpTransport','RTCRtpSender','RTCRtpReceiver','RTCRtpTransceiver','WebTransport','WebSocketStream']"
+    + ".forEach(function(k){try{Object.defineProperty(window,k,{value:undefined})}catch(e){}});"
+    + "try{delete Navigator.prototype.getBattery;delete Navigator.prototype.vibrate}catch(e){}"
+    + "try{delete Element.prototype.setHTMLUnsafe;delete ShadowRoot.prototype.setHTMLUnsafe;delete Document.parseHTMLUnsafe;Document.prototype.write=function(){};Document.prototype.writeln=function(){}}catch(e){}"
+    + "if(window!==window.top){try{delete window.suslikNative}catch(e){}}"
+    + "var F='iframe,frame,object,embed,fencedframe',MO=MutationObserver,as=Element.prototype.attachShadow;"
+    + "function kill(n){if(n.nodeType!==1)return;if(n.matches(F)){n.remove();return}n.querySelectorAll(F).forEach(function(x){x.remove()});if(n.shadowRoot)watch(n.shadowRoot)}"
+    + "function watch(r){new MO(function(l){l.forEach(function(m){m.addedNodes.forEach(kill)})}).observe(r,{childList:true,subtree:true})}"
+    + "Element.prototype.attachShadow=function(o){var r=as.call(this,o);watch(r);return r};"
+    + "watch(document);"
+    + "})();";
+
+  /**
+   * suslik.* over the bridge; the bridge object itself is hidden in the closure. localStorage is the same store, because
+   * the opaque origin has none and bot-written code reaches for it. Links with a target become plain ones, so that a tap
+   * reaches the navigation check.
    */
   static String bootstrap (boolean dark) {
-    return "(function(){'use strict';"
+    return GUARD + "(function(){'use strict';"
       + "var n=window.suslikNative;try{delete window.suslikNative}catch(e){}"
       + "var S=function(v){return typeof v==='string'?v:JSON.stringify(v)};"
       + "var api={save:function(k,v){return n.save(String(k),S(v))},load:function(k){var v=n.load(String(k));return v===undefined?null:v},send:function(t){n.send(String(t))},theme:'" + (dark ? "dark" : "light") + "'};"
@@ -134,7 +157,6 @@ public final class WidgetPolicy {
       + "var ls=store(function(k){var v=n.load('ls:'+k);return v===undefined?null:v},function(k,v){k=String(k);n.save('ls:'+k,String(v));var a=lsKeys();if(a.indexOf(k)<0){a.push(k);n.save('\\u0000keys',JSON.stringify(a))}},function(k){k=String(k);n.save('ls:'+k,null);n.save('\\u0000keys',JSON.stringify(lsKeys().filter(function(x){return x!==k})))},lsKeys);"
       + "var ss=store(function(k){return k in mem?mem[k]:null},function(k,v){mem[k]=String(v)},function(k){delete mem[k]},function(){return Object.keys(mem)});"
       + "try{Object.defineProperty(window,'localStorage',{value:ls})}catch(e){}try{Object.defineProperty(window,'sessionStorage',{value:ss})}catch(e){}"
-      + "['RTCPeerConnection','webkitRTCPeerConnection','RTCDataChannel','RTCSessionDescription','RTCIceCandidate'].forEach(function(k){try{Object.defineProperty(window,k,{value:undefined})}catch(e){}});"
       + "document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[target]');if(a)a.removeAttribute('target')},true);"
       + (dark ? "document.documentElement.classList.add('suslik-dark');" : "")
       + "})();";

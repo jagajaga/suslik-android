@@ -29,6 +29,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import me.jagajaga.suslik.core.WidgetPolicy
 import me.jagajaga.suslik.core.WidgetState
 import org.thunderdog.challegram.tool.UI
@@ -104,6 +106,9 @@ class SusWidgetWebView(
     setOnLongClickListener { true } // no text-selection or link menus: they lead out of the sandbox
     isHapticFeedbackEnabled = false
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) setRendererPriorityPolicy(RENDERER_PRIORITY_WAIVED, true)
+    // In every frame, before any script of the page. Without it a frame could reach WebRTC, so no widget at all (the host shows "stopped").
+    check(WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) { "no document start script" }
+    WebViewCompat.addDocumentStartJavaScript(this, WidgetPolicy.GUARD, setOf("*"))
     addJavascriptInterface(Bridge(state), "suslikNative")
     webViewClient = Client()
     webChromeClient = Chrome()

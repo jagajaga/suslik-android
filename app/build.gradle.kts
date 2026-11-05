@@ -939,6 +939,10 @@ dependencies {
     libs.androidx.gridlayout.latest
   )
   flavorImplementation(
+    libs.androidx.webkit.legacy,
+    libs.androidx.webkit.latest
+  )
+  flavorImplementation(
     libs.androidx.recyclerview.legacy,
     libs.androidx.recyclerview.latest
   )

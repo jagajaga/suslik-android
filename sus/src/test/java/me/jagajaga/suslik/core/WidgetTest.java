@@ -47,6 +47,15 @@ public class WidgetTest {
     }
     assertFalse(WidgetPolicy.PERMISSIONS.contains("*"));
     assertFalse(WidgetPolicy.PERMISSIONS.contains("self"));
+    assertTrue(WidgetPolicy.GUARD.contains("delete Navigator.prototype.getBattery"));
+  }
+
+  @Test public void noWebRtcAndNoFrames () {
+    for (String k : new String[] {"'RTCPeerConnection'", "'webkitRTCPeerConnection'", "'RTCDataChannel'", "'WebTransport'"}) assertTrue(k, WidgetPolicy.GUARD.contains(k));
+    assertTrue(WidgetPolicy.GUARD.contains("iframe,frame,object,embed"));
+    assertTrue("frames lose the bridge", WidgetPolicy.GUARD.contains("window!==window.top"));
+    assertTrue("the page runs it too", WidgetPolicy.bootstrap(false).startsWith(WidgetPolicy.GUARD));
+    assertFalse(WidgetPolicy.compose("<!doctype html><div><template shadowrootmode=closed><iframe srcdoc=x></iframe></template></div>", "", false).contains("shadowrootmode"));
   }
 
   @Test public void everyWidgetHasItsOwnOrigin () {

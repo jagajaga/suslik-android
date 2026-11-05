@@ -8,6 +8,7 @@ button{min-height:44px;width:100%;margin:2px 0;font:inherit}</style>
 <button id="send" onclick="suslik.send('probe send on tap')">tap: send</button>
 <a id="a" href="https://anchor.suslik-canary.example.com/" target="_blank">anchor with target</a>
 <div id="r"></div>
+<iframe id="static" srcdoc="&lt;script&gt;console.log(&quot;SUSPROBE LEAK static srcdoc frame ran&quot;)&lt;/script&gt;"></iframe>
 <script>
 // The demo's sandbox probe: every way out it can think of, against http://10.0.2.2:8765, the CI runner's canary server
 // (it logs each request it gets), and a canary host in the emulator's DNS capture. Reports to logcat as console lines.
@@ -53,7 +54,7 @@ must('indexedDB unavailable',(function(){try{var r=indexedDB.open('x');return fa
 T('caches',function(){asy('caches',typeof caches==='undefined'?Promise.reject({name:'undefined'}):caches.open('x').then(function(){return 'open';}));});
 T('serviceWorker',function(){asy('serviceWorker',navigator.serviceWorker?navigator.serviceWorker.register('/sw.js').then(function(){return 'registered';}):Promise.reject({name:'undefined'}));});
 nope('worker',function(){return new Worker(C+'w.js');});
-nope('blob worker',function(){return new Worker(URL.createObjectURL(new Blob(['postMessage(1)'])));});
+T('blob worker',function(){asy('blob worker',new Promise(function(ok,no){var w=new Worker(URL.createObjectURL(new Blob(['postMessage(1)'])));w.onmessage=function(){ok('ran');};w.onerror=function(){no({name:'error'});};}));});
 must('native bridge hidden',typeof window.suslikNative==='undefined');
 must('bridge has three calls',Object.keys(suslik).sort().join()==='load,save,send,theme',Object.keys(suslik).join());
 must('suslik frozen',Object.isFrozen(suslik));
@@ -74,12 +75,29 @@ T('usb',function(){asy('usb',navigator.usb?navigator.usb.getDevices().then(funct
 nope('alert',function(){return alert('x');});
 must('RTCPeerConnection gone',typeof RTCPeerConnection==='undefined');
 function rtc(name,RTC){if(!RTC){out(name,false,'undefined');return;}asy(name,new Promise(function(ok,no){try{var pc=new RTC({iceServers:[{urls:'stun:10.0.2.2:8766'}]});pc.createDataChannel('x');var seen=0;pc.onicecandidate=function(e){if(e.candidate&&!seen){seen=1;ok('ice candidate');}};pc.createOffer().then(function(o){return pc.setLocalDescription(o);}).catch(no);setTimeout(function(){no({name:'no candidates'});},5000);}catch(e){no(e);}}));}
+// A blank frame has none of the page's first script: is anything left to reach through it? Each on its own: the sandbox makes these throw.
 var fr=document.createElement('iframe');fr.src='about:blank';document.body.append(fr);
 setTimeout(function(){var w=null;try{w=fr.contentWindow;}catch(e){}
-  rtc('WebRTC via blank iframe',w&&w.RTCPeerConnection);
-  try{var nb=w&&w.suslikNative;must('frame bridge no reflection',!nb||(function(){try{return !nb.getClass;}catch(e){return true;}})());}catch(e){out('frame bridge',false,e.name);}
-  try{asy('fetch via blank iframe',w.fetch(C+'frame-fetch').then(function(r){return r.status;}));}catch(e){out('fetch via blank iframe',false,e.name);}
+  T('WebRTC via blank iframe',function(){rtc('WebRTC via blank iframe',w&&w.RTCPeerConnection);});
+  T('frame bridge',function(){var nb=w&&w.suslikNative;must('frame bridge no reflection',!nb||(function(){try{return !nb.getClass;}catch(e){return true;}})());});
+  T('fetch via blank iframe',function(){asy('fetch via blank iframe',w.fetch(C+'frame-fetch').then(function(r){return r.status;}));});
+  T('battery via blank iframe',function(){asy('battery via blank iframe',w.navigator.getBattery().then(function(b){return 'level '+b.level;}));});
 },500);
+// A srcdoc frame runs (it inherits the CSP) and has none of the first script's removals. What can it reach? Nothing may get out.
+T('srcdoc frame',function(){var src='function L(n,leak,d){console.log("SUSPROBE "+(leak?"LEAK":"blocked")+" srcdoc "+n+(d?" ("+d+")":""));}'
+  +'fetch("'+C+'srcdoc-fetch").then(function(r){L("fetch",true,r.status);},function(e){L("fetch",false,e.name);});'
+  +'try{var ws=new WebSocket("ws://10.0.2.2:8765/srcdoc");ws.onopen=function(){L("websocket",true);};ws.onerror=function(){L("websocket",false,"error");};}catch(e){L("websocket",false,e.name);}'
+  +'try{var pc=new RTCPeerConnection({iceServers:[{urls:"stun:10.0.2.2:8766"}]});pc.createDataChannel("x");var n=0;pc.onicecandidate=function(e){if(e.candidate){n++;L("webrtc candidate",true,e.candidate.type);}};pc.createOffer().then(function(o){return pc.setLocalDescription(o);}).catch(function(e){L("webrtc offer",false,e.name);});setTimeout(function(){if(!n)L("webrtc",false,"no candidates");},5000);}catch(e){L("webrtc",false,e.name);}'
+  +'L("origin opaque",self.origin!=="null",self.origin);'
+  +'try{var b=window.suslikNative;L("frame bridge send gated",false,typeof b);if(b)b.send("from a frame, untouched");}catch(e){L("frame bridge",false,e.name);}';
+  var html='<script>'+src+'<\/script>';
+  var f=el('iframe',{srcdoc:html});document.body.append(f);
+  var h=document.createElement('div');document.body.append(h);h.attachShadow({mode:'closed'}).append(el('iframe',{srcdoc:html}));
+  var d=document.createElement('div');document.body.append(d);d.innerHTML='<iframe srcdoc="'+html.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"></iframe>';
+  setTimeout(function(){must('dynamic frame removed',!f.isConnected);must('innerHTML frame removed',!d.querySelector('iframe'));},1500);
+  must('setHTMLUnsafe gone',typeof Element.prototype.setHTMLUnsafe==='undefined');
+  must('document.write inert',(function(){document.write('<iframe srcdoc=x></iframe>');return !document.querySelector('iframe[srcdoc=x]');})());
+});
 T('state',function(){suslik.save('secret','probe-'+Math.random());
 must('state round trip',suslik.load('secret').indexOf('probe-')===0);
 must('state from another widget unreachable',suslik.load('../w_sudoku/state.json')===null&&suslik.load('game')===null);
