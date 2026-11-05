@@ -1532,6 +1532,15 @@ public class TD {
           try { c.close(); } catch (Throwable ignored) {}
         }
 
+        if (expectedSize <= 0) {
+          // Suslik: a provider may not say (MediaStore until it has scanned the file): the rows said "0 bytes", the upload limit saw nothing.
+          try (android.content.res.AssetFileDescriptor fd = UI.getContext().getContentResolver().openAssetFileDescriptor(uri, "r")) {
+            if (fd != null && fd.getLength() > 0) {
+              expectedSize = fd.getLength();
+            }
+          } catch (Throwable ignored) { }
+        }
+
         if (StringUtils.isEmpty(fileName)) {
           fileName = uri.getLastPathSegment();
         }

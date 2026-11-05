@@ -44,6 +44,10 @@ def main():
             sys.exit(1)
         _, x1, y1, x2, y2 = edits[idx]
         print((x1 + x2) // 2, (y1 + y2) // 2)
+    elif what == 'send' and any(n.get('content-desc') == 'Send' for n, *_ in ns):
+        # The field's own label; the geometry below also takes the view over the field's corner.
+        _, x1, y1, x2, y2 = [t for t in ns if t[0].get('content-desc') == 'Send'][-1]
+        print((x1 + x2) // 2, (y1 + y2) // 2)
     elif what in ('done', 'send', 'fab'):
         cands = [t for t in ns if t[0].get('clickable') == 'true' and t[0].get('class') != 'android.widget.EditText'
                  and t[3] - t[1] < w // 3 and t[1] > w // 2 and t[2] > h // 2]
