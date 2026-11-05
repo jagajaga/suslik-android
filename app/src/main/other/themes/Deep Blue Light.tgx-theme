@@ -25,12 +25,12 @@ headerBackground, headerLightBackground, notification, notificationPlayer, passc
 headerPlaceholder: #00000014
 headerBadge, bubbleIn_textLink, iv_textLink, iv_textMarkedLink, textLink, iconActive, ticks, ticksRead, checkActive, chatListAction, chatListVerify, profileSectionActiveContent, unreadText, messageAuthor, inlineText, inlineIcon, inlineOutline, textNeutral, notificationLink, textSearchQueryHighlight, tooltip_textLink, bubble_unreadText: #0A4C9E
 bubbleIn_textLinkPressHighlight, iv_textLinkPressHighlight, iv_textMarkedLinkPressHighlight, textLinkPressHighlight, tooltip_textLinkPressHighlight: #0A4C9E40
-bubbleIn_progress, controlActive, inputActive, progress, seekDone, sliderActive, togglerActive, togglerPositive, promo, messageVerticalLine, messageCorrectChosenFilling, messageCorrectFilling, profileSectionActive, fillingPositive, file, playerButtonActive, waveformActive, badge, circleButtonActive, circleButtonRegular, circleButtonTheme, headerButton, snackbarUpdate, chatSendButton, bubbleIn_fillingPositive, bubbleIn_fillingPositive_overlay: #1F78E6
+bubbleIn_progress, controlActive, inputActive, progress, seekDone, sliderActive, togglerActive, togglerPositive, promo, messageVerticalLine, messageCorrectChosenFilling, messageCorrectFilling, profileSectionActive, fillingPositive, file, playerButtonActive, waveformActive, badge, circleButtonActive, circleButtonRegular, circleButtonTheme, headerButton, snackbarUpdate, chatSendButton, fileAttach, bubbleIn_fillingPositive, bubbleIn_fillingPositive_overlay: #1F78E6
 circleButtonRegularIcon, circleButtonThemeIcon, circleButtonActiveIcon, bubbleOut_text, bubbleOut_fillingActiveContent, bubbleOut_fileContent: #FFF
 togglerActiveBackground, togglerPositiveBackground: #90C2F5
 textSelectionHighlight: #A9CFF7
 waveformInactive: #D2E2F4
-seekReady, seekEmpty, fileAttach: #CFDDEE
+seekReady, seekEmpty: #CFDDEE
 togglerInactiveBackground: #C3D2E4
 messageSelection: #0A4C9E10
 bubble_messageSelection, bubble_messageSelectionNoWallpaper: #0A4C9E33
