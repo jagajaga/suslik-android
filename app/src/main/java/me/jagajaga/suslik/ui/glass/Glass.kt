@@ -287,7 +287,9 @@ object Glass {
 
   private fun deepPalette(f: DeepGlass.Family, style: Int, tint: Int): Palette? = when (style) {
     STYLE_BAR -> Palette(f.pill, f.rim, f.rim2, Color.argb(0x14, 255, 255, 255), f.pillShadow, f.opaquePill)
-    STYLE_DENSE -> Palette(f.comp, f.rim, f.rim2, Color.argb(0x10, 255, 255, 255), f.pillShadow, f.opaqueDense)
+    // Text sits on dense glass (sheets, menus, dialogs, the composer), often with no blur under it: the mockup's see-through
+    // `--comp` let the list behind an option sheet read through its own rows (capture 42102869620). Dense in Deep glass.
+    STYLE_DENSE -> Palette(ColorUtils.setAlphaComponent(f.opaqueDense, if (Theme.isDark()) 0xEB else 0xDB), f.rim, f.rim2, Color.argb(0x10, 255, 255, 255), f.pillShadow, f.opaqueDense)
     STYLE_PANEL -> Palette(ColorUtils.setAlphaComponent(f.sheet, 0xB8), f.rim, f.rim2, 0, f.bigShadow)
     STYLE_CARD -> Palette(f.card, f.rim, f.rim2, 0, f.bigShadow, f.opaqueDense)
     STYLE_TINT -> if (tint == f.accent || tint == f.bubbleOut) Palette(tint, Color.argb(0x73, 255, 255, 255), Color.argb(0x1F, 0, 0, 0), Color.argb(0x30, 255, 255, 255), if (tint == f.accent) f.accentShadow else f.bubbleOutShadow) else null
