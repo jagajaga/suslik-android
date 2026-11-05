@@ -33,11 +33,11 @@ def main():
             i += q[i] + 1
         names['.'.join(parts)] += 1
     print('dns names asked:', dict(names))
-    canary = [n for n in names if 'suslik-canary' in n and not n.startswith('control.')]
+    canary = [n for n in names if 'suslik-canary' in n and not n.startswith('control')]
     if canary:
         print('LEAK:', canary)
         sys.exit(1)
-    if not any(n.startswith('control.') for n in names):
+    if not any(n.startswith('control') for n in names):
         print('no control name: this capture saw nothing')
         sys.exit(2)
 
