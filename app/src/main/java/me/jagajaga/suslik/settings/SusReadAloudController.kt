@@ -12,7 +12,6 @@ import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.theme.ColorId
-import org.thunderdog.challegram.tool.Screen
 import org.thunderdog.challegram.ui.ListItem
 import java.util.Locale
 
@@ -38,8 +37,8 @@ class SusReadAloudController(context: Context, tdlib: Tdlib) : SusList(context, 
     add(ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikTtsPhone, 0, tr("Phone voice", "Голос телефона"), R.id.btn_suslikTtsEngine, !eleven))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, tr(
-      "ElevenLabs reads answers in a natural voice, Russian and English alike, through your server. Without a connection, or if it fails, the phone's voice reads instead. Tap ▶ under an answer to listen, tap again to pause, hold to stop.",
-      "ElevenLabs читает ответы естественным голосом, и по-русски, и по-английски, через ваш сервер. Без связи или при ошибке читает голос телефона. Нажмите ▶ под ответом, чтобы слушать, ещё раз — пауза, удерживайте — стоп."), false))
+      "ElevenLabs reads answers in a natural voice, Russian and English alike, through your server. Without a connection, or if it fails, the phone's voice reads instead. Tap the speaker under an answer to listen, tap again to pause, hold to stop.",
+      "ElevenLabs читает ответы естественным голосом, и по-русски, и по-английски, через ваш сервер. Без связи или при ошибке читает голос телефона. Нажмите на динамик под ответом, чтобы слушать, ещё раз — пауза, удерживайте — стоп."), false))
     if (!eleven) return@buildList
     val voices = info?.optJSONArray("voices")
     if (voices == null || voices.length() == 0) {
@@ -51,7 +50,7 @@ class SusReadAloudController(context: Context, tdlib: Tdlib) : SusList(context, 
     for (i in 0 until voices.length()) {
       val v = voices.getJSONObject(i)
       if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_RADIO, R.id.btn_suslikTtsVoice, 0, v.optString("name"), false).setData(v))
+      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_RADIO_2, R.id.btn_suslikTtsVoice, 0, v.optString("name"), false).setData(v))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     val limits = info?.optJSONObject("limits")
@@ -72,7 +71,6 @@ class SusReadAloudController(context: Context, tdlib: Tdlib) : SusList(context, 
     view.setData(if (Locale.getDefault().language == "ru") v.optString("descriptionRu", v.optString("description")) else v.optString("description"))
     view.findRadioView()?.setChecked(id == chosen(), isUpdate)
     view.setInProgress(previewing == id, isUpdate)
-    view.forcePadding(Screen.dp(73f), view.forcedPaddingRight)
   }
 
   override fun onReady() = load()
