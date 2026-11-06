@@ -1576,6 +1576,16 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
     }
   }
 
+  /** Suslik (demo only, the CI reply checks): why a drag on this message started no swipe, once a gesture. */
+  private boolean suslikSwipeLogged;
+
+  private void suslikSwipeLog (String what) {
+    if (!suslikSwipeLogged && me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
+      suslikSwipeLogged = true;
+      android.util.Log.i("SusNav", what);
+    }
+  }
+
   private boolean startSwipeIfNeeded (MotionEvent e, float diffX) {
     // Suslik: a drag that began in a live widget page is the page's (a slider, a game): no swipe-to-reply from it.
     if (me.jagajaga.suslik.ui.widgets.SusWidgetHost.ownsTouch(e.getRawX() - (e.getX() - touchX), e.getRawY() - (e.getY() - touchY), findParentRecyclerView())) {
@@ -1585,6 +1595,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
       return false;
     }
     if (msg == null || msg.isNotSent() || !msg.canSwipe() || msg.isSponsoredMessage() || UI.getContext(getContext()).getRecordAudioVideoController().isOpen()) {
+      suslikSwipeLog("message swipe skipped: not swipeable");
       return false;
     }
     MessagesController m = msg.messagesController();
@@ -1594,6 +1605,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
     }
     RootFrameLayout rootView = Views.findAncestor(this, RootFrameLayout.class, true);
     if (rootView != null && rootView.isWithinSystemGesturesArea(this, e)) {
+      suslikSwipeLog("message swipe skipped: system gesture area");
       return false;
     }
 
@@ -1607,6 +1619,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
         m.startSwipe(findTargetView(), diffX);
         return true;
       }
+      suslikSwipeLog("message swipe waits: right " + msg.getRightQuickReactions().size() + ", left " + msg.getLeftQuickReactions().size() + ", can reply " + msg.canReplyTo() + ", can write " + m.canWriteMessagesOrWaitingForReply());
       msg.checkTranslatableText(() -> {
         msg.loadAvailableReactions(() -> {
           if ((msg.getRightQuickReactions().size() > 0 && diffX < 0) || (msg.getLeftQuickReactions().size() > 0 && diffX > 0)) {
@@ -1636,10 +1649,18 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
     if (msg == null) {
       return false;
     }
+    if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+      suslikSwipeLogged = false;
+      if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
+        android.util.Log.i("SusNav", "message swipe touch: down on " + msg.getId()); // Suslik, demo only: the CI reply checks
+      }
+    }
     if (!suslikSkipSelection && me.jagajaga.suslik.ui.SusTextSelection.onTouch(this, msg, e)) { // Suslik: text selection first
+      suslikSwipeLog("message swipe skipped: text selection has the touch");
       return true;
     }
     if (!suslikSkipSelection && me.jagajaga.suslik.ui.comments.SusComments.onTouch(this, msg, e)) { // Suslik: a tap on a commented fragment
+      suslikSwipeLog("message swipe skipped: a comment has the touch");
       return true;
     }
     if (msg.getChatId() == 0 && !(msg instanceof TGMessageBotInfo)) {
@@ -1716,6 +1737,8 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
             }
             return false;
           }
+        } else if (diffX > Screen.getTouchSlop()) {
+          suslikSwipeLog("message swipe skipped: " + (recyclerView == null ? "no list" : recyclerView.disallowInterceptTouchEvent() ? "the list keeps the touch" : "not sideways"));
         }
         if ((flags & FLAG_CAUGHT_MESSAGE_TOUCH) != 0) {
           return msg.onTouchEvent(this, e);
