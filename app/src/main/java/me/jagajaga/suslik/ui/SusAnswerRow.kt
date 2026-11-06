@@ -9,12 +9,11 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.drawable.Drawable
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import androidx.core.content.ContextCompat
+import me.jagajaga.suslik.core.ReadAloud
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.chat.MessageView
@@ -30,7 +29,8 @@ import java.util.concurrent.TimeUnit
 /**
  * The row under a finished bot answer in Deep glass (design/depth.mjs `.acts`): copy, reply, read aloud, share, ⋮ on the
  * left, the time on the right, since plain text has no bubble to hold it. One per answer, on its last message; an answer
- * ending in a card or buttons has none. Copy, read aloud and share take the whole answer, every message since the owner's
+ * ending in a card or buttons has none. Read aloud: [SusReadAloud] (tap play/pause, hold to stop, a ring shows how far it
+ * got). Copy, read aloud and share take the whole answer, every message since the owner's
  * last one (a long answer can come split). Drawn on the message's own canvas, like cards and keyboards.
  */
 class SusAnswerRow(private val msg: TGMessage) {
@@ -55,12 +55,18 @@ class SusAnswerRow(private val msg: TGMessage) {
     val rowH = Screen.dp(HEIGHT_DP)
     for (i in ACTIONS.indices) {
       val left = cellLeft(i)
-      val active = ACTIONS[i].id == ACTION_READ && ReadAloud.isReading(msg)
+      val phase = if (ACTIONS[i].id == ACTION_READ) SusReadAloud.phase(msg) else ReadAloud.Phase.IDLE
+      val active = phase != ReadAloud.Phase.IDLE
       if (pressed == i) {
         paint.color = quiet and 0xFFFFFF or (0x24 shl 24)
         c.drawCircle(left + cell / 2f, top + rowH / 2f, cell / 2f, paint)
       }
-      val d = drawables[i] ?: ContextCompat.getDrawable(UI.getContext(), ACTIONS[i].icon)?.mutate().also { drawables[i] = it } ?: continue
+      if (active) {
+        SusReadAloud.attach(msg)
+        drawReadRing(c, left + cell / 2f, top + rowH / 2f, phase)
+      }
+      val d = if (active) readIcon(phase) ?: continue
+        else drawables[i] ?: ContextCompat.getDrawable(UI.getContext(), ACTIONS[i].icon)?.mutate().also { drawables[i] = it } ?: continue
       d.colorFilter = PorterDuffColorFilter(if (active) Theme.getColor(ColorId.iconActive) else quiet, PorterDuff.Mode.SRC_IN)
       val x = left + (cell - size) / 2
       val y = top + (rowH - size) / 2
@@ -96,6 +102,50 @@ class SusAnswerRow(private val msg: TGMessage) {
     c.drawText(time, width - Screen.dp(RIGHT_DP) - timePaint.measureText(time), top + rowH / 2f - (fm.ascent + fm.descent) / 2f, timePaint)
   }
 
+  private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+  private var readIcons = arrayOfNulls<Drawable>(2)
+  private val ringBox = android.graphics.RectF()
+
+  /** Playing: pause; paused or loading: play (a tap resumes; while loading it cancels). */
+  private fun readIcon(phase: ReadAloud.Phase): Drawable? {
+    val i = if (phase == ReadAloud.Phase.PLAYING) 0 else 1
+    return readIcons[i] ?: ContextCompat.getDrawable(UI.getContext(),
+      if (i == 0) R.drawable.baseline_pause_24 else R.drawable.baseline_play_arrow_36_white)?.mutate().also { readIcons[i] = it }
+  }
+
+  /**
+   * Around the read button while it reads: a faint track and the part played in the accent; loading = a short arc
+   * that turns (the row redraws itself while it does).
+   */
+  private fun drawReadRing(c: Canvas, cx: Float, cy: Float, phase: ReadAloud.Phase) {
+    val r = Screen.dp(13f).toFloat()
+    ringBox.set(cx - r, cy - r, cx + r, cy + r)
+    ringPaint.strokeWidth = Screen.dp(2f).toFloat()
+    val accent = Theme.getColor(ColorId.iconActive)
+    ringPaint.color = accent and 0xFFFFFF or (0x33 shl 24)
+    c.drawCircle(cx, cy, r, ringPaint)
+    ringPaint.color = accent
+    if (phase == ReadAloud.Phase.LOADING) {
+      val turn = (android.os.SystemClock.uptimeMillis() % 1000L) * 360f / 1000f
+      c.drawArc(ringBox, turn - 90f, 70f, false, ringPaint)
+      msg.invalidate()
+    } else {
+      val sweep = 360f * SusReadAloud.progress(msg)
+      if (sweep > 0.5f) c.drawArc(ringBox, -90f, sweep, false, ringPaint)
+    }
+  }
+
+  private val stopOnHold = Runnable {
+    if (pressed >= 0 && ACTIONS.getOrNull(pressed)?.id == ACTION_READ && SusReadAloud.stop(msg)) {
+      pressed = -1
+      heldStop = true
+      holdView?.get()?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+      msg.invalidate()
+    }
+  }
+  private var heldStop = false
+  private var holdView: java.lang.ref.WeakReference<View>? = null
+
   fun onTouchEvent(view: View, e: MotionEvent, top: Int): Boolean {
     val cell = Screen.dp(CELL_DP)
     when (e.actionMasked) {
@@ -108,16 +158,25 @@ class SusAnswerRow(private val msg: TGMessage) {
         }
         if (e.x < Screen.dp(LEFT_DP) || i !in ACTIONS.indices) return false
         pressed = i; downX = e.x; downY = e.y
+        heldStop = false
+        // Holding the read button while it reads stops it.
+        if (ACTIONS[i].id == ACTION_READ && SusReadAloud.phase(msg) != ReadAloud.Phase.IDLE) {
+          view.removeCallbacks(stopOnHold)
+          holdView = java.lang.ref.WeakReference(view)
+          view.postDelayed(stopOnHold, ViewConfiguration.getLongPressTimeout().toLong())
+        }
         msg.invalidate()
         return true
       }
       MotionEvent.ACTION_MOVE -> {
         if (pressed < 0) return false
         val slop = ViewConfiguration.get(view.context).scaledTouchSlop
-        if (Math.abs(e.x - downX) > slop || Math.abs(e.y - downY) > slop) { pressed = -1; msg.invalidate(); return false }
+        if (Math.abs(e.x - downX) > slop || Math.abs(e.y - downY) > slop) { pressed = -1; view.removeCallbacks(stopOnHold); msg.invalidate(); return false }
         return true
       }
       MotionEvent.ACTION_UP -> {
+        view.removeCallbacks(stopOnHold)
+        if (heldStop) { heldStop = false; return true }
         val i = pressed
         if (i < 0) return false
         pressed = -1
@@ -127,6 +186,8 @@ class SusAnswerRow(private val msg: TGMessage) {
         return true
       }
       MotionEvent.ACTION_CANCEL -> {
+        view.removeCallbacks(stopOnHold)
+        heldStop = false
         if (pressed >= 0) { pressed = -1; msg.invalidate() }
         return false
       }
@@ -153,7 +214,7 @@ class SusAnswerRow(private val msg: TGMessage) {
     when (id) {
       ACTION_COPY -> UI.copyText(answerText(msg), R.string.CopiedText)
       ACTION_REPLY -> SusMessageActions.handle(c, R.id.btn_suslikReply, arrayOf(msg.message))
-      ACTION_READ -> ReadAloud.toggle(msg, answerText(msg))
+      ACTION_READ -> SusReadAloud.tap(msg, answerText(msg))
       ACTION_SHARE -> SusMessageActions.handle(c, R.id.btn_suslikShareSheet, all)
       ACTION_MORE -> {
         val ids = me.vkryl.core.collection.IntList(6)
@@ -162,68 +223,6 @@ class SusAnswerRow(private val msg: TGMessage) {
         val tag = MessageView.fillMessageOptions(c, msg, null, ids, icons, strings, false)
         if (!ids.isEmpty) c.showMessageOptions(msg, ids.get(), strings.get(), icons.get(), tag, null, false)
       }
-    }
-  }
-
-  /** Android's own speech engine: nothing to download, off when the app leaves, another tap stops it. */
-  private object ReadAloud {
-    private var tts: TextToSpeech? = null
-    private var ready = false
-    private var reading: TGMessage? = null
-    private var pending: String? = null
-
-    fun isReading(m: TGMessage) = reading === m
-
-    fun toggle(m: TGMessage, text: String) {
-      val was = reading
-      stop()
-      if (was === m) return
-      reading = m
-      m.invalidate()
-      val engine = tts ?: TextToSpeech(UI.getContext().applicationContext) { status ->
-        ready = status == TextToSpeech.SUCCESS
-        if (ready) pending?.let { speak(it) } else { UI.showToast(R.string.Error, android.widget.Toast.LENGTH_SHORT); finish() }
-        pending = null
-      }.also {
-        tts = it
-        it.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-          override fun onStart(utteranceId: String?) {}
-          override fun onDone(utteranceId: String?) { UI.post { finish() } }
-          @Deprecated("Deprecated in Java")
-          override fun onError(utteranceId: String?) { UI.post { finish() } }
-        })
-      }
-      if (ready) { engine.let { speak(text) } } else pending = text
-    }
-
-    private fun speak(text: String) {
-      val engine = tts ?: return
-      // Russian or the phone's language, by the text's own letters.
-      val cyrillic = text.count { it in 'а'..'я' || it in 'А'..'Я' }
-      engine.language = if (cyrillic * 3 > text.length) java.util.Locale("ru") else java.util.Locale.getDefault()
-      // Long answers: TextToSpeech takes a limited length at a time.
-      val max = TextToSpeech.getMaxSpeechInputLength()
-      var i = 0
-      var mode = TextToSpeech.QUEUE_FLUSH
-      var part = 0
-      while (i < text.length) {
-        val end = Math.min(text.length, i + max)
-        val cut = if (end == text.length) end else text.lastIndexOf(' ', end).let { if (it > i) it else end }
-        engine.speak(text.substring(i, cut), mode, null, if (cut >= text.length) "last" else "part${part++}")
-        mode = TextToSpeech.QUEUE_ADD
-        i = cut
-      }
-    }
-
-    private fun stop() {
-      tts?.stop()
-      finish()
-    }
-
-    private fun finish() {
-      val m = reading
-      reading = null
-      m?.invalidate()
     }
   }
 
@@ -263,6 +262,9 @@ class SusAnswerRow(private val msg: TGMessage) {
       }
       return if (out.isEmpty()) m.allMessages else out.toTypedArray()
     }
+
+    /** Read aloud [m]'s answer, as its button does (the demo's capture link). */
+    @JvmStatic fun readAloud(m: TGMessage) = SusReadAloud.tap(m, answerText(m))
 
     private fun answerText(m: TGMessage): String =
       answerMessages(m).mapNotNull { (it.content as? TdApi.MessageText)?.text?.text }.joinToString("\n\n")

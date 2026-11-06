@@ -55,6 +55,7 @@ object SusSettingsLinks {
       "uploads" -> SusUploadsController(activity, tdlib)
       "storage" -> SusStorageController(activity, tdlib)
       "updates" -> SusUpdatesController(activity, tdlib)
+      "read-aloud" -> SusReadAloudController(activity, tdlib)
       "themes" -> org.thunderdog.challegram.ui.SettingsThemeController(activity, tdlib)
       "interface" -> org.thunderdog.challegram.ui.SettingsThemeController(activity, tdlib).apply {
         setArguments(org.thunderdog.challegram.ui.SettingsThemeController.Args(org.thunderdog.challegram.ui.SettingsThemeController.MODE_INTERFACE_OPTIONS))

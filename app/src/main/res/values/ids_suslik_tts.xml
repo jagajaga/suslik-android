@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik read aloud: Settings → Read aloud (settings/SusReadAloudController.kt). -->
+<resources>
+  <item name="controller_suslikReadAloud" type="id"/>
+  <item name="btn_suslikReadAloud" type="id"/>
+  <item name="btn_suslikTtsEleven" type="id"/>
+  <item name="btn_suslikTtsPhone" type="id"/>
+  <item name="btn_suslikTtsVoice" type="id"/>
+  <item name="btn_suslikTtsEngine" type="id"/>
+</resources>

@@ -878,6 +878,11 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return suslikPlain && isBottomMessage() && !hasSusCard() && !hasSusWidget() && (inlineKeyboard == null || inlineKeyboard.isEmpty()) && me.jagajaga.suslik.ui.SusAnswerRow.wanted(this);
   }
 
+  /** Suslik: whether this message carries the answer row (the demo's read-aloud capture finds it). */
+  public boolean suslikHasAnswerRow () {
+    return hasSuslikAnswerRow();
+  }
+
   private me.jagajaga.suslik.ui.SusAnswerRow suslikAnswerRow () {
     if (suslikAnswerRow == null) {
       suslikAnswerRow = new me.jagajaga.suslik.ui.SusAnswerRow(this);

@@ -68,6 +68,8 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     add(row(R.id.btn_suslikThemes, R.drawable.baseline_palette_24, str(SusStrings.THEMES_AND_CHATS)))
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikInterfaceOptions, R.drawable.baseline_settings_24, str(SusStrings.INTERFACE), false))
+    add(ListItem(ListItem.TYPE_SEPARATOR))
+    add(row(R.id.btn_suslikReadAloud, R.drawable.baseline_volume_up_24, SusReadAloudController.title()))
     if (owner) {
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(row(R.id.btn_suslikMeetingSettings, R.drawable.baseline_graphic_eq_24, str(SusStrings.MEETINGS)))
@@ -106,6 +108,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     R.id.btn_suslikInterfaceOptions -> 0xFF8E99A4.toInt()
     R.id.btn_suslikMeetingSettings -> 0xFF8B6CE0.toInt()
     R.id.btn_suslikStoragePage -> 0xFF22B3A0.toInt()
+    R.id.btn_suslikReadAloud -> 0xFFFF8A3D.toInt()
     R.id.btn_suslikLogout -> 0xFFE5484D.toInt()
     else -> 0
   }
@@ -120,6 +123,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         passkeys == 1 -> str(SusStrings.ONE_PASSKEY)
         else -> String.format(Locale.ROOT, str(SusStrings.COUNT_PASSKEYS), passkeys)
       })
+      R.id.btn_suslikReadAloud -> view.setData(SusReadAloudController.summary(ctx))
       R.id.btn_suslikDevices -> view.setData(if (devices < 0) str(SusStrings.LOADING) else String.format(Locale.ROOT, str(SusStrings.COUNT_DEVICES), devices))
       R.id.btn_suslikNotifications -> view.setData(str(when {
         SusNotifier.problem(ctx) == NotifyHealth.Problem.BLOCKED -> SusStrings.NOTIFY_BLOCKED
@@ -183,7 +187,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     super.onFocus()
     if (focusedOnce) {
       reload()
-      refresh(R.id.btn_suslikNotifications, R.id.btn_suslikThemes, R.id.btn_suslikMeetingSettings)
+      refresh(R.id.btn_suslikNotifications, R.id.btn_suslikThemes, R.id.btn_suslikMeetingSettings, R.id.btn_suslikReadAloud)
       (context() as? org.thunderdog.challegram.MainActivity)?.suslikUpdateBadge()
     }
     focusedOnce = true
@@ -199,6 +203,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         setArguments(SettingsThemeController.Args(SettingsThemeController.MODE_INTERFACE_OPTIONS))
       })
       R.id.btn_suslikMeetingSettings -> navigateTo(SusMeetingSettingsController(context(), tdlib))
+      R.id.btn_suslikReadAloud -> navigateTo(SusReadAloudController(context(), tdlib))
       R.id.btn_suslikStoragePage -> navigateTo(SusStorageController(context(), tdlib))
       R.id.btn_suslikUpdates -> navigateTo(SusUpdatesController(context(), tdlib))
       R.id.btn_suslikLogout -> signOut()
