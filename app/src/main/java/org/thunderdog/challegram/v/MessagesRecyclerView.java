@@ -218,7 +218,9 @@ public class MessagesRecyclerView extends RecyclerView implements FactorAnimator
         if (e.getPointerCount() == 2 && manager != null && (pinchOwns || !disallowIntercept)) {
           pinchIndex = me.jagajaga.suslik.core.PinchFont.nearest(Settings.CHAT_FONT_SIZES, Settings.instance().getChatFontSize());
           pinch.begin(span(e), pinchIndex);
+          android.util.Log.i("Suslik", "pinch begin " + Math.round(span(e)) + " at size " + Settings.CHAT_FONT_SIZES[pinchIndex]);
         } else {
+          android.util.Log.i("Suslik", "pinch not started: pointers " + e.getPointerCount() + " claimed " + disallowIntercept);
           pinch.end();       // a third finger, or a drag a widget claimed: not a pinch
         }
         return pinchOwns;
@@ -228,6 +230,7 @@ public class MessagesRecyclerView extends RecyclerView implements FactorAnimator
           int index = pinch.move(span(e), Screen.getTouchSlop());
           if (pinch.isEngaged() && !pinchOwns) {
             pinchOwns = true;
+            android.util.Log.i("Suslik", "pinch engaged at " + Math.round(span(e)));
             MotionEvent cancel = MotionEvent.obtain(e);
             cancel.setAction(MotionEvent.ACTION_CANCEL);
             super.dispatchTouchEvent(cancel);
