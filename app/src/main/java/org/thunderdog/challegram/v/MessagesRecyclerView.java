@@ -185,6 +185,17 @@ public class MessagesRecyclerView extends RecyclerView implements FactorAnimator
     return disallowIntercept;
   }
 
+  @Override
+  public boolean dispatchTouchEvent (MotionEvent e) {
+    if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+      // Suslik: a new gesture starts with interception allowed, as ViewGroup resets its own flag here. A child that asked
+      // for the touch and never gave it back (a widget page asks on every touch down) left this copy set for good, and
+      // swipe-to-reply never started again in this list (MessageView reads it).
+      disallowIntercept = false;
+    }
+    return super.dispatchTouchEvent(e);
+  }
+
   public void invalidateAll () {
     final LayoutManager manager = getLayoutManager();
     if (manager != null && manager instanceof LinearLayoutManager) {
