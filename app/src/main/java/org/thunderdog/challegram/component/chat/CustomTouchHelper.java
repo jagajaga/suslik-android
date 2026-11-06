@@ -314,6 +314,9 @@ public class CustomTouchHelper extends RecyclerView.ItemDecoration
           }
         }
       } else if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP) {
+        if (action == MotionEvent.ACTION_UP) {
+          suslikFollowLift(event);
+        }
         mActivePointerId = ACTIVE_POINTER_ID_NONE;
         select(null, ACTION_STATE_IDLE);
       } else if (mActivePointerId != ACTIVE_POINTER_ID_NONE) {
@@ -369,6 +372,9 @@ public class CustomTouchHelper extends RecyclerView.ItemDecoration
         }
         case MotionEvent.ACTION_CANCEL:
         case MotionEvent.ACTION_UP:
+          if (action == MotionEvent.ACTION_UP) {
+            suslikFollowLift(event);
+          }
           if (mVelocityTracker != null) {
             mVelocityTracker
               .computeCurrentVelocity(1000, mRecyclerView.getMaxFlingVelocity());
@@ -1127,6 +1133,21 @@ public class CustomTouchHelper extends RecyclerView.ItemDecoration
     return true;
   }
 
+  /**
+   * Suslik: a swipe is judged where the finger was lifted. A lift may come with no move at its position before it (the
+   * moves of a quick swipe arrive sparse on a slow phone): the swipe then ended at its last move, short of the threshold.
+   */
+  private void suslikFollowLift(MotionEvent event) {
+    if (mSelected == null || mActionState != ACTION_STATE_SWIPE || mActivePointerId == ACTIVE_POINTER_ID_NONE) {
+      return;
+    }
+    final int index = MotionEventCompat.findPointerIndex(event, mActivePointerId);
+    if (index >= 0) {
+      updateDxDy(event, mSelectedFlags, index);
+      mCallback.onSwipeOffset(mSelected, mDx, mDy);
+    }
+  }
+
   /** Suslik: the current swipe's horizontal offset. */
   public float getSwipeDx() {
     return mDx;
@@ -1794,6 +1815,9 @@ public class CustomTouchHelper extends RecyclerView.ItemDecoration
     public abstract void onSwiped(ViewHolder viewHolder, int direction);
 
     public abstract boolean onBeforeSwipe(ViewHolder viewHolder, int direction);
+
+    /** Suslik: the swipe's offset changed outside a draw (it is judged before the next one): move the item there. */
+    public void onSwipeOffset(ViewHolder viewHolder, float dx, float dy) { }
 
     /**
      * Called when the ViewHolder swiped or dragged by the ItemTouchHelper is changed.

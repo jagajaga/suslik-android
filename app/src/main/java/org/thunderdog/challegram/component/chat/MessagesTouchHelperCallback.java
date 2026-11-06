@@ -154,6 +154,11 @@ public class MessagesTouchHelperCallback extends CustomTouchHelper.Callback {
     translate(holder, dx, 0f);
   }
 
+  @Override
+  public void onSwipeOffset (RecyclerView.ViewHolder holder, float dx, float dy) {
+    translate(holder, dx, dy);
+  }
+
   private void translate (RecyclerView.ViewHolder holder, float dx, float dy) {
     if (MessagesHolder.isMessageType(holder.getItemViewType())) {
       final MessageView v = MessagesHolder.findMessageView(holder.itemView);
