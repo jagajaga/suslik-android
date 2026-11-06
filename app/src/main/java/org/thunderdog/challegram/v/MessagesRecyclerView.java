@@ -33,6 +33,7 @@ import org.thunderdog.challegram.data.TGMessage;
 import org.thunderdog.challegram.navigation.HeaderView;
 import org.thunderdog.challegram.tool.Screen;
 import org.thunderdog.challegram.tool.UI;
+import org.thunderdog.challegram.unsorted.Settings;
 import org.thunderdog.challegram.ui.ListItem;
 import org.thunderdog.challegram.ui.MessagesController;
 
@@ -193,7 +194,78 @@ public class MessagesRecyclerView extends RecyclerView implements FactorAnimator
       // swipe-to-reply never started again in this list (MessageView reads it).
       disallowIntercept = false;
     }
+    if (pinchFont(e)) {
+      return true;
+    }
     return super.dispatchTouchEvent(e);
+  }
+
+  // Suslik: two-finger pinch changes the chat text size (core/PinchFont). Until the pinch passes its threshold every
+  // event goes on as usual (scroll, swipe-to-reply, a widget's own gestures); once it does, the list and its children
+  // get a cancel and the rest of the gesture is the pinch's. A drag a widget claimed (it asks on touch down) stays its.
+  private final me.jagajaga.suslik.core.PinchFont pinch = new me.jagajaga.suslik.core.PinchFont(Settings.CHAT_FONT_SIZES.length);
+  private int pinchIndex;
+  private boolean pinchOwns;   // the pinch engaged in this gesture: everything up to the last finger's lift is its
+
+  private boolean pinchFont (MotionEvent e) {
+    switch (e.getActionMasked()) {
+      case MotionEvent.ACTION_DOWN: {
+        pinch.end();
+        pinchOwns = false;
+        return false;
+      }
+      case MotionEvent.ACTION_POINTER_DOWN: {
+        if (e.getPointerCount() == 2 && manager != null && (pinchOwns || !disallowIntercept)) {
+          pinchIndex = me.jagajaga.suslik.core.PinchFont.nearest(Settings.CHAT_FONT_SIZES, Settings.instance().getChatFontSize());
+          pinch.begin(span(e), pinchIndex);
+        } else {
+          pinch.end();       // a third finger, or a drag a widget claimed: not a pinch
+        }
+        return pinchOwns;
+      }
+      case MotionEvent.ACTION_MOVE: {
+        if (pinch.isTracking() && e.getPointerCount() >= 2) {
+          int index = pinch.move(span(e), Screen.getTouchSlop());
+          if (pinch.isEngaged() && !pinchOwns) {
+            pinchOwns = true;
+            MotionEvent cancel = MotionEvent.obtain(e);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+            if (getParent() != null) {
+              getParent().requestDisallowInterceptTouchEvent(true);
+            }
+          }
+          if (pinchOwns && index != pinchIndex) {
+            pinchIndex = index;
+            if (Settings.instance().setChatFontSize(Settings.CHAT_FONT_SIZES[index])) {
+              manager.onUpdateTextSize();
+              manager.rebuildLayouts();
+              performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+              android.util.Log.i("Suslik", "pinch font " + Settings.CHAT_FONT_SIZES[index]);
+            }
+          }
+        }
+        return pinchOwns;
+      }
+      case MotionEvent.ACTION_POINTER_UP: {
+        pinch.end();
+        return pinchOwns;
+      }
+      case MotionEvent.ACTION_UP:
+      case MotionEvent.ACTION_CANCEL: {
+        boolean owned = pinchOwns;
+        pinch.end();
+        pinchOwns = false;
+        return owned;
+      }
+    }
+    return pinchOwns;
+  }
+
+  private static float span (MotionEvent e) {
+    float dx = e.getX(0) - e.getX(1), dy = e.getY(0) - e.getY(1);
+    return (float) Math.sqrt(dx * dx + dy * dy);
   }
 
   public void invalidateAll () {
