@@ -18,13 +18,14 @@ import me.jagajaga.suslik.settings.rowTime
 import me.jagajaga.suslik.ui.SusStrings
 import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
-import org.thunderdog.challegram.MainActivity
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.loader.ImageFile
 import org.thunderdog.challegram.navigation.HeaderView
 import org.thunderdog.challegram.navigation.Menu
 import org.thunderdog.challegram.support.RippleSupport
+import org.thunderdog.challegram.data.MessageId
 import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.telegram.TdlibUi
 import org.thunderdog.challegram.tool.Screen
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.tool.Views
@@ -167,7 +168,8 @@ class SusFavouritesController(context: Context, tdlib: Tdlib) : SusList(context,
 
   override fun onClick(v: View) {
     val f = (v.tag as? ListItem)?.data as? Favourite ?: return
-    (context() as? MainActivity)?.suslikOpenChat(f.chatId, TdFactory.toTdMessageId(f.messageId))
+    // Over this list (Back comes here), scrolled to the message and highlighting it.
+    tdlib.ui().openChat(this, f.chatId, TdlibUi.ChatOpenParameters().highlightMessage(MessageId(f.chatId, TdFactory.toTdMessageId(f.messageId))))
   }
 
   override fun fillMenuItems(id: Int, header: HeaderView, menu: LinearLayout) {
