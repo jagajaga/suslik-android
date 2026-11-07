@@ -114,7 +114,7 @@ class SusCardBlock(private val msg: TGMessage) {
         }
         if (full < all.size) { add(Separator(full = false)); add(ItemRow(all[full], partial = true)) }
         add(Separator(full = true))
-        add(if (d.frozen()) FrozenFooter(card) else Footer(card, w, showAll = full < all.size))
+        add(if (d.frozen()) FrozenFooter(card, w, showAll = full < all.size) else Footer(card, w, showAll = full < all.size))
       }
       Card.CHOICE -> {
         if (d.frozen()) { add(HeaderRow(card, w, links = false)); add(Separator(full = true)) }
@@ -123,7 +123,7 @@ class SusCardBlock(private val msg: TGMessage) {
           add(OptionRow(o))
         }
         add(Separator(full = true))
-        add(if (d.frozen()) FrozenFooter(card) else Footer(card, w, showAll = false))
+        add(if (d.frozen()) FrozenFooter(card, w) else Footer(card, w, showAll = false))
       }
       Card.FORM -> {
         add(HeaderRow(card, w, links = false))
@@ -137,11 +137,11 @@ class SusCardBlock(private val msg: TGMessage) {
         }
         add(Gap(dp(4f)))
         add(Separator(full = true))
-        add(if (d.frozen()) FrozenFooter(card) else Footer(card, w, showAll = false))
+        add(if (d.frozen()) FrozenFooter(card, w) else Footer(card, w, showAll = false))
       }
       Card.CONFIRM -> {
         add(ConfirmHead(card, w))
-        if (d.frozen()) { add(Gap(dp(10f))); add(Separator(full = true)); add(FrozenFooter(card)) } else add(Footer(card, w, showAll = false, top = dp(12f)))
+        if (d.frozen()) { add(Gap(dp(10f))); add(Separator(full = true)); add(FrozenFooter(card, w)) } else add(Footer(card, w, showAll = false, top = dp(12f)))
       }
     }
     height = y
@@ -518,9 +518,27 @@ class SusCardBlock(private val msg: TGMessage) {
     }
   }
 
-  /** Answered: ✓ the answer's summary, a lock on the right. */
-  private inner class FrozenFooter(val card: Card) : Row(8) {
-    init { h = dp(44f) }
+  /**
+   * Answered: ✓ the answer's summary, a lock on the right. A checklist with items below the fold has "All N" there
+   * instead, opening the whole list read-only (owner, 2026-11-07: "I don't see full list" on an answered card).
+   */
+  private inner class FrozenFooter(val card: Card, w: Int, val showAll: Boolean = false) : Row(8) {
+    private val pill: RectF?
+    init {
+      h = dp(44f)
+      pill = if (!showAll) null else {
+        val pw = dp(10f) + dp(18f) + dp(6f) + medium(14f).measureText(allText()) + dp(14f)
+        RectF(w - dp(10f) - pw, dp(6f).toFloat(), w - dp(10f).toFloat(), h - dp(6f).toFloat())
+      }
+      pill?.let { targets.add(it) }
+    }
+
+    private fun allText() = tr("All", "Все") + " " + card.items.size
+
+    override fun tap(index: Int) {
+      if (pill != null) SusCardSheet.show(msg, card, messageId) { msg.invalidate() }
+    }
+
     override fun draw(c: Canvas, d: CardDraft) {
       val cy = y + h / 2f
       val col = lightColor()
@@ -528,15 +546,25 @@ class SusCardBlock(private val msg: TGMessage) {
       icon(c, if (cancelled) R.drawable.baseline_close_18 else R.drawable.baseline_check_18, dp(16f).toFloat(), cy - dp(9f), dp(18f), col)
       val p = regular(14f); p.color = col
       val summary = (card.answer?.summary ?: "").removePrefix("✓ ").removePrefix("✕ ")
-      line(c, summary, dp(16f) + dp(18f) + dp(10f).toFloat(), y.toFloat(), h, p, width - dp(16f) - dp(28f) - dp(16f) - dp(24f).toFloat())
-      icon(c, R.drawable.baseline_lock_16, width - dp(16f) - dp(15f).toFloat(), cy - dp(7.5f), dp(15f), col)
+      val right = pill?.let { width - it.left + dp(8f) } ?: (dp(16f) + dp(24f).toFloat())
+      line(c, summary, dp(16f) + dp(18f) + dp(10f).toFloat(), y.toFloat(), h, p, width - dp(16f) - dp(28f) - right)
+      val r0 = pill
+      if (r0 == null) {
+        icon(c, R.drawable.baseline_lock_16, width - dp(16f) - dp(15f).toFloat(), cy - dp(7.5f), dp(15f), col)
+      } else {
+        val r = RectF(r0.left, r0.top + y, r0.right, r0.bottom + y)
+        glass(c, thumbGlass, r, if (pressedIs(this, 0)) .7f else 1f)
+        val ap = medium(14f); ap.color = accent()
+        icon(c, R.drawable.baseline_keyboard_arrow_up_24, r.left + dp(10f), r.centerY() - dp(9f), dp(18f), accent())
+        baseline(c, allText(), r.left + dp(10f) + dp(18f) + dp(6f), r.centerY(), ap)
+      }
     }
   }
 
-  /** The demo captures: the whole checklist in its sheet (suslik://settings/demo-cards-sheet). */
+  /** The demo captures: the whole checklist in its sheet (suslik://settings/demo-cards-sheet, read-only when answered). */
   fun openSheet(): Boolean {
     val card = card ?: return false
-    if (card.kind != Card.CHECKLIST || card.answered()) return false
+    if (card.kind != Card.CHECKLIST) return false
     SusCardSheet.show(msg, card, messageId) { msg.invalidate() }
     return true
   }
@@ -567,6 +595,7 @@ class SusCardBlock(private val msg: TGMessage) {
     val card = card ?: return
     val d = CardDraft.of(card)
     this.view = view
+    drawnLeft = left; drawnTop = top
     applyDeep()
     val s = c.save()
     c.translate(left.toFloat(), top.toFloat())
@@ -576,6 +605,18 @@ class SusCardBlock(private val msg: TGMessage) {
   }
 
   private var view: MessageView? = null
+  private var drawnLeft = 0
+  private var drawnTop = 0
+
+  /** Demo (smoke page cards-all): the middle of an answered checklist's "All N" on screen, or null if it has none. */
+  fun allButtonOnScreen(): IntArray? {
+    val v = view ?: return null
+    val f = rows.firstOrNull { it is FrozenFooter && it.targets.isNotEmpty() } ?: return null
+    val r = f.targets[0]
+    val at = IntArray(2)
+    v.getLocationOnScreen(at)
+    return intArrayOf(at[0] + drawnLeft + r.centerX().roundToInt(), at[1] + drawnTop + f.y + r.centerY().roundToInt())
+  }
 
   // ---------------------------------------------------------------- touch
 
@@ -586,8 +627,8 @@ class SusCardBlock(private val msg: TGMessage) {
     when (e.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         if (x < 0 || y < 0 || x > width || y > height) return false
-        if (CardDraft.of(card).frozen()) return false
         val row = rows.firstOrNull { y >= it.y && y < it.y + it.h } ?: return false
+        if (CardDraft.of(card).frozen() && row !is FrozenFooter) return false // answered: only "All N" still opens
         val i = row.targets.indexOfFirst { t -> if (t.isEmpty) true else t.contains(x, y - row.y) }
         if (i < 0) return false
         pressed = row; pressedTarget = i; downX = e.x; downY = e.y

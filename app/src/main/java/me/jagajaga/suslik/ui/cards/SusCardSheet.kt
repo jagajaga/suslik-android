@@ -44,13 +44,15 @@ import org.thunderdog.challegram.widget.ShadowView
  * The whole checklist of a card (design/mockups/interactive/01b): a Telegram X bottom sheet (PopupLayout, glass card
  * when glass is on) with the title, "n of N selected", Select all / none, one Telegram X checkbox row per item (label
  * bold, detail under it, meta after the label), and the tinted submit button with the live count pinned at the bottom.
- * Ticks are the card's draft ([CardDraft.of]), so the card in the chat shows them too.
+ * Ticks are the card's draft ([CardDraft.of]), so the card in the chat shows them too. An answered card opens it
+ * read-only: what was picked and the answer, no Select all / none, no button, ticks fixed.
  */
 object SusCardSheet {
   fun show(msg: TGMessage, card: Card, messageId: Long, changed: () -> Unit) {
     val owner = msg.messagesController() ?: return
     val ctx = owner.context()
     val d = CardDraft.of(card)
+    val readOnly = d.frozen()
     val ru = java.util.Locale.getDefault().language == "ru"
     val pop = PopupLayout(ctx)
     val glass = GlassSheet.on()
@@ -59,15 +61,18 @@ object SusCardSheet {
 
     val items = ArrayList<ListItem>()
     items.add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikCardTitle, 0, card.title, false).setTextColorId(ColorId.text))
-    val note = ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikCardNote, 0, d.countText(ru), false).setTextColorId(ColorId.textLight)
+    val noteText = { if (!readOnly) d.countText(ru) else listOf(d.countText(ru), card.answer?.summary ?: "").filter { it.isNotEmpty() }.joinToString(" \u00B7 ") }
+    val note = ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikCardNote, 0, noteText(), false).setTextColorId(ColorId.textLight)
     items.add(note)
     items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     items.add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    items.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikCardAll, R.drawable.baseline_done_all_24, tr("Select all", "Выбрать все"), false).setTextColorId(ColorId.textNeutral))
-    items.add(ListItem(ListItem.TYPE_SEPARATOR))
-    items.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikCardNone, R.drawable.baseline_close_24, tr("Select none", "Снять все"), false).setTextColorId(ColorId.textNeutral))
-    items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-    items.add(ListItem(ListItem.TYPE_SHADOW_TOP))
+    if (!readOnly) {
+      items.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikCardAll, R.drawable.baseline_done_all_24, tr("Select all", "Выбрать все"), false).setTextColorId(ColorId.textNeutral))
+      items.add(ListItem(ListItem.TYPE_SEPARATOR))
+      items.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikCardNone, R.drawable.baseline_close_24, tr("Select none", "Снять все"), false).setTextColorId(ColorId.textNeutral))
+      items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+      items.add(ListItem(ListItem.TYPE_SHADOW_TOP))
+    }
     val rows = ArrayList<ListItem>()
     card.items.forEachIndexed { i, it ->
       if (i > 0) items.add(ListItem(ListItem.TYPE_SEPARATOR))
@@ -80,7 +85,7 @@ object SusCardSheet {
     lateinit var adapter: SettingsAdapter
     lateinit var submit: TextView
     val refresh = {
-      note.setString(d.countText(ru))
+      note.setString(noteText())
       adapter.updateValuedSettingById(R.id.btn_suslikCardNote)
       val i = adapter.indexOfViewById(R.id.btn_suslikCardNote)
       if (i >= 0) adapter.notifyItemChanged(i)
@@ -89,6 +94,7 @@ object SusCardSheet {
       changed()
     }
     val click = View.OnClickListener { v ->
+      if (readOnly) return@OnClickListener // answered: the list is for reading
       when (v.id) {
         R.id.btn_suslikCardItem -> {
           val item = v.tag as? ListItem ?: return@OnClickListener
@@ -139,7 +145,7 @@ object SusCardSheet {
     ViewSupport.setThemedBackground(list, ColorId.background, owner)
 
     // The submit button pinned under the list: tinted glass capsule with the live count.
-    val footerH = Screen.dp(12f) + Screen.dp(48f) + Screen.dp(18f)
+    val footerH = if (readOnly) Screen.dp(18f) else Screen.dp(12f) + Screen.dp(48f) + Screen.dp(18f)
     submit = TextView(ctx).apply {
       gravity = Gravity.CENTER
       setTextColor(Color.WHITE)
@@ -184,10 +190,11 @@ object SusCardSheet {
     list.clipToPadding = false
     root.addView(list, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, maxH - Screen.dp(7f), Gravity.TOP, 0, Screen.dp(7f), 0, 0))
     val m = if (glass) Glass.dp(Glass.SHEET_MARGIN_DP).toInt() else 0
-    root.addView(footer, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, footerH, Gravity.BOTTOM, m, 0, m, 0))
+    if (!readOnly) root.addView(footer, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, footerH, Gravity.BOTTOM, m, 0, m, 0))
     root.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, maxH, Gravity.BOTTOM)
     refresh()
     if (glass) GlassSheet.apply(root, list, shadow) // liquid: a floating glass card
     pop.showSimplePopupView(root, maxH)
+    android.util.Log.i("Suslik", "card sheet: ${card.items.size} items, read-only $readOnly")
   }
 }
