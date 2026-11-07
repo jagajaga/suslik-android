@@ -23,7 +23,7 @@ import org.thunderdog.challegram.loader.ImageFile
 import org.thunderdog.challegram.navigation.HeaderView
 import org.thunderdog.challegram.navigation.Menu
 import org.thunderdog.challegram.support.RippleSupport
-import org.thunderdog.challegram.data.MessageId
+import tgx.td.MessageId
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.telegram.TdlibUi
 import org.thunderdog.challegram.tool.Screen
