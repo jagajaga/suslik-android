@@ -143,6 +143,7 @@ controller StickersController exempt unreachable: stickers unsupported
 controller StickersListController exempt unreachable: stickers unsupported
 controller StickersTrendingController exempt unreachable: stickers unsupported
 controller SusDevicesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusFavouritesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusInboxController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusList glass base of the list pages (RecyclerViewController)
 controller SusLoginController glass sign-in: the fields as an inset card, glass Done button (CircleButton)
