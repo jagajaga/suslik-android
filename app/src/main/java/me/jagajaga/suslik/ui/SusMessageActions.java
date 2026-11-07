@@ -127,22 +127,11 @@ public final class SusMessageActions {
         if (chatId != fromChatId && !"telegram".equals(me.jagajaga.suslik.core.SusEngine.chatOrigin(chatId))) targets.add(chatId);
         if (targets.size() >= 20) break;
       }
-      // First entry: a new chat; then the most recent other chats.
-      int[] ids = new int[targets.size() + 1];
-      String[] titles = new String[ids.length];
-      int[] icons = new int[ids.length];
-      ids[0] = NEW_CHAT_OPTION;
-      titles[0] = SusStrings.get(SusStrings.NEW_CHAT);
-      icons[0] = R.drawable.baseline_edit_24;
-      for (int i = 0; i < targets.size(); i++) {
-        ids[i + 1] = i + 1;
-        titles[i + 1] = c.tdlib().chatTitle(targets.get(i));
-        icons[i + 1] = R.drawable.baseline_chat_bubble_24;
-      }
       long[] messageIds = new long[messages.length];
       for (int i = 0; i < messages.length; i++) messageIds[i] = messages[i].id;
-      c.showOptions(SusStrings.get(SusStrings.FORWARD_TO), ids, titles, null, icons, (itemView, id) -> {
-        if (id == NEW_CHAT_OPTION) {
+      // A scrolling sheet: "New chat", then the most recent other chats (Telegram X's option list ran off the screen).
+      SusForwardSheet.show(c, SusStrings.get(SusStrings.FORWARD_TO), SusStrings.get(SusStrings.NEW_CHAT), targets, to -> {
+        if (to == null) {
           c.tdlib().client().send(new SusFunctions.CreateChat(""), chat -> {
             if (chat instanceof TdApi.Chat) {
               sendForward(c, fromChatId, messageIds, ((TdApi.Chat) chat).id, true);
@@ -150,15 +139,13 @@ public final class SusMessageActions {
               UI.post(() -> UI.showToast(((TdApi.Error) chat).message, Toast.LENGTH_LONG));
             }
           });
-        } else if (id >= 1 && id <= targets.size()) {
-          sendForward(c, fromChatId, messageIds, targets.get(id - 1), false);
+        } else {
+          sendForward(c, fromChatId, messageIds, to, false);
         }
-        return true;
+        return kotlin.Unit.INSTANCE;
       });
     }));
   }
-
-  private static final int NEW_CHAT_OPTION = 1_000_000;
 
   private static void sendForward (MessagesController c, long fromChatId, long[] messageIds, long toChatId, boolean open) {
     c.tdlib().client().send(new SusFunctions.Forward(fromChatId, messageIds, toChatId), res -> UI.post(() -> {
