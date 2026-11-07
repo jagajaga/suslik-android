@@ -49,6 +49,7 @@ object SusLinks {
       SusLink.Kind.NOTE -> me.jagajaga.suslik.notes.SusNotes.open(activity, link.id)
       SusLink.Kind.SETTINGS -> me.jagajaga.suslik.settings.SusSettingsLinks.open(activity, link.id)
       SusLink.Kind.MAP -> me.jagajaga.suslik.map.SusMapController.open(activity, link)
+      SusLink.Kind.FAVOURITES -> SusDrawer.onClick(activity, org.thunderdog.challegram.R.id.btn_suslikFavourites)
     }
   }
 

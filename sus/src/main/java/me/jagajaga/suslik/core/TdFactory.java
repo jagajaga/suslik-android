@@ -265,6 +265,7 @@ public final class TdFactory {
   }
 
   private static TdApi.Message single (SusModel.MessageInfo info, SusFiles files) {
+    SusEngine.noteFavourite(info.chatId, info.id, info.favourite); // every message the screens get passes here
     TdApi.Message m = new TdApi.Message();
     m.id = toTdMessageId(info.id);
     m.chatId = info.chatId;

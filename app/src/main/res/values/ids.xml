@@ -1465,6 +1465,10 @@
   <item type="id" name="controller_suslikSettings" />
   <item type="id" name="controller_suslikInbox" />
   <item type="id" name="btn_suslikInboxRow" />
+  <item type="id" name="btn_suslikFavourite" />
+  <item type="id" name="btn_suslikFavourites" />
+  <item type="id" name="btn_suslikFavouriteRow" />
+  <item type="id" name="controller_suslikFavourites" />
   <item type="id" name="controller_suslikPasskeys" />
   <item type="id" name="controller_suslikDevices" />
   <item type="id" name="controller_suslikNotificationsPage" />

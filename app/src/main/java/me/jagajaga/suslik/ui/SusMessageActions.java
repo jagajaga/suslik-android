@@ -41,12 +41,34 @@ public final class SusMessageActions {
     if (!me.jagajaga.suslik.core.LocalChats.isLocal(messages[0].chatId)) { // a transcript line exists only on this phone
       add(ids, icons, strings, R.id.btn_suslikForward, R.drawable.baseline_forward_24, SusStrings.FORWARD);
     }
+    // One message (an album's parts are one): its star.
+    if (!me.jagajaga.suslik.core.LocalChats.isLocal(messages[0].chatId) && oneMessage(messages)) {
+      boolean starred = me.jagajaga.suslik.core.SusEngine.isFavourite(messages[0].chatId, messages[0].id);
+      add(ids, icons, strings, R.id.btn_suslikFavourite, starred ? R.drawable.baseline_star_24 : R.drawable.baseline_star_border_24,
+        starred ? SusStrings.FAV_REMOVE : SusStrings.FAV_ADD);
+    }
     if (SusShare.hasFiles(messages)) {
       if (messages.length == 1) {
         add(ids, icons, strings, R.id.btn_suslikOpenWith, R.drawable.baseline_open_in_browser_24, SusStrings.OPEN_WITH);
       }
       add(ids, icons, strings, R.id.btn_suslikSave, R.drawable.baseline_file_download_24, SusStrings.SAVE_DOWNLOADS);
     }
+  }
+
+  /** All parts of one gateway message (an album is several TdApi messages). */
+  static boolean oneMessage (TdApi.Message[] messages) {
+    long first = me.jagajaga.suslik.core.TdFactory.toGatewayMessageId(messages[0].id);
+    for (TdApi.Message m : messages) if (m.chatId != messages[0].chatId || me.jagajaga.suslik.core.TdFactory.toGatewayMessageId(m.id) != first) return false;
+    return true;
+  }
+
+  /** Stars the message or takes the star off; says so in a toast. */
+  private static void toggleFavourite (MessagesController c, TdApi.Message m) {
+    boolean on = !me.jagajaga.suslik.core.SusEngine.isFavourite(m.chatId, m.id);
+    c.tdlib().client().send(new me.jagajaga.suslik.core.SusFunctions.SetFavourite(m.chatId, m.id, on), r -> UI.post(() -> {
+      if (r instanceof TdApi.Error) UI.showToast(((TdApi.Error) r).message, Toast.LENGTH_SHORT);
+      else UI.showToast(SusStrings.get(on ? SusStrings.FAV_ADDED : SusStrings.FAV_REMOVED), Toast.LENGTH_SHORT);
+    }));
   }
 
   private static void add (IntList ids, IntList icons, StringList strings, int id, int icon, int string) {
@@ -58,6 +80,10 @@ public final class SusMessageActions {
   /** Handles a Suslik action from the message menu or the selection bar. */
   public static boolean handle (MessagesController c, int id, TdApi.Message[] messages) {
     if (messages == null || messages.length == 0) return false;
+    if (id == R.id.btn_suslikFavourite) {
+      toggleFavourite(c, messages[0]);
+      return true;
+    }
     if (id == R.id.btn_suslikSelectText) {
       TdApi.FormattedText text = null;
       for (TdApi.Message m : messages) {

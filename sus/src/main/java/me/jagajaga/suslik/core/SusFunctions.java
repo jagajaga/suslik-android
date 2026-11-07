@@ -345,6 +345,33 @@ public final class SusFunctions {
     }
   }
 
+  /**
+   * Stars a message (or takes the star off): gateway POST/DELETE .../messages/:id/favourite. [messageId] is the
+   * TdApi id of any part of it. Ok once the gateway has it; every device then shows it ({@code SusEngine.isFavourite}).
+   */
+  public static final class SetFavourite extends TdApi.Function<TdApi.Ok> {
+    public static final int CONSTRUCTOR = 0x5a5a000f;
+    public long chatId;
+    public long messageId;
+    public boolean favourite;
+
+    public SetFavourite (long chatId, long messageId, boolean favourite) {
+      this.chatId = chatId;
+      this.messageId = messageId;
+      this.favourite = favourite;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+
+    @Override
+    public String toString () {
+      return "SusSetFavourite { chatId = " + chatId + ", messageId = " + messageId + ", favourite = " + favourite + " }";
+    }
+  }
+
   /** What the owner confirmed a widget may say (gateway POST .../widgets/:widgetId/result); his message arrives as an update. */
   public static final class SendWidgetResult extends TdApi.Function<TdApi.Ok> {
     public static final int CONSTRUCTOR = 0x5a5a000d;

@@ -13,7 +13,8 @@ ui.py <dump.xml> firstrow   first row below the toolbar
 ui.py <dump.xml> menubtn    the header's menu / back button (top-left)
 ui.py <dump.xml> title      prints the header title
 ui.py <dump.xml> drawer     exits 0 when the side menu is open
-ui.py <dump.xml> drawerrow <n>  n-th row of the side menu (0 Chats, 1 Meetings, 2 People, 3 Notes, 4 Inbox, 5 Settings)
+ui.py <dump.xml> drawerrow <n>  n-th row of the side menu (0 Chats, 1 Meetings, 2 People, 3 Notes, 4 Inbox, 5 Favourites, 6 Settings)
+ui.py <dump.xml> resid <name>   top-most node with resource id …:id/<name>
 """
 import re
 import sys
@@ -112,6 +113,13 @@ def main():
         if not tv:
             sys.exit(1)
         print(tv[0][0].get('text'))
+    elif what == 'resid':
+        want = ':id/' + sys.argv[3]
+        hits = sorted([t for t in ns if t[0].get('resource-id', '').endswith(want)], key=lambda t: t[2])
+        if not hits:
+            sys.exit(1)
+        _, x1, y1, x2, y2 = hits[0]
+        print((x1 + x2) // 2, (y1 + y2) // 2)
     elif what in ('drawer', 'drawerrow'):
         # The side menu's list: left-aligned, narrower than the screen, most of its height.
         lists = [t for t in ns if t[0].get('class', '').endswith('RecyclerView') and t[1] == 0 and w * 0.5 < t[3] < w * 0.92 and t[4] - t[2] > h // 2]

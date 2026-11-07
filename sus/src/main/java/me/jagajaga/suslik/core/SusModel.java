@@ -88,6 +88,8 @@ public final class SusModel {
     /** A reply: gateway id of the message (same chat) this one answers, 0 for none; the part of it quoted, or null. */
     public long replyTo;
     public String replyQuote;
+    /** Starred by the owner (gateway `favourite: true`); the same on every device. */
+    public boolean favourite;
 
     public MessageInfo () { }
 
@@ -102,6 +104,7 @@ public final class SusModel {
       m.attachments.addAll(attachments);
       m.card = card;
       m.widget = widget;
+      m.favourite = favourite;
       return m;
     }
 
