@@ -6,6 +6,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Collections;
 import java.util.TreeMap;
 
 import static org.junit.Assert.assertEquals;
@@ -151,5 +152,42 @@ public class CatchUpTest {
     p = GatewayBackend.parseAfterPage(old, 7, 90);
     assertFalse(p.gapBefore);
     assertEquals(Arrays.asList(91L), ids(p.messages));
+  }
+  private static SusModel.MessageInfo withFile (SusModel.MessageInfo m, String name) {
+    SusModel.AttachmentInfo a = new SusModel.AttachmentInfo();
+    a.fileId = "f-" + name;
+    a.name = name;
+    a.mimeType = "application/pdf";
+    m.attachments.add(a);
+    return m;
+  }
+
+  /**
+   * Owner, 2026-11-07 ("I see no file"): the bot's PDF was added to its reply 4 s after the text, while a catch-up
+   * fetch was on its way. The fetch, read just before the file, answered after the live update: it must not take
+   * the file away again.
+   */
+  @Test
+  public void aFetchFromBeforeTheFileDoesNotTakeItAway () {
+    SusModel.MessageInfo shown = withFile(msg(27, "PDF is ready", false), "report.pdf");
+    SusModel.MessageInfo fetched = msg(27, "PDF is ready", false);
+    assertTrue(CatchUp.stale(shown, fetched));
+    assertTrue(CatchUp.toApply(held(shown), Collections.singletonList(fetched)).isEmpty());
+  }
+
+  @Test
+  public void aFileThatArrivesIsApplied () {
+    SusModel.MessageInfo shown = msg(27, "PDF is ready", false);
+    SusModel.MessageInfo fetched = withFile(msg(27, "PDF is ready", false), "report.pdf");
+    assertFalse(CatchUp.stale(shown, fetched));
+    assertEquals(1, CatchUp.toApply(held(shown), Collections.singletonList(fetched)).size());
+  }
+
+  @Test
+  public void anEditedTextWithFewerFilesIsStillApplied () {
+    // Not the late-file race: the text changed, so it is news.
+    assertFalse(CatchUp.stale(withFile(msg(27, "PDF is ready", false), "a.pdf"), msg(27, "PDF moved", false)));
+    // A held copy still streaming is behind any finished one.
+    assertFalse(CatchUp.stale(withFile(msg(27, "PDF", true), "a.pdf"), msg(27, "PDF is ready", false)));
   }
 }

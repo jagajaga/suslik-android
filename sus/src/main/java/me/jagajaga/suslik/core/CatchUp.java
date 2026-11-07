@@ -74,10 +74,17 @@ final class CatchUp {
 
   /**
    * A copy of a reply that is behind the one held: still streaming and a strict prefix of what is
-   * shown (a late streaming event, or the gateway's paced reveal, arriving after the final text).
+   * shown (a late streaming event, or the gateway's paced reveal, arriving after the final text); or
+   * finished with the same text but fewer files. The gateway only ever adds a bot's files to its
+   * message (the transcript row lands after the streamed text), so a fetch read just before that and
+   * answered after the live update carries no news (owner, 2026-11-07: the PDF never showed).
    */
   static boolean stale (SusModel.MessageInfo held, SusModel.MessageInfo incoming) {
-    if (held == null || !incoming.streaming) return false;
+    if (held == null) return false;
+    if (!incoming.streaming) {
+      return !held.streaming && incoming.attachments.size() < held.attachments.size()
+        && (held.text == null ? incoming.text == null : held.text.equals(incoming.text));
+    }
     String shown = held.text == null ? "" : held.text;
     String next = incoming.text == null ? "" : incoming.text;
     if (!held.streaming) return shown.startsWith(next);
