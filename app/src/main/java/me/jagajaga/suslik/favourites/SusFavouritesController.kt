@@ -169,7 +169,7 @@ class SusFavouritesController(context: Context, tdlib: Tdlib) : SusList(context,
   override fun onClick(v: View) {
     val f = (v.tag as? ListItem)?.data as? Favourite ?: return
     // Over this list (Back comes here), scrolled to the message and highlighting it.
-    tdlib.ui().openChat(this, f.chatId, TdlibUi.ChatOpenParameters().highlightMessage(MessageId(f.chatId, TdFactory.toTdMessageId(f.messageId))))
+    tdlib.ui().openChat(this, f.chatId, TdlibUi.ChatOpenParameters().keepStack().highlightMessage(MessageId(f.chatId, TdFactory.toTdMessageId(f.messageId))))
   }
 
   override fun fillMenuItems(id: Int, header: HeaderView, menu: LinearLayout) {
