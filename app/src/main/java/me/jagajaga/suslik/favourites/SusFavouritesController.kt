@@ -26,6 +26,7 @@ import org.thunderdog.challegram.support.RippleSupport
 import tgx.td.MessageId
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.telegram.TdlibUi
+import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.tool.Screen
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.tool.Views
@@ -34,7 +35,9 @@ import org.thunderdog.challegram.v.CustomRecyclerView
 import org.thunderdog.challegram.widget.BetterChatView
 
 /** One starred message: its chat, when it was starred, and what it says (gateway GET /api/v1/favourites). */
-data class Favourite(val chatId: Long, val chatTitle: String, val messageId: Long, val at: Long, val preview: String, val fromBot: Boolean) {
+data class Favourite(val chatId: Long, val chatTitle: String, val messageId: Long, val at: Long, val preview: String, val fromBot: Boolean,
+  /** 0, or the subtitle icon for a message with a photo or a file (as the chat list shows it). */
+  val icon: Int = 0) {
   companion object {
     fun parse(j: JSONObject): Favourite {
       val m = j.getJSONObject("message")
@@ -42,14 +45,15 @@ data class Favourite(val chatId: Long, val chatTitle: String, val messageId: Lon
       // As the message reads, without its Markdown (no backticks or asterisks in the row).
       val text = me.jagajaga.suslik.core.Markdown.parse(m.optString("text", "")).text.replace(Regex("\\s+"), " ").trim()
       val file = if (atts != null && atts.length() > 0) atts.getJSONObject(0) else null
-      val fileLabel = when {
-        file == null -> ""
-        file.optString("mimeType").startsWith("image/") -> "🖼 " + file.optString("name", "")
-        else -> "📎 " + file.optString("name", "")
+      // The file's name with Telegram X's subtitle icon (an emoji there did not always draw: a blank gap at 1080 px).
+      val icon = when {
+        file == null -> 0
+        file.optString("mimeType").startsWith("image/") -> R.drawable.baseline_camera_alt_16
+        else -> R.drawable.baseline_insert_drive_file_16
       }
-      val preview = listOf(fileLabel, text).filter { it.isNotEmpty() }.joinToString(" · ")
+      val preview = listOf(file?.optString("name", "") ?: "", text).filter { it.isNotEmpty() }.joinToString(" · ")
       return Favourite(j.getLong("chatId"), j.optString("chatTitle", ""), m.getLong("id"), j.optLong("favouritedAt", m.optLong("date")),
-        preview, m.optString("role") != "user")
+        preview, m.optString("role") != "user", icon)
     }
   }
 }
@@ -101,6 +105,7 @@ class SusFavouritesController(context: Context, tdlib: Tdlib) : SusList(context,
     val photo = chat?.photo?.small
     row.setAvatar(if (photo != null) ImageFile(tdlib, photo) else null, tdlib.chatPlaceholderMetadata(f.chatId, false))
     row.setTitle(f.chatTitle.ifEmpty { chat?.title ?: "" })
+    row.setSubtitleIcon(f.icon, ColorId.chatListIcon)
     row.setSubtitle(f.preview)
     row.setTime(rowTime(context(), f.at * 1000))
     row.setHasDot(false)
