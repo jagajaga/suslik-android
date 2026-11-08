@@ -189,7 +189,13 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
       if (slidingVertical) {
         close = lastScrollY < (float) navigation.getValue().getMeasuredHeight() * Size.NAVIGATION_DROP_FACTOR;
       } else {
-        close = lastScrollX < (float) navigation.getValue().getMeasuredWidth() * Size.NAVIGATION_DROP_FACTOR;
+        float w = navigation.getValue().getMeasuredWidth();
+        close = lastScrollX < w * Size.NAVIGATION_DROP_FACTOR;
+        // Suslik: travel counts from where the swipe was recognised, which a busy main thread can delay to mid-screen
+        // (CI: recognised near x=760, released at 1076 of 1080, travel 313: snapped back). A swipe let go past the
+        // same line on the screen itself goes back too.
+        float released = Lang.rtl() ? w - event.getX() : event.getX();
+        if (close && released >= w * Size.NAVIGATION_DROP_FACTOR) close = false;
       }
 
       if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
