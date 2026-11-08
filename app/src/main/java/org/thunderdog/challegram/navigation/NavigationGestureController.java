@@ -181,6 +181,9 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
         drawer.close(0f, null);
       }
     } else if (slidingBack) {
+      // Suslik: the release decides from where the finger let go. Move events can stop reaching here once the preview
+      // opens (CI, 2026-11-08: released at x=1076 of 1080 with lastScrollX=345, so a full swipe snapped back).
+      onDrag(event);
       boolean close;
 
       if (slidingVertical) {
