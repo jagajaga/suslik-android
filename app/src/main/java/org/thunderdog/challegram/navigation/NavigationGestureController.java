@@ -189,6 +189,10 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
         close = lastScrollX < (float) navigation.getValue().getMeasuredWidth() * Size.NAVIGATION_DROP_FACTOR;
       }
 
+      if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
+        // Suslik, demo only: why a back swipe completed or snapped back (CI navigation check).
+        android.util.Log.i("SusNav", "swipe up x=" + (int) event.getX() + " lastScrollX=" + (int) lastScrollX + " width=" + navigation.getValue().getMeasuredWidth() + " close=" + close);
+      }
       if (close) {
         navigation.closePreview(0f);
       } else {
