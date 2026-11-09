@@ -1,6 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <item name="btn_suslikForwardTitle" type="id"/>
-  <item name="btn_suslikForwardNew" type="id"/>
-  <item name="btn_suslikForwardChat" type="id"/>
+  <item name="menu_btn_suslikPickerNewChat" type="id"/>
 </resources>

@@ -143,34 +143,53 @@ public final class SusMessageActions {
       });
   }
 
-  /** Picks one of the other app chats (Telegram ones are read-only) and sends the messages there. */
+  /**
+   * Picks a chat from the regular chat list (Telegram X's chat list in picker mode: avatars, last messages, search) and
+   * sends the messages there, this chat included; a pencil in the header forwards into a new chat. Telegram chats are
+   * read-only (owner, 2026-11-09: "allow to forward to itself, and chat selection there must be like a regular chat
+   * list"; it was a list of titles that left this chat out).
+   */
   public static void forward (MessagesController c, TdApi.Message[] messages) {
     long fromChatId = messages[0].chatId;
-    c.tdlib().client().send(new TdApi.GetChats(new TdApi.ChatListMain(), 50), r -> UI.post(() -> {
-      if (c.isDestroyed() || !(r instanceof TdApi.Chats)) return;
-      List<Long> targets = new ArrayList<>();
-      for (long chatId : ((TdApi.Chats) r).chatIds) {
-        if (chatId != fromChatId && !"telegram".equals(me.jagajaga.suslik.core.SusEngine.chatOrigin(chatId))) targets.add(chatId);
-        if (targets.size() >= 20) break;
-      }
-      long[] messageIds = new long[messages.length];
-      for (int i = 0; i < messages.length; i++) messageIds[i] = messages[i].id;
-      // A scrolling sheet: "New chat", then the most recent other chats (Telegram X's option list ran off the screen).
-      SusForwardSheet.show(c, SusStrings.get(SusStrings.FORWARD_TO), SusStrings.get(SusStrings.NEW_CHAT), targets, to -> {
-        if (to == null) {
-          c.tdlib().client().send(new SusFunctions.CreateChat(""), chat -> {
-            if (chat instanceof TdApi.Chat) {
-              sendForward(c, fromChatId, messageIds, ((TdApi.Chat) chat).id, true);
-            } else if (chat instanceof TdApi.Error) {
-              UI.post(() -> UI.showToast(((TdApi.Error) chat).message, Toast.LENGTH_LONG));
-            }
-          });
-        } else {
-          sendForward(c, fromChatId, messageIds, to, false);
+    long[] messageIds = new long[messages.length];
+    for (int i = 0; i < messages.length; i++) messageIds[i] = messages[i].id;
+    org.thunderdog.challegram.ui.ChatsController picker = new org.thunderdog.challegram.ui.ChatsController(c.context(), c.tdlib());
+    picker.setArguments(new org.thunderdog.challegram.ui.ChatsController.Arguments(new org.thunderdog.challegram.ui.ChatsController.PickerDelegate() {
+      @Override
+      public boolean onChatPicked (TdApi.Chat chat, Runnable onDone) {
+        if ("telegram".equals(me.jagajaga.suslik.core.SusEngine.chatOrigin(chat.id))) {
+          UI.showToast(me.jagajaga.suslik.settings.SusListKt.tr("Telegram chats are read-only here", "Чаты Telegram здесь только для чтения"), Toast.LENGTH_SHORT);
+          return false;
         }
-        return kotlin.Unit.INSTANCE;
-      });
+        android.util.Log.i("Suslik", "forward picked chat=" + chat.id + " from=" + fromChatId);
+        picker.navigateBack();
+        sendForward(c, fromChatId, messageIds, chat.id, false);
+        return false; // stay where the forward started
+      }
+
+      @Override
+      public String getTitle () {
+        return SusStrings.get(SusStrings.FORWARD_TO);
+      }
+
+      @Override
+      public boolean hasNewChat () {
+        return true;
+      }
+
+      @Override
+      public void onNewChat () {
+        picker.navigateBack();
+        c.tdlib().client().send(new SusFunctions.CreateChat(""), chat -> {
+          if (chat instanceof TdApi.Chat) {
+            sendForward(c, fromChatId, messageIds, ((TdApi.Chat) chat).id, true);
+          } else if (chat instanceof TdApi.Error) {
+            UI.post(() -> UI.showToast(((TdApi.Error) chat).message, Toast.LENGTH_LONG));
+          }
+        });
+      }
     }));
+    c.navigateTo(picker);
   }
 
   private static void sendForward (MessagesController c, long fromChatId, long[] messageIds, long toChatId, boolean open) {
@@ -178,6 +197,7 @@ public final class SusMessageActions {
       if (res instanceof TdApi.Error) {
         UI.showToast(((TdApi.Error) res).message, Toast.LENGTH_LONG);
       } else {
+        android.util.Log.i("Suslik", "forward done to=" + toChatId);
         UI.showToast(SusStrings.get(SusStrings.FORWARDED), Toast.LENGTH_SHORT);
         if (open && !c.isDestroyed()) c.tdlib().ui().openChat(c, toChatId, null);
       }

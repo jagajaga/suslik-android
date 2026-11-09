@@ -198,6 +198,11 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
     default int getTitleStringRes () {
       return R.string.SelectChat;
     }
+    /** Suslik: a title of its own ("Forward to…"), else {@link #getTitleStringRes()}. */
+    default @Nullable String getTitle () { return null; }
+    /** Suslik: a "New chat" button in the picker's header (forward to a chat that does not exist yet). */
+    default boolean hasNewChat () { return false; }
+    default void onNewChat () { }
   }
 
   private PickerDelegate pickerDelegate;
@@ -1005,6 +1010,9 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
   }
 
   private String getHeaderText () {
+    if (pickerDelegate != null && pickerDelegate.getTitle() != null) {
+      return pickerDelegate.getTitle();
+    }
     return Lang.getString(getHeaderResource());
   }
 
@@ -1181,6 +1189,9 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
       header.addButton(menu, R.id.menu_btn_settings, R.drawable.baseline_settings_24, 49f, this, getHeaderIconColorId());
       header.addSearchButton(menu, this);
     } else if (id == R.id.menu_search) {
+      if (pickerDelegate != null && pickerDelegate.hasNewChat()) {
+        header.addButton(menu, R.id.menu_btn_suslikPickerNewChat, R.drawable.baseline_edit_24, 49f, this, getHeaderIconColorId());
+      }
       header.addSearchButton(menu, this);
     } else if (id == R.id.menu_clear) {
       header.addClearButton(menu, getSearchHeaderIconColorId(), getSearchBackButtonResource());
@@ -1281,7 +1292,9 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
   @Override
   public void onMenuItemPressed (int id, View view) {
-    if (id == R.id.menu_btn_search) {
+    if (id == R.id.menu_btn_suslikPickerNewChat) {
+      if (pickerDelegate != null) pickerDelegate.onNewChat();
+    } else if (id == R.id.menu_btn_search) {
       openSearchMode();
     } else if (id == R.id.menu_btn_settings) {
       if (isArchiveChatList()) {
