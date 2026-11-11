@@ -1052,15 +1052,18 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     } else {
       recyclerView.setClipToPadding(false);
       recyclerView.setPadding(Screen.dp(12), 0, Screen.dp(12), 0);
-      int menuWidth = Screen.dp(44f);
+      // Suslik: the glass header's round menu and search buttons are wider than Telegram X's icons (about 46 dp with
+      // their margin): the folder tab strip stops before them instead of scrolling underneath ("Work" cut by search).
+      float side = me.jagajaga.suslik.ui.glass.Glass.on() ? 50f : 44f;
+      int menuWidth = Screen.dp(side);
       if (Passcode.instance().isEnabled()) {
         menuWidth += Screen.dp(48f);
       }
       if (Lang.rtl()) {
         paddingLeft = menuWidth;
-        paddingRight = Screen.dp(44f);
+        paddingRight = Screen.dp(side);
       } else {
-        paddingLeft = Screen.dp(44f);
+        paddingLeft = Screen.dp(side);
         paddingRight = menuWidth;
       }
     }
