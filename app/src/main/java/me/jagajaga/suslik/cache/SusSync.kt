@@ -93,6 +93,17 @@ class SusSync(private val owner: ViewController<*>, private val screen: String) 
       bottomMargin = Screen.dp(bottomDp)
       rightMargin = Screen.dp(88f)
     })
+    // above the gesture handle / navigation buttons drawn over the list (the screens are edge to edge)
+    val base = Screen.dp(bottomDp)
+    val lift = { v: View ->
+      val nav = androidx.core.view.ViewCompat.getRootWindowInsets(v)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+      (v.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp -> if (lp.bottomMargin != base + nav) { lp.bottomMargin = base + nav; v.layoutParams = lp } }
+    }
+    if (view.isAttachedToWindow) lift(view)
+    view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+      override fun onViewAttachedToWindow(v: View) = lift(v)
+      override fun onViewDetachedFromWindow(v: View) {}
+    })
   }
 
   /** A refresh started over saved data ([stale]: known to be old, so say so at once). */
