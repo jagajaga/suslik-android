@@ -3379,6 +3379,11 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     return hasFolders() && onPagerItemLongClick(getCurrentPagerItemPosition());
   }
 
+  /** Suslik (demo checks): shows tab i, as a tap on it would. */
+  public void suslikSelectTab (int i) {
+    if (getViewPager() != null && i >= 0 && i < getPagerItemCount()) getViewPager().setCurrentItem(i, false);
+  }
+
   /** Suslik (demo checks): the folder tabs in order, and which one is on screen. */
   public void suslikLogTabs () {
     StringBuilder b = new StringBuilder();

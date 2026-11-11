@@ -113,6 +113,19 @@ object SusChatFolders {
     root.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, h, Gravity.BOTTOM)
     if (glass) GlassSheet.apply(root, list, shadow, filler)
     pop.showSimplePopupView(root, h)
+    if (me.jagajaga.suslik.settings.SusDemo.isActive) {
+      // Demo checks (smoke page folders): where each folder row is on screen, once the sheet has settled.
+      UI.post({
+        val at = IntArray(2)
+        for (i in 0 until list.childCount) {
+          val v = list.getChildAt(i)
+          val it = v.tag as? ListItem ?: continue
+          if (it.viewType != ListItem.TYPE_CHECKBOX_OPTION) continue
+          v.getLocationOnScreen(at)
+          android.util.Log.i("Suslik", "chat folders row|${it.string}|${at[0] + v.width / 2}|${at[1] + v.height / 2}")
+        }
+      }, 900)
+    }
     android.util.Log.i("Suslik", "chat folders sheet: " + ordered.joinToString(";") { "${TD.toCharSequence(it.name)}=${if (inFolder(it.id)) "on" else "off"}" })
   }
 }
