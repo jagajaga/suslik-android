@@ -41,8 +41,8 @@ object SusVoiceNaming {
       "/v1/recordings/${d.id}/speakers/${sp.speaker}/name", after, sp.guess?.let { fromTranscript(it) })
 
   /** The transcript's match as the sheet's first suggestion: one tap names the voice through the usual path. */
-  private fun fromTranscript(g: MeetingData.Guess) = MeetingData.Suggestion(g.name, null, g.confidence,
-    tr("from the transcript: %s", "по тексту: %s").format(g.evidence), 0)
+  private fun fromTranscript(g: MeetingData.Guess) = MeetingData.Suggestion(g.name, null, null,
+    tr("%d%% sure from the transcript: %s", "уверенность %d%% по тексту: %s").format(Math.round(g.confidence * 100), g.evidence), 0)
 
   /** A voice heard in several meetings (People → Voices to name). [sample] is where its clip streams from. */
   fun showVoice(owner: org.thunderdog.challegram.navigation.ViewController<*>, voiceId: String, label: String,
