@@ -3056,6 +3056,11 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     }
     if (oldHasFolders != hasFolders() && pagerWrap != null) {
       checkTabs();
+      // Suslik: with glass the header shows the "Chats" title while there are no folders (getCustomHeaderCell): when
+      // folders come (they load after the screen, e.g. at app start) the header asks again and shows the tab strip.
+      if (me.jagajaga.suslik.ui.glass.Glass.on() && headerView != null && isFocused() && !inTransformMode()) {
+        headerView.setTitle(this);
+      }
       checkMenu();
       checkMargins();
       showFoldersSetupSuggestion();
