@@ -8225,6 +8225,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   /** Suslik: the meeting a chat discusses, in the pinned-message bar (null hides it); tapping it opens the recording. */
   public void suslikShowMeetingBar (@Nullable TdApi.Message message, String title) {
+    suslikShowMeetingBar(message, title, R.drawable.baseline_graphic_eq_24);
+  }
+
+  /** Suslik: the bar under the header for a chat's sources: a meeting (waveform) or the chats it was made from. */
+  public void suslikShowMeetingBar (@Nullable TdApi.Message message, String title, int iconRes) {
     if (pinnedMessagesBar == null) return;
     if (message == null) {
       if (suslikMeetingBar) {
@@ -8235,7 +8240,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     }
     suslikMeetingBar = true;
     pinnedMessagesBar.setContextChatId(0);
-    pinnedMessagesBar.setSuslikEntry(tdlib, message, title, R.drawable.baseline_graphic_eq_24);
+    pinnedMessagesBar.setSuslikEntry(tdlib, message, title, iconRes);
     // Before the chat is on screen a non-animated change does not lay the bar out: force it, as the live location bar does.
     if (isFocused()) {
       topBar.setItemVisible(pinnedMessagesItem, true, true);
