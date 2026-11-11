@@ -22,6 +22,7 @@
   <item name="btn_suslikMeetingMap" type="id"/>
   <item name="btn_suslikMeetingRevoice" type="id"/>
   <item name="btn_suslikMeetingShare" type="id"/>
+  <item name="btn_suslikMeetingMatch" type="id"/>
   <item name="btn_suslikVoiceSuggestion" type="id"/>
   <item name="btn_suslikVoiceOther" type="id"/>
   <item name="btn_suslikVoiceMe" type="id"/>

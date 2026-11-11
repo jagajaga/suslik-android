@@ -25,7 +25,10 @@ object MeetingData {
   }
 
   data class Action(val task: String, val owner: String, val due: String)
-  data class Speaker(val speaker: Int, val label: String, val person: String?, val named: Boolean, val voice: String?, val owner: Boolean)
+  data class Speaker(val speaker: Int, val label: String, val person: String?, val named: Boolean, val voice: String?, val owner: Boolean,
+                     val guess: Guess? = null)
+  /** Who an unnamed speaker likely is, read from the transcript (meeting-sync match.py); the owner confirms it. */
+  data class Guess(val name: String, val invitee: Boolean, val confidence: Double, val evidence: String)
   data class Turn(val speaker: Int, val start: Double, val end: Double, val text: String)
   data class Event(val title: String, val location: String, val attendees: List<String>)
 
@@ -33,6 +36,7 @@ object MeetingData {
     val id: String, val title: String, val start: Long?, val duration: Double?, val description: String,
     val keyPoints: List<String>, val decisions: List<String>, val actions: List<Action>,
     val speakers: List<Speaker>, val turns: List<Turn>, val audio: String, val place: String?, val event: Event?,
+    val matching: Boolean = false,
   ) {
     /** Seconds each speaker talked. */
     fun talk(): Map<Int, Double> = turns.groupBy { it.speaker }.mapValues { (_, l) -> l.sumOf { (it.end - it.start).coerceAtLeast(0.0) } }
@@ -94,7 +98,9 @@ object MeetingData {
       speakers = (0 until sp.length()).map { i ->
         val x = sp.getJSONObject(i)
         val person = x.str("person")
-        Speaker(x.getInt("speaker"), x.optString("label"), person, x.optBoolean("named"), x.str("voice"), x.optBoolean("owner", person == "owner"))
+        val g = x.optJSONObject("guess")?.takeIf { it.optString("name").isNotBlank() }
+        Speaker(x.getInt("speaker"), x.optString("label"), person, x.optBoolean("named"), x.str("voice"), x.optBoolean("owner", person == "owner"),
+          g?.let { Guess(it.optString("name"), it.optBoolean("invitee"), it.optDouble("confidence", 0.0), it.optString("evidence")) })
       },
       turns = (0 until tr.length()).map { i ->
         val x = tr.getJSONObject(i)
@@ -103,6 +109,7 @@ object MeetingData {
       audio = o.optString("audio"),
       place = place,
       event = cal?.let { Event(it.optString("title"), it.optString("location"), it.optJSONArray("attendees").strings()) },
+      matching = o.optBoolean("matching"),
     )
   }
 

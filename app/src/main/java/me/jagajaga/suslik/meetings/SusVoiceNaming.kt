@@ -38,7 +38,11 @@ object SusVoiceNaming {
   /** A speaker of a recording (transcript, recording's People tab). */
   fun show(owner: org.thunderdog.challegram.navigation.ViewController<*>, d: MeetingData.Detail, sp: MeetingData.Speaker, after: () -> Unit) =
     show(owner, sp.label, sp.voice ?: sp.person, "${d.id}:${sp.speaker}", { MeetingData.media("/v1/recordings/${d.id}/speakers/${sp.speaker}/sample") },
-      "/v1/recordings/${d.id}/speakers/${sp.speaker}/name", after)
+      "/v1/recordings/${d.id}/speakers/${sp.speaker}/name", after, sp.guess?.let { fromTranscript(it) })
+
+  /** The transcript's match as the sheet's first suggestion: one tap names the voice through the usual path. */
+  private fun fromTranscript(g: MeetingData.Guess) = MeetingData.Suggestion(g.name, null, g.confidence,
+    tr("from the transcript: %s", "по тексту: %s").format(g.evidence), 0)
 
   /** A voice heard in several meetings (People → Voices to name). [sample] is where its clip streams from. */
   fun showVoice(owner: org.thunderdog.challegram.navigation.ViewController<*>, voiceId: String, label: String,
@@ -57,7 +61,8 @@ object SusVoiceNaming {
   private const val TYPE_PERSON = 1
 
   private fun show(owner: org.thunderdog.challegram.navigation.ViewController<*>, label: String, voiceOrNull: String?, sampleKey: String,
-                   sampleSource: () -> Pair<String, Map<String, String>>?, namePath: String, after: () -> Unit) {
+                   sampleSource: () -> Pair<String, Map<String, String>>?, namePath: String, after: () -> Unit,
+                   transcriptGuess: MeetingData.Suggestion? = null) {
     val ctx = owner.context()
     val tdlib = owner.tdlib()
     val popup = PopupLayout(ctx)
@@ -74,7 +79,7 @@ object SusVoiceNaming {
     }
 
     var heard = tr("Naming the voice applies everywhere.", "Имя голоса применится везде.")
-    var suggestions: List<MeetingData.Suggestion> = emptyList()
+    var suggestions: List<MeetingData.Suggestion> = listOfNotNull(transcriptGuess)
     val rowSample = ListItem(ListItem.TYPE_CUSTOM - TYPE_SAMPLE, R.id.btn_suslikMeetingText)
 
     // Telegram X's own rows through SettingsAdapter: title, sample, suggestions, "Someone else…", "It's me", "Skip".
@@ -162,7 +167,9 @@ object SusVoiceNaming {
             val sug = item.data as MeetingData.Suggestion
             view.id = R.id.btn_suslikVoiceSuggestion
             view.setTitle(sug.name)
-            view.setSubtitle(listOfNotNull(sug.score?.let { tr("%d%% match", "совпадение %d%%").format(Math.round(it * 100)) }, sug.why).joinToString(" · "))
+            val sub = listOfNotNull(sug.score?.let { tr("%d%% match", "совпадение %d%%").format(Math.round(it * 100)) }, sug.why).joinToString(" · ")
+            view.setSubtitle(sub)
+            view.contentDescription = "suggestion · ${sug.name} · $sub"
             // The colour People gives them (demo people have fixed colours), else the transcript's by name.
             val accent = if (me.jagajaga.suslik.settings.SusDemo.isActive) me.jagajaga.suslik.people.PeopleDemo.list().people.firstOrNull { it.name == sug.name }?.accent else null
             view.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(accent ?: SusTranscript.accent(sug.name)),
@@ -206,7 +213,8 @@ object SusVoiceNaming {
     if (voiceOrNull != null) MeetingData.get("/v1/voices/$voiceOrNull") { o, _ ->
       val v = o?.let { runCatching { MeetingData.parseVoice(it) }.getOrNull() } ?: return@get
       if (v.meetings > 1) heard = tr("Heard in %d meetings. Naming the voice applies everywhere.", "Слышен на %d встречах. Имя голоса применится везде.").format(v.meetings)
-      suggestions = v.suggestions.take(3)
+      suggestions = (listOfNotNull(transcriptGuess) + v.suggestions.filter { s -> transcriptGuess == null ||
+        !s.name.equals(transcriptGuess.name, ignoreCase = true) }).take(3)
       adapter.setItems(items(), false)
     }
   }
