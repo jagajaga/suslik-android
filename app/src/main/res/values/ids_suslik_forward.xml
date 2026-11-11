@@ -9,4 +9,5 @@
   <item name="btn_suslikChatFolders" type="id"/>
   <item name="btn_suslikChatFolderItem" type="id"/>
   <item name="btn_suslikFolderSuggestionsBanner" type="id"/>
+  <item name="menu_btn_suslikFolders" type="id"/>
 </resources>

@@ -1070,6 +1070,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       // their margin): the folder tab strip stops before them instead of scrolling underneath ("Work" cut by search).
       float side = me.jagajaga.suslik.ui.glass.Glass.on() ? 50f : 44f;
       int menuWidth = Screen.dp(side);
+      if (hasFolders()) menuWidth += Screen.dp(side); // Suslik: the folders dropdown button sits left of search
       if (Passcode.instance().isEnabled()) {
         menuWidth += Screen.dp(48f);
       }
@@ -1920,6 +1921,11 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   public void fillMenuItems (int id, HeaderView header, LinearLayout menu) {
     if (id == R.id.menu_main) {
       header.addLockButton(menu);
+      // Suslik: every folder in one list (owner, 2026-11-11: "in tabs where there are folders, I need a dropdown list
+      // with them"), a round glass button between the tab strip and search; shown while there are folders.
+      suslikFoldersButton = header.addButton(menu, R.id.menu_btn_suslikFolders, R.drawable.baseline_keyboard_arrow_down_24, 49f, this, getHeaderIconColorId());
+      suslikFoldersButton.setContentDescription(me.jagajaga.suslik.settings.SusListKt.tr("All folders", "Все папки"));
+      suslikFoldersButton.setVisibility(hasFolders() ? View.VISIBLE : View.GONE);
       header.addSearchButton(menu, this);
     } else if (id == R.id.menu_clear) {
       header.addClearButton(menu, getSearchHeaderIconColorId(), getSearchBackButtonResource());
@@ -1928,8 +1934,49 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     }
   }
 
+  private @Nullable View suslikFoldersButton;
+
+  /** Suslik: the folders dropdown: All, then every folder with its unread chats, the one on screen ticked; a tap shows it. */
+  public void suslikShowFoldersDropdown () {
+    if (!hasFolders() || getViewPager() == null) return;
+    int n = pagerChatLists.size();
+    int current = getCurrentPagerItemPosition();
+    int[] ids = new int[n];
+    String[] titles = new String[n];
+    int[] icons = new int[n];
+    for (int i = 0; i < n; i++) {
+      TdApi.ChatList l = pagerChatLists.get(i);
+      String name;
+      if (TD.isChatListFolder(l)) {
+        TdApi.ChatFolderInfo info = tdlib.chatFolderInfo(((TdApi.ChatListFolder) l).chatFolderId);
+        name = info != null ? TD.toCharSequence(info.name).toString() : "?";
+      } else if (TD.isChatListArchive(l)) {
+        name = Lang.getString(R.string.CategoryArchive);
+      } else {
+        name = me.jagajaga.suslik.settings.SusListKt.tr("All chats", "Все чаты");
+      }
+      TdlibCounter counter = tdlib.getCounter(l);
+      int unread = counter != null ? counter.chatCount : 0;
+      ids[i] = i + 1;
+      titles[i] = unread > 0 ? name + "  ·  " + unread : name;
+      icons[i] = i == current ? R.drawable.baseline_check_24 : R.drawable.baseline_folder_24;
+    }
+    showOptions(me.jagajaga.suslik.settings.SusListKt.tr("Folders", "Папки"), ids, titles, null, icons, (v, id) -> {
+      int i = id - 1;
+      if (i >= 0 && i < n && getViewPager() != null) {
+        getViewPager().setCurrentItem(i, true); // the strip scrolls to the tab with it
+        android.util.Log.i("Suslik", "folders dropdown: picked " + i);
+      }
+      return true;
+    });
+  }
+
   @Override
   public void onMenuItemPressed (int id, View view) {
+    if (id == R.id.menu_btn_suslikFolders) {
+      suslikShowFoldersDropdown();
+      return;
+    }
     if (id == R.id.menu_btn_search) {
       tdlib.checkDeadlocks(() -> runOnUiThreadOptional(() -> {
         if (isFocused()) {
@@ -3001,6 +3048,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         chatListUnreadCountListener = null;
       }
     }
+    if (suslikFoldersButton != null) suslikFoldersButton.setVisibility(hasFolders() ? View.VISIBLE : View.GONE);
     notifyPagerItemPositionsChanged();
     ViewPager pager = getViewPager();
     if (pager != null) {
