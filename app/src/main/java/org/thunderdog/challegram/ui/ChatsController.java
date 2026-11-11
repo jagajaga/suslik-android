@@ -1207,8 +1207,9 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
       int iconColorId = getSelectHeaderIconColorId();
 
       // Suslik: "Chat about these" — a new chat with the selected chats' conversations as context (2-10 chats).
-      header.addButton(menu, R.id.menu_btn_suslikChatAbout, R.drawable.baseline_forum_24, iconColorId, this, Screen.dp(52f))
-        .setVisibility(getSelectedChatCount() >= me.jagajaga.suslik.core.ChatMerge.MIN ? View.VISIBLE : View.GONE);
+      View chatAbout = header.addButton(menu, R.id.menu_btn_suslikChatAbout, R.drawable.baseline_forum_24, iconColorId, this, Screen.dp(52f));
+      chatAbout.setContentDescription(me.jagajaga.suslik.settings.SusListKt.tr("Chat about these", "Обсудить вместе"));
+      chatAbout.setVisibility(getSelectedChatCount() >= me.jagajaga.suslik.core.ChatMerge.MIN ? View.VISIBLE : View.GONE);
 
       mode = canPinUnpinSelectedChats();
       header.addButton(menu, R.id.menu_btn_pinUnpin, mode == ACTION_MODE_ALL_ENABLED ? R.drawable.deproko_baseline_pin_undo_24 : R.drawable.deproko_baseline_pin_24, iconColorId, this, Screen.dp(52f))
