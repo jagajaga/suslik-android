@@ -101,7 +101,7 @@ class SusSync(private val owner: ViewController<*>, private val screen: String) 
     }
     if (view.isAttachedToWindow) lift(view)
     view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-      override fun onViewAttachedToWindow(v: View) = lift(v)
+      override fun onViewAttachedToWindow(v: View) { lift(v) }
       override fun onViewDetachedFromWindow(v: View) {}
     })
   }
