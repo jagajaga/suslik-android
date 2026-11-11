@@ -103,7 +103,10 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
 
   /** One line of the dossier on the Info tab (the row's data). */
   private class DossierRow(val kind: String, val item: me.jagajaga.suslik.core.PersonDossier.Item? = null,
-                           val contact: me.jagajaga.suslik.core.PersonDossier.Contact? = null, val value: String = "")
+                           val contact: me.jagajaga.suslik.core.PersonDossier.Contact? = null, val value: String = "") {
+    /** The wrapping text of a who / fact / thread row (TYPE_INFO_MULTILINE draws one line without it). */
+    var wrapper: org.thunderdog.challegram.util.text.TextWrapper? = null
+  }
 
   override fun fillMenuItems(id: Int, header: HeaderView, menu: LinearLayout) {
     if (id == R.id.menu_suslikPerson) header.addMoreButton(menu, this)
@@ -220,10 +223,18 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   private fun searchQuery() = page?.let { People.searchNames(it.name, it.aliases).firstOrNull() } ?: ""
 
   override fun bindSetting(item: ListItem, view: SettingView) {
+    // Telegram X's info rows take no long-press; the dossier's do ("Not right", "Not them").
+    view.setOnLongClickListener(if (item.data is DossierRow) this else null)
     when (val d = item.data) {
       is Contact -> view.setData(d.value)
       is DossierRow -> {
-        view.setData(d.value)
+        if (item.viewType == ListItem.TYPE_INFO_MULTILINE) {
+          val w = d.wrapper ?: org.thunderdog.challegram.util.text.TextWrapper(d.value, org.thunderdog.challegram.tool.Paints.robotoStyleProvider(16f),
+            org.thunderdog.challegram.util.text.TextColorSets.Regular.NORMAL).also { d.wrapper = it }
+          view.setText(w)
+        } else {
+          view.setData(d.value)
+        }
         view.contentDescription = d.value // the rows draw their text; the dump and screen readers get it here
       }
       is NoteEntry -> view.setData(d.path.substringBeforeLast('/', "").ifEmpty { tr("Vault", "Хранилище") })
