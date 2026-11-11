@@ -361,11 +361,49 @@ public class TGMessageText extends TGMessage {
 
   private int maxWidth;
 
+  /**
+   * Suslik: how many monospace characters fit a bot reply's text width at the chat font size (pinch-zoom changes it).
+   * Tables and code blocks render to that width (core Markdown): a table that fits is aligned columns, one that does not
+   * is stacked rows with "Open table", a wider code line is cut with "Full width"; never wrapped mid-table. Owner,
+   * 2026-11-11: "fix monospace things, they always поехавшие".
+   */
+  private int suslikDrawX, suslikDrawY;
+
+  /**
+   * Suslik (demo checks only, smoke page "tables"): the middle of the first link part whose text contains {@code word}, in
+   * this message's view coordinates, or null; the link is drawn on the canvas, so a real tap needs its place.
+   */
+  public @Nullable int[] suslikLinkPoint (String word) {
+    for (ListAnimator.Entry<TextWrapper> entry : visibleText) {
+      Text text = entry.item.getCurrent();
+      if (text == null) continue;
+      for (int i = 0; i < text.suslikPartCount(); i++) {
+        org.thunderdog.challegram.util.text.TextPart part = text.getTextPart(i);
+        if (part.getEntity() == null || !part.getLinePart().contains(word)) continue;
+        return new int[] {suslikDrawX + part.getX() + (int) (part.getWidth() / 2), suslikDrawY + part.getY() + part.getHeight() / 2};
+      }
+    }
+    return null;
+  }
+
+  private void suslikReportMonoColumns (int width) {
+    if (isOutgoing() || width <= 0) return;
+    float cw = getTextStyleProvider().getMonospacePaint().measureText("0");
+    if (cw <= 0) return;
+    int columns = (int) Math.floor(width / cw) - 1;
+    if (columns == me.jagajaga.suslik.core.Markdown.monoColumns()) return;
+    me.jagajaga.suslik.core.SusEngine.setMonoColumns(columns);
+    android.util.Log.i("Suslik", "mono columns " + me.jagajaga.suslik.core.Markdown.monoColumns() + " (width " + width + ", char " + cw + ")");
+    org.thunderdog.challegram.tool.UI.getContext().getSharedPreferences("suslik_mono", android.content.Context.MODE_PRIVATE)
+      .edit().putInt("columns", me.jagajaga.suslik.core.Markdown.monoColumns()).apply();
+  }
+
   @Override
   protected void buildContent (int maxWidth) {
     maxWidth = Math.max(maxWidth, computeBubbleTimePartWidth(false));
 
     this.maxWidth = maxWidth;
+    suslikReportMonoColumns(maxWidth);
 
     for (ListAnimator.Entry<TextWrapper> entry : visibleText) {
       entry.item.setTextFlagEnabled(Text.FLAG_SUSLIK_READING, isSuslikPlain()); // Suslik: the wrapper may predate the layout
@@ -531,6 +569,8 @@ public class TGMessageText extends TGMessage {
     ComplexReceiver textMediaReceiver = view.getTextMediaReceiver();
     int linkPreviewY = getWebY();
     final int topTextY = startY + getTextTopOffset();
+    suslikDrawX = startX;
+    suslikDrawY = topTextY;
     final int bottomTextY = linkPreview == null ? topTextY : linkPreviewY + linkPreview.getHeight() + Screen.dp(6f) + Screen.dp(2f);
     for (ListAnimator.Entry<TextWrapper> entry : visibleText) {
       final int startXRtl = getStartXRtl(entry.item, startX, maxWidth);

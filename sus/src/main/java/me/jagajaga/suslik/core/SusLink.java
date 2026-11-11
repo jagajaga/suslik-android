@@ -20,6 +20,7 @@ import java.net.URLEncoder;
  *   suslik://map[/person/&lt;id&gt;|/meeting/&lt;id&gt;]  the meetings map (one person's, or centred on a meeting)
  *   suslik://inbox[/&lt;id&gt;]                     the inbox, or one notification in it
  *   suslik://favourites                     the starred messages
+ *   suslik://view/<table|code>?d=<base64url>  a table or code block at full width (Markdown.viewLink)
  *   suslik://settings[/&lt;page&gt;]                 Settings, or one of its pages
  * </pre>
  * Message ids are the gateway's (per chat, from 1), not TdApi ids.
@@ -27,7 +28,7 @@ import java.net.URLEncoder;
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
-  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS, MAP, FAVOURITES }
+  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW }
 
   public final Kind kind;
   /** CHAT: the chat; 0 otherwise. */
@@ -74,6 +75,8 @@ public final class SusLink {
   public String mapMeeting () { return kind == Kind.MAP && id != null && id.startsWith("meeting:") ? id.substring(8) : null; }
   public static SusLink inbox (String id) { return new SusLink(Kind.INBOX, 0, 0, id); }
   public static SusLink favourites () { return new SusLink(Kind.FAVOURITES, 0, 0, null); }
+  /** VIEW: id is the kind (table, code), tab the base64url payload. */
+  public static SusLink view (String kind, String data) { return new SusLink(Kind.VIEW, 0, 0, kind, data); }
 
   private static String enc (String s, boolean keepSlash) {
     String e;
@@ -109,6 +112,7 @@ public final class SusLink {
       }
       case INBOX: return SCHEME + "://inbox" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
       case FAVOURITES: return SCHEME + "://favourites";
+      case VIEW: return SCHEME + "://view/" + id + "?d=" + tab;
       case SETTINGS: return SCHEME + "://settings" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
       default: throw new IllegalStateException();
     }
@@ -212,6 +216,13 @@ public final class SusLink {
       }
       case "favourites":
         return path.isEmpty() ? favourites() : null;
+      case "view": {
+        if (!"table".equals(path) && !"code".equals(path)) return null;
+        for (String kv : query.split("&")) {
+          if (kv.startsWith("d=") && kv.length() > 2 && kv.substring(2).matches("[A-Za-z0-9_-]+")) return view(path, kv.substring(2));
+        }
+        return null;
+      }
       case "inbox": {
         if (path.isEmpty()) return inbox(null);
         if (path.contains("/")) return null;

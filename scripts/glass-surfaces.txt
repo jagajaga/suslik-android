@@ -152,6 +152,7 @@ controller SusMapController glass map page: glass header buttons, the place pane
 controller SusMeetingSettingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusMeetingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusNoteController glass note page via InstantViewController: scrolls under the frosted bar, glass header buttons
+controller SusMonoViewer glass table/code viewer: the text on a glass card (as the option sheets), scrolls under the frosted bar, glass header buttons
 controller SusNoteFolderController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusNotesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusNotificationsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons

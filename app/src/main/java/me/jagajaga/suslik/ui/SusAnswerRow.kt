@@ -266,8 +266,14 @@ class SusAnswerRow(private val msg: TGMessage) {
     /** Read aloud [m]'s answer, as its button does (the demo's capture link). */
     @JvmStatic fun readAloud(m: TGMessage) = SusReadAloud.tap(m, answerText(m))
 
+    // A reply with a table or code copies as written (the markdown): on screen a table may be stacked rows and a wide
+    // code line cut with "…", which is not what should land in the clipboard.
     private fun answerText(m: TGMessage): String =
-      answerMessages(m).mapNotNull { (it.content as? TdApi.MessageText)?.text?.text }.joinToString("\n\n")
+      answerMessages(m).mapNotNull { msg ->
+        val shown = (msg.content as? TdApi.MessageText)?.text?.text ?: return@mapNotNull null
+        val source = me.jagajaga.suslik.core.SusEngine.sourceText(msg.chatId, msg.id)
+        if (source != null && (source.contains("```") || source.contains("~~~") || me.jagajaga.suslik.core.Markdown.tables(source).isNotEmpty())) source else shown
+      }.joinToString("\n\n")
 
     /** Whether the row is shown for [m]. The reply must have finished: no row jumping in under a growing text. */
     @JvmStatic fun wanted(m: TGMessage): Boolean {

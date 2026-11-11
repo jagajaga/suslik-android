@@ -39,6 +39,8 @@ class BaseApplication : TgxApplication(), Configuration.Provider {
     scope = MainScope()
     // Suslik: route engine diagnostics to logcat (never contains credentials or message text)
     me.jagajaga.suslik.core.SusEngine.setLogger { message -> android.util.Log.i("Suslik", message) }
+    // Tables and code render to the bubble's monospace width; the last one measured, so the first frame is right.
+    getSharedPreferences("suslik_mono", MODE_PRIVATE).getInt("columns", 0).takeIf { it > 0 }?.let { me.jagajaga.suslik.core.Markdown.setMonoColumns(it) }
 
     PushManagerBridge.initialize(
       scope,

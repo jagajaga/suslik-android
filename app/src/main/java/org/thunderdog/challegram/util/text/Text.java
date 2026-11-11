@@ -2250,6 +2250,11 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     outRect.offset(0, lastStartY);
   }
 
+  /** Suslik (demo checks): how many parts the text was laid out in. */
+  public int suslikPartCount () {
+    return parts == null ? 0 : parts.size();
+  }
+
   public TextPart getTextPart (int index) {
     return parts.get(index);
   }

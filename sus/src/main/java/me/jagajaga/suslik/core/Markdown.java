@@ -30,8 +30,13 @@ import java.util.regex.Pattern;
  *       "☐ " / "☑ "; nested content is indented with non-breaking spaces;</li>
  *   <li>nested block quotes: Telegram cannot nest quotes, so the outer quote gets the entity and
  *       inner levels are marked with "│ ";</li>
- *   <li>tables: an aligned monospace block (see {@link #TABLE_WIDTH}); cells are word-wrapped, never
- *       truncated; the parsed data is available from {@link #tables(String)};</li>
+ *   <li>tables: an aligned monospace block when the table fits {@link #monoColumns()} (the bubble's
+ *       width in monospace characters, set by the app from its real layout); otherwise one block per
+ *       row (the first cell as a bold title, then "Header: value" lines) and an "Open table" link to
+ *       the whole table ({@link #viewLink}); cells are never wrapped inside a table, never truncated;
+ *       the parsed data is available from {@link #tables(String)};</li>
+ *   <li>code blocks: never soft-wrapped (that breaks their alignment); a line wider than
+ *       {@link #monoColumns()} is cut with "…" and a "Full width" link opens the whole block;</li>
  *   <li>images: a link titled with the alt text.</li>
  * </ul>
  * Raw HTML is left as text, except {@code <br>} which becomes a line break.
@@ -50,6 +55,48 @@ public final class Markdown {
    */
   public static final int TABLE_WIDTH = 36;
   public static final int TABLE_MIN_COLUMN = 6;
+
+  /**
+   * The bubble's text width in monospace characters, measured by the app (TGMessageText) at the
+   * current chat font size; {@link #TABLE_WIDTH} until it reports one (2026-11-11: a 3-column table
+   * wrapped into 5-line cells at a fixed 36 columns, "always поехавшие").
+   */
+  private static volatile int monoColumns = TABLE_WIDTH;
+
+  public static int monoColumns () {
+    return monoColumns;
+  }
+
+  /** Sets the width; true when it changed (held messages with tables or code then need rendering again). */
+  public static boolean setMonoColumns (int columns) {
+    int c = Math.max(16, Math.min(240, columns));
+    if (c == monoColumns) return false;
+    monoColumns = c;
+    return true;
+  }
+
+  /** Text with something {@link #monoColumns()} decides how to show: a table or a code block. */
+  public static boolean hasMonoBlocks (String source) {
+    return source != null && (source.contains("```") || source.contains("~~~") || source.contains("|") || source.contains("\n    "));
+  }
+
+  /** The "Open table" / "Full width" link: suslik://view/table|code?d=base64url(UTF-8 text). */
+  public static String viewLink (String kind, String text) {
+    return "suslik://view/" + kind + "?d=" + java.util.Base64.getUrlEncoder().withoutPadding()
+      .encodeToString(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+  }
+
+  /** Decodes {@link #viewLink}'s payload; null when malformed. */
+  public static String viewPayload (String d) {
+    try {
+      return new String(java.util.Base64.getUrlDecoder().decode(d), java.nio.charset.StandardCharsets.UTF_8);
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
+  }
+
+  public static final String OPEN_TABLE = "⤢ Open table";
+  public static final String FULL_WIDTH = "⤢ Full width";
 
   private static final String NBSP = "\u00A0";
   private static final String QUOTE_MARK = "│ ";
@@ -815,7 +862,7 @@ public final class Markdown {
   }
 
   /** Display width in monospace cells: wide CJK/emoji count 2, combining marks and joiners 0. */
-  static int width (String s) {
+  public static int width (String s) {
     int w = 0;
     for (int i = 0; i < s.length(); ) {
       int cp = s.codePointAt(i);
@@ -837,6 +884,28 @@ public final class Markdown {
       return 2;
     }
     return 1;
+  }
+
+  /** The start of {@code s} no wider than {@code w} display columns. */
+  static String clip (String s, int w) {
+    int used = 0;
+    int i = 0;
+    while (i < s.length()) {
+      int cp = s.codePointAt(i);
+      int cw = width(cp);
+      if (used + cw > w) break;
+      used += cw;
+      i += Character.charCount(cp);
+    }
+    return s.substring(0, i);
+  }
+
+  /** Appends a line with a link to {@code url}. */
+  static void link (Frag f, String label, String url) {
+    f.sb.append('\n');
+    int start = f.length();
+    f.sb.append(label);
+    f.ents.add(new TdApi.TextEntity(start, label.length(), new TdApi.TextEntityTypeTextUrl(url)));
   }
 
   /** Word-wraps {@code s} into lines no wider than {@code w}, splitting over-long words. */
@@ -881,6 +950,59 @@ public final class Markdown {
     for (int i = 0; i < left; i++) b.append(' ');
     b.append(s);
     for (int i = 0; i < gap - left; i++) b.append(' ');
+    return b.toString();
+  }
+
+  /** A table's width with no cell wrapped: the widest cell of each column, two spaces between columns. */
+  static int naturalWidth (List<String> header, List<List<String>> rows) {
+    int cols = header.size();
+    int total = 2 * (cols - 1);
+    for (int c = 0; c < cols; c++) {
+      int w = Math.max(1, width(header.get(c)));
+      for (List<String> r : rows) w = Math.max(w, width(r.get(c)));
+      total += w;
+    }
+    return total;
+  }
+
+  /** The table as aligned columns (two spaces apart), a rule under the header; nothing wrapped. */
+  public static String renderAligned (List<String> header, List<List<String>> rows, List<Integer> aligns) {
+    int cols = header.size();
+    int[] widths = new int[cols];
+    for (int c = 0; c < cols; c++) {
+      widths[c] = Math.max(1, width(header.get(c)));
+      for (List<String> r : rows) widths[c] = Math.max(widths[c], width(r.get(c)));
+    }
+    StringBuilder out = new StringBuilder();
+    List<List<String>> all = new ArrayList<>();
+    all.add(header);
+    all.addAll(rows);
+    for (int r = 0; r < all.size(); r++) {
+      if (r == 1) {
+        out.append('\n');
+        for (int c = 0; c < cols; c++) {
+          if (c > 0) out.append("  ");
+          for (int k = 0; k < widths[c]; k++) out.append('─');
+        }
+      }
+      if (out.length() > 0) out.append('\n');
+      StringBuilder line = new StringBuilder();
+      for (int c = 0; c < cols; c++) {
+        if (c > 0) line.append("  ");
+        line.append(pad(all.get(r).get(c), widths[c], r == 0 ? ALIGN_LEFT : aligns.get(c)));
+      }
+      int e = line.length();
+      while (e > 0 && line.charAt(e - 1) == ' ') e--;
+      out.append(line, 0, e);
+    }
+    return out.toString();
+  }
+
+  /** The GFM source of a table (what "Open table" shows and Copy keeps). */
+  static String tableMarkdown (List<String> header, List<List<String>> rows, List<Integer> aligns) {
+    StringBuilder b = new StringBuilder("| ").append(String.join(" | ", header)).append(" |\n|");
+    for (int a : aligns) b.append(a == ALIGN_RIGHT ? " ---: |" : a == ALIGN_CENTER ? " :---: |" : " --- |");
+    for (List<String> r : rows) b.append("\n| ").append(String.join(" | ", r)).append(" |");
     return b.toString();
   }
 
@@ -992,9 +1114,26 @@ public final class Markdown {
         case INDENTED: {
           Frag f = new Frag();
           String body = String.join("\n", b.lines);
-          f.sb.append(body.isEmpty() ? " " : body);
           String lang = b.info.isEmpty() ? "" : b.info.split("\\s+")[0];
+          // Never soft-wrapped: a line wider than the bubble is cut with "…" and the whole block
+          // opens full width (diagrams, aligned output and tables in code stay aligned).
+          int cols = monoColumns();
+          boolean cut = false;
+          StringBuilder shown = new StringBuilder();
+          String[] lines = body.split("\n", -1);
+          for (int i = 0; i < lines.length; i++) {
+            String line = lines[i];
+            if (i > 0) shown.append('\n');
+            if (width(line) > cols) {
+              shown.append(clip(line, cols - 1)).append('…');
+              cut = true;
+            } else {
+              shown.append(line);
+            }
+          }
+          f.sb.append(shown.length() == 0 ? " " : shown);
           f.add(0, lang.isEmpty() ? new TdApi.TextEntityTypePre() : new TdApi.TextEntityTypePreCode(lang));
+          if (cut) link(f, FULL_WIDTH, viewLink("code", body));
           return f;
         }
         case HR: {
@@ -1012,8 +1151,27 @@ public final class Markdown {
             rows.add(row);
           }
           Frag f = new Frag();
-          f.sb.append(renderTable(header, rows, b.aligns));
-          f.add(0, new TdApi.TextEntityTypePre());
+          if (naturalWidth(header, rows) <= monoColumns()) {
+            f.sb.append(renderAligned(header, rows, b.aligns));
+            f.add(0, new TdApi.TextEntityTypePre());
+            return f;
+          }
+          // Too wide for the bubble: one block per row, then the whole table on demand.
+          for (List<String> r : rows) {
+            if (f.length() > 0) f.sb.append("\n\n");
+            int start = f.length();
+            f.sb.append(r.get(0).isEmpty() ? "—" : r.get(0));
+            f.ents.add(new TdApi.TextEntity(start, f.length() - start, new TdApi.TextEntityTypeBold()));
+            for (int c = 1; c < header.size(); c++) {
+              if (r.get(c).isEmpty()) continue;
+              f.sb.append('\n');
+              int h = f.length();
+              f.sb.append(header.get(c).isEmpty() ? "·" : header.get(c)).append(": ");
+              f.ents.add(new TdApi.TextEntity(h, f.length() - h, new TdApi.TextEntityTypeItalic()));
+              f.sb.append(r.get(c));
+            }
+          }
+          link(f, OPEN_TABLE, viewLink("table", tableMarkdown(header, rows, b.aligns)));
           return f;
         }
         case QUOTE: {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <item name="controller_suslikMonoViewer" type="id"/>
+  <item name="menu_suslikMonoViewer" type="id"/>
+  <item name="menu_btn_suslikMonoCopy" type="id"/>
+</resources>
