@@ -43,6 +43,7 @@ class SusChipsView(context: Context) : View(context) {
     }
 
   private var icons: List<Drawable?> = emptyList()
+  private var textPad = 0f
   private var pressed = -1
   private val bounds = ArrayList<android.graphics.RectF>()
 
@@ -61,11 +62,21 @@ class SusChipsView(context: Context) : View(context) {
     var x = Screen.dp(16f).toFloat()
     val top = Screen.dp(4f).toFloat()
     val maxRight = measuredWidth - Screen.dp(16f).toFloat()
+    // Text-only chips (a filter row) narrow their padding before anything is cut: "Audio" fits at 720 px.
+    val gap = Screen.dp(8f)
+    val textOnly = chips.isNotEmpty() && chips.all { it.icon == 0 }
+    var pad = Screen.dp(14f).toFloat()
+    if (textOnly) {
+      val text = chips.sumOf { textPaint().measureText(it.label).toDouble() }.toFloat()
+      val room = maxRight - x - gap * (chips.size - 1) - text
+      pad = (room / (2 * chips.size)).coerceIn(Screen.dp(8f).toFloat(), Screen.dp(14f).toFloat())
+    }
+    textPad = pad
     for (c in chips) {
-      val w = Screen.dp(if (c.icon != 0) 12f + 18f + 8f + 14f else 14f + 14f) + textPaint().measureText(c.label)
+      val w = (if (c.icon != 0) Screen.dp(12f + 18f + 8f + 14f).toFloat() else 2 * pad) + textPaint().measureText(c.label)
       val right = (x + w).coerceAtMost(maxRight)
       bounds.add(android.graphics.RectF(x, top, right, top + Screen.dp(CHIP_HEIGHT)))
-      x = right + Screen.dp(8f)
+      x = right + gap
     }
     // Demo only: where each chip is, for the CI checks' real taps (chips are drawn on a canvas, not in the UI dump).
     if (me.jagajaga.suslik.settings.SusDemo.isActive) {
@@ -95,8 +106,8 @@ class SusChipsView(context: Context) : View(context) {
         c.restore()
       }
       val paint = if (on) Paints.getRegularTextPaint(15f, onAccent(accent)) else textPaint()
-      val textLeft = r.left + if (icons.getOrNull(i) != null) Screen.dp(12f + 18f + 8f) else Screen.dp(14f)
-      val label = TextUtils.ellipsize(chip.label, paint, r.right - Screen.dp(14f) - textLeft, TextUtils.TruncateAt.END).toString()
+      val textLeft = r.left + if (icons.getOrNull(i) != null) Screen.dp(12f + 18f + 8f).toFloat() else textPad
+      val label = TextUtils.ellipsize(chip.label, paint, r.right - (if (icons.getOrNull(i) != null) Screen.dp(14f).toFloat() else textPad) - textLeft + 1f, TextUtils.TruncateAt.END).toString()
       val fm = paint.fontMetrics
       c.drawText(label, textLeft, r.centerY() - (fm.ascent + fm.descent) / 2f, paint)
     }
