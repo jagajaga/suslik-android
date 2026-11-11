@@ -88,7 +88,7 @@ object SusFolderSuggestionsBanner {
 
     pill.setOnClickListener { SusFolderSuggestions.show(owner) }
     pill.contentDescription = ""
-    pill.layoutParams = FrameLayoutFix.newParams(FrameLayoutFix.LayoutParams.WRAP_CONTENT, Screen.dp(HEIGHT_DP), Gravity.BOTTOM or Gravity.START)
+    pill.layoutParams = FrameLayoutFix.newParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(HEIGHT_DP), Gravity.BOTTOM or Gravity.START)
     pill.visibility = View.GONE
     refresh(pill)
     return pill
