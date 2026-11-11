@@ -89,10 +89,10 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   }
 
   /** "Updating…" / "Couldn't update" over the saved voices. */
-  private var sync: me.jagajaga.suslik.cache.SusSync? = null
+  private val sync by lazy { me.jagajaga.suslik.cache.SusSync(this, "voices") } // made before the first load, which runs before the frame exists
 
   override fun onRoot(root: android.widget.FrameLayout) {
-    sync = me.jagajaga.suslik.cache.SusSync(this, "voices").also { it.attach(root) }
+    sync.attach(root)
   }
 
   /** The voices the phone saved with the People list at once, then the server's in place. */
@@ -103,17 +103,18 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       stale = old
       rebuild()
     }
-    if (voices != null) sync?.begin(stale)
+    if (voices != null) sync.begin(stale)
     scope.launch {
       runCatching { PeopleData.list(context()) }
         .onSuccess { fresh ->
           error = null
           if (fresh.unknown != voices) { voices = fresh.unknown; rebuild() }
-          sync?.done()
+          sync.done()
         }
         .onFailure {
+          if (it is kotlinx.coroutines.CancellationException) return@onFailure // the screen closed
           val message = it.message ?: it.javaClass.simpleName
-          if (voices == null) { error = message; rebuild() } else sync?.failed(message) { load() }
+          if (voices == null) { error = message; rebuild() } else sync.failed(message) { load() }
         }
     }
   }

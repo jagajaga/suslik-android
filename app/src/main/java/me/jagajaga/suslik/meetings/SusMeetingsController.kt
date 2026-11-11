@@ -165,10 +165,10 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   }
 
   /** "Updating…" / "Couldn't update" over the saved list. */
-  private var sync: SusSync? = null
+  private val sync by lazy { SusSync(this, "meetings") } // made before the first load, which runs before the frame exists
 
   override fun onRoot(root: android.widget.FrameLayout) {
-    sync = SusSync(this, "meetings").also { it.attach(root) }
+    sync.attach(root)
   }
 
   /** What the phone saved at once (no spinner over it), then the server's list in place. */
@@ -183,7 +183,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       }
     }
     val saved = all != null && error == null
-    if (saved) sync?.begin(stale)
+    if (saved) sync.begin(stale)
     MeetingData.get(LIST) { o, err ->
       if (isDestroyed) return@get
       val fresh = o?.let { runCatching { MeetingData.parseList(it) }.getOrNull() }
@@ -194,9 +194,9 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
           onSelectionChanged(selection.retain(fresh.filter { it.done }.map { it.id }))
           rebuild()
         }
-        sync?.done()
+        sync.done()
       } else if (saved) {
-        sync?.failed(err) { load() }
+        sync.failed(err) { load() }
       } else {
         all = emptyList()
         error = err

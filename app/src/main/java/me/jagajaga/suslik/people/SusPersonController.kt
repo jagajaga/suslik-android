@@ -271,6 +271,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
           if (!extras) loadExtras(fresh)
         }
         .onFailure {
+          if (it is kotlinx.coroutines.CancellationException) return@onFailure // the screen closed
           android.util.Log.w("Suslik", "people: person $personId", it)
           val message = it.message ?: it.javaClass.simpleName
           if (page == null) { error = message; showHeader(); fill() } else sync?.failed(message) { load() }
