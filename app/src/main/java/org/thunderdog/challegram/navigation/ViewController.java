@@ -2697,8 +2697,8 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
 
     popupLayout.showSimplePopupView(optionsWrap, totalHeight);
     onCreatePopupLayout(popupLayout);
-    if (me.jagajaga.suslik.core.FakeBackend.menuStateOn()) {
-      // Suslik (demo menu checks only): the UI dump misses this popup while it animates; say where each item is.
+    if (me.jagajaga.suslik.core.FakeBackend.menuStateOn() || me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
+      // Suslik (demo checks only): the UI dump misses this popup (drawn, and while it animates); say where each item is.
       optionsWrap.postDelayed(() -> {
         int[] at = new int[2];
         for (int i = 0; i < optionsWrap.getChildCount(); i++) {
