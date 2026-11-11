@@ -27,7 +27,8 @@ object GlassSheet {
     if (!Glass.on()) return
     for (v in paper) v.visibility = View.INVISIBLE
     list.background = null
-    val card = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, Glass.SHEET_RADIUS_DP)
+    // Near-opaque over the screen under it, like the option sheets (OptionsLayout): text under a sheet must not read through.
+    val card = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, Glass.SHEET_RADIUS_DP).also { it.overContent = true }
     root.background = card
     root.clipToOutline = true
     (list.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->

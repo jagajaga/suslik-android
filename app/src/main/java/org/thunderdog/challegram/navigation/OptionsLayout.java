@@ -97,6 +97,9 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
       // Suslik (design/mockups/liquid): a floating glass card, inset from the edges, rows clipped to its corners.
       suslikGlassCard = new me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND,
         me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, me.jagajaga.suslik.ui.glass.Glass.SHEET_RADIUS_DP);
+      // Over the screen it opened on, with no blur behind the popup: near-opaque, or its rows read through the chat list
+      // under it (owner's folders dropdown in light mode, 2026-11-11).
+      suslikGlassCard.overContent = true;
       ViewUtils.setBackground(this, suslikGlassCard);
       setClipToOutline(true);
     } else ViewUtils.setBackground(this, new Drawable() {

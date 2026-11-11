@@ -22,7 +22,7 @@ object GlassDialogs {
     val decor = window.decorView
     val pad = Rect()
     decor.background?.getPadding(pad)
-    val glass = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, Glass.SHEET_RADIUS_DP)
+    val glass = GlassDrawable(GlassDrawable.SHAPE_ROUND, Glass.STYLE_DENSE, ColorId.filling, 0f, Glass.SHEET_RADIUS_DP).also { it.overContent = true }
     glass.inset.set(pad)
     glass.padding = Rect(pad)
     val snapshot = GlassBackdrop.Snapshot(decor)
