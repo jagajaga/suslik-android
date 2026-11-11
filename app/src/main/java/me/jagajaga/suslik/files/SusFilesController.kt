@@ -36,7 +36,10 @@ import java.util.TimeZone
  * and there see files from that chat"): every file of the owner's chats both ways (gateway GET /api/v1/files), newest
  * first, by day, with filter chips (All, Photos, Documents, Audio) and search. A row is the file (a photo's own
  * thumbnail, else its kind's icon), its size and chat, and when it was sent; a tap opens it as its bubble would (photos
- * and videos in the media viewer, everything else with the app chosen for it), a long press shows it in its chat.
+ * and videos in the media viewer, everything else with the app chosen for it). A long press selects (owner, 2026-11-11:
+ * "select multiple and share or zip"): taps toggle, the header shares the files, zips them, selects all, or shows the
+ * one selected in its chat. A thumbnail that arrives redraws its own row only, and a reload with the same files redraws
+ * nothing (owner: "each loading of the preview is refreshing the screen": every thumbnail rebuilt the whole list).
  * [chatId] 0 is every chat (side menu); else one chat's files (its header).
  */
 class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Long = 0L, private val chatTitle: String = "") :
@@ -51,6 +54,10 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
   private var query = ""
   /** Photo bubbles fetched for thumbnails, by file id (null while asked). */
   private val thumbs = HashMap<String, TdApi.Message?>()
+  private val selection = FileList.Selection()
+  private var inChatButton: View? = null
+  /** Demo/CI: whole-list rebuilds since the screen opened (thumbnails must not add to it). */
+  private var rebuilds = 0
 
   private val chips = listOf(
     SusChipsView.Chip(0, tr("All", "Все")),
@@ -131,6 +138,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
     view.setSubtitle(listOf(Strings.buildSize(f.size), if (chatId == 0L) f.chatTitle else by).filter { it.isNotEmpty() }.joinToString(" · "))
     view.setTime(rowTime(context(), f.date * 1000))
     view.setHasDot(false)
+    view.setIsChecked(selection.contains(f), false)
     if (f.isPhoto && !thumbs.containsKey(f.fileId)) fetchThumb(f)
   }
 
@@ -141,13 +149,38 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
       if (r is TdApi.Message) UI.post {
         if (isDestroyed) return@post
         thumbs[f.fileId] = r
-        rebuild()
+        redrawRowsOf(f.fileId)
       }
     }
   }
 
+  /** Only the rows on screen that show this file get its picture: no list rebuild, no change animation, no flash. */
+  private fun redrawRowsOf(fileId: String) {
+    if (!ready) return
+    val list = recyclerView ?: return
+    var n = 0
+    for (i in 0 until list.childCount) {
+      val row = list.getChildAt(i) as? BetterChatView ?: continue
+      val item = row.tag as? ListItem ?: continue
+      if ((item.data as? FileList.Entry)?.fileId == fileId) {
+        bindChat(item, row)
+        n++
+      }
+    }
+    if (me.jagajaga.suslik.settings.SusDemo.isActive) android.util.Log.i("Suslik", "files thumb $fileId rows=$n rebuilds=$rebuilds")
+  }
+
+  /** The whole list again (new files, a filter): counted for the CI check that thumbnails do not do this. */
+  private fun redraw() {
+    rebuilds++
+    if (me.jagajaga.suslik.settings.SusDemo.isActive) android.util.Log.i("Suslik", "files rebuild $rebuilds")
+    rebuild()
+  }
+
   override fun onCreateView(context: Context, recyclerView: CustomRecyclerView) {
     super.onCreateView(context, recyclerView)
+    // A changed row (a thumbnail, a check) is redrawn in place, never cross-faded.
+    recyclerView.itemAnimator = null
     load()
   }
 
@@ -164,15 +197,21 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
     val q = query
     api("GET", FileList.path(chatId, kind, q)) { j ->
       if (kind != FileList.filterKind(chip) || q != query) return@api // a newer filter is on its way
-      entries = FileList.parse(j.toString())
-      android.util.Log.i("Suslik", "files " + (kind ?: "all") + (if (chatId != 0L) " chat=$chatId" else "") + ": " + entries.orEmpty().joinToString(" | ") { it.name + " @" + it.chatTitle })
-      rebuild()
+      val fresh = FileList.parse(j.toString())
+      android.util.Log.i("Suslik", "files " + (kind ?: "all") + (if (chatId != 0L) " chat=$chatId" else "") + ": " + fresh.joinToString(" | ") { it.name + " @" + it.chatTitle })
+      if (FileList.sameRows(entries, fresh)) return@api // back from a file or a chat with nothing new: the screen stays still
+      entries = fresh
+      selection.retain(fresh)
+      if (inSelectMode()) {
+        if (selection.isActive) setSelectedCount(selection.count()) else closeSelectMode()
+      }
+      redraw()
     }
   }
 
   override fun onClick(v: View) {
     val f = (v.tag as? ListItem)?.data as? FileList.Entry ?: return
-    open(f)
+    if (selection.isActive) toggle(f) else open(f)
   }
 
   /** As its bubble: photos and videos in the media viewer, other files with the app chosen for them. */
@@ -198,6 +237,10 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
 
   override fun onLongClick(v: View): Boolean {
     val f = (v.tag as? ListItem)?.data as? FileList.Entry ?: return false
+    if (!inSearchMode()) { // Telegram X's header cannot count a selection over its search field
+      toggle(f)
+      return true
+    }
     showOptions(f.name, intArrayOf(R.id.btn_suslikFileShowInChat, R.id.btn_suslikFileOpen),
       arrayOf(tr("Show in chat", "Показать в чате"), tr("Open", "Открыть")), null,
       intArrayOf(R.drawable.baseline_chat_bubble_24, R.drawable.baseline_launch_24)) { _, id ->
@@ -210,6 +253,71 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
     return true
   }
 
+  private fun toggle(f: FileList.Entry) {
+    val was = selection.isActive
+    selection.toggle(f)
+    android.util.Log.i("Suslik", "files selected " + selection.count())
+    when {
+      !was && selection.isActive -> openSelectMode(selection.count())
+      was && !selection.isActive -> closeSelectMode()
+      else -> setSelectedCount(selection.count())
+    }
+    updateChecks()
+  }
+
+  /** Check marks on the rows on screen follow the selection (animated, as in the chat list). */
+  private fun updateChecks() {
+    if (!ready) return
+    val list = recyclerView ?: return
+    for (i in 0 until list.childCount) {
+      val row = list.getChildAt(i) as? BetterChatView ?: continue
+      val f = (row.tag as? ListItem)?.data as? FileList.Entry ?: continue
+      row.setIsChecked(selection.contains(f), true)
+    }
+    inChatButton?.alpha = if (selection.count() == 1) 1f else 0.4f
+  }
+
+  /** Back, the header's close button: Telegram X calls this before the header leaves selection. */
+  override fun finishSelectMode(position: Int) {
+    selection.clear()
+    updateChecks()
+  }
+
+  override fun onLeaveSelectMode() {
+    super.onLeaveSelectMode()
+    if (selection.isActive) finishSelectMode(-1)
+  }
+
+  override fun getSelectMenuId(): Int = R.id.menu_suslikFilesSelect
+
+  /** The selected files' bubbles (one per file), then [then] on the main thread. */
+  private fun selectedMessages(then: (Array<TdApi.Message>) -> Unit) {
+    val picked = selection.of(entries)
+    if (picked.isEmpty()) return
+    val out = arrayOfNulls<TdApi.Message>(picked.size)
+    var left = picked.size
+    picked.forEachIndexed { i, f ->
+      tdlib.client().send(TdApi.GetMessage(f.chatId, f.tdMessageId())) { r ->
+        UI.post {
+          if (r is TdApi.Message) out[i] = r
+          if (--left == 0 && !isDestroyed) {
+            val got = out.filterNotNull().toTypedArray()
+            if (got.size < picked.size) UI.showToast(tr("Some files are not available", "Часть файлов недоступна"), android.widget.Toast.LENGTH_SHORT)
+            if (got.isNotEmpty()) then(got)
+          }
+        }
+      }
+    }
+  }
+
+  private fun leaveSelection() {
+    if (inSelectMode()) {
+      selection.clear()
+      closeSelectMode()
+      updateChecks()
+    }
+  }
+
   /** The chat at the file's message, highlighted, over this list (Back comes here). */
   private fun showInChat(f: FileList.Entry) {
     android.util.Log.i("Suslik", "files show in chat " + f.chatId + " message " + f.messageId)
@@ -217,11 +325,41 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
   }
 
   override fun fillMenuItems(id: Int, header: HeaderView, menu: LinearLayout) {
+    if (id == R.id.menu_suslikFilesSelect) {
+      val c = getSelectHeaderIconColorId()
+      val w = org.thunderdog.challegram.tool.Screen.dp(52f)
+      inChatButton = header.addButton(menu, R.id.menu_btn_suslikFilesInChat, R.drawable.baseline_chat_bubble_24, c, this, w)
+        .also { it.contentDescription = tr("Show in chat", "Показать в чате") }
+      header.addButton(menu, R.id.menu_btn_suslikFilesAll, R.drawable.baseline_done_all_24, c, this, w).contentDescription = tr("Select all", "Выбрать все")
+      header.addButton(menu, R.id.menu_btn_suslikFilesZip, R.drawable.baseline_archive_24, c, this, w).contentDescription = tr("Zip", "В архив")
+      header.addButton(menu, R.id.menu_btn_suslikFilesShare, R.drawable.baseline_share_24, c, this, w).contentDescription = tr("Share", "Поделиться")
+      updateChecks()
+      return
+    }
     if (id == R.id.menu_search) header.addSearchButton(menu, this)
   }
 
   override fun onMenuItemPressed(id: Int, view: View) {
-    if (id == R.id.menu_btn_search) openSearchMode()
+    when (id) {
+      R.id.menu_btn_search -> openSearchMode()
+      R.id.menu_btn_suslikFilesShare -> selectedMessages { me.jagajaga.suslik.ui.SusShare.shareFilesOf(this, it); leaveSelection() }
+      R.id.menu_btn_suslikFilesZip -> selectedMessages { me.jagajaga.suslik.ui.SusShare.zipFilesOf(this, it); leaveSelection() }
+      R.id.menu_btn_suslikFilesAll -> {
+        if (selection.selectAll(entries.orEmpty())) {
+          setSelectedCount(selection.count())
+          updateChecks()
+        }
+      }
+      R.id.menu_btn_suslikFilesInChat -> {
+        val one = selection.of(entries)
+        if (one.size != 1) {
+          UI.showToast(tr("Select one file to show it in its chat", "Выберите один файл, чтобы показать его в чате"), android.widget.Toast.LENGTH_SHORT)
+        } else {
+          leaveSelection()
+          showInChat(one[0])
+        }
+      }
+    }
   }
 
   override fun onSearchInputChanged(query: String) {

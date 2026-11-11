@@ -51,6 +51,92 @@ public final class FileList {
     public boolean isVideo () {
       return "video".equals(kind);
     }
+
+    /** One file of one message: what a selection holds (a file id alone repeats when a file is forwarded). */
+    public String key () {
+      return chatId + ":" + messageId + ":" + index + ":" + fileId;
+    }
+
+    /** What the row shows, for "has the list changed?" (a reload with nothing new must not redraw the screen). */
+    String shown () {
+      return key() + "|" + name + "|" + size + "|" + chatTitle + "|" + date + "|" + missing;
+    }
+  }
+
+  /** Whether two loads show the same rows: then the list on screen stays as it is (no rebind, no flash). */
+  public static boolean sameRows (List<Entry> a, List<Entry> b) {
+    if (a == null || b == null || a.size() != b.size()) return false;
+    for (int i = 0; i < a.size(); i++) if (!a.get(i).shown().equals(b.get(i).shown())) return false;
+    return true;
+  }
+
+  /**
+   * Names for the entries of one zip, in order: each file's own name, with " (2)", " (3)" before the extension when the
+   * name is already taken (case-insensitively, as most unzip tools treat them); "/" and "\" become "_"; empty: "file".
+   */
+  public static List<String> zipNames (List<String> names) {
+    List<String> out = new ArrayList<>();
+    java.util.Set<String> taken = new java.util.HashSet<>();
+    for (String raw : names) {
+      String name = raw == null ? "" : raw.trim().replace('/', '_').replace('\\', '_');
+      if (name.isEmpty()) name = "file";
+      int dot = name.lastIndexOf('.');
+      String base = dot > 0 ? name.substring(0, dot) : name, ext = dot > 0 ? name.substring(dot) : "";
+      String n = name;
+      for (int i = 2; taken.contains(n.toLowerCase(java.util.Locale.ROOT)); i++) n = base + " (" + i + ")" + ext;
+      taken.add(n.toLowerCase(java.util.Locale.ROOT));
+      out.add(n);
+    }
+    return out;
+  }
+
+  /** The selected files: long press starts it, taps toggle, the last untick ends it (as the chat list). */
+  public static final class Selection {
+    private final java.util.LinkedHashSet<String> keys = new java.util.LinkedHashSet<>();
+
+    public boolean isActive () {
+      return !keys.isEmpty();
+    }
+
+    public int count () {
+      return keys.size();
+    }
+
+    public boolean contains (Entry e) {
+      return keys.contains(e.key());
+    }
+
+    /** Ticks or unticks; true when the file is now selected. */
+    public boolean toggle (Entry e) {
+      if (keys.remove(e.key())) return false;
+      keys.add(e.key());
+      return true;
+    }
+
+    /** Every listed file; false when they all were already. */
+    public boolean selectAll (List<Entry> entries) {
+      int before = keys.size();
+      for (Entry e : entries) keys.add(e.key());
+      return keys.size() != before;
+    }
+
+    /** The selected entries among [entries], in list order (a reload may drop some). */
+    public List<Entry> of (List<Entry> entries) {
+      List<Entry> out = new ArrayList<>();
+      if (entries != null) for (Entry e : entries) if (keys.contains(e.key())) out.add(e);
+      return out;
+    }
+
+    /** Keeps only what the list still shows (after a filter, search or reload). */
+    public void retain (List<Entry> entries) {
+      java.util.Set<String> now = new java.util.HashSet<>();
+      if (entries != null) for (Entry e : entries) now.add(e.key());
+      keys.retainAll(now);
+    }
+
+    public void clear () {
+      keys.clear();
+    }
   }
 
   /** The kinds a filter chip keeps: null for all; "audio" takes voice notes too (as the gateway). */

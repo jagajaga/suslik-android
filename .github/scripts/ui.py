@@ -11,6 +11,7 @@ ui.py <dump.xml> topright   the header's right-most button (the chat's ⋮)
 ui.py <dump.xml> rows       chat rows that describe themselves (demo menu checks): "menus row|title|x1|y1|x2|y2|state…"
 ui.py <dump.xml> firstrow   first row below the toolbar
 ui.py <dump.xml> menubtn    the header's menu / back button (top-left)
+ui.py <dump.xml> filerow [n] the n-th file row under the Files chips (0 first)
 ui.py <dump.xml> title      prints the header title
 ui.py <dump.xml> drawer     exits 0 when the side menu is open
 ui.py <dump.xml> chip <label>  a filter chip (Files) / filerow: the first row under the chips
@@ -117,7 +118,12 @@ def main():
         rows = [t for t in ns if t[0].get('clickable') == 'true' and t[2] >= cy2 and t[3] - t[1] > w * 0.8 and h * 0.025 < t[4] - t[2] < h * 0.12]
         if not rows:
             sys.exit(1)
-        _, x1, y1, x2, y2 = min(rows, key=lambda t: t[2])
+        # "filerow N": the N-th file row (0 first) on screen, for selecting several.
+        rows = sorted(rows, key=lambda t: t[2])
+        k = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+        if k >= len(rows):
+            sys.exit(1)
+        _, x1, y1, x2, y2 = rows[k]
         print((x1 + x2) // 2, (y1 + y2) // 2)
     elif what == 'firstrow':
         # Below the action bar (~56dp) and the status bar; rows are ~72dp.

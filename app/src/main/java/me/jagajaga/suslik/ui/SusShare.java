@@ -270,6 +270,88 @@ public final class SusShare {
     startChooser(c, intent);
   }
 
+  /** The files of these messages (one per message: the Files screen's selection), without their text, in one share. */
+  public static void shareFilesOf (ViewController<?> c, TdApi.Message[] messages) {
+    List<Item> items = itemsOf(messages);
+    if (items.isEmpty()) return;
+    ensureDownloaded(c, items, (files, its) -> {
+      android.util.Log.i("Suslik", "files share " + files.size());
+      shareFiles(c, files, its, null);
+    });
+  }
+
+  /**
+   * One .zip of these messages' files (Files screen, owner 2026-11-11: "select multiple and share or zip"): downloads
+   * what is missing, zips off the main thread (names never collide: FileList.zipNames), then offers Share or Save.
+   */
+  public static void zipFilesOf (ViewController<?> c, TdApi.Message[] messages) {
+    List<Item> items = itemsOf(messages);
+    if (items.isEmpty()) return;
+    ensureDownloaded(c, items, (files, its) -> {
+      List<String> names = new ArrayList<>();
+      for (int i = 0; i < files.size(); i++) names.add(displayName(files.get(i), its.get(i)));
+      List<String> entries = me.jagajaga.suslik.core.FileList.zipNames(names);
+      File dir = new File(c.context().getFilesDir(), "media/share");
+      dir.mkdirs();
+      File[] old = dir.listFiles();
+      if (old != null) for (File f : old) f.delete();
+      String stamp = new java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.ROOT).format(new java.util.Date());
+      File zip = new File(dir, "Suslik files " + stamp + ".zip");
+      if (files.size() > 3) UI.showToast(SusStrings.get(SusStrings.DOWNLOADING), Toast.LENGTH_SHORT);
+      new Thread(() -> {
+        String error = null;
+        byte[] buf = new byte[64 * 1024];
+        try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new java.io.BufferedOutputStream(new java.io.FileOutputStream(zip)))) {
+          for (int i = 0; i < files.size(); i++) {
+            out.putNextEntry(new java.util.zip.ZipEntry(entries.get(i)));
+            try (java.io.InputStream in = new java.io.FileInputStream(files.get(i))) {
+              int n;
+              while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            out.closeEntry();
+          }
+        } catch (Exception e) {
+          error = e.getMessage();
+        }
+        final String failed = error;
+        UI.post(() -> {
+          if (c.isDestroyed()) return;
+          if (failed != null) {
+            UI.showToast(failed, Toast.LENGTH_LONG);
+            return;
+          }
+          android.util.Log.i("Suslik", "files zip " + entries.size() + " entries, " + zip.length() + " bytes");
+          offerZip(c, zip);
+        });
+      }, "suslik-zip").start();
+    });
+  }
+
+  private static void offerZip (ViewController<?> c, File zip) {
+    c.showOptions(zip.getName(), new int[] {org.thunderdog.challegram.R.id.btn_suslikZipShare, org.thunderdog.challegram.R.id.btn_suslikZipSave},
+      new String[] {SusStrings.get(SusStrings.SHARE), me.jagajaga.suslik.settings.SusListKt.tr("Save to Downloads", "Сохранить в Загрузки")}, null,
+      new int[] {org.thunderdog.challegram.R.drawable.baseline_share_24, org.thunderdog.challegram.R.drawable.baseline_file_download_24}, (v, id) -> {
+        if (id == org.thunderdog.challegram.R.id.btn_suslikZipShare) {
+          Uri uri = U.contentUriFromFile(zip);
+          if (uri == null) return true;
+          Intent intent = new Intent(Intent.ACTION_SEND);
+          intent.setType("application/zip");
+          intent.putExtra(Intent.EXTRA_STREAM, uri);
+          intent.setClipData(ClipData.newRawUri(null, uri));
+          intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+          startChooser(c, intent);
+        } else if (id == org.thunderdog.challegram.R.id.btn_suslikZipSave) {
+          try {
+            save(c.context(), zip, zip.getName(), "application/zip");
+            UI.showToast(SusStrings.get(SusStrings.SAVED_ONE).replace("%d", "1"), Toast.LENGTH_SHORT);
+          } catch (Exception e) {
+            UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+          }
+        }
+        return true;
+      });
+  }
+
   /** "Open with…": the file in another app chosen by the user. */
   public static void openWith (ViewController<?> c, TdApi.Message message) {
     Item item = itemOf(message.content);

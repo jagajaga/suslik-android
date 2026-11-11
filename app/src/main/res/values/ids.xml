@@ -1474,6 +1474,13 @@
   <item type="id" name="btn_suslikFilesChips" />
   <item type="id" name="btn_suslikFileRow" />
   <item type="id" name="btn_suslikFileShowInChat" />
+  <item type="id" name="btn_suslikZipShare" />
+  <item type="id" name="btn_suslikZipSave" />
+  <item type="id" name="menu_suslikFilesSelect" />
+  <item type="id" name="menu_btn_suslikFilesShare" />
+  <item type="id" name="menu_btn_suslikFilesZip" />
+  <item type="id" name="menu_btn_suslikFilesAll" />
+  <item type="id" name="menu_btn_suslikFilesInChat" />
   <item type="id" name="btn_suslikFileOpen" />
   <item type="id" name="controller_suslikPasskeys" />
   <item type="id" name="controller_suslikDevices" />
