@@ -24,37 +24,55 @@ import org.thunderdog.challegram.theme.Theme
 import org.thunderdog.challegram.tool.Screen
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
-import org.thunderdog.challegram.ui.MessagesController
+import org.thunderdog.challegram.navigation.ViewController
+import org.thunderdog.challegram.ui.EditChatFolderController
 import org.thunderdog.challegram.ui.SettingsAdapter
 import org.thunderdog.challegram.v.CustomRecyclerView
 import org.thunderdog.challegram.widget.PopupLayout
 import org.thunderdog.challegram.widget.ShadowView
 
 /**
- * "Folders…" in a chat's ⋮ menu (owner, 2026-11-11: "in each chat top menu I want to see an option to see in what
- * folders it is"): every folder with a tick where this chat is, the chat's own folders first; a tap adds or removes it
- * there and then (the gateway's manual change, which the AI never undoes). A glass bottom sheet of Telegram X rows.
+ * The one folder sheet. "Folders…" in a chat's ⋮ menu and "Add to folder" on a chat (owner, 2026-11-11: "in each
+ * chat top menu I want to see an option to see in what folders it is"): every folder with a tick where this chat is,
+ * the chat's own folders first; a tap adds or removes it there and then (the gateway's manual change, which the AI
+ * never undoes). For several selected chats ([showMany]) a tap on a folder adds them all. "New folder" last in both.
+ * A glass bottom sheet of Telegram X rows; it replaced Telegram X's flat "Choose a folder" list.
  */
 object SusChatFolders {
   @JvmStatic
-  fun show(owner: MessagesController, chatId: Long) {
+  fun show(owner: ViewController<*>, chatId: Long) = show(owner, longArrayOf(chatId), null)
+
+  /** Several chats (the chat list's selection): a tap on a folder adds every one of them, then [after]. */
+  @JvmStatic
+  fun showMany(owner: ViewController<*>, chatIds: LongArray, after: Runnable?) = show(owner, chatIds, after)
+
+  private fun show(owner: ViewController<*>, chatIds: LongArray, after: Runnable?) {
+    if (chatIds.isEmpty()) return
     val tdlib = owner.tdlib()
     val folders = tdlib.chatFolders()
-    if (folders.isEmpty()) return
+    val many = chatIds.size > 1
+    val chatId = chatIds[0]
     val chat = tdlib.chat(chatId) ?: return
     val ctx = owner.context()
     val glass = GlassSheet.on()
-    val inFolder = { id: Int -> tdlib.chat(chatId)?.positions?.any { (it.list as? TdApi.ChatListFolder)?.chatFolderId == id && it.order != 0L } == true }
+    val inFolder = { id: Int -> !many && tdlib.chat(chatId)?.positions?.any { (it.list as? TdApi.ChatListFolder)?.chatFolderId == id && it.order != 0L } == true }
     // The chat's folders first, then the rest, each part in tab order.
     val ordered = folders.filter { inFolder(it.id) } + folders.filter { !inFolder(it.id) }
 
     val items = ArrayList<ListItem>()
     items.add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikChatFolders, 0, tr("Folders", "Папки"), false).setTextColorId(ColorId.text))
-    items.add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikChatFolderItem, 0, tdlib.chatTitle(chat), false).setTextColorId(ColorId.textLight))
+    val subtitle = if (many) tr("%d chats", "Чатов: %d").format(chatIds.size) else tdlib.chatTitle(chat)
+    items.add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikChatFolderItem, 0, subtitle, false).setTextColorId(ColorId.textLight))
     items.add(ListItem(ListItem.TYPE_SHADOW_TOP))
     ordered.forEachIndexed { i, f ->
       if (i > 0) items.add(ListItem(ListItem.TYPE_SEPARATOR))
-      items.add(ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_suslikChatFolderItem, 0, TD.toCharSequence(f.name), inFolder(f.id)).setIntValue(f.id))
+      // One chat: a tick per folder. Several: plain rows, a tap adds them all.
+      items.add(if (many) ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikChatFolderItem, 0, TD.toCharSequence(f.name), false).setIntValue(f.id)
+        else ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_suslikChatFolderItem, 0, TD.toCharSequence(f.name), inFolder(f.id)).setIntValue(f.id))
+    }
+    if (tdlib.canCreateChatFolder()) {
+      if (ordered.isNotEmpty()) items.add(ListItem(ListItem.TYPE_SEPARATOR))
+      items.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_createNewFolder, R.drawable.baseline_create_new_folder_24, tr("New folder", "Новая папка"), false).setTextColorId(ColorId.textNeutral))
     }
     items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
 
@@ -64,6 +82,19 @@ object SusChatFolders {
     lateinit var adapter: SettingsAdapter
     val click = View.OnClickListener { v ->
       val item = v.tag as? ListItem ?: return@OnClickListener
+      if (item.id == R.id.btn_createNewFolder) {
+        pop.hideWindow(true)
+        owner.context().navigation().navigateTo(EditChatFolderController.newFolder(owner.context(), tdlib, TD.newChatFolder(chatIds)))
+        after?.run()
+        return@OnClickListener
+      }
+      if (many && item.viewType == ListItem.TYPE_SETTING && item.id == R.id.btn_suslikChatFolderItem) {
+        pop.hideWindow(true)
+        tdlib.ui().addChatsToChatFolder(owner, item.intValue, chatIds)
+        android.util.Log.i("Suslik", "chat folders: ${chatIds.size} chats added to ${item.intValue}")
+        after?.run()
+        return@OnClickListener
+      }
       if (item.viewType != ListItem.TYPE_CHECKBOX_OPTION) return@OnClickListener
       val folderId = item.intValue
       val add = !item.isSelected
@@ -101,7 +132,7 @@ object SusChatFolders {
     ViewSupport.setThemedBackground(list, ColorId.background, owner)
 
     val maxH = minOf(Screen.dp(560f), Screen.currentHeight() * 17 / 20)
-    val wanted = Screen.dp(7f) + Screen.dp(52f) + Screen.dp(40f) + Screen.dp(12f) * 2 + Screen.dp(56f) * ordered.size + Screen.dp(24f)
+    val wanted = Screen.dp(7f) + Screen.dp(52f) + Screen.dp(40f) + Screen.dp(12f) * 2 + Screen.dp(56f) * (ordered.size + if (tdlib.canCreateChatFolder()) 1 else 0) + Screen.dp(24f)
     val h = minOf(maxH, wanted)
     val shadow = ShadowView(ctx).apply { setSimpleTopShadow(true) }
     owner.addThemeInvalidateListener(shadow)

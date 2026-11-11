@@ -5564,6 +5564,14 @@ public class TdlibUi extends Handler {
   public void showAddChatsToFolderOptions (ViewController<?> context, long[] chatIds, @Nullable Runnable after) {
     if (chatIds.length == 0)
       return;
+    // Suslik: the one glass folder sheet (ticks for one chat, a pick for several), not Telegram X's flat list.
+    if (chatIds.length == 1) {
+      me.jagajaga.suslik.ui.SusChatFolders.show(context, chatIds[0]);
+      if (after != null) after.run();
+    } else {
+      me.jagajaga.suslik.ui.SusChatFolders.showMany(context, chatIds, after);
+    }
+    if (true) return;
 
     TdApi.ChatFolderInfo[] chatFolders = tdlib.chatFolders();
     List<ListItem> items = new ArrayList<>(chatFolders.length + 1);

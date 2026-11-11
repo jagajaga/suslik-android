@@ -40,7 +40,7 @@ controller DisposableMediaViewControllerVideo exempt unreachable: no secret chat
 controller DrawerController glass side menu: glass panel over the blurred screen
 controller EditBaseController glass base of sign-in: glass Done button (CircleButton), via SusLoginController
 controller EditBioController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
-controller EditChatFolderController exempt unreachable: chat folders are off (hasFolders false)
+controller EditChatFolderController glass the folder editor: GlassCards on its list (name, chats; no chat types, exclusions or invite links)
 controller EditChatFolderInviteLinkController exempt unreachable: chat folders are off (hasFolders false)
 controller EditChatLinkController exempt unreachable: groups and channels removed; menu items filtered
 controller EditDeleteAccountReasonController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
@@ -112,7 +112,7 @@ controller SettingsCloudEmojiController exempt unreachable: Telegram settings pa
 controller SettingsCloudIconController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
 controller SettingsController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
 controller SettingsDataController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
-controller SettingsFoldersController exempt unreachable: chat folders are off (hasFolders false)
+controller SettingsFoldersController glass via RecyclerViewController ("Edit folders": order, new folder)
 controller SettingsLanguageController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
 controller SettingsLanguageTranslateController exempt unreachable: Telegram settings pages, entry points removed (Settings is SusSettingsController)
 controller SettingsLogFilesController glass log files (RecyclerViewController)
@@ -187,7 +187,7 @@ popup app/src/main/java/me/jagajaga/suslik/people/SusVoiceProgress.kt glass voic
 popup app/src/main/java/me/jagajaga/suslik/ui/SusThinkingSheet.kt glass thinking steps sheet: GlassSheet card
 popup app/src/main/java/me/jagajaga/suslik/ui/comments/SusCommentsSheet.kt glass comments list: GlassSheet card; comment input: Telegram X's alert, glass through BaseActivity.modifyAlert
 popup app/src/main/java/me/jagajaga/suslik/ui/cards/SusCardSheet.kt glass interactive card's whole checklist: GlassSheet card, tinted glass submit
-popup app/src/main/java/me/jagajaga/suslik/ui/SusChatFolders.kt glass "Folders…" in a chat's ⋮ menu: GlassSheet card, a tick per folder
+popup app/src/main/java/me/jagajaga/suslik/ui/SusChatFolders.kt glass the one folder sheet ("Folders…", "Add to folder", several chats): GlassSheet card, ticks or a pick, New folder
 popup app/src/main/java/org/thunderdog/challegram/BaseActivity.java glass alerts and input dialogs: modifyAlert → GlassDialogs; hosts every PopupLayout (blurred GlassScrim)
 popup app/src/main/java/org/thunderdog/challegram/component/attach/MediaLayout.java glass attach sheet over the blurred backdrop, its tab bar via app/src/main/java/org/thunderdog/challegram/component/attach/MediaBottomBar.java and its pages (MediaBottomBaseController)
 popup app/src/main/java/org/thunderdog/challegram/component/preview/PreviewLayout.java glass long-press chat preview: PopupLayout backdrop blur, the preview is the chat itself (glass composer, pills)

@@ -8,4 +8,5 @@
   <item name="btn_suslikFolderDismiss" type="id"/>
   <item name="btn_suslikChatFolders" type="id"/>
   <item name="btn_suslikChatFolderItem" type="id"/>
+  <item name="btn_suslikFolderSuggestionsBanner" type="id"/>
 </resources>

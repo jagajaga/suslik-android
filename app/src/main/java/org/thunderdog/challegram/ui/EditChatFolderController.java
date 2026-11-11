@@ -249,14 +249,18 @@ public class EditChatFolderController extends EditBaseController<EditChatFolderC
       items.add(new ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL));
     }
 
-    items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.FolderIncludedChats));
+    // Suslik: a folder is its chats (the gateway's folders have a name, an emoji and chats; no chat types, exclusions or
+    // invite links, which did nothing here; owner, 2026-11-11).
+    items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, me.jagajaga.suslik.settings.SusListKt.tr("Chats", "Чаты"), false));
     items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-    items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_folderIncludeChats, R.drawable.baseline_add_24, R.string.FolderActionIncludeChats).setTextColorId(ColorId.textNeutral));
+    items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_folderIncludeChats, R.drawable.baseline_add_24, me.jagajaga.suslik.settings.SusListKt.tr("Add chats", "Добавить чаты"), false).setTextColorId(ColorId.textNeutral));
     fillIncludedChats(editedChatFolder, items);
     items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM, includedChatsNextItemId));
-    items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Lang.getMarkdownString(this, R.string.FolderIncludedChatsInfo)));
+    items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, me.jagajaga.suslik.settings.SusListKt.tr(
+      "The assistant files new chats that fit here by itself. A chat you add or remove stays that way.",
+      "Ассистент сам добавляет сюда подходящие новые чаты. Чат, который вы добавили или убрали, так и останется."), false));
 
-    if (!isShareable()) {
+    if (false && !isShareable()) { // Suslik: no exclusions
       items.add(new ListItem(ListItem.TYPE_HEADER_PADDED, 0, 0, R.string.FolderExcludedChats));
       items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
       items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_folderExcludeChats, R.drawable.baseline_add_24, R.string.FolderActionExcludeChats).setTextColorId(ColorId.textNeutral));
@@ -266,13 +270,8 @@ public class EditChatFolderController extends EditBaseController<EditChatFolderC
     }
 
     if (chatFolderId != NO_CHAT_FOLDER_ID) {
-      items.add(new ListItem(ListItem.TYPE_HEADER_PADDED, 0, 0, R.string.InviteLinks));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP, 0));
-      items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_createInviteLink, R.drawable.baseline_add_link_24, R.string.CreateANewLink)
-        .setTextColorId(ColorId.textNeutral)
-        .setDrawModifier(new PremiumLockModifier()));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM, inviteLinksNextItemId));
-      items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.ChatFolderInviteLinksInfo));
+      // Suslik: no invite links (Telegram's shareable folders).
+      items.add(new ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL));
       items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
       items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_removeFolder, R.drawable.baseline_delete_24, R.string.RemoveFolder).setTextColorId(ColorId.textNegative));
       items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
@@ -281,13 +280,14 @@ public class EditChatFolderController extends EditBaseController<EditChatFolderC
     adapter = new Adapter(this);
     adapter.setItems(items, false);
     recyclerView.setAdapter(adapter);
+    me.jagajaga.suslik.ui.glass.GlassCards.attach(recyclerView); // Suslik: the settings screens' rounded glass cards
     RemoveHelper.attach(recyclerView, new RemoveHelperCallback());
 
     if (chatFolderId != NO_CHAT_FOLDER_ID) {
       if (originChatFolder == null) {
         loadChatFolder();
       }
-      updateInviteLinks();
+      updateInviteLinks(); // no section any more; still releases the screen's opening animation on first load
       tdlib.listeners().subscribeToChatFoldersUpdates(this);
       tdlib.listeners().addChatFolderListener(chatFolderId, this);
     }
@@ -457,7 +457,7 @@ public class EditChatFolderController extends EditBaseController<EditChatFolderC
   public void onClick (View v) {
     int id = v.getId();
     if (id == R.id.btn_folderIncludeChats) {
-      boolean showChatTypes = !isShareable();
+      boolean showChatTypes = false; // Suslik: chats only, no chat types
       SelectChatsController selectChats = new SelectChatsController(context, tdlib);
       selectChats.setArguments(SelectChatsController.Arguments.includedChats(this, chatFolderId, editedChatFolder, showChatTypes));
       navigateTo(selectChats);

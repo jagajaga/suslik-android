@@ -263,6 +263,10 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         R.string.NewChat
       }, false);
     composeWrap.setCallback(this);
+    // Suslik: the way to the AI's folder suggestions, a glass pill left of the compose button (shown while some wait).
+    suslikSuggestionsBanner = me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.create(this);
+    contentView.addView(suslikSuggestionsBanner);
+    checkComposeWrapPaddings();
     contentView.addView(composeWrap);
 
     makeStartupChecks();
@@ -1016,9 +1020,19 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     checkComposeWrapPaddings();
   }
 
+  private @Nullable View suslikSuggestionsBanner;
+
   private void checkComposeWrapPaddings () {
     if (composeWrap != null) {
       int paddingBottom = (displayTabsAtBottom() ? getHeaderHeight() : 0) + extraBottomInsetWithoutIme;
+      if (suslikSuggestionsBanner != null) {
+        // Centred on the compose button (56 dp, 16 dp from the edges), never under it.
+        FrameLayoutFix.LayoutParams lp = (FrameLayoutFix.LayoutParams) suslikSuggestionsBanner.getLayoutParams();
+        lp.leftMargin = Screen.dp(16f);
+        lp.rightMargin = Screen.dp(16f + 56f + 12f);
+        lp.bottomMargin = paddingBottom + Screen.dp(16f + 28f) - Screen.dp(me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.HEIGHT_DP / 2f);
+        suslikSuggestionsBanner.setLayoutParams(lp);
+      }
       composeWrap.setPadding(composeWrap.getPaddingLeft(), composeWrap.getPaddingTop(), composeWrap.getPaddingRight(), paddingBottom);
       composeWrap.setClipToPadding(paddingBottom == 0);
     }
@@ -3263,6 +3277,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
   @Override
   public void onChatFoldersChanged (TdApi.ChatFolderInfo[] chatFolders, int mainChatListPosition) {
+    runOnUiThreadOptional(() -> {
+      if (suslikSuggestionsBanner != null) me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.refresh(suslikSuggestionsBanner);
+    });
     if (Settings.instance().chatFoldersEnabled()) {
       runOnUiThreadOptional(() ->
         updatePagerSections(false)
