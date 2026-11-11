@@ -187,6 +187,7 @@ popup app/src/main/java/me/jagajaga/suslik/people/SusVoiceProgress.kt glass voic
 popup app/src/main/java/me/jagajaga/suslik/ui/SusThinkingSheet.kt glass thinking steps sheet: GlassSheet card
 popup app/src/main/java/me/jagajaga/suslik/ui/comments/SusCommentsSheet.kt glass comments list: GlassSheet card; comment input: Telegram X's alert, glass through BaseActivity.modifyAlert
 popup app/src/main/java/me/jagajaga/suslik/ui/cards/SusCardSheet.kt glass interactive card's whole checklist: GlassSheet card, tinted glass submit
+popup app/src/main/java/me/jagajaga/suslik/ui/SusChatFolders.kt glass "Folders…" in a chat's ⋮ menu: GlassSheet card, a tick per folder
 popup app/src/main/java/org/thunderdog/challegram/BaseActivity.java glass alerts and input dialogs: modifyAlert → GlassDialogs; hosts every PopupLayout (blurred GlassScrim)
 popup app/src/main/java/org/thunderdog/challegram/component/attach/MediaLayout.java glass attach sheet over the blurred backdrop, its tab bar via app/src/main/java/org/thunderdog/challegram/component/attach/MediaBottomBar.java and its pages (MediaBottomBaseController)
 popup app/src/main/java/org/thunderdog/challegram/component/preview/PreviewLayout.java glass long-press chat preview: PopupLayout backdrop blur, the preview is the chat itself (glass composer, pills)

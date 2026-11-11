@@ -6,4 +6,6 @@
   <item name="btn_suslikFoldersRebuild" type="id"/>
   <item name="btn_suslikFolderAccept" type="id"/>
   <item name="btn_suslikFolderDismiss" type="id"/>
+  <item name="btn_suslikChatFolders" type="id"/>
+  <item name="btn_suslikChatFolderItem" type="id"/>
 </resources>

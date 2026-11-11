@@ -2402,6 +2402,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
       });
     } else if (id == R.id.btn_reportChat) {
       reportChat(null, null);
+    } else if (id == R.id.btn_suslikChatFolders) {
+      if (chat != null) me.jagajaga.suslik.ui.SusChatFolders.show(this, chat.id);
     } else if (id == R.id.btn_search) {
       if (manager.isReadyToSearch()) {
         openSearchMode();
@@ -4618,6 +4620,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if ((!tdlib.isChannel(chat.id) || (status != null && !TD.isLeft(status))) && !tdlib.isSelfChat(chat.id)) {
       ids.append(R.id.btn_mute);
       strings.append(tdlib.chatNotificationsEnabled(chat.id) ? R.string.Mute : R.string.Unmute);
+    }
+
+    if (tdlib.chatFolders().length > 0 && !tdlib.isSelfChat(chat.id)) {
+      // Suslik: which folders this chat is in, ticked and editable (core/SusFolders, ui/SusChatFolders).
+      ids.append(R.id.btn_suslikChatFolders);
+      strings.append(me.jagajaga.suslik.settings.SusListKt.tr("Folders…", "Папки…"));
     }
 
     if (tdlib.canReportChatSpam(chat.id)) {
