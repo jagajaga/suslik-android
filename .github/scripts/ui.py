@@ -114,7 +114,7 @@ def main():
                     print(cx1 + (int(l) + int(r)) // 2, (cy1 + cy2) // 2)
                     return
             sys.exit(1)
-        rows = [t for t in ns if t[0].get('clickable') == 'true' and t[2] >= cy2 and t[3] - t[1] > w * 0.8 and h * 0.025 < t[4] - t[2] < h * 0.08]
+        rows = [t for t in ns if t[0].get('clickable') == 'true' and t[2] >= cy2 and t[3] - t[1] > w * 0.8 and h * 0.025 < t[4] - t[2] < h * 0.12]
         if not rows:
             sys.exit(1)
         _, x1, y1, x2, y2 = min(rows, key=lambda t: t[2])
