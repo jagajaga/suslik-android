@@ -13,7 +13,8 @@ ui.py <dump.xml> firstrow   first row below the toolbar
 ui.py <dump.xml> menubtn    the header's menu / back button (top-left)
 ui.py <dump.xml> title      prints the header title
 ui.py <dump.xml> drawer     exits 0 when the side menu is open
-ui.py <dump.xml> drawerrow <n>  n-th row of the side menu (0 Chats, 1 Meetings, 2 People, 3 Notes, 4 Inbox, 5 Favourites, 6 Settings)
+ui.py <dump.xml> chip <label>  a filter chip (Files) / filerow: the first row under the chips
+ui.py <dump.xml> drawerrow <n>  n-th row of the side menu (0 Chats, 1 Meetings, 2 People, 3 Notes, 4 Inbox, 5 Favourites, 6 Files, 7 Settings)
 ui.py <dump.xml> resid <name>   top-most node with resource id …:id/<name>
 """
 import re
@@ -98,6 +99,25 @@ def main():
         if not cands:
             sys.exit(1)
         _, x1, y1, x2, y2 = max(cands, key=lambda t: (t[3], -t[2]))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+    elif what in ('chip', 'filerow'):
+        # A filter chip by label (chips describe their places in the demo: "chips|All:l,r|Photos:l,r|...|selected=N"),
+        # or the first row under the chips (Files).
+        chips = [t for t in ns if t[0].get('content-desc', '').startswith('chips|')]
+        if not chips:
+            sys.exit(1)
+        node, cx1, cy1, cx2, cy2 = chips[0]
+        if what == 'chip':
+            for part in node.get('content-desc').split('|')[1:]:
+                if ':' in part and part.split(':')[0] == sys.argv[3]:
+                    l, r = part.split(':')[1].split(',')
+                    print(cx1 + (int(l) + int(r)) // 2, (cy1 + cy2) // 2)
+                    return
+            sys.exit(1)
+        rows = [t for t in ns if t[0].get('clickable') == 'true' and t[2] >= cy2 and t[3] - t[1] > w * 0.8 and h * 0.025 < t[4] - t[2] < h * 0.08]
+        if not rows:
+            sys.exit(1)
+        _, x1, y1, x2, y2 = min(rows, key=lambda t: t[2])
         print((x1 + x2) // 2, (y1 + y2) // 2)
     elif what == 'firstrow':
         # Below the action bar (~56dp) and the status bar; rows are ~72dp.

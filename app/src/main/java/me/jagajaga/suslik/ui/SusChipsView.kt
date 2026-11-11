@@ -20,7 +20,8 @@ import org.thunderdog.challegram.tool.Screen
 
 /**
  * A row of action chips (design 11: "Person page", "Last meeting"): an accent icon and a label on Telegram X's
- * active filling, in theme colours. Taps call [onChip] with the chip's index.
+ * active filling, in theme colours. Taps call [onChip] with the chip's index. As a filter ([selected] >= 0) the chosen
+ * chip is the accent with its own readable text; a chip without an icon ([Chip.icon] 0) is its label alone.
  */
 class SusChipsView(context: Context) : View(context) {
   data class Chip(val icon: Int, val label: String)
@@ -28,11 +29,18 @@ class SusChipsView(context: Context) : View(context) {
   var chips: List<Chip> = emptyList()
     set(value) {
       field = value
-      icons = value.map { Drawables.get(resources, it.icon) }
+      icons = value.map { if (it.icon != 0) Drawables.get(resources, it.icon) else null }
       requestLayout()
       invalidate()
     }
   var onChip: ((Int) -> Unit)? = null
+
+  /** The chosen chip of a filter row, or -1 (action chips). */
+  var selected: Int = -1
+    set(value) {
+      field = value
+      invalidate()
+    }
 
   private var icons: List<Drawable?> = emptyList()
   private var pressed = -1
@@ -54,10 +62,15 @@ class SusChipsView(context: Context) : View(context) {
     val top = Screen.dp(4f).toFloat()
     val maxRight = measuredWidth - Screen.dp(16f).toFloat()
     for (c in chips) {
-      val w = Screen.dp(12f + 18f + 8f + 14f) + textPaint().measureText(c.label)
+      val w = Screen.dp(if (c.icon != 0) 12f + 18f + 8f + 14f else 14f + 14f) + textPaint().measureText(c.label)
       val right = (x + w).coerceAtMost(maxRight)
       bounds.add(android.graphics.RectF(x, top, right, top + Screen.dp(CHIP_HEIGHT)))
       x = right + Screen.dp(8f)
+    }
+    // Demo only: where each chip is, for the CI checks' real taps (chips are drawn on a canvas, not in the UI dump).
+    if (me.jagajaga.suslik.settings.SusDemo.isActive) {
+      val d = "chips|" + chips.indices.joinToString("|") { i -> chips[i].label + ":" + bounds[i].left.toInt() + "," + bounds[i].right.toInt() } + "|selected=" + selected
+      if (contentDescription?.toString() != d) contentDescription = d
     }
   }
 
@@ -69,8 +82,10 @@ class SusChipsView(context: Context) : View(context) {
     chips.forEachIndexed { i, chip ->
       val r = bounds.getOrNull(i) ?: return@forEachIndexed
       if (r.width() <= 0) return@forEachIndexed
-      c.drawRoundRect(r, radius, radius, Paints.fillingPaint(fill))
-      if (i == pressed) c.drawRoundRect(r, radius, radius, Paints.fillingPaint(fill))
+      val on = i == selected
+      val accent = Theme.getColor(ColorId.iconActive)
+      c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))
+      if (i == pressed) c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))
       icons.getOrNull(i)?.let { d ->
         val size = Screen.dp(18f)
         c.save()
@@ -79,8 +94,8 @@ class SusChipsView(context: Context) : View(context) {
         Drawables.draw(c, d, 0f, 0f, iconPaint)
         c.restore()
       }
-      val paint = textPaint()
-      val textLeft = r.left + Screen.dp(12f + 18f + 8f)
+      val paint = if (on) Paints.getRegularTextPaint(15f, onAccent(accent)) else textPaint()
+      val textLeft = r.left + if (icons.getOrNull(i) != null) Screen.dp(12f + 18f + 8f) else Screen.dp(14f)
       val label = TextUtils.ellipsize(chip.label, paint, r.right - Screen.dp(14f) - textLeft, TextUtils.TruncateAt.END).toString()
       val fm = paint.fontMetrics
       c.drawText(label, textLeft, r.centerY() - (fm.ascent + fm.descent) / 2f, paint)
@@ -114,6 +129,13 @@ class SusChipsView(context: Context) : View(context) {
   }
 
   override fun performClick(): Boolean = super.performClick()
+
+  /** White or near-black on the accent, whichever reads (the light theme's green is light enough for black). */
+  private fun onAccent(accent: Int): Int {
+    fun lin(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
+    val l = 0.2126 * lin(android.graphics.Color.red(accent)) + 0.7152 * lin(android.graphics.Color.green(accent)) + 0.0722 * lin(android.graphics.Color.blue(accent))
+    return if ((1.05) / (l + 0.05) >= (l + 0.05) / 0.05) android.graphics.Color.WHITE else 0xFF111111.toInt()
+  }
 
   companion object {
     const val CHIP_HEIGHT = 34f

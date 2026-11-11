@@ -2031,8 +2031,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private void openChatProfile (TdApi.Chat chat) {
-    if (true) { // Suslik: the chat header offers the chat's own actions, not a Telegram profile
-      tdlib.ui().showChatOptions(this, tdlib.chatArchived(chat) ? ChatPosition.CHAT_LIST_ARCHIVE : ChatPosition.CHAT_LIST_MAIN, chat.id, null, new TdApi.MessageSourceChatHistory(), false, false, null);
+    if (true) { // Suslik: the chat header opens the chat's files (owner, 2026-11-11); its actions are under ⋮
+      navigateTo(new me.jagajaga.suslik.files.SusFilesController(context, tdlib, chat.id, tdlib.chatTitle(chat)));
       return;
     }
     ProfileController controller = new ProfileController(context, tdlib);
