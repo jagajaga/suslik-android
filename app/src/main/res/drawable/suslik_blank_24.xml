@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik: an empty 24 dp icon slot, so option rows without an icon keep their text in one column with a ticked row. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path android:fillColor="#00000000" android:pathData="M0,0h1v1h-1z"/>
+</vector>

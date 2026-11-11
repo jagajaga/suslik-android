@@ -1959,7 +1959,8 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       int unread = counter != null ? counter.chatCount : 0;
       ids[i] = i + 1;
       titles[i] = unread > 0 ? name + "  ·  " + unread : name;
-      icons[i] = i == current ? R.drawable.baseline_check_24 : R.drawable.baseline_folder_24;
+      // The folder's own emoji is its icon: only the one on screen gets a tick, the rest an empty slot (one text column).
+      icons[i] = i == current ? R.drawable.baseline_check_24 : R.drawable.suslik_blank_24;
     }
     showOptions(me.jagajaga.suslik.settings.SusListKt.tr("Folders", "Папки"), ids, titles, null, icons, (v, id) -> {
       int i = id - 1;
