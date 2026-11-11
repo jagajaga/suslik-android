@@ -1614,6 +1614,19 @@ public class ViewPagerTopView extends FrameLayoutFix implements RtlCheckListener
     invalidate();
   }
 
+  /** Suslik (demo checks): each tab's [left, right] in this view, left to right. */
+  public int[][] suslikItemBounds () {
+    int n = items != null ? items.size() : 0;
+    int[][] out = new int[n][];
+    int left = 0;
+    for (int i = 0; i < n; i++) {
+      int w = getItemWidth(i, selectionFactor);
+      out[i] = new int[] {left, left + w};
+      left += w;
+    }
+    return out;
+  }
+
   private int calculateItemX (int itemIndex, int itemWidth, int parentWidth) {
     int left = 0;
     for (int i = 0; i < itemIndex; i++) {

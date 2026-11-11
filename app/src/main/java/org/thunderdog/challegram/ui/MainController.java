@@ -3389,7 +3389,15 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         b.append(TD.isChatListArchive(l) ? "ARCHIVE" : "ALL");
       }
     }
-    android.util.Log.i("Suslik", "folders tabs: " + b + " current=" + getCurrentPagerItemPosition());
+    StringBuilder at = new StringBuilder();
+    if (headerCell != null) {
+      ViewPagerTopView top = headerCell.getTopView();
+      int[] loc = new int[2];
+      top.getLocationOnScreen(loc);
+      int y = loc[1] + top.getMeasuredHeight() / 2;
+      for (int[] r : top.suslikItemBounds()) at.append(at.length() > 0 ? ";" : "").append(loc[0] + (r[0] + r[1]) / 2).append(',').append(y);
+    }
+    android.util.Log.i("Suslik", "folders tabs: " + b + " current=" + getCurrentPagerItemPosition() + " at=" + at);
   }
 
   /** Suslik (demo checks): the chat list on screen, if the current page is one. */
