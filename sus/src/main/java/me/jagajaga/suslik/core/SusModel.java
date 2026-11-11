@@ -39,6 +39,8 @@ public final class SusModel {
     public String origin = "app";
     /** Meeting Sync recordings this chat discusses ("Discuss" in Meetings); empty for others. */
     public java.util.List<String> meetingIds = new java.util.ArrayList<>();
+    /** The chats this one was made from ("Chat about these" in the chat list); empty for others. */
+    public java.util.List<Long> sourceChatIds = new java.util.ArrayList<>();
     public MessageInfo lastMessage;
 
     public ChatInfo () { }

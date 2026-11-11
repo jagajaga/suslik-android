@@ -143,6 +143,8 @@ public final class GatewayBackend implements SusBackend {
     c.origin = j.optString("origin", "app");
     org.json.JSONArray meetings = j.optJSONArray("meetingIds");
     if (meetings != null) for (int i = 0; i < meetings.length(); i++) c.meetingIds.add(meetings.optString(i));
+    org.json.JSONArray sources = j.optJSONArray("sourceChatIds");
+    if (sources != null) for (int i = 0; i < sources.length(); i++) if (sources.optLong(i) > 0) c.sourceChatIds.add(sources.optLong(i));
     JSONObject avatar = j.optJSONObject("avatar");
     if (avatar != null) {
       c.avatarEmoji = avatar.optString("emoji", "");

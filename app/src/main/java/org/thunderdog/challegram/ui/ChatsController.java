@@ -1206,6 +1206,10 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
       int iconColorId = getSelectHeaderIconColorId();
 
+      // Suslik: "Chat about these" — a new chat with the selected chats' conversations as context (2-10 chats).
+      header.addButton(menu, R.id.menu_btn_suslikChatAbout, R.drawable.baseline_forum_24, iconColorId, this, Screen.dp(52f))
+        .setVisibility(getSelectedChatCount() >= me.jagajaga.suslik.core.ChatMerge.MIN ? View.VISIBLE : View.GONE);
+
       mode = canPinUnpinSelectedChats();
       header.addButton(menu, R.id.menu_btn_pinUnpin, mode == ACTION_MODE_ALL_ENABLED ? R.drawable.deproko_baseline_pin_undo_24 : R.drawable.deproko_baseline_pin_24, iconColorId, this, Screen.dp(52f))
         .setVisibility((value = shouldShowPin(mode)) ? View.VISIBLE : View.GONE);
@@ -1232,6 +1236,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
       int totalButtonsCount = 0;
       boolean value;
       int mode;
+      headerView.updateButton(R.id.menu_chatBulkActions, R.id.menu_btn_suslikChatAbout, getSelectedChatCount() >= me.jagajaga.suslik.core.ChatMerge.MIN ? View.VISIBLE : View.GONE, R.drawable.baseline_forum_24);
       mode = canPinUnpinSelectedChats();
       headerView.updateButton(R.id.menu_chatBulkActions, R.id.menu_btn_pinUnpin, (value = shouldShowPin(mode)) ? View.VISIBLE : View.GONE, mode == ACTION_MODE_ALL_ENABLED ? R.drawable.deproko_baseline_pin_undo_24 : R.drawable.deproko_baseline_pin_24);
       if (value) totalButtonsCount++;
@@ -1414,6 +1419,10 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
       }
 
       getParentOrSelf().showMore(ids.get(), strings.get(), icons.get());
+    } else if (id == R.id.menu_btn_suslikChatAbout) {
+      long[] ids = new long[selectedChats != null ? selectedChats.size() : 0];
+      for (int i = 0; i < ids.length; i++) ids[i] = selectedChats.keyAt(i);
+      me.jagajaga.suslik.ui.SusChatMerge.start(this, ids, this::onSelectionActionComplete);
     } else if (id == R.id.menu_btn_pinUnpin) {
       int mode = canPinUnpinSelectedChats();
       int cloudPinCount = 0, secretPinCount = 0;
