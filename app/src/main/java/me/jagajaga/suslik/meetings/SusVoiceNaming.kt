@@ -40,8 +40,9 @@ object SusVoiceNaming {
     show(owner, sp.label, sp.voice ?: sp.person, "${d.id}:${sp.speaker}", { MeetingData.media("/v1/recordings/${d.id}/speakers/${sp.speaker}/sample") },
       "/v1/recordings/${d.id}/speakers/${sp.speaker}/name", after, sp.guess?.let { fromTranscript(it) })
 
-  /** The transcript's match as the sheet's first suggestion: one tap names the voice through the usual path. */
-  private fun fromTranscript(g: MeetingData.Guess) = MeetingData.Suggestion(g.name, null, null,
+  /** The transcript's match as the sheet's first suggestion: one tap names the voice through the usual path, linked to
+   *  the registry person when the match is a contact (a meeting's Telegram group member), so the name stays theirs. */
+  private fun fromTranscript(g: MeetingData.Guess) = MeetingData.Suggestion(g.name, g.personId, null,
     tr("%d%% sure from the transcript: %s", "уверенность %d%% по тексту: %s").format(Math.round(g.confidence * 100), g.evidence), 0)
 
   /** A voice heard in several meetings (People → Voices to name). [sample] is where its clip streams from. */

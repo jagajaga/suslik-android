@@ -28,7 +28,7 @@ object MeetingData {
   data class Speaker(val speaker: Int, val label: String, val person: String?, val named: Boolean, val voice: String?, val owner: Boolean,
                      val guess: Guess? = null)
   /** Who an unnamed speaker likely is, read from the transcript (meeting-sync match.py); the owner confirms it. */
-  data class Guess(val name: String, val invitee: Boolean, val confidence: Double, val evidence: String)
+  data class Guess(val name: String, val invitee: Boolean, val confidence: Double, val evidence: String, val personId: String? = null)
   data class Turn(val speaker: Int, val start: Double, val end: Double, val text: String)
   data class Event(val title: String, val location: String, val attendees: List<String>)
 
@@ -100,7 +100,8 @@ object MeetingData {
         val person = x.str("person")
         val g = x.optJSONObject("guess")?.takeIf { it.optString("name").isNotBlank() }
         Speaker(x.getInt("speaker"), x.optString("label"), person, x.optBoolean("named"), x.str("voice"), x.optBoolean("owner", person == "owner"),
-          g?.let { Guess(it.optString("name"), it.optBoolean("invitee"), it.optDouble("confidence", 0.0), it.optString("evidence")) })
+          g?.let { Guess(it.optString("name"), it.optBoolean("invitee"), it.optDouble("confidence", 0.0), it.optString("evidence"),
+            it.optString("person_id").takeIf { p -> p.isNotBlank() }) })
       },
       turns = (0 until tr.length()).map { i ->
         val x = tr.getJSONObject(i)
