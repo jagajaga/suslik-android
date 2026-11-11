@@ -481,7 +481,12 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
       items += ListItem(ListItem.TYPE_PADDING).setHeight(sizeDiff + tabsHeight)
       items += rows
       items += footer
+      // A reload in place (a section folded open, a line struck) keeps the reader where they were.
+      val lm = list.layoutManager as LinearLayoutManager
+      val at = lm.findFirstVisibleItemPosition()
+      val top = lm.findViewByPosition(at)?.top
       adapter.setItems(items, false)
+      if (at >= 0 && top != null && at < items.size) lm.scrollToPositionWithOffset(at, top)
       list.post { fitFooter() }
     }
 
