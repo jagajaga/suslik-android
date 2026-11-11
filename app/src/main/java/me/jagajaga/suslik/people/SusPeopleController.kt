@@ -153,6 +153,7 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         row.setTitle(p.name, if (query.isNotEmpty()) Highlight.valueOf(p.name, query) else null)
         row.setSubtitle(PeopleText.personSubtitle(context(), p))
         row.setUnreadCount(0, false, false)
+        row.contentDescription = p.name + " · " + PeopleText.personSubtitle(context(), p) // the row is drawn: say what it is
       }
     }
   }

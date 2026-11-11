@@ -187,6 +187,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
         setAvatar(null, if (emoji != null) AvatarPlaceholder.Metadata(PeopleText.accent(tdlib, d.id, d.accent), Letters(emoji))
           else AvatarPlaceholder.Metadata(PeopleText.accent(tdlib, d.id, d.accent), R.drawable.baseline_graphic_eq_24))
         setTitle(d.title)
+        contentDescription = d.title // the row is drawn: say what it is
         setTime(d.start?.let { PeopleText.date(context(), it) })
         setSubtitle(d.summary ?: listOfNotNull(d.durationS?.let { me.jagajaga.meetingsync.Clock.format(it) }, d.place).joinToString(" · "))
       }
