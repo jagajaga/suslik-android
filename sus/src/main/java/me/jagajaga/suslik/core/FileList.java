@@ -52,6 +52,16 @@ public final class FileList {
       return "video".equals(kind);
     }
 
+    /** A meeting's transcript (owner, 2026-11-11: "in files we should also see meeting transcripts, not audio"). */
+    public boolean isTranscript () {
+      return TRANSCRIPT.equals(kind);
+    }
+
+    /** The meeting of a transcript entry, else null. */
+    public String meetingId () {
+      return isTranscript() ? fileId.substring(MEETING.length()) : null;
+    }
+
     /** One file of one message: what a selection holds (a file id alone repeats when a file is forwarded). */
     public String key () {
       return chatId + ":" + messageId + ":" + index + ":" + fileId;
@@ -90,63 +100,130 @@ public final class FileList {
     return out;
   }
 
-  /** The selected files: long press starts it, taps toggle, the last untick ends it (as the chat list). */
+  /**
+   * The selected files: long press starts it, taps toggle, the last untick ends it (as the chat list). It keeps files
+   * across filters and searches (pick photos, then documents, then zip them together).
+   */
   public static final class Selection {
-    private final java.util.LinkedHashSet<String> keys = new java.util.LinkedHashSet<>();
+    private final LinkedHashMap<String, Entry> picked = new LinkedHashMap<>();
 
     public boolean isActive () {
-      return !keys.isEmpty();
+      return !picked.isEmpty();
     }
 
     public int count () {
-      return keys.size();
+      return picked.size();
     }
 
     public boolean contains (Entry e) {
-      return keys.contains(e.key());
+      return picked.containsKey(e.key());
     }
 
     /** Ticks or unticks; true when the file is now selected. */
     public boolean toggle (Entry e) {
-      if (keys.remove(e.key())) return false;
-      keys.add(e.key());
+      if (picked.remove(e.key()) != null) return false;
+      picked.put(e.key(), e);
       return true;
     }
 
     /** Every listed file; false when they all were already. */
     public boolean selectAll (List<Entry> entries) {
-      int before = keys.size();
-      for (Entry e : entries) keys.add(e.key());
-      return keys.size() != before;
+      int before = picked.size();
+      for (Entry e : entries) if (!picked.containsKey(e.key())) picked.put(e.key(), e);
+      return picked.size() != before;
     }
 
-    /** The selected entries among [entries], in list order (a reload may drop some). */
+    /** Everything selected: those [entries] lists in its order, then the rest (picked under another filter). */
     public List<Entry> of (List<Entry> entries) {
       List<Entry> out = new ArrayList<>();
-      if (entries != null) for (Entry e : entries) if (keys.contains(e.key())) out.add(e);
+      java.util.Set<String> listed = new java.util.HashSet<>();
+      if (entries != null) for (Entry e : entries) if (picked.containsKey(e.key()) && listed.add(e.key())) out.add(e);
+      for (Map.Entry<String, Entry> p : picked.entrySet()) if (!listed.contains(p.getKey())) out.add(p.getValue());
       return out;
     }
 
-    /** Keeps only what the list still shows (after a filter, search or reload). */
-    public void retain (List<Entry> entries) {
-      java.util.Set<String> now = new java.util.HashSet<>();
-      if (entries != null) for (Entry e : entries) now.add(e.key());
-      keys.retainAll(now);
-    }
-
     public void clear () {
-      keys.clear();
+      picked.clear();
     }
   }
 
-  /** The kinds a filter chip keeps: null for all; "audio" takes voice notes too (as the gateway). */
+  public static final String TRANSCRIPT = "transcript";
+  private static final String MEETING = "meeting:";
+
+  /** The kinds a filter chip keeps: null for all; "audio" takes voice notes too (as the gateway); 4 is transcripts. */
   public static String filterKind (int chip) {
     switch (chip) {
       case 1: return "photo";
       case 2: return "document";
       case 3: return "audio";
+      case 4: return TRANSCRIPT;
       default: return null;
     }
+  }
+
+  /** A finished meeting as a Files row: its transcript, dated when the meeting started (seconds). */
+  public static Entry transcript (String meetingId, String title, long startSec) {
+    String t = title == null || title.trim().isEmpty() ? "Meeting" : title.trim();
+    return new Entry(MEETING + meetingId, t, "text/plain", TRANSCRIPT, 0, 0, "", 0, 0, startSec, false, false);
+  }
+
+  /**
+   * The list a filter shows: the gateway's files and the meetings' transcripts, newest first. Transcripts only under
+   * All and Transcripts, matching the search by title; files never under Transcripts.
+   */
+  public static List<Entry> merge (List<Entry> files, List<Entry> transcripts, String kind, String query) {
+    List<Entry> out = new ArrayList<>();
+    if (!TRANSCRIPT.equals(kind) && files != null) out.addAll(files);
+    if ((kind == null || TRANSCRIPT.equals(kind)) && transcripts != null) {
+      String q = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+      for (Entry t : transcripts) if (q.isEmpty() || t.name.toLowerCase(java.util.Locale.ROOT).contains(q)) out.add(t);
+    }
+    // Stable: equal dates keep files before transcripts, each in its own order.
+    java.util.Collections.sort(out, (a, b) -> Long.compare(b.date, a.date));
+    return out;
+  }
+
+  /** One transcript line: when it starts (seconds), who speaks, what was said. */
+  public static final class Line {
+    final double start;
+    final String speaker, text;
+
+    public Line (double start, String speaker, String text) {
+      this.start = start;
+      this.speaker = speaker;
+      this.text = text;
+    }
+  }
+
+  /** [12:05] or [1:02:05]. */
+  public static String stamp (double seconds) {
+    long s = Math.max(0, Math.round(Math.floor(seconds)));
+    long h = s / 3600, m = s / 60 % 60, sec = s % 60;
+    return h > 0 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", h, m, sec) : String.format(java.util.Locale.ROOT, "%02d:%02d", m, sec);
+  }
+
+  /**
+   * A transcript as the Transcript tab shows it, for Share and Zip: the title, a line under it (date, length), then one
+   * paragraph per turn, "[mm:ss] Speaker: text"; a speaker who goes on keeps one paragraph per turn.
+   */
+  public static String transcriptText (String title, String subtitle, List<Line> lines) {
+    StringBuilder b = new StringBuilder();
+    b.append(title == null ? "" : title.trim()).append('\n');
+    if (subtitle != null && !subtitle.trim().isEmpty()) b.append(subtitle.trim()).append('\n');
+    b.append('\n');
+    for (Line l : lines) {
+      String t = l.text == null ? "" : l.text.trim();
+      if (t.isEmpty()) continue;
+      b.append('[').append(stamp(l.start)).append("] ").append(l.speaker == null || l.speaker.isEmpty() ? "?" : l.speaker).append(": ").append(t).append("\n\n");
+    }
+    return b.toString().trim() + "\n";
+  }
+
+  /** A file name for a transcript: the title, safe for every file system, with .txt. */
+  public static String transcriptFileName (String title) {
+    String n = title == null ? "" : title.trim().replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+    if (n.length() > 80) n = n.substring(0, 80).trim();
+    return (n.isEmpty() ? "Meeting" : n) + ".txt";
   }
 
   public static List<Entry> parse (String json) throws org.json.JSONException {

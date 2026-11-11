@@ -51,7 +51,10 @@ class SusChipsView(context: Context) : View(context) {
     layoutParams = RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, Screen.dp(CHIP_HEIGHT + 14f))
   }
 
-  private fun textPaint() = Paints.getRegularTextPaint(15f, Theme.getColor(ColorId.text))
+  /** 15 sp, less (down to 12) only when a text-only filter row would not fit even at its narrowest padding. */
+  private var textSp = 15f
+
+  private fun textPaint() = Paints.getRegularTextPaint(textSp, Theme.getColor(ColorId.text))
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
     setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), if (chips.isEmpty()) 0 else Screen.dp(CHIP_HEIGHT + 14f))
@@ -67,6 +70,13 @@ class SusChipsView(context: Context) : View(context) {
     val textOnly = chips.isNotEmpty() && chips.all { it.icon == 0 }
     var pad = Screen.dp(14f).toFloat()
     if (textOnly) {
+      textSp = 15f
+      val min = Screen.dp(8f).toFloat()
+      while (textSp > 12f) {
+        val t = chips.sumOf { textPaint().measureText(it.label).toDouble() }.toFloat()
+        if (x + t + gap * (chips.size - 1) + 2 * min * chips.size <= maxRight) break
+        textSp -= 0.5f
+      }
       val text = chips.sumOf { textPaint().measureText(it.label).toDouble() }.toFloat()
       val room = maxRight - x - gap * (chips.size - 1) - text
       pad = (room / (2 * chips.size)).coerceIn(Screen.dp(8f).toFloat(), Screen.dp(14f).toFloat())
@@ -105,7 +115,7 @@ class SusChipsView(context: Context) : View(context) {
         Drawables.draw(c, d, 0f, 0f, iconPaint)
         c.restore()
       }
-      val paint = if (on) Paints.getRegularTextPaint(15f, onAccent(accent)) else textPaint()
+      val paint = if (on) Paints.getRegularTextPaint(textSp, onAccent(accent)) else textPaint()
       val textLeft = r.left + if (icons.getOrNull(i) != null) Screen.dp(12f + 18f + 8f).toFloat() else textPad
       val label = TextUtils.ellipsize(chip.label, paint, r.right - (if (icons.getOrNull(i) != null) Screen.dp(14f).toFloat() else textPad) - textLeft + 1f, TextUtils.TruncateAt.END).toString()
       val fm = paint.fontMetrics

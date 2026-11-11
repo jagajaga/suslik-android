@@ -271,10 +271,11 @@ public final class SusShare {
   }
 
   /** The files of these messages (one per message: the Files screen's selection), without their text, in one share. */
-  public static void shareFilesOf (ViewController<?> c, TdApi.Message[] messages) {
+  public static void shareFilesOf (ViewController<?> c, TdApi.Message[] messages, List<File> extra, List<String> extraNames) {
     List<Item> items = itemsOf(messages);
-    if (items.isEmpty()) return;
+    if (items.isEmpty() && extra.isEmpty()) return;
     ensureDownloaded(c, items, (files, its) -> {
+      addExtra(files, its, extra, extraNames);
       android.util.Log.i("Suslik", "files share " + files.size());
       shareFiles(c, files, its, null);
     });
@@ -284,10 +285,11 @@ public final class SusShare {
    * One .zip of these messages' files (Files screen, owner 2026-11-11: "select multiple and share or zip"): downloads
    * what is missing, zips off the main thread (names never collide: FileList.zipNames), then offers Share or Save.
    */
-  public static void zipFilesOf (ViewController<?> c, TdApi.Message[] messages) {
+  public static void zipFilesOf (ViewController<?> c, TdApi.Message[] messages, List<File> extra, List<String> extraNames) {
     List<Item> items = itemsOf(messages);
-    if (items.isEmpty()) return;
+    if (items.isEmpty() && extra.isEmpty()) return;
     ensureDownloaded(c, items, (files, its) -> {
+      addExtra(files, its, extra, extraNames);
       List<String> names = new ArrayList<>();
       for (int i = 0; i < files.size(); i++) names.add(displayName(files.get(i), its.get(i)));
       List<String> entries = me.jagajaga.suslik.core.FileList.zipNames(names);
@@ -325,6 +327,14 @@ public final class SusShare {
         });
       }, "suslik-zip").start();
     });
+  }
+
+  /** Files made on the device (a meeting's transcript as .txt), after the messages' files. */
+  private static void addExtra (List<File> files, List<Item> items, List<File> extra, List<String> names) {
+    for (int i = 0; i < extra.size(); i++) {
+      files.add(extra.get(i));
+      items.add(new Item(null, "text/plain", names.get(i)));
+    }
   }
 
   private static void offerZip (ViewController<?> c, File zip) {

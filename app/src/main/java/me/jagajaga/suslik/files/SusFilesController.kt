@@ -20,6 +20,7 @@ import org.thunderdog.challegram.mediaview.MediaViewController
 import org.thunderdog.challegram.mediaview.data.MediaItem
 import org.thunderdog.challegram.navigation.HeaderView
 import org.thunderdog.challegram.navigation.Menu
+import org.thunderdog.challegram.navigation.SelectDelegate
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.telegram.TdlibUi
 import org.thunderdog.challegram.theme.ColorId
@@ -43,13 +44,18 @@ import java.util.TimeZone
  * [chatId] 0 is every chat (side menu); else one chat's files (its header).
  */
 class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Long = 0L, private val chatTitle: String = "") :
-  SusList(context, tdlib), Menu, View.OnLongClickListener {
+  SusList(context, tdlib), Menu, SelectDelegate, View.OnLongClickListener {
   override fun getId(): Int = R.id.controller_suslikFiles
   override fun getName(): CharSequence = if (chatId == 0L) tr("Files", "Файлы") else chatTitle.ifEmpty { tr("Files", "Файлы") }
   override fun getMenuId(): Int = R.id.menu_search
   override fun getSearchHint(): Int = R.string.Search
 
   private var entries: List<FileList.Entry>? = null
+  /** The gateway's files for the current filter (null until loaded). */
+  private var files: List<FileList.Entry>? = null
+  /** Finished meetings as transcript rows (side menu Files only; null until loaded), with each one's length in seconds. */
+  private var transcripts: List<FileList.Entry>? = null
+  private val lengths = HashMap<String, Double>()
   private var chip = 0
   private var query = ""
   /** Photo bubbles fetched for thumbnails, by file id (null while asked). */
@@ -62,9 +68,9 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
   private val chips = listOf(
     SusChipsView.Chip(0, tr("All", "Все")),
     SusChipsView.Chip(0, tr("Photos", "Фото")),
-    SusChipsView.Chip(0, tr("Documents", "Документы")),
+    SusChipsView.Chip(0, tr("Docs", "Документы")),
     SusChipsView.Chip(0, tr("Audio", "Аудио")),
-  )
+  ) + if (chatId == 0L) listOf(SusChipsView.Chip(0, tr("Transcripts", "Расшифровки"))) else emptyList()
 
   override fun items(): List<ListItem> = buildList {
     if (chatId != 0L) add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Files in this chat", "Файлы этого чата"), false).setTextColorId(ColorId.textNeutral))
@@ -115,6 +121,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
   }
 
   private fun icon(f: FileList.Entry) = when (f.kind) {
+    FileList.TRANSCRIPT -> R.drawable.baseline_description_24
     "photo" -> R.drawable.baseline_image_24
     "video" -> R.drawable.baseline_videocam_24
     "voice" -> R.drawable.baseline_mic_24
@@ -123,6 +130,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
   }
 
   private fun accent(f: FileList.Entry) = when (f.kind) {
+    FileList.TRANSCRIPT -> 3
     "photo", "video" -> 2
     "voice", "audio" -> 5
     else -> if (f.name.endsWith(".pdf", true)) 0 else 4
@@ -135,7 +143,12 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
     view.setAvatar(if (thumb != null) ImageFile(tdlib, thumb) else null, AvatarPlaceholder.Metadata(tdlib.accentColor(accent(f)), icon(f)))
     view.setTitle(f.name)
     val by = if (f.fromBot) tr("from the bot", "от бота") else tr("sent by you", "от вас")
-    view.setSubtitle(listOf(Strings.buildSize(f.size), if (chatId == 0L) f.chatTitle else by).filter { it.isNotEmpty() }.joinToString(" · "))
+    if (f.isTranscript()) {
+      val len = lengths[f.meetingId()]?.let { duration(it) } ?: ""
+      view.setSubtitle(listOf(tr("Meeting transcript", "Расшифровка встречи"), len).filter { it.isNotEmpty() }.joinToString(" · "))
+    } else {
+      view.setSubtitle(listOf(Strings.buildSize(f.size), if (chatId == 0L) f.chatTitle else by).filter { it.isNotEmpty() }.joinToString(" · "))
+    }
     view.setTime(rowTime(context(), f.date * 1000))
     view.setHasDot(false)
     view.setIsChecked(selection.contains(f), false)
@@ -192,19 +205,49 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
     focusedOnce = true
   }
 
+  private fun duration(s: Double): String {
+    val m = Math.round(s / 60.0)
+    return if (m >= 60) "${m / 60} h ${m % 60} min" else "${m.coerceAtLeast(1)} min"
+  }
+
   private fun load() {
     val kind = FileList.filterKind(chip)
     val q = query
+    if (chatId == 0L && (kind == null || kind == FileList.TRANSCRIPT)) loadTranscripts()
+    if (kind == FileList.TRANSCRIPT) {
+      files = emptyList()
+      show(kind, q)
+      return
+    }
     api("GET", FileList.path(chatId, kind, q)) { j ->
       if (kind != FileList.filterKind(chip) || q != query) return@api // a newer filter is on its way
-      val fresh = FileList.parse(j.toString())
-      android.util.Log.i("Suslik", "files " + (kind ?: "all") + (if (chatId != 0L) " chat=$chatId" else "") + ": " + fresh.joinToString(" | ") { it.name + " @" + it.chatTitle })
-      if (FileList.sameRows(entries, fresh)) return@api // back from a file or a chat with nothing new: the screen stays still
-      entries = fresh
-      selection.retain(fresh)
-      if (inSelectMode()) {
-        if (selection.isActive) setSelectedCount(selection.count()) else closeSelectMode()
-      }
+      files = FileList.parse(j.toString())
+      show(kind, q)
+    }
+  }
+
+  /** The finished meetings (Meeting Sync through the gateway): each one's transcript is a row. */
+  private fun loadTranscripts() {
+    me.jagajaga.suslik.meetings.MeetingData.get("/v1/recordings?limit=500") { o, _ ->
+      if (isDestroyed) return@get
+      // Meetings unreachable: the files alone (never a list waiting for them).
+      val done = if (o == null) emptyList() else me.jagajaga.suslik.meetings.MeetingData.parseList(o).filter { it.done }
+      for (r in done) r.duration?.let { lengths[r.id] = it }
+      transcripts = done.map { r -> FileList.transcript(r.id, r.title ?: r.filename, (r.start ?: 0L) / 1000) }
+      val kind = FileList.filterKind(chip)
+      if (kind == null || kind == FileList.TRANSCRIPT) show(kind, query)
+    }
+  }
+
+  /** The rows for the filter: files and transcripts merged, redrawn only when they changed. */
+  private fun show(kind: String?, q: String) {
+    val f = files ?: return
+    if (chatId == 0L && (kind == null || kind == FileList.TRANSCRIPT) && transcripts == null) return // both, or the list jumps
+    val fresh = FileList.merge(f, transcripts, kind, q)
+    android.util.Log.i("Suslik", "files " + (kind ?: "all") + (if (chatId != 0L) " chat=$chatId" else "") + ": " + fresh.joinToString(" | ") { it.name + " @" + (if (it.isTranscript()) "transcript" else it.chatTitle) })
+    run {
+      if (FileList.sameRows(entries, fresh)) return@run // back from a file or a chat with nothing new: the screen stays still
+      entries = fresh // the selection stays: files picked under another filter go out with the rest
       redraw()
     }
   }
@@ -216,6 +259,10 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
 
   /** As its bubble: photos and videos in the media viewer, other files with the app chosen for them. */
   private fun open(f: FileList.Entry) {
+    if (f.isTranscript()) {
+      openTranscript(f)
+      return
+    }
     tdlib.client().send(TdApi.GetMessage(f.chatId, f.tdMessageId())) { r ->
       UI.post {
         if (isDestroyed) return@post
@@ -290,10 +337,54 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
 
   override fun getSelectMenuId(): Int = R.id.menu_suslikFilesSelect
 
-  /** The selected files' bubbles (one per file), then [then] on the main thread. */
-  private fun selectedMessages(then: (Array<TdApi.Message>) -> Unit) {
+  /** A meeting's transcript: the meeting's own screen at its Transcript tab (Back comes here). */
+  private fun openTranscript(f: FileList.Entry) {
+    android.util.Log.i("Suslik", "files open " + f.name + " as transcript")
+    val activity = context() as? org.thunderdog.challegram.MainActivity ?: return
+    me.jagajaga.suslik.meetings.SusMeetings.openLink(activity, f.meetingId(), "transcript")
+  }
+
+  /**
+   * What the header's Share and Zip export: the selected files' bubbles, and each selected transcript written as a
+   * .txt (title, date and length, "[mm:ss] Speaker: text" as the Transcript tab), then [then] on the main thread.
+   */
+  private fun selectedExport(then: (Array<TdApi.Message>, List<java.io.File>, List<String>) -> Unit) {
     val picked = selection.of(entries)
     if (picked.isEmpty()) return
+    val meetings = picked.filter { it.isTranscript() }
+    val texts = arrayOfNulls<java.io.File>(meetings.size)
+    val names = FileList.zipNames(meetings.map { FileList.transcriptFileName(it.name) })
+    var waiting = 1 + meetings.size
+    var messages: Array<TdApi.Message> = emptyArray()
+    val dir = java.io.File(context().cacheDir, "transcripts").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+    fun done() {
+      if (--waiting > 0 || isDestroyed) return
+      val got = texts.indices.filter { texts[it] != null }
+      if (got.size < meetings.size) UI.showToast(tr("Some transcripts are not available", "Часть расшифровок недоступна"), android.widget.Toast.LENGTH_SHORT)
+      if (messages.isNotEmpty() || got.isNotEmpty()) then(messages, got.map { texts[it]!! }, got.map { names[it] })
+    }
+    meetings.forEachIndexed { i, m ->
+      me.jagajaga.suslik.meetings.MeetingData.get("/v1/recordings/${m.meetingId()}/detail") { o, _ ->
+        val d = o?.let { runCatching { me.jagajaga.suslik.meetings.MeetingData.parseDetail(it) }.getOrNull() }
+        if (d != null) {
+          val who = d.speakers.associate { it.speaker to it.label }
+          val start = d.start?.let { android.text.format.DateFormat.format("d MMM yyyy, HH:mm", it).toString() }
+          val sub = listOfNotNull(start, if (d.length > 0) duration(d.length) else null).joinToString(" · ")
+          val text = FileList.transcriptText(d.title.ifBlank { m.name }, sub, d.turns.map { FileList.Line(it.start, who[it.speaker], it.text) })
+          texts[i] = java.io.File(dir, names[i]).apply { writeText(text) }
+        }
+        done()
+      }
+    }
+    selectedMessages(picked.filter { !it.isTranscript() }) { messages = it; done() }
+  }
+
+  /** These files' bubbles (one per file), then [then] on the main thread (empty when there are none). */
+  private fun selectedMessages(picked: List<FileList.Entry>, then: (Array<TdApi.Message>) -> Unit) {
+    if (picked.isEmpty()) {
+      then(emptyArray())
+      return
+    }
     val out = arrayOfNulls<TdApi.Message>(picked.size)
     var left = picked.size
     picked.forEachIndexed { i, f ->
@@ -303,7 +394,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
           if (--left == 0 && !isDestroyed) {
             val got = out.filterNotNull().toTypedArray()
             if (got.size < picked.size) UI.showToast(tr("Some files are not available", "Часть файлов недоступна"), android.widget.Toast.LENGTH_SHORT)
-            if (got.isNotEmpty()) then(got)
+            then(got)
           }
         }
       }
@@ -320,6 +411,10 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
 
   /** The chat at the file's message, highlighted, over this list (Back comes here). */
   private fun showInChat(f: FileList.Entry) {
+    if (f.isTranscript()) {
+      openTranscript(f)
+      return
+    }
     android.util.Log.i("Suslik", "files show in chat " + f.chatId + " message " + f.messageId)
     tdlib.ui().openChat(this, f.chatId, TdlibUi.ChatOpenParameters().keepStack().highlightMessage(MessageId(f.chatId, f.tdMessageId())))
   }
@@ -342,8 +437,8 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
   override fun onMenuItemPressed(id: Int, view: View) {
     when (id) {
       R.id.menu_btn_search -> openSearchMode()
-      R.id.menu_btn_suslikFilesShare -> selectedMessages { me.jagajaga.suslik.ui.SusShare.shareFilesOf(this, it); leaveSelection() }
-      R.id.menu_btn_suslikFilesZip -> selectedMessages { me.jagajaga.suslik.ui.SusShare.zipFilesOf(this, it); leaveSelection() }
+      R.id.menu_btn_suslikFilesShare -> selectedExport { m, t, n -> me.jagajaga.suslik.ui.SusShare.shareFilesOf(this, m, t, n); leaveSelection() }
+      R.id.menu_btn_suslikFilesZip -> selectedExport { m, t, n -> me.jagajaga.suslik.ui.SusShare.zipFilesOf(this, m, t, n); leaveSelection() }
       R.id.menu_btn_suslikFilesAll -> {
         if (selection.selectAll(entries.orEmpty())) {
           setSelectedCount(selection.count())
