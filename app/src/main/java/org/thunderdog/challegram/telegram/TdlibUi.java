@@ -5291,7 +5291,7 @@ public class TdlibUi extends Handler {
       icons.append(isArchived ? R.drawable.baseline_unarchive_24 : R.drawable.baseline_archive_24);
     }
 
-    if (false && Settings.instance().chatFoldersEnabled()) { // Suslik: no folders
+    if (Settings.instance().chatFoldersEnabled()) { // Suslik: AI topic folders (core/SusFolders)
       if (TD.isChatListMain(chatList) || TD.isChatListArchive(chatList)) {
         ids.append(R.id.btn_addChatToFolder);
         strings.append(R.string.AddToFolder);

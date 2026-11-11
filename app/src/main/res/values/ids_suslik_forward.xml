@@ -2,4 +2,8 @@
 <resources>
   <item name="menu_btn_suslikPickerNewChat" type="id"/>
   <item name="menu_btn_suslikChatAbout" type="id"/>
+  <item name="btn_suslikFolderSuggestions" type="id"/>
+  <item name="btn_suslikFoldersRebuild" type="id"/>
+  <item name="btn_suslikFolderAccept" type="id"/>
+  <item name="btn_suslikFolderDismiss" type="id"/>
 </resources>

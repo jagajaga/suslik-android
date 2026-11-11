@@ -2458,7 +2458,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         options.item(new OptionItem(R.id.btn_changeFolderIcon, Lang.getString(R.string.ChatFolderChangeIcon), OptionColor.NORMAL, R.drawable.baseline_image_24));
       }
       options.item(new OptionItem(R.id.btn_folderIncludeChats, Lang.getString(R.string.ChatFolderAddChats), OptionColor.NORMAL, R.drawable.baseline_add_24));
-      if (chatFolderInfo != null) {
+      if (false && chatFolderInfo != null) { // Suslik: folders are the owner's own, nothing to share
         options.item(new OptionItem(R.id.btn_shareFolder, Lang.getString(R.string.ShareFolder), OptionColor.NORMAL, R.drawable.baseline_share_arrow_24));
       }
     }
@@ -2475,9 +2475,19 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     if (options.itemCount() > 0) {
       options.item(OptionItem.SEPARATOR);
     }
+    // Suslik: the AI's folder suggestions and a fresh sort (core/SusFolders, gateway src/folders.js).
+    int suggestions = me.jagajaga.suslik.core.SusEngine.folderSuggestionCount();
+    if (suggestions > 0) {
+      options.item(new OptionItem(R.id.btn_suslikFolderSuggestions, me.jagajaga.suslik.settings.SusListKt.tr("Folder suggestions", "Предложения по папкам") + " (" + suggestions + ")", OptionColor.NORMAL, R.drawable.baseline_star_24));
+    }
+    options.item(new OptionItem(R.id.btn_suslikFoldersRebuild, me.jagajaga.suslik.settings.SusListKt.tr("Re-sort chats with AI", "Пересобрать папки с ИИ"), OptionColor.NORMAL, R.drawable.baseline_refresh_24));
     options.item(new OptionItem(R.id.btn_chatFolders, Lang.getString(R.string.EditFolders), OptionColor.NORMAL, R.drawable.baseline_edit_folders_24));
     showOptions(options.build(), (v, id) -> {
-      if (id == R.id.btn_editFolder) {
+      if (id == R.id.btn_suslikFolderSuggestions) {
+        me.jagajaga.suslik.ui.SusFolderSuggestions.show(this);
+      } else if (id == R.id.btn_suslikFoldersRebuild) {
+        me.jagajaga.suslik.ui.SusFolderSuggestions.rebuild(this);
+      } else if (id == R.id.btn_editFolder) {
         tdlib.send(new TdApi.GetChatFolder(chatFolderId), (chatFolder, error) -> runOnUiThreadOptional(() -> {
           if (error != null) {
             UI.showError(error);
@@ -3359,6 +3369,27 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       }
       ChatsController c = (ChatsController) controller;
       return Td.equalsTo(c.chatList(), chatList) && ObjectUtils.equals(filter, c.getArgumentsStrict().tag);
+  }
+
+  /** Suslik (demo checks, smoke page folders): the tab menu of the tab on screen, as a long-press on it opens it. */
+  public boolean suslikOpenTabMenu () {
+    return hasFolders() && onPagerItemLongClick(getCurrentPagerItemPosition());
+  }
+
+  /** Suslik (demo checks): the folder tabs in order, and which one is on screen. */
+  public void suslikLogTabs () {
+    StringBuilder b = new StringBuilder();
+    for (int i = 0; i < pagerChatLists.size(); i++) {
+      TdApi.ChatList l = pagerChatLists.get(i);
+      if (i > 0) b.append('|');
+      if (TD.isChatListFolder(l)) {
+        TdApi.ChatFolderInfo info = tdlib.chatFolderInfo(((TdApi.ChatListFolder) l).chatFolderId);
+        b.append(info != null ? TD.toCharSequence(info.name) : "?");
+      } else {
+        b.append(TD.isChatListArchive(l) ? "ARCHIVE" : "ALL");
+      }
+    }
+    android.util.Log.i("Suslik", "folders tabs: " + b + " current=" + getCurrentPagerItemPosition());
   }
 
   /** Suslik (demo checks): the chat list on screen, if the current page is one. */

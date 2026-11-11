@@ -736,6 +736,9 @@ public final class GatewayBackend implements SusBackend {
         if (!id.isEmpty()) l.onInbox(id);
         break;
       }
+      case "folders":
+        l.onFolders(event.toString());
+        break;
       case "messages.deleted": {
         org.json.JSONArray arr = event.getJSONArray("messageIds");
         long[] ids = new long[arr.length()];

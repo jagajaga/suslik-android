@@ -35,6 +35,9 @@ public interface SusBackend {
 
     /** What the bot is doing in a turn ("thinking steps"): live only, never a message or a notification. */
     default void onActivity (ThinkingSteps.Run run) { }
+
+    /** The folders changed (gateway "folders" event: the whole view, see SusFolders.parse). */
+    default void onFolders (String json) { }
   }
 
   void login (String username, String password, String totp, String deviceName, Callback<SusModel.Session> callback);
