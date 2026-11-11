@@ -1284,6 +1284,11 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
     View newTitle = item.getCustomHeaderCell();
 
     if (newTitle == null) {
+      if (textTitle == null) {
+        // Suslik: after a transition textTitle is the swapped-in preview, which is null when no preview title was ever
+        // made (a header that showed a custom cell, e.g. the chat list's folder tabs). Make one instead of crashing.
+        textTitle = genTextTitle(getContext());
+      }
       updateTextMargins(textTitle, item, 0, getCurrentHeaderOffset());
       textTitle.setId(item.getId());
       Views.setMediumText(textTitle, item.getName());
