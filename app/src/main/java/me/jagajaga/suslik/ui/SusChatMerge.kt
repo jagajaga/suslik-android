@@ -46,7 +46,8 @@ object SusChatMerge {
         request.finish(key)
         UI.post {
           done.run()
-          if (!c.isDestroyed) c.tdlib().ui().openChat(c, chatId, null)
+          // After the selection bar has gone, so its closing does not take the new chat with it.
+          UI.post({ if (!c.isDestroyed) c.tdlib().ui().openChat(c, chatId, null) }, 300)
         }
       }
     }

@@ -1422,7 +1422,13 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
     } else if (id == R.id.menu_btn_suslikChatAbout) {
       long[] ids = new long[selectedChats != null ? selectedChats.size() : 0];
       for (int i = 0; i < ids.length; i++) ids[i] = selectedChats.keyAt(i);
-      me.jagajaga.suslik.ui.SusChatMerge.start(this, ids, this::onSelectionActionComplete);
+      // Selection ends at once (not on the next focus): the new chat opens over this list right after.
+      me.jagajaga.suslik.ui.SusChatMerge.start(this, ids, () -> {
+        if (!isDestroyed()) {
+          getParentOrSelf().closeSelectMode();
+          finishSelectMode(-1);
+        }
+      });
     } else if (id == R.id.menu_btn_pinUnpin) {
       int mode = canPinUnpinSelectedChats();
       int cloudPinCount = 0, secretPinCount = 0;
