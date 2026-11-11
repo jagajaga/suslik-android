@@ -8,6 +8,8 @@ import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.ui.SusApi
 import org.json.JSONArray
+import me.jagajaga.suslik.cache.SusCache
+import me.jagajaga.suslik.settings.tr
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -124,21 +126,48 @@ object MeetingData {
     })
   }
 
-  /** GET through the gateway (or the demo's sample data). [done] runs on the main thread. */
+  /**
+   * GET through the gateway (or the demo's sample data). [done] runs on the main thread. Every answer is kept on the
+   * phone ([cached]) for the screens to draw at once next time.
+   */
   fun get(path: String, done: (JSONObject?, String?) -> Unit) = call("GET", path, null, done)
 
+  /** A change (naming, confirming, merging): once it worked, everything saved is old news ([SusCache.invalidate]). */
   fun post(path: String, body: JSONObject, done: (JSONObject?, String?) -> Unit) = call("POST", path, body.toString(), done)
+
+  /** The last answer to GET [path] on this phone and whether it is known to be old; null when none was saved. */
+  fun cached(path: String): Pair<JSONObject, Boolean>? {
+    val e = SusCache.read(path) ?: return null
+    return runCatching { JSONObject(e.text) }.getOrNull()?.let { it to e.stale }
+  }
 
   private fun call(method: String, path: String, body: String?, done: (JSONObject?, String?) -> Unit) {
     if (SusDemo.isActive) {
       val demo = MeetingsDemo.answer(method, path, body)
-      org.thunderdog.challegram.tool.UI.post { if (demo != null) done(demo, null) else done(null, "Not in the demo") }
+      // the demo's network (SusDemo.setNet): reads slow or failing, for the cache captures; changes always go through
+      val delay = if (method == "GET") SusDemo.readDelay(SusCache.context) else 0L
+      val answer = Runnable {
+        when {
+          delay == null -> done(null, tr("No connection", "Нет соединения"))
+          demo == null -> done(null, "Not in the demo")
+          else -> {
+            settled(method, path, demo.toString())
+            done(demo, null)
+          }
+        }
+      }
+      org.thunderdog.challegram.tool.UI.post(answer, delay ?: SusDemo.OFFLINE_MS)
       return
     }
     SusApi.call(method, PREFIX + path, body) { json, err ->
       val parsed = json?.let { runCatching { JSONObject(it) }.getOrNull() }
+      if (parsed != null && json != null) settled(method, path, json)
       org.thunderdog.challegram.tool.UI.post { done(parsed, if (parsed == null) err ?: "?" else null) }
     }
+  }
+
+  private fun settled(method: String, path: String, json: String) {
+    if (method == "GET") SusCache.write(path, json) else SusCache.invalidate()
   }
 
   /** Streaming URL + auth for MediaPlayer (the gateway proxy with this device's session); null in the demo. */
@@ -171,6 +200,7 @@ object Previews {
   /** Called by the screens before they parse anything. */
   fun init(context: android.content.Context) {
     if (app == null) app = context.applicationContext
+    SusCache.init(context)
   }
 
   private fun prefs(): android.content.SharedPreferences? = app?.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)

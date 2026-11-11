@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import me.jagajaga.suslik.cache.SusSync
 import me.jagajaga.meetingsync.FileUpload
 import me.jagajaga.meetingsync.Prefs
 import me.jagajaga.meetingsync.UploadBook
@@ -54,6 +55,8 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   override fun getName(): CharSequence = tr("Meetings", "Встречи")
   override fun getMenuId(): Int = R.id.menu_suslikMeetings
   override fun getSearchHint(): Int = R.string.Search
+
+  private companion object { const val LIST = "/v1/recordings?limit=500" }
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private var all: List<MeetingData.Recording>? = null
@@ -161,17 +164,45 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     scope.cancel()
   }
 
-  private fun load() = MeetingData.get("/v1/recordings?limit=500") { o, err ->
-    if (isDestroyed) return@get
-    if (o != null) {
-      all = MeetingData.parseList(o)
-      error = null
-      onSelectionChanged(selection.retain(all.orEmpty().filter { it.done }.map { it.id }))
-    } else if (all == null) {
-      all = emptyList()
-      error = err
+  /** "Updating…" / "Couldn't update" over the saved list. */
+  private var sync: SusSync? = null
+
+  override fun onRoot(root: android.widget.FrameLayout) {
+    sync = SusSync(this, "meetings").also { it.attach(root) }
+  }
+
+  /** What the phone saved at once (no spinner over it), then the server's list in place. */
+  private fun load() {
+    var stale = false
+    if (all == null) MeetingData.cached(LIST)?.let { (o, old) ->
+      runCatching { MeetingData.parseList(o) }.getOrNull()?.let { saved ->
+        all = saved
+        stale = old
+        android.util.Log.i("Suslik", "meetings: from cache, ${saved.size} recordings" + if (old) " (stale)" else "")
+        rebuild()
+      }
     }
-    rebuild()
+    val saved = all != null && error == null
+    if (saved) sync?.begin(stale)
+    MeetingData.get(LIST) { o, err ->
+      if (isDestroyed) return@get
+      val fresh = o?.let { runCatching { MeetingData.parseList(it) }.getOrNull() }
+      if (fresh != null) {
+        error = null
+        if (fresh != all) {
+          all = fresh
+          onSelectionChanged(selection.retain(fresh.filter { it.done }.map { it.id }))
+          rebuild()
+        }
+        sync?.done()
+      } else if (saved) {
+        sync?.failed(err) { load() }
+      } else {
+        all = emptyList()
+        error = err
+        rebuild()
+      }
+    }
   }
 
   override fun onClick(v: View) {

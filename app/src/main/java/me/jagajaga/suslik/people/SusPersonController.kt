@@ -132,6 +132,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   private val voiceChanged: () -> Unit = { if (!isDestroyed) load() }
 
   override fun onViewReady(content: me.vkryl.android.widget.FrameLayoutFix) {
+    sync = me.jagajaga.suslik.cache.SusSync(this, "person").also { it.attach(content) }
     VoiceTaskEvents.add(voiceChanged)
     load()
   }
@@ -244,30 +245,56 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
 
   // ---------------------------------------------------------------- data
 
+  /** "Updating…" / "Couldn't update" over the saved page. */
+  private var sync: me.jagajaga.suslik.cache.SusSync? = null
+
+  /** The page the phone saved at once (no spinner over it), then the server's in place. */
   private fun load() {
     scope.launch {
-      if (SusDemo.isActive) page = PeopleDemo.person(personId) // sample data at once
-      else runCatching { PeopleData.person(context(), personId) }
-        .onSuccess { page = it; error = null }
-        .onFailure { android.util.Log.w("Suslik", "people: person $personId", it); error = it.message ?: it.javaClass.simpleName }
-      val p = page
-      showHeader()
+      var stale = false
+      var extras = false
+      if (page == null) PeopleData.cachedPerson(context(), personId)?.let { (saved, old) ->
+        page = saved
+        stale = old
+        android.util.Log.i("Suslik", "people: person $personId from cache, ${saved.meetings.size} meetings" + if (old) " (stale)" else "")
+        shown(saved)
+        extras = true
+        loadExtras(saved)
+      }
+      if (page != null) sync?.begin(stale)
+      runCatching { PeopleData.person(context(), personId) }
+        .onSuccess { fresh ->
+          error = null
+          sync?.done()
+          if (fresh != page) { page = fresh; shown(fresh) }
+          if (!extras) loadExtras(fresh)
+        }
+        .onFailure {
+          android.util.Log.w("Suslik", "people: person $personId", it)
+          val message = it.message ?: it.javaClass.simpleName
+          if (page == null) { error = message; showHeader(); fill() } else sync?.failed(message) { load() }
+        }
+    }
+  }
+
+  private fun shown(p: PersonPage) {
+    showHeader()
+    fill()
+    if (startTab == null && p.meetings.isEmpty()) selectTab(TAB_INFO, false)
+  }
+
+  /** What the page finds elsewhere: chats mentioning them, the records' dossier, the vault's notes. */
+  private fun loadExtras(p: PersonPage) {
+    scope.launch {
+      mentions = runCatching { PeopleData.mentions(tdlib, People.searchNames(p.name, p.aliases)) }
+        .onFailure { android.util.Log.w("Suslik", "people: mentions", it) }.getOrDefault(emptyList())
       fill()
-      if (p == null) return@launch
-      if (startTab == null && p.meetings.isEmpty()) {
-        selectTab(TAB_INFO, false)
-      }
-      launch {
-        mentions = runCatching { PeopleData.mentions(tdlib, People.searchNames(p.name, p.aliases)) }
-          .onFailure { android.util.Log.w("Suslik", "people: mentions", it) }.getOrDefault(emptyList())
-        fill()
-      }
-      loadDossier(refresh = false)
-      if (SusDemo.isActive) notes = PeopleDemo.notes(p.id)
-      else launch {
-        notes = runCatching { PeopleData.notes(p) }.onFailure { android.util.Log.w("Suslik", "people: notes", it) }.getOrDefault(emptyList())
-        fill()
-      }
+    }
+    loadDossier(refresh = false)
+    if (SusDemo.isActive) notes = PeopleDemo.notes(p.id)
+    else scope.launch {
+      notes = runCatching { PeopleData.notes(p) }.onFailure { android.util.Log.w("Suslik", "people: notes", it) }.getOrDefault(emptyList())
+      fill()
     }
   }
 

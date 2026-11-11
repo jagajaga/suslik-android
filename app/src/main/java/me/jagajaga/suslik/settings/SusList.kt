@@ -68,6 +68,11 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
   /** Called once the list exists. */
   protected open fun onReady() {}
 
+  /** The screen's frame once the list is in it: for what floats over the rows ([me.jagajaga.suslik.cache.SusSync]). */
+  protected open fun onRoot(root: android.widget.FrameLayout) {}
+
+  override fun onCreateView(context: Context): View = super.onCreateView(context).also { (it as? android.widget.FrameLayout)?.let(::onRoot) }
+
   override fun onCreateView(context: Context, recyclerView: CustomRecyclerView) {
     adapter = object : SettingsAdapter(this@SusList) {
       override fun setValuedSetting(item: ListItem, view: SettingView, isUpdate: Boolean) = bind(item, view, isUpdate)

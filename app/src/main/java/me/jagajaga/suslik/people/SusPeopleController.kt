@@ -8,6 +8,7 @@ import android.content.Context
 import android.view.View
 import android.widget.LinearLayout
 import androidx.recyclerview.widget.RecyclerView
+import me.jagajaga.suslik.cache.SusSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -182,17 +183,35 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     scope.cancel()
   }
 
+  /** "Updating…" / "Couldn't update" over the saved list. */
+  private var sync: SusSync? = null
+
+  override fun onRoot(root: android.widget.FrameLayout) {
+    sync = SusSync(this, "people").also { it.attach(root) }
+  }
+
+  /** What the phone saved at once (no spinner over it), then the server's list in place. */
   private fun load() {
-    if (me.jagajaga.suslik.settings.SusDemo.isActive) { // sample data at once: nothing to wait for
-      data = PeopleDemo.list()
+    var stale = false
+    if (data == null) PeopleData.cachedList(context())?.let { (saved, old) ->
+      data = saved
+      stale = old
+      android.util.Log.i("Suslik", "people: from cache, ${saved.people.size} people, ${saved.unknown.size} to name" + if (old) " (stale)" else "")
       rebuild()
-      return
     }
+    if (data != null) sync?.begin(stale)
     scope.launch {
       runCatching { PeopleData.list(context()) }
-        .onSuccess { data = it; error = null }
-        .onFailure { android.util.Log.w("Suslik", "people: list", it); if (data == null) error = it.message ?: it.javaClass.simpleName }
-      rebuild()
+        .onSuccess { fresh ->
+          error = null
+          if (fresh != data) { data = fresh; rebuild() }
+          sync?.done()
+        }
+        .onFailure {
+          android.util.Log.w("Suslik", "people: list", it)
+          val message = it.message ?: it.javaClass.simpleName
+          if (data == null) { error = message; rebuild() } else sync?.failed(message) { load() }
+        }
     }
   }
 

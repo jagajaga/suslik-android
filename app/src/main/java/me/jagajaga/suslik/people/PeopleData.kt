@@ -12,6 +12,7 @@ import me.jagajaga.meetingsync.Prefs
 import me.jagajaga.meetingsync.RemoteRecording
 import me.jagajaga.meetingsync.ServerApi
 import me.jagajaga.meetingsync.Suggestions
+import me.jagajaga.suslik.cache.SusCache
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.ui.SusApi
 import org.drinkless.tdlib.TdApi
@@ -34,15 +35,37 @@ object PeopleData {
     return p.server.trimEnd('/') + "/v1/voices/" + SusApi.q(voiceId) + "/sample" to mapOf("Authorization" to "Bearer " + p.token)
   }
 
+  private const val LIST_KEY = "people"
+  private fun personKey(id: String) = "person-$id"
+
+  /** The list as the phone last saw it, and whether it is known to be old; null when nothing was saved. */
+  fun cachedList(context: Context): Pair<PeopleList, Boolean>? {
+    SusCache.init(context)
+    val e = SusCache.read(LIST_KEY) ?: return null
+    return PeopleCodec.list(e.text)?.let { it to e.stale }
+  }
+
+  /** A person's page as the phone last saw it (see [cachedList]). */
+  fun cachedPerson(context: Context, id: String): Pair<PersonPage, Boolean>? {
+    SusCache.init(context)
+    val e = SusCache.read(personKey(id)) ?: return null
+    return PeopleCodec.person(e.text)?.let { it to e.stale }
+  }
+
+  /** Named people and the voices to name, from the server; saved for [cachedList]. */
   suspend fun list(context: Context): PeopleList = withContext(Dispatchers.IO) {
-    if (SusDemo.isActive) return@withContext PeopleDemo.list()
-    val api = api(context)
-    val voices = api.voices()
-    val unknown = api.unknownVoices()
-    PeopleList(
-      voices.filter { it.name != null && !it.owner }.map { v -> PersonEntry(v.id, v.name!!, v.meetings, v.lastSeen) },
-      unknown.map { v -> VoiceEntry(v.id, v.label, v.meetings, v.lastSeen, v.suggestions.firstOrNull()?.let { Suggestions.describe(it) }) },
-    )
+    SusCache.init(context)
+    val list = if (SusDemo.isActive) PeopleDemo.list().also { SusDemo.read(context) } else {
+      val api = api(context)
+      val voices = api.voices()
+      val unknown = api.unknownVoices()
+      PeopleList(
+        voices.filter { it.name != null && !it.owner }.map { v -> PersonEntry(v.id, v.name!!, v.meetings, v.lastSeen) },
+        unknown.map { v -> VoiceEntry(v.id, v.label, v.meetings, v.lastSeen, v.suggestions.firstOrNull()?.let { Suggestions.describe(it) }) },
+      )
+    }
+    SusCache.write(LIST_KEY, PeopleCodec.encode(list))
+    list
   }
 
   /** Everyone in the registry matching [query] (name, email, phone), for search. */
@@ -79,8 +102,15 @@ object PeopleData {
     }
   }
 
+  /** A person's page from the server; saved for [cachedPerson]. */
   suspend fun person(context: Context, id: String): PersonPage = withContext(Dispatchers.IO) {
-    if (SusDemo.isActive) return@withContext PeopleDemo.person(id)
+    SusCache.init(context)
+    val page = if (SusDemo.isActive) PeopleDemo.person(id).also { SusDemo.read(context) } else fetchPerson(context, id)
+    SusCache.write(personKey(id), PeopleCodec.encode(page))
+    page
+  }
+
+  private fun fetchPerson(context: Context, id: String): PersonPage {
     val api = api(context)
     val card = if (id.startsWith("p_")) api.personCard(id) ?: throw SusApi.Failure("This person is not in your people registry") else null
     val voiceId = if (card != null) card.voices.firstOrNull { it.owner }?.id ?: card.voices.maxByOrNull { it.meetings }?.id else id
@@ -89,7 +119,7 @@ object PeopleData {
     val recordings = full?.recordings ?: voiceId?.let { api.recent(limit = 500, person = it) }.orEmpty()
     val name = full?.person?.name ?: detail?.voice?.label ?: id
     val clipJobs = detail?.samples?.mapNotNull { it.job }?.distinct()?.size ?: 0
-    PersonPage(
+    return PersonPage(
       id = id, name = name, company = null,
       lastMet = detail?.voice?.lastSeen ?: recordings.mapNotNull { it.meetingStart }.maxOrNull(),
       accent = null, voiceId = detail?.voice?.id,

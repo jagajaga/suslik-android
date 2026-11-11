@@ -59,7 +59,7 @@ object SusVoiceActions {
     thread(name = "suslik-voice", isDaemon = true) {
       val r = runCatching { call(Prefs(app).let { ServerApi(it.server, it.token) }) }
       UI.post {
-        r.onSuccess { if (!c.isDestroyed) after(it) }.onFailure { UI.showToast(it.message ?: it.toString(), Toast.LENGTH_LONG) }
+        r.onSuccess { me.jagajaga.suslik.cache.SusCache.invalidate(); if (!c.isDestroyed) after(it) }.onFailure { UI.showToast(it.message ?: it.toString(), Toast.LENGTH_LONG) }
       }
     }
   }
