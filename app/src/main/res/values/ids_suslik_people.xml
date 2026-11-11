@@ -14,4 +14,16 @@
   <item type="id" name="btn_suslikPersonEdit" />
   <item type="id" name="btn_suslikPersonMap" />
   <item type="id" name="menu_suslikPerson" />
+  <item name="btn_suslikDossierWho" type="id"/>
+  <item name="btn_suslikDossierFact" type="id"/>
+  <item name="btn_suslikDossierThread" type="id"/>
+  <item name="btn_suslikDossierLast" type="id"/>
+  <item name="btn_suslikDossierTopics" type="id"/>
+  <item name="btn_suslikDossierSources" type="id"/>
+  <item name="btn_suslikDossierVoice" type="id"/>
+  <item name="btn_suslikDossierRefresh" type="id"/>
+  <item name="btn_suslikDossierContact" type="id"/>
+  <item name="btn_suslikDossierStatus" type="id"/>
+  <item name="btn_suslikDossierNotRight" type="id"/>
+  <item name="btn_suslikDossierNotThem" type="id"/>
 </resources>

@@ -16,6 +16,7 @@ import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.ui.SusApi
 import org.drinkless.tdlib.TdApi
 import org.json.JSONArray
+import org.json.JSONObject
 import org.thunderdog.challegram.telegram.Tdlib
 
 /**
@@ -123,6 +124,30 @@ object PeopleData {
 
   private fun meeting(r: RemoteRecording) = MeetingEntry(r.id, r.title ?: r.filename.substringBeforeLast('.'), r.meetingStart, r.durationS,
     r.place?.label?.substringBefore(",") ?: r.event)
+
+  /**
+   * What the owner's records say about the person (the gateway's dossier: who they are, sourced facts, threads,
+   * contacts, what each source holds). "building" while the gateway reads them; ask again.
+   */
+  suspend fun dossier(page: PersonPage, refresh: Boolean = false): me.jagajaga.suslik.core.PersonDossier {
+    if (SusDemo.isActive) return me.jagajaga.suslik.core.PersonDossier.parse(PeopleDemo.dossier(page.id))
+    val o = SusApi.get("/api/v1/people/" + SusApi.q(dossierId(page)) + "/dossier" + if (refresh) "?refresh=1" else "")
+    return me.jagajaga.suslik.core.PersonDossier.parse(o.toString())
+  }
+
+  /** "Not right": the fact is struck on the server for good. */
+  fun rejectFact(page: PersonPage, text: String) {
+    if (SusDemo.isActive) { android.util.Log.i("Suslik", "dossier not right: $text"); return }
+    SusApi.call("POST", "/api/v1/people/" + SusApi.q(dossierId(page)) + "/dossier/reject", JSONObject().put("text", text).toString()) { _, _ -> }
+  }
+
+  /** "Not them": a contact (a Telegram account, phone, address) is not this person. */
+  fun excludeContact(page: PersonPage, kind: String, value: String) {
+    if (SusDemo.isActive) { android.util.Log.i("Suslik", "dossier not them: $kind $value"); return }
+    SusApi.call("POST", "/api/v1/people/" + SusApi.q(dossierId(page)) + "/dossier/exclude", JSONObject().put("kind", kind).put("value", value).toString()) { _, _ -> }
+  }
+
+  private fun dossierId(page: PersonPage) = page.registryId ?: page.id
 
   /** The person's own vault note first, then the notes that link to it. */
   suspend fun notes(page: PersonPage): List<NoteEntry> {
