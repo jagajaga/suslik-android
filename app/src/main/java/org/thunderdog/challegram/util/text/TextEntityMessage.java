@@ -781,7 +781,15 @@ public class TextEntityMessage extends TextEntity {
             break;
           }
         }
-        UI.copyText(copyText, message);
+        CharSequence copied = copyText;
+        if ((clickableEntity.type.getConstructor() == TdApi.TextEntityTypePre.CONSTRUCTOR || clickableEntity.type.getConstructor() == TdApi.TextEntityTypePreCode.CONSTRUCTOR) && view instanceof org.thunderdog.challegram.component.chat.MessageView) {
+          // Suslik: a code line cut with "…" copies whole (ui/SusCopy).
+          org.thunderdog.challegram.data.TGMessage msg = ((org.thunderdog.challegram.component.chat.MessageView) view).getMessage();
+          if (msg != null) {
+            copied = me.jagajaga.suslik.ui.SusCopy.of(msg.getChatId(), msg.getMessage().id, text.getText(), clickableEntity.offset, clickableEntity.offset + clickableEntity.length);
+          }
+        }
+        UI.copyText(copied, message);
       } else if (id == R.id.btn_shareLink) {
         if (shareState[0] == 0) {
           shareState[0] = 1;
