@@ -9273,7 +9273,22 @@ public class MessagesController extends ViewController<MessagesController.Argume
     return total;
   }
 
+  /**
+   * Suslik: the messages run under the glass header (and the pills under it), so the list keeps their height as top
+   * padding, not clipped: at the very top of a chat the first message and its date sit below them, and every other
+   * message still scrolls under the glass (2026-11-12: the first message of a long chat could not leave the bar).
+   */
+  private void suslikPadListUnderHeader () {
+    if (messagesView == null || topBar == null) return;
+    int pad = suslikHeaderPad > 0 ? suslikHeaderPad + topBar.getTotalVisualHeight() : 0; // set only under the glass header
+    if (messagesView.getPaddingTop() != pad) {
+      messagesView.setClipToPadding(false);
+      messagesView.setPadding(messagesView.getPaddingLeft(), pad, messagesView.getPaddingRight(), messagesView.getPaddingBottom());
+    }
+  }
+
   public final void onMessagesFrameChanged () {
+    suslikPadListUnderHeader();
     context().updateHackyOverlaysPositions();
     manager.onViewportMeasure();
     if (attachedFiles != null && attachedFiles.getParent() != null) {
