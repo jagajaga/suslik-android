@@ -23,6 +23,7 @@ import org.thunderdog.challegram.MainActivity
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.BackHeaderButton
 import org.thunderdog.challegram.navigation.HeaderView
+import org.thunderdog.challegram.navigation.Menu
 import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.support.ViewSupport
 import org.thunderdog.challegram.telegram.Tdlib
@@ -39,7 +40,7 @@ import org.thunderdog.challegram.unsorted.Settings
  * as aligned columns; Copy gives its markdown. Owner, 2026-11-11: "fix monospace things, they always поехавшие".
  */
 class SusMonoViewer(context: Context, tdlib: Tdlib, private val kind: String, private val payload: String) :
-  ViewController<Unit>(context, tdlib) {
+  ViewController<Unit>(context, tdlib), Menu {
 
   private lateinit var text: TextView
   private var sizeDp = Settings.instance().chatFontSize - 1f
