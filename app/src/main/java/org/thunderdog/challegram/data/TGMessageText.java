@@ -373,6 +373,11 @@ public class TGMessageText extends TGMessage {
    * Suslik (demo checks only, smoke page "tables"): the middle of the first link part whose text contains {@code word}, in
    * this message's view coordinates, or null; the link is drawn on the canvas, so a real tap needs its place.
    */
+  /** Suslik (demo checks only): where the text starts on the message view, as last drawn. */
+  public int[] suslikTextOrigin () {
+    return new int[] {suslikDrawX, suslikDrawY};
+  }
+
   public @Nullable int[] suslikLinkPoint (String word) {
     for (ListAnimator.Entry<TextWrapper> entry : visibleText) {
       Text text = entry.item.getCurrent();

@@ -1555,9 +1555,21 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
       return;
     }
     flags |= FLAG_WILL_CALL_LONG_PRESS;
+    final long dueAt = android.os.SystemClock.uptimeMillis() + ViewConfiguration.getLongPressTimeout();
     longPressRunnable = new CancellableRunnable() {
+      private boolean waited;
+
       @Override
       public void act () {
+        // Suslik: run late (the main thread stalled), it first lets the queued moves through: a drag cancels it.
+        if (me.jagajaga.suslik.core.LongPressTiming.waitForInput(dueAt, android.os.SystemClock.uptimeMillis(), waited)) {
+          waited = true;
+          if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
+            android.util.Log.i("SusNav", "message long press late by " + (android.os.SystemClock.uptimeMillis() - dueAt) + " ms: waiting for input");
+          }
+          postDelayed(this, me.jagajaga.suslik.core.LongPressTiming.RECHECK_MS);
+          return;
+        }
         flags &= ~FLAG_WILL_CALL_LONG_PRESS;
         longPressRunnable = null;
         onLongPress();
