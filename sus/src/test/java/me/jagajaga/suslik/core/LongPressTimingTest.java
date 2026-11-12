@@ -26,4 +26,11 @@ public class LongPressTimingTest {
   public void itWaitsOnlyOnce () {
     assertFalse(LongPressTiming.waitForInput(400, 2000, true));
   }
+
+  @Test
+  public void aStillPressLiftedWhileTheLongPressWaitedIsStillALongPress () {
+    // Held 900 ms with a 400 ms timeout; the stalled app saw the long press due at 873 and the lift at 900.
+    assertTrue(LongPressTiming.heldLongEnough(0, 900, 400));
+    assertFalse(LongPressTiming.heldLongEnough(0, 250, 400));
+  }
 }

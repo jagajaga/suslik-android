@@ -24,4 +24,12 @@ public final class LongPressTiming {
   public static boolean waitForInput (long dueAt, long now, boolean alreadyWaited) {
     return !alreadyWaited && now - dueAt > LATE_MS;
   }
+
+  /**
+   * True if a press that went down at {@code downTime} and lifted at {@code upTime}, with no move that cancelled it, was
+   * a long press: a finger held still past the timeout whose long press was still waiting for the late input to arrive.
+   */
+  public static boolean heldLongEnough (long downTime, long upTime, long timeout) {
+    return upTime - downTime >= timeout;
+  }
 }

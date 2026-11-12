@@ -1549,12 +1549,15 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
   }
 
   private CancellableRunnable longPressRunnable;
+  /** Suslik: the long press ran late and waits for the queued input (core/LongPressTiming). */
+  private boolean suslikLongPressDeferred;
 
   private void postLongPress () {
     if ((flags & FLAG_WILL_CALL_LONG_PRESS) != 0) {
       return;
     }
     flags |= FLAG_WILL_CALL_LONG_PRESS;
+    suslikLongPressDeferred = false;
     final long dueAt = android.os.SystemClock.uptimeMillis() + ViewConfiguration.getLongPressTimeout();
     longPressRunnable = new CancellableRunnable() {
       private boolean waited;
@@ -1564,6 +1567,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
         // Suslik: run late (the main thread stalled), it first lets the queued moves through: a drag cancels it.
         if (me.jagajaga.suslik.core.LongPressTiming.waitForInput(dueAt, android.os.SystemClock.uptimeMillis(), waited)) {
           waited = true;
+          suslikLongPressDeferred = true;
           if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
             android.util.Log.i("SusNav", "message long press late by " + (android.os.SystemClock.uptimeMillis() - dueAt) + " ms: waiting for input");
           }
@@ -1769,7 +1773,15 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
           setLongPressed(false);
         }
         if ((flags & FLAG_WILL_CALL_LONG_PRESS) != 0) {
+          boolean held = suslikLongPressDeferred && me.jagajaga.suslik.core.LongPressTiming.heldLongEnough(e.getDownTime(), e.getEventTime(), ViewConfiguration.getLongPressTimeout());
           preventLongPress();
+          if (held) {
+            // Suslik: the finger stayed put for the whole long press, only the app was late to see it: it is one.
+            onLongPress();
+            if ((flags & FLAG_LONG_PRESSED) != 0) setLongPressed(false);
+            flags &= ~(FLAG_CAUGHT_CLICK | FLAG_CAUGHT_MESSAGE_TOUCH);
+            return true;
+          }
         }
         if ((flags & FLAG_CAUGHT_MESSAGE_TOUCH) != 0) {
           flags &= ~FLAG_CAUGHT_MESSAGE_TOUCH;
