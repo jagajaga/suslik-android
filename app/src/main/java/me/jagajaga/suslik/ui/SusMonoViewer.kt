@@ -114,7 +114,7 @@ class SusMonoViewer(context: Context, tdlib: Tdlib, private val kind: String, pr
       }
     }
     vertical.clipToPadding = false
-    vertical.setPadding(m, HeaderView.getSize(true) + Screen.dp(12f), m, m + Screen.dp(24f))
+    vertical.setPadding(m, Screen.dp(12f), m, m + Screen.dp(24f)) // the content already starts under the header
     vertical.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
     content.addView(vertical, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     android.util.Log.i("Suslik", "mono viewer: $kind, ${shown().lines().size} lines, widest ${shown().lines().maxOfOrNull { Markdown.width(it) } ?: 0}")

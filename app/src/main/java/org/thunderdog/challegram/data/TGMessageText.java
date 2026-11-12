@@ -386,10 +386,35 @@ public class TGMessageText extends TGMessage {
     return null;
   }
 
+  private static float suslikMeasuredCharWidth;
+
   private void suslikReportMonoColumns (int width) {
     if (isOutgoing() || width <= 0) return;
-    float cw = getTextStyleProvider().getMonospacePaint().measureText("0");
+    android.text.TextPaint mono = getTextStyleProvider().getMonospacePaint();
+    float cw = mono.measureText("0");
     if (cw <= 0) return;
+    if (cw != suslikMeasuredCharWidth) {
+      // Lines are measured as Text draws them: glyphs (box drawing comes from a fallback font) with this paint, emoji
+      // as images |descent - ascent| + 2dp wide. The engine measures on its own thread, so on a copy of the paint.
+      suslikMeasuredCharWidth = cw;
+      final android.text.TextPaint paint = new android.text.TextPaint(mono);
+      final android.graphics.Paint.FontMetricsInt fm = paint.getFontMetricsInt();
+      final float emoji = Math.abs(fm.descent - fm.ascent) + Screen.dp(2f);
+      final float charWidth = cw;
+      me.jagajaga.suslik.core.SusEngine.setMonoMeasure(line -> {
+        final float[] px = {0f};
+        final int[] from = {0};
+        synchronized (paint) {
+          org.thunderdog.challegram.emoji.Emoji.instance().replaceEmoji(line, 0, line.length(), null, (input, code, info, position, length) -> {
+            px[0] += paint.measureText(line, from[0], position) + emoji;
+            from[0] = position + length;
+            return true;
+          });
+          px[0] += paint.measureText(line, from[0], line.length());
+        }
+        return (int) Math.ceil(px[0] / charWidth - 0.01f);
+      });
+    }
     int columns = (int) Math.floor(width / cw) - 1;
     if (columns == me.jagajaga.suslik.core.Markdown.monoColumns()) return;
     me.jagajaga.suslik.core.SusEngine.setMonoColumns(columns);

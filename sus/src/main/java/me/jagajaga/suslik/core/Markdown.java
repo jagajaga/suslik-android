@@ -861,8 +861,25 @@ public final class Markdown {
     return out;
   }
 
-  /** Display width in monospace cells: wide CJK/emoji count 2, combining marks and joiners 0. */
+  /**
+   * How the app measures a line in monospace cells: its drawn width in pixels (box drawing from a fallback font,
+   * emoji drawn as images) over the width of "0", rounded up. Without it {@link #width(String)} guesses from code
+   * points, and on the phone a 41-column ASCII diagram with "▶" in it still wrapped (2026-11-12).
+   */
+  public interface MonoMeasure {
+    int columns (String line);
+  }
+
+  private static volatile MonoMeasure monoMeasure;
+
+  public static void setMonoMeasure (MonoMeasure measure) {
+    monoMeasure = measure;
+  }
+
+  /** Display width in monospace cells: as the app measures it, else wide CJK/emoji count 2, combining marks and joiners 0. */
   public static int width (String s) {
+    MonoMeasure m = monoMeasure;
+    if (m != null && !s.isEmpty()) return m.columns(s);
     int w = 0;
     for (int i = 0; i < s.length(); ) {
       int cp = s.codePointAt(i);
@@ -888,6 +905,16 @@ public final class Markdown {
 
   /** The start of {@code s} no wider than {@code w} display columns. */
   static String clip (String s, int w) {
+    MonoMeasure m = monoMeasure;
+    if (m != null) {
+      // The longest start (whole code points) the app measures as no wider than w.
+      int lo = 0, hi = s.codePointCount(0, s.length());
+      while (lo < hi) {
+        int mid = (lo + hi + 1) >>> 1;
+        if (m.columns(s.substring(0, s.offsetByCodePoints(0, mid))) <= w) lo = mid; else hi = mid - 1;
+      }
+      return s.substring(0, s.offsetByCodePoints(0, lo));
+    }
     int used = 0;
     int i = 0;
     while (i < s.length()) {
