@@ -199,10 +199,12 @@ object SusTextSelection {
   }
 
   private fun selectedText(): String {
-    val text = message?.suslikSelectableText?.text ?: return ""
+    val msg = message ?: return ""
+    val text = msg.suslikSelectableText?.text ?: return ""
     val a = max(0, min(min(selStart, selEnd), text.length))
     val b = max(0, min(max(selStart, selEnd), text.length))
-    return text.substring(a, b)
+    // A cut code line copies whole, a stacked table as its markdown (SusCopy).
+    return SusCopy.of(msg.chatId, msg.message.id, text, a, b)
   }
 
   // Drawing (MessageView.onDraw, after the bubble)

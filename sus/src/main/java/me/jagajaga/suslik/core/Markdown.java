@@ -116,11 +116,74 @@ public final class Markdown {
   }
 
   public static TdApi.FormattedText parse (String source) {
+    return finish(render(source), null);
+  }
+
+  private static Frag render (String source) {
     Parser parser = new Parser();
     Block doc = parser.parse(source == null ? "" : source);
     Renderer renderer = new Renderer(parser.refs);
-    Frag f = renderer.children(doc, false, 0);
-    return finish(f);
+    return renderer.children(doc, false, 0);
+  }
+
+  /**
+   * What copying [a, b) of the shown text of {@code source} gives: the text as written where the screen shows less
+   * (2026-11-12): a code line cut with "…" copies whole, a table shown as stacked rows copies as its markdown table, the
+   * "⤢ Full width" / "⤢ Open table" links copy as nothing. Falls back to the shown text when {@code shown} is not what
+   * {@code source} renders to now (the width changed since).
+   */
+  public static String copyText (String source, String shown, int a, int b) {
+    a = Math.max(0, Math.min(a, shown.length()));
+    b = Math.max(a, Math.min(b, shown.length()));
+    if (source == null) return shown.substring(a, b);
+    List<CopyMark> marks = new ArrayList<>();
+    TdApi.FormattedText t = finish(render(source), marks);
+    if (!t.text.equals(shown)) return shown.substring(a, b);
+    StringBuilder out = new StringBuilder();
+    int pos = a;
+    for (CopyMark m : marks) {
+      if (m.end <= pos || m.start >= b) continue;
+      if (m.start > pos) out.append(shown, pos, m.start);
+      CopyAs c = m.as;
+      if (c.whole) {
+        out.append(c.source);
+      } else {
+        int from = Math.max(pos, m.start) - m.start;
+        int to = b >= m.end - 1 ? c.source.length() : Math.min(c.source.length(), b - m.start); // through the "…": all of it
+        if (to > from) out.append(c.source, from, to);
+      }
+      pos = Math.min(b, m.end);
+    }
+    if (pos < b) out.append(shown, pos, b);
+    return out.toString();
+  }
+
+  /** A stretch of the shown text that copies as other text (see {@link #copyText}); never leaves this class. */
+  static final class CopyAs extends TdApi.TextEntityType {
+    final String source;
+    /** Any part of it copies all of {@link #source}; otherwise the shown text is a cut start of it. */
+    final boolean whole;
+
+    CopyAs (String source, boolean whole) {
+      this.source = source;
+      this.whole = whole;
+    }
+
+    @Override
+    public int getConstructor () {
+      return 0;
+    }
+  }
+
+  private static final class CopyMark {
+    final int start, end;
+    final CopyAs as;
+
+    CopyMark (int start, int end, CopyAs as) {
+      this.start = start;
+      this.end = end;
+      this.as = as;
+    }
   }
 
   /** Every pipe table in {@code source}, in document order (including tables in quotes and lists). */
@@ -270,7 +333,7 @@ public final class Markdown {
     return t instanceof TdApi.TextEntityTypeBlockQuote || t instanceof TdApi.TextEntityTypeExpandableBlockQuote;
   }
 
-  private static TdApi.FormattedText finish (Frag f) {
+  private static TdApi.FormattedText finish (Frag f, List<CopyMark> marks) {
     // Collapse 3+ consecutive line breaks (outside code) into one blank line.
     for (int i = f.sb.length() - 1; i >= 0; i--) {
       if (f.sb.charAt(i) != '\n') continue;
@@ -291,7 +354,15 @@ public final class Markdown {
     while (lead < f.sb.length() && isTrim(f.sb.charAt(lead)) && !f.inPre(lead)) lead++;
     f.delete(0, lead);
     String text = f.sb.toString();
-    List<TdApi.TextEntity> out = new ArrayList<>(f.ents);
+    List<TdApi.TextEntity> out = new ArrayList<>(f.ents.size());
+    for (TdApi.TextEntity e : f.ents) {
+      if (e.type instanceof CopyAs) {
+        if (marks != null) marks.add(new CopyMark(e.offset, e.offset + e.length, (CopyAs) e.type));
+      } else {
+        out.add(e);
+      }
+    }
+    if (marks != null) marks.sort((x, y) -> Integer.compare(x.start, y.start));
     addDetectedLinks(text, out);
     out.sort((a, b) -> a.offset != b.offset ? Integer.compare(a.offset, b.offset)
       : a.length != b.length ? Integer.compare(b.length, a.length) : Integer.compare(rank(a.type), rank(b.type)));
@@ -1148,11 +1219,14 @@ public final class Markdown {
           boolean cut = false;
           StringBuilder shown = new StringBuilder();
           String[] lines = body.split("\n", -1);
+          List<TdApi.TextEntity> cutLines = new ArrayList<>();
           for (int i = 0; i < lines.length; i++) {
             String line = lines[i];
             if (i > 0) shown.append('\n');
             if (width(line) > cols) {
+              int start = shown.length();
               shown.append(clip(line, cols - 1)).append('…');
+              cutLines.add(new TdApi.TextEntity(start, shown.length() - start, new CopyAs(line, false))); // copies whole
               cut = true;
             } else {
               shown.append(line);
@@ -1160,7 +1234,12 @@ public final class Markdown {
           }
           f.sb.append(shown.length() == 0 ? " " : shown);
           f.add(0, lang.isEmpty() ? new TdApi.TextEntityTypePre() : new TdApi.TextEntityTypePreCode(lang));
-          if (cut) link(f, FULL_WIDTH, viewLink("code", body));
+          f.ents.addAll(cutLines);
+          if (cut) {
+            int at = f.length();
+            link(f, FULL_WIDTH, viewLink("code", body));
+            f.ents.add(new TdApi.TextEntity(at, f.length() - at, new CopyAs("", true))); // the link line copies as nothing
+          }
           return f;
         }
         case HR: {
@@ -1198,7 +1277,9 @@ public final class Markdown {
               f.sb.append(r.get(c));
             }
           }
-          link(f, OPEN_TABLE, viewLink("table", tableMarkdown(header, rows, b.aligns)));
+          String markdown = tableMarkdown(header, rows, b.aligns);
+          link(f, OPEN_TABLE, viewLink("table", markdown));
+          f.ents.add(new TdApi.TextEntity(0, f.length(), new CopyAs(markdown, true))); // copies as the table it is
           return f;
         }
         case QUOTE: {

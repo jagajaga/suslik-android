@@ -5997,6 +5997,15 @@ public class MessagesController extends ViewController<MessagesController.Argume
           message = selectedMessage.getNewestMessage();
         }
         TdApi.FormattedText text = id == R.id.btn_copyTranslation ? selectedMessage.getTranslatedText() : Td.textOrCaption(message.content);
+        if (text != null && id == R.id.btn_messageCopy && message.content instanceof TdApi.MessageText) {
+          // Suslik: a code line cut with "…" copies whole, a stacked table as its markdown table.
+          String shown = text.text;
+          String copied = me.jagajaga.suslik.ui.SusCopy.of(message.chatId, message.id, shown, 0, shown.length());
+          if (!copied.equals(shown)) {
+            UI.copyText(copied, R.string.CopiedText);
+            return true;
+          }
+        }
         if (text != null)
           UI.copyText(TD.toCopyText(text), R.string.CopiedText);
         return true;
