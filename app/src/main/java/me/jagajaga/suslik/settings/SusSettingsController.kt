@@ -53,6 +53,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   private var hasUpdate: Boolean? = null
   private val onUpdate = Runnable { refresh(R.id.btn_suslikUpdates) }
   private var owner = false
+  private var secureWaiting = 0
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_CHAT_BETTER, R.id.btn_suslikProfile))
@@ -73,6 +74,8 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     if (owner) {
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(row(R.id.btn_suslikMeetingSettings, R.drawable.baseline_graphic_eq_24, str(SusStrings.MEETINGS)))
+      add(ListItem(ListItem.TYPE_SEPARATOR))
+      add(row(R.id.btn_suslikSecure, R.drawable.baseline_security_24, me.jagajaga.suslik.secure.SusSecureController.title()))
     }
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(row(R.id.btn_suslikStoragePage, R.drawable.baseline_data_usage_24, str(SusStrings.STORAGE)))
@@ -107,6 +110,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     R.id.btn_suslikThemes, R.id.btn_suslikUpdates -> 0xFF3390EC.toInt()
     R.id.btn_suslikInterfaceOptions -> 0xFF8E99A4.toInt()
     R.id.btn_suslikMeetingSettings -> 0xFF8B6CE0.toInt()
+    R.id.btn_suslikSecure -> 0xFF5B6CD8.toInt()
     R.id.btn_suslikStoragePage -> 0xFF22B3A0.toInt()
     R.id.btn_suslikReadAloud -> 0xFFFF8A3D.toInt()
     R.id.btn_suslikLogout -> 0xFFE5484D.toInt()
@@ -142,6 +146,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
           NetworkMode.MOBILE -> SusStrings.NET_SHORT_MOBILE
           NetworkMode.ROAMING -> SusStrings.NET_SHORT_ANY
         })))
+      R.id.btn_suslikSecure -> view.setData(if (secureWaiting > 0) String.format(Locale.ROOT, me.jagajaga.suslik.settings.tr("%d waiting", "ждут: %d"), secureWaiting) else "")
       R.id.btn_suslikStoragePage -> view.setData(if (cacheBytes < 0) str(SusStrings.LOADING) else String.format(str(SusStrings.STORAGE_USED_VALUE), formatSize(cacheBytes)))
       R.id.btn_suslikUpdates -> SusUpdater.summary()?.let { view.setData(it) } ?: run {
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty().substringBefore('-') }.getOrDefault("")
@@ -162,7 +167,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       account = j.optString("account").ifEmpty { j.optJSONObject("owner")?.optString("name").orEmpty() }
       val wasOwner = owner
       owner = j.optJSONObject("user")?.optLong("id") == 1L
-      if (owner != wasOwner) rebuild() else adapter.notifyItemChanged(0)
+      if (owner != wasOwner) { rebuild(); if (owner) reload() } else adapter.notifyItemChanged(0)
     }
     reload()
     SusUpdater.peek(tdlib, context()) { hasUpdate = it; refresh(R.id.btn_suslikUpdates) }
@@ -178,6 +183,10 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     api("GET", "/api/v1/passkeys") { j -> passkeys = j.optJSONArray("passkeys")?.length() ?: 0; refresh(R.id.btn_suslikPasskeys) }
     SusTelegramMirror.load(context(), tdlib, null) // so Interface → Chats knows whether to offer the Telegram copy
     api("GET", "/api/v1/devices") { j -> devices = j.optJSONArray("devices")?.length() ?: 0; refresh(R.id.btn_suslikDevices) }
+    if (owner) api("GET", "/api/v1/secure") { j ->
+      secureWaiting = j.optJSONObject("selfadmin")?.optJSONArray("pending")?.length() ?: 0
+      refresh(R.id.btn_suslikSecure)
+    }
     api("GET", "local:cache-size") { j -> cacheBytes = if (SusDemo.isActive) SusDemo.CACHE_BYTES else j.optLong("bytes"); refresh(R.id.btn_suslikStoragePage) }
   }
 
@@ -203,6 +212,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         setArguments(SettingsThemeController.Args(SettingsThemeController.MODE_INTERFACE_OPTIONS))
       })
       R.id.btn_suslikMeetingSettings -> navigateTo(SusMeetingSettingsController(context(), tdlib))
+      R.id.btn_suslikSecure -> navigateTo(me.jagajaga.suslik.secure.SusSecureController(context(), tdlib))
       R.id.btn_suslikReadAloud -> navigateTo(SusReadAloudController(context(), tdlib))
       R.id.btn_suslikStoragePage -> navigateTo(SusStorageController(context(), tdlib))
       R.id.btn_suslikUpdates -> navigateTo(SusUpdatesController(context(), tdlib))

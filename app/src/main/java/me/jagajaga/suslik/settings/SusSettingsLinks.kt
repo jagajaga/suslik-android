@@ -56,6 +56,13 @@ object SusSettingsLinks {
       "storage" -> SusStorageController(activity, tdlib)
       "updates" -> SusUpdatesController(activity, tdlib)
       "read-aloud" -> SusReadAloudController(activity, tdlib)
+      "secure" -> me.jagajaga.suslik.secure.SusSecureController(activity, tdlib)
+      "secure-card" -> me.jagajaga.suslik.secure.SusCardController(activity, tdlib)
+      "secure-limits" -> me.jagajaga.suslik.secure.SusLimitsController(activity, tdlib)
+      "secure-approvals" -> me.jagajaga.suslik.secure.SusApprovalsController(activity, tdlib)
+      "secure-secrets" -> me.jagajaga.suslik.secure.SusSecretsController(activity, tdlib)
+      "secure-logins" -> me.jagajaga.suslik.secure.SusLoginsController(activity, tdlib)
+      "secure-log" -> me.jagajaga.suslik.secure.SusPayLogController(activity, tdlib)
       "themes" -> org.thunderdog.challegram.ui.SettingsThemeController(activity, tdlib)
       "interface" -> org.thunderdog.challegram.ui.SettingsThemeController(activity, tdlib).apply {
         setArguments(org.thunderdog.challegram.ui.SettingsThemeController.Args(org.thunderdog.challegram.ui.SettingsThemeController.MODE_INTERFACE_OPTIONS))

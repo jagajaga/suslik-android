@@ -157,6 +157,15 @@ controller SusNoteFolderController glass list page (SusList → RecyclerViewCont
 controller SusNotesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusNotificationsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusPasskeysController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusSecurePage glass list page (SusList → RecyclerViewController), the base of the Secrets & payments pages: frosted bar, inset cards, glass header buttons
+controller SusSecureController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusCardController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusLimitsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusSecretsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusLoginsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusApprovalsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusApprovalController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusPayLogController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusPeopleController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusPersonController glass profile pager: cover with glass buttons and chat button, glass pill tabs, cards
 controller SusPersonPicker glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons

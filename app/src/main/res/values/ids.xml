@@ -1482,6 +1482,49 @@
   <item type="id" name="menu_btn_suslikFilesAll" />
   <item type="id" name="menu_btn_suslikFilesInChat" />
   <item type="id" name="btn_suslikFileOpen" />
+  <item type="id" name="controller_suslikSecure" />
+  <item type="id" name="controller_suslikSecureCard" />
+  <item type="id" name="controller_suslikSecureLimits" />
+  <item type="id" name="controller_suslikSecureSecrets" />
+  <item type="id" name="controller_suslikSecureLogins" />
+  <item type="id" name="controller_suslikSecureApprovals" />
+  <item type="id" name="controller_suslikSecureApproval" />
+  <item type="id" name="controller_suslikSecurePayLog" />
+  <item type="id" name="btn_suslikSecure" />
+  <item type="id" name="btn_suslikSecureSetup" />
+  <item type="id" name="btn_suslikSecurePhone" />
+  <item type="id" name="btn_suslikSecureForget" />
+  <item type="id" name="btn_suslikSecureApprovals" />
+  <item type="id" name="btn_suslikSecurePayOn" />
+  <item type="id" name="btn_suslikSecureCard" />
+  <item type="id" name="btn_suslikSecureLimits" />
+  <item type="id" name="btn_suslikSecureSpent" />
+  <item type="id" name="btn_suslikSecureLog" />
+  <item type="id" name="btn_suslikSecureSecrets" />
+  <item type="id" name="btn_suslikSecureLogins" />
+  <item type="id" name="btn_suslikSecureEntry" />
+  <item type="id" name="btn_suslikSecureSave" />
+  <item type="id" name="btn_suslikSecureDelete" />
+  <item type="id" name="btn_suslikSecureApprove" />
+  <item type="id" name="btn_suslikSecureDeny" />
+  <item type="id" name="btn_suslikSecureDiff" />
+  <item type="id" name="btn_suslikSecureGoogle" />
+  <item type="id" name="btn_suslikSecureGrant" />
+  <item type="id" name="btn_suslikSecureTouch" />
+  <item type="id" name="btn_suslikSecureSet" />
+  <item type="id" name="btn_suslikSecureClear" />
+  <item type="id" name="btn_suslikSecureFirst" />
+  <item type="id" name="edit_suslikCardNumber" />
+  <item type="id" name="edit_suslikCardExp" />
+  <item type="id" name="edit_suslikCardCvc" />
+  <item type="id" name="edit_suslikCardName" />
+  <item type="id" name="edit_suslikCardLine1" />
+  <item type="id" name="edit_suslikCardLine2" />
+  <item type="id" name="edit_suslikCardCity" />
+  <item type="id" name="edit_suslikCardPostal" />
+  <item type="id" name="edit_suslikCardCountry" />
+  <item type="id" name="edit_suslikLimitPer" />
+  <item type="id" name="edit_suslikLimitMonth" />
   <item type="id" name="controller_suslikPasskeys" />
   <item type="id" name="controller_suslikDevices" />
   <item type="id" name="controller_suslikNotificationsPage" />

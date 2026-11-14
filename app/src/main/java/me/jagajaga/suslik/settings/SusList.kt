@@ -65,6 +65,12 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
   /** Section headers (TYPE_HEADER), e.g. to put them on the list's filling. */
   protected open fun bindHeader(item: ListItem, view: android.widget.TextView) {}
 
+  /** Rows of a TYPE_EDITTEXT_* type: the field as Telegram X made it (its input type, hints). */
+  protected open fun editRow(item: ListItem, edit: org.thunderdog.challegram.widget.MaterialEditTextGroup) {}
+
+  /** A field's text changed (the row's string value already holds it). */
+  protected open fun onText(id: Int, item: ListItem, text: String) {}
+
   /** Called once the list exists. */
   protected open fun onReady() {}
 
@@ -83,6 +89,16 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
         super.setHeaderText(item, view, isUpdate)
         bindHeader(item, view)
       }
+      override fun modifyEditText(item: ListItem, parent: ViewGroup, editText: org.thunderdog.challegram.widget.MaterialEditTextGroup) {
+        // liquid: the fields sit on the page's rounded card (GlassCards), as on the sign-in page
+        if (me.jagajaga.suslik.ui.glass.Glass.on()) org.thunderdog.challegram.support.ViewSupport.setThemedBackground(parent, org.thunderdog.challegram.theme.ColorId.filling, this@SusList)
+        editRow(item, editText)
+      }
+    }
+    adapter.setTextChangeListener { id, item, v ->
+      val text = v.text.toString()
+      item.setStringValue(text)
+      onText(id, item, text)
     }
     adapter.setItems(items(), false)
     recyclerView.adapter = adapter
