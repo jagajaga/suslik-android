@@ -112,6 +112,16 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
     if (ready) adapter.setItems(items(), false)
   }
 
+  /** A field's value set in place: the row on screen gets it now, one off screen when it is bound (a rebuild for this
+   *  would leave the old row drawn under the new one while the list animates). */
+  protected fun setField(item: ListItem, value: String) {
+    item.setStringValue(value)
+    if (!ready) return
+    val index = adapter.indexOfViewById(item.id)
+    val view = if (index >= 0) getRecyclerView().layoutManager?.findViewByPosition(index) else null
+    ((view as? ViewGroup)?.getChildAt(0) as? org.thunderdog.challegram.widget.MaterialEditTextGroup)?.setText(value)
+  }
+
   protected fun refresh(vararg ids: Int) {
     if (ready) ids.forEach { adapter.updateValuedSettingById(it) }
   }
