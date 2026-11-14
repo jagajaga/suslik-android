@@ -146,7 +146,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
           NetworkMode.MOBILE -> SusStrings.NET_SHORT_MOBILE
           NetworkMode.ROAMING -> SusStrings.NET_SHORT_ANY
         })))
-      R.id.btn_suslikSecure -> view.setData(if (secureWaiting > 0) String.format(Locale.ROOT, me.jagajaga.suslik.settings.tr("%d waiting", "ждут: %d"), secureWaiting) else "")
+      R.id.btn_suslikSecure -> view.setData(if (secureWaiting > 0) String.format(Locale.ROOT, me.jagajaga.suslik.settings.tr("%d waiting", "ждут: %d"), secureWaiting) else me.jagajaga.suslik.settings.tr("Card, limits, API keys", "Карта, лимиты, ключи"))
       R.id.btn_suslikStoragePage -> view.setData(if (cacheBytes < 0) str(SusStrings.LOADING) else String.format(str(SusStrings.STORAGE_USED_VALUE), formatSize(cacheBytes)))
       R.id.btn_suslikUpdates -> SusUpdater.summary()?.let { view.setData(it) } ?: run {
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty().substringBefore('-') }.getOrDefault("")
