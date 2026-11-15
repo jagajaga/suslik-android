@@ -38,6 +38,27 @@ final class CatchUp {
     return cursor;
   }
 
+  /** How many of the newest held messages a recheck fetches again. */
+  static final int RECHECK = 20;
+
+  /**
+   * Where a recheck fetches from: before the newest {@link #RECHECK} held messages (or the normal cursor, if that is
+   * earlier). A message can change after a newer one exists — the gateway adds a reply's files once its transcript
+   * row is read, which can be after the bot's next message (owner, 2026-11-15: seven photos on an earlier reply never
+   * showed) — and the chat row's last message then says nothing changed.
+   */
+  static long recheckCursor (NavigableMap<Long, SusModel.MessageInfo> held) {
+    long cursor = cursor(held);
+    if (held.isEmpty()) return cursor;
+    int n = 0;
+    long from = held.lastKey();
+    for (Long id : held.descendingKeySet()) {
+      from = id;
+      if (++n >= RECHECK) break;
+    }
+    return Math.min(cursor, from - 1);
+  }
+
   /**
    * Whether a chat whose messages this phone holds is behind the server's chat row. Chats with
    * nothing held need nothing: their history is fetched fresh when opened.
