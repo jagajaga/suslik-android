@@ -43,7 +43,7 @@ class SkillPageTest {
   @Test
   fun whatChangedComesFirstThenTheWholeSkill() {
     val skill = Skill.parse(JSONObject(json))
-    val page = SkillPage.build(skill) { "Nov 15" }.pageBlocks.map(::shown)
+    val page = SkillPage.build(skill) { "Nov 15" }.blocks.map(::shown)
     assertEquals(listOf(
       "T:Community people scouting",
       "M:community-people-scouting · Updated Nov 15 · 8 versions",
@@ -60,7 +60,7 @@ class SkillPageTest {
   fun aNewSkillIsNotListedTwice() {
     val o = JSONObject(json)
     o.getJSONObject("change").put("created", true)
-    val page = SkillPage.build(Skill.parse(o)) { "Nov 15" }.pageBlocks.map(::shown)
+    val page = SkillPage.build(Skill.parse(o)) { "Nov 15" }.blocks.map(::shown)
     assertTrue(page.contains("H:New skill"))
     assertTrue(page.none { it.startsWith("+") || it.startsWith("~") })
   }
@@ -68,7 +68,7 @@ class SkillPageTest {
   @Test
   fun theDemoSkillBuilds() {
     val s = SkillsDemo.skill("community-people-scouting")!!
-    val page = SkillPage.build(s) { "Nov 13" }.pageBlocks.map(::shown)
+    val page = SkillPage.build(s) { "Nov 13" }.blocks.map(::shown)
     assertEquals("T:Community people scouting", page.first())
     assertTrue(page.contains("H:What changed") && page.contains("H:The skill"))
   }

@@ -58,7 +58,7 @@ object SkillPage {
       if (skill.versions > 1) "${skill.versions} versions" else null,
     ).joinToString(" · ")
     val note = Note("skill/" + skill.name, title, blocks, emptyMap(), emptyList(), null, null, skill.updatedAt / 1000)
-    val page = NotePage.build(note, meta).pageBlocks.toMutableList()
+    val page = NotePage.build(note, meta).blocks.toMutableList()
     // After the title and the grey line: what it is for, then the change.
     var at = page.indexOfFirst { it is TdApi.PageBlockAuthorDate }.takeIf { it >= 0 } ?: page.indexOfFirst { it is TdApi.PageBlockTitle }
     val top = ArrayList<TdApi.PageBlock>()
