@@ -47,7 +47,7 @@ class SkillPageTest {
     assertEquals(listOf(
       "T:Community people scouting",
       "M:community-people-scouting · Updated Nov 15 · 8 versions",
-      "S:Find people worth meeting",
+      "Find people worth meeting",
       "H:What changed",
       "Nov 15 · 2 lines added · 1 removed",
       "Send", "~• Send.~", "+• Send it.+", "+Follow up+",

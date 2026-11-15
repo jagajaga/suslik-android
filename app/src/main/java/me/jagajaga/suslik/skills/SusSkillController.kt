@@ -38,6 +38,8 @@ class SusSkillController(context: Context, tdlib: Tdlib, private val skill: Skil
   override fun getId(): Int = R.id.controller_suslikSkill
   override fun getName(): CharSequence = skill.name
   override fun isLocalPage(): Boolean = true
+  // No share arrow: a skill lives on the server, a link to it means nothing elsewhere.
+  override fun getMenuId(): Int = 0
 
   // The theme's header, as every other screen (and the frosted bar's colours with liquid glass).
   override fun getHeaderColorId(): Int = if (isSuslikGlassBar) ColorId.filling else ColorId.headerBackground
@@ -46,7 +48,7 @@ class SusSkillController(context: Context, tdlib: Tdlib, private val skill: Skil
 
   override fun getCustomHeaderCell(): View = headerCell ?: DoubleHeaderView(context()).also {
     it.setThemedTextColor(this)
-    it.initWithMargin(Screen.dp(49f), true)
+    it.initWithMargin(Screen.dp(16f), true)
     it.setTitle(skill.name)
     it.setSubtitle(if (skill.archived) "Learned skill · archived" else "Learned skill")
     headerCell = it

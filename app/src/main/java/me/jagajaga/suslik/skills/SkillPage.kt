@@ -62,7 +62,7 @@ object SkillPage {
     // After the title and the grey line: what it is for, then the change.
     var at = page.indexOfFirst { it is TdApi.PageBlockAuthorDate }.takeIf { it >= 0 } ?: page.indexOfFirst { it is TdApi.PageBlockTitle }
     val top = ArrayList<TdApi.PageBlock>()
-    if (skill.description.isNotBlank()) top.add(TdApi.PageBlockSubtitle(NotePage.rich(NoteMarkdown.inline(skill.description.trim()), emptyMap())))
+    if (skill.description.isNotBlank()) top.add(TdApi.PageBlockParagraph(NotePage.rich(NoteMarkdown.inline(skill.description.trim()), emptyMap()))) // body size: a subtitle outsized the title
     skill.change?.let { top.addAll(change(it, when_)) }
     if (top.isNotEmpty()) {
       page.addAll(at + 1, top)
