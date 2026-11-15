@@ -345,7 +345,7 @@ public final class TdFactory {
     if (info.streaming && text.isEmpty()) {
       text = "…";
     }
-    TdApi.FormattedText formatted = Markdown.parse(text);
+    TdApi.FormattedText formatted = Markdown.parse(SkillNotice.linkify(text, info.date));
     if (formatted.text.isEmpty()) {
       formatted = new TdApi.FormattedText(" ", new TdApi.TextEntity[0]);
     }

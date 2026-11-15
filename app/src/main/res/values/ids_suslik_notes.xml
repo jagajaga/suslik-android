@@ -4,6 +4,7 @@
   <item type="id" name="controller_suslikNotes" />
   <item type="id" name="controller_suslikNoteFolder" />
   <item type="id" name="controller_suslikNote" />
+  <item type="id" name="controller_suslikSkill" />
   <item type="id" name="controller_suslikMap" />
   <item type="id" name="btn_suslikChats" />
   <item type="id" name="btn_suslikNoteToday" />

@@ -16,6 +16,7 @@ import java.net.URLEncoder;
  *   suslik://people[/voices]                 the People list, or its voices to name
  *   suslik://person/&lt;personId&gt;[?tab=&lt;tab&gt;]     a person's page (tab: info, meetings, chats, notes)
  *   suslik://notes                          the Notes page
+ *   suslik://skill/&lt;name&gt;[?at=&lt;ms&gt;]           a learned skill and the change a notice posted at &lt;ms&gt; announced
  *   suslik://note/&lt;vault path&gt;               a note (path percent-encoded, '/' kept)
  *   suslik://map[/person/&lt;id&gt;|/meeting/&lt;id&gt;]  the meetings map (one person's, or centred on a meeting)
  *   suslik://inbox[/&lt;id&gt;]                     the inbox, or one notification in it
@@ -28,16 +29,16 @@ import java.net.URLEncoder;
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
-  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW }
+  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL }
 
   public final Kind kind;
   /** CHAT: the chat; 0 otherwise. */
   public final long chatId;
   /** CHAT: the gateway message id to show, 0 for none (the first unread / the end). */
   public final long messageId;
-  /** MEETING/PERSON/INBOX: the id; NOTE: the vault path; PEOPLE/SETTINGS: the page; MAP: "person:&lt;id&gt;" or "meeting:&lt;id&gt;"; null otherwise (and for the lists). */
+  /** MEETING/PERSON/INBOX: the id; NOTE: the vault path; SKILL: the skill's name; PEOPLE/SETTINGS: the page; MAP: "person:&lt;id&gt;" or "meeting:&lt;id&gt;"; null otherwise (and for the lists). */
   public final String id;
-  /** MEETING: the recording's tab (summary, transcript, people, notes, naming); PERSON: the tab to open on; null for the default. */
+  /** MEETING: the recording's tab (summary, transcript, people, notes, naming); PERSON: the tab to open on; SKILL: the notice's time (ms); null for the default. */
   public final String tab;
 
   private SusLink (Kind kind, long chatId, long messageId, String id) {
@@ -64,6 +65,9 @@ public final class SusLink {
   public static SusLink people (String page) { return new SusLink(Kind.PEOPLE, 0, 0, page != null && !page.isEmpty() ? page : null); }
   public static SusLink note (String path) { return new SusLink(Kind.NOTE, 0, 0, path); }
   public static SusLink notes () { return new SusLink(Kind.NOTE, 0, 0, null); }
+  /** A learned skill (suslik://skill/<name>), with the time of the notice that named it (ms, 0 = the latest change). */
+  public static SusLink skill (String name, long atMs) { return new SusLink(Kind.SKILL, 0, 0, name, atMs > 0 ? Long.toString(atMs) : null); }
+  public static boolean isSkillName (String s) { return s != null && s.matches("[a-z0-9][a-z0-9._-]{0,99}"); }
   public static SusLink map () { return new SusLink(Kind.MAP, 0, 0, null); }
   public static SusLink mapOfPerson (String personId) { return new SusLink(Kind.MAP, 0, 0, "person:" + personId); }
   public static SusLink mapAtMeeting (String recordingId) { return new SusLink(Kind.MAP, 0, 0, "meeting:" + recordingId); }
@@ -113,6 +117,7 @@ public final class SusLink {
       case INBOX: return SCHEME + "://inbox" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
       case FAVOURITES: return SCHEME + "://favourites";
       case VIEW: return SCHEME + "://view/" + id + "?d=" + tab;
+      case SKILL: return SCHEME + "://skill/" + id + (tab != null ? "?at=" + tab : "");
       case SETTINGS: return SCHEME + "://settings" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
       default: throw new IllegalStateException();
     }
@@ -193,6 +198,14 @@ public final class SusLink {
       }
       case "notes":
         return path.isEmpty() ? notes() : null;
+      case "skill": {
+        if (!isSkillName(path)) return null;
+        long at = 0;
+        for (String kv : query.split("&")) {
+          if (kv.startsWith("at=")) at = parseLong(kv.substring("at=".length()));
+        }
+        return skill(path, at);
+      }
       case "map": {
         if (path.isEmpty()) return map();
         int at = path.indexOf('/');

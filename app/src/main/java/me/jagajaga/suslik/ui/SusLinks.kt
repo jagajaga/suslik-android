@@ -51,6 +51,7 @@ object SusLinks {
       SusLink.Kind.MAP -> me.jagajaga.suslik.map.SusMapController.open(activity, link)
       SusLink.Kind.FAVOURITES -> SusDrawer.onClick(activity, org.thunderdog.challegram.R.id.btn_suslikFavourites)
       SusLink.Kind.VIEW -> SusMonoViewer.open(activity, link.id, link.tab)
+      SusLink.Kind.SKILL -> me.jagajaga.suslik.skills.SusSkills.open(activity, link.id, link.tab?.toLongOrNull() ?: 0L)
     }
   }
 
