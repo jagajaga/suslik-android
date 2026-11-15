@@ -356,6 +356,7 @@ public final class SusNotifier implements SusEngine.Notifier {
       if (++startedActivities == 1) {
         SusEngine.setAppInBackground(false);
         me.jagajaga.suslik.meetings.SusUploads.onForeground(context); // a recording made meanwhile goes out now
+        SusDiagnostics.report(context); // only when it changed: with the background connection, connects are rare
       }
     }
 
@@ -363,6 +364,8 @@ public final class SusNotifier implements SusEngine.Notifier {
     public void onActivityStopped (Activity activity) {
       if (startedActivities > 0 && --startedActivities == 0 && !activity.isChangingConfigurations()) {
         SusEngine.setAppInBackground(true);
+        // What this visit changed (a photo sent, files fetched) reaches the server now, not at the next reconnect.
+        SusDiagnostics.report(context);
         // Still within the grace period after leaving the foreground, so this may start.
         transport.start(context);
       }
