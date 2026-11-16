@@ -369,7 +369,7 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
     }
   }
 
-  private fun mb(bytes: Long) = UploadBook.mb(bytes)
+  private fun mb(bytes: Long) = me.jagajaga.suslik.meetings.uploadMb(bytes)
 
   private fun left(seconds: Long) = if (seconds < 60) String.format(str(SusStrings.UP_LEFT_S), seconds)
     else String.format(str(SusStrings.UP_LEFT_MIN), (seconds + 30) / 60)
@@ -398,7 +398,7 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
       row.text.startsWith("Failed on the server · ") -> String.format(str(SusStrings.UP_FAILED), row.text.removePrefix("Failed on the server · "))
       f?.state == FileUpload.State.Uploading -> buildList {
         add(String.format(str(SusStrings.UP_UPLOADING), mb(f.sent), mb(size)))
-        f.speed?.takeIf { it > 0 }?.let { add(UploadBook.speed(it)); add(left((size - f.sent) / it)) }
+        f.speed?.takeIf { it > 0 }?.let { add(me.jagajaga.suslik.meetings.uploadSpeed(it)); add(left((size - f.sent) / it)) }
       }.joinToString(" · ")
       f?.state == FileUpload.State.Queued -> String.format(str(SusStrings.UP_WAITING), mb(size))
       f?.state == FileUpload.State.WaitingNetwork -> String.format(str(SusStrings.UP_NETWORK), mb(size))

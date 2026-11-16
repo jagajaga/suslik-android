@@ -259,7 +259,8 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   }
 }
 
+/** "1.4 GB", in Russian "1,4 ГБ" (the decimal comma and the units as the rest of a Russian screen writes them). */
 internal fun formatSize(bytes: Long): String = when {
-  bytes >= 1_000_000_000L -> String.format(Locale.ROOT, "%.1f GB", bytes / 1e9)
-  else -> String.format(Locale.ROOT, "%.1f MB", bytes / 1e6)
-}
+  bytes >= 1_000_000_000L -> String.format(Locale.ROOT, "%.1f ", bytes / 1e9) + tr("GB", "ГБ")
+  else -> String.format(Locale.ROOT, "%.1f ", bytes / 1e6) + tr("MB", "МБ")
+}.let { if (java.util.Locale.getDefault().language == "ru") it.replace('.', ',') else it }

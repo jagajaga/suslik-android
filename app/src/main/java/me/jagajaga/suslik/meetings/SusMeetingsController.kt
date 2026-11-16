@@ -111,8 +111,8 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         row.setTitle(d.name.substringBeforeLast('.'))
         val size = d.uploadSize ?: d.size
         row.setSubtitle(buildList {
-          add(tr("%s of %s MB", "%s из %s МБ").format(UploadBook.mb(d.sent), UploadBook.mb(size)))
-          d.speed?.takeIf { it > 0 && d.state == FileUpload.State.Uploading }?.let { add(UploadBook.speed(it)) }
+          add(tr("%s of %s MB", "%s из %s МБ").format(uploadMb(d.sent), uploadMb(size)))
+          d.speed?.takeIf { it > 0 && d.state == FileUpload.State.Uploading }?.let { add(uploadSpeed(it)) }
         }.joinToString(" · "))
         row.setTime(when (d.state) {
           FileUpload.State.WaitingNetwork -> tr("Waiting for network", "Ждёт сеть")
@@ -328,3 +328,13 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     }
   }
 }
+
+/** meeting-sync's [UploadBook.mb] in the phone's language: "4,2" in Russian, as "из … МБ" around it. */
+internal fun uploadMb(bytes: Long): String = UploadBook.mb(bytes).let { if (isRu()) it.replace('.', ',') else it }
+
+/** meeting-sync's [UploadBook.speed] in the phone's language ("5,1 МБ/с" next to "24 из 38 МБ", not "5.1 MB/s"). */
+internal fun uploadSpeed(bytesPerSec: Long): String = UploadBook.speed(bytesPerSec).let {
+  if (!isRu()) it else it.replace('.', ',').replace(" MB/s", " МБ/с").replace(" KB/s", " КБ/с")
+}
+
+private fun isRu() = java.util.Locale.getDefault().language == "ru"
