@@ -244,7 +244,7 @@ object SusFolderReview {
 
   /** POST /api/v1/folders/:id/similar: the server's picks become one-chat 'add' suggestions; null when it failed. */
   // feature: chats.folders.similar
-  private suspend fun similar(c: ViewController<*>, folderId: Int): List<SusFolders.Suggestion>? {
+  internal suspend fun similar(c: ViewController<*>, folderId: Int): List<SusFolders.Suggestion>? {
     UI.showToast(tr("Looking for similar chats…", "Ищу похожие чаты…"), Toast.LENGTH_SHORT)
     val json = api(c, "POST", "/api/v1/folders/$folderId/similar", "{}") ?: return null
     val found = FolderReview.parseSimilar(json)

@@ -15,6 +15,14 @@
   <item name="btn_suslikFolderReviewOther" type="id"/>
   <item name="btn_suslikFolderReviewNew" type="id"/>
   <item name="btn_suslikFolderSimilar" type="id"/>
+  <item name="controller_suslikFolderSuggestions" type="id"/>
+  <item name="btn_suslikFolderSuggestionRow" type="id"/>
+  <item name="menu_suslikFolderSuggestionsSelect" type="id"/>
+  <item name="menu_btn_suslikSuggestionsAll" type="id"/>
+  <item name="menu_btn_suslikSuggestionsAccept" type="id"/>
+  <item name="menu_btn_suslikSuggestionsMove" type="id"/>
+  <item name="menu_btn_suslikSuggestionsNew" type="id"/>
+  <item name="menu_btn_suslikSuggestionsDismiss" type="id"/>
   <item name="controller_suslikChatInfo" type="id"/>
   <item name="btn_suslikEditLast" type="id"/>
   <item name="btn_suslikExportMessage" type="id"/>

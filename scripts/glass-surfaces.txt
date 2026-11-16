@@ -147,6 +147,7 @@ controller SusFavouritesController glass list page (SusList → RecyclerViewCont
 controller SusChatInfoController glass profile pager: the chat's cover with glass buttons, glass pill tabs, cards; its Files tab is SusFilesController
 controller SusFilesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons; filter chips on the filling
 controller SusInboxController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusFolderSuggestionsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusList glass base of the list pages (RecyclerViewController)
 controller SusLoginController glass sign-in: the fields as an inset card, glass Done button (CircleButton)
 controller SusMapController glass map page: glass header buttons, the place panel a floating glass card over the map
