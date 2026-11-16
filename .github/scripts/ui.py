@@ -18,7 +18,9 @@ ui.py <dump.xml> chip <label>  a filter chip (Files) / filerow: the first row un
 ui.py <dump.xml> drawerrow <n>  n-th row of the side menu (0 Chats, 1 Meetings, 2 People, 3 Notes, 4 Inbox, 5 Favourites, 6 Files, 7 Settings)
 ui.py <dump.xml> resid <name>   top-most node with resource id …:id/<name>
 ui.py <dump.xml> topbtn <n>     the header's n-th button from the right (0: the ⋮, as topright)
-ui.py <dump.xml> bigrow <n>     n-th full-width clickable row below the header (0 first): rows drawn on a canvas
+ui.py <dump.xml> bigrow <n>     n-th full-width clickable row below the header (0 first, -1 last): rows drawn on a canvas
+ui.py <dump.xml> below <s>...   exits 0 when a node whose text is one of s starts at or below the first EditText's bottom
+ui.py <dump.xml> tabstrip <i> <n>  the i-th of n equal tabs of a page's tab strip (a wide, low list under the header)
 """
 import re
 import sys
@@ -115,10 +117,23 @@ def main():
         rows = sorted([t for t in ns if t[0].get('clickable') == 'true' and t[2] >= h * 0.08 and t[3] - t[1] > w * 0.8 and h * 0.025 < t[4] - t[2] < h * 0.12],
                       key=lambda t: t[2])
         idx = int(sys.argv[3])
-        if idx >= len(rows):
+        if idx >= len(rows) or -idx > len(rows):
             sys.exit(1)
         _, x1, y1, x2, y2 = rows[idx]
         print((x1 + x2) // 2, (y1 + y2) // 2)
+    elif what == 'below':
+        edits = sorted([t for t in ns if t[0].get('class') == 'android.widget.EditText'], key=lambda t: t[2])
+        hits = [t for t in ns if t[0].get('text', '') in sys.argv[3:]]
+        if not edits or not hits or min(t[2] for t in hits) < edits[0][4] - 4:
+            sys.exit(1)
+    elif what == 'tabstrip':
+        strips = sorted([t for t in ns if t[0].get('class', '').endswith('RecyclerView') and t[3] - t[1] > w * 0.8 and 0 < t[4] - t[2] < h * 0.08 and t[2] > h * 0.1],
+                        key=lambda t: t[2])
+        if not strips:
+            sys.exit(1)
+        _, x1, y1, x2, y2 = strips[0]
+        i, n = int(sys.argv[3]), int(sys.argv[4])
+        print(x1 + (x2 - x1) * (2 * i + 1) // (2 * n), (y1 + y2) // 2)
     elif what in ('chip', 'filerow'):
         # A filter chip by label (chips describe their places in the demo: "chips|All:l,r|Photos:l,r|...|selected=N"),
         # or the first row under the chips (Files).
