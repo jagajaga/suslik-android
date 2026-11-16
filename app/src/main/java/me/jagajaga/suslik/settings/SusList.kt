@@ -41,9 +41,15 @@ internal fun rowTime(context: Context, millis: Long): String {
   return when {
     now - millis < 60_000 -> str(SusStrings.UP_NOW)
     android.text.format.DateUtils.isToday(millis) -> android.text.format.DateFormat.getTimeFormat(context).format(millis)
-    else -> android.text.format.DateFormat.format("MMM d", millis).toString()
+    else -> android.text.format.DateFormat.format(datePattern("MMMd"), millis).toString()
   }
 }
+
+/**
+ * A date pattern in the phone's language for [skeleton] ("MMMd", "yMMMd"): "MMM d" in English, "d MMM" in Russian.
+ * The patterns were written the English way, so Russian rows said "нояб. 11" (visual QA 2026-11-16).
+ */
+internal fun datePattern(skeleton: String): String = android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), skeleton)
 
 /** Telegram X's own list screen (RecyclerViewController + SettingsAdapter + ListItem), as every settings page uses it. */
 abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<Void>(context, tdlib), View.OnClickListener {

@@ -252,7 +252,7 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
   }
 
   private fun day(iso: String?): String = runCatching {
-    SimpleDateFormat("MMM d", Locale.getDefault()).format(SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso!!.take(10))!!)
+    SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd"), Locale.getDefault()).format(SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso!!.take(10))!!)
   }.getOrDefault("")
 
   override fun onClick(v: View) {

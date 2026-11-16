@@ -93,22 +93,20 @@ class SusChatInfoController(context: Context, tdlib: Tdlib) : SusProfilePager(co
     return parts.joinToString(" · ").ifEmpty { tr("Chat with Suslik", "Чат с Сусликом") }
   }
 
-  // A section's title stands above its card (as the person page's dossier): inside it, the title's own band covered
-  // the card's rounded top.
   private fun rows(): List<ListItem> = buildList {
     val person = personOf(context(), chatId)
     val meetings = SusEngine.chatMeetings(chatId)
     val sources = SusEngine.chatSources(chatId)
     if (person != null) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Person", "Человек"), false).setTextColorId(ColorId.textNeutral))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Person", "Человек"), false).setTextColorId(ColorId.textNeutral))
       add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoPerson, R.drawable.baseline_person_24, tdlib.chatTitle(chatId), false)
         .setStringValue(tr("Open the person's page", "Открыть страницу человека")).setData(person))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
     if (meetings.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, if (meetings.size == 1) tr("Meeting", "Встреча") else tr("Meetings", "Встречи"), false).setTextColorId(ColorId.textNeutral))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, if (meetings.size == 1) tr("Meeting", "Встреча") else tr("Meetings", "Встречи"), false).setTextColorId(ColorId.textNeutral))
       meetings.forEachIndexed { i, id ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
         add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoMeeting, R.drawable.baseline_graphic_eq_24, meetingTitles[id] ?: tr("Recording", "Запись"), false)
@@ -117,8 +115,8 @@ class SusChatInfoController(context: Context, tdlib: Tdlib) : SusProfilePager(co
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
     if (sources.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Made from these chats", "Собран из чатов"), false).setTextColorId(ColorId.textNeutral))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Made from these chats", "Собран из чатов"), false).setTextColorId(ColorId.textNeutral))
       sources.forEachIndexed { i, id ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
         add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoSource, R.drawable.baseline_forum_24, tdlib.chatTitle(id), false)

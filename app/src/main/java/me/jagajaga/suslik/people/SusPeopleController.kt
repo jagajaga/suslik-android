@@ -50,6 +50,9 @@ internal object PeopleText {
     if (view.background == null) {
       org.thunderdog.challegram.support.ViewSupport.setThemedBackground(view, org.thunderdog.challegram.theme.ColorId.filling, theme)
     }
+    // On a Deep glass card the title lies on the card like its rows (GlassPages.tagRow marks a row when it is laid out;
+    // a title bound later kept its opaque filling: a pale square band over the card's rounded top, visual QA 2026-11-16).
+    (view.background as? org.thunderdog.challegram.FillingDrawable)?.suslikClear = true
     // Telegram X registered the header for background_text: retarget that listener, or a theme change turns it grey.
     theme.addOrUpdateThemeTextColorListener(view, org.thunderdog.challegram.theme.ColorId.textNeutral)
     view.setTextColor(org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.textNeutral))

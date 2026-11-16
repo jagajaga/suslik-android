@@ -143,7 +143,7 @@ abstract class NotesList(context: Context, tdlib: Tdlib) : SusList(context, tdli
       if (unixSeconds <= 0) return ""
       val then = Calendar.getInstance().apply { timeInMillis = unixSeconds * 1000 }
       val sameYear = then.get(Calendar.YEAR) == Calendar.getInstance().get(Calendar.YEAR)
-      return SimpleDateFormat(if (sameYear) "MMM d" else "MMM d, yyyy", Locale.getDefault()).format(Date(unixSeconds * 1000))
+      return SimpleDateFormat(me.jagajaga.suslik.settings.datePattern(if (sameYear) "MMMd" else "yMMMd"), Locale.getDefault()).format(Date(unixSeconds * 1000))
     }
   }
 }
@@ -163,7 +163,7 @@ class SusNotesController(context: Context, tdlib: Tdlib) : NotesList(context, td
   override fun pageItems(): List<ListItem> = buildList {
     val now = Date()
     add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikNoteToday, R.drawable.baseline_today_24, tr("Today", "Сегодня"), false)
-      .setStringValue(listOfNotNull(SimpleDateFormat("MMM d", Locale.getDefault()).format(now),
+      .setStringValue(listOfNotNull(SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd"), Locale.getDefault()).format(now),
         when {
           today == null -> null
           todayEntries == 1 -> tr("1 entry", "1 запись")
