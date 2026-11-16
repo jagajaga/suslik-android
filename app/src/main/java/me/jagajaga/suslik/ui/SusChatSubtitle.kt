@@ -19,12 +19,18 @@ object SusChatSubtitle {
    */
   @JvmStatic
   // feature: connection.status
-  fun choose(status: CharSequence?, @ConnectionState connectionState: Int, connectionText: () -> CharSequence?): CharSequence? {
+  fun choose(status: CharSequence?, @ConnectionState connectionState: Int, connectionText: () -> CharSequence?): CharSequence? =
+    choose(status, connectionState, me.jagajaga.suslik.core.SusEngine.botConnected(), connectionText)
+
+  /** As above, [botConnected] given: with the live connection up and the gateway's bot down, "Bot offline". */
+  @JvmStatic
+  fun choose(status: CharSequence?, @ConnectionState connectionState: Int, botConnected: Boolean, connectionText: () -> CharSequence?): CharSequence? {
     if (!status.isNullOrEmpty()) return status
     return when (connectionState) {
       ConnectionState.CONNECTING, ConnectionState.CONNECTING_TO_PROXY, ConnectionState.UPDATING, ConnectionState.WAITING_FOR_NETWORK ->
         connectionText()?.takeIf { it.isNotEmpty() }
-      else -> null // connected, or not known yet at start-up: nothing to say
+      // Connected, or not known yet at start-up: nothing to say, unless the bot itself is away.
+      else -> if (botConnected) null else me.jagajaga.suslik.settings.tr("Bot offline", "Бот не в сети")
     }
   }
 

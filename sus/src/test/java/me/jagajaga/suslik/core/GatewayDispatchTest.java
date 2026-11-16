@@ -19,6 +19,31 @@ public class GatewayDispatchTest {
     @Override public void onConnectionState (boolean connected) { }
     @Override public void onLoggedOut () { }
     @Override public void onInbox (String id) { inbox.add(id); }
+    final List<Boolean> bot = new ArrayList<>();
+    @Override public void onBotStatus (boolean connected) { bot.add(connected); }
+  }
+
+  /** The bot's state: "hello" on connect and "status" on change; an event without it says nothing. */
+  @Test
+  public void botStatusEvents () throws Exception {
+    Recorder r = new Recorder();
+    GatewayBackend.dispatch(new JSONObject("{\"type\":\"hello\",\"connected\":true}"), r);
+    GatewayBackend.dispatch(new JSONObject("{\"type\":\"status\",\"connected\":false}"), r);
+    GatewayBackend.dispatch(new JSONObject("{\"type\":\"status\"}"), r);
+    assertEquals(List.of(true, false), r.bot);
+    final int[] calls = {0};
+    Runnable l = () -> calls[0]++;
+    SusEngine.addBotStatusListener(l);
+    try {
+      SusEngine.setBotConnected(false);
+      SusEngine.setBotConnected(false);
+      assertEquals(false, SusEngine.botConnected());
+      SusEngine.setBotConnected(true);
+      assertEquals(2, calls[0]);
+    } finally {
+      SusEngine.removeBotStatusListener(l);
+      SusEngine.setBotConnected(true);
+    }
   }
 
   @Test

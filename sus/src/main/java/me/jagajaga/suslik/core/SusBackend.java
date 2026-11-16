@@ -38,6 +38,9 @@ public interface SusBackend {
 
     /** The folders changed (gateway "folders" event: the whole view, see SusFolders.parse). */
     default void onFolders (String json) { }
+
+    /** Whether the gateway's bot (OpenClaw) is connected: the live stream's "hello" and "status" events. */
+    default void onBotStatus (boolean connected) { }
   }
 
   void login (String username, String password, String totp, String deviceName, Callback<SusModel.Session> callback);

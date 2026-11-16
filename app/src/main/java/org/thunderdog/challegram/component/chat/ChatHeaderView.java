@@ -143,6 +143,8 @@ public class ChatHeaderView extends ComplexHeaderView implements ConnectionListe
   }
 
   private Tdlib connectionTdlib;
+  // Suslik: "Bot offline" comes and goes with the gateway's bot (SusEngine.botConnected).
+  private final Runnable botStatusListener = () -> onConnectionStateChanged(0, 0);
 
   @Override
   protected void onAttachedToWindow () {
@@ -151,6 +153,7 @@ public class ChatHeaderView extends ComplexHeaderView implements ConnectionListe
       connectionTdlib = tdlib;
       connectionTdlib.listeners().subscribeToConnectivityUpdates(this);
     }
+    me.jagajaga.suslik.core.SusEngine.addBotStatusListener(botStatusListener);
   }
 
   @Override
@@ -160,6 +163,7 @@ public class ChatHeaderView extends ComplexHeaderView implements ConnectionListe
       connectionTdlib.listeners().unsubscribeFromConnectivityUpdates(this);
       connectionTdlib = null;
     }
+    me.jagajaga.suslik.core.SusEngine.removeBotStatusListener(botStatusListener);
   }
 
   @Override
