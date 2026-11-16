@@ -49,6 +49,8 @@ public class TopBarView extends FrameLayoutFix {
   public static class Item {
     final int id;
     final int stringRes;
+    /** Suslik: a label of its own (Suslik's RU/EN strings), else {@link #stringRes}. */
+    @Nullable CharSequence text;
     final View.OnClickListener onClickListener;
 
     boolean isNegative;
@@ -58,6 +60,11 @@ public class TopBarView extends FrameLayoutFix {
       this.id = id;
       this.stringRes = stringRes;
       this.onClickListener = onClickListener;
+    }
+
+    public Item (int id, CharSequence text, View.OnClickListener onClickListener) {
+      this(id, 0, onClickListener);
+      this.text = text;
     }
 
     public Item setIsNegative () {
@@ -154,7 +161,7 @@ public class TopBarView extends FrameLayoutFix {
       button.setSingleLine(true);
       button.setBackgroundResource(R.drawable.bg_btn_header);
       button.setOnClickListener(item.onClickListener);
-      Views.setMediumText(button, Lang.uppercase(Lang.getString(item.stringRes)));
+      Views.setMediumText(button, Lang.uppercase(item.text != null ? item.text.toString() : Lang.getString(item.stringRes)));
       Views.setClickable(button);
       button.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, 2f));
       actionsList.addView(button);

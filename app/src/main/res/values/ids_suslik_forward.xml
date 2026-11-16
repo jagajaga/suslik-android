@@ -10,4 +10,9 @@
   <item name="btn_suslikChatFolderItem" type="id"/>
   <item name="btn_suslikFolderSuggestionsBanner" type="id"/>
   <item name="menu_btn_suslikFolders" type="id"/>
+  <item name="btn_suslikFolderReviewLabel" type="id"/>
+  <item name="btn_suslikFolderReviewActions" type="id"/>
+  <item name="btn_suslikFolderReviewOther" type="id"/>
+  <item name="btn_suslikFolderReviewNew" type="id"/>
+  <item name="btn_suslikFolderSimilar" type="id"/>
 </resources>

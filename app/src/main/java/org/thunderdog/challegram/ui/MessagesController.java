@@ -974,8 +974,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
     };
 
+    // Suslik: a folder suggestion's review bar ("Suggested: 💻 Work", Add · Folder · Dismiss · New), ui/SusFolderReview.
+    suslikReviewBar = me.jagajaga.suslik.ui.SusFolderReview.createBar(this);
     topBar.initWithList(new CollapseListView.Item[] {
       // TODO voice chat bar
+      suslikReviewItem = new CollapseListView.ViewItem(suslikReviewBar, me.jagajaga.suslik.ui.SusFolderReview.barHeight()),
       pinnedMessagesItem,
       requestsItem = new CollapseListView.ViewItem(requestsView, requestsViewHeight),
       liveLocationItem = new CollapseListView.ViewItem(liveLocationView, liveLocationHeight),
@@ -2792,6 +2795,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   public void shareItem (Object item) {
+    if (me.jagajaga.suslik.ui.SusFolderReview.attach(this, item)) {
+      return;
+    }
     if (item instanceof me.jagajaga.suslik.ui.SusShareIn.Item) {
       // Suslik: shared from another app into a new chat; into the composer, not sent (ui/SusShareIn).
       me.jagajaga.suslik.ui.SusShareIn.attach(this, (me.jagajaga.suslik.ui.SusShareIn.Item) item);
@@ -4427,6 +4433,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @Override
   public void destroy () {
+    me.jagajaga.suslik.ui.SusFolderReview.onDestroy(this); // Suslik: the reviewed chat may be read again
     resetSelectableControl();
 
     discardAttachedFiles(false);
@@ -6739,6 +6746,25 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   private CollapseListView topBar;
   private TopBarView actionView;
+  private View suslikReviewBar;
+  private CollapseListView.Item suslikReviewItem;
+  /** Suslik: the folder suggestion this chat is open to review (ui/SusFolderReview), else null. */
+  public @Nullable Object suslikReview;
+
+  public @Nullable View suslikReviewBar () {
+    return suslikReviewBar;
+  }
+
+  /** Suslik: shows or hides the review bar (ui/SusFolderReview fills it). */
+  public void suslikShowReviewBar (boolean show) {
+    if (topBar == null || suslikReviewItem == null) return;
+    if (isFocused()) {
+      topBar.setItemVisible(suslikReviewItem, show, true);
+    } else {
+      topBar.forceItemVisibility(suslikReviewItem, show, show ? 1f : 0f);
+    }
+    topBar.notifyItemHeightChanged(suslikReviewItem);
+  }
   private CollapseListView.Item actionItem;
 
   private CustomTextView toastAlertView;

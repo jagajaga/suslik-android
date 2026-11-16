@@ -93,11 +93,10 @@ features:
     mac: done
   - id: chats.folders.suggestions.review
     title: "Review a suggestion chat by chat: open the chat, accept or dismiss one chat, choose another folder, make a new folder"
-    android: partial
+    android: done
     mac: done
-    android_notes: "Accept/Dismiss of the whole suggestion only"
+    android_notes: "Suggestions list, one row per chat; a tap opens the chat (not marked read) with a bar Add / Folder ▾ / Dismiss / New…; the next one opens after"
     mac_notes: "Suggestions list, one row per chat; the chat opens beside it with Add / Choose Another Folder / Dismiss / New Folder…; ↑↓ ⏎ ⌫"
-    deferred: "Android: parity work item 3 (next)"
   - id: chats.folders.similar
     title: "Find chats similar to a folder and add them (POST /api/v1/folders/:id/similar)"
     android: missing
