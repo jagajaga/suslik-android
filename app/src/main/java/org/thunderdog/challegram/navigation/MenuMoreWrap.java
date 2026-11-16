@@ -129,6 +129,9 @@ public class MenuMoreWrap extends MenuMoreWrapAbstract implements Animated {
         me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, 18f);
       int p = Screen.dp(PADDING);
       glass.inset.set(p, p, p, p);
+      // The items sit inside the shape as they did inside the nine-patch's padding (getItemsWidth/Height count it): without
+      // it the first and last items ran past the rounded shape and were clipped at its top and bottom (qa-chat-02-more).
+      glass.padding = new android.graphics.Rect(p, p, p, p);
       // Over the header and the list it opened on, with no blur behind the popup: near-opaque as the option sheets are
       // (OptionsLayout), or the title and the rows under it read through its items (visual QA 2026-11-16, a chat's ⋮).
       glass.overContent = true;
