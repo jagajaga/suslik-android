@@ -132,6 +132,7 @@ internal class SusBackgroundCards(
       } else {
         card.item = item
         if (card.leaving) { card.leaving = false; animatePresence(card, 1f) }
+        if (demoExpanded && !card.expanded) { card.expanded = true; card.expand = 1f } // captures: the open card
       }
     }
     // Finished (or gone): the card closes; its one-line row is in its place by when it ended.
