@@ -1,0 +1,65 @@
+# Telegram X strings that stay English in Russian (app/src/main/res/values-ru): key, then why.
+# Guarded by sus RussianStringsTest: a string missing from values-ru must be here; a translated one must not.
+# Regenerate values-ru/strings.xml from translations.telegram.org/ru/android_x/export (see that file's header).
+Page1Title  Suslik's own English (the pack's Russian says something else)
+AppNameAndVersion  Suslik's own English (the pack's Russian says something else)
+login_PremiumRequired  Suslik's own English (the pack's Russian says something else)
+cam_hint  Suslik's own English (the pack's Russian says something else)
+RingtoneDisabled  Suslik's own English (the pack's Russian says something else)
+NotificationChannelCall  Suslik's own English (the pack's Russian says something else)
+NotificationChannelOutgoingCall  Suslik's own English (the pack's Russian says something else)
+ChangeLogText  Suslik's own English (the pack's Russian says something else)
+LoginErrorLongConnecting  Suslik's own English (the pack's Russian says something else)
+email_LoginTooLong_subject  Suslik's own English (the pack's Russian says something else)
+email_LoginTooLong_text  Suslik's own English (the pack's Russian says something else)
+email_LoginDeadEnd_subject  Suslik's own English (the pack's Russian says something else)
+email_LoginError_subject  Suslik's own English (the pack's Russian says something else)
+NotificationsGuideBlockedApp  Suslik's own English (the pack's Russian says something else)
+NotificationsGuideBlockedCategory  Suslik's own English (the pack's Russian says something else)
+NotificationsGuideBlockedAll  Suslik's own English (the pack's Russian says something else)
+NotificationsGuidePermission  Suslik's own English (the pack's Russian says something else)
+NotificationsGuideSyncAppOff  Suslik's own English (the pack's Russian says something else)
+NotificationsGuideFirebaseError  Suslik's own English (the pack's Russian says something else)
+NotificationsGuideError  Suslik's own English (the pack's Russian says something else)
+NotificationsGuideErrorChat  Suslik's own English (the pack's Russian says something else)
+NotificationsGuideCategoryLimit  Suslik's own English (the pack's Russian says something else)
+NotificationsGuideCategoryLimitErrorChat  Suslik's own English (the pack's Russian says something else)
+LaunchAppGuideDiskFull  Suslik's own English (the pack's Russian says something else)
+LaunchAppGuideDatabaseBroken  Suslik's own English (the pack's Russian says something else)
+LaunchAppGuideExternalError  Suslik's own English (the pack's Russian says something else)
+LaunchAppGuideTdlibIssue  Suslik's own English (the pack's Russian says something else)
+LaunchAppGuideFatalError  Suslik's own English (the pack's Russian says something else)
+PaintsInfo  Suslik's own English (the pack's Russian says something else)
+UseSystemFontsHint  Suslik's own English (the pack's Russian says something else)
+AppUpdateReady  Suslik's own English (the pack's Russian says something else)
+AppUpdateAvailablePrompt  Suslik's own English (the pack's Russian says something else)
+AppUpdateAvailableVersionPrompt  Suslik's own English (the pack's Russian says something else)
+AppSignature  Suslik's own English (the pack's Russian says something else)
+NoCloudThemeSupport  Suslik's own English (the pack's Russian says something else)
+LocationAlertBot  Suslik's own English (the pack's Russian says something else)
+LocationAlertBotDisclaimer  Suslik's own English (the pack's Russian says something else)
+LocationAlertLiveLocation  Suslik's own English (the pack's Russian says something else)
+LocationAlertSunriseSunset  Suslik's own English (the pack's Russian says something else)
+LocationAlertLocation  Suslik's own English (the pack's Russian says something else)
+LocationAlertLocationDisclaimer  Suslik's own English (the pack's Russian says something else)
+OpenSourceGuide  Suslik's own English (the pack's Russian says something else)
+ExperimentalBuildInfo  Suslik's own English (the pack's Russian says something else)
+MessageUnsupportedHint  Suslik's own English (the pack's Russian says something else)
+EmulatorWarning  Suslik's own English (the pack's Russian says something else)
+EmulatorWarningStrict  Suslik's own English (the pack's Russian says something else)
+login_PHONE_NUMBER_BANNED  the pack's Russian names Telegram
+DeleteAccountInfo  the pack's Russian names Telegram
+ClearCacheHint2  the pack's Russian names Telegram
+MicrophoneMissing  the pack's Russian names Telegram
+DeleteAccountHelp  the pack's Russian names Telegram
+SignOutAltAddAccountHint  the pack's Russian names Telegram
+error_PHONE_NUMBER_BANNED  the pack's Russian names Telegram
+ArchiveAppearanceHint  the pack's Russian names Telegram
+LocalFolder  the pack's Russian names Telegram
+LocalFolderBadge  the pack's Russian names Telegram
+ChatFoldersSetupSuggestionTitle  the pack's Russian names Telegram
+ChatFoldersSetupSuggestionText  the pack's Russian names Telegram
+HideReadTimeDesc  the pack's Russian names Telegram
+ReportAdPolicy  the pack's Russian names Telegram
+IncludeChatsInfo_one  the pack's placeholders differ from the English
+ExcludeChatsInfo_one  the pack's placeholders differ from the English
