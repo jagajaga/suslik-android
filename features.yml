@@ -88,15 +88,16 @@ features:
   - id: chats.folders.suggestions.review
     title: "Review a suggestion chat by chat: open the chat, accept or dismiss one chat, choose another folder, make a new folder"
     android: partial
-    mac: missing
+    mac: done
     android_notes: "Accept/Dismiss of the whole suggestion only"
-    mac_notes: "in progress on feat/suggestion-review (decideSuggestion per chat in SuslikKit, no UI yet)"
-    deferred: "Mac: in progress on feat/suggestion-review (store calls done, UI next); Android: parity work item 3"
+    mac_notes: "Suggestions list, one row per chat; the chat opens beside it with Add / Choose Another Folder / Dismiss / New Folder…; ↑↓ ⏎ ⌫"
+    deferred: "Android: parity work item 3 (next)"
   - id: chats.folders.similar
     title: "Find chats similar to a folder and add them (POST /api/v1/folders/:id/similar)"
     android: missing
-    mac: missing
-    notes: "gateway feat/folder-similar; mac: in progress on feat/suggestion-review (similarChats in SuslikKit, no UI yet)"
+    mac: done
+    notes: "gateway POST /api/v1/folders/:id/similar (deployed); Mac: New Folder… then Find Similar, and the folder menu"
+    deferred: "Android: parity work item 9 (next)"
   - id: chat.stream
     title: "Live streamed replies; catch-up of replies missed while away; open-chat recheck"
     android: done
