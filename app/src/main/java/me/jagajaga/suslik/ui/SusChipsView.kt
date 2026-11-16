@@ -56,15 +56,22 @@ class SusChipsView(context: Context) : View(context) {
 
   private fun textPaint() = Paints.getRegularTextPaint(textSp, Theme.getColor(ColorId.text))
 
+  /** Rows the chips took at the last layout: icon chips that do not fit go on to the next row, not cut to a stub. */
+  private var rows = 1
+
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-    setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), if (chips.isEmpty()) 0 else Screen.dp(CHIP_HEIGHT + 14f))
+    val width = MeasureSpec.getSize(widthMeasureSpec)
+    if (chips.isNotEmpty()) layoutChips(width)
+    setMeasuredDimension(width, if (chips.isEmpty()) 0 else Screen.dp(CHIP_HEIGHT + 14f) + (rows - 1) * Screen.dp(CHIP_HEIGHT + ROW_GAP))
   }
 
-  private fun layoutChips() {
+  private fun layoutChips(width: Int = measuredWidth) {
     bounds.clear()
-    var x = Screen.dp(16f).toFloat()
-    val top = Screen.dp(4f).toFloat()
-    val maxRight = measuredWidth - Screen.dp(16f).toFloat()
+    val left = Screen.dp(16f).toFloat()
+    var x = left
+    var top = Screen.dp(4f).toFloat()
+    rows = 1
+    val maxRight = width - Screen.dp(16f).toFloat()
     // Text-only chips (a filter row) narrow their padding before anything is cut: "Audio" fits at 720 px.
     val gap = Screen.dp(8f)
     val textOnly = chips.isNotEmpty() && chips.all { it.icon == 0 }
@@ -84,6 +91,12 @@ class SusChipsView(context: Context) : View(context) {
     textPad = pad
     for (c in chips) {
       val w = (if (c.icon != 0) Screen.dp(12f + 18f + 8f + 14f).toFloat() else 2 * pad) + textPaint().measureText(c.label)
+      if (!textOnly && x > left && x + w > maxRight) {
+        // Search filters at 720 px: the third chip was its × alone at the edge (visual QA 2026-11-16, qa-search-11).
+        x = left
+        top += Screen.dp(CHIP_HEIGHT + ROW_GAP)
+        rows++
+      }
       val right = (x + w).coerceAtMost(maxRight)
       bounds.add(android.graphics.RectF(x, top, right, top + Screen.dp(CHIP_HEIGHT)))
       x = right + gap
@@ -160,5 +173,6 @@ class SusChipsView(context: Context) : View(context) {
 
   companion object {
     const val CHIP_HEIGHT = 34f
+    private const val ROW_GAP = 8f
   }
 }
