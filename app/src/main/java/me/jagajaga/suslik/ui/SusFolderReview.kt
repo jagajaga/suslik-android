@@ -200,7 +200,9 @@ object SusFolderReview {
     val folders = view?.folders.orEmpty().filter { !(item.isAdd() && it.id == item.suggestion.folderId) }
     val ids = IntArray(folders.size + 1) { it + 1 }
     val names = Array(folders.size + 1) { i -> if (i < folders.size) SusFolders.tabName(folders[i]) else tr("New folder…", "Новая папка…") }
-    val icons = IntArray(folders.size + 1) { i -> if (i < folders.size) R.drawable.baseline_folder_24 else R.drawable.baseline_create_new_folder_24 }
+    // A folder's own emoji is its icon (as in the folders dropdown): no generic folder icon before it, an empty slot
+    // keeps the names in one column with "New folder…".
+    val icons = IntArray(folders.size + 1) { i -> if (i < folders.size) R.drawable.suslik_blank_24 else R.drawable.baseline_create_new_folder_24 }
     c.showOptions(tr("Put it in another folder", "В другую папку"), ids, names, null, icons) { _, id ->
       val f = folders.getOrNull(id - 1)
       if (f == null) newFolder(c, item) else scope.launch {
