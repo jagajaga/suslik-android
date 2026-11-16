@@ -264,7 +264,7 @@ public abstract class TelegramViewController<T> extends ViewController<T> {
 
       final int itemId = item.getId();
       if (itemId == R.id.search_chat_local || itemId == R.id.search_chat_top) {
-        if (Config.CALL_FROM_PREVIEW && canInteractWithFoundChat && tdlib.cache().userGeneral(chat.getUserId())) {
+        if (Config.CALL_FROM_PREVIEW && me.jagajaga.suslik.core.SusCalls.offered() && canInteractWithFoundChat && tdlib.cache().userGeneral(chat.getUserId())) {
           ids.append(R.id.btn_phone_call);
           strings.append(R.string.Call);
           icons.append(R.drawable.baseline_call_24);

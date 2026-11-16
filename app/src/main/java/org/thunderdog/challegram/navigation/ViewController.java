@@ -2350,7 +2350,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
   }
 
   public final void showCallOptions (final String phoneNumber, final long userId) {
-    if (userId == 0) {
+    if (userId == 0 || !me.jagajaga.suslik.core.SusCalls.offered()) { // Suslik: no Telegram calls, the phone's dialer only
       Intents.openNumber(phoneNumber);
       return;
     }

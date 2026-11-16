@@ -426,7 +426,7 @@ public class ProfileController extends ViewController<ProfileController.Args> im
 
       int buttonColorId = getHeaderIconColorId();
 
-      if (mode == Mode.SECRET || mode == Mode.USER) {
+      if ((mode == Mode.SECRET || mode == Mode.USER) && me.jagajaga.suslik.core.SusCalls.offered()) { // Suslik: no calls
         callButton = header.addButton(realMenu, R.id.menu_btn_call, R.drawable.baseline_phone_24, buttonColorId, this, Screen.dp(48f));
         callButton.setAlpha(userFull != null && (userFull.canBeCalled || userFull.hasPrivateCalls) ? 1f : 0f);
       }

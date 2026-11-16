@@ -957,7 +957,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       }
     } else if (id == R.id.btn_float_addContact) {
       navigateTo(new PhoneController(context, tdlib).setMode(PhoneController.MODE_ADD_CONTACT));
-    } else if (id == R.id.btn_float_call) {
+    } else if (id == R.id.btn_float_call && me.jagajaga.suslik.core.SusCalls.offered()) { // Suslik: no calls
       ContactsController c = new ContactsController(context, tdlib);
       c.initWithMode(ContactsController.MODE_CALL);
       navigateTo(c);
@@ -1010,7 +1010,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         break;
       }
       case POSITION_CALLS: {
-        composeWrap.replaceMainButton(R.id.btn_float_call, R.drawable.baseline_phone_24);
+        if (me.jagajaga.suslik.core.SusCalls.offered()) composeWrap.replaceMainButton(R.id.btn_float_call, R.drawable.baseline_phone_24); // Suslik: no calls
         break;
       }
       case POSITION_PEOPLE: {
@@ -1844,7 +1844,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     } else if (hasFolders()) {
       TdApi.ChatList chatList = pagerChatLists.get(position);
       c = newChatsController(chatList, getSelectedFilter(pagerItemId));
-    } else if (position == POSITION_CALLS) {
+    } else if (position == POSITION_CALLS && me.jagajaga.suslik.core.SusCalls.offered()) { // Suslik: no calls tab
       c = new CallListController(this.context, tdlib);
     } else if (position == POSITION_PEOPLE) {
       c = new PeopleController(this.context, tdlib);

@@ -791,6 +791,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
           break;
         }
         case TdApi.MessageCall.CONSTRUCTOR: {
+          if (!me.jagajaga.suslik.core.SusCalls.offered()) break; // Suslik: no calls
           ids.append(R.id.btn_messageCall);
           icons.append(R.drawable.baseline_phone_24);
           strings.append(msg.isOutgoing() || ((TdApi.MessageCall) content).duration > 0 ? R.string.CallAgain : R.string.CallBack);
@@ -809,9 +810,11 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
               strings.append(R.string.AddContact);
             }
           }
-          ids.append(R.id.btn_messageCallContact);
-          icons.append(R.drawable.baseline_phone_24);
-          strings.append(R.string.Call);
+          if (me.jagajaga.suslik.core.SusCalls.offered()) { // Suslik: no calls
+            ids.append(R.id.btn_messageCallContact);
+            icons.append(R.drawable.baseline_phone_24);
+            strings.append(R.string.Call);
+          }
           break;
         }
         case TdApi.MessageLocation.CONSTRUCTOR: {

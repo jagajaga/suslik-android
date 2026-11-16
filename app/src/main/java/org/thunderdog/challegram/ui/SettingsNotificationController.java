@@ -1091,7 +1091,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
       }
       items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
-      if (false) { // Suslik: no calls
+      if (me.jagajaga.suslik.core.SusCalls.offered()) { // Suslik: no calls
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.VoiceCalls));
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_customChat_calls_vibrate, 0, R.string.Vibrate));
@@ -1268,7 +1268,7 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
         // items.add(new SettingItem(SettingItem.TYPE_DESCRIPTION, 0, 0, R.string.UndoAllCustom));
       }
 
-      if (false) { // Suslik: no calls
+      if (me.jagajaga.suslik.core.SusCalls.offered()) { // Suslik: no calls
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.VoiceCalls));
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_calls_vibrate, 0, R.string.Vibrate));

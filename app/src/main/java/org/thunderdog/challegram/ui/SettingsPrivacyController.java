@@ -172,6 +172,9 @@ public class SettingsPrivacyController extends RecyclerViewController<SettingsPr
       new TdApi.UserPrivacySettingAllowPeerToPeerCalls()
     };
     for (TdApi.UserPrivacySetting privacySetting : privacySettings) {
+      if (!me.jagajaga.suslik.core.SusCalls.offered() && (privacySetting.getConstructor() == TdApi.UserPrivacySettingAllowCalls.CONSTRUCTOR || privacySetting.getConstructor() == TdApi.UserPrivacySettingAllowPeerToPeerCalls.CONSTRUCTOR)) {
+        continue; // Suslik: no calls
+      }
       if (!items.isEmpty()) {
         if (privacySetting.getConstructor() == TdApi.UserPrivacySettingShowStatus.CONSTRUCTOR) {
           items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));

@@ -1282,9 +1282,11 @@ public class TdlibUi extends Handler {
           strings.append(R.string.PhoneNumberChange);
         }
 
-        ids.append(R.id.btn_phone_call);
-        icons.append(R.drawable.baseline_phone_24);
-        strings.append(R.string.Call);
+        if (me.jagajaga.suslik.core.SusCalls.offered()) { // Suslik: no calls
+          ids.append(R.id.btn_phone_call);
+          icons.append(R.drawable.baseline_phone_24);
+          strings.append(R.string.Call);
+        }
 
         ids.append(R.id.btn_phone_copy);
         icons.append(R.drawable.baseline_content_copy_24);
@@ -3923,6 +3925,7 @@ public class TdlibUi extends Handler {
                 case "calls":
                 case "calls/never":
                 case "calls/always": {
+                  if (!me.jagajaga.suslik.core.SusCalls.offered()) break; // Suslik: no calls
                   SettingsPrivacyKeyController c = new SettingsPrivacyKeyController(context.context(), context.tdlib());
                   c.setArguments(new SettingsPrivacyKeyController.Args(new TdApi.UserPrivacySettingAllowCalls()));
                   result = c;
@@ -5858,7 +5861,7 @@ public class TdlibUi extends Handler {
         long userId = TD.getUserId(chat);
         if (!tdlib.isSelfUserId(userId)) {
           if (userId != 0) {
-            if (Config.CALL_FROM_PREVIEW && tdlib.cache().userGeneral(userId)) {
+            if (Config.CALL_FROM_PREVIEW && me.jagajaga.suslik.core.SusCalls.offered() && tdlib.cache().userGeneral(userId)) { // Suslik: no calls
               ids.append(R.id.btn_phone_call);
               strings.append(R.string.Call);
               icons.append(R.drawable.baseline_call_24);

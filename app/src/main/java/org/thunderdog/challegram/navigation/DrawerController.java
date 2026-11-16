@@ -881,7 +881,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     } else if (viewId == R.id.btn_contacts) {
       openContacts();
       // openEmptyChat();
-    } else if (viewId == R.id.btn_calls) {
+    } else if (viewId == R.id.btn_calls && me.jagajaga.suslik.core.SusCalls.offered()) { // Suslik: no calls
       openCallList();
     } else if (viewId == R.id.btn_reportBug) {
       if (Test.NEED_CLICK) {
@@ -1023,6 +1023,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
   }
 
   private void openCallList() {
+    if (!me.jagajaga.suslik.core.SusCalls.offered()) return; // Suslik: no calls
     openController(new CallListController(context, context.currentTdlib()));
   }
 
