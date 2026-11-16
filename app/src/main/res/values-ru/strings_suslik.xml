@@ -4,6 +4,8 @@
   <string name="SuslikSources">Источники</string>
   <!-- How Lang counts plurals here (core/Lang.fallbackLanguageCode): Russian, with _one / _few / _many. -->
   <string name="suslik_plural_code">ru</string>
+  <!-- Dates and weekdays in Russian (Lang.dateFormatLocale): the English "en-UK" made the chat list say "Sat", "Wed". -->
+  <string name="language_dateFormatLocale">ru-RU</string>
   <string name="ThemeDeepGreen">Глубокое стекло · зелёный</string>
   <string name="ThemeDeepBlue">Глубокое стекло · синий</string>
   <string name="Groups">Группы</string>

@@ -94,6 +94,7 @@ public class RussianStringsTest {
     java.util.Map<String, String> own = values(RES.resolve("values-ru/strings_suslik.xml"));
     assertTrue("English counts in English", "en".equals(en.get("suslik_plural_code")));
     assertTrue("Russian counts in Russian", "ru".equals(own.get("suslik_plural_code")));
+    assertTrue("dates and weekdays are Russian", "ru-RU".equals(own.get("language_dateFormatLocale")));
     List<String> incomplete = new ArrayList<>(), broken = new ArrayList<>();
     int plurals = 0;
     for (String k : ru.keySet()) {
