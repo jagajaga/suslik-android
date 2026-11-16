@@ -69,7 +69,7 @@ public class AttachFlowTest {
           return null;
         }
       }
-      if (method.getName().equals("sendText") && args.length == 8) {
+      if (method.getName().equals("sendText") && args.length == 9) { // the engine sends through the overload with mentions
         @SuppressWarnings("unchecked") List<String> ids = (List<String>) args[3];
         sends.add(new Send((String) args[1], (String) args[2], ids));
       }
