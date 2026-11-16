@@ -132,6 +132,7 @@ public class MenuMoreWrap extends MenuMoreWrapAbstract implements Animated {
       // Over the header and the list it opened on, with no blur behind the popup: near-opaque as the option sheets are
       // (OptionsLayout), or the title and the rows under it read through its items (visual QA 2026-11-16, a chat's ⋮).
       glass.overContent = true;
+      glass.solid = true; // it opens over the header's own buttons: even 94 % let the ⋮ and the title read through
       drawable = glass;
       setClipToOutline(true); // ripples and the scroll-select highlight stay inside the rounded corners
     } else if (forcedTheme != null) {

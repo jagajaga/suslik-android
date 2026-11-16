@@ -98,6 +98,11 @@ class GlassDrawable @JvmOverloads constructor(
    * meeting pill).
    */
   @JvmField var overContent = false
+  /**
+   * With [overContent]: fully opaque rather than near-opaque. For a popup menu, which opens over the header's own
+   * buttons and title: at [FLOAT_ALPHA] their glyphs still read through its items (visual QA 2026-11-16, ⋮ menus).
+   */
+  @JvmField var solid = false
 
   /** Extra inset of the shape inside the bounds, px. */
   @JvmField val inset = Rect()
@@ -179,7 +184,7 @@ class GlassDrawable @JvmOverloads constructor(
     // messages; 0.29.1.48788 turned it solid white under a white title).
     val float = overContent && coverFactor < .5f
     val dense = if (p.dense != 0) p.dense else p.fill
-    val fill = if (bd == null) { if (float) ColorUtils.setAlphaComponent(dense, Math.max(Color.alpha(p.fill), FLOAT_ALPHA)) else p.fill } else {
+    val fill = if (bd == null) { if (float) ColorUtils.setAlphaComponent(dense, if (solid) 0xFF else Math.max(Color.alpha(p.fill), FLOAT_ALPHA)) else p.fill } else {
       // Until the blurred copy is there the glass is near-opaque: the sharp content under it must not show through.
       val cov = bd.coverage()
       // Over blurred messages (a chat's pills) denser, so a bubble under it is only a faint tint.
