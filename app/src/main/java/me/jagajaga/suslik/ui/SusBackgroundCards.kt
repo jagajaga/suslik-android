@@ -132,7 +132,7 @@ internal class SusBackgroundCards(
       } else {
         card.item = item
         if (card.leaving) { card.leaving = false; animatePresence(card, 1f) }
-        if (demoExpanded && !card.expanded) { card.expanded = true; card.expand = 1f } // captures: the open card
+        if (demoExpanded && !card.expanded) { val follow = atBottom(); card.expanded = true; card.expand = 1f; if (follow) keepBottomInView() } // captures
       }
     }
     // Finished (or gone): the card closes; its one-line row is in its place by when it ended.
@@ -141,12 +141,30 @@ internal class SusBackgroundCards(
     relayout()
   }
 
+  /** At the end of the chat: true when the list shows its newest end (a growing card should stay in view). */
+  private fun atBottom() = !list.canScrollVertically(1)
+
+  /** After a layout: the newest message's space (cards included) back into view when it grew past the bottom. */
+  private fun keepBottomInView() {
+    list.post {
+      val lm = list.layoutManager ?: return@post
+      for (i in 0 until list.childCount) {
+        val v = list.getChildAt(i)
+        if (list.getChildAdapterPosition(v) != 0) continue
+        val over = lm.getDecoratedBottom(v) - (list.height - list.paddingBottom)
+        if (over > 0) list.scrollBy(0, over)
+        return@post
+      }
+    }
+  }
+
   private fun animatePresence(card: Card, to: Float) {
     card.presenceAnim?.cancel()
+    val follow = to > 0f && atBottom()
     card.presenceAnim = ValueAnimator.ofFloat(card.presence, to).apply {
       duration = if (to > 0f) 320L else 280L
       interpolator = EASE
-      addUpdateListener { card.presence = it.animatedValue as Float; relayout() }
+      addUpdateListener { card.presence = it.animatedValue as Float; relayout(); if (follow) keepBottomInView() }
       addListener(object : android.animation.AnimatorListenerAdapter() {
         override fun onAnimationEnd(animation: android.animation.Animator) {
           if (card.presenceAnim !== animation) return
@@ -161,10 +179,11 @@ internal class SusBackgroundCards(
   private fun toggle(card: Card) {
     card.expanded = !card.expanded
     card.expandAnim?.cancel()
+    val follow = card.expanded && atBottom()
     card.expandAnim = ValueAnimator.ofFloat(card.expand, if (card.expanded) 1f else 0f).apply {
       duration = 280L
       interpolator = EASE
-      addUpdateListener { card.expand = it.animatedValue as Float; relayout() }
+      addUpdateListener { card.expand = it.animatedValue as Float; relayout(); if (follow) keepBottomInView() }
       start()
     }
   }
