@@ -95,7 +95,9 @@ public class Lang {
   private static String builtInLanguageCodeRaw;
 
   private static int fallbackLanguageCode () {
-    String code = getStringImpl(null, R.string.language_code, false);
+    // Suslik: the app's language is the phone's (values-ru is Telegram X's Russian pack as resources), and its plurals
+    // count as that language does: suslik_plural_code is "ru" there, so 2 чата, 5 чатов, 21 чат.
+    String code = getStringImpl(null, R.string.suslik_plural_code, false);
     if (builtInLanguageCode == 0 || !code.equals(builtInLanguageCodeRaw)) {
       builtInLanguageCode = makeLanguageCode(code);
       builtInLanguageCodeRaw = code;
@@ -1289,6 +1291,16 @@ public class Lang {
   }
 
   private static @StringRes int pluralRes (int lc, @StringRes int res, long num) {
+    if (lc != LANGUAGE_CODE_DEFAULT) {
+      // Suslik: a plural values-ru leaves English (scripts/ru-english-only.txt) has only _one / _other: it counts in English.
+      String many;
+      try {
+        many = getAndroidString(LangUtils.getPluralForm(res, PluralForm.MANY));
+      } catch (Resources.NotFoundException e) {
+        many = null;
+      }
+      if (StringUtils.isEmpty(many)) lc = LANGUAGE_CODE_DEFAULT;
+    }
     return LangUtils.getPluralForm(res, numberPluralizationForm(lc, num));
   }
 

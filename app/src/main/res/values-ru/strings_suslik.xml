@@ -2,6 +2,8 @@
 <!-- Russian for the strings Suslik added to Telegram X's values/strings.xml (not in Telegram X's Russian pack). -->
 <resources>
   <string name="SuslikSources">Источники</string>
+  <!-- How Lang counts plurals here (core/Lang.fallbackLanguageCode): Russian, with _one / _few / _many. -->
+  <string name="suslik_plural_code">ru</string>
   <string name="ThemeDeepGreen">Глубокое стекло · зелёный</string>
   <string name="ThemeDeepBlue">Глубокое стекло · синий</string>
   <string name="Groups">Группы</string>
