@@ -653,6 +653,10 @@ public class Strings {
     if (StringUtils.isEmpty(in)) {
       return false;
     }
+    // Suslik: an @-mention token's link (sus Mentions) is a link the composer keeps (input filters, output entities).
+    if (me.jagajaga.suslik.core.Mentions.isComposerUrl(in)) {
+      return true;
+    }
     TdApi.TextEntity[] entities = Td.findEntities(in);
     return entities != null && entities.length == 1 && entities[0].offset == 0 && entities[0].length == in.length() && Td.isUrl(entities[0].type);
   }
