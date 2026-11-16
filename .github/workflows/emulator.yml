@@ -28,6 +28,12 @@ on:
       pcap:
         description: Set to 1 to record the emulator's network to shots/net.pcap (the widget sandbox proof)
         default: ''
+      lang:
+        description: Languages to capture in, e.g. "en ru" (Russian shots go to shots/ru)
+        default: en
+      tag:
+        description: Suffix of the captures release (captures-<branch>-<tag>), so two runs of a branch do not replace each other
+        default: ''
 
 permissions:
   contents: write
@@ -69,6 +75,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           CAPTURE_PAGES: ${{ inputs.pages }}
+          CAPTURE_LANG: ${{ inputs.lang }}
           SUSLIK_GATE: ${{ inputs.gate }}
           SUSLIK_TEST_USERNAME: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_USERNAME || '' }}
           SUSLIK_TEST_PASSWORD: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_PASSWORD || '' }}
@@ -91,7 +98,7 @@ jobs:
           [ -d shots ] || exit 0
           cp /tmp/net.pcap shots/ 2>/dev/null || true
           python3 -c 'import shutil; shutil.make_archive("shots", "zip", ".", "shots")'
-          name="captures-$(echo "$BRANCH" | tr -c 'a-zA-Z0-9\n' '-')"
+          name="captures-$(echo "$BRANCH${{ inputs.tag && format('-{0}', inputs.tag) || '' }}" | tr -c 'a-zA-Z0-9\n' '-')"
           api=https://api.github.com/repos/${{ github.repository }}/releases
           auth="Authorization: Bearer $TOKEN"
           for old in $(curl -fsS -H "$auth" "$api?per_page=60" | NAME="$name" python3 -c 'import json,os,sys; [print(r["id"]) for r in json.load(sys.stdin) if r["name"]==os.environ["NAME"]]'); do curl -fsS -H "$auth" -X DELETE "$api/$old"; done

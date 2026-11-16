@@ -172,5 +172,20 @@ public class TopBarView extends FrameLayoutFix {
       actionsList.addView(offsetView);
     }
     setCanDismiss(canDismiss);
+    if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
+      // Suslik (demo checks only): whether each button shows its label whole or cut with "…" (four of them at 360 dp).
+      actionsList.postDelayed(() -> {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < actionsList.getChildCount(); i++) {
+          View v = actionsList.getChildAt(i);
+          if (!(v instanceof TextView)) continue;
+          android.text.Layout l = ((TextView) v).getLayout();
+          boolean cut = l == null || l.getLineCount() == 0 || l.getEllipsisCount(0) > 0;
+          if (b.length() > 0) b.append(';');
+          b.append(((TextView) v).getText()).append(cut ? "=cut" : "=ok");
+        }
+        android.util.Log.i("Suslik", "top bar: " + b);
+      }, 1500);
+    }
   }
 }

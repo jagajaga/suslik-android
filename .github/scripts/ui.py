@@ -17,6 +17,8 @@ ui.py <dump.xml> drawer     exits 0 when the side menu is open
 ui.py <dump.xml> chip <label>  a filter chip (Files) / filerow: the first row under the chips
 ui.py <dump.xml> drawerrow <n>  n-th row of the side menu (0 Chats, 1 Meetings, 2 People, 3 Notes, 4 Inbox, 5 Favourites, 6 Files, 7 Settings)
 ui.py <dump.xml> resid <name>   top-most node with resource id …:id/<name>
+ui.py <dump.xml> topbtn <n>     the header's n-th button from the right (0: the ⋮, as topright)
+ui.py <dump.xml> bigrow <n>     n-th full-width clickable row below the header (0 first): rows drawn on a canvas
 """
 import re
 import sys
@@ -100,6 +102,22 @@ def main():
         if not cands:
             sys.exit(1)
         _, x1, y1, x2, y2 = max(cands, key=lambda t: (t[3], -t[2]))
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+    elif what == 'topbtn':
+        cands = sorted([t for t in ns if t[0].get('clickable') == 'true' and t[1] >= w * 0.3 and t[4] < h * 0.15 and t[3] - t[1] < w // 4 and t[3] > t[1]],
+                       key=lambda t: -t[3])
+        idx = int(sys.argv[3])
+        if idx >= len(cands):
+            sys.exit(1)
+        _, x1, y1, x2, y2 = cands[idx]
+        print((x1 + x2) // 2, (y1 + y2) // 2)
+    elif what == 'bigrow':
+        rows = sorted([t for t in ns if t[0].get('clickable') == 'true' and t[2] >= h * 0.08 and t[3] - t[1] > w * 0.8 and h * 0.025 < t[4] - t[2] < h * 0.12],
+                      key=lambda t: t[2])
+        idx = int(sys.argv[3])
+        if idx >= len(rows):
+            sys.exit(1)
+        _, x1, y1, x2, y2 = rows[idx]
         print((x1 + x2) // 2, (y1 + y2) // 2)
     elif what in ('chip', 'filerow'):
         # A filter chip by label (chips describe their places in the demo: "chips|All:l,r|Photos:l,r|...|selected=N"),

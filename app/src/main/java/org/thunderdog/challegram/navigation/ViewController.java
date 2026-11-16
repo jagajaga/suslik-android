@@ -715,6 +715,25 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     openSearchMode();
   }
 
+  /** Suslik demo (captures): [query] in the header's search field, opened first when it is not (adb typing drops characters). */
+  public final void suslikDemoSearch (String query) {
+    if (inSearchMode()) {
+      setSearchInput(query);
+    } else {
+      openSearchMode();
+      tdlib.ui().postDelayed(() -> { if (!isDestroyed() && inSearchMode()) setSearchInput(query); }, 900);
+    }
+  }
+
+  /** Suslik demo (captures): a view's id by name ("btn_delete"), so a check picks a menu item in any language; "" for none. */
+  public static String suslikIdName (View v) {
+    try {
+      return v.getId() != View.NO_ID ? v.getResources().getResourceEntryName(v.getId()) : "";
+    } catch (Throwable t) {
+      return "";
+    }
+  }
+
   protected final void openSearchMode () {
     if (headerView != null) {
       headerView.openSearchMode();
@@ -2705,7 +2724,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
           View v = optionsWrap.getChildAt(i);
           if (!(v instanceof TextView) || ((TextView) v).getText() == null) continue;
           v.getLocationOnScreen(at);
-          android.util.Log.i("Suslik", "menus option|" + ((TextView) v).getText() + "|" + at[0] + "|" + at[1] + "|" + (at[0] + v.getWidth()) + "|" + (at[1] + v.getHeight()));
+          android.util.Log.i("Suslik", "menus option|" + ((TextView) v).getText() + "|" + at[0] + "|" + at[1] + "|" + (at[0] + v.getWidth()) + "|" + (at[1] + v.getHeight()) + "|" + suslikIdName(v));
         }
         android.util.Log.i("Suslik", "menus options end");
       }, 900);

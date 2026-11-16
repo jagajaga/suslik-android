@@ -1115,15 +1115,15 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
       popupLayout.setNeedRootInsets();
     }*/
     popupLayout.showMoreView(moreWrap);
-    if (me.jagajaga.suslik.core.FakeBackend.menuStateOn()) {
-      // Suslik (demo menu checks only): where each item of this menu is (the UI dump misses it while it animates).
+    if (me.jagajaga.suslik.core.FakeBackend.menuStateOn() || me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
+      // Suslik (demo checks only): where each item of this menu is (the UI dump misses it while it animates).
       moreWrap.postDelayed(() -> {
         int[] at = new int[2];
         for (int k = 0; k < moreWrap.getChildCount(); k++) {
           View v = moreWrap.getChildAt(k);
           if (!(v instanceof android.widget.TextView) || v.getVisibility() != View.VISIBLE) continue;
           v.getLocationOnScreen(at);
-          android.util.Log.i("Suslik", "menus option|" + ((android.widget.TextView) v).getText() + "|" + at[0] + "|" + at[1] + "|" + (at[0] + v.getWidth()) + "|" + (at[1] + v.getHeight()));
+          android.util.Log.i("Suslik", "menus option|" + ((android.widget.TextView) v).getText() + "|" + at[0] + "|" + at[1] + "|" + (at[0] + v.getWidth()) + "|" + (at[1] + v.getHeight()) + "|" + ViewController.suslikIdName(v));
         }
         android.util.Log.i("Suslik", "menus options end");
       }, 900);
