@@ -225,7 +225,9 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
       @Override
       public void afterTextChanged (Editable s) {
         // Suslik: @-mention tokens are atomic (one Backspace removes one); a draft's or a paste's come back as tokens.
-        me.jagajaga.suslik.ui.SusMentions.guard(s);
+        if (me.jagajaga.suslik.ui.SusMentions.guard(s)) {
+          suslikRestartInput();
+        }
       }
     });
 
@@ -1522,6 +1524,15 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
     }
     int caret = me.jagajaga.suslik.ui.SusMentions.insert(editable, result.getTargetStart(), result.getTargetEnd(), result.item());
     try { setSelection(caret); } catch (Throwable ignored) { }
+    suslikRestartInput();
+  }
+
+  /** The keyboard learns the text changed under it (a token put in or taken out), so it composes from the new text. */
+  private void suslikRestartInput () {
+    post(() -> {
+      android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+      if (imm != null && hasFocus()) imm.restartInput(this);
+    });
   }
 
   @Override

@@ -42,7 +42,8 @@ public final class SyncFunctions {
       }
       case TdApi.ParseMarkdown.CONSTRUCTOR: {
         TdApi.FormattedText text = ((TdApi.ParseMarkdown) f).text;
-        return Markdown.parse(text != null ? text.text : "");
+        // The composer's @-mention tokens (link entities) stay: they go in as markdown links (sus Mentions).
+        return Markdown.parse(text != null ? Mentions.composerMarkdown(text) : "");
       }
       case TdApi.GetMarkdownText.CONSTRUCTOR: {
         TdApi.FormattedText text = ((TdApi.GetMarkdownText) f).text;

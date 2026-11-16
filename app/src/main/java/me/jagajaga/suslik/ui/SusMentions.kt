@@ -76,6 +76,7 @@ object SusMentions {
     if (!spaceAfter) b.append(' ')
     guarding = true
     try {
+      android.view.inputmethod.BaseInputConnection.removeComposingSpans(e)
       e.replace(s, en, b)
     } finally {
       guarding = false
@@ -91,9 +92,10 @@ object SusMentions {
    * with characters deleted goes as a whole (one Backspace); one whose text changed otherwise becomes plain text.
    */
   @JvmStatic
-  fun guard(e: Editable) {
-    if (guarding) return
+  fun guard(e: Editable): Boolean {
+    if (guarding) return false
     guarding = true
+    var changed = false
     try {
       for (span in e.getSpans(0, e.length, URLSpan::class.java)) {
         if (span is SusMentionSpan || !Mentions.isComposerUrl(span.url)) continue
@@ -112,15 +114,23 @@ object SusMentions {
         when (Mentions.tokenEdit(span.expected, e.subSequence(s, en).toString())) {
           Mentions.Edit.KEEP -> {}
           Mentions.Edit.REMOVE -> {
+            // The keyboard's word being composed would otherwise go on from offsets that are gone (it deleted more).
+            android.view.inputmethod.BaseInputConnection.removeComposingSpans(e)
             e.removeSpan(span)
             e.delete(s, en)
+            changed = true
+            android.util.Log.i("Suslik", "mention token removed")
           }
-          Mentions.Edit.PLAIN -> e.removeSpan(span)
+          Mentions.Edit.PLAIN -> {
+            e.removeSpan(span)
+            changed = true
+          }
         }
       }
     } finally {
       guarding = false
     }
+    return changed
   }
 
   /** Where a collapsed caret at [pos] should be (stepping over a token from [prev]). */
