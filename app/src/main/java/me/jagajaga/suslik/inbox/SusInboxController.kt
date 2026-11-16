@@ -45,7 +45,8 @@ import org.thunderdog.challegram.widget.BetterChatView
 /**
  * Inbox (design 12): the bot's own notifications in chat-list rows, newest first, with an unread dot.
  * Swipe left dismisses, swipe right marks read, tap opens; search and ⋮ (Mark all as read) in the header.
- * feature: inbox.multiselect — long press selects (as the chat list): taps add or remove, the header marks the
+ * feature: inbox.multiselect
+ * long press selects (as the chat list): taps add or remove, the header marks the
  * selection read, dismisses it or selects all.
  */
 // feature: inbox

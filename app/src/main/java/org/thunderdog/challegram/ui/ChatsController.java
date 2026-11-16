@@ -1206,7 +1206,8 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
       int iconColorId = getSelectHeaderIconColorId();
 
-      // feature: chats.multiselect — the selection bar: Chat about these, pin, mute, delete, ⋮ (archive, read/unread, folder).
+      // feature: chats.multiselect
+      // the selection bar: Chat about these, pin, mute, delete, ⋮ (archive, read/unread, folder).
       // Suslik: "Chat about these" — a new chat with the selected chats' conversations as context (2-10 chats).
       View chatAbout = header.addButton(menu, R.id.menu_btn_suslikChatAbout, R.drawable.baseline_forum_24, iconColorId, this, Screen.dp(52f));
       chatAbout.setContentDescription(me.jagajaga.suslik.settings.SusListKt.tr("Chat about these", "Обсудить вместе"));
@@ -1732,7 +1733,8 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
         })
       );
     } else {
-      // feature: chats.multiselect — Suslik: one confirmation naming the count ("Delete 3 chats?"), not a second "cannot be undone" sheet.
+      // feature: chats.multiselect
+      // Suslik: one confirmation naming the count ("Delete 3 chats?"), not a second "cannot be undone" sheet.
       info.append("\n").append(Lang.getString(R.string.NoUndoWarn));
       showOptions(info,
         new int[]{R.id.btn_delete, R.id.btn_cancel},
@@ -1892,7 +1894,8 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
           );
         }
       } else {
-        // feature: chats.multiselect — each chat counts once: a chat already read (or already unread) is skipped and a
+        // feature: chats.multiselect
+        // each chat counts once: a chat already read (or already unread) is skipped and a
         // marked-unread chat with messages sends two calls, so the selection still closes when the last one is done.
         for (int i = 0; i < selectedChats.size(); i++) {
           TdApi.Chat chat = selectedChats.valueAt(i);
