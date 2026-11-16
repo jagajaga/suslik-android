@@ -119,6 +119,26 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
   }
 
   private RecyclerView recyclerView;
+
+  // Suslik: the status bar's real height comes with the window's insets, sometimes after the menu was built with the
+  // system's default: the header kept the old height while its picture and texts moved down by the new one, and the
+  // account line was cut by the list (720 px captures, 2026-11-16). The header and the list follow the change.
+  private final Screen.StatusBarHeightChangeListener suslikTopListener = newHeight -> {
+    if (headerView == null || recyclerView == null) return;
+    int height = Screen.dp(148f) + HeaderView.getTopOffset();
+    ViewGroup.LayoutParams hp = headerView.getLayoutParams();
+    if (hp != null && hp.height != height) {
+      hp.height = height;
+      headerView.setLayoutParams(hp);
+    }
+    if (recyclerView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+      ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) recyclerView.getLayoutParams();
+      if (lp.topMargin != height) {
+        lp.topMargin = height;
+        recyclerView.setLayoutParams(lp);
+      }
+    }
+  };
   private ItemTouchHelper touchHelper;
 
   private final ListItem proxyItem = new ListItem(ListItem.TYPE_DRAWER_ITEM_WITH_RADIO_SEPARATED, R.id.btn_proxy, R.drawable.baseline_security_24, R.string.Proxy);
@@ -388,6 +408,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
     recyclerView.setAdapter(adapter);
     recyclerView.setLayoutParams(params);
     contentView.addView(recyclerView);
+    Screen.addStatusBarHeightListener(suslikTopListener);
 
     touchHelper = new ItemTouchHelper(new ItemTouchHelper.Callback() {
       @Override
