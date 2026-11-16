@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
  * workshop). The owner taps a skill's name to see it and what the change did (owner, 2026-11-15: "I want to be able to
  * click and see it"): each named skill becomes a suslik://skill/&lt;name&gt;?at=&lt;the notice's time&gt; link.
  */
+// feature: chat.skill_notices
 public final class SkillNotice {
   private SkillNotice () { }
 

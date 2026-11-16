@@ -26,6 +26,7 @@ private fun date(unixSeconds: Long): String = if (unixSeconds <= 0) "" else
 
 private fun JSONArray?.objects(): List<JSONObject> = (0 until (this?.length() ?: 0)).mapNotNull { this!!.optJSONObject(it) }
 
+// feature: auth.passkeys
 class SusPasskeysController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikPasskeys
   override fun getName(): CharSequence = str(SusStrings.PASSKEYS)
@@ -66,6 +67,7 @@ class SusPasskeysController(context: Context, tdlib: Tdlib) : SusList(context, t
   }
 }
 
+// feature: settings.devices
 class SusDevicesController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikDevices
   override fun getName(): CharSequence = str(SusStrings.DEVICES_SHORT)

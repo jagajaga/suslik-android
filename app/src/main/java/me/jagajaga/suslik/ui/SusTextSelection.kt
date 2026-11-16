@@ -49,6 +49,7 @@ import kotlin.math.min
  * word snapping until the finger rests inside a word, and a floating Copy / Comment / Quote / Share / Select all
  * toolbar (Quote = Telegram's reply bar quoting the selected part; Comment = ui/comments). One selection at a time; it follows the bubble while the chat scrolls.
  */
+// feature: chat.selection.text
 object SusTextSelection {
   private var message: TGMessage? = null
   private var viewRef: WeakReference<MessageView>? = null

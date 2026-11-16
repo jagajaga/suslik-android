@@ -20,6 +20,7 @@ import java.util.Locale
  * ElevenLabs voice; tapping a voice picks it and plays its short Russian + English sample (cached on the server, so
  * a second listen is free). Today's characters against the server's daily limit underneath.
  */
+// feature: chat.read_aloud
 class SusReadAloudController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikReadAloud
   override fun getName(): CharSequence = title()

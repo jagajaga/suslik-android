@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
  * document is fetched when the card first comes on screen ({@link SusFunctions.GetWidgetDocument}). It rides through
  * Telegram X as the message's reply markup, one callback button carrying this JSON, as {@link CardMarkup} does for cards.
  */
+// feature: chat.widgets
 public final class Widget {
   public static final String MARKER = "suswidget\u0000";
 

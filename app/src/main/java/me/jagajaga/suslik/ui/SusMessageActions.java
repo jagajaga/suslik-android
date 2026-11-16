@@ -25,6 +25,7 @@ import me.jagajaga.suslik.core.SusFunctions;
  * message or a transcript line is quoted into a composer instead), forward to another Suslik chat, open a file with another app and save files.
  * Share / Copy / Delete stay Telegram X's (Share is Suslik's own, see {@link SusShare}).
  */
+// feature: chat.message_actions
 public final class SusMessageActions {
   private SusMessageActions () { }
 

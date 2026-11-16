@@ -62,6 +62,7 @@ internal object PeopleText {
  * named in a meeting under letter headers, rows with coloured initials, name and "N meetings · last <date>".
  * Search in the header looks through the list and the whole people registry (name, email, phone).
  */
+// feature: people
 class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu {
   override fun getId(): Int = R.id.controller_suslikPeople
   override fun getName(): CharSequence = tr("People", "Люди")

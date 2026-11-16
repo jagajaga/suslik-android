@@ -34,6 +34,7 @@ import org.thunderdog.challegram.v.CustomRecyclerView
  * (the same sample row as a person's page), take a suggestion with its match, type someone else, say it's you, or skip it.
  * Answers go to meeting-sync's voice naming API; naming applies to every meeting with this voice.
  */
+// feature: people.voices
 object SusVoiceNaming {
   /** A speaker of a recording (transcript, recording's People tab). */
   fun show(owner: org.thunderdog.challegram.navigation.ViewController<*>, d: MeetingData.Detail, sp: MeetingData.Speaker, after: () -> Unit) =

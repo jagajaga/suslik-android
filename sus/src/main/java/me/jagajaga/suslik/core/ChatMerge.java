@@ -10,6 +10,7 @@ import java.util.List;
  * "Chat about these" on chats selected in the chat list (pure, JVM-tested): how many may be picked, and the demo
  * server's title and first line, worded as the gateway's (suslik-gateway src/chat-merge.js).
  */
+// feature: chats.merge
 public final class ChatMerge {
   private ChatMerge () { }
 

@@ -52,6 +52,7 @@ import kotlin.math.roundToInt
  * What is picked lives in [CardDraft.of] (kept while scrolling and shared with the bottom sheet, [SusCardSheet]).
  * Answers go to the engine ([SusFunctions.AnswerCard]); the frozen card comes back as a new reply markup.
  */
+// feature: chat.cards
 class SusCardBlock(private val msg: TGMessage) {
   private var card: Card? = null
   private var messageId = 0L

@@ -13,6 +13,7 @@ package me.jagajaga.suslik.core;
  * up or down, measured from the distance at the last step, so holding still never repeats a step and the size
  * follows the fingers back and forth.
  */
+// feature: chat.text_size
 public final class PinchFont {
   /** How much the fingers' distance must change (as a fraction of the start) before the pinch takes the touch. */
   public static final float ENGAGE = 0.08f;

@@ -16,6 +16,7 @@ import org.thunderdog.challegram.tool.UI
  * a skill named in a "💾 Learned: updated `x`" notice opens it over the chat (owner, 2026-11-15: "I want to be able to
  * click and see it").
  */
+// feature: skills
 object SusSkills {
   /** [atMs]: when the notice was posted (its change is the one shown); 0 = the latest change. */
   @JvmStatic

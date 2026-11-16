@@ -26,6 +26,7 @@ import java.net.URLEncoder;
  * </pre>
  * Message ids are the gateway's (per chat, from 1), not TdApi ids.
  */
+// feature: deeplinks
 public final class SusLink {
   public static final String SCHEME = "suslik";
 

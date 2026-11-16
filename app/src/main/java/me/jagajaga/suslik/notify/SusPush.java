@@ -28,6 +28,7 @@ import me.jagajaga.suslik.core.SusFunctions;
  * it is set up by hand from values the build read from google-services.json, so builds without
  * that file simply have no push. Pushes carry no message content (see {@link SusFirebaseService}).
  */
+// feature: notify.push
 public final class SusPush {
   private static final String TAG = "Suslik";
   private static final String PREFS = "suslik_push";

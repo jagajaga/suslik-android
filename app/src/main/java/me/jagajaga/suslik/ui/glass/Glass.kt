@@ -38,6 +38,7 @@ import java.util.Random
  * Glass is off (Telegram X's opaque look, drawn by the same components) when the user turns off Settings → Interface →
  * Liquid glass, in battery saver, on a low-RAM phone, and when frames are slow ([watchFrames]).
  */
+// feature: look.glass
 object Glass {
   private const val TAG = "SusGlass"
   private const val PREFS = "suslik_glass"

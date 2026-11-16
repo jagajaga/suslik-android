@@ -23,6 +23,7 @@ import java.util.Date
 import java.util.Locale
 
 /** A learned skill, drawn by Telegram X's Instant View (see [SkillPage]): what changed first, then the whole skill. */
+// feature: skills
 class SusSkillController(context: Context, tdlib: Tdlib, private val skill: Skill) : InstantViewController(context, tdlib) {
   private var headerCell: DoubleHeaderView? = null
 

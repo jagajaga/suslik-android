@@ -22,6 +22,7 @@ import org.thunderdog.challegram.tool.Screen;
  * "Select text": a message's text, formatted, in a plain Android text view, so any fragment can
  * be selected with the system handles and copied or shared from the selection toolbar.
  */
+// feature: chat.selection.document
 public class SusTextController extends ViewController<TdApi.FormattedText> {
   public SusTextController (Context context, Tdlib tdlib) {
     super(context, tdlib);

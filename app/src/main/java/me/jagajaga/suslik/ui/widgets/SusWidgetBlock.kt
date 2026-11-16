@@ -36,6 +36,7 @@ import kotlin.math.roundToInt
  * ([SusWidgetHost]) sits over that area as a child view; until it has painted, and after it has gone, the area shows its
  * last snapshot. Its height depends only on the widget and the screen, so the chat never jumps.
  */
+// feature: chat.widgets
 class SusWidgetBlock(private val msg: TGMessage) {
   var widget: Widget? = null
     private set

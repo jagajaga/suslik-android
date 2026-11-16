@@ -30,6 +30,7 @@ import kotlin.math.abs
  * chat list and the bubbles in step when something changes ([changed]). Tray: [SusCommentsTray], list and editor:
  * [SusCommentsSheet].
  */
+// feature: chat.comments.selection
 object SusComments {
   private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
   private val box = android.graphics.RectF()

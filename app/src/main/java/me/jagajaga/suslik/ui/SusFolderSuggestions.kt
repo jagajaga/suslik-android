@@ -18,6 +18,7 @@ import org.thunderdog.challegram.tool.UI
  * tab's long-press menu: the list in Telegram X's option sheet, each with Accept / Dismiss. A dismissed one never comes
  * back; what is accepted arrives on every device as the folders' live update.
  */
+// feature: chats.folders.suggestions.review
 object SusFolderSuggestions {
   @JvmStatic
   fun show(c: ViewController<*>) {

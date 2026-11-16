@@ -17,6 +17,7 @@ import org.thunderdog.challegram.tool.UI
  * bot): GET/PATCH /api/v1/settings. What the server last said is kept on the phone, so the row in
  * Settings → Interface → Chats is there (or not) as soon as the page opens.
  */
+// feature: settings.telegram_mirror
 object SusTelegramMirror {
   private const val PREFS = "suslik_telegram_mirror"
 

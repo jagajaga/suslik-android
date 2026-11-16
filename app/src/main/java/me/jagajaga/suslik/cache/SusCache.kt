@@ -18,6 +18,7 @@ import java.util.concurrent.Executors
  * files/sus-cache/<account>/, newest kept up to [MAX_BYTES]. A naming or confirm action marks everything stale
  * ([invalidate]): the next screen still draws its entry, and says it is updating at once.
  */
+// feature: cache.offline
 object SusCache {
   const val MAX_BYTES = 48L * 1024 * 1024
   private const val PREFS = "suslik_cache"

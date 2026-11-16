@@ -15,6 +15,7 @@ public final class SusActions {
   private SusActions () { }
 
   /** Starts a new conversation with the bot (a new OpenClaw session) and opens it. */
+  // feature: chats.new
   public static void newChat (ViewController<?> context) {
     context.tdlib().client().send(new SusFunctions.CreateChat(""), result -> {
       if (result.getConstructor() == TdApi.Chat.CONSTRUCTOR) {
@@ -47,6 +48,7 @@ public final class SusActions {
   }
 
   /** Asks the gateway for a new avatar picture, or to show only the emoji. */
+  // feature: chats.picture
   public static void avatar (ViewController<?> context, long chatId, boolean regenerate) {
     context.tdlib().client().send(new SusFunctions.ChatAvatar(chatId, regenerate), r -> {
       if (r.getConstructor() == TdApi.Error.CONSTRUCTOR) {

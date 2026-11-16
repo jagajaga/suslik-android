@@ -19,6 +19,7 @@ import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.TdlibManager
 
 /** Reply and Mark as read on a chat notification, handled without opening the app. */
+// feature: notify.actions
 class SusNotificationActions : BroadcastReceiver() {
   companion object {
     private const val ACTION_REPLY = "me.jagajaga.suslik.action.REPLY"

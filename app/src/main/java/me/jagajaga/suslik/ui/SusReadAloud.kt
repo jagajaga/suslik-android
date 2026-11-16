@@ -40,6 +40,7 @@ import java.lang.ref.WeakReference
  * sound — offline, the gateway, the key, a limit — the phone voice reads it and a toast says why. In the demo nothing
  * plays: the state runs on a timer, so captures show the playing row.
  */
+// feature: chat.read_aloud
 object SusReadAloud {
   private const val TAG = "SusReadAloud"
   private const val PREFS = "suslik_read_aloud"

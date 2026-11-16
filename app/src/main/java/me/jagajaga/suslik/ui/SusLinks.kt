@@ -17,6 +17,7 @@ import org.thunderdog.challegram.tool.Intents
  * list (a chat over the chat list), so Back returns there instead of leaving the app. Works from a
  * cold start (MainActivity builds the stack) and from the background.
  */
+// feature: deeplinks
 object SusLinks {
   @JvmStatic
   fun route(activity: MainActivity, link: SusLink) {

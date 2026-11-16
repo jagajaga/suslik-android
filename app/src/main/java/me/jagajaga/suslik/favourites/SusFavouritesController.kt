@@ -62,6 +62,7 @@ data class Favourite(val chatId: Long, val chatTitle: String, val messageId: Lon
  * Favourites (side menu): every starred message, newest star first, in chat-list rows (the chat's picture and title,
  * the message under it, when it was starred). Tap opens the chat at the message; swipe left takes the star off.
  */
+// feature: chat.favourites
 class SusFavouritesController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu {
   override fun getId(): Int = R.id.controller_suslikFavourites
   override fun getName(): CharSequence = SusStrings.get(SusStrings.FAVOURITES)

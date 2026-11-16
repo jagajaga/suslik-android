@@ -11,6 +11,7 @@ import java.util.UUID;
  * while it worked used to make another chat (five on 2026-11-03). {@link #start()} gives the request its client
  * key (the gateway returns the chat that key made, however often it is sent) or null while one is running.
  */
+// feature: chat.meeting_context
 public final class DiscussRequest {
   private String running;
 

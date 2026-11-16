@@ -19,6 +19,7 @@ import java.util.List;
  * <p>Offsets are into the full text; a run covers [start, end). Runs that are a single picture
  * (emoji, custom emoji) are atomic: a caret can only sit before or after them.
  */
+// feature: chat.selection.text
 public final class SelectionLayout {
   /** Width of the first {@code count} characters of a run (from its start). */
   public interface Measurer {

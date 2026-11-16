@@ -38,6 +38,7 @@ import org.thunderdog.challegram.widget.ShadowView
  * never undoes). For several selected chats ([showMany]) a tap on a folder adds them all. "New folder" last in both.
  * A glass bottom sheet of Telegram X rows; it replaced Telegram X's flat "Choose a folder" list.
  */
+// feature: chats.folders.manage
 object SusChatFolders {
   @JvmStatic
   fun show(owner: ViewController<*>, chatId: Long) = show(owner, longArrayOf(chatId), null)

@@ -74,6 +74,7 @@ import androidx.core.graphics.ColorUtils
  * and tabs INFO / MEETINGS / CHATS / NOTES swiped like shared media. Each tab is a Telegram X list; the
  * visible one drives the header, and the others follow it when switched to.
  */
+// feature: people.person
 class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(context, tdlib), View.OnLongClickListener {
 
   private var personId = ""

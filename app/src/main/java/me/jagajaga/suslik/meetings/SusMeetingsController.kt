@@ -50,6 +50,7 @@ import org.thunderdog.challegram.v.CustomRecyclerView
  * No floating button: Telegram X's selection modes act from the header only, and its header-edge button would cover
  * that action.
  */
+// feature: meetings
 class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu, SelectDelegate, View.OnLongClickListener {
   override fun getId(): Int = R.id.controller_suslikMeetings
   override fun getName(): CharSequence = tr("Meetings", "Встречи")

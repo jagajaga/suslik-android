@@ -36,6 +36,7 @@ import me.jagajaga.suslik.core.SusFunctions;
  * (one or many: a whole album), open a file with another app, save files to Downloads / Gallery,
  * export a chat. Files not on the device yet are downloaded first.
  */
+// feature: chat.files
 public final class SusShare {
   private SusShare () { }
 
@@ -442,6 +443,7 @@ public final class SusShare {
     }
   }
 
+  // feature: chat.export
   public static void exportChat (ViewController<?> c, long chatId) {
     UI.showToast(SusStrings.get(SusStrings.DOWNLOADING), Toast.LENGTH_SHORT);
     c.tdlib().client().send(new me.jagajaga.suslik.core.SusFunctions.Api("GET", "/api/v1/chats/" + chatId + "/export", null), r -> UI.post(() -> {

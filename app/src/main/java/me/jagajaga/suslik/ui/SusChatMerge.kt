@@ -20,6 +20,7 @@ import org.thunderdog.challegram.tool.UI
  * chat — with context from all the selected ones"): the gateway makes a chat whose context is their conversations
  * (POST /api/v1/chats/merge); it opens once the engine has it. One request at a time, idempotent on its client key.
  */
+// feature: chats.merge
 object SusChatMerge {
   private val request = DiscussRequest()
 

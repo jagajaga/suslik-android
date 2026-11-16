@@ -27,6 +27,7 @@ import org.thunderdog.challegram.v.CustomRecyclerView
 import org.thunderdog.challegram.widget.BetterChatView
 
 /** "Voices to name": every recurring voice without a name; tap opens the voice's page, where it is named. */
+// feature: people.voices
 class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikVoices
   override fun getName(): CharSequence = tr("Voices to name", "Голоса без имени")

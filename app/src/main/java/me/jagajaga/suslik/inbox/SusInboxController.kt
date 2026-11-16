@@ -42,6 +42,7 @@ import org.thunderdog.challegram.widget.BetterChatView
  * Inbox (design 12): the bot's own notifications in chat-list rows, newest first, with an unread dot.
  * Swipe left dismisses, swipe right marks read, tap opens; search in the header.
  */
+// feature: inbox
 class SusInboxController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu {
   override fun getId(): Int = R.id.controller_suslikInbox
   override fun getName(): CharSequence = SusStrings.get(SusStrings.INBOX)

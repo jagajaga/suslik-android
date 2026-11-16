@@ -23,6 +23,7 @@ import java.util.List;
  * next to the account's session so they survive the app being killed. An entry leaves once the server confirms the
  * message (by its client id) or the owner deletes it.
  */
+// feature: chat.outbox
 final class Outbox {
   static final String FILE_NAME = "suslik-outbox.json";
 

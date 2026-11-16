@@ -203,6 +203,7 @@ public class MessagesRecyclerView extends RecyclerView implements FactorAnimator
   // Suslik: two-finger pinch changes the chat text size (core/PinchFont). Until the pinch passes its threshold every
   // event goes on as usual (scroll, swipe-to-reply, a widget's own gestures); once it does, the list and its children
   // get a cancel and the rest of the gesture is the pinch's. A drag a widget claimed (it asks on touch down) stays its.
+  // feature: chat.text_size
   private final me.jagajaga.suslik.core.PinchFont pinch = new me.jagajaga.suslik.core.PinchFont(Settings.CHAT_FONT_SIZES.length);
   private int pinchIndex;
   private boolean pinchOwns;   // the pinch engaged in this gesture: everything up to the last finger's lift is its

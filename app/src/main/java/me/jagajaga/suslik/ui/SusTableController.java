@@ -32,6 +32,7 @@ import org.thunderdog.challegram.tool.UI;
 import me.jagajaga.suslik.core.SusFunctions;
 
 /** A Markdown table from a message, drawn as a real table: header, borders, alignment, scrolling. */
+// feature: chat.tables
 public class SusTableController extends ViewController<String> {
   public SusTableController (Context context, Tdlib tdlib) {
     super(context, tdlib);

@@ -1937,6 +1937,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   private @Nullable View suslikFoldersButton;
 
   /** Suslik: the folders dropdown: All, then every folder with its unread chats, the one on screen ticked; a tap shows it. */
+  // feature: chats.folders.shortcuts
   public void suslikShowFoldersDropdown () {
     if (!hasFolders() || getViewPager() == null) return;
     int n = pagerChatLists.size();
@@ -2080,6 +2081,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       UI.post(runnable, 1000l);
       try {
         switch (intentAction) {
+          // feature: share_in
           case Intent.ACTION_SEND: {
             shareIntentImplSingle(tdlib, intent);
             break;

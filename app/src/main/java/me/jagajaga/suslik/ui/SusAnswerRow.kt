@@ -33,6 +33,7 @@ import java.util.concurrent.TimeUnit
  * got). Copy, read aloud and share take the whole answer, every message since the owner's
  * last one (a long answer can come split). Drawn on the message's own canvas, like cards and keyboards.
  */
+// feature: chat.answer_row
 class SusAnswerRow(private val msg: TGMessage) {
   private class Action(val icon: Int, val id: Int)
 

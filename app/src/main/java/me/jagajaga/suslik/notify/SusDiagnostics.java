@@ -21,6 +21,7 @@ import me.jagajaga.suslik.core.SusFunctions;
  * Play services, FCM token obtained, the last push error, notification permission, foreground
  * service), so push problems can be seen without the phone. Never includes the token itself.
  */
+// feature: settings.diagnostics
 public final class SusDiagnostics {
   private SusDiagnostics () { }
 

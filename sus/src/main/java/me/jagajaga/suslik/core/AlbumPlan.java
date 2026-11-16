@@ -15,6 +15,7 @@ import java.util.List;
  * split it by kind (photos, music, files) and into tens. The engine draws Telegram's albums within it (TdFactory.albumIds)
  * and shows what is past the limit as failed bubbles (SusEngine.startAttachments), never as a second turn for the bot.
  */
+// feature: chat.attach
 public final class AlbumPlan {
   /** The gateway's limit per message (docs/API.md). */
   public static final int MAX_FILES = 20;

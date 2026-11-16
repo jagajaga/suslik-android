@@ -40,6 +40,7 @@ import org.json.JSONObject
  * same folder: the server identifies uploads by SHA-256 (the tus upload id), so a recording is stored once and an
  * upload one app started is continued, not repeated, by the other.
  */
+// feature: meetings.upload
 object SusUploads {
   const val CHANNEL = "suslik_uploads"
   const val OTHER_APP = "me.jagajaga.meetingsync"

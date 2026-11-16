@@ -42,6 +42,7 @@ public final class TdFactory {
   public static final long PENDING_ID_BASE = MAX_PARTS;
 
   /** Read up to gateway message gatewayId, with all of its parts. */
+  // feature: chat.reading_position
   public static long readUpToTdId (long gatewayId) {
     return gatewayId <= 0 ? 0 : toTdMessageId(gatewayId) + MAX_PARTS - 1;
   }

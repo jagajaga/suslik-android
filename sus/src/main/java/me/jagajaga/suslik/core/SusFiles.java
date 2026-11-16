@@ -14,6 +14,7 @@ import java.util.Map;
  * TDLib-style integer file ids for gateway files and local files, with their download /
  * upload state. Engine thread only.
  */
+// feature: chat.files
 final class SusFiles {
   static final class Entry {
     final int id;

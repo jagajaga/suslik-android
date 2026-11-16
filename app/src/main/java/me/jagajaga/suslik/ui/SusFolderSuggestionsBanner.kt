@@ -32,6 +32,7 @@ import org.thunderdog.challegram.tool.Screen
  * opens them ([SusFolderSuggestions]); ✕ hides the pill until the set of suggestions changes. Shown only when some
  * wait. The capsule glass of the chat's pinned bar (STYLE_DENSE, a soft shadow): the same pill, not a new one.
  */
+// feature: chats.folders.suggestions
 object SusFolderSuggestionsBanner {
   private const val PREFS = "suslik_folders"
   private const val KEY_DISMISSED = "suggestions_dismissed"

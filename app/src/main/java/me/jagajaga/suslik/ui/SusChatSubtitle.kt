@@ -18,6 +18,7 @@ object SusChatSubtitle {
    * only asked for when the connection is not up.
    */
   @JvmStatic
+  // feature: connection.status
   fun choose(status: CharSequence?, @ConnectionState connectionState: Int, connectionText: () -> CharSequence?): CharSequence? {
     if (!status.isNullOrEmpty()) return status
     return when (connectionState) {

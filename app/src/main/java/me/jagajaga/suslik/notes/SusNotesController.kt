@@ -149,6 +149,7 @@ abstract class NotesList(context: Context, tdlib: Tdlib) : SusList(context, tdli
 }
 
 /** Notes (design 10): Today's daily note, the vault's folders with their sizes, the notes opened lately; search. */
+// feature: notes
 class SusNotesController(context: Context, tdlib: Tdlib) : NotesList(context, tdlib), SusSection {
   override val sectionId: Int get() = R.id.btn_suslikNotes
   override fun getId(): Int = R.id.controller_suslikNotes

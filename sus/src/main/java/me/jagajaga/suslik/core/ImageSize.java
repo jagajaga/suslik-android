@@ -12,6 +12,7 @@ import java.io.RandomAccessFile;
  * Width and height of a JPEG, PNG, WebP or GIF from its header, as it is shown (JPEG EXIF rotation applied). A picture
  * picked as a file comes with no size from Telegram X, and a bubble's shape is set before the picture is decoded.
  */
+// feature: chat.images
 final class ImageSize {
   private ImageSize () { }
 

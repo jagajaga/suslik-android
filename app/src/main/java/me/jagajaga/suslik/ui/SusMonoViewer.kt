@@ -39,6 +39,7 @@ import org.thunderdog.challegram.unsorted.Settings
  * bubble): monospace, never wrapped, scrolling both ways, pinch to zoom, selectable, Copy in the header. A table shows
  * as aligned columns; Copy gives its markdown. Owner, 2026-11-11: "fix monospace things, they always поехавшие".
  */
+// feature: chat.code
 class SusMonoViewer(context: Context, tdlib: Tdlib, private val kind: String, private val payload: String) :
   ViewController<Unit>(context, tdlib), Menu {
 

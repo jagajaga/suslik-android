@@ -26,6 +26,7 @@ import org.thunderdog.challegram.widget.FileProgressComponent
 import org.drinkless.tdlib.TdApi
 
 /** Replies are notified by SusNotifier, not Telegram X's pipeline; Android owns sound, vibration and style. */
+// feature: settings.notifications
 class SusNotificationsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikNotificationsPage
   override fun getName(): CharSequence = str(SusStrings.NOTIFICATIONS)
@@ -107,6 +108,7 @@ class SusNotificationsController(context: Context, tdlib: Tdlib) : SusList(conte
 }
 
 /** What downloaded files take on this device, clearing them, and when files download by themselves. */
+// feature: settings.storage
 class SusStorageController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikStoragePage
   override fun getName(): CharSequence = str(SusStrings.STORAGE)
@@ -184,6 +186,7 @@ class SusStorageController(context: Context, tdlib: Tdlib) : SusList(context, td
  * Version, check now, the new version's download (Telegram X's file row: arrow, progress arc with a cross, retry,
  * install; "12.3 of 29.2 MB · 1.2 MB/s · 15 s left"), and what happens by itself.
  */
+// feature: updates
 class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikUpdates
   override fun getName(): CharSequence = str(SusStrings.UPDATES)

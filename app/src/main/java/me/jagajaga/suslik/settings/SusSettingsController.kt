@@ -40,6 +40,7 @@ import java.util.Locale
  * Suslik's Settings root (design 14): the account, then one row per page. Everything is Telegram X's own
  * list screen; Appearance and Interface are Telegram X's own pages.
  */
+// feature: settings
 class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu, MoreDelegate {
   override fun getId(): Int = R.id.controller_suslikSettings
   override fun getName(): CharSequence = str(SusStrings.SETTINGS)
@@ -66,6 +67,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(row(R.id.btn_suslikNotifications, R.drawable.baseline_notifications_24, str(SusStrings.NOTIFICATIONS)))
     add(ListItem(ListItem.TYPE_SEPARATOR))
+    // feature: settings.appearance
     add(row(R.id.btn_suslikThemes, R.drawable.baseline_palette_24, str(SusStrings.THEMES_AND_CHATS)))
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikInterfaceOptions, R.drawable.baseline_settings_24, str(SusStrings.INTERFACE), false))

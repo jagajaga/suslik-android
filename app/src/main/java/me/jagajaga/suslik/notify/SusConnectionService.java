@@ -29,6 +29,7 @@ import me.jagajaga.suslik.ui.SusStrings;
  * <p>Type: {@code remoteMessaging} on Android 14+ (no daily time limit, may start after boot),
  * {@code dataSync} on Android 13, which has neither the remoteMessaging type nor FGS time limits.
  */
+// feature: notify.push
 public final class SusConnectionService extends Service {
   private static final String TAG = "Suslik";
   /** Foreground notifications cannot carry a tag; an id far from Telegram X's own. */

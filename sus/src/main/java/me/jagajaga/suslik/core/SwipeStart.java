@@ -14,6 +14,7 @@ package me.jagajaga.suslik.core;
  * has a quick action (Reply is computed with the message), the swipe starts at once, at the finger's current offset,
  * so even a drag whose last move is followed straight by the lift completes it.
  */
+// feature: chat.reply
 public final class SwipeStart {
   private SwipeStart () { }
 

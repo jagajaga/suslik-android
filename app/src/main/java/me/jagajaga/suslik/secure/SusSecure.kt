@@ -20,6 +20,7 @@ import java.security.SecureRandom
  * /api/v1/secure/ops), signed by this phone's key after the owner's fingerprint (SusPhoneKey). The gateway only
  * carries it; the host (suslik selfadmin/appops.py) checks the signature, its age and that it is new.
  */
+// feature: settings.secrets
 object SusSecure {
   private val random = SecureRandom()
   /** The last view, for the pages under the root (each reloads it on open). */

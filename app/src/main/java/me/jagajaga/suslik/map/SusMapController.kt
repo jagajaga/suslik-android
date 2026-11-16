@@ -73,6 +73,7 @@ import kotlin.concurrent.thread
  * theme's accent colour, and a bottom panel with the chosen place and its meetings in chat-list rows (tap opens the
  * meeting). Optionally one person's meetings, or centred on one meeting.
  */
+// feature: meetings.map
 class SusMapController(context: Context, tdlib: Tdlib, private val person: String? = null, private val focus: String? = null) :
   ViewController<Void>(context, tdlib), Menu, View.OnClickListener {
 

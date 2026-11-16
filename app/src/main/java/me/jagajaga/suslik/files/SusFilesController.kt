@@ -43,6 +43,7 @@ import java.util.TimeZone
  * nothing (owner: "each loading of the preview is refreshing the screen": every thumbnail rebuilt the whole list).
  * [chatId] 0 is every chat (side menu); else one chat's files (its header).
  */
+// feature: files
 class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Long = 0L, private val chatTitle: String = "") :
   SusList(context, tdlib), Menu, SelectDelegate, View.OnLongClickListener {
   override fun getId(): Int = R.id.controller_suslikFiles

@@ -43,6 +43,7 @@ import java.util.UUID
  * next action, and the preview can stay open for a while. Copies live in the cache; a discarded one goes with the
  * preview, a sent one is kept by the engine under its gateway id.
  */
+// feature: chat.paste
 object SusPaste {
   private const val COPIES_KEEP_MS = 7L * 24 * 3600 * 1000
 

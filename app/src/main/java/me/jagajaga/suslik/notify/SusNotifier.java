@@ -249,6 +249,7 @@ public final class SusNotifier implements SusEngine.Notifier {
       .setWhen(System.currentTimeMillis())
       .setShowWhen(true)
       .setAutoCancel(true)
+      // feature: app.badge
       .setNumber(recent.size())
       // the chat at the first reply of this notification (the first unread), highlighted
       .setContentIntent(openChat(chatId, id, recent.get(0).messageId))

@@ -18,6 +18,7 @@ import java.io.File
  * live element and "Thought for" pills ([SusThinkingDecoration]), the "thinking…" status in the chat list and header
  * (Telegram X's status manager asks [statusText]), "Show steps" on a reply and its sheet ([SusThinkingSheet]).
  */
+// feature: chat.thinking
 object SusThinking {
   /** Once per process: finished steps are kept next to the app's other files. */
   @JvmStatic

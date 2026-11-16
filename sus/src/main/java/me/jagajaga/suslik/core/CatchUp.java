@@ -15,6 +15,7 @@ import java.util.TreeMap;
  * messages this phone holds, the messages after a cursor are fetched and applied as ordinary updates.
  * Pure rules, JVM-tested (CatchUpTest); the engine does the fetching.
  */
+// feature: chat.stream
 final class CatchUp {
   private CatchUp () { }
 
