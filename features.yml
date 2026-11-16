@@ -397,11 +397,10 @@ features:
     deferred: "Android: parity work item 5"
   - id: share_in
     title: "Share files and text from other apps into a new chat"
-    android: partial
+    android: done
     mac: done
-    android_notes: "Telegram X's share picker of existing chats, no New chat target"
+    android_notes: "share picker: a New chat row above the chats; the files go into the new chat's composer, the text into its field"
     mac_notes: "Dock drop, Open With, Services"
-    deferred: "Android: parity work item 2"
   - id: quick_ask
     title: "Ask from anywhere: global shortcut opens a floating panel, sending makes a new chat"
     android: n/a

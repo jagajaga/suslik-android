@@ -125,7 +125,7 @@ object SusPaste {
       val results = ArrayList<InlineResult<*>>(uris.size)
       for (uri in uris) {
         val info = TD.FileInfo()
-        val path = uri.toString()
+        val path = if (uri.scheme == "file" && uri.path != null) uri.path!! else uri.toString()
         TD.createInputFile(path, null, info)
         results.add(MediaBottomFilesController.createItem(context, tdlib, path, R.drawable.baseline_insert_drive_file_24, info.title, Strings.buildSize(info.knownSize)))
       }

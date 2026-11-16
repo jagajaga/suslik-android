@@ -209,6 +209,9 @@ public class ShareController extends TelegramViewController<ShareController.Args
 
     private Runnable after;
 
+    /** Suslik: a "New chat" row above the chats; the share goes into a chat that does not exist yet. */
+    private Runnable suslikNewChat;
+
     private TdApi.MessageSendOptions defaultSendOptions;
 
     public Args (TdApi.Message message) {
@@ -326,6 +329,12 @@ public class ShareController extends TelegramViewController<ShareController.Args
 
     public Args setAfter (Runnable after) {
       this.after = after;
+      return this;
+    }
+
+    // feature: share_in
+    public Args setSuslikNewChat (Runnable newChat) {
+      this.suslikNewChat = newChat;
       return this;
     }
 
@@ -1133,7 +1142,7 @@ public class ShareController extends TelegramViewController<ShareController.Args
             for (int pos = 0; pos < i && totalSpanCount <= spanCount; pos++) {
               totalSpanCount += lookup.getSpanSize(pos);
             }
-            if (i <= spanCount) {
+            if (lead() == 1 ? i == 0 : i <= spanCount) {
               outRect.top = getContentOffset();
             }
           }
@@ -1143,7 +1152,7 @@ public class ShareController extends TelegramViewController<ShareController.Args
             addSize = spanCount;
           if (i >= itemCount - addSize) {
             int rowCount = (int) Math.ceil((float) itemCount / (float) spanCount);
-            int itemsHeight = rowCount * Screen.dp(86f) + Screen.dp(HORIZONTAL_PADDING_SIZE) + Screen.dp(VERTICAL_PADDING_SIZE);
+            int itemsHeight = lead() * Screen.dp(55f) + rowCount * Screen.dp(86f) + Screen.dp(HORIZONTAL_PADDING_SIZE) + Screen.dp(VERTICAL_PADDING_SIZE);
             outRect.bottom = Math.max(0, getValue().getMeasuredHeight() == 0 ? Screen.currentHeight() : getValue().getMeasuredHeight() - HeaderView.getSize(true) - itemsHeight - (canShareLink ? Screen.dp(56f) + extraBottomInset : 0));
           }
         }
@@ -1417,6 +1426,15 @@ public class ShareController extends TelegramViewController<ShareController.Args
         chatView.setChat(chat);
         chatView.setIsChecked(isChecked(chat.getAnyId()), false);
       }
+
+      @Override
+      protected void setValuedSetting (ListItem item, org.thunderdog.challegram.component.base.SettingView view, boolean isUpdate) {
+        super.setValuedSetting(item, view, isUpdate);
+        if (item.getId() == R.id.btn_suslikShareNewChat && me.jagajaga.suslik.ui.glass.Glass.on()) {
+          // On the glass sheet, as the chats under it: no opaque row.
+          RippleSupport.setTransparentSelector(view);
+        }
+      }
     };
     adapter.setNoEmptyProgress();
     TGLegacyManager.instance().addEmojiListener(adapter);
@@ -1534,10 +1552,10 @@ public class ShareController extends TelegramViewController<ShareController.Args
         TGFoundChat parsedChat = newChat(chatList.chatList(), chat);
         displayingChats.add(atIndex, parsedChat);
         if (isDisplayingChatList(chatList.chatList())) {
-          if (isEmptyItem(adapter.getItem(0))) {
-            adapter.removeItem(0);
+          if (isEmptyItem(adapter.getItem(lead()))) {
+            adapter.removeItem(lead());
           }
-          adapter.addItem(atIndex, valueOfChat(parsedChat));
+          adapter.addItem(atIndex + lead(), valueOfChat(parsedChat));
           recyclerView.invalidateItemDecorations();
         }
       }
@@ -1551,7 +1569,7 @@ public class ShareController extends TelegramViewController<ShareController.Args
       if (displayingChats != null) {
         displayingChats.remove(fromIndex);
         if (isDisplayingChatList(chatList.chatList())) {
-          adapter.removeItem(fromIndex);
+          adapter.removeItem(fromIndex + lead());
           recyclerView.invalidateItemDecorations();
         }
       }
@@ -1577,7 +1595,7 @@ public class ShareController extends TelegramViewController<ShareController.Args
             savedOffset = 0;
           }
 
-          adapter.moveItem(fromIndex, toIndex);
+          adapter.moveItem(fromIndex + lead(), toIndex + lead());
           recyclerView.invalidateItemDecorations(); // TODO detect only first-non-first row changes
           if (savedPosition != RecyclerView.NO_POSITION) {
             manager.scrollToPositionWithOffset(savedPosition, savedOffset);
@@ -2117,6 +2135,13 @@ public class ShareController extends TelegramViewController<ShareController.Args
       }
     } else if (viewId == R.id.btn_emoji) {
       processEmojiClick();
+    } else if (viewId == R.id.btn_suslikShareNewChat) {
+      Runnable newChat = getArgumentsStrict().suslikNewChat;
+      if (newChat != null) {
+        onSent();
+        popupLayout.hideWindow(true);
+        newChat.run();
+      }
     } else {
       ListItem item = (ListItem) v.getTag();
       TGFoundChat chat = (TGFoundChat) item.getData();
@@ -2487,14 +2512,15 @@ public class ShareController extends TelegramViewController<ShareController.Args
     if (getListByChatList(chatList) != null) {
       List<TGFoundChat> chats = getChatsByChatList(chatList);
       if (chats != null && !chats.isEmpty()) {
-        List<ListItem> items = new ArrayList<>(chats.size());
+        List<ListItem> items = new ArrayList<>(chats.size() + 1);
+        addLead(items);
         addCells(chats, items);
         adapter.setItems(items, false);
       } else {
-        adapter.setItems(Collections.singletonList(emptyItem()), false);
+        adapter.setItems(withLead(emptyItem()), false);
       }
     } else {
-      adapter.setItems(Collections.singletonList(emptyItem()), false);
+      adapter.setItems(withLead(emptyItem()), false);
       initializeChatList(chatList);
     }
     recyclerView.invalidateItemDecorations();
@@ -2510,9 +2536,9 @@ public class ShareController extends TelegramViewController<ShareController.Args
     }
 
     if (isDisplayingChatList(chatList)) {
-      if (isEmptyItem(adapter.getItem(0))) {
-        adapter.getItems().remove(0);
-        adapter.notifyItemRemoved(0);
+      if (isEmptyItem(adapter.getItem(lead()))) {
+        adapter.getItems().remove(lead());
+        adapter.notifyItemRemoved(lead());
       }
       final int startIndex = adapter.getItems().size();
       addCells(chats, adapter.getItems());
@@ -2541,6 +2567,26 @@ public class ShareController extends TelegramViewController<ShareController.Args
 
   private static ListItem valueOfChat (TGFoundChat chat) {
     return new ListItem(ListItem.TYPE_CHAT_VERTICAL_FULLWIDTH, R.id.chat).setData(chat).setLongId(chat.getAnyId());
+  }
+
+  // Suslik: the "New chat" row (Args.setSuslikNewChat) leads the list; the chats' indexes are shifted by it.
+  private int lead () {
+    Args args = getArguments();
+    return args != null && args.suslikNewChat != null ? 1 : 0;
+  }
+
+  private void addLead (List<ListItem> out) {
+    if (lead() == 1) {
+      out.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikShareNewChat, R.drawable.baseline_edit_24,
+        me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.NEW_CHAT), false));
+    }
+  }
+
+  private List<ListItem> withLead (ListItem item) {
+    List<ListItem> items = new ArrayList<>(2);
+    addLead(items);
+    items.add(item);
+    return items;
   }
 
   private static ListItem emptyItem () {

@@ -2792,6 +2792,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   public void shareItem (Object item) {
+    if (item instanceof me.jagajaga.suslik.ui.SusShareIn.Item) {
+      // Suslik: shared from another app into a new chat; into the composer, not sent (ui/SusShareIn).
+      me.jagajaga.suslik.ui.SusShareIn.attach(this, (me.jagajaga.suslik.ui.SusShareIn.Item) item);
+      return;
+    }
     if (item instanceof InlineResultButton) {
       if (!hasSendBasicMessagePermission()) {
         return;

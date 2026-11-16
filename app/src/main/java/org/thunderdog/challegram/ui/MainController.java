@@ -2140,6 +2140,10 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   private void shareIntentImplSingle (Tdlib tdlib, final Intent intent) throws Throwable {
     String type = intent.getType();
     final ArrayList<TdApi.InputMessageContent> out = new ArrayList<>();
+    // Suslik: what a new chat gets in its composer (the share picker's "New chat" row, ui/SusShareIn).
+    final ArrayList<Uri> newChatUris = new ArrayList<>();
+    String newChatText = null;
+    boolean newChatAllowed = false;
 
     if (!StringUtils.isEmpty(type) && ContactsContract.Contacts.CONTENT_VCARD_TYPE.equals(type)) {
       Bundle extras = intent.getExtras();
@@ -2232,6 +2236,8 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     } else {
       // First, obtain text
       String sendingText = obtainText(intent);
+      newChatText = sendingText;
+      newChatAllowed = true;
 
       // Second, obtain media
       Parcelable parcelable = intent.getParcelableExtra(Intent.EXTRA_STREAM);
@@ -2240,6 +2246,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         if (U.isInternalUri(uri)) {
           throw new IllegalArgumentException("Tried to share internal file: " + uri.toString());
         }
+        newChatUris.add(uri);
         if (addShareUri(tdlib, out, type, uri, sendingText)) {
           sendingText = null;
         }
@@ -2250,7 +2257,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         out.addAll(0, TD.explodeText(new TdApi.InputMessageText(new TdApi.FormattedText(sendingText, null), null, false), tdlib.maxMessageTextLength()));
       }
     }
-    shareContents(tdlib, type, out, false);
+    shareContents(tdlib, type, out, false, newChatAllowed ? newChatUris : null, newChatText);
   }
 
   private static String obtainText (Intent intent) {
@@ -2274,10 +2281,15 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     // First, obtain text
     String sendingText = obtainText(intent);
 
+    final ArrayList<Uri> newChatUris = new ArrayList<>(uris.size());
+    final String newChatText = sendingText;
     for (Parcelable parcelable : uris) {
       Uri uri = U.getUri(parcelable);
       if (uri == null) {
         throw new IllegalArgumentException("Unknown parcelable type: " + parcelable);
+      }
+      if (!U.isInternalUri(uri)) {
+        newChatUris.add(uri);
       }
       if (addShareUri(tdlib, out, type, uri, sendingText)) {
         sendingText = null;
@@ -2288,7 +2300,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       out.addAll(0, TD.explodeText(new TdApi.InputMessageText(new TdApi.FormattedText(sendingText, null), null, false), tdlib.maxMessageTextLength()));
     }
 
-    shareContents(tdlib, type, out, true);
+    shareContents(tdlib, type, out, true, newChatUris, newChatText);
   }
 
   private static String getShareText (String subject, String text) {
@@ -2415,7 +2427,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     return messageCaption != null;
   }
 
-  private void shareContents (final Tdlib tdlib, final String type, final ArrayList<TdApi.InputMessageContent> contents, boolean mergeAlbum) {
+  private void shareContents (final Tdlib tdlib, final String type, final ArrayList<TdApi.InputMessageContent> contents, boolean mergeAlbum, @Nullable List<Uri> newChatUris, @Nullable String newChatText) {
     if (contents.isEmpty()) {
       throw new IllegalArgumentException("Unsupported content type: " + type);
     }
@@ -2460,7 +2472,12 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         }
       };
 
-      c.setArguments(new ShareController.Args(shareDelegate).setNeedOpenChat(true));
+      ShareController.Args shareArgs = new ShareController.Args(shareDelegate).setNeedOpenChat(true);
+      if (newChatUris != null && (!newChatUris.isEmpty() || !StringUtils.isEmpty(newChatText))) {
+        // feature: share_in
+        shareArgs.setSuslikNewChat(() -> me.jagajaga.suslik.ui.SusShareIn.toNewChat(MainController.this, newChatUris, newChatText));
+      }
+      c.setArguments(shareArgs);
       c.show();
     })));
   }

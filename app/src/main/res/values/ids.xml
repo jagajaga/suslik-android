@@ -1455,6 +1455,7 @@
   <item type="id" name="menu_btn_suslikSelectText" />
   <item type="id" name="btn_suslikReply" />
   <item type="id" name="btn_suslikForward" />
+  <item type="id" name="btn_suslikShareNewChat" />
   <item type="id" name="btn_suslikOpenWith" />
   <item type="id" name="btn_suslikSave" />
   <item type="id" name="btn_suslikShareSheet" />
