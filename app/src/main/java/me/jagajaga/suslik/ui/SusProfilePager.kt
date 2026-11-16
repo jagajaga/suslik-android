@@ -445,10 +445,13 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
       me.jagajaga.suslik.ui.glass.GlassCards.attachUnderCover(list) // rounded inset cards (design/mockups/liquid)
       // Page blocks (a recording's summary) drawn as on an Instant View page: filling, list indents and bullets.
       list.addItemDecoration(org.thunderdog.challegram.ui.InstantViewController.newPageDecoration(list, this@SusProfilePager) { v ->
-        // Section headers join the block they head; not a title inside a Deep glass card (right after its top shadow):
-        // its square filling lay over the card's rounded top, a pale band (chat info "Meeting", visual QA 2026-11-16).
+        // Section headers join the page block they head. Not a title of a Deep glass card, inside it (right after its top
+        // shadow) or above it (right before): its square filling was a pale band over the card's rounded top or across
+        // the page between two cards (chat info "Meeting", person "What we know", visual QA 2026-11-16).
         (v.tag as? ListItem)?.viewType == ListItem.TYPE_HEADER && !(me.jagajaga.suslik.ui.glass.GlassPages.cardsOn() &&
-          list.getChildAdapterPosition(v).let { it > 0 && adapter.items.getOrNull(it - 1)?.viewType == ListItem.TYPE_SHADOW_TOP })
+          list.getChildAdapterPosition(v).let { at ->
+            at >= 0 && (adapter.items.getOrNull(at - 1)?.viewType == ListItem.TYPE_SHADOW_TOP || adapter.items.getOrNull(at + 1)?.viewType == ListItem.TYPE_SHADOW_TOP)
+          })
       })
       list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
         override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
