@@ -298,7 +298,11 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
     val line = Find.subtitleLine(item, ru)
     view.setNoSubtitle(line.text.isEmpty())
     view.setSubtitle(line.text, Highlight.ofRanges(line.ranges, 0))
-    view.setSideText(Find.whyHint(item, ru))
+    // Why a match was not literal, once: on the top hit, and on another row only when its reason differs. On every row
+    // ("layout" ×12) it cut each snippet short for a word that said the same thing (visual QA 2026-11-16, qa-search-08/09).
+    val why = Find.whyHint(item, ru)
+    val top = result?.topHit
+    view.setSideText(if (why != null && (top == null || item === top || why != Find.whyHint(top, ru))) why else null)
     view.setTime(if (item.at > 0 && item.type != Find.PERSON && item.type != Find.FOLDER && item.type != Find.ACTION) rowTime(owner.context(), item.at * 1000) else "")
     view.setHasDot(false)
   }
