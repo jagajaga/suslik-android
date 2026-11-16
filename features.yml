@@ -257,10 +257,11 @@ features:
     deferred: "Android: parity work item 6"
   - id: chat.inspector
     title: "Panel about the chat: its person, meeting, files, skill"
-    android: missing
+    android: partial
     mac: done
+    android_notes: "chat info page from the header tap: person, meetings, source chats of a merged chat, folders, rename; Files tab; no skill"
     mac_notes: "inspector column (person, meeting, files, skill)"
-    deferred: "Android: parity work item 4 (chat info page from the header tap)"
+    deferred: "Android: a skill's page from the chat's info page"
   - id: chat.newline_key
     title: "Shift-Return makes a new line in the message box"
     android: n/a

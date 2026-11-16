@@ -2034,8 +2034,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private void openChatProfile (TdApi.Chat chat) {
-    if (true) { // Suslik: the chat header opens the chat's files (owner, 2026-11-11); its actions are under ⋮
-      navigateTo(new me.jagajaga.suslik.files.SusFilesController(context, tdlib, chat.id, tdlib.chatTitle(chat)));
+    if (true) { // Suslik: the chat header opens the chat's info page: person, meetings, source chats, files (ui/SusChatInfoController)
+      // feature: chat.inspector
+      navigateTo(me.jagajaga.suslik.ui.SusChatInfoController.create(context, tdlib, chat.id));
       return;
     }
     ProfileController controller = new ProfileController(context, tdlib);
