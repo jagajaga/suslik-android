@@ -35,7 +35,9 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Thinking steps in a chat (ChatGPT's "thinking", Telegram-styled), drawn by the messages list itself so it scrolls
+ * The bot's live work in a chat: its thinking steps, and its background work ([SusBackgroundCards]: tasks it runs as
+ * sub-agents), one look ([SusLivePainter]). Thinking steps (ChatGPT's "thinking", Telegram-styled) are drawn by the
+ * messages list itself so it scrolls
  * with the messages and needs no extra views:
  *
  * - while the bot works: an incoming-bubble-like element right under the newest message, where the reply will appear:
@@ -66,9 +68,10 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
         list.addItemDecoration(it)
         list.addOnItemTouchListener(it)
         ThinkingSteps.addListener(it)
+        me.jagajaga.suslik.core.BackgroundWork.addListener(it.background)
         list.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-          override fun onViewAttachedToWindow(v: View) { ThinkingSteps.addListener(it) }
-          override fun onViewDetachedFromWindow(v: View) { ThinkingSteps.removeListener(it) }
+          override fun onViewAttachedToWindow(v: View) { ThinkingSteps.addListener(it); me.jagajaga.suslik.core.BackgroundWork.addListener(it.background) }
+          override fun onViewDetachedFromWindow(v: View) { ThinkingSteps.removeListener(it); me.jagajaga.suslik.core.BackgroundWork.removeListener(it.background) }
         })
       }
       deco.setChat(chatId)
@@ -109,10 +112,14 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
   private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
   private val shimmer = SusShimmer()
   private val tmp = RectF()
+  private val painter = SusLivePainter(list)
+  /** Background work, under the live element (same look, same list space). */
+  internal val background = SusBackgroundCards(c, list, painter, shimmer, { relayout() }, { v -> liveGapUnder(v) })
 
   private fun ru() = java.util.Locale.getDefault().language == "ru"
 
   private fun setChat(id: Long) {
+    background.setChat(id)
     if (chatId == id) return
     chatId = id
     anchor = null
@@ -280,6 +287,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
       if (!leaving) workingAnchor = m
     }
     if (pillRun(m) != null) outRect.top = pillArea.roundToInt()
+    outRect.bottom += background.spaceUnder(m, parent.getChildAdapterPosition(view)).roundToInt()
   }
 
   // ------------------------------------------------------------------ drawing
@@ -321,6 +329,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
         }
       }
     }
+    if (background.draw(canvas, parent, left, bubbles, dateBg, dateText)) animating = true
     if (animating) parent.postInvalidateOnAnimation() // shimmer and elapsed time
   }
 
@@ -353,8 +362,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     smallPaint.textSize = dp(12f)
     val w = smallPaint.measureText(text) + dp(16f)
     tmp.set(left, top, left + w, top + pillH)
-    fill.color = withAlpha(if (bg != 0) bg else Theme.getColor(ColorId.bubble_date), alpha)
-    canvas.drawRoundRect(tmp, pillH / 2, pillH / 2, fill)
+    painter.pill(canvas, tmp, if (bg != 0) bg else Theme.getColor(ColorId.bubble_date), alpha)
     smallPaint.color = withAlpha(if (fg != 0) fg else Theme.getColor(ColorId.bubble_dateText), alpha)
     canvas.drawText(text, left + dp(8f), top + pillH / 2 - (smallPaint.descent() + smallPaint.ascent()) / 2, smallPaint)
     if (alpha >= 1f) pillRects.add(RectF(tmp).apply { inset(-dp(6f), -dp(4f)) } to r)
@@ -382,22 +390,13 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     val height = liveHeight(r) * (0.6f + 0.4f * presence) // shrinks a little as it leaves
     liveRect.set(left, top, left + width, top + height)
 
-    val bg = Theme.getColor(ColorId.bubbleIn_background)
     val fg = Theme.getColor(ColorId.bubbleIn_text)
     val light = Theme.getColor(ColorId.bubbleIn_time)
     val accent = Theme.getColor(ColorId.bubbleIn_textLink)
     val radius = min(dp(Theme.getBubbleDefaultRadius()), headerH / 2)
     canvas.save()
     canvas.clipRect(liveRect.left - dp(2f), liveRect.top - dp(2f), liveRect.right + dp(2f), min(liveRect.bottom + dp(2f), clipBottom))
-    if (bubbles) {
-      fill.color = withAlpha(bg, alpha)
-      canvas.drawRoundRect(liveRect, radius, radius, fill)
-      if (Theme.getBubbleOutlineFactor() > 0f) {
-        arc.strokeWidth = max(1f, Screen.dp(Theme.getBubbleOutlineSize()).toFloat())
-        arc.color = withAlpha(Theme.getColor(ColorId.bubbleIn_outline), alpha * Theme.getBubbleOutlineFactor())
-        canvas.drawRoundRect(liveRect, radius, radius, arc)
-      }
-    }
+    if (bubbles) painter.bubble(canvas, liveRect, radius, alpha)
     // Header: icon, shimmering step, elapsed, chevron.
     val cy = top + headerH / 2
     val cur = r.current()
@@ -444,34 +443,16 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     canvas.restore()
   }
 
-  private val icons = HashMap<Int, android.graphics.drawable.Drawable?>()
+  private fun drawIcon(canvas: Canvas, res: Int, x: Float, y: Float, color: Int) = painter.icon(canvas, res, x, y, color, dp(18f))
 
-  private fun drawIcon(canvas: Canvas, res: Int, x: Float, y: Float, color: Int) {
-    val d = icons.getOrPut(res) { Drawables.get(list.resources, res) } ?: return
-    val size = dp(18f)
-    canvas.save()
-    canvas.translate(x, y)
-    val s = size / max(1, d.minimumWidth).toFloat()
-    canvas.scale(s, s)
-    Drawables.draw(canvas, d, 0f, 0f, Paints.getPorterDuffPaint(color))
-    canvas.restore()
-  }
+  private fun drawSpinner(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int, now: Long) = painter.spinner(canvas, cx, cy, r, color, now)
 
-  private fun drawSpinner(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int, now: Long) {
-    arc.color = color
-    arc.strokeWidth = dp(2f)
-    tmp.set(cx - r, cy - r, cx + r, cy + r)
-    canvas.drawArc(tmp, (now % 1000L) * 0.36f, 270f, false, arc)
-  }
-
-  private fun withAlpha(color: Int, alpha: Float): Int {
-    val a = ((color ushr 24) * alpha.coerceIn(0f, 1f)).roundToInt()
-    return (color and 0x00ffffff) or (a shl 24)
-  }
+  private fun withAlpha(color: Int, alpha: Float): Int = SusLivePainter.withAlpha(color, alpha)
 
   // ------------------------------------------------------------------ taps
 
   override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+    background.onTouch(rv, e)
     when (e.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         downX = e.x; downY = e.y
@@ -495,4 +476,56 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
   override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {}
   override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {}
 
+}
+
+/**
+ * The one look of the bot's live elements in a chat (thinking steps, background work): an incoming-bubble-like card,
+ * a pill in the date pill's colours, Telegram X's icons tinted, a small spinner.
+ */
+internal class SusLivePainter(private val list: RecyclerView) {
+  companion object {
+    fun withAlpha(color: Int, alpha: Float): Int {
+      val a = ((color ushr 24) * alpha.coerceIn(0f, 1f)).roundToInt()
+      return (color and 0x00ffffff) or (a shl 24)
+    }
+  }
+
+  private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+  private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+  private val tmp = RectF()
+  private val icons = HashMap<Int, android.graphics.drawable.Drawable?>()
+
+  /** An incoming bubble's background and outline (the theme's), [radius] at most the bubble's own. */
+  fun bubble(canvas: Canvas, rect: RectF, radius: Float, alpha: Float) {
+    fill.color = withAlpha(Theme.getColor(ColorId.bubbleIn_background), alpha)
+    canvas.drawRoundRect(rect, radius, radius, fill)
+    if (Theme.getBubbleOutlineFactor() > 0f) {
+      stroke.strokeWidth = max(1f, Screen.dp(Theme.getBubbleOutlineSize()).toFloat())
+      stroke.color = withAlpha(Theme.getColor(ColorId.bubbleIn_outline), alpha * Theme.getBubbleOutlineFactor())
+      canvas.drawRoundRect(rect, radius, radius, stroke)
+    }
+  }
+
+  /** A fully rounded pill (the date pill's shape) in [color]. */
+  fun pill(canvas: Canvas, rect: RectF, color: Int, alpha: Float) {
+    fill.color = withAlpha(color, alpha)
+    canvas.drawRoundRect(rect, rect.height() / 2, rect.height() / 2, fill)
+  }
+
+  fun icon(canvas: Canvas, res: Int, x: Float, y: Float, color: Int, size: Float) {
+    val d = icons.getOrPut(res) { Drawables.get(list.resources, res) } ?: return
+    canvas.save()
+    canvas.translate(x, y)
+    val s = size / max(1, d.minimumWidth).toFloat()
+    canvas.scale(s, s)
+    Drawables.draw(canvas, d, 0f, 0f, Paints.getPorterDuffPaint(color))
+    canvas.restore()
+  }
+
+  fun spinner(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int, now: Long) {
+    stroke.color = color
+    stroke.strokeWidth = Screen.dp(2f).toFloat()
+    tmp.set(cx - r, cy - r, cx + r, cy + r)
+    canvas.drawArc(tmp, (now % 1000L) * 0.36f, 270f, false, stroke)
+  }
 }

@@ -33,8 +33,7 @@ object SusThinking {
   @JvmStatic
   fun attach(c: MessagesController, list: androidx.recyclerview.widget.RecyclerView, chatId: Long) {
     if (me.jagajaga.suslik.core.LocalChats.isLocal(chatId)) return // transcripts have no bot
-    SusThinkingDecoration.attach(c, list, chatId)
-    SusBackgroundDecoration.attach(c, list, chatId) // after it: background work goes under the live element
+    SusThinkingDecoration.attach(c, list, chatId) // and the chat's background work (SusBackgroundCards)
   }
 
   /** The finished steps of a reply (any of its parts), or null. */

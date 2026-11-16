@@ -69,7 +69,8 @@ if hits=$(grep -rnE '(class|object) [A-Za-z0-9_]*Glass[A-Za-z0-9_]*' app/src/mai
   err "a glass class outside ui/glass/: glass is GlassDrawable, GlassBackdrop and GlassPress only:"; echo "$hits"
 fi
 # Cards: one decoration (GlassCards). A list decoration or rounded background of Suslik's own is a second card style
-# (allowed: SusChipsView chips, SusThinkingDecoration's live "thinking" pill in a chat, SusCardBlock's form field boxes
+# (allowed: SusChipsView chips, SusThinkingDecoration's live elements in a chat (thinking steps, background work: one
+# painter, SusLivePainter), SusCardBlock's form field boxes
 # inside an interactive card in a chat (the card itself is GlassDrawable), SusComments' highlighter over commented
 # text in a bubble: not list sections).
 if hits=$(grep -rnE 'ItemDecoration\(\)|extends RecyclerView\.ItemDecoration|drawRoundRect' "$SRC" 2>/dev/null | grep -v "^$GLASS" | grep -v '/ui/SusChipsView.kt:' | grep -v '/ui/comments/SusComments.kt:.*drawRoundRect' | grep -v '/ui/SusThinkingDecoration.kt:' | grep -v '/ui/cards/SusCardBlock.kt:.*drawRoundRect(r, rad, rad') && [ -n "$hits" ]; then

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-  <!-- Background work (ui/SusBackgroundDecoration): Stop's confirmation. -->
+  <!-- Background work (ui/SusBackgroundCards): Stop's confirmation. -->
   <item name="btn_suslikBackgroundStop" type="id"/>
 </resources>

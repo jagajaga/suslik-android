@@ -7,7 +7,6 @@ package me.jagajaga.suslik.ui
 import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.RectF
 import android.text.TextPaint
 import android.text.TextUtils
@@ -29,57 +28,42 @@ import org.thunderdog.challegram.data.TGMessage
 import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.theme.Theme
-import org.thunderdog.challegram.tool.Drawables
 import org.thunderdog.challegram.tool.Fonts
-import org.thunderdog.challegram.tool.Paints
 import org.thunderdog.challegram.tool.Screen
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.MessagesController
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 /**
- * Background work in a chat (tasks the bot runs as sub-agents, [BackgroundWork]), drawn by the messages list like the
- * thinking steps ([SusThinkingDecoration], whose look it shares), so it scrolls with the messages:
+ * Background work in a chat (tasks the bot runs as sub-agents, [BackgroundWork]), part of the chat's live elements
+ * ([SusThinkingDecoration] makes the list space, draws it under the live thinking element and passes taps; the look is
+ * [SusLivePainter]'s, the thinking steps' own), so it scrolls with the messages:
  *
- * - each running task: a card at the end of the chat, under the newest message (and under the bot's live thinking
- *   element when there is one), shaped like an incoming bubble: the title, its clock counting on, the current step
- *   with the shimmer and the kind's icon, "Fable 5.2 · high · 12 steps"; a tap opens the steps so far and Stop.
+ * - each running task: a card at the end of the chat, under the newest message, shaped like an incoming bubble: the
+ *   title, its clock counting on, the current step with the shimmer and the kind's icon, "Fable 5.2 · high · 12 steps";
+ *   a tap opens the steps so far and Stop.
  * - each finished task: one centred line in the date pill's colours ("Done · 18 min · <title>", "Failed: <why> ·
  *   <title>") under the newest message from before it ended; a tap shows its steps and result in the steps sheet.
- *
- * Space is made with item offsets, so cards appearing, opening and leaving animate as list layout.
  */
 // feature: chat.background_work
-class SusBackgroundDecoration private constructor(private val c: MessagesController, private val list: RecyclerView) :
-  RecyclerView.ItemDecoration(), RecyclerView.OnItemTouchListener, BackgroundWork.Listener {
+internal class SusBackgroundCards(
+  private val c: MessagesController,
+  private val list: RecyclerView,
+  private val painter: SusLivePainter,
+  private val shimmer: SusShimmer,
+  private val relayout: () -> Unit,
+  private val gapUnder: (View) -> Int,
+) : BackgroundWork.Listener {
 
   companion object {
     private val EASE = PathInterpolator(0.2f, 0f, 0f, 1f)
     private const val MAX_ROWS = 10
 
-    @JvmStatic
-    fun attach(c: MessagesController, list: RecyclerView, chatId: Long) {
-      var d: SusBackgroundDecoration? = null
-      for (i in 0 until list.itemDecorationCount) (list.getItemDecorationAt(i) as? SusBackgroundDecoration)?.let { d = it }
-      val deco = d ?: SusBackgroundDecoration(c, list).also {
-        list.addItemDecoration(it)
-        list.addOnItemTouchListener(it)
-        BackgroundWork.addListener(it)
-        list.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-          override fun onViewAttachedToWindow(v: View) { BackgroundWork.addListener(it) }
-          override fun onViewDetachedFromWindow(v: View) { BackgroundWork.removeListener(it) }
-        })
-      }
-      deco.setChat(chatId)
-      last = java.lang.ref.WeakReference(deco)
-    }
-
     /** Demo captures: cards open with their steps. */
     @JvmStatic var demoExpanded = false
 
-    private var last: java.lang.ref.WeakReference<SusBackgroundDecoration>? = null
+    private var last: java.lang.ref.WeakReference<SusBackgroundCards>? = null
 
     /** Demo captures: the sheet of the newest finished task of the chat on screen. */
     @JvmStatic
@@ -113,14 +97,13 @@ class SusBackgroundDecoration private constructor(private val c: MessagesControl
   private val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
   private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
   private val smallPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
-  private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-  private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-  private val shimmer = SusShimmer()
+  private val line = Paint(Paint.ANTI_ALIAS_FLAG)
   private val tmp = RectF()
 
   private fun ru() = java.util.Locale.getDefault().language == "ru"
 
-  private fun setChat(id: Long) {
+  fun setChat(id: Long) {
+    last = java.lang.ref.WeakReference(this)
     if (chatId == id) return
     chatId = id
     for (card in cards.values) { card.presenceAnim?.cancel(); card.expandAnim?.cancel() }
@@ -185,10 +168,6 @@ class SusBackgroundDecoration private constructor(private val c: MessagesControl
     }
   }
 
-  private fun relayout() {
-    if (list.isComputingLayout) list.post { list.invalidateItemDecorations() } else list.invalidateItemDecorations()
-  }
-
   // ------------------------------------------------------------------ geometry
 
   private fun dp(v: Float) = Screen.dp(v).toFloat()
@@ -212,11 +191,6 @@ class SusBackgroundDecoration private constructor(private val c: MessagesControl
 
   private fun cardsHeight(): Float = cards.values.sumOf { ((cardHeight(it) + cardGap) * it.presence).toDouble() }.toFloat()
 
-  private fun thinkingGap(view: View): Int {
-    for (i in 0 until list.itemDecorationCount) (list.getItemDecorationAt(i) as? SusThinkingDecoration)?.let { return it.liveGapUnder(view) }
-    return 0
-  }
-
   /** Finished tasks whose row goes under [m] (at adapter [position]): the newest message from before each ended. */
   private fun rowsUnder(m: TGMessage, position: Int): List<BackgroundWork.Item> {
     if (finished.isEmpty() || position < 0) return emptyList()
@@ -225,33 +199,22 @@ class SusBackgroundDecoration private constructor(private val c: MessagesControl
     return finished.filter { BackgroundWork.rowAfter(it, m.comparingDate.toLong(), newerDate) }
   }
 
-  override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
-    val m = (view as? MessageView)?.message ?: return
-    if (m.chatId != chatId) return
-    val position = parent.getChildAdapterPosition(view)
+  /** List space under [m] (at adapter [position]): its finished tasks' lines, and the running cards under the newest. */
+  fun spaceUnder(m: TGMessage, position: Int): Float {
+    if (m.chatId != chatId) return 0f
     var extra = rowsUnder(m, position).size * (pillH + pillGap)
     if (position == 0 && cards.isNotEmpty()) extra += cardsHeight() + dp(2f)
-    if (extra > 0f) outRect.bottom = extra.roundToInt()
+    return extra
   }
 
   // ------------------------------------------------------------------ drawing
 
-  override fun onDraw(canvas: Canvas, parent: RecyclerView, state: RecyclerView.State) {
+  /** Draws under each message (below its live thinking element); true while something animates. */
+  fun draw(canvas: Canvas, parent: RecyclerView, left: Float, bubbles: Boolean, dateBg: Int, dateText: Int): Boolean {
     cardRects.clear()
     stopRects.clear()
     rowRects.clear()
-    if (cards.isEmpty() && finished.isEmpty()) return
-    var left = Screen.dp(8f).toFloat()
-    var dateBg = 0
-    var dateText = 0
-    var bubbles = true
-    for (i in 0 until parent.childCount) {
-      val m = (parent.getChildAt(i) as? MessageView)?.message ?: continue
-      bubbles = m.useBubbles()
-      if (dateBg == 0) { dateBg = m.bubbleDateBackgroundColor; dateText = m.bubbleDateTextColor }
-      if (!m.isOutgoing && bubbles) { left = m.actualLeftContentEdge.toFloat(); break }
-      if (!bubbles) { left = m.contentX.toFloat(); break }
-    }
+    if (cards.isEmpty() && finished.isEmpty()) return false
     var animating = false
     val now = System.currentTimeMillis()
     for (i in 0 until parent.childCount) {
@@ -259,7 +222,7 @@ class SusBackgroundDecoration private constructor(private val c: MessagesControl
       val m = (v as? MessageView)?.message ?: continue
       if (m.chatId != chatId) continue
       val position = parent.getChildAdapterPosition(v)
-      var y = v.bottom + v.translationY + thinkingGap(v)
+      var y = v.bottom + v.translationY + gapUnder(v)
       for (item in rowsUnder(m, position)) {
         drawRow(canvas, item, parent.width, y + pillGap, dateBg, dateText)
         y += pillH + pillGap
@@ -274,7 +237,7 @@ class SusBackgroundDecoration private constructor(private val c: MessagesControl
         }
       }
     }
-    if (animating) parent.postInvalidateOnAnimation() // shimmer and clocks
+    return animating
   }
 
   /** A finished task's line: centred, in the date pill's colours, like Telegram's service messages. */
@@ -289,8 +252,7 @@ class SusBackgroundDecoration private constructor(private val c: MessagesControl
     val w = icon + dp(5f) + smallPaint.measureText(text) + dp(20f)
     val left = (width - w) / 2f
     tmp.set(left, top, left + w, top + pillH)
-    fill.color = if (bg != 0) bg else Theme.getColor(ColorId.bubble_date)
-    canvas.drawRoundRect(tmp, pillH / 2, pillH / 2, fill)
+    painter.pill(canvas, tmp, if (bg != 0) bg else Theme.getColor(ColorId.bubble_date), 1f)
     val color = if (fg != 0) fg else Theme.getColor(ColorId.bubble_dateText)
     val res = when {
       item.failed() -> R.drawable.baseline_close_18
@@ -313,22 +275,13 @@ class SusBackgroundDecoration private constructor(private val c: MessagesControl
     val height = cardHeight(card) * (0.85f + 0.15f * card.presence)
     val rect = RectF(left, top, left + width, top + height)
 
-    val bg = Theme.getColor(ColorId.bubbleIn_background)
     val fg = Theme.getColor(ColorId.bubbleIn_text)
     val light = Theme.getColor(ColorId.bubbleIn_time)
     val accent = Theme.getColor(ColorId.bubbleIn_textLink)
     val radius = min(dp(Theme.getBubbleDefaultRadius()), dp(18f))
     canvas.save()
     canvas.clipRect(rect.left - dp(2f), rect.top - dp(2f), rect.right + dp(2f), rect.bottom + dp(2f))
-    if (bubbles) {
-      fill.color = withAlpha(bg, alpha)
-      canvas.drawRoundRect(rect, radius, radius, fill)
-      if (Theme.getBubbleOutlineFactor() > 0f) {
-        arc.strokeWidth = max(1f, Screen.dp(Theme.getBubbleOutlineSize()).toFloat())
-        arc.color = withAlpha(Theme.getColor(ColorId.bubbleIn_outline), alpha * Theme.getBubbleOutlineFactor())
-        canvas.drawRoundRect(rect, radius, radius, arc)
-      }
-    }
+    if (bubbles) painter.bubble(canvas, rect, radius, alpha)
     val x = left + pad
     val right = left + width - pad
     // Line 1: title, clock, chevron.
@@ -372,8 +325,8 @@ class SusBackgroundDecoration private constructor(private val c: MessagesControl
     if (card.expand > 0f) {
       val rowsAlpha = alpha * ((card.expand - 0.25f) / 0.75f).coerceIn(0f, 1f)
       var y = top + collapsedH
-      fill.color = withAlpha(Theme.getColor(ColorId.bubbleIn_separator), rowsAlpha)
-      canvas.drawRect(x, y, right, y + max(1f, dp(0.5f)), fill)
+      line.color = withAlpha(Theme.getColor(ColorId.bubbleIn_separator), rowsAlpha)
+      canvas.drawRect(x, y, right, y + max(1f, dp(0.5f)), line)
       y += dp(4f)
       val labelW = right - tx - icon - dp(8f)
       for (s in rows(item)) {
@@ -393,8 +346,8 @@ class SusBackgroundDecoration private constructor(private val c: MessagesControl
       }
       if (rows(item).isNotEmpty()) y += dp(4f)
       if (item.canCancel) {
-        fill.color = withAlpha(Theme.getColor(ColorId.bubbleIn_separator), rowsAlpha)
-        canvas.drawRect(x, y, right, y + max(1f, dp(0.5f)), fill)
+        line.color = withAlpha(Theme.getColor(ColorId.bubbleIn_separator), rowsAlpha)
+        canvas.drawRect(x, y, right, y + max(1f, dp(0.5f)), line)
         val sy = y + stopH / 2
         val red = Theme.getColor(ColorId.textNegative)
         drawIcon(canvas, R.drawable.baseline_stop_24, x, sy - icon / 2, withAlpha(Theme.getColor(ColorId.iconNegative), rowsAlpha), icon)
@@ -409,33 +362,16 @@ class SusBackgroundDecoration private constructor(private val c: MessagesControl
     canvas.restore()
   }
 
-  private val icons = HashMap<Int, android.graphics.drawable.Drawable?>()
+  private fun drawIcon(canvas: Canvas, res: Int, x: Float, y: Float, color: Int, size: Float) = painter.icon(canvas, res, x, y, color, size)
 
-  private fun drawIcon(canvas: Canvas, res: Int, x: Float, y: Float, color: Int, size: Float) {
-    val d = icons.getOrPut(res) { Drawables.get(list.resources, res) } ?: return
-    canvas.save()
-    canvas.translate(x, y)
-    val s = size / max(1, d.minimumWidth).toFloat()
-    canvas.scale(s, s)
-    Drawables.draw(canvas, d, 0f, 0f, Paints.getPorterDuffPaint(color))
-    canvas.restore()
-  }
+  private fun drawSpinner(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int, now: Long) = painter.spinner(canvas, cx, cy, r, color, now)
 
-  private fun drawSpinner(canvas: Canvas, cx: Float, cy: Float, r: Float, color: Int, now: Long) {
-    arc.color = color
-    arc.strokeWidth = dp(2f)
-    tmp.set(cx - r, cy - r, cx + r, cy + r)
-    canvas.drawArc(tmp, (now % 1000L) * 0.36f, 270f, false, arc)
-  }
-
-  private fun withAlpha(color: Int, alpha: Float): Int {
-    val a = ((color ushr 24) * alpha.coerceIn(0f, 1f)).roundToInt()
-    return (color and 0x00ffffff) or (a shl 24)
-  }
+  private fun withAlpha(color: Int, alpha: Float): Int = SusLivePainter.withAlpha(color, alpha)
 
   // ------------------------------------------------------------------ taps
 
-  override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+  /** Taps on a card (open/close), its Stop, a finished line (its sheet); never takes the gesture from the list. */
+  fun onTouch(rv: RecyclerView, e: MotionEvent) {
     when (e.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         downX = e.x; downY = e.y
@@ -458,11 +394,7 @@ class SusBackgroundDecoration private constructor(private val c: MessagesControl
       }
       MotionEvent.ACTION_CANCEL -> downTarget = null
     }
-    return false
   }
-
-  override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {}
-  override fun onRequestDisallowInterceptTouchEvent(disallowIntercept: Boolean) {}
 
   private fun confirmStop(item: BackgroundWork.Item) {
     c.showOptions(tr("Stop “${item.title}”? What it found so far is not sent.", "Остановить «${item.title}»? Найденное до сих пор не придёт."),
