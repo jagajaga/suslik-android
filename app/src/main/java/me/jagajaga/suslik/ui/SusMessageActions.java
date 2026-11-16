@@ -48,6 +48,9 @@ public final class SusMessageActions {
       add(ids, icons, strings, R.id.btn_suslikFavourite, starred ? R.drawable.baseline_star_24 : R.drawable.baseline_star_border_24,
         starred ? SusStrings.FAV_REMOVE : SusStrings.FAV_ADD);
     }
+    if (!me.jagajaga.suslik.core.LocalChats.isLocal(messages[0].chatId) && oneMessage(messages)) {
+      add(ids, icons, strings, R.id.btn_suslikExportMessage, R.drawable.baseline_file_upload_24, SusStrings.EXPORT_MESSAGE);
+    }
     if (SusShare.hasFiles(messages)) {
       if (messages.length == 1) {
         add(ids, icons, strings, R.id.btn_suslikOpenWith, R.drawable.baseline_open_in_browser_24, SusStrings.OPEN_WITH);
@@ -115,6 +118,9 @@ public final class SusMessageActions {
       return true;
     } else if (id == R.id.btn_suslikSave) {
       SusShare.saveToDownloads(c, messages);
+      return true;
+    } else if (id == R.id.btn_suslikExportMessage) {
+      SusShare.exportMessage(c, messages);
       return true;
     } else if (id == R.id.btn_suslikShareSheet) {
       SusShare.share(c, messages);

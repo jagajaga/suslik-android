@@ -443,6 +443,83 @@ public final class SusShare {
     }
   }
 
+  /** Longest picture of a message: a very long bubble is cut here rather than run out of memory. */
+  private static final int EXPORT_MAX_HEIGHT = 12000;
+
+  /**
+   * One message exported (its menu's Export): as Markdown (its original text, a .md file) or as a picture of the
+   * bubble as it is on screen (a .png), through the share sheet.
+   */
+  // feature: chat.export
+  public static void exportMessage (org.thunderdog.challegram.ui.MessagesController c, TdApi.Message[] messages) {
+    c.showOptions(SusStrings.get(SusStrings.EXPORT_MESSAGE), new int[] {org.thunderdog.challegram.R.id.btn_suslikExportText, org.thunderdog.challegram.R.id.btn_suslikExportPicture},
+      new String[] {SusStrings.get(SusStrings.EXPORT_AS_TEXT), SusStrings.get(SusStrings.EXPORT_AS_PICTURE)}, null,
+      new int[] {org.thunderdog.challegram.R.drawable.baseline_format_text_24, org.thunderdog.challegram.R.drawable.baseline_image_24}, (v, id) -> {
+        if (id == org.thunderdog.challegram.R.id.btn_suslikExportText) exportText(c, messages);
+        else exportPicture(c, messages);
+        return true;
+      });
+  }
+
+  private static File exportFile (ViewController<?> c, String name) {
+    File dir = new File(c.context().getCacheDir(), "export");
+    dir.mkdirs();
+    return new File(dir, name);
+  }
+
+  private static void exportText (ViewController<?> c, TdApi.Message[] messages) {
+    markdownOf(c, messages, md -> {
+      if (md == null || md.trim().isEmpty() || c.isDestroyed()) {
+        UI.showToast(SusStrings.get(SusStrings.EXPORT_NOTHING), Toast.LENGTH_SHORT);
+        return;
+      }
+      try {
+        File out = exportFile(c, me.jagajaga.suslik.core.ExportName.of(c.tdlib().chatTitle(messages[0].chatId), messages[0].date, "md"));
+        java.nio.file.Files.write(out.toPath(), md.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        shareOne(c, out, "text/markdown");
+      } catch (Exception e) {
+        UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+      }
+    });
+  }
+
+  private static void exportPicture (org.thunderdog.challegram.ui.MessagesController c, TdApi.Message[] messages) {
+    android.view.View v = null;
+    for (TdApi.Message m : messages) {
+      v = c.getManager().findMessageView(m.chatId, m.id);
+      if (v != null) break;
+    }
+    if (v == null || v.getWidth() == 0 || v.getHeight() == 0) {
+      UI.showToast(SusStrings.get(SusStrings.EXPORT_SCROLL), Toast.LENGTH_SHORT);
+      return;
+    }
+    int w = v.getWidth(), h = Math.min(v.getHeight(), EXPORT_MAX_HEIGHT);
+    try {
+      android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+      android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
+      canvas.drawColor(org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.chatBackground));
+      v.draw(canvas);
+      File out = exportFile(c, me.jagajaga.suslik.core.ExportName.of(c.tdlib().chatTitle(messages[0].chatId), messages[0].date, "png"));
+      try (java.io.FileOutputStream os = new java.io.FileOutputStream(out)) {
+        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, os);
+      }
+      bmp.recycle();
+      android.util.Log.i("Suslik", "export: message picture " + w + "x" + h);
+      shareOne(c, out, "image/png");
+    } catch (Throwable t) {
+      UI.showToast(t.getMessage(), Toast.LENGTH_LONG);
+    }
+  }
+
+  private static void shareOne (ViewController<?> c, File out, String mime) {
+    List<File> fs = new ArrayList<>();
+    fs.add(out);
+    List<Item> its = new ArrayList<>();
+    its.add(new Item(null, mime, out.getName()));
+    shareFiles(c, fs, its, null);
+    out.delete(); // a shareable copy was made
+  }
+
   // feature: chat.export
   public static void exportChat (ViewController<?> c, long chatId) {
     UI.showToast(SusStrings.get(SusStrings.DOWNLOADING), Toast.LENGTH_SHORT);

@@ -231,9 +231,10 @@ features:
     mac: done
   - id: chat.export
     title: "Export a chat or a message as text or picture"
-    android: partial
+    android: done
     mac: partial
-    notes: "both: whole chat as Markdown only; no single message, no picture export"
+    notes: "both: whole chat as Markdown; Android: a message's menu Export, as Markdown or as a picture of the bubble; Mac: no single message, no picture"
+    deferred: "Mac: a single message, and as a picture"
   - id: chat.text_size
     title: "Change the chat text size"
     android: done
