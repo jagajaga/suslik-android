@@ -6775,9 +6775,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
         String all = ((TdApi.Text) r).text;
         String[] t = {all.substring(0, all.indexOf('\n')), all.substring(all.indexOf('\n') + 1)};
         inputView.setInput(t[1], true, true);
-        UI.showToast("copy".equals(t[0])
+        // The send button's own hint, not a toast: the text in the field shows the send button, whose first-time
+        // "Hold to send later" tip then lay across a toast (visual QA 2026-11-16, qa-chat-03-edit-last). One tip replaces it.
+        showBottomHint("copy".equals(t[0])
           ? me.jagajaga.suslik.settings.SusListKt.tr("Your last message: change it and send", "Ваше последнее сообщение: измените и отправьте")
-          : me.jagajaga.suslik.settings.SusListKt.tr("Taken back: change it and send", "Возвращено: измените и отправьте"), Toast.LENGTH_SHORT);
+          : me.jagajaga.suslik.settings.SusListKt.tr("Taken back: change it and send", "Возвращено: измените и отправьте"), false);
       } else if (r instanceof TdApi.Error) {
         UI.showToast(me.jagajaga.suslik.settings.SusListKt.tr("Nothing to edit yet", "Пока нечего изменить"), Toast.LENGTH_SHORT);
       }
