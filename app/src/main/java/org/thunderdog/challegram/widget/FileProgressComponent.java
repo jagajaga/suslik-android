@@ -281,6 +281,11 @@ public class FileProgressComponent implements TdlibFilesManager.FileListener, Fa
     return currentState == TdlibFilesManager.STATE_IN_PROGRESS;
   }
 
+  /** Suslik: the state, for the diagnostics of a photo bubble that draws no picture. */
+  public int getCurrentState () {
+    return currentState;
+  }
+
   public boolean isLoaded () {
     return currentState == TdlibFilesManager.STATE_DOWNLOADED_OR_UPLOADED;
   }

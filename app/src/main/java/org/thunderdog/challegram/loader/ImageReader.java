@@ -82,11 +82,13 @@ public class ImageReader {
     ImageReaderThread thread = file.getBytes() != null ? memThread : file instanceof ImageVideoThumbFile || file instanceof ImageMp3File || (file instanceof ImageGalleryFile && ((ImageGalleryFile) file).isVideo()) ? videoThread : imageThread;
 
     if (Thread.currentThread() != thread) {
+      if (isMessagePicture(file)) me.jagajaga.suslik.core.FileStats.imageReadStarted(actor); // Suslik: diagnostics
       thread.readImage(actor, file, path, listener);
       return;
     }
 
     if (actor.isCancelled()) {
+      me.jagajaga.suslik.core.FileStats.imageReadCancelled(actor);
       return;
     }
 
@@ -129,9 +131,43 @@ public class ImageReader {
       return;
     }
 
-    Bitmap bitmap = readImage(file, path);
+    Bitmap bitmap;
+    try {
+      bitmap = readImage(file, path);
+    } catch (Throwable t) {
+      if (isMessagePicture(file)) me.jagajaga.suslik.core.FileStats.imageReadEnded(actor, false, "threw " + t.getClass().getSimpleName());
+      throw t;
+    }
+    if (isMessagePicture(file)) {
+      me.jagajaga.suslik.core.FileStats.imageReadEnded(actor, bitmap != null, bitmap != null ? null : whyUnreadable(path));
+    }
     listener.onImageLoaded(bitmap != null, bitmap);
   }
+
+  /**
+   * Suslik: a picture of a message or chat from a TdApi file (not a gallery, camera, video or album-art picture). Its
+   * reads are counted for the device diagnostics (sus FileStats): a blank photo bubble whose file is on the phone.
+   */
+  private static boolean isMessagePicture (ImageFile file) {
+    return file != null && file.getClass() == ImageFile.class && file.getBytes() == null && !file.isVector() && file.tdlib() != null;
+  }
+
+  /** Suslik: why a picture could not be read, for the diagnostics (no path): missing, empty, or what its header says. */
+  private static String whyUnreadable (String path) {
+    if (StringUtils.isEmpty(path)) return "no path";
+    File f = new File(path);
+    if (!f.isFile()) return "missing";
+    if (f.length() == 0) return "empty";
+    if (!f.canRead()) return "unreadable";
+    BitmapFactory.Options bounds = new BitmapFactory.Options();
+    bounds.inJustDecodeBounds = true;
+    BitmapFactory.decodeFile(path, bounds);
+    String decoder = lastDecoderError;
+    return "undecodable " + bounds.outWidth + "x" + bounds.outHeight + " " + (bounds.outMimeType != null ? bounds.outMimeType : "?") + " " + f.length() + "B" + (decoder != null ? " " + decoder : "");
+  }
+
+  /** Suslik: the modern decoder's last exception (class and message start), for whyUnreadable. */
+  private static volatile String lastDecoderError;
 
   private void readTgVectorPattern (ImageFile file, Listener listener) {
     Bitmap bitmap = SvgRender.fromCompressed(file.getSize(), file.needDecodeSquare(), file.getFilePath());
@@ -228,6 +264,8 @@ public class ImageReader {
         }
         return bitmap;
       } catch (Throwable t) {
+        String m = t.getMessage();
+        lastDecoderError = t.getClass().getSimpleName() + (m != null ? ": " + (m.length() > 60 ? m.substring(0, 60) : m).replaceAll("/\\S*", "<path>") : ""); // Suslik: diagnostics
         Log.e("#%s: Can't decode bitmap using modern API, getting to fallback", t, file.toString());
       }
     }

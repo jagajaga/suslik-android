@@ -815,7 +815,23 @@ public class MediaWrapper implements FileProgressComponent.SimpleListener, FileP
   }
 
   public void requestImage (ImageReceiver receiver) {
-    receiver.requestFile(showImage() ? targetImageFile : null);
+    boolean show = showImage();
+    if (photo != null && source != null && targetImageFile != null) {
+      // Suslik: diagnostics (sus FileStats): a photo bubble that asks for no picture says why.
+      me.jagajaga.suslik.core.FileStats.photoRequest(show, show ? null : notShownReason());
+    }
+    receiver.requestFile(show ? targetImageFile : null);
+  }
+
+  /** Suslik: why showImage() is false, for the diagnostics (no paths). */
+  private String notShownReason () {
+    if (isHot()) return "hot";
+    if (!TD.isFileLoaded(targetFile)) {
+      TdApi.File f = targetFile;
+      return "file not loaded" + (f != null && f.local != null ? (f.local.isDownloadingActive ? ", downloading" : "") + (f.local.canBeDownloaded ? ", downloadable" : ", not downloadable") : "") +
+        (f != null && f.remote != null && f.remote.isUploadingCompleted ? ", uploaded" : "") + (source != null && source.isOutgoing() ? ", own" : "");
+    }
+    return "progress state " + (fileProgress != null ? fileProgress.getCurrentState() : -1) + (source != null && source.isOutgoing() ? ", own" : "");
   }
 
   public void requestGif (GifReceiver receiver) {
@@ -962,6 +978,20 @@ public class MediaWrapper implements FileProgressComponent.SimpleListener, FileP
 
   public boolean setImageScaling (int size) {
     size = Math.min(MAX_BITMAP_SIZE, size);
+    if (targetImageFile != null && targetImageFile.getSize() != size) {
+      targetImageFile.setSize(size);
+      return showImage();
+    }
+    return false;
+  }
+
+  /**
+   * Suslik: a photo alone in its bubble is decoded at the cell's size (sus ImageBudget.decodeLimit), never at the
+   * file's full size: the phone sends originals (a 1440x3120 screenshot), and a picture bigger than the image cache was
+   * recycled by the cache before the bubble could draw it.
+   */
+  public boolean suslikScaleToCell (int cellWidth, int cellHeight) {
+    int size = me.jagajaga.suslik.core.ImageBudget.decodeLimit(cellWidth, cellHeight);
     if (targetImageFile != null && targetImageFile.getSize() != size) {
       targetImageFile.setSize(size);
       return showImage();

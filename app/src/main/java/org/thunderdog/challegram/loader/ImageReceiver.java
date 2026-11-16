@@ -701,8 +701,12 @@ public class ImageReceiver implements Watcher, ValueAnimator.AnimatorUpdateListe
     final int fileId2 = file != null && persistentId2 == null ? file.getId() : 0;*/
 
     boolean sameFiles = sameFiles(this.file, file);
+    // Suslik: a read that failed is tried again when the picture is asked for again (the file was replaced, the
+    // bubble rebuilt), instead of the receiver staying empty for good.
+    boolean retryFailed = sameFiles && file != null && loadFailed && this.bitmap == null;
+    loadFailed = false;
 
-    if (!sameFiles || (this.bitmap != null && this.bitmap.isRecycled())) {
+    if (!sameFiles || retryFailed || (this.bitmap != null && this.bitmap.isRecycled())) {
       if (this.file != null) {
         ImageLoader.instance().removeWatcher(reference);
       }
@@ -990,13 +994,18 @@ public class ImageReceiver implements Watcher, ValueAnimator.AnimatorUpdateListe
     return fileType1 == fileType2 && fileId1 == fileId2 && StringUtils.equalsOrBothEmpty(persistentId1, persistentId2);
   }
 
+  /** Suslik: the last read of the current file failed (see requestFile). */
+  private volatile boolean loadFailed;
+
   @Override
   public void imageLoaded (ImageFile file, boolean successful, Bitmap bitmap) {
     ImageFile currentFile = this.file;
     if (compareToFile(currentFile, file)) {
       if (successful) {
+        loadFailed = false;
         handler.display(this, currentFile, bitmap);
       } else {
+        loadFailed = true;
         setBundle(currentFile, null, false);
       }
     }

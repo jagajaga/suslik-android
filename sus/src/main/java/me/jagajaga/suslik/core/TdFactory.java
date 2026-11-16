@@ -354,6 +354,20 @@ public final class TdFactory {
   }
 
   /** The only attachment as rich media, the text as its caption. */
+  /** The file a message content carries (photo, video, voice, audio, document, sticker), or null. */
+  static TdApi.File fileOf (TdApi.MessageContent c) {
+    if (c instanceof TdApi.MessagePhoto) {
+      TdApi.PhotoSize[] sizes = ((TdApi.MessagePhoto) c).photo.sizes;
+      return sizes.length > 0 ? sizes[sizes.length - 1].photo : null;
+    }
+    if (c instanceof TdApi.MessageVideo) return ((TdApi.MessageVideo) c).video.video;
+    if (c instanceof TdApi.MessageVoiceNote) return ((TdApi.MessageVoiceNote) c).voiceNote.voice;
+    if (c instanceof TdApi.MessageAudio) return ((TdApi.MessageAudio) c).audio.audio;
+    if (c instanceof TdApi.MessageDocument) return ((TdApi.MessageDocument) c).document.document;
+    if (c instanceof TdApi.MessageSticker) return ((TdApi.MessageSticker) c).sticker.sticker;
+    return null;
+  }
+
   static TdApi.MessageContent mediaContent (SusModel.MessageInfo info, SusFiles files) {
     return files.content(info.attachments.get(0), Markdown.parse(info.text == null ? "" : info.text));
   }
