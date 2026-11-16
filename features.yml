@@ -99,10 +99,9 @@ features:
     mac_notes: "Suggestions list, one row per chat; the chat opens beside it with Add / Choose Another Folder / Dismiss / New Folder…; ↑↓ ⏎ ⌫"
   - id: chats.folders.similar
     title: "Find chats similar to a folder and add them (POST /api/v1/folders/:id/similar)"
-    android: missing
+    android: done
     mac: done
-    notes: "gateway POST /api/v1/folders/:id/similar (deployed); Mac: New Folder… then Find Similar, and the folder menu"
-    deferred: "Android: parity work item 9 (next)"
+    notes: "gateway POST /api/v1/folders/:id/similar (deployed); both: New Folder… in the review then Find Similar, and the folder menu"
   - id: chats.multiselect
     title: "Select several chats: chat about these, read/unread, pin, mute, folder, archive, delete"
     android: done

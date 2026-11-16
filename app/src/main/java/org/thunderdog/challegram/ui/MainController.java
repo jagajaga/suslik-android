@@ -2569,6 +2569,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         options.item(new OptionItem(R.id.btn_changeFolderIcon, Lang.getString(R.string.ChatFolderChangeIcon), OptionColor.NORMAL, R.drawable.baseline_image_24));
       }
       options.item(new OptionItem(R.id.btn_folderIncludeChats, Lang.getString(R.string.ChatFolderAddChats), OptionColor.NORMAL, R.drawable.baseline_add_24));
+      // Suslik: the AI picks the other chats that belong here, for review (ui/SusFolderReview).
+      // feature: chats.folders.similar
+      options.item(new OptionItem(R.id.btn_suslikFolderSimilar, me.jagajaga.suslik.settings.SusListKt.tr("Find similar chats", "Найти похожие чаты"), OptionColor.NORMAL, R.drawable.baseline_search_24));
       if (false && chatFolderInfo != null) { // Suslik: folders are the owner's own, nothing to share
         options.item(new OptionItem(R.id.btn_shareFolder, Lang.getString(R.string.ShareFolder), OptionColor.NORMAL, R.drawable.baseline_share_arrow_24));
       }
@@ -2594,7 +2597,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     options.item(new OptionItem(R.id.btn_suslikFoldersRebuild, me.jagajaga.suslik.settings.SusListKt.tr("Re-sort chats with AI", "Пересобрать папки с ИИ"), OptionColor.NORMAL, R.drawable.baseline_refresh_24));
     options.item(new OptionItem(R.id.btn_chatFolders, Lang.getString(R.string.EditFolders), OptionColor.NORMAL, R.drawable.baseline_edit_folders_24));
     showOptions(options.build(), (v, id) -> {
-      if (id == R.id.btn_suslikFolderSuggestions) {
+      if (id == R.id.btn_suslikFolderSimilar) {
+        me.jagajaga.suslik.ui.SusFolderReview.findSimilar(this, chatFolderId);
+      } else if (id == R.id.btn_suslikFolderSuggestions) {
         me.jagajaga.suslik.ui.SusFolderSuggestions.show(this);
       } else if (id == R.id.btn_suslikFoldersRebuild) {
         me.jagajaga.suslik.ui.SusFolderSuggestions.rebuild(this);

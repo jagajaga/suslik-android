@@ -234,8 +234,39 @@ object SusFolderReview {
       }, true)
   }
 
-  /** What the review shows once a folder is made from it (Find Similar's picks come in with chats.folders.similar). */
-  private suspend fun afterNewFolder(c: ViewController<*>, folderId: Int, now: SusFolders.View): SusFolders.View = now
+  /** Once a folder is made from a review: Find Similar for it; its picks lead the list and the first opens next. */
+  private suspend fun afterNewFolder(c: ViewController<*>, folderId: Int, now: SusFolders.View): SusFolders.View {
+    if (folderId == 0) return now
+    val found = similar(c, folderId) ?: return now
+    if (found.isEmpty()) return now
+    return refreshed(c) ?: now
+  }
+
+  /** POST /api/v1/folders/:id/similar: the server's picks become one-chat 'add' suggestions; null when it failed. */
+  // feature: chats.folders.similar
+  private suspend fun similar(c: ViewController<*>, folderId: Int): List<SusFolders.Suggestion>? {
+    UI.showToast(tr("Looking for similar chats…", "Ищу похожие чаты…"), Toast.LENGTH_SHORT)
+    val json = api(c, "POST", "/api/v1/folders/$folderId/similar", "{}") ?: return null
+    val found = FolderReview.parseSimilar(json)
+    val n = FolderReview.chatCount(found)
+    android.util.Log.i("Suslik", "folder review: similar to $folderId: $n")
+    UI.showToast(if (n == 0) tr("No similar chats found", "Похожих чатов не нашлось")
+      else tr("Similar chats: %d", "Похожих чатов: %d").format(n), Toast.LENGTH_SHORT)
+    return found
+  }
+
+  /** Find similar chats (a folder tab's long-press menu): the picks open for review, the first one at once. */
+  @JvmStatic
+  fun findSimilar(from: ViewController<*>, folderId: Int) {
+    scope.launch {
+      val found = similar(from, folderId) ?: return@launch
+      if (found.isEmpty() || from.isDestroyed) return@launch
+      val now = refreshed(from) ?: return@launch
+      val list = FolderReview.items(now.suggestions)
+      val first = list.firstOrNull { FolderReview.isSimilar(it.suggestion) && it.suggestion.folderId == folderId } ?: return@launch
+      start(from, list, now, first)
+    }
+  }
 
   /** The next review in [c]'s place, or back to where it started when none is left. */
   private fun moveOn(c: MessagesController, decided: FolderReview.Item, now: SusFolders.View, newFolderId: Int?) {
