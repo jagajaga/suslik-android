@@ -379,6 +379,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   private var aligned = -1
 
   override fun onPageScrolled(position: Int, positionOffset: Float, positionOffsetPixels: Int) {
+    val wasSwiping = pagerOffset != 0f
     pagerOffset = positionOffset
     if (positionOffset != 0f) {
       val other = if (position == pager.currentItem) position + 1 else position
@@ -394,8 +395,9 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
       aligned = -1
       // Settled on a page (also back on the one a swipe started from, which selects nothing): the header is that page's,
       // not where the last frame of the swipe left it (a swipe towards Files let go early left the header part folded
-      // over a gap, capture qa-chatinfo-03 of 2026-11-16).
-      pages.getOrNull(position)?.let { applyFactor(factorOf(it)) }
+      // over a gap, capture qa-chatinfo-03 of 2026-11-16). Only after a swipe: the pager's first call, before any list is
+      // laid out, folded the header of every page as it opened (no cover, the avatar in the corner, 2026-11-16 run 3).
+      if (wasSwiping) pages.getOrNull(position)?.let { applyFactor(factorOf(it)) }
     }
     tabs.topView.setSelectionFactor(position + positionOffset)
   }
@@ -443,7 +445,10 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
       me.jagajaga.suslik.ui.glass.GlassCards.attachUnderCover(list) // rounded inset cards (design/mockups/liquid)
       // Page blocks (a recording's summary) drawn as on an Instant View page: filling, list indents and bullets.
       list.addItemDecoration(org.thunderdog.challegram.ui.InstantViewController.newPageDecoration(list, this@SusProfilePager) { v ->
-        (v.tag as? ListItem)?.viewType == ListItem.TYPE_HEADER // section headers join the block they head
+        // Section headers join the block they head; not a title inside a Deep glass card (right after its top shadow):
+        // its square filling lay over the card's rounded top, a pale band (chat info "Meeting", visual QA 2026-11-16).
+        (v.tag as? ListItem)?.viewType == ListItem.TYPE_HEADER && !(me.jagajaga.suslik.ui.glass.GlassPages.cardsOn() &&
+          list.getChildAdapterPosition(v).let { it > 0 && adapter.items.getOrNull(it - 1)?.viewType == ListItem.TYPE_SHADOW_TOP })
       })
       list.addOnScrollListener(object : RecyclerView.OnScrollListener() {
         override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
