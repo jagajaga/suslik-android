@@ -172,8 +172,8 @@ data class TdlibOptions(
   @JvmField var userNoteTextLengthMax: Int = 128,
   @JvmField var ownedBotCountMax: Int = 20,
 
-  @JvmField var messageTextLengthMax: Int = 4000,
-  @JvmField var messageCaptionLengthMax: Int = 1024,
+  @JvmField var messageTextLengthMax: Int = 100_000, // Suslik: one message is one message (the gateway takes 100 000)
+  @JvmField var messageCaptionLengthMax: Int = 100_000, // Suslik: as above
   @JvmField var messageReplyQuoteLengthMax: Int = 1024,
 
   @JvmField var richMessageTextLengthMax: Int = 32768,
