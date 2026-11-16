@@ -221,7 +221,10 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     mainWrap = new FrameLayoutFix(context);
     mainWrap.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     mainWrap.addView(pagerWrap);
-    generateChatSearchView(mainWrap);
+    final RecyclerView searchList = generateChatSearchView(mainWrap);
+    // Suslik: the search results start under the frosted bar as the chat list does, padded by its height: without it
+    // their first rows (universal search's top hit, "Recent searches") lay hidden behind the bar.
+    searchList.post(() -> suslikScrollUnder(searchList));
 
     contentView.addView(mainWrap);
 

@@ -174,7 +174,7 @@ public abstract class TelegramViewController<T> extends ViewController<T> {
   protected void onBottomInsetChanged (int extraBottomInset, int extraBottomInsetWithoutIme, boolean isImeInset) {
     super.onBottomInsetChanged(extraBottomInset, extraBottomInsetWithoutIme, isImeInset);
     if (chatSearchView != null) {
-      chatSearchView.setPadding(0, 0, 0, extraBottomInsetWithoutIme);
+      chatSearchView.setPadding(0, chatSearchView.getPaddingTop(), 0, extraBottomInsetWithoutIme); // Suslik: the top is the frosted bar's (MainController)
     }
   }
 
