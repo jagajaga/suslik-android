@@ -808,12 +808,25 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   protected void onEnterSearchMode () {
     super.onEnterSearchMode();
     composeWrap.forceHide();
+    suslikSearching = true; // Suslik: the suggestions pill belongs to the chat list, not over the search results
+    suslikRefreshSuggestionsBanner();
   }
 
   @Override
   protected void onLeaveSearchMode () {
     super.onLeaveSearchMode();
     composeWrap.showIfWasHidden();
+    suslikSearching = false;
+    suslikRefreshSuggestionsBanner();
+  }
+
+  private boolean suslikSearching;
+
+  /** Suslik: the folder suggestions pill with the current count; hidden with the compose button while searching. */
+  private void suslikRefreshSuggestionsBanner () {
+    if (suslikSuggestionsBanner == null) return;
+    if (suslikSearching) suslikSuggestionsBanner.setVisibility(View.GONE);
+    else me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.refresh(suslikSuggestionsBanner);
   }
 
   /*@Override
@@ -3388,7 +3401,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   @Override
   public void onChatFoldersChanged (TdApi.ChatFolderInfo[] chatFolders, int mainChatListPosition) {
     runOnUiThreadOptional(() -> {
-      if (suslikSuggestionsBanner != null) me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.refresh(suslikSuggestionsBanner);
+      suslikRefreshSuggestionsBanner();
     });
     if (Settings.instance().chatFoldersEnabled()) {
       runOnUiThreadOptional(() ->

@@ -69,7 +69,9 @@ object SusFolderSuggestionsBanner {
     owner.addThemeTextColorListener(text, ColorId.text)
     text.isSingleLine = true
     text.ellipsize = TextUtils.TruncateAt.END
-    pill.addView(text, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+    // The label gives way (…) when the pill is as wide as it may be: the close button keeps its 36 dp (in Russian at
+    // 360 dp it was squeezed to half and its cross cut off).
+    pill.addView(text, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
       leftMargin = Screen.dp(10f)
       rightMargin = Screen.dp(4f)
     })
@@ -102,8 +104,7 @@ object SusFolderSuggestionsBanner {
     val key = SusEngine.folderSuggestionKey()
     val dismissed = prefs(pill.context).getString(KEY_DISMISSED, null)
     val show = n > 0 && key != dismissed
-    val label = if (java.util.Locale.getDefault().language == "ru") "Предложений по папкам: $n"
-      else if (n == 1) "1 folder suggestion" else "$n folder suggestions"
+    val label = me.jagajaga.suslik.core.FolderReview.pillLabel(n, java.util.Locale.getDefault().language == "ru")
     (pill.findViewById<TextView>(R.id.btn_suslikFolderSuggestionsBanner))?.text = label
     pill.contentDescription = label
     val was = pill.visibility == View.VISIBLE
