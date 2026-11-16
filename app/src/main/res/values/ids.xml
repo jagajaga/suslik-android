@@ -1477,6 +1477,12 @@
   <item type="id" name="btn_suslikZipShare" />
   <item type="id" name="btn_suslikZipSave" />
   <item type="id" name="menu_suslikFilesSelect" />
+  <item type="id" name="menu_suslikInbox" />
+  <item type="id" name="menu_suslikInboxSelect" />
+  <item type="id" name="menu_btn_suslikInboxAll" />
+  <item type="id" name="menu_btn_suslikInboxRead" />
+  <item type="id" name="menu_btn_suslikInboxDismiss" />
+  <item type="id" name="btn_suslikInboxMarkAllRead" />
   <item type="id" name="menu_btn_suslikFilesShare" />
   <item type="id" name="menu_btn_suslikFilesZip" />
   <item type="id" name="menu_btn_suslikFilesAll" />

@@ -1206,6 +1206,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
       int iconColorId = getSelectHeaderIconColorId();
 
+      // feature: chats.multiselect — the selection bar: Chat about these, pin, mute, delete, ⋮ (archive, read/unread, folder).
       // Suslik: "Chat about these" — a new chat with the selected chats' conversations as context (2-10 chats).
       View chatAbout = header.addButton(menu, R.id.menu_btn_suslikChatAbout, R.drawable.baseline_forum_24, iconColorId, this, Screen.dp(52f));
       chatAbout.setContentDescription(me.jagajaga.suslik.settings.SusListKt.tr("Chat about these", "Обсудить вместе"));
@@ -1385,7 +1386,8 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
         ids.append(R.id.more_btn_markAsRead);
         strings.append(R.string.MarkAsRead);
         icons.append(Config.ICON_MARK_AS_READ);
-      } else if (canMarkAsUnread > 0) {
+      }
+      if (canMarkAsUnread > 0) { // Suslik (feature: chats.multiselect): both when the selection mixes read and unread chats
         ids.append(R.id.more_btn_markAsUnread);
         strings.append(R.string.MarkAsUnread);
         icons.append(Config.ICON_MARK_AS_UNREAD);
@@ -1693,20 +1695,23 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
     String actionStr = Lang.plural(clearHistory ? R.string.ClearXHistories : R.string.DeleteXChats, selectedChats.size());
 
+    RunnableBool deleteNow = needRevoke -> {
+      final int size = selectedChats.size();
+      AtomicInteger remaining = new AtomicInteger(size);
+      Runnable after = () -> {
+        if (remaining.decrementAndGet() == 0) {
+          UI.showToast(Lang.plural(clearHistory ? R.string.ClearedXHistories : R.string.DeletedXChats, size), Toast.LENGTH_SHORT);
+          onSelectionActionComplete();
+        }
+      };
+      for (int i = 0; i < size; i++) {
+        tdlib.deleteChat(selectedChats.keyAt(i), needRevoke, after);
+      }
+    };
     RunnableBool deleter = needRevoke -> {
       showOptions(Lang.getString(R.string.NoUndoWarn), new int[] {R.id.btn_delete, R.id.btn_cancel}, new String[] {actionStr, Lang.getString(R.string.Cancel)}, new int[] {OptionColor.RED, OptionColor.NORMAL}, new int[] {clearHistory ? R.drawable.templarian_baseline_broom_24 : R.drawable.baseline_delete_24, R.drawable.baseline_cancel_24}, (v, optionId) -> {
         if (optionId == R.id.btn_delete) {
-          final int size = selectedChats.size();
-          AtomicInteger remaining = new AtomicInteger(size);
-          Runnable after = () -> {
-            if (remaining.decrementAndGet() == 0) {
-              UI.showToast(Lang.plural(clearHistory ? R.string.ClearedXHistories : R.string.DeletedXChats, size), Toast.LENGTH_SHORT);
-              onSelectionActionComplete();
-            }
-          };
-          for (int i = 0; i < size; i++) {
-            tdlib.deleteChat(selectedChats.keyAt(i), needRevoke, after);
-          }
+          deleteNow.runWithBool(needRevoke);
         }
         return true;
       });
@@ -1727,13 +1732,15 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
         })
       );
     } else {
+      // feature: chats.multiselect — Suslik: one confirmation naming the count ("Delete 3 chats?"), not a second "cannot be undone" sheet.
+      info.append("\n").append(Lang.getString(R.string.NoUndoWarn));
       showOptions(info,
         new int[]{R.id.btn_delete, R.id.btn_cancel},
         new String[]{actionStr, Lang.getString(R.string.Cancel)},
         new int[]{OptionColor.RED, OptionColor.NORMAL},
-        new int[]{R.drawable.templarian_baseline_broom_24, R.drawable.baseline_cancel_24}, (v, optionId) -> {
+        new int[]{clearHistory ? R.drawable.templarian_baseline_broom_24 : R.drawable.baseline_delete_24, R.drawable.baseline_cancel_24}, (v, optionId) -> {
           if (optionId == R.id.btn_delete) {
-            deleter.runWithBool(false);
+            deleteNow.runWithBool(false);
           }
           return true;
         });
@@ -1885,11 +1892,24 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
           );
         }
       } else {
+        // feature: chats.multiselect — each chat counts once: a chat already read (or already unread) is skipped and a
+        // marked-unread chat with messages sends two calls, so the selection still closes when the last one is done.
         for (int i = 0; i < selectedChats.size(); i++) {
+          TdApi.Chat chat = selectedChats.valueAt(i);
+          java.util.concurrent.atomic.AtomicBoolean counted = new java.util.concurrent.atomic.AtomicBoolean();
+          Runnable once = () -> { if (counted.compareAndSet(false, true)) after.run(); };
           if (id == R.id.more_btn_markAsRead) {
-            tdlib.markChatAsRead(selectedChats.keyAt(i), new TdApi.MessageSourceChatList(), true, after);
+            if (tdlib.canMarkAsRead(chat) && (chat.isMarkedAsUnread || chat.lastMessage != null)) {
+              tdlib.markChatAsRead(chat.id, new TdApi.MessageSourceChatList(), true, once);
+            } else {
+              once.run();
+            }
           } else if (id == R.id.more_btn_markAsUnread) {
-            tdlib.markChatAsUnread(selectedChats.valueAt(i), after);
+            if (chat.unreadCount == 0 && !chat.isMarkedAsUnread) {
+              tdlib.markChatAsUnread(chat, once);
+            } else {
+              once.run();
+            }
           }
         }
       }
