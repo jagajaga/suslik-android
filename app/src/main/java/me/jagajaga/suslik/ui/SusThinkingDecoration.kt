@@ -263,6 +263,14 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     return null
   }
 
+  /** The live element's space under [view] now (0 when it is not there): background work goes below it. */
+  fun liveGapUnder(view: View): Int {
+    val m = (view as? MessageView)?.message ?: return 0
+    val r = run ?: return 0
+    if (m.chatId != chatId || !(presence > 0f || leaving) || !isAnchor(m, list.getChildAdapterPosition(view))) return 0
+    return gap(r)
+  }
+
   override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
     val m = (view as? MessageView)?.message ?: return
     if (m.chatId != chatId) return

@@ -50,4 +50,14 @@ class SusChatSubtitleTest {
     assertEquals(0f, SusChatSubtitle.titleOffset(false, 0f, scaleFactor = 1f, avatarExpandFactor = 0f, centreShift = 11f), 0f)
     assertEquals(0f, SusChatSubtitle.titleOffset(false, 0f, scaleFactor = 0f, avatarExpandFactor = 1f, centreShift = 11f), 0f)
   }
+
+  @Test
+  fun backgroundWorkShowsWhenNothingMorePressingDoes() {
+    val never = { error("not asked") }
+    assertEquals("working · 6 min", SusChatSubtitle.choose("", ConnectionState.CONNECTED, true, "working · 6 min", never))
+    assertNull(SusChatSubtitle.choose("", ConnectionState.CONNECTED, true, null, never))
+    assertEquals("typing…", SusChatSubtitle.choose("typing…", ConnectionState.CONNECTED, true, "working · 6 min", never))
+    assertEquals("connecting…", SusChatSubtitle.choose("", ConnectionState.CONNECTING, true, "working · 6 min") { "connecting…" })
+    assertEquals("Bot offline", SusChatSubtitle.choose("", ConnectionState.CONNECTED, false, "working · 6 min", never))
+  }
 }

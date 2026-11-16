@@ -137,6 +137,11 @@ features:
     title: "Thinking steps: live activity while the bot works; finished runs viewable (Show Steps)"
     android: done
     mac: done
+  - id: chat.background_work
+    title: "Background work: live cards for tasks the bot runs in the background (title, model, elapsed, current step, steps, Stop; Done/Failed row); chat list says working in background"
+    android: done
+    mac: missing
+    deferred: "mac in progress (feat/background-work)"
   - id: chat.markdown
     title: "Markdown: headings, lists, quotes, links, bold/italic, inline code"
     android: done

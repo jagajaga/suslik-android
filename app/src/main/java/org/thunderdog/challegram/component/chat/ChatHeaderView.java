@@ -139,12 +139,26 @@ public class ChatHeaderView extends ComplexHeaderView implements ConnectionListe
   // Suslik: a chat with the bot has no static subtitle; the connection shows there while it is not up.
   private CharSequence chatSubtitle (TdApi.Chat chat) {
     this.statusChat = chat;
-    return SusChatSubtitle.choose(tdlib.status().chatStatus(chat), tdlib.connectionState(), () -> tdlib.connectionStateText());
+    // Suslik: "working · 6 min" while the bot runs background work for the chat (BackgroundWork).
+    return SusChatSubtitle.forChat(chat.id, tdlib.status().chatStatus(chat), tdlib.connectionState(), () -> tdlib.connectionStateText());
   }
 
   private Tdlib connectionTdlib;
   // Suslik: "Bot offline" comes and goes with the gateway's bot (SusEngine.botConnected).
   private final Runnable botStatusListener = () -> onConnectionStateChanged(0, 0);
+  // Suslik: the background-work line comes, goes and counts its minutes.
+  private final me.jagajaga.suslik.core.BackgroundWork.Listener backgroundListener = (chatId) -> {
+    TdApi.Chat c = statusChat;
+    if (c != null && c.id == chatId) onConnectionStateChanged(0, 0);
+  };
+  private final Runnable backgroundTick = new Runnable() {
+    @Override
+    public void run () {
+      TdApi.Chat c = statusChat;
+      if (c != null && tdlib != null && me.jagajaga.suslik.core.BackgroundWork.working(c.id)) updateUserStatus(c);
+      postDelayed(this, 20_000);
+    }
+  };
 
   @Override
   protected void onAttachedToWindow () {
@@ -154,6 +168,9 @@ public class ChatHeaderView extends ComplexHeaderView implements ConnectionListe
       connectionTdlib.listeners().subscribeToConnectivityUpdates(this);
     }
     me.jagajaga.suslik.core.SusEngine.addBotStatusListener(botStatusListener);
+    me.jagajaga.suslik.core.BackgroundWork.addListener(backgroundListener);
+    removeCallbacks(backgroundTick);
+    postDelayed(backgroundTick, 20_000);
   }
 
   @Override
@@ -164,6 +181,8 @@ public class ChatHeaderView extends ComplexHeaderView implements ConnectionListe
       connectionTdlib = null;
     }
     me.jagajaga.suslik.core.SusEngine.removeBotStatusListener(botStatusListener);
+    me.jagajaga.suslik.core.BackgroundWork.removeListener(backgroundListener);
+    removeCallbacks(backgroundTick);
   }
 
   @Override

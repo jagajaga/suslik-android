@@ -140,6 +140,7 @@ public final class GatewayBackend implements SusBackend {
     c.updatedAt = j.optLong("updatedAt", 0);
     c.lastReadId = j.optLong("lastReadId", 0);
     c.unreadCount = j.optInt("unreadCount", 0);
+    c.backgroundRunning = Math.max(0, j.optInt("backgroundRunning", 0));
     c.origin = j.optString("origin", "app");
     org.json.JSONArray meetings = j.optJSONArray("meetingIds");
     if (meetings != null) for (int i = 0; i < meetings.length(); i++) c.meetingIds.add(meetings.optString(i));
@@ -760,6 +761,11 @@ public final class GatewayBackend implements SusBackend {
       case "typing":
         l.onTyping(event.getLong("chatId"), event.optBoolean("active", false));
         break;
+      case "background": {
+        BackgroundWork.Item item = BackgroundWork.parse(event.optJSONObject("background"));
+        if (item != null) l.onBackground(item);
+        break;
+      }
       case "activity": {
         JSONObject a = event.optJSONObject("activity");
         if (a != null && a.optLong("chatId") != 0) l.onActivity(ThinkingSteps.parse(a));

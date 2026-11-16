@@ -36,6 +36,9 @@ public interface SusBackend {
     /** What the bot is doing in a turn ("thinking steps"): live only, never a message or a notification. */
     default void onActivity (ThinkingSteps.Run run) { }
 
+    /** A background task of a chat changed (sub-agent work; top-level tasks only): never a message or a notification. */
+    default void onBackground (BackgroundWork.Item item) { }
+
     /** The folders changed (gateway "folders" event: the whole view, see SusFolders.parse). */
     default void onFolders (String json) { }
 

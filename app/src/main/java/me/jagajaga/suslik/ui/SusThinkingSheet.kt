@@ -33,7 +33,8 @@ import java.util.Date
 object SusThinkingSheet {
   private fun ru() = java.util.Locale.getDefault().language == "ru"
 
-  fun show(owner: ViewController<*>, run: ThinkingSteps.Run) {
+  /** [title] and [note] replace "Thought for 23 s" and its steps · time line (a background task's sheet). */
+  fun show(owner: ViewController<*>, run: ThinkingSteps.Run, title: String? = null, note: String? = null) {
     val ctx = owner.context()
     val ru = ru()
     val pop = PopupLayout(ctx)
@@ -41,10 +42,10 @@ object SusThinkingSheet {
     pop.init(true)
     pop.setNeedRootInsets()
     val items = ArrayList<ListItem>()
-    items.add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikStepsTitle, 0, ThinkingSteps.thoughtFor(run, ru), false).setTextColorId(ColorId.text))
+    items.add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikStepsTitle, 0, title ?: ThinkingSteps.thoughtFor(run, ru), false).setTextColorId(ColorId.text))
     val whenText = if (run.startedAt > 0) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(run.startedAt)) else null
     items.add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikStepsNote, 0,
-      listOfNotNull(ThinkingSteps.stepsCount(run.steps.size, ru), whenText).joinToString(" · "), false).setTextColorId(ColorId.textLight))
+      note ?: listOfNotNull(ThinkingSteps.stepsCount(run.steps.size, ru), whenText).joinToString(" · "), false).setTextColorId(ColorId.textLight))
     items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     items.add(ListItem(ListItem.TYPE_SHADOW_TOP))
     run.steps.forEachIndexed { i, s ->

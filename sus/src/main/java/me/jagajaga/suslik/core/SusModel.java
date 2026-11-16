@@ -30,6 +30,8 @@ public final class SusModel {
     public boolean muted;
     /** "Mark as unread": the list's dot, until the chat is opened or read (kept on the gateway). */
     public boolean markedUnread;
+    /** Background tasks the bot runs for this chat now (Chat.backgroundRunning; the list says "working in background…"). */
+    public int backgroundRunning;
     /** Unix seconds of the last activity, used for ordering. */
     public long updatedAt;
     /** Last read message id (gateway message id). */

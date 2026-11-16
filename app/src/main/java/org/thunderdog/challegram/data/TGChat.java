@@ -1342,6 +1342,16 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
       return;
     }
 
+    if (me.jagajaga.suslik.core.BackgroundWork.working(chat.id)) {
+      // Suslik: "working in background…" while the bot runs background work for the chat (BackgroundWork), in the
+      // accent colour Telegram X gives a chat action.
+      String suslikLine = me.jagajaga.suslik.core.BackgroundWork.listLine(java.util.Locale.getDefault().getLanguage().equals("ru"));
+      setTextValue(suslikLine, new TextEntity[] {
+        new TextEntityCustom(context, tdlib, null, 0, suslikLine.length(), 0, null).setCustomColorSet(TextColorSets.Regular.LINK)
+      }, false);
+      setPrefix();
+      return;
+    }
     if (suslikPendingComments() > 0 && showDraft()) {
       // Suslik: "Draft: 3 comments", then the composer's own draft if there is one.
       flags |= FLAG_TEXT_DRAFT | FLAG_HAS_PREFIX;

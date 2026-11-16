@@ -24,15 +24,30 @@ object SusChatSubtitle {
 
   /** As above, [botConnected] given: with the live connection up and the gateway's bot down, "Bot offline". */
   @JvmStatic
-  fun choose(status: CharSequence?, @ConnectionState connectionState: Int, botConnected: Boolean, connectionText: () -> CharSequence?): CharSequence? {
+  fun choose(status: CharSequence?, @ConnectionState connectionState: Int, botConnected: Boolean, connectionText: () -> CharSequence?): CharSequence? =
+    choose(status, connectionState, botConnected, null, connectionText)
+
+  /**
+   * As above, with the chat's [background] line ("working · 6 min", BackgroundWork.headerLine): shown when nothing
+   * more pressing is (the connection, the bot being away).
+   */
+  @JvmStatic
+  fun choose(status: CharSequence?, @ConnectionState connectionState: Int, botConnected: Boolean, background: CharSequence?, connectionText: () -> CharSequence?): CharSequence? {
     if (!status.isNullOrEmpty()) return status
     return when (connectionState) {
       ConnectionState.CONNECTING, ConnectionState.CONNECTING_TO_PROXY, ConnectionState.UPDATING, ConnectionState.WAITING_FOR_NETWORK ->
-        connectionText()?.takeIf { it.isNotEmpty() }
-      // Connected, or not known yet at start-up: nothing to say, unless the bot itself is away.
-      else -> if (botConnected) null else me.jagajaga.suslik.settings.tr("Bot offline", "Бот не в сети")
+        connectionText()?.takeIf { it.isNotEmpty() } ?: background?.takeIf { it.isNotEmpty() }
+      // Connected, or not known yet at start-up: the chat's background work, unless the bot itself is away.
+      else -> if (!botConnected) me.jagajaga.suslik.settings.tr("Bot offline", "Бот не в сети") else background?.takeIf { it.isNotEmpty() }
     }
   }
+
+  /** The header line of [chatId]: as [choose], with its background work. */
+  @JvmStatic
+  // feature: chat.background_work
+  fun forChat(chatId: Long, status: CharSequence?, @ConnectionState connectionState: Int, connectionText: () -> CharSequence?): CharSequence? =
+    choose(status, connectionState, me.jagajaga.suslik.core.SusEngine.botConnected(),
+      me.jagajaga.suslik.core.BackgroundWork.headerLine(chatId, System.currentTimeMillis(), java.util.Locale.getDefault().language == "ru"), connectionText)
 
   /**
    * How far down (px) the title moves from its place above a subtitle: by [centreShift] (the distance to the middle
