@@ -232,13 +232,12 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
         addItem(item)
       }
-      val hidden = g.total - rows.size - (if (r.topHit != null && g.items.any { it.ref == r.topHit.ref }) 1 else 0)
       when {
         g.type in paging -> {
           if (rows.isNotEmpty()) add(ListItem(ListItem.TYPE_SEPARATOR_FULL))
           add(ListItem(ListItem.TYPE_PROGRESS))
         }
-        !open && (g.more || hidden > 0) -> {
+        !open && g.more -> {
           if (rows.isNotEmpty()) add(ListItem(ListItem.TYPE_SEPARATOR_FULL))
           val label = if (g.total > rows.size) tr("Show all", "Показать все") + " (" + g.total + ")" else tr("Show all", "Показать все")
           add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikFindMore, R.drawable.baseline_keyboard_arrow_down_24, label, false).setData(g.type).setTextColorId(ColorId.textNeutral))
