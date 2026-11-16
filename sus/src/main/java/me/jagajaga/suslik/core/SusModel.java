@@ -94,6 +94,8 @@ public final class SusModel {
     public String replyQuote;
     /** Starred by the owner (gateway `favourite: true`); the same on every device. */
     public boolean favourite;
+    /** Owner messages: the @-mentions in [text] (gateway `mentions`), empty for none. */
+    public List<Mentions.Mention> mentions = new ArrayList<>();
 
     public MessageInfo () { }
 
@@ -109,6 +111,7 @@ public final class SusModel {
       m.card = card;
       m.widget = widget;
       m.favourite = favourite;
+      m.mentions = mentions;
       return m;
     }
 

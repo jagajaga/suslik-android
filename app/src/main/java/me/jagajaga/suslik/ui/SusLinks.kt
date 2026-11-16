@@ -58,8 +58,10 @@ object SusLinks {
         org.thunderdog.challegram.ui.EditChatFolderController.newFolder(activity, activity.currentTdlib()))
       SusLink.Kind.FOLDER -> showFolder(activity, link.folderId(), 0)
       SusLink.Kind.FILES -> SusDrawer.onClick(activity, org.thunderdog.challegram.R.id.btn_suslikFiles)
-      // A bare file link names no chat: the Files page (search results open the file itself, ui/SusFind).
-      SusLink.Kind.FILE -> SusDrawer.onClick(activity, org.thunderdog.challegram.R.id.btn_suslikFiles)
+      // A bare file link names no chat: the Files page (search results open the file itself, ui/SusFind). A mention's
+      // link names the file, which finds its message: the file opens as its bubble opens it.
+      SusLink.Kind.FILE -> if (!link.tab.isNullOrEmpty() && !link.id.isNullOrEmpty()) SusMentions.openFile(activity, link.id, link.tab)
+        else SusDrawer.onClick(activity, org.thunderdog.challegram.R.id.btn_suslikFiles)
     }
   }
 

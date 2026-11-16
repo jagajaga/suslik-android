@@ -42,7 +42,7 @@ public final class SusLink {
   public final long messageId;
   /** MEETING/PERSON/INBOX: the id; NOTE: the vault path; SKILL: the skill's name; PEOPLE/SETTINGS: the page; MAP: "person:&lt;id&gt;" or "meeting:&lt;id&gt;"; null otherwise (and for the lists). */
   public final String id;
-  /** MEETING: the recording's tab (summary, transcript, people, notes, naming); PERSON: the tab to open on; SKILL: the notice's time (ms); null for the default. */
+  /** MEETING: the recording's tab (summary, transcript, people, notes, naming); PERSON: the tab to open on; SKILL: the notice's time (ms); FILE: the file's name when the link names it; null for the default. */
   public final String tab;
   /** MEETING: seconds into the recording to open at (its transcript there), 0 for none. */
   public final long seconds;
@@ -75,6 +75,9 @@ public final class SusLink {
   public static SusLink folder (int folderId) { return new SusLink(Kind.FOLDER, 0, 0, Integer.toString(folderId)); }
   public static SusLink files () { return new SusLink(Kind.FILES, 0, 0, null); }
   public static SusLink file (String fileId) { return new SusLink(Kind.FILE, 0, 0, fileId); }
+  /** A file with its name (a mention's link: the name finds the file's message to open it). */
+  // mentions-marker (feature id after the registry merge)
+  public static SusLink file (String fileId, String name) { return new SusLink(Kind.FILE, 0, 0, fileId, name == null || name.isEmpty() ? null : name); }
   /** FOLDER: the folder id; 0 otherwise. */
   public int folderId () {
     if (kind != Kind.FOLDER || id == null) return 0;
@@ -275,7 +278,11 @@ public final class SusLink {
       case "file": {
         if (path.isEmpty() || path.contains("/")) return null;
         String id = dec(path);
-        return id == null || id.isEmpty() ? null : file(id);
+        String name = null;
+        for (String kv : query.split("&")) {
+          if (kv.startsWith("name=")) name = dec(kv.substring("name=".length()));
+        }
+        return id == null || id.isEmpty() ? null : file(id, name);
       }
       case "view": {
         if (!"table".equals(path) && !"code".equals(path)) return null;

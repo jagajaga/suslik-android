@@ -88,6 +88,12 @@ public interface SusBackend {
     sendText(chatId, clientId, text, fileIds, replyTo, quote, callback);
   }
 
+  /** @-mentions in [text] (gateway docs/MENTIONS.md), empty or null for none. Test doubles without them send the text. */
+  // mentions-marker (feature id after the registry merge)
+  default void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, List<Mentions.Mention> mentions, Callback<SusModel.MessageInfo> callback) {
+    sendText(chatId, clientId, text, fileIds, replyTo, quote, prompt, callback);
+  }
+
   interface Progress {
     void onProgress (long done, long total);
   }

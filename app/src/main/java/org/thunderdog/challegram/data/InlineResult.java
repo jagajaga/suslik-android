@@ -66,6 +66,9 @@ public abstract class InlineResult <T> implements MessageSourceProvider {
   public static final int TYPE_COMMAND = 14;
   public static final int TYPE_BUTTON = 15;
   public static final int TYPE_EMOJI_SUGGESTION = 16;
+  /** Suslik: an @-mention picker row and its type chips (InlineResultSusMention, InlineResultSusMentionTypes). */
+  public static final int TYPE_SUSLIK_MENTION = 17;
+  public static final int TYPE_SUSLIK_MENTION_TYPES = 18;
 
   protected final BaseActivity context;
   protected final Tdlib tdlib;

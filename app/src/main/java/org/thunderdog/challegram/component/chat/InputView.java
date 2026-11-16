@@ -223,7 +223,10 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
       }
 
       @Override
-      public void afterTextChanged (Editable s) { }
+      public void afterTextChanged (Editable s) {
+        // Suslik: @-mention tokens are atomic (one Backspace removes one); a draft's or a paste's come back as tokens.
+        me.jagajaga.suslik.ui.SusMentions.guard(s);
+      }
     });
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -808,6 +811,17 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
   @Override
   protected void onSelectionChanged (int selStart, int selEnd) {
     super.onSelectionChanged(selStart, selEnd);
+    // Suslik: the caret steps over an @-mention token, never into it.
+    if (selStart == selEnd && selStart >= 0) {
+      int snapped = me.jagajaga.suslik.ui.SusMentions.snap(getText(), selStart, suslikLastCaret);
+      suslikLastCaret = snapped;
+      if (snapped != selStart && snapped <= length()) {
+        setSelection(snapped);
+        return;
+      }
+    } else {
+      suslikLastCaret = selEnd;
+    }
     if (selectionChangeListener != null) {
       selectionChangeListener.onInputSelectionChanged(this, selStart, selEnd);
     }
@@ -1492,6 +1506,22 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
 
     try { editable.replace(mention.getTargetStart(), Math.min(editable.length(), mention.getTargetEnd()), within); } catch (Throwable ignored) { }
     try { setInput(mention.replaceInTarget(b, within), false, true); setSelection(mention.getTargetStart() + within.length()); } catch (Throwable ignored) { }
+  }
+
+  private int suslikLastCaret;
+
+  // mentions-marker (feature id after the registry merge)
+  @Override
+  public void onSuslikMentionPick (org.thunderdog.challegram.data.InlineResultSusMention result) {
+    if (!result.hasTarget()) {
+      return;
+    }
+    Editable editable = getText();
+    if (result.getTargetEnd() > editable.length()) {
+      return;
+    }
+    int caret = me.jagajaga.suslik.ui.SusMentions.insert(editable, result.getTargetStart(), result.getTargetEnd(), result.item());
+    try { setSelection(caret); } catch (Throwable ignored) { }
   }
 
   @Override

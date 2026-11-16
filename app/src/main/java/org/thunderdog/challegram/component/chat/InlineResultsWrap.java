@@ -975,6 +975,8 @@ public class InlineResultsWrap extends FrameLayoutFix implements View.OnClickLis
     default void onCommandPick (InlineResultCommand result, boolean isLongPress) {}
     default void onEmojiSuggestionPick (InlineResultEmojiSuggestion result) {}
     default void onInlineQueryResultPick (InlineResult<?> result) {}
+    /** Suslik: a row of the @-mention picker was tapped. */
+    default void onSuslikMentionPick (org.thunderdog.challegram.data.InlineResultSusMention result) {}
   }
 
   private PickListener listener;
@@ -1015,6 +1017,14 @@ public class InlineResultsWrap extends FrameLayoutFix implements View.OnClickLis
           case InlineResult.TYPE_COMMAND: {
             listener.onCommandPick((InlineResultCommand) result, false);
             break;
+          }
+          // mentions-marker (feature id after the registry merge)
+          case InlineResult.TYPE_SUSLIK_MENTION: {
+            listener.onSuslikMentionPick((org.thunderdog.challegram.data.InlineResultSusMention) result);
+            break;
+          }
+          case InlineResult.TYPE_SUSLIK_MENTION_TYPES: {
+            break; // its own touch handling picks the chip
           }
           default: {
             listener.onInlineQueryResultPick(result);

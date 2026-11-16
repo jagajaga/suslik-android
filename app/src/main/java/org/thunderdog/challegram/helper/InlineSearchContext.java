@@ -340,6 +340,7 @@ public class InlineSearchContext implements LocationHelper.LocationChangeListene
 
   private void setCurrentMode (int mode) {
     if (this.currentMode != mode) {
+      if (this.currentMode == MODE_MENTION && suslikPicker != null) suslikPicker.close();
       boolean oldIsInline = currentMode == MODE_INLINE_SEARCH;
       this.currentMode = mode;
       boolean isInline = mode == MODE_INLINE_SEARCH;
@@ -368,6 +369,7 @@ public class InlineSearchContext implements LocationHelper.LocationChangeListene
     cancelHashtagsSearchQuery();
     cancelEmojiHandler();
     cancelMentionSearchHandler();
+    if (suslikPicker != null) suslikPicker.cancel();
   }
 
   // Utils
@@ -929,6 +931,10 @@ public class InlineSearchContext implements LocationHelper.LocationChangeListene
       }
     }
 
+    if (searchSuslikMentions(cursorPosition)) {
+      return true;
+    }
+
     searchWord('@', currentText, cursorPosition, bounds, nameFilter);
 
     if (bounds[0] != -1 && bounds[1] != -1) {
@@ -960,6 +966,31 @@ public class InlineSearchContext implements LocationHelper.LocationChangeListene
 
     setCurrentMode(MODE_NONE);
 
+    return true;
+  }
+
+  // Suslik @-mentions (gateway docs/MENTIONS.md): people, meetings, chats, files, notes, folders, inbox items from
+  // GET /api/v1/mentions in Telegram X's mention list; the rules for when "@" opens it are sus Mentions.trigger.
+
+  private me.jagajaga.suslik.ui.SusMentionPicker suslikPicker;
+
+  // mentions-marker (feature id after the registry merge)
+  private boolean searchSuslikMentions (int cursorPosition) {
+    if (isCaption() || cursorPosition < 0) {
+      return false;
+    }
+    me.jagajaga.suslik.core.Mentions.Trigger t = me.jagajaga.suslik.core.Mentions.trigger(currentText, cursorPosition, me.jagajaga.suslik.ui.SusMentions.tokens(currentCs));
+    if (t == null) {
+      if (suslikPicker != null) suslikPicker.close();
+      return false;
+    }
+    if (suslikPicker == null) {
+      suslikPicker = new me.jagajaga.suslik.ui.SusMentionPicker(context, tdlib, () -> callback.provideInlineSearchChatId(),
+        items -> { showMentions(items); return kotlin.Unit.INSTANCE; },
+        () -> { hideResults(); return kotlin.Unit.INSTANCE; });
+    }
+    setCurrentMode(MODE_MENTION);
+    suslikPicker.update(t);
     return true;
   }
 

@@ -64,6 +64,8 @@ final class Outbox {
     String replyQuote;
     /** What the bot gets instead of the text (comments on selected text), null for an ordinary message. */
     String prompt;
+    /** The @-mentions in [text] (gateway `mentions`), kept so a retry or Resend sends them again. */
+    List<Mentions.Mention> mentions = new ArrayList<>();
 
     // In memory only.
     /** An attempt is on the wire. */
@@ -174,6 +176,7 @@ final class Outbox {
     if (item.replyTo > 0) o.put("replyTo", item.replyTo);
     if (item.replyQuote != null && !item.replyQuote.isEmpty()) o.put("replyQuote", item.replyQuote);
     if (item.prompt != null && !item.prompt.isEmpty()) o.put("prompt", item.prompt);
+    if (item.mentions != null && !item.mentions.isEmpty()) o.put("mentions", Mentions.toJson(item.mentions));
     if (!item.parts.isEmpty()) {
       JSONArray files = new JSONArray();
       for (Part part : item.parts) {
@@ -209,6 +212,7 @@ final class Outbox {
     item.replyTo = o.optLong("replyTo");
     item.replyQuote = o.isNull("replyQuote") ? null : o.optString("replyQuote", null);
     item.prompt = o.isNull("prompt") ? null : o.optString("prompt", null);
+    item.mentions = Mentions.valid(item.text, Mentions.parse(o.optJSONArray("mentions")));
     JSONArray files = o.optJSONArray("files");
     if (files != null) {
       for (int i = 0; i < files.length(); i++) {

@@ -179,6 +179,7 @@ public final class GatewayBackend implements SusBackend {
     m.card = Card.parse(j.optJSONObject("card"));
     m.widget = Widget.parse(j.optJSONObject("widget"));
     m.favourite = j.optBoolean("favourite", false);
+    m.mentions = Mentions.parse(j.optJSONArray("mentions"));
     JSONObject reply = j.optJSONObject("replyTo");
     if (reply != null) {
       m.replyTo = reply.optLong("messageId", 0);
@@ -343,9 +344,14 @@ public final class GatewayBackend implements SusBackend {
 
   @Override
   public void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, Callback<SusModel.MessageInfo> callback) {
+    sendText(chatId, clientId, text, fileIds, replyTo, quote, prompt, null, callback);
+  }
+
+  @Override
+  public void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, List<Mentions.Mention> mentions, Callback<SusModel.MessageInfo> callback) {
     JSONObject json;
     try {
-      json = sendBody(clientId, text, fileIds, replyTo, quote, prompt);
+      json = sendBody(clientId, text, fileIds, replyTo, quote, prompt, mentions);
     } catch (JSONException e) {
       callback.onResult(null, new SusException(0, e.getMessage()));
       return;
@@ -355,6 +361,14 @@ public final class GatewayBackend implements SusBackend {
       m.chatId = chatId;
       return m;
     }, callback);
+  }
+
+  /** The same with the message's @-mentions (refs, labels, UTF-16 ranges over [text]); none when empty. */
+  static JSONObject sendBody (String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, List<Mentions.Mention> mentions) throws JSONException {
+    JSONObject json = sendBody(clientId, text, fileIds, replyTo, quote, prompt);
+    List<Mentions.Mention> ok = Mentions.valid(text, mentions);
+    if (!ok.isEmpty()) json.put("mentions", Mentions.toJson(ok));
+    return json;
   }
 
   /** The same with what the bot gets instead of the text (comments on selected text); null = the text. */
