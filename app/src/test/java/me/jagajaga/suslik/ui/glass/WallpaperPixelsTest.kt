@@ -10,7 +10,9 @@ import org.junit.Test
 
 /** The wallpaper's promises: the mockup's colours, no rings (an average falls smoothly), no grain (one level at most). */
 class WallpaperPixelsTest {
-  private val specs = listOf(WallpaperPixels.GREEN_DARK, WallpaperPixels.GREEN_LIGHT, WallpaperPixels.BLUE_DARK, WallpaperPixels.BLUE_LIGHT)
+  // The wallpapers, and a page's coloured cover (a person's lilac, a recording's green): the same promises.
+  private val specs = listOf(WallpaperPixels.GREEN_DARK, WallpaperPixels.GREEN_LIGHT, WallpaperPixels.BLUE_DARK, WallpaperPixels.BLUE_LIGHT,
+    WallpaperPixels.cover(0x9B8CE8), WallpaperPixels.cover(0x7DBE6B))
   private val w = 360
   private val h = 800
 
@@ -101,5 +103,18 @@ class WallpaperPixelsTest {
       assertTrue("0x${Integer.toHexString(colour)} is only $worst:1", worst >= 4.5)
       println("0x${Integer.toHexString(colour)} worst ${"%.2f".format(worst)}:1")
     }
+  }
+
+  /** A cover is its accent, lit from the top right and a little darker at the bottom: white text stays readable on it. */
+  @Test fun aCoverIsLitFromTheTopRightAndDarkerAtTheBottom() {
+    val rgb = FloatArray(3)
+    val base = 0x9B8CE8
+    val spec = WallpaperPixels.cover(base)
+    WallpaperPixels.color(spec, .78f, 0f, rgb)
+    assertEquals(0x9B + (255 - 0x9B) * .30f, rgb[0], 1.5f)
+    WallpaperPixels.color(spec, .02f, .5f, rgb)
+    assertEquals(0x9B.toFloat(), rgb[0], 4f) // far from the light and above the shade: the accent itself
+    WallpaperPixels.color(spec, .3f, 1f, rgb)
+    assertTrue("darker at the bottom: ${rgb[0]}", rgb[0] < 0x9B * .90f && rgb[0] > 0x9B * .82f)
   }
 }

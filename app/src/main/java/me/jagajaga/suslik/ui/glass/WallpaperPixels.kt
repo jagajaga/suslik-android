@@ -29,6 +29,18 @@ internal object WallpaperPixels {
   @JvmField val BLUE_DARK = Spec(0x060E1E, lobes4(0x1F4FA6, 0x0B4768, 0x0A5A62, 0x1F3483, floatArrayOf(.88f, .72f, .80f, .72f), .30f))
   @JvmField val BLUE_LIGHT = Spec(0xE6F0FC, lobes4(0xA9CBF8, 0xC7ECF0, 0xB2E6DE, 0xC6D0FA, floatArrayOf(.95f, .85f, .95f, .85f), .34f))
 
+  /**
+   * A coloured cover (a person's, a recording's, a chat's page): its accent [base] with the mockups' soft light from the
+   * top right (`radial-gradient(120% 90% at 78% 0%, #fff4, 0 60%)`: 30 % white, a third of it left at 45 % of the way)
+   * and a faint darkening towards the bottom so white text stays readable. As the wallpaper: floats, then the ±½-level
+   * dither. A translucent gradient painted over the flat accent has some 70 levels to fall through and showed as rings
+   * at 8× contrast on both pages (visual QA 2026-11-16); the paint's own dither did nothing on the GPU.
+   */
+  fun cover(base: Int) = Spec(base and 0xFFFFFF, arrayOf(
+    Lobe(.78f, 0f, .52f, .41f, 0xFFFFFF, .30f),
+    Lobe(.5f, 1f, 10f, .25f, 0x000000, .14f),
+  ))
+
   private const val DITHER_SIZE = 64
   /** Interleaved gradient noise (Jimenez 2014) as 16-bit fractions: high-frequency, no visible pattern at ±½ level. */
   private val DITHER = IntArray(DITHER_SIZE * DITHER_SIZE) { i ->

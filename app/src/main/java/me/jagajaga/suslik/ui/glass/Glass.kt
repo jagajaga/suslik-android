@@ -395,30 +395,67 @@ object Glass {
 
   @JvmStatic fun accent(): Int = DeepGlass.family()?.accent ?: Theme.getColor(ColorId.iconActive)
 
-  private val coverPaint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.isDither = true }
-  private var coverKey = 0L
+  /** A cover's picture (WallpaperPixels.cover) for one accent and size, rendered once off the main thread. */
+  private class Cover(val base: Int, val w: Int, val h: Int) {
+    val task = java.util.concurrent.FutureTask<android.graphics.Bitmap?> {
+      try {
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        WallpaperPixels.render(WallpaperPixels.cover(base), w, h) { y, row -> bmp.setPixels(row, 0, w, 0, y, w, 1) }
+        bmp.setHasAlpha(false)
+        bmp.prepareToDraw()
+        bmp
+      } catch (e: OutOfMemoryError) {
+        null
+      }
+    }
+    fun start(): Cover { Thread(task, "SusCover").start(); return this }
+    fun bitmap(): android.graphics.Bitmap? = if (task.isDone) runCatching { task.get() }.getOrNull() else null
+  }
+
+  // Touched from the main thread only: the cover on screen and the one before it (back from a page to the one under it).
+  private var cover: Cover? = null
+  private var coverBefore: Cover? = null
+  private val coverPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+  private val coverRect = android.graphics.RectF()
+  private val coverClip = android.graphics.Path()
 
   /**
-   * The light on a coloured cover (recording, person: the mockups' `radial-gradient(120% 90% at 78% 0%, #fff4, 0 60%)`
-   * and a faint darkening towards the bottom so white text stays readable), with the grain over it so it does not band.
+   * A coloured cover (recording, person, chat info: the mockups' light from the top right and a faint darkening towards
+   * the bottom) over its flat accent [base] in [l, t, r, b], corners rounded by [radius] px. The whole picture is
+   * computed in floats and dithered (WallpaperPixels.cover), then drawn 1:1 so the dither stays as computed on any GPU:
+   * a gradient painted over the accent showed as rings. Made once per accent and size at rest ([alpha] 1); while the
+   * cover changes size (it folds into the bar's avatar) the picture it has is fitted to it, and while a picture is being
+   * made (a few frames) the flat accent shows and [host] is drawn again.
    */
-  @JvmStatic fun drawCoverHighlight(c: android.graphics.Canvas, l: Int, t: Int, r: Int, b: Int, alpha: Float) {
+  @JvmStatic fun drawCoverHighlight(host: View, c: android.graphics.Canvas, l: Int, t: Int, r: Int, b: Int, alpha: Float, base: Int, radius: Float) {
     if (alpha <= 0f || r <= l || b <= t) return
-    val w = (r - l).toFloat(); val h = (b - t).toFloat()
-    val key = (w.toLong() shl 20) xor h.toLong()
-    if (key != coverKey || coverPaint.shader == null) {
-      coverKey = key
-      val light = android.graphics.RadialGradient(0f, 0f, 1f, intArrayOf(Color.argb(0x4D, 255, 255, 255), Color.argb(0x1A, 255, 255, 255), Color.argb(0, 255, 255, 255)),
-        floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
-      val m = android.graphics.Matrix()
-      m.setScale(w * 1.2f, h * .95f)
-      m.postTranslate(l + w * .78f, t.toFloat())
-      light.setLocalMatrix(m)
-      val shade = android.graphics.LinearGradient(0f, t + h * .55f, 0f, b.toFloat(), Color.argb(0, 0, 0, 0), Color.argb(0x24, 0, 0, 0), Shader.TileMode.CLAMP)
-      coverPaint.shader = android.graphics.ComposeShader(light, shade, android.graphics.PorterDuff.Mode.SRC_OVER)
+    val w = r - l; val h = b - t
+    var cv = cover
+    if ((cv == null || cv.base != base || cv.w != w || cv.h != h) && alpha >= 1f) {
+      val before = coverBefore
+      val made = if (before != null && before.base == base && before.w == w && before.h == h) before else Cover(base, w, h).start()
+      coverBefore = cv
+      cv = made
+      cover = cv
+    }
+    if (cv == null || cv.base != base) return
+    val bmp = cv.bitmap()
+    if (bmp == null) {
+      if (!cv.task.isDone) host.postInvalidateDelayed(16)
+      return
     }
     coverPaint.alpha = (255 * alpha).toInt()
-    c.drawRect(l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat(), coverPaint)
+    c.save()
+    coverRect.set(l.toFloat(), t.toFloat(), r.toFloat(), b.toFloat())
+    if (radius > 0f) {
+      coverClip.reset()
+      coverClip.addRoundRect(coverRect, radius, radius, android.graphics.Path.Direction.CW)
+      c.clipPath(coverClip)
+    } else {
+      c.clipRect(coverRect)
+    }
+    if (cv.w == w && cv.h == h) c.drawBitmap(bmp, l.toFloat(), t.toFloat(), coverPaint) else c.drawBitmap(bmp, null, coverRect, coverPaint)
+    c.restore()
   }
 
   private val pill by lazy { GlassDrawable(GlassDrawable.SHAPE_CAPSULE, STYLE_DENSE, ColorId.filling).also { it.overContent = true } }

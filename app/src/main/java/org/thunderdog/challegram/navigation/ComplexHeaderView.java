@@ -930,7 +930,8 @@ public class ComplexHeaderView extends BaseView implements RtlCheckListener, Sti
       receiver.draw(c);
       if (avatarExpandFactor > 0f && receiver.getRequestedPlaceholder() != null && me.jagajaga.suslik.ui.glass.Glass.on()) {
         // Suslik (design/mockups/liquid: recording, person): the cover's soft light from the top right, dithered.
-        me.jagajaga.suslik.ui.glass.Glass.drawCoverHighlight(c, receiver.getLeft(), receiver.getTop(), receiver.getRight(), receiver.getBottom(), avatarExpandFactor);
+        me.jagajaga.suslik.ui.glass.Glass.drawCoverHighlight(this, c, receiver.getLeft(), receiver.getTop(), receiver.getRight(), receiver.getBottom(), avatarExpandFactor,
+          receiver.getRequestedPlaceholder().accentColor.getPrimaryBigColor(), receiver.getDisplayRadius());
       }
       if (avatarExpandFactor > 0f && receiver.getRequestedPlaceholder() == null) {
         getTopShadow().setAlpha((int) (255f * .8f * avatarExpandFactor));
