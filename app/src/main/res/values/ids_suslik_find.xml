@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik universal search (ui/SusFind): its rows. -->
+<resources>
+  <item type="id" name="btn_suslikFindItem" />
+  <item type="id" name="btn_suslikFindMoment" />
+  <item type="id" name="btn_suslikFindMore" />
+  <item type="id" name="btn_suslikFindRecent" />
+  <item type="id" name="btn_suslikFindRecentsHeader" />
+  <item type="id" name="btn_suslikFindChips" />
+</resources>

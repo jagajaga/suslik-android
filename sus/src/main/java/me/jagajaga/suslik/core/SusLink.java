@@ -12,7 +12,10 @@ import java.net.URLEncoder;
  * <pre>
  *   suslik://chats                          the chat list
  *   suslik://chat/&lt;chatId&gt;[?message=&lt;id&gt;]   a chat, scrolled to (and highlighting) a message
- *   suslik://meeting/&lt;recordingId&gt;           a recording's page in Meetings
+ *   suslik://meeting/&lt;recordingId&gt;[?t=&lt;s&gt;]   a recording's page in Meetings (at &lt;s&gt; seconds: its transcript there)
+ *   suslik://chat/new                       a new chat with the bot
+ *   suslik://folder/&lt;id&gt; | folder/new        a chat folder's tab, or a new folder
+ *   suslik://files | file/&lt;fileId&gt;           the Files page, or one file
  *   suslik://people[/voices]                 the People list, or its voices to name
  *   suslik://person/&lt;personId&gt;[?tab=&lt;tab&gt;]     a person's page (tab: info, meetings, chats, notes)
  *   suslik://notes                          the Notes page
@@ -30,7 +33,7 @@ import java.net.URLEncoder;
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
-  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL }
+  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE }
 
   public final Kind kind;
   /** CHAT: the chat; 0 otherwise. */
@@ -41,17 +44,41 @@ public final class SusLink {
   public final String id;
   /** MEETING: the recording's tab (summary, transcript, people, notes, naming); PERSON: the tab to open on; SKILL: the notice's time (ms); null for the default. */
   public final String tab;
+  /** MEETING: seconds into the recording to open at (its transcript there), 0 for none. */
+  public final long seconds;
 
   private SusLink (Kind kind, long chatId, long messageId, String id) {
     this(kind, chatId, messageId, id, null);
   }
 
   private SusLink (Kind kind, long chatId, long messageId, String id, String tab) {
+    this(kind, chatId, messageId, id, tab, 0);
+  }
+
+  private SusLink (Kind kind, long chatId, long messageId, String id, String tab, long seconds) {
     this.kind = kind;
     this.chatId = chatId;
     this.messageId = messageId;
     this.id = id;
     this.tab = tab;
+    this.seconds = Math.max(0, seconds);
+  }
+
+  // feature: search.universal
+  public static SusLink meetingAt (String id, double seconds) {
+    long s = (long) Math.floor(Math.max(0, seconds));
+    return new SusLink(Kind.MEETING, 0, 0, id, s > 0 ? "transcript" : null, s);
+  }
+  public static SusLink newChat () { return new SusLink(Kind.NEW_CHAT, 0, 0, null); }
+  public static SusLink newFolder () { return new SusLink(Kind.NEW_FOLDER, 0, 0, null); }
+  /** A chat folder (TDLib's chatFolderId is the gateway's folder id). */
+  public static SusLink folder (int folderId) { return new SusLink(Kind.FOLDER, 0, 0, Integer.toString(folderId)); }
+  public static SusLink files () { return new SusLink(Kind.FILES, 0, 0, null); }
+  public static SusLink file (String fileId) { return new SusLink(Kind.FILE, 0, 0, fileId); }
+  /** FOLDER: the folder id; 0 otherwise. */
+  public int folderId () {
+    if (kind != Kind.FOLDER || id == null) return 0;
+    try { return Integer.parseInt(id); } catch (NumberFormatException e) { return 0; }
   }
 
   public static SusLink settings (String page) { return new SusLink(Kind.SETTINGS, 0, 0, page); }
@@ -106,7 +133,12 @@ public final class SusLink {
       case CHATS: return SCHEME + "://chats";
       case CHAT: return SCHEME + "://chat/" + chatId + (messageId > 0 ? "?message=" + messageId : "");
       case MEETING: return id == null || id.isEmpty() ? SCHEME + "://meetings"
-        : SCHEME + "://meeting/" + enc(id, false) + (tab != null && !tab.isEmpty() ? "?tab=" + enc(tab, false) : "");
+        : SCHEME + "://meeting/" + enc(id, false) + (seconds > 0 ? "?t=" + seconds : tab != null && !tab.isEmpty() ? "?tab=" + enc(tab, false) : "");
+      case NEW_CHAT: return SCHEME + "://chat/new";
+      case NEW_FOLDER: return SCHEME + "://folder/new";
+      case FOLDER: return SCHEME + "://folder/" + id;
+      case FILES: return SCHEME + "://files";
+      case FILE: return SCHEME + "://file/" + enc(id, false);
       case PEOPLE: return SCHEME + "://people" + (id != null ? "/" + enc(id, false) : "");
       case PERSON: return SCHEME + "://person/" + enc(id, false) + (tab != null ? "?tab=" + enc(tab, false) : "");
       case NOTE: return id == null || id.isEmpty() ? SCHEME + "://notes" : SCHEME + "://note/" + enc(id, true);
@@ -159,6 +191,7 @@ public final class SusLink {
       case "chats":
         return path.isEmpty() ? chats() : null;
       case "chat": {
+        if ("new".equals(path)) return newChat();
         long chatId = parseLong(path);
         if (chatId <= 0) return null;
         long message = 0;
@@ -174,13 +207,15 @@ public final class SusLink {
         return path.isEmpty() ? meetings() : null;
       case "meeting": {
         String tab = null;
+        long t = 0;
         for (String kv : query.split("&")) {
           if (kv.startsWith("tab=")) tab = dec(kv.substring(4));
+          if (kv.startsWith("t=")) t = Math.max(0, parseLong(kv.substring(2)));
         }
         if (path.isEmpty() || path.contains("/")) return null;
         String id = dec(path);
         if (id == null || id.isEmpty()) return null;
-        return meeting(id, tab);
+        return t > 0 ? meetingAt(id, t) : meeting(id, tab);
       }
       case "person": {
         if (path.isEmpty() || path.contains("/")) return null;
@@ -230,6 +265,18 @@ public final class SusLink {
       }
       case "favourites":
         return path.isEmpty() ? favourites() : null;
+      case "folder": {
+        if ("new".equals(path)) return newFolder();
+        long f = parseLong(path);
+        return f > 0 && f <= Integer.MAX_VALUE ? folder((int) f) : null;
+      }
+      case "files":
+        return path.isEmpty() ? files() : null;
+      case "file": {
+        if (path.isEmpty() || path.contains("/")) return null;
+        String id = dec(path);
+        return id == null || id.isEmpty() ? null : file(id);
+      }
       case "view": {
         if (!"table".equals(path) && !"code".equals(path)) return null;
         for (String kv : query.split("&")) {
@@ -252,11 +299,11 @@ public final class SusLink {
   public boolean equals (Object o) {
     if (!(o instanceof SusLink)) return false;
     SusLink l = (SusLink) o;
-    return kind == l.kind && chatId == l.chatId && messageId == l.messageId && java.util.Objects.equals(id, l.id) && java.util.Objects.equals(tab, l.tab);
+    return kind == l.kind && chatId == l.chatId && messageId == l.messageId && java.util.Objects.equals(id, l.id) && java.util.Objects.equals(tab, l.tab) && seconds == l.seconds;
   }
 
   @Override
   public int hashCode () {
-    return java.util.Objects.hash(kind, chatId, messageId, id, tab);
+    return java.util.Objects.hash(kind, chatId, messageId, id, tab, seconds);
   }
 }

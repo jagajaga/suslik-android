@@ -89,6 +89,16 @@ public class Highlight {
     }
   }
 
+  /** Suslik: the matches a server found ([start, end) ranges, sorted and in bounds), drawn as Telegram X's search highlight. */
+  public static @Nullable Highlight ofRanges (@Nullable int[][] ranges, int offset) {
+    if (ranges == null || ranges.length == 0) return null;
+    List<Part> parts = new ArrayList<>(ranges.length);
+    for (int[] r : ranges) {
+      if (r != null && r.length >= 2 && r[1] > r[0] && r[0] >= 0) parts.add(new Part(r[0], r[1], 0));
+    }
+    return parts.isEmpty() ? null : new Highlight(parts, offset);
+  }
+
   public Highlight offset (int offset) {
     return new Highlight(parts, offset);
   }

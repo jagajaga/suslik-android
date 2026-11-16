@@ -82,15 +82,16 @@ object SusMeetings {
 
   /** suslik://meetings, suslik://meeting/<id>[?tab=summary|transcript|people|notes|naming]. */
   @JvmStatic
-  fun openLink(activity: org.thunderdog.challegram.MainActivity, id: String?, tab: String?) {
-    openNative(activity, id?.let { "recording/$it" }, tab)
+  /** [seconds] > 0: the transcript at that moment (a search result's moment in the meeting). */
+  fun openLink(activity: org.thunderdog.challegram.MainActivity, id: String?, tab: String?, seconds: Long = 0) {
+    openNative(activity, id?.let { "recording/$it" }, tab, seconds = seconds)
   }
 
-  private fun openNative(activity: org.thunderdog.challegram.MainActivity, target: String?, tab: String? = null, attempt: Int = 0): Boolean {
+  private fun openNative(activity: org.thunderdog.challegram.MainActivity, target: String?, tab: String? = null, attempt: Int = 0, seconds: Long = 0): Boolean {
     val nav = activity.navigation() ?: return false
     if ((nav.isAnimating || nav.headerView?.isAnimating == true) && attempt < 20) {
       // A link that arrives mid-transition (theme change, another push) waits for it; pushing then leaves the stack half-built.
-      UI.post({ openNative(activity, target, tab, attempt + 1) }, 150)
+      UI.post({ openNative(activity, target, tab, attempt + 1, seconds) }, 150)
       return true
     }
     val tdlib = activity.currentTdlib()
@@ -101,10 +102,11 @@ object SusMeetings {
     }
     val current = nav.currentStackItem
     if (current is SusRecordingController && current.recordingId == id) {
+      if (seconds > 0) current.seekTo(seconds.toDouble())
       current.showTab(tab)
       return true
     }
-    nav.navigateTo(SusRecordingController.create(activity, tdlib, id, null, tab))
+    nav.navigateTo(SusRecordingController.create(activity, tdlib, id, null, tab, seconds.toDouble()))
     return true
   }
 

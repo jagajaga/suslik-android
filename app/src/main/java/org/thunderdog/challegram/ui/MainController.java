@@ -840,6 +840,33 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     return SearchManager.FLAG_NEED_TOP_CHATS | SearchManager.FLAG_NEED_MESSAGES | SearchManager.FLAG_NEED_GLOBAL_SEARCH;
   }
 
+  /** Suslik: the header search is universal search (ui/SusFind): people, meetings, files, notes, chats, messages… */
+  // feature: search.universal
+  @Override
+  protected boolean suslikUniversalSearch () {
+    return true;
+  }
+
+  /** Suslik: shows a chat folder's tab (search closes first); false when the folder is not a tab. */
+  public boolean suslikShowFolder (int chatFolderId) {
+    if (!hasFolders() || getViewPager() == null) return false;
+    int found = -1;
+    for (int i = 0; i < pagerChatLists.size(); i++) {
+      TdApi.ChatList l = pagerChatLists.get(i);
+      if (TD.isChatListFolder(l) && ((TdApi.ChatListFolder) l).chatFolderId == chatFolderId) {
+        found = i;
+        break;
+      }
+    }
+    if (found == -1) return false;
+    final int index = found;
+    Runnable go = () -> {
+      if (getViewPager() != null) getViewPager().setCurrentItem(index, true);
+    };
+    if (inSearchMode()) closeSearchMode(go); else go.run();
+    return true;
+  }
+
   @Override
   protected TdApi.ChatList getChatMessagesSearchChatList () {
     ChatsController c = findChatsControllerForSearchMessages();

@@ -42,6 +42,12 @@ features:
     title: "Search chats by title and message text"
     android: done
     mac: done
+  - id: search.universal
+    title: "Universal search: people, folders, chats, meetings (summaries and transcript moments), files, notes, inbox, messages, actions; fuzzy, top hit, filter chips"
+    android: done
+    mac: missing
+    android_notes: "chat list header search (ui/SusFind, core/Find): top hit, groups with Show all, highlights, why hint, chips, recents; Telegram X's results when offline"
+    deferred: "Mac app is adding it (feat/find)"
   - id: chats.archive
     title: "Archive and unarchive chats; archived list"
     android: done

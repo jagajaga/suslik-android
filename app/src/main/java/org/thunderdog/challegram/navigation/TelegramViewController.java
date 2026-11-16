@@ -75,6 +75,26 @@ public abstract class TelegramViewController<T> extends ViewController<T> {
   private SettingsAdapter chatSearchAdapter;
   private SearchManager chatSearchManager;
   private boolean chatSearchDisallowScreenshots;
+  /** Suslik: universal search (ui/SusFind) in place of Telegram X's results; theirs only while the server can't answer. */
+  private me.jagajaga.suslik.ui.SusFind suslikFind;
+  private boolean suslikFindFallback;
+
+  /** Suslik: true where the header search is universal search (the chat list). */
+  // feature: search.universal
+  protected boolean suslikUniversalSearch () {
+    return false;
+  }
+
+  private void suslikShowTelegramResults (boolean show) {
+    if (suslikFind == null || suslikFindFallback == show) return;
+    suslikFindFallback = show;
+    if (show && chatSearchManager != null) {
+      chatSearchManager.onQueryChanged(getChatMessagesSearchChatList(), getLastSearchInput());
+    }
+    if (chatSearchView != null && chatSearchView.getAdapter() != null) {
+      chatSearchView.setAdapter(show ? chatSearchAdapter : suslikFind.getAdapter());
+    }
+  }
 
   /**
    * @return true, if event is consumed. False, if chat should be handled with default action (open)
@@ -179,6 +199,10 @@ public abstract class TelegramViewController<T> extends ViewController<T> {
 
       @Override
       public void onScrolled (@NonNull RecyclerView recyclerView, int dx, int dy) {
+        if (chatSearchView.getAdapter() != chatSearchAdapter) { // Suslik: universal search's own rows
+          if (dy != 0) hideSoftwareKeyboard();
+          return;
+        }
         if (dy != 0) {
           /*
            * (((LinearLayoutManager) recyclerView.getLayoutManager()).findFirstVisibleItemPosition() > 0) || ((LinearLayoutManager) recyclerView.getLayoutManager()).findLastVisibleItemPosition() < recyclerView.getAdapter().getItemCount() - 1
@@ -466,6 +490,38 @@ public abstract class TelegramViewController<T> extends ViewController<T> {
     }
     if (parent == null) {
       chatSearchView.setAdapter(chatSearchAdapter);
+    }
+
+    if (suslikUniversalSearch()) {
+      suslikFind = new me.jagajaga.suslik.ui.SusFind(this, new me.jagajaga.suslik.ui.SusFind.Host() {
+        @Override
+        public void setQuery (String text) {
+          setSearchInput(text);
+        }
+
+        @Override
+        public void showTelegramResults (boolean show) {
+          suslikShowTelegramResults(show);
+        }
+
+        @Override
+        public void inProgress (boolean inProgress) {
+          setClearButtonSearchInProgress(inProgress);
+        }
+
+        @Override
+        public void beforeOpen () {
+          preventLeavingSearchMode();
+          hideSoftwareKeyboard();
+        }
+
+        @Override
+        public void scrollToTop () {
+          if (chatSearchView != null && chatSearchView.getLayoutManager() != null) {
+            ((LinearLayoutManager) chatSearchView.getLayoutManager()).scrollToPositionWithOffset(0, 0);
+          }
+        }
+      });
     }
 
     chatSearchManager = new SearchManager(tdlib, new SearchManager.Listener() {
@@ -1067,6 +1123,9 @@ public abstract class TelegramViewController<T> extends ViewController<T> {
     if (chatSearchManager != null) {
       chatSearchManager.onOpen(getChatMessagesSearchChatList());
     }
+    if (suslikFind != null) {
+      suslikFind.onOpen();
+    }
   }
 
   @Override
@@ -1079,7 +1138,7 @@ public abstract class TelegramViewController<T> extends ViewController<T> {
         }
       });
       AnimatorUtils.startAnimator(chatSearchView, animator, true);
-      chatSearchView.setAdapter(chatSearchAdapter);
+      chatSearchView.setAdapter(suslikFind != null && !suslikFindFallback ? suslikFind.getAdapter() : chatSearchAdapter);
       return;
     }
     super.startHeaderTransformAnimator(animator, mode, open);
@@ -1129,7 +1188,10 @@ public abstract class TelegramViewController<T> extends ViewController<T> {
   @CallSuper
   protected void onSearchInputChanged (String input) {
     super.onSearchInputChanged(input);
-    if (chatSearchManager != null) {
+    if (suslikFind != null) {
+      suslikFind.onQuery(input);
+    }
+    if (chatSearchManager != null && (suslikFind == null || suslikFindFallback)) {
       chatSearchManager.onQueryChanged(getChatMessagesSearchChatList(), input);
     }
   }
@@ -1146,6 +1208,10 @@ public abstract class TelegramViewController<T> extends ViewController<T> {
     if (chatSearchManager != null) {
       chatSearchManager.onClose(getChatMessagesSearchChatList());
       clearSearchInput();
+    }
+    if (suslikFind != null) {
+      suslikFind.onClose();
+      suslikFindFallback = false;
     }
   }
 
