@@ -269,16 +269,14 @@ features:
     android_notes: "the soft keyboard's Enter already makes a new line"
   - id: connection.status
     title: "Shows when the live connection is down (\"Connecting…\") and when the bot is offline"
-    android: partial
+    android: done
     mac: done
-    android_notes: "connecting / waiting for network in the chat subtitle; no bot-offline state"
-    deferred: "Android: parity work item 7"
+    android_notes: "in the chat subtitle: connecting / waiting for network, and \"Bot offline\" from the gateway's hello/status events"
   - id: app.badge
     title: "App icon badge with the number of unread chats"
-    android: partial
+    android: done
     mac: done
-    android_notes: "launcher badge comes from the notification's message count, not unread chats"
-    deferred: "Android: parity work item 8"
+    android_notes: "the chat notifications' numbers add up to the unread (unmuted) chats; a launcher shows a badge only while a notification is up"
   - id: files
     title: "Files: every file, filters, open, share, select, zip, show in chat"
     android: done

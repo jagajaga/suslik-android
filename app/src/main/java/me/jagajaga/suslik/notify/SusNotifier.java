@@ -250,7 +250,7 @@ public final class SusNotifier implements SusEngine.Notifier {
       .setShowWhen(true)
       .setAutoCancel(true)
       // feature: app.badge
-      .setNumber(recent.size())
+      .setNumber(me.jagajaga.suslik.core.NotifyBadge.number(unreadChats, otherChatNotifications(nm, id)))
       // the chat at the first reply of this notification (the first unread), highlighted
       .setContentIntent(openChat(chatId, id, recent.get(0).messageId))
       .addAction(SusNotificationActions.reply(context, chatId, id))
@@ -261,6 +261,24 @@ public final class SusNotifier implements SusEngine.Notifier {
     } catch (RuntimeException e) {
       Log.w(TAG, "cannot notify: " + e);
     }
+  }
+
+  /** Unread chats of the main list (SusEngine): the launcher badge adds the chat notifications' numbers up to it. */
+  private volatile int unreadChats;
+
+  @Override
+  public void onUnreadChats (int count) {
+    unreadChats = count;
+  }
+
+  private static int otherChatNotifications (NotificationManager nm, int id) {
+    int n = 0;
+    try {
+      for (StatusBarNotification s : nm.getActiveNotifications()) {
+        if (s.getId() != id && NOTIFICATION_TAG.equals(s.getTag())) n++;
+      }
+    } catch (RuntimeException ignored) { }
+    return n;
   }
 
   private static boolean isShown (NotificationManager nm, int id) {
