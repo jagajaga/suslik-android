@@ -145,8 +145,10 @@ internal class SusBackgroundCards(
   private fun atBottom() = !list.canScrollVertically(1)
 
   /** After a layout: the newest message's space (cards included) back into view when it grew past the bottom. */
-  private fun keepBottomInView() {
+  private fun keepBottomInView(tries: Int = 4) {
     list.post {
+      // The decoration's new space is there only after the list laid out again.
+      if ((list.isLayoutRequested || list.isComputingLayout) && tries > 0) { keepBottomInView(tries - 1); return@post }
       val lm = list.layoutManager ?: return@post
       for (i in 0 until list.childCount) {
         val v = list.getChildAt(i)
