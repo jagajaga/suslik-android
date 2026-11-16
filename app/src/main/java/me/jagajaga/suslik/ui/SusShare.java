@@ -498,7 +498,12 @@ public final class SusShare {
       android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
       android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
       canvas.drawColor(org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.chatBackground));
-      v.draw(canvas);
+      SusAnswerRow.exporting = true; // the answer's copy / reply / read / share buttons are not part of what was said
+      try {
+        v.draw(canvas);
+      } finally {
+        SusAnswerRow.exporting = false;
+      }
       File out = exportFile(c, me.jagajaga.suslik.core.ExportName.of(c.tdlib().chatTitle(messages[0].chatId), messages[0].date, "png"));
       try (java.io.FileOutputStream os = new java.io.FileOutputStream(out)) {
         bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, os);

@@ -55,6 +55,7 @@ class SusAnswerRow(private val msg: TGMessage) {
     val size = Screen.dp(ICON_DP)
     val rowH = Screen.dp(HEIGHT_DP)
     for (i in ACTIONS.indices) {
+      if (exporting) break // a picture of the message (SusShare.exportPicture) shows what was said, not the buttons
       val left = cellLeft(i)
       val phase = if (ACTIONS[i].id == ACTION_READ) SusReadAloud.phase(msg) else ReadAloud.Phase.IDLE
       val active = phase != ReadAloud.Phase.IDLE
@@ -228,6 +229,9 @@ class SusAnswerRow(private val msg: TGMessage) {
   }
 
   companion object {
+    /** True while a message is drawn into its exported picture: the row keeps its sources and time, without the buttons. */
+    @JvmField var exporting = false
+
     const val HEIGHT_DP = 32f
     private const val CELL_DP = 34f
     private const val ICON_DP = 19f
