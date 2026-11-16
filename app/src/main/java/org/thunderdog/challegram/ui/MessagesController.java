@@ -2408,6 +2408,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
       reportChat(null, null);
     } else if (id == R.id.btn_suslikChatFolders) {
       if (chat != null) me.jagajaga.suslik.ui.SusChatFolders.show(this, chat.id);
+    } else if (id == R.id.btn_suslikEditLast) {
+      suslikEditLast();
     } else if (id == R.id.btn_search) {
       if (manager.isReadyToSearch()) {
         openSearchMode();
@@ -4635,6 +4637,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
       strings.append(tdlib.chatNotificationsEnabled(chat.id) ? R.string.Mute : R.string.Unmute);
     }
 
+    if (!"telegram".equals(me.jagajaga.suslik.core.SusEngine.chatOrigin(chat.id)) && !tdlib.isSelfChat(chat.id)) {
+      // Suslik: the Mac's ↑ for a touch screen (chat.edit_last); ↑ on a keyboard does the same.
+      ids.append(R.id.btn_suslikEditLast);
+      strings.append(me.jagajaga.suslik.settings.SusListKt.tr("Edit last message", "Изменить последнее"));
+    }
+
     if (tdlib.chatFolders().length > 0 && !tdlib.isSelfChat(chat.id)) {
       // Suslik: which folders this chat is in, ticked and editable (core/SusFolders, ui/SusChatFolders).
       ids.append(R.id.btn_suslikChatFolders);
@@ -6751,6 +6759,31 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private CollapseListView.Item suslikReviewItem;
   /** Suslik: the folder suggestion this chat is open to review (ui/SusFolderReview), else null. */
   public @Nullable Object suslikReview;
+
+  /**
+   * Suslik (chat.edit_last): the chat's newest unsent message back into the field (its bubble goes), else a copy of the
+   * owner's last sent message to change and send again. False when there is no field to put it in.
+   */
+  public boolean suslikEditLast () {
+    if (inputView == null || chat == null || isEditingMessage() || "telegram".equals(me.jagajaga.suslik.core.SusEngine.chatOrigin(chat.id))) {
+      return false;
+    }
+    final long chatId = chat.id;
+    tdlib.client().send(new me.jagajaga.suslik.core.SusFunctions.EditLast(chatId), r -> runOnUiThreadOptional(() -> {
+      if (chat == null || chat.id != chatId || inputView == null) return;
+      if (r instanceof TdApi.Text && ((TdApi.Text) r).text.indexOf('\n') > 0) {
+        String all = ((TdApi.Text) r).text;
+        String[] t = {all.substring(0, all.indexOf('\n')), all.substring(all.indexOf('\n') + 1)};
+        inputView.setInput(t[1], true, true);
+        UI.showToast("copy".equals(t[0])
+          ? me.jagajaga.suslik.settings.SusListKt.tr("Your last message: change it and send", "Ваше последнее сообщение: измените и отправьте")
+          : me.jagajaga.suslik.settings.SusListKt.tr("Taken back: change it and send", "Возвращено: измените и отправьте"), Toast.LENGTH_SHORT);
+      } else if (r instanceof TdApi.Error) {
+        UI.showToast(me.jagajaga.suslik.settings.SusListKt.tr("Nothing to edit yet", "Пока нечего изменить"), Toast.LENGTH_SHORT);
+      }
+    }));
+    return true;
+  }
 
   public @Nullable View suslikReviewBar () {
     return suslikReviewBar;

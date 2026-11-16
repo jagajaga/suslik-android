@@ -16,6 +16,7 @@
   <item name="btn_suslikFolderReviewNew" type="id"/>
   <item name="btn_suslikFolderSimilar" type="id"/>
   <item name="controller_suslikChatInfo" type="id"/>
+  <item name="btn_suslikEditLast" type="id"/>
   <item name="btn_suslikChatInfoPerson" type="id"/>
   <item name="btn_suslikChatInfoMeeting" type="id"/>
   <item name="btn_suslikChatInfoSource" type="id"/>

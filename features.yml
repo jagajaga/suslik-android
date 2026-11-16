@@ -250,11 +250,10 @@ features:
     mac: done
   - id: chat.edit_last
     title: "Edit or take back the last message"
-    android: partial
+    android: done
     mac: done
-    android_notes: "only unsent or failed messages can be edited / resent"
+    android_notes: "\"Edit last message\" in the chat's ⋮ menu and ↑ on a keyboard: takes back an unsent message or copies the last sent one; failed ones edit in place"
     mac_notes: "Up arrow takes back an unsent message or copies the last sent one to resend"
-    deferred: "Android: parity work item 6"
   - id: chat.inspector
     title: "Panel about the chat: its person, meeting, files, skill"
     android: partial

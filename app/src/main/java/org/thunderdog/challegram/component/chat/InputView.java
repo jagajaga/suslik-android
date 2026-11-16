@@ -1300,6 +1300,15 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
 
   private boolean isSettingText, settingByUserAction;
 
+  // Suslik: ↑ in an empty field takes back the unsent message or copies the last sent one (chat.edit_last), as on the Mac.
+  @Override
+  public boolean onKeyDown (int keyCode, android.view.KeyEvent event) {
+    if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && controller != null && getText().length() == 0 && controller.suslikEditLast()) {
+      return true;
+    }
+    return super.onKeyDown(keyCode, event);
+  }
+
   public void setInput (CharSequence text, boolean moveCursor, boolean byUserAction) {
     this.isSettingText = true;
     this.settingByUserAction = byUserAction;

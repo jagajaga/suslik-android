@@ -247,6 +247,26 @@ public final class SusFunctions {
     }
   }
 
+  /**
+   * "Edit last" (the Mac's ↑ in an empty field): takes back the chat's newest unsent message (its bubble goes, it is
+   * never sent) or, when everything was sent, copies the owner's last sent message. Answers a Text whose first line is "unsent"
+   * or "copy" and the rest the message's text, or an error when the chat has no message of the owner.
+   */
+  // feature: chat.edit_last
+  public static final class EditLast extends TdApi.Function<TdApi.Text> {
+    public static final int CONSTRUCTOR = 0x5a5a0030;
+    public long chatId;
+
+    public EditLast (long chatId) {
+      this.chatId = chatId;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
+
   /** The original Markdown of messages (each once, oldest first, separated by a blank line). */
   public static final class GetMessageMarkdown extends TdApi.Function<TdApi.Text> {
     public static final int CONSTRUCTOR = 0x5a5a0009;
