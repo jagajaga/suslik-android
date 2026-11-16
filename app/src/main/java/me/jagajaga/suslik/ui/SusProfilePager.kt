@@ -176,7 +176,9 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
     if (::tabsWrap.isInitialized) tabsWrap.invalidate()
     showAvatar()
     if (focused) {
-      navigationController?.floatingButton?.setHeightFactor(f, 0f, true)
+      // Only a page that has a floating button moves it: setHeightFactor also shows it, so the chat info page (no
+      // button) brought back the last screen's one, and it stayed over every screen after (visual QA 2026-11-16).
+      if (floatingButtonId != 0) navigationController?.floatingButton?.setHeightFactor(f, 0f, true)
       headerView?.setBackgroundHeight(getHeaderHeight())
     }
     onHeaderFactor(f)
@@ -198,7 +200,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
   override fun onFocus() {
     super.onFocus()
     focused = true
-    navigationController?.floatingButton?.setOffsetY(floatingButtonOffsetY.toFloat())
+    if (floatingButtonId != 0) navigationController?.floatingButton?.setOffsetY(floatingButtonOffsetY.toFloat())
     applyFactor(factor)
     pages.getOrNull(pager.currentItem)?.screen?.second?.onFocus()
   }
@@ -213,7 +215,7 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
 
   override fun attachNavigationController(navigationController: NavigationController) {
     super.attachNavigationController(navigationController)
-    if (focused) navigationController.floatingButton?.setHeightFactor(factor, 0f, false)
+    if (focused && floatingButtonId != 0) navigationController.floatingButton?.setHeightFactor(factor, 0f, false)
   }
 
   // ---------------------------------------------------------------- layout
