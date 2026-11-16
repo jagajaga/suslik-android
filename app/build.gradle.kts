@@ -291,6 +291,11 @@ val buildNativeTasks = mutableMapOf<String, TaskProvider<*>>()
 
 
 //noinspection WrongGradleMethod
+// Suslik: the version people see ("2.1.4"). A release build gets its number from CI (-PsuslikVersion, scripts/next-version.sh:
+// one above the published release); any other build shows the VERSION file. The version code keeps growing on its own.
+val suslikVersion: String = providers.gradleProperty("suslikVersion").orNull?.takeIf { it.isNotBlank() }
+  ?: rootProject.file("VERSION").readText().trim()
+
 android {
   namespace = "org.thunderdog.challegram"
 
@@ -479,7 +484,7 @@ android {
     val minorVersion = monthYears(now, then)
 
     versionCode = config.applicationVersion
-    versionName = "${config.majorVersion}.${minorVersion}"
+    versionName = suslikVersion
   }
 
   sourceSets.getByName("main") {
@@ -801,7 +806,8 @@ android {
 
         baseVersionName = output.versionName.get()
         val modifiedVersionName = "$baseVersionName.$baseVersionCode$flavorVersionNameSuffix$abiSuffix$buildTypeSuffix"
-        output.versionName.set(modifiedVersionName)
+        // Suslik: the plain version in the app; the long name (build number, ABI) stays in the file name.
+        output.versionName.set("$suslikVersion$buildTypeSuffix")
 
         val cleanVersionName = modifiedVersionName.replace(Regex("-arm(?=-|$)"), "")
 
