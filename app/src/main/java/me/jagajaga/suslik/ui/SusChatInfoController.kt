@@ -44,13 +44,13 @@ class SusChatInfoController(context: Context, tdlib: Tdlib) : SusProfilePager(co
     }
   }
 
-  var chatId: Long = 0L
-    private set
+  private var chatId: Long = 0L
   private var meetingTitles: Map<String, String> = emptyMap()
   private var files: SusFilesController? = null
   private var filesView: FrameLayoutFix? = null
 
   override fun getId(): Int = R.id.controller_suslikChatInfo
+  override fun getChatId(): Long = chatId
   override fun getName(): CharSequence = tdlib.chatTitle(chatId)
 
   override fun tabTitles(): List<String> = listOf(tr("About", "О чате"), tr("Files", "Файлы"))
