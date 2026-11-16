@@ -392,6 +392,10 @@ abstract class SusProfilePager(context: Context, tdlib: Tdlib) : ViewController<
       applyFactor(a + (b - a) * positionOffset)
     } else {
       aligned = -1
+      // Settled on a page (also back on the one a swipe started from, which selects nothing): the header is that page's,
+      // not where the last frame of the swipe left it (a swipe towards Files let go early left the header part folded
+      // over a gap, capture qa-chatinfo-03 of 2026-11-16).
+      pages.getOrNull(position)?.let { applyFactor(factorOf(it)) }
     }
     tabs.topView.setSelectionFactor(position + positionOffset)
   }
