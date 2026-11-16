@@ -61,8 +61,9 @@ class SusChatInfoController(context: Context, tdlib: Tdlib) : SusProfilePager(co
     val f = files ?: SusFilesController(context(), tdlib, chatId, tdlib.chatTitle(chatId)).also { files = it }
     val wrap = filesView ?: FrameLayoutFix(context()).also { filesView = it }
     wrap.removeAllViews()
-    (f.value.parent as? ViewGroup)?.removeView(f.value)
-    wrap.addView(f.value, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    val v = f.getValue()
+    (v.parent as? ViewGroup)?.removeView(v)
+    wrap.addView(v, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     return wrap to f
   }
 
@@ -136,6 +137,8 @@ class SusChatInfoController(context: Context, tdlib: Tdlib) : SusProfilePager(co
       add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, tr("Not about a person or a meeting: an ordinary chat with Suslik.", "Не о человеке и не о встрече: обычный чат с Сусликом."), false))
     }
   }
+
+  override fun onMoreItemPressed(id: Int) {}
 
   override fun bindSetting(item: ListItem, view: SettingView) {
     view.setData(item.stringValue)
