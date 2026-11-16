@@ -3360,7 +3360,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     private void dispatchCounter (TdApi.ChatList chatList, TdlibCounter counter) {
       long itemId = getPagerItemId(chatList);
       int positionToUpdate = getPagerItemPosition(itemId);
-      if (positionToUpdate != NO_POSITION) {
+      // Suslik: a counter change posted before the folders went (the tabs are rebuilt with none) arrives after:
+      // no tab is there to badge (IndexOutOfBoundsException on the empty list, emulator run 43944256422).
+      if (positionToUpdate != NO_POSITION && positionToUpdate < pagerSections.size()) {
         ViewPagerTopView.Item pagerSection = pagerSections.get(positionToUpdate);
         if (pagerSection.counter != null) {
           updateCounter(chatList, pagerSection.counter, counter, isFocused());
