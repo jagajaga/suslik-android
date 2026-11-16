@@ -1430,6 +1430,7 @@ public class ShareController extends TelegramViewController<ShareController.Args
       @Override
       protected void setValuedSetting (ListItem item, org.thunderdog.challegram.component.base.SettingView view, boolean isUpdate) {
         super.setValuedSetting(item, view, isUpdate);
+        if (item.getId() == R.id.btn_suslikShareNewChat) view.setContentDescription(item.getString());
         if (item.getId() == R.id.btn_suslikShareNewChat && me.jagajaga.suslik.ui.glass.Glass.on()) {
           // On the glass sheet, as the chats under it: no opaque row.
           RippleSupport.setTransparentSelector(view);
@@ -1473,6 +1474,10 @@ public class ShareController extends TelegramViewController<ShareController.Args
 
     // Load chats
 
+    // Suslik: the first chats come straight into the adapter (displayChats), not through displayChatList: without its
+    // "New chat" row already there the row never showed, and the first chat alone took the offset meant for it (the
+    // other three of its row floated above the sheet).
+    addLead(adapter.getItems());
     initializeChatList(displayingChatList);
 
     return wrapView;
