@@ -26,6 +26,7 @@ import org.thunderdog.challegram.R
 import org.thunderdog.challegram.data.AvatarPlaceholder
 import org.thunderdog.challegram.navigation.HeaderView
 import org.thunderdog.challegram.navigation.Menu
+import org.thunderdog.challegram.navigation.MoreDelegate
 import org.thunderdog.challegram.navigation.SelectDelegate
 import org.thunderdog.challegram.support.RippleSupport
 import org.thunderdog.challegram.telegram.Tdlib
@@ -48,7 +49,7 @@ import org.thunderdog.challegram.widget.BetterChatView
  * selection read, dismisses it or selects all.
  */
 // feature: inbox
-class SusInboxController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu, SelectDelegate, View.OnLongClickListener {
+class SusInboxController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu, MoreDelegate, SelectDelegate, View.OnLongClickListener {
   override fun getId(): Int = R.id.controller_suslikInbox
   override fun getName(): CharSequence = SusStrings.get(SusStrings.INBOX)
   override fun getMenuId(): Int = R.id.menu_suslikInbox
