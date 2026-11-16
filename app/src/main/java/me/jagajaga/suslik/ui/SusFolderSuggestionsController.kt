@@ -358,7 +358,7 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
     if (skipped > 0) UI.showToast(staying(skipped), Toast.LENGTH_SHORT)
     // A single new-folder suggestion among them offers its name.
     val suggested = movable.singleOrNull { it.isCreate() }?.let { FolderReview.folderName(view, it) } ?: ""
-    openInputAlert(tr("New folder", "Новая папка"), tr("Emoji and name, e.g. 🧮 Taxes", "Эмодзи и название, например 🧮 Налоги"),
+    openInputAlert(tr("New folder", "Новая папка"), tr("For example: 🧮 Taxes", "Например: 🧮 Налоги"),
       R.string.Save, R.string.Cancel, suggested, { _, result ->
         val (emoji, title) = SusFolders.split(result).let { it[0] to it[1] }
         if (title.isEmpty()) return@openInputAlert false

@@ -162,7 +162,7 @@ object SusFolderReview {
       TopBarView.Item(R.id.btn_suslikFolderAccept, tr("Add", "Добавить")) { decide(c, item, true) }.setNoDismiss(),
       TopBarView.Item(R.id.btn_suslikFolderReviewOther, tr("Folder ▾", "Папка ▾")) { chooseFolder(c, item) }.setNoDismiss(),
       TopBarView.Item(R.id.btn_suslikFolderDismiss, tr("Dismiss", "Нет")) { decide(c, item, false) }.setNoDismiss().setIsNegative(),
-      TopBarView.Item(R.id.btn_suslikFolderReviewNew, tr("New…", "Новая…")) { newFolder(c, item) }.setNoDismiss()
+      TopBarView.Item(R.id.btn_suslikFolderReviewNew, tr("Create", "Создать")) { newFolder(c, item) }.setNoDismiss()
     )
   }
 
@@ -221,7 +221,7 @@ object SusFolderReview {
   /** New folder…: a folder with this chat (a new-folder suggestion's chats); the suggestion is answered. */
   private fun newFolder(c: MessagesController, item: FolderReview.Item) {
     val suggested = if (item.isCreate()) FolderReview.folderName(view, item) else ""
-    c.openInputAlert(tr("New folder", "Новая папка"), tr("Emoji and name, e.g. 🧮 Taxes", "Эмодзи и название, например 🧮 Налоги"),
+    c.openInputAlert(tr("New folder", "Новая папка"), tr("For example: 🧮 Taxes", "Например: 🧮 Налоги"),
       R.string.Save, R.string.Cancel, suggested, { _, result ->
         val (emoji, title) = SusFolders.split(result).let { it[0] to it[1] }
         if (title.isEmpty()) return@openInputAlert false
