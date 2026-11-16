@@ -21,7 +21,7 @@ def russian(k, src, note=True):
     if r is None:
         if note: why['missing'].append(k)
         return None
-    if up.get(k) != v:
+    if up.get(k) != v and (up.get(k) or '').lower() != v.lower():  # Suslik's sentence case ("Archive chat") is the same string
         if up.get(k) is not None and up[k].replace('Telegram', 'Суслик') == v:
             r = r.replace('Telegram', 'Суслик').replace('Телеграм', 'Суслик')  # Suslik's name for the app, as in English
         else:

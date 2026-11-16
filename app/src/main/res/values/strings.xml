@@ -1857,7 +1857,7 @@
   <string name="VoipAudioRoutingEarpiece">Earpiece</string>
   <string name="VoipAudioRoutingSpeaker">Speaker</string>
   <string name="VoipAudioRoutingBluetooth">Bluetooth</string>
-  <string name="NightMode">Night Mode</string>
+  <string name="NightMode">Night mode</string>
   <string name="Proxy">Proxy</string>
   <string name="Connection">Connection</string>
   <string name="ProxyDisabled">Disabled</string>
@@ -4159,8 +4159,8 @@
   <string name="Unarchive">Unarchive</string>
   <string name="UnarchiveUnmute">Unarchive</string>
 
-  <string name="ArchiveChat">Archive Chat</string>
-  <string name="UnarchiveChat">Unarchive Chat</string>
+  <string name="ArchiveChat">Archive chat</string>
+  <string name="UnarchiveChat">Unarchive chat</string>
 
   <string name="ArchiveX_user">Archive chat with %1$s?</string>
   <string name="ArchiveX_chat">Archive %1$s?</string>
@@ -5512,18 +5512,18 @@
   <string name="ChatFoldersPositionTop">Top</string>
   <string name="ChatFoldersPositionBottom">Bottom</string>
   <string name="ChatFolderChangeIcon">Change Icon</string>
-  <string name="ChatFolderAddChats">Add Chats</string>
+  <string name="ChatFolderAddChats">Add chats</string>
   <string name="FolderVisible">Folder visible</string>
   <string name="NewFolder">New Folder</string>
   <string name="CreateNewFolder">Create New Folder</string>
-  <string name="HideFolder">Hide Folder</string>
+  <string name="HideFolder">Hide folder</string>
   <string name="HideFolderInfo2">To display %1$s folder again, go to Settings&#160;&gt;&#160;Chat Folders&#160;&gt;&#160;%1$s</string>
   <string name="HideArchiveFolderInfo">To display Archive folder again, go to Settings&#160;&gt;&#160;Chat Folders&#160;&gt;&#160;Archive as Folder</string>
   <string name="HideAllChats">Hide All Chats</string>
-  <string name="EditFolder">Edit Folder</string>
-  <string name="EditFolders">Edit Folders</string>
+  <string name="EditFolder">Edit folder</string>
+  <string name="EditFolders">Edit folders</string>
   <string name="ShareFolder">Share Folder</string>
-  <string name="RemoveFolder">Remove Folder</string>
+  <string name="RemoveFolder">Remove folder</string>
   <string name="RemoveFolderConfirm">Are you sure you want to remove this folder? Your chats will not be deleted.</string>
   <string name="DeleteFolderWithInviteLinksConfirm">Are you sure you want to delete this folder? This will also **deactivate all the invite links** created to share this folder.</string>
   <string name="FolderNoChatsToDisplay">**Folder is empty**\n\nNo chats currently belong to this folder.</string>
