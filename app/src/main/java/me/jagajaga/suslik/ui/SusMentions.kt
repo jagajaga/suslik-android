@@ -86,8 +86,6 @@ object SusMentions {
   }
 
   private var guarding = false
-  /** Keyboard calls logged after a token went (emulator check of one-Backspace removal). */
-  private var traceAfterToken = 0
 
   /**
    * After every change: a token comes back from a draft or a paste as a plain link span (made a token again); a token
@@ -165,21 +163,8 @@ object SusMentions {
   @JvmStatic
   fun wrap(target: android.view.inputmethod.InputConnection?, view: android.widget.EditText): android.view.inputmethod.InputConnection? {
     if (target == null) return null
-    fun trace(what: String) {
-      if (tokens(view.text).isNotEmpty() || traceAfterToken > 0) {
-        if (tokens(view.text).isEmpty()) traceAfterToken--
-        else traceAfterToken = 6
-        android.util.Log.i("Suslik", "mention ime $what sel=${view.selectionStart}-${view.selectionEnd} len=${view.text.length}")
-      }
-    }
     return object : android.view.inputmethod.InputConnectionWrapper(target, true) {
-      override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean { trace("commit '${text}'"); return super.commitText(text, newCursorPosition) }
-      override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean { trace("compose '${text}'"); return super.setComposingText(text, newCursorPosition) }
-      override fun finishComposingText(): Boolean { trace("finish"); return super.finishComposingText() }
-      override fun sendKeyEvent(event: android.view.KeyEvent?): Boolean { trace("key ${event?.keyCode} ${event?.action}"); return super.sendKeyEvent(event) }
-      override fun setSelection(start: Int, end: Int): Boolean { trace("select $start-$end"); return super.setSelection(start, end) }
       override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
-        trace("delete $beforeLength,$afterLength")
         val e = view.text
         val sel = view.selectionStart
         val selEnd = view.selectionEnd
@@ -195,7 +180,6 @@ object SusMentions {
       }
 
       override fun setComposingRegion(start: Int, end: Int): Boolean {
-        trace("region $start-$end")
         val a = minOf(start, end)
         val b = maxOf(start, end)
         if (tokens(view.text).any { it[0] < b && it[1] > a }) return finishComposingText()

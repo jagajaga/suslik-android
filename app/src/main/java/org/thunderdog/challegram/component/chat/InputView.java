@@ -1322,9 +1322,6 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
     if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && controller != null && getText().length() == 0 && controller.suslikEditLast()) {
       return true;
     }
-    if (keyCode == android.view.KeyEvent.KEYCODE_DEL && me.jagajaga.suslik.ui.SusMentions.tokens(getText()).length > 0) {
-      android.util.Log.i("Suslik", "mention key DEL sel=" + getSelectionStart() + " len=" + getText().length() + " repeat=" + event.getRepeatCount());
-    }
     // Suslik: Backspace right after an @-mention token removes the whole token.
     if (keyCode == android.view.KeyEvent.KEYCODE_DEL && me.jagajaga.suslik.ui.SusMentions.backspace(getText(), getSelectionStart(), getSelectionEnd())) {
       suslikRestartInput();
