@@ -249,8 +249,7 @@ features:
   - id: chats.sync.pins_favourites
     title: "Pinned chats (in their order) and favourite messages are the same on every device, at once, also after offline changes"
     android: done
-    mac: missing
-    deferred: "Mac lands next (suslik-mac feat/sync-pins-favourites)"
+    mac: done
     notes: "Gateway: chats.pin_rank, GET/PUT /api/v1/pins, events pins and favourite, newest change wins per item (at)"
   - id: chat.export
     title: "Export a chat or a message as text or picture"
