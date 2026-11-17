@@ -1322,6 +1322,11 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
     if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP && controller != null && getText().length() == 0 && controller.suslikEditLast()) {
       return true;
     }
+    // Suslik: Backspace right after an @-mention token removes the whole token.
+    if (keyCode == android.view.KeyEvent.KEYCODE_DEL && me.jagajaga.suslik.ui.SusMentions.backspace(getText(), getSelectionStart(), getSelectionEnd())) {
+      suslikRestartInput();
+      return true;
+    }
     return super.onKeyDown(keyCode, event);
   }
 
@@ -1624,7 +1629,8 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
 
         return true;  // return true if succeeded
       };
-    return InputWrapperWrapper.createWrapper(ic, editorInfo, callback);
+    // Suslik: the keyboard's deletes and composing keep @-mention tokens whole.
+    return me.jagajaga.suslik.ui.SusMentions.wrap(InputWrapperWrapper.createWrapper(ic, editorInfo, callback), this);
   }
 
   // Send by enter

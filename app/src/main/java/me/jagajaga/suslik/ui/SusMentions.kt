@@ -133,6 +133,61 @@ object SusMentions {
     return changed
   }
 
+  /** The token that ends exactly at [caret], or null. */
+  @JvmStatic
+  fun tokenEndingAt(cs: CharSequence?, caret: Int): IntArray? = tokens(cs).firstOrNull { it[1] == caret }
+
+  /**
+   * Backspace as a key (hardware keyboard, a keyboard sending DEL): right after a token it removes all of it.
+   * True when it did.
+   */
+  @JvmStatic
+  fun backspace(e: Editable, selStart: Int, selEnd: Int): Boolean {
+    if (selStart != selEnd) return false
+    val t = tokenEndingAt(e, selStart) ?: return false
+    android.view.inputmethod.BaseInputConnection.removeComposingSpans(e)
+    guarding = true
+    try {
+      e.delete(t[0], t[1])
+    } finally {
+      guarding = false
+    }
+    android.util.Log.i("Suslik", "mention token removed")
+    return true
+  }
+
+  /**
+   * The keyboard's own edits keep tokens whole: a delete that reaches into a token takes all of it (one Backspace),
+   * and the keyboard never composes a word inside a token (it would edit the token's letters from its own copy).
+   */
+  @JvmStatic
+  fun wrap(target: android.view.inputmethod.InputConnection?, view: android.widget.EditText): android.view.inputmethod.InputConnection? {
+    if (target == null) return null
+    return object : android.view.inputmethod.InputConnectionWrapper(target, true) {
+      override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+        val e = view.text
+        val sel = view.selectionStart
+        val selEnd = view.selectionEnd
+        if (sel >= 0 && sel == selEnd && beforeLength > 0) {
+          val from = sel - beforeLength
+          val hit = tokens(e).filter { it[1] > from && it[0] < sel }.minByOrNull { it[0] }
+          if (hit != null && hit[0] < from) {
+            android.util.Log.i("Suslik", "mention token removed")
+            return super.deleteSurroundingText(sel - hit[0], afterLength)
+          }
+        }
+        return super.deleteSurroundingText(beforeLength, afterLength)
+      }
+
+      override fun setComposingRegion(start: Int, end: Int): Boolean {
+        val a = minOf(start, end)
+        val b = maxOf(start, end)
+        if (tokens(view.text).any { it[0] < b && it[1] > a }) return finishComposingText()
+        return super.setComposingRegion(start, end)
+      }
+    }
+  }
+
   /** Where a collapsed caret at [pos] should be (stepping over a token from [prev]). */
   @JvmStatic
   fun snap(cs: CharSequence?, pos: Int, prev: Int): Int {
