@@ -240,6 +240,29 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     }
   }
 
+  private ProgressComponent suslikProgress;
+
+  /** Suslik: Telegram X's progress circle at the right of the row (where the unread counter sits), e.g. a voice being named. */
+  public void setSuslikProgress (boolean show) {
+    if ((suslikProgress != null) == show) return;
+    if (show) {
+      suslikProgress = new ProgressComponent(org.thunderdog.challegram.tool.UI.getContext(getContext()), Screen.dp(9f));
+      suslikProgress.setUseLargerPaint();
+      suslikProgress.attachToView(this);
+    } else {
+      suslikProgress.detachFromView(this);
+      suslikProgress.performDestroy();
+      suslikProgress = null;
+    }
+    setTrimmedTitle();
+    setTrimmedSubtitle();
+    invalidate();
+  }
+
+  private int suslikProgressRoom () {
+    return suslikProgress != null ? Screen.dp(36f) : 0;
+  }
+
   /** Avatar offset from the standard layout. */
   private int rowDy () {
     int height = getMeasuredHeight();
@@ -356,6 +379,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
       avail -= Screen.dp(15f);
     }
     avail -= counter.getScaledWidth(Screen.dp(8f) + Screen.dp(23f));
+    avail -= suslikProgressRoom(); // Suslik
     if (emojiStatusHelper.needDrawEmojiStatus()) {
       avail -= emojiStatusHelper.getWidth() + Screen.dp(6);
     }
@@ -406,6 +430,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
       avail -= Screen.dp(18f);
     }
     avail -= counter.getScaledWidth(Screen.dp(8f) + Screen.dp(23f));
+    avail -= suslikProgressRoom(); // Suslik
     if (hasDot) {
       avail -= Screen.dp(20f);
     }
@@ -526,6 +551,13 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
       c.drawCircle(dotX, Screen.dp(47f) + textDy() + (displaySubtitle != null && displaySubtitle.getLineCount() > 1 ? Screen.dp(10f) : 0), Screen.dp(5f), Paints.fillingPaint(Theme.getColor(ColorId.badge)));
     }
 
+    if (suslikProgress != null) { // Suslik
+      int size = Screen.dp(24f);
+      int left = rtl ? ChatView.getTimePaddingRight() : width - ChatView.getTimePaddingRight() - size;
+      int top = getMeasuredHeight() / 2 - size / 2;
+      suslikProgress.setBounds(left, top, left + size, top + size);
+      suslikProgress.draw(c);
+    }
     counter.draw(c, rtl ? ChatView.getTimePaddingRight() + Screen.dp(11.5f) : width - ChatView.getTimePaddingRight() - Screen.dp(11.5f), getMeasuredHeight() / 2f, rtl ? Gravity.LEFT : Gravity.RIGHT, 1f);
 
     if (removeHelper != null) {

@@ -130,7 +130,7 @@ object MeetingData {
    * GET through the gateway (or the demo's sample data). [done] runs on the main thread. Every answer is kept on the
    * phone ([cached]) for the screens to draw at once next time.
    */
-  fun get(path: String, done: (JSONObject?, String?) -> Unit) = call("GET", path, null, done)
+  fun get(path: String, cache: Boolean = true, done: (JSONObject?, String?) -> Unit) = call("GET", path, null, done, cache)
 
   /** A change (naming, confirming, merging): once it worked, everything saved is old news ([SusCache.invalidate]). */
   fun post(path: String, body: JSONObject, done: (JSONObject?, String?) -> Unit) = call("POST", path, body.toString(), done)
@@ -141,7 +141,8 @@ object MeetingData {
     return runCatching { JSONObject(e.text) }.getOrNull()?.let { it to e.stale }
   }
 
-  private fun call(method: String, path: String, body: String?, done: (JSONObject?, String?) -> Unit) {
+  /** [cache] false: a live answer nobody draws from the phone's copy (a naming task's progress). */
+  private fun call(method: String, path: String, body: String?, done: (JSONObject?, String?) -> Unit, cache: Boolean = true) {
     if (SusDemo.isActive) {
       val demo = MeetingsDemo.answer(method, path, body)
       // the demo's network (SusDemo.setNet): reads slow or failing, for the cache captures; changes always go through
@@ -151,7 +152,7 @@ object MeetingData {
           delay == null -> done(null, tr("No connection", "Нет соединения"))
           demo == null -> done(null, "Not in the demo")
           else -> {
-            settled(method, path, demo.toString())
+            if (cache) settled(method, path, demo.toString())
             done(demo, null)
           }
         }
@@ -161,7 +162,7 @@ object MeetingData {
     }
     SusApi.call(method, PREFIX + path, body) { json, err ->
       val parsed = json?.let { runCatching { JSONObject(it) }.getOrNull() }
-      if (parsed != null && json != null) settled(method, path, json)
+      if (parsed != null && json != null && cache) settled(method, path, json)
       org.thunderdog.challegram.tool.UI.post { done(parsed, if (parsed == null) err ?: "?" else null) }
     }
   }

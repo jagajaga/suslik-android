@@ -13,6 +13,7 @@
   <item name="btn_suslikMeetingRow" type="id"/>
   <item name="btn_suslikMeetingUpload" type="id"/>
   <item name="btn_suslikMeetingText" type="id"/>
+  <item name="btn_suslikMeetingNaming" type="id"/>
   <item name="btn_suslikMeetingAction" type="id"/>
   <item name="btn_suslikMeetingDiscuss" type="id"/>
   <item name="btn_suslikMeetingPlace" type="id"/>

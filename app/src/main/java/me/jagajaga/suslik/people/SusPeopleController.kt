@@ -145,14 +145,18 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER), null,
           R.drawable.baseline_graphic_eq_24, 0, org.thunderdog.challegram.theme.ColorId.textNeutral))
         row.setTitle(tr("Voices to name", "Голоса без имени"))
-        row.setSubtitle(People.voicesSummary(d.unknown,
+        // While voices are being named anywhere: that, instead of the count line.
+        val naming = me.jagajaga.suslik.core.VoiceNaming.Words.peopleLine(SusNaming.store().running(), SusNaming.ru())
+        row.setSubtitle(naming ?: People.voicesSummary(d.unknown,
           { tr(People.en(it, "unknown voice", "unknown voices"), People.ru(it, "неизвестный голос", "неизвестных голоса", "неизвестных голосов")) },
           { tr("$it suggested", "$it с подсказкой") }))
+        row.setSuslikProgress(naming != null)
         row.setUnreadCount(d.unknown.size, false, false)
       }
       is Row -> {
         val p = d.person
         row.setTitleColorSet(TextColorSets.Regular.NORMAL)
+        row.setSuslikProgress(false)
         row.setAvatar(null, AvatarPlaceholder.Metadata(PeopleText.accent(tdlib, p.id, p.accent), Letters(People.initials(p.name))))
         row.setTitle(p.name, if (query.isNotEmpty()) Highlight.valueOf(p.name, query) else null)
         row.setSubtitle(PeopleText.personSubtitle(context(), p))
@@ -165,7 +169,17 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   override fun onCreateView(context: Context, recyclerView: CustomRecyclerView) {
     super.onCreateView(context, recyclerView)
     VoiceTaskEvents.add(voiceChanged)
+    SusNaming.listen(namingChanged)
+    SusNaming.adopt()
     load()
+  }
+
+  /** A naming moved a step: the "Voices to name" row says so. */
+  private var namingRunning = false
+  private val namingChanged: () -> Unit = {
+    val now = SusNaming.store().anyRunning()
+    if (!isDestroyed && (now || namingRunning)) rebuild()
+    namingRunning = now
   }
 
   /** A voice was named or joined while this list is open (the naming sheet over it): refresh in place. */
@@ -185,6 +199,7 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   override fun destroy() {
     super.destroy()
     VoiceTaskEvents.remove(voiceChanged)
+    SusNaming.unlisten(namingChanged)
     scope.cancel()
   }
 

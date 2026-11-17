@@ -55,7 +55,11 @@ object PeopleData {
   /** Named people and the voices to name, from the server; saved for [cachedList]. */
   suspend fun list(context: Context): PeopleList = withContext(Dispatchers.IO) {
     SusCache.init(context)
-    val list = if (SusDemo.isActive) PeopleDemo.list().also { SusDemo.read(context) } else {
+    val list = if (SusDemo.isActive) PeopleDemo.list().let { l ->
+      // a voice the demo's naming job named leaves "Voices to name", as on the server
+      val named = me.jagajaga.suslik.meetings.MeetingsDemo.namedVoices()
+      l.copy(unknown = l.unknown.filter { it.id !in named })
+    }.also { SusDemo.read(context) } else {
       val api = api(context)
       val voices = api.voices()
       val unknown = api.unknownVoices()

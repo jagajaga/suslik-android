@@ -129,18 +129,37 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   override fun tabTitles(): List<String> = TABS.indices.map { tabTitle(it) }
   override fun startTab(): Int = startTab ?: TAB_MEETINGS
 
+  /**
+   * A naming about this person (picked as them, their voice, or ending as them) running or just over: a bar on top of
+   * Info and Meetings, "Matching voice in 3 meetings…" while it runs.
+   */
+  private fun namingEntry(): me.jagajaga.suslik.core.VoiceNaming.Entry? {
+    val s = SusNaming.store()
+    return (s.forPerson(personId) + (page?.voiceId?.let { s.forPerson(it) } ?: emptyList())).maxByOrNull { it.startedAt }
+  }
+
+  private fun namingRows(): List<ListItem> {
+    val e = namingEntry() ?: return emptyList()
+    return listOf(ListItem(ListItem.TYPE_SHADOW_TOP), ListItem(ROW_NAMING, R.id.btn_suslikMeetingNaming).setData(e.id), ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+  }
+
+  private val namingChanged: () -> Unit = { if (!isDestroyed && (page != null || namingEntry() != null)) fill() }
+
   /** A voice change finished somewhere (a naming sheet, a match confirmed): show the page as it is now. */
   private val voiceChanged: () -> Unit = { if (!isDestroyed) load() }
 
   override fun onViewReady(content: me.vkryl.android.widget.FrameLayoutFix) {
     sync = me.jagajaga.suslik.cache.SusSync(this, "person").also { it.attach(content) }
     VoiceTaskEvents.add(voiceChanged)
+    SusNaming.listen(namingChanged)
+    SusNaming.adopt()
     load()
   }
 
   override fun destroy() {
     super.destroy()
     VoiceTaskEvents.remove(voiceChanged)
+    SusNaming.unlisten(namingChanged)
     scope.cancel()
   }
 
@@ -157,10 +176,14 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     ROW_CHAT -> if (item.id == R.id.btn_suslikPeopleRow) Screen.dp(80f) else Screen.dp(72f)
     ROW_VOICE -> Screen.dp(76f)
     ROW_SAMPLE -> Screen.dp(84f)
+    ROW_NAMING -> Screen.dp(SusNamingBar.RUNNING_DP)
     else -> null
   }
 
   override fun createRow(type: Int): View = when (type) {
+    TYPE_NAMING -> SusNamingBar(this, true).apply {
+      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
     TYPE_VOICE -> VoiceSampleView(context()).apply {
       layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(76f))
       ViewSupport.setThemedBackground(this, ColorId.filling, this@SusPersonController)
@@ -179,6 +202,10 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   }
 
   override fun bindRow(item: ListItem, view: View) {
+    if (view is SusNamingBar) {
+      view.bind(SusNaming.store().get(item.data as String), personLine = true)
+      return
+    }
     view.tag = item
     when (val d = item.data) {
       is MeetingEntry -> (view as BetterChatView).apply {
@@ -343,8 +370,9 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
       TABS.indices.forEach { setRows(it, empty(e)) }
       return
     }
-    setRows(TAB_INFO, infoRows(p))
-    setRows(TAB_MEETINGS, if (p.meetings.isEmpty()) empty(tr("No recordings with them yet", "Записей с этим человеком пока нет"))
+    val bar = namingRows()
+    setRows(TAB_INFO, bar + infoRows(p))
+    setRows(TAB_MEETINGS, bar + if (p.meetings.isEmpty()) empty(tr("No recordings with them yet", "Записей с этим человеком пока нет"))
       else p.meetings.flatMapIndexed { i, m -> listOfNotNull(if (i > 0) ListItem(ListItem.TYPE_SEPARATOR) else null,
         ListItem(ROW_CHAT, R.id.btn_suslikPeopleRow).setData(m)) } + ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     val chats = mentions
@@ -689,5 +717,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     private const val ROW_CHAT = ListItem.TYPE_CUSTOM - TYPE_CHAT
     private const val ROW_VOICE = ListItem.TYPE_CUSTOM - TYPE_VOICE
     private const val ROW_SAMPLE = ListItem.TYPE_CUSTOM - TYPE_SAMPLE
+    private const val TYPE_NAMING = 3
+    private const val ROW_NAMING = ListItem.TYPE_CUSTOM - TYPE_NAMING
   }
 }

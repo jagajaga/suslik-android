@@ -82,8 +82,10 @@ object SusPersonEdit {
       if (c.isDestroyed) return@get
       val suggestions = o?.let { runCatching { me.jagajaga.suslik.meetings.MeetingData.parseVoice(it).suggestions.take(3) }.getOrNull() }.orEmpty()
       me.jagajaga.suslik.meetings.SusVoiceNaming.pickPerson(c, label, suggestions) { name, personId ->
-        SusVoiceProgress.start(c, if (name == "me") tr("you", "вы") else name, "name", "/v1/voices/" + me.jagajaga.suslik.ui.SusApi.q(voiceId) + "/name",
-          org.json.JSONObject().put("name", name).apply { personId?.let { put("person_id", it) } }) { after() }
+        // Followed app-wide: the person page shows the step, People and the recordings reload when it is over.
+        SusNaming.start("name", me.jagajaga.suslik.core.VoiceNaming.Asked.voice("name", voiceId, personId, name),
+          "/v1/voices/" + me.jagajaga.suslik.ui.SusApi.q(voiceId) + "/name",
+          org.json.JSONObject().put("name", name).apply { personId?.let { put("person_id", it) } }, name, label)
       }
     }
   }

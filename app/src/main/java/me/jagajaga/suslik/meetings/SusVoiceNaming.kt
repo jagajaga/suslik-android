@@ -39,7 +39,9 @@ object SusVoiceNaming {
   /** A speaker of a recording (transcript, recording's People tab). */
   fun show(owner: org.thunderdog.challegram.navigation.ViewController<*>, d: MeetingData.Detail, sp: MeetingData.Speaker, after: () -> Unit) =
     show(owner, sp.label, sp.voice ?: sp.person, "${d.id}:${sp.speaker}", { MeetingData.media("/v1/recordings/${d.id}/speakers/${sp.speaker}/sample") },
-      "/v1/recordings/${d.id}/speakers/${sp.speaker}/name", after, sp.guess?.let { fromTranscript(it) })
+      "/v1/recordings/${d.id}/speakers/${sp.speaker}/name", after, sp.guess?.let { fromTranscript(it) }) { name, personId ->
+      me.jagajaga.suslik.core.VoiceNaming.Asked.speaker("name", d.id, sp.speaker, personId, name)
+    }
 
   /** The transcript's match as the sheet's first suggestion: one tap names the voice through the usual path, linked to
    *  the registry person when the match is a contact (a meeting's Telegram group member), so the name stays theirs. */
@@ -49,7 +51,9 @@ object SusVoiceNaming {
   /** A voice heard in several meetings (People → Voices to name). [sample] is where its clip streams from. */
   fun showVoice(owner: org.thunderdog.challegram.navigation.ViewController<*>, voiceId: String, label: String,
                 sample: () -> Pair<String, Map<String, String>>?, after: () -> Unit) =
-    show(owner, label, voiceId, "voice:$voiceId", sample, "/v1/voices/$voiceId/name", after)
+    show(owner, label, voiceId, "voice:$voiceId", sample, "/v1/voices/$voiceId/name", after) { name, personId ->
+      me.jagajaga.suslik.core.VoiceNaming.Asked.voice("name", voiceId, personId, name)
+    }
 
   /** The person picker for a voice called [label]: [suggestions] and "It's me" on top, the registry as you type. */
   fun pickPerson(owner: org.thunderdog.challegram.navigation.ViewController<*>, label: String, suggestions: List<MeetingData.Suggestion>,
@@ -64,7 +68,7 @@ object SusVoiceNaming {
 
   private fun show(owner: org.thunderdog.challegram.navigation.ViewController<*>, label: String, voiceOrNull: String?, sampleKey: String,
                    sampleSource: () -> Pair<String, Map<String, String>>?, namePath: String, after: () -> Unit,
-                   transcriptGuess: MeetingData.Suggestion? = null) {
+                   transcriptGuess: MeetingData.Suggestion? = null, asked: (String, String?) -> me.jagajaga.suslik.core.VoiceNaming.Asked) {
     val ctx = owner.context()
     val tdlib = owner.tdlib()
     val popup = PopupLayout(ctx)
@@ -76,8 +80,10 @@ object SusVoiceNaming {
     fun answer(name: String, personId: String?) {
       popup.hideWindow(true)
       val body = JSONObject().put("name", name).apply { personId?.let { put("person_id", it) } }
-      // meeting-sync learns the voice, looks for it in other recordings and relabels them: shown live.
-      me.jagajaga.suslik.people.SusVoiceProgress.start(owner, if (name == "me") tr("you", "вы") else name, "name", namePath, body) { after() }
+      // meeting-sync learns the voice, looks for it in other recordings and relabels them: the row shows the name now and
+      // follows the steps (SusNaming); the sheet with every step opens from the row or the bar, not over them.
+      if (me.jagajaga.suslik.settings.SusDemo.isActive) android.util.Log.i("Suslik", "demo naming $namePath $body")
+      me.jagajaga.suslik.people.SusNaming.start("name", asked(name, personId), namePath, body, name, label)
     }
 
     var heard = tr("Naming the voice applies everywhere.", "Имя голоса применится везде.")

@@ -29,6 +29,7 @@ import org.thunderdog.challegram.widget.BetterChatView
 /** "Voices to name": every recurring voice without a name; tap opens the voice's page, where it is named. */
 // feature: people.voices
 class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
+  private companion object { const val TYPE_BAR = 1 }
   override fun getId(): Int = R.id.controller_suslikVoices
   override fun getName(): CharSequence = tr("Voices to name", "Голоса без имени")
 
@@ -36,7 +37,17 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   private var voices: List<VoiceEntry>? = null
   private var error: String? = null
 
+  private val naming get() = SusNaming.store()
+
+  /** The newest voice naming not closed (it may have left the list already): its bar on top. */
+  private fun barEntry() = naming.all().firstOrNull { !it.dismissed && it.asked.recording == null && it.asked.voice != null }
+
   override fun items(): List<ListItem> = buildList {
+    barEntry()?.let { e ->
+      add(ListItem(ListItem.TYPE_CUSTOM - TYPE_BAR, R.id.btn_suslikMeetingNaming).setData(e.id))
+      add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+      add(ListItem(ListItem.TYPE_SHADOW_TOP))
+    }
     val list = voices
     if (list == null || list.isEmpty()) {
       val text = error ?: if (list != null) tr("All caught up: every recurring voice has a name.", "Все голоса названы.") else null
@@ -61,18 +72,45 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     attach()
   }
 
+  override fun createRow(type: Int): View = SusNamingBar(this, true).apply {
+    layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+  }
+
   override fun bindRow(item: ListItem, view: View) {
+    if (view is SusNamingBar) {
+      view.bind(naming.get(item.data as String))
+      return
+    }
     val row = view as BetterChatView
     val v = item.data as VoiceEntry
     view.tag = item
+    row.setTime(v.lastSeen?.let { PeopleText.date(context(), it) })
+    val e = naming.forVoice(v.id)?.takeIf { it.running() }
+    row.setSuslikProgress(e != null)
+    if (e != null) {
+      // Being named: the picked person at once, the step under it (the row takes no second naming until it ends).
+      val name = e.rowName()?.let { if (it == "me") tr("You", "Вы") else it } ?: v.label
+      val step = me.jagajaga.suslik.core.VoiceNaming.Words.step(e, SusNaming.ru())
+      row.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(me.jagajaga.suslik.meetings.SusTranscript.accent(name)), Letters(People.initials(name))))
+      row.setTitle(name)
+      row.setSubtitle(step)
+      row.contentDescription = "$name · $step"
+      return
+    }
     row.setAvatar(null, AvatarPlaceholder.Metadata(me.jagajaga.suslik.meetings.SusTranscript.unnamedColor(), Letters("?")))
     row.setTitle(v.label)
-    row.setTime(v.lastSeen?.let { PeopleText.date(context(), it) })
     row.setSubtitle(v.suggestion ?: PeopleText.meetings(v.meetings))
+    row.contentDescription = v.label + " · " + (v.suggestion ?: PeopleText.meetings(v.meetings))
   }
+
+  private val namingChanged: () -> Unit = { if (!isDestroyed) rebuild() }
+  private val voiceChanged: () -> Unit = { if (!isDestroyed) load() }
 
   override fun onCreateView(context: Context, recyclerView: CustomRecyclerView) {
     super.onCreateView(context, recyclerView)
+    SusNaming.listen(namingChanged)
+    VoiceTaskEvents.add(voiceChanged)
+    SusNaming.adopt()
     load()
   }
 
@@ -86,6 +124,8 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   override fun destroy() {
     super.destroy()
+    SusNaming.unlisten(namingChanged)
+    VoiceTaskEvents.remove(voiceChanged)
     scope.cancel()
   }
 
@@ -122,6 +162,7 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   override fun onClick(v: View) {
     val voice = (v.tag as? ListItem)?.data as? VoiceEntry ?: return
+    naming.forVoice(voice.id)?.takeIf { it.running() }?.let { SusVoiceProgress.follow(this, it.id); return }
     // One naming flow (design 06): the same sheet as in a recording's transcript.
     me.jagajaga.suslik.meetings.SusVoiceNaming.showVoice(this, voice.id, voice.label, { PeopleData.sample(context(), voice.id) }) { load() }
   }

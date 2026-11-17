@@ -67,6 +67,8 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
 
   /** Rows of type TYPE_CUSTOM_SINGLE: a Telegram X view extended by the page. */
   protected open fun createRow(): View = throw UnsupportedOperationException()
+  /** Rows of type TYPE_CUSTOM - [type] (a page with more than one kind of its own row). */
+  protected open fun createRow(type: Int): View = throw UnsupportedOperationException()
   protected open fun bindRow(item: ListItem, view: View) {}
 
   /** Section headers (TYPE_HEADER), e.g. to put them on the list's filling. */
@@ -91,6 +93,9 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
       override fun setValuedSetting(item: ListItem, view: SettingView, isUpdate: Boolean) = bind(item, view, isUpdate)
       override fun setChatData(item: ListItem, position: Int, chatView: BetterChatView) = bindChat(item, chatView)
       override fun initCustom(parent: ViewGroup): SettingHolder = SettingHolder(createRow())
+      override fun initCustom(parent: ViewGroup, customViewType: Int): SettingHolder = SettingHolder(createRow(customViewType))
+      override fun modifyCustom(holder: SettingHolder, position: Int, item: ListItem, customViewType: Int, view: View, isUpdate: Boolean) =
+        bindRow(item, view)
       override fun setCustom(item: ListItem, holder: SettingHolder, position: Int) = bindRow(item, holder.itemView)
       override fun setHeaderText(item: ListItem, view: android.widget.TextView, isUpdate: Boolean) {
         super.setHeaderText(item, view, isUpdate)

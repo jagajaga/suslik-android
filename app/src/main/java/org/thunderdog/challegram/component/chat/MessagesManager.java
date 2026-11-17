@@ -2563,11 +2563,29 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
   }
 
   private void saveScrollPosition () {
+    saveScrollPosition(false);
+  }
+
+  /**
+   * Suslik: keep where the reader is now, also when this chat is not focused (a meeting transcript rebuilt in place
+   * after a voice was named: the new screen opens at the same line, HIGHLIGHT_MODE_POSITION_RESTORE).
+   */
+  public void suslikSaveScrollPosition () {
+    saveScrollPosition(true);
+  }
+
+  /** Suslik: the id of the topmost message on screen, or 0. */
+  public long suslikTopVisibleMessageId () {
+    TGMessage m = findTopMessage();
+    return m != null ? m.getSmallestId() : 0;
+  }
+
+  private void saveScrollPosition (boolean force) {
     if (!canRead()) {
       return;
     }
 
-    if (!isFocused) {
+    if (!isFocused && !force) {
       return;
     }
 

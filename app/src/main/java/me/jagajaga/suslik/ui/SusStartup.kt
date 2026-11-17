@@ -28,6 +28,9 @@ object SusStartup {
       Log.w("Suslik", "owner picture: $e")
     }
     SusThinking.install(context)
+    // Namings in progress (People / Meetings): what was running before this start, then what the server still runs.
+    me.jagajaga.suslik.people.SusNaming.install(context)
+    org.thunderdog.challegram.tool.UI.post({ runCatching { me.jagajaga.suslik.people.SusNaming.adopt() } }, 8000)
     me.jagajaga.suslik.core.BackgroundWork.setStorage(java.io.File(context.filesDir, "suslik-background-work.json"))
     // Sample data of the native screens for the offline demo (server "demo").
     FakeBackend.extraRoutes = FakeBackend.DemoRoutes { _, path, _ -> me.jagajaga.suslik.notes.NotesDemo.answer(path) }
