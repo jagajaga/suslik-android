@@ -164,6 +164,14 @@ object SusFolderReview {
       TopBarView.Item(R.id.btn_suslikFolderDismiss, tr("Dismiss", "Нет")) { decide(c, item, false) }.setNoDismiss().setIsNegative(),
       TopBarView.Item(R.id.btn_suslikFolderReviewNew, tr("Create", "Создать")) { newFolder(c, item) }.setNoDismiss()
     )
+    // Four buttons at 360 dp with Telegram X's 16 dp each side cut every Russian label ("ДОБАВИ…", "Н…"; visual QA
+    // 2026-11-17, qa-review-03 at 720 px): 8 dp a side leaves them whole, and they still read as four buttons.
+    bar.findViewById<TopBarView>(R.id.btn_suslikFolderReviewActions)?.let { actions ->
+      fun pad(v: View) {
+        if (v is TextView) v.setPadding(Screen.dp(8f), 0, Screen.dp(8f), 0) else if (v is ViewGroup) for (i in 0 until v.childCount) pad(v.getChildAt(i))
+      }
+      pad(actions)
+    }
   }
 
   private suspend fun call(c: ViewController<*>, f: TdApi.Function<*>): TdApi.Object = suspendCancellableCoroutine { cont ->
