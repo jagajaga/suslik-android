@@ -89,7 +89,7 @@ public interface SusBackend {
   }
 
   /** @-mentions in [text] (gateway docs/MENTIONS.md), empty or null for none. Test doubles without them send the text. */
-  // mentions-marker (feature id after the registry merge)
+  // feature: chat.mentions
   default void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, List<Mentions.Mention> mentions, Callback<SusModel.MessageInfo> callback) {
     sendText(chatId, clientId, text, fileIds, replyTo, quote, prompt, callback);
   }

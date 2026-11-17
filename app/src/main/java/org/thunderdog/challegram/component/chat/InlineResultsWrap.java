@@ -1018,7 +1018,7 @@ public class InlineResultsWrap extends FrameLayoutFix implements View.OnClickLis
             listener.onCommandPick((InlineResultCommand) result, false);
             break;
           }
-          // mentions-marker (feature id after the registry merge)
+          // feature: chat.mentions
           case InlineResult.TYPE_SUSLIK_MENTION: {
             listener.onSuslikMentionPick((org.thunderdog.challegram.data.InlineResultSusMention) result);
             break;

@@ -346,7 +346,7 @@ public final class TdFactory {
     if (info.streaming && text.isEmpty()) {
       text = "…";
     }
-    // mentions-marker (feature id after the registry merge)
+    // feature: chat.mentions
     TdApi.FormattedText formatted = Mentions.emphasize(Markdown.parse(SkillNotice.linkify(Mentions.markdown(text, info.mentions), info.date)));
     if (formatted.text.isEmpty()) {
       formatted = new TdApi.FormattedText(" ", new TdApi.TextEntity[0]);

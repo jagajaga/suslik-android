@@ -974,7 +974,7 @@ public class InlineSearchContext implements LocationHelper.LocationChangeListene
 
   private me.jagajaga.suslik.ui.SusMentionPicker suslikPicker;
 
-  // mentions-marker (feature id after the registry merge)
+  // feature: chat.mentions
   private boolean searchSuslikMentions (int cursorPosition) {
     if (isCaption() || cursorPosition < 0) {
       return false;

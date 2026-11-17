@@ -76,7 +76,7 @@ public final class SusLink {
   public static SusLink files () { return new SusLink(Kind.FILES, 0, 0, null); }
   public static SusLink file (String fileId) { return new SusLink(Kind.FILE, 0, 0, fileId); }
   /** A file with its name (a mention's link: the name finds the file's message to open it). */
-  // mentions-marker (feature id after the registry merge)
+  // feature: chat.mentions
   public static SusLink file (String fileId, String name) { return new SusLink(Kind.FILE, 0, 0, fileId, name == null || name.isEmpty() ? null : name); }
   /** FOLDER: the folder id; 0 otherwise. */
   public int folderId () {

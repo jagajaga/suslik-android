@@ -1517,7 +1517,7 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
 
   private int suslikLastCaret;
 
-  // mentions-marker (feature id after the registry merge)
+  // feature: chat.mentions
   @Override
   public void onSuslikMentionPick (org.thunderdog.challegram.data.InlineResultSusMention result) {
     if (!result.hasTarget()) {

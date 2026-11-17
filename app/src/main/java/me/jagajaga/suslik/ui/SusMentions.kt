@@ -36,7 +36,7 @@ import org.thunderdog.challegram.tool.UI
  * [URLSpan] whose URL is [Mentions.composerUrl], so Telegram X keeps it as a TextUrl entity through its output text,
  * drafts and copy/paste, and the engine turns it into the message's `mentions` ([Mentions.fromEntities]).
  */
-// mentions-marker (feature id after the registry merge)
+// feature: chat.mentions
 class SusMentionSpan(url: String, val expected: String) : URLSpan(url) {
   override fun updateDrawState(ds: TextPaint) {
     ds.color = Theme.getColor(ColorId.textLink)
@@ -238,7 +238,7 @@ object SusMentions {
  * debounced GET /api/v1/mentions for the "@" the caret is in, stale answers dropped, the type chips on top, the rows
  * below; [show] and [hide] are the list's own.
  */
-// mentions-marker (feature id after the registry merge)
+// feature: chat.mentions
 class SusMentionPicker(
   private val context: BaseActivity,
   private val tdlib: Tdlib,

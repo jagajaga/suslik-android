@@ -140,8 +140,7 @@ features:
   - id: chat.background_work
     title: "Background work: live cards for tasks the bot runs in the background (title, model, elapsed, current step, steps, Stop; Done/Failed row); chat list says working in background"
     android: done
-    mac: missing
-    deferred: "mac in progress (feat/background-work); set done when its code is merged"
+    mac: done
   - id: chat.markdown
     title: "Markdown: headings, lists, quotes, links, bold/italic, inline code"
     android: done
@@ -209,8 +208,10 @@ features:
     android_notes: "swipe to reply"
   - id: chat.mentions
     title: "@-mentions in the composer: people, meetings (at a moment), chats, files, notes, folders, inbox; links in sent messages; the bot gets each one looked up"
-    android: missing
-    mac: missing
+    android: done
+    mac: done
+    android_notes: "Telegram X's mention list over the composer (type chips, @m: prefixes); tokens are link spans removed whole by Backspace; mentions are medium-weight links in bubbles; no mentions in photo captions yet"
+    mac_notes: "composer is an NSTextView with tokens; picker over the chat at the @ (chips, Tab, arrows, Return, Esc); Quick Ask has no mentions yet"
     notes: "contract docs/MENTIONS.md; picker GET /api/v1/mentions, send/history Message.mentions"
   - id: chat.comments.selection
     title: "Comment on selected text; comments tray sent with the next message"

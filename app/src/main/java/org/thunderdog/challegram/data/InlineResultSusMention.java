@@ -26,7 +26,7 @@ import me.jagajaga.suslik.core.Mentions;
  * thing's emoji), the title with the matched part in the accent colour, and one line of detail (when, who, which chat,
  * the transcript moment). A tap inserts the token ({@link org.thunderdog.challegram.component.chat.InputView}).
  */
-// mentions-marker (feature id after the registry merge)
+// feature: chat.mentions
 public class InlineResultSusMention extends InlineResult<Mentions.Item> {
   private static final float BADGE = 18f, TITLE_DP = 15f, DETAIL_DP = 13f;
 
