@@ -46,7 +46,7 @@ object SusNaming {
   }
 
   fun store(): VoiceNaming {
-    store?.let { return it }
+    store?.let { it.prune(now()); return it } // finished ones leave the screens after a while
     val text = runCatching { file?.takeIf { it.isFile }?.readText() }.getOrNull()
     val s = VoiceNaming.load(text, now())
     store = s
