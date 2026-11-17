@@ -242,12 +242,12 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
 
   private ProgressComponent suslikProgress;
 
-  /** Suslik: Telegram X's progress circle at the right of the row (where the unread counter sits), e.g. a voice being named. */
+  /** Suslik: Telegram X's progress circle before the subtitle (where a sending message's clock sits), e.g. a voice being named. */
   public void setSuslikProgress (boolean show) {
     if ((suslikProgress != null) == show) return;
     if (show) {
-      suslikProgress = new ProgressComponent(org.thunderdog.challegram.tool.UI.getContext(getContext()), Screen.dp(9f));
-      suslikProgress.setUseLargerPaint();
+      suslikProgress = new ProgressComponent(org.thunderdog.challegram.tool.UI.getContext(getContext()), Screen.dp(6f));
+      suslikProgress.setUseLargerPaint(Screen.dp(1.5f));
       suslikProgress.attachToView(this);
     } else {
       suslikProgress.detachFromView(this);
@@ -260,7 +260,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
   }
 
   private int suslikProgressRoom () {
-    return suslikProgress != null ? Screen.dp(36f) : 0;
+    return suslikProgress != null ? Screen.dp(20f) : 0;
   }
 
   /** Avatar offset from the standard layout. */
@@ -379,7 +379,6 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
       avail -= Screen.dp(15f);
     }
     avail -= counter.getScaledWidth(Screen.dp(8f) + Screen.dp(23f));
-    avail -= suslikProgressRoom(); // Suslik
     if (emojiStatusHelper.needDrawEmojiStatus()) {
       avail -= emojiStatusHelper.getWidth() + Screen.dp(6);
     }
@@ -531,6 +530,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
         if (subtitleIcon != 0) {
           subtitleLeft += Screen.dp(20f);
         }
+        subtitleLeft += suslikProgressRoom(); // Suslik
         int subtitleTop = Screen.dp(39f) + subtitleOffset + textDy();
         TextColorSet colorSet = BitwiseUtils.hasFlag(flags, FLAG_ONLINE) ? TextColorSets.Regular.NEUTRAL : null;
         displaySubtitle.draw(c, subtitleLeft, subtitleTop, colorSet, 1f, subtitleMediaReceiver);
@@ -551,10 +551,10 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
       c.drawCircle(dotX, Screen.dp(47f) + textDy() + (displaySubtitle != null && displaySubtitle.getLineCount() > 1 ? Screen.dp(10f) : 0), Screen.dp(5f), Paints.fillingPaint(Theme.getColor(ColorId.badge)));
     }
 
-    if (suslikProgress != null) { // Suslik
-      int size = Screen.dp(24f);
-      int left = rtl ? ChatView.getTimePaddingRight() : width - ChatView.getTimePaddingRight() - size;
-      int top = getMeasuredHeight() / 2 - size / 2;
+    if (suslikProgress != null && !noSubtitle) { // Suslik: in the subtitle's first line, before its text
+      int size = Screen.dp(14f);
+      int left = rtl ? width - Screen.dp(72f) - size : Screen.dp(72f);
+      int top = Screen.dp(39f) - Screen.dp(1f) + textDy() + Screen.dp(3f);
       suslikProgress.setBounds(left, top, left + size, top + size);
       suslikProgress.draw(c);
     }
