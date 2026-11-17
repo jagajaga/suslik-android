@@ -90,7 +90,7 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     if (e != null) {
       // Being named: the picked person at once, the step under it (the row takes no second naming until it ends).
       val name = e.rowName()?.let { if (it == "me") tr("You", "Вы") else it } ?: v.label
-      val step = me.jagajaga.suslik.core.VoiceNaming.Words.step(e, SusNaming.ru())
+      val step = me.jagajaga.suslik.core.VoiceNaming.Words.stepShort(e, SusNaming.ru())
       row.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(me.jagajaga.suslik.meetings.SusTranscript.accent(name)), Letters(People.initials(name))))
       row.setTitle(name)
       row.setSubtitle(step)

@@ -2574,6 +2574,26 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
     saveScrollPosition(true);
   }
 
+  /** Suslik: the id of the bottom message on screen (where a reversed chat keeps its place), or 0. */
+  public long suslikBottomVisibleMessageId () {
+    TGMessage m = findBottomMessage();
+    return m != null ? m.getSmallestId() : 0;
+  }
+
+  /** Suslik: where the bottom of a message's row is on the screen (px), or -1 when it is not laid out. */
+  public int suslikMessageBottomOnScreen (long messageId) {
+    for (int i = manager.findFirstVisibleItemPosition(), last = manager.findLastVisibleItemPosition(); i != RecyclerView.NO_POSITION && i <= last; i++) {
+      TGMessage m = adapter.getMessage(i);
+      if (m == null || m.getSmallestId() != messageId) continue;
+      View v = manager.findViewByPosition(i);
+      if (v == null) return -1;
+      int[] at = new int[2];
+      v.getLocationOnScreen(at);
+      return at[1] + v.getHeight();
+    }
+    return -1;
+  }
+
   /** Suslik: the id of the topmost message on screen, or 0. */
   public long suslikTopVisibleMessageId () {
     TGMessage m = findTopMessage();
