@@ -42,6 +42,15 @@ public interface SusBackend {
     /** The folders changed (gateway "folders" event: the whole view, see SusFolders.parse). */
     default void onFolders (String json) { }
 
+    /** The pinned chats in their order, top first, after a pin, unpin or reorder on any device ("pins" event). */
+    default void onPins (long[] chatIds) { }
+
+    /**
+     * A star given or taken on any device ("favourite" event): [entryJson] is the Favourites item (as in GET
+     * /api/v1/favourites) when given, else null.
+     */
+    default void onFavourite (long chatId, long messageId, boolean favourite, String entryJson) { }
+
     /** Whether the gateway's bot (OpenClaw) is connected: the live stream's "hello" and "status" events. */
     default void onBotStatus (boolean connected) { }
   }

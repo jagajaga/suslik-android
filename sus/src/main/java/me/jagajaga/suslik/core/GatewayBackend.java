@@ -128,6 +128,18 @@ public final class GatewayBackend implements SusBackend {
 
   // JSON mapping (also used by tests)
 
+  /** A message as the gateway words it (its id, role, text, date, files, star): a Favourites item made on the phone. */
+  static JSONObject messageJson (SusModel.MessageInfo m) throws JSONException {
+    org.json.JSONArray atts = new org.json.JSONArray();
+    for (SusModel.AttachmentInfo a : m.attachments) {
+      atts.put(new JSONObject().put("fileId", a.fileId == null ? "" : a.fileId).put("name", a.name).put("mimeType", a.mimeType).put("size", a.size));
+    }
+    JSONObject j = new JSONObject().put("id", m.id).put("chatId", m.chatId).put("role", m.fromBot ? "assistant" : "user")
+      .put("text", m.text).put("date", m.date).put("attachments", atts);
+    if (m.favourite) j.put("favourite", true);
+    return j;
+  }
+
   static SusModel.ChatInfo parseChat (JSONObject j) throws JSONException {
     SusModel.ChatInfo c = new SusModel.ChatInfo();
     c.id = j.getLong("id");
@@ -135,6 +147,7 @@ public final class GatewayBackend implements SusBackend {
     c.title = j.optString("title", "");
     c.archived = j.optBoolean("archived", false);
     c.pinned = j.optBoolean("pinned", false);
+    c.pinOrder = c.pinned ? Math.max(0, j.optInt("pinOrder", 0)) : 0;
     c.muted = j.optBoolean("muted", false);
     c.markedUnread = j.optBoolean("markedUnread", false);
     c.updatedAt = j.optLong("updatedAt", 0);
@@ -759,6 +772,19 @@ public final class GatewayBackend implements SusBackend {
       case "folders":
         l.onFolders(event.toString());
         break;
+      // feature: chats.sync.pins_favourites
+      case "pins": {
+        org.json.JSONArray arr = event.getJSONArray("chatIds");
+        long[] ids = new long[arr.length()];
+        for (int i = 0; i < ids.length; i++) ids[i] = arr.getLong(i);
+        l.onPins(ids);
+        break;
+      }
+      case "favourite": {
+        JSONObject entry = event.optJSONObject("entry");
+        l.onFavourite(event.getLong("chatId"), event.getLong("messageId"), event.optBoolean("favourite", false), entry != null ? entry.toString() : null);
+        break;
+      }
       case "messages.deleted": {
         org.json.JSONArray arr = event.getJSONArray("messageIds");
         long[] ids = new long[arr.length()];

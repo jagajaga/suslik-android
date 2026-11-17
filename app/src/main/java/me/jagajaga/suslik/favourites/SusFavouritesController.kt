@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
+import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.TdFactory
 import me.jagajaga.suslik.settings.SusList
@@ -112,10 +113,50 @@ class SusFavouritesController(context: Context, tdlib: Tdlib) : SusList(context,
     row.setHasDot(false)
   }
 
+  // feature: chats.sync.pins_favourites
+  /** A star given or taken here or on another device: the list changes at once, without reloading. */
+  private val starListener = SusEngine.FavouritesListener { chatId, messageId, on, entry ->
+    UI.post { onStar(chatId, messageId, on, entry) }
+  }
+
   override fun onCreateView(context: Context, recyclerView: CustomRecyclerView) {
     super.onCreateView(context, recyclerView)
     attachSwipe(recyclerView)
+    SusEngine.addFavouritesListener(starListener)
     load()
+  }
+
+  override fun destroy() {
+    SusEngine.removeFavouritesListener(starListener)
+    super.destroy()
+  }
+
+  private fun onStar(chatId: Long, messageId: Long, on: Boolean, entry: String?) {
+    val list = all ?: return
+    var next = list.filterNot { it.chatId == chatId && it.messageId == messageId }
+    if (on && entry != null) {
+      val item = runCatching { Favourite.parse(JSONObject(entry)) }.getOrNull()
+      if (item != null) next = (next + item).sortedByDescending { it.at }
+    }
+    if (next != list) {
+      all = next
+      rebuild()
+    }
+  }
+
+  /** The server's list with the stars still waiting on this phone (made offline) put over it. */
+  private fun withWaitingStars(list: List<Favourite>): List<Favourite> {
+    val waiting = runCatching { org.json.JSONArray(SusEngine.pendingStarsJson()) }.getOrNull() ?: return list
+    var out = list
+    for (i in 0 until waiting.length()) {
+      val w = waiting.getJSONObject(i)
+      val chatId = w.getLong("chatId")
+      val messageId = w.getLong("messageId")
+      out = out.filterNot { it.chatId == chatId && it.messageId == messageId }
+      val entry = w.optJSONObject("entry")
+      if (w.optBoolean("on") && entry != null) runCatching { Favourite.parse(entry) }.getOrNull()?.let { out = out + it }
+    }
+    return out.sortedByDescending { it.at }
   }
 
   private var focusedOnce = false
@@ -128,7 +169,7 @@ class SusFavouritesController(context: Context, tdlib: Tdlib) : SusList(context,
 
   private fun load() = api("GET", "/api/v1/favourites") { j ->
     val arr = j.getJSONArray("favourites")
-    all = (0 until arr.length()).map { Favourite.parse(arr.getJSONObject(it)) }
+    all = withWaitingStars((0 until arr.length()).map { Favourite.parse(arr.getJSONObject(it)) })
     android.util.Log.i("Suslik", "favourites: " + all.orEmpty().joinToString(" | ") { it.chatTitle + ": " + it.preview.take(40) })
     rebuild()
   }

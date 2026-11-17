@@ -128,12 +128,21 @@ public final class TdFactory {
     return pinnedFirst(chat, (time << 20) | (chat.id & 0xFFFFF));
   }
 
-  /** TDLib gives pinned chats the highest orders, and Telegram X sorts the list by order alone. */
+  /**
+   * TDLib gives pinned chats the highest orders, and Telegram X sorts the list by order alone. Among them the gateway's
+   * pinned order decides (chats.sync.pins_favourites): a slot above the activity bits, 1 = top; a pin on its way from
+   * this phone above all; a gateway without an order leaves them by activity, as before.
+   */
   static long pinnedFirst (SusModel.ChatInfo chat, long order) {
-    return chat.pinned && order != 0 ? order | PINNED_ORDER : order;
+    if (!chat.pinned || order == 0) return order;
+    long slot = chat.pinOrder < 0 ? PIN_SLOTS : chat.pinOrder == 0 ? 0 : PIN_SLOTS - Math.min(chat.pinOrder, PIN_SLOTS - 1);
+    return PINNED_ORDER | (slot << PIN_SHIFT) | (order & ((1L << PIN_SHIFT) - 1));
   }
 
   static final long PINNED_ORDER = 1L << 61;
+  /** Activity orders take 51 bits (seconds << 20); the pinned slot sits above them, below PINNED_ORDER. */
+  static final int PIN_SHIFT = 52;
+  static final long PIN_SLOTS = 511;
 
   public static TdApi.ChatPosition position (SusModel.ChatInfo chat) {
     return new TdApi.ChatPosition(chatList(chat), order(chat), chat.pinned, null);

@@ -26,6 +26,11 @@ public final class SusModel {
     public String title = "";
     public boolean archived;
     public boolean pinned;
+    /**
+     * Place among the pinned chats, the gateway's (1 = top; 0 = not pinned or a gateway without an order); -1 while a
+     * pin made on this phone is on its way (shown on top).
+     */
+    public int pinOrder;
     /** No push and no notification for this chat's replies (kept on the gateway). */
     public boolean muted;
     /** "Mark as unread": the list's dot, until the chat is opened or read (kept on the gateway). */
@@ -51,6 +56,16 @@ public final class SusModel {
       this.id = id;
       this.title = title;
       this.updatedAt = updatedAt;
+    }
+
+    /** A shallow copy, to apply a change as a new state of the chat. */
+    public ChatInfo copy () {
+      ChatInfo n = new ChatInfo(id, title, updatedAt);
+      n.avatarEmoji = avatarEmoji; n.avatarCategory = avatarCategory; n.avatarFileId = avatarFileId; n.avatarVersion = avatarVersion;
+      n.sessionKey = sessionKey; n.archived = archived; n.pinned = pinned; n.pinOrder = pinOrder; n.muted = muted;
+      n.markedUnread = markedUnread; n.backgroundRunning = backgroundRunning; n.lastReadId = lastReadId; n.unreadCount = unreadCount;
+      n.origin = origin; n.meetingIds = meetingIds; n.sourceChatIds = sourceChatIds; n.lastMessage = lastMessage;
+      return n;
     }
   }
 
