@@ -26,6 +26,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * ([VoiceTaskEvents]); a failure puts the old label back. The progress sheet ([SusVoiceProgress]) still opens after a
  * pick, as before, and follows the same task; it opens again from a bar or a busy row.
  */
+// feature: meetings.voice_naming_progress
 object SusNaming {
   private var file: File? = null
   private var store: VoiceNaming? = null
