@@ -121,7 +121,7 @@ object SusMentions {
             e.removeSpan(span)
             e.delete(s, en)
             changed = true
-            android.util.Log.i("Suslik", "mention token removed (key)")
+            android.util.Log.i("Suslik", "mention token removed (after edit)")
           }
           Mentions.Edit.PLAIN -> {
             e.removeSpan(span)
@@ -154,7 +154,7 @@ object SusMentions {
     } finally {
       guarding = false
     }
-    android.util.Log.i("Suslik", "mention token removed (ime delete)")
+    android.util.Log.i("Suslik", "mention token removed (key)")
     return true
   }
 
@@ -187,7 +187,7 @@ object SusMentions {
           val from = sel - beforeLength
           val hit = tokens(e).filter { it[1] > from && it[0] < sel }.minByOrNull { it[0] }
           if (hit != null && hit[0] < from) {
-            android.util.Log.i("Suslik", "mention token removed (after edit)")
+            android.util.Log.i("Suslik", "mention token removed (ime delete)")
             return super.deleteSurroundingText(sel - hit[0], afterLength)
           }
         }
