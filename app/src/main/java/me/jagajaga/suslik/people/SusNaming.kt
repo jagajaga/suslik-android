@@ -23,8 +23,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  * Namings in progress for the whole app (the state is [VoiceNaming], JVM-tested): the picked name shows on the row at
  * once, the row and the recording's bar follow Meeting Sync's task while the owner moves around, and a restarted app
  * picks up what was running from the file it keeps and from `GET /v1/voices/tasks`. When one ends the screens reload
- * ([VoiceTaskEvents]); a failure puts the old label back. The sheet with the steps and the similar voices opens from a
- * bar or a row ([SusVoiceProgress.follow]); it no longer covers the row after a pick.
+ * ([VoiceTaskEvents]); a failure puts the old label back. The progress sheet ([SusVoiceProgress]) still opens after a
+ * pick, as before, and follows the same task; it opens again from a bar or a busy row.
  */
 object SusNaming {
   private var file: File? = null

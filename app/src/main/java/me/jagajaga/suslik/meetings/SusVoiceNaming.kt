@@ -80,10 +80,11 @@ object SusVoiceNaming {
     fun answer(name: String, personId: String?) {
       popup.hideWindow(true)
       val body = JSONObject().put("name", name).apply { personId?.let { put("person_id", it) } }
-      // meeting-sync learns the voice, looks for it in other recordings and relabels them: the row shows the name now and
-      // follows the steps (SusNaming); the sheet with every step opens from the row or the bar, not over them.
+      // meeting-sync learns the voice, looks for it in other recordings and relabels them: shown live in the progress
+      // sheet as before; the task is kept app-wide (SusNaming), so the row and the bar under it show it too.
       if (me.jagajaga.suslik.settings.SusDemo.isActive) android.util.Log.i("Suslik", "demo naming $namePath $body")
-      me.jagajaga.suslik.people.SusNaming.start("name", asked(name, personId), namePath, body, name, label)
+      val e = me.jagajaga.suslik.people.SusNaming.start("name", asked(name, personId), namePath, body, name, label)
+      me.jagajaga.suslik.people.SusVoiceProgress.afterPick(owner, e)
     }
 
     var heard = tr("Naming the voice applies everywhere.", "Имя голоса применится везде.")
