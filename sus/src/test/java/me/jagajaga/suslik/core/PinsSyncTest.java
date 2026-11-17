@@ -37,6 +37,7 @@ public class PinsSyncTest {
   @After
   public void tearDown () {
     FakeBackend.syncUnreachable = false;
+    FakeBackend.dropPinEvents = false;
     if (client != null) client.send(new TdApi.Close(), r -> { });
   }
 
@@ -208,6 +209,17 @@ public class PinsSyncTest {
   }
 
   @Test
+  public void aPinsAnswerAloneShowsTheServersOrder () throws Exception {
+    long[] c = start("Trip to Varmond", "Code review");
+    FakeBackend server = FakeBackend.live();
+    FakeBackend.dropPinEvents = true;
+    server.otherDevicePins(c[1], true);                     // the phone never hears of it
+    assertEquals(List.of(), pinned());
+    assertTrue(call(client, new TdApi.ToggleChatIsPinned(new TdApi.ChatListMain(), c[0], true)) instanceof TdApi.Ok);
+    assertEquals("the answer's order, other device's pin included", List.of(c[0], c[1]), pinned());
+  }
+
+  @Test
   public void aStarOnAnotherDeviceReachesTheFavouritesScreenAtOnce () throws Exception {
     long[] c = start("Code review");
     call(client, new TdApi.GetChatHistory(c[0], 0, 0, 50, false));
@@ -233,23 +245,24 @@ public class PinsSyncTest {
     long[] c = start("Trip to Varmond", "Code review", "Week plan");
     call(client, new TdApi.GetChatHistory(c[1], 0, 0, 50, false));
     FakeBackend server = FakeBackend.live();
+    assertTrue(call(client, new TdApi.ToggleChatIsPinned(new TdApi.ChatListMain(), c[0], true)) instanceof TdApi.Ok);
     FakeBackend.syncUnreachable = true;
     assertTrue("no error for a change that only waits", call(client, new TdApi.ToggleChatIsPinned(new TdApi.ChatListMain(), c[2], true)) instanceof TdApi.Ok);
     assertTrue(call(client, new SusFunctions.SetFavourite(c[1], TdFactory.toTdMessageId(2), true)) instanceof TdApi.Ok);
-    assertEquals("shown at once", List.of(c[2]), pinned());
+    assertEquals("shown at once, on top", List.of(c[2], c[0]), pinned());
     assertTrue(SusEngine.isFavourite(c[1], TdFactory.toTdMessageId(2)));
     assertTrue("the Favourites screen gets it while it waits", SusEngine.pendingStarsJson().contains("\"entry\""));
     PendingChanges onDisk = new PendingChanges(dir);
     onDisk.load();
     assertEquals("kept on disk across a restart", 2, onDisk.all().size());
-    assertTrue(server.serverPins().isEmpty());
-    // Another device's pin meanwhile: the waiting one stays.
-    server.otherDevicePins(c[0], true);
-    assertEquals(List.of(c[2], c[0]), pinnedSoon(List.of(c[2], c[0])));
+    assertEquals(List.of(c[0]), server.serverPins());
+    // Another device's pin meanwhile: the waiting one stays on top.
+    server.otherDevicePins(c[1], true);
+    assertEquals(List.of(c[2], c[1], c[0]), pinnedSoon(List.of(c[2], c[1], c[0])));
     FakeBackend.syncUnreachable = false;
     server.reconnect();
-    until(() -> server.serverPins().size() == 2);
-    assertEquals("sent on reconnect; the newer pin on top", List.of(c[2], c[0]), server.serverPins());
+    until(() -> server.serverPins().size() == 3);
+    assertEquals("sent on reconnect; the newer pin on top", List.of(c[2], c[1], c[0]), server.serverPins());
     until(() -> SusEngine.pendingStarsJson().equals("[]"));
     assertEquals("[]", SusEngine.pendingStarsJson());
     JSONObject favs = new JSONObject(((TdApi.Text) call(client, new SusFunctions.Api("GET", "/api/v1/favourites", null))).text);
