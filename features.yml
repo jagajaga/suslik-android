@@ -251,6 +251,12 @@ features:
     android: done
     mac: done
     notes: "Gateway: chats.pin_rank, GET/PUT /api/v1/pins, events pins and favourite, newest change wins per item (at)"
+  - id: chats.sync.drafts
+    title: "What is typed but not sent (text with @-mentions, reply/quote, pending comments) is the same on every device, live; sending or clearing on one clears it everywhere"
+    android: done
+    mac: missing
+    deferred: "Mac lands next (suslik-mac feat/drafts-sync)"
+    notes: "Gateway: drafts table, GET /api/v1/drafts, PUT/DELETE /api/v1/drafts/:chatId, events draft + drafts snapshot on connect, newest change wins per chat (at); picked files stay on their device (names only)"
   - id: chat.export
     title: "Export a chat or a message as text or picture"
     android: done
