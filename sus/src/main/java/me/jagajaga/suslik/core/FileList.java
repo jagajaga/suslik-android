@@ -19,12 +19,20 @@ public final class FileList {
 
   public static final class Entry {
     public final String fileId, name, mimeType, kind, chatTitle;
+    /** image, pdf, document, audio, video, archive, other (FileQuery.typeOf), or "transcript". */
+    public final String type;
     public final long size, chatId, messageId, date;
     public final int index;
     public final boolean fromBot, missing;
 
     Entry (String fileId, String name, String mimeType, String kind, long size, long chatId, String chatTitle, long messageId,
            int index, long date, boolean fromBot, boolean missing) {
+      this(fileId, name, mimeType, kind, size, chatId, chatTitle, messageId, index, date, fromBot, missing, null);
+    }
+
+    Entry (String fileId, String name, String mimeType, String kind, long size, long chatId, String chatTitle, long messageId,
+           int index, long date, boolean fromBot, boolean missing, String type) {
+      this.type = TRANSCRIPT.equals(kind) ? TRANSCRIPT : type != null && !type.isEmpty() ? type : FileQuery.typeOf(mimeType, kind, name);
       this.fileId = fileId;
       this.name = name;
       this.mimeType = mimeType;
@@ -150,17 +158,6 @@ public final class FileList {
   public static final String TRANSCRIPT = "transcript";
   private static final String MEETING = "meeting:";
 
-  /** The kinds a filter chip keeps: null for all; "audio" takes voice notes too (as the gateway); 4 is transcripts. */
-  public static String filterKind (int chip) {
-    switch (chip) {
-      case 1: return "photo";
-      case 2: return "document";
-      case 3: return "audio";
-      case 4: return TRANSCRIPT;
-      default: return null;
-    }
-  }
-
   /** A finished meeting as a Files row: its transcript, dated when the meeting started (seconds). */
   public static Entry transcript (String meetingId, String title, long startSec) {
     String t = title == null || title.trim().isEmpty() ? "Meeting" : title.trim();
@@ -234,7 +231,7 @@ public final class FileList {
       org.json.JSONObject f = arr.getJSONObject(i);
       out.add(new Entry(f.optString("fileId"), f.optString("name"), f.optString("mimeType", "application/octet-stream"),
         f.optString("kind", "document"), f.optLong("size"), f.optLong("chatId"), f.optString("chatTitle"), f.optLong("messageId"),
-        f.optInt("index"), f.optLong("date"), "bot".equals(f.optString("from")), f.optBoolean("missing")));
+        f.optInt("index"), f.optLong("date"), "bot".equals(f.optString("from")), f.optBoolean("missing"), f.optString("type", "")));
     }
     return out;
   }
@@ -253,16 +250,26 @@ public final class FileList {
     return out;
   }
 
-  /** The API path: every file, or one chat's, of one kind (null for all) and matching a name. */
-  public static String path (long chatId, String kind, String query) {
-    StringBuilder b = new StringBuilder("/api/v1/files?limit=300");
+  /**
+   * One page of every file, or of one chat's ([chatId] 0: all), after [cursor] (the previous page's `next`; null for
+   * the first): the screen loads them all and sorts, filters and searches on the phone (a few hundred files).
+   */
+  public static String pagePath (long chatId, String cursor) {
+    StringBuilder b = new StringBuilder("/api/v1/files?limit=500");
     if (chatId != 0) b.append("&chatId=").append(chatId);
-    if (kind != null) b.append("&kind=").append(kind);
-    if (query != null && !query.trim().isEmpty()) {
+    if (cursor != null && !cursor.isEmpty()) {
       try {
-        b.append("&q=").append(java.net.URLEncoder.encode(query.trim(), "UTF-8"));
+        b.append("&before=").append(java.net.URLEncoder.encode(cursor, "UTF-8"));
       } catch (java.io.UnsupportedEncodingException ignored) { }
     }
     return b.toString();
+  }
+
+  /** The cursor of the next page, or null when this was the last. */
+  public static String next (String json) throws org.json.JSONException {
+    org.json.JSONObject o = new org.json.JSONObject(json);
+    if (o.isNull("next")) return null;
+    String n = o.optString("next", "");
+    return n.isEmpty() ? null : n;
   }
 }
