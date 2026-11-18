@@ -14,11 +14,15 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.view.MotionEvent
 import android.view.View
+import android.util.Log
 import android.view.ViewConfiguration
+import android.view.ViewTreeObserver
 import android.widget.Toast
 import androidx.core.graphics.ColorUtils
+import androidx.recyclerview.widget.RecyclerView
 import me.jagajaga.suslik.core.Card
 import me.jagajaga.suslik.core.CardDraft
+import me.jagajaga.suslik.core.CardFold
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.glass.Glass
@@ -38,6 +42,7 @@ import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.widget.CheckBoxView
 import org.thunderdog.challegram.widget.RadioView
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -49,13 +54,19 @@ import kotlin.math.roundToInt
  * ([CheckBoxView.drawStatic], [RadioView.drawStatic], [TogglerView.drawStatic]), theme colours and Roboto. Its height
  * depends only on the card and the width, never on what is picked, so ticking never moves the chat.
  *
- * What is picked lives in [CardDraft.of] (kept while scrolling and shared with the bottom sheet, [SusCardSheet]).
- * Answers go to the engine ([SusFunctions.AnswerCard]); the frozen card comes back as a new reply markup.
+ * The card is a message in the chat at its full height (owner, 2026-11-18: "this must be extended in the chat, not a
+ * popup"): every row it shows is whole, nothing scrolls inside it and nothing opens over the chat. A long checklist
+ * shows its first rows and "Show all 24", which unfolds the rest in place ([CardFold]); an answered card is compact,
+ * its title and "✓ answer · date", a checklist with "Show the list" to see what was ticked.
+ *
+ * What is picked lives in [CardDraft.of] (kept while scrolling). Answers go to the engine ([SusFunctions.AnswerCard]);
+ * the frozen card comes back as a new reply markup.
  */
 // feature: chat.cards
 class SusCardBlock(private val msg: TGMessage) {
   private var card: Card? = null
   private var messageId = 0L
+  private var laidUnfolded = false
   private var width = 0
   private var height = 0
   private val rows = ArrayList<Row>()
@@ -75,7 +86,7 @@ class SusCardBlock(private val msg: TGMessage) {
   }
 
   fun set(card: Card, messageId: Long, maxWidth: Int) {
-    val same = this.card?.json == card.json && this.width == maxWidth
+    val same = this.card?.json == card.json && this.width == maxWidth && laidUnfolded == CardFold.unfolded(card)
     this.card = card
     this.messageId = messageId
     if (same) return
@@ -102,29 +113,39 @@ class SusCardBlock(private val msg: TGMessage) {
     val w = width
     var y = 0
     fun add(r: Row) { r.y = y; y += r.h; rows.add(r) }
+    laidUnfolded = CardFold.unfolded(card)
+    val shown = CardFold.shownItems(card)
+    if (d.frozen()) {
+      // Answered: the title and "✓ answer · date"; a checklist can still unfold what was ticked, read-only.
+      add(HeaderRow(card, w, links = false))
+      add(ResultRow(card, w))
+      if (CardFold.folds(card)) {
+        add(Separator(full = true))
+        for (i in 0 until shown) { add(ItemRow(card.items[i])); add(Separator(full = false)) }
+        add(FoldRow(card))
+      }
+      height = y
+      return
+    }
     when (card.kind) {
       Card.CHECKLIST -> {
-        add(HeaderRow(card, w, links = !d.frozen()))
+        add(HeaderRow(card, w, links = true))
         add(Separator(full = true))
-        val all = card.items
-        val maxFull = if (d.frozen()) 3 else 5
-        val full = if (all.size <= maxFull + 1) all.size else maxFull
-        for (i in 0 until full) {
+        for (i in 0 until shown) {
           if (i > 0) add(Separator(full = false))
-          add(ItemRow(all[i], partial = false))
+          add(ItemRow(card.items[i]))
         }
-        if (full < all.size) { add(Separator(full = false)); add(ItemRow(all[full], partial = true)) }
+        if (CardFold.folds(card)) { add(Separator(full = false)); add(FoldRow(card)) }
         add(Separator(full = true))
-        add(if (d.frozen()) FrozenFooter(card, w, showAll = full < all.size) else Footer(card, w, showAll = full < all.size))
+        add(Footer(card, w))
       }
       Card.CHOICE -> {
-        if (d.frozen()) { add(HeaderRow(card, w, links = false)); add(Separator(full = true)) }
         card.options.forEachIndexed { i, o ->
           if (i > 0) add(Separator(full = false))
           add(OptionRow(o))
         }
         add(Separator(full = true))
-        add(if (d.frozen()) FrozenFooter(card, w) else Footer(card, w, showAll = false))
+        add(Footer(card, w))
       }
       Card.FORM -> {
         add(HeaderRow(card, w, links = false))
@@ -138,11 +159,11 @@ class SusCardBlock(private val msg: TGMessage) {
         }
         add(Gap(dp(4f)))
         add(Separator(full = true))
-        add(if (d.frozen()) FrozenFooter(card, w) else Footer(card, w, showAll = false))
+        add(Footer(card, w))
       }
       Card.CONFIRM -> {
         add(ConfirmHead(card, w))
-        if (d.frozen()) { add(Gap(dp(10f))); add(Separator(full = true)); add(FrozenFooter(card, w)) } else add(Footer(card, w, showAll = false, top = dp(12f)))
+        add(Footer(card, w, top = dp(12f)))
       }
     }
     height = y
@@ -165,26 +186,26 @@ class SusCardBlock(private val msg: TGMessage) {
     }
   }
 
-  /** Title (wraps), the count / the card's text / "Answered · 17:14" under it; All · None or the "Answered" chip on the right. */
+  /** Title (wraps), the count / the card's text under it, All · None on the right; answered: the title alone. */
   private inner class HeaderRow(val card: Card, w: Int, val links: Boolean) : Row(1) {
     val title: StaticLayout
     val allW = medium(14f).measureText(tr("All", "Все"))
     val noneW = medium(14f).measureText(tr("None", "Ничего"))
-    val chipText = tr("Answered", "Отвечено")
-    val chipW = dp(7f) + dp(15f) + dp(5f) + medium(12.5f).measureText(chipText) + dp(9f)
+    val answered = card.answered()
     val subtitle: StaticLayout?
     init {
-      val right = if (links) allW + noneW + dp(14f) + dp(8f) else if (card.answered()) chipW + dp(10f) else 0f
+      val right = if (links) allW + noneW + dp(14f) + dp(8f) else 0f
       val tw = max(dp(80f), (w - dp(16f) - dp(14f) - right).roundToInt())
       title = layoutOf(card.title, medium(15.5f), tw)
       val sub = when {
+        answered -> null // the result row says it
         card.kind == Card.CHECKLIST -> null // the live count, drawn per frame
         card.text.isNotEmpty() -> card.text
         else -> null
       }
       subtitle = sub?.let { layoutOf(it, regular(13f), tw) }
-      val subH = if (card.kind == Card.CHECKLIST) dp(18f) else subtitle?.height?.plus(dp(1f)) ?: 0
-      h = dp(12f) + title.height + subH + dp(10f)
+      val subH = if (card.kind == Card.CHECKLIST && !answered) dp(18f) else subtitle?.height?.plus(dp(1f)) ?: 0
+      h = dp(12f) + title.height + subH + (if (answered) dp(2f) else dp(10f))
       if (links) {
         val cy = h / 2f
         val nx = w - dp(14f) - noneW - dp(4f)
@@ -203,38 +224,30 @@ class SusCardBlock(private val msg: TGMessage) {
       var ty = (y + dp(12f)).toFloat()
       c.save(); c.translate(x, ty); paintFor(title).color = textColor(); title.draw(c); c.restore()
       ty += title.height
-      if (card.kind == Card.CHECKLIST) {
+      if (card.kind == Card.CHECKLIST && !answered) {
         val p = regular(13f); p.color = lightColor()
         line(c, d.countText(ru()), x, ty, dp(18f), p, title.width.toFloat())
       } else subtitle?.let { s ->
         c.save(); c.translate(x, ty + dp(1f)); paintFor(s).color = lightColor(); s.draw(c); c.restore()
       }
-      val cy = y + h / 2f
       if (links) {
+        val cy = y + h / 2f
         val p = medium(14f); p.color = accent()
         val nx = width - dp(14f) - noneW - dp(4f)
         p.alpha = if (pressedIs(this, 1)) 0x80 else 0xFF
         baseline(c, tr("None", "Ничего"), nx, cy, p)
         p.alpha = if (pressedIs(this, 0)) 0x80 else 0xFF
         baseline(c, tr("All", "Все"), nx - allW - dp(14f), cy, p)
-      } else if (card.answered()) {
-        val r = RectF(width - dp(14f) - chipW, cy - dp(12f), width - dp(14f).toFloat(), cy + dp(12f))
-        glass(c, chipGlass, r)
-        val ic = dp(15f)
-        icon(c, R.drawable.baseline_check_18, r.left + dp(7f), cy - ic / 2f, ic, accent())
-        val p = medium(12.5f); p.color = accent()
-        baseline(c, chipText, r.left + dp(7f) + ic + dp(5f), cy, p)
       }
     }
   }
 
   /** A checklist row: checkbox, label (bold) with meta on the right, detail's first line, the rest of it lighter. */
-  private inner class ItemRow(val item: Card.Item, val partial: Boolean) : Row(2) {
+  private inner class ItemRow(val item: Card.Item) : Row(2) {
     val lines = item.detail.split('\n', limit = 2).map { it.trim() }.filter { it.isNotEmpty() }
     init {
-      val full = dp(9f) + dp(20f) + (if (lines.isNotEmpty()) dp(19f) else 0) + (if (lines.size > 1) dp(18f) else 0) + dp(9f)
-      h = if (partial) dp(34f) else max(dp(44f), full)
-      if (!partial) targets.add(RectF(0f, 0f, 0f, 0f))
+      h = max(dp(44f), dp(9f) + dp(20f) + (if (lines.isNotEmpty()) dp(19f) else 0) + (if (lines.size > 1) dp(18f) else 0) + dp(9f))
+      targets.add(RectF(0f, 0f, 0f, 0f))
     }
 
     override fun tap(index: Int) {
@@ -244,7 +257,7 @@ class SusCardBlock(private val msg: TGMessage) {
 
     override fun draw(c: Canvas, d: CardDraft) {
       val frozen = d.frozen()
-      val a = if (partial) .35f else 1f
+      val a = 1f
       val s = c.save()
       c.clipRect(0, y, width, y + h)
       if (pressedIs(this, 0)) { fill.color = pressColor(); c.drawRect(0f, y.toFloat(), width.toFloat(), (y + h).toFloat(), fill) }
@@ -434,19 +447,14 @@ class SusCardBlock(private val msg: TGMessage) {
     }
   }
 
-  /** The buttons: "All 40" + tinted "✓ Archive 31"; a submit alone; Cancel + submit; Cancel + the (red) action. */
-  private inner class Footer(val card: Card, w: Int, val showAll: Boolean, top: Int = dp(10f)) : Row(7) {
-    val buttons = ArrayList<Pair<RectF, Int>>() // rect, what: 0 all, 1 submit, 2 cancel
+  /** The buttons: the tinted "✓ Archive 31" alone; Cancel + submit; Cancel + the (red) action. */
+  private inner class Footer(val card: Card, w: Int, top: Int = dp(10f)) : Row(7) {
+    val buttons = ArrayList<Pair<RectF, Int>>() // rect, what: 1 submit, 2 cancel
     init {
       h = top + dp(44f) + dp(12f)
       val l = dp(12f).toFloat(); val r = w - dp(12f).toFloat(); val t = top.toFloat(); val b = t + dp(44f)
       val gap = dp(8f)
       when {
-        showAll -> {
-          val aw = dp(16f) + dp(20f) + dp(8f) + medium(15.5f).measureText(allText()) + dp(18f)
-          buttons.add(RectF(l, t, l + aw, b) to 0)
-          buttons.add(RectF(l + aw + gap, t, r, b) to 1)
-        }
         card.kind == Card.CONFIRM -> {
           val mid = (l + r) / 2f
           buttons.add(RectF(l, t, mid - gap / 2f, b) to 2)
@@ -462,12 +470,9 @@ class SusCardBlock(private val msg: TGMessage) {
       for (bt in buttons) targets.add(bt.first)
     }
 
-    private fun allText() = tr("All", "Все") + " " + card.items.size
-
     override fun tap(index: Int) {
       val d = draft ?: return
       when (buttons[index].second) {
-        0 -> SusCardSheet.show(msg, card, messageId) { msg.invalidate() }
         1 -> submit(d, Card.ACTION_SUBMIT)
         2 -> submit(d, Card.ACTION_CANCEL)
       }
@@ -502,12 +507,6 @@ class SusCardBlock(private val msg: TGMessage) {
             if (withCheck) icon(c, R.drawable.baseline_check_24, x, r.centerY() - dp(10f), dp(20f), p.color)
             line(c, label, x + ic, r.top, r.height().roundToInt(), p, tw + 1f)
           }
-          0 -> {
-            glass(c, thumbGlass, r, if (down) .7f else 1f)
-            p.color = accent()
-            icon(c, R.drawable.baseline_keyboard_arrow_up_24, r.left + dp(14f), r.centerY() - dp(10f), dp(20f), accent())
-            baseline(c, allText(), r.left + dp(14f) + dp(20f) + dp(8f), r.centerY(), p)
-          }
           else -> {
             glass(c, thumbGlass, r, if (down) .7f else 1f)
             p.color = textColor()
@@ -519,55 +518,105 @@ class SusCardBlock(private val msg: TGMessage) {
     }
   }
 
-  /**
-   * Answered: ✓ the answer's summary, a lock on the right. A checklist with items below the fold has "All N" there
-   * instead, opening the whole list read-only (owner, 2026-11-07: "I don't see full list" on an answered card).
-   */
-  private inner class FrozenFooter(val card: Card, w: Int, val showAll: Boolean = false) : Row(8) {
-    private val pill: RectF?
-    init {
-      h = dp(44f)
-      pill = if (!showAll) null else {
-        val pw = dp(10f) + dp(18f) + dp(6f) + medium(14f).measureText(allText()) + dp(14f)
-        RectF(w - dp(10f) - pw, dp(6f).toFloat(), w - dp(10f).toFloat(), h - dp(6f).toFloat())
-      }
-      pill?.let { targets.add(it) }
-    }
-
-    private fun allText() = tr("All", "Все") + " " + card.items.size
-
-    override fun tap(index: Int) {
-      if (pill != null) SusCardSheet.show(msg, card, messageId) { msg.invalidate() }
-    }
+  /** Answered: ✓ (✕ for a cancel) the answer in the text colour, then " · in Telegram · 11:52" lighter (as the Mac). */
+  private inner class ResultRow(val card: Card, w: Int) : Row(8) {
+    private val answer = CardFold.answerText(card)
+    private val tail = CardFold.answerTail(card, ru(), System.currentTimeMillis() / 1000L, TimeZone.getDefault())
+    init { h = dp(24f) + dp(12f) }
 
     override fun draw(c: Canvas, d: CardDraft) {
-      val cy = y + h / 2f
-      val col = lightColor()
-      val cancelled = card.answer?.action == Card.ACTION_CANCEL
-      icon(c, if (cancelled) R.drawable.baseline_close_18 else R.drawable.baseline_check_18, dp(16f).toFloat(), cy - dp(9f), dp(18f), col)
-      val p = regular(14f); p.color = col
-      val summary = (card.answer?.summary ?: "").removePrefix("✓ ").removePrefix("✕ ")
-      val right = pill?.let { width - it.left + dp(8f) } ?: (dp(16f) + dp(24f).toFloat())
-      line(c, summary, dp(16f) + dp(18f) + dp(10f).toFloat(), y.toFloat(), h, p, width - dp(16f) - dp(28f) - right)
-      val r0 = pill
-      if (r0 == null) {
-        icon(c, R.drawable.baseline_lock_16, width - dp(16f) - dp(15f).toFloat(), cy - dp(7.5f), dp(15f), col)
-      } else {
-        val r = RectF(r0.left, r0.top + y, r0.right, r0.bottom + y)
-        glass(c, thumbGlass, r, if (pressedIs(this, 0)) .7f else 1f)
-        val ap = medium(14f); ap.color = accent()
-        icon(c, R.drawable.baseline_keyboard_arrow_up_24, r.left + dp(10f), r.centerY() - dp(9f), dp(18f), accent())
-        baseline(c, allText(), r.left + dp(10f) + dp(18f) + dp(6f), r.centerY(), ap)
-      }
+      val lineTop = y.toFloat()
+      val cy = lineTop + dp(12f)
+      val cancelled = CardFold.cancelled(card)
+      icon(c, if (cancelled) R.drawable.baseline_close_18 else R.drawable.baseline_check_18, dp(16f).toFloat(), cy - dp(9f), dp(18f), if (cancelled) lightColor() else accent())
+      val x = dp(16f) + dp(18f) + dp(8f).toFloat()
+      val right = width - dp(14f).toFloat()
+      val tp = regular(14f); tp.color = lightColor()
+      val ap = medium(14.5f); ap.color = textColor()
+      val tailW = min(tp.measureText(tail), (right - x) * .55f)
+      val answerW = min(ap.measureText(answer), right - x - tailW)
+      line(c, answer, x, lineTop, dp(24f), ap, answerW + 1f)
+      line(c, tail, x + answerW, lineTop, dp(24f), tp, tailW + 1f)
     }
   }
 
-  /** The demo captures: the whole checklist in its sheet (suslik://settings/demo-cards-sheet, read-only when answered). */
-  fun openSheet(): Boolean {
-    val card = card ?: return false
-    if (card.kind != Card.CHECKLIST) return false
-    SusCardSheet.show(msg, card, messageId) { msg.invalidate() }
-    return true
+  /** "Show all 24" / "Show the list (24)" / "Show less": a chevron in the checkbox column, the words with the labels. */
+  private inner class FoldRow(val card: Card) : Row(9) {
+    init {
+      h = dp(46f)
+      targets.add(RectF(0f, 0f, 0f, 0f))
+    }
+
+    override fun tap(index: Int) = fold(this)
+
+    override fun draw(c: Canvas, d: CardDraft) {
+      if (pressedIs(this, 0)) { fill.color = pressColor(); c.drawRect(0f, y.toFloat(), width.toFloat(), (y + h).toFloat(), fill) }
+      val cy = y + h / 2f
+      val unfolded = CardFold.unfolded(card)
+      icon(c, if (unfolded) R.drawable.baseline_keyboard_arrow_up_24 else R.drawable.baseline_keyboard_arrow_down_24, dp(17f).toFloat(), cy - dp(10f), dp(20f), accent())
+      val p = medium(15f); p.color = accent()
+      line(c, CardFold.toggleText(card, ru()), dp(50f).toFloat(), y.toFloat(), h, p, width - dp(50f) - dp(14f).toFloat())
+    }
+  }
+
+  /**
+   * Unfolds or folds the list where it is: the message grows or shrinks in the chat, and the chat is moved so that
+   * unfolding keeps the card's top still (new rows come in under the last one seen) and folding keeps the fold row
+   * under the finger ([CardFold.anchoredTop]).
+   */
+  private fun fold(row: FoldRow) {
+    val card = card ?: return
+    val v = view?.takeIf { it.message === msg }
+    val item = v?.let { itemOf(it) }
+    val rv = item?.parent as? RecyclerView
+    val oldTop = item?.top ?: 0
+    val before = row.y
+    val unfolding = CardFold.toggle(card)
+    layout(card)
+    val after = rows.firstOrNull { it is FoldRow }?.y ?: before
+    msg.onSusCardResized()
+    val want = CardFold.anchoredTop(unfolding, oldTop, before, after)
+    val what = "card fold: ${if (unfolding) "unfolded" else "folded"}, ${CardFold.shownItems(card)} of ${card.items.size} rows"
+    if (rv == null || item == null) { Log.i("Suslik", what); return }
+    rv.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+      override fun onPreDraw(): Boolean {
+        rv.viewTreeObserver.removeOnPreDrawListener(this)
+        if (item.parent !== rv) { Log.i("Suslik", "$what, row gone"); return true }
+        val dy = item.top - want
+        if (dy != 0) rv.scrollBy(0, dy)
+        Log.i("Suslik", "$what, top $oldTop -> ${item.top} (wanted $want), fold row ${oldTop + before} -> ${item.top + after}")
+        return dy == 0
+      }
+    })
+  }
+
+  /** The chat's row that holds [v] (the message view itself, or the group around it). */
+  private fun itemOf(v: View): View? {
+    var cur: View = v
+    while (true) {
+      val p = cur.parent ?: return null
+      if (p is RecyclerView) return cur
+      cur = p as? View ?: return null
+    }
+  }
+
+  /**
+   * Demo (smoke pages cards-pick, cards-all, cards-tap): where this card's controls are on screen, as
+   * "fold X Y <words>", "submit X Y", "item0 X Y", "top Y bottom Y", one per line; empty when it is not drawn.
+   */
+  fun where(): List<String> {
+    val v = view?.takeIf { it.message === msg && it.isAttachedToWindow } ?: return emptyList()
+    val card = card ?: return emptyList()
+    val at = IntArray(2)
+    v.getLocationOnScreen(at)
+    fun pt(r: RectF, row: Row) = "${at[0] + drawnLeft + r.centerX().roundToInt()} ${at[1] + drawnTop + row.y + r.centerY().roundToInt()}"
+    fun whole(row: Row) = RectF(0f, 0f, width.toFloat(), row.h.toFloat())
+    val out = ArrayList<String>()
+    out.add("top ${at[1] + drawnTop} bottom ${at[1] + drawnTop + height} answered ${card.answered()}")
+    rows.firstOrNull { it is FoldRow }?.let { out.add("fold ${pt(whole(it), it)} ${CardFold.toggleText(card, ru())}") }
+    rows.firstOrNull { it is ItemRow }?.let { out.add("item0 ${at[0] + drawnLeft + dp(27f)} ${at[1] + drawnTop + it.y + dp(20f)}") }
+    (rows.firstOrNull { it is Footer } as? Footer)?.let { f -> f.buttons.firstOrNull { it.second == 1 }?.let { out.add("submit ${pt(it.first, f)}") } }
+    return out
   }
 
   // ---------------------------------------------------------------- answering
@@ -609,16 +658,6 @@ class SusCardBlock(private val msg: TGMessage) {
   private var drawnLeft = 0
   private var drawnTop = 0
 
-  /** Demo (smoke page cards-all): the middle of an answered checklist's "All N" on screen, or null if it has none. */
-  fun allButtonOnScreen(): IntArray? {
-    val v = view ?: return null
-    val f = rows.firstOrNull { it is FrozenFooter && it.targets.isNotEmpty() } ?: return null
-    val r = f.targets[0]
-    val at = IntArray(2)
-    v.getLocationOnScreen(at)
-    return intArrayOf(at[0] + drawnLeft + r.centerX().roundToInt(), at[1] + drawnTop + f.y + r.centerY().roundToInt())
-  }
-
   // ---------------------------------------------------------------- touch
 
   fun onTouchEvent(view: View, e: MotionEvent, left: Int, top: Int): Boolean {
@@ -629,7 +668,7 @@ class SusCardBlock(private val msg: TGMessage) {
       MotionEvent.ACTION_DOWN -> {
         if (x < 0 || y < 0 || x > width || y > height) return false
         val row = rows.firstOrNull { y >= it.y && y < it.y + it.h } ?: return false
-        if (CardDraft.of(card).frozen() && row !is FrozenFooter) return false // answered: only "All N" still opens
+        if (CardDraft.of(card).frozen() && row !is FoldRow) return false // answered: only "Show the list" still works
         val i = row.targets.indexOfFirst { t -> if (t.isEmpty) true else t.contains(x, y - row.y) }
         if (i < 0) return false
         pressed = row; pressedTarget = i; downX = e.x; downY = e.y
@@ -781,7 +820,6 @@ class SusCardBlock(private val msg: TGMessage) {
     private val dangerGlass = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_TINT, ColorId.iconNegative).also { it.autoStyle = false; it.tintColorId = ColorId.iconNegative }
     private val thumbGlass = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_THUMB, ColorId.background)
     private val stepGlass = GlassDrawable(GlassDrawable.SHAPE_CIRCLE, Glass.STYLE_THUMB, ColorId.filling)
-    private val chipGlass = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_THUMB, ColorId.background)
 
     /** Glass drawn at the origin (its gradients are built once per size, not per scroll position). */
     private fun glass(c: Canvas, g: GlassDrawable, r: RectF, alpha: Float = 1f) {

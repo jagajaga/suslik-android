@@ -1403,6 +1403,19 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return susCard != null && !susCard.isEmpty();
   }
 
+  /** Suslik: the card under the bubble grew or shrank (its list was unfolded or folded in place). */
+  public final void onSusCardResized () {
+    if ((flags & FLAG_LAYOUT_BUILT) == 0) {
+      return;
+    }
+    int oldHeight = height;
+    height = computeHeight();
+    if (oldHeight != height) {
+      requestLayout();
+    }
+    invalidate();
+  }
+
   public final me.jagajaga.suslik.ui.widgets.SusWidgetBlock getSusWidget () {
     return susWidget;
   }
