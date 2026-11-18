@@ -525,6 +525,16 @@ public final class SusShare {
     out.delete(); // a shareable copy was made
   }
 
+  /**
+   * Files this app wrote (meetings as Markdown, feature: meetings.export) to Android's share sheet in one go: copies
+   * under the FileProvider's media/share, ACTION_SEND for one, ACTION_SEND_MULTIPLE for several, with [mime].
+   */
+  public static void shareWritten (ViewController<?> c, List<File> files, String mime) {
+    List<Item> its = new ArrayList<>();
+    for (File f : files) its.add(new Item(null, mime, f.getName()));
+    shareFiles(c, files, its, null);
+  }
+
   // feature: chat.export
   public static void exportChat (ViewController<?> c, long chatId) {
     UI.showToast(SusStrings.get(SusStrings.DOWNLOADING), Toast.LENGTH_SHORT);

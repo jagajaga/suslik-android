@@ -46,7 +46,7 @@ import org.thunderdog.challegram.v.CustomRecyclerView
  *
  * Long-pressing a meeting selects it as Telegram X selects chats: the header becomes a counter with a close button,
  * rows get check marks, taps add or remove rows, and "Ask Суслик" in the selection header starts one chat whose context
- * is the selected meetings (gateway POST /api/v1/discussions). The chat opens over this list, so Back returns here.
+ * is the selected meetings (gateway POST /api/v1/discussions); Share beside it sends them as Markdown files. The chat opens over this list, so Back returns here.
  * No floating button: Telegram X's selection modes act from the header only, and its header-edge button would cover
  * that action.
  */
@@ -294,8 +294,21 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     }
   }
 
+  /**
+   * The selected meetings as Markdown files to Android's share sheet (SusMeetingShare asks what goes in first). The
+   * selection stays, to share again another way or ask Суслик about the same meetings.
+   */
+  private fun shareSelected() {
+    val ids = selection.ids()
+    val titles = all.orEmpty().associate { it.id to (it.title ?: it.filename.substringBeforeLast('.')) }
+    SusMeetingShare.ask(this, ids) { titles[it] }
+  }
+
   override fun fillMenuItems(id: Int, header: HeaderView, menu: LinearLayout) {
     if (id == R.id.menu_suslikMeetingsSelect) {
+      // feature: meetings.export
+      header.addButton(menu, R.id.menu_btn_suslikShareMeetings, R.drawable.baseline_share_24, getSelectHeaderIconColorId(), this, Screen.dp(52f))
+        .contentDescription = tr("Share the selected meetings as files", "Поделиться выбранными встречами в файлах")
       header.addButton(menu, R.id.menu_btn_suslikAskMeetings, R.drawable.baseline_chat_bubble_24, getSelectHeaderIconColorId(), this, Screen.dp(52f))
         .contentDescription = tr("Ask Суслик about the selected meetings", "Спросить Суслика о выбранных встречах")
       return
@@ -311,6 +324,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       R.id.menu_btn_search -> openSearchMode()
       R.id.menu_btn_suslikMap -> SusMeetings.openMap(context(), null)
       R.id.menu_btn_suslikAskMeetings -> askSuslik(view)
+      R.id.menu_btn_suslikShareMeetings -> shareSelected()
     }
   }
 

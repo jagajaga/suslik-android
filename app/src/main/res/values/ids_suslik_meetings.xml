@@ -33,4 +33,9 @@
   <item name="menu_btn_suslikAskMeetings" type="id"/>
   <item name="btn_suslikMeetBattery" type="id"/>
   <item name="btn_suslikMeetInstant" type="id"/>
+  <!-- Sharing meetings as Markdown files (feature: meetings.export). -->
+  <item name="menu_btn_suslikShareMeetings" type="id"/>
+  <item name="btn_suslikMeetingShareFiles" type="id"/>
+  <item name="btn_suslikMeetingExportContent" type="id"/>
+  <item name="btn_suslikMeetingExportLayout" type="id"/>
 </resources>
