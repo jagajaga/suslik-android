@@ -250,6 +250,19 @@ public final class FileList {
     return out;
   }
 
+  /** One file looked up by name (a search result or a mention opening its file): one chat's or every chat's, of one kind (null for all). */
+  public static String path (long chatId, String kind, String query) {
+    StringBuilder b = new StringBuilder("/api/v1/files?limit=300");
+    if (chatId != 0) b.append("&chatId=").append(chatId);
+    if (kind != null) b.append("&kind=").append(kind);
+    if (query != null && !query.trim().isEmpty()) {
+      try {
+        b.append("&q=").append(java.net.URLEncoder.encode(query.trim(), "UTF-8"));
+      } catch (java.io.UnsupportedEncodingException ignored) { }
+    }
+    return b.toString();
+  }
+
   /**
    * One page of every file, or of one chat's ([chatId] 0: all), after [cursor] (the previous page's `next`; null for
    * the first): the screen loads them all and sorts, filters and searches on the phone (a few hundred files).
