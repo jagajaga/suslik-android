@@ -37,14 +37,15 @@ object SusMeetingShare {
     val content = R.id.btn_suslikMeetingExportContent
     val layout = R.id.btn_suslikMeetingExportLayout
     val items = ArrayList<ListItem>()
-    items.add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Include", "Что включить"), false))
     MeetingExport.CONTENTS.forEachIndexed { i, x ->
       if (i > 0) items.add(ListItem(ListItem.TYPE_SEPARATOR_FULL))
       items.add(ListItem(ListItem.TYPE_RADIO_OPTION, CONTENT_FIRST + i, 0, MeetingExport.label(x, ru), content, i == 0))
     }
     if (ids.size > 1) {
+      // A popup has no background between its rows: the second group's label is a filled info row, as the title.
       items.add(ListItem(ListItem.TYPE_SEPARATOR_FULL))
-      items.add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Files", "Файлы"), false))
+      items.add(ListItem(ListItem.TYPE_INFO, 0, 0, tr("Files", "Файлы"), false))
+      items.add(ListItem(ListItem.TYPE_SEPARATOR_FULL))
       MeetingExport.LAYOUTS.forEachIndexed { i, x ->
         if (i > 0) items.add(ListItem(ListItem.TYPE_SEPARATOR_FULL))
         items.add(ListItem(ListItem.TYPE_RADIO_OPTION, LAYOUT_FIRST + i, 0, MeetingExport.label(x, ru), layout, i == 0))
@@ -55,7 +56,6 @@ object SusMeetingShare {
         .addHeaderItem(MeetingExport.title(ids.size, ru))
         .setRawItems(items)
         .setNeedSeparators(false)
-        .setAllowResize(false)
         .setSaveStr(tr("Share", "Поделиться"))
         // The rows are drawn on a canvas: their words as the description, for TalkBack and the emulator's taps.
         .setSettingProcessor { item, view, _ -> view.contentDescription = item.string }
