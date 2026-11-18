@@ -51,6 +51,13 @@ public interface SusBackend {
      */
     default void onFavourite (long chatId, long messageId, boolean favourite, String entryJson) { }
 
+    // feature: chats.sync.drafts
+    /** A chat's unsent draft changed on some device ("draft" event: the gateway's Draft, docs/API.md). */
+    default void onDraft (org.json.JSONObject draft) { }
+
+    /** Every unsent draft, once on each connect ("drafts" event). */
+    default void onDrafts (org.json.JSONArray drafts) { }
+
     /** Whether the gateway's bot (OpenClaw) is connected: the live stream's "hello" and "status" events. */
     default void onBotStatus (boolean connected) { }
   }
@@ -101,6 +108,14 @@ public interface SusBackend {
   // feature: chat.mentions
   default void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, List<Mentions.Mention> mentions, Callback<SusModel.MessageInfo> callback) {
     sendText(chatId, clientId, text, fileIds, replyTo, quote, prompt, callback);
+  }
+
+  /**
+   * The same, saying when the composer was emptied by this send ([draftAt], ms; 0 = now): the gateway clears the
+   * chat's draft as of then on every device (a draft typed since on another device stays).
+   */
+  default void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, List<Mentions.Mention> mentions, long draftAt, Callback<SusModel.MessageInfo> callback) {
+    sendText(chatId, clientId, text, fileIds, replyTo, quote, prompt, mentions, callback);
   }
 
   interface Progress {

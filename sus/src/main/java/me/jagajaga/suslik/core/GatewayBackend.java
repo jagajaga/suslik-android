@@ -362,9 +362,16 @@ public final class GatewayBackend implements SusBackend {
 
   @Override
   public void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, List<Mentions.Mention> mentions, Callback<SusModel.MessageInfo> callback) {
+    sendText(chatId, clientId, text, fileIds, replyTo, quote, prompt, mentions, 0, callback);
+  }
+
+  @Override
+  public void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, List<Mentions.Mention> mentions, long draftAt, Callback<SusModel.MessageInfo> callback) {
     JSONObject json;
     try {
       json = sendBody(clientId, text, fileIds, replyTo, quote, prompt, mentions);
+      // feature: chats.sync.drafts
+      if (draftAt > 0) json.put("draftAt", draftAt);
     } catch (JSONException e) {
       callback.onResult(null, new SusException(0, e.getMessage()));
       return;
@@ -783,6 +790,17 @@ public final class GatewayBackend implements SusBackend {
       case "favourite": {
         JSONObject entry = event.optJSONObject("entry");
         l.onFavourite(event.getLong("chatId"), event.getLong("messageId"), event.optBoolean("favourite", false), entry != null ? entry.toString() : null);
+        break;
+      }
+      // feature: chats.sync.drafts
+      case "draft": {
+        JSONObject d = event.optJSONObject("draft");
+        if (d != null && d.optLong("chatId") != 0) l.onDraft(d);
+        break;
+      }
+      case "drafts": {
+        org.json.JSONArray arr = event.optJSONArray("drafts");
+        if (arr != null) l.onDrafts(arr);
         break;
       }
       case "messages.deleted": {

@@ -213,6 +213,35 @@ public final class TextComments {
     return false;
   }
 
+  // feature: chats.sync.drafts
+  /** The chats that have pending comments. */
+  public synchronized List<Long> chatIds () {
+    return new ArrayList<>(byChat.keySet());
+  }
+
+  /**
+   * Another device's pending comments of a chat (the gateway's draft): they replace this phone's. Returns whether
+   * anything changed.
+   */
+  synchronized boolean replaceChat (long chatId, List<Comment> list) {
+    List<Comment> old = byChat.get(chatId);
+    if (sameComments(old, list)) return false;
+    if (list == null || list.isEmpty()) byChat.remove(chatId);
+    else byChat.put(chatId, new ArrayList<>(list));
+    save();
+    return true;
+  }
+
+  private static boolean sameComments (List<Comment> a, List<Comment> b) {
+    int na = a != null ? a.size() : 0, nb = b != null ? b.size() : 0;
+    if (na != nb) return false;
+    for (int i = 0; i < na; i++) {
+      Comment x = a.get(i), y = b.get(i);
+      if (!x.id.equals(y.id) || x.messageId != y.messageId || !x.quote.equals(y.quote) || !x.text.equals(y.text)) return false;
+    }
+    return true;
+  }
+
   /** Chat deleted: its comments go with it. */
   public synchronized boolean removeChat (long chatId) {
     if (byChat.remove(chatId) == null) return false;
