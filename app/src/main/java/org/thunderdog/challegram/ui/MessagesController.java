@@ -4301,6 +4301,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private void saveDraft () {
+    // feature: chats.sync.drafts
+    suslikDraftSaveNow(); // a save waiting while typing goes now
     if (canSaveDraft()) {
       if (isEditingMessage()) {
         // TODO save local draft
@@ -9324,7 +9326,41 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (byUserAction) {
       setTyping(charSequence.length() > 0);
       inputView.setTextChangedSinceChatOpened(true);
+      suslikDraftTyped();
     }
+  }
+
+  // feature: chats.sync.drafts
+  // The draft is the gateway's, the same on every device (SusEngine.draftChanged): saved about 500 ms after the last
+  // key while typing (and at once on blur, leaving the chat, reply changes), so the other device sees it within a
+  // second. Another device's draft replaces what is in this composer only while it is not being edited here
+  // (ComposerSync.mayReplace); otherwise the text here stays and is saved again, so it wins everywhere.
+  private long suslikLastKeyAt;
+  private boolean suslikDraftSavePending;
+  private final Runnable suslikDraftSaver = () -> {
+    suslikDraftSavePending = false;
+    saveDraft();
+  };
+
+  private void suslikDraftTyped () {
+    suslikLastKeyAt = android.os.SystemClock.uptimeMillis();
+    suslikDraftSavePending = true;
+    UI.cancel(suslikDraftSaver);
+    UI.post(suslikDraftSaver, me.jagajaga.suslik.core.ComposerSync.SAVE_DELAY_MS);
+  }
+
+  private void suslikDraftSaveNow () {
+    UI.cancel(suslikDraftSaver);
+    suslikDraftSavePending = false;
+  }
+
+  /** Whether [draft] is what this composer holds now (text, its entities, the reply), so showing it changes nothing. */
+  private boolean suslikComposerHolds (@Nullable TdApi.DraftMessage draft) {
+    TdApi.FormattedText here = inputView.getOutputText(false);
+    TdApi.FormattedText there = draft != null && draft.content instanceof TdApi.DraftMessageContentText ? ((TdApi.DraftMessageContentText) draft.content).text : null;
+    final @Nullable ReplyInfo replyTo = getCurrentReplyId();
+    TdApi.InputMessageReplyTo replyHere = replyTo != null ? replyTo.toInputMessageReply() : null;
+    return me.jagajaga.suslik.core.ComposerSync.sameDraft(here, replyHere, there, draft != null ? draft.replyTo : null);
   }
 
   @Override
@@ -11265,6 +11301,14 @@ public class MessagesController extends ViewController<MessagesController.Argume
       if (getChatId() == chatId && inputView != null && !inputView.textChangedSinceChatOpened() && !isSecretChat() && messageThread == null) {
         // Applying server chat draft changes only if text wasn't changed while chat was open
         updateDraftMessage(chatId, draftMessage);
+      } else if (getChatId() == chatId && inputView != null && !isSecretChat() && messageThread == null && !isEditingMessage() && !suslikComposerHolds(draftMessage)) {
+        // feature: chats.sync.drafts
+        // Suslik: another device's draft (or this one's, as the server now holds it) for a composer edited here.
+        if (me.jagajaga.suslik.core.ComposerSync.mayReplace(inputView.hasFocus(), suslikLastKeyAt, android.os.SystemClock.uptimeMillis(), suslikDraftSavePending)) {
+          updateDraftMessage(chatId, draftMessage);
+        } else {
+          saveDraft(); // being typed here now: this text stays and, saved as of now, wins on every device
+        }
       }
     });
   }
