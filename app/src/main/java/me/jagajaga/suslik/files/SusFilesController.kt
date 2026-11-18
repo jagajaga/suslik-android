@@ -380,9 +380,10 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
     if (chatId == 0L && transcripts == null) return // both, or the list jumps
     val all = FileList.merge(f, transcripts, null, "")
     val fresh = FileQuery.rows(all, filters, sort, query, hits, System.currentTimeMillis(), TimeZone.getDefault())
-    android.util.Log.i("Suslik", "files " + (filters.type ?: "all") + (if (chatId != 0L) " chat=$chatId" else "") + " sort=" + sort.key +
-      (if (query.isNotEmpty()) " q=" + query + (if (hits == null) " (here)" else " (+server " + hits!!.size + ")") else "") + ": " +
-      fresh.joinToString(" | ") { it.entry.name + " @" + (if (it.entry.isTranscript()) "transcript" else it.entry.chatTitle) + (if (it.snippet != null) " «" + it.snippet + "»" else "") })
+    android.util.Log.i("Suslik", "files " + (filters.type ?: "all") + (if (chatId != 0L) " chat=$chatId" else "") + ": " +
+      fresh.joinToString(" | ") { it.entry.name + " @" + (if (it.entry.isTranscript()) "transcript" else it.entry.chatTitle) + (if (it.snippet != null) " «" + it.snippet + "»" else "") } +
+      " || sort=" + sort.key + (if (filters.sender != null) " from=" + filters.sender else "") + (if (filters.range != FileQuery.Range.ANY) " date=" + filters.range.name.lowercase() else "") +
+      (if (query.isNotEmpty()) " q=" + query + (if (hits == null) " here" else " server=" + hits!!.size) else ""))
     val oldChips = chips
     val newChips = FileQuery.chips(filters, sort, chatId != 0L, ru, TimeZone.getDefault())
     val chipsSame = oldChips.size == newChips.size && oldChips.indices.all { oldChips[it].label == newChips[it].label && oldChips[it].set == newChips[it].set }
@@ -665,6 +666,10 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
       "date" -> filters.range = runCatching { FileQuery.Range.valueOf(v.uppercase()) }.getOrDefault(FileQuery.Range.ANY)
       "chat" -> FileQuery.chats(files.orEmpty()).firstOrNull { it[1] == v }.let { c -> filters.chatId = (c?.get(0) as? Long) ?: 0L; filters.chatTitle = (c?.get(1) as? String) ?: "" }
       "q" -> { suslikDemoSearch(v); return }
+      "sheet" -> {
+        when (v) { "sort" -> pickSort(); "type" -> pickType(); "chat" -> pickChat(); "date" -> pickDate(); "from" -> pickSender() }
+        return
+      }
       "clear" -> { filters.type = null; filters.chatId = 0; filters.chatTitle = ""; filters.range = FileQuery.Range.ANY; filters.sender = null }
     }
     show()
