@@ -1478,6 +1478,10 @@
   <item type="id" name="btn_suslikZipShare" />
   <item type="id" name="btn_suslikZipSave" />
   <item type="id" name="menu_suslikFilesSelect" />
+  <item type="id" name="menu_suslikFiles" />
+  <item type="id" name="btn_suslikFilesSort" />
+  <item type="id" name="btn_suslikFilesClear" />
+  <item type="id" name="btn_suslikFilesPick" />
   <item type="id" name="menu_suslikInbox" />
   <item type="id" name="menu_suslikInboxSelect" />
   <item type="id" name="menu_btn_suslikInboxAll" />

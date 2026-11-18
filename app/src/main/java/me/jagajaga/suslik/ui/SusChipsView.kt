@@ -42,6 +42,13 @@ class SusChipsView(context: Context) : View(context) {
       invalidate()
     }
 
+  /** Chips drawn as chosen besides [selected]: the filters that are set (Files: "PDF ×", "This week ×"). */
+  var marked: Set<Int> = emptySet()
+    set(value) {
+      field = value
+      invalidate()
+    }
+
   private var icons: List<Drawable?> = emptyList()
   private var textPad = 0f
   private var pressed = -1
@@ -116,7 +123,7 @@ class SusChipsView(context: Context) : View(context) {
     chips.forEachIndexed { i, chip ->
       val r = bounds.getOrNull(i) ?: return@forEachIndexed
       if (r.width() <= 0) return@forEachIndexed
-      val on = i == selected
+      val on = i == selected || i in marked
       val accent = Theme.getColor(ColorId.iconActive)
       c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))
       if (i == pressed) c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))

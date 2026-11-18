@@ -309,6 +309,12 @@ features:
     title: "Files: every file, filters, open, share, select, zip, show in chat"
     android: done
     mac: done
+  - id: files.sort_search
+    title: "Files: sort, list view, search by name/chat/content, filter chips, date groups"
+    android: done
+    mac: missing
+    deferred: "Mac lands in the same change (suslik-mac feat/files-sort-search)"
+    android_notes: "sort in the header ⋮ (Telegram X radio sheet) and as a chip on a chat's Files tab; list view stays (no grid)"
   - id: inbox
     title: "Inbox of bot notifications: unread, dismiss, mark read, reply, buttons"
     android: done
