@@ -144,8 +144,10 @@ def main():
         if what == 'chip':
             for part in node.get('content-desc').split('|')[1:]:
                 if ':' in part and part.split(':')[0] == sys.argv[3]:
-                    l, r = part.split(':')[1].split(',')
-                    print(cx1 + (int(l) + int(r)) // 2, (cy1 + cy2) // 2)
+                    v = [int(x) for x in part.split(':')[1].split(',')]
+                    # "l,r" (one row) or "l,r,t,b": chips that wrap onto a second row are tapped on their own row.
+                    y = cy1 + (v[2] + v[3]) // 2 if len(v) >= 4 else (cy1 + cy2) // 2
+                    print(cx1 + (v[0] + v[1]) // 2, y)
                     return
             sys.exit(1)
         rows = [t for t in ns if t[0].get('clickable') == 'true' and t[2] >= cy2 and t[3] - t[1] > w * 0.8 and h * 0.025 < t[4] - t[2] < h * 0.12]

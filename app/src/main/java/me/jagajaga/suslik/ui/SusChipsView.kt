@@ -110,7 +110,7 @@ class SusChipsView(context: Context) : View(context) {
     }
     // Demo only: where each chip is, for the CI checks' real taps (chips are drawn on a canvas, not in the UI dump).
     if (me.jagajaga.suslik.settings.SusDemo.isActive) {
-      val d = "chips|" + chips.indices.joinToString("|") { i -> chips[i].label + ":" + bounds[i].left.toInt() + "," + bounds[i].right.toInt() } + "|selected=" + selected
+      val d = "chips|" + chips.indices.joinToString("|") { i -> chips[i].label + ":" + bounds[i].left.toInt() + "," + bounds[i].right.toInt() + "," + bounds[i].top.toInt() + "," + bounds[i].bottom.toInt() } + "|selected=" + selected
       if (contentDescription?.toString() != d) contentDescription = d
     }
   }
@@ -119,7 +119,6 @@ class SusChipsView(context: Context) : View(context) {
     layoutChips()
     val radius = Screen.dp(CHIP_HEIGHT / 2f).toFloat()
     val fill = Theme.getColor(ColorId.fillingActive)
-    val iconPaint = Paints.getPorterDuffPaint(Theme.getColor(ColorId.iconActive))
     chips.forEachIndexed { i, chip ->
       val r = bounds.getOrNull(i) ?: return@forEachIndexed
       if (r.width() <= 0) return@forEachIndexed
@@ -132,7 +131,9 @@ class SusChipsView(context: Context) : View(context) {
         c.save()
         c.translate(r.left + Screen.dp(12f), r.centerY() - size / 2f)
         c.scale(size.toFloat() / d.minimumWidth, size.toFloat() / d.minimumHeight)
-        Drawables.draw(c, d, 0f, 0f, iconPaint)
+        // On a chosen chip (a set filter's ×) the icon takes the text's colour: the accent icon vanished on the accent fill. One
+        // shared paint (Paints): its colour is chosen per chip.
+        Drawables.draw(c, d, 0f, 0f, Paints.getPorterDuffPaint(if (on) onAccent(accent) else accent))
         c.restore()
       }
       val paint = if (on) Paints.getRegularTextPaint(textSp, onAccent(accent)) else textPaint()
