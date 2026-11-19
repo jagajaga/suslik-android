@@ -449,7 +449,9 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         view.setTitle(GraphText.place(d, ru))
         view.setNoSubtitle(true)
         val icon = when (d.kind) { "chat" -> R.drawable.baseline_chat_bubble_24; "email" -> R.drawable.baseline_email_24; "group" -> R.drawable.baseline_group_24; "meetings" -> R.drawable.baseline_mic_24; else -> R.drawable.baseline_link_24 }
-        view.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(2), icon))
+        // The colour of its square in the graph (the same slot), so the row and the picture match.
+        val slot = (answers[pathOf(current)] as? Graphs.Graph)?.node("ns:" + d.ns)?.group ?: 2
+        view.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(SLOT_ACCENTS.getOrElse(slot) { 3 }), icon))
       }
       is PulseRow -> {
         view.setTitle(d.item.name)
@@ -830,6 +832,8 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
     private val TAB_ICONS = intArrayOf(R.drawable.baseline_bubble_chart_24, R.drawable.baseline_person_24, R.drawable.baseline_swap_horiz_24,
       R.drawable.baseline_favorite_24, R.drawable.baseline_graphic_eq_24, R.drawable.baseline_bug_report_24)
+    /** Telegram X's accent colours nearest to SusGraphView's slots (blue, orange, green, pink, violet, cyan, yellow→orange, red). */
+    private val SLOT_ACCENTS = intArrayOf(5, 1, 3, 6, 2, 4, 1, 0)
     private val OPTION_IDS = intArrayOf(R.id.btn_suslikOption0, R.id.btn_suslikOption1, R.id.btn_suslikOption2,
       R.id.btn_suslikOption3, R.id.btn_suslikOption4, R.id.btn_suslikOption5)
 
