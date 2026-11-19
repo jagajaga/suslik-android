@@ -702,6 +702,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   /** Evidence on its own (a direct tie, someone only named together): its lines and what it opens. */
   private fun evidenceSheet(who: String?, evidence: List<Graphs.Evidence>, personLink: String?) {
     val info = listOfNotNull(who, GraphText.tieLines(evidence, ru)).joinToString("\n")
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs evidence sheet ${who ?: "-"}: " + info.replace('\n', ' '))
     val ids = ArrayList<Int>()
     val titles = ArrayList<String>()
     val icons = ArrayList<Int>()
