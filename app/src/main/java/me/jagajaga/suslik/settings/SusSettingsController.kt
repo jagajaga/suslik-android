@@ -77,7 +77,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(row(R.id.btn_suslikMeetingSettings, R.drawable.baseline_graphic_eq_24, str(SusStrings.MEETINGS)))
       add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(row(R.id.btn_suslikSecure, R.drawable.baseline_security_24, me.jagajaga.suslik.secure.SusSecureController.title()))
+      add(row(R.id.btn_suslikSecure, R.drawable.baseline_security_24, me.jagajaga.suslik.secure.SusSecretsController.title()))
     }
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(row(R.id.btn_suslikStoragePage, R.drawable.baseline_data_usage_24, str(SusStrings.STORAGE)))
@@ -148,7 +148,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
           NetworkMode.MOBILE -> SusStrings.NET_SHORT_MOBILE
           NetworkMode.ROAMING -> SusStrings.NET_SHORT_ANY
         })))
-      R.id.btn_suslikSecure -> view.setData(if (secureWaiting > 0) String.format(Locale.ROOT, me.jagajaga.suslik.settings.tr("%d waiting", "ждут: %d"), secureWaiting) else me.jagajaga.suslik.settings.tr("Card, limits, API keys", "Карта, лимиты, ключи"))
+      R.id.btn_suslikSecure -> view.setData(if (secureWaiting > 0) String.format(Locale.ROOT, me.jagajaga.suslik.settings.tr("%d waiting", "ждут: %d"), secureWaiting) else me.jagajaga.suslik.settings.tr("API keys, Google, Slack, card", "Ключи, Google, Slack, карта"))
       R.id.btn_suslikStoragePage -> view.setData(if (cacheBytes < 0) str(SusStrings.LOADING) else String.format(str(SusStrings.STORAGE_USED_VALUE), formatSize(cacheBytes)))
       R.id.btn_suslikUpdates -> SusUpdater.summary()?.let { view.setData(it) } ?: run {
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty().substringBefore('-') }.getOrDefault("")
@@ -185,8 +185,9 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     api("GET", "/api/v1/passkeys") { j -> passkeys = j.optJSONArray("passkeys")?.length() ?: 0; refresh(R.id.btn_suslikPasskeys) }
     SusTelegramMirror.load(context(), tdlib, null) // so Interface → Chats knows whether to offer the Telegram copy
     api("GET", "/api/v1/devices") { j -> devices = j.optJSONArray("devices")?.length() ?: 0; refresh(R.id.btn_suslikDevices) }
-    if (owner) api("GET", "/api/v1/secure") { j ->
-      secureWaiting = j.optJSONObject("selfadmin")?.optJSONArray("pending")?.length() ?: 0
+    if (owner) me.jagajaga.suslik.secure.SusSecrets.loadSelfadmin(null) { j ->
+      if (isDestroyed || j == null) return@loadSelfadmin
+      secureWaiting = j.optJSONArray("pending")?.length() ?: 0
       refresh(R.id.btn_suslikSecure)
     }
     api("GET", "local:cache-size") { j -> cacheBytes = if (SusDemo.isActive) SusDemo.CACHE_BYTES else j.optLong("bytes"); refresh(R.id.btn_suslikStoragePage) }
@@ -214,7 +215,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         setArguments(SettingsThemeController.Args(SettingsThemeController.MODE_INTERFACE_OPTIONS))
       })
       R.id.btn_suslikMeetingSettings -> navigateTo(SusMeetingSettingsController(context(), tdlib))
-      R.id.btn_suslikSecure -> navigateTo(me.jagajaga.suslik.secure.SusSecureController(context(), tdlib))
+      R.id.btn_suslikSecure -> navigateTo(me.jagajaga.suslik.secure.SusSecretsController(context(), tdlib))
       R.id.btn_suslikReadAloud -> navigateTo(SusReadAloudController(context(), tdlib))
       R.id.btn_suslikStoragePage -> navigateTo(SusStorageController(context(), tdlib))
       R.id.btn_suslikUpdates -> navigateTo(SusUpdatesController(context(), tdlib))

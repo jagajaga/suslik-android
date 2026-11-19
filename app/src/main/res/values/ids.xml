@@ -1493,27 +1493,46 @@
   <item type="id" name="menu_btn_suslikFilesAll" />
   <item type="id" name="menu_btn_suslikFilesInChat" />
   <item type="id" name="btn_suslikFileOpen" />
-  <item type="id" name="controller_suslikSecure" />
+  <item type="id" name="controller_suslikSecrets" />
+  <item type="id" name="controller_suslikSecretKeys" />
+  <item type="id" name="controller_suslikSecretKey" />
+  <item type="id" name="controller_suslikSecretGoogle" />
+  <item type="id" name="controller_suslikSecretSlack" />
+  <item type="id" name="controller_suslikSecretSelfadmin" />
+  <item type="id" name="controller_suslikSecretRequest" />
+  <item type="id" name="controller_suslikSecretShot" />
+  <item type="id" name="controller_suslikSecretPayments" />
+  <item type="id" name="btn_suslikSecureAgain" />
+  <item type="id" name="btn_suslikSecretsKeys" />
+  <item type="id" name="btn_suslikSecretsGoogle" />
+  <item type="id" name="btn_suslikSecretsSlack" />
+  <item type="id" name="btn_suslikSecretsSelfadmin" />
+  <item type="id" name="btn_suslikSecretsPayments" />
+  <item type="id" name="btn_suslikSecretsApply" />
+  <item type="id" name="btn_suslikSecretsDevice" />
+  <item type="id" name="btn_suslikSecretKeyRow" />
+  <item type="id" name="btn_suslikSecretCheck" />
+  <item type="id" name="btn_suslikSecretConnect" />
+  <item type="id" name="btn_suslikSecretWorkspaceAdd" />
+  <item type="id" name="btn_suslikSecretSlackKey" />
+  <item type="id" name="btn_suslikSecretSlackConnect" />
+  <item type="id" name="btn_suslikSecretSlackUnlink" />
+  <item type="id" name="btn_suslikSecretCreateApp" />
+  <item type="id" name="btn_suslikSecretLock" />
+  <item type="id" name="btn_suslikSecretRequestRow" />
+  <item type="id" name="btn_suslikSecretAlways" />
+  <item type="id" name="btn_suslikSecretShot" />
+  <item type="id" name="edit_suslikSecretValue" />
   <item type="id" name="controller_suslikSecureCard" />
   <item type="id" name="controller_suslikSecureLimits" />
-  <item type="id" name="controller_suslikSecureSecrets" />
-  <item type="id" name="controller_suslikSecureLogins" />
-  <item type="id" name="controller_suslikSecureApprovals" />
-  <item type="id" name="controller_suslikSecureApproval" />
-  <item type="id" name="controller_suslikSecurePayLog" />
   <item type="id" name="btn_suslikSecure" />
   <item type="id" name="btn_suslikSecureSetup" />
   <item type="id" name="btn_suslikSecurePhone" />
   <item type="id" name="btn_suslikSecureForget" />
-  <item type="id" name="btn_suslikSecureApprovals" />
   <item type="id" name="btn_suslikSecurePayOn" />
   <item type="id" name="btn_suslikSecureCard" />
   <item type="id" name="btn_suslikSecureLimits" />
   <item type="id" name="btn_suslikSecureSpent" />
-  <item type="id" name="btn_suslikSecureLog" />
-  <item type="id" name="btn_suslikSecureSecrets" />
-  <item type="id" name="btn_suslikSecureLogins" />
-  <item type="id" name="btn_suslikSecureEntry" />
   <item type="id" name="btn_suslikSecureSave" />
   <item type="id" name="btn_suslikSecureDelete" />
   <item type="id" name="btn_suslikSecureApprove" />

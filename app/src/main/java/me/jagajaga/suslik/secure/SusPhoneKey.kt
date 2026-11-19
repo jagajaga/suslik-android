@@ -5,10 +5,13 @@
 package me.jagajaga.suslik.secure
 
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyInfo
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import android.widget.Toast
 import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -17,6 +20,7 @@ import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.tool.UI
+import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -27,48 +31,58 @@ import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 
 /**
- * This phone's key for Settings → Secrets & payments (docs/modules/app-secure.md in suslik): a P-256 key in
- * the Android keystore that signs only right after a strong biometric check (StrongBox when the phone has it). The
- * host knows its public half once the owner enrolled it with his authenticator code; a change it signs is his.
- * The demo has no fingerprint: an in-memory key, and a glass sheet stands in for the prompt.
+ * This phone's key for Settings → Secrets (suslik-gateway docs/API.md "Secrets", step-up): a P-256 key in the Android
+ * keystore (StrongBox when the phone has it) that signs only right after a strong biometric or the phone's passcode,
+ * for every signature. The host knows its public half once the owner set it up with his authenticator code; a change
+ * it signs is his. Same alias as the 2026-11-14 Secrets & payments key, so a key made then is reused (same host device
+ * list); a key made now also accepts the passcode, as the contract asks. The demo has no fingerprint: an in-memory
+ * key, and the glass option sheet stands in for the prompt.
  */
+// feature: settings.secrets
 object SusPhoneKey {
   private const val ALIAS = "suslik-secure-v1"
   private var demoKey: KeyPair? = null
 
   private fun store(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
-  /** The public key (SubjectPublicKeyInfo, base64), or null before one is made. */
+  /** The public key (SubjectPublicKeyInfo DER, standard base64), or null before one is made. */
   fun publicKey(): String? {
     if (SusDemo.isActive) return demoKey?.public?.encoded?.let { Base64.getEncoder().encodeToString(it) }
     val cert = runCatching { store().getCertificate(ALIAS) }.getOrNull() ?: return null
     return Base64.getEncoder().encodeToString(cert.publicKey.encoded)
   }
 
-  /** The public key, made first when there is none. */
-  fun ensure(): String {
+  /** The public key, made first when there is none; null when the phone cannot make one (no screen lock). */
+  fun ensure(): String? {
     publicKey()?.let { return it }
     if (SusDemo.isActive) {
       demoKey = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-      return publicKey()!!
+      return publicKey()
     }
     fun make(strongBox: Boolean) {
       val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
         .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
         .setDigests(KeyProperties.DIGEST_SHA256)
         .setUserAuthenticationRequired(true)
-        .setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG) // every signature: a fresh check
+        // 0 = every signature asks again; a strong biometric or the phone's passcode.
+        .setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
         .setInvalidatedByBiometricEnrollment(true) // a fingerprint added later cannot use it
         .setIsStrongBoxBacked(strongBox)
         .build()
       KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore").apply { initialize(spec) }.generateKeyPair()
     }
     try {
-      make(true)
-    } catch (e: ProviderException) { // no StrongBox on this phone (StrongBoxUnavailableException): the TEE
-      make(false)
+      try {
+        make(true)
+      } catch (e: ProviderException) { // no StrongBox on this phone (StrongBoxUnavailableException): the TEE
+        make(false)
+      }
+    } catch (e: Exception) { // no secure screen lock: the keystore refuses a key that needs one
+      UI.showToast(tr("Set a screen lock on this phone first (Android settings → Security).",
+        "Сначала включите блокировку экрана (Настройки Android → Безопасность)."), Toast.LENGTH_LONG)
+      return null
     }
-    return publicKey()!!
+    return publicKey()
   }
 
   /** Drops the key (the host is told separately: device.forget). */
@@ -77,12 +91,25 @@ object SusPhoneKey {
     if (!SusDemo.isActive) runCatching { store().deleteEntry(ALIAS) }
   }
 
+  /** What the key accepts: both for keys made now, strong biometrics only for a 2026-11-14 key. */
+  private fun authenticators(): Int {
+    val key = runCatching { store().getKey(ALIAS, null) as? PrivateKey }.getOrNull() ?: return BIOMETRIC_STRONG or DEVICE_CREDENTIAL
+    val info = runCatching { KeyFactory.getInstance(key.algorithm, "AndroidKeyStore").getKeySpec(key, KeyInfo::class.java) }.getOrNull()
+      ?: return BIOMETRIC_STRONG
+    return if (info.userAuthenticationType and KeyProperties.AUTH_DEVICE_CREDENTIAL != 0) BIOMETRIC_STRONG or DEVICE_CREDENTIAL else BIOMETRIC_STRONG
+  }
+
   fun canSign(c: ViewController<*>): Boolean = SusDemo.isActive ||
-    BiometricManager.from(c.context()).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+    BiometricManager.from(c.context()).canAuthenticate(authenticators()) == BiometricManager.BIOMETRIC_SUCCESS
+
+  /** Why it cannot, in words. */
+  fun cannotSign(): String = if (authenticators() and DEVICE_CREDENTIAL != 0)
+    tr("Set a screen lock on this phone first (Android settings → Security).", "Сначала включите блокировку экрана (Настройки Android → Безопасность).")
+  else tr("Set up a fingerprint on this phone first (Android settings → Security).", "Сначала добавьте отпечаток в настройках Android (Безопасность).")
 
   /**
-   * Signs [payload] after the owner's fingerprint (or face, where it counts as strong). [done] gets the signature
-   * (DER, base64), or null when he cancelled or it failed (already said on screen).
+   * Signs [payload] (its UTF-8 bytes, SHA256withECDSA, DER) right after the owner's fingerprint, face or passcode.
+   * [done] gets the signature (base64), or null when he cancelled or it failed (already said on screen).
    */
   fun sign(c: ViewController<*>, title: String, what: String, payload: String, done: (String?) -> Unit) {
     if (SusDemo.isActive) {
@@ -94,7 +121,7 @@ object SusPhoneKey {
         intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
         intArrayOf(R.drawable.baseline_fingerprint_24, R.drawable.baseline_cancel_24)) { _, id ->
         if (id == R.id.btn_suslikSecureTouch) {
-          val s = Signature.getInstance("SHA256withECDSA").apply { initSign(key.private); update(payload.toByteArray()) }
+          val s = Signature.getInstance("SHA256withECDSA").apply { initSign(key.private); update(payload.toByteArray(Charsets.UTF_8)) }
           done(Base64.getEncoder().encodeToString(s.sign()))
         } else done(null)
         true
@@ -102,12 +129,13 @@ object SusPhoneKey {
       return
     }
     val activity = c.context() as? FragmentActivity ?: return done(null)
+    val allowed = authenticators()
     val signature = try {
       Signature.getInstance("SHA256withECDSA").apply { initSign(store().getKey(ALIAS, null) as PrivateKey) }
-    } catch (e: KeyPermanentlyInvalidatedException) { // fingerprints changed since: this key is gone for good
+    } catch (e: KeyPermanentlyInvalidatedException) { // fingerprints or the lock changed since: this key is gone for good
       forget()
-      UI.showToast(tr("Your fingerprints changed: set this phone up again with your code.",
-        "Отпечатки изменились: настройте телефон заново с кодом."), Toast.LENGTH_LONG)
+      UI.showToast(tr("Your fingerprints or screen lock changed: set this phone up again with your code.",
+        "Отпечатки или блокировка экрана изменились: настройте телефон заново с кодом."), Toast.LENGTH_LONG)
       return done(null)
     } catch (e: Exception) {
       UI.showToast(tr("This phone's key cannot sign: ", "Ключ телефона не может подписать: ") + e.javaClass.simpleName, Toast.LENGTH_LONG)
@@ -116,7 +144,7 @@ object SusPhoneKey {
     val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
       override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
         val s = result.cryptoObject?.signature ?: return done(null)
-        done(runCatching { s.update(payload.toByteArray()); Base64.getEncoder().encodeToString(s.sign()) }.getOrNull())
+        done(runCatching { s.update(payload.toByteArray(Charsets.UTF_8)); Base64.getEncoder().encodeToString(s.sign()) }.getOrNull())
       }
 
       override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
@@ -126,12 +154,12 @@ object SusPhoneKey {
         done(null)
       }
     })
-    prompt.authenticate(BiometricPrompt.PromptInfo.Builder()
+    val info = BiometricPrompt.PromptInfo.Builder()
       .setTitle(title)
       .setSubtitle(what)
-      .setNegativeButtonText(c.context().getString(R.string.Cancel))
-      .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+      .setAllowedAuthenticators(allowed)
       .setConfirmationRequired(true)
-      .build(), BiometricPrompt.CryptoObject(signature))
+    if (allowed and DEVICE_CREDENTIAL == 0) info.setNegativeButtonText(c.context().getString(R.string.Cancel)) // not allowed with the passcode
+    prompt.authenticate(info.build(), BiometricPrompt.CryptoObject(signature))
   }
 }
