@@ -130,12 +130,25 @@ public final class GraphLayout {
         y[i] = cy[k] + rr * StrictMath.sin(m * GOLDEN);
       }
     }
-    forces(g, x, y, fixed, slotOf, s * 1.2, 260);
+    // Contexts (no ties drawn): someone in several circles is also pulled to the others, so a bridge sits between them.
+    int[][] also = new int[n][];
+    for (int i = 0; i < n; i++) {
+      List<Integer> more = new ArrayList<>();
+      for (int cid : g.nodes.get(i).circles) {
+        Graphs.Group gr = g.group(cid);
+        int key = gr != null ? gr.color : cid;
+        int k = keys.indexOf(key);
+        if (k >= 0 && k != slotOf[i] && !more.contains(k)) more.add(k);
+      }
+      also[i] = new int[more.size()];
+      for (int k = 0; k < more.size(); k++) also[i][k] = more.get(k);
+    }
+    forces(g, x, y, fixed, slotOf, also, s * 1.2, 260);
     fit(x, y, fixed, aspect);
   }
 
   /** Fruchterman–Reingold with each node also pulled to its own cluster's middle (circles stay together). */
-  private static void forces (Graphs.Graph g, double[] x, double[] y, boolean[] fixed, int[] slotOf, double k, int iterations) {
+  private static void forces (Graphs.Graph g, double[] x, double[] y, boolean[] fixed, int[] slotOf, int[][] also, double k, int iterations) {
     int n = x.length;
     if (n < 2) return;
     double[] dx = new double[n], dy = new double[n];
@@ -146,6 +159,10 @@ public final class GraphLayout {
     double span = 0;
     for (int i = 0; i < n; i++) span = Math.max(span, Math.max(Math.abs(x[i]), Math.abs(y[i])));
     double t = Math.max(span, k) * 0.12;
+    // Contexts (no ties): only the circles hold people together, so they pull harder and push other circles further.
+    boolean contexts = g.edges.isEmpty();
+    double pullK = contexts ? 2.0 : CLUSTER_PULL;
+    double repelK = contexts ? 2.0 : REPEL_OTHER;
     for (int it = 0; it < iterations; it++) {
       Arrays.fill(dx, 0);
       Arrays.fill(dy, 0);
@@ -158,7 +175,7 @@ public final class GraphLayout {
             ey = 1e-3 * ((i * 3 + j) % 7 - 3);
             d2 = ex * ex + ey * ey + 1e-12;
           }
-          double f = k * k / d2 * (slotOf[i] == slotOf[j] ? 1 : REPEL_OTHER);
+          double f = k * k / d2 * (slotOf[i] == slotOf[j] ? 1 : repelK);
           dx[i] += ex * f;
           dy[i] += ey * f;
           dx[j] -= ex * f;
@@ -185,10 +202,17 @@ public final class GraphLayout {
       for (int i = 0; i < n; i++) {
         int c = slotOf[i];
         double gx = sx[c] / sn[c] - x[i], gy = sy[c] / sn[c] - y[i];
-        double pull = StrictMath.sqrt(gx * gx + gy * gy) / k * CLUSTER_PULL;
+        double pull = StrictMath.sqrt(gx * gx + gy * gy) / k * pullK;
         double r = StrictMath.sqrt(x[i] * x[i] + y[i] * y[i]) / k * GRAVITY;
         dx[i] += gx * pull - x[i] * r;
         dy[i] += gy * pull - y[i] * r;
+        for (int o : also[i]) {
+          if (sn[o] == 0) continue;
+          double ox = sx[o] / sn[o] - x[i], oy = sy[o] / sn[o] - y[i];
+          double op = StrictMath.sqrt(ox * ox + oy * oy) / k * pullK * 0.6;
+          dx[i] += ox * op;
+          dy[i] += oy * op;
+        }
       }
       for (int i = 0; i < n; i++) {
         if (fixed[i]) continue;

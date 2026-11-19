@@ -357,6 +357,11 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     val g = answerOr<Graphs.Graph>(list, pathOf(current)) ?: return
     note(list, GraphText.meetingsLine(g, days, ru) + updating(g))
     graphCard(list, g)
+    if (g.threads.isNotEmpty()) {
+      // Storylines: meetings that share people and topics, most recently active first.
+      header(list, if (ru) "Сюжеты" else "Storylines")
+      card(list, g.threads.map { row(ThreadRow(it)) })
+    }
     val ms = g.nodes.indices.filter { g.nodes[it].kind == "meeting" }.sortedByDescending { g.nodes[it].date ?: "" }
     if (ms.isNotEmpty()) {
       header(list, if (ru) "Встречи" else "Meetings")
@@ -366,7 +371,8 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   private fun health(list: MutableList<ListItem>) {
     val h = answerOr<Graphs.Health>(list, pathOf(current)) ?: return
-    for (w in h.warnings) note(list, GraphText.warning(w, h, today, ru), if (w.level == "warn") ColorId.textNegative else 0)
+    // With the catalog on screen its "Not in the graph: …" warning says the same thing twice: dropped (spec §5 Health).
+    for (w in h.warnings) if (!(h.catalog.isNotEmpty() && w.source == "catalog")) note(list, GraphText.warning(w, h, today, ru), if (w.level == "warn") ColorId.textNegative else 0)
     val issues = answers[Graphs.ISSUES_PATH] as? Graphs.Issues
     val failed = failures[Graphs.ISSUES_PATH]
     when {
@@ -385,7 +391,16 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       failed != null -> note(list, GraphText.error(failed.first, failed.second, ru), ColorId.textNegative)
       else -> note(list, if (ru) "Загрузка проблем…" else "Loading problems…")
     }
-    if (h.sources.isNotEmpty()) {
+    if (h.catalog.isNotEmpty()) {
+      // Every source the bot has, in the graph or not; a tap shows its graph sources and backup.
+      header(list, if (ru) "Источники" else "Sources")
+      card(list, h.catalog.map { row(it) })
+      val loose = h.sources.filter { s -> h.catalog.none { it.graphSources.contains(s.id) } }
+      if (loose.isNotEmpty()) {
+        header(list, if (ru) "Прочее в графе" else "Also in the graph")
+        card(list, loose.map { row(it) })
+      }
+    } else if (h.sources.isNotEmpty()) {
       header(list, if (ru) "Источники" else "Sources")
       card(list, h.sources.map { row(it) })
     }
@@ -404,7 +419,25 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   private class NodeRow(val g: Graphs.Graph, val index: Int, val header: Boolean = false, val tieTo: Int = -1, val rank: Int = 0, val title: String? = null)
   private class EvidenceRow(val e: Graphs.Evidence)
+  private class ThreadRow(val t: Graphs.Thread)
   private class PulseRow(val p: Graphs.Pulse, val item: Graphs.PulseItem, val list: Graphs.PulseList)
+
+  private fun statusAccent(status: String) = when (status) { "stale" -> 0; "ok" -> 3; "outside" -> 5; else -> 4 }
+
+  private fun sourceIcon(id: String) = when (id) {
+    "telegram" -> R.drawable.baseline_chat_bubble_24
+    "groups", "wagroups" -> R.drawable.baseline_group_24
+    "whatsapp" -> R.drawable.baseline_phone_24
+    "email", "gmail" -> R.drawable.baseline_email_24
+    "meetings" -> R.drawable.baseline_mic_24
+    "calendar" -> R.drawable.baseline_today_24
+    "contacts" -> R.drawable.baseline_contact_phone_24
+    "notes" -> R.drawable.baseline_description_24
+    "location" -> R.drawable.baseline_location_on_24
+    "garmin" -> R.drawable.baseline_favorite_24
+    "slack", "assistant" -> R.drawable.baseline_forum_24
+    else -> R.drawable.baseline_storage_24
+  }
 
   private fun personAvatar(id: String, name: String) = AvatarPlaceholder.Metadata(tdlib.accentColorForString(id), Letters(People.initials(name)))
 
@@ -420,6 +453,8 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     is PulseRow -> d.item.name
     is EvidenceRow -> d.e.title ?: d.e.kind
     is Graphs.Mention -> d.name
+    is Graphs.CatalogEntry -> GraphText.catalogLabel(d, ru) + ", " + GraphText.status(d.status, ru)
+    is ThreadRow -> d.t.title
     is Graphs.Source -> GraphText.sourceLabel(d, ru) + ", " + GraphText.status(d.status, ru)
     is Graphs.Issue -> GraphText.issueTitle(d, today, ru)
     else -> ""
@@ -494,9 +529,24 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         view.setSubtitle(GraphText.sourceLine(d, today, ru))
         view.setSubtitleLines(2)
         view.setTime(GraphText.status(d.status, ru))
-        val icon = when (d.id) { "telegram" -> R.drawable.baseline_chat_bubble_24; "groups" -> R.drawable.baseline_group_24; "email" -> R.drawable.baseline_email_24
-          "meetings" -> R.drawable.baseline_mic_24; "notes" -> R.drawable.baseline_description_24; "location" -> R.drawable.baseline_location_on_24; else -> R.drawable.baseline_storage_24 }
-        view.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(when (d.status) { "stale" -> 0; "ok" -> 3; else -> 4 }), icon))
+        view.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(statusAccent(d.status)), sourceIcon(d.id)))
+      }
+      is Graphs.CatalogEntry -> {
+        view.setTitle(GraphText.catalogLabel(d, ru))
+        view.setSubtitle(GraphText.catalogLine(d, today, ru))
+        view.setSubtitleLines(2)
+        view.setTime(GraphText.status(d.status, ru))
+        view.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(statusAccent(d.status)), sourceIcon(d.id)))
+      }
+      is ThreadRow -> {
+        val t = d.t
+        view.setTitle(t.title)
+        val last = t.meetings.lastOrNull()?.date
+        view.setSubtitle(listOfNotNull(GraphText.count(t.meetings.size.toLong(), "meeting", "meetings", "встреча", "встречи", "встреч", ru),
+          t.topics.take(3).joinToString(", ").takeIf { it.isNotEmpty() }, t.people.take(3).joinToString(", ") { it[1] }.takeIf { it.isNotEmpty() }).joinToString(" · "))
+        view.setSubtitleLines(2)
+        view.setTime(GraphText.date(last, today, ru))
+        view.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(2), R.drawable.baseline_forum_24))
       }
       is Graphs.Issue -> {
         view.setTitle(GraphText.issueTitle(d, today, ru))
@@ -615,6 +665,8 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         is EvidenceRow -> evidenceSheet(null, listOf(d.e), null)
         is Graphs.Mention -> evidenceSheet(d.name, d.evidence, d.link ?: SusLink.person(d.id).toUri())
         is Graphs.Source -> {}
+        is Graphs.CatalogEntry -> catalogSheet(d)
+        is ThreadRow -> threadSheet(d.t)
       }
     }
   }
@@ -641,7 +693,8 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   override fun onNode(graph: Graphs.Graph, index: Int) {
     val n = graph.nodes[index]
-    val info = listOf(n.name, GraphText.nodeInfo(graph, n, today, ru)).filter { it.isNotEmpty() }.joinToString("\n")
+    val why = if (n.evidence.isNotEmpty()) GraphText.tieLines(n.evidence, ru) else ""
+    val info = listOf(n.name, GraphText.nodeInfo(graph, n, today, ru), why).filter { it.isNotEmpty() }.joinToString("\n")
     val ids = ArrayList<Int>()
     val titles = ArrayList<String>()
     val icons = ArrayList<Int>()
@@ -653,8 +706,12 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     }
     if (person != null && n.kind != "you" && !(graph.view == "person" && n.focus)) option(R.id.btn_suslikGraphsNetwork, if (ru) "Его связи" else "Their network", R.drawable.baseline_bubble_chart_24)
     if (person != null && n.kind != "you" && !(graph.view == "path" && person == graph.subjectId)) option(R.id.btn_suslikGraphsIntro, if (ru) "Как я с ним знаком" else "How I know them", R.drawable.baseline_swap_horiz_24)
+    // What its evidence links to (a meeting attended, a shared group), as on a tie's sheet.
+    val links = evidenceLinks(n.evidence, 3)
+    links.forEachIndexed { i, (title, _) -> option(OPTION_IDS[i], title, R.drawable.baseline_link_24) }
     if (ids.isEmpty()) option(R.id.btn_cancel, if (ru) "Закрыть" else "Close", R.drawable.baseline_cancel_24)
     val popup = showOptions(info, ids.toIntArray(), titles.toTypedArray(), null, icons.toIntArray()) { _, id ->
+      OPTION_IDS.indexOf(id).takeIf { it in links.indices }?.let { openLink(links[it].second) }
       when (id) {
         R.id.btn_suslikGraphsOpen -> (if (n.kind == "meeting") n.link else person?.let { SusLink.person(it).toUri() })?.let { openLink(it) }
         R.id.btn_suslikGraphsNetwork -> person?.let { show(Graphs.View.PERSON, it) }
@@ -713,6 +770,35 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     }
     for ((title, link) in evidenceLinks(evidence, OPTION_IDS.size - ids.size)) {
       ids += OPTION_IDS[ids.size]; titles += title; icons += R.drawable.baseline_link_24
+      actions += { openLink(link) }
+    }
+    options(info, ids, titles, icons, actions)
+  }
+
+  /** A source: what the server says about it, its parts in the graph, its backup. */
+  private fun catalogSheet(c: Graphs.CatalogEntry) {
+    val h = answers[pathOf(Graphs.View.HEALTH)] as? Graphs.Health
+    val lines = ArrayList<String>()
+    lines += GraphText.catalogLabel(c, ru) + " · " + GraphText.status(c.status, ru)
+    lines += if (!ru && c.note != null) c.note!! else GraphText.catalogLine(c, today, ru)
+    if (!ru && c.how != null && c.note?.contains(c.how!!) != true) lines += c.how!!
+    for (id in c.graphSources) h?.sources?.firstOrNull { it.id == id }?.let { s -> lines += GraphText.sourceLabel(s, ru) + ": " + GraphText.sourceLine(s, today, ru) + " · " + GraphText.status(s.status, ru) }
+    if (c.exportWhere != null) lines += (if (ru) "Бэкап: " else "Backup: ") + c.exportWhere + (c.exportLastWrite?.let { " · " + GraphText.date(it, today, ru) } ?: "")
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs source sheet ${c.id}: " + lines.joinToString(" | "))
+    options(lines.joinToString("\n"), emptyList(), emptyList(), emptyList(), emptyList())
+  }
+
+  /** A storyline's meetings, newest first, each opening its recording. */
+  private fun threadSheet(t: Graphs.Thread) {
+    val info = listOfNotNull(t.title, t.topics.joinToString(", ").takeIf { it.isNotEmpty() }).joinToString("\n")
+    val ids = ArrayList<Int>()
+    val titles = ArrayList<String>()
+    val icons = ArrayList<Int>()
+    val actions = ArrayList<() -> Unit>()
+    for (m in t.meetings.reversed()) {
+      val link = m.link?.takeIf { SusLink.parse(it) != null } ?: continue
+      if (ids.size >= OPTION_IDS.size) break
+      ids += OPTION_IDS[ids.size]; titles += m.title + (GraphText.date(m.date, today, ru)?.let { " · $it" } ?: ""); icons += R.drawable.baseline_mic_24
       actions += { openLink(link) }
     }
     options(info, ids, titles, icons, actions)
