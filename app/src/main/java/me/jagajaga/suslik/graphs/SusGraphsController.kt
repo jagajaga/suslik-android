@@ -84,6 +84,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   /** Opens on [v] (null: as it was) with its subject. */
   fun show(v: Graphs.View?, subject: String?) {
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs show ${v?.key} ${subject ?: ""}")
     if (v != null) current = v
     when (current) {
       Graphs.View.PERSON -> if (!subject.isNullOrEmpty()) personId = subject
@@ -344,17 +345,15 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   private fun health(list: MutableList<ListItem>) {
     val h = answerOr<Graphs.Health>(list, pathOf(current)) ?: return
     for (w in h.warnings) note(list, GraphText.warning(w, h, today, ru), if (w.level == "warn") ColorId.textNegative else 0)
-    if (h.sources.isNotEmpty()) {
-      header(list, if (ru) "Источники" else "Sources")
-      card(list, h.sources.map { row(it) })
-    }
     val issues = answers[Graphs.ISSUES_PATH] as? Graphs.Issues
     val failed = failures[Graphs.ISSUES_PATH]
     when {
       issues != null -> {
         val groups = Graphs.group(issues, actedNow())
-        header(list, (if (ru) "Проблемы в данных · " else "Data problems · ") + GraphText.num(Graphs.openCount(issues, actedNow()).toLong(), ru))
-        if (groups.isEmpty()) note(list, if (ru) "Проблем не найдено" else "No problems found")
+        val open = Graphs.openCount(issues, actedNow())
+        note(list, if (open == 0) (if (ru) "Проблем в данных не найдено" else "No data problems found")
+          else if (ru) "Проблем в данных: " + GraphText.num(open.toLong(), true) + ". Нажмите на проблему, чтобы исправить"
+          else GraphText.count(open.toLong(), "data problem", "data problems", "", "", "", false) + ". Tap one to fix it")
         for (g in groups) {
           header(list, GraphText.issueKind(g.kind, ru) + " · " + GraphText.num(g.count.toLong(), ru))
           card(list, g.items.map { row(it) })
@@ -363,6 +362,10 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       }
       failed != null -> note(list, GraphText.error(failed.first, failed.second, ru), ColorId.textNegative)
       else -> note(list, if (ru) "Загрузка проблем…" else "Loading problems…")
+    }
+    if (h.sources.isNotEmpty()) {
+      header(list, if (ru) "Источники" else "Sources")
+      card(list, h.sources.map { row(it) })
     }
     for (group in listOf("totals", "registry", "network", "dates")) {
       val values = when (group) { "totals" -> h.totals; "registry" -> h.registry; "network" -> h.network; else -> h.dates }
@@ -412,7 +415,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         val sub = when {
           d.header && d.g.view == "person" -> listOfNotNull(GraphText.subtitle(d.g, n, today, ru),
             d.g.metrics["ties"]?.let { GraphText.count(it.toLong(), "tie", "ties", "связь", "связи", "связей", ru) }).joinToString(" · ")
-          d.header -> GraphText.introSummary(d.g, ru)
+          d.header -> (GraphText.subtitle(d.g, n, today, ru)?.takeIf { d.g.view != "path" } ?: if (ru) "Открыть страницу" else "Open their page")
           d.tieTo >= 0 -> d.g.edge(d.index, d.tieTo)?.let { GraphText.tie(it, ru) } ?: ""
           n.kind == "meeting" -> listOfNotNull(GraphText.date(n.date ?: n.subtitle, today, ru),
             d.g.neighbours(d.index).take(4).joinToString(", ") { d.g.nodes[it].label }.takeIf { it.isNotEmpty() }).joinToString(" · ")
@@ -438,6 +441,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       is PulseRow -> {
         view.setTitle(d.item.name)
         view.setSubtitle(GraphText.pulseWhy(d.item, d.list, d.p.today ?: today, ru))
+        view.setSubtitleLines(2)
         view.setTime(GraphText.date(d.item.last, d.p.today ?: today, ru))
         view.setSuslikBars(d.item.months)
         view.setAvatar(null, personAvatar(d.item.id, d.item.name))
@@ -445,6 +449,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       is Graphs.Source -> {
         view.setTitle(GraphText.sourceLabel(d, ru))
         view.setSubtitle(GraphText.sourceLine(d, today, ru))
+        view.setSubtitleLines(2)
         view.setTime(GraphText.status(d.status, ru))
         val icon = when (d.id) { "telegram" -> R.drawable.baseline_chat_bubble_24; "groups" -> R.drawable.baseline_group_24; "email" -> R.drawable.baseline_email_24
           "meetings" -> R.drawable.baseline_mic_24; "notes" -> R.drawable.baseline_description_24; "location" -> R.drawable.baseline_location_on_24; else -> R.drawable.baseline_storage_24 }
@@ -663,7 +668,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         "different" -> R.drawable.baseline_swap_horiz_24; "ask" -> R.drawable.baseline_chat_bubble_24; else -> R.drawable.baseline_info_24
       }
     }
-    if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs issue sheet ${issue.id}: " + actions.joinToString(",") { it.kind + if (it.available) "" else "(off)" })
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs issue sheet ${issue.id}: " + actions.joinToString(",") { it.kind + if (it.available) "" else "(off)" } + " | " + info.replace('\n', ' '))
     showOptions(info, ids, actions.map { GraphText.action(issue, it, ru) }.toTypedArray(), colors, icons) { _, id ->
       val a = actions.getOrNull(ids.indexOf(id)) ?: return@showOptions true
       if (!a.available) {

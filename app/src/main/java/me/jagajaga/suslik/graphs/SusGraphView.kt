@@ -79,6 +79,7 @@ class SusGraphView(context: Context) : View(context) {
   var selected = -1
     set(value) {
       field = value
+      labelsDirty = true
       invalidate()
     }
 
@@ -211,6 +212,8 @@ class SusGraphView(context: Context) : View(context) {
     else -> n.label
   }
 
+  private fun ringed(n: Graphs.Node, i: Int) = n.has("bridge") || n.focus || "you" == n.kind || i == selected
+
   private fun placeLabels() {
     val g = graph ?: return
     val n = g.nodes.size
@@ -233,7 +236,9 @@ class SusGraphView(context: Context) : View(context) {
       .thenByDescending { g.nodes[it].weight }.thenByDescending { degree[it] }.thenBy { g.nodes[it].id }).toIntArray()
     val fm = textPaint.fontMetrics
     val h = fm.descent - fm.ascent
-    placed = GraphLabels.place(xs, ys, rs, w, h, Screen.dp(3f).toFloat(), order, must, result?.side,
+    // A ringed dot (bridge, subject, the tapped one) keeps names clear of its ring, not just of the dot.
+    val room = FloatArray(n) { i -> rs[i] + if (ringed(g.nodes[i], i)) Screen.dp(6f) else 0 }
+    placed = GraphLabels.place(xs, ys, room, w, h, Screen.dp(3f).toFloat(), order, must, result?.side,
       Screen.dp(4f).toFloat(), Screen.dp(2f).toFloat(), width - Screen.dp(4f).toFloat(), height - Screen.dp(2f).toFloat())
     labelsDirty = false
   }
@@ -263,7 +268,7 @@ class SusGraphView(context: Context) : View(context) {
       val inGroup = !fade || (g.nodes[e.a].group == highlightGroup && g.nodes[e.b].group == highlightGroup)
       val dim = (selected >= 0 && !touched) || !inGroup
       line.color = if (touched) Theme.getColor(ColorId.iconActive) else lineColor
-      line.alpha = ((if (dim) 0.12f else 0.28f + 0.5f * e.weight.toFloat()) * 255).toInt()
+      line.alpha = ((if (dim) 0.1f else if (touched) 0.9f else 0.2f + 0.35f * e.weight.toFloat()) * 255).toInt()
       line.strokeWidth = Screen.dp(0.8f + 1.8f * e.weight.toFloat()).toFloat()
       c.drawLine(xs[e.a], ys[e.a], xs[e.b], ys[e.b], line)
     }
@@ -271,8 +276,9 @@ class SusGraphView(context: Context) : View(context) {
     // Dots.
     for ((i, n) in g.nodes.withIndex()) {
       val faded = (fade && n.group != highlightGroup) || n.has("indirect")
-      dot.color = colorOf(n.group)
-      dot.alpha = if (fade && n.group != highlightGroup) 70 else if (n.has("indirect")) 150 else 255
+      // Faded dots stay opaque (no line shows through them): their colour mixed into the card's.
+      val mix = if (fade && n.group != highlightGroup) 0.72f else if (n.has("indirect")) 0.4f else 0f
+      dot.color = if (mix > 0) androidx.core.graphics.ColorUtils.blendARGB(colorOf(n.group), Theme.getColor(ColorId.filling) or 0xFF000000.toInt(), mix) else colorOf(n.group)
       val r = rs[i]
       val x = xs[i]
       val y = ys[i]
