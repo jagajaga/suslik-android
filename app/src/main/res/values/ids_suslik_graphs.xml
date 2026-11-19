@@ -20,4 +20,6 @@
   <item type="id" name="btn_suslikGraphsOpen" />
   <item type="id" name="btn_suslikGraphsNetwork" />
   <item type="id" name="btn_suslikGraphsIntro" />
+  <item type="id" name="btn_suslikGraphsRename" />
+  <item type="id" name="btn_suslikGraphsCircleInfo" />
 </resources>

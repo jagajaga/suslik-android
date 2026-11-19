@@ -21,6 +21,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import me.jagajaga.suslik.core.GraphLabels
 import me.jagajaga.suslik.core.GraphLayout
+import me.jagajaga.suslik.core.GraphReveal
 import me.jagajaga.suslik.core.GraphText
 import me.jagajaga.suslik.core.GraphViewport
 import me.jagajaga.suslik.core.Graphs
@@ -44,6 +45,14 @@ import kotlin.math.min
  * out), a tap on a dot or a line asks [listener] for its details sheet. At the fitted scale a vertical drag still
  * scrolls the page (the graph is part of a list); a sideways drag or any drag once zoomed belongs to the graph, and the
  * screen does not start its side-menu / back swipe from inside it (SusGraphsController.canSlideBackFrom).
+ *
+ * Circles (owner, 2026-11-19: "show lines, make it more interactive and if I zoom in show more people"): semantic zoom
+ * (GraphReveal): the fitted picture shows the most important people (each circle's leads among them); pinching in
+ * reveals more by rank, with their names where they fit and their lines; zooming out hides them. Everyone is laid out
+ * once, so revealing never moves a dot. Each circle is a faint region of its colour. A tap on a dot lights it, its ties
+ * and its neighbours (the rest dim) and opens its sheet; on a line, its evidence; on a circle's region (or its chip), the
+ * circle is zoomed to and all its people named; on empty space, everything clears. A long press takes the gesture (a
+ * drag then pans even where the page would scroll); a fling glides; a double tap zooms in a step (and back out).
  */
 // feature: graphs
 @SuppressLint("ViewConstructor")
@@ -51,6 +60,10 @@ class SusGraphView(context: Context) : View(context) {
   interface Listener {
     fun onNode(graph: Graphs.Graph, index: Int)
     fun onEdge(graph: Graphs.Graph, index: Int)
+    /** A circle's region was tapped (circles): focus it. */
+    fun onCircle(graph: Graphs.Graph, groupId: Int) {}
+    /** Empty space was tapped: the selection and the focused circle are gone. */
+    fun onClear(graph: Graphs.Graph) {}
   }
 
   /** How tall the drawing is for its width. */
@@ -67,21 +80,52 @@ class SusGraphView(context: Context) : View(context) {
   private var pendingKey: String? = null
   private val viewport = GraphViewport()
 
-  /** A circle (colour slot) the legend picked: the others fade. Int.MIN_VALUE = none. */
+  /** A circle (group id) the legend or a tap on its region picked: its people all show and are named, the others fade. */
   var highlightGroup = Int.MIN_VALUE
     set(value) {
       field = value
+      focusMembers = graph?.let { g -> if (value == Int.MIN_VALUE) null else BooleanArray(g.nodes.size).also { m -> for (i in g.membersOf(value)) m[i] = true } }
       labelsDirty = true
       invalidate()
     }
+  private var focusMembers: BooleanArray? = null
 
-  /** The dot whose sheet is open (ringed), -1 none. */
+  /** The colour slot of the focused circle (its id when the server sent no colour). */
+  private val highlightSlot: Int get() = graph?.group(highlightGroup)?.color ?: highlightGroup
+
+  /** Zooms to fit the circle's people (and focuses it); [animate] false jumps (CI captures). */
+  fun focusCircle(groupId: Int, animate: Boolean = true) {
+    highlightGroup = groupId
+    if (groupId == Int.MIN_VALUE) {
+      zoomTo(1f, width / 2f, height / 2f, animate)
+      return
+    }
+    val g = graph ?: return
+    val r = result ?: return
+    val members = g.membersOf(groupId)
+    if (members.isEmpty()) return
+    val k = unit(width)
+    var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var minY = Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
+    for (i in members) {
+      val cx = padX + ((r.x[i] + 1) * k).toFloat()
+      val cy = padTop + ((r.y[i] + r.aspect) * k).toFloat()
+      minX = min(minX, cx); maxX = max(maxX, cx); minY = min(minY, cy); maxY = max(maxY, cy)
+    }
+    // Room for names beside the dots at the edges.
+    val margin = Screen.dp(56f).toFloat()
+    val target = min(GraphViewport.MAX_SCALE, max(1f, min(width / (maxX - minX + 2 * margin), height / (maxY - minY + 2 * margin))))
+    focusTo(target, (minX + maxX) / 2, (minY + maxY) / 2, animate)
+  }
+
+  /** The dot whose sheet is open (ringed; its ties and neighbours lit, the rest dim), -1 none. */
   var selected = -1
     set(value) {
       field = value
+      neighbours = graph?.let { g -> BooleanArray(g.nodes.size).also { m -> if (value >= 0 && value < g.nodes.size) for (j in g.neighbours(value)) m[j] = true } }
       labelsDirty = true
       invalidate()
     }
+  private var neighbours: BooleanArray? = null
 
   // ---------------------------------------------------------------- size
 
@@ -126,6 +170,8 @@ class SusGraphView(context: Context) : View(context) {
     viewport.reset()
     selected = -1
     highlightGroup = Int.MIN_VALUE
+    revealAt = FloatArray(0)
+    regions = emptyArray()
     result = null
     resultKey = null
     labelsDirty = true
@@ -144,13 +190,20 @@ class SusGraphView(context: Context) : View(context) {
     val key = System.identityHashCode(g).toString() + ":" + w + ":" + aspect
     if (key == resultKey || key == pendingKey) return
     pendingKey = key
+    // Circles: how many people the fitted picture holds (by its size in dp), and the zoom at which each one shows.
+    val density = resources.displayMetrics.density
+    val base = GraphReveal.baseCount(w / density, (2 * aspect * k).toFloat() / density)
     LAYOUT.execute {
-      val r = GraphLayout.layout(g, aspect, minSep)
+      val at = GraphReveal.revealScales(g, base)
+      val r = GraphLayout.layout(g, aspect, minSep, at)
+      val rg = regionsOf(g, r)
       post {
         if (pendingKey != key || graph !== g) return@post
         pendingKey = null
         result = r
         resultKey = key
+        revealAt = at
+        regions = rg
         labelsDirty = true
         if (SusDemo.isActive) android.util.Log.i("Suslik", "graph laid out: ${g.view} ${g.nodes.size} nodes ${g.edges.size} edges aspect " + String.format(java.util.Locale.US, "%.2f", aspect))
         invalidate()
@@ -190,6 +243,57 @@ class SusGraphView(context: Context) : View(context) {
     return true
   }
 
+  // ---------------------------------------------------------------- semantic zoom
+
+  /** The zoom at which each dot first shows (all 1 outside the circles). */
+  private var revealAt = FloatArray(0)
+  private var visible = BooleanArray(0)
+  private var drawn = BooleanArray(0)
+
+  /** Who is on screen now: revealed at this zoom, or the focused circle's people, or the tapped person and their ties. */
+  private fun reveal() {
+    val g = graph ?: return
+    val n = g.nodes.size
+    if (revealAt.size != n) revealAt = FloatArray(n) { 1f }
+    val forced = BooleanArray(n)
+    focusMembers?.let { m -> for (i in 0 until min(n, m.size)) if (m[i]) forced[i] = true }
+    neighbours?.let { m -> for (i in 0 until min(n, m.size)) if (m[i]) forced[i] = true }
+    if (selected in 0 until n) forced[selected] = true
+    for (i in 0 until n) if (g.nodes[i].focus) forced[i] = true
+    visible = GraphReveal.visible(revealAt, viewport.scale, forced)
+    drawn = GraphReveal.lines(g, visible, viewport.scale, selected)
+  }
+
+  /** A circle's region: the middle of its people and a radius holding most of them (content pixels at scale 1). */
+  private class CircleRegion(val group: Int, val slot: Int, val cx: Float, val cy: Float, val r: Float)
+  private var regions: Array<CircleRegion> = emptyArray()
+
+  private fun regionsOf(g: Graphs.Graph, r: GraphLayout.Result): Array<CircleRegion> {
+    if (g.view != "network" || g.groups.isEmpty()) return emptyArray()
+    val k = unit(width)
+    val out = ArrayList<CircleRegion>()
+    for (gr in g.groups) {
+      // Its own people (whose first circle it is): a workplace's region does not stretch over everyone who also works there.
+      val own = (0 until g.nodes.size).filter { g.nodes[it].circles.firstOrNull() == gr.id || (g.nodes[it].circles.isEmpty() && g.nodes[it].group == gr.color) }
+      if (own.isEmpty()) continue
+      val xs = own.map { padX + ((r.x[it] + 1) * k).toFloat() }
+      val ys = own.map { padTop + ((r.y[it] + r.aspect) * k).toFloat() }
+      val cx = xs.average().toFloat()
+      val cy = ys.average().toFloat()
+      val d = own.indices.map { kotlin.math.hypot((xs[it] - cx).toDouble(), (ys[it] - cy).toDouble()).toFloat() }.sorted()
+      val radius = d[min(d.size - 1, (d.size * 0.85).toInt())] + Screen.dp(MAX_R + 8f)
+      out += CircleRegion(gr.id, gr.color, cx, cy, radius)
+    }
+    return out.toTypedArray()
+  }
+
+  /** The circle whose region holds screen point (x, y) — the smallest when they overlap — or null. */
+  private fun regionAt(x: Float, y: Float): CircleRegion? {
+    val cx = viewport.toContentX(x)
+    val cy = viewport.toContentY(y)
+    return regions.filter { kotlin.math.hypot((cx - it.cx).toDouble(), (cy - it.cy).toDouble()) <= it.r }.minByOrNull { it.r }
+  }
+
   // ---------------------------------------------------------------- labels
 
   private val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
@@ -226,18 +330,27 @@ class SusGraphView(context: Context) : View(context) {
       val node = g.nodes[i]
       TextUtils.ellipsize(labelOf(g, node), if (node.focus) focusPaint else textPaint, maxW, TextUtils.TruncateAt.END).toString()
     }
-    val w = FloatArray(n) { i -> (if (g.nodes[i].focus) focusPaint else textPaint).measureText(texts[i]) }
-    val must = BooleanArray(n) { i -> g.nodes[i].focus }
-    // Most important first: the picked circle's people, then by weight, then by ties.
+    reveal()
+    // Hidden people have no name (and no dot to keep clear of).
+    val w = FloatArray(n) { i -> if (visible[i]) (if (g.nodes[i].focus) focusPaint else textPaint).measureText(texts[i]) else 0f }
+    val must = BooleanArray(n) { i -> g.nodes[i].focus || i == selected }
+    // Most important first: the tapped one, its neighbours and the focused circle's people, then in reveal order (rank;
+    // other views: weight, then ties).
     val degree = IntArray(n)
     for (e in g.edges) { degree[e.a]++; degree[e.b]++ }
-    val order = (0 until n).sortedWith(compareByDescending<Int> { if (highlightGroup != Int.MIN_VALUE && g.nodes[it].group == highlightGroup) 1 else 0 }
-      .thenByDescending { if (it == selected) 1 else 0 }
+    val rankPos = IntArray(n)
+    if (g.ranked()) g.revealOrder().forEachIndexed { k, i -> rankPos[i] = k }
+    val focusM = focusMembers
+    val near = neighbours
+    val order = (0 until n).sortedWith(compareByDescending<Int> { if (it == selected) 1 else 0 }
+      .thenByDescending { if (near != null && it < near.size && near[it]) 1 else 0 }
+      .thenByDescending { if (focusM != null && it < focusM.size && focusM[it]) 1 else 0 }
+      .thenBy { rankPos[it] }
       .thenByDescending { g.nodes[it].weight }.thenByDescending { degree[it] }.thenBy { g.nodes[it].id }).toIntArray()
     val fm = textPaint.fontMetrics
     val h = fm.descent - fm.ascent
     // A ringed dot (bridge, subject, the tapped one) keeps names clear of its ring, not just of the dot.
-    val room = FloatArray(n) { i -> rs[i] + if (ringed(g.nodes[i], i)) Screen.dp(6f) else 0 }
+    val room = FloatArray(n) { i -> if (!visible[i]) 0f else rs[i] + if (ringed(g.nodes[i], i)) Screen.dp(6f) else 0 }
     placed = GraphLabels.place(xs, ys, room, w, h, Screen.dp(3f).toFloat(), order, must, result?.side,
       Screen.dp(4f).toFloat(), Screen.dp(2f).toFloat(), width - Screen.dp(4f).toFloat(), height - Screen.dp(2f).toFloat())
     labelsDirty = false
@@ -251,26 +364,54 @@ class SusGraphView(context: Context) : View(context) {
   private val weakDash = android.graphics.DashPathEffect(floatArrayOf(Screen.dp(4f).toFloat(), Screen.dp(4f).toFloat()), 0f)
   private val diamond = Path()
 
+  private val regionPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
   override fun onDraw(c: Canvas) {
     val g = graph ?: return
     if (!project()) return
-    if (labelsDirty || placed?.shown?.size != g.nodes.size) placeLabels()
+    if (labelsDirty || placed?.shown?.size != g.nodes.size || visible.size != g.nodes.size) placeLabels()
     val p = placed ?: return
     val fade = highlightGroup != Int.MIN_VALUE
+    val slot = highlightSlot
+    val sel = selected
+    val near = neighbours
+    val focusM = focusMembers
+    val dark = Theme.isDark()
+    // Circles: each a faint flat region of its colour (no gradient: nothing to band), under everything.
+    for (rg in regions) {
+      val on = !fade || rg.group == highlightGroup
+      regionPaint.color = colorOf(rg.slot)
+      regionPaint.alpha = ((if (!on) 0.025f else if (fade) 0.11f else if (dark) 0.075f else 0.06f) * 255).toInt()
+      c.drawCircle(viewport.toScreenX(rg.cx), viewport.toScreenY(rg.cy), rg.r * viewport.scale, regionPaint)
+    }
     val lineColor = Theme.getColor(ColorId.textLight)
+    val accent = Theme.getColor(ColorId.textLink)
     // Lines first, kept out of the names' boxes (no line runs through a name).
     c.save()
     for (i in g.nodes.indices) if (p.shown[i]) {
       clip.set(p.left[i] - 2, p.top[i], p.right[i] + 2, p.bottom[i])
       if (Build.VERSION.SDK_INT >= 26) c.clipOutRect(clip) else @Suppress("DEPRECATION") c.clipRect(clip, Region.Op.DIFFERENCE)
     }
-    for (e in g.edges) {
-      val touched = selected >= 0 && (e.a == selected || e.b == selected)
-      val inGroup = !fade || (g.nodes[e.a].group == highlightGroup && g.nodes[e.b].group == highlightGroup)
-      val dim = (selected >= 0 && !touched) || !inGroup
-      line.color = if (touched) Theme.getColor(ColorId.iconActive) else lineColor
-      line.alpha = ((if (dim) 0.1f else if (touched) 0.9f else 0.2f + 0.35f * e.weight.toFloat()) * 255).toInt()
-      line.strokeWidth = Screen.dp(if (e.weak) 1f else 0.8f + 1.8f * e.weight.toFloat()).toFloat()
+    for ((k, e) in g.edges.withIndex()) {
+      if (k < drawn.size && !drawn[k]) continue
+      val touched = sel >= 0 && (e.a == sel || e.b == sel)
+      val inGroup = !fade || (focusM != null && focusM.getOrElse(e.a) { false } && focusM.getOrElse(e.b) { false }) ||
+        (focusM == null && g.nodes[e.a].group == slot && g.nodes[e.b].group == slot)
+      val dim = (sel >= 0 && !touched) || !inGroup
+      val w = e.weight.toFloat()
+      line.color = when {
+        touched -> Theme.getColor(ColorId.iconActive)
+        e.bridge -> accent
+        else -> lineColor
+      }
+      val a = when {
+        dim -> 0.07f
+        touched -> 0.9f
+        e.bridge -> (if (dark) 0.5f else 0.42f) + 0.2f * w
+        else -> (if (dark) 0.2f else 0.16f) + 0.36f * w
+      }
+      line.alpha = (a * 255).toInt()
+      line.strokeWidth = Screen.dp(if (e.weak) 1f else if (touched) 1.4f + 1.6f * w else 0.7f + 1.5f * w).toFloat()
       // A tie the server calls weak (named together, nothing more) is dashed: never mistaken for a real one.
       line.pathEffect = if (e.weak) weakDash else null
       c.drawLine(xs[e.a], ys[e.a], xs[e.b], ys[e.b], line)
@@ -278,9 +419,12 @@ class SusGraphView(context: Context) : View(context) {
     c.restore()
     // Dots.
     for ((i, n) in g.nodes.withIndex()) {
-      val faded = (fade && n.group != highlightGroup) || n.has("indirect")
+      if (i < visible.size && !visible[i]) continue
+      val outOfFocus = fade && !(focusM?.getOrElse(i) { false } ?: (n.group == slot))
+      val outOfSelection = sel >= 0 && i != sel && !(near?.getOrElse(i) { false } ?: false)
+      val faded = outOfFocus || outOfSelection || n.has("indirect")
       // Faded dots stay opaque (no line shows through them): their colour mixed into the card's.
-      val mix = if (fade && n.group != highlightGroup) 0.72f else if (n.has("indirect") || n.weak) 0.25f else 0f
+      val mix = if (outOfFocus || outOfSelection) 0.72f else if (n.has("indirect") || n.weak) 0.25f else 0f
       dot.color = if (mix > 0) androidx.core.graphics.ColorUtils.blendARGB(colorOf(n.group), Theme.getColor(ColorId.filling) or 0xFF000000.toInt(), mix) else colorOf(n.group)
       val r = rs[i]
       val x = xs[i]
@@ -306,7 +450,7 @@ class SusGraphView(context: Context) : View(context) {
         ring.strokeWidth = Screen.dp(2f).toFloat()
         c.drawCircle(x, y, r + Screen.dp(4f), ring)
       }
-      if (i == selected) {
+      if (i == sel) {
         ring.color = Theme.getColor(ColorId.iconActive)
         ring.alpha = 255
         ring.strokeWidth = Screen.dp(2.5f).toFloat()
@@ -320,7 +464,9 @@ class SusGraphView(context: Context) : View(context) {
       val n = g.nodes[i]
       val paint = if (n.focus) focusPaint else textPaint
       paint.color = textColor
-      paint.alpha = if (fade && n.group != highlightGroup) 90 else 255
+      val outOfFocus = fade && !(focusM?.getOrElse(i) { false } ?: (n.group == slot))
+      val outOfSelection = sel >= 0 && i != sel && !(near?.getOrElse(i) { false } ?: false)
+      paint.alpha = if (outOfFocus || outOfSelection) 90 else 255
       val fm = paint.fontMetrics
       val left = (p.left[i] + p.right[i]) / 2 - paint.measureText(texts[i]) / 2
       c.drawText(texts[i], left, (p.top[i] + p.bottom[i]) / 2 - (fm.ascent + fm.descent) / 2, paint)
@@ -360,16 +506,51 @@ class SusGraphView(context: Context) : View(context) {
       return true
     }
 
+    override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+      if (!claimed || !viewport.isZoomed() || scaler.isInProgress) return false
+      fling(vx, vy)
+      return true
+    }
+
+    override fun onLongPress(e: MotionEvent) {
+      // A long press takes the gesture: the drag that follows pans the graph, the page does not scroll.
+      claim()
+      performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+    }
+
     override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
       tap(e.x, e.y)
       return true
     }
 
     override fun onDoubleTap(e: MotionEvent): Boolean {
-      zoomTo(if (viewport.isZoomed()) 1f else 2.5f, e.x, e.y)
+      // A step in (more people), another, then back to the whole picture.
+      val s = viewport.scale
+      zoomTo(if (s < 1.8f) 2.5f else if (s < 4.2f) 5f else 1f, e.x, e.y)
       return true
     }
   })
+
+  private var flingAnimator: ValueAnimator? = null
+
+  /** Glides on after a fling, slowing down (about a third of a second's worth of the finger's speed). */
+  private fun fling(vx: Float, vy: Float) {
+    flingAnimator?.cancel()
+    var last = 0f
+    flingAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+      duration = 520
+      interpolator = android.view.animation.DecelerateInterpolator(1.6f)
+      addUpdateListener {
+        val f = it.animatedValue as Float
+        val step = f - last
+        last = f
+        viewport.pan(vx * 0.32f * step, vy * 0.32f * step, width.toFloat(), height.toFloat())
+        labelsDirty = true
+        invalidate()
+      }
+      start()
+    }
+  }
 
   private fun claim() {
     if (claimed) return
@@ -383,6 +564,7 @@ class SusGraphView(context: Context) : View(context) {
     when (e.actionMasked) {
       MotionEvent.ACTION_DOWN -> {
         zoomAnimator?.cancel()
+        flingAnimator?.cancel()
         downX = e.x
         downY = e.y
         claimed = false
@@ -403,9 +585,15 @@ class SusGraphView(context: Context) : View(context) {
     return true
   }
 
-  private fun zoomTo(target: Float, fx: Float, fy: Float) {
+  private fun zoomTo(target: Float, fx: Float, fy: Float, animate: Boolean = true) {
     zoomAnimator?.cancel()
     val from = viewport.scale
+    if (!animate) {
+      viewport.zoomAt(target / viewport.scale, fx, fy, width.toFloat(), height.toFloat())
+      labelsDirty = true
+      invalidate()
+      return
+    }
     zoomAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
       duration = 220
       addUpdateListener {
@@ -418,10 +606,48 @@ class SusGraphView(context: Context) : View(context) {
     }
   }
 
+  /** Zooms to [target] with content point ([cx], [cy]) (pixels at scale 1) in the middle of the view. */
+  private fun focusTo(target: Float, cx: Float, cy: Float, animate: Boolean) {
+    zoomAnimator?.cancel()
+    val w = width.toFloat()
+    val h = height.toFloat()
+    val s0 = viewport.scale
+    val x0 = viewport.toContentX(w / 2)
+    val y0 = viewport.toContentY(h / 2)
+    fun apply(f: Float) {
+      val s = s0 + (target - s0) * f
+      val x = x0 + (cx - x0) * f
+      val y = y0 + (cy - y0) * f
+      viewport.scale = s
+      viewport.tx = w / 2 - x * s
+      viewport.ty = h / 2 - y * s
+      viewport.clamp(w, h)
+      labelsDirty = true
+      invalidate()
+    }
+    if (!animate) {
+      apply(1f)
+      return
+    }
+    zoomAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+      duration = 320
+      interpolator = android.view.animation.DecelerateInterpolator()
+      addUpdateListener { apply(it.animatedValue as Float) }
+      start()
+    }
+  }
+
+  /** CI: zoom to [s] about the middle at once. */
+  fun zoomForCapture(s: Float) = zoomTo(s, width / 2f, height / 2f, false)
+
   private fun tap(x: Float, y: Float) {
     val g = graph ?: return
     if (!project()) return
-    val node = GraphViewport.hitNode(x, y, xs, ys, rs, Screen.dp(24f).toFloat())
+    if (visible.size != g.nodes.size) reveal()
+    // Only what is on screen can be hit.
+    val hitR = FloatArray(rs.size) { i -> if (visible.getOrElse(i) { true }) rs[i] else -1f }
+    val hx = FloatArray(xs.size) { i -> if (hitR[i] < 0) Float.NaN else xs[i] }
+    val node = GraphViewport.hitNode(x, y, hx, ys, FloatArray(rs.size) { max(0f, hitR[it]) }, Screen.dp(24f).toFloat())
     if (node >= 0) {
       if (SusDemo.isActive) android.util.Log.i("Suslik", "graph tap node ${g.nodes[node].id}")
       selected = node
@@ -429,13 +655,28 @@ class SusGraphView(context: Context) : View(context) {
       listener?.onNode(g, node)
       return
     }
-    val a = IntArray(g.edges.size) { g.edges[it].a }
-    val b = IntArray(g.edges.size) { g.edges[it].b }
-    val edge = GraphViewport.hitEdge(x, y, xs, ys, a, b, Screen.dp(12f).toFloat())
-    if (edge >= 0) {
+    // Lines on screen only (a hidden one is out of reach): a line's ends are moved off the view.
+    val shownEdges = (0 until g.edges.size).filter { drawn.getOrElse(it) { true } }
+    val a = IntArray(shownEdges.size) { g.edges[shownEdges[it]].a }
+    val b = IntArray(shownEdges.size) { g.edges[shownEdges[it]].b }
+    val hit = GraphViewport.hitEdge(x, y, xs, ys, a, b, Screen.dp(12f).toFloat())
+    if (hit >= 0) {
+      val edge = shownEdges[hit]
       if (SusDemo.isActive) android.util.Log.i("Suslik", "graph tap edge ${g.edges[edge].source} ${g.edges[edge].target}")
       listener?.onEdge(g, edge)
+      return
     }
+    // A circle's region focuses it; empty space (or the focused circle's own region) clears.
+    val rg = regionAt(x, y)
+    if (rg != null && rg.group != highlightGroup) {
+      if (SusDemo.isActive) android.util.Log.i("Suslik", "graph tap circle ${rg.group}")
+      selected = -1
+      listener?.onCircle(g, rg.group)
+      return
+    }
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "graph tap clear")
+    selected = -1
+    listener?.onClear(g)
   }
 
   /** Whether a touch at window position (x, y) lands on the drawing (the screen's swipes stay out of it). */
@@ -455,12 +696,13 @@ class SusGraphView(context: Context) : View(context) {
     }
     val at = IntArray(2)
     getLocationOnScreen(at)
+    if (visible.size != g.nodes.size) reveal()
     android.util.Log.i("Suslik", "graph where: view ${g.view} box ${at[0]} ${at[1]} ${at[0] + width} ${at[1] + height} scale " +
-      String.format(java.util.Locale.US, "%.2f", viewport.scale) + " labels ${placed?.count() ?: 0}")
+      String.format(java.util.Locale.US, "%.2f", viewport.scale) + " labels ${placed?.count() ?: 0} visible ${GraphReveal.count(visible)} of ${g.nodes.size} lines ${drawn.count { it }} of ${g.edges.size} focus $highlightGroup")
     for (i in g.nodes.indices) {
       val x = at[0] + xs[i]
       val y = at[1] + ys[i]
-      if (xs[i] < 0 || ys[i] < 0 || xs[i] > width || ys[i] > height) continue
+      if (xs[i] < 0 || ys[i] < 0 || xs[i] > width || ys[i] > height || !visible.getOrElse(i) { true }) continue
       android.util.Log.i("Suslik", "graph node ${g.nodes[i].id} ${x.toInt()} ${y.toInt()} ${rs[i].toInt()} ${if (placed?.shown?.getOrNull(i) == true) "named" else "-"}")
     }
   }

@@ -58,6 +58,15 @@ public final class GraphLayout {
   public static final double MEETINGS_LEFT = -0.5, MEETINGS_RIGHT = 0.06;
 
   public static Result layout (Graphs.Graph g, double aspect, double minSep) {
+    return layout(g, aspect, minSep, null);
+  }
+
+  /**
+   * [revealAt]: the zoom at which each dot first shows (GraphReveal; null = all at once). Two dots are kept
+   * minSep / (the larger of their two scales) apart: far enough for the first zoom at which both are on screen, so the
+   * circles' many people fit and revealing them never moves anyone.
+   */
+  public static Result layout (Graphs.Graph g, double aspect, double minSep, float[] revealAt) {
     int n = g.nodes.size();
     double[] x = new double[n], y = new double[n];
     int[] side = new int[n];
@@ -76,11 +85,11 @@ public final class GraphLayout {
         break;
       default:
         network(g, aspect, minSep, x, y, fixed);
-        // Contexts: no lines tie a name to its dot, so names go beside their dots.
-        if (g.edges.isEmpty()) java.util.Arrays.fill(side, 2);
+        // Circles: names beside their dots (a name above or below reads as its neighbour's).
+        if (g.edges.isEmpty() || "network".equals(view)) java.util.Arrays.fill(side, 2);
         break;
     }
-    separate(x, y, fixed, aspect, minSep);
+    separate(x, y, fixed, aspect, minSep, revealAt);
     return new Result(x, y, aspect, side);
   }
 
@@ -161,8 +170,9 @@ public final class GraphLayout {
     double span = 0;
     for (int i = 0; i < n; i++) span = Math.max(span, Math.max(Math.abs(x[i]), Math.abs(y[i])));
     double t = Math.max(span, k) * 0.12;
-    // Contexts (no ties): only the circles hold people together, so they pull harder and push other circles further.
-    boolean contexts = g.edges.isEmpty();
+    // Contexts (the circles view, and any graph without ties): the circles hold people together, so they pull harder and
+    // push other circles further; ties only nudge (a strong tie inside a circle, a bridge between two).
+    boolean contexts = g.edges.isEmpty() || "network".equals(g.view);
     double pullK = contexts ? 2.0 : CLUSTER_PULL;
     double repelK = contexts ? 2.0 : REPEL_OTHER;
     for (int it = 0; it < iterations; it++) {
@@ -187,7 +197,7 @@ public final class GraphLayout {
       for (Graphs.Edge e : g.edges) {
         double ex = x[e.a] - x[e.b], ey = y[e.a] - y[e.b];
         double d = StrictMath.sqrt(ex * ex + ey * ey);
-        double f = d / k * (0.35 + 0.65 * e.weight) * (slotOf[e.a] == slotOf[e.b] ? 1 : 0.35);
+        double f = d / k * (0.35 + 0.65 * e.weight) * (slotOf[e.a] == slotOf[e.b] ? 1 : 0.35) * (contexts ? 0.25 : 1);
         dx[e.a] -= ex * f;
         dy[e.a] -= ey * f;
         dx[e.b] += ex * f;
@@ -475,6 +485,10 @@ public final class GraphLayout {
    * passes, so a crowded answer in a small box ends as even as it can.
    */
   static void separate (double[] x, double[] y, boolean[] fixed, double aspect, double minSep) {
+    separate(x, y, fixed, aspect, minSep, null);
+  }
+
+  static void separate (double[] x, double[] y, boolean[] fixed, double aspect, double minSep0, float[] revealAt) {
     int n = x.length;
     for (int pass = 0; pass < 80; pass++) {
       boolean moved = false;
@@ -483,6 +497,7 @@ public final class GraphLayout {
           if (fixed[i] && fixed[j]) continue;
           double ex = x[j] - x[i], ey = y[j] - y[i];
           double d = StrictMath.sqrt(ex * ex + ey * ey);
+          double minSep = revealAt == null ? minSep0 : minSep0 / Math.max(1f, Math.max(revealAt[i], revealAt[j]));
           if (d >= minSep) continue;
           if (d < 1e-9) {
             double a = (i * 31 + j * 17) % 360 * StrictMath.PI / 180;

@@ -38,6 +38,8 @@ import org.thunderdog.challegram.util.text.Letters
 import org.thunderdog.challegram.v.CustomRecyclerView
 import org.thunderdog.challegram.widget.BetterChatView
 import java.lang.ref.WeakReference
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Graphs (owner, 2026-11-19: "a new tab on the left with graphs … by knowing me and what i need and want … that would
@@ -242,16 +244,34 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     note(list, GraphText.networkLine(g, ru) + updating(g))
     graphCard(list, g)
     if (g.isEmpty()) return
-    note(list, if (ru) "Сведите пальцы, чтобы приблизить; нажмите на точку — подробности" else "Pinch to zoom; tap a dot for details")
+    note(list, if (g.ranked()) (if (ru) "Приближайте — появятся остальные люди; нажмите на точку, линию или круг"
+      else "Zoom in to see more people; tap a dot, a line or a circle")
+      else if (ru) "Сведите пальцы, чтобы приблизить; нажмите на точку — подробности" else "Pinch to zoom; tap a dot for details")
     if (g.groups.isNotEmpty()) {
       header(list, if (ru) "Круги" else "Circles")
       list.add(ListItem(ROW_CHIPS, R.id.btn_suslikGraphsLegend))
     }
+    g.group(legend)?.let { circleRows(list, g, it) }
     val bridges = g.bridges.mapNotNull { id -> g.indexOf(id).takeIf { it >= 0 } }.take(6)
     if (bridges.isNotEmpty()) {
       header(list, if (ru) "Мосты между кругами" else "Bridges between circles")
       card(list, bridges.map { row(NodeRow(g, it)) })
     }
+  }
+
+  /** The focused circle: its name, what it is, Rename, and its people (most important first). */
+  private fun circleRows(list: MutableList<ListItem>, g: Graphs.Graph, gr: Graphs.Group) {
+    header(list, gr.label)
+    GraphText.circleAbout(gr, today, ru).takeIf { it.isNotEmpty() }?.let { note(list, it) }
+    val rows = ArrayList<ListItem>()
+    if (gr.renamable()) rows += ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsRename, R.drawable.baseline_edit_24, if (ru) "Переименовать круг" else "Rename circle", false)
+    rows += ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsCircleInfo, R.drawable.baseline_info_24, if (ru) "Из чего состоит круг" else "What this circle is made of", false)
+    val members = g.membersOf(gr.id)
+    members.take(CIRCLE_ROWS).forEach { rows += row(NodeRow(g, it)) }
+    card(list, rows)
+    val more = max(gr.size, members.size) - min(members.size, CIRCLE_ROWS)
+    if (more > 0) note(list, if (ru) "и ещё " + GraphText.count(more.toLong(), "person", "people", "человек", "человека", "человек", true)
+      + " — приблизьте круг на графе" else "and " + GraphText.count(more.toLong(), "more person", "more people", "", "", "", false) + " — zoom into the circle on the graph")
   }
 
   private fun person(list: MutableList<ListItem>) {
@@ -608,12 +628,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         val g = answers[pathOf(current)] as? Graphs.Graph ?: return
         v.chips = g.groups.map { gr -> SusChipsView.Chip(0, gr.label + if (gr.size > 0) " · " + GraphText.num(gr.size.toLong(), ru) else "", SusGraphView.colorOf(gr.color)) }
         v.selected = g.groups.indexOfFirst { it.id == legend }
-        v.onChip = { i ->
-          val pick = g.groups[i].id
-          legend = if (legend == pick) Int.MIN_VALUE else pick
-          v.selected = g.groups.indexOfFirst { it.id == legend }
-          graphView?.get()?.highlightGroup = legend
-        }
+        v.onChip = { i -> focusCircle(g, if (legend == g.groups[i].id) Int.MIN_VALUE else g.groups[i].id) }
       }
       R.id.btn_suslikGraphsDays -> {
         v.chips = Graphs.MEETING_DAYS.map { d -> SusChipsView.Chip(0, GraphText.count(d.toLong(), "day", "days", "день", "дня", "дней", ru)) }
@@ -638,6 +653,86 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     }
   }
 
+  /** A circle picked by its chip or a tap on its region: the graph zooms to it, its people are listed under it. */
+  private fun focusCircle(g: Graphs.Graph, groupId: Int, animate: Boolean = true) {
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs circle ${if (groupId == Int.MIN_VALUE) "none" else g.group(groupId)?.label}")
+    legend = groupId
+    graphView?.get()?.focusCircle(groupId, animate)
+    rebuild()
+  }
+
+  override fun onCircle(graph: Graphs.Graph, groupId: Int) = focusCircle(graph, groupId)
+
+  override fun onClear(graph: Graphs.Graph) {
+    if (legend != Int.MIN_VALUE) focusCircle(graph, Int.MIN_VALUE)
+  }
+
+  /** His own name for a circle (empty: the generated one again); the gateway keeps it. */
+  private fun renameCircle(g: Graphs.Graph, gr: Graphs.Group) {
+    val key = gr.key ?: return
+    openInputAlert(if (ru) "Название круга" else "Circle name", if (ru) "Название" else "Name", R.string.Save, R.string.Cancel, gr.label, { _, result ->
+      val name = result.replace(Regex("\\s+"), " ").trim()
+      if (name.length > 40) {
+        UI.showToast(if (ru) "Не длиннее 40 знаков" else "At most 40 characters", android.widget.Toast.LENGTH_SHORT)
+        return@openInputAlert false
+      }
+      if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs rename $key '$name'")
+      tdlib.client().send(SusFunctions.Api("PUT", Graphs.renameCirclePath(key), Graphs.renameCircleBody(name))) { r ->
+        UI.post {
+          if (isDestroyed) return@post
+          if (r is TdApi.Error) {
+            UI.showToast(r.message, android.widget.Toast.LENGTH_LONG)
+            return@post
+          }
+          val label = (r as? TdApi.Text)?.text?.let { runCatching { org.json.JSONObject(it).optString("label", "") }.getOrNull() }.orEmpty()
+          gr.label = label.ifEmpty { name.ifEmpty { gr.generatedName ?: gr.label } }
+          gr.nameSource = if (name.isEmpty()) "generated" else "owner"
+          rebuild()
+          pathOf(Graphs.View.CIRCLES)?.let { load(it, true) }
+        }
+      }
+      true
+    }, true)
+  }
+
+  /** What a circle is: its place, what was folded into it and why, its people's meetings (each opens). */
+  private fun circleSheet(g: Graphs.Graph, gr: Graphs.Group) {
+    val info = GraphText.circleSheet(gr, today, ru)
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs circle sheet ${gr.key}: " + info.replace('\n', ' '))
+    val ids = ArrayList<Int>()
+    val titles = ArrayList<String>()
+    val icons = ArrayList<Int>()
+    val actions = ArrayList<() -> Unit>()
+    if (gr.renamable()) {
+      ids += OPTION_IDS[0]; titles += if (ru) "Переименовать" else "Rename"; icons += R.drawable.baseline_edit_24
+      actions += { renameCircle(g, gr) }
+    }
+    for (m in gr.meetings) {
+      val link = m.link?.takeIf { SusLink.parse(it) != null } ?: continue
+      if (ids.size >= OPTION_IDS.size) break
+      ids += OPTION_IDS[ids.size]; titles += m.title + (GraphText.date(m.date, today, ru)?.let { " · $it" } ?: ""); icons += R.drawable.baseline_mic_24
+      actions += { openLink(link) }
+    }
+    gr.link?.takeIf { SusLink.parse(it) != null && ids.size < OPTION_IDS.size }?.let { l ->
+      ids += OPTION_IDS[ids.size]; titles += if (ru) "Открыть чат" else "Open the chat"; icons += R.drawable.baseline_forum_24
+      actions += { openLink(l) }
+    }
+    options(info, ids, titles, icons, actions)
+  }
+
+  /** CI (suslik://settings/demo-graph-*): zoom the circles, focus a circle, tap a person, as a finger would. */
+  fun demoGraph(what: String) {
+    val v = graphView?.get() ?: return
+    val g = answers[pathOf(Graphs.View.CIRCLES)] as? Graphs.Graph ?: return
+    when {
+      // The focused circle stays focused (its rows stay under the graph); demo-graph-clear drops it.
+      what.startsWith("zoom-") -> v.zoomForCapture(what.removePrefix("zoom-").toFloatOrNull() ?: 1f)
+      what.startsWith("focus-") -> what.removePrefix("focus-").toIntOrNull()?.let { focusCircle(g, it, false) }
+      what.startsWith("select-") -> g.indexOf(what.removePrefix("select-")).takeIf { it >= 0 }?.let { v.selected = it }
+      what == "clear" -> { v.selected = -1; focusCircle(g, Int.MIN_VALUE, false) }
+    }
+  }
+
   private fun switchTo(v: Graphs.View) {
     if (v == current && v != Graphs.View.PERSON && v != Graphs.View.INTRO) return
     if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs view ${v.key}")
@@ -654,6 +749,8 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   override fun onClick(v: View) {
     when (v.id) {
       R.id.btn_suslikGraphsRetry -> { failures.clear(); off = null; loadView(true); rebuild() }
+      R.id.btn_suslikGraphsRename -> (answers[pathOf(Graphs.View.CIRCLES)] as? Graphs.Graph)?.let { g -> g.group(legend)?.let { renameCircle(g, it) } }
+      R.id.btn_suslikGraphsCircleInfo -> (answers[pathOf(Graphs.View.CIRCLES)] as? Graphs.Graph)?.let { g -> g.group(legend)?.let { circleSheet(g, it) } }
       R.id.btn_suslikGraphsPick -> pickPerson()
       R.id.btn_suslikGraphsToggle -> { showIntroGraph = !showIntroGraph; rebuild() }
       R.id.btn_suslikGraphsIntroOf -> personId?.let { show(Graphs.View.INTRO, it) }
@@ -981,6 +1078,8 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       R.drawable.baseline_favorite_24, R.drawable.baseline_graphic_eq_24, R.drawable.baseline_bug_report_24)
     /** Telegram X's accent colours nearest to SusGraphView's slots (blue, orange, green, pink, violet, cyan, yellow→orange, red). */
     private val SLOT_ACCENTS = intArrayOf(5, 1, 3, 6, 2, 4, 1, 0)
+    /** People listed under a focused circle (the rest are on the graph). */
+    private const val CIRCLE_ROWS = 30
     private val OPTION_IDS = intArrayOf(R.id.btn_suslikOption0, R.id.btn_suslikOption1, R.id.btn_suslikOption2,
       R.id.btn_suslikOption3, R.id.btn_suslikOption4, R.id.btn_suslikOption5)
 
