@@ -1,0 +1,88 @@
+{
+ "view": "meetings",
+ "title": "Meetings of the last 14 days",
+ "nodes": [
+  {
+   "id": "m:00000000-0000-4000-8000-0000000000a1",
+   "kind": "meeting",
+   "label": "17 Nov",
+   "name": "Meeting 1",
+   "group": 0,
+   "weight": 0.8,
+   "subtitle": "2026-11-17",
+   "link": "suslik://meeting/20261117-120000-00000001",
+   "meta": {
+    "date": "2026-11-17",
+    "recordingId": "20261117-120000-00000001"
+   }
+  },
+  {
+   "id": "t:topic 1",
+   "kind": "topic",
+   "label": "C.",
+   "name": "C.",
+   "group": 2,
+   "weight": 1,
+   "subtitle": "in 3 meetings",
+   "meta": {
+    "meetings": 3
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "m:00000000-0000-4000-8000-0000000000a2",
+   "target": "t:rust",
+   "weight": 1,
+   "kinds": [
+    "mention"
+   ]
+  },
+  {
+   "source": "m:00000000-0000-4000-8000-0000000000a1",
+   "target": "t:topic 2",
+   "weight": 1,
+   "kinds": [
+    "mention"
+   ]
+  },
+  {
+   "source": "m:00000000-0000-4000-8000-0000000000a1",
+   "target": "t:M.N.",
+   "weight": 1,
+   "kinds": [
+    "mention"
+   ]
+  }
+ ],
+ "groups": [
+  {
+   "id": 0,
+   "label": "meetings",
+   "color": 0
+  },
+  {
+   "id": 1,
+   "label": "people",
+   "color": 1
+  },
+  {
+   "id": 2,
+   "label": "topics",
+   "color": 2
+  }
+ ],
+ "metrics": {
+  "meetings": 30,
+  "shownMeetings": 4,
+  "people": 0,
+  "topics": 8,
+  "days": 14
+ },
+ "truncated": {
+  "total": 30,
+  "shown": 4
+ },
+ "cachedAt": "2026-11-19T05:33:06.760Z",
+ "stale": false
+}

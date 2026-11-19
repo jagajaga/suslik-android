@@ -1,0 +1,232 @@
+{
+ "view": "issues",
+ "kinds": [
+  "stale_source",
+  "junk_person",
+  "duplicate",
+  "unnamed_group",
+  "stray_namespace",
+  "bad_date"
+ ],
+ "counts": {
+  "stale_source": 2,
+  "junk_person": 12,
+  "duplicate": 10,
+  "unnamed_group": 25,
+  "stray_namespace": 2,
+  "bad_date": 15
+ },
+ "items": [
+  {
+   "id": "junk_person:p_a000000004",
+   "kind": "junk_person",
+   "severity": "high",
+   "title": "«Л.М.» is listed as a person",
+   "detail": "named like a question; linked to 20 people in your network",
+   "subject": {
+    "type": "person",
+    "id": "p_a000000004",
+    "name": "Л.М.",
+    "link": "suslik://person/p_a000000004"
+   },
+   "actions": [
+    {
+     "kind": "open",
+     "label": "Open",
+     "link": "suslik://person/p_a000000004",
+     "available": true
+    },
+    {
+     "kind": "rename",
+     "label": "Rename",
+     "available": true,
+     "method": "POST",
+     "path": "/api/v1/meetings/v1/people/p_a000000004/rename",
+     "body": {
+      "name": "Л.М."
+     },
+     "input": "name"
+    },
+    {
+     "kind": "hide",
+     "label": "Not a person",
+     "available": false,
+     "why": "the people registry has no 'not a person' state yet; rename it or ask Suslik"
+    },
+    {
+     "kind": "ask",
+     "label": "Ask Suslik",
+     "available": true,
+     "prompt": "«Л.М.» (p_a000000004) in my people registry is not a real person. What is it, and how should we clean it up?"
+    }
+   ],
+   "score": 20
+  },
+  {
+   "id": "stale_source:telegram",
+   "kind": "stale_source",
+   "severity": "high",
+   "title": "Telegram chats: nothing newer than 2026-11-11 (7 days)",
+   "detail": "last write 2026-11-19, newest data 2026-11-11; expected every 2 days",
+   "subject": {
+    "type": "source",
+    "id": "telegram",
+    "label": "Telegram chats",
+    "lastWrite": "2026-11-19T05:13:49Z",
+    "newest": "2026-11-11T07:50:00Z"
+   },
+   "actions": [
+    {
+     "kind": "ask",
+     "label": "Ask Suslik",
+     "available": true,
+     "prompt": "The graph has nothing from Telegram chats newer than 2026-11-11 (last import 2026-11-19). Why is the import not bringing new data?"
+    }
+   ],
+   "score": 7.9
+  },
+  {
+   "id": "unnamed_group:tgchat_1000000001",
+   "kind": "unnamed_group",
+   "severity": "medium",
+   "title": "Group 1000000001 has no name in the roster",
+   "detail": "30 episodes, last 2026-08-01; no title found in the Telegram notes either",
+   "subject": {
+    "type": "group",
+    "ns": "tgchat_1000000001",
+    "name": null,
+    "suggestedName": null
+   },
+   "actions": [
+    {
+     "kind": "name",
+     "label": "Name it",
+     "available": false,
+     "why": "only the web People panel (graph-ui) can name a group today"
+    },
+    {
+     "kind": "ask",
+     "label": "Ask Suslik",
+     "available": true,
+     "prompt": "The Telegram group tgchat_1000000001 has no name in my roster. What is it?"
+    }
+   ],
+   "score": 30
+  },
+  {
+   "id": "stray_namespace:main",
+   "kind": "stray_namespace",
+   "severity": "medium",
+   "title": "15 episodes in the namespace «main»",
+   "detail": "last written 2026-09-01: ‹episode titles›",
+   "subject": {
+    "type": "namespace",
+    "ns": "main",
+    "episodes": 15,
+    "examples": [
+     "‹episode title›",
+     "‹episode title›",
+     "‹episode title›"
+    ]
+   },
+   "actions": [
+    {
+     "kind": "ask",
+     "label": "Ask Suslik",
+     "available": true,
+     "prompt": "The graph has 15 episodes in the namespace «V.» (e.g. ‹episode title›). Where should they live?"
+    }
+   ],
+   "score": 15
+  },
+  {
+   "id": "duplicate:p_a000000005+p_a000000006",
+   "kind": "duplicate",
+   "severity": "medium",
+   "title": "«O.P.» and «O.P.» may be one person",
+   "detail": "the registry asks: same person?; x@….… / x@….…",
+   "subject": {
+    "type": "pair",
+    "a": {
+     "id": "p_a000000005",
+     "name": "O.P.",
+     "link": "suslik://person/p_a000000005"
+    },
+    "b": {
+     "id": "p_a000000006",
+     "name": "O.P.",
+     "link": "suslik://person/p_a000000006"
+    }
+   },
+   "actions": [
+    {
+     "kind": "open",
+     "label": "Open",
+     "link": "suslik://person/p_a000000005",
+     "available": true
+    },
+    {
+     "kind": "open",
+     "label": "Open",
+     "link": "suslik://person/p_a000000006",
+     "available": true
+    },
+    {
+     "kind": "merge",
+     "label": "Same person",
+     "available": true,
+     "method": "POST",
+     "path": "/api/v1/meetings/v1/people/p_a000000005/same",
+     "body": {
+      "other": "p_a000000006"
+     }
+    },
+    {
+     "kind": "different",
+     "label": "Different people",
+     "available": true,
+     "method": "POST",
+     "path": "/api/v1/meetings/v1/people/p_a000000005/different",
+     "body": {
+      "other": "p_a000000006"
+     }
+    }
+   ],
+   "score": 2.95
+  },
+  {
+   "id": "bad_date:00000000-0000-4000-8000-000000000001",
+   "kind": "bad_date",
+   "severity": "low",
+   "title": "‹fact text›",
+   "detail": "dated 2027-12-31, more than a year ahead; in S.T.",
+   "subject": {
+    "type": "fact",
+    "uuid": "00000000-0000-4000-8000-000000000001",
+    "fact": "‹fact text›",
+    "validAt": "2027-12-31",
+    "invalidAt": "",
+    "place": {
+     "ns": "meetings",
+     "kind": "meetings",
+     "name": "Recorded meetings"
+    }
+   },
+   "actions": [
+    {
+     "kind": "ask",
+     "label": "Ask Suslik",
+     "available": true,
+     "prompt": "This fact in my graph has a wrong date (dated 2027-12-31, more than a year ahead): «П.Р.С.». What is the right date?"
+    }
+   ],
+   "score": 0
+  }
+ ],
+ "truncated": {
+  "total": 66,
+  "shown": 66
+ },
+ "cachedAt": "2026-11-19T05:33:11.235Z",
+ "stale": false
+}

@@ -15,7 +15,7 @@ ui.py <dump.xml> filerow [n] the n-th file row under the Files chips (0 first)
 ui.py <dump.xml> title      prints the header title
 ui.py <dump.xml> drawer     exits 0 when the side menu is open
 ui.py <dump.xml> chip <label>  a filter chip (Files) / filerow: the first row under the chips
-ui.py <dump.xml> drawerrow <n>  n-th row of the side menu (0 Chats, 1 Meetings, 2 People, 3 Notes, 4 Inbox, 5 Favourites, 6 Files, 7 Settings)
+ui.py <dump.xml> drawerrow <n>  n-th row of the side menu (0 Chats, 1 Meetings, 2 People, 3 Graphs, 4 Notes, 5 Inbox, 6 Favourites, 7 Files, 8 Settings)
 ui.py <dump.xml> resid <name>   top-most node with resource id …:id/<name>
 ui.py <dump.xml> topbtn <n>     the header's n-th button from the right (0: the ⋮, as topright)
 ui.py <dump.xml> bigrow <n>     n-th full-width clickable row below the header (0 first, -1 last): rows drawn on a canvas
@@ -142,13 +142,15 @@ def main():
             sys.exit(1)
         node, cx1, cy1, cx2, cy2 = chips[0]
         if what == 'chip':
-            for part in node.get('content-desc').split('|')[1:]:
-                if ':' in part and part.split(':')[0] == sys.argv[3]:
-                    v = [int(x) for x in part.split(':')[1].split(',')]
-                    # "l,r" (one row) or "l,r,t,b": chips that wrap onto a second row are tapped on their own row.
-                    y = cy1 + (v[2] + v[3]) // 2 if len(v) >= 4 else (cy1 + cy2) // 2
-                    print(cx1 + (v[0] + v[1]) // 2, y)
-                    return
+            # Any chip row on screen (Graphs has several: its views, then a legend or a list's filter), top first.
+            for node, cx1, cy1, cx2, cy2 in sorted(chips, key=lambda t: t[2]):
+                for part in node.get('content-desc').split('|')[1:]:
+                    if ':' in part and part.rsplit(':', 1)[0] == sys.argv[3]:
+                        v = [int(x) for x in part.rsplit(':', 1)[1].split(',')]
+                        # "l,r" (one row) or "l,r,t,b": chips that wrap onto a second row are tapped on their own row.
+                        y = cy1 + (v[2] + v[3]) // 2 if len(v) >= 4 else (cy1 + cy2) // 2
+                        print(cx1 + (v[0] + v[1]) // 2, y)
+                        return
             sys.exit(1)
         rows = [t for t in ns if t[0].get('clickable') == 'true' and t[2] >= cy2 and t[3] - t[1] > w * 0.8 and h * 0.025 < t[4] - t[2] < h * 0.12]
         if not rows:

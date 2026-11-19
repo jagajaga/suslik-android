@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik: the Graphs section (own file: no shared table to collide in). -->
+<resources>
+  <item type="id" name="controller_suslikGraphs" />
+  <item type="id" name="btn_suslikGraphs" />
+  <item type="id" name="menu_suslikGraphs" />
+  <item type="id" name="menu_btn_suslikGraphsPick" />
+  <item type="id" name="btn_suslikGraphsTabs" />
+  <item type="id" name="btn_suslikGraphsGraph" />
+  <item type="id" name="btn_suslikGraphsLegend" />
+  <item type="id" name="btn_suslikGraphsDays" />
+  <item type="id" name="btn_suslikGraphsPulseLists" />
+  <item type="id" name="btn_suslikGraphsRow" />
+  <item type="id" name="btn_suslikGraphsRetry" />
+  <item type="id" name="btn_suslikGraphsPick" />
+  <item type="id" name="btn_suslikGraphsIntroOf" />
+  <item type="id" name="btn_suslikGraphsToggle" />
+  <item type="id" name="btn_suslikGraphsCount" />
+  <item type="id" name="btn_suslikGraphsRefresh" />
+  <item type="id" name="btn_suslikGraphsOpen" />
+  <item type="id" name="btn_suslikGraphsNetwork" />
+  <item type="id" name="btn_suslikGraphsIntro" />
+</resources>

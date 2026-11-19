@@ -1,0 +1,99 @@
+{
+ "view": "path",
+ "title": "How you know E.X.A.",
+ "nodes": [
+  {
+   "id": "p_a000000008",
+   "kind": "you",
+   "label": "You",
+   "name": "Y.O.",
+   "group": 0,
+   "weight": 1,
+   "focus": true,
+   "pin": [
+    -0.82,
+    0
+   ]
+  },
+  {
+   "id": "p_a000000001",
+   "kind": "person",
+   "label": "E.X.A.",
+   "name": "E.X.A.",
+   "group": 0,
+   "weight": 1,
+   "detail": "500 facts in E.X.A.; 100 facts in group «T.»",
+   "link": "suslik://person/p_a000000001",
+   "focus": true,
+   "pin": [
+    0.82,
+    0
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "source": "ns:gmail_‹address›",
+   "target": "p_a000000008",
+   "weight": 0.085,
+   "kinds": [
+    "email"
+   ]
+  },
+  {
+   "source": "ns:gmail_‹address›",
+   "target": "p_a000000001",
+   "weight": 0.085,
+   "kinds": [
+    "email"
+   ]
+  }
+ ],
+ "subject": {
+  "id": "p_a000000001",
+  "name": "E.X.A.",
+  "link": "suslik://person/p_a000000001"
+ },
+ "source": {
+  "id": "p_a000000008",
+  "name": "Y.O.",
+  "you": true
+ },
+ "summary": {
+  "direct": true,
+  "places": [
+   {
+    "ns": "tg_100000013",
+    "kind": "chat",
+    "name": "E.X.A.",
+    "person": "p_a000000001"
+   },
+   {
+    "ns": "gmail_‹address›",
+    "kind": "email",
+    "name": "E.X.A.",
+    "person": "p_a000000001"
+   }
+  ],
+  "mutual": [
+   "p_a000000003",
+   "p_a000000013"
+  ],
+  "mutualTotal": 60,
+  "chain": null
+ },
+ "groups": [
+  {
+   "id": 0,
+   "label": "you and them",
+   "color": 0
+  },
+  {
+   "id": 1,
+   "label": "mutual contacts",
+   "color": 1
+  }
+ ],
+ "cachedAt": "2026-11-19T05:33:06.701Z",
+ "stale": false
+}

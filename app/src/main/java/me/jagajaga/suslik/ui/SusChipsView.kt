@@ -24,7 +24,10 @@ import org.thunderdog.challegram.tool.Screen
  * chip is the accent with its own readable text; a chip without an icon ([Chip.icon] 0) is its label alone.
  */
 class SusChipsView(context: Context) : View(context) {
-  data class Chip(val icon: Int, val label: String)
+  /** [dot]: a colour drawn as a dot in the icon's place (a legend: Graphs' circles), or null. */
+  data class Chip(val icon: Int, val label: String, val dot: Int? = null) {
+    val hasIcon: Boolean get() = icon != 0 || dot != null
+  }
 
   var chips: List<Chip> = emptyList()
     set(value) {
@@ -81,7 +84,7 @@ class SusChipsView(context: Context) : View(context) {
     val maxRight = width - Screen.dp(16f).toFloat()
     // Text-only chips (a filter row) narrow their padding before anything is cut: "Audio" fits at 720 px.
     val gap = Screen.dp(8f)
-    val textOnly = chips.isNotEmpty() && chips.all { it.icon == 0 }
+    val textOnly = chips.isNotEmpty() && chips.all { !it.hasIcon }
     var pad = Screen.dp(14f).toFloat()
     if (textOnly) {
       textSp = 15f
@@ -97,7 +100,7 @@ class SusChipsView(context: Context) : View(context) {
     }
     textPad = pad
     for (c in chips) {
-      val w = (if (c.icon != 0) Screen.dp(12f + 18f + 8f + 14f).toFloat() else 2 * pad) + textPaint().measureText(c.label)
+      val w = (if (c.hasIcon) Screen.dp(12f + 18f + 8f + 14f).toFloat() else 2 * pad) + textPaint().measureText(c.label)
       if (!textOnly && x > left && x + w > maxRight) {
         // Search filters at 720 px: the third chip was its × alone at the edge (visual QA 2026-11-16, qa-search-11).
         x = left
@@ -126,6 +129,12 @@ class SusChipsView(context: Context) : View(context) {
       val accent = Theme.getColor(ColorId.iconActive)
       c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))
       if (i == pressed) c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))
+      chip.dot?.let { color ->
+        // A legend dot: the colour itself (on a chosen chip ringed in the text's colour so it stays visible).
+        val cx = r.left + Screen.dp(12f + 9f)
+        c.drawCircle(cx, r.centerY(), Screen.dp(6f).toFloat(), Paints.fillingPaint(color))
+        if (on) c.drawCircle(cx, r.centerY(), Screen.dp(7.5f).toFloat(), Paints.getProgressPaint(onAccent(accent), Screen.dp(1.5f).toFloat()))
+      }
       icons.getOrNull(i)?.let { d ->
         val size = Screen.dp(18f)
         c.save()
@@ -137,8 +146,9 @@ class SusChipsView(context: Context) : View(context) {
         c.restore()
       }
       val paint = if (on) Paints.getRegularTextPaint(textSp, onAccent(accent)) else textPaint()
-      val textLeft = r.left + if (icons.getOrNull(i) != null) Screen.dp(12f + 18f + 8f).toFloat() else textPad
-      val label = TextUtils.ellipsize(chip.label, paint, r.right - (if (icons.getOrNull(i) != null) Screen.dp(14f).toFloat() else textPad) - textLeft + 1f, TextUtils.TruncateAt.END).toString()
+      val iconed = icons.getOrNull(i) != null || chip.dot != null
+      val textLeft = r.left + if (iconed) Screen.dp(12f + 18f + 8f).toFloat() else textPad
+      val label = TextUtils.ellipsize(chip.label, paint, r.right - (if (iconed) Screen.dp(14f).toFloat() else textPad) - textLeft + 1f, TextUtils.TruncateAt.END).toString()
       val fm = paint.fontMetrics
       c.drawText(label, textLeft, r.centerY() - (fm.ascent + fm.descent) / 2f, paint)
     }

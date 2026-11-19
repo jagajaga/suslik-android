@@ -1,0 +1,148 @@
+{
+ "view": "person",
+ "title": "Network around E.X.A.",
+ "nodes": [
+  {
+   "id": "p_a000000001",
+   "kind": "person",
+   "label": "E.X.A.",
+   "name": "E.X.A.",
+   "group": 0,
+   "weight": 1,
+   "subtitle": "G.R.P.",
+   "detail": "64 people",
+   "link": "suslik://person/p_a000000001",
+   "focus": true,
+   "pin": [
+    0,
+    0
+   ],
+   "meta": {
+    "circle": 0
+   }
+  },
+  {
+   "id": "p_a000000003",
+   "kind": "person",
+   "label": "Б.Г.",
+   "name": "Б.Г.",
+   "group": 0,
+   "weight": 1,
+   "subtitle": "G.R.P.",
+   "detail": "30 facts in group «G.R.P.»; 3 facts in group «O.P.R.»",
+   "link": "suslik://person/p_a000000003",
+   "meta": {
+    "circle": 0
+   }
+  },
+  {
+   "id": "p_a000000002",
+   "kind": "person",
+   "label": "N.O.",
+   "name": "N.O.",
+   "group": 1,
+   "weight": 0.763,
+   "subtitle": "Д.Е.К.",
+   "detail": "23 facts in group «T.»; 3 facts in N.O.'s chat",
+   "link": "suslik://person/p_a000000002",
+   "meta": {
+    "circle": 1
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "p_a000000002",
+   "target": "p_a000000001",
+   "weight": 0.763,
+   "kinds": [
+    "fact"
+   ],
+   "detail": "23 facts in group «T.»; 3 facts in N.O.'s chat",
+   "evidence": [
+    {
+     "kind": "fact",
+     "count": 23,
+     "place": {
+      "ns": "tgchat_1000000002",
+      "kind": "group",
+      "name": "T."
+     }
+    },
+    {
+     "kind": "fact",
+     "count": 3,
+     "place": {
+      "ns": "tg_100000011",
+      "kind": "chat",
+      "name": "N.O.",
+      "person": "p_a000000002"
+     }
+    }
+   ]
+  },
+  {
+   "source": "p_a000000002",
+   "target": "p_a000000003",
+   "weight": 0.607,
+   "kinds": [
+    "fact",
+    "mention"
+   ],
+   "detail": "4 facts in Б.Г.'s chat; mentioned in Б.Г.'s chat",
+   "evidence": [
+    {
+     "kind": "fact",
+     "count": 4,
+     "place": {
+      "ns": "tg_100000012",
+      "kind": "chat",
+      "name": "Б.Г.",
+      "person": "p_a000000003"
+     }
+    },
+    {
+     "kind": "mention",
+     "count": 1,
+     "place": {
+      "ns": "tg_100000012",
+      "kind": "chat",
+      "name": "Б.Г.",
+      "person": "p_a000000003"
+     }
+    }
+   ]
+  }
+ ],
+ "subject": {
+  "id": "p_a000000001",
+  "name": "E.X.A.",
+  "link": "suslik://person/p_a000000001"
+ },
+ "groups": [
+  {
+   "id": 0,
+   "label": "G.R.P.",
+   "size": 50,
+   "circle": 0,
+   "color": 0
+  },
+  {
+   "id": 1,
+   "label": "Д.Е.К.",
+   "size": 40,
+   "circle": 1,
+   "color": 1
+  }
+ ],
+ "metrics": {
+  "ties": 64,
+  "circle": 0
+ },
+ "truncated": {
+  "total": 65,
+  "shown": 6
+ },
+ "cachedAt": "2026-11-19T05:33:06.697Z",
+ "stale": false
+}

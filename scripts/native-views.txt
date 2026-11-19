@@ -7,6 +7,7 @@ SusChipsView      note chips (design 11): Telegram X has no chip; drawn with the
 VoiceSampleView   person page (design 09): Telegram X's voice-message waveform and play circle, outside a chat bubble
 SusPlayerBar      recording page (design 05): Telegram X's audio-bar look with speed and a draggable seek line
 SusNamingBar      a naming in progress (People, recordings): the player bar's look under it, Telegram X's progress circle, step and buttons
+SusGraphView      Graphs section (the design notes): a network graph drawn on a Canvas (dots, ties, names where they fit) with pinch-zoom, pan and taps; Telegram X has no graph or chart view of this kind
 SusWidgetWebView  mini-apps in chat (ui/widgets, docs/ARCHITECTURE.md "Widgets"): the one exception: a bot-generated HTML document can only run in a web engine. Sandboxed: no network, files or storage; bridge = save, load, send. scripts/check-native.sh pins all of it
 # Telegram X's own web views (games, Instant View embeds, previews), kept as they were, none of them new. Format: webview <file> <why>
 webview app/src/main/java/org/thunderdog/challegram/component/preview/WebViewPreviewLayout.java Telegram X's own, from before the fork

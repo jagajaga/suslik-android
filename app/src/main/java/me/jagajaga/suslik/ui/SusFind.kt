@@ -284,6 +284,7 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
     SusLink.Kind.PEOPLE -> R.drawable.baseline_person_24
     SusLink.Kind.NOTE -> R.drawable.baseline_description_24
     SusLink.Kind.FILES -> R.drawable.baseline_folder_24
+    SusLink.Kind.GRAPHS -> R.drawable.baseline_bubble_chart_24
     else -> R.drawable.baseline_search_24
   }
 

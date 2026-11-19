@@ -1,0 +1,96 @@
+{
+ "view": "pulse",
+ "months": [
+  "2025-12"
+ ],
+ "asOf": {
+  "meetings": "2026-11-17",
+  "telegram": "2026-11-11",
+  "email": "2026-11-18"
+ },
+ "today": "2026-11-19",
+ "fading": [
+  {
+   "id": "p_a000000002",
+   "name": "N.O.",
+   "link": "suslik://person/p_a000000002",
+   "months": [
+    11
+   ],
+   "recentPerMonth": 1,
+   "beforePerMonth": 7,
+   "lately": 0,
+   "last": "2026-10-02",
+   "first": "2016-01-09",
+   "sources": {
+    "email": 3,
+    "meetings": 6,
+    "telegram": 1200
+   },
+   "why": "7.0 active days a month before, 1.0 lately"
+  }
+ ],
+ "rising": [
+  {
+   "id": "p_a000000011",
+   "name": "F.G.",
+   "link": "suslik://person/p_a000000011",
+   "months": [
+    0
+   ],
+   "recentPerMonth": 10,
+   "beforePerMonth": 0.2,
+   "lately": 7,
+   "last": "2026-11-09",
+   "first": "2026-05-29",
+   "sources": {
+    "telegram": 20
+   },
+   "why": "10.0 active days a month lately, new this year"
+  }
+ ],
+ "lately": [
+  {
+   "id": "p_a000000012",
+   "name": "H.I.J.",
+   "link": "suslik://person/p_a000000012",
+   "months": [
+    0
+   ],
+   "recentPerMonth": 27,
+   "beforePerMonth": 15.2,
+   "lately": 13,
+   "last": "2026-11-11",
+   "first": "2026-05-25",
+   "sources": {
+    "telegram": 120
+   }
+  }
+ ],
+ "top": [
+  {
+   "id": "p_a000000007",
+   "name": "Н.",
+   "link": "suslik://person/p_a000000007",
+   "months": [
+    25
+   ],
+   "recentPerMonth": 23,
+   "beforePerMonth": 24.8,
+   "lately": 11,
+   "last": "2026-11-08",
+   "first": "2017-03-04",
+   "sources": {
+    "telegram": 2500
+   }
+  }
+ ],
+ "counts": {
+  "people": 450,
+  "fading": 6,
+  "rising": 14,
+  "lately": 70
+ },
+ "cachedAt": "2026-11-19T05:33:11.229Z",
+ "stale": false
+}

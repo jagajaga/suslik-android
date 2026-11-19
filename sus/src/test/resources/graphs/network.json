@@ -1,0 +1,186 @@
+{
+ "view": "network",
+ "title": "Your circles",
+ "nodes": [
+  {
+   "id": "p_a000000001",
+   "kind": "person",
+   "label": "E.X.A.",
+   "name": "E.X.A.",
+   "group": 0,
+   "weight": 1,
+   "subtitle": "G.R.P.",
+   "detail": "links circles 1, 2, 3, 4, 5, 6",
+   "link": "suslik://person/p_a000000001",
+   "flags": [
+    "bridge"
+   ],
+   "meta": {
+    "circle": 0,
+    "ties": 64,
+    "betweenness": 0.1607
+   }
+  },
+  {
+   "id": "p_a000000003",
+   "kind": "person",
+   "label": "Б.Г.",
+   "name": "Б.Г.",
+   "group": 0,
+   "weight": 0.774,
+   "subtitle": "G.R.P.",
+   "detail": "links circles 1, 2, 3, 4, 5, 6",
+   "link": "suslik://person/p_a000000003",
+   "flags": [
+    "bridge"
+   ],
+   "meta": {
+    "circle": 0,
+    "ties": 52,
+    "betweenness": 0.0825
+   }
+  }
+ ],
+ "edges": [
+  {
+   "source": "p_a000000009",
+   "target": "p_a000000010",
+   "weight": 0.742,
+   "kinds": [
+    "fact",
+    "group"
+   ],
+   "detail": "20 facts in group «Д.Е.К.»; both in group «K.L.M.»",
+   "evidence": [
+    {
+     "kind": "fact",
+     "count": 20,
+     "place": {
+      "ns": "tgchat_1000000005",
+      "kind": "group",
+      "name": "Д.Е.К."
+     }
+    },
+    {
+     "kind": "group",
+     "count": 1,
+     "place": {
+      "ns": "tgchat_1000000004",
+      "kind": "group",
+      "name": "K.L.M."
+     }
+    }
+   ]
+  },
+  {
+   "source": "p_a000000009",
+   "target": "p_a000000002",
+   "weight": 0.51,
+   "kinds": [
+    "fact",
+    "group"
+   ],
+   "detail": "8 facts in group «Д.Е.К.»; both in group «K.L.M.»",
+   "evidence": [
+    {
+     "kind": "fact",
+     "count": 8,
+     "place": {
+      "ns": "tgchat_1000000005",
+      "kind": "group",
+      "name": "Д.Е.К."
+     }
+    },
+    {
+     "kind": "group",
+     "count": 1,
+     "place": {
+      "ns": "tgchat_1000000004",
+      "kind": "group",
+      "name": "K.L.M."
+     }
+    }
+   ]
+  }
+ ],
+ "groups": [
+  {
+   "id": 0,
+   "label": "G.R.P.",
+   "size": 50,
+   "shown": 3,
+   "places": [
+    {
+     "ns": "tgchat_1000000003",
+     "kind": "group",
+     "name": "G.R.P."
+    },
+    {
+     "ns": "tgchat_1000000007",
+     "kind": "group",
+     "name": "Q."
+    }
+   ],
+   "top": [
+    "p_a000000001",
+    "p_a000000003"
+   ],
+   "color": 0
+  },
+  {
+   "id": 1,
+   "label": "Д.Е.К.",
+   "size": 40,
+   "shown": 3,
+   "places": [
+    {
+     "ns": "tgchat_1000000005",
+     "kind": "group",
+     "name": "Д.Е.К."
+    },
+    {
+     "ns": "tgchat_1000000006",
+     "kind": "group",
+     "name": "Е.К."
+    }
+   ],
+   "top": [
+    "p_a000000002",
+    "p_a000000010"
+   ],
+   "color": 1
+  }
+ ],
+ "bridges": [
+  {
+   "id": "p_a000000001",
+   "name": "E.X.A.",
+   "score": 0.1607,
+   "circles": [
+    0,
+    1
+   ]
+  },
+  {
+   "id": "p_a000000007",
+   "name": "Н.",
+   "score": 0.1587,
+   "circles": [
+    0,
+    1
+   ]
+  }
+ ],
+ "metrics": {
+  "people": 400,
+  "ties": 1200,
+  "circles": 12,
+  "modularity": 0.608
+ },
+ "truncated": {
+  "total": 400,
+  "shown": 8
+ },
+ "cachedAt": "2026-11-19T05:33:06.688Z",
+ "stale": false
+}

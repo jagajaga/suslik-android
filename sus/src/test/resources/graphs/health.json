@@ -1,0 +1,98 @@
+{
+ "view": "health",
+ "generatedAt": "2026-11-19T05:32:45Z",
+ "totals": {
+  "namespaces": 5000,
+  "episodes": 80000,
+  "entities": 170000,
+  "linkedEntities": 4000,
+  "facts": 250000,
+  "entitiesWithoutFacts": 40000
+ },
+ "sources": [
+  {
+   "id": "telegram",
+   "label": "Telegram chats",
+   "namespaces": 400,
+   "episodes": 18680,
+   "newest": "2026-11-11T07:50:00Z",
+   "lastWrite": "2026-11-19T05:13:49Z",
+   "expectEveryDays": 2,
+   "written24h": 2,
+   "written7d": 2,
+   "ageDays": 0,
+   "dataAgeDays": 7.9,
+   "status": "stale"
+  },
+  {
+   "id": "groups",
+   "label": "Telegram groups",
+   "namespaces": 120,
+   "episodes": 6000,
+   "newest": "2026-11-11T09:28:00Z",
+   "lastWrite": "2026-11-19T05:12:51Z",
+   "expectEveryDays": 2,
+   "written24h": 3,
+   "written7d": 3,
+   "ageDays": 0,
+   "dataAgeDays": 7.8,
+   "status": "stale"
+  },
+  {
+   "id": "email",
+   "label": "Email",
+   "namespaces": 4500,
+   "episodes": 13579,
+   "newest": "2026-11-18T07:01:00Z",
+   "lastWrite": "2026-11-18T12:46:49Z",
+   "expectEveryDays": 2,
+   "written24h": 4,
+   "written7d": 60,
+   "ageDays": 0.7,
+   "dataAgeDays": 0.9,
+   "status": "ok"
+  }
+ ],
+ "dates": {
+  "future": 100,
+  "before1990": 250,
+  "invalidBeforeValid": 10,
+  "undated": 60000
+ },
+ "registry": {
+  "active": 2000,
+  "merged": 400,
+  "pendingQuestions": 9,
+  "identifiers": {
+   "email": 500,
+   "gcontact": 2000,
+   "phone": 1800,
+   "tg": 400,
+   "voice": 50
+  }
+ },
+ "network": {
+  "people": 600,
+  "ties": 1800,
+  "circles": 12
+ },
+ "warnings": [
+  {
+   "level": "warn",
+   "source": "telegram",
+   "text": "Telegram chats: newest data 2026-11-11 (7 days old), last import 2026-11-19"
+  },
+  {
+   "level": "warn",
+   "source": "groups",
+   "text": "Telegram groups: newest data 2026-11-11 (7 days old), last import 2026-11-19"
+  },
+  {
+   "level": "info",
+   "source": "other",
+   "text": "20 episodes in namespaces outside the known sources"
+  }
+ ],
+ "cachedAt": "2026-11-19T05:33:11.232Z",
+ "stale": false
+}

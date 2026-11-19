@@ -55,13 +55,17 @@ class SusPersonPicker(context: Context, tdlib: Tdlib) : SusList(context, tdlib),
   private var allowMe = true
   private var picked: ((String, String?) -> Unit)? = null
 
-  fun setup(question: String, hints: List<Hint>, allowMe: Boolean, picked: (name: String, personId: String?) -> Unit): SusPersonPicker {
+  /** [allowNew]: offer "Create new person" for a typed name (off when picking someone to look at, e.g. Graphs). */
+  fun setup(question: String, hints: List<Hint>, allowMe: Boolean, picked: (name: String, personId: String?) -> Unit, allowNew: Boolean = true): SusPersonPicker {
     this.question = question
     this.hints = hints
     this.allowMe = allowMe
     this.picked = picked
+    this.allowNew = allowNew
     return this
   }
+
+  private var allowNew = true
 
   override fun getId(): Int = R.id.controller_suslikPersonPicker
   override fun getName(): CharSequence = question
@@ -130,7 +134,7 @@ class SusPersonPicker(context: Context, tdlib: Tdlib) : SusList(context, tdlib),
     } else if (foundFor == query) {
       add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, tr("Nobody by that name yet.", "Никого с таким именем пока нет."), false))
     }
-    PersonSearch.newName(query)?.let { name ->
+    if (allowNew) PersonSearch.newName(query)?.let { name ->
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikPickNew, R.drawable.baseline_person_add_24,
         tr("Create new person “%s”", "Новый человек «%s»").format(name), false).setTextColorId(ColorId.textNeutral))

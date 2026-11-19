@@ -26,6 +26,7 @@ import java.net.URLEncoder;
  *   suslik://favourites                     the starred messages
  *   suslik://view/<table|code>?d=<base64url>  a table or code block at full width (Markdown.viewLink)
  *   suslik://settings[/&lt;page&gt;]                 Settings, or one of its pages
+ *   suslik://graphs[/&lt;view&gt;[/&lt;person&gt;]]        Graphs (circles, pulse, meetings[?days=N], health; person/&lt;id&gt;, intro/&lt;id&gt;)
  * </pre>
  * Message ids are the gateway's (per chat, from 1), not TdApi ids.
  */
@@ -33,7 +34,7 @@ import java.net.URLEncoder;
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
-  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE }
+  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE, GRAPHS }
 
   public final Kind kind;
   /** CHAT: the chat; 0 otherwise. */
@@ -110,6 +111,14 @@ public final class SusLink {
   public String mapMeeting () { return kind == Kind.MAP && id != null && id.startsWith("meeting:") ? id.substring(8) : null; }
   public static SusLink inbox (String id) { return new SusLink(Kind.INBOX, 0, 0, id); }
   public static SusLink favourites () { return new SusLink(Kind.FAVOURITES, 0, 0, null); }
+  /**
+   * The Graphs section: [view] (circles, person, intro, pulse, meetings, health; null = the section as it was) and its
+   * subject (person and intro: the person; meetings: the days).
+   */
+  // feature: graphs
+  public static SusLink graphs (String view, String subject) {
+    return new SusLink(Kind.GRAPHS, 0, 0, view != null && !view.isEmpty() ? view : null, subject != null && !subject.isEmpty() ? subject : null);
+  }
   /** VIEW: id is the kind (table, code), tab the base64url payload. */
   public static SusLink view (String kind, String data) { return new SusLink(Kind.VIEW, 0, 0, kind, data); }
 
@@ -155,6 +164,11 @@ public final class SusLink {
       case VIEW: return SCHEME + "://view/" + id + "?d=" + tab;
       case SKILL: return SCHEME + "://skill/" + id + (tab != null ? "?at=" + tab : "");
       case SETTINGS: return SCHEME + "://settings" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
+      case GRAPHS: {
+        if (id == null) return SCHEME + "://graphs";
+        if (tab == null) return SCHEME + "://graphs/" + id;
+        return "meetings".equals(id) ? SCHEME + "://graphs/meetings?days=" + tab : SCHEME + "://graphs/" + id + "/" + enc(tab, false);
+      }
       default: throw new IllegalStateException();
     }
   }
@@ -268,6 +282,28 @@ public final class SusLink {
       }
       case "favourites":
         return path.isEmpty() ? favourites() : null;
+      case "graphs": {
+        if (path.isEmpty()) return graphs(null, null);
+        int at = path.indexOf('/');
+        String view = (at < 0 ? path : path.substring(0, at)).toLowerCase(java.util.Locale.ROOT);
+        if (!view.matches("circles|person|intro|pulse|meetings|health")) return null;
+        if (at >= 0) {
+          if (!"person".equals(view) && !"intro".equals(view)) return null;
+          String who = path.substring(at + 1);
+          if (who.contains("/")) return null;
+          who = dec(who);
+          return who == null || who.isEmpty() ? null : graphs(view, who);
+        }
+        if ("meetings".equals(view)) {
+          for (String kv : query.split("&")) {
+            if (kv.startsWith("days=")) {
+              long d = parseLong(kv.substring(5));
+              if (d > 0 && d <= 730) return graphs(view, Long.toString(d));
+            }
+          }
+        }
+        return graphs(view, null);
+      }
       case "folder": {
         if ("new".equals(path)) return newFolder();
         long f = parseLong(path);

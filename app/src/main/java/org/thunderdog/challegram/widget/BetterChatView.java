@@ -240,6 +240,20 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     }
   }
 
+  private int[] suslikBars;
+
+  /** Suslik: a small bar chart at the right of the subtitle (Graphs → Pulse: active days per month), or null. */
+  public void setSuslikBars (@Nullable int[] bars) {
+    if (java.util.Arrays.equals(this.suslikBars, bars)) return;
+    this.suslikBars = bars != null && bars.length > 0 ? bars : null;
+    setTrimmedSubtitle();
+    invalidate();
+  }
+
+  private int suslikBarsRoom () {
+    return suslikBars != null ? me.jagajaga.suslik.graphs.SusSparkline.width(suslikBars.length) + Screen.dp(12f) : 0;
+  }
+
   private ProgressComponent suslikProgress;
 
   /** Suslik: Telegram X's progress circle before the subtitle (where a sending message's clock sits), e.g. a voice being named. */
@@ -436,6 +450,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     if (sideText != null) {
       avail -= sideTextWidth + Screen.dp(12f);
     }
+    avail -= suslikBarsRoom(); // Suslik
 
     if (avail <= 0 || subtitle == null || subtitle.isEmpty()) {
       this.displaySubtitle = null;
@@ -545,6 +560,10 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     if (sideText != null) {
       float sideY = Screen.dp(39f) + textDy() + (displaySubtitle != null && displaySubtitle.getLineCount() > 1 ? Screen.dp(10f) : 0) + Screen.dp(13f);
       c.drawText(sideText, rtl ? ChatView.getTimePaddingRight() : width - ChatView.getTimePaddingRight() - sideTextWidth, sideY, ChatView.getTimePaint());
+    }
+    if (suslikBars != null && !noSubtitle) { // Suslik: on the subtitle's first line, at the right
+      float bottom = Screen.dp(39f) + textDy() + Screen.dp(15f);
+      me.jagajaga.suslik.graphs.SusSparkline.draw(c, suslikBars, rtl ? ChatView.getTimePaddingRight() + me.jagajaga.suslik.graphs.SusSparkline.width(suslikBars.length) : width - ChatView.getTimePaddingRight(), bottom);
     }
     if (hasDot) {
       float dotX = rtl ? ChatView.getTimePaddingRight() + Screen.dp(5f) : width - ChatView.getTimePaddingRight() - Screen.dp(5f);

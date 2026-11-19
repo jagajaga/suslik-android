@@ -896,7 +896,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
         needAnimationDelay = true;
         account.context().changePreferredAccountId(account.id, TdlibManager.SWITCH_REASON_USER_CLICK);
       }
-    } else if (viewId == R.id.btn_suslikChats || viewId == R.id.btn_suslikMeetings || viewId == R.id.btn_suslikPeople || viewId == R.id.btn_suslikNotes || viewId == R.id.btn_suslikInbox || viewId == R.id.btn_suslikFavourites || viewId == R.id.btn_suslikFiles) {
+    } else if (viewId == R.id.btn_suslikChats || viewId == R.id.btn_suslikMeetings || viewId == R.id.btn_suslikPeople || viewId == R.id.btn_suslikGraphs || viewId == R.id.btn_suslikNotes || viewId == R.id.btn_suslikInbox || viewId == R.id.btn_suslikFavourites || viewId == R.id.btn_suslikFiles) {
       close(0f, null);
       me.jagajaga.suslik.ui.SusDrawer.onClick(context, viewId);
     } else if (viewId == R.id.btn_contacts) {

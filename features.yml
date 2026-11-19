@@ -318,9 +318,9 @@ features:
   - id: files.sort_search
     title: "Files: sort, list view, search by name/chat/content, filter chips, date groups"
     android: done
-    mac: missing
-    deferred: "Mac lands in the same change (suslik-mac feat/files-sort-search)"
-    android_notes: "sort in the header ⋮ (Telegram X radio sheet) and as a chip on a chat's Files tab; list view stays (no grid)"
+    mac: done
+    android_notes: "header ⋮ Sort by… (Telegram X radio sheet), chips Kind/Chat/Date/From, find merge with content snippets, date headers; chat info Files tab has chips and a sort chip, no search"
+    notes: "Gateway: /api/v1/files type field and filter; find types=file matches content (text files, PDFs via pdftotext) and chat titles, items carry chatTitle and messageId"
   - id: inbox
     title: "Inbox of bot notifications: unread, dismiss, mark read, reply, buttons"
     android: done
@@ -367,6 +367,18 @@ features:
     android: done
     mac: partial
     mac_notes: "no \"not this person\", no merge"
+  - id: graphs
+    title: "Graphs section: your circles, a person's ties, how you know someone, meetings with their people and topics, who is fading or new"
+    android: done
+    mac: missing
+    deferred: "Mac: the Graphs section is a separate work item (the design notes §4, Mac column)"
+    notes: "gateway GET /api/v1/graphs/network|person|path|meetings|pulse (docs/API.md Graphs); spec: the design notes"
+  - id: graphs.debug
+    title: "Graphs: the knowledge graph's health (sources, freshness, counts) and its data problems, each with its fix"
+    android: done
+    mac: missing
+    deferred: "Mac: the Graphs section is a separate work item (the design notes §4, Mac column)"
+    notes: "gateway GET /api/v1/graphs/health|issues; fixes call the existing people actions (rename, same, different) or ask Suslik"
   - id: cache.offline
     title: "People and Meetings open from the copy on the device and refresh in the background"
     android: done
