@@ -476,7 +476,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   }
 
   override fun bindRow(item: ListItem, view: View) {
-    when (current) {
+    when (view) {
       is SusGraphView -> {
         graphView = WeakReference(view)
         view.ru = ru
@@ -768,7 +768,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     val g = graphView?.get() ?: return true
     if (x < Screen.dp(16f)) return true
     val at = IntArray(2)
-    navigationController.value.getLocationOnScreen(at)
+    navigationController.getValue().getLocationOnScreen(at)
     return !g.contains(at[0] + x, at[1] + y)
   }
 
