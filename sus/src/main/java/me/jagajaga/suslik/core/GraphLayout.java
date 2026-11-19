@@ -76,6 +76,8 @@ public final class GraphLayout {
         break;
       default:
         network(g, aspect, minSep, x, y, fixed);
+        // Contexts: no lines tie a name to its dot, so names go beside their dots.
+        if (g.edges.isEmpty()) java.util.Arrays.fill(side, 2);
         break;
     }
     separate(x, y, fixed, aspect, minSep);

@@ -12,7 +12,7 @@ import java.util.List;
  * pictures, graph_view.html): never over another label, never over another dot, never past the drawing's edges. The
  * subjects ([must], the focus nodes) are always labelled; the rest by [order] (most important first) while room is left.
  * Each label tries below its dot, above, right, left; a node with a [side] (the meetings view's columns) tries that side
- * first. Pure geometry, so it is checked on the JVM.
+ * first; side 2 (a picture without lines) tries beside the dot before above and below. Pure geometry, so it is checked on the JVM.
  */
 // feature: graphs
 public final class GraphLabels {
@@ -100,6 +100,8 @@ public final class GraphLabels {
     float[] belowLeft = {cx - d - w, cy + d, cx - d, cy + d + h};
     float[] aboveRight = {cx + d, cy - d - h, cx + d + w, cy - d};
     float[] aboveLeft = {cx - d - w, cy - d - h, cx - d, cy - d};
+    // 2: beside the dot first (a picture without lines: a name above or below reads as its neighbour's).
+    if (side == 2) return new float[][] {right, left, belowRight, belowLeft, aboveRight, aboveLeft, below, above};
     if (side < 0) return new float[][] {left, below, above, belowLeft, aboveLeft};
     if (side > 0) return new float[][] {right, below, above, belowRight, aboveRight};
     return new float[][] {below, above, right, left, belowRight, belowLeft, aboveRight, aboveLeft};

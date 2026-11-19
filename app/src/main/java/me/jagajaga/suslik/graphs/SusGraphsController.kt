@@ -373,6 +373,19 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     val h = answerOr<Graphs.Health>(list, pathOf(current)) ?: return
     // With the catalog on screen its "Not in the graph: …" warning says the same thing twice: dropped (spec §5 Health).
     for (w in h.warnings) if (!(h.catalog.isNotEmpty() && w.source == "catalog")) note(list, GraphText.warning(w, h, today, ru), if (w.level == "warn") ColorId.textNegative else 0)
+    if (h.catalog.isNotEmpty()) {
+      // Every source the bot has, in the graph or not; a tap shows its graph sources and backup.
+      header(list, if (ru) "Источники" else "Sources")
+      card(list, h.catalog.map { row(it) })
+      val loose = h.sources.filter { s -> h.catalog.none { it.graphSources.contains(s.id) } }
+      if (loose.isNotEmpty()) {
+        header(list, if (ru) "Прочее в графе" else "Also in the graph")
+        card(list, loose.map { row(it) })
+      }
+    } else if (h.sources.isNotEmpty()) {
+      header(list, if (ru) "Источники" else "Sources")
+      card(list, h.sources.map { row(it) })
+    }
     val issues = answers[Graphs.ISSUES_PATH] as? Graphs.Issues
     val failed = failures[Graphs.ISSUES_PATH]
     when {
@@ -390,19 +403,6 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       }
       failed != null -> note(list, GraphText.error(failed.first, failed.second, ru), ColorId.textNegative)
       else -> note(list, if (ru) "Загрузка проблем…" else "Loading problems…")
-    }
-    if (h.catalog.isNotEmpty()) {
-      // Every source the bot has, in the graph or not; a tap shows its graph sources and backup.
-      header(list, if (ru) "Источники" else "Sources")
-      card(list, h.catalog.map { row(it) })
-      val loose = h.sources.filter { s -> h.catalog.none { it.graphSources.contains(s.id) } }
-      if (loose.isNotEmpty()) {
-        header(list, if (ru) "Прочее в графе" else "Also in the graph")
-        card(list, loose.map { row(it) })
-      }
-    } else if (h.sources.isNotEmpty()) {
-      header(list, if (ru) "Источники" else "Sources")
-      card(list, h.sources.map { row(it) })
     }
     for (group in listOf("totals", "registry", "network", "dates")) {
       val values = when (group) { "totals" -> h.totals; "registry" -> h.registry; "network" -> h.network; else -> h.dates }
