@@ -58,14 +58,14 @@ public class SecretsScreensGuardTest {
   }
 
   @Test public void everySecretsScreenIsASecretsPage () throws IOException {
-    Pattern cls = Pattern.compile("class (\\w+)\\([^)]*\\) *: *(\\w+)\\(");
+    Pattern cls = Pattern.compile("class (\\w+)\\([^)]*\\) *: *([\\w.]+)\\(");
     int n = 0;
     for (Path p : pages()) {
       Matcher m = cls.matcher(read(p));
       while (m.find()) {
         if (m.group(1).equals("SusSecretsPage")) continue;
         n++;
-        assertEquals(m.group(1) + " (" + p.getFileName() + ") must extend SusSecretsPage (no screenshots, typed values forgotten)", "SusSecretsPage", m.group(2));
+        assertEquals(m.group(1) + " (" + p.getFileName() + ") must extend SusSecretsPage (no screenshots, typed values forgotten)", "SusSecretsPage", m.group(2).replaceAll(".*\\.", ""));
       }
     }
     assertTrue("found the pages", n >= 10);
