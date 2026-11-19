@@ -107,6 +107,7 @@ object SusSecrets {
 
   // ---------------------------------------------------------------- one change
 
+  // feature: secrets.step_up
   /**
    * Sends one change. [what] is the line the prompt shows ("Set OPENAI_API_KEY"). [done] gets the host's answer (or
    * null when nothing was sent or it was refused before reaching the host); its message was shown already.
@@ -220,6 +221,7 @@ object SusSecrets {
 
   // ---------------------------------------------------------------- following a change to its apply
 
+  // feature: secrets.apply_status
   /** The change being followed (a secret op staged on the host), and the pages that show it. */
   class Followed(val id: String, val op: String, var change: Secrets.Change, val since: Long)
 

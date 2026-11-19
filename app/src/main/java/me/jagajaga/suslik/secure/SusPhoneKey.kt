@@ -38,7 +38,7 @@ import java.util.Base64
  * list); a key made now also accepts the passcode, as the contract asks. The demo has no fingerprint: an in-memory
  * key, and the glass option sheet stands in for the prompt.
  */
-// feature: settings.secrets
+// feature: secrets.step_up
 object SusPhoneKey {
   private const val ALIAS = "suslik-secure-v1"
   private var demoKey: KeyPair? = null

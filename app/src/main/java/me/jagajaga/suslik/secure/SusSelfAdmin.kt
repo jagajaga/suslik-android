@@ -43,7 +43,7 @@ internal fun riskLine(p: JSONObject): String = p.optString("risk").ifEmpty {
  * Self-administration, as the web panel's page: what the assistant asks to change about itself (nothing runs without
  * him), on/off and the lock, the waiting requests, what is always allowed, and the recent history.
  */
-// feature: settings.secrets
+// feature: secrets.selfadmin
 class SusSelfAdminController(context: Context, tdlib: Tdlib) : SusSecretsPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikSecretSelfadmin
   override fun getName(): CharSequence = tr("Self-administration", "Самоуправление")
@@ -144,7 +144,7 @@ class SusSelfAdminController(context: Context, tdlib: Tdlib) : SusSecretsPage(co
  * One waiting request, as the web panel shows it: what exactly, why in the assistant's words, the code change with its
  * full diff, or the payment with the page the host saw and its screenshot; Approve once, Always allow this kind, Deny.
  */
-// feature: settings.secrets
+// feature: secrets.selfadmin
 class SusRequestController(context: Context, tdlib: Tdlib, private val id: String) : SusSecretsPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikSecretRequest
   override fun getName(): CharSequence = tr("Request", "Запрос")
@@ -260,7 +260,7 @@ class SusRequestController(context: Context, tdlib: Tdlib, private val id: Strin
 }
 
 /** The host's screenshot of the page it is asked to pay on, whole width, scrolling down. */
-// feature: settings.secrets
+// feature: secrets.selfadmin
 class SusShotController(context: Context, tdlib: Tdlib, private val path: String) : SusSecretsPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikSecretShot
   override fun getName(): CharSequence = tr("Screenshot", "Снимок экрана")
