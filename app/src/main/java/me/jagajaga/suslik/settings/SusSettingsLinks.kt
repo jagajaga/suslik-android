@@ -58,6 +58,9 @@ object SusSettingsLinks {
       "read-aloud" -> SusReadAloudController(activity, tdlib)
       "secure", "secrets" -> me.jagajaga.suslik.secure.SusSecretsController(activity, tdlib)
       "secrets-keys" -> me.jagajaga.suslik.secure.SusSecretKeysController(activity, tdlib)
+      // One key's page, e.g. suslik://settings/secrets-key-OPENAI_API_KEY (the name only; nothing secret in a link).
+      in Regex("secrets-key-[A-Z][A-Z0-9_]{0,99}").let { r -> listOfNotNull(page?.takeIf { it.matches(r) }) } ->
+        me.jagajaga.suslik.secure.SusSecretKeyController(activity, tdlib, page!!.removePrefix("secrets-key-"))
       "secrets-google" -> me.jagajaga.suslik.secure.SusGoogleController(activity, tdlib)
       "secrets-slack" -> me.jagajaga.suslik.secure.SusSlackController(activity, tdlib)
       "secrets-selfadmin" -> me.jagajaga.suslik.secure.SusSelfAdminController(activity, tdlib)
