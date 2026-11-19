@@ -470,7 +470,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       }
       is Graphs.Issue -> {
         view.setTitle(GraphText.issueTitle(d, today, ru))
-        view.setSubtitle(d.detail)
+        view.setSubtitle(GraphText.issueDetail(d, today, ru))
         view.setSubtitleLines(2)
         val icon = when (d.kind) { "stale_source" -> R.drawable.baseline_warning_24; "junk_person" -> R.drawable.baseline_person_24; "duplicate" -> R.drawable.baseline_group_24
           "unnamed_group" -> R.drawable.baseline_label_24; "bad_date" -> R.drawable.baseline_schedule_24; else -> R.drawable.baseline_bug_report_24 }
@@ -687,7 +687,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     val unavailable = actions.filter { !it.available }
     val info = buildString {
       append(GraphText.issueTitle(issue, today, ru))
-      if (issue.detail.isNotEmpty()) append("\n").append(issue.detail)
+      GraphText.issueDetail(issue, today, ru).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
       for (a in unavailable) append("\n").append(GraphText.action(issue, a, ru)).append(if (ru) " — пока нельзя: " else " — not possible yet: ").append(GraphText.why(a, ru))
     }
     if (actions.isEmpty()) {
