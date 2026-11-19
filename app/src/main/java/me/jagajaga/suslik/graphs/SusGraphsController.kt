@@ -275,10 +275,16 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     ))
     graphCard(list, g)
     if (subject >= 0) {
-      val ties = g.neighbours(subject).take(15)
+      val near = g.neighbours(subject)
+      val ties = near.filter { g.edge(it, subject)?.weak != true }.take(15)
+      val weak = near.filter { g.edge(it, subject)?.weak == true }.take(10)
       if (ties.isNotEmpty()) {
         header(list, if (ru) "Самые сильные связи" else "Strongest ties")
         card(list, ties.map { row(NodeRow(g, it, tieTo = subject)) })
+      }
+      if (weak.isNotEmpty()) {
+        header(list, if (ru) "Только упоминались вместе · слабые связи" else "Only named together · weak ties")
+        card(list, weak.map { row(NodeRow(g, it, tieTo = subject)) })
       }
     }
   }
@@ -308,10 +314,17 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       header(list, if (ru) "Где вы пересекаетесь" else "Where you both are")
       card(list, g.places.map { row(it) })
     }
-    val mutual = g.mutual.mapNotNull { id -> g.indexOf(id).takeIf { it >= 0 } }
+    // Mutual contacts the server marks weak (only named together somewhere) are listed apart, under their own title.
+    val all = g.mutual.mapNotNull { id -> g.indexOf(id).takeIf { it >= 0 } }
+    val mutual = all.filter { !isWeak(g, it) }
+    val weak = all.filter { isWeak(g, it) }
     if (mutual.isNotEmpty()) {
-      header(list, (if (ru) "Попросить познакомить · " else "Ask for an intro · ") + GraphText.num(maxOf(g.mutualTotal, mutual.size).toLong(), ru))
+      header(list, (if (ru) "Попросить познакомить · " else "Ask for an intro · ") + GraphText.num(maxOf(g.mutualTotal - weak.size, mutual.size).toLong(), ru))
       card(list, mutual.map { row(NodeRow(g, it, rank = mutual.indexOf(it) + 1)) })
+    }
+    if (weak.isNotEmpty()) {
+      header(list, if (ru) "Только упоминались вместе · слабые связи" else "Only named together · weak ties")
+      card(list, weak.map { row(NodeRow(g, it)) })
     }
     val chain = g.chain?.mapNotNull { id -> g.indexOf(id).takeIf { it >= 0 } }.orEmpty()
     if (chain.size > 2) {
@@ -574,6 +587,13 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     }
   }
 
+  /** Weak only when the server says so: the node, or every tie it has here. */
+  private fun isWeak(g: Graphs.Graph, i: Int): Boolean {
+    if (g.nodes[i].weak) return true
+    val es = g.edgesOf(i)
+    return es.isNotEmpty() && es.all { g.edges[it].weak }
+  }
+
   private fun pickPerson() {
     val a = context() as? MainActivity ?: return
     val question = if (current == Graphs.View.INTRO) (if (ru) "С кем познакомиться?" else "Who do you want to reach?") else (if (ru) "Чьи связи показать?" else "Whose network?")
@@ -613,21 +633,35 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     popup?.setDismissListener { graphView?.get()?.selected = -1 }
   }
 
+  /** A tie: who, and its evidence one per line (weak last, said so); evidence with a link opens it; each person's network. */
   override fun onEdge(graph: Graphs.Graph, index: Int) {
     val e = graph.edges[index]
     val a = graph.nodes[e.a]
     val b = graph.nodes[e.b]
-    val info = a.name + " — " + b.name + "\n" + GraphText.tie(e, ru)
-    val people = listOf(a, b).filter { it.personId() != null && it.kind != "you" }
-    val ids = people.mapIndexed { i, _ -> if (i == 0) R.id.btn_suslikGraphsNetwork else R.id.btn_suslikGraphsIntro }.toIntArray()
-    val titles = people.map { (if (ru) "Связи: " else "Network of ") + it.name }.toTypedArray()
+    val info = a.name + " — " + b.name + "\n" + GraphText.tieLines(e, ru)
+    val ids = ArrayList<Int>()
+    val titles = ArrayList<String>()
+    val icons = ArrayList<Int>()
+    val actions = ArrayList<() -> Unit>()
+    for (v in e.evidence) {
+      val link = v.openable() ?: continue
+      if (ids.size >= 4) break
+      ids += OPTION_IDS[ids.size]; titles += GraphText.openEvidence(v, ru); icons += R.drawable.baseline_link_24
+      actions += { openLink(link) }
+    }
+    for (p in listOf(a, b)) {
+      val id = p.personId() ?: continue
+      if (p.kind == "you" || ids.size >= OPTION_IDS.size) continue
+      ids += OPTION_IDS[ids.size]; titles += (if (ru) "Связи: " else "Network of ") + p.name; icons += R.drawable.baseline_bubble_chart_24
+      actions += { show(Graphs.View.PERSON, id) }
+    }
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs edge sheet ${e.source} ${e.target}: " + titles.joinToString(","))
     if (ids.isEmpty()) {
       showOptions(info, intArrayOf(R.id.btn_cancel), arrayOf(if (ru) "Закрыть" else "Close"), null, intArrayOf(R.drawable.baseline_cancel_24))
       return
     }
-    showOptions(info, ids, titles, null, IntArray(ids.size) { R.drawable.baseline_bubble_chart_24 }) { _, id ->
-      val who = if (id == R.id.btn_suslikGraphsNetwork) people[0] else people.getOrNull(1)
-      who?.personId()?.let { show(Graphs.View.PERSON, it) }
+    showOptions(info, ids.toIntArray(), titles.toTypedArray(), null, icons.toIntArray()) { _, id ->
+      actions.getOrNull(ids.indexOf(id))?.invoke()
       true
     }
   }

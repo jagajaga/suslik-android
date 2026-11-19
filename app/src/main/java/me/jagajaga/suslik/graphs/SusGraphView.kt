@@ -248,6 +248,7 @@ class SusGraphView(context: Context) : View(context) {
   private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
   private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
   private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+  private val weakDash = android.graphics.DashPathEffect(floatArrayOf(Screen.dp(4f).toFloat(), Screen.dp(4f).toFloat()), 0f)
   private val diamond = Path()
 
   override fun onDraw(c: Canvas) {
@@ -269,7 +270,9 @@ class SusGraphView(context: Context) : View(context) {
       val dim = (selected >= 0 && !touched) || !inGroup
       line.color = if (touched) Theme.getColor(ColorId.iconActive) else lineColor
       line.alpha = ((if (dim) 0.1f else if (touched) 0.9f else 0.2f + 0.35f * e.weight.toFloat()) * 255).toInt()
-      line.strokeWidth = Screen.dp(0.8f + 1.8f * e.weight.toFloat()).toFloat()
+      line.strokeWidth = Screen.dp(if (e.weak) 1f else 0.8f + 1.8f * e.weight.toFloat()).toFloat()
+      // A tie the server calls weak (named together, nothing more) is dashed: never mistaken for a real one.
+      line.pathEffect = if (e.weak) weakDash else null
       c.drawLine(xs[e.a], ys[e.a], xs[e.b], ys[e.b], line)
     }
     c.restore()
@@ -277,7 +280,7 @@ class SusGraphView(context: Context) : View(context) {
     for ((i, n) in g.nodes.withIndex()) {
       val faded = (fade && n.group != highlightGroup) || n.has("indirect")
       // Faded dots stay opaque (no line shows through them): their colour mixed into the card's.
-      val mix = if (fade && n.group != highlightGroup) 0.72f else if (n.has("indirect")) 0.4f else 0f
+      val mix = if (fade && n.group != highlightGroup) 0.72f else if (n.has("indirect") || n.weak) 0.25f else 0f
       dot.color = if (mix > 0) androidx.core.graphics.ColorUtils.blendARGB(colorOf(n.group), Theme.getColor(ColorId.filling) or 0xFF000000.toInt(), mix) else colorOf(n.group)
       val r = rs[i]
       val x = xs[i]
@@ -317,7 +320,7 @@ class SusGraphView(context: Context) : View(context) {
       val n = g.nodes[i]
       val paint = if (n.focus) focusPaint else textPaint
       paint.color = textColor
-      paint.alpha = if (fade && n.group != highlightGroup) 90 else if (n.has("indirect")) 180 else 255
+      paint.alpha = if (fade && n.group != highlightGroup) 90 else 255
       val fm = paint.fontMetrics
       val left = (p.left[i] + p.right[i]) / 2 - paint.measureText(texts[i]) / 2
       c.drawText(texts[i], left, (p.top[i] + p.bottom[i]) / 2 - (fm.ascent + fm.descent) / 2, paint)

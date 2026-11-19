@@ -94,9 +94,15 @@ public final class GraphLabels {
     float[] above = {cx - w / 2, cy - r - gap - h, cx + w / 2, cy - r - gap};
     float[] right = {cx + r + gap, cy - h / 2, cx + r + gap + w, cy + h / 2};
     float[] left = {cx - r - gap - w, cy - h / 2, cx - r - gap, cy + h / 2};
-    if (side < 0) return new float[][] {left, below, above};
-    if (side > 0) return new float[][] {right, below, above};
-    return new float[][] {below, above, right, left};
+    // Then the diagonals: a crowded spot still names most of its dots.
+    float d = r * 0.7f + gap;
+    float[] belowRight = {cx + d, cy + d, cx + d + w, cy + d + h};
+    float[] belowLeft = {cx - d - w, cy + d, cx - d, cy + d + h};
+    float[] aboveRight = {cx + d, cy - d - h, cx + d + w, cy - d};
+    float[] aboveLeft = {cx - d - w, cy - d - h, cx - d, cy - d};
+    if (side < 0) return new float[][] {left, below, above, belowLeft, aboveLeft};
+    if (side > 0) return new float[][] {right, below, above, belowRight, aboveRight};
+    return new float[][] {below, above, right, left, belowRight, belowLeft, aboveRight, aboveLeft};
   }
 
   private static float[] clampInto (float[] c, float minX, float minY, float maxX, float maxY) {
