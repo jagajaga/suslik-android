@@ -270,8 +270,8 @@ object SusSecrets {
       Secrets.Phase.STAGED -> tr("$keys: waiting for the host to apply it", "$keys: ждёт, пока сервер применит") to false
       Secrets.Phase.APPLYING -> (if (restarts) tr("$keys: applying, the assistant restarts (about a minute)", "$keys: применяется, ассистент перезапускается (около минуты)")
         else tr("$keys: applying", "$keys: применяется")) to false
-      Secrets.Phase.APPLIED -> (tr("$keys: applied", "$keys: применено") + c.applyMessage.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()) to false
-      Secrets.Phase.FAILED -> (tr("$keys: not applied", "$keys: не применено") + c.applyMessage.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()) to true
+      Secrets.Phase.APPLIED -> "$keys: " + c.applyMessage.ifEmpty { tr("applied", "применено") } to false
+      Secrets.Phase.FAILED -> tr("$keys: not applied", "$keys: не применено") + c.applyMessage.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty() to true
       Secrets.Phase.REFUSED -> c.message to true
       Secrets.Phase.DONE -> c.message to false
     }

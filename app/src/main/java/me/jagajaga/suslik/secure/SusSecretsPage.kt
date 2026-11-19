@@ -226,7 +226,7 @@ abstract class SusSecretsPage(context: Context, tdlib: Tdlib) : SusList(context,
     val keys = a.optJSONArray("keys")?.let { k -> (0 until k.length()).joinToString(", ") { k.optString(it) } }.orEmpty()
     val line = keys.ifEmpty { tr("A change", "Изменение") } + ": " + a.optString("message").ifEmpty { state }
     return multi(id, org.thunderdog.challegram.R.drawable.baseline_history_24,
-      tr("Last apply", "Последнее применение") + " · " + moment(context(), a.optLong("at")) + " · " + byText(a.optString("source")),
+      tr("Last apply", "Применение") + " · " + moment(context(), a.optLong("at")) + " · " + byText(a.optString("source")),
       line, red = a.optString("state") != "applied")
   }
 
