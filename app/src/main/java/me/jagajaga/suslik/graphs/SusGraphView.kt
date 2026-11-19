@@ -102,7 +102,9 @@ class SusGraphView(context: Context) : View(context) {
     }
     val g = graph ?: return
     val r = result ?: return
-    val members = g.membersOf(groupId)
+    // Its own people (whose first circle it is): someone who is also elsewhere would stretch the frame over the graph.
+    val members = g.membersOf(groupId).filter { (g.nodes[it].circles.firstOrNull() ?: g.nodes[it].group) == groupId }
+      .ifEmpty { g.membersOf(groupId) }
     if (members.isEmpty()) return
     val k = unit(width)
     var minX = Float.MAX_VALUE; var maxX = -Float.MAX_VALUE; var minY = Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
@@ -129,7 +131,8 @@ class SusGraphView(context: Context) : View(context) {
 
   // ---------------------------------------------------------------- size
 
-  private val padX get() = Screen.dp(22f).toFloat()
+  // Room for a ringed dot at the edge (dot 10 + ring 7.5 dp) inside the card's rounded inset.
+  private val padX get() = Screen.dp(30f).toFloat()
   private val padTop get() = Screen.dp(18f).toFloat()
   private val padBottom get() = Screen.dp(26f).toFloat()
   /** Units to pixels at scale 1 (the width is 2 units). */
@@ -332,7 +335,9 @@ class SusGraphView(context: Context) : View(context) {
     }
     reveal()
     // Hidden people have no name (and no dot to keep clear of).
-    val w = FloatArray(n) { i -> if (visible[i]) (if (g.nodes[i].focus) focusPaint else textPaint).measureText(texts[i]) else 0f }
+    // A little air on both sides: two names side by side never touch (the text is drawn centred in its box).
+    val air = Screen.dp(6f)
+    val w = FloatArray(n) { i -> if (visible[i]) (if (g.nodes[i].focus) focusPaint else textPaint).measureText(texts[i]) + air else 0f }
     val must = BooleanArray(n) { i -> g.nodes[i].focus || i == selected }
     // Most important first: the tapped one, its neighbours and the focused circle's people, then in reveal order (rank;
     // other views: weight, then ties).
@@ -637,8 +642,12 @@ class SusGraphView(context: Context) : View(context) {
     }
   }
 
-  /** CI: zoom to [s] about the middle at once. */
-  fun zoomForCapture(s: Float) = zoomTo(s, width / 2f, height / 2f, false)
+  /** CI: zoom to [s] at once, about the middle of the biggest circle (where zooming in has people to show). */
+  fun zoomForCapture(s: Float) {
+    val g = graph
+    val big = regions.maxByOrNull { rg -> g?.nodes?.count { (it.circles.firstOrNull() ?: it.group) == rg.group } ?: 0 }
+    if (big == null || s <= 1.01f) zoomTo(s, width / 2f, height / 2f, false) else focusTo(s, big.cx, big.cy, false)
+  }
 
   private fun tap(x: Float, y: Float) {
     val g = graph ?: return

@@ -267,7 +267,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     if (gr.renamable()) rows += ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsRename, R.drawable.baseline_edit_24, if (ru) "Переименовать круг" else "Rename circle", false)
     rows += ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsCircleInfo, R.drawable.baseline_info_24, if (ru) "Из чего состоит круг" else "What this circle is made of", false)
     val members = g.membersOf(gr.id)
-    members.take(CIRCLE_ROWS).forEach { rows += row(NodeRow(g, it)) }
+    members.take(CIRCLE_ROWS).forEach { rows += row(NodeRow(g, it, circleOf = gr.id)) }
     card(list, rows)
     val more = max(gr.size, members.size) - min(members.size, CIRCLE_ROWS)
     if (more > 0) note(list, if (ru) "и ещё " + GraphText.count(more.toLong(), "person", "people", "человек", "человека", "человек", true)
@@ -437,7 +437,8 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   // ---------------------------------------------------------------- row data
 
-  private class NodeRow(val g: Graphs.Graph, val index: Int, val header: Boolean = false, val tieTo: Int = -1, val rank: Int = 0, val title: String? = null)
+  private class NodeRow(val g: Graphs.Graph, val index: Int, val header: Boolean = false, val tieTo: Int = -1, val rank: Int = 0, val title: String? = null,
+                        val circleOf: Int = Int.MIN_VALUE)
   private class EvidenceRow(val e: Graphs.Evidence)
   private class ThreadRow(val t: Graphs.Thread)
   private class PulseRow(val p: Graphs.Pulse, val item: Graphs.PulseItem, val list: Graphs.PulseList)
@@ -497,6 +498,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
             d.g.metrics["ties"]?.let { GraphText.count(it.toLong(), "tie", "ties", "связь", "связи", "связей", ru) }).joinToString(" · ")
           d.header -> (GraphText.subtitle(d.g, n, today, ru)?.takeIf { d.g.view != "path" } ?: if (ru) "Открыть страницу" else "Open their page")
           d.tieTo >= 0 -> d.g.edge(d.index, d.tieTo)?.let { GraphText.tie(it, ru) } ?: ""
+          d.circleOf != Int.MIN_VALUE -> GraphText.memberLine(d.g, n, d.circleOf, today, ru)
           n.kind == "meeting" -> listOfNotNull(GraphText.date(n.date ?: n.subtitle, today, ru),
             d.g.neighbours(d.index).take(4).joinToString(", ") { d.g.nodes[it].label }.takeIf { it.isNotEmpty() }).joinToString(" · ")
           d.rank > 0 -> listOfNotNull(d.g.edge(d.index, 0)?.let { GraphText.tie(it, ru) }, GraphText.subtitle(d.g, n, today, ru)).firstOrNull { it.isNotEmpty() } ?: ""
