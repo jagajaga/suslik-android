@@ -1,0 +1,175 @@
+{
+ "view": "path",
+ "title": "How you know D.F.",
+ "nodes": [
+  {
+   "id": "p_you",
+   "kind": "you",
+   "label": "You",
+   "name": "Y.O.",
+   "group": 0,
+   "weight": 1,
+   "focus": true,
+   "pin": [
+    -0.82,
+    0
+   ]
+  },
+  {
+   "id": "p_jt",
+   "kind": "person",
+   "label": "D.F.",
+   "name": "D.F.",
+   "group": 0,
+   "weight": 1,
+   "focus": true,
+   "pin": [
+    0.82,
+    0
+   ],
+   "link": "suslik://person/p_jt"
+  },
+  {
+   "id": "p_lm",
+   "kind": "person",
+   "label": "R.S.",
+   "name": "R.S.",
+   "group": 1,
+   "weight": 0.6,
+   "flags": [
+    "mutual"
+   ],
+   "link": "suslik://person/p_lm"
+  }
+ ],
+ "edges": [
+  {
+   "source": "p_lm",
+   "target": "p_jt",
+   "weight": 0.7,
+   "kinds": [
+    "group",
+    "attended"
+   ],
+   "strength": "strong",
+   "evidence": [
+    {
+     "kind": "group",
+     "strength": "strong",
+     "count": 1,
+     "id": "tgchat_5",
+     "title": "Group 1",
+     "date": "2025-11-10",
+     "members": 12,
+     "place": {
+      "ns": "tgchat_5",
+      "kind": "group",
+      "name": "Group 1"
+     }
+    },
+    {
+     "kind": "attended",
+     "strength": "strong",
+     "count": 2,
+     "id": "r2",
+     "title": "Team sync",
+     "date": "2025-11-17",
+     "first": "2025-10-01",
+     "items": [
+      {
+       "id": "r2",
+       "title": "Team sync",
+       "date": "2025-11-17",
+       "link": "suslik://meeting/r2"
+      },
+      {
+       "id": "r1",
+       "title": "Kickoff",
+       "date": "2025-10-01",
+       "link": "suslik://meeting/r1"
+      }
+     ],
+     "place": {
+      "ns": "meetings",
+      "kind": "meetings",
+      "name": "Recorded meetings"
+     }
+    }
+   ]
+  },
+  {
+   "source": "p_you",
+   "target": "p_lm",
+   "weight": 0.9,
+   "strength": "strong",
+   "evidence": [
+    {
+     "kind": "dm",
+     "strength": "strong",
+     "count": 30,
+     "id": "tg_7",
+     "title": "R.S.",
+     "date": "2025-11-18"
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "direct": true,
+  "places": [],
+  "mutual": [
+   "p_lm"
+  ],
+  "mutualTotal": 1,
+  "chain": null,
+  "directEvidence": [
+   {
+    "kind": "dm",
+    "strength": "strong",
+    "count": 100,
+    "id": "tg_42",
+    "title": "D.F.",
+    "date": "2025-11-11",
+    "link": "suslik://person/p_jt"
+   }
+  ],
+  "alsoMentioned": [
+   {
+    "id": "p_gn",
+    "name": "Erin Q.",
+    "link": "suslik://person/p_gn",
+    "evidence": [
+     {
+      "kind": "meeting",
+      "strength": "weak",
+      "count": 1,
+      "id": "r9",
+      "title": "Quiz night",
+      "date": "2025-09-02",
+      "items": [
+       {
+        "id": "r9",
+        "title": "Quiz night",
+        "date": "2025-09-02",
+        "link": "suslik://meeting/r9"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "alsoMentionedTotal": 5
+ },
+ "subject": {
+  "id": "p_jt",
+  "name": "D.F.",
+  "link": "suslik://person/p_jt"
+ },
+ "source": {
+  "id": "p_you",
+  "name": "Y.O.",
+  "you": true
+ },
+ "cachedAt": "2025-11-19T05:33:06Z",
+ "stale": false
+}
