@@ -2,6 +2,7 @@
 <!-- Russian for the strings Suslik added to Telegram X's values/strings.xml (not in Telegram X's Russian pack). -->
 <resources>
   <string name="SuslikSources">Источники</string>
+  <string name="SuslikLiveMeeting">Встреча вживую</string>
   <!-- How Lang counts plurals here (core/Lang.fallbackLanguageCode): Russian, with _one / _few / _many. -->
   <string name="suslik_plural_code">ru</string>
   <!-- Dates and weekdays in Russian (Lang.dateFormatLocale): the English "en-UK" made the chat list say "Sat", "Wed". -->

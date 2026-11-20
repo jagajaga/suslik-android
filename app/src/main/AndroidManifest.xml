@@ -183,6 +183,22 @@
 
     <!-- Suslik: keeps the gateway WebSocket alive for notifications while the app is closed.
          remoteMessaging on Android 14+, dataSync on Android 13 (chosen at runtime). -->
+    <!-- Suslik: the live meeting assistant in the room (live/SusLive): the microphone heard with the screen off; text only,
+         no sound is kept. The quick-settings tile starts it through the live screen and stops it. -->
+    <service
+      android:name="me.jagajaga.suslik.live.SusLiveService"
+      android:exported="false"
+      android:foregroundServiceType="microphone" />
+    <service
+      android:name="me.jagajaga.suslik.live.SusLiveTile"
+      android:exported="true"
+      android:icon="@drawable/baseline_mic_24"
+      android:label="@string/SuslikLiveMeeting"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
     <!-- Suslik: the self-update download with its progress notification (SusUpdater) -->
     <service
       android:name="me.jagajaga.suslik.ui.SusUpdateService"

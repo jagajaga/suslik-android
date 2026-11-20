@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik: the live meeting assistant (own file: no shared table to collide in). -->
+<resources>
+  <item type="id" name="controller_suslikLive" />
+  <item type="id" name="btn_suslikLiveStatus" />
+  <item type="id" name="btn_suslikLiveLang" />
+  <item type="id" name="btn_suslikLiveStart" />
+  <item type="id" name="btn_suslikLiveStop" />
+  <item type="id" name="btn_suslikLiveSaving" />
+  <item type="id" name="btn_suslikLiveOpen" />
+  <item type="id" name="btn_suslikLiveDone" />
+  <item type="id" name="btn_suslikLiveProblem" />
+  <item type="id" name="btn_suslikLiveCall" />
+  <item type="id" name="btn_suslikLivePackEn" />
+  <item type="id" name="btn_suslikLivePackRu" />
+  <item type="id" name="btn_suslikLiveMac" />
+  <item type="id" name="edit_suslikLiveAsk" />
+  <item type="id" name="btn_suslikLiveSend" />
+  <item type="id" name="btn_suslikLiveHold" />
+  <item type="id" name="btn_suslikLiveAnswer" />
+  <item type="id" name="btn_suslikLiveQuote" />
+  <item type="id" name="btn_suslikLiveLine" />
+  <item type="id" name="btn_suslikLiveNow" />
+  <item type="id" name="btn_suslikLiveLangAuto" />
+  <item type="id" name="btn_suslikLiveLangEn" />
+  <item type="id" name="btn_suslikLiveLangRu" />
+  <item type="id" name="btn_suslikMeetingLive" />
+  <item type="id" name="menu_btn_suslikLive" />
+</resources>

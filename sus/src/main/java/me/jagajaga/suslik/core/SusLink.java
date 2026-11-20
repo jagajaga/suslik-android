@@ -34,7 +34,7 @@ import java.net.URLEncoder;
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
-  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE, GRAPHS }
+  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE, GRAPHS, LIVE }
 
   public final Kind kind;
   /** CHAT: the chat; 0 otherwise. */
@@ -119,6 +119,9 @@ public final class SusLink {
   public static SusLink graphs (String view, String subject) {
     return new SusLink(Kind.GRAPHS, 0, 0, view != null && !view.isEmpty() ? view : null, subject != null && !subject.isEmpty() ? subject : null);
   }
+  /** The live meeting screen; [action] "start" starts listening to the room (the quick-settings tile), null opens it. */
+  public static SusLink live () { return new SusLink(Kind.LIVE, 0, 0, null); }
+  public static SusLink live (String action) { return new SusLink(Kind.LIVE, 0, 0, null, "start".equals(action) ? action : null); }
   /** VIEW: id is the kind (table, code), tab the base64url payload. */
   public static SusLink view (String kind, String data) { return new SusLink(Kind.VIEW, 0, 0, kind, data); }
 
@@ -163,6 +166,7 @@ public final class SusLink {
       case FAVOURITES: return SCHEME + "://favourites";
       case VIEW: return SCHEME + "://view/" + id + "?d=" + tab;
       case SKILL: return SCHEME + "://skill/" + id + (tab != null ? "?at=" + tab : "");
+      case LIVE: return SCHEME + "://live" + (tab != null ? "?do=" + tab : "");
       case SETTINGS: return SCHEME + "://settings" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
       case GRAPHS: {
         if (id == null) return SCHEME + "://graphs";
@@ -282,6 +286,11 @@ public final class SusLink {
       }
       case "favourites":
         return path.isEmpty() ? favourites() : null;
+      case "live": {
+        if (!path.isEmpty()) return null;
+        for (String kv : query.split("&")) if (kv.equals("do=start")) return live("start");
+        return live();
+      }
       case "graphs": {
         if (path.isEmpty()) return graphs(null, null);
         int at = path.indexOf('/');

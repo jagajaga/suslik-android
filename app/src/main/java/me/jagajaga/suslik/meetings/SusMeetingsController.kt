@@ -74,7 +74,16 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       it.place?.contains(query, true) == true || it.event?.contains(query, true) == true
   }.sortedByDescending { it.start ?: 0L }
 
+  /** The top row while a live meeting runs here or on his Mac (opens the live screen). */
+  private object LiveRow
+
+  private val liveNow: Boolean get() = me.jagajaga.suslik.live.SusLive.listening || me.jagajaga.suslik.live.SusLive.saving || me.jagajaga.suslik.live.SusLive.macLive
+
   override fun items(): List<ListItem> = buildList {
+    if (query.isEmpty() && liveNow) {
+      add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikMeetingLive).setData(LiveRow))
+      add(ListItem(ListItem.TYPE_SEPARATOR))
+    }
     val up = if (query.isEmpty()) uploading() else null
     if (up != null) add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikMeetingUpload).setData(up))
     val rows = visible()
@@ -105,6 +114,25 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     val row = view as UploadRowView
     view.tag = item
     when (val d = item.data) {
+      is LiveRow -> {
+        val live = me.jagajaga.suslik.live.SusLive
+        row.layoutParams.height = Screen.dp(72f)
+        row.setSubtitleLines(1)
+        val mac = !live.listening && !live.saving
+        row.setTitle(if (mac) tr("Your Mac is listening to a call", "Ваш Mac слушает звонок") else tr("Live meeting", "Встреча вживую"))
+        row.setSubtitle(when {
+          live.saving -> tr("Saving the meeting…", "Сохраняю встречу…")
+          mac -> tr("Follow it and ask from this phone", "Следите и спрашивайте с телефона")
+          else -> tr("Listening · %s", "Слушаю · %s").format(me.jagajaga.suslik.core.LiveText.clock(live.elapsed()))
+        })
+        row.setTime(tr("Live", "Вживую"))
+        row.setSideText(null)
+        row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER), R.drawable.baseline_mic_24))
+        row.progress = null
+        row.setIsChecked(false, false)
+        row.contentDescription = tr("Live meeting", "Встреча вживую")
+        row.id = R.id.btn_suslikMeetingLive
+      }
       is FileUpload -> {
         row.layoutParams.height = Screen.dp(72f)
         row.setSubtitleLines(1)
@@ -150,6 +178,26 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     if (SusDemo.isActive) SusDemo.seedUploads(context)
     scope.launch { Prefs.changes.collect { if (ready) rebuild() } }
     load()
+    // A live meeting (here, or a call on his Mac) shows on top while it lasts.
+    me.jagajaga.suslik.live.SusLive.addListener(onLive)
+    me.jagajaga.suslik.live.SusLive.follow()
+  }
+
+  private var wasLive = false
+  private val onLive: () -> Unit = {
+    if (ready && (liveNow || wasLive)) {
+      if (liveNow != wasLive) rebuild() else updateLiveRow()
+      wasLive = liveNow
+    }
+  }
+
+  private fun updateLiveRow() {
+    val list = recyclerView ?: return
+    for (i in 0 until list.childCount) {
+      val row = list.getChildAt(i) as? UploadRowView ?: continue
+      val item = row.tag as? ListItem ?: continue
+      if (item.data === LiveRow) bindRow(item, row)
+    }
   }
 
   private var focusedOnce = false
@@ -163,6 +211,8 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   override fun destroy() {
     super.destroy()
     scope.cancel()
+    me.jagajaga.suslik.live.SusLive.removeListener(onLive)
+    me.jagajaga.suslik.live.SusLive.unfollow()
   }
 
   /** "Updating…" / "Couldn't update" over the saved list. */
@@ -213,6 +263,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       return
     }
     when (val d = tapped) {
+      is LiveRow -> (context() as? org.thunderdog.challegram.MainActivity)?.let { me.jagajaga.suslik.live.SusLiveController.open(it) }
       is MeetingData.Recording -> navigateTo(SusRecordingController.create(context(), tdlib, d.id, d))
       is FileUpload -> SusMeetings.openUploads(context())
     }
@@ -314,6 +365,8 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       return
     }
     if (id == R.id.menu_suslikMeetings) {
+      header.addButton(menu, R.id.menu_btn_suslikLive, R.drawable.baseline_mic_24, getHeaderIconColorId(), this, Screen.dp(49f))
+        .contentDescription = tr("Live meeting", "Встреча вживую")
       header.addButton(menu, R.id.menu_btn_suslikMap, R.drawable.baseline_map_24, getHeaderIconColorId(), this, Screen.dp(49f))
       header.addSearchButton(menu, this)
     }
@@ -323,6 +376,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     when (id) {
       R.id.menu_btn_search -> openSearchMode()
       R.id.menu_btn_suslikMap -> SusMeetings.openMap(context(), null)
+      R.id.menu_btn_suslikLive -> (context() as? org.thunderdog.challegram.MainActivity)?.let { me.jagajaga.suslik.live.SusLiveController.open(it) }
       R.id.menu_btn_suslikAskMeetings -> askSuslik(view)
       R.id.menu_btn_suslikShareMeetings -> shareSelected()
     }
