@@ -673,6 +673,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     if (legend != Int.MIN_VALUE) focusCircle(graph, Int.MIN_VALUE)
   }
 
+  // feature: graphs.circles.names
   /** His own name for a circle (empty: the generated one again); the gateway keeps it. */
   private fun renameCircle(g: Graphs.Graph, gr: Graphs.Group) {
     val key = gr.key ?: return

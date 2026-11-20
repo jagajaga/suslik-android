@@ -19,7 +19,7 @@ import java.util.List;
  * Lines: a tie shows when both people do; each person keeps only their strongest few, more as he zooms in (bridges
  * between circles always, the tapped person's all), so no picture is a hairball. Pure math, checked on the JVM.
  */
-// feature: graphs
+// feature: graphs, graphs.circles.zoom, graphs.circles.lines
 public final class GraphReveal {
   private GraphReveal () { }
 
