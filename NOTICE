@@ -1,0 +1,23 @@
+Suslik for Android
+SPDX-License-Identifier: GPL-3.0-or-later
+
+This program is a modified version of Telegram X
+(https://github.com/TGX-Android/Telegram-X), Copyright (C) 2014 the Telegram X
+authors (tgx-android@pm.me), distributed under the GNU General Public License,
+version 3 or (at your option) any later version.
+
+It has been modified by the Suslik authors since 2026. The main changes:
+- Telegram (TDLib and MTProto) is replaced by a pure-Java engine (the `sus` module)
+  that talks to a self-hosted assistant server (suslik-gateway) over HTTPS and
+  WebSocket; there is no Telegram account, phone number or network.
+- New screens and features live under `me.jagajaga.suslik` (app/src/main/java/me/
+  and sus/): meetings, people, notes, graphs, inbox, files, secrets, an offline demo.
+- The app id, name, icon and branding differ from Telegram X.
+
+Files that came from Telegram X keep their original copyright and licence headers.
+Modified upstream files are marked with "Suslik" comments where they were changed.
+Files written for Suslik carry a short header naming Suslik and the GPL v3.0; where a
+file has no header, this NOTICE and LICENSE apply.
+
+The full licence text is in LICENSE. Third-party components and their licences are
+listed in docs/THIRDPARTY.md.

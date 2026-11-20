@@ -1,0 +1,19 @@
+# Secret scanning (gitleaks, .github/workflows/public-safety.yml): the default rules, plus only these known matches.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Telegram X's own public Firebase and Huawei (HMS) app configs, inherited from upstream unchanged (client ids, not secrets)"
+paths = ['''^app/google-services\.json$''', '''^app/agconnect-services\.json$''']
+
+[[allowlists]]
+description = "A JNI class path, not a key: TDLIB_TDAPI_CLASS_PATH=\"org/drinkless/tdlib/TdApi\""
+paths = ['''^app/jni/CMakeLists\.txt$''', '''^app/jni/tgvoip/CMakeLists\.txt$''']
+regexes = ['''TDLIB_TDAPI_CLASS_PATH="org/drinkless/tdlib/TdApi"''']
+regexTarget = "line"
+
+[[allowlists]]
+description = "Made-up Slack-shaped values that the Secrets screen's format checks must refuse or accept"
+paths = ['''^sus/src/test/java/me/jagajaga/suslik/core/SecretsTest\.java$''', '''^app/src/main/java/me/jagajaga/suslik/ui/SusDemoLinks\.kt$''']
+regexes = ['''xapp-1-A0-1-abc''', '''xapp-1-A0DEMO-0000-demo''', '''0123456789abcdef0123456789abcdef''', '''0123456789ABCDEF0123456789ABCDEF''']
+regexTarget = "line"
