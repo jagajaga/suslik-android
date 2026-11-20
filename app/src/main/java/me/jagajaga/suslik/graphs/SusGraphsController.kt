@@ -598,6 +598,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   override fun bindRow(item: ListItem, view: View) {
     when (view) {
       is SusGraphView -> {
+        val before = graphView?.get()
         graphView = WeakReference(view)
         view.ru = ru
         view.today = today
@@ -608,6 +609,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
           Graphs.View.MEETINGS -> SusGraphView.Shape.MEETINGS
           else -> SusGraphView.Shape.CIRCLES
         })
+        if (before != null && before !== view) view.adoptFrom(before)
         view.highlightGroup = legend
       }
       is SusChipsView -> bindChips(item.id, view)

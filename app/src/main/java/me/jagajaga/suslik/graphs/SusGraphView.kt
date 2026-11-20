@@ -93,6 +93,21 @@ class SusGraphView(context: Context) : View(context) {
   /** The colour slot of the focused circle (its id when the server sent no colour). */
   private val highlightSlot: Int get() = graph?.group(highlightGroup)?.color ?: highlightGroup
 
+  /**
+   * Takes over [other]'s zoom, pan, tapped dot and focused circle when the list binds the same graph to a new view
+   * (a rebuilt list may: the circle's rows come in under the graph), so the picture he was looking at stays.
+   */
+  fun adoptFrom(other: SusGraphView) {
+    if (other === this || other.graph == null || other.graph !== graph) return
+    viewport.scale = other.viewport.scale
+    viewport.tx = other.viewport.tx
+    viewport.ty = other.viewport.ty
+    highlightGroup = other.highlightGroup
+    selected = other.selected
+    labelsDirty = true
+    invalidate()
+  }
+
   /** Whether this view shows circle [groupId] focused and zoomed to it (not just picked). */
   fun isFocusedOn(groupId: Int): Boolean = highlightGroup == groupId && (groupId == Int.MIN_VALUE || viewport.isZoomed() || zoomAnimator?.isRunning == true)
 
