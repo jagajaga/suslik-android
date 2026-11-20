@@ -1,10 +1,11 @@
 name: Android (build server)
 
-# Fast dev build on the dedicated build server (runner "suslik-builder", labels
-# self-hosted + suslik-builder): the workspace is kept between runs (incremental builds), the
-# Gradle daemon stays warm across jobs, build/configuration caches and ccache live on local
-# disk. Non-minified arm64 release, published for in-app update on every green push.
-# Active when the repository variable USE_BUILDER is "true" (android.yml then skips its build).
+# Fast dev build on the Mac build server suslik-mac (runner "suslik-mac-android", labels self-hosted,
+# macOS, ARM64, suslik-builder-mac; set up by .github/builder/setup-builder-mac.sh): the workspace
+# is kept between runs (incremental builds), the Gradle daemon stays warm across jobs,
+# build/configuration caches and ccache live on local disk under ~/suslik-android-build.
+# Non-minified arm64 release, published for in-app update on every green push.
+# Active when the repository variable USE_BUILDER is "true" (android.yml then skips its build), or run by hand.
 on:
   push:
     branches: ['**']
@@ -22,33 +23,42 @@ jobs:
   apk:
     name: Build and publish (build server)
     # Self-hosted: only this repository's own pushes, never a pull request or a fork (scripts/check_workflows.py).
-    if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request' && vars.USE_BUILDER == 'true'
-    runs-on: [self-hosted, suslik-builder]
-    timeout-minutes: 30
-    defaults:
-      run:
-        # One persistent checkout on the build server: builds are incremental.
-        working-directory: /var/lib/build/ws
+    # A manual run (workflow_dispatch) builds here even while USE_BUILDER is off: to prove the machine before switching.
+    if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request' && (vars.USE_BUILDER == 'true' || github.event_name == 'workflow_dispatch')
+    runs-on: [self-hosted, macOS, ARM64, suslik-builder-mac]
+    timeout-minutes: 60
+    # The checkout is the runner's own workspace (kept between runs: incremental builds); the toolchain,
+    # caches and keystore live in the runner user's home (setup-builder-mac.sh). Nothing here needs sudo.
     steps:
-      # No marketplace actions here: plain git (actions can't be unpacked on this runner).
+      # No marketplace actions here: plain git, and the toolchain is the one installed on the machine.
+      - name: Toolchain of this machine
+        run: |
+          root="$HOME/suslik-android-build"
+          {
+            # Prefixed on purpose: make imports the environment, and libvpx's Makefile has its own BUILD_ROOT (-I path).
+            echo "SUSLIK_BUILD_ROOT=$root"
+            echo "JAVA_HOME=$root/jdk/Contents/Home"
+            echo "ANDROID_HOME=$root/sdk"
+            echo "ANDROID_SDK_ROOT=$root/sdk"
+            echo "GRADLE_USER_HOME=$root/gradle"
+            echo "CCACHE_DIR=$root/ccache/cache"
+          } >> "$GITHUB_ENV"
+          { echo "$root/jdk/Contents/Home/bin"; echo "$root/ccache/bin"; } >> "$GITHUB_PATH"
+          mkdir -p "$root/tmp"
+
       - name: Checkout (persistent workspace)
-        working-directory: /var/lib/build
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p ws && cd ws
           [ -d .git ] || { git init -q && git remote add origin "https://github.com/${{ github.repository }}"; }
-          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
           git -c http.extraheader="$auth" fetch -q --depth 1 origin "${{ github.sha }}"
           git checkout -q --force "${{ github.sha }}"
           git log -1 --format='%h %s'
 
       - name: Submodules (only when they changed)
         run: |
-          # meetingsync/core used to come from a private submodule (third_party/meeting-sync) read with a
-          # deploy key; it is in the tree now, so drop the old key and checkout if this machine still has them.
-          rm -rf /var/lib/build/meeting-sync.key third_party/meeting-sync .git/modules/third_party/meeting-sync
-          want=$(git ls-tree -r HEAD | awk '$2=="commit"{print $3" "$4}' | sha1sum)
+          want=$(git ls-tree -r HEAD | awk '$2=="commit"{print $3" "$4}' | shasum)
           have=$(cat .git/suslik-submodules 2>/dev/null || true)
           if [ "$want" != "$have" ]; then
             git submodule sync -q
@@ -59,28 +69,42 @@ jobs:
             echo "submodules unchanged"
           fi
 
+      - name: Android SDK packages (installs only what version.properties adds)
+        run: |
+          rp() { sed -n "s/^$1=//p" version.properties; }
+          need=""
+          for p in "platforms;$(rp version.sdk_package)" "build-tools;$(rp version.build_tools)" "ndk;$(rp version.ndk_primary)" "cmake;$(rp version.cmake)"; do
+            [ -d "$ANDROID_HOME/$(echo "$p" | tr ';' '/')" ] || need="$need $p"
+          done
+          if [ -n "$need" ]; then
+            SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            yes | "$SDKM" --licenses >/dev/null || true
+            "$SDKM" --install $need >/dev/null
+          fi
+          java -version 2>&1 | head -1; ccache --version | head -1
+
       - name: Gradle settings for this machine
         run: |
-          # The build slice is capped (memory-capped, no swap): above the high mark
-          # the kernel throttles everything, sockets included (stalled git fetch, hung L8). So:
-          # Gradle heap 4 GB, Kotlin 1.5 GB, 4 workers, -j4 natives, and warm daemons leave after
-          # 30 idle minutes instead of holding ~9 GB.
-          mkdir -p "$GRADLE_USER_HOME" /var/lib/build/tmp
-          cat > "$GRADLE_USER_HOME/gradle.properties" <<'PROPS'
+          # the Mac builder also runs suslik-mac's builds: Gradle heap 4 GB, Kotlin in-process,
+          # 4 workers, -j4 natives, and warm daemons leave after 30 idle minutes.
+          mkdir -p "$GRADLE_USER_HOME" "$SUSLIK_BUILD_ROOT/tmp"
+          cat > "$GRADLE_USER_HOME/gradle.properties" <<PROPS
           org.gradle.daemon=true
           org.gradle.daemon.idletimeout=1800000
-          org.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC -Djava.io.tmpdir=/var/lib/build/tmp -Dfile.encoding=UTF-8
+          org.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC -Djava.io.tmpdir=$SUSLIK_BUILD_ROOT/tmp -Dfile.encoding=UTF-8
           kotlin.daemon.jvmargs=-Xmx1536m
           kotlin.compiler.execution.strategy=in-process
           org.gradle.workers.max=4
           org.gradle.caching=true
           org.gradle.configuration-cache=true
+          org.gradle.java.installations.paths=$JAVA_HOME
+          org.gradle.java.installations.auto-download=false
           PROPS
           # Daemons started with other settings would linger next to the new one: stop them.
-          sum=$(sha256sum "$GRADLE_USER_HOME/gradle.properties" | cut -c1-16)
-          if [ "$(cat /var/lib/build/.gradle-props.sum 2>/dev/null)" != "$sum" ]; then
+          sum=$(shasum -a 256 "$GRADLE_USER_HOME/gradle.properties" | cut -c1-16)
+          if [ "$(cat "$SUSLIK_BUILD_ROOT/.gradle-props.sum" 2>/dev/null)" != "$sum" ]; then
             ./gradlew --stop -q || true
-            echo "$sum" > /var/lib/build/.gradle-props.sum
+            echo "$sum" > "$SUSLIK_BUILD_ROOT/.gradle-props.sum"
           fi
 
       - name: local.properties
@@ -101,10 +125,10 @@ jobs:
             echo "tgx.extension=none"
           } > local.properties.new
           umask 077
-          echo "$KEYSTORE_BASE64" | base64 -d > /var/lib/build/suslik.jks
+          echo "$KEYSTORE_BASE64" | base64 -d > "$SUSLIK_BUILD_ROOT/suslik.jks"
           printf 'keystore.file=%s\nkeystore.password=%s\nkey.alias=suslik\nkey.password=%s\n' \
-            /var/lib/build/suslik.jks "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > /var/lib/build/keystore.properties
-          echo "keystore.file=/var/lib/build/keystore.properties" >> local.properties.new
+            "$SUSLIK_BUILD_ROOT/suslik.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > "$SUSLIK_BUILD_ROOT/keystore.properties"
+          echo "keystore.file=$SUSLIK_BUILD_ROOT/keystore.properties" >> local.properties.new
           # Only touch the file when it changed (it is a configuration-cache input).
           cmp -s local.properties.new local.properties || mv local.properties.new local.properties
           rm -f local.properties.new
@@ -140,7 +164,7 @@ jobs:
           RUNNER_TRACKING_ID: ''   # let the Gradle daemon survive the end of the job
         run: |
           start=$(date +%s)
-          export TMPDIR=/var/lib/build/tmp
+          export TMPDIR="$SUSLIK_BUILD_ROOT/tmp"
           version=$(sh scripts/next-version.sh android)
           echo "version $version"
           if ! ./gradlew -Pabi=arm64 -PsuslikVersion="$version" :app:assembleLatestRelease; then
@@ -150,17 +174,19 @@ jobs:
           echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
 
       - name: APK size
+        env:
+          LC_ALL: C   # dexdump and aapt2 print non-UTF-8 bytes; macOS sed/awk/cut stop on them in a UTF-8 locale
         run: |
           apk=$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           extract=$("$AAPT2" dump xmltree --file AndroidManifest.xml "$apk" | sed -n 's/.*extractNativeLibs([^)]*)=\(.*\)/\1/p' | head -1)
-          bytes=$(stat -c %s "$apk")
+          bytes=$(wc -c < "$apk" | tr -d ' ')
           line="apk $(awk -v b="$bytes" 'BEGIN{printf "%.1f", b/1000000}') MB ($bytes bytes), gradle ${BUILD_SECONDS}s, extractNativeLibs=${extract:-unset}"
           { echo "### $line"; echo '```'; ls -l "$apk"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           echo "$line"
           # Method and class counts, biggest packages, and manifest components with no class in the APK.
           DEXDUMP=$(ls -d "$ANDROID_HOME"/build-tools/*/dexdump | sort -V | tail -1)
-          tmp=$(mktemp -d -p /var/lib/build/tmp); (cd "$tmp" && unzip -q "$OLDPWD/$apk" 'classes*.dex')
+          tmp=$(mktemp -d "$SUSLIK_BUILD_ROOT/tmp/apk.XXXXXX"); (cd "$tmp" && unzip -q "$OLDPWD/$apk" 'classes*.dex')
           methods=0; for f in "$tmp"/classes*.dex; do m=$("$DEXDUMP" -f "$f" 2>/dev/null | awk '/^method_ids_size/{print $3}'); methods=$((methods + m)); done
           for f in "$tmp"/classes*.dex; do "$DEXDUMP" "$f" 2>/dev/null | sed -n "s/^ *Class descriptor *: 'L\(.*\);'/\1/p"; done > "$tmp/classes.txt"
           { echo "methods $methods, classes $(wc -l < "$tmp/classes.txt")"; sed -E 's#^(([^/]+/){1,3}).*#\1#' "$tmp/classes.txt" | sort | uniq -c | sort -rn | head -40; } | tee -a "$GITHUB_STEP_SUMMARY"
@@ -191,7 +217,7 @@ jobs:
 
   # Publish gate: the exact APK of this commit must start, reach the chat list and open a chat on the CI emulator
   # before version.json changes (0.29.1.46563 hung on start and went out to the owner's phone). Then publish it.
-  # On GitHub's hosted runners (KVM, jobs in parallel); only builds use the build server.
+  # On GitHub's hosted runners (KVM, jobs in parallel); only builds use the build server (suslik-mac).
   gate:
     name: Launch smoke (gate)
     needs: apk

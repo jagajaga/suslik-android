@@ -198,8 +198,8 @@ fi
 grep -A3 'override fun onRenderProcessGone' "$WV" | grep -q 'callbacks.onGone' || err "$WV: onRenderProcessGone must hand over to the host, which destroys the page"
 grep -A4 'override fun onRenderProcessGone' "$WV" | grep -q 'return true' || err "$WV: onRenderProcessGone must return true, or a renderer crash takes the whole app down"
 [ -f "$WV" ] || err "$WV is gone: update this guard and native-views.txt"
-[ "$(grep -o '@JavascriptInterface' "$WV" | wc -l)" = 3 ] || err "the widget bridge must expose exactly save, load and send (three @JavascriptInterface in $WV): audit any other first"
-[ "$(grep -o 'addJavascriptInterface' "$WV" | wc -l)" = 1 ] || err "the widget WebView must add exactly one JavaScript interface"
+[ "$(grep -o '@JavascriptInterface' "$WV" | wc -l | tr -d ' ')" = 3 ] || err "the widget bridge must expose exactly save, load and send (three @JavascriptInterface in $WV): audit any other first"
+[ "$(grep -o 'addJavascriptInterface' "$WV" | wc -l | tr -d ' ')" = 1 ] || err "the widget WebView must add exactly one JavaScript interface"
 for needle in 'addDocumentStartJavaScript(this, WidgetPolicy.GUARD' '"Permissions-Policy" to WidgetPolicy.PERMISSIONS' '"Content-Security-Policy" to WidgetPolicy.CSP' 'javaScriptCanOpenWindowsAutomatically = false' 'allowFileAccess = false' 'allowContentAccess = false' 'blockNetworkLoads = true' 'domStorageEnabled = false' 'setGeolocationEnabled(false)' 'request.deny()' 'WidgetPolicy.isDocument' 'WidgetPolicy.CSP' 'WidgetPolicy.navigation' 'onRenderProcessGone' 'requestDisallowInterceptTouchEvent(true)'; do
   grep -qF "$needle" "$WV" || err "the widget sandbox lost '$needle' ($WV)"
 done
@@ -213,13 +213,15 @@ grep -q 'setSuslikWidgetView' $TGX/component/chat/MessageViewGroup.java || err "
 if [ $# -ge 1 ] && [ -f "$1" ]; then
   DEXDUMP=${DEXDUMP:-$(ls -d "${ANDROID_HOME:-/nonexistent}"/build-tools/*/dexdump 2>/dev/null | sort -V | tail -1)}
   if [ -n "$DEXDUMP" ]; then
+    # Dex strings are not UTF-8 throughout: in a UTF-8 locale BSD sed (macOS) stops on them and nothing is checked.
+    export LC_ALL=C
     tmp=$(mktemp -d); (cd "$tmp" && unzip -q "$OLDPWD/$1" 'classes*.dex')
     found=$(for f in "$tmp"/classes*.dex; do "$DEXDUMP" "$f" 2>/dev/null | sed -nE "s/^ *Class descriptor *: 'L((androidx\/compose\/|me\/jagajaga\/meetingsync\/ui\/)[^;]*);'/\1/p"; done)
     rm -rf "$tmp"
     # AndroidX libraries (collection, lifecycle) carry Compose's stability annotations; those are not Compose.
     found=$(echo "$found" | grep -vE '^androidx/compose/runtime/(Immutable|Stable|StableMarker|annotation/.*)$' | grep . || true)
     if [ -n "$found" ]; then
-      err "the APK contains $(echo "$found" | wc -l) Compose / meetingsync-ui classes:"; echo "$found" | head -20
+      err "the APK contains $(echo "$found" | wc -l | tr -d ' ') Compose / meetingsync-ui classes:"; echo "$found" | head -20
     fi
   else
     echo "check-native: no dexdump, APK classes not checked"
