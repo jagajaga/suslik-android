@@ -43,6 +43,7 @@ import org.thunderdog.challegram.widget.MaterialEditTextGroup
  * Nothing on it can be captured (FLAG_SECURE, as the Mac's panel is left out of screen sharing; the offline demo is
  * captured by the smoke run).
  */
+// feature: live.panel
 class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikLive
   override fun getName(): CharSequence = tr("Live meeting", "Встреча вживую")

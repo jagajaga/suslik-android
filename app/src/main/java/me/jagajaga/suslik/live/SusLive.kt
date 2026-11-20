@@ -31,6 +31,7 @@ import me.jagajaga.suslik.settings.SusDemo
  *
  * Transcript only: no sound is ever kept or sent anywhere but to the recognizer on the phone.
  */
+// feature: live.session
 object SusLive {
   private val main = Handler(Looper.getMainLooper())
   private val listeners = LinkedHashSet<() -> Unit>()
@@ -122,6 +123,7 @@ object SusLive {
   private val scheduler = LiveSession.Scheduler { ms, r -> main.postDelayed(r, ms) }
 
   /** Starts listening to the room (the caller has the microphone permission). False when not signed in. */
+  // feature: live.room
   fun startRoom(ctx: Context): Boolean {
     if (listening || saving) return true
     val c = connector() ?: return false
@@ -187,6 +189,7 @@ object SusLive {
     changed()
   }
 
+  // feature: live.meeting
   private fun onRoomChange(ctx: Context, s: LiveSession) {
     when (s.phase()) {
       LiveSession.Phase.SAVED -> { savedMeeting = s.meetingId(); finishRoom(ctx) }
@@ -216,6 +219,7 @@ object SusLive {
   // ---------------------------------------------------------------- following the Mac
 
   /** A screen that shows the Mac's session; the socket stays while any does. */
+  // feature: live.companion
   fun follow() {
     followers++
     if (companion == null || companion?.phase() == LiveSession.Phase.CLOSED || companion?.phase() == LiveSession.Phase.FAILED) {
@@ -242,6 +246,7 @@ object SusLive {
   /** The session a question goes to: this phone's room, else the Mac's. */
   fun asking(): LiveSession? = room?.takeIf { listening } ?: companion?.takeIf { it.phase() == LiveSession.Phase.OPEN }
 
+  // feature: live.ask
   fun ask(text: String, via: String): Boolean {
     val s = asking() ?: return false
     return s.ask(text, via) != null

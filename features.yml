@@ -326,7 +326,7 @@ features:
     android: done
     mac: done
   - id: meetings
-    title: "Meetings list (Meeting Sync recordings) with summaries"
+    title: "Meetings list (recordings) with summaries"
     android: done
     mac: done
   - id: meetings.recording
@@ -353,7 +353,7 @@ features:
     android: done
     mac: done
     android_notes: "the existing progress sheet still opens after a pick; added: picked name + spinner + step on the speaker / Voices to name row, a bar under the transcript player and on Summary, People, Voices to name and the person page (Review / Undo / Retry), app-wide store (sus VoiceNaming) saved across restarts, adoption from /v1/voices/tasks"
-    notes: "Meeting Sync voice tasks (?async=true, /v1/voices/tasks); the gateway adds `asked` (meeting, speaker, person) to them, docs/API.md Naming a voice"
+    notes: "Meetings service voice tasks (?async=true, /v1/voices/tasks); the gateway adds `asked` (meeting, speaker, person) to them, docs/API.md Naming a voice"
   - id: people
     title: "People list with voices to name"
     android: done
@@ -539,3 +539,39 @@ features:
     mac: done
     notes: "design systems differ by platform on purpose"
 
+  - id: live.session
+    title: "Live meeting assistant: listens to a call (your mic + the call app's sound), live transcript on the device"
+    android: partial
+    mac: done
+    notes: "transcript only, never audio; Russian and English, detected per call; any call app (gateway /api/v1/live)"
+    android_notes: "in-person meetings only (live.room): Android gives no app a call's sound and silences the microphone for other apps during a call; calls are followed from the Mac (live.companion)"
+  - id: live.ask
+    title: "Ask during a call: a shortcut opens the question box, typed or spoken, answer from the transcript and memory"
+    android: done
+    mac: done
+    notes: "answers on screen only, with the quoted moments"
+    android_notes: "type in the live screen's ask field, or hold its mic row and speak (the transcript pauses meanwhile)"
+  - id: live.panel
+    title: "Private live panel: always on top, left out of screen sharing; menu bar shows when it listens"
+    android: partial
+    mac: done
+    notes: "consent reminder line; start/stop in the panel and the menu bar"
+    android_notes: "a live screen (FLAG_SECURE: left out of screenshots and screen sharing), not floating over other apps; the listening notification with Stop and a quick-settings tile show and stop it"
+  - id: live.meeting
+    title: "After the call: a Meetings entry from the transcript (summary, decisions, action items, people)"
+    android: done
+    mac: done
+    notes: "through the meetings service POST /v1/transcripts, no audio; lands in the vault and the graph like any meeting"
+    android_notes: "opens by itself after Stop"
+  - id: live.room
+    title: "In-person meeting: the phone on the table listens to the room (one microphone, speakers not told apart)"
+    android: done
+    mac: missing
+    notes: "gateway live.start mode room, speaker room; on-device recognition, the sound fed to the recognizer from memory so restarts lose nothing"
+    deferred: "the Mac hears calls; in-person mode on the Mac is v2 in the design notes"
+  - id: live.companion
+    title: "Follow a live call from another device: the same transcript and answers, and ask from it"
+    android: done
+    mac: missing
+    notes: "gateway live.join; questions asked on the phone are answered on the phone"
+    deferred: "the Mac runs the call itself; it does not show the phone's questions yet (it would send live.join)"

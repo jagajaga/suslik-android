@@ -42,6 +42,7 @@ import java.util.ArrayDeque
  *
  * All recognizer calls run on the main thread (Android requires it).
  */
+// feature: live.room
 class SusLiveEars(private val ctx: Context, private val out: Out) {
   interface Out {
     fun partial(text: String, at: Double)

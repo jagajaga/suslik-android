@@ -17,6 +17,7 @@ import org.thunderdog.challegram.R
  * Quick settings tile "Live meeting": off → opens the live screen and starts listening (the microphone is only open to
  * an app in front, so starting goes through the screen); on → Stop and save.
  */
+// feature: live.panel
 class SusLiveTile : TileService() {
   private val onChange: () -> Unit = { update() }
 

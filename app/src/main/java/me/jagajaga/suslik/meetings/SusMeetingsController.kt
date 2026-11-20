@@ -80,6 +80,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   private val liveNow: Boolean get() = me.jagajaga.suslik.live.SusLive.listening || me.jagajaga.suslik.live.SusLive.saving || me.jagajaga.suslik.live.SusLive.macLive
 
   override fun items(): List<ListItem> = buildList {
+    // feature: live.session
     if (query.isEmpty() && liveNow) {
       add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikMeetingLive).setData(LiveRow))
       add(ListItem(ListItem.TYPE_SEPARATOR))
