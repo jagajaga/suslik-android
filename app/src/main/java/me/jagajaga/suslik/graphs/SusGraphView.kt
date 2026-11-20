@@ -93,6 +93,9 @@ class SusGraphView(context: Context) : View(context) {
   /** The colour slot of the focused circle (its id when the server sent no colour). */
   private val highlightSlot: Int get() = graph?.group(highlightGroup)?.color ?: highlightGroup
 
+  /** Whether this view shows circle [groupId] focused and zoomed to it (not just picked). */
+  fun isFocusedOn(groupId: Int): Boolean = highlightGroup == groupId && (groupId == Int.MIN_VALUE || viewport.isZoomed() || zoomAnimator?.isRunning == true)
+
   /** Zooms to fit the circle's people (and focuses it); [animate] false jumps (CI captures). */
   fun focusCircle(groupId: Int, animate: Boolean = true) {
     highlightGroup = groupId

@@ -661,6 +661,8 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     legend = groupId
     graphView?.get()?.focusCircle(groupId, animate)
     rebuild()
+    // The rebuilt list may bind the graph to another view (the circle's rows come in under it): zoom that one too.
+    UI.post { if (!isDestroyed && legend == groupId) graphView?.get()?.let { v -> if (!v.isFocusedOn(groupId)) v.focusCircle(groupId, false) } }
   }
 
   override fun onCircle(graph: Graphs.Graph, groupId: Int) = focusCircle(graph, groupId)

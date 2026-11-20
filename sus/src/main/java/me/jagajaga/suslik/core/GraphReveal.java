@@ -16,8 +16,8 @@ import java.util.List;
  * Zooming out hides them again. Positions never depend on the zoom (GraphLayout lays everyone out once, spacing two people
  * by what they need at the first scale both are shown), so revealing never moves a dot.
  *
- * Lines: a tie shows when both people do; at small scales each person keeps only their strongest few (bridges between
- * circles always, the tapped person's all), so the first picture is not a hairball. Pure math, checked on the JVM.
+ * Lines: a tie shows when both people do; each person keeps only their strongest few, more as he zooms in (bridges
+ * between circles always, the tapped person's all), so no picture is a hairball. Pure math, checked on the JVM.
  */
 // feature: graphs
 public final class GraphReveal {
@@ -57,9 +57,12 @@ public final class GraphReveal {
     return out;
   }
 
-  /** Lines each person keeps at [scale]: 2 at the fitted size, 3 once zoomed, all from 3×. */
+  /**
+   * Lines each person keeps at [scale]: 2 at the fitted size, 3 once zoomed, 4 from 3× (all of them made the close-up
+   * a hairball on the emulator captures; the tapped person still shows every one).
+   */
   public static int linesPerPerson (float scale) {
-    return scale < 1.6f ? 2 : scale < 3f ? 3 : Integer.MAX_VALUE;
+    return scale < 1.6f ? 2 : scale < 3f ? 3 : 4;
   }
 
   /**
