@@ -922,7 +922,7 @@ dependencies {
   // TDLib: https://github.com/tdlib/td/blob/master/CHANGELOG.md
   implementation(project(":tdlib"))
   implementation(project(":sus"))
-  // Meetings / People: meeting-sync's API, uploader and folder watcher (third_party/meeting-sync); the screens are
+  // Meetings / People: meeting-sync's API, uploader and folder watcher (meetingsync/core); the screens are
   // Telegram X's (no Compose: scripts/check-native.sh fails the build if it comes back).
   implementation(project(":meetingsync-core"))
   // Suslik: the meetings map (MapLibre, arm64 only).

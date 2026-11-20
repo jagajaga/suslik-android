@@ -167,7 +167,7 @@ private fun Project.findAppKeystore(): Keystore? {
 ## Code
 
 * Changes are minimal and reuse existing code: helpers of the module, utilities of `me.vkryl`, components of the app. Repeated code is extracted into a short function.
-* Code of other projects is never copied: repositories are added as git submodules, libraries as Gradle dependencies.
+* Code of other projects is never copied: repositories are added as git submodules, libraries as Gradle dependencies. The one exception is `meetingsync/core`, which came from the owner's retired meeting-sync project and is maintained here now (`meetingsync/README.md`).
 * Kotlin code reads Java getters as properties: `it.type.constructor`, not `it.type.getConstructor()`.
 * Kotlin is allowed in new modules outside of `org.thunderdog` (see `me.vkryl` package), tests and build code, as long as it is interoperable with Java code or private.
 * New files in `app` start with the license header, copied from a neighbouring file.

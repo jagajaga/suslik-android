@@ -50,7 +50,7 @@ google-truth = "1.4.5"
 # latest
 
 okhttp-latest = "5.5.0"
-# Meetings (meeting-sync's shared modules, third_party/meeting-sync)
+# Meetings (meeting-sync's shared modules)
 compose-bom = "2024.12.01"
 androidx-navigation-compose = "2.8.5"
 androidx-lifecycle-compose = "2.8.7"

@@ -19,5 +19,10 @@ Modified upstream files are marked with "Suslik" comments where they were change
 Files written for Suslik carry a short header naming Suslik and the GPL v3.0; where a
 file has no header, this NOTICE and LICENSE apply.
 
+meetingsync/core/src/main (the `:meetingsync-core` module: server API, uploader, folder
+watcher) came from the meeting-sync project (../meeting-sync.git),
+where it was AGPL-3.0-only. Its copyright holder, the sole author of those files,
+relicensed them here under GPL-3.0-or-later; see meetingsync/README.md.
+
 The full licence text is in LICENSE. Third-party components and their licences are
 listed in docs/THIRDPARTY.md.

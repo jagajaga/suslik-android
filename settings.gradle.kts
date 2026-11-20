@@ -46,6 +46,6 @@ include(
   ":tests:microbenchmark"
 )
 
-// Meetings: meeting-sync's shared Android module (API, uploader, folder watcher; its Compose module is not used) (git submodule third_party/meeting-sync, pinned),
-// built here with this project's toolchain (build files in meetingsync/).
+// Meetings: the shared Android module from the meeting-sync project (API, uploader, folder watcher), kept in
+// meetingsync/core (see meetingsync/README.md).
 project(":meetingsync-core").projectDir = file("meetingsync/core")
