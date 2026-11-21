@@ -23,6 +23,7 @@ import androidx.recyclerview.widget.RecyclerView
 import me.jagajaga.suslik.core.Card
 import me.jagajaga.suslik.core.CardDraft
 import me.jagajaga.suslik.core.CardFold
+import me.jagajaga.suslik.core.CardText
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.glass.Glass
@@ -85,8 +86,12 @@ class SusCardBlock(private val msg: TGMessage) {
     height = 0
   }
 
-  fun set(card: Card, messageId: Long, maxWidth: Int) {
-    val same = this.card?.json == card.json && this.width == maxWidth && laidUnfolded == CardFold.unfolded(card)
+  /** The text of the message above the card: a choice or form titled just like it shows no title of its own. */
+  private var messageText = ""
+
+  fun set(card: Card, messageId: Long, maxWidth: Int, messageText: String = "") {
+    val same = this.card?.json == card.json && this.width == maxWidth && laidUnfolded == CardFold.unfolded(card) && this.messageText == messageText
+    this.messageText = messageText
     this.card = card
     this.messageId = messageId
     if (same) return
@@ -140,6 +145,10 @@ class SusCardBlock(private val msg: TGMessage) {
         add(Footer(card, w))
       }
       Card.CHOICE -> {
+        if (!CardText.repeatsTitle(card, messageText)) {
+          add(HeaderRow(card, w, links = false))
+          add(Separator(full = true))
+        }
         card.options.forEachIndexed { i, o ->
           if (i > 0) add(Separator(full = false))
           add(OptionRow(o))
@@ -148,7 +157,7 @@ class SusCardBlock(private val msg: TGMessage) {
         add(Footer(card, w))
       }
       Card.FORM -> {
-        add(HeaderRow(card, w, links = false))
+        if (!CardText.repeatsTitle(card, messageText)) add(HeaderRow(card, w, links = false)) else add(Gap(dp(12f)))
         var i = 0
         val f = card.fields
         while (i < f.size) {
@@ -186,25 +195,21 @@ class SusCardBlock(private val msg: TGMessage) {
     }
   }
 
-  /** Title (wraps), the count / the card's text under it, All · None on the right; answered: the title alone. */
+  /**
+   * Title (wraps), a checklist's count under it and All · None on the right; answered: the title alone. The card's text
+   * is not here: it ends the message above, selectable, with its Markdown (CardText).
+   */
   private inner class HeaderRow(val card: Card, w: Int, val links: Boolean) : Row(1) {
     val title: StaticLayout
     val allW = medium(14f).measureText(tr("All", "Все"))
     val noneW = medium(14f).measureText(tr("None", "Ничего"))
     val answered = card.answered()
-    val subtitle: StaticLayout?
     init {
       val right = if (links) allW + noneW + dp(14f) + dp(8f) else 0f
       val tw = max(dp(80f), (w - dp(16f) - dp(14f) - right).roundToInt())
       title = layoutOf(card.title, medium(15.5f), tw)
-      val sub = when {
-        answered -> null // the result row says it
-        card.kind == Card.CHECKLIST -> null // the live count, drawn per frame
-        card.text.isNotEmpty() -> card.text
-        else -> null
-      }
-      subtitle = sub?.let { layoutOf(it, regular(13f), tw) }
-      val subH = if (card.kind == Card.CHECKLIST && !answered) dp(18f) else subtitle?.height?.plus(dp(1f)) ?: 0
+      // Answered: the result row says it; open checklist: its live count, drawn per frame.
+      val subH = if (card.kind == Card.CHECKLIST && !answered) dp(18f) else 0
       h = dp(12f) + title.height + subH + (if (answered) dp(2f) else dp(10f))
       if (links) {
         val cy = h / 2f
@@ -227,8 +232,6 @@ class SusCardBlock(private val msg: TGMessage) {
       if (card.kind == Card.CHECKLIST && !answered) {
         val p = regular(13f); p.color = lightColor()
         line(c, d.countText(ru()), x, ty, dp(18f), p, title.width.toFloat())
-      } else subtitle?.let { s ->
-        c.save(); c.translate(x, ty + dp(1f)); paintFor(s).color = lightColor(); s.draw(c); c.restore()
       }
       if (links) {
         val cy = y + h / 2f
@@ -420,16 +423,13 @@ class SusCardBlock(private val msg: TGMessage) {
     }
   }
 
-  /** Confirm: the icon in a tinted circle, the title, what will happen. */
+  /** Confirm: the icon in a tinted circle and the title; what will happen (the text) ends the message above (CardText). */
   private inner class ConfirmHead(val card: Card, w: Int) : Row(6) {
     val title: StaticLayout
-    val text: StaticLayout?
     init {
       val tw = w - dp(16f) - dp(40f) - dp(14f) - dp(16f)
       title = layoutOf(card.title, medium(16.5f), tw)
-      text = card.text.takeIf { it.isNotEmpty() }?.let { layoutOf(it, regular(14f), tw) }
-      val body = title.height + (text?.let { dp(3f) + it.height } ?: 0)
-      h = dp(16f) + max(dp(40f), body) + dp(6f)
+      h = dp(16f) + max(dp(40f), title.height) + dp(6f)
     }
 
     override fun draw(c: Canvas, d: CardDraft) {
@@ -440,10 +440,9 @@ class SusCardBlock(private val msg: TGMessage) {
       c.drawCircle(cx, cy, dp(20f).toFloat(), fill)
       icon(c, if (card.danger) R.drawable.baseline_delete_24 else R.drawable.baseline_help_24, cx - dp(11f), cy - dp(11f), dp(22f), withAlpha(tint, alpha))
       val x = dp(16f) + dp(40f) + dp(14f).toFloat()
-      var ty = (y + dp(16f)).toFloat()
+      // A title shorter than the icon is centred on it.
+      val ty = y + dp(16f) + max(0, dp(40f) - title.height) / 2f
       c.save(); c.translate(x, ty); paintFor(title).color = textColor(); title.draw(c); c.restore()
-      ty += title.height + dp(3f)
-      text?.let { c.save(); c.translate(x, ty); paintFor(it).color = lightColor(); it.draw(c); c.restore() }
     }
   }
 

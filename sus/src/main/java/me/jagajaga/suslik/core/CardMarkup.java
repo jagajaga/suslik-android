@@ -18,7 +18,8 @@ import java.util.List;
  * <li>{@code buttons}: Telegram X's own inline keyboard. Each option is a callback button with data
  * {@code sk:<cardId>:o:<optionId>} (the engine answers it in GetCallbackQueryAnswer), a link option a URL button. When
  * answered, the chosen one reads "✓ Yes" in the primary style and every button's data is {@code sk:<cardId>:x:<id>}:
- * a tap only says "Already answered"; Telegram X dims those that are not the chosen one.</li>
+ * a tap only says "Already answered"; Telegram X dims those that are not the chosen one. A draft card's Edit has
+ * {@code sk:<cardId>:e:<optionId>}: the app opens the draft for editing instead of answering (SusCardEdit).</li>
  * <li>Other kinds: one callback button whose data is {@link #MARKER} + the card JSON. Telegram X's message draws the
  * glass card for it (SusCardBlock) instead of a keyboard.</li>
  * </ul>
@@ -44,7 +45,7 @@ public final class CardMarkup {
       if (!o.url.isEmpty()) {
         type = new TdApi.InlineKeyboardButtonTypeUrl(o.url);
       } else {
-        type = new TdApi.InlineKeyboardButtonTypeCallback(data(card.id, answered ? "x" : "o", o.id));
+        type = new TdApi.InlineKeyboardButtonTypeCallback(data(card.id, answered ? "x" : card.editsDraft(o.id) ? "e" : "o", o.id));
       }
       boolean isChosen = answered && o.id.equals(chosen);
       String label = isChosen ? "✓ " + o.label : o.label;
@@ -108,17 +109,17 @@ public final class CardMarkup {
     return data;
   }
 
-  /** A tap on a card button: {cardId, op ("o" answer, "x" already answered), optionId}, or null for other data. */
+  /** A tap on a card button: {cardId, op ("o" answer, "x" already answered, "e" edit the draft), optionId}, or null for other data. */
   public static String[] parseData (byte[] data) {
     if (data == null) return null;
     String s = new String(data, StandardCharsets.UTF_8);
     if (!s.startsWith(PREFIX)) return null;
     String rest = s.substring(PREFIX.length());
-    // Card and option ids are [A-Za-z0-9._:@-], so they may contain ':' — the op is the first ":o:" / ":x:".
+    // Card and option ids are [A-Za-z0-9._:@-], so they may contain ':' — the op is the first ":o:" / ":x:" / ":e:".
     int at = -1;
     String op = null;
     for (int i = 0; i + 3 <= rest.length(); i++) {
-      if (rest.startsWith(":o:", i) || rest.startsWith(":x:", i)) {
+      if (rest.startsWith(":o:", i) || rest.startsWith(":x:", i) || rest.startsWith(":e:", i)) {
         at = i;
         op = rest.substring(i + 1, i + 2);
         break;

@@ -1211,10 +1211,14 @@ public class TGInlineKeyboard {
           break;
         }
         case TdApi.InlineKeyboardButtonTypeCallback.CONSTRUCTOR: {
+          final byte[] data = ((TdApi.InlineKeyboardButtonTypeCallback) type).data;
+          // Suslik: a draft reply's Edit opens the draft for editing instead of answering the card.
+          if (me.jagajaga.suslik.ui.cards.SusCardEdit.intercept(context.context.messagesController(), parent.getChatId(), context.messageId, data)) {
+            break;
+          }
           makeActive();
           showProgressDelayed();
 
-          final byte[] data = ((TdApi.InlineKeyboardButtonTypeCallback) type).data;
           context.context.tdlib().send(new TdApi.GetCallbackQueryAnswer(parent.getChatId(), context.messageId, new TdApi.CallbackQueryPayloadData(data)), getAnswerCallback(currentContextId, view,false));
 
           break;

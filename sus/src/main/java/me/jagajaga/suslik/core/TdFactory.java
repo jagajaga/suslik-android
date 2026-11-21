@@ -231,7 +231,7 @@ public final class TdFactory {
       return java.util.Collections.singletonList(single(info, files));
     }
     long base = toTdMessageId(info.id);
-    TdApi.FormattedText caption = Mentions.emphasize(Markdown.parse(info.text == null ? "" : Mentions.markdown(info.text, info.mentions)));
+    TdApi.FormattedText caption = withCard(info, Mentions.emphasize(Markdown.parse(info.text == null ? "" : Mentions.markdown(info.text, info.mentions))));
     TdApi.FormattedText none = new TdApi.FormattedText("", new TdApi.TextEntity[0]);
     List<TdApi.Message> out = new ArrayList<>(n);
     long[] albums = albumIds(info.attachments, n, base);
@@ -356,7 +356,7 @@ public final class TdFactory {
       text = "…";
     }
     // feature: chat.mentions
-    TdApi.FormattedText formatted = Mentions.emphasize(Markdown.parse(SkillNotice.linkify(Mentions.markdown(text, info.mentions), info.date)));
+    TdApi.FormattedText formatted = withCard(info, Mentions.emphasize(Markdown.parse(SkillNotice.linkify(Mentions.markdown(text, info.mentions), info.date))));
     if (formatted.text.isEmpty()) {
       formatted = new TdApi.FormattedText(" ", new TdApi.TextEntity[0]);
     }
@@ -379,7 +379,12 @@ public final class TdFactory {
   }
 
   static TdApi.MessageContent mediaContent (SusModel.MessageInfo info, SusFiles files) {
-    return files.content(info.attachments.get(0), Mentions.emphasize(Markdown.parse(info.text == null ? "" : Mentions.markdown(info.text, info.mentions))));
+    return files.content(info.attachments.get(0), withCard(info, Mentions.emphasize(Markdown.parse(info.text == null ? "" : Mentions.markdown(info.text, info.mentions)))));
+  }
+
+  /** A bot reply's text with its card's title and text after it (CardText): shown whole, selectable, copied with it. */
+  static TdApi.FormattedText withCard (SusModel.MessageInfo info, TdApi.FormattedText text) {
+    return info.fromBot && info.card != null ? CardText.append(text, info.text, info.card) : text;
   }
 
   /** sendingId of a message the gateway holds but the bot has not got yet (delivery "waiting"): "waiting for the bot". */

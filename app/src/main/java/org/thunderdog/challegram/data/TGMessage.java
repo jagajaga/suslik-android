@@ -3398,7 +3398,8 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       if (suslikPlain) {
         maxWidth = width - Screen.dp(8f) * 2;
       }
-      susCard.set(card, replyMarkupMessage.id, maxWidth);
+      TdApi.FormattedText cardMessageText = tgx.td.Td.textOrCaption(replyMarkupMessage.content);
+      susCard.set(card, replyMarkupMessage.id, maxWidth, cardMessageText != null ? cardMessageText.text : "");
       return;
     } else if (susCard != null) {
       susCard.clear();

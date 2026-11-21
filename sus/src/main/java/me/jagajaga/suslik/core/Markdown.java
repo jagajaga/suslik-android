@@ -130,8 +130,8 @@ public final class Markdown {
   /**
    * What copying [a, b) of the shown text of {@code source} gives: the text as written where the screen shows less
    * (2026-11-12): a code line cut with "…" copies whole, a table shown as stacked rows copies as its markdown table, the
-   * "⤢ Full width" / "⤢ Open table" links copy as nothing. Falls back to the shown text when {@code shown} is not what
-   * {@code source} renders to now (the width changed since).
+   * "⤢ Full width" / "⤢ Open table" links copy as nothing. Falls back to the shown text when {@code shown} does not
+   * start with what {@code source} renders to now (the width changed since).
    */
   public static String copyText (String source, String shown, int a, int b) {
     a = Math.max(0, Math.min(a, shown.length()));
@@ -139,7 +139,8 @@ public final class Markdown {
     if (source == null) return shown.substring(a, b);
     List<CopyMark> marks = new ArrayList<>();
     TdApi.FormattedText t = finish(render(source), marks);
-    if (!t.text.equals(shown)) return shown.substring(a, b);
+    // The shown text may go on past the source's (a card's title and text after a bot reply, CardText): copied as shown.
+    if (!shown.startsWith(t.text)) return shown.substring(a, b);
     StringBuilder out = new StringBuilder();
     int pos = a;
     for (CopyMark m : marks) {
