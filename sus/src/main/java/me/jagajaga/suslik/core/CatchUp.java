@@ -7,6 +7,7 @@ package me.jagajaga.suslik.core;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.NavigableMap;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -71,8 +72,42 @@ final class CatchUp {
     }
     if (serverLast == null) return false;
     if (serverLast.id > held.lastKey()) return true;
+    if (newestGone(held, serverLast)) return true;
     SusModel.MessageInfo mine = held.get(serverLast.id);
     return mine != null && !sameContent(mine, serverLast);
+  }
+
+  /**
+   * The newest held message is newer than the server's last one, so the server no longer has it (deleted, or hidden as
+   * a duplicate reply: gateway #10's merge-duplicates). Only a recheck reaches it: the normal cursor starts after it.
+   */
+  static boolean newestGone (NavigableMap<Long, SusModel.MessageInfo> held, SusModel.MessageInfo serverLast) {
+    return !held.isEmpty() && serverLast != null && serverLast.id < held.lastKey() && mayGo(held.lastEntry().getValue());
+  }
+
+  /**
+   * The held messages a fetch from [after] that reached the chat's head shows are gone from the server: ids in
+   * (after, upTo] ([upTo]: the newest held when the fetch started) that none of its pages returned. The server's pages
+   * leave out deleted and hidden messages, and a live {@code messages.deleted} the phone missed is never sent again
+   * (owner, 2026-11-22: duplicate replies merged on the server stayed on the phone until a restart). Messages outside
+   * that range are left alone (the fetch says nothing about them), and so is what {@link #mayGo} keeps. As the Mac's
+   * Merge.recheck.
+   */
+  static List<Long> gone (NavigableMap<Long, SusModel.MessageInfo> held, long after, long upTo, Set<Long> returned) {
+    List<Long> out = new ArrayList<>();
+    if (upTo <= after) return out;
+    for (SusModel.MessageInfo m : held.subMap(after, false, upTo, true).values()) {
+      if (!returned.contains(m.id) && mayGo(m)) out.add(m.id);
+    }
+    return out;
+  }
+
+  /**
+   * A held message a fetch may take away: not one still streaming (its row can come back finished under the same id)
+   * nor one waiting on a resend made here (this phone's copy, ahead of the server's).
+   */
+  static boolean mayGo (SusModel.MessageInfo m) {
+    return !m.streaming && !Delivery.isWaiting(m);
   }
 
   /**

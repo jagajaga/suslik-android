@@ -51,7 +51,56 @@ public class CatchUpTest {
     assertTrue("the last one changed (finished meanwhile)", CatchUp.needed(held(msg(4, "b", true)), msg(4, "b and more", false)));
     assertTrue("a held reply is still streaming", CatchUp.needed(held(msg(4, "b", true)), null));
     assertFalse("server row without a message", CatchUp.needed(held(last), null));
-    assertFalse("server row older than held (deleted on server)", CatchUp.needed(held(msg(3, "a", false), last), msg(3, "a", false)));
+    assertTrue("server row older than held: the newest held is gone there", CatchUp.needed(held(msg(3, "a", false), last), msg(3, "a", false)));
+  }
+
+  private static SusModel.MessageInfo waiting (long id) {
+    SusModel.MessageInfo m = msg(id, "resent", false);
+    m.fromBot = false;
+    m.delivery = Delivery.WAITING;
+    return m;
+  }
+
+  private static java.util.Set<Long> returned (Long... ids) {
+    return new java.util.HashSet<>(Arrays.asList(ids));
+  }
+
+  @Test
+  public void newestGoneWhenTheServerRowIsOlderThanTheNewestHeld () {
+    SusModel.MessageInfo a = msg(3, "a", false);
+    assertTrue("the duplicate reply on top was hidden", CatchUp.newestGone(held(a, msg(4, "dup", false)), msg(3, "a", false)));
+    assertFalse("same newest", CatchUp.newestGone(held(a, msg(4, "b", false)), msg(4, "b", false)));
+    assertFalse("server is ahead", CatchUp.newestGone(held(a), msg(4, "b", false)));
+    assertFalse("nothing held", CatchUp.newestGone(held(), msg(4, "b", false)));
+    assertFalse("no server row message", CatchUp.newestGone(held(a, msg(4, "b", false)), null));
+    assertFalse("newest still streaming", CatchUp.newestGone(held(a, msg(4, "b", true)), a));
+    assertFalse("newest waiting on a resend made here", CatchUp.newestGone(held(a, waiting(4)), a));
+    assertFalse("a newest held waiting resend alone does not make it needed", CatchUp.needed(held(a, waiting(4)), a));
+  }
+
+  @Test
+  public void goneDropsWhatTheServerNoLongerReturnsInTheFetchedRange () {
+    TreeMap<Long, SusModel.MessageInfo> h = held(msg(2, "b", false), msg(3, "c", false), msg(4, "dup", false), msg(5, "e", false), msg(6, "dup2", false));
+    // fetched after 2 up to the head, held up to 6 when it started: 4 and 6 were hidden
+    assertEquals(Arrays.asList(4L, 6L), CatchUp.gone(h, 2, 6, returned(3L, 5L, 7L)));
+    assertEquals("all returned: nothing goes", Collections.emptyList(), CatchUp.gone(h, 2, 6, returned(3L, 4L, 5L, 6L)));
+  }
+
+  @Test
+  public void goneKeepsWhatIsOutsideTheFetchedRange () {
+    TreeMap<Long, SusModel.MessageInfo> h = held(msg(1, "a", false), msg(2, "b", false), msg(3, "c", false), msg(4, "d", false), msg(9, "live", false));
+    // at or below the cursor: the fetch says nothing about them
+    assertEquals(Collections.singletonList(3L), CatchUp.gone(h, 2, 4, returned(4L)));
+    // above the newest held when the fetch started (a live message that came meanwhile)
+    assertEquals(Collections.emptyList(), CatchUp.gone(h, 4, 4, returned()));
+    assertEquals(Collections.emptyList(), CatchUp.gone(h, 3, 4, returned(4L)));
+    assertEquals(Collections.emptyList(), CatchUp.gone(h, 5, 3, returned()));
+  }
+
+  @Test
+  public void goneKeepsStreamingAndPendingMessages () {
+    TreeMap<Long, SusModel.MessageInfo> h = held(msg(2, "b", false), msg(3, "c", true), waiting(4), msg(5, "e", false));
+    assertEquals(Collections.singletonList(5L), CatchUp.gone(h, 2, 5, returned()));
   }
 
   @Test
