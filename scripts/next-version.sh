@@ -5,7 +5,11 @@
 set -eu
 base=$(tr -d ' \n' < "$(dirname "$0")/../VERSION")
 case "$base" in *[!0-9.]*|"") echo "next-version: VERSION must be like 2.1.4, got '$base'" >&2; exit 1;; esac
-server=${SUSLIK_SERVER:-https://suslik.example.net/secure/suslik-app}
+# SUSLIK_SERVER: the gateway the app is published to (CI: a secret). Unset (a fork, a local build): VERSION as it is.
+server=${SUSLIK_SERVER:-}
+server=${server%/}
+case "${1:-}" in android|mac) ;; *) echo "usage: next-version.sh android|mac" >&2; exit 1 ;; esac
+[ -n "$server" ] || { echo "$base"; exit 0; }
 case "${1:-}" in
   android) pub=$(curl -fsS --max-time 20 "$server/app/version.json" | sed -n 's/.*"versionName":"\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p') ;;
   mac) pub=$(curl -fsS --max-time 20 "$server/app/mac/appcast.xml" | sed -n 's/.*<sparkle:shortVersionString>\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)<.*/\1/p' | head -1) ;;

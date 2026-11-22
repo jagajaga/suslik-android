@@ -116,7 +116,7 @@ jobs:
             echo "sdk.dir=$ANDROID_HOME"
             echo "app.id=me.jagajaga.suslik"
             echo "app.name=Суслик"
-            echo "app.download_url=https://suslik.example.net/secure/suslik-app/"
+            echo "app.download_url=https://github.com/jagajaga/suslik-android"
             echo "app.sources_url=https://github.com/jagajaga/suslik-android"
             echo "app.experimental=true"
             echo "app.dontobfuscate=true"
@@ -162,6 +162,7 @@ jobs:
           CMAKE_BUILD_PARALLEL_LEVEL: '4'
           SUSLIK_CCACHE: '1'
           RUNNER_TRACKING_ID: ''   # let the Gradle daemon survive the end of the job
+          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # where the published version is read (never committed)
         run: |
           start=$(date +%s)
           export TMPDIR="$SUSLIK_BUILD_ROOT/tmp"
@@ -283,7 +284,9 @@ jobs:
       - name: Publish
         env:
           TOKEN: ${{ secrets.SUSLIK_PUBLISH_TOKEN }}
+          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # the author's gateway (never committed)
         run: |
+          [ -n "$SUSLIK_SERVER" ] || { echo "::error::no SUSLIK_SERVER secret: nowhere to publish"; exit 1; }
           apk=suslik.apk
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           badging=$("$AAPT2" dump badging "$apk" | head -1)
@@ -291,7 +294,7 @@ jobs:
           code=$(echo "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
           name=$(echo "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
           curl --fail-with-body -sS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/vnd.android.package-archive' \
-            --data-binary @"$apk" "https://suslik.example.net/secure/suslik-app/api/v1/app/publish?versionCode=$code&versionName=$name"
+            --data-binary @"$apk" "${SUSLIK_SERVER%/}/api/v1/app/publish?versionCode=$code&versionName=$name"
           echo
           pushed=$(date -d "${{ github.event.head_commit.timestamp || github.event.repository.pushed_at }}" +%s 2>/dev/null || echo 0)
           echo "### $name ($code) published $(( $(date +%s) - pushed ))s after the commit, after the launch gate" >> "$GITHUB_STEP_SUMMARY"

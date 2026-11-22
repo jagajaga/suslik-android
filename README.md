@@ -22,7 +22,8 @@ the phone. CI uses the same demo to capture every screen on an emulator
 
 ## Build
 
-Prerequisites are those of Telegram X: JDK 25 (CI uses Temurin 25 for the app, 21 for the engine tests), the Android SDK and NDK, about 8 GB of RAM and a
+Prerequisites are those of Telegram X: JDK 25 (CI uses Temurin 25 for the app, 21 for the engine tests), the Android SDK and NDK, about 4 GB of free RAM
+(a clean release build peaks at 3.5 GB; `gradle.properties` caps the Gradle and Kotlin heaps at 3 GB and 1 GB) and a
 lot of disk. The original build notes are in
 [docs/TELEGRAM-X-README.md](docs/TELEGRAM-X-README.md); `scripts/setup.sh` installs the SDK parts.
 
@@ -30,8 +31,10 @@ lot of disk. The original build notes are in
 2. Copy `local.properties.sample` to `local.properties` and fill it in. The values that matter:
    - `sdk.dir`: your Android SDK;
    - `app.id`, `app.name`: your own package id and name;
-   - `app.download_url`: **your** gateway's app URL, e.g. `https://suslik.example.com/secure/suslik-app/`.
-     The sign-in screen suggests it as the server, and in-app updates are fetched from it.
+   - `app.download_url`: a public page about your build (Telegram X shows it in invite texts and in
+     *Check for updates* when the app was not installed from a store), e.g. this repository's page.
+     It is not a server: the app has no built-in server, a fresh install asks for one, and in-app
+     updates come from the server you signed in to.
    - `keystore.file`: optional, for a signed build.
 3. `./gradlew :app:assembleLatestRelease -Pabi=arm64`
 
@@ -83,9 +86,10 @@ use invented people and `example.com` / `.example` addresses only.
 ## The author's own deployment
 
 The author's builds run on GitHub Actions (`.github/workflows/android.yml`, or the self-hosted
-build server in `android-builder.yml` when the repository variable `USE_BUILDER` is set). They are
-configured for the author's gateway (`app.download_url` in those workflows), publish each green
-build there for in-app update. These
+build server in `android-builder.yml` when the repository variable `USE_BUILDER` is set). They publish
+each green build for in-app update to the author's gateway, whose address is the repository secret
+`SUSLIK_SERVER` (never committed; `scripts/next-version.sh` reads the published version from it,
+and without it uses `VERSION` as is). These
 workflows need the author's secrets and runner, so in a fork only the engine tests and the
 public-safety job will pass.
 

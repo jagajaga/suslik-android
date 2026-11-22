@@ -15,7 +15,6 @@ import android.view.inputmethod.EditorInfo;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.drinkless.tdlib.TdApi;
-import org.thunderdog.challegram.BuildConfig;
 import org.thunderdog.challegram.R;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.tool.UI;
@@ -36,9 +35,6 @@ import me.vkryl.android.widget.FrameLayoutFix;
  */
 // feature: auth.sign_in
 public class SusLoginController extends EditBaseController<Void> implements SettingsAdapter.TextChangeListener, View.OnClickListener {
-  /** The server the sign-in screen suggests: the build's app.download_url (local.properties), without the trailing slash. */
-  public static final String DEFAULT_SERVER = BuildConfig.DOWNLOAD_URL.replaceAll("/+$", "");
-
   public SusLoginController (Context context, Tdlib tdlib) {
     super(context, tdlib);
   }
@@ -119,7 +115,7 @@ public class SusLoginController extends EditBaseController<Void> implements Sett
     items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, SusStrings.get(SusStrings.LOGIN_HINT), false));
     if (glass) items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
     items.add(server = new ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikServer, 0, SusStrings.get(SusStrings.SERVER))
-      .setStringValue(DEFAULT_SERVER));
+      .setStringValue("")); // no built-in server: a fresh install asks for one (a signed-in app keeps its own session)
     items.add(username = new ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikUsername, 0, SusStrings.get(SusStrings.USERNAME))
       .setStringValue(""));
     items.add(password = new ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikPassword, 0, SusStrings.get(SusStrings.PASSWORD))

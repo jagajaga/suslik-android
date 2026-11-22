@@ -115,6 +115,17 @@ def candidates(line: str):
             sub = "".join(parts[i:])
             if sub.count(".") or sub.count("@"):
                 yield sub, sub
+        # each path piece on its own: the host of "host.tld/path" (a URL), and that host's parent domains
+        if "/" in tok:
+            for piece in tok.split("/"):
+                if "." not in piece and "@" not in piece:
+                    continue
+                yield piece, piece
+                bits = re.split(r"([.@])", piece)
+                for i in range(2, len(bits), 2):
+                    sub = "".join(bits[i:])
+                    if sub.count(".") or sub.count("@"):
+                        yield sub, sub
     words = WORD.findall(low)
     for i in range(len(words)):
         for n in range(1, MAX_WORDS + 1):

@@ -77,6 +77,7 @@ jobs:
           CAPTURE_PAGES: ${{ inputs.pages }}
           CAPTURE_LANG: ${{ inputs.lang }}
           SUSLIK_GATE: ${{ inputs.gate }}
+          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # the app has no built-in server: gateway sign-in and the update demo
           SUSLIK_TEST_USERNAME: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_USERNAME || '' }}
           SUSLIK_TEST_PASSWORD: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_PASSWORD || '' }}
           SUSLIK_TEST_TOTP: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_TOTP || '' }}

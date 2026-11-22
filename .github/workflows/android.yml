@@ -23,7 +23,7 @@ concurrency:
 jobs:
   apk:
     name: Build and publish
-    if: github.event_name != 'schedule' && vars.USE_BUILDER != 'true'
+    if: github.event_name != 'schedule' && (vars.USE_BUILDER != 'true' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs:
@@ -88,7 +88,7 @@ jobs:
             echo "sdk.dir=$ANDROID_HOME"
             echo "app.id=me.jagajaga.suslik"
             echo "app.name=Суслик"
-            echo "app.download_url=https://suslik.example.net/secure/suslik-app/"
+            echo "app.download_url=https://github.com/jagajaga/suslik-android"
             echo "app.sources_url=https://github.com/jagajaga/suslik-android"
             echo "app.experimental=true"
             echo "app.dontobfuscate=true"
@@ -143,10 +143,16 @@ jobs:
       - name: Build APK (arm64, not minified)
         env:
           SUSLIK_CCACHE: '1'
+          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # where the published version is read (never committed)
         run: |
           start=$(date +%s)
+          # The machine's peak memory use during the build (gradle.properties sizes the build for 16 GB machines).
+          echo "runner: $(nproc) cores, $(free -m | awk '/^Mem/{print $2}') MB"
+          ( while sleep 2; do free -m | awk '/^Mem/{print $3}'; done ) > "$RUNNER_TEMP/mem.txt" & sampler=$!
           ./gradlew --no-daemon -Pabi=arm64 -PsuslikVersion="$(sh scripts/next-version.sh android)" :app:assembleLatestRelease
+          kill $sampler
           echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+          echo "PEAK_MB=$(sort -n "$RUNNER_TEMP/mem.txt" | tail -1)" >> "$GITHUB_ENV"
           ccache -s | head -20 || true
 
       - id: meta
@@ -159,7 +165,7 @@ jobs:
           if "$AAPT2" dump badging suslik.apk | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
           echo "version_code=$(echo "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")" >> "$GITHUB_OUTPUT"
           echo "version_name=$(echo "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")" >> "$GITHUB_OUTPUT"
-          echo "### Suslik APK: $(du -h suslik.apk | cut -f1), gradle ${BUILD_SECONDS}s" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Suslik APK: $(du -h suslik.apk | cut -f1), gradle ${BUILD_SECONDS}s, peak memory in use ${PEAK_MB} MB" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -171,11 +177,13 @@ jobs:
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/spike')
         env:
           TOKEN: ${{ secrets.SUSLIK_PUBLISH_TOKEN }}
+          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # the author's gateway (never committed)
         run: |
+          [ -n "$SUSLIK_SERVER" ] || { echo "::error::no SUSLIK_SERVER secret: nowhere to publish"; exit 1; }
           curl --fail-with-body -sS -X POST \
             -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/vnd.android.package-archive' \
             --data-binary @suslik.apk \
-            "https://suslik.example.net/secure/suslik-app/api/v1/app/publish?versionCode=${{ steps.meta.outputs.version_code }}&versionName=${{ steps.meta.outputs.version_name }}"
+            "${SUSLIK_SERVER%/}/api/v1/app/publish?versionCode=${{ steps.meta.outputs.version_code }}&versionName=${{ steps.meta.outputs.version_name }}"
           echo
           echo "published after $(( $(date +%s) - $(date -d "${{ github.event.head_commit.timestamp }}" +%s) ))s from commit time"
 
@@ -246,7 +254,7 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          printf 'sdk.dir=%s\napp.id=me.jagajaga.suslik\napp.name=Суслик\napp.download_url=https://suslik.example.net/secure/suslik-app/\napp.sources_url=https://github.com/jagajaga/suslik-android\napp.experimental=true\napp.version=%s\ntgx.extension=none\n' "$ANDROID_HOME" "$GITHUB_RUN_NUMBER" > local.properties
+          printf 'sdk.dir=%s\napp.id=me.jagajaga.suslik\napp.name=Суслик\napp.download_url=https://github.com/jagajaga/suslik-android\napp.sources_url=https://github.com/jagajaga/suslik-android\napp.experimental=true\napp.version=%s\ntgx.extension=none\n' "$ANDROID_HOME" "$GITHUB_RUN_NUMBER" > local.properties
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/suslik.jks"
           printf 'keystore.file=%s\nkeystore.password=%s\nkey.alias=suslik\nkey.password=%s\n' \
             "$RUNNER_TEMP/suslik.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/keystore.properties"
@@ -266,6 +274,8 @@ jobs:
           fi
 
       - name: Build minified APK (arm64)
+        env:
+          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}
         run: ./gradlew --no-daemon -Pabi=arm64 -PsuslikVersion="$(sh scripts/next-version.sh android)" :app:assembleLatestRelease
       - run: cp "$(ls app/build/outputs/apk/latest/release/*.apk | head -1)" suslik-minified.apk
       - uses: actions/upload-artifact@v4

@@ -457,6 +457,10 @@ public final class SusUpdater {
 
   // --- demo (emulator captures: suslik://settings/demo-update…) ---
 
+  /** The gateway the demo downloads the published APK from (the offline demo has none; the build has no default). */
+  @Nullable
+  public static volatile String demoServer;
+
   /**
    * Downloads the real published APK, slowed to 600 KB/s so a capture lands mid-way. {@code cutAt} &gt; 0 cuts the
    * connection after that share of it (a failure to retry from); {@code fresh} drops what earlier runs left.
@@ -464,7 +468,12 @@ public final class SusUpdater {
   public static void demoStart (Context context, boolean fresh, float cutAt) {
     new Thread(() -> {
       try {
-        Release r = manifest(SusLoginController.DEFAULT_SERVER);
+        String server = demoServer;
+        if (server == null || !server.startsWith("http")) {
+          Log.w(TAG, "demo update: no server (suslik://settings/demo-update-server=<url> first)");
+          return;
+        }
+        Release r = manifest(server.replaceAll("/+$", ""));
         if (state == DOWNLOADING) {
           cancel.set(true);
           for (int i = 0; i < 50 && state == DOWNLOADING; i++) Thread.sleep(100);

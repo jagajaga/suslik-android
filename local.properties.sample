@@ -22,8 +22,9 @@ app.id=org.example.tgx
 ## Project name
 app.name=TGX Example
 
-## Link to the app's website. If unavailable, link to the market page could be used.
-app.download_url=https://telegram.org/dlx
+## Link to the app's website (invite texts, "Check for updates" outside a store). Not a server: the app has none
+## built in, the user enters theirs on the sign-in screen.
+app.download_url=https://github.com/jagajaga/suslik-android
 
 ## Obtain credentials to access Telegram API:
 # https://core.telegram.org/api/obtaining_api_id
