@@ -75,7 +75,8 @@ suslik-gateway (rules: its `docs/FEATURES.md`); this repo keeps a copy (`feature
 
 `.github/workflows/public-safety.yml` runs on every push and pull request: gitleaks (pinned) over
 the tree and the new commits, `scripts/check_public_safety.py` (private terms, stored only as
-hashes in `.public-safety/deny.sha256`) and `scripts/check_workflows.py` (no `pull_request_target`,
+keyed hashes in `.public-safety/deny.hmac`; it needs the owner's key, so without it, as in a fork,
+it says so and passes) and `scripts/check_workflows.py` (no `pull_request_target`,
 and the self-hosted build server never runs a pull request or a fork). Demo data and test fixtures
 use invented people and `example.com` / `.example` addresses only.
 
