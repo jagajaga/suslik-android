@@ -100,4 +100,42 @@ public class SelectionLayoutTest {
     assertEquals(0, SelectionLayout.snapToWord(TEXT, 0, true));
     assertEquals(TEXT.length(), SelectionLayout.snapToWord(TEXT, TEXT.length(), false));
   }
+
+  // The message slides right in selection mode (room for its check circle) and when swiped; the text records where it
+  // was laid out. Owner, 2026-11-22: "живой" selected, the highlight and handles two letters to its left.
+
+  @Test
+  public void theSelectionModeRoomAndTheSwipeBothMoveTheContentRight () {
+    assertEquals(0f, SelectionLayout.contentShift(0f, 0, false), 0f);
+    assertEquals(37f, SelectionLayout.contentShift(0f, 37, false), 0f);   // selection mode: check circle on the left
+    assertEquals(-25f, SelectionLayout.contentShift(-25f, 0, false), 0f); // swiped left to reply
+    assertEquals(12f, SelectionLayout.contentShift(-25f, 37, false), 0f); // both
+    assertEquals(-37f, SelectionLayout.contentShift(0f, 37, true), 0f);   // RTL: the circle is on the right
+    assertEquals(-62f, SelectionLayout.contentShift(-25f, 37, true), 0f);
+  }
+
+  /** "• Она живой канал.": laid out from x 0 at 10 px per character, drawn [shift] px further right. */
+  private static SelectionLayout drawnAt (float shift) {
+    String line = "• Она живой канал.";
+    SelectionLayout l = new SelectionLayout(line.length(), (run, count) -> count * 10f);
+    l.addRun(0, line.length(), 0, 0 + shift, 100, 136, line.length() * 10f, false, false);
+    return l;
+  }
+
+  @Test
+  public void aWordIsHighlightedWhereItIsDrawnInSelectionMode () {
+    float shift = SelectionLayout.contentShift(0f, 37, false);
+    SelectionLayout l = drawnAt(shift);
+    // "живой" = [6, 11): drawn at 60..110 px from the text's start, 37 px right of that on screen
+    List<float[]> r = l.rects(6, 11);
+    assertEquals(1, r.size());
+    assertArrayEquals(new float[] {97f, 100f, 147f, 136f}, r.get(0), 0f);
+    assertEquals(97f, l.caret(6, false).x, 0f);
+    assertEquals(147f, l.caret(11, true).x, 0f);
+    assertEquals(136f, l.caret(11, true).bottom, 0f); // the handles hang from the line's bottom
+    // a long-press on the drawn letters selects that word, not the one 37 px to the left
+    int at = l.offsetAt(120f, 118f);
+    assertArrayEquals(new int[] {6, 11}, SelectionLayout.wordAt("• Она живой канал.", at));
+    assertEquals(2, drawnAt(0f).offsetAt(23f, 118f)); // unshifted: the same arithmetic
+  }
 }

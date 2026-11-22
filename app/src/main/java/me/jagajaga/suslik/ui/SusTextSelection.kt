@@ -66,6 +66,9 @@ object SusTextSelection {
   private var charPrecision = false
   private var lastOffset = -1
   private var restingSince = 0L
+  /** Where the finger took the handle, from the caret's middle: kept while dragging (as Android's own handles do). */
+  private var grabDx = 0f
+  private var grabDy = 0f
 
   // Telegram-style: long-press on the text of a selected message starts selection at the word.
   private var pendingLongPress: Runnable? = null
@@ -123,6 +126,9 @@ object SusTextSelection {
       }
       if (dragging == NONE) return false
       if (selStart > selEnd) { val t = selStart; selStart = selEnd; selEnd = t }
+      val caret = layout?.caret(if (dragging == START) selStart else selEnd, dragging == END)
+      grabDx = if (caret != null) e.x - v.left - v.translationX - caret.x else 0f
+      grabDy = if (caret != null) e.y - v.top - v.translationY - (caret.top + caret.bottom) / 2f else Screen.dp(26f).toFloat()
       charPrecision = false
       lastOffset = -1
       restingSince = SystemClock.uptimeMillis()
@@ -136,7 +142,8 @@ object SusTextSelection {
       val v = currentView() ?: run { dragging = NONE; return }
       when (e.actionMasked) {
         MotionEvent.ACTION_MOVE -> drag(v, e.x - v.left - v.translationX, e.y - v.top - v.translationY)
-        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> endDrag(v)
+        MotionEvent.ACTION_UP -> { drag(v, e.x - v.left - v.translationX, e.y - v.top - v.translationY); endDrag(v) } // where the finger lifted counts
+        MotionEvent.ACTION_CANCEL -> endDrag(v)
       }
     }
 
@@ -168,8 +175,7 @@ object SusTextSelection {
   /** Turns the message's text into a live selection (all of it). False if it cannot be mapped. */
   @JvmStatic
   fun start(controller: MessagesController, msg: TGMessage): Boolean {
-    val text = msg.suslikSelectableText ?: return false
-    val l = text.buildSelectionLayout() ?: return false
+    val l = msg.buildSuslikSelectionLayout() ?: return false
     if (l.isEmpty) return false
     dismiss()
     message = msg
@@ -197,6 +203,7 @@ object SusTextSelection {
     actionMode = null
     mode?.finish()
     msg.invalidate()
+    SusSelectionDemo.dismissed(msg)
   }
 
   private fun selectedText(): String {
@@ -213,7 +220,7 @@ object SusTextSelection {
   @JvmStatic
   fun draw(view: MessageView, c: Canvas, msg: TGMessage) {
     if (msg !== message) return
-    val l = msg.suslikSelectableText?.buildSelectionLayout() ?: return
+    val l = msg.buildSuslikSelectionLayout() ?: return
     layout = l
     viewRef = WeakReference(view)
     // Drawn over the text, so never opaque (the light theme's textSelectionHighlight hid the selected words).
@@ -224,6 +231,8 @@ object SusTextSelection {
     val moved = !hasAnchors || anchors[0] != a.x || anchors[1] != a.bottom || anchors[2] != b.x || anchors[3] != b.bottom
     anchors[0] = a.x; anchors[1] = a.bottom; anchors[2] = b.x; anchors[3] = b.bottom
     hasAnchors = true
+    // the text slides while selection mode closes (or a swipe): the toolbar stays over the words
+    if (moved && dragging == NONE && !gestureDrag) actionMode?.invalidateContentRect()
     val rv = view.findParentRecyclerView()
     val newlyAttached = rv != null && rv !== attached
     attach(rv)
@@ -253,7 +262,7 @@ object SusTextSelection {
 
   /** The point is on the laid-out text of msg (with a little slop). */
   private fun overText(msg: TGMessage, x: Float, y: Float): Boolean {
-    val l = msg.suslikSelectableText?.buildSelectionLayout() ?: return false
+    val l = msg.buildSuslikSelectionLayout() ?: return false
     val slop = Screen.dp(6f)
     return l.rects(l.firstOffset(), l.lastOffset()).any { it[0] - slop <= x && x <= it[2] + slop && it[1] - slop <= y && y <= it[3] + slop }
   }
@@ -266,7 +275,7 @@ object SusTextSelection {
   /** Starts a selection of the word at (x, y) in msg's text, for a drag that continues in this gesture. */
   private fun startAt(view: MessageView, msg: TGMessage, x: Float, y: Float): Boolean {
     val text = msg.suslikSelectableText ?: return false
-    val l = text.buildSelectionLayout() ?: return false
+    val l = msg.buildSuslikSelectionLayout() ?: return false
     if (l.isEmpty) return false
     if (message !== msg) dismiss()
     val offset = l.offsetAt(x, y).coerceIn(l.firstOffset(), l.lastOffset())
@@ -315,6 +324,23 @@ object SusTextSelection {
     view.invalidate()
   }
 
+  /**
+   * Long-press does one thing at a time (owner, 2026-11-22: text selection drawn over a still selected message). The
+   * first long-press selects the message (Telegram X); a long-press on the text of the selected message turns that into
+   * a text selection, as Telegram turns its message menu into one and the Mac keeps text selection apart from Select
+   * Messages. Ending it leaves nothing selected.
+   */
+  @JvmStatic
+  fun leaveMessageSelection(msg: TGMessage) {
+    if (message !== msg) return
+    val c = msg.messagesController() ?: return
+    if (c.inSelectMode()) c.finishSelectMode(-1)
+  }
+
+  /** A text selection is on screen (Back ends it before anything else). */
+  @JvmStatic
+  fun isAnyActive(): Boolean = message != null
+
   /** True if the event belongs to the selection. A touch on another bubble ends the selection. */
   @JvmStatic
   fun onTouch(view: MessageView, msg: TGMessage, e: MotionEvent): Boolean {
@@ -323,10 +349,13 @@ object SusTextSelection {
       when (e.actionMasked) {
         MotionEvent.ACTION_MOVE -> gestureMove(view, e.x, e.y)
         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+          if (e.actionMasked == MotionEvent.ACTION_UP) gestureMove(view, e.x, e.y) // where the finger lifted counts
           gestureDrag = false
           hideMagnifier()
           view.parent?.requestDisallowInterceptTouchEvent(false)
           showToolbar(view)
+          leaveMessageSelection(msg) // after the finger lifts: the text must not slide under it mid-drag
+          SusSelectionDemo.report(msg, selectedText())
         }
       }
       return true
@@ -370,9 +399,9 @@ object SusTextSelection {
     if (dragging == NONE) return
     val l = layout ?: return
     val text = message?.suslikSelectableText?.text ?: return
-    // the finger is on the handle, below the line: aim at the line above it
-    val aimY = y - Screen.dp(9f) * 2f - Screen.dp(8f)
-    var offset = l.offsetAt(x, aimY)
+    // the finger is on the handle, below the line: aim where the caret was relative to it when the handle was taken
+    // (a fixed 26 dp lift reached the line above at small text sizes)
+    var offset = l.offsetAt(x - grabDx, y - grabDy)
     val now = SystemClock.uptimeMillis()
     if (offset != lastOffset) {
       lastOffset = offset
@@ -394,6 +423,7 @@ object SusTextSelection {
     hideMagnifier()
     attached?.parent?.requestDisallowInterceptTouchEvent(false)
     if (actionMode == null) showToolbar(view) else { actionMode?.invalidateContentRect(); actionMode?.hide(0) }
+    SusSelectionDemo.report(message, selectedText())
   }
 
   private fun showMagnifier(view: View, x: Float, y: Float) {

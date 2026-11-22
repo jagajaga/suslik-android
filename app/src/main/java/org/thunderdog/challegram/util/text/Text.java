@@ -2551,8 +2551,11 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
    * Suslik: the laid-out runs of this text where it was last drawn, for in-bubble text selection
    * (see {@link me.jagajaga.suslik.core.SelectionLayout}); null before the first draw. Parts that are
    * not cut from the text itself (ellipsis, suffix) are left out.
+   *
+   * <p>{@code dx}: how far right of {@code startX} the canvas this text was drawn on is from the caller's (a message
+   * slid right for its check circle in selection mode, or swiped). The layout is in the caller's coordinates.
    */
-  public @Nullable me.jagajaga.suslik.core.SelectionLayout buildSelectionLayout () {
+  public @Nullable me.jagajaga.suslik.core.SelectionLayout buildSelectionLayout (float dx) {
     if (parts == null || originalText == null || !suslikDrawn) return null;
     final boolean center = (textFlags & FLAG_ALIGN_CENTER) != 0;
     final java.util.List<TextPart> runParts = new java.util.ArrayList<>();
@@ -2577,7 +2580,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       float height = part.getHeight() == -1 ? fm.descent - fm.ascent : part.getHeight();
       boolean atomic = part.isStaticElement() || part.hasMedia() || part.isRecognizedEmoji();
       runParts.add(part);
-      layout.addRun(part.getStart(), part.getEnd(), part.getLineIndex(), x, top, top + height, part.getWidth(), atomic, part.isRtl());
+      layout.addRun(part.getStart(), part.getEnd(), part.getLineIndex(), x + dx, top, top + height, part.getWidth(), atomic, part.isRtl());
     }
     return layout;
   }

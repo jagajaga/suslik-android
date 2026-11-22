@@ -5437,6 +5437,17 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return null;
   }
 
+  /**
+   * Suslik: where the selectable text is on screen now, in this message view's coordinates: draw() slides the content
+   * right by the swipe and by the room the check circle takes in selection mode, after the text recorded where it was
+   * drawn. Selection highlight, handles, toolbar, touches and comment highlights all use this; null before a draw.
+   */
+  public final @Nullable me.jagajaga.suslik.core.SelectionLayout buildSuslikSelectionLayout () {
+    org.thunderdog.challegram.util.text.Text text = getSuslikSelectableText();
+    if (text == null) return null;
+    return text.buildSelectionLayout(me.jagajaga.suslik.core.SelectionLayout.contentShift(translation, getSelectableContentOffset(manager.getSelectableFactor()), Lang.rtl()));
+  }
+
   public boolean canBeSelected () {
     return (!isNotSent() || canResend()) && (flags & FLAG_UNSUPPORTED) == 0 && allowInteraction() && !isSponsoredMessage() && !messagesController().inSearchMode();
   }

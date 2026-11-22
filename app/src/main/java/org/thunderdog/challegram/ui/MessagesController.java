@@ -3894,9 +3894,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
     } else if (id == R.id.menu_btn_viewScheduled) {
       viewScheduledMessages(false);
     } else if (id == R.id.menu_btn_suslikSelectText) {
-      // Suslik: text selection inside the bubble; message selection stays (Back returns to it)
+      // Suslik: text selection inside the bubble, in place of the message selection (one at a time, SusTextSelection)
       TGMessage single = selectedMessageIds != null && selectedMessageIds.size() == 1 ? selectedMessageIds.valueAt(0) : null;
-      if (single != null && !me.jagajaga.suslik.ui.SusTextSelection.start(this, single)) {
+      if (single != null && me.jagajaga.suslik.ui.SusTextSelection.start(this, single)) {
+        me.jagajaga.suslik.ui.SusTextSelection.leaveMessageSelection(single);
+      } else if (single != null) {
         me.jagajaga.suslik.ui.SusMessageActions.handle(this, R.id.btn_suslikSelectText, single.getAllMessages());
       }
     } else if (id == R.id.menu_btn_copy) {
@@ -9058,6 +9060,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @Override
   public boolean performOnBackPressed (boolean fromTop, boolean commit) {
+    if (me.jagajaga.suslik.ui.SusTextSelection.isAnyActive()) { // Suslik: Back ends a text selection first
+      if (commit) {
+        me.jagajaga.suslik.ui.SusTextSelection.dismiss();
+      }
+      return true;
+    }
     BaseActivity context = context();
     if (context.getRecordAudioVideoController().isOpen()) {
       if (commit) {

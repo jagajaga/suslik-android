@@ -58,7 +58,7 @@ object SusComments {
     val comments = commentsOn(msg)
     if (comments.isEmpty()) return
     val selectable = msg.suslikSelectableText ?: return
-    val layout = selectable.buildSelectionLayout() ?: return
+    val layout = msg.buildSuslikSelectionLayout() ?: return
     fill.color = highlightColor(msg)
     val r = Screen.dp(3f).toFloat()
     val pad = Screen.dp(1.5f).toFloat() // the first and last letters stay clear of the rounded corners
@@ -81,7 +81,7 @@ object SusComments {
     val comments = commentsOn(msg)
     if (comments.isEmpty()) return null
     val selectable = msg.suslikSelectableText ?: return null
-    val layout = selectable.buildSelectionLayout() ?: return null
+    val layout = msg.buildSuslikSelectionLayout() ?: return null
     val onPaint = TextComments.merged(comments, selectable.text).any { range ->
       TextComments.joinLines(layout.rects(range[0], range[1])).any { x >= it[0] && x <= it[2] && y >= it[1] && y <= it[3] }
     }
@@ -286,7 +286,7 @@ object SusComments {
       val msg = v.message ?: continue
       val comments = commentsOn(msg)
       val selectable = msg.suslikSelectableText ?: continue
-      val layout = selectable.buildSelectionLayout() ?: continue
+      val layout = msg.buildSuslikSelectionLayout() ?: continue
       for (range in TextComments.merged(comments, selectable.text)) {
         for (box in TextComments.joinLines(layout.rects(range[0], range[1]))) {
           val y = at[1] + (box[1] + box[3]) / 2

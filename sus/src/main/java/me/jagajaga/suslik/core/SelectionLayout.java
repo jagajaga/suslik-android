@@ -95,6 +95,16 @@ public final class SelectionLayout {
     return runs.isEmpty() ? 0 : runs.get(runs.size() - 1).end;
   }
 
+  /**
+   * How far right of where its text was laid out a message is drawn: the swipe ({@code swipe}, px) plus the room the
+   * check circle takes in selection mode ({@code selectableOffset}, px; it opens on the left, so in RTL the content moves
+   * left). Telegram X applies both as canvas translations around the text it draws; a layout built from the text's own
+   * coordinates is off by this much (owner, 2026-11-22: the highlight sat two letters left of the selected word).
+   */
+  public static float contentShift (float swipe, int selectableOffset, boolean rtl) {
+    return swipe + (rtl ? -selectableOffset : selectableOffset);
+  }
+
   // Offset → position
 
   private float charX (int runIndex, int offset) {
