@@ -72,6 +72,16 @@ public class ImageLoader {
     requestFile(file, reference.get());
   }
 
+  /** Suslik (emulator sent-photo check): whether a load of [file] is pending, and on what. */
+  public String suslikState (ImageFile file) {
+    if (file == null) return "-";
+    synchronized (watchers) {
+      ImageWatchers record = watchers.get(file.toString());
+      ArrayList<String> actors = workers.get(file.getFileLoadKey());
+      return (record != null ? "pending" : "idle") + (actors != null ? ",downloading" : "") + ",loaded=" + isFileLoaded(file.tdlib(), file.getFile()) + ",path=" + (file.getFilePath() != null && new java.io.File(file.getFilePath()).isFile());
+    }
+  }
+
   public void requestFile (final ImageFile file, WatcherReference reference) {
     if (Thread.currentThread() != thread) {
       thread.request(file, reference);

@@ -160,6 +160,11 @@ public class TGMessageMedia extends TGMessage {
 
   private MosaicWrapper mosaicWrapper;
 
+  /** Suslik (emulator sent-photo check): the one photo or video of this message, null for an album. */
+  public @Nullable MediaWrapper suslikSingleMedia () {
+    return mosaicWrapper != null && mosaicWrapper.isSingular() ? mosaicWrapper.getSingularItem() : null;
+  }
+
   private void init (MediaWrapper wrapper, TdApi.FormattedText caption) {
     if (msg.chatId == 0) {
       wrapper.loadStubPhoto(((TdApi.MessagePhoto) msg.content).photo.sizes[0].type);

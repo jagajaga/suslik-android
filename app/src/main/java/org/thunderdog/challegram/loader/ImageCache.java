@@ -169,7 +169,14 @@ public class ImageCache {
 
   public void putBitmap (ImageFile file, Bitmap bitmap) {
     final String key = file.toString();
-    memcache.put(key, bitmap);
+    // Suslik: a picture bigger than the whole cache would evict itself on the way in, and entryRemoved recycles what is
+    // evicted before any receiver holds it: the bubble got a recycled bitmap and stayed empty (owner's sent screenshots,
+    // 1440x3120 = 18.0 MB > 15 MiB). Such a picture is only referenced (weakly) and lives as long as its receivers.
+    if (me.jagajaga.suslik.core.ImageBudget.fitsCache(bitmap.getAllocationByteCount(), memcache.maxSize())) {
+      memcache.put(key, bitmap);
+    } else {
+      me.jagajaga.suslik.core.FileStats.imgTooBigForCache.incrementAndGet();
+    }
     if (file.getRotation() != 0) {
       rotations.put(key, file.getRotation());
     }

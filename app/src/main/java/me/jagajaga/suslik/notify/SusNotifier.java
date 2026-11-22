@@ -97,6 +97,7 @@ public final class SusNotifier implements SusEngine.Notifier {
     SusNotifier n = new SusNotifier(app.getApplicationContext());
     instance = n;
     me.jagajaga.suslik.core.FakeBackend.setMenuStateFile(new java.io.File(app.getFilesDir(), "demo-menu-state.json"));
+    me.jagajaga.suslik.core.FakeBackend.setKeptFile(new java.io.File(app.getFilesDir(), "demo-kept-messages.json"));
     createChannels(app);
     SusEngine.setAppInBackground(true); // until an activity starts
     SusEngine.setPushActive(SusPush.isActive(app)); // no background socket on a cold start when push works

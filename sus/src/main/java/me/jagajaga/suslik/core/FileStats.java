@@ -37,6 +37,10 @@ public final class FileStats {
   /** Reads of a message picture from the phone (ImageReader): done, failed (why in imgFailWhy). */
   static final AtomicInteger imgReadOk = new AtomicInteger();
   static final AtomicInteger imgReadFailed = new AtomicInteger();
+  /** Decoded pictures bigger than the image cache, kept out of it (ImageBudget.fitsCache). */
+  public static final AtomicInteger imgTooBigForCache = new AtomicInteger();
+  /** Pictures that reached their bubble already recycled (drawn as nothing): must stay 0. */
+  public static final AtomicInteger imgRecycledOnArrival = new AtomicInteger();
   private static final AtomicInteger imgReadsPending = new AtomicInteger();
   private static final java.util.concurrent.ConcurrentHashMap<Object, Long> readsStarted = new java.util.concurrent.ConcurrentHashMap<>();
   private static volatile String lastProblem = "";
@@ -101,6 +105,7 @@ public final class FileStats {
       {"downloadsStarted", downloadsStarted}, {"downloadsDone", downloadsDone}, {"downloadsFailed", downloadsFailed},
       {"sentRelinked", sentRelinked}, {"sentRelinkMissing", sentRelinkMissing}, {"photoShown", photoShown}, {"photoNotReady", photoNotReady},
       {"imgReadOk", imgReadOk}, {"imgReadFailed", imgReadFailed}, {"imgReadsPending", imgReadsPending},
+      {"imgTooBigForCache", imgTooBigForCache}, {"imgRecycledOnArrival", imgRecycledOnArrival},
     };
     for (Object[] f : fields) b.append('"').append(f[0]).append("\":").append(((AtomicInteger) f[1]).get()).append(',');
     b.append("\"imgReadOldestMs\":").append(oldestReadMs()).append(',');

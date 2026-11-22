@@ -366,7 +366,9 @@ public class MosaicWrapper implements FactorAnimator.Target, ComplexReceiver.Key
       info.position = POSITION_LEFT | POSITION_TOP | POSITION_RIGHT | POSITION_BOTTOM;
 
       info.target.buildContent(width, height);
-      info.target.setImageScaling(0);
+      // Suslik: decoded at the size it is drawn, not the file's full size (sus ImageBudget: a sent original of 1440x3120
+      // was bigger than the image cache, which recycled it before the bubble got it).
+      info.target.suslikScaleToCell(width, height);
       info.target.setNeedRound(info.needTopLeftRounding(), info.needTopRightRounding(), info.needBottomRightRounding(), info.needBottomLeftRounding());
 
       return setMosaic(width, height, new MosaicItemInfo[] {info}, fitMode, animateChanges, false);

@@ -224,7 +224,8 @@ jobs:
     needs: apk
     if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/spike'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # The sent-photo check (4 passes, 6 moments each) adds about 10 minutes to the 7 of the launch checks.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -245,8 +246,8 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Start, chat list, a chat
-        timeout-minutes: 20
+      - name: Start, chat list, a chat, a sent photo
+        timeout-minutes: 34
         uses: reactivecircus/android-emulator-runner@v2
         env:
           SUSLIK_GATE: '1'

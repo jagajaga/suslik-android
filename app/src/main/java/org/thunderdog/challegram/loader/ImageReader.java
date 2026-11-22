@@ -140,6 +140,7 @@ public class ImageReader {
     }
     if (isMessagePicture(file)) {
       me.jagajaga.suslik.core.FileStats.imageReadEnded(actor, bitmap != null, bitmap != null ? null : whyUnreadable(path));
+      if (me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) android.util.Log.i("Suslik", "image read " + file + ": " + (bitmap != null ? bitmap.getWidth() + "x" + bitmap.getHeight() + " " + bitmap.getConfig() : "failed " + whyUnreadable(path)));
     }
     listener.onImageLoaded(bitmap != null, bitmap);
   }

@@ -13313,6 +13313,56 @@ public class MessagesController extends ViewController<MessagesController.Argume
     }
   }
 
+  /**
+   * Suslik (emulator sent-photo check, demo link settings/demo-photo-where): where the newest outgoing photo is drawn
+   * on screen, the part of the list no bar covers, and what the bubble holds, since bubbles are drawn on a canvas:
+   * "sent photo: <id> <l> <t> <r> <b> clear <top> <bottom> sending=<b> receiver=<loaded|empty|none> file=<id>
+   * local=<b>". The check compares those pixels of a screenshot with the picture that was sent.
+   */
+  public void suslikDemoPhotoGeometry () {
+    LinearLayoutManager lm = manager.getLayoutManager();
+    int[] at = new int[2];
+    org.thunderdog.challegram.component.chat.MessageView best = null;
+    for (int i = 0; i < lm.getChildCount(); i++) {
+      View v = lm.getChildAt(i);
+      org.thunderdog.challegram.component.chat.MessageView mv = v instanceof org.thunderdog.challegram.component.chat.MessageView ? (org.thunderdog.challegram.component.chat.MessageView) v : null;
+      if (mv == null && v instanceof ViewGroup) {
+        for (int j = 0; j < ((ViewGroup) v).getChildCount() && mv == null; j++) {
+          View child = ((ViewGroup) v).getChildAt(j);
+          if (child instanceof org.thunderdog.challegram.component.chat.MessageView) mv = (org.thunderdog.challegram.component.chat.MessageView) child;
+        }
+      }
+      TGMessage m = mv != null ? mv.getMessage() : null;
+      if (!(m instanceof org.thunderdog.challegram.data.TGMessageMedia) || !m.isOutgoing() || !(m.getMessage().content instanceof TdApi.MessagePhoto)) continue;
+      if (best == null || m.getDate() > best.getMessage().getDate() || (m.getDate() == best.getMessage().getDate() && m.getId() > best.getMessage().getId())) best = mv;
+    }
+    // The band of the list between the (glass) header and the composer: what is drawn there is not under a bar.
+    int clearTop = 0, clearBottom = Screen.currentHeight();
+    android.graphics.Rect r = new android.graphics.Rect();
+    View header = context.navigation() != null ? context.navigation().getHeaderView() : null;
+    if (header != null && header.getGlobalVisibleRect(r)) clearTop = r.bottom;
+    if (bottomWrap != null && bottomWrap.getVisibility() == View.VISIBLE && bottomWrap.getGlobalVisibleRect(r)) clearBottom = r.top;
+    if (best == null) {
+      android.util.Log.i("Suslik", "sent photo: none clear " + clearTop + " " + clearBottom);
+      return;
+    }
+    TGMessage m = best.getMessage();
+    org.thunderdog.challegram.data.MediaWrapper w = ((org.thunderdog.challegram.data.TGMessageMedia) m).suslikSingleMedia();
+    if (w == null) {
+      android.util.Log.i("Suslik", "sent photo: " + m.getId() + " no single media");
+      return;
+    }
+    best.getLocationOnScreen(at);
+    org.thunderdog.challegram.loader.Receiver receiver = w.getTargetReceiverReference();
+    String state = receiver == null ? "none" : !receiver.needPlaceholder() ? "loaded" : receiver instanceof org.thunderdog.challegram.loader.ImageReceiver && ((org.thunderdog.challegram.loader.ImageReceiver) receiver).getCurrentFile() != null ? "waiting" : "empty";
+    TdApi.File f = w.getTargetFile();
+    boolean local = f != null && f.local != null && f.local.isDownloadingCompleted && new java.io.File(f.local.path).isFile();
+    android.util.Log.i("Suslik", "sent photo: " + m.getId() + " " + (at[0] + w.getCellLeft()) + " " + (at[1] + w.getCellTop()) + " " + (at[0] + w.getCellRight()) + " " + (at[1] + w.getCellBottom()) +
+      " clear " + clearTop + " " + clearBottom + " sending=" + m.isSending() + " receiver=" + state + " file=" + (f != null ? f.id : 0) + " local=" + local);
+    android.util.Log.i("Suslik", "sent photo detail: " + (receiver instanceof org.thunderdog.challegram.loader.ImageReceiver ? ((org.thunderdog.challegram.loader.ImageReceiver) receiver).suslikState() : String.valueOf(receiver)) +
+      " target=" + (w.getTargetImageFile() != null ? w.getTargetImageFile().toString() : "-") + " stats=" + me.jagajaga.suslik.core.FileStats.json());
+  }
+
   public boolean suslikDemoSurface (String what) {
     TGMessage newestIn = null, newestOut = null;
     LinearLayoutManager lm = manager.getLayoutManager();

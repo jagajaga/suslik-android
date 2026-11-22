@@ -753,6 +753,13 @@ public class ImageReceiver implements Watcher, ValueAnimator.AnimatorUpdateListe
 
   void setBundleOrIgnore (ImageFile file, Bitmap bitmap) {
     ImageFile currentFile = this.file;
+    if (bitmap != null && bitmap.isRecycled() && compareToFile(currentFile, file)) {
+      // Suslik: a picture recycled before it got here draws nothing; counted, and asked for again on the next request.
+      me.jagajaga.suslik.core.FileStats.imgRecycledOnArrival.incrementAndGet();
+      loadFailed = true;
+      setBundle(currentFile, null, false);
+      return;
+    }
     if (compareToFile(currentFile, file)) {
       dispatchCompleted();
       setBundle(currentFile, bitmap, true);
@@ -992,6 +999,12 @@ public class ImageReceiver implements Watcher, ValueAnimator.AnimatorUpdateListe
     final int fileId2 = file2 != null && persistentId2 == null ? file2.getId() : 0;
 
     return fileType1 == fileType2 && fileId1 == fileId2 && StringUtils.equalsOrBothEmpty(persistentId1, persistentId2);
+  }
+
+  /** Suslik (emulator sent-photo check): what this receiver holds, for the demo's log. */
+  public String suslikState () {
+    return "detached=" + isDetached + " file=" + (file != null ? file.toString() : "-") + " cached=" + (cachedFile != null ? cachedFile.toString() : "-") +
+      " bitmap=" + (U.isValidBitmap(bitmap) ? bitmap.getWidth() + "x" + bitmap.getHeight() : "-") + " failed=" + loadFailed + " alpha=" + alpha + " loader=" + ImageLoader.instance().suslikState(file != null ? file : cachedFile);
   }
 
   /** Suslik: the last read of the current file failed (see requestFile). */
