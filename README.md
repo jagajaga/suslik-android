@@ -62,16 +62,16 @@ authenticator code your gateway's sign-in accepts. A passkey can be added afterw
 
 ### Same features as the Mac app
 
-**A feature lands on both apps, or the registry says why not.** The registry is `features.yml` in
-suslik-gateway (rules: its `docs/FEATURES.md`); this repo keeps a copy (`features.yml`,
+**A feature lands on both apps, or the registry says why not.** The registry is `suslik/features.yml` in
+jagajaga/suslik, next to the server (rules: its `suslik/docs/FEATURES.md`); this repo keeps a copy (`features.yml`,
 `scripts/features.py`) so CI works offline.
 
 - Mark the code that implements a feature with a comment `// feature: <id>` (the id from `features.yml`).
 - `scripts/check-features.sh` (CI) fails when a feature that is done/partial here has no marker, a marker names an
   unknown id or one the registry does not list as done/partial here, or a feature is done on one app and `missing`
   on the other without `deferred: <reason>`.
-- New or changed feature: update `features.yml` in the gateway first, then `scripts/sync-features.sh` here
-  (`SUSLIK_GATEWAY_DIR=<checkout>` to sync from a local branch), add the markers, commit both.
+- New or changed feature: update `suslik/features.yml` in jagajaga/suslik first, then `scripts/sync-features.sh` here
+  (`SUSLIK_SERVER_DIR=<jagajaga/suslik checkout>` to sync from a local branch), add the markers, commit both.
 - `scripts/parity-report` prints what each app lacks.
 
 ### Public-safety checks
