@@ -86,7 +86,9 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          cores: 4
+          # 2 of the runner's 4 cores: SwiftShader renders on the host's, and with all 4 given to the guest frames took
+          # seconds and an input waited past 5 s, an ANR that kills the app (no dialog headless). Probe of 15 runs, #4.
+          cores: 2
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot ${{ inputs.pcap && '-tcpdump /tmp/net.pcap' || '' }}

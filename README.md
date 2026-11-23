@@ -39,7 +39,8 @@ lot of disk. The original build notes are in
 3. `./gradlew :app:assembleLatestRelease -Pabi=arm64`
 
 The engine (`sus/`) can also be tested on its own: its tests compile and run with plain `javac` and
-JUnit, without Android tooling, as the `tests` job in `.github/workflows/android.yml` shows.
+JUnit, without Android tooling: `scripts/engine-tests.sh --fetch DIR` once, then
+`JARS=DIR scripts/engine-tests.sh` (CI's "Engine unit tests" runs exactly that).
 `:meetingsync-core` (`meetingsync/core/`: uploader, folder watcher, meetings server API) is part of
 this tree; it came from the meeting-sync project (`meetingsync/README.md`).
 
@@ -76,7 +77,8 @@ jagajaga/suslik, next to the server (rules: its `suslik/docs/FEATURES.md`); this
 
 ### Public-safety checks
 
-`.github/workflows/public-safety.yml` runs on every push and pull request: gitleaks (pinned) over
+The "Public safety" job of `.github/workflows/ci.yml` runs on every pull request and every push to `spike` and
+`main`: gitleaks (pinned) over
 the tree and the new commits, `scripts/check_public_safety.py` (private terms, stored only as
 keyed hashes in `.public-safety/deny.hmac`; it needs the owner's key, so without it, as in a fork,
 it says so and passes) and `scripts/check_workflows.py` (no `pull_request_target`,
@@ -85,8 +87,8 @@ use invented people and `example.com` / `.example` addresses only.
 
 ## The author's own deployment
 
-The author's builds run on GitHub Actions (`.github/workflows/android.yml`, or the self-hosted
-build server in `android-builder.yml` when the repository variable `USE_BUILDER` is set). They publish
+The author's builds run on the self-hosted build server (`android-builder.yml`) when the repository
+variable `USE_BUILDER` is set, otherwise on GitHub's runners (`ci.yml`). They publish
 each green build for in-app update to the author's gateway, whose address is the repository secret
 `SUSLIK_SERVER` (never committed; `scripts/next-version.sh` reads the published version from it,
 and without it uses `VERSION` as is). These

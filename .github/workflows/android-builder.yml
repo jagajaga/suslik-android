@@ -4,12 +4,22 @@ name: Android (build server)
 # macOS, ARM64, suslik-builder-mac; set up by .github/builder/setup-builder-mac.sh): the workspace
 # is kept between runs (incremental builds), the Gradle daemon stays warm across jobs,
 # build/configuration caches and ccache live on local disk under ~/suslik-android-build.
-# Non-minified arm64 release, published for in-app update on every green push.
-# Active when the repository variable USE_BUILDER is "true" (android.yml then skips its build), or run by hand.
+# Non-minified arm64 release, handed to the emulator workflows as the draft release emulator-apk-<branch>.
+#
+# - spike and main: ci.yml calls this (workflow_call), then gates and publishes the APK, behind "CI verdict".
+# - Any other branch's push: builds when the branch changes what goes into the APK (scripts/ci-changes.py against
+#   spike); a pull request's "CI verdict" waits for this run of its head commit (pull requests never run here).
+# - By hand (workflow_dispatch): always builds, also while USE_BUILDER is off, to prove the machine.
+# Active when the repository variable USE_BUILDER is "true" (ci.yml then builds on GitHub's runners instead).
 on:
   push:
-    branches: ['**']
-    paths-ignore: ['docs/**', '*.md', '.github/scripts/**', '.github/workflows/emulator.yml']
+    branches-ignore: [spike, main]
+  workflow_call:
+    inputs:
+      called:
+        description: Called by ci.yml, which already decided to build
+        type: boolean
+        default: true
   workflow_dispatch:
 
 concurrency:
@@ -20,11 +30,27 @@ permissions:
   contents: write
 
 jobs:
+  changes:
+    name: What changed (against spike)
+    if: github.event_name == 'push' && !inputs.called
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        run: python3 scripts/ci-changes.py --event push --base origin/spike --head HEAD --summary "$GITHUB_STEP_SUMMARY" >> "$GITHUB_OUTPUT"
+
   apk:
     name: Build and publish (build server)
     # Self-hosted: only this repository's own pushes, never a pull request or a fork (scripts/check_workflows.py).
     # A manual run (workflow_dispatch) builds here even while USE_BUILDER is off: to prove the machine before switching.
-    if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request' && (vars.USE_BUILDER == 'true' || github.event_name == 'workflow_dispatch')
+    # A branch's push builds only what its plan asks for; ci.yml and a manual run always build.
+    needs: changes
+    if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request' && !cancelled() && (vars.USE_BUILDER == 'true' || github.event_name == 'workflow_dispatch') && (needs.changes.result == 'skipped' || needs.changes.outputs.build == 'true')
     runs-on: [self-hosted, macOS, ARM64, suslik-builder-mac]
     timeout-minutes: 60
     # The checkout is the runner's own workspace (kept between runs: incremental builds); the toolchain,
@@ -149,11 +175,7 @@ jobs:
             echo "Google push: off (no GOOGLE_SERVICES_JSON_BASE64 secret)"
           fi
 
-      - name: Native screens only (no Compose, no hand-made rows)
-        run: scripts/check-native.sh
-
-      - name: Same features as the Mac app (features.yml, feature markers)
-        run: scripts/check-features.sh
+      # The source guards (check-native.sh, check-features.sh) run in ci.yml's "Source guards" on GitHub's runners.
 
       - name: Build APK (warm daemon)
         env:
@@ -202,7 +224,7 @@ jobs:
       - name: Native screens only, in the APK
         run: scripts/check-native.sh "$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)"
 
-      # For a manual run of emulator.yml (never required for publishing): the newest APK of any branch.
+      # For the publish gate (ci.yml) and a manual run of emulator.yml: the newest APK of each branch.
       - name: Hand the APK to the emulator workflow
         continue-on-error: true
         env:
@@ -215,88 +237,3 @@ jobs:
           for old in $(curl -fsS -H "$auth" "$api?per_page=30" | NAME="$name" python3 -c 'import json,os,sys; [print(r["id"]) for r in json.load(sys.stdin) if r["name"]==os.environ["NAME"]]'); do curl -fsS -H "$auth" -X DELETE "$api/$old"; done
           id=$(curl -fsS -H "$auth" -X POST "$api" -d "{\"tag_name\":\"$name\",\"name\":\"$name\",\"draft\":true,\"body\":\"${{ github.sha }}\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
           curl -fsS -H "$auth" -H 'Content-Type: application/octet-stream' --data-binary @"$apk" "https://uploads.github.com/repos/${{ github.repository }}/releases/$id/assets?name=suslik-emulator.apk" -o /dev/null
-
-  # Publish gate: the exact APK of this commit must start, reach the chat list and open a chat on the CI emulator
-  # before version.json changes (0.29.1.46563 hung on start and went out to the owner's phone). Then publish it.
-  # On GitHub's hosted runners (KVM, jobs in parallel); only builds use the build server (suslik-mac).
-  gate:
-    name: Launch smoke (gate)
-    needs: apk
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/spike'
-    runs-on: ubuntu-latest
-    # The sent-photo check (4 passes, 6 moments each) adds about 10 minutes to the 7 of the launch checks.
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: .github
-      - name: The APK built from this commit
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          name="emulator-apk-$(echo '${{ github.ref_name }}' | tr -c 'a-zA-Z0-9\n' '-')"
-          rel=$(gh api "repos/${{ github.repository }}/releases?per_page=30" --jq "[.[]|select(.name==\"$name\")][0]")
-          sha=$(echo "$rel" | python3 -c 'import json,sys; print(json.load(sys.stdin)["body"])')
-          [ "$sha" = "${{ github.sha }}" ] || { echo "::error::draft $name holds $sha, not ${{ github.sha }}"; exit 1; }
-          id=$(echo "$rel" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-          aid=$(gh api repos/${{ github.repository }}/releases/$id/assets --jq '.[0].id')
-          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' "https://api.github.com/repos/${{ github.repository }}/releases/assets/$aid" -o suslik.apk
-          ls -l suslik.apk
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Start, chat list, a chat, a sent photo
-        timeout-minutes: 34
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          SUSLIK_GATE: '1'
-          CAPTURE_PAGES: ' '
-        with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          profile: pixel_6
-          cores: 4
-          ram-size: 3072M
-          disable-animations: true
-          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
-          script: bash .github/scripts/smoke.sh suslik.apk shots
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: gate-screenshots
-          path: shots
-          retention-days: 14
-      - uses: actions/upload-artifact@v4
-        with:
-          name: gated-apk
-          path: suslik.apk
-          retention-days: 3
-
-  publish:
-    name: Publish for in-app update
-    needs: gate
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: gated-apk
-      - name: Publish
-        env:
-          TOKEN: ${{ secrets.SUSLIK_PUBLISH_TOKEN }}
-          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # the author's gateway (never committed)
-        run: |
-          [ -n "$SUSLIK_SERVER" ] || { echo "::error::no SUSLIK_SERVER secret: nowhere to publish"; exit 1; }
-          apk=suslik.apk
-          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          badging=$("$AAPT2" dump badging "$apk" | head -1)
-          if "$AAPT2" dump badging "$apk" | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
-          code=$(echo "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
-          name=$(echo "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
-          curl --fail-with-body -sS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/vnd.android.package-archive' \
-            --data-binary @"$apk" "${SUSLIK_SERVER%/}/api/v1/app/publish?versionCode=$code&versionName=$name"
-          echo
-          pushed=$(date -d "${{ github.event.head_commit.timestamp || github.event.repository.pushed_at }}" +%s 2>/dev/null || echo 0)
-          echo "### $name ($code) published $(( $(date +%s) - pushed ))s after the commit, after the launch gate" >> "$GITHUB_STEP_SUMMARY"
-          echo "published $name ($code) $(( $(date +%s) - pushed ))s after the commit"

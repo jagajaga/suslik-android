@@ -38,6 +38,8 @@ final class DraftSync {
   static final class State {
     long at;
     boolean dirty;
+    /** {@link #signature} of what the server holds as of {@code at} (null: not known, as in files from before). */
+    String sig;
   }
 
   private final File file;
@@ -61,6 +63,7 @@ final class DraftSync {
           State s = new State();
           s.at = o.optLong("at");
           s.dirty = o.optBoolean("dirty");
+          s.sig = o.optString("sig", null);
           if (o.optLong("chatId") != 0) byChat.put(o.optLong("chatId"), s);
         }
         return;
@@ -121,8 +124,11 @@ final class DraftSync {
     return s.at;
   }
 
-  /** The server holds the chat's state as of [at] (taken from it, or ours acknowledged). */
-  void synced (long chatId, long at) {
+  /**
+   * The server holds the chat's state as of [at] (taken from it, or ours acknowledged), with the content [sig]
+   * ({@link #signature} of the server's Draft; null when the answer did not say).
+   */
+  void synced (long chatId, long at, String sig) {
     State s = byChat.get(chatId);
     if (s == null) {
       s = new State();
@@ -130,7 +136,77 @@ final class DraftSync {
     }
     s.at = at;
     s.dirty = false;
+    s.sig = sig;
     save();
+  }
+
+  /** What the server held as of {@link #at} when it was last synced (null: not known). */
+  String sig (long chatId) {
+    State s = byChat.get(chatId);
+    return s != null ? s.sig : null;
+  }
+
+  /**
+   * Another device's change stamped in the very millisecond the server last acknowledged for this phone: the gateway
+   * takes the later write on a tie, so a draft of the same [updatedAt] but other content than the acknowledged one
+   * (our own change coming back is the same) holds there and is to be taken here.
+   */
+  boolean tieFromElsewhere (long chatId, long updatedAt, String sig) {
+    State s = byChat.get(chatId);
+    return s != null && !s.dirty && s.at == updatedAt && s.sig != null && !s.sig.equals(sig);
+  }
+
+  /**
+   * The content of a server Draft (text, mentions, reply, comments, attachments) as a short stable string: the same
+   * for the same content whatever the key order; "" for a cleared one; null for no draft.
+   */
+  static String signature (JSONObject d) {
+    if (d == null) return null;
+    if (d.optBoolean("empty")) return "";
+    StringBuilder b = new StringBuilder();
+    for (String k : new String[] {"text", "mentions", "replyTo", "comments", "attachments"}) {
+      b.append(k).append('=');
+      canonical(d.opt(k), b);
+      b.append(';');
+    }
+    try {
+      byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(b.toString().getBytes(StandardCharsets.UTF_8));
+      StringBuilder hex = new StringBuilder();
+      for (int i = 0; i < 12; i++) hex.append(String.format("%02x", h[i]));
+      return hex.toString();
+    } catch (java.security.NoSuchAlgorithmException e) {
+      return b.toString();
+    }
+  }
+
+  private static void canonical (Object v, StringBuilder b) {
+    if (v instanceof JSONObject) {
+      JSONObject o = (JSONObject) v;
+      List<String> keys = new ArrayList<>(); // keys(): Android's org.json has no keySet()
+      for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) keys.add(it.next());
+      java.util.Collections.sort(keys);
+      b.append('{');
+      for (String k : keys) {
+        b.append(JSONObject.quote(k)).append(':');
+        canonical(o.opt(k), b);
+        b.append(',');
+      }
+      b.append('}');
+    } else if (v instanceof JSONArray) {
+      JSONArray a = (JSONArray) v;
+      b.append('[');
+      for (int i = 0; i < a.length(); i++) {
+        canonical(a.opt(i), b);
+        b.append(',');
+      }
+      b.append(']');
+    } else if (v == null || v == JSONObject.NULL) {
+      b.append("null");
+    } else if (v instanceof String) {
+      b.append(JSONObject.quote((String) v));
+    } else {
+      b.append(v);
+    }
   }
 
   /** A change the server refused: not sent again. */
@@ -166,7 +242,9 @@ final class DraftSync {
     JSONArray arr = new JSONArray();
     try {
       for (Map.Entry<Long, State> e : byChat.entrySet()) {
-        arr.put(new JSONObject().put("chatId", e.getKey()).put("at", e.getValue().at).put("dirty", e.getValue().dirty));
+        JSONObject o = new JSONObject().put("chatId", e.getKey()).put("at", e.getValue().at).put("dirty", e.getValue().dirty);
+        if (e.getValue().sig != null) o.put("sig", e.getValue().sig);
+        arr.put(o);
       }
     } catch (JSONException e) {
       return;

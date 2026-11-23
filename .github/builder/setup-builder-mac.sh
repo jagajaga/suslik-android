@@ -21,7 +21,7 @@
 # account's runner serves one repository, so each repo has its own.
 #
 # Then set the repository variable USE_BUILDER=true (gh variable set USE_BUILDER -b true -R jagajaga/suslik-android):
-# pushes build on this machine (android-builder.yml) instead of GitHub's runners (android.yml).
+# pushes build on this machine (android-builder.yml) instead of GitHub's runners (ci.yml's "APK (GitHub's runners)").
 set -euo pipefail
 [ "$(uname -s)/$(uname -m)" = Darwin/arm64 ] || { echo "setup-builder-mac: for an Apple silicon Mac" >&2; exit 1; }
 [ "$(id -u)" != 0 ] || { echo "setup-builder-mac: run as the runner's user, not root" >&2; exit 1; }

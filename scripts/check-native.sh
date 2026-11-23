@@ -5,7 +5,7 @@
 # that is not on the reviewed list in scripts/native-views.txt.
 #   scripts/check-native.sh            check the sources and build files
 #   scripts/check-native.sh <apk>      also check the APK's classes (needs dexdump from build-tools)
-# Run by the build server before Gradle and by CI; exits non-zero with ::error:: lines.
+# Run by CI ("Source guards"; with the APK, by the build server); exits non-zero with ::error:: lines.
 set -u
 cd "$(dirname "$0")/.."
 SRC=app/src/main/java/me/jagajaga

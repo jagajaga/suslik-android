@@ -1,0 +1,556 @@
+name: CI
+
+# Every pull request and every push to spike or main: one run, one verdict (the job "CI verdict", the only check a
+# merge into spike needs to wait for). scripts/ci-changes.py decides what runs and says why in the run's summary.
+#
+# Every run: the public-safety guards (keyed deny list, gitleaks, the workflow guard scripts/check_workflows.py).
+# Only when the change touches them: the engine's unit tests (6 JVMs side by side, scripts/engine-tests.sh), the
+# source guards, the APK, the minified (R8) build (R8 rules, versions; also nightly and by hand), the launch smoke.
+#
+# The APK: pushes to spike and main build on the Mac build server (android-builder.yml, called here), then run the
+# launch smoke on the emulator as the publish gate, then publish. Pull requests never run on the build server
+# (scripts/check_workflows.py); a pull request's own branch push builds there (android-builder.yml), and its
+# verdict waits for that run of its head commit. With USE_BUILDER off, GitHub's runners build instead.
+on:
+  pull_request:
+  push:
+    branches: [spike, main]
+  workflow_dispatch:
+    inputs:
+      minified:
+        description: Also build the minified (R8) release
+        type: boolean
+        default: false
+  schedule:
+    - cron: '30 3 * * *'
+
+permissions:
+  contents: read
+
+# A newer push to a pull request or a branch replaces the run of the one before.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+
+jobs:
+  changes:
+    name: What changed, what runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      unit: ${{ steps.plan.outputs.unit }}
+      checks: ${{ steps.plan.outputs.checks }}
+      build: ${{ steps.plan.outputs.build }}
+      minified: ${{ steps.plan.outputs.minified }}
+      smoke: ${{ steps.plan.outputs.smoke }}
+      # This repository's own branch (not a fork): its push ran on the build server, and it has the secrets.
+      own: ${{ steps.own.outputs.own }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python3 scripts/ci-changes.py --event "${{ github.event_name }}" --base "$BASE" --head HEAD \
+            ${{ inputs.minified && '--minified' || '' }} --summary "$GITHUB_STEP_SUMMARY" | tee -a "$GITHUB_OUTPUT"
+      - id: own
+        run: echo "own=${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}" >> "$GITHUB_OUTPUT"
+
+  safety:
+    name: Public safety
+    # Secrets and private data never land in the repo, and no workflow lets a pull request onto the build server.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITLEAKS: "8.30.1"
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Private terms (scripts/check_public_safety.py, keyed deny list in .public-safety/)
+        env:
+          PUBLIC_SAFETY_KEY: ${{ secrets.PUBLIC_SAFETY_KEY }}
+          # The owner's pushes and pull requests must run it; a fork's pull request gets no secret, and the check says it skipped.
+          PUBLIC_SAFETY_REQUIRE_KEY: ${{ github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '1' || '' }}
+        run: python3 scripts/check_public_safety.py && python3 scripts/test_check_public_safety.py
+      - name: Workflows keep pull requests off the self-hosted builder
+        run: python3 scripts/check_workflows.py && python3 scripts/test_check_workflows.py
+      - name: What CI runs for each change (scripts/ci-changes.py)
+        run: python3 scripts/test_ci_changes.py
+      - name: gitleaks (pinned, checksum-verified)
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS/gitleaks_${GITLEAKS}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  gl.tgz" | sha256sum -c -
+          tar -xzf gl.tgz gitleaks
+      - name: gitleaks on the tree
+        run: '"$RUNNER_TEMP/gitleaks" dir . --no-banner --redact --config .gitleaks.toml'
+      - name: gitleaks on the new commits
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # A new branch (no "before") or an unknown base: only the pushed commit (the tree scan above covers the rest;
+          # the inherited Telegram X history is not rescanned on every push).
+          if [ -n "$BASE" ] && ! echo "$BASE" | grep -q '^0*$' && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            range="$BASE..HEAD"
+          else
+            range="-1 HEAD"
+          fi
+          echo "range: $range"
+          "$RUNNER_TEMP/gitleaks" git . --no-banner --redact --config .gitleaks.toml --log-opts="$range"
+
+  checks:
+    name: Source guards
+    needs: changes
+    if: needs.changes.outputs.checks == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native screens only (no Compose, no hand-made rows)
+        run: scripts/check-native.sh
+      - name: Same features as the Mac app (features.yml, feature markers)
+        run: scripts/check-features.sh
+
+  unit:
+    name: Engine unit tests
+    needs: changes
+    if: needs.changes.outputs.unit == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Test dependencies
+        run: scripts/engine-tests.sh --fetch "$RUNNER_TEMP/jars"
+      - name: Compile and run (plain javac + JUnit, no Gradle; 6 JVMs side by side)
+        env:
+          JARS: ${{ runner.temp }}/jars
+          OUT: ${{ runner.temp }}/engine-tests
+          SHARDS: '6'
+        run: scripts/engine-tests.sh
+
+  build:
+    name: APK (build server)
+    needs: changes
+    # Self-hosted, in android-builder.yml: only this repository's pushes to spike and main and manual runs.
+    if: github.event_name != 'pull_request' && github.event_name != 'schedule' && vars.USE_BUILDER == 'true' && needs.changes.outputs.build == 'true'
+    permissions:
+      contents: write   # the APK goes to the draft release emulator-apk-<branch> for the gate
+    uses: ./.github/workflows/android-builder.yml
+    with:
+      called: true
+    secrets: inherit
+
+  branch-build:
+    name: APK (the branch's build-server run)
+    needs: changes
+    # A pull request never runs on the build server: its branch's own push did (android-builder.yml). Wait for that
+    # run of the head commit. A fork's pull request has no such run: skipped, by design.
+    if: github.event_name == 'pull_request' && vars.USE_BUILDER == 'true' && needs.changes.outputs.build == 'true' && needs.changes.outputs.own == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for the build-server run of ${{ github.event.pull_request.head.sha }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          api="repos/$REPO/actions/workflows/android-builder.yml/runs?head_sha=$SHA&event=push&per_page=10"
+          start=$(date +%s); said=""
+          while :; do
+            run=$(gh api "$api" --jq '.workflow_runs | sort_by(.created_at) | last | select(.) | "\(.id) \(.status) \(.conclusion) \(.html_url)"' || true)
+            if [ -z "$run" ]; then
+              if [ $(( $(date +%s) - start )) -gt 300 ]; then
+                echo "::error::no build-server run of $SHA: push the branch again, or run \"Android (build server)\" on it by hand"
+                exit 1
+              fi
+            else
+              set -- $run
+              [ "$said" = "$1" ] || { echo "build-server run: $4"; said=$1; }
+              if [ "$2" = completed ]; then
+                echo "build-server run $4: $3" | tee -a "$GITHUB_STEP_SUMMARY"
+                [ "$3" = success ] && exit 0
+                echo "::error::the build-server run of $SHA ended $3: $4"
+                exit 1
+              fi
+            fi
+            sleep 15
+          done
+
+  apk-hosted:
+    name: APK (GitHub's runners, build server off)
+    needs: changes
+    if: github.event_name != 'schedule' && vars.USE_BUILDER != 'true' && needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Free disk space (in the background)
+        run: |
+          nohup sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell \
+            /usr/local/share/chromium /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go /opt/microsoft /opt/google \
+            "$ANDROID_HOME"/emulator "$ANDROID_HOME"/system-images >/dev/null 2>&1 &
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # versionName is derived from the commit date
+
+      - name: Submodules (shallow)
+        run: |
+          git submodule sync
+          git -c protocol.version=2 submodule update --init --depth 1 --jobs 8
+          git -C vkryl/leveldb submodule update --init --depth 1
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: SDK versions
+        id: sdk
+        run: |
+          rp() { grep "^$1=" version.properties | cut -d= -f2; }
+          echo "ndk=$(rp version.ndk_primary)" >> "$GITHUB_OUTPUT"
+          echo "cmake=$(rp version.cmake)" >> "$GITHUB_OUTPUT"
+          echo "platform=$(rp version.sdk_package)" >> "$GITHUB_OUTPUT"
+          echo "build_tools=$(rp version.build_tools)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore NDK and CMake
+        id: ndk
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/ndk/${{ steps.sdk.outputs.ndk }}
+            /usr/local/lib/android/sdk/cmake/${{ steps.sdk.outputs.cmake }}
+          key: sdk-ndk-${{ steps.sdk.outputs.ndk }}-cmake-${{ steps.sdk.outputs.cmake }}
+
+      - name: Android SDK packages
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          pkgs="platforms;${{ steps.sdk.outputs.platform }} build-tools;${{ steps.sdk.outputs.build_tools }}"
+          [ -d "$ANDROID_HOME/ndk/${{ steps.sdk.outputs.ndk }}" ] || pkgs="$pkgs ndk;${{ steps.sdk.outputs.ndk }}"
+          [ -d "$ANDROID_HOME/cmake/${{ steps.sdk.outputs.cmake }}" ] || pkgs="$pkgs cmake;${{ steps.sdk.outputs.cmake }}"
+          need=""
+          for p in $pkgs; do [ -d "$ANDROID_HOME/$(echo "$p" | tr ';' '/')" ] || need="$need $p"; done
+          if [ -n "$need" ]; then yes | "$SDKM" --licenses >/dev/null || true; "$SDKM" --install $need >/dev/null; fi
+
+      - name: local.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          {
+            echo "sdk.dir=$ANDROID_HOME"
+            echo "app.id=me.jagajaga.suslik"
+            echo "app.name=Суслик"
+            echo "app.download_url=https://github.com/jagajaga/suslik-android"
+            echo "app.sources_url=https://github.com/jagajaga/suslik-android"
+            echo "app.experimental=true"
+            echo "app.dontobfuscate=true"
+            # Minutes since 2026-10-01 UTC, shared with the build-server workflow (always increasing).
+            echo "app.version=$(( ( $(date +%s) - 1790812800 ) / 60 ))"
+            echo "tgx.extension=none"
+          } > local.properties
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/suslik.jks"
+            printf 'keystore.file=%s\nkeystore.password=%s\nkey.alias=suslik\nkey.password=%s\n' \
+              "$RUNNER_TEMP/suslik.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/keystore.properties"
+            echo "keystore.file=$RUNNER_TEMP/keystore.properties" >> local.properties
+          fi
+
+      - name: Native dependency cache key
+        id: native
+        run: |
+          key=$( { git ls-tree HEAD app/jni/third_party/ffmpeg app/jni/third_party/libvpx;
+                   cat buildSrc/src/main/kotlin/tgx/gradle/task/BuildFfmpegTask.kt buildSrc/src/main/kotlin/tgx/gradle/task/BuildLibvpxTask.kt;
+                   grep -E '^version.ndk_primary' version.properties; echo arm64; } | sha256sum | cut -c1-16)
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: Restore prebuilt FFmpeg and libvpx
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/build/generated/tgx/libvpx
+            app/build/generated/tgx/ffmpeg
+          key: native-ffmpeg-vpx-arm64-${{ steps.native.outputs.key }}
+
+      - name: ccache (native code)
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: ccache-arm64-${{ steps.sdk.outputs.ndk }}
+          max-size: 500M
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Firebase client config (Google push; never committed)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          umask 077
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json && echo "Google push: on"
+          else
+            echo "Google push: off"
+          fi
+
+      - name: Build APK (arm64, not minified)
+        env:
+          SUSLIK_CCACHE: '1'
+          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # where the published version is read (never committed)
+        run: |
+          start=$(date +%s)
+          # The machine's peak memory use during the build (gradle.properties sizes the build for 16 GB machines).
+          echo "runner: $(nproc) cores, $(free -m | awk '/^Mem/{print $2}') MB"
+          ( while sleep 2; do free -m | awk '/^Mem/{print $3}'; done ) > "$RUNNER_TEMP/mem.txt" & sampler=$!
+          ./gradlew --no-daemon -Pabi=arm64 -PsuslikVersion="$(sh scripts/next-version.sh android)" :app:assembleLatestRelease
+          kill $sampler
+          echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+          echo "PEAK_MB=$(sort -n "$RUNNER_TEMP/mem.txt" | tail -1)" >> "$GITHUB_ENV"
+          ccache -s | head -20 || true
+
+      - id: meta
+        run: |
+          apk=$(ls app/build/outputs/apk/latest/release/*.apk | head -1)
+          cp "$apk" suslik.apk
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          badging=$("$AAPT2" dump badging suslik.apk | head -1)
+          echo "$badging"
+          if "$AAPT2" dump badging suslik.apk | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
+          echo "version_code=$(echo "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")" >> "$GITHUB_OUTPUT"
+          echo "version_name=$(echo "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")" >> "$GITHUB_OUTPUT"
+          echo "### Suslik APK: $(du -h suslik.apk | cut -f1), gradle ${BUILD_SECONDS}s, peak memory in use ${PEAK_MB} MB" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: suslik-apk
+          path: suslik.apk
+          retention-days: 14
+
+      - name: Publish for in-app update
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/spike')
+        env:
+          TOKEN: ${{ secrets.SUSLIK_PUBLISH_TOKEN }}
+          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # the author's gateway (never committed)
+        run: |
+          [ -n "$SUSLIK_SERVER" ] || { echo "::error::no SUSLIK_SERVER secret: nowhere to publish"; exit 1; }
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/vnd.android.package-archive' \
+            --data-binary @suslik.apk \
+            "${SUSLIK_SERVER%/}/api/v1/app/publish?versionCode=${{ steps.meta.outputs.version_code }}&versionName=${{ steps.meta.outputs.version_name }}"
+          echo
+          echo "published after $(( $(date +%s) - $(date -d "${{ github.event.head_commit.timestamp }}" +%s) ))s from commit time"
+
+  gate:
+    name: Launch smoke (gate)
+    # Publish gate: the exact APK of this commit must start, reach the chat list and open a chat on the CI emulator
+    # before version.json changes (0.29.1.46563 hung on start and went out to the owner's phone). On GitHub's hosted
+    # runners (KVM). A pull request runs it only when it changes the smoke itself (.github/scripts/).
+    needs: [changes, build, branch-build]
+    if: >-
+      !cancelled() && (
+      (github.event_name == 'push' && needs.build.result == 'success') ||
+      (github.event_name == 'pull_request' && needs.changes.outputs.smoke == 'true' && needs.changes.outputs.own == 'true'
+       && vars.USE_BUILDER == 'true' && (needs.branch-build.result == 'success' || needs.changes.outputs.build != 'true')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # reads the draft release with the APK
+    # The sent-photo check (4 passes, 6 moments each) adds about 10 minutes to the 7 of the launch checks.
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+      - name: The APK to check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # A push: the build of this very commit. A pull request: its branch's build of its head when it changes
+          # the APK, otherwise spike's newest (the smoke itself is what changed).
+          APK_BRANCH: ${{ github.event_name == 'pull_request' && (needs.changes.outputs.build == 'true' && github.head_ref || 'spike') || github.ref_name }}
+          APK_SHA: ${{ github.event_name == 'pull_request' && (needs.changes.outputs.build == 'true' && github.event.pull_request.head.sha || '') || github.sha }}
+        run: |
+          name="emulator-apk-$(echo "$APK_BRANCH" | tr -c 'a-zA-Z0-9\n' '-')"
+          rel=$(gh api "repos/${{ github.repository }}/releases?per_page=30" --jq "[.[]|select(.name==\"$name\")][0]")
+          sha=$(echo "$rel" | python3 -c 'import json,sys; print(json.load(sys.stdin)["body"])')
+          [ -z "$APK_SHA" ] || [ "$sha" = "$APK_SHA" ] || { echo "::error::draft $name holds $sha, not $APK_SHA"; exit 1; }
+          echo "APK: $name, built from $sha" | tee -a "$GITHUB_STEP_SUMMARY"
+          id=$(echo "$rel" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+          aid=$(gh api repos/${{ github.repository }}/releases/$id/assets --jq '.[0].id')
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' "https://api.github.com/repos/${{ github.repository }}/releases/assets/$aid" -o suslik.apk
+          ls -l suslik.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Start, chat list, a chat, a sent photo
+        timeout-minutes: 34
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SUSLIK_GATE: '1'
+          CAPTURE_PAGES: ' '
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          # 2 of the runner's 4 cores: SwiftShader renders on the host's, and with all 4 given to the guest frames took
+          # seconds and an input waited past 5 s, an ANR that kills the app (no dialog headless). Probe of 15 runs, #4.
+          cores: 2
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash .github/scripts/smoke.sh suslik.apk shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-screenshots
+          path: shots
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: gated-apk
+          path: suslik.apk
+          retention-days: 3
+
+  publish:
+    name: Publish for in-app update
+    needs: gate
+    if: github.event_name == 'push' && needs.gate.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gated-apk
+      - name: Publish
+        env:
+          TOKEN: ${{ secrets.SUSLIK_PUBLISH_TOKEN }}
+          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # the author's gateway (never committed)
+        run: |
+          [ -n "$SUSLIK_SERVER" ] || { echo "::error::no SUSLIK_SERVER secret: nowhere to publish"; exit 1; }
+          apk=suslik.apk
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          badging=$("$AAPT2" dump badging "$apk" | head -1)
+          if "$AAPT2" dump badging "$apk" | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
+          code=$(echo "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          name=$(echo "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          curl --fail-with-body -sS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/vnd.android.package-archive' \
+            --data-binary @"$apk" "${SUSLIK_SERVER%/}/api/v1/app/publish?versionCode=$code&versionName=$name"
+          echo
+          pushed=$(date -d "${{ github.event.head_commit.timestamp || github.event.repository.pushed_at }}" +%s 2>/dev/null || echo 0)
+          echo "### $name ($code) published $(( $(date +%s) - pushed ))s after the commit, after the launch gate" >> "$GITHUB_STEP_SUMMARY"
+          echo "published $name ($code) $(( $(date +%s) - pushed ))s after the commit"
+
+  minified:
+    name: Minified release
+    needs: changes
+    # Nightly, by hand, or when a change touches what R8 sees (its rules, the versions); never a fork's pull request
+    # (no keystore).
+    if: needs.changes.outputs.minified == 'true' && needs.changes.outputs.own == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Submodules (shallow)
+        run: |
+          git submodule sync
+          git -c protocol.version=2 submodule update --init --depth 1 --jobs 8
+          git -C vkryl/leveldb submodule update --init --depth 1
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Android SDK packages
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          rp() { grep "^$1=" version.properties | cut -d= -f2; }
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" --install "platforms;$(rp version.sdk_package)" "build-tools;$(rp version.build_tools)" \
+            "ndk;$(rp version.ndk_primary)" "cmake;$(rp version.cmake)" >/dev/null
+      - name: local.properties
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          printf 'sdk.dir=%s\napp.id=me.jagajaga.suslik\napp.name=Суслик\napp.download_url=https://github.com/jagajaga/suslik-android\napp.sources_url=https://github.com/jagajaga/suslik-android\napp.experimental=true\napp.version=%s\ntgx.extension=none\n' "$ANDROID_HOME" "$GITHUB_RUN_NUMBER" > local.properties
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/suslik.jks"
+          printf 'keystore.file=%s\nkeystore.password=%s\nkey.alias=suslik\nkey.password=%s\n' \
+            "$RUNNER_TEMP/suslik.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/keystore.properties"
+          echo "keystore.file=$RUNNER_TEMP/keystore.properties" >> local.properties
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      - name: Firebase client config (Google push; never committed)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          umask 077
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json && echo "Google push: on"
+          else
+            echo "Google push: off"
+          fi
+
+      - name: Build minified APK (arm64)
+        env:
+          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}
+        run: ./gradlew --no-daemon -Pabi=arm64 -PsuslikVersion="$(sh scripts/next-version.sh android)" :app:assembleLatestRelease
+      - run: cp "$(ls app/build/outputs/apk/latest/release/*.apk | head -1)" suslik-minified.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: suslik-minified-apk
+          path: suslik-minified.apk
+          retention-days: 30
+
+  verdict:
+    name: CI verdict
+    # The one check to require on spike: every job that ran passed, and none that had to run is missing. A job
+    # skipped by the plan (scripts/ci-changes.py) or by design (the build server on a pull request) is fine.
+    if: always()
+    needs: [changes, safety, checks, unit, build, branch-build, apk-hosted, gate, publish, minified]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job that had to run passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+          USE_BUILDER: ${{ vars.USE_BUILDER }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          needs = json.loads(os.environ["NEEDS"])
+          res = {k: v["result"] for k, v in needs.items()}
+          plan = needs["changes"].get("outputs") or {}
+          on = lambda k: plan.get(k) == "true"
+          event, builder = os.environ["EVENT"], os.environ["USE_BUILDER"] == "true"
+          own = on("own")
+          must = {"changes", "safety"}
+          if on("checks"): must.add("checks")
+          if on("unit"): must.add("unit")
+          if on("build") and event != "schedule":
+              if not builder: must.add("apk-hosted")
+              elif event == "pull_request":
+                  if own: must.add("branch-build")
+              else:
+                  must |= {"build", "gate", "publish"} if event == "push" else {"build"}
+          if on("smoke") and event == "pull_request" and own and builder: must.add("gate")
+          if on("minified") and own: must.add("minified")
+          for k in sorted(res):
+              print(f"{res[k]:10} {'required' if k in must else 'optional':9} {k}")
+          bad = sorted({k for k, v in res.items() if v in ("failure", "cancelled")} | {k for k in must if res[k] != "success"})
+          if bad:
+              raise SystemExit(f"not passed: {', '.join(bad)}")
+          print("CI verdict: passed")
+          PY
