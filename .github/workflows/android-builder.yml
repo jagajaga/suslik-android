@@ -1,9 +1,9 @@
 name: Android (build server)
 
-# Fast dev build on the Mac build server suslik-mac (runner "suslik-mac-android", labels self-hosted,
-# macOS, ARM64, suslik-builder-mac; set up by .github/builder/setup-builder-mac.sh): the workspace
-# is kept between runs (incremental builds), the Gradle daemon stays warm across jobs,
-# build/configuration caches and ccache live on local disk under ~/suslik-android-build.
+# Fast dev build on the Linux build server build-server (the repository's build-server runners, label suslik-linux; toolchain set up by
+# .github/builder/setup-builder-linux.sh): the checkouts are kept between runs (incremental builds; one per build slot,
+# a build takes the slot that last built its branch: .github/builder/workspace.sh), the Gradle daemon stays warm
+# across jobs, build/configuration caches and ccache live on local disk under ~/suslik-android-build.
 # Non-minified arm64 release, handed to the emulator workflows as the draft release emulator-apk-<branch>.
 #
 # - spike and main: ci.yml calls this (workflow_call), then gates and publishes the APK, behind "CI verdict".
@@ -51,10 +51,11 @@ jobs:
     # A branch's push builds only what its plan asks for; ci.yml and a manual run always build.
     needs: changes
     if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request' && !cancelled() && (vars.USE_BUILDER == 'true' || github.event_name == 'workflow_dispatch') && (needs.changes.result == 'skipped' || needs.changes.outputs.build == 'true')
-    runs-on: [self-hosted, macOS, ARM64, suslik-builder-mac]
+    runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 60
-    # The checkout is the runner's own workspace (kept between runs: incremental builds); the toolchain,
-    # caches and keystore live in the runner user's home (setup-builder-mac.sh). Nothing here needs sudo.
+    # The checkout is a persistent slot under ~/suslik-android-build/ws (kept between runs: incremental builds); the
+    # toolchain, caches and keystore live there too (setup-builder-linux.sh). Nothing here needs sudo. The runners
+    # share one user and its memory-capped slice with the launch gate's emulators and suslik's jobs.
     steps:
       # No marketplace actions here: plain git, and the toolchain is the one installed on the machine.
       - name: Toolchain of this machine
@@ -63,16 +64,30 @@ jobs:
           {
             # Prefixed on purpose: make imports the environment, and libvpx's Makefile has its own BUILD_ROOT (-I path).
             echo "SUSLIK_BUILD_ROOT=$root"
-            echo "JAVA_HOME=$root/jdk/Contents/Home"
+            echo "JAVA_HOME=$root/jdk"
             echo "ANDROID_HOME=$root/sdk"
             echo "ANDROID_SDK_ROOT=$root/sdk"
             echo "GRADLE_USER_HOME=$root/gradle"
             echo "CCACHE_DIR=$root/ccache/cache"
           } >> "$GITHUB_ENV"
-          { echo "$root/jdk/Contents/Home/bin"; echo "$root/ccache/bin"; } >> "$GITHUB_PATH"
+          { echo "$root/jdk/bin"; echo "$root/ccache/bin"; } >> "$GITHUB_PATH"
           mkdir -p "$root/tmp"
 
+      - name: Build slot (persistent checkout of this branch)
+        env:
+          BRANCH: ${{ github.ref_name }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # workspace.sh comes from this commit (the slot is not checked out yet): fetch just that file.
+          curl -fsSL -H "Authorization: Bearer $TOKEN" -H 'Accept: application/vnd.github.raw' \
+            "https://api.github.com/repos/${{ github.repository }}/contents/.github/builder/workspace.sh?ref=${{ github.sha }}" \
+            -o "$SUSLIK_BUILD_ROOT/tmp/workspace-$GITHUB_RUN_ID.sh"
+          ws=$(bash "$SUSLIK_BUILD_ROOT/tmp/workspace-$GITHUB_RUN_ID.sh" "$BRANCH")
+          rm -f "$SUSLIK_BUILD_ROOT/tmp/workspace-$GITHUB_RUN_ID.sh"
+          echo "SUSLIK_WS=$ws" >> "$GITHUB_ENV"
+
       - name: Checkout (persistent workspace)
+        working-directory: ${{ env.SUSLIK_WS }}
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -83,8 +98,9 @@ jobs:
           git log -1 --format='%h %s'
 
       - name: Submodules (only when they changed)
+        working-directory: ${{ env.SUSLIK_WS }}
         run: |
-          want=$(git ls-tree -r HEAD | awk '$2=="commit"{print $3" "$4}' | shasum)
+          want=$(git ls-tree -r HEAD | awk '$2=="commit"{print $3" "$4}' | sha256sum)
           have=$(cat .git/suslik-submodules 2>/dev/null || true)
           if [ "$want" != "$have" ]; then
             git submodule sync -q
@@ -96,6 +112,7 @@ jobs:
           fi
 
       - name: Android SDK packages (installs only what version.properties adds)
+        working-directory: ${{ env.SUSLIK_WS }}
         run: |
           rp() { sed -n "s/^$1=//p" version.properties; }
           need=""
@@ -110,30 +127,37 @@ jobs:
           java -version 2>&1 | head -1; ccache --version | head -1
 
       - name: Gradle settings for this machine
+        working-directory: ${{ env.SUSLIK_WS }}
         run: |
-          # the Mac builder also runs suslik-mac's builds: Gradle heap 4 GB, Kotlin in-process,
-          # 4 workers, -j4 natives, and warm daemons leave after 30 idle minutes.
+          # build-server has many cores, but the runners' slice is memory-capped and shared with the launch gate's emulators,
+          # the other build slot and suslik's jobs: Gradle heap 4 GB (a clean
+          # minified build peaks at 1.4 GB after GC), Kotlin in-process, 8 workers, -j8 natives, and warm daemons
+          # leave after 30 idle minutes. Both slots share GRADLE_USER_HOME (build cache, daemons).
           mkdir -p "$GRADLE_USER_HOME" "$SUSLIK_BUILD_ROOT/tmp"
-          cat > "$GRADLE_USER_HOME/gradle.properties" <<PROPS
+          cat > "$SUSLIK_BUILD_ROOT/tmp/gradle.properties.$GITHUB_RUN_ID" <<PROPS
           org.gradle.daemon=true
           org.gradle.daemon.idletimeout=1800000
           org.gradle.jvmargs=-Xmx4g -XX:+UseParallelGC -Djava.io.tmpdir=$SUSLIK_BUILD_ROOT/tmp -Dfile.encoding=UTF-8
           kotlin.daemon.jvmargs=-Xmx1536m
           kotlin.compiler.execution.strategy=in-process
-          org.gradle.workers.max=4
+          org.gradle.workers.max=8
           org.gradle.caching=true
           org.gradle.configuration-cache=true
           org.gradle.java.installations.paths=$JAVA_HOME
           org.gradle.java.installations.auto-download=false
           PROPS
-          # Daemons started with other settings would linger next to the new one: stop them.
-          sum=$(shasum -a 256 "$GRADLE_USER_HOME/gradle.properties" | cut -c1-16)
-          if [ "$(cat "$SUSLIK_BUILD_ROOT/.gradle-props.sum" 2>/dev/null)" != "$sum" ]; then
+          new="$SUSLIK_BUILD_ROOT/tmp/gradle.properties.$GITHUB_RUN_ID"
+          # Only when the settings changed (the other slot may be building with them right now): replace the file and
+          # stop the daemons started with the old ones, which would otherwise linger next to the new one.
+          if cmp -s "$new" "$GRADLE_USER_HOME/gradle.properties"; then
+            rm -f "$new"
+          else
+            mv "$new" "$GRADLE_USER_HOME/gradle.properties"
             ./gradlew --stop -q || true
-            echo "$sum" > "$SUSLIK_BUILD_ROOT/.gradle-props.sum"
           fi
 
       - name: local.properties
+        working-directory: ${{ env.SUSLIK_WS }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -151,15 +175,17 @@ jobs:
             echo "tgx.extension=none"
           } > local.properties.new
           umask 077
-          echo "$KEYSTORE_BASE64" | base64 -d > "$SUSLIK_BUILD_ROOT/suslik.jks"
+          # Per slot (ws/<n>.jks next to the checkout): the other slot may be reading its own copy right now.
+          echo "$KEYSTORE_BASE64" | base64 -d > "$SUSLIK_WS.jks"
           printf 'keystore.file=%s\nkeystore.password=%s\nkey.alias=suslik\nkey.password=%s\n' \
-            "$SUSLIK_BUILD_ROOT/suslik.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > "$SUSLIK_BUILD_ROOT/keystore.properties"
-          echo "keystore.file=$SUSLIK_BUILD_ROOT/keystore.properties" >> local.properties.new
+            "$SUSLIK_WS.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > "$SUSLIK_WS.keystore.properties"
+          echo "keystore.file=$SUSLIK_WS.keystore.properties" >> local.properties.new
           # Only touch the file when it changed (it is a configuration-cache input).
           cmp -s local.properties.new local.properties || mv local.properties.new local.properties
           rm -f local.properties.new
 
       - name: Firebase client config (Google push; never committed)
+        working-directory: ${{ env.SUSLIK_WS }}
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
@@ -178,10 +204,11 @@ jobs:
       # The source guards (check-native.sh, check-features.sh) run in ci.yml's "Source guards" on the CI runners.
 
       - name: Build APK (warm daemon)
+        working-directory: ${{ env.SUSLIK_WS }}
         env:
-          SUSLIK_NATIVE_JOBS: '4'
-          MAKEFLAGS: '-j4'
-          CMAKE_BUILD_PARALLEL_LEVEL: '4'
+          SUSLIK_NATIVE_JOBS: '8'
+          MAKEFLAGS: '-j8'
+          CMAKE_BUILD_PARALLEL_LEVEL: '8'
           SUSLIK_CCACHE: '1'
           RUNNER_TRACKING_ID: ''   # let the Gradle daemon survive the end of the job
           SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # where the published version is read (never committed)
@@ -197,8 +224,9 @@ jobs:
           echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
 
       - name: APK size
+        working-directory: ${{ env.SUSLIK_WS }}
         env:
-          LC_ALL: C   # dexdump and aapt2 print non-UTF-8 bytes; macOS sed/awk/cut stop on them in a UTF-8 locale
+          LC_ALL: C   # dexdump and aapt2 print non-UTF-8 bytes; sed/awk/cut may stop on them in a UTF-8 locale
         run: |
           apk=$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
@@ -222,10 +250,12 @@ jobs:
           rm -rf "$tmp"
 
       - name: Native screens only, in the APK
+        working-directory: ${{ env.SUSLIK_WS }}
         run: scripts/check-native.sh "$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)"
 
       # For the publish gate (ci.yml) and a manual run of emulator.yml: the newest APK of each branch.
       - name: Hand the APK to the emulator workflow
+        working-directory: ${{ env.SUSLIK_WS }}
         continue-on-error: true
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -237,3 +267,10 @@ jobs:
           for old in $(curl -fsS -H "$auth" "$api?per_page=30" | NAME="$name" python3 -c 'import json,os,sys; [print(r["id"]) for r in json.load(sys.stdin) if r["name"]==os.environ["NAME"]]'); do curl -fsS -H "$auth" -X DELETE "$api/$old"; done
           id=$(curl -fsS -H "$auth" -X POST "$api" -d "{\"tag_name\":\"$name\",\"name\":\"$name\",\"draft\":true,\"body\":\"${{ github.sha }}\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
           curl -fsS -H "$auth" -H 'Content-Type: application/octet-stream' --data-binary @"$apk" "https://uploads.github.com/repos/${{ github.repository }}/releases/$id/assets?name=suslik-emulator.apk" -o /dev/null
+
+      - name: Free the build slot
+        if: always()
+        run: |
+          [ -n "${SUSLIK_WS:-}" ] || exit 0
+          pid=$(cat "$SUSLIK_WS.pid" 2>/dev/null || true)
+          [ -z "$pid" ] || kill "$pid" 2>/dev/null || true

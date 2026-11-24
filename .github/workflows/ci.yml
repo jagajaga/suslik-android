@@ -7,14 +7,14 @@ name: CI
 # Only when the change touches them: the engine's unit tests (6 JVMs side by side, scripts/engine-tests.sh), the
 # source guards, the APK, the minified (R8) build (R8 rules, versions; also nightly and by hand), the launch smoke.
 #
-# The APK: pushes to spike and main build on the Mac build server (android-builder.yml, called here), then run the
+# The APK: pushes to spike and main build on the Linux build server build-server (android-builder.yml, called here), then run the
 # launch smoke on the emulator as the publish gate, then publish. Pull requests never run on the build server
 # (scripts/check_workflows.py); a pull request's own branch push builds there (android-builder.yml), and its
 # verdict waits for that run of its head commit. With USE_BUILDER off, the CI runners build instead.
 #
 # Runners (while the repository is private, no GitHub-hosted runners): every Linux job runs on the owner's CI box
-# (label suslik-linux: two runners, memory-capped), the launch smoke too (x86_64 emulator on KVM); the APK builds on the
-# Mac build server suslik-mac (android-builder.yml). Self-hosted jobs carry the owner guard: this repository's own
+# (label suslik-linux: two runners, memory-capped), the launch smoke too (x86_64 emulator on KVM), and the APK on the
+# same runners from persistent build slots (android-builder.yml). Self-hosted jobs carry the owner guard: this repository's own
 # branches only, never a fork's pull request (scripts/check_workflows.py).
 on:
   pull_request:
