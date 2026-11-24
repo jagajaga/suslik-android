@@ -86,7 +86,7 @@ use invented people and `example.com` / `.example` addresses only.
 ## The author's own deployment
 
 The author's builds run on the self-hosted build server (`android-builder.yml`) when the repository
-variable `USE_BUILDER` is set, otherwise on GitHub's runners (`ci.yml`). They publish
+variable `USE_BUILDER` is set, otherwise on the CI runners (`ci.yml`). They publish
 each green build for in-app update to the author's gateway, whose address is the repository secret
 `SUSLIK_SERVER` (never committed; `scripts/next-version.sh` reads the published version from it,
 and without it uses `VERSION` as is). These

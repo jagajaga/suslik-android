@@ -2,7 +2,7 @@ name: Emulator
 run-name: Emulator ${{ inputs.branch || github.ref_name }}
 
 # Runs the arm64 APK of a branch's newest build-server run (draft release "emulator-apk-<branch>") on an x86_64 emulator
-# with ARM translation (hosted runner, KVM), in the offline demo with sample data, and captures the given screens in light
+# with ARM translation (KVM, the build-server runners), in the offline demo with sample data, and captures the given screens in light
 # and dark at two widths. The screenshots go to a draft release "captures-<branch>". From any machine:
 #   .github/scripts/captures.sh feat/deep-glass "chats settings surface-chat"
 # or: gh workflow run emulator.yml --ref spike -f branch=feat/deep-glass -f pages="chats settings"
@@ -41,7 +41,9 @@ permissions:
 
 jobs:
   emulator:
-    runs-on: ubuntu-latest
+    # Self-hosted (KVM on the build-server runners); the owner's repository only (scripts/check_workflows.py).
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 120
     env:
       BRANCH: ${{ inputs.branch || github.ref_name }}
@@ -61,15 +63,17 @@ jobs:
           aid=$(echo "$rel" | python3 -c 'import json,sys; print(json.load(sys.stdin)["assets"][0]["id"])')
           curl -fsSL -H "Authorization: Bearer $TOKEN" -H 'Accept: application/octet-stream' "$api/assets/$aid" -o suslik-emulator.apk
           ls -l suslik-emulator.apk
-      - name: Free disk space
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools   # (its default also asks for 'tools', which the SDK no longer has)
+      - name: KVM
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell \
-            /usr/local/share/chromium /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/go /opt/microsoft /opt/google || true
-          df -h /
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          [ -w /dev/kvm ] || { echo "::error::/dev/kvm is not writable for $(id -un)"; exit 1; }
+          echo "ANDROID_AVD_HOME=$RUNNER_TEMP/avd" >> "$GITHUB_ENV"; mkdir -p "$RUNNER_TEMP/avd"
       - name: Run app on emulator
         timeout-minutes: ${{ fromJSON(inputs.minutes) }}
         uses: reactivecircus/android-emulator-runner@v2
@@ -86,12 +90,11 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          # 2 of the runner's 4 cores: SwiftShader renders on the host's, and with all 4 given to the guest frames took
-          # seconds and an input waited past 5 s, an ANR that kills the app (no dialog headless). Probe of 15 runs, #4.
+          # SwiftShader renders on the host's cores: all of them given to the guest made frames take seconds (an ANR).
           cores: 2
           ram-size: 3072M
           disable-animations: true
-          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot ${{ inputs.pcap && '-tcpdump /tmp/net.pcap' || '' }}
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot ${{ inputs.pcap && format('-tcpdump {0}/net.pcap', runner.temp) || '' }}
           script: bash .github/scripts/smoke.sh suslik-emulator.apk shots
       - name: Screenshots to the draft release captures-<branch>
         if: always()
@@ -99,7 +102,7 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           [ -d shots ] || exit 0
-          cp /tmp/net.pcap shots/ 2>/dev/null || true
+          cp "$RUNNER_TEMP/net.pcap" shots/ 2>/dev/null || true
           python3 -c 'import shutil; shutil.make_archive("shots", "zip", ".", "shots")'
           name="captures-$(echo "$BRANCH${{ inputs.tag && format('-{0}', inputs.tag) || '' }}" | tr -c 'a-zA-Z0-9\n' '-')"
           api=https://api.github.com/repos/${{ github.repository }}/releases

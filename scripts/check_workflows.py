@@ -4,8 +4,13 @@
 
 Rules (no dependencies; reads the YAML by indentation, which is all these files need):
   - no workflow uses `pull_request_target`;
-  - every job whose `runs-on` names `self-hosted` has a job-level `if:` that requires both
-    `github.repository_owner == 'jagajaga'` and `github.event_name != 'pull_request'`.
+  - every job whose `runs-on` names `self-hosted` has a job-level `if:` that starts with one of
+        github.repository_owner == 'jagajaga' && github.event_name != 'pull_request'
+            (the build server, which keeps its workspace and the keystore: pushes and manual runs only)
+        github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' ||
+            github.event.pull_request.head.repo.full_name == github.repository)
+            (the CI runners: also a pull request from a branch of this repository, never a fork's)
+    on one line, followed by nothing or by ` && ` and more conditions (those only make it stricter).
 
 Usage: check_workflows.py [DIR]   (default .github/workflows)
 """
@@ -13,8 +18,29 @@ import os
 import re
 import sys
 
-OWNER = re.compile(r"github\.repository_owner\s*==\s*'jagajaga'")
-NOT_PR = re.compile(r"github\.event_name\s*!=\s*'pull_request'")
+NO_PR = "github.repository_owner == 'jagajaga' && github.event_name != 'pull_request'"
+OWN_PR = ("github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || "
+          "github.event.pull_request.head.repo.full_name == github.repository)")
+
+
+def guarded(cond):
+    """True when the `if:` text starts with one of the guards and adds only `&&` terms after it."""
+    cond = re.sub(r"^[>|][-+]?\s*", "", cond.strip())
+    if len(cond) > 1 and cond[0] == cond[-1] and cond[0] in "'\"":
+        cond = cond[1:-1]
+    cond = re.sub(r"^\$\{\{\s*(.*?)\s*\}\}$", r"\1", cond)
+    for g in (NO_PR, OWN_PR):
+        if cond == g:
+            return True
+        if cond.startswith(g + " && "):
+            # `GUARD && a || b` is `(GUARD && a) || b`: an `||` outside parentheses opens it up again.
+            depth, rest = 0, cond[len(g):]
+            for i, ch in enumerate(rest):
+                depth += {"(": 1, ")": -1}.get(ch, 0)
+                if depth < 0 or (depth == 0 and rest.startswith("||", i)):
+                    return False
+            return depth == 0
+    return False
 
 
 def strip_comment(line):
@@ -72,10 +98,9 @@ def check(path):
     for name, keys, no in jobs(lines):
         if "self-hosted" not in keys.get("runs-on", ""):
             continue
-        cond = keys.get("if", "")
-        if not (OWNER.search(cond) and NOT_PR.search(cond)):
-            errors.append(f"{path}:{no}: self-hosted job '{name}' needs "
-                          f"if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request'")
+        if not guarded(keys.get("if", "")):
+            errors.append(f"{path}:{no}: self-hosted job '{name}' needs an `if:` starting with "
+                          f"`{NO_PR}` or `{OWN_PR}`")
     return errors
 
 

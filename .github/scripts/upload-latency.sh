@@ -16,7 +16,7 @@ DIR="/sdcard/Recordings/Voice Recorder"
 link() { adb shell am start -a android.intent.action.VIEW -d "'suslik://settings/$1'" $PKG >/dev/null; }
 now_ms() { adb shell date +%s%3N | tr -d '\r'; }
 home() { adb shell input keyevent 3; }
-open_app() { adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null; }
+open_app() { adb shell monkey --pct-syskeys 0 -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null; }
 wav() { # $1 = host path: 3 s of 16 kHz mono silence
   python3 - "$1" <<'PY'
 import struct, sys

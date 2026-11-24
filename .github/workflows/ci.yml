@@ -10,7 +10,12 @@ name: CI
 # The APK: pushes to spike and main build on the Mac build server (android-builder.yml, called here), then run the
 # launch smoke on the emulator as the publish gate, then publish. Pull requests never run on the build server
 # (scripts/check_workflows.py); a pull request's own branch push builds there (android-builder.yml), and its
-# verdict waits for that run of its head commit. With USE_BUILDER off, GitHub's runners build instead.
+# verdict waits for that run of its head commit. With USE_BUILDER off, the CI runners build instead.
+#
+# Runners (while the repository is private, no GitHub-hosted runners): every Linux job runs on the owner's CI box
+# (label suslik-linux: two runners, memory-capped), the launch smoke too (x86_64 emulator on KVM); the APK builds on the
+# Mac build server suslik-mac (android-builder.yml). Self-hosted jobs carry the owner guard: this repository's own
+# branches only, never a fork's pull request (scripts/check_workflows.py).
 on:
   pull_request:
   push:
@@ -35,7 +40,8 @@ concurrency:
 jobs:
   changes:
     name: What changed, what runs
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, suslik-linux]
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     timeout-minutes: 5
     outputs:
       unit: ${{ steps.plan.outputs.unit }}
@@ -61,7 +67,8 @@ jobs:
   safety:
     name: Safety guards
     # Secrets never land in the repo, and no workflow lets a pull request onto the build server.
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, suslik-linux]
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     timeout-minutes: 15
     env:
       GITLEAKS: "8.30.1"
@@ -69,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - name: Workflows keep pull requests off the self-hosted builder
+      - name: Workflows keep forks off the self-hosted runners and pull requests off the builder
         run: python3 scripts/check_workflows.py && python3 scripts/test_check_workflows.py
       - name: What CI runs for each change (scripts/ci-changes.py)
         run: python3 scripts/test_ci_changes.py
@@ -98,8 +105,8 @@ jobs:
   checks:
     name: Source guards
     needs: changes
-    if: needs.changes.outputs.checks == 'true'
-    runs-on: ubuntu-latest
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && needs.changes.outputs.checks == 'true'
+    runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -111,8 +118,8 @@ jobs:
   unit:
     name: Engine unit tests
     needs: changes
-    if: needs.changes.outputs.unit == 'true'
-    runs-on: ubuntu-latest
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && needs.changes.outputs.unit == 'true'
+    runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -146,8 +153,8 @@ jobs:
     needs: changes
     # A pull request never runs on the build server: its branch's own push did (android-builder.yml). Wait for that
     # run of the head commit. A fork's pull request has no such run: skipped, by design.
-    if: github.event_name == 'pull_request' && vars.USE_BUILDER == 'true' && needs.changes.outputs.build == 'true' && needs.changes.outputs.own == 'true'
-    runs-on: ubuntu-latest
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event_name == 'pull_request' && vars.USE_BUILDER == 'true' && needs.changes.outputs.build == 'true' && needs.changes.outputs.own == 'true'
+    runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 75
     permissions:
       actions: read
@@ -181,10 +188,10 @@ jobs:
           done
 
   apk-hosted:
-    name: APK (GitHub's runners, build server off)
+    name: APK (CI runners, build server off)
     needs: changes
-    if: github.event_name != 'schedule' && vars.USE_BUILDER != 'true' && needs.changes.outputs.build == 'true'
-    runs-on: ubuntu-latest
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event_name != 'schedule' && vars.USE_BUILDER != 'true' && needs.changes.outputs.build == 'true'
+    runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 40
     steps:
       - name: Free disk space (in the background)
@@ -347,15 +354,17 @@ jobs:
   gate:
     name: Launch smoke (gate)
     # Publish gate: the exact APK of this commit must start, reach the chat list and open a chat on the CI emulator
-    # before version.json changes (0.29.1.46563 hung on start and went out to the owner's phone). On GitHub's hosted
-    # runners (KVM). A pull request runs it only when it changes the smoke itself (.github/scripts/).
+    # before version.json changes (0.29.1.46563 hung on start and went out to the owner's phone). On an x86_64 emulator
+    # (KVM, the arm64 APK under ARM translation) on the build-server runners. A pull request runs it only when it changes the
+    # smoke itself (.github/scripts/).
     needs: [changes, build, branch-build]
     if: >-
-      !cancelled() && (
+      github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (!cancelled() && (
       (github.event_name == 'push' && needs.build.result == 'success') ||
       (github.event_name == 'pull_request' && needs.changes.outputs.smoke == 'true' && needs.changes.outputs.own == 'true'
-       && vars.USE_BUILDER == 'true' && (needs.branch-build.result == 'success' || needs.changes.outputs.build != 'true')))
-    runs-on: ubuntu-latest
+       && vars.USE_BUILDER == 'true' && (needs.branch-build.result == 'success' || needs.changes.outputs.build != 'true'))))
+    # Self-hosted: the owner's branches only, never a fork's pull request (scripts/check_workflows.py).
+    runs-on: [self-hosted, suslik-linux]
     permissions:
       contents: write   # reads the draft release with the APK
     # The sent-photo check (4 passes, 6 moments each) adds about 10 minutes to the 7 of the launch checks.
@@ -381,10 +390,18 @@ jobs:
           aid=$(gh api repos/${{ github.repository }}/releases/$id/assets --jq '.[0].id')
           curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/octet-stream' "https://api.github.com/repos/${{ github.repository }}/releases/assets/$aid" -o suslik.apk
           ls -l suslik.apk
-      - name: Enable KVM
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools   # (its default also asks for 'tools', which the SDK no longer has)
+      - name: KVM
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          [ -w /dev/kvm ] || { echo "::error::/dev/kvm is not writable for $(id -un)"; exit 1; }
+          # Each runner its own AVD (two runners share this user's home).
+          echo "ANDROID_AVD_HOME=$RUNNER_TEMP/avd" >> "$GITHUB_ENV"; mkdir -p "$RUNNER_TEMP/avd"
       - name: Start, chat list, a chat, a sent photo
         timeout-minutes: 34
         uses: reactivecircus/android-emulator-runner@v2
@@ -396,8 +413,8 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          # 2 of the runner's 4 cores: SwiftShader renders on the host's, and with all 4 given to the guest frames took
-          # seconds and an input waited past 5 s, an ANR that kills the app (no dialog headless). Probe of 15 runs, #4.
+          # SwiftShader renders on the host's cores: with all of a 4-core runner given to the guest, frames took seconds
+          # and an input waited past 5 s, an ANR that kills the app (no dialog headless). Probe of 15 runs, #4.
           cores: 2
           ram-size: 3072M
           disable-animations: true
@@ -419,9 +436,16 @@ jobs:
   publish:
     name: Publish for in-app update
     needs: gate
-    if: github.event_name == 'push' && needs.gate.result == 'success'
-    runs-on: ubuntu-latest
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event_name == 'push' && needs.gate.result == 'success'
+    runs-on: [self-hosted, suslik-linux]
     steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;37.0.0'   # aapt2 (version.properties' build tools)
       - uses: actions/download-artifact@v4
         with:
           name: gated-apk
@@ -449,8 +473,8 @@ jobs:
     needs: changes
     # Nightly, by hand, or when a change touches what R8 sees (its rules, the versions); never a fork's pull request
     # (no keystore).
-    if: needs.changes.outputs.minified == 'true' && needs.changes.outputs.own == 'true'
-    runs-on: ubuntu-latest
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && needs.changes.outputs.minified == 'true' && needs.changes.outputs.own == 'true'
+    runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
@@ -465,6 +489,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools   # (its default also asks for 'tools', which the SDK no longer has)
       - name: Android SDK packages
         run: |
           SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
@@ -511,9 +538,9 @@ jobs:
     name: CI verdict
     # The one check to require on spike: every job that ran passed, and none that had to run is missing. A job
     # skipped by the plan (scripts/ci-changes.py) or by design (the build server on a pull request) is fine.
-    if: always()
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && always()
     needs: [changes, safety, checks, unit, build, branch-build, apk-hosted, gate, publish, minified]
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 5
     steps:
       - name: Every job that had to run passed

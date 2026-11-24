@@ -10,7 +10,7 @@ name: Android (build server)
 # - Any other branch's push: builds when the branch changes what goes into the APK (scripts/ci-changes.py against
 #   spike); a pull request's "CI verdict" waits for this run of its head commit (pull requests never run here).
 # - By hand (workflow_dispatch): always builds, also while USE_BUILDER is off, to prove the machine.
-# Active when the repository variable USE_BUILDER is "true" (ci.yml then builds on GitHub's runners instead).
+# Active when the repository variable USE_BUILDER is "true" (ci.yml then builds on the CI runners instead).
 on:
   push:
     branches-ignore: [spike, main]
@@ -32,8 +32,8 @@ permissions:
 jobs:
   changes:
     name: What changed (against spike)
-    if: github.event_name == 'push' && !inputs.called
-    runs-on: ubuntu-latest
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event_name == 'push' && !inputs.called
+    runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 5
     outputs:
       build: ${{ steps.plan.outputs.build }}
@@ -175,7 +175,7 @@ jobs:
             echo "Google push: off (no GOOGLE_SERVICES_JSON_BASE64 secret)"
           fi
 
-      # The source guards (check-native.sh, check-features.sh) run in ci.yml's "Source guards" on GitHub's runners.
+      # The source guards (check-native.sh, check-features.sh) run in ci.yml's "Source guards" on the CI runners.
 
       - name: Build APK (warm daemon)
         env:

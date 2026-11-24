@@ -94,7 +94,7 @@ adb logcat -d -s Suslik:I | grep -E "send (attempt|retry|failed)" | tail -8
 front_link settings/demo-send-fail-400; sleep 1
 send_word kept persist; sleep 3
 adb shell am force-stop $PKG; sleep 2
-adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 10
+adb shell monkey --pct-syskeys 0 -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 10
 front_link settings/demo-send-chat; sleep 5
 shot failed-after-restart
 adb logcat -d -s Suslik:I | grep -qE "outbox: [0-9]+ unsent message\(s\) restored" && echo "failed: the failed message came back after the restart" \
