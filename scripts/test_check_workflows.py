@@ -69,7 +69,7 @@ class Mutants(unittest.TestCase):
         self.assertEqual(self.run_extra(OWN_PR + " || true").returncode, 1)
 
     def test_a_new_self_hosted_job_without_the_guard_fails(self):
-        job = "\n  extra:\n    runs-on: [self-hosted, suslik-builder-mac]\n    steps:\n      - run: true\n"
+        job = "\n  extra:\n    runs-on: [self-hosted, suslik-linux]\n    steps:\n      - run: true\n"
         self.assertEqual(self.run_on(lambda s: s.rstrip("\n") + "\n" + job, "ci.yml").returncode, 1)
 
 
