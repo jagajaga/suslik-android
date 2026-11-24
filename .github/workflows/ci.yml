@@ -488,6 +488,11 @@ jobs:
     needs: gate
     # !cancelled(): see publish.
     if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !cancelled() && github.event_name == 'push' && needs.gate.result == 'success'
+    # One release at a time across spike and main (their runs are in different concurrency groups): the second sees the
+    # first's release, so the same version from another commit fails loudly instead of racing it.
+    concurrency:
+      group: github-release
+      cancel-in-progress: false
     runs-on: [self-hosted, suslik-linux]
     permissions:
       contents: write
@@ -531,23 +536,15 @@ jobs:
           NAME: ${{ steps.apk.outputs.name }}
         run: |
           tag="v$NAME"
-          if existing=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .target_commitish 2>/dev/null); then
-            if [ "$existing" = "$GITHUB_SHA" ]; then
-              echo "$tag is already released from this commit (a re-run)"
-              have=$(gh release view "$tag" --json assets --jq '[.assets[].name] | sort | join(",")')
-              [ "$have" = "SHA256SUMS,suslik.apk" ] || gh release upload "$tag" suslik.apk SHA256SUMS --clobber
-              exit 0
-            fi
-            echo "::error::$tag already released from another commit"; exit 1
+          # only a 404 means "no release / no tag": any other API failure stops here (scripts/release-tag-check.sh)
+          state=$(scripts/release-tag-check.sh "$tag" "$GITHUB_SHA") || exit 1
+          if [ "$state" = rerun ]; then
+            echo "$tag is already released from this commit (a re-run)"
+            have=$(gh release view "$tag" --json assets --jq '[.assets[].name] | sort | join(",")')
+            [ "$have" = "SHA256SUMS,suslik.apk" ] || gh release upload "$tag" suslik.apk SHA256SUMS --clobber
+            exit 0
           fi
-          # a bare tag without a release would make "gh release create --target" attach to that tag and ignore --target
-          if ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.type + " " + .object.sha' 2>/dev/null); then
-            type=${ref% *}; sha=${ref#* }
-            if [ "$type" = tag ]; then
-              sha=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq .object.sha)
-            fi
-            [ "$sha" = "$GITHUB_SHA" ] || { echo "::error::tag $tag exists and points at $sha, not this commit"; exit 1; }
-          fi
+          [ "$state" = new ] || { echo "::error::release-tag-check.sh said '$state'"; exit 1; }
           gh release create "$tag" suslik.apk SHA256SUMS --target "$GITHUB_SHA" --title "Suslik $NAME" \
             --notes "Built from $GITHUB_SHA after the launch gate. SHA-256: $(cut -d' ' -f1 SHA256SUMS)" --latest
       - name: The latest release is this one
