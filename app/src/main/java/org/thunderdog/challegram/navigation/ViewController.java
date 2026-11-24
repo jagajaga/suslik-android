@@ -2716,9 +2716,15 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
 
     popupLayout.showSimplePopupView(optionsWrap, totalHeight);
     onCreatePopupLayout(popupLayout);
-    if (me.jagajaga.suslik.core.FakeBackend.menuStateOn() || me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive()) {
+    // The sign-in screen's sheets while CI's "pair" smoke page runs (suslik://demo-pair-checks/on; feature: auth.pair):
+    // it signs in from a setup link's confirm, before any demo session exists.
+    final boolean suslikSignIn = this instanceof me.jagajaga.suslik.ui.SusLoginController
+      && me.jagajaga.suslik.settings.SusDemo.INSTANCE.pairChecks(context);
+    if (me.jagajaga.suslik.core.FakeBackend.menuStateOn() || me.jagajaga.suslik.settings.SusDemo.INSTANCE.isActive() || suslikSignIn) {
       // Suslik (demo checks only): the UI dump misses this popup (drawn, and while it animates); say where each item is.
+      final CharSequence suslikInfo = options.info;
       optionsWrap.postDelayed(() -> {
+        if (suslikSignIn && suslikInfo != null) android.util.Log.i("Suslik", "menus info|" + suslikInfo);
         int[] at = new int[2];
         for (int i = 0; i < optionsWrap.getChildCount(); i++) {
           View v = optionsWrap.getChildAt(i);

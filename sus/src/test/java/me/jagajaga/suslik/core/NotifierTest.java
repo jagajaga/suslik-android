@@ -263,6 +263,37 @@ public class NotifierTest {
   }
 
   @Test
+  public void fetchWakeNotifiesUnreadRepliesWithoutKnowingTheirIds () throws Exception {
+    install();
+    Pushed backend = new Pushed();
+    SusEngine.setBackendFactory((serverUrl, token) -> backend);
+    File dir = Files.createTempDirectory("sus").toFile();
+    TdApi.SetTdlibParameters p = new TdApi.SetTdlibParameters();
+    p.databaseDirectory = dir.getAbsolutePath();
+    p.filesDirectory = dir.getAbsolutePath();
+
+    Client client = Client.create(updates::add, Throwable::printStackTrace, Throwable::printStackTrace);
+    call(client, p);
+    assertTrue(call(client, new SusFunctions.Login("demo", "demo", "123456", "test")) instanceof TdApi.Ok);
+    call(client, new TdApi.LoadChats(new TdApi.ChatListMain(), 20));
+    long chatId = ((TdApi.Chats) call(client, new TdApi.GetChats(new TdApi.ChatListMain(), 10))).chatIds[0];
+    assertNull(posted.poll(300, TimeUnit.MILLISECONDS));
+    call(client, new TdApi.Close());
+
+    // the periodic background fetch in a fresh process: no push said what arrived
+    backend.lastOverride.put(chatId, new SusModel.MessageInfo(950, chatId, true, "ntest fetched", System.currentTimeMillis() / 1000));
+    Client cold = Client.create(updates::add, Throwable::printStackTrace, Throwable::printStackTrace);
+    BlockingQueue<TdApi.Object> woke = new ArrayBlockingQueue<>(1);
+    cold.send(new SusFunctions.PushWake("fetch", 0, 0), woke::add);
+    call(cold, p);
+    assertTrue(woke.poll(10, TimeUnit.SECONDS) instanceof TdApi.Ok);
+    Posted got = posted.poll(2, TimeUnit.SECONDS);
+    assertNotNull("a background fetch notifies the unread reply", got);
+    assertEquals("ntest fetched", got.preview);
+    call(cold, new TdApi.LogOut());
+  }
+
+  @Test
   public void deleteRemovesEveryPartAndAsksTheServerButNeverForUnsentMessages () throws Exception {
     java.util.List<long[]> deleted = new java.util.concurrent.CopyOnWriteArrayList<>();
     Scripted backend = new Scripted() {

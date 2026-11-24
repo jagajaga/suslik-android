@@ -164,6 +164,10 @@
         <action android:name="com.google.firebase.MESSAGING_EVENT" />
       </intent-filter>
     </service>
+    <!-- Suslik: the 15-minute background fetch for servers without Google push -->
+    <service android:name="me.jagajaga.suslik.notify.SusFetchJob"
+      android:exported="false"
+      android:permission="android.permission.BIND_JOB_SERVICE" />
     <service
       android:name=".service.NetworkListenerService"
       android:enabled="true"
@@ -401,6 +405,16 @@
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="suslik" />
+      </intent-filter>
+      <!-- Suslik: the landing page's setup link. Not autoVerify: these hosts are the users' own, so no assetlinks file can exist. -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" android:pathPrefix="/pair" />
+        <data android:host="*.sslip.io" />
+        <data android:host="*.nip.io" />
+        <data android:host="*.ts.net" />
       </intent-filter>
       <intent-filter android:label="@string/AppName">
         <action android:name="android.intent.action.MAIN" />

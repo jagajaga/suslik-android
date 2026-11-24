@@ -45,6 +45,30 @@ public final class SusFunctions {
     }
   }
 
+  /** Pair with a setup code (feature: auth.pair). Valid in authorizationStateWaitPhoneNumber. Returns Ok. */
+  public static final class Pair extends TdApi.Function<TdApi.Ok> {
+    public static final int CONSTRUCTOR = 0x5a5a0040;
+    public String serverUrl;
+    public String code;
+    public String deviceName;
+
+    public Pair (String serverUrl, String code, String deviceName) {
+      this.serverUrl = serverUrl;
+      this.code = code;
+      this.deviceName = deviceName;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+
+    @Override
+    public String toString () {
+      return "SusPair { serverUrl = " + serverUrl + " }"; // never log the code
+    }
+  }
+
   /** The chat's avatar: a new picture (queued, arrives as a chat update) or the emoji only. Returns Ok. */
   public static final class ChatAvatar extends TdApi.Function<TdApi.Ok> {
     public static final int CONSTRUCTOR = 0x5a5a0020;

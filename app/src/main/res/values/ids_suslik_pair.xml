@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik pairing: the error row on the sign-in screen (ui/SusLoginController.java). -->
+<resources>
+  <item name="text_suslikPairError" type="id"/>
+</resources>

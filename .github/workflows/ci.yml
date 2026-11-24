@@ -80,6 +80,10 @@ jobs:
         run: python3 scripts/check_workflows.py && python3 scripts/test_check_workflows.py
       - name: What CI runs for each change (scripts/ci-changes.py)
         run: python3 scripts/test_ci_changes.py
+      - name: The release job publishes the gated APK, signed with the release key
+        run: python3 scripts/test_release_job.py
+      - name: Setup-link intent filters stay unverified and on the three hosts
+        run: python3 scripts/test_pair_intent_filters.py
       - name: gitleaks (pinned, checksum-verified)
         run: |
           cd "$RUNNER_TEMP"
@@ -470,6 +474,85 @@ jobs:
           echo "### $name ($code) published $(( $(date +%s) - pushed ))s after the commit, after the launch gate" >> "$GITHUB_STEP_SUMMARY"
           echo "published $name ($code) $(( $(date +%s) - pushed ))s after the commit"
 
+  release:
+    name: GitHub Release (setup page download)
+    # The gated APK at a stable URL: .../releases/latest/download/suslik.apk (and SHA256SUMS). The draft releases
+    # (emulator-apk-*, captures-*) never count as "latest". Title and notes carry only the version and the commit.
+    needs: gate
+    # !cancelled(): see publish.
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !cancelled() && github.event_name == 'push' && needs.gate.result == 'success'
+    runs-on: [self-hosted, suslik-linux]
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'build-tools;37.0.0'   # aapt2 and apksigner (version.properties' build tools)
+      - uses: actions/download-artifact@v4
+        with:
+          name: gated-apk
+      - name: Verify the APK
+        id: apk
+        run: |
+          apk=suslik.apk
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          badging=$("$AAPT2" dump badging "$apk")
+          if echo "$badging" | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
+          certs=$("$APKSIGNER" verify --print-certs "$apk") || { echo "::error::suslik.apk does not verify"; exit 1; }
+          [ "$(echo "$certs" | grep -c '^Signer #[0-9]* certificate SHA-256 digest: ')" = 1 ] \
+            || { echo "::error::suslik.apk must have exactly one signer"; exit 1; }
+          got=$(echo "$certs" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          want=$(tr -d ' \n' < .github/release-cert.sha256)
+          [ -n "$got" ] && [ "$got" = "$want" ] || { echo "::error::suslik.apk is not signed with the release key (signer digest: ${got:-none}; expected: $want)"; exit 1; }
+          first=$(echo "$badging" | head -1)
+          code=$(echo "$first" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          name=$(echo "$first" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          [ -n "$code" ] && [ -n "$name" ] || { echo "::error::no version in the APK"; exit 1; }
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          sha256sum suslik.apk > SHA256SUMS
+      - name: Create the release
+        env:
+          NAME: ${{ steps.apk.outputs.name }}
+        run: |
+          tag="v$NAME"
+          if existing=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .target_commitish 2>/dev/null); then
+            if [ "$existing" = "$GITHUB_SHA" ]; then
+              echo "$tag is already released from this commit (a re-run)"
+              have=$(gh release view "$tag" --json assets --jq '[.assets[].name] | sort | join(",")')
+              [ "$have" = "SHA256SUMS,suslik.apk" ] || gh release upload "$tag" suslik.apk SHA256SUMS --clobber
+              exit 0
+            fi
+            echo "::error::$tag already released from another commit"; exit 1
+          fi
+          # a bare tag without a release would make "gh release create --target" attach to that tag and ignore --target
+          if ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq '.object.type + " " + .object.sha' 2>/dev/null); then
+            type=${ref% *}; sha=${ref#* }
+            if [ "$type" = tag ]; then
+              sha=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq .object.sha)
+            fi
+            [ "$sha" = "$GITHUB_SHA" ] || { echo "::error::tag $tag exists and points at $sha, not this commit"; exit 1; }
+          fi
+          gh release create "$tag" suslik.apk SHA256SUMS --target "$GITHUB_SHA" --title "Suslik $NAME" \
+            --notes "Built from $GITHUB_SHA after the launch gate. SHA-256: $(cut -d' ' -f1 SHA256SUMS)" --latest
+      - name: The latest release is this one
+        env:
+          NAME: ${{ steps.apk.outputs.name }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [ "$latest" = "v$NAME" ] || { echo "::error::latest release is $latest, not v$NAME"; exit 1; }
+          echo "### v$NAME is the latest release: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/suslik.apk" >> "$GITHUB_STEP_SUMMARY"
+
   minified:
     name: Minified release
     needs: changes
@@ -541,7 +624,7 @@ jobs:
     # The one check to require on spike: every job that ran passed, and none that had to run is missing. A job
     # skipped by the plan (scripts/ci-changes.py) or by design (the build server on a pull request) is fine.
     if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && always()
-    needs: [changes, safety, checks, unit, build, branch-build, apk-hosted, gate, publish, minified]
+    needs: [changes, safety, checks, unit, build, branch-build, apk-hosted, gate, publish, release, minified]
     runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 5
     steps:
@@ -567,7 +650,7 @@ jobs:
               elif event == "pull_request":
                   if own: must.add("branch-build")
               else:
-                  must |= {"build", "gate", "publish"} if event == "push" else {"build"}
+                  must |= {"build", "gate", "publish", "release"} if event == "push" else {"build"}
           if on("smoke") and event == "pull_request" and own and builder: must.add("gate")
           if on("minified") and own: must.add("minified")
           for k in sorted(res):

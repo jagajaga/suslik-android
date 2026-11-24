@@ -64,6 +64,11 @@ public interface SusBackend {
 
   void login (String username, String password, String totp, String deviceName, Callback<SusModel.Session> callback);
 
+  /** Signs in with a setup code (feature: auth.pair). */
+  default void pair (String code, String deviceName, String deviceId, Callback<SusModel.Session> callback) {
+    callback.onResult(null, new SusException(404, "Pairing is not supported"));
+  }
+
   /** Any JSON API call (GET/POST/PATCH/DELETE) on the gateway; returns the response text. */
   void request (String method, String path, String json, Callback<String> callback);
 

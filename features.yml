@@ -496,7 +496,7 @@ features:
     title: "Notifications for new replies"
     android: done
     mac: done
-    android_notes: "Google push + background connection"
+    android_notes: "Google push on the owner's server, else a 15-minute background fetch; plus the background connection"
     mac_notes: "local notifications from the live connection (no APNs)"
   - id: notify.actions
     title: "Reply and Mark as read from a notification; tapping opens at the first reply"
@@ -575,3 +575,8 @@ features:
     mac: missing
     notes: "gateway live.join; questions asked on the phone are answered on the phone"
     deferred: "the Mac runs the call itself; it does not show the phone's questions yet (it would send live.join)"
+  - id: auth.pair
+    title: "Connect with a setup code: the setup page's QR opens the landing page, or a suslik://pair link"
+    android: done
+    mac: missing
+    deferred: "setup plan 3 (Mac) adds the suslik://pair handler"

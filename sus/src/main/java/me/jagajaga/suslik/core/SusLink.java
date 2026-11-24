@@ -27,6 +27,8 @@ import java.net.URLEncoder;
  *   suslik://view/<table|code>?d=<base64url>  a table or code block at full width (Markdown.viewLink)
  *   suslik://settings[/&lt;page&gt;]                 Settings, or one of its pages
  *   suslik://graphs[/&lt;view&gt;[/&lt;person&gt;]]        Graphs (circles, pulse, meetings[?days=N], health; person/&lt;id&gt;, intro/&lt;id&gt;)
+ *   suslik://pair?server=&lt;url&gt;&amp;code=&lt;code&gt;   pairing with a server (SusPairLink parses it; parse here returns null)
+ *   https://&lt;server&gt;/pair?code=&lt;code&gt;          the pairing landing link (SusPairLink too; null here)
  * </pre>
  * Message ids are the gateway's (per chat, from 1), not TdApi ids.
  */

@@ -16,6 +16,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.drinkless.tdlib.TdApi;
 import org.thunderdog.challegram.R;
+import org.thunderdog.challegram.core.Lang;
+import org.thunderdog.challegram.navigation.ViewController;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.ui.EditBaseController;
@@ -26,7 +28,11 @@ import org.thunderdog.challegram.widget.MaterialEditTextGroup;
 import java.util.ArrayList;
 import java.util.List;
 
+import me.jagajaga.suslik.core.PendingPair;
+import me.jagajaga.suslik.core.SusEngine;
 import me.jagajaga.suslik.core.SusFunctions;
+import me.jagajaga.suslik.core.SusPair;
+import me.jagajaga.suslik.core.SusPairLink;
 import me.vkryl.android.widget.FrameLayoutFix;
 
 /**
@@ -135,6 +141,9 @@ public class SusLoginController extends EditBaseController<Void> implements Sett
     if (glass) me.jagajaga.suslik.ui.glass.GlassCards.attach(recyclerView);
     setDoneIcon(R.drawable.baseline_arrow_forward_24);
     updateDoneState();
+    // a setup link opened from another app while this screen did not exist yet
+    SusPairLink pending = PendingPair.take();
+    if (pending != null) pairFromLink(pending, SusPairLink.Source.OPENED);
   }
 
   /**
@@ -163,6 +172,22 @@ public class SusLoginController extends EditBaseController<Void> implements Sett
   public void onTextChanged (int id, ListItem item, MaterialEditTextGroup v) {
     String text = v.getText().toString();
     if (id == R.id.edit_suslikServer) {
+      SusPairLink link = SusPairLink.parse(text);
+      if (link != null) {
+        // a pasted setup link: the field never holds it, the phone connects instead
+        server.setStringValue("");
+        v.setText("");
+        updateDoneState();
+        pairFromLink(link, SusPairLink.Source.PASTED);
+        return;
+      }
+      if (SusPairLink.looksLikePairLink(text)) {
+        server.setStringValue("");
+        v.setText("");
+        updateDoneState();
+        showPairError(SusStrings.get(SusStrings.BAD_SETUP_LINK));
+        return;
+      }
       server.setStringValue(text);
     } else if (id == R.id.edit_suslikUsername) {
       username.setStringValue(text);
@@ -196,6 +221,73 @@ public class SusLoginController extends EditBaseController<Void> implements Sett
       });
     });
     return true;
+  }
+
+  private ListItem pairError;
+
+  private void clearPairError () {
+    if (pairError != null) {
+      adapter.removeItem(pairError);
+      pairError = null;
+    }
+  }
+
+  private void showPairError (String text) {
+    clearPairError();
+    // right under the hint, above the fields
+    pairError = new ListItem(ListItem.TYPE_DESCRIPTION, R.id.text_suslikPairError, 0, text, false)
+      .setTextColorId(org.thunderdog.challegram.theme.ColorId.textNegative);
+    adapter.addItem(1, pairError);
+  }
+
+  /** Connects this phone with a setup link; a link opened from another app is confirmed first. */
+  // feature: auth.pair
+  public void pairFromLink (SusPairLink link, SusPairLink.Source source) {
+    if (isDestroyed() || isDoneInProgress()) return;
+    if (!source.needsConfirmation()) {
+      pair(link);
+      return;
+    }
+    showConfirm(SusStrings.get(SusStrings.PAIR_CONFIRM).replace("%s", link.host()), SusStrings.get(SusStrings.PAIR_CONNECT),
+      R.drawable.baseline_arrow_forward_24, ViewController.OptionColor.BLUE, () -> pair(link));
+  }
+
+  /** The host of the server this app is signed in to, or null when it is not signed in. */
+  // feature: auth.pair
+  public static String signedInHost () {
+    return hostOf(SusEngine.sessionServer());
+  }
+
+  /** The host[:port] of a gateway URL, or the text itself when it has none; null for null. */
+  public static String hostOf (String current) {
+    if (current == null) return null;
+    String authority = android.net.Uri.parse(current).getAuthority();
+    return authority != null ? authority : current;
+  }
+
+  // feature: auth.pair
+  private void pair (SusPairLink link) {
+    if (isDestroyed() || isDoneInProgress()) return;
+    clearPairError();
+    setDoneInProgress(true);
+    String device = Build.MANUFACTURER + " " + Build.MODEL;
+    tdlib.client().send(new SusFunctions.Pair(link.server, link.code, device), result -> {
+      tdlib.ui().post(() -> {
+        if (isDestroyed()) return;
+        setDoneInProgress(false);
+        if (result.getConstructor() == TdApi.Error.CONSTRUCTOR) {
+          TdApi.Error error = (TdApi.Error) result;
+          String host = link.host();
+          if (SusPair.failureOf(error) == SusPair.Failure.SIGNED_IN) {
+            String current = signedInHost();
+            if (current != null) host = current;
+          }
+          showPairError(SusPairMessagesKt.pairErrorText(error, host));
+        } else {
+          hideSoftwareKeyboard();
+        }
+      });
+    });
   }
 
   @Override

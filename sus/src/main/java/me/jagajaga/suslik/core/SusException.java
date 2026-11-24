@@ -11,6 +11,10 @@ public class SusException extends Exception {
   public long offset = -1;
   /** The error response's body as the gateway sent it (JSON), or null (a 409 on a card answer carries the card). */
   public String body;
+  /** True only when the request never got an answer (OkHttp onFailure). */
+  public boolean network;
+  /** The Retry-After header of a non-2xx answer, in seconds, or -1. */
+  public long retryAfterSeconds = -1;
 
   public SusException (int code, String message) {
     super(message);

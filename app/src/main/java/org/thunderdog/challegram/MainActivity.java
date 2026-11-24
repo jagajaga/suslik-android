@@ -630,7 +630,63 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     return controller.isUnauthorized();
   }
 
+  // feature: auth.pair
+  private static boolean isPairLinkIntent (Intent intent) {
+    return intent != null && intent.getData() != null && me.jagajaga.suslik.core.SusPairLink.looksLikePairLink(intent.getData().toString());
+  }
+
+  /**
+   * The one routing for a setup link, warm (handleIntent) and cold signed-out (initUnauthorizedController).
+   * loginComing: the caller builds the sign-in screen right after this, so a link can wait for it in PendingPair.
+   * Returns true when the link was dealt with here; false means "carry on with the normal start".
+   */
+  // feature: auth.pair
+  private boolean routePairLink (Intent intent, boolean loginComing) {
+    me.jagajaga.suslik.core.SusPairLink pair = me.jagajaga.suslik.core.SusPairLink.parse(intent.getData().toString());
+    if (pair == null) {
+      UI.showToast(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.BAD_SETUP_LINK), Toast.LENGTH_LONG);
+      return true;
+    }
+    ViewController<?> current = navigation != null ? navigation.getCurrentStackItem() : null;
+    if (current instanceof me.jagajaga.suslik.ui.SusLoginController) {
+      ((me.jagajaga.suslik.ui.SusLoginController) current).pairFromLink(pair, me.jagajaga.suslik.core.SusPairLink.Source.OPENED);
+      return true;
+    }
+    // "signed in" must hold from process start: the engine's sessionServer() is only set once it is ready,
+    // the notifier's persisted flag is not. A link never pairs or switches an account.
+    if (me.jagajaga.suslik.core.SusEngine.sessionServer() != null || me.jagajaga.suslik.notify.SusNotifier.isSignedIn(this)) {
+      String known = me.jagajaga.suslik.ui.SusLoginController.signedInHost();
+      if (known != null) {
+        showSignedInToast(known);
+      } else {
+        // the engine has not finished starting: ask it for the stored session's server (answered from the session)
+        account.tdlib().client().send(new me.jagajaga.suslik.core.SusFunctions.GetServerUrl(), result -> {
+          String url = result instanceof TdApi.Text ? ((TdApi.Text) result).text : null;
+          String host = me.jagajaga.suslik.ui.SusLoginController.hostOf(url != null && !url.isEmpty() ? url : null);
+          UI.post(() -> showSignedInToast(host != null ? host : ""));
+        });
+      }
+      return true;
+    }
+    if (loginComing) {
+      me.jagajaga.suslik.core.PendingPair.put(pair);
+    }
+    // otherwise signed out with no sign-in screen on top and none being built: keep nothing, so no stale prompt appears later
+    return false;
+  }
+
+  private static void showSignedInToast (String host) {
+    UI.showToast(me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.PAIR_SIGNED_IN).replace("%s", host), Toast.LENGTH_LONG);
+  }
+
   private void initUnauthorizedController () {
+    // a setup link that started the app signed out: handleIntent does not run on this path
+    final Intent intent = getIntent();
+    if (Intent.ACTION_VIEW.equals(intent != null ? intent.getAction() : null) && isPairLinkIntent(intent)) {
+      intent.setAction(""); // consumed: a re-delivered intent (rotation) must not prompt again
+      setIntent(intent);
+      routePairLink(intent, true);
+    }
     ViewController<?> c = generateUnauthorizedController(account.tdlib());
     if (c != null) {
       navigation.initController(c);
@@ -754,6 +810,15 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
         ((me.jagajaga.suslik.ui.SusLoginController) current).signInDemo();
       }
       return true;
+    }
+    // Suslik: CI's "pair" smoke page (feature: auth.pair): the sign-in screen's sheets log their rows (SusDemo.pairChecks).
+    if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null && intent.getData().toString().startsWith("suslik://demo-pair-checks/")) {
+      me.jagajaga.suslik.settings.SusDemo.INSTANCE.setPairChecks(this, intent.getData().toString().endsWith("/on"));
+      return true;
+    }
+    // Suslik: setup links (suslik://pair and the landing page's https link)
+    if (Intent.ACTION_VIEW.equals(action) && isPairLinkIntent(intent)) {
+      return routePairLink(intent, false);
     }
     if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null && me.jagajaga.suslik.core.SusLink.SCHEME.equalsIgnoreCase(intent.getData().getScheme())) {
       me.jagajaga.suslik.core.SusLink link = me.jagajaga.suslik.core.SusLink.parse(intent.getData().toString());

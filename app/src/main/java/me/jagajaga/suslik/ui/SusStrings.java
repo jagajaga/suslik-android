@@ -58,11 +58,12 @@ public final class SusStrings {
     CHATS_APPEARANCE = 119, UPDATES = 120, UPDATE_MODE = 121, UPDATE_MODE_HINT = 122, UPDATE_MODE_ASK = 123, UPDATE_MODE_WIFI = 124, UPDATE_MODE_OFF = 125, MEET_UPLOAD = 126, MEET_UPLOAD_HINT = 127, MEET_OTHER_APP = 128, MEET_ALLOW_AUDIO = 129, MEET_FOLDER = 130, MEET_USE_DEFAULT = 131, MEET_NETWORK = 132, MEET_SHRINK = 133, MEET_SHRINK_ON = 134, MEET_SHRINK_OFF = 135, MEET_CHECK_NOW = 136, MEET_SENT = 137, MEET_NOTHING_SENT = 138, NET_WIFI = 139, NET_MOBILE = 140, NET_ROAMING = 141, MEET_EXISTING_TITLE = 142, MEET_EXISTING_TEXT = 143, MEET_EXISTING_ALL = 144, MEET_EXISTING_NEW = 145, MEET_CHECKING = 146, MEET_DEFAULT_FOLDER = 147, UPLOAD_CHANNEL = 148,
     SIGNED_IN = 149, THEMES_AND_CHATS = 150, COUNT_PASSKEYS = 151, ONE_PASSKEY = 152, COUNT_DEVICES = 153, NOTIFY_SUMMARY_PUSH = 154, NOTIFY_SUMMARY_CONN = 155, NOTIFY_SUMMARY_OFF = 156, MEET_SUMMARY_OFF = 157, MEET_SUMMARY_ON = 158, NET_SHORT_WIFI = 159, NET_SHORT_MOBILE = 160, NET_SHORT_ANY = 161, STORAGE_USED_VALUE = 162, VERSION_UP_TO_DATE = 163, VERSION_UPDATE = 164, VERSION_PLAIN = 165, MEET_UPLOAD_SUB = 166, MEET_SHRINK_SUB = 167, MEET_SPEED_TEST = 168, MEET_SENT_COUNT = 169, UP_NOW = 170, UP_UPLOADING = 171, UP_WAITING = 172, UP_NETWORK = 173, UP_RETRY = 174, UP_PROCESSED = 175, UP_PROCESSING = 176, UP_THERE = 177, UP_DONE = 178, UP_FAILED = 179, NO_PASSKEYS_SHORT = 180, DEVICES_SHORT = 181, UP_LEFT_S = 182, UP_LEFT_MIN = 183, NOTIFY_CHANNEL_BLOCKED = 184, NOTIFY_NO_DELIVERY = 185, MEET_SPEED_OPENING = 186, MEET_SPEED_FAILED = 187,
     FAV_ADD = 188, FAV_REMOVE = 189, FAVOURITES = 190, FAV_EMPTY = 191, FAV_ADDED = 192, FAV_REMOVED = 193,
-    EXPORT_MESSAGE = 194, EXPORT_AS_TEXT = 195, EXPORT_AS_PICTURE = 196, EXPORT_NOTHING = 197, EXPORT_SCROLL = 198;
+    EXPORT_MESSAGE = 194, EXPORT_AS_TEXT = 195, EXPORT_AS_PICTURE = 196, EXPORT_NOTHING = 197, EXPORT_SCROLL = 198,
+    PAIR_CONFIRM = 199, PAIR_CONNECT = 200, PAIR_INVALID = 201, PAIR_RATE_LIMITED = 202, PAIR_OFFLINE = 203, PAIR_UNSUPPORTED = 204, PAIR_SERVER = 205, PAIR_SIGNED_IN = 206, BAD_SETUP_LINK = 207;
 
   private static final String[][] STRINGS = {
     {"Sign in", "Вход"},
-    {"Sign in with your account on your Suslik server.", "Войдите с учётной записью вашего сервера Суслика."},
+    {"Open the setup page's code with your camera and tap Open in Suslik, or sign in with your password.", "Откройте код со страницы установки камерой и нажмите «Открыть в Суслике» или войдите с паролем."},
     {"Server", "Сервер"},
     {"Password", "Пароль"},
     {"Code", "Код"},
@@ -261,6 +262,17 @@ public final class SusStrings {
     {"As a picture", "Картинкой"},
     {"Nothing to export", "Нечего экспортировать"},
     {"Scroll the message into view, then export it", "Прокрутите к сообщению и повторите"},
+    {"Connect this phone to %s?", "Подключить этот телефон к %s?"},
+    {"Connect", "Подключить"},
+    {"This setup code didn't work: it is wrong, older than 15 minutes, or already used. Sign in with the password and authenticator code from the setup page instead.",
+      "Код установки не подошёл: он неверный, старше 15 минут или уже использован. Войдите с паролем и кодом аутентификатора со страницы установки."},
+    {"Too many tries. Wait %d min, then try again.", "Слишком много попыток. Подождите %d мин и попробуйте снова."},
+    {"Can't reach %s. Check that this phone is online. A server set up a few minutes ago may need a little longer.",
+      "Не удаётся связаться с %s. Проверьте, что телефон в сети. Только что установленному серверу может понадобиться ещё несколько минут."},
+    {"%s doesn't accept setup codes. Update Suslik on the server, or sign in with your password.", "%s не принимает коды установки. Обновите Суслика на сервере или войдите с паролем."},
+    {"%s couldn't finish connecting (error %d). Try again, or sign in with your password.", "%s не смог завершить подключение (ошибка %d). Попробуйте снова или войдите с паролем."},
+    {"This phone is already signed in to %s. Sign out in Settings first to connect it to another server.", "Этот телефон уже подключён к %s. Чтобы подключить другой сервер, сначала выйдите в Настройках."},
+    {"This isn't a complete Suslik setup link. Open the code on the setup page again.", "Это неполная ссылка установки Суслика. Откройте код на странице установки ещё раз."},
   };
 
   public static String get (int id) {

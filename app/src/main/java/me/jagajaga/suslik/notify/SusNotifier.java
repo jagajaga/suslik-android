@@ -75,7 +75,7 @@ public final class SusNotifier implements SusEngine.Notifier {
   private final Handler main = new Handler(Looper.getMainLooper());
   /** Recent replies per chat notification; guarded by itself. */
   private final Map<Long, List<Line>> lines = new HashMap<>();
-  private final PushTransport transport = SusPush.isBuiltIn() ? new FirebasePushTransport(new PushTransport.KeepConnected()) : new PushTransport.KeepConnected();
+  private final PushTransport transport = new PushTransport.ByServer(new FirebasePushTransport(new PushTransport.KeepConnected()), new PushTransport.KeepConnected());
   private int startedActivities;
 
   private SusNotifier (Context context) {
@@ -102,6 +102,8 @@ public final class SusNotifier implements SusEngine.Notifier {
     SusEngine.setAppInBackground(true); // until an activity starts
     SusEngine.setPushActive(SusPush.isActive(app)); // no background socket on a cold start when push works
     app.registerActivityLifecycleCallbacks(n.lifecycle);
+    // feature: notify.push
+    if (isSignedIn(app)) n.main.post(() -> n.transport.start(app)); // process start: choose Google push or the background fetch
     try {
       ConnectivityManager cm = app.getSystemService(ConnectivityManager.class);
       if (cm != null) cm.registerDefaultNetworkCallback(n.network);
@@ -181,7 +183,7 @@ public final class SusNotifier implements SusEngine.Notifier {
     prefs(context).edit().putStringSet(KEY_MUTED, set).apply();
   }
 
-  static boolean isSignedIn (Context context) {
+  public static boolean isSignedIn (Context context) {
     return prefs(context).getBoolean(KEY_SIGNED_IN, false);
   }
 

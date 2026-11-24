@@ -91,7 +91,9 @@ public final class GatewayBackend implements SusBackend {
     http.newCall(request).enqueue(new okhttp3.Callback() {
       @Override
       public void onFailure (Call call, IOException e) {
-        callback.onResult(null, new SusException(0, "Network error: " + e.getMessage()));
+        SusException failure = new SusException(0, "Network error: " + e.getMessage());
+        failure.network = true;
+        callback.onResult(null, failure);
       }
 
       @Override
@@ -106,6 +108,10 @@ public final class GatewayBackend implements SusBackend {
             } catch (JSONException ignored) { }
             SusException failure = new SusException(response.code(), message);
             failure.body = text;
+            String retry = response.header("Retry-After");
+            if (retry != null) {
+              try { failure.retryAfterSeconds = Long.parseLong(retry.trim()); } catch (NumberFormatException ignored) { }
+            }
             callback.onResult(null, failure);
             if (response.code() == 401 && token != null) {
               EventListener l = listener;
@@ -233,6 +239,27 @@ public final class GatewayBackend implements SusBackend {
       return;
     }
     call(request(url("/api/v1/auth/login")).post(body(json)).build(), this::sessionFrom, callback);
+  }
+
+  // feature: auth.pair
+  @Override
+  public void pair (String code, String deviceName, String deviceId, Callback<SusModel.Session> callback) {
+    JSONObject json = new JSONObject();
+    try {
+      json.put("code", code == null ? "" : code);
+      json.put("device_name", deviceName == null ? "Android" : deviceName);
+      json.put("platform", "android");
+      json.put("device_id", deviceId == null ? "" : deviceId);
+    } catch (JSONException e) {
+      callback.onResult(null, new SusException(0, e.getMessage()));
+      return;
+    }
+    Request req = new Request.Builder().url(url("/api/v1/pair")).header("Accept", "application/json").post(body(json)).build();
+    call(req, j -> {
+      SusModel.Session s = SusPair.sessionFrom(j, baseUrl);
+      token = s.token;
+      return s;
+    }, callback);
   }
 
   private SusModel.Session sessionFrom (JSONObject j) throws JSONException {
