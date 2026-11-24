@@ -130,8 +130,10 @@ public class PairFlowTest {
     return (TdApi.Error) r;
   }
 
-  private void assertStillSignedOut (File dir) {
+  private void assertStillSignedOut (File dir) throws InterruptedException {
     assertNull(new SessionStore(dir).load());
+    // every update so far, not only those an await() happened to read
+    for (TdApi.Object u; (u = updates.poll(200, TimeUnit.MILLISECONDS)) != null; ) seen.add(u);
     for (TdApi.Object o : seen) {
       if (o instanceof TdApi.UpdateAuthorizationState) {
         assertFalse(((TdApi.UpdateAuthorizationState) o).authorizationState instanceof TdApi.AuthorizationStateReady);
@@ -211,6 +213,38 @@ public class PairFlowTest {
     assertEquals(600, SusPair.retryAfterOf(e));
   }
 
+  @Test public void rateLimitedWithAnHttpDateWaitsUntilThen () throws Exception {
+    startServer();
+    answer(429, "{\"code\":\"pair_rate_limited\"}");
+    retryAfter = java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(
+      java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC).plusSeconds(180));
+    Client client = signedOutClient(Files.createTempDirectory("sus").toFile());
+    TdApi.Error e = failure(client, url);
+    assertEquals(SusPair.Failure.RATE_LIMITED, SusPair.failureOf(e));
+    long wait = SusPair.retryAfterOf(e);
+    assertTrue("waits about 3 minutes, not 10: " + wait, wait >= 170 && wait <= 181);
+  }
+
+  @Test public void retryAfterReadsSecondsAndDates () {
+    long now = java.time.ZonedDateTime.parse("Tue, 24 Nov 2026 10:00:00 GMT", java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+      .toInstant().toEpochMilli();
+    assertEquals(120, SusPair.retryAfterSeconds("120", now));
+    assertEquals(120, SusPair.retryAfterSeconds(" 120 ", now));
+    assertEquals(300, SusPair.retryAfterSeconds("Tue, 24 Nov 2026 10:05:00 GMT", now));
+    assertEquals(1, SusPair.retryAfterSeconds("Tue, 24 Nov 2026 09:00:00 GMT", now));
+    assertEquals(0, SusPair.retryAfterSeconds("soon", now));
+    assertEquals(0, SusPair.retryAfterSeconds("", now));
+    assertEquals(0, SusPair.retryAfterSeconds(null, now));
+  }
+
+  @Test public void deviceIdStaysTheSameWhenItCannotBeSaved () throws Exception {
+    // a file where the directory should be: nothing can be written under it
+    File notADir = Files.createTempFile("sus", "file").toFile();
+    String first = SusPair.deviceId(notADir);
+    assertFalse(first.isEmpty());
+    assertEquals(first, SusPair.deviceId(notADir));
+  }
+
   @Test public void unreachableServerIsOffline () throws Exception {
     int closed;
     try (ServerSocket s = new ServerSocket(0)) { closed = s.getLocalPort(); }
@@ -261,6 +295,49 @@ public class PairFlowTest {
     assertTrue(call(client, new SusFunctions.Pair(url, CODE, "Pixel 9")) instanceof TdApi.Ok);
     await(s -> s instanceof TdApi.AuthorizationStateReady);
     assertEquals(url, new SessionStore(dir).load().serverUrl);
+  }
+
+  /**
+   * R14: a setup link that cold-starts a signed-in app asks GetServerUrl for the toast ("already signed in to %s"),
+   * often before Telegram X has sent setTdlibParameters. It must name the stored session's server, never "".
+   */
+  @Test public void serverUrlAskedBeforeTheSessionLoadsNamesTheStoredServer () throws Exception {
+    File dir = Files.createTempDirectory("sus").toFile();
+    SusModel.Session stored = new SusModel.Session();
+    stored.serverUrl = FakeBackend.DEMO_URL;
+    stored.token = "demo-token";
+    stored.ownerName = "Me";
+    stored.botName = "";
+    new SessionStore(dir).save(stored);
+
+    Client client = newClient();
+    await(s -> s instanceof TdApi.AuthorizationStateWaitTdlibParameters);
+    BlockingQueue<TdApi.Object> early = new ArrayBlockingQueue<>(1);
+    client.send(new SusFunctions.GetServerUrl(), early::add);
+    TdApi.SetTdlibParameters p = new TdApi.SetTdlibParameters();
+    p.databaseDirectory = dir.getAbsolutePath();
+    p.filesDirectory = dir.getAbsolutePath();
+    assertTrue(call(client, p) instanceof TdApi.Ok);
+    TdApi.Object r = early.poll(10, TimeUnit.SECONDS);
+    assertTrue(String.valueOf(r), r instanceof TdApi.Text);
+    assertEquals(FakeBackend.DEMO_URL, ((TdApi.Text) r).text);
+    call(client, new TdApi.Close());
+  }
+
+  @Test public void serverUrlAskedBeforeParametersOfASignedOutAppIsEmpty () throws Exception {
+    Client client = newClient();
+    await(s -> s instanceof TdApi.AuthorizationStateWaitTdlibParameters);
+    BlockingQueue<TdApi.Object> early = new ArrayBlockingQueue<>(1);
+    client.send(new SusFunctions.GetServerUrl(), early::add);
+    File dir = Files.createTempDirectory("sus").toFile();
+    TdApi.SetTdlibParameters p = new TdApi.SetTdlibParameters();
+    p.databaseDirectory = dir.getAbsolutePath();
+    p.filesDirectory = dir.getAbsolutePath();
+    assertTrue(call(client, p) instanceof TdApi.Ok);
+    TdApi.Object r = early.poll(10, TimeUnit.SECONDS);
+    assertTrue(String.valueOf(r), r instanceof TdApi.Text);
+    assertEquals("", ((TdApi.Text) r).text);
+    call(client, new TdApi.Close());
   }
 
   @Test public void pairNeverPrintsTheCode () {

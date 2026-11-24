@@ -812,8 +812,14 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
       return true;
     }
     // Suslik: CI's "pair" smoke page (feature: auth.pair): the sign-in screen's sheets log their rows (SusDemo.pairChecks).
+    // Only from adb: any web page can open this link (DemoLinkSource). getReferrer() reads this intent (set above).
     if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null && intent.getData().toString().startsWith("suslik://demo-pair-checks/")) {
-      me.jagajaga.suslik.settings.SusDemo.INSTANCE.setPairChecks(this, intent.getData().toString().endsWith("/on"));
+      boolean referrerExtra = intent.hasExtra(Intent.EXTRA_REFERRER) || intent.hasExtra(Intent.EXTRA_REFERRER_NAME);
+      if (me.jagajaga.suslik.core.DemoLinkSource.trusted(String.valueOf(getReferrer()), referrerExtra)) {
+        me.jagajaga.suslik.settings.SusDemo.INSTANCE.setPairChecks(this, intent.getData().toString().endsWith("/on"));
+      } else {
+        android.util.Log.i("Suslik", "demo pair checks: refused (not from adb)");
+      }
       return true;
     }
     // Suslik: setup links (suslik://pair and the landing page's https link)

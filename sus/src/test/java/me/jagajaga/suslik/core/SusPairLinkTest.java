@@ -72,6 +72,13 @@ public class SusPairLinkTest {
     assertFalse(SusPairLink.Source.PASTED.needsConfirmation());
   }
 
+  @Test public void hostIsTheAuthorityWithoutThePath () {
+    SusPairLink l = SusPairLink.parse("suslik://pair?server=https%3A%2F%2Fh.example%3A8443%2Fsuslik&code=K7M2QX9P");
+    assertEquals("https://h.example:8443/suslik", l.server);
+    assertEquals("h.example:8443", l.host());
+    assertEquals("demo", SusPairLink.parse("suslik://pair?server=demo&code=K7M2QX9P").host());
+  }
+
   @Test public void hostCaseFoldingIgnoresTheDefaultLocale () {
     java.util.Locale saved = java.util.Locale.getDefault();
     try {

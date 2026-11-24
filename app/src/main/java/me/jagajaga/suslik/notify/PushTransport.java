@@ -76,8 +76,7 @@ public interface PushTransport {
         google.start(app);
       } else {
         SusFetchJob.schedule(app);
-        // only a real answer of "no Google push" forgets the token, never a default or a failed read
-        if (confirmed && SusPush.isActive(app)) google.stop(app);
+        if (PushMode.dropsGoogle(mode, confirmed, SusPush.isActive(app))) google.stop(app);
         keepConnected.start(app);
       }
     }

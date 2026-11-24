@@ -411,7 +411,7 @@
         <action android:name="android.intent.action.VIEW" />
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
-        <data android:scheme="https" android:pathPrefix="/pair" />
+        <data android:scheme="https" android:path="/pair" />
         <data android:host="*.sslip.io" />
         <data android:host="*.nip.io" />
         <data android:host="*.ts.net" />

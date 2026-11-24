@@ -24,13 +24,19 @@ def data_of(f):
 
 class PairFilters(unittest.TestCase):
     def https_pair(self):
-        found = [f for f in filters() if any(d.get(A + "scheme") == "https" and d.get(A + "pathPrefix") == "/pair" for d in data_of(f))]
+        found = [f for f in filters() if any(d.get(A + "scheme") == "https" and d.get(A + "path") == "/pair" for d in data_of(f))]
         self.assertEqual(len(found), 1, "exactly one https /pair filter")
         return found[0]
 
     def test_https_pair_filter_has_exactly_the_three_hosts(self):
         hosts = sorted(d[A + "host"] for d in data_of(self.https_pair()) if A + "host" in d)
         self.assertEqual(hosts, ["*.nip.io", "*.sslip.io", "*.ts.net"])
+
+    def test_https_pair_filter_is_the_exact_path(self):
+        # the landing link is /pair?code=...; a prefix would also offer the app for /pairing, /pair-help, ...
+        for d in data_of(self.https_pair()):
+            for k in ("pathPrefix", "pathPattern", "pathAdvancedPattern", "pathSuffix"):
+                self.assertNotIn(A + k, d)
 
     def test_https_pair_filter_is_not_verified(self):
         # these hosts belong to the users, so there is no assetlinks file to verify (contract section 5)

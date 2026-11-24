@@ -78,9 +78,15 @@ public final class SusPairLink {
     return null;
   }
 
-  /** The host (with port) to show, or "demo". */
+  /**
+   * The host (with port) to show, or "demo": the server's authority without its path, as the signed-in host is shown
+   * (SusLoginController.hostOf), so a link and the app name a server the same way.
+   */
   public String host () {
-    return server.startsWith("https://") ? server.substring("https://".length()) : server;
+    if (!server.startsWith("https://")) return server;
+    String rest = server.substring("https://".length());
+    int slash = rest.indexOf('/');
+    return slash < 0 ? rest : rest.substring(0, slash);
   }
 
   /** The contract string, with the server URL-encoded. */

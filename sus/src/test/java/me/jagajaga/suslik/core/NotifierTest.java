@@ -290,6 +290,9 @@ public class NotifierTest {
     Posted got = posted.poll(2, TimeUnit.SECONDS);
     assertNotNull("a background fetch notifies the unread reply", got);
     assertEquals("ntest fetched", got.preview);
+    // the next fetch finds the same unread reply: announced once, not every 15 minutes
+    assertTrue(call(cold, new SusFunctions.PushWake("fetch", 0, 0)) instanceof TdApi.Ok);
+    assertNull("a repeated fetch notifies the same reply again", posted.poll(1, TimeUnit.SECONDS));
     call(cold, new TdApi.LogOut());
   }
 

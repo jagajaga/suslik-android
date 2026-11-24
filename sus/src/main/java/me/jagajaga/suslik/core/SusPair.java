@@ -73,6 +73,26 @@ public final class SusPair {
     }
   }
 
+  /**
+   * Seconds a {@code Retry-After} header asks to wait (RFC 9110: delay-seconds or an HTTP-date), or 0 when it says
+   * nothing usable (the caller then says {@value #DEFAULT_RETRY_SECONDS}). A date in the past is 1 second.
+   */
+  public static long retryAfterSeconds (String header, long nowMillis) {
+    if (header == null) return 0;
+    String h = header.trim();
+    if (h.isEmpty()) return 0;
+    try {
+      return Math.max(0, Long.parseLong(h));
+    } catch (NumberFormatException notSeconds) {
+      try {
+        long at = java.time.ZonedDateTime.parse(h, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli();
+        return Math.max(1, (at - nowMillis + 999) / 1000);
+      } catch (java.time.format.DateTimeParseException notADate) {
+        return 0;
+      }
+    }
+  }
+
   public static SusModel.Session sessionFrom (JSONObject j, String serverUrl) throws JSONException {
     String token = j.getString("token");
     if (token.isEmpty()) throw new JSONException("empty token");
@@ -106,20 +126,34 @@ public final class SusPair {
     return "https".equalsIgnoreCase(u.getScheme()) ? 443 : 80;
   }
 
-  /** A random id for this install, kept in dir/device-id. Not a secret, and never the token. */
-  public static String deviceId (File dir) {
+  /** Ids that could not be written, by directory: one id per install for as long as the process lives. */
+  private static final java.util.Map<String, String> UNSAVED_IDS = new java.util.HashMap<>();
+
+  /**
+   * A random id for this install, kept in dir/device-id. Not a secret, and never the token. When the file cannot be
+   * written the failure is logged and the same id is kept for this process, so a retried pairing is the same device.
+   */
+  public static synchronized String deviceId (File dir) {
     File f = new File(dir, "device-id");
     try {
       if (f.isFile()) {
         String s = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim();
         if (!s.isEmpty()) return s;
       }
-    } catch (IOException ignored) { }
-    String id = UUID.randomUUID().toString();
+    } catch (IOException e) {
+      SusEngine.log("pair: cannot read the device id: %s", e.getMessage());
+    }
+    String key = dir.getAbsolutePath();
+    String id = UNSAVED_IDS.get(key);
+    if (id == null) id = UUID.randomUUID().toString();
     try {
       dir.mkdirs();
       Files.write(f.toPath(), id.getBytes(StandardCharsets.UTF_8));
-    } catch (IOException ignored) { }
+      UNSAVED_IDS.remove(key);
+    } catch (IOException e) {
+      SusEngine.log("pair: cannot save the device id: %s", e.getMessage());
+      UNSAVED_IDS.put(key, id);
+    }
     return id;
   }
 }

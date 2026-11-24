@@ -109,9 +109,7 @@ public final class GatewayBackend implements SusBackend {
             SusException failure = new SusException(response.code(), message);
             failure.body = text;
             String retry = response.header("Retry-After");
-            if (retry != null) {
-              try { failure.retryAfterSeconds = Long.parseLong(retry.trim()); } catch (NumberFormatException ignored) { }
-            }
+            if (retry != null) failure.retryAfterSeconds = SusPair.retryAfterSeconds(retry, System.currentTimeMillis());
             callback.onResult(null, failure);
             if (response.code() == 401 && token != null) {
               EventListener l = listener;
