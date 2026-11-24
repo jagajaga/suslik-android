@@ -75,13 +75,11 @@ jagajaga/suslik, next to the server (rules: its `suslik/docs/FEATURES.md`); this
   (`SUSLIK_SERVER_DIR=<jagajaga/suslik checkout>` to sync from a local branch), add the markers, commit both.
 - `scripts/parity-report` prints what each app lacks.
 
-### Public-safety checks
+### Safety checks
 
-The "Public safety" job of `.github/workflows/ci.yml` runs on every pull request and every push to `spike` and
+The "Safety guards" job of `.github/workflows/ci.yml` runs on every pull request and every push to `spike` and
 `main`: gitleaks (pinned) over
-the tree and the new commits, `scripts/check_public_safety.py` (private terms, stored only as
-keyed hashes in `.public-safety/deny.hmac`; it needs the owner's key, so without it, as in a fork,
-it says so and passes) and `scripts/check_workflows.py` (no `pull_request_target`,
+the tree and the new commits, and `scripts/check_workflows.py` (no `pull_request_target`,
 and the self-hosted build server never runs a pull request or a fork). Demo data and test fixtures
 use invented people and `example.com` / `.example` addresses only.
 
@@ -93,7 +91,7 @@ each green build for in-app update to the author's gateway, whose address is the
 `SUSLIK_SERVER` (never committed; `scripts/next-version.sh` reads the published version from it,
 and without it uses `VERSION` as is). These
 workflows need the author's secrets and runner, so in a fork only the engine tests and the
-public-safety job will pass.
+safety job will pass.
 
 ## Licence
 

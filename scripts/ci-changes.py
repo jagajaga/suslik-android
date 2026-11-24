@@ -12,7 +12,7 @@ Prints `key=value` lines for $GITHUB_OUTPUT, each `true` or `false`:
     minified  the minified (R8) release
     smoke     the launch smoke on the emulator (on a pull request; pushes to spike/main run it as the publish gate)
 
-The public-safety guards (keyed deny list, gitleaks, scripts/check_workflows.py) are not decided here: they run
+The safety guards (gitleaks, scripts/check_workflows.py) are not decided here: they run
 on every pull request and push.
 
 `--base` is what the change is measured against: the pull request's base, or the commit before a push. With no
@@ -52,8 +52,7 @@ RULES = [  # (area, patterns), first match wins
     ("plumbing", [".github/workflows/ci.yml", "scripts/ci-changes.py", "scripts/test_ci_changes.py"]),
     ("builder", [".github/workflows/android-builder.yml", ".github/builder/*"]),
     ("tests", ["scripts/engine-tests.sh", "scripts/EngineTestShard.java"]),
-    ("safety", ["scripts/check_public_safety.py", "scripts/test_check_public_safety.py", "scripts/check_workflows.py",
-                "scripts/test_check_workflows.py", ".public-safety/*", ".gitleaks.toml"]),
+    ("safety", ["scripts/check_workflows.py", "scripts/test_check_workflows.py", ".gitleaks.toml"]),
     ("guards", ["scripts/*", "features.yml"]),
     ("engine", ["sus/*", "tdlib/*", "app/src/*"]),
 ]

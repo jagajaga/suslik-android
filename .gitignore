@@ -24,7 +24,7 @@ libc++_shared.so
 # Suslik: Firebase client config, written by CI from a secret, never committed
 /app/google-services.json
 
-# Keys, tokens and local settings never land in the repo (public-safety)
+# Keys, tokens and local settings never land in the repo
 keys/
 *.token
 *.key

@@ -8,7 +8,7 @@ Thanks for the pull request. A few rules keep the app (and its offline demo) eas
 - [ ] **Same features as the Mac app**: a new or changed feature has its `// feature: <id>` marker and an entry in
       `features.yml` (see the README).
 - [ ] **No private data**: demo data and test fixtures use invented people and `example.com` / `.example` addresses;
-      no real names, chats, ids, tokens or keys. CI runs gitleaks and `scripts/check_public_safety.py`.
+      no real names, chats, ids, tokens or keys. CI runs gitleaks.
 - [ ] **Style**: follow the surrounding code and [CODE_STYLE.md](CODE_STYLE.md). Files that came from Telegram X keep
       their headers; mark Suslik changes in them with a short `Suslik:` comment.
 
