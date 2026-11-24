@@ -90,8 +90,15 @@ jobs:
           curl -sSfL --retry 3 -o gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS/gitleaks_${GITLEAKS}_linux_x64.tar.gz"
           echo "$GITLEAKS_SHA256  gl.tgz" | sha256sum -c -
           tar -xzf gl.tgz gitleaks
+      # The tracked files of this commit only: a reused self-hosted workspace can hold submodule
+      # checkouts (ffmpeg, libvpx test vectors) and build leftovers that are not this repo's code.
       - name: gitleaks on the tree
-        run: '"$RUNNER_TEMP/gitleaks" dir . --no-banner --redact --config .gitleaks.toml'
+        run: |
+          tree="$RUNNER_TEMP/tree"
+          rm -rf "$tree" && mkdir -p "$tree"
+          git archive HEAD | tar -x -C "$tree"
+          cfg="$PWD/.gitleaks.toml"
+          cd "$tree" && "$RUNNER_TEMP/gitleaks" dir . --no-banner --redact --config "$cfg"
       - name: gitleaks on the new commits
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
