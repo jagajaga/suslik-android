@@ -509,9 +509,7 @@ jobs:
           badging=$("$AAPT2" dump badging "$apk")
           if echo "$badging" | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
           certs=$("$APKSIGNER" verify --print-certs "$apk") || { echo "::error::suslik.apk does not verify"; exit 1; }
-          [ "$(echo "$certs" | grep -c '^Signer #[0-9]* certificate SHA-256 digest: ')" = 1 ] \
-            || { echo "::error::suslik.apk must have exactly one signer"; exit 1; }
-          got=$(echo "$certs" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          got=$(echo "$certs" | scripts/apk-signer-digest.sh) || { echo "::error::suslik.apk must have exactly one signer"; exit 1; }
           want=$(tr -d ' \n' < .github/release-cert.sha256)
           [ -n "$got" ] && [ "$got" = "$want" ] || { echo "::error::suslik.apk is not signed with the release key (signer digest: ${got:-none}; expected: $want)"; exit 1; }
           first=$(echo "$badging" | head -1)
