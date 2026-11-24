@@ -22,8 +22,11 @@ object MeetingData {
   data class Recording(
     val id: String, val title: String?, val filename: String, val status: String, val stage: String?,
     val start: Long?, val duration: Double?, val place: String?, val event: String?, var summary: String?,
+    /** When it reached the server (millis): its place in the list while it has no [start]. */
+    val received: Long? = null,
   ) {
     val done: Boolean get() = status == "done"
+    val sortKey: Long get() = MeetingTime.sortKey(start, received)
   }
 
   data class Action(val task: String, val owner: String, val due: String)
@@ -52,7 +55,8 @@ object MeetingData {
   private fun JSONArray?.strings(): List<String> = (0 until (this?.length() ?: 0)).map { this!!.opt(it) }
     .map { if (it is JSONObject) it.optString("name") else it.toString() }.filter { it.isNotBlank() }
 
-  /** meeting-sync's local wall-clock ISO time ("2026-10-29T15:15:00"), or with an offset. */
+  /** meeting-sync's start: with its offset ("2026-11-24T12:05:00-08:00", servers since 2026-11-24), or a bare wall-clock
+   *  time ("2026-10-29T15:15:00") read in this phone's zone. */
   fun parseTime(s: String?): Long? {
     if (s.isNullOrBlank()) return null
     for (p in listOf("yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm:ss")) {
@@ -70,6 +74,7 @@ object MeetingData {
         parseTime(x.str("meeting_start")), if (x.isNull("duration_s")) null else x.optDouble("duration_s").takeIf { !it.isNaN() },
         x.optJSONObject("place")?.str("label"), x.str("event"),
         x.str("summary") ?: x.str("description") ?: Previews.cached(x.optString("id")),
+        MeetingTime.receivedMillis(if (x.isNull("received_at")) null else x.optDouble("received_at")),
       )
     }
   }

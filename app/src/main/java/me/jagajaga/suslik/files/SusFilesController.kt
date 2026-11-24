@@ -369,7 +369,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
       // Meetings unreachable: the files alone (never a list waiting for them).
       val done = if (o == null) emptyList() else me.jagajaga.suslik.meetings.MeetingData.parseList(o).filter { it.done }
       for (r in done) r.duration?.let { lengths[r.id] = it }
-      transcripts = done.map { r -> FileList.transcript(r.id, r.title ?: r.filename, (r.start ?: 0L) / 1000) }
+      transcripts = done.map { r -> FileList.transcript(r.id, r.title ?: r.filename, r.sortKey / 1000) }
       show()
     }
   }

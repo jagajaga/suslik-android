@@ -28,6 +28,7 @@ import org.thunderdog.challegram.ui.SettingHolder
 import org.thunderdog.challegram.ui.SettingsAdapter
 import org.thunderdog.challegram.v.CustomRecyclerView
 import org.thunderdog.challegram.widget.BetterChatView
+import me.jagajaga.suslik.meetings.MeetingTime
 
 internal fun str(id: Int): String = SusStrings.get(id)
 
@@ -35,14 +36,14 @@ internal fun str(id: Int): String = SusStrings.get(id)
 // feature: i18n.ru
 fun tr(en: String, ru: String): String = if (java.util.Locale.getDefault().language == "ru") ru else en
 
-/** A row's time like the chat list: "now", today's time, else the date. */
-internal fun rowTime(context: Context, millis: Long): String {
-  val now = System.currentTimeMillis()
-  return when {
-    now - millis < 60_000 -> str(SusStrings.UP_NOW)
-    android.text.format.DateUtils.isToday(millis) -> android.text.format.DateFormat.getTimeFormat(context).format(millis)
-    else -> android.text.format.DateFormat.format(datePattern("MMMd"), millis).toString()
-  }
+/** A row's time like the chat list: "now" (within a minute, never a time still to come), today's time, else the date. */
+internal fun rowTime(context: Context, millis: Long): String =
+  rowTime(context, millis, MeetingTime.kind(System.currentTimeMillis(), millis, android.text.format.DateUtils.isToday(millis)))
+
+internal fun rowTime(context: Context, millis: Long, kind: MeetingTime.Kind): String = when (kind) {
+  MeetingTime.Kind.NOW -> str(SusStrings.UP_NOW)
+  MeetingTime.Kind.TIME -> android.text.format.DateFormat.getTimeFormat(context).format(millis)
+  MeetingTime.Kind.DATE -> android.text.format.DateFormat.format(datePattern("MMMd"), millis).toString()
 }
 
 /**

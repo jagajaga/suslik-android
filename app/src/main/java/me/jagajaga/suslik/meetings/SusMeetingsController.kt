@@ -72,7 +72,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   private fun visible(): List<MeetingData.Recording> = all.orEmpty().filter {
     query.isEmpty() || (it.title ?: it.filename).contains(query, true) || it.summary?.contains(query, true) == true ||
       it.place?.contains(query, true) == true || it.event?.contains(query, true) == true
-  }.sortedByDescending { it.start ?: 0L }
+  }.sortedByDescending { it.sortKey }
 
   /** The top row while a live meeting runs here or on his Mac (opens the live screen). */
   private object LiveRow
@@ -163,7 +163,8 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         row.setTitle(d.title ?: d.filename.substringBeforeLast('.'))
         row.contentDescription = d.title ?: d.filename // drawn text: for TalkBack and the CI capture's taps
         row.setSubtitle(d.summary ?: MeetingLook.status(d))
-        row.setTime(d.start?.let { rowTime(context(), it) } ?: "")
+        row.setTime(MeetingTime.meetingKind(System.currentTimeMillis(), d.start, d.received, android.text.format.DateUtils::isToday)
+          ?.let { (kind, at) -> rowTime(context(), at, kind) } ?: "")
         row.setSideText(d.duration?.let { MeetingData.length(it) })
         row.progress = null
         row.id = R.id.btn_suslikMeetingRow
