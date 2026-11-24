@@ -436,7 +436,9 @@ jobs:
   publish:
     name: Publish for in-app update
     needs: gate
-    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && github.event_name == 'push' && needs.gate.result == 'success'
+    # !cancelled(): without a status function the condition also asks success() of every job upstream, and the gate's
+    # own needs include jobs a push skips (branch-build), so a green gate still left this skipped.
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !cancelled() && github.event_name == 'push' && needs.gate.result == 'success'
     runs-on: [self-hosted, suslik-linux]
     steps:
       - uses: actions/setup-java@v4
