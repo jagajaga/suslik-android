@@ -14,11 +14,13 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
+import me.jagajaga.suslik.core.LiveQuick
 import me.jagajaga.suslik.core.LiveSession
 import me.jagajaga.suslik.core.LiveText
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.tr
+import me.jagajaga.suslik.ui.SusChipsView
 import org.thunderdog.challegram.MainActivity
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
@@ -200,6 +202,10 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
     val s = shown ?: return out
     if (s.phase() == LiveSession.Phase.OPEN || s.phase() == LiveSession.Phase.CONNECTING) {
       header("askHeader", tr("Ask", "Спросить"))
+      // feature: live.quick
+      // One tap, a predefined ask (Fireflies' "Live Assist"): suggest questions, catch up on the last minute, the summary
+      // so far, action items. Shown wherever the ask field is: the room here and the Mac's call followed here.
+      add("quick", "quick|$ru", ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikLiveQuick))
       plain(ListItem.TYPE_SHADOW_TOP)
       add("ask", "ask", askItem)
       plain(ListItem.TYPE_SEPARATOR)
@@ -209,7 +215,10 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
     }
     for (a in s.answers().asReversed()) {
       plain(ListItem.TYPE_SHADOW_TOP)
+      val quick = LiveQuick.of(a.action)
       val asked = when {
+        quick != null && !a.mine && room == null -> tr("Quick action on your Mac", "Быстрое действие на Mac")
+        quick != null -> tr("Quick action", "Быстрое действие")
         !a.mine && room == null -> tr("Asked on your Mac", "Спросили на Mac")
         a.via == "voice" -> tr("You asked aloud", "Вы спросили голосом")
         else -> tr("You asked", "Вы спросили")
@@ -219,7 +228,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
         "done" -> LiveText.answerText(a.text).ifEmpty { "…" }
         else -> LiveText.answerText(a.text).ifEmpty { tr("Thinking…", "Думаю…") }
       }
-      multi("q:${a.id}", R.id.btn_suslikLiveAnswer, R.drawable.baseline_help_outline_24, asked, a.question)
+      multi("q:${a.id}", R.id.btn_suslikLiveAnswer, quick?.let { QUICK_ICONS[it.ordinal] } ?: R.drawable.baseline_help_outline_24, asked, a.question)
       plain(ListItem.TYPE_SEPARATOR)
       multi("a:${a.id}", R.id.btn_suslikLiveAnswer, R.drawable.baseline_forum_24, tr("Answer", "Ответ"), body,
         if (a.state == "error") TONE_RED else if (a.finished()) TONE_NORMAL else TONE_LIGHT)
@@ -349,6 +358,24 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
       if (SusLive.room == null) SusLive.companion?.let { view.setData(macValue(it)) }
     }
     if (item.id == R.id.btn_suslikLiveHold) holdRow(view)
+  }
+
+  override fun createRow(): View = SusChipsView(context())
+
+  override fun bindRow(item: ListItem, view: View) {
+    if (item.id != R.id.btn_suslikLiveQuick || view !is SusChipsView) return
+    val actions = LiveQuick.values()
+    view.columns = 2
+    view.chips = actions.map { SusChipsView.Chip(QUICK_ICONS[it.ordinal], it.chip(ru), hint = it.chipHint(ru)) }
+    view.onChip = { i -> quick(actions[i]) }
+  }
+
+  private fun quick(action: LiveQuick) {
+    if (!SusLive.askQuick(action, ru)) {
+      UI.showToast(tr("Nothing live to ask about right now", "Сейчас не о чем спрашивать"), Toast.LENGTH_SHORT)
+      return
+    }
+    update()
   }
 
   @SuppressLint("ClickableViewAccessibility")
@@ -576,6 +603,9 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
     private const val TONE_LIGHT = 1
     private const val TONE_RED = 2
     private const val MAX_LINES = 300
+    /** Icons of the quick actions, in [LiveQuick] order: questions, catch up, summary, action items. */
+    private val QUICK_ICONS = intArrayOf(R.drawable.baseline_help_outline_24, R.drawable.baseline_history_24,
+      R.drawable.baseline_description_24, R.drawable.baseline_playlist_add_check_24)
 
     /** Opens the screen over what is shown ([start]: and starts listening: the quick-settings tile). */
     fun open(activity: MainActivity, start: Boolean = false, attempt: Int = 0) {

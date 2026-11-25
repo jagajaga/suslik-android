@@ -252,6 +252,13 @@ object SusLive {
     return s.ask(text, via) != null
   }
 
+  // feature: live.quick
+  /** A quick action (suggest questions, catch up, summary so far, action items): the gateway writes the ask. */
+  fun askQuick(action: me.jagajaga.suslik.core.LiveQuick, ru: Boolean): Boolean {
+    val s = asking() ?: return false
+    return s.askQuick(action, ru) != null
+  }
+
   private var question: SusLiveQuestion? = null
 
   /** Hold to ask: the transcript pauses, the question is heard, release sends it. */

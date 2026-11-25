@@ -22,10 +22,15 @@ import org.thunderdog.challegram.tool.Screen
  * A row of action chips (design 11: "Person page", "Last meeting"): an accent icon and a label on Telegram X's
  * active filling, in theme colours. Taps call [onChip] with the chip's index. As a filter ([selected] >= 0) the chosen
  * chip is the accent with its own readable text; a chip without an icon ([Chip.icon] 0) is its label alone.
+ * With [columns] set, the chips are a grid of equal cells (the live screen's quick actions, two by two) instead of a
+ * row that wraps where it runs out.
  */
 class SusChipsView(context: Context) : View(context) {
-  /** [dot]: a colour drawn as a dot in the icon's place (a legend: Graphs' circles), or null. */
-  data class Chip(val icon: Int, val label: String, val dot: Int? = null) {
+  /**
+   * [dot]: a colour drawn as a dot in the icon's place (a legend: Graphs' circles), or null. [hint]: a quieter word
+   * after the label ("Catch up  1 min"), left out when the cell has no room for it.
+   */
+  data class Chip(val icon: Int, val label: String, val dot: Int? = null, val hint: String? = null) {
     val hasIcon: Boolean get() = icon != 0 || dot != null
   }
 
@@ -37,6 +42,14 @@ class SusChipsView(context: Context) : View(context) {
       invalidate()
     }
   var onChip: ((Int) -> Unit)? = null
+
+  /** Cells per row of a grid (equal widths), or 0: a row that wraps. */
+  var columns: Int = 0
+    set(value) {
+      field = value
+      requestLayout()
+      invalidate()
+    }
 
   /** The chosen chip of a filter row, or -1 (action chips). */
   var selected: Int = -1
@@ -99,6 +112,24 @@ class SusChipsView(context: Context) : View(context) {
       pad = (room / (2 * chips.size)).coerceIn(Screen.dp(8f).toFloat(), Screen.dp(14f).toFloat())
     }
     textPad = pad
+    if (columns > 0) {
+      // A grid: equal cells, a little tighter inside than a row's chips; one text size for all (15 sp, down to 12.5
+      // when the longest label would be cut: "Suggest questions" in a 148 dp cell at 720 px, visual QA 2026-11-25).
+      val cell = (maxRight - left - gap * (columns - 1)) / columns
+      textSp = 15f
+      fun fits() = chips.all { c ->
+        (if (c.hasIcon) Screen.dp(ICON_LEFT_GRID + 18f + 8f + RIGHT_GRID) else Screen.dp(24f)) + textPaint().measureText(c.label) <= cell
+      }
+      while (textSp > 12.5f && !fits()) textSp -= 0.5f
+      rows = (chips.size + columns - 1) / columns
+      chips.forEachIndexed { i, _ ->
+        val l = left + (i % columns) * (cell + gap)
+        val t = top + (i / columns) * Screen.dp(CHIP_HEIGHT + ROW_GAP).toFloat()
+        bounds.add(android.graphics.RectF(l, t, l + cell, t + Screen.dp(CHIP_HEIGHT)))
+      }
+      demoBounds()
+      return
+    }
     for (c in chips) {
       val w = (if (c.hasIcon) Screen.dp(12f + 18f + 8f + 14f).toFloat() else 2 * pad) + textPaint().measureText(c.label)
       if (!textOnly && x > left && x + w > maxRight) {
@@ -111,7 +142,11 @@ class SusChipsView(context: Context) : View(context) {
       bounds.add(android.graphics.RectF(x, top, right, top + Screen.dp(CHIP_HEIGHT)))
       x = right + gap
     }
-    // Demo only: where each chip is, for the CI checks' real taps (chips are drawn on a canvas, not in the UI dump).
+    demoBounds()
+  }
+
+  /** Demo only: where each chip is, for the CI checks' real taps (chips are drawn on a canvas, not in the UI dump). */
+  private fun demoBounds() {
     if (me.jagajaga.suslik.settings.SusDemo.isActive) {
       val d = "chips|" + chips.indices.joinToString("|") { i -> chips[i].label + ":" + bounds[i].left.toInt() + "," + bounds[i].right.toInt() + "," + bounds[i].top.toInt() + "," + bounds[i].bottom.toInt() } + "|selected=" + selected
       if (contentDescription?.toString() != d) contentDescription = d
@@ -120,6 +155,7 @@ class SusChipsView(context: Context) : View(context) {
 
   override fun onDraw(c: Canvas) {
     layoutChips()
+    val iconLeft = if (columns > 0) ICON_LEFT_GRID else 12f
     val radius = Screen.dp(CHIP_HEIGHT / 2f).toFloat()
     val fill = Theme.getColor(ColorId.fillingActive)
     chips.forEachIndexed { i, chip ->
@@ -131,14 +167,14 @@ class SusChipsView(context: Context) : View(context) {
       if (i == pressed) c.drawRoundRect(r, radius, radius, Paints.fillingPaint(if (on) accent else fill))
       chip.dot?.let { color ->
         // A legend dot: the colour itself (on a chosen chip ringed in the text's colour so it stays visible).
-        val cx = r.left + Screen.dp(12f + 9f)
+        val cx = r.left + Screen.dp(iconLeft + 9f)
         c.drawCircle(cx, r.centerY(), Screen.dp(6f).toFloat(), Paints.fillingPaint(color))
         if (on) c.drawCircle(cx, r.centerY(), Screen.dp(7.5f).toFloat(), Paints.getProgressPaint(onAccent(accent), Screen.dp(1.5f).toFloat()))
       }
       icons.getOrNull(i)?.let { d ->
         val size = Screen.dp(18f)
         c.save()
-        c.translate(r.left + Screen.dp(12f), r.centerY() - size / 2f)
+        c.translate(r.left + Screen.dp(iconLeft), r.centerY() - size / 2f)
         c.scale(size.toFloat() / d.minimumWidth, size.toFloat() / d.minimumHeight)
         // On a chosen chip (a set filter's ×) the icon takes the text's colour: the accent icon vanished on the accent fill. One
         // shared paint (Paints): its colour is chosen per chip.
@@ -147,10 +183,18 @@ class SusChipsView(context: Context) : View(context) {
       }
       val paint = if (on) Paints.getRegularTextPaint(textSp, onAccent(accent)) else textPaint()
       val iconed = icons.getOrNull(i) != null || chip.dot != null
-      val textLeft = r.left + if (iconed) Screen.dp(12f + 18f + 8f).toFloat() else textPad
-      val label = TextUtils.ellipsize(chip.label, paint, r.right - (if (iconed) Screen.dp(14f).toFloat() else textPad) - textLeft + 1f, TextUtils.TruncateAt.END).toString()
+      val textLeft = r.left + if (iconed) Screen.dp(iconLeft + 18f + 8f).toFloat() else textPad
+      val room = r.right - (if (iconed) Screen.dp(if (columns > 0) RIGHT_GRID else 14f).toFloat() else textPad) - textLeft + 1f
+      // The hint only whole, after the whole label; else the label alone (ellipsized as a last resort).
+      val hintGap = Screen.dp(5f).toFloat()
+      val hint = chip.hint?.takeIf { paint.measureText(chip.label) + hintGap + paint.measureText(it) <= room }
+      val label = TextUtils.ellipsize(chip.label, paint, room, TextUtils.TruncateAt.END).toString()
       val fm = paint.fontMetrics
-      c.drawText(label, textLeft, r.centerY() - (fm.ascent + fm.descent) / 2f, paint)
+      val baseline = r.centerY() - (fm.ascent + fm.descent) / 2f
+      val hintLeft = textLeft + paint.measureText(label) + hintGap
+      c.drawText(label, textLeft, baseline, paint)
+      // One shared paint (Paints): the hint's quieter colour is set after the label is drawn.
+      if (hint != null) c.drawText(hint, hintLeft, baseline, Paints.getRegularTextPaint(textSp, if (on) onAccent(accent) else Theme.getColor(ColorId.textLight)))
     }
   }
 
@@ -191,6 +235,9 @@ class SusChipsView(context: Context) : View(context) {
 
   companion object {
     const val CHIP_HEIGHT = 34f
+    /** A grid cell's icon inset and right padding (dp). */
+    private const val ICON_LEFT_GRID = 10f
+    private const val RIGHT_GRID = 8f
     private const val ROW_GAP = 8f
   }
 }

@@ -96,6 +96,17 @@ public final class DemoLive implements LiveSession.Connector {
         case "live.ask": {
           String id = f.optString("id");
           emit(link, open, o("type", "live.answer", "id", id, "state", "thinking"));
+          LiveQuick quick = LiveQuick.of(f.optString("action", null));
+          if (f.has("action") && quick == null) {
+            emit(link, open, o("type", "live.error", "id", id, "of", "live.ask", "status", 400, "error", "live.ask: bad action"));
+            break;
+          }
+          if (quick != null) {
+            String answer = quickAnswer(quick);
+            later(answerDelayMs, link, open, o("type", "live.answer", "id", id, "state", "delta", "text", answer.substring(0, answer.indexOf('\n') > 0 ? answer.indexOf('\n') : answer.length())));
+            later(answerDelayMs * 2, link, open, o("type", "live.answer", "id", id, "state", "done", "text", answer, "quotes", quotesFor(answer)));
+            break;
+          }
           JSONObject quoted = quoted(f.optString("question"));
           String answer = answer(quoted);
           later(answerDelayMs, link, open, o("type", "live.answer", "id", id, "state", "delta", "text", answer.substring(0, answer.length() / 2)));
@@ -160,6 +171,73 @@ public final class DemoLive implements LiveSession.Connector {
     return russian ? "Об этом сказали здесь [" + at + "]." : "That came up here [" + at + "].";
   }
 
+  /** " [mm:ss]" of the i-th stored line (from the end when negative), or "" when there is none. */
+  private String cite (int i) {
+    int k = i < 0 ? stored.size() + i : i;
+    return k >= 0 && k < stored.size() ? " [" + LiveText.clock(stored.get(k).optDouble("t0")) + "]" : "";
+  }
+
+  /** A quick action's answer as the gateway's would read: "• " lines citing the moments. */
+  private String quickAnswer (LiveQuick q) {
+    boolean ru = russian;
+    if (stored.isEmpty()) return ru ? "Пока ничего не сказано." : "Nothing has been said yet.";
+    boolean pilot = "call".equals(mode);
+    switch (q) {
+      case CATCHUP: {
+        // The last minute, as the gateway cuts it: lines that end after (last end − 60 s), at most the last three.
+        double end = 0;
+        for (JSONObject x : stored) end = Math.max(end, x.optDouble("t1", x.optDouble("t0")));
+        StringBuilder b = new StringBuilder();
+        int from = Math.max(0, stored.size() - 3);
+        for (int i = from; i < stored.size(); i++) {
+          JSONObject x = stored.get(i);
+          if (x.optDouble("t1", x.optDouble("t0")) <= end - 60) continue;
+          if (b.length() > 0) b.append('\n');
+          String who = LiveText.speaker(x.optString("speaker"), ru);
+          b.append("• ").append(who.isEmpty() ? "" : who + ": ").append(x.optString("text")).append(cite(i));
+        }
+        return b.toString();
+      }
+      case QUESTIONS:
+        if (pilot) return ru
+          ? "• Что именно входит в настройку за сорок тысяч?" + cite(2) + "\n• Можно ли платить половину вперёд, половину после пилота?" + cite(3) + "\n• Какие результаты были у Globex к концу пилота?\n• Фиксирована ли цена двенадцать тысяч в месяц после года?" + cite(5)
+          : "• What exactly does the $40k setup cover?" + cite(2) + "\n• Could we pay half upfront and half after the pilot?" + cite(3) + "\n• What results did similar clients see by the end of the pilot?\n• Is the $12k a month fixed after the first year?" + cite(5);
+        return ru
+          ? "• Что именно покрывают шестьсот тысяч на маркетинг?" + cite(1) + "\n• Какие результаты откроют вторые двести?" + cite(4) + "\n• Кто принимает решение к пятнице и что, если не успеем?" + cite(5) + "\n• Сколько стоил запуск региона в прошлом году?" + cite(3)
+          : "• What exactly does the six hundred thousand for marketing cover?" + cite(1) + "\n• Which results would release the second two hundred?" + cite(4) + "\n• Who decides by Friday, and what if it slips?" + cite(5) + "\n• What did the last regional launch cost?" + cite(3);
+      case SUMMARY:
+        if (pilot) return ru
+          ? "• Обсуждаем пилот на три месяца: настройка и обучение двадцати человек" + cite(2) + "\n• Цена сорок тысяч долларов, оплата вперёд" + cite(3) + "\n• После пилота двенадцать тысяч в месяц, договор на год" + cite(5) + "\nРешения: пока нет."
+          : "• A three-month pilot: setup and training for twenty people" + cite(2) + "\n• $40k, paid upfront" + cite(3) + "\n• After the pilot $12k a month on a one-year contract" + cite(5) + "\nDecisions: none yet.";
+        return ru
+          ? "• Бюджет на квартал: всего два миллиона" + cite(1) + "\n• Маркетинг просит шестьсот тысяч, в основном на запуск в марте" + cite(3) + "\n• Предложено разделить: четыреста сейчас, двести после первых результатов" + cite(4) + "\nРешения: разделение подходит, если решение будет к пятнице" + cite(5) + "."
+          : "• Next quarter's budget: two million in total" + cite(1) + "\n• Marketing asks for six hundred thousand, mostly for the March launch" + cite(3) + "\n• Proposed split: four hundred now, two hundred after the first results" + cite(4) + "\nDecisions: the split works if it is decided by Friday" + cite(5) + ".";
+      case ACTIONS:
+      default:
+        if (pilot) return ru
+          ? "• Собеседник — прислать, что входит в пилот" + cite(2) + "\n• Вы — решить про оплату вперёд" + cite(3)
+          : "• Them — send what the pilot includes" + cite(2) + "\n• You — decide on paying upfront" + cite(3);
+        return ru
+          ? "• Все — решить про разделение бюджета — к пятнице" + cite(5) + "\n• Анна — прислать план — к среде" + cite(6)
+          : "• Everyone — decide on the budget split — by Friday" + cite(5) + "\n• Anna — send the plan — by Wednesday" + cite(6);
+    }
+  }
+
+  /** The moments an answer cites, as the gateway maps them (at most 4, in the order cited). */
+  private JSONArray quotesFor (String answer) throws JSONException {
+    JSONArray out = new JSONArray();
+    java.util.Set<String> seen = new java.util.HashSet<>();
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\[(\\d{1,2}:\\d{2}(?::\\d{2})?)\\]").matcher(answer);
+    while (m.find() && out.length() < 4) {
+      for (JSONObject x : stored) {
+        if (!LiveText.clock(x.optDouble("t0")).equals(m.group(1)) || !seen.add(m.group(1))) continue;
+        out.put(o("t", x.optDouble("t0"), "speaker", x.optString("speaker"), "text", x.optString("text")));
+        break;
+      }
+    }
+    return out;
+  }
+
   private JSONObject session (String state, String meeting) throws JSONException {
     JSONObject s = o("id", sessionId, "startedAt", new java.util.Date().toInstant().toString(), "state", state, "lang", russian ? "ru" : "en",
       "mode", mode, "app", "room".equals(mode) ? "Android (in person)" : "zoom", "event", JSONObject.NULL, "people", new JSONArray(), "lastSeq", stored.size());
@@ -196,7 +274,7 @@ public final class DemoLive implements LiveSession.Connector {
         .put(o("t", 31, "speaker", "them", "text", lines[3][1]))
         .put(o("t", 49, "speaker", "them", "text", lines[5][1])), "at", System.currentTimeMillis()));
     stored.clear();
-    for (int i = 0; i < segs.length(); i++) stored.add(o("t0", segs.getJSONObject(i).getDouble("t0"), "speaker", segs.getJSONObject(i).getString("speaker"), "text", segs.getJSONObject(i).getString("text")));
+    for (int i = 0; i < segs.length(); i++) stored.add(o("t0", segs.getJSONObject(i).getDouble("t0"), "t1", segs.getJSONObject(i).getDouble("t1"), "speaker", segs.getJSONObject(i).getString("speaker"), "text", segs.getJSONObject(i).getString("text")));
     JSONObject s = session("open", null);
     s.put("event", o("title", russian ? "Пилот с Northwind" : "Pilot with Northwind"));
     s.put("people", new JSONArray().put(o("name", "Ann Lee")));

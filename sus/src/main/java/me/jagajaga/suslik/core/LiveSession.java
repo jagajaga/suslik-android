@@ -95,6 +95,8 @@ public final class LiveSession {
     public final String via;
     /** Asked on this phone (else on his other device). */
     public final boolean mine;
+    /** A quick action's ask ({@link LiveQuick#wire}), or null for a typed or spoken question. */
+    public final String action;
     /** thinking | delta | done | error */
     public String state = "thinking";
     public String text = "";
@@ -102,10 +104,15 @@ public final class LiveSession {
     public List<Quote> quotes = Collections.emptyList();
 
     Answer (String id, String question, String via, boolean mine) {
+      this(id, question, via, mine, null);
+    }
+
+    Answer (String id, String question, String via, boolean mine, String action) {
       this.id = id;
       this.question = question;
       this.via = via;
       this.mine = mine;
+      this.action = action;
     }
 
     public boolean finished () { return "done".equals(state) || "error".equals(state); }
@@ -185,7 +192,7 @@ public final class LiveSession {
   public synchronized List<Answer> answers () {
     List<Answer> out = new ArrayList<>();
     for (Answer a : answers) {
-      Answer c = new Answer(a.id, a.question, a.via, a.mine);
+      Answer c = new Answer(a.id, a.question, a.via, a.mine, a.action);
       c.state = a.state;
       c.text = a.text;
       c.error = a.error;
@@ -236,13 +243,26 @@ public final class LiveSession {
 
   /** A question, typed or spoken (via: typed | voice); its answer card appears at once. */
   public String ask (String question, String via) {
+    return ask(question, "voice".equals(via) ? "voice" : "typed", null);
+  }
+
+  /**
+   * A quick action (feature live.quick): the gateway writes the ask (and cuts the last minute for catch-up); the card
+   * and the `question` sent carry the action's label in the phone's language.
+   */
+  public String askQuick (LiveQuick action, boolean ru) {
+    if (action == null) return null;
+    return ask(action.label(ru), "typed", action.wire);
+  }
+
+  private String ask (String question, String via, String action) {
     String q = question == null ? "" : question.trim();
     if (q.isEmpty()) return null;
     if (q.length() > 1000) q = q.substring(0, 1000);
     String id;
     synchronized (this) {
       id = nextId("q");
-      Answer a = new Answer(id, q, "voice".equals(via) ? "voice" : "typed", true);
+      Answer a = new Answer(id, q, via, true, action);
       answers.add(a);
       if (connected && sessionId != null && phase == Phase.OPEN) {
         JSONObject f = frame("live.ask");
@@ -250,6 +270,7 @@ public final class LiveSession {
         put(f, "session", sessionId);
         put(f, "question", q);
         put(f, "via", a.via);
+        if (action != null) put(f, "action", action);
         send(f);
       } else {
         a.state = "error";
@@ -429,7 +450,7 @@ public final class LiveSession {
         for (int i = 0; as != null && i < as.length(); i++) {
           JSONObject a = as.optJSONObject(i);
           if (a == null) continue;
-          Answer x = new Answer(a.optString("id"), a.optString("question"), a.optString("via", "typed"), false);
+          Answer x = new Answer(a.optString("id"), a.optString("question"), a.optString("via", "typed"), false, actionOf(a));
           answers.add(x);
           applyAnswer(x, a);
         }
@@ -452,7 +473,7 @@ public final class LiveSession {
       }
       case "live.question": {
         if (!sameSession(f) || find(f.optString("id")) != null) return;
-        answers.add(new Answer(f.optString("id"), f.optString("question"), f.optString("via", "typed"), false));
+        answers.add(new Answer(f.optString("id"), f.optString("question"), f.optString("via", "typed"), false, actionOf(f)));
         return;
       }
       case "live.answer": {
@@ -585,6 +606,12 @@ public final class LiveSession {
       }
       a.quotes = out;
     }
+  }
+
+  /** A known quick action named by a frame (asked on his other device), else null. */
+  private static String actionOf (JSONObject f) {
+    LiveQuick q = LiveQuick.of(f.isNull("action") ? null : f.optString("action", null));
+    return q == null ? null : q.wire;
   }
 
   private Answer find (String id) {

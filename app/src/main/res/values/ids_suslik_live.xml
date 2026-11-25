@@ -17,6 +17,7 @@
   <item type="id" name="edit_suslikLiveAsk" />
   <item type="id" name="btn_suslikLiveSend" />
   <item type="id" name="btn_suslikLiveHold" />
+  <item type="id" name="btn_suslikLiveQuick" />
   <item type="id" name="btn_suslikLiveAnswer" />
   <item type="id" name="btn_suslikLiveQuote" />
   <item type="id" name="btn_suslikLiveLine" />
