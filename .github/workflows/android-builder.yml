@@ -1,6 +1,6 @@
 name: Android (build server)
 
-# Fast dev build on the Linux build server build-server (the repository's build-server runners, label suslik-linux; toolchain set up by
+# Fast dev build on the project's Linux CI build server (the repository's runners there, label suslik-linux; toolchain set up by
 # .github/builder/setup-builder-linux.sh): the checkouts are kept between runs (incremental builds; one per build slot,
 # a build takes the slot that last built its branch: .github/builder/workspace.sh), the Gradle daemon stays warm
 # across jobs, build/configuration caches and ccache live on local disk under ~/suslik-android-build.
@@ -10,7 +10,7 @@ name: Android (build server)
 # - Any other branch's push: builds when the branch changes what goes into the APK (scripts/ci-changes.py against
 #   spike); a pull request's "CI verdict" waits for this run of its head commit (pull requests never run here).
 # - By hand (workflow_dispatch): always builds, also while USE_BUILDER is off, to prove the machine.
-# Active when the repository variable USE_BUILDER is "true" (ci.yml then builds on the CI runners instead).
+# Active when the repository variable USE_BUILDER is "true" (when it is not, ci.yml builds the APK itself, on the same runners).
 on:
   push:
     branches-ignore: [spike, main]
@@ -129,7 +129,7 @@ jobs:
       - name: Gradle settings for this machine
         working-directory: ${{ env.SUSLIK_WS }}
         run: |
-          # build-server has many cores, but the runners' slice is memory-capped and shared with the launch gate's emulators,
+          # The build server has many cores, but the runners' slice is memory-capped and shared with the launch gate's emulators,
           # the other build slot and suslik's jobs: Gradle heap 4 GB (a clean
           # minified build peaks at 1.4 GB after GC), Kotlin in-process, 8 workers, -j8 natives, and warm daemons
           # leave after 30 idle minutes. Both slots share GRADLE_USER_HOME (build cache, daemons).

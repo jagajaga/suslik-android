@@ -1,5 +1,12 @@
 # Tests
 
+> **Suslik note.** These modules and this page come from Telegram X's test setup and still describe it: tests on
+> device against Telegram's production servers with Telegram test accounts and TDLib session snapshots. Suslik has
+> no Telegram account or TDLib, CI does not run these modules, and the sections about test accounts and session
+> snapshots do not apply to it. Suslik's own tests are the `sus` engine's JVM tests (`scripts/engine-tests.sh`), the
+> guard scripts in `scripts/` and the emulator smoke (`.github/scripts/smoke.sh`); see "CI" and "Testing" in
+> [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
+
 | Kind | Location | Runs | Use for |
 |---|---|---|---|
 | Unit tests | `tests/unit` | On JVM, without device | Logic that doesn't call Android framework |

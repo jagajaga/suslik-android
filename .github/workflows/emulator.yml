@@ -2,7 +2,7 @@ name: Emulator
 run-name: Emulator ${{ inputs.branch || github.ref_name }}
 
 # Runs the arm64 APK of a branch's newest build-server run (draft release "emulator-apk-<branch>") on an x86_64 emulator
-# with ARM translation (KVM, the build-server runners), in the offline demo with sample data, and captures the given screens in light
+# with ARM translation (KVM, on the CI build server's runners), in the offline demo with sample data, and captures the given screens in light
 # and dark at two widths. The screenshots go to a draft release "captures-<branch>". From any machine:
 #   .github/scripts/captures.sh feat/deep-glass "chats settings surface-chat"
 # or: gh workflow run emulator.yml --ref spike -f branch=feat/deep-glass -f pages="chats settings"
@@ -41,7 +41,7 @@ permissions:
 
 jobs:
   emulator:
-    # Self-hosted (KVM on the build-server runners); the owner's repository only (scripts/check_workflows.py).
+    # Self-hosted (KVM on the CI build server's runners); the owner's repository only (scripts/check_workflows.py).
     if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 120

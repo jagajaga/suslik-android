@@ -1,41 +1,50 @@
 # Third-party components and resources
 
-* [TDLib](https://github.com/tdlib/td): used for interacting with Telegram API and caching data
-* [LevelDB](https://github.com/google/leveldb): used for storing local data and settings
+What the Suslik app is built from. Native libraries are git submodules (`.gitmodules`), Java and Kotlin
+libraries are Gradle dependencies (`gradle/libs.versions.toml`, `app/build.gradle.kts`); each keeps its own
+licence. Suslik itself is a modified [Telegram X](https://github.com/TGX-Android/Telegram-X) (GPL-3.0-or-later,
+see `NOTICE`).
 
-* [libtgvoip](https://github.com/grishka/libtgvoip) & java layer by the same author: used for VoIP
+## Kept from Telegram X
 
-* [rlottie](https://github.com/TGX-Android/rlottie): fork of [Samsung library](https://github.com/Samsung/rlottie), used for animated stickers
-* [lz4](https://github.com/lz4/lz4): used for storing cached frames of animated stickers
-* [WebP](https://developers.google.com/speed/webp): used for showing static stickers on Android versions below 4.4
+* [TDLib](https://github.com/tdlib/td): only its generated object model, `tdlib/src/main/java/org/drinkless/tdlib/TdApi.java` (`tdlib/README.md`). There is no native TDLib and no Telegram connection: the `sus` engine answers the same API
+* [LevelDB](https://github.com/google/leveldb) (through [TGX-Android/leveldb](https://github.com/TGX-Android/leveldb)): local data and settings
+* `vkryl/*` ([X-Core](https://github.com/TGX-Android/X-Core), [X-Android](https://github.com/TGX-Android/X-Android), [tdlib-utils](https://github.com/TGX-Android/tdlib-utils), [X-Annotation](https://github.com/TGX-Android/X-Annotation)) and [jni-utils](https://github.com/TGX-Android/jni-utils): Telegram X's own support libraries
 
-* [ExoPlayer](https://github.com/google/ExoPlayer): used for audio and video playback on supported devices
-* [libvpx](https://chromium.googlesource.com/webm/libvpx): vp9 ExoPlayer extension
-* [flac](https://xiph.org/flac): flac ExoPlayer extension
-* [ffmpeg](http://ffmpeg.org): used for GIF playback & ffmpeg ExoPlayer extension
-* [libyuv](https://chromium.googlesource.com/libyuv/libyuv): used to convert pixel format while decoding GIFs
+* [rlottie](https://github.com/TGX-Android/rlottie): fork of the [Samsung library](https://github.com/Samsung/rlottie), animated stickers and emoji, with [pixman](https://gitlab.freedesktop.org/pixman/pixman)
+* [lz4](https://github.com/lz4/lz4): cached frames of animations
+* [WebP](https://github.com/webmproject/libwebp): WebP images
 
-* [opus](https://gitlab.xiph.org/xiph/opus): used for voice messages
-* [opusfile](https://gitlab.xiph.org/xiph/opusfile)
-* [ogg](https://gitlab.xiph.org/xiph/ogg)
+* [AndroidX Media](https://github.com/androidx/media) (ExoPlayer, Transformer): audio and video playback, video compression
+* [libvpx](https://chromium.googlesource.com/webm/libvpx): VP9 decoding
+* [flac](https://xiph.org/flac): FLAC decoding
+* [FFmpeg](https://ffmpeg.org): GIF playback and the FFmpeg ExoPlayer extension
+* [libyuv](https://chromium.googlesource.com/libyuv/libyuv): pixel format conversion
+* [opus](https://gitlab.xiph.org/xiph/opus), [opusfile](https://gitlab.xiph.org/xiph/opusfile), [ogg](https://gitlab.xiph.org/xiph/ogg): voice notes
 
-* [AndroidX](https://developer.android.com/jetpack/androidx): various basic Android stuff + CameraX
-* [Play Core](https://developer.android.com/reference/com/google/android/play/core/release-notes): used for in-app update system
-* [Google Play Services](https://developers.google.com/android/guides/releases): maps and location services
-* [Firebase Messaging](https://firebase.google.com/support/release-notes/android): notifications
-* [YouTube](https://developers.google.com/youtube/android/player/): YouTube player API
-
-* [Transcoder](https://github.com/natario1/Transcoder): used to compress video files
-* [ShortcutBadger](https://github.com/leolin310148/ShortcutBadger): used to show badge near app shortcut
-* [ReLinker](https://github.com/KeepSafe/ReLinker): used to properly load native shared libraries
+* [AndroidX](https://developer.android.com/jetpack/androidx): basic Android components, CameraX, WorkManager, WebKit, Biometric
+* [Google Play services](https://developers.google.com/android/guides/releases) (base only) and [Firebase Messaging](https://firebase.google.com/support/release-notes/android): Google push (no Analytics)
+* [OkHttp](https://github.com/square/okhttp): HTTP and WebSocket (also the `sus` engine and `meetingsync/core`)
+* [Transcoder](https://github.com/natario1/Transcoder): video compression on old Android versions
+* [ShortcutBadger](https://github.com/leolin310148/ShortcutBadger): badge on the launcher icon
+* [ReLinker](https://github.com/KeepSafe/ReLinker): loading native libraries on old Android versions
 * [Konfetti](https://github.com/DanielMartinus/Konfetti): confetti animation
-* [ZXing](https://github.com/zxing/zxing/): QR scanning on devices where Google Play Services are not available
+* [sunrisesunsetlib-java](https://github.com/mikereedell/sunrisesunsetlib-java): automatic night mode
+* [subsampling-scale-image-view](https://github.com/davemorrissey/subsampling-scale-image-view): large images
+* [mp4parser](https://github.com/sannies/mp4parser): MP4 metadata
 
-* [Google's Material Icons](https://material.io/resources/icons): most of application icons
-* [Material Design Icons](https://materialdesignicons.com): various icons by [Austin Andrews](https://twitter.com/Templarian), [Yasmina Lembachar](https://twitter.com/belledeboheme), [Haley Halcyon](https://twitter.com/itsspelledhaley), [Michael Richins](https://twitter.com/MrGrigri)
+* [Google's Material Icons](https://fonts.google.com/icons): most of the icons
+* [Material Design Icons](https://pictogrammers.com/library/mdi/): various icons by [Austin Andrews](https://twitter.com/Templarian), [Yasmina Lembachar](https://twitter.com/belledeboheme), [Haley Halcyon](https://twitter.com/itsspelledhaley), [Michael Richins](https://twitter.com/MrGrigri)
 
-* [Klaxon](https://github.com/cbeust/klaxon): JSON parser used in build scripts
-
-* [Diff-Match-Patch](http://code.google.com/p/google-diff-match-patch/): [source code](/app/src/main/java/org/thunderdog/challegram/core/DiffMatchPatch.java)
+* [Diff-Match-Patch](https://github.com/google/diff-match-patch): [source code](/app/src/main/java/org/thunderdog/challegram/core/DiffMatchPatch.java)
 * [RTL View Pager](https://github.com/diego-gomez-olvera/RtlViewPager): [source code](/app/src/main/java/org/thunderdog/challegram/widget/rtl/RtlViewPager.java)
 * [svg-android](https://github.com/japgolly/svg-android): [source code](/app/src/main/java/org/thunderdog/challegram/loader/svg)
+
+## Added by Suslik
+
+* [MapLibre Native](https://github.com/maplibre/maplibre-native): the meetings map
+* [AndroidX Credentials](https://developer.android.com/jetpack/androidx/releases/credentials): passkeys through Credential Manager
+* `meetingsync/core`: meetings server client, folder watcher and resumable uploader, from the meeting-sync project (`meetingsync/README.md`)
+
+Removed with Telegram's features: libtgvoip and tgcalls (calls), Play Core (store updates), Google Maps and
+location, the YouTube player, ZXing.

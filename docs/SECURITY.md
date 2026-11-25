@@ -8,9 +8,11 @@ for this repository, not in a public issue.
 
 Say which part is affected:
 
-- **the app** (this repository: the `sus` engine, sign-in, passkeys, the Secrets screens, in-app updates);
-- **the server** ([suslik-gateway](https://github.com/jagajaga/suslik-gateway)), which the app trusts for
-  everything it shows; or
+- **the app** (this repository: the `sus` engine, sign-in and setup links, passkeys, the Secrets screens, the
+  widget sandbox, in-app updates);
+- **the server** (the Suslik gateway and meetings service, `suslik/` in
+  [jagajaga/suslik](https://github.com/jagajaga/suslik), with its setup page in `setup/`), which the app trusts
+  for everything it shows; report those in that repository; or
 - **code inherited from Telegram X** that Suslik still uses. Problems that also affect Telegram X should be
   reported upstream too: [TGX-Android/Telegram-X](https://github.com/TGX-Android/Telegram-X).
 

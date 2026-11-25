@@ -8,7 +8,7 @@ version 3 or (at your option) any later version.
 
 It has been modified by the Suslik authors since 2026. The main changes:
 - Telegram (TDLib and MTProto) is replaced by a pure-Java engine (the `sus` module)
-  that talks to a self-hosted assistant server (suslik-gateway) over HTTPS and
+  that talks to a self-hosted assistant server (the Suslik gateway) over HTTPS and
   WebSocket; there is no Telegram account, phone number or network.
 - New screens and features live under `me.jagajaga.suslik` (app/src/main/java/me/
   and sus/): meetings, people, notes, graphs, inbox, files, secrets, an offline demo.
@@ -20,8 +20,8 @@ Files written for Suslik carry a short header naming Suslik and the GPL v3.0; wh
 file has no header, this NOTICE and LICENSE apply.
 
 meetingsync/core/src/main (the `:meetingsync-core` module: server API, uploader, folder
-watcher) came from the meeting-sync project (../meeting-sync.git),
-where it was AGPL-3.0-only. Its copyright holder, the sole author of those files,
+watcher) came from the meeting-sync project (now the meetings service of
+https://github.com/jagajaga/suslik), where it was AGPL-3.0-only. Its copyright holder, the sole author of those files,
 relicensed them here under GPL-3.0-or-later; see meetingsync/README.md.
 
 The full licence text is in LICENSE. Third-party components and their licences are

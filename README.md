@@ -2,7 +2,7 @@
 
 An Android client for a personal AI assistant: every chat is a conversation with your own
 assistant bot (an OpenClaw agent) running behind a small self-hosted
-server, [suslik-gateway](https://github.com/jagajaga/suslik-gateway). Next to the chats it shows the
+server, the Suslik gateway (`suslik/` in the [suslik](https://github.com/jagajaga/suslik) repository). Next to the chats it shows the
 assistant's meetings (recordings, transcripts, summaries), people, notes, graphs and inbox.
 
 It is built on the [Telegram X](https://github.com/TGX-Android/Telegram-X) user interface, but it
@@ -10,13 +10,17 @@ does not use Telegram: no Telegram account, phone number or network. TDLib is re
 pure-Java engine (`sus/`) that talks to the gateway over HTTPS and WebSocket.
 
 **Status:** a personal project, developed for one user and their server. It works day to day, but
-there are no releases, no stability promises and no support. Issues and patches are welcome; expect
-the code to move fast. Design notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+there are no stability promises and no support. Issues and patches are welcome; expect the code to move
+fast. Design notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+Suslik is three repositories: [suslik](https://github.com/jagajaga/suslik) (the assistant stack, the gateway
+under `suslik/`, the meetings server under `suslik/meetings`, the setup page under `setup/`), this one (the
+Android app) and [suslik-mac](https://github.com/jagajaga/suslik-mac) (the Mac app).
 
 ## Try it without a server (offline demo)
 
 On the sign-in screen type `demo` as the server and `demo` as the password. The app then runs on
-built-in sample data (an invented cast: chats, meetings, people, notes, graphs), nothing leaves
+built-in sample data (chats, meetings, people, notes, graphs), nothing leaves
 the phone. CI uses the same demo to capture every screen on an emulator
 (`.github/scripts/smoke.sh`).
 
@@ -41,16 +45,24 @@ lot of disk. The original build notes are in
 The engine (`sus/`) can also be tested on its own: its tests compile and run with plain `javac` and
 JUnit, without Android tooling: `scripts/engine-tests.sh --fetch DIR` once, then
 `JARS=DIR scripts/engine-tests.sh` (CI's "Engine unit tests" runs exactly that).
-`:meetingsync-core` (`meetingsync/core/`: uploader, folder watcher, meetings server API) is part of
-this tree; it came from the meeting-sync project (`meetingsync/README.md`).
+`:meetingsync-core` (`meetingsync/core/`: uploader, folder watcher, meetings server API) is a plain
+directory of this tree, not a submodule; it came from the meeting-sync project, whose server is now the
+meetings service in `suslik/meetings` (`meetingsync/README.md`).
 
 ## Point it at your own server
 
-Run [suslik-gateway](https://github.com/jagajaga/suslik-gateway) (see its README) in front of your
-assistant. In the app, enter the gateway's base URL as the server (for example
-`https://suslik.example.com/secure/suslik-app`), then the username, password and 6-digit
-authenticator code your gateway's sign-in accepts. A passkey can be added afterwards (menu →
-*Add a passkey*) as a backup sign-in.
+Run the gateway ([`suslik/`](https://github.com/jagajaga/suslik/tree/main/suslik) in the suslik repository,
+see its README) in front of your assistant. Then sign the app in, one of two ways:
+
+- **Setup link.** The server's setup page shows a QR code. Scanned with the phone's camera it opens
+  `https://<server>/pair?code=…`, a landing page that hands the code over to the app (`suslik://pair`); the
+  app asks to confirm the server and pairs. The same link pasted into the sign-in screen's server field pairs
+  too. There is no field for typing a code.
+- **Password.** Enter the gateway's base URL as the server (for example
+  `https://suslik.example.com/secure/suslik-app`), then the username, password and 6-digit authenticator code
+  your gateway's sign-in accepts.
+
+A passkey can be added afterwards (menu → *Add a passkey*) as a backup sign-in.
 
 ## Use
 
@@ -75,23 +87,47 @@ jagajaga/suslik, next to the server (rules: its `suslik/docs/FEATURES.md`); this
   (`SUSLIK_SERVER_DIR=<jagajaga/suslik checkout>` to sync from a local branch), add the markers, commit both.
 - `scripts/parity-report` prints what each app lacks.
 
+Where this app stands (generated from `features.yml` by `scripts/docs_check.py --write`):
+
+<!-- generated:features -->
+| Status on this app | Features |
+|---|---|
+| done | 104 |
+| partial | 4 |
+| missing | 1 |
+| n/a | 3 |
+
+112 features in the registry. Missing here, present on the Mac app: `chats.auto_rename`.
+<!-- /generated:features -->
+
 ### Safety checks
 
 The "Safety guards" job of `.github/workflows/ci.yml` runs on every pull request and every push to `spike` and
-`main`: gitleaks (pinned) over
-the tree and the new commits, and `scripts/check_workflows.py` (no `pull_request_target`,
-and the self-hosted build server never runs a pull request or a fork). Demo data and test fixtures
-use invented people and `example.com` / `.example` addresses only.
+`main`: gitleaks (pinned) over the tree and the new commits, `scripts/check_workflows.py` (no
+`pull_request_target`; every self-hosted job is limited to this repository, never a fork's pull request, and the
+APK build server runs no pull request at all), and the tests of the release job and of the setup-link intent
+filters, and `scripts/docs_check.py` (with its self-test `scripts/test_docs_check.py`): the generated tables in the
+docs match the code, every relative link and `#anchor` resolves, and every repository path in backticks exists
+(`python3 scripts/docs_check.py --write` regenerates the tables). Demo data and test fixtures use `example.com` /
+`.example` addresses only.
 
 ## The author's own deployment
 
-The author's builds run on the self-hosted build server (`android-builder.yml`) when the repository
-variable `USE_BUILDER` is set, otherwise on the CI runners (`ci.yml`). They publish
-each green build for in-app update to the author's gateway, whose address is the repository secret
-`SUSLIK_SERVER` (never committed; `scripts/next-version.sh` reads the published version from it,
-and without it uses `VERSION` as is). These
-workflows need the author's secrets and runner, so in a fork only the engine tests and the
-safety job will pass.
+CI runs only on self-hosted runners on the project's Linux CI build server (no GitHub-hosted runners while the
+repository is private). The APK is built there by `android-builder.yml` from persistent build slots when the
+repository variable `USE_BUILDER` is `true`, otherwise by a job of `ci.yml` on the same runners. A push to `spike`
+or `main` whose APK passes the launch smoke on the emulator is then
+
+- published for in-app update to the author's gateway (`POST /api/v1/app/publish`), whose address is the
+  repository secret `SUSLIK_SERVER` (never committed; `scripts/next-version.sh` reads the published version from
+  it, and without it uses `VERSION` as is); the app updates itself from the server's `/app/version.json`;
+- released on GitHub as `v<version>` with `suslik.apk` and `SHA256SUMS`, after checking it is signed with the
+  release key (`.github/release-cert.sha256`). The setup page links to
+  `releases/latest/download/suslik.apk`.
+
+Branch builds go to draft releases (`emulator-apk-<branch>`, emulator screenshots in `captures-<branch>`), which
+never count as the latest release. Every job is limited to this repository, so in a fork no CI job runs; the
+engine tests and the guard scripts run locally.
 
 ## Licence
 

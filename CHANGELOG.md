@@ -1,3 +1,7 @@
+> **Historical.** This is Telegram X's change log, kept from upstream. It does not describe Suslik: Suslik is not on
+> Google Play, and its builds are the GitHub releases of this repository and the in-app updates from your server
+> (see [README.md](README.md)).
+
 # [Telegram X](https://play.google.com/store/apps/details?id=org.thunderdog.challegram): Change Logs 
 
 ![Telegram X](/images/feature.png)

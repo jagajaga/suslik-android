@@ -7,4 +7,4 @@
 (`TdApiStringifier`) instead of in the native library.
 
 There is no native TDLib in Suslik. `org.drinkless.tdlib.Client` is implemented in the
-`:sus` module and talks to suslik-gateway instead of Telegram.
+`:sus` module and talks to the Suslik gateway instead of Telegram.

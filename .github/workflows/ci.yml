@@ -7,13 +7,13 @@ name: CI
 # Only when the change touches them: the engine's unit tests (6 JVMs side by side, scripts/engine-tests.sh), the
 # source guards, the APK, the minified (R8) build (R8 rules, versions; also nightly and by hand), the launch smoke.
 #
-# The APK: pushes to spike and main build on the Linux build server build-server (android-builder.yml, called here), then run the
+# The APK: pushes to spike and main build on the CI build server (android-builder.yml, called here), then run the
 # launch smoke on the emulator as the publish gate, then publish. Pull requests never run on the build server
 # (scripts/check_workflows.py); a pull request's own branch push builds there (android-builder.yml), and its
 # verdict waits for that run of its head commit. With USE_BUILDER off, the CI runners build instead.
 #
-# Runners (while the repository is private, no GitHub-hosted runners): every Linux job runs on the owner's CI box
-# (label suslik-linux: two runners, memory-capped), the launch smoke too (x86_64 emulator on KVM), and the APK on the
+# Runners (while the repository is private, no GitHub-hosted runners): every job runs on the project's Linux CI build
+# server (label suslik-linux: two runners, memory-capped), the launch smoke too (x86_64 emulator on KVM), and the APK on the
 # same runners from persistent build slots (android-builder.yml). Self-hosted jobs carry the owner guard: this repository's own
 # branches only, never a fork's pull request (scripts/check_workflows.py).
 on:
@@ -84,6 +84,8 @@ jobs:
         run: python3 scripts/test_release_job.py
       - name: Setup-link intent filters stay unverified and on the three hosts
         run: python3 scripts/test_pair_intent_filters.py
+      - name: The docs match the code (generated tables, links, named paths)
+        run: python3 scripts/docs_check.py && python3 scripts/test_docs_check.py
       - name: gitleaks (pinned, checksum-verified)
         run: |
           cd "$RUNNER_TEMP"
@@ -365,8 +367,8 @@ jobs:
   gate:
     name: Launch smoke (gate)
     # Publish gate: the exact APK of this commit must start, reach the chat list and open a chat on the CI emulator
-    # before version.json changes (0.29.1.46563 hung on start and went out to the owner's phone). On an x86_64 emulator
-    # (KVM, the arm64 APK under ARM translation) on the build-server runners. A pull request runs it only when it changes the
+    # before version.json changes or a GitHub release is made (a build that hung on start once went out). On an x86_64
+    # emulator (KVM, the arm64 APK under ARM translation) on the CI build server's runners. A pull request runs it only when it changes the
     # smoke itself (.github/scripts/).
     needs: [changes, build, branch-build]
     if: >-

@@ -1,6 +1,6 @@
 # Code style
 
-Rules for code of Telegram X, for people and AI agents alike. Formatting settings are in [`.editorconfig`](/.editorconfig), which Android Studio applies. New code follows these rules even where older code around it doesn't.
+Rules for code of Suslik and the Telegram X code it is built on, for people and AI agents alike. Formatting settings are in [`.editorconfig`](/.editorconfig), which Android Studio applies. New code follows these rules even where older code around it doesn't.
 
 ## Formatting
 
@@ -167,7 +167,7 @@ private fun Project.findAppKeystore(): Keystore? {
 ## Code
 
 * Changes are minimal and reuse existing code: helpers of the module, utilities of `me.vkryl`, components of the app. Repeated code is extracted into a short function.
-* Code of other projects is never copied: repositories are added as git submodules, libraries as Gradle dependencies. The one exception is `meetingsync/core`, which came from the owner's retired meeting-sync project and is maintained here now (`meetingsync/README.md`).
+* Code of other projects is never copied: repositories are added as git submodules, libraries as Gradle dependencies. The exceptions are `tdlib/src/main/java/org/drinkless/tdlib/TdApi.java`, TDLib's generated object model (`tdlib/README.md`), and `meetingsync/core`, which came from the meeting-sync project (now the meetings service of the suslik repository) and is maintained here (`meetingsync/README.md`).
 * Kotlin code reads Java getters as properties: `it.type.constructor`, not `it.type.getConstructor()`.
 * Kotlin is allowed in new modules outside of `org.thunderdog` (see `me.vkryl` package), tests and build code, as long as it is interoperable with Java code or private.
 * New files in `app` start with the license header, copied from a neighbouring file.
