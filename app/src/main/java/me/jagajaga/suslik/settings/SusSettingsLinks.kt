@@ -56,6 +56,7 @@ object SusSettingsLinks {
       "storage" -> SusStorageController(activity, tdlib)
       "updates" -> SusUpdatesController(activity, tdlib)
       "read-aloud" -> SusReadAloudController(activity, tdlib)
+      "memory-import" -> SusMemoryImportController(activity, tdlib)
       "secure", "secrets" -> me.jagajaga.suslik.secure.SusSecretsController(activity, tdlib)
       "secrets-keys" -> me.jagajaga.suslik.secure.SusSecretKeysController(activity, tdlib)
       // One key's page, e.g. suslik://settings/secrets-key-OPENAI_API_KEY (the name only; nothing secret in a link).

@@ -19,6 +19,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.text.Layout;
 import android.text.TextPaint;
@@ -392,6 +393,31 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
     return itemName;
   }
 
+  private float suslikProgress = -1f;
+
+  /**
+   * Suslik (feature: settings, the memory import's status row): a determinate bar of [progress] (0..1) between a
+   * TYPE_INFO_MULTILINE row's text and its line below, in the seek line's colour (the audio player's progress) on a faded track; -1 for none.
+   */
+  public void setSuslikProgress (float progress) {
+    float value = progress < 0 ? -1f : Math.min(1f, progress);
+    if (this.suslikProgress != value) {
+      boolean resize = (this.suslikProgress < 0) != (value < 0);
+      this.suslikProgress = value;
+      if (resize) {
+        requestLayout();
+      }
+      invalidate();
+    }
+  }
+
+  /** The room the bar takes under the text (its gap above, the bar, its gap below). */
+  private int suslikProgressSpace () {
+    return type == TYPE_INFO_MULTILINE && text != null && suslikProgress >= 0 ? Screen.dp(SUSLIK_BAR_GAP_TOP + SUSLIK_BAR_HEIGHT + SUSLIK_BAR_GAP_BOTTOM) : 0;
+  }
+
+  private static final float SUSLIK_BAR_GAP_TOP = 8f, SUSLIK_BAR_HEIGHT = 4f, SUSLIK_BAR_GAP_BOTTOM = 6f;
+
   private int getCurrentHeight () {
     int height;
     if (text != null) {
@@ -402,6 +428,7 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
     if (displayItemNameText != null) {
       height += displayItemNameText.getHeight() - displayItemNameText.getLineHeight();
     }
+    height += suslikProgressSpace();
     return height;
   }
 
@@ -940,8 +967,30 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
         if ((flags & FLAG_DATA_SUBTITLE) != 0) {
           subtitleColor = ColorUtils.alphaColor(Theme.getSubtitleAlpha(), subtitleColor);
         }
-        float top = (int) pDataTop - Screen.dp(13f) + text.getHeight() + Screen.dp(17f);
-        drawText(c, displayItemName, displayItemNameLayout, pLeft, (int) pDataTop - Screen.dp(13f) + text.getHeight() + Screen.dp(15f), (int) (top - Screen.dp(12f)), Paints.getRegularTextPaint(13f, subtitleColor), rtl, width, displayItemNameWidth, displayItemNameText, subtitleColorSet, emojiStatusHelper);
+        int bar = suslikProgressSpace();
+        float top = (int) pDataTop - Screen.dp(13f) + text.getHeight() + Screen.dp(17f) + bar;
+        drawText(c, displayItemName, displayItemNameLayout, pLeft, (int) pDataTop - Screen.dp(13f) + text.getHeight() + Screen.dp(15f) + bar, (int) (top - Screen.dp(12f)), Paints.getRegularTextPaint(13f, subtitleColor), rtl, width, displayItemNameWidth, displayItemNameText, subtitleColorSet, emojiStatusHelper);
+      }
+      if (text != null && suslikProgressSpace() > 0) {
+        // Suslik: the determinate bar under the text, as wide as the text column, rounded ends.
+        float barTop = (int) pDataTop - Screen.dp(13f) + text.getHeight() + Screen.dp(SUSLIK_BAR_GAP_TOP);
+        float h = Screen.dp(SUSLIK_BAR_HEIGHT), r = h / 2f;
+        float left = rtl ? Screen.dp(17f) + forcedPaddingRight : pLeft;
+        float right = rtl ? width - pLeft : width - Screen.dp(17f) - forcedPaddingRight;
+        RectF rect = Paints.getRectF();
+        rect.set(left, barTop, right, barTop + h);
+        int done = Theme.getColor(ColorId.seekDone);
+        // the track: the fill colour faded, so it shows on any card (seekEmpty is darker than the night glass)
+        c.drawRoundRect(rect, r, r, Paints.fillingPaint(ColorUtils.alphaColor(.22f, done)));
+        if (suslikProgress > 0) {
+          float filled = Math.max(h, (right - left) * suslikProgress);
+          if (rtl) {
+            rect.set(right - filled, barTop, right, barTop + h);
+          } else {
+            rect.set(left, barTop, left + filled, barTop + h);
+          }
+          c.drawRoundRect(rect, r, r, Paints.fillingPaint(done));
+        }
       }
       if (text != null) {
         if (rtl) {

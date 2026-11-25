@@ -83,6 +83,9 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   /** The whole section is off (another account, not set up): why, or null. */
   private var off: String? = null
   private var graphView: WeakReference<SusGraphView>? = null
+  /** The memory import on Data health (settings/SusMemoryImport's status row), when the server has one to show. */
+  private var memoryImport: me.jagajaga.suslik.core.MemoryImport? = null
+  private var memoryImportLoading = false
 
   /** Opens on [v] (null: as it was) with its subject. */
   fun show(v: Graphs.View?, subject: String?) {
@@ -115,6 +118,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   private fun loadView(force: Boolean = false) {
     pathOf(current)?.let { load(it, force) }
+    if (current == Graphs.View.HEALTH) loadMemoryImport()
     if (current == Graphs.View.HEALTH || !answers.containsKey(Graphs.ISSUES_PATH)) load(Graphs.ISSUES_PATH, force && current == Graphs.View.HEALTH)
   }
 
@@ -138,6 +142,20 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         if (r is TdApi.Error && (r.code == 403 || r.code == 501)) off = GraphText.error(r.code, r.message, ru)
         rebuild()
       }
+    }
+  }
+
+  /** Data health's memory import row: shown once the server has something to say (an older server, 404: none). */
+  private fun loadMemoryImport() {
+    if (memoryImportLoading) return
+    memoryImportLoading = true
+    me.jagajaga.suslik.settings.SusMemoryImport.load(tdlib) { a ->
+      memoryImportLoading = false
+      if (isDestroyed) return@load
+      val m = (a as? me.jagajaga.suslik.settings.SusMemoryImport.Answer.Loaded)?.m?.takeIf { it.isShown }
+      if (m == null && a is me.jagajaga.suslik.settings.SusMemoryImport.Answer.Failed) return@load // keep what is shown
+      memoryImport = m
+      if (current == Graphs.View.HEALTH) rebuild()
     }
   }
 
@@ -391,6 +409,10 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   private fun health(list: MutableList<ListItem>) {
     val h = answerOr<Graphs.Health>(list, pathOf(current)) ?: return
+    memoryImport?.let { m ->
+      header(list, me.jagajaga.suslik.core.MemoryImportText.title(ru))
+      card(list, listOf(me.jagajaga.suslik.settings.SusMemoryImport.statusRow(m)))
+    }
     // With the catalog on screen its "Not in the graph: …" warning says the same thing twice: dropped (spec §5 Health).
     for (w in h.warnings) if (!(h.catalog.isNotEmpty() && w.source == "catalog")) note(list, GraphText.warning(w, h, today, ru), if (w.level == "warn") ColorId.textNegative else 0)
     if (h.catalog.isNotEmpty()) {
@@ -583,6 +605,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
     if (item.id == R.id.btn_suslikGraphsCount) view.setData(item.stringValue)
+    (item.data as? me.jagajaga.suslik.core.MemoryImport)?.let { me.jagajaga.suslik.settings.SusMemoryImport.bindStatus(view, it) }
   }
 
   // ---------------------------------------------------------------- custom rows: chips, the graph
@@ -755,6 +778,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   override fun onClick(v: View) {
     when (v.id) {
+      R.id.btn_suslikMemoryImportStatus -> navigateTo(me.jagajaga.suslik.settings.SusMemoryImportController(context(), tdlib))
       R.id.btn_suslikGraphsRetry -> { failures.clear(); off = null; loadView(true); rebuild() }
       R.id.btn_suslikGraphsRename -> (answers[pathOf(Graphs.View.CIRCLES)] as? Graphs.Graph)?.let { g -> g.group(legend)?.let { renameCircle(g, it) } }
       R.id.btn_suslikGraphsCircleInfo -> (answers[pathOf(Graphs.View.CIRCLES)] as? Graphs.Graph)?.let { g -> g.group(legend)?.let { circleSheet(g, it) } }
@@ -1073,6 +1097,29 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   override fun destroy() {
     super.destroy()
     graphView = null
+    UI.removePendingRunnable(memoryTick)
+  }
+
+  /** The memory import on Data health refreshes every minute while on screen, and on coming back. */
+  private val memoryTick = Runnable {
+    if (!isDestroyed && isFocused && current == Graphs.View.HEALTH) loadMemoryImport()
+    scheduleMemoryImport()
+  }
+
+  private fun scheduleMemoryImport() {
+    UI.removePendingRunnable(memoryTick)
+    if (!isDestroyed && isFocused) UI.post(memoryTick, me.jagajaga.suslik.settings.SusMemoryImport.REFRESH_MS)
+  }
+
+  override fun onFocus() {
+    super.onFocus()
+    if (ready && current == Graphs.View.HEALTH) loadMemoryImport()
+    scheduleMemoryImport()
+  }
+
+  override fun onBlur() {
+    super.onBlur()
+    UI.removePendingRunnable(memoryTick)
   }
 
   companion object {

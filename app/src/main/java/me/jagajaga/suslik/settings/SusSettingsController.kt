@@ -55,6 +55,8 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   private val onUpdate = Runnable { refresh(R.id.btn_suslikUpdates) }
   private var owner = false
   private var secureWaiting = 0
+  /** The memory import, when the server has one to show (owner; null: none, an older server, or not loaded). */
+  private var memoryImport: me.jagajaga.suslik.core.MemoryImport? = null
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_CHAT_BETTER, R.id.btn_suslikProfile))
@@ -76,6 +78,10 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     if (owner) {
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(row(R.id.btn_suslikMeetingSettings, R.drawable.baseline_graphic_eq_24, str(SusStrings.MEETINGS)))
+      if (memoryImport != null) {
+        add(ListItem(ListItem.TYPE_SEPARATOR))
+        add(row(R.id.btn_suslikMemoryImport, R.drawable.baseline_cloud_download_24, me.jagajaga.suslik.core.MemoryImportText.title(SusMemoryImport.ru())))
+      }
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(row(R.id.btn_suslikSecure, R.drawable.baseline_security_24, me.jagajaga.suslik.secure.SusSecretsController.title()))
     }
@@ -115,6 +121,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     R.id.btn_suslikSecure -> 0xFF5B6CD8.toInt()
     R.id.btn_suslikStoragePage -> 0xFF22B3A0.toInt()
     R.id.btn_suslikReadAloud -> 0xFFFF8A3D.toInt()
+    R.id.btn_suslikMemoryImport -> SusMemoryImport.TILE
     R.id.btn_suslikLogout -> 0xFFE5484D.toInt()
     else -> 0
   }
@@ -130,6 +137,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         else -> String.format(Locale.ROOT, str(SusStrings.COUNT_PASSKEYS), passkeys)
       })
       R.id.btn_suslikReadAloud -> view.setData(SusReadAloudController.summary(ctx))
+      R.id.btn_suslikMemoryImport -> memoryImport?.let { view.setData(SusMemoryImport.summary(ctx, it)) }
       R.id.btn_suslikDevices -> view.setData(if (devices < 0) str(SusStrings.LOADING) else String.format(Locale.ROOT, str(SusStrings.COUNT_DEVICES), devices))
       R.id.btn_suslikNotifications -> view.setData(str(when {
         SusNotifier.problem(ctx) == NotifyHealth.Problem.BLOCKED -> SusStrings.NOTIFY_BLOCKED
@@ -190,6 +198,14 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       secureWaiting = j.optJSONArray("pending")?.length() ?: 0
       refresh(R.id.btn_suslikSecure)
     }
+    if (owner) SusMemoryImport.load(tdlib) { a ->
+      if (isDestroyed) return@load
+      // shown once there is something to say; an older server (404), a refusal or a failure: no row
+      val m = (a as? SusMemoryImport.Answer.Loaded)?.m?.takeIf { it.isShown }
+      val had = memoryImport != null
+      memoryImport = m
+      if (had != (m != null)) rebuild() else refresh(R.id.btn_suslikMemoryImport)
+    }
     api("GET", "local:cache-size") { j -> cacheBytes = if (SusDemo.isActive) SusDemo.CACHE_BYTES else j.optLong("bytes"); refresh(R.id.btn_suslikStoragePage) }
   }
 
@@ -215,6 +231,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         setArguments(SettingsThemeController.Args(SettingsThemeController.MODE_INTERFACE_OPTIONS))
       })
       R.id.btn_suslikMeetingSettings -> navigateTo(SusMeetingSettingsController(context(), tdlib))
+      R.id.btn_suslikMemoryImport -> navigateTo(SusMemoryImportController(context(), tdlib))
       R.id.btn_suslikSecure -> navigateTo(me.jagajaga.suslik.secure.SusSecretsController(context(), tdlib))
       R.id.btn_suslikReadAloud -> navigateTo(SusReadAloudController(context(), tdlib))
       R.id.btn_suslikStoragePage -> navigateTo(SusStorageController(context(), tdlib))

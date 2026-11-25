@@ -1380,6 +1380,10 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     return isSplitterCodePointType(codePoint, codePointType, allowWhitespace, null);
   }
 
+  private static boolean isAsciiDigit (char c) {
+    return c >= '0' && c <= '9';
+  }
+
   public static boolean isSplitterCodePointType (int codePoint, int codePointType, boolean allowWhitespace, @Nullable char[] special) {
     switch (codePoint) {
       case '\'':
@@ -1506,6 +1510,12 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       // ASCII letters and digits are neither splitters nor need fill
       char c = in.charAt(i);
       if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+        i++;
+        continue;
+      }
+      // Suslik: a time or a number stays whole ("21:00", "12,000", "1.5"): no break between its digits (a Russian
+      // memory import row wrapped as "до 21:" / "00", 2026-11-25).
+      if ((c == ':' || c == ',' || c == '.') && i > start && i + 1 < end && isAsciiDigit(in.charAt(i - 1)) && isAsciiDigit(in.charAt(i + 1))) {
         i++;
         continue;
       }
