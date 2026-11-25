@@ -17,6 +17,10 @@ Rules (no dependencies; reads the YAML by indentation, which is all these files 
     `secrets[...]` index (any of them can name every secret). A called workflow declares the secrets it reads
     under `workflow_call: secrets:` and the caller passes those by name. (jagajaga/suslik's
     scripts/check_workflows.py, run on release day against this repository, rejects them too.)
+  - every reactivecircus/android-emulator-runner step runs in this runner's own emulator slot: the job has a step
+    `id: slot` that runs .github/scripts/emulator-slot.sh, and the emulator step takes `emulator-port` and
+    `avd-name` from it. With the action's defaults the CI host's runners shared port 5554, one adb server and one
+    AVD, and overlapping jobs drove each other's emulator.
 
 Usage: check_workflows.py [DIR]   (default .github/workflows)
 """
@@ -103,6 +107,34 @@ def jobs(lines):
     return found
 
 
+EMULATOR_STEP = re.compile(r"^(\s*)-?\s*uses:\s*reactivecircus/android-emulator-runner@")
+SLOT_STEP = re.compile(r"^\s*id:\s*slot\s*\n\s*run:\s*bash \.github/scripts/emulator-slot\.sh\s*$", re.MULTILINE)
+SLOT_INPUTS = ("emulator-port: ${{ steps.slot.outputs.port }}", "avd-name: ${{ steps.slot.outputs.avd }}")
+
+
+def emulator_errors(path, name, body):
+    """The job's emulator steps take their port and AVD from its emulator-slot.sh step."""
+    errors, lines = [], body.splitlines()
+    for i, line in enumerate(lines):
+        if not EMULATOR_STEP.match(line):
+            continue
+        # The step: up to the next line at a step's indent that starts another step (`- `).
+        step_indent = len(line) - len(line.lstrip()) - (0 if line.lstrip().startswith("-") else 2)
+        step = []
+        for nxt in lines[i + 1:]:
+            ind = len(nxt) - len(nxt.lstrip())
+            if ind <= step_indent and nxt.lstrip().startswith("- "):
+                break
+            step.append(nxt.strip())
+        for want in SLOT_INPUTS:
+            if want not in step:
+                errors.append(f"{path}: job '{name}': the emulator step needs `{want}` (its own emulator slot)")
+        if not SLOT_STEP.search(body):
+            errors.append(f"{path}: job '{name}': runs an emulator without a step `id: slot` running "
+                          f"`bash .github/scripts/emulator-slot.sh`")
+    return errors
+
+
 def check(path):
     with open(path, encoding="utf-8") as f:
         text = f.read()
@@ -127,6 +159,7 @@ def check(path):
         if why and not guarded(keys.get("if", "")):
             errors.append(f"{path}:{no}: job '{name}' ({', '.join(why)}) needs an `if:` starting with "
                           f"`{NO_PR}` or `{OWN_PR}`")
+        errors += emulator_errors(path, name, keys.get("_body", ""))
     return errors
 
 

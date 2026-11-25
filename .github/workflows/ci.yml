@@ -395,9 +395,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # A push: the build of this very commit. A pull request: its branch's build of its head when it changes
-          # the APK, otherwise spike's newest (the smoke itself is what changed).
+          # the APK, otherwise spike's newest (the smoke itself is what changed). The push case comes first: '' is
+          # false in an expression, so `pr && (… || '') || github.sha` gave a smoke-only pull request its merge commit.
           APK_BRANCH: ${{ github.event_name == 'pull_request' && (needs.changes.outputs.build == 'true' && github.head_ref || 'spike') || github.ref_name }}
-          APK_SHA: ${{ github.event_name == 'pull_request' && (needs.changes.outputs.build == 'true' && github.event.pull_request.head.sha || '') || github.sha }}
+          APK_SHA: ${{ github.event_name != 'pull_request' && github.sha || (needs.changes.outputs.build == 'true' && github.event.pull_request.head.sha || '') }}
         run: |
           name="emulator-apk-$(echo "$APK_BRANCH" | tr -c 'a-zA-Z0-9\n' '-')"
           rel=$(gh api "repos/${{ github.repository }}/releases?per_page=30" --jq "[.[]|select(.name==\"$name\")][0]")
@@ -416,10 +417,11 @@ jobs:
         with:
           packages: platform-tools   # (its default also asks for 'tools', which the SDK no longer has)
       - name: KVM
-        run: |
-          [ -w /dev/kvm ] || { echo "::error::/dev/kvm is not writable for $(id -un)"; exit 1; }
-          # Each runner its own AVD (two runners share this user's home).
-          echo "ANDROID_AVD_HOME=$RUNNER_TEMP/avd" >> "$GITHUB_ENV"; mkdir -p "$RUNNER_TEMP/avd"
+        run: '[ -w /dev/kvm ] || { echo "::error::/dev/kvm is not writable for $(id -un)"; exit 1; }'
+      # This runner's own emulator port, adb server and AVD: the host's other runners run emulators too.
+      - name: Emulator slot
+        id: slot
+        run: bash .github/scripts/emulator-slot.sh
       - name: Start, chat list, a chat, a sent photo
         timeout-minutes: 34
         uses: reactivecircus/android-emulator-runner@v2
@@ -427,6 +429,8 @@ jobs:
           SUSLIK_GATE: '1'
           CAPTURE_PAGES: ' '
         with:
+          emulator-port: ${{ steps.slot.outputs.port }}
+          avd-name: ${{ steps.slot.outputs.avd }}
           api-level: 34
           arch: x86_64
           target: google_apis

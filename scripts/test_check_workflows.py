@@ -102,6 +102,29 @@ class Mutants(unittest.TestCase):
         token_only = job.replace("secrets['KEYSTORE_PASSWORD']", "secrets.GITHUB_TOKEN")
         self.assertEqual(self.run_on(lambda s: s.rstrip("\n") + "\n" + token_only, "ci.yml").returncode, 0)
 
+    # Emulators: each job in its runner's own slot (port, adb server, AVD), never the action's shared defaults.
+    def test_an_emulator_step_without_its_slot_port_or_avd_fails(self):
+        for wf in ("ci.yml", "emulator.yml"):
+            for line in ("          emulator-port: ${{ steps.slot.outputs.port }}\n",
+                         "          avd-name: ${{ steps.slot.outputs.avd }}\n"):
+                r = self.run_on(lambda s: s.replace(line, "", 1), wf)
+                self.assertEqual(r.returncode, 1, wf + line + r.stdout)
+            r = self.run_on(lambda s: s.replace("${{ steps.slot.outputs.port }}", "5554", 1), wf)
+            self.assertEqual(r.returncode, 1, wf + r.stdout)
+
+    def test_an_emulator_job_without_the_slot_step_fails(self):
+        for wf in ("ci.yml", "emulator.yml"):
+            r = self.run_on(lambda s: s.replace("        run: bash .github/scripts/emulator-slot.sh\n", "        run: true\n", 1), wf)
+            self.assertEqual(r.returncode, 1, wf + r.stdout)
+            self.assertIn("emulator-slot.sh", r.stdout)
+
+    def test_a_new_emulator_job_on_the_defaults_fails(self):
+        job = ("\n  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: reactivecircus/android-emulator-runner@v2\n"
+               "        with:\n          api-level: 34\n          script: true\n")
+        r = self.run_on(lambda s: s.rstrip("\n") + "\n" + job, "ci.yml")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("'extra'", r.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
