@@ -75,11 +75,10 @@ public class DemoFindTest {
   }
 
   @Test
-  public void aTypoTheOtherLayoutAndTheOtherScriptStillFindAndSayWhy () throws Exception {
+  public void aTypoAndTheOtherScriptStillFindAndSayWhy () throws Exception {
     assertEquals("typo", Find.whyHint(find("blaka").topHit, false));
     assertEquals("person:v_blake", find("blaka").topHit.ref);
-    assertEquals("layout", Find.whyHint(find("идфлу").topHit, false)); // "blake" on the Russian layout
-    assertEquals("person:v_blake", find("идфлу").topHit.ref);
+    assertNull(find("идфлу").topHit); // "blake" on the Russian layout: the demo leaves layouts to the server
     assertEquals("translit", Find.whyHint(find("вармонд").group(Find.NOTE).items.get(0), false));
     assertEquals("person:v_blake", find("bleyk").topHit.ref); // Блейк Ито, spelled as BGN does
     assertEquals("person:v_celeste", find("selesta").topHit.ref);

@@ -22,7 +22,7 @@ import java.util.TreeSet;
 /**
  * The demo's GET /api/v1/find, as the Mac's DemoFind: the demo's chats, messages, folders and files, a few people,
  * meetings (their summaries and transcript moments), notes, inbox items and the app's actions, searched the way the
- * gateway does it in small: a prefix on the last word, typos, Cyrillic⇄Latin spelling, the other keyboard layout,
+ * gateway does it in small: a prefix on the last word, typos, Cyrillic⇄Latin spelling,
  * from:/in:/type:/has:file and -word, answered in the gateway's JSON so the app's parsing (core/Find) is the real
  * one. Pure, JVM-tested (DemoFindTest); FakeBackend gives it the corpus.
  */
@@ -141,19 +141,6 @@ final class DemoFind {
     return false;
   }
 
-  private static final String KEYS_EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`", KEYS_RU = "йцукенгшщзхъфывапролджэячсмитьбюё";
-
-  /** [w] as typed with the other keyboard layout. */
-  static String layout (String w) {
-    StringBuilder b = new StringBuilder();
-    for (int i = 0; i < w.length(); i++) {
-      char c = w.charAt(i);
-      int e = KEYS_EN.indexOf(c), r = KEYS_RU.indexOf(c);
-      b.append(e >= 0 ? KEYS_RU.charAt(e) : r >= 0 ? KEYS_EN.charAt(r) : c);
-    }
-    return b.toString();
-  }
-
   static int distance (String a, String b) {
     if (a.isEmpty() || b.isEmpty()) return Math.max(a.length(), b.length());
     int[] prev = new int[b.length() + 1];
@@ -169,13 +156,15 @@ final class DemoFind {
     return prev[b.length()];
   }
 
-  /** How a query term matches a word of the text: null, or why ("exact", "prefix", "translit", "layout", "typo"). */
+  /**
+   * How a query term matches a word of the text: null, or why ("exact", "prefix", "translit", "typo"). A query typed on
+   * the wrong keyboard layout is not matched here: Android has no API for another layout's key map, and the server
+   * handles layouts itself.
+   */
   static String match (String term, String word, boolean last) {
     if (word.equals(term)) return "exact";
     if (last && term.length() >= 2 && word.startsWith(term)) return "prefix";
     if (sameSpelling(term, word, last)) return "translit";
-    String lay = layout(term);
-    if (!lay.equals(term) && (word.equals(lay) || (last && lay.length() >= 3 && word.startsWith(lay)))) return "layout";
     int n = term.length();
     int allowed = n >= 9 ? 2 : n >= 5 ? 1 : 0;
     if (allowed > 0 && Math.abs(word.length() - n) <= allowed && distance(term, word) <= allowed) return "typo";
