@@ -18,7 +18,8 @@ import org.thunderdog.challegram.tool.UI
 
 /**
  * Source chips (design/depth.mjs `.chip`, `.srcs`): what a bot answer used, as links the bot already can write:
- * `[Call with Blake](suslik://meeting/<id>)`, `[Re: Intro](suslik://inbox/<id>)`, `[Note](suslik://note/<path>)`. A link of
+ * `[Call with Blake](suslik://meeting/<id>)`, `[Re: Intro](suslik://inbox/<id>)`, `[Note](suslik://note/<path>)`,
+ * `[Report](suslik://workspace/<path>)` (a document in the assistant's workspace looks like a note). A link of
  * that kind in reading text is a small chip with a coloured disc; the answer's row sums them up as "Sources". The gateway
  * sends no separate list of sources, so an answer without such links simply has no chips.
  */
@@ -42,7 +43,7 @@ object SusSources {
     return when {
       rest.startsWith("meeting") -> MEETING
       rest.startsWith("inbox") -> MAIL
-      rest.startsWith("note") -> NOTE
+      rest.startsWith("note") || rest.startsWith("workspace") -> NOTE
       rest.startsWith("person") -> PERSON
       rest.startsWith("chat") -> OTHER
       else -> OTHER_NONE

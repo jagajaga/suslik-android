@@ -535,16 +535,39 @@ public final class GatewayBackend implements SusBackend {
 
   @Override
   public void download (String fileId, java.io.File dest, Progress progress, Callback<java.io.File> callback) {
+    download("/api/v1/files/" + fileId, false, dest, progress, callback);
+  }
+
+  // feature: notes
+  @Override
+  public void fetch (String path, java.io.File dest, Callback<java.io.File> callback) {
+    // Never resumed: the same name may be another file by now.
+    new java.io.File(dest.getPath() + ".part").delete();
+    download(path, true, dest, (done, total) -> { }, callback);
+  }
+
+  /** [errorBody]: a failure carries the gateway's error answer (its message and code), else "File is no longer available". */
+  private void download (String path, boolean errorBody, java.io.File dest, Progress progress, Callback<java.io.File> callback) {
     io.execute(() -> {
       java.io.File part = new java.io.File(dest.getPath() + ".part");
       try {
         java.io.File dir = dest.getParentFile();
         if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new IOException("no storage");
         long have = part.exists() ? part.length() : 0;
-        Request.Builder rb = request(url("/api/v1/files/" + fileId)).get();
+        Request.Builder rb = request(url(path)).get();
         if (have > 0) rb.header("Range", "bytes=" + have + "-");
         try (Response response = http.newCall(rb.build()).execute(); ResponseBody body = response.body()) {
           if (response.code() != 200 && response.code() != 206) {
+            if (errorBody) {
+              String text = body != null ? body.string() : "";
+              String message = "HTTP " + response.code();
+              try {
+                message = new JSONObject(text).optString("error", message);
+              } catch (JSONException ignored) { }
+              SusException e = new SusException(response.code(), message);
+              e.body = text;
+              throw e;
+            }
             throw new SusException(response.code(), response.code() == 404 ? "File is no longer available" : "HTTP " + response.code());
           }
           boolean append = response.code() == 206;

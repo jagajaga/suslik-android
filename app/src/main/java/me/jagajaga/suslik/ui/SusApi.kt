@@ -5,6 +5,7 @@
 package me.jagajaga.suslik.ui
 
 import kotlinx.coroutines.suspendCancellableCoroutine
+import me.jagajaga.suslik.core.GatewayError
 import me.jagajaga.suslik.core.SusFunctions
 import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
@@ -21,6 +22,33 @@ object SusApi {
     } catch (t: Throwable) {
       done(null, t.toString())
     }
+  }
+
+  /** As [call], but a failure keeps the gateway's error code (file_gone, bad_path…): [done] gets the JSON text or it. */
+  // feature: notes
+  fun callCoded(method: String, path: String, body: String?, done: (String?, GatewayError?) -> Unit) {
+    try {
+      TdlibManager.instance().current().client().send(SusFunctions.Api(method, path, body, true)) { r -> answer(r, done) }
+    } catch (t: Throwable) {
+      done(null, GatewayError(0, t.toString(), ""))
+    }
+  }
+
+  /** GETs a gateway answer that is a file (a path under /api/v1 with its query) into [dest]. */
+  // feature: notes
+  fun fetch(path: String, dest: java.io.File, done: (java.io.File?, GatewayError?) -> Unit) {
+    try {
+      TdlibManager.instance().current().client().send(SusFunctions.Fetch(path, dest.path)) { r ->
+        answer(r) { saved, err -> done(saved?.let { java.io.File(it) }, err) }
+      }
+    } catch (t: Throwable) {
+      done(null, GatewayError(0, t.toString(), ""))
+    }
+  }
+
+  private fun answer(r: TdApi.Object, done: (String?, GatewayError?) -> Unit) {
+    if (r is TdApi.Text) done(r.text, null)
+    else done(null, (r as? TdApi.Error)?.let { GatewayError.of(it.code, it.message) } ?: GatewayError(0, "?", ""))
   }
 
   class Failure(message: String) : Exception(message)

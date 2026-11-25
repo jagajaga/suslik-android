@@ -15,6 +15,7 @@ import me.jagajaga.meetingsync.ServerApi
 import me.jagajaga.suslik.core.SusLink
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.tr
+import me.jagajaga.suslik.ui.SusApi
 import me.jagajaga.suslik.ui.SusChipsView
 import me.jagajaga.suslik.ui.SusLinks
 import org.drinkless.tdlib.TdApi
@@ -39,6 +40,10 @@ import kotlin.concurrent.thread
  * One note (design 11), drawn by Telegram X's Instant View: title, "Updated … · N meetings", chips to the person and
  * their last meeting (or the note's meeting), the note itself with [[wiki-links]] that open notes in place, and
  * "Linked from". The header has the note's folder under its title.
+ *
+ * A document in the assistant's workspace is the same page with "Assistant workspace" in the folder's place and none
+ * of the vault's parts (Linked from, the person and meeting chips); a file to download ([Note.isFile]) is its name, size
+ * and an Open chip; one the workspace no longer has, the "File not found" page ([Note.gone]).
  */
 class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) : InstantViewController(context, tdlib), MoreDelegate {
   private var meetings: List<RemoteRecording>? = null
@@ -47,30 +52,62 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
 
   init {
     if (note.personId != null && SusDemo.isActive) meetings = NotesDemo.personMeetings(note.personId)
-    val url = NotePage.uri(note.path)
+    val url = note.link.toUri()
     val preview = TdApi.LinkPreview(url, url, note.title, note.title, TdApi.FormattedText("", arrayOf()), "",
       TdApi.LinkPreviewTypeArticle(null), false, false, false, true, false, 2)
     setArguments(Args(preview, page(), null))
     if (note.personId != null && !SusDemo.isActive) loadMeetings(note.personId)
   }
 
-  private fun meta(): String = listOfNotNull(
+  private fun meta(): String = if (note.isWorkspace) NotePage.workspaceMeta(note, NotesList.day(note.mtime)) else listOfNotNull(
     if (note.mtime > 0) tr("Updated ", "Изменено ") + NotesList.day(note.mtime) else null,
     meetings?.size?.takeIf { it > 0 }?.let { n -> if (n == 1) tr("1 meeting", "1 встреча") else tr("$n meetings", "встреч: $n") },
   ).joinToString(" · ")
 
   private fun page(): TdApi.WebPageInstantView {
     val iv = NotePage.build(note, meta())
-    if (note.backlinks.isEmpty()) return iv
+    if (note.backlinks.isEmpty() || note.isWorkspace) return iv
     val back = NotePage.backlinks(note.backlinks)
     backlinkBlocks = back.toSet()
     return TdApi.WebPageInstantView(iv.blocks + back, 0, iv.version, false, true, null)
   }
 
-  private fun chips(): List<Pair<SusChipsView.Chip, SusLink>> = buildList {
-    note.personId?.let { add(SusChipsView.Chip(R.drawable.baseline_person_24, tr("Person page", "Человек")) to SusLink.person(it)) }
-    meetings?.maxByOrNull { it.meetingStart ?: "" }?.let { add(SusChipsView.Chip(R.drawable.baseline_graphic_eq_24, tr("Last meeting", "Последняя встреча")) to SusLink.meeting(it.id)) }
-    if (note.personId == null) note.meetingId?.let { add(SusChipsView.Chip(R.drawable.baseline_graphic_eq_24, tr("Meeting", "Встреча")) to SusLink.meeting(it)) }
+  private fun chips(): List<Pair<SusChipsView.Chip, () -> Unit>> = buildList {
+    if (note.isWorkspace) {
+      if (note.isFile) add(SusChipsView.Chip(R.drawable.baseline_file_download_24, tr("Open", "Открыть")) to ::openFile)
+      return@buildList
+    }
+    fun go(link: SusLink): () -> Unit = { (context() as? MainActivity)?.let { SusLinks.route(it, link) } }
+    note.personId?.let { add(SusChipsView.Chip(R.drawable.baseline_person_24, tr("Person page", "Человек")) to go(SusLink.person(it))) }
+    meetings?.maxByOrNull { it.meetingStart ?: "" }?.let { add(SusChipsView.Chip(R.drawable.baseline_graphic_eq_24, tr("Last meeting", "Последняя встреча")) to go(SusLink.meeting(it.id))) }
+    if (note.personId == null) note.meetingId?.let { add(SusChipsView.Chip(R.drawable.baseline_graphic_eq_24, tr("Meeting", "Встреча")) to go(SusLink.meeting(it))) }
+  }
+
+  private var fetching = false
+
+  /** A workspace file: downloaded from the gateway, then "Open with…" as a chat's file opens. */
+  // feature: notes
+  private fun openFile() {
+    if (fetching) return
+    fetching = true
+    val dest = java.io.File(context().cacheDir, "workspace/" + note.name.replace('/', '_'))
+    SusApi.fetch("/api/v1/notes/workspace/file?path=" + SusApi.q(note.path), dest) { file, err ->
+      UI.post {
+        fetching = false
+        if (isDestroyed) return@post
+        if (file == null) {
+          val text = when (val f = err?.let { NoteFailure.of(note.path, true, it) }) {
+            is NoteFailure.Gone -> Note.goneText(f.path)
+            is NoteFailure.Message -> f.text
+            null -> "?"
+          }
+          UI.showToast(text, android.widget.Toast.LENGTH_LONG)
+          return@post
+        }
+        android.util.Log.i("Suslik", "workspace file opened: ${file.length()} bytes")
+        me.jagajaga.suslik.ui.SusShare.openWith(this, file, note.name, note.contentType.substringBefore(';').trim())
+      }
+    }
   }
 
   /** The person's meetings (Meeting Sync, through the gateway): the count and the "Last meeting" chip. */
@@ -102,7 +139,7 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
   override fun getHeaderIconColorId(): Int = if (isSuslikGlassBar) ColorId.icon else ColorId.headerIcon
   override fun getHeaderTextColorId(): Int = if (isSuslikGlassBar) ColorId.text else ColorId.headerText
 
-  private fun subtitle(): String = note.folder.ifEmpty { tr("Notes", "Заметки") }
+  private fun subtitle(): String = if (note.isWorkspace) tr("Assistant workspace", "Файлы ассистента") else note.folder.ifEmpty { tr("Notes", "Заметки") }
 
   override fun getCustomHeaderCell(): View = headerCell ?: DoubleHeaderView(context()).also {
     it.setThemedTextColor(this)
@@ -138,7 +175,7 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
   }
 
   override fun onMoreItemPressed(id: Int) {
-    val link = NotePage.uri(note.path)
+    val link = note.link.toUri()
     when (id) {
       R.id.btn_suslikNoteCopyLink -> UI.copyText(link, R.string.CopiedLink)
       R.id.btn_suslikNoteShare -> runCatching {
@@ -151,8 +188,8 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
   /** Links inside the note: other notes open over this one, other suslik:// links go where they point, the rest as usual. */
   override fun onUrlClick(view: View, url: String, promptUser: Boolean, openParameters: TdlibUi.UrlOpenParameters): Boolean {
     val link = SusLink.parse(url) ?: return super.onUrlClick(view, url, promptUser, openParameters)
-    if (link.kind == SusLink.Kind.NOTE && link.id != null) {
-      SusNotes.openFrom(this, link.id)
+    if ((link.kind == SusLink.Kind.NOTE || link.kind == SusLink.Kind.WORKSPACE) && link.id != null) {
+      SusNotes.openFrom(this, link)
     } else {
       (context() as? MainActivity)?.let { SusLinks.route(it, link) }
     }
@@ -162,10 +199,10 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
   override fun onCreateAdapter(): SettingsAdapter = object : SettingsAdapter(this) {
     override fun initCustom(parent: ViewGroup): SettingHolder = SettingHolder(SusChipsView(parent.context))
     override fun setCustom(item: ListItem, holder: SettingHolder, position: Int) {
-      @Suppress("UNCHECKED_CAST") val list = item.data as List<Pair<SusChipsView.Chip, SusLink>>
+      @Suppress("UNCHECKED_CAST") val list = item.data as List<Pair<SusChipsView.Chip, () -> Unit>>
       val view = holder.itemView as SusChipsView
       view.chips = list.map { it.first }
-      view.onChip = { i -> (context() as? MainActivity)?.let { SusLinks.route(it, list[i].second) } }
+      view.onChip = { i -> list[i].second() }
     }
   }
 

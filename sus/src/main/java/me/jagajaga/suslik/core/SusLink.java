@@ -20,7 +20,12 @@ import java.net.URLEncoder;
  *   suslik://person/&lt;personId&gt;[?tab=&lt;tab&gt;]     a person's page (tab: info, meetings, chats, notes)
  *   suslik://notes                          the Notes page
  *   suslik://skill/&lt;name&gt;[?at=&lt;ms&gt;]           a learned skill and the change a notice posted at &lt;ms&gt; announced
- *   suslik://note/&lt;vault path&gt;               a note (path percent-encoded, '/' kept)
+ *   suslik://note/&lt;vault path&gt;               a note (path percent-encoded, '/' kept). Any path but an empty one
+ *                                           goes to the gateway as it is: the bot also writes "../../../home/node/
+ *                                           .openclaw/workspace/x.md" or "/home/…" for a file in its workspace, and
+ *                                           the server, not the app, decides what that is (a workspace document)
+ *   suslik://workspace/&lt;path&gt;               a document in the assistant's workspace (path relative to it, encoded as
+ *                                           a note's)
  *   suslik://map[/person/&lt;id&gt;|/meeting/&lt;id&gt;]  the meetings map (one person's, or centred on a meeting)
  *   suslik://inbox[/&lt;id&gt;]                     the inbox, or one notification in it
  *   suslik://favourites                     the starred messages
@@ -36,14 +41,14 @@ import java.net.URLEncoder;
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
-  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE, GRAPHS, LIVE }
+  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, WORKSPACE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE, GRAPHS, LIVE }
 
   public final Kind kind;
   /** CHAT: the chat; 0 otherwise. */
   public final long chatId;
   /** CHAT: the gateway message id to show, 0 for none (the first unread / the end). */
   public final long messageId;
-  /** MEETING/PERSON/INBOX: the id; NOTE: the vault path; SKILL: the skill's name; PEOPLE/SETTINGS: the page; MAP: "person:&lt;id&gt;" or "meeting:&lt;id&gt;"; null otherwise (and for the lists). */
+  /** MEETING/PERSON/INBOX: the id; NOTE: the vault path (as the link has it, maybe not a clean one); WORKSPACE: the path in the assistant's workspace; SKILL: the skill's name; PEOPLE/SETTINGS: the page; MAP: "person:&lt;id&gt;" or "meeting:&lt;id&gt;"; null otherwise (and for the lists). */
   public final String id;
   /** MEETING: the recording's tab (summary, transcript, people, notes, naming); PERSON: the tab to open on; SKILL: the notice's time (ms); FILE: the file's name when the link names it; null for the default. */
   public final String tab;
@@ -99,6 +104,9 @@ public final class SusLink {
   public static SusLink people (String page) { return new SusLink(Kind.PEOPLE, 0, 0, page != null && !page.isEmpty() ? page : null); }
   public static SusLink note (String path) { return new SusLink(Kind.NOTE, 0, 0, path); }
   public static SusLink notes () { return new SusLink(Kind.NOTE, 0, 0, null); }
+  /** A document in the assistant's workspace (the gateway's /api/v1/notes/workspace). */
+  // feature: notes
+  public static SusLink workspace (String path) { return new SusLink(Kind.WORKSPACE, 0, 0, path); }
   /** A learned skill (suslik://skill/<name>), with the time of the notice that named it (ms, 0 = the latest change). */
   public static SusLink skill (String name, long atMs) { return new SusLink(Kind.SKILL, 0, 0, name, atMs > 0 ? Long.toString(atMs) : null); }
   public static boolean isSkillName (String s) { return s != null && s.matches("[a-z0-9][a-z0-9._-]{0,99}"); }
@@ -159,6 +167,7 @@ public final class SusLink {
       case PEOPLE: return SCHEME + "://people" + (id != null ? "/" + enc(id, false) : "");
       case PERSON: return SCHEME + "://person/" + enc(id, false) + (tab != null ? "?tab=" + enc(tab, false) : "");
       case NOTE: return id == null || id.isEmpty() ? SCHEME + "://notes" : SCHEME + "://note/" + enc(id, true);
+      case WORKSPACE: return SCHEME + "://workspace/" + enc(id, true);
       case MAP: {
         if (id == null) return SCHEME + "://map";
         int colon = id.indexOf(':');
@@ -190,6 +199,12 @@ public final class SusLink {
     } catch (NumberFormatException e) {
       return -1;
     }
+  }
+
+  /** A note's or workspace document's path from a link: decoded, null when empty, malformed or with a NUL. */
+  private static String documentPath (String encoded) {
+    String p = dec(encoded);
+    return p == null || p.isEmpty() || p.indexOf('\0') >= 0 ? null : p;
   }
 
   /** Parses a suslik:// link; null for anything else or anything malformed. */
@@ -250,10 +265,15 @@ public final class SusLink {
         }
         return person(id, tab);
       }
+      // The server is the authority on a path (it also maps the bot's "../" and absolute paths into its workspace):
+      // only what no server can open is refused here.
       case "note": {
-        String p = dec(path);
-        if (p == null || p.isEmpty() || p.startsWith("/") || p.contains("\\") || ("/" + p + "/").contains("/../")) return null;
-        return note(p);
+        String p = documentPath(path);
+        return p == null ? null : note(p);
+      }
+      case "workspace": {
+        String p = documentPath(path);
+        return p == null ? null : workspace(p);
       }
       case "notes":
         return path.isEmpty() ? notes() : null;

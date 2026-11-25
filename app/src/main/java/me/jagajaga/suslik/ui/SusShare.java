@@ -369,18 +369,30 @@ public final class SusShare {
     if (item == null) return;
     List<Item> one = new ArrayList<>();
     one.add(item);
-    ensureDownloaded(c, one, (files, items) -> {
-      List<Uri> uris = shareableCopies(c, files, items);
-      if (uris == null || uris.isEmpty()) return;
-      Intent view = new Intent(Intent.ACTION_VIEW);
-      view.setDataAndType(uris.get(0), item.mime);
-      view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-      try {
-        c.context().startActivity(Intent.createChooser(view, SusStrings.get(SusStrings.OPEN_WITH)));
-      } catch (ActivityNotFoundException e) {
-        UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
-      }
-    });
+    ensureDownloaded(c, one, (files, items) -> openWith(c, files, items));
+  }
+
+  /** "Open with…" for a file already on the phone (a workspace document fetched from the gateway), named [name]. */
+  // feature: notes
+  public static void openWith (ViewController<?> c, File file, String name, String mime) {
+    List<File> files = new ArrayList<>();
+    files.add(file);
+    List<Item> items = new ArrayList<>();
+    items.add(new Item(null, mime, name));
+    openWith(c, files, items);
+  }
+
+  private static void openWith (ViewController<?> c, List<File> files, List<Item> items) {
+    List<Uri> uris = shareableCopies(c, files, items);
+    if (uris == null || uris.isEmpty()) return;
+    Intent view = new Intent(Intent.ACTION_VIEW);
+    view.setDataAndType(uris.get(0), items.get(0).mime);
+    view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+    try {
+      c.context().startActivity(Intent.createChooser(view, SusStrings.get(SusStrings.OPEN_WITH)));
+    } catch (ActivityNotFoundException e) {
+      UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+    }
   }
 
   /** Saves the files of messages: photos and videos to the Gallery, everything else to Downloads. */

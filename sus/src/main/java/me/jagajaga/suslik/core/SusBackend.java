@@ -133,6 +133,12 @@ public interface SusBackend {
   /** Downloads a gateway file into dest (via a temporary file, renamed when complete). */
   void download (String fileId, java.io.File dest, Progress progress, Callback<java.io.File> callback);
 
+  /** GETs a gateway answer that is a file (a path under /api/v1 with its query) into dest; a failure keeps its body. */
+  // feature: notes
+  default void fetch (String path, java.io.File dest, Callback<java.io.File> callback) {
+    callback.onResult(null, new SusException(501, "Not supported"));
+  }
+
   void createChat (String title, Callback<SusModel.ChatInfo> callback);
 
   void updateChat (long chatId, String title, Boolean archived, Boolean pinned, Callback<SusModel.ChatInfo> callback);

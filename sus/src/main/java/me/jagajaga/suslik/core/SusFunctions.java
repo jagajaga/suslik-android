@@ -176,11 +176,39 @@ public final class SusFunctions {
     public String method;
     public String path;
     public String body;
+    /** A failure's message is the gateway's JSON error answer (GatewayError.wire), for screens that act on its code. */
+    public boolean errorBody;
 
     public Api (String method, String path, String body) {
       this.method = method;
       this.path = path;
       this.body = body;
+    }
+
+    public Api (String method, String path, String body, boolean errorBody) {
+      this(method, path, body);
+      this.errorBody = errorBody;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
+
+  /**
+   * A gateway answer that is a file, not JSON (GET [path] under /api/v1, e.g. a workspace document's bytes), saved to
+   * [dest]. Returns the saved file's path as TdApi.Text; a failure's message is GatewayError.wire.
+   */
+  // feature: notes
+  public static final class Fetch extends TdApi.Function<TdApi.Text> {
+    public static final int CONSTRUCTOR = 0x5a5a0015;
+    public String path;
+    public String dest;
+
+    public Fetch (String path, String dest) {
+      this.path = path;
+      this.dest = dest;
     }
 
     @Override

@@ -48,6 +48,7 @@ object SusLinks {
       SusLink.Kind.INBOX -> if (link.id.isNullOrEmpty()) me.jagajaga.suslik.inbox.SusInbox.openList(activity)
         else me.jagajaga.suslik.inbox.SusInbox.open(activity, link.id)
       SusLink.Kind.NOTE -> me.jagajaga.suslik.notes.SusNotes.open(activity, link.id)
+      SusLink.Kind.WORKSPACE -> me.jagajaga.suslik.notes.SusNotes.openWorkspace(activity, link.id)
       SusLink.Kind.SETTINGS -> me.jagajaga.suslik.settings.SusSettingsLinks.open(activity, me.jagajaga.suslik.core.Find.settingsPage(link.id))
       SusLink.Kind.MAP -> me.jagajaga.suslik.map.SusMapController.open(activity, link)
       SusLink.Kind.FAVOURITES -> SusDrawer.onClick(activity, org.thunderdog.challegram.R.id.btn_suslikFavourites)
