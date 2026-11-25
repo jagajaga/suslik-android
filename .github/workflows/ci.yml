@@ -153,13 +153,18 @@ jobs:
     name: APK (build server)
     needs: changes
     # Self-hosted, in android-builder.yml: only this repository's pushes to spike and main and manual runs.
-    if: github.event_name != 'pull_request' && github.event_name != 'schedule' && vars.USE_BUILDER == 'true' && needs.changes.outputs.build == 'true'
+    if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request' && github.event_name != 'schedule' && vars.USE_BUILDER == 'true' && needs.changes.outputs.build == 'true'
     permissions:
       contents: write   # the APK goes to the draft release emulator-apk-<branch> for the gate
     uses: ./.github/workflows/android-builder.yml
     with:
       called: true
-    secrets: inherit
+    # Only the secrets the build reads, by name (scripts/check_workflows.py rejects `secrets: inherit`).
+    secrets:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+      SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}
 
   branch-build:
     name: APK (the branch's build-server run)

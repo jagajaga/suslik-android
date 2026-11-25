@@ -72,6 +72,36 @@ class Mutants(unittest.TestCase):
         job = "\n  extra:\n    runs-on: [self-hosted, suslik-linux]\n    steps:\n      - run: true\n"
         self.assertEqual(self.run_on(lambda s: s.rstrip("\n") + "\n" + job, "ci.yml").returncode, 1)
 
+    # Secrets: named only, and only for this repository's own runs (never a fork's pull request).
+    NAMED = ("    secrets:\n      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}\n"
+             "      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}\n"
+             "      GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}\n"
+             "      SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}\n")
+    BUILD_GUARD = "if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request' && github.event_name != 'schedule'"
+
+    def test_secrets_inherit_fails(self):
+        r = self.run_on(lambda s: s.replace(self.NAMED, "    secrets: inherit\n", 1), "ci.yml")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("secrets: inherit", r.stdout)
+
+    def test_the_whole_secrets_context_fails(self):
+        for expr in ("${{ toJSON(secrets) }}", "${{ secrets[matrix.name] }}", "${{ secrets[format('K{0}', 1)] }}"):
+            r = self.run_on(lambda s: s.replace("${{ secrets.SUSLIK_SERVER }}", expr, 1), "ci.yml")
+            self.assertEqual(r.returncode, 1, expr + r.stdout)
+
+    def test_a_reusable_call_without_the_guard_fails(self):
+        r = self.run_on(lambda s: s.replace(self.BUILD_GUARD, "if: github.event_name != 'pull_request' && github.event_name != 'schedule'", 1), "ci.yml")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("'build'", r.stdout)
+
+    def test_a_hosted_job_reading_a_secret_without_the_guard_fails(self):
+        job = "\n  extra:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n        env:\n          K: ${{ secrets['KEYSTORE_PASSWORD'] }}\n"
+        self.assertEqual(self.run_on(lambda s: s.rstrip("\n") + "\n" + job, "ci.yml").returncode, 1)
+        guarded = job.replace("    steps:", "    if: " + OWN_PR + "\n    steps:")
+        self.assertEqual(self.run_on(lambda s: s.rstrip("\n") + "\n" + guarded, "ci.yml").returncode, 0)
+        token_only = job.replace("secrets['KEYSTORE_PASSWORD']", "secrets.GITHUB_TOKEN")
+        self.assertEqual(self.run_on(lambda s: s.rstrip("\n") + "\n" + token_only, "ci.yml").returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

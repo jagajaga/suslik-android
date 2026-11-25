@@ -10,13 +10,27 @@ Rules (no dependencies; reads the YAML by indentation, which is all these files 
         github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' ||
             github.event.pull_request.head.repo.full_name == github.repository)
             (the CI runners: also a pull request from a branch of this repository, never a fork's)
-    on one line, followed by nothing or by ` && ` and more conditions (those only make it stricter).
+    on one line, followed by nothing or by ` && ` and more conditions (those only make it stricter);
+  - every job that calls a reusable workflow (job-level `uses:`) or reads a secret other than GITHUB_TOKEN
+    carries the same guard, wherever it runs: a fork's pull request never reaches a secret;
+  - no workflow hands over all secrets at once: `secrets: inherit`, `toJSON(secrets)` or a computed
+    `secrets[...]` index (any of them can name every secret). A called workflow declares the secrets it reads
+    under `workflow_call: secrets:` and the caller passes those by name. (jagajaga/suslik's
+    scripts/check_workflows.py, run on release day against this repository, rejects them too.)
 
 Usage: check_workflows.py [DIR]   (default .github/workflows)
 """
 import os
 import re
 import sys
+
+# The whole `secrets` context inside a `${{ }}` expression: `toJSON(secrets)`, or an index that is not a quoted
+# literal (`secrets[matrix.name]`), which can name any secret. Same pattern as jagajaga/suslik's guard.
+EXPRESSION = re.compile(r"\$\{\{(.*?)\}\}", re.DOTALL)
+WHOLE_SECRETS = re.compile(r"\bsecrets\b(?!\s*\.|\s*\[\s*'[^']*'\s*\]|\s*\[\s*\"[^\"]*\"\s*\])", re.IGNORECASE)
+INHERIT = re.compile(r"^\s*secrets\s*:\s*['\"]?inherit['\"]?\s*$")
+# A named secret read: `secrets.X` or `secrets['X']`; GITHUB_TOKEN is the run's own token (read-only for a fork).
+SECRET_READ = re.compile(r"\bsecrets\s*(?:\.\s*([A-Za-z_][\w-]*)|\[\s*['\"]([^'\"]+)['\"]\s*\])")
 
 NO_PR = "github.repository_owner == 'jagajaga' && github.event_name != 'pull_request'"
 OWN_PR = ("github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || "
@@ -77,6 +91,7 @@ def jobs(lines):
             continue
         if cur is None:
             continue
+        cur[1]["_body"] = cur[1].get("_body", "") + line + "\n"
         m = re.match(r"^ {4}([\w-]+):\s*(.*)$", line)
         if m:
             key, value = m.group(1), m.group(2)
@@ -93,13 +108,24 @@ def check(path):
         text = f.read()
     lines = text.splitlines()
     errors = []
-    if re.search(r"\bpull_request_target\b", "\n".join(strip_comment(l) for l in lines)):
+    code = [strip_comment(l) for l in lines]
+    if re.search(r"\bpull_request_target\b", "\n".join(code)):
         errors.append(f"{path}: uses pull_request_target")
+    for no, line in enumerate(code, 1):
+        if INHERIT.match(line):
+            errors.append(f"{path}:{no}: `secrets: inherit` passes every secret; pass the ones needed by name")
+        elif any(WHOLE_SECRETS.search(x) for x in EXPRESSION.findall(line)):
+            errors.append(f"{path}:{no}: reads the whole `secrets` context; read each secret by name")
     for name, keys, no in jobs(lines):
-        if "self-hosted" not in keys.get("runs-on", ""):
-            continue
-        if not guarded(keys.get("if", "")):
-            errors.append(f"{path}:{no}: self-hosted job '{name}' needs an `if:` starting with "
+        why = []
+        if "self-hosted" in keys.get("runs-on", ""):
+            why.append("self-hosted")
+        if "uses" in keys:
+            why.append("calls a reusable workflow")
+        if any((a or b) != "GITHUB_TOKEN" for a, b in SECRET_READ.findall(keys.get("_body", ""))):
+            why.append("reads secrets")
+        if why and not guarded(keys.get("if", "")):
+            errors.append(f"{path}:{no}: job '{name}' ({', '.join(why)}) needs an `if:` starting with "
                           f"`{NO_PR}` or `{OWN_PR}`")
     return errors
 

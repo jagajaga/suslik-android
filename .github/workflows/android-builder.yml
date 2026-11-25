@@ -20,6 +20,16 @@ on:
         description: Called by ci.yml, which already decided to build
         type: boolean
         default: true
+    # Named, never `secrets: inherit` (scripts/check_workflows.py): a called workflow sees only these.
+    secrets:
+      KEYSTORE_BASE64:
+        required: false
+      KEYSTORE_PASSWORD:
+        required: false
+      GOOGLE_SERVICES_JSON_BASE64:
+        required: false
+      SUSLIK_SERVER:
+        required: false
   workflow_dispatch:
 
 concurrency:
