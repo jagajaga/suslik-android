@@ -1244,6 +1244,10 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       return;
     }
 
+    if (isSuslikChip(entity) && start == entity.getStart() && currentX > 0) {
+      suslikKeepChipWhole(in, start, out, entity);
+    }
+
     emojiStart = start;
     emojiEntity = entity;
 
@@ -1762,7 +1766,11 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
     float forcedWidth = -1;
 
-    if (currentX + width > maxWidth || (currentX > 0 && ((entity != null && entity.isFullWidth() && lastPart != null && !lastPart.isSameEntity(entity)) || (lastPart != null && lastPart.getEntity() != null && lastPart.getEntity().isFullWidth() && !lastPart.isSameEntity(entity))) )) {
+    // Suslik: a chip's rooms are part of the line too (its last word does not run its pill past the line's end).
+    final int chipRooms = !isSuslikChip(entity) ? 0 :
+      (lastPart == null || !lastPart.isSameEntity(entity) ? suslikChipLeftRoom(entity, start) : 0) + (end == entity.getEnd() ? suslikChipRightRoom(entity) : 0);
+
+    if (currentX + width > maxWidth || (currentX > 0 && chipRooms > 0 && currentX + chipRooms + width > maxWidth) || (currentX > 0 && ((entity != null && entity.isFullWidth() && lastPart != null && !lastPart.isSameEntity(entity)) || (lastPart != null && lastPart.getEntity() != null && lastPart.getEntity().isFullWidth() && !lastPart.isSameEntity(entity))) )) {
       boolean movedLastLine = false;
 
       float firstCodePointWidth;
@@ -1778,7 +1786,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       if (forcedWidth == -1) {
         if (lastPart != null) {
           // This is needed for cases like "<b>photos</b>, <b>videos</b>." to not put line-break before comma.
-          if (lastPart.getX() != 0 && !lastPart.isSameEntity(entity) && (currentX - lastPart.getX() + width <= maxWidth) && isSplitterCodePoint(in.codePointAt(start), false) && !isSplitterCodePoint(in.codePointAt(lastPart.getEnd() - 1), true) && !hasSpaceSeparators(in, lastPart.getStart(), lastPart.getEnd())) {
+          if (lastPart.getX() - suslikChipLeftRoom(lastPart) > 0 && !lastPart.isSameEntity(entity) && (currentX - lastPart.getX() + width <= maxWidth) && isSplitterCodePoint(in.codePointAt(start), false) && !isSplitterCodePoint(in.codePointAt(lastPart.getEnd() - 1), true) && !hasSpaceSeparators(in, lastPart.getStart(), lastPart.getEnd())) {
             movedLastLine = moveToNextLine(lastPart);
           }
         }
@@ -1803,7 +1811,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
       quoteShiftCords(quoteFlags);
       if (isSuslikChip(entity)) {
-        currentX += Screen.dp(isSuslikSource(entity) ? SUSLIK_SOURCE_ROOM_DP : SUSLIK_CHIP_ROOM_DP); // the chip's left side
+        currentX += suslikChipLeftRoom(entity, start); // the chip's left side: its disc on its first part only
       }
       part = new TextPart(this, in, start, end, getLineCount(), paragraphCount);
       part.setXY(currentX, currentY);
@@ -1821,7 +1829,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
     currentX += fullWidth;
     if (end == (entity != null ? entity.getEnd() : -1) && isSuslikChip(entity)) {
-      currentX += Screen.dp(isSuslikSource(entity) ? SUSLIK_CHIP_ROOM_DP + 3f : SUSLIK_CHIP_ROOM_DP); // its right side
+      currentX += suslikChipRightRoom(entity); // its right side
     }
 
     if (futureEnd != -1) {
@@ -1863,21 +1871,25 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     if (maxLineCount != -1 && getLineCount() + 1 >= maxLineCount) {
       return false;
     }
-    currentX = part.getX();
+    // Suslik: a chip moves with its rooms (its disc's on the left, its pill's on the right).
+    final TextEntity chip = isSuslikChip(part.getEntity()) ? part.getEntity() : null;
+    final int lead = suslikChipLeftRoom(part);
+    final int trail = chip != null && part.getEnd() == chip.getEnd() ? suslikChipRightRoom(chip) : 0;
+    currentX = part.getX() - lead;
     int lineHeight = getCurrentLineHeight();
     int prevMaxPartHeight = maxPartHeight;
     addLine(currentX, lineHeight);
     currentWidth = Math.max(currentWidth, currentX);
-    currentX = (int) part.getWidth();
+    currentX = lead + (int) part.getWidth() + trail;
     currentY += lineHeight;
     maxPartHeight = 0;
     
     if (part.getQuoteEntityId() != -1) {
       final var x = Screen.dp(QuoteBackground.QUOTE_LEFT_PADDING + QuoteBackground.QUOTE_RIGHT_PADDING);
-      part.setXY(x, currentY);
+      part.setXY(x + lead, currentY);
       currentX += x;
     } else {
-      part.setXY(0, currentY);
+      part.setXY(lead, currentY);
     }
 
     part.setLineIndex(getLineCount(), paragraphCount);
@@ -2250,6 +2262,24 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     outRect.offset(0, lastStartY);
   }
 
+  /** Suslik (demo checks, smoke page chipwrap): "start end kind" of each inline chip (kind: note, meeting, …, code). */
+  public java.util.List<String> suslikChipsForDemo () {
+    java.util.List<String> out = new java.util.ArrayList<>();
+    if (entities == null) return out;
+    for (TextEntity e : entities) {
+      if (!isSuslikChip(e)) continue;
+      String url = e.suslikSourceUrl();
+      String kind = url == null ? "code" : url.replaceFirst("^suslik://", "").replaceFirst("[/?].*$", "");
+      out.add(e.getStart() + " " + e.getEnd() + " " + kind);
+    }
+    return out;
+  }
+
+  /** Suslik (demo checks): the text's left edge where it was last drawn, in its view's coordinates. */
+  public int suslikDrawnStartX () {
+    return lastStartX;
+  }
+
   /** Suslik (demo checks): how many parts the text was laid out in. */
   public int suslikPartCount () {
     return parts == null ? 0 : parts.size();
@@ -2306,6 +2336,39 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
 
   private boolean isSuslikChip (@Nullable TextEntity entity) {
     return entity != null && BitwiseUtils.hasFlag(textFlags, FLAG_SUSLIK_READING) && (entity.isSuslikCodeChip() || entity.suslikSourceUrl() != null);
+  }
+
+  /** Room left of the text of a chip's part that starts at [partStart] (sus ChipWrap): the disc's on its first part only. */
+  private int suslikChipLeftRoom (@NonNull TextEntity entity, int partStart) {
+    return me.jagajaga.suslik.core.ChipWrap.leftRoom(isSuslikSource(entity), partStart <= entity.getStart(),
+      Screen.dp(SUSLIK_CHIP_ROOM_DP), Screen.dp(SUSLIK_SOURCE_ROOM_DP));
+  }
+
+  /** The same for a laid-out part; 0 for a part that is not a chip's. */
+  private int suslikChipLeftRoom (@NonNull TextPart part) {
+    return isSuslikChip(part.getEntity()) ? suslikChipLeftRoom(part.getEntity(), part.getStart()) : 0;
+  }
+
+  private int suslikChipRightRoom (@NonNull TextEntity entity) {
+    return Screen.dp(isSuslikSource(entity) ? SUSLIK_CHIP_ROOM_DP + 3f : SUSLIK_CHIP_ROOM_DP);
+  }
+
+  /**
+   * A chip about to start at currentX goes whole to the next line when it does not fit the rest of this one but fits
+   * a line (sus ChipWrap): with its rooms and the text glued to its end ("." after it). Only a chip wider than a line
+   * is split; its wrapped part then starts at the line's left edge (no disc's room before it).
+   */
+  private void suslikKeepChipWhole (String in, int start, ArrayList<TextPart> out, @NonNull TextEntity entity) {
+    final int chipEnd = Math.min(entity.getEnd(), in.length());
+    if (chipEnd <= start) return;
+    final int gluedEnd = me.jagajaga.suslik.core.ChipWrap.gluedEnd(in, chipEnd);
+    float width = suslikChipLeftRoom(entity, start) + BiDiUtils.measureTextRun(getBidiEntity(start), in, start, chipEnd, getLayoutPaint(entity)) + suslikChipRightRoom(entity);
+    if (gluedEnd > chipEnd) {
+      width += U.measureText(in, chipEnd, gluedEnd, textStyleProvider.getTextPaint());
+    }
+    if (me.jagajaga.suslik.core.ChipWrap.breakBefore(currentX, width, getLineMaxWidth(getLineCount(), currentY))) {
+      newLineOrEllipsis(out, in, start, chipEnd, entity);
+    }
   }
 
   private boolean isSuslikSource (@Nullable TextEntity entity) {
@@ -2490,7 +2553,8 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     float width = part.getWidth();
 
     RectF highlightRect = Paints.getRectF();
-    highlightRect.left = x - (suslikSource ? Screen.dp(SUSLIK_SOURCE_ROOM_DP) : bound);
+    // Suslik: a source chip's pill holds its disc on its first part; a part it wrapped onto has a code chip's padding.
+    highlightRect.left = x - (suslikSource && suslikChipLeftRoom(part) == Screen.dp(SUSLIK_SOURCE_ROOM_DP) ? Screen.dp(SUSLIK_SOURCE_ROOM_DP) : bound);
     final int boundY = suslikChip ? Screen.dp(1f) : bound;
     highlightRect.top = y - boundY;
     highlightRect.right = x + width + bound;
