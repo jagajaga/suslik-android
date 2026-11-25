@@ -51,7 +51,8 @@ class SusSecretsController(context: Context, tdlib: Tdlib) : SusSecretsPage(cont
     val pay = SusSecrets.payments
     android.util.Log.i("Suslik", "secrets root: enrolled=${SusSecrets.enrolled()} set=${keys.count { it.optBoolean("set") }}/${keys.size}" +
       " pending=${SusSecrets.selfadmin?.optJSONArray("pending")?.length() ?: 0} locked=${SusSecrets.selfadmin?.optBoolean("locked")}" +
-      " payments=${pay?.optBoolean("enabled")} card=${cardLine(pay?.optJSONObject("card"))}")
+      " payments=${pay?.optBoolean("enabled")} card=${cardLine(pay?.optJSONObject("card"))}" +
+      (Secrets.only(o)?.let { " only=" + it.joinToString(",") } ?: ""))
   }
 
   override fun items(): List<ListItem> = buildList {
@@ -92,6 +93,15 @@ class SusSecretsController(context: Context, tdlib: Tdlib) : SusSecretsPage(cont
     add(valued(R.id.btn_suslikSecretsKeys, R.drawable.baseline_vpn_key_24, tr("API keys & secrets", "API-ключи и секреты"),
       tr("${keys.count { it.optBoolean("set") }} of ${keys.size} set", "заданы ${keys.count { it.optBoolean("set") }} из ${keys.size}") +
         if (missing > 0) tr(" · $missing required missing", " · нужен ещё $missing") else ""))
+    // A server set up from the setup page keeps only API keys here (`only: ["keys"]`): its Google accounts, Telegram and
+    // the rest are in Settings ▸ Connections, and it has no Slack, payments or self-administration.
+    if (Secrets.only(o) != null) {
+      add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+      add(note(tr("Values are write-only: never shown here, only whether they are set and their last 4 characters. Accounts are connected in Settings ▸ Connections.",
+        "Значения только записываются: здесь видно лишь, заданы ли они, и последние 4 символа. Аккаунты подключаются в Настройках ▸ Подключения.")))
+      addDevices(o, enrolled)
+      return@buildList
+    }
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(valued(R.id.btn_suslikSecretsGoogle, R.drawable.baseline_account_circle_24, tr("Google accounts", "Аккаунты Google"), when {
       o.optJSONObject("google")?.optBoolean("configured") == false -> tr("Not configured", "Не настроено")
@@ -119,6 +129,10 @@ class SusSecretsController(context: Context, tdlib: Tdlib) : SusSecretsPage(cont
     add(note(tr("The same as the web panel. Values are write-only: never shown here, only whether they are set and their last 4 characters.",
       "То же, что в веб-панели. Значения только записываются: здесь видно лишь, заданы ли они, и последние 4 символа.")))
 
+    addDevices(o, enrolled)
+  }
+
+  private fun MutableList<ListItem>.addDevices(o: JSONObject, enrolled: Boolean) {
     val devices = o.optJSONArray("devices").objects()
     if (devices.isNotEmpty() || enrolled) {
       add(header(tr("Devices that can make changes", "Устройства, которые могут вносить изменения")))

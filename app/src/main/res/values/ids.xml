@@ -1502,6 +1502,31 @@
   <item type="id" name="controller_suslikSecretRequest" />
   <item type="id" name="controller_suslikSecretShot" />
   <item type="id" name="controller_suslikSecretPayments" />
+  <item type="id" name="controller_suslikConnections" />
+  <item type="id" name="controller_suslikConnection" />
+  <item type="id" name="controller_suslikConnectWeb" />
+  <item type="id" name="btn_suslikConnections" />
+  <item type="id" name="btn_suslikConnectGoogle" />
+  <item type="id" name="btn_suslikConnectWhatsapp" />
+  <item type="id" name="btn_suslikConnectTelegram" />
+  <item type="id" name="btn_suslikConnectBot" />
+  <item type="id" name="btn_suslikConnectMeetings" />
+  <item type="id" name="btn_suslikConnectTailnet" />
+  <item type="id" name="btn_suslikConnectTailnetSignIn" />
+  <item type="id" name="btn_suslikConnectStatus" />
+  <item type="id" name="btn_suslikConnectKey" />
+  <item type="id" name="btn_suslikConnectStart" />
+  <item type="id" name="btn_suslikConnectCancel" />
+  <item type="id" name="btn_suslikConnectSend" />
+  <item type="id" name="btn_suslikConnectOpen" />
+  <item type="id" name="btn_suslikConnectBotFather" />
+  <item type="id" name="btn_suslikConnectQr" />
+  <item type="id" name="btn_suslikConnectCheck" />
+  <item type="id" name="edit_suslikConnectLabel" />
+  <item type="id" name="edit_suslikConnectEmail" />
+  <item type="id" name="edit_suslikConnectNumbers" />
+  <item type="id" name="edit_suslikConnectToken" />
+  <item type="id" name="edit_suslikConnectPassword" />
   <item type="id" name="btn_suslikSecureAgain" />
   <item type="id" name="btn_suslikSecretsKeys" />
   <item type="id" name="btn_suslikSecretsGoogle" />

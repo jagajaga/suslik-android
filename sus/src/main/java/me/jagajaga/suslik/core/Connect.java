@@ -1,0 +1,452 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/**
+ * Settings ▸ Connections (suslik docs/API.md "Connections"): the gateway's /api/v1/connect answers read into plain
+ * objects, what each row shows, the checks of what he types (a nickname, numbers, the BotFather token), the QR code's
+ * modules as pixels, and the Google sign-in's loopback redirect. No Android here: the app draws and sends, this decides.
+ * Nothing here logs; a token, a password or a Google code passes through and is never kept.
+ */
+// feature: connect.list
+public final class Connect {
+  private Connect () { }
+
+  public static final String BASE = "/api/v1/connect";
+  /** The six connections, in the contract's order. */
+  public static final List<String> IDS = Collections.unmodifiableList(java.util.Arrays.asList("google", "whatsapp", "telegram", "bot", "meetings", "tailnet"));
+
+  // ---------------------------------------------------------------- the answers
+
+  /** One sign-in (Login): its state, the server's sentence, and what that state carries. */
+  public static final class Login {
+    public final String id, state, message, url, hint;
+    public final long at, expires;
+    /** state qr: the modules, row by row ("1" dark); null otherwise or when malformed. */
+    public final boolean[][] qr;
+
+    Login (String id, String state, String message, long at, String url, boolean[][] qr, long expires, String hint) {
+      this.id = id;
+      this.state = state;
+      this.message = message;
+      this.at = at;
+      this.url = url;
+      this.qr = qr;
+      this.expires = expires;
+      this.hint = hint;
+    }
+
+    /** done, failed and cancelled: nothing more comes. */
+    public boolean isFinal () {
+      return Connect.isFinal(state);
+    }
+
+    /** Running: worth polling every 1–2 s. */
+    public boolean isRunning () {
+      return !isFinal();
+    }
+  }
+
+  public static boolean isFinal (String loginState) {
+    return "done".equals(loginState) || "failed".equals(loginState) || "cancelled".equals(loginState);
+  }
+
+  /** An account linked to a connection: Google's labelled accounts, WhatsApp's backup account, Telegram's "@name". */
+  public static final class Account {
+    public final String label, email;
+
+    Account (String label, String email) {
+      this.label = label;
+      this.email = email;
+    }
+  }
+
+  public static final class Connection {
+    public final String id, title, blurb, kind, state, detail;
+    public final List<String> needs;
+    /** The server module behind it (null: none). */
+    public final String module;
+    public final boolean moduleOn;
+    public final List<Account> accounts;
+    public final Login login;
+
+    Connection (String id, String title, String blurb, String kind, String state, String detail, List<String> needs,
+                String module, boolean moduleOn, List<Account> accounts, Login login) {
+      this.id = id;
+      this.title = title;
+      this.blurb = blurb;
+      this.kind = kind;
+      this.state = state;
+      this.detail = detail;
+      this.needs = needs;
+      this.module = module;
+      this.moduleOn = moduleOn;
+      this.accounts = accounts;
+      this.login = login;
+    }
+
+    public boolean hasModule () {
+      return module != null;
+    }
+
+    public boolean isToggle () {
+      return "toggle".equals(kind);
+    }
+
+    /** A sign-in that is running now (not final). */
+    public Login runningLogin () {
+      return login != null && login.isRunning() ? login : null;
+    }
+  }
+
+  /** The whole page: every connection, and the switch running now (one at a time; null when none). */
+  public static final class Overview {
+    public final List<Connection> connections;
+    public final String busyId, busyMessage;
+
+    Overview (List<Connection> connections, String busyId, String busyMessage) {
+      this.connections = connections;
+      this.busyId = busyId;
+      this.busyMessage = busyMessage;
+    }
+
+    public Connection get (String id) {
+      for (Connection c : connections) if (c.id.equals(id)) return c;
+      return null;
+    }
+
+    public boolean isBusy () {
+      return busyId != null;
+    }
+
+    /** Something is moving (a switch, a sign-in): poll every 1–2 s rather than now and then. */
+    public boolean isMoving () {
+      if (isBusy()) return true;
+      for (Connection c : connections) if ("switching".equals(c.state) || c.runningLogin() != null) return true;
+      return false;
+    }
+  }
+
+  private static String str (JSONObject j, String key) {
+    if (j == null || j.isNull(key)) return "";
+    return j.optString(key, "");
+  }
+
+  private static List<String> strings (JSONArray a) {
+    List<String> out = new ArrayList<>();
+    if (a == null) return out;
+    for (int i = 0; i < a.length(); i++) {
+      String s = a.optString(i, "");
+      if (!s.isEmpty()) out.add(s);
+    }
+    return out;
+  }
+
+  /** A Login answer; null when it is not one (no state). */
+  public static Login login (JSONObject j) {
+    if (j == null) return null;
+    String state = str(j, "state");
+    if (state.isEmpty()) return null;
+    JSONObject q = j.optJSONObject("qr");
+    boolean[][] qr = q == null ? null : qr(q.optInt("size", 0), q.optJSONArray("rows"));
+    return new Login(str(j, "id"), state, str(j, "message"), j.optLong("at", 0), str(j, "url"), qr, j.optLong("expires", 0), str(j, "hint"));
+  }
+
+  /** A Connection answer (also what PUT …/module returns); null without an id. */
+  public static Connection connection (JSONObject j) {
+    if (j == null) return null;
+    String id = str(j, "id");
+    if (id.isEmpty()) return null;
+    JSONObject m = j.optJSONObject("module");
+    List<Account> accounts = new ArrayList<>();
+    JSONArray a = j.optJSONArray("accounts");
+    if (a != null) for (int i = 0; i < a.length(); i++) {
+      JSONObject o = a.optJSONObject(i);
+      if (o != null) accounts.add(new Account(str(o, "label"), str(o, "email")));
+    }
+    return new Connection(id, str(j, "title"), str(j, "blurb"), str(j, "kind"), str(j, "state"), str(j, "detail"),
+      strings(j.optJSONArray("needs")), m == null ? null : str(m, "name"), m != null && m.optBoolean("on", false), accounts,
+      login(j.optJSONObject("login")));
+  }
+
+  /** GET /api/v1/connect: the connections in the contract's order (unknown ids after them); null when it is not one. */
+  public static Overview overview (JSONObject j) {
+    if (j == null) return null;
+    JSONArray a = j.optJSONArray("connections");
+    if (a == null) return null;
+    List<Connection> list = new ArrayList<>();
+    for (int i = 0; i < a.length(); i++) {
+      Connection c = connection(a.optJSONObject(i));
+      if (c != null) list.add(c);
+    }
+    list.sort((x, y) -> Integer.compare(order(x.id), order(y.id)));
+    JSONObject b = j.optJSONObject("busy");
+    return new Overview(list, b == null ? null : str(b, "id"), b == null ? null : str(b, "message"));
+  }
+
+  private static int order (String id) {
+    int i = IDS.indexOf(id);
+    return i < 0 ? IDS.size() : i;
+  }
+
+  // ---------------------------------------------------------------- what a row shows
+
+  /** How a connection's row looks: green when it works, blue while something moves, red for what needs him. */
+  public enum Tone { CONNECTED, ON, MOVING, NEEDS_KEYS, FAILED, OFF }
+
+  public static Tone tone (Connection c) {
+    if (c.runningLogin() != null) return Tone.MOVING;
+    switch (c.state) {
+      case "connected": return Tone.CONNECTED;
+      case "switching": return Tone.MOVING;
+      case "needs_keys": return Tone.NEEDS_KEYS;
+      case "failed": return Tone.FAILED;
+      case "ready": return c.isToggle() && c.moduleOn && !"tailnet".equals(c.id) ? Tone.CONNECTED : Tone.ON;
+      default: return Tone.OFF;
+    }
+  }
+
+  /** Tailscale's "Sign in" below its switch: on, not signed in yet, or a sign-in running. */
+  public static boolean offersTailnetSignIn (Connection c) {
+    return "tailnet".equals(c.id) && c.moduleOn && ("ready".equals(c.state) || "failed".equals(c.state) || c.runningLogin() != null);
+  }
+
+  /** "2 of 6 connected", the Settings row's summary, as counts: connected, needing him (keys or failed), all. */
+  public static int[] counts (Overview o) {
+    int ok = 0, needs = 0;
+    for (Connection c : o.connections) {
+      Tone t = tone(c);
+      if (t == Tone.CONNECTED) ok++;
+      else if (t == Tone.NEEDS_KEYS || t == Tone.FAILED) needs++;
+    }
+    return new int[] {ok, needs, o.connections.size()};
+  }
+
+  // ---------------------------------------------------------------- what he types
+
+  public static final Pattern LABEL = Pattern.compile("^[a-z][a-z0-9_]{0,15}$");
+  public static final Pattern BOT_TOKEN = Pattern.compile("^\\d{5,12}:[A-Za-z0-9_-]{30,}$");
+  public static final Pattern NUMBERS = Pattern.compile("^\\d{7,15}( \\d{7,15})*$");
+  private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+
+  /** A nickname as typed: trimmed, lower case. */
+  public static String label (String typed) {
+    return typed == null ? "" : typed.trim().toLowerCase(Locale.ROOT);
+  }
+
+  public static boolean labelOk (String label) {
+    return label != null && LABEL.matcher(label).matches();
+  }
+
+  /** The token as pasted: without spaces or line breaks round or inside it (a copy from a chat often has them). */
+  public static String botToken (String typed) {
+    return typed == null ? "" : typed.replaceAll("\\s+", "");
+  }
+
+  public static boolean botTokenOk (String token) {
+    return token != null && BOT_TOKEN.matcher(token).matches();
+  }
+
+  /**
+   * The WhatsApp numbers as typed ("+44 7700 900123, +7 912 000-00-00") in the contract's form ("447700900123
+   * 79120000000"): numbers are split at commas, semicolons and line breaks (and at spaces between two full numbers);
+   * "+", spaces, dashes, dots and brackets inside a number go. "" when nothing is left.
+   */
+  public static String numbers (String typed) {
+    if (typed == null) return "";
+    List<String> out = new ArrayList<>();
+    for (String part : typed.split("[,;\\n]+")) {
+      String digits = part.replaceAll("[\\s+\\-.()]", "");
+      if (digits.isEmpty()) continue;
+      // "447700900123 79120000000" typed with a space: two numbers when each side is a whole one.
+      String[] words = part.trim().split("\\s+");
+      boolean separate = words.length > 1;
+      for (String w : words) if (!w.replaceAll("[+\\-.()]", "").matches("\\d{7,15}")) separate = false;
+      if (separate) for (String w : words) out.add(w.replaceAll("[+\\-.()]", ""));
+      else out.add(digits);
+    }
+    return String.join(" ", out);
+  }
+
+  public static boolean numbersOk (String normalized) {
+    return normalized != null && NUMBERS.matcher(normalized).matches();
+  }
+
+  public static boolean emailOk (String email) {
+    return email != null && EMAIL.matcher(email.trim()).matches();
+  }
+
+  // ---------------------------------------------------------------- the QR code
+
+  /** The QR's modules ([size] rows of [size] "0"/"1"); null when anything is off (then no code is drawn at all). */
+  public static boolean[][] qr (int size, JSONArray rows) {
+    if (rows == null || size < 21 || size > 177 || rows.length() != size) return null;
+    boolean[][] m = new boolean[size][size];
+    for (int y = 0; y < size; y++) {
+      String r = rows.optString(y, "");
+      if (r.length() != size) return null;
+      for (int x = 0; x < size; x++) {
+        char ch = r.charAt(x);
+        if (ch != '0' && ch != '1') return null;
+        m[y][x] = ch == '1';
+      }
+    }
+    return m;
+  }
+
+  /** The white border round the code, in modules (the contract sends none; scanners want 4). */
+  public static final int QUIET = 4;
+
+  /** Pixels per module so that the code with its border fits in [maxPx]: a whole number, at least 1 (crisp, no smoothing). */
+  public static int qrScale (int size, int maxPx) {
+    return Math.max(1, maxPx / (size + 2 * QUIET));
+  }
+
+  /** The side of the drawn code in pixels. */
+  public static int qrSide (int size, int scale) {
+    return (size + 2 * QUIET) * scale;
+  }
+
+  /** The code as ARGB pixels, [qrSide] square: black modules on white, each [scale] × [scale], the border white. */
+  public static int[] qrPixels (boolean[][] m, int scale) {
+    int n = m.length;
+    int side = qrSide(n, scale);
+    int[] px = new int[side * side];
+    java.util.Arrays.fill(px, 0xFFFFFFFF);
+    for (int y = 0; y < n; y++) {
+      for (int x = 0; x < n; x++) {
+        if (!m[y][x]) continue;
+        int top = (y + QUIET) * scale, left = (x + QUIET) * scale;
+        for (int dy = 0; dy < scale; dy++) java.util.Arrays.fill(px, (top + dy) * side + left, (top + dy) * side + left + scale, 0xFF000000);
+      }
+    }
+    return px;
+  }
+
+  // ---------------------------------------------------------------- Google's loopback redirect
+
+  /** What came to the loopback address. */
+  public static final class Redirect {
+    public enum Kind { CODE, ERROR, WRONG_STATE, OTHER }
+    public final Kind kind;
+    /** CODE: Google's code. ERROR: Google's error ("access_denied"). */
+    public final String value;
+    public final String state;
+
+    Redirect (Kind kind, String value, String state) {
+      this.kind = kind;
+      this.value = value;
+      this.state = state;
+    }
+  }
+
+  /**
+   * The browser's request line ("GET /?code=…&state=… HTTP/1.1") read against the sign-in's [expected] state. Only
+   * "/" counts (a browser also asks for /favicon.ico: OTHER, answer it and keep listening); a state that is not the
+   * expected one is WRONG_STATE and its code is never used.
+   */
+  public static Redirect redirect (String requestLine, String expected) {
+    if (requestLine == null) return new Redirect(Redirect.Kind.OTHER, "", "");
+    String[] p = requestLine.trim().split(" ");
+    if (p.length < 2 || !"GET".equals(p[0])) return new Redirect(Redirect.Kind.OTHER, "", "");
+    String target = p[1];
+    int q = target.indexOf('?');
+    String path = q < 0 ? target : target.substring(0, q);
+    if (!"/".equals(path)) return new Redirect(Redirect.Kind.OTHER, "", "");
+    String code = query(target, "code"), state = query(target, "state"), error = query(target, "error");
+    if (error.isEmpty() && code.isEmpty()) return new Redirect(Redirect.Kind.OTHER, "", state);
+    // Google sends the state back with an error too: one without this sign-in's state ends nothing (another app on the
+    // phone could otherwise cancel the sign-in by calling the port).
+    if (expected == null || expected.isEmpty() || !expected.equals(state)) return new Redirect(Redirect.Kind.WRONG_STATE, "", state);
+    if (!error.isEmpty()) return new Redirect(Redirect.Kind.ERROR, error, state);
+    return new Redirect(Redirect.Kind.CODE, code, state);
+  }
+
+  /** A query parameter of a URL or a request target, decoded; "" when absent. */
+  public static String query (String url, String name) {
+    if (url == null) return "";
+    int q = url.indexOf('?');
+    if (q < 0) return "";
+    String rest = url.substring(q + 1);
+    int hash = rest.indexOf('#');
+    if (hash >= 0) rest = rest.substring(0, hash);
+    for (String kv : rest.split("&")) {
+      int eq = kv.indexOf('=');
+      String k = eq < 0 ? kv : kv.substring(0, eq);
+      if (!k.equals(name)) continue;
+      try {
+        return URLDecoder.decode(eq < 0 ? "" : kv.substring(eq + 1), "UTF-8");
+      } catch (Exception e) {
+        return "";
+      }
+    }
+    return "";
+  }
+
+  /** The loopback address to give Google for [port]. */
+  public static String redirectUri (int port) {
+    return "http://127.0.0.1:" + port + "/";
+  }
+
+  /** The page the browser shows after the redirect: a line and a way back to the app. [title], [line], [back] localised. */
+  public static byte[] loopbackPage (String title, String line, String back) {
+    String html = "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+      "<title>" + esc(title) + "</title><style>body{font:17px/1.45 system-ui,sans-serif;margin:0;padding:48px 24px;text-align:center;" +
+      "color:#1b1f23;background:#fff}@media(prefers-color-scheme:dark){body{color:#e8eaed;background:#16181c}}" +
+      "h1{font-size:22px;margin:0 0 12px}a{display:inline-block;margin-top:20px;padding:12px 22px;border-radius:12px;" +
+      "background:#3390ec;color:#fff;text-decoration:none}</style></head><body><h1>" + esc(title) + "</h1><p>" + esc(line) +
+      "</p><a href=\"suslik://settings/connections\">" + esc(back) + "</a></body></html>";
+    return html.getBytes(StandardCharsets.UTF_8);
+  }
+
+  private static String esc (String s) {
+    return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+  }
+
+  // ---------------------------------------------------------------- the WhatsApp sign-in's cookie
+
+  /** The `oauth_token` cookie's value in a Cookie header ("a=1; oauth_token=…"); null when it is not there yet. */
+  public static String oauthToken (String cookies) {
+    if (cookies == null) return null;
+    for (String c : cookies.split(";")) {
+      String t = c.trim();
+      if (t.startsWith("oauth_token=")) {
+        String v = t.substring("oauth_token=".length());
+        return v.isEmpty() ? null : v;
+      }
+    }
+    return null;
+  }
+
+  /** Where the WhatsApp sign-in may go in the in-app view: Google's own https pages only. */
+  public static boolean googlePage (String url) {
+    if (url == null || !url.regionMatches(true, 0, "https://", 0, 8)) return false;
+    String host = url.substring(8);
+    int end = host.length();
+    for (char ch : new char[] {'/', '?', '#', ':'}) {
+      int i = host.indexOf(ch);
+      if (i >= 0 && i < end) end = i;
+    }
+    host = host.substring(0, end).toLowerCase(Locale.ROOT);
+    return host.equals("accounts.google.com") || host.endsWith(".google.com") || host.equals("google.com") || host.endsWith(".gstatic.com") ||
+      host.endsWith(".googleusercontent.com");
+  }
+
+  /** Links he may open from this page: https only (t.me, Google's and Tailscale's sign-in pages). */
+  public static boolean openable (String url) {
+    return Secrets.openable(url);
+  }
+}

@@ -184,9 +184,24 @@ fi
 # a WebView fails here, and a listed file that no longer uses one too (the list stays the inventory).
 WV=app/src/main/java/me/jagajaga/suslik/ui/widgets/SusWidgetWebView.kt
 WV_RE='\bWebView\b|\bWebViewClient\b|\bWebChromeClient\b|\bWebSettings\b|android\.webkit\.(WebView|WebChromeClient|WebSettings|CookieManager|JavascriptInterface)|JavascriptInterface|\bWebViewAssetLoader\b|androidx\.webkit'
-if hits=$(grep -rnE "$WV_RE" app/src/main/java/me sus/src/main/java 2>/dev/null | grep -v "^$WV:") && [ -n "$hits" ]; then
-  err "a WebView in Suslik code outside ui/widgets/SusWidgetWebView.kt (the one sandboxed exception; screens are native):"; echo "$hits"
+# The second exception: the WhatsApp backup's Google sign-in (docs/API.md "Connections", whatsapp). Google offers no
+# consent screen to other apps for it, only the sign-in an Android phone itself does (accounts.google.com/EmbeddedSetup),
+# so it is Google's page in a web view: one small class, pinned below (empty cookie store before and after, Google's
+# https pages only, no JavaScript bridge, files or content, no screenshots).
+GW=app/src/main/java/me/jagajaga/suslik/connect/SusGoogleWebSignIn.kt
+if hits=$(grep -rnE "$WV_RE" app/src/main/java/me sus/src/main/java 2>/dev/null | grep -v "^$WV:" | grep -v "^$GW:") && [ -n "$hits" ]; then
+  err "a WebView in Suslik code outside ui/widgets/SusWidgetWebView.kt and connect/SusGoogleWebSignIn.kt (the two exceptions; screens are native):"; echo "$hits"
 fi
+[ -f "$GW" ] || err "$GW is gone: update this guard and scripts/native-views.txt"
+if grep -nE 'addJavascriptInterface|@JavascriptInterface|evaluateJavascript|addDocumentStartJavaScript|Log\.' "$GW"; then
+  err "the Google sign-in web view must have no JavaScript bridge, run no script of ours and log nothing ($GW)"
+fi
+[ "$(grep -c 'removeAllCookies(null)' "$GW")" = 1 ] && [ "$(grep -c 'wipe()' "$GW")" -ge 4 ] || err "the Google sign-in must wipe the cookie store in one wipe(), called before loading, once the token is found and on destroy ($GW)"
+for needle in 'WebStorage.getInstance().deleteAllData()' 'allowFileAccess = false' 'allowContentAccess = false' 'javaScriptCanOpenWindowsAutomatically = false' \
+  'setSupportMultipleWindows(false)' 'Connect.googlePage(request.url.toString())' 'if (Connect.googlePage(url)) w.loadUrl(url)' 'Connect.oauthToken(CookieManager.getInstance().getCookie("https://accounts.google.com"))' \
+  'setAcceptThirdPartyCookies(w, false)' 'FLAG_SECURE' 'it.destroy()'; do
+  grep -qF "$needle" "$GW" || err "the Google sign-in web view lost '$needle' ($GW)"
+done
 wv_listed=$(awk '$1=="webview"{print $2}' scripts/native-views.txt)
 wv_used=$(grep -rlE "$WV_RE" app/src/main/java/org 2>/dev/null | sort)
 for f in $wv_used; do echo "$wv_listed" | grep -qx "$f" || err "$f uses a WebView and is not a listed Telegram X one in scripts/native-views.txt: screens are native; a mini-app goes through SusWidgetWebView"; done

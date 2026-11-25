@@ -55,6 +55,8 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   private val onUpdate = Runnable { refresh(R.id.btn_suslikUpdates) }
   private var owner = false
   private var secureWaiting = 0
+  /** Settings ▸ Connections: the server has the connector (owner only; a 501 or 403 hides the row). */
+  private var connections = false
   /** The memory import, when the server has one to show (owner; null: none, an older server, or not loaded). */
   private var memoryImport: me.jagajaga.suslik.core.MemoryImport? = null
 
@@ -81,6 +83,11 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       if (memoryImport != null) {
         add(ListItem(ListItem.TYPE_SEPARATOR))
         add(row(R.id.btn_suslikMemoryImport, R.drawable.baseline_cloud_download_24, me.jagajaga.suslik.core.MemoryImportText.title(SusMemoryImport.ru())))
+      }
+      if (connections) {
+        // feature: connect.list
+        add(ListItem(ListItem.TYPE_SEPARATOR))
+        add(row(R.id.btn_suslikConnections, R.drawable.baseline_link_24, me.jagajaga.suslik.connect.SusConnectionsController.title()))
       }
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(row(R.id.btn_suslikSecure, R.drawable.baseline_security_24, me.jagajaga.suslik.secure.SusSecretsController.title()))
@@ -119,6 +126,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     R.id.btn_suslikInterfaceOptions -> 0xFF8E99A4.toInt()
     R.id.btn_suslikMeetingSettings -> 0xFF8B6CE0.toInt()
     R.id.btn_suslikSecure -> 0xFF5B6CD8.toInt()
+    R.id.btn_suslikConnections -> 0xFF22B3A0.toInt()
     R.id.btn_suslikStoragePage -> 0xFF22B3A0.toInt()
     R.id.btn_suslikReadAloud -> 0xFFFF8A3D.toInt()
     R.id.btn_suslikMemoryImport -> SusMemoryImport.TILE
@@ -156,7 +164,13 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
           NetworkMode.MOBILE -> SusStrings.NET_SHORT_MOBILE
           NetworkMode.ROAMING -> SusStrings.NET_SHORT_ANY
         })))
-      R.id.btn_suslikSecure -> view.setData(if (secureWaiting > 0) String.format(Locale.ROOT, me.jagajaga.suslik.settings.tr("%d waiting", "ждут: %d"), secureWaiting) else me.jagajaga.suslik.settings.tr("API keys, Google, Slack, card", "Ключи, Google, Slack, карта"))
+      R.id.btn_suslikSecure -> view.setData(when {
+        secureWaiting > 0 -> String.format(Locale.ROOT, tr("%d waiting", "ждут: %d"), secureWaiting)
+        // a server set up from the setup page keeps only API keys there
+        !me.jagajaga.suslik.core.Secrets.shows(me.jagajaga.suslik.secure.SusSecrets.overview, "google") -> tr("API keys", "API-ключи")
+        else -> tr("API keys, Google, Slack, card", "Ключи, Google, Slack, карта")
+      })
+      R.id.btn_suslikConnections -> view.setData(me.jagajaga.suslik.connect.SusConnect.summary(me.jagajaga.suslik.connect.SusConnect.overview))
       R.id.btn_suslikStoragePage -> view.setData(if (cacheBytes < 0) str(SusStrings.LOADING) else String.format(str(SusStrings.STORAGE_USED_VALUE), formatSize(cacheBytes)))
       R.id.btn_suslikUpdates -> SusUpdater.summary()?.let { view.setData(it) } ?: run {
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty().substringBefore('-') }.getOrDefault("")
@@ -198,6 +212,15 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       secureWaiting = j.optJSONArray("pending")?.length() ?: 0
       refresh(R.id.btn_suslikSecure)
     }
+    if (owner) {
+      val ctx = context()
+      if (!connections && me.jagajaga.suslik.connect.SusConnect.isAvailable(ctx)) { connections = true; rebuild() }
+      me.jagajaga.suslik.connect.SusConnect.load(ctx) { _, _ ->
+        if (isDestroyed) return@load
+        val now = me.jagajaga.suslik.connect.SusConnect.isAvailable(ctx)
+        if (now != connections) { connections = now; rebuild() } else refresh(R.id.btn_suslikConnections)
+      }
+    }
     if (owner) SusMemoryImport.load(tdlib) { a ->
       if (isDestroyed) return@load
       // shown once there is something to say; an older server (404), a refusal or a failure: no row
@@ -233,6 +256,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       R.id.btn_suslikMeetingSettings -> navigateTo(SusMeetingSettingsController(context(), tdlib))
       R.id.btn_suslikMemoryImport -> navigateTo(SusMemoryImportController(context(), tdlib))
       R.id.btn_suslikSecure -> navigateTo(me.jagajaga.suslik.secure.SusSecretsController(context(), tdlib))
+      R.id.btn_suslikConnections -> navigateTo(me.jagajaga.suslik.connect.SusConnectionsController(context(), tdlib))
       R.id.btn_suslikReadAloud -> navigateTo(SusReadAloudController(context(), tdlib))
       R.id.btn_suslikStoragePage -> navigateTo(SusStorageController(context(), tdlib))
       R.id.btn_suslikUpdates -> navigateTo(SusUpdatesController(context(), tdlib))

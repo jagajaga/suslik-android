@@ -41,6 +41,10 @@ class SusPaymentsController(context: Context, tdlib: Tdlib) : SusSecretsPage(con
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val p = SusSecrets.payments ?: run { add(note(tr("Loading…", "Загрузка…"))); return@buildList }
+    if (!p.optBoolean("published", true)) {
+      add(note(tr("Payments are not set up on this server.", "Платежи на этом сервере не настроены.")))
+      return@buildList
+    }
     add(note(tr("The assistant pays only after you approve a summary in your own words in your chat with it (“pay”, “да, оплачивай”). It sees the brand and the last 4 digits, never the number or the CVC.",
       "Ассистент платит только после того, как вы своими словами одобрите сводку в чате с ним («pay», «да, оплачивай»). Он видит марку и последние 4 цифры, но не номер и не CVC.")))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))

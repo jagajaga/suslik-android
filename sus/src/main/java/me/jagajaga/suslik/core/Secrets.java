@@ -447,6 +447,24 @@ public final class Secrets {
     return new String[] {"SLACK_USER_TOKEN_" + up, "SLACK_CLIENT_ID_" + up, "SLACK_CLIENT_SECRET_" + up};
   }
 
+  /**
+   * The overview's `only` (a server set up from the setup page: `["keys"]`, its connector stores API keys and nothing
+   * else); null when the overview has none (the web panel's server: every section).
+   */
+  public static java.util.List<String> only (JSONObject overview) {
+    org.json.JSONArray a = overview == null ? null : overview.optJSONArray("only");
+    if (a == null) return null;
+    java.util.List<String> out = new java.util.ArrayList<>();
+    for (int i = 0; i < a.length(); i++) out.add(a.optString(i, ""));
+    return out;
+  }
+
+  /** Whether the overview has [section] ("keys", "google", "slack", "payments", "selfadmin"): all of them without `only`. */
+  public static boolean shows (JSONObject overview, String section) {
+    java.util.List<String> only = only(overview);
+    return only == null || only.contains(section);
+  }
+
   /** Only a link the panel can have made opens in the browser: https, nothing else (no intent:, javascript:, file:). */
   public static boolean openable (String url) {
     return url != null && url.regionMatches(true, 0, "https://", 0, 8) && url.length() > 8 && url.indexOf(' ') < 0;

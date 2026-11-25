@@ -1,0 +1,131 @@
+package me.jagajaga.suslik.core;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * Settings ▸ Connections (app connect/), the rules for what passes through it, read from the sources (run from sus/,
+ * as CI does): every page keeps the Secrets pages' protections (no screenshots, a typed token or password forgotten
+ * in the background) by extending SusConnectPage; the bot token and the two-step password are secret fields, taken
+ * out (and blanked) before the request that carries them; nothing logs a token, password, code or cookie; the
+ * loopback listener is on 127.0.0.1 only and passes on a code only with its sign-in's state; links open only as https;
+ * and nothing goes through the engine's generic Api call (a refusal there signs out).
+ */
+public class ConnectScreensGuardTest {
+  private static final Path CONNECT = Paths.get("../app/src/main/java/me/jagajaga/suslik/connect");
+
+  private static String read (Path p) {
+    try {
+      return new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
+    } catch (IOException e) {
+      throw new AssertionError("cannot read " + p.toAbsolutePath(), e);
+    }
+  }
+
+  private static List<Path> files () throws IOException {
+    assertTrue("run from sus/: " + CONNECT.toAbsolutePath(), Files.isDirectory(CONNECT));
+    try (Stream<Path> s = Files.list(CONNECT)) {
+      return s.filter(p -> p.toString().endsWith(".kt")).sorted().collect(Collectors.toList());
+    }
+  }
+
+  /** The body of `fun name(` up to the next function at the same indentation. */
+  private static String function (String src, String name) {
+    int at = src.indexOf("fun " + name + "(");
+    assertTrue("no fun " + name, at >= 0);
+    int end = src.length();
+    for (String next : new String[] {"\n  fun ", "\n  override fun ", "\n  private fun ", "\n  protected fun ", "\n  /**"}) {
+      int n = src.indexOf(next, at + 5);
+      if (n > 0 && n < end) end = n;
+    }
+    return src.substring(at, end);
+  }
+
+  @Test public void everyPageKeepsTheSecretsProtections () throws IOException {
+    Pattern cls = Pattern.compile("class (\\w+)\\([^)]*(?:\\([^)]*\\)[^)]*)*\\) *: *([\\w.<>]+)\\(");
+    int pages = 0;
+    for (Path p : files()) {
+      Matcher m = cls.matcher(read(p));
+      while (m.find()) {
+        String name = m.group(1), base = m.group(2).replaceAll(".*\\.", "");
+        if (name.equals("SusConnectPage")) {
+          assertEquals("SusConnectPage extends SusSecretsPage", "SusSecretsPage", base);
+          continue;
+        }
+        if (name.equals("SusGoogleWebSignIn")) continue; // a web page, guarded by scripts/check-native.sh section 6
+        if (base.startsWith("ViewController") || base.equals("SusList") || base.startsWith("RecyclerViewController")) {
+          throw new AssertionError(name + " (" + p.getFileName() + ") must extend SusConnectPage (no screenshots, typed values forgotten)");
+        }
+        if (base.equals("SusConnectPage")) pages++;
+      }
+    }
+    assertTrue("found the pages", pages >= 2);
+    String web = read(CONNECT.resolve("SusGoogleWebSignIn.kt"));
+    assertTrue("the web sign-in cannot be captured either", web.contains("w.addFlags(WindowManager.LayoutParams.FLAG_SECURE)") && web.contains("secure(true)"));
+  }
+
+  @Test public void tokenAndPasswordAreSecretFieldsTakenBeforeSending () throws IOException {
+    String src = read(CONNECT.resolve("SusConnections.kt"));
+    assertTrue(src.contains("private val token = secretRow(R.id.edit_suslikConnectToken"));
+    assertTrue(src.contains("private val password = secretRow(R.id.edit_suslikConnectPassword"));
+    String bot = function(src, "bot");
+    assertTrue("the token is taken (and blanked) before it is sent", bot.indexOf("takeTyped(token)") >= 0 && bot.indexOf("takeTyped(token)") < bot.indexOf("bot/login"));
+    assertFalse("never read from the row", bot.contains("token.stringValue"));
+    String pw = function(src, "sendPassword");
+    assertTrue(pw.indexOf("takeTyped(password)") >= 0 && pw.indexOf("takeTyped(password)") < pw.indexOf("telegram/password"));
+    assertFalse(pw.contains("password.stringValue"));
+    assertTrue("editRow keeps the base's secret fields", function(src, "editRow").contains("super.editRow(item, edit)"));
+  }
+
+  @Test public void nothingLogsAValue () throws IOException {
+    Pattern log = Pattern.compile("(Log\\.[a-z]\\(|println\\(|printStackTrace)[^\\n]*");
+    Pattern bad = Pattern.compile("\\$\\{?(typed|token|password|value|code|cookie|t\\b|r\\.value|redirect|body|text|url|l\\.url|login\\?\\.url)");
+    List<String> hits = new ArrayList<>();
+    for (Path p : files()) {
+      Matcher m = log.matcher(read(p));
+      while (m.find()) if (bad.matcher(m.group()).find()) hits.add(p.getFileName() + ": " + m.group().trim());
+    }
+    assertEquals("log lines with a value in them", new ArrayList<String>(), hits);
+    for (String f : new String[] {"Connect.java", "DemoConnect.java"}) {
+      String src = read(Paths.get("src/main/java/me/jagajaga/suslik/core").resolve(f));
+      assertFalse(f + " logs nothing", src.contains("Log.") || src.contains("System.out") || src.contains("System.err") || src.contains("printStackTrace"));
+    }
+  }
+
+  @Test public void theLoopbackListensOnThePhoneOnlyAndChecksTheState () {
+    String src = read(CONNECT.resolve("SusLoopback.kt"));
+    assertTrue("127.0.0.1 only, a port the system picks", src.contains("ServerSocket(0, 4, InetAddress.getByName(\"127.0.0.1\"))"));
+    assertTrue("the request is read against the sign-in's state", src.contains("Connect.redirect(line, expected)"));
+    assertTrue("only a code or Google's error ends it", src.contains("r.kind == Connect.Redirect.Kind.CODE || r.kind == Connect.Redirect.Kind.ERROR"));
+    String page = read(CONNECT.resolve("SusConnections.kt"));
+    assertTrue("the state comes from the sign-in's own Google link", page.contains("lb.expect(Connect.query(l.url, \"state\"))"));
+  }
+
+  @Test public void linksOpenOnlyAsHttps () throws IOException {
+    String src = read(CONNECT.resolve("SusConnections.kt"));
+    for (String f : new String[] {"openLink", "openTelegram"}) {
+      String body = function(src, f);
+      assertTrue(f + " checks Connect.openable first", body.contains("if (!Connect.openable(url)) return"));
+    }
+    for (Path p : files()) {
+      String s = read(p);
+      assertFalse(p.getFileName() + ": SusFunctions.Api signs out on a refusal", s.contains("SusFunctions"));
+      if (!p.getFileName().toString().equals("SusGoogleWebSignIn.kt")) assertFalse(p.getFileName() + ": no web view here", s.contains("WebView("));
+    }
+  }
+}

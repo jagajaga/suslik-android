@@ -173,6 +173,9 @@ controller SusRequestController glass list page (SusList → RecyclerViewControl
 controller SusShotController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusPaymentsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusCardController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusConnectPage glass list page (SusSecretsPage → SusList → RecyclerViewController), the base of the Settings ▸ Connections pages: frosted bar, inset cards, glass header buttons
+controller SusConnectionsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusConnectionController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusLimitsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusPeopleController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusPersonController glass profile pager: cover with glass buttons and chat button, glass pill tabs, cards
@@ -190,6 +193,7 @@ controller SusUploadsController glass list page (SusList → RecyclerViewControl
 controller SusVoicePickerController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusVoicesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusWidgetController exempt a mini-app full screen: the bot's own page under the shared header, nothing of Suslik's to draw
+controller SusGoogleWebSignIn exempt the WhatsApp backup's Google sign-in: Google's own page in a web view (scripts/check-native.sh, section 6), under the shared header, nothing of Suslik's to draw
 controller TelegramFaqController exempt unreachable: games, FAQ and web pages removed
 controller TelegramViewController glass base of the chat list and the share picker, drawn via MainController
 controller TextController glass text file viewer: scrolls under the frosted bar

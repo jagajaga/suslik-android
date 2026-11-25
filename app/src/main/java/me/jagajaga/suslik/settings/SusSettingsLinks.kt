@@ -47,6 +47,9 @@ object SusSettingsLinks {
     if (SusDemo.isActive && page != null && me.jagajaga.suslik.ui.SusDemoLinks.open(activity, page)) return
     if (SusDemo.isActive) SusDemo.seedUploads(activity)
     val nav = activity.navigation()
+    // Back from Google's consent page (its "Back to Suslik" link): the connection's page is still open under it.
+    if (page == "connections" && (nav.currentStackItem is me.jagajaga.suslik.connect.SusConnectionController ||
+        nav.currentStackItem is me.jagajaga.suslik.connect.SusConnectionsController)) return
     val c = when (page) {
       "passkeys" -> SusPasskeysController(activity, tdlib)
       "devices" -> SusDevicesController(activity, tdlib)
@@ -62,6 +65,10 @@ object SusSettingsLinks {
       // One key's page, e.g. suslik://settings/secrets-key-OPENAI_API_KEY (the name only; nothing secret in a link).
       in Regex("secrets-key-[A-Z][A-Z0-9_]{0,99}").let { r -> listOfNotNull(page?.takeIf { it.matches(r) }) } ->
         me.jagajaga.suslik.secure.SusSecretKeyController(activity, tdlib, page!!.removePrefix("secrets-key-"))
+      "connections" -> me.jagajaga.suslik.connect.SusConnectionsController(activity, tdlib)
+      // One connection's page, e.g. suslik://settings/connections-telegram.
+      "connections-google", "connections-whatsapp", "connections-telegram", "connections-bot", "connections-tailnet" ->
+        me.jagajaga.suslik.connect.SusConnectionController(activity, tdlib, page!!.removePrefix("connections-"))
       "secrets-google" -> me.jagajaga.suslik.secure.SusGoogleController(activity, tdlib)
       "secrets-slack" -> me.jagajaga.suslik.secure.SusSlackController(activity, tdlib)
       "secrets-selfadmin" -> me.jagajaga.suslik.secure.SusSelfAdminController(activity, tdlib)
