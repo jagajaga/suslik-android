@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.BeforeClass;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -13,6 +14,17 @@ import java.util.List;
 
 /** The demo's universal search (DemoFind) answers as the gateway does: core/Find reads it. */
 public class DemoFindTest {
+  /** The app's transliterations (android.icu there), from ICU4J here: the same ICU. */
+  @BeforeClass
+  public static void unicodeTransliteration () {
+    List<java.util.function.UnaryOperator<String>> latin = new ArrayList<>();
+    for (String id : new String[] {"Russian-Latin/BGN; Any-Latin; Latin-ASCII", "Any-Latin; Latin-ASCII"}) {
+      com.ibm.icu.text.Transliterator t = com.ibm.icu.text.Transliterator.getInstance(id);
+      latin.add(t::transliterate);
+    }
+    FakeBackend.setTransliterators(latin);
+  }
+
   private static List<DemoFind.Doc> docs () {
     List<DemoFind.Doc> docs = new ArrayList<>(DemoFind.fixtures(1_800_000_000L));
     docs.add(new DemoFind.Doc(Find.CHAT, "chat:7", "Follow-up with Blake", null, "", "suslik://chat/7", 1_799_999_000L).put("chatId", 7L));
@@ -69,6 +81,18 @@ public class DemoFindTest {
     assertEquals("layout", Find.whyHint(find("идфлу").topHit, false)); // "blake" on the Russian layout
     assertEquals("person:v_blake", find("идфлу").topHit.ref);
     assertEquals("translit", Find.whyHint(find("вармонд").group(Find.NOTE).items.get(0), false));
+    assertEquals("person:v_blake", find("bleyk").topHit.ref); // Блейк Ито, spelled as BGN does
+    assertEquals("person:v_celeste", find("selesta").topHit.ref);
+  }
+
+  @Test
+  public void aSpellingMatchTakesEitherWayOfWritingCyrillicInLatin () {
+    assertTrue(DemoFind.sameSpelling("zhenya", "женя", true)); // BGN
+    assertTrue(DemoFind.sameSpelling("elena", "елена", true)); // ISO-style, where BGN writes "yelena"
+    assertTrue(DemoFind.sameSpelling("yelena", "елена", true));
+    assertTrue(DemoFind.sameSpelling("ольга", "olga", true));
+    assertFalse(DemoFind.sameSpelling("olga", "olga", true));
+    assertFalse(DemoFind.sameSpelling("ol", "ольга", true));
   }
 
   @Test

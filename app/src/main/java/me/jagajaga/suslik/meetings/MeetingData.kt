@@ -24,6 +24,8 @@ object MeetingData {
     val start: Long?, val duration: Double?, val place: String?, val event: String?, var summary: String?,
     /** When it reached the server (millis): its place in the list while it has no [start]. */
     val received: Long? = null,
+    /** The picture the server's summary chose for it (meeting-sync's `emoji`); null until then, see [MeetingLook]. */
+    val emoji: String? = null,
   ) {
     val done: Boolean get() = status == "done"
     val sortKey: Long get() = MeetingTime.sortKey(start, received)
@@ -42,6 +44,7 @@ object MeetingData {
     val keyPoints: List<String>, val decisions: List<String>, val actions: List<Action>,
     val speakers: List<Speaker>, val turns: List<Turn>, val audio: String, val place: String?, val event: Event?,
     val matching: Boolean = false,
+    val emoji: String? = null,
   ) {
     /** Seconds each speaker talked. */
     fun talk(): Map<Int, Double> = turns.groupBy { it.speaker }.mapValues { (_, l) -> l.sumOf { (it.end - it.start).coerceAtLeast(0.0) } }
@@ -75,6 +78,7 @@ object MeetingData {
         x.optJSONObject("place")?.str("label"), x.str("event"),
         x.str("summary") ?: x.str("description") ?: Previews.cached(x.optString("id")),
         MeetingTime.receivedMillis(if (x.isNull("received_at")) null else x.optDouble("received_at")),
+        x.str("emoji"),
       )
     }
   }
@@ -118,6 +122,7 @@ object MeetingData {
       place = place,
       event = cal?.let { Event(it.optString("title"), it.optString("location"), it.optJSONArray("attendees").strings()) },
       matching = o.optBoolean("matching"),
+      emoji = o.str("emoji") ?: summary.str("emoji"),
     )
   }
 

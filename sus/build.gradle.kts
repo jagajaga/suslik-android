@@ -12,6 +12,8 @@ dependencies {
   implementation(libs.okhttp.latest)
   testImplementation(libs.junit)
   testImplementation("org.json:json:20250517")
+  // Unicode transliteration for the demo search's tests (the app uses android.icu, the same ICU).
+  testImplementation("com.ibm.icu:icu4j:79.1")
 }
 
 android {

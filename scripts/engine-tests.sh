@@ -20,7 +20,8 @@ if [ "${1:-}" = "--fetch" ]; then
            https://dl.google.com/android/maven2/androidx/annotation/annotation-jvm/1.9.1/annotation-jvm-1.9.1.jar \
            $m/com/squareup/okhttp3/okhttp-jvm/5.5.0/okhttp-jvm-5.5.0.jar \
            $m/com/squareup/okio/okio-jvm/3.16.0/okio-jvm-3.16.0.jar \
-           $m/org/jetbrains/kotlin/kotlin-stdlib/2.2.0/kotlin-stdlib-2.2.0.jar; do
+           $m/org/jetbrains/kotlin/kotlin-stdlib/2.2.0/kotlin-stdlib-2.2.0.jar \
+           $m/com/ibm/icu/icu4j/79.1/icu4j-79.1.jar; do
     [ -f "$(basename "$u")" ] || curl -fsSLO --retry 3 "$u"
   done
   exit 0

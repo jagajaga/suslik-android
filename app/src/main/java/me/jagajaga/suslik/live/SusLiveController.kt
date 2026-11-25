@@ -305,14 +305,8 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
     return listOfNotNull(t.ifEmpty { null }, s.eventTitle()).joinToString(" · ")
   }
 
-  private fun appName(app: String): String = when (app.lowercase()) {
-    "zoom", "us.zoom.xos" -> "Zoom"
-    "teams" -> "Teams"
-    "facetime" -> "FaceTime"
-    "telegram" -> "Telegram"
-    "whatsapp" -> "WhatsApp"
-    else -> app.replaceFirstChar { it.uppercase() }
-  }
+  /** The call app as the Mac names it ("Zoom", "Microsoft Teams": CallApps' names for the bundle ids it taps). */
+  private fun appName(app: String): String = app.trim().replaceFirstChar { it.uppercase() }
 
   private fun languageValue(): String {
     val l = SusLive.language(context())

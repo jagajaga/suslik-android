@@ -90,6 +90,31 @@ public final class SusNotifier implements SusEngine.Notifier {
     n.onBotMessage(chatId, chatTitle, "", text, System.currentTimeMillis());
   }
 
+  /** One of Unicode's transliterations to Latin for the demo search (android.icu, API 29+), made on first use. */
+  @androidx.annotation.RequiresApi(29)
+  private static final class DemoLatin implements java.util.function.UnaryOperator<String> {
+    private final String id;
+    private android.icu.text.Transliterator latin;
+    private boolean missing;
+
+    DemoLatin (String id) {
+      this.id = id;
+    }
+
+    @Override
+    public synchronized String apply (String s) {
+      if (latin == null && !missing) {
+        try {
+          latin = android.icu.text.Transliterator.getInstance(id);
+        } catch (IllegalArgumentException e) {
+          missing = true; // not in this phone's ICU
+        }
+      }
+      if (latin == null) return null;
+      return latin.transliterate(s);
+    }
+  }
+
   public static void install (Application app) {
     if (instance != null) {
       return;
@@ -98,6 +123,10 @@ public final class SusNotifier implements SusEngine.Notifier {
     instance = n;
     me.jagajaga.suslik.core.FakeBackend.setMenuStateFile(new java.io.File(app.getFilesDir(), "demo-menu-state.json"));
     me.jagajaga.suslik.core.FakeBackend.setKeptFile(new java.io.File(app.getFilesDir(), "demo-kept-messages.json"));
+    if (android.os.Build.VERSION.SDK_INT >= 29) {
+      me.jagajaga.suslik.core.FakeBackend.setTransliterators(java.util.Arrays.asList(
+        new DemoLatin("Russian-Latin/BGN; Any-Latin; Latin-ASCII"), new DemoLatin("Any-Latin; Latin-ASCII")));
+    }
     createChannels(app);
     SusEngine.setAppInBackground(true); // until an activity starts
     SusEngine.setPushActive(SusPush.isActive(app)); // no background socket on a cold start when push works

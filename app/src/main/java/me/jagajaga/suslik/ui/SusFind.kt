@@ -266,7 +266,7 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
     return when (item.type) {
       Find.PERSON -> AvatarPlaceholder.Metadata(me.jagajaga.suslik.people.PeopleText.accent(tdlib, item.personId.ifEmpty { item.ref }, null),
         Letters(me.jagajaga.suslik.people.People.initials(item.title)))
-      Find.MEETING -> me.jagajaga.suslik.meetings.MeetingLook.of(item.title, item.meetingId.ifEmpty { item.ref }).let { (e, a) -> meta(a, e) }
+      Find.MEETING -> me.jagajaga.suslik.meetings.MeetingLook.of(item.emoji, item.meetingId.ifEmpty { item.ref }).let { (e, a) -> meta(a, e) }
       Find.FOLDER -> meta(3, item.emoji.ifEmpty { "📁" })
       Find.FILE -> AvatarPlaceholder.Metadata(tdlib.accentColor(4), if (item.mime.startsWith("image/")) R.drawable.baseline_image_24 else R.drawable.baseline_insert_drive_file_24)
       Find.NOTE -> meta(1, "📝")

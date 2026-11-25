@@ -164,7 +164,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
 
   private fun showHeader() {
     setHeader(getName().toString().ifEmpty { tr("Recording", "Запись") }, subtitle(false), subtitle(true))
-    val (emoji, accent) = MeetingLook.of(detail?.title ?: known?.title, recordingId)
+    val (emoji, accent) = MeetingLook.of(detail?.emoji ?: known?.emoji, recordingId)
     setCover(tdlib.accentColor(accent), Letters(emoji))
   }
 
