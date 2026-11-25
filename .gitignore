@@ -35,3 +35,7 @@ keys/
 *.p12
 *.p8
 local.properties
+
+# Python bytecode
+__pycache__/
+*.pyc
