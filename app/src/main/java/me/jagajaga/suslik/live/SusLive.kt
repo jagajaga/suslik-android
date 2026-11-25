@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import me.jagajaga.suslik.core.DemoLive
+import me.jagajaga.suslik.core.LiveJournal
 import me.jagajaga.suslik.core.LiveSession
 import me.jagajaga.suslik.core.LiveTranscript
 import me.jagajaga.suslik.core.SusEngine
@@ -29,7 +30,10 @@ import me.jagajaga.suslik.settings.SusDemo
  * Phone calls cannot be heard: Android gives a call's sound to no other app and silences the microphone for other apps
  * during a call ([callActive]); the screen says so and offers following the Mac instead.
  *
- * Transcript only: no sound is ever kept or sent anywhere but to the recognizer on the phone.
+ * Transcript only: no sound is ever kept or sent anywhere but to the recognizer on the phone. The words of a room are
+ * kept on the phone ([LiveJournal], app-private files/live/) until the gateway says the meeting is saved: a gateway
+ * restart, a dead network or the app being killed lose nothing. A room stopped while the server is away keeps trying
+ * (the service while it lasts, then [SusLiveSaveWorker]); journals left by a killed app are saved at the next start.
  */
 // feature: live.session
 object SusLive {
@@ -37,7 +41,7 @@ object SusLive {
   private val listeners = LinkedHashSet<() -> Unit>()
 
   /** The in-person session of this phone, while it runs or saves. */
-  var room: LiveSession? = null
+  @Volatile var room: LiveSession? = null
     private set
   /** Following the owner's other device (the Mac), while a screen shows it. */
   var companion: LiveSession? = null
@@ -55,13 +59,24 @@ object SusLive {
   var savedMeeting: String? = null
     private set
   private var demoClock = 0.0
+  /** Where rooms keep their words until the gateway has them (set at app start). */
+  private var journals: LiveJournal.Dir? = null
+  /** Ended rooms still being saved, oldest first; a new room starts its session only after them (one open per owner). */
+  private val saves = ArrayDeque<LiveSession>()
+  /** elapsedRealtime when Stop was pressed (the service hands the wait over to the worker after a while). */
+  var stoppedAt = 0L
+    private set
 
   fun addListener(l: () -> Unit) { listeners.add(l) }
   fun removeListener(l: () -> Unit) { listeners.remove(l) }
   private fun changed() = main.post { listeners.toList().forEach { it() } }
 
-  val listening: Boolean get() = room?.let { it.phase() == LiveSession.Phase.CONNECTING || it.phase() == LiveSession.Phase.OPEN } == true
+  val listening: Boolean get() = room?.let { !it.ended() && (it.phase() == LiveSession.Phase.IDLE || it.phase() == LiveSession.Phase.CONNECTING || it.phase() == LiveSession.Phase.OPEN) } == true
   val saving: Boolean get() = room?.phase() == LiveSession.Phase.SAVING
+  /** The room had its session and lost the connection: reconnecting (its words wait on the phone). */
+  val reconnecting: Boolean get() = room?.let { !it.connected() && it.begun() && it.sessionId() != null && !it.stopped() } == true
+  /** Following the Mac and the socket is down: reconnecting (it joins again). */
+  val companionReconnecting: Boolean get() = companion?.let { !it.connected() && it.sessionId() != null } == true
 
   /** Seconds since the room began. */
   fun elapsed(): Double = when {
@@ -122,23 +137,95 @@ object SusLive {
 
   private val scheduler = LiveSession.Scheduler { ms, r -> main.postDelayed(r, ms) }
 
+  /**
+   * For saves that may begin before the stored sign-in is loaded (app start, the worker): each connect looks the
+   * session up again; none yet (or the demo) → a failed connection, tried again with the backoff.
+   */
+  private val laterConnector = LiveSession.Connector { link ->
+    val c = if (SusDemo.isActive) null else connector()
+    c?.connect(link) ?: run {
+      main.postDelayed({ link.onClosed(1006, "not signed in yet") }, 100)
+      object : LiveSession.Socket {
+        override fun send(text: String): Boolean = false
+        override fun close() {}
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- kept on the phone
+
+  /** At app start: the journals' folder; a room the app was killed in (or before it was saved) is saved now. */
+  @JvmStatic
+  fun install(ctx: Context) {
+    val app = ctx.applicationContext
+    journals = LiveJournal.Dir(java.io.File(app.filesDir, "live"))
+    if (hasPending()) {
+      Log.i("Suslik", "live: ${journals?.pending()?.size} meeting(s) kept on the phone, saving")
+      SusLiveSaveWorker.schedule(app)
+      main.postDelayed({ resumePending(app) }, 2000)
+    }
+  }
+
+  /** A stopped meeting's words are still on the phone, waiting for the gateway (any thread: reads the folder). */
+  fun hasPending(): Boolean {
+    val hearing = room?.takeIf { listening }?.journalId()
+    return journals?.pending()?.any { it.localId() != hearing } == true
+  }
+
+  /** Saves every journal no session of this process is working on (main thread). */
+  fun resumePending(ctx: Context) {
+    val dir = journals ?: return
+    if (SusDemo.isActive) return
+    val app = ctx.applicationContext
+    val busy = (saves + listOfNotNull(room)).filter { !it.stopped() }.mapNotNull { it.journalId() }.toSet()
+    for (j in dir.pending()) {
+      if (j.localId() in busy) continue
+      val s = LiveSession.restore(j, laterConnector, scheduler) ?: continue
+      s.setListener { onSessionChange(app, it) }
+      saves.addLast(s)
+      if (room == null || (!listening && !saving)) room = s // shown: Saving…
+      Log.i("Suslik", "live: saving a meeting kept on the phone: $s")
+    }
+    kick()
+    changed()
+  }
+
+  /** The oldest unfinished save runs; the room starts its own session once none is left (main thread). */
+  private fun kick() {
+    saves.removeAll { it.phase().let { p -> p == LiveSession.Phase.SAVED || p == LiveSession.Phase.DISCARDED || p == LiveSession.Phase.CLOSED || p == LiveSession.Phase.FAILED } }
+    val head = saves.firstOrNull()
+    if (head != null) {
+      if (!head.begun()) head.start()
+      return
+    }
+    room?.takeIf { !it.begun() }?.start()
+  }
+
+  private fun onSessionChange(ctx: Context, s: LiveSession) {
+    if (s === room) onRoomChange(ctx, s) else changed()
+    main.post { kick() }
+  }
+
   /** Starts listening to the room (the caller has the microphone permission). False when not signed in. */
   // feature: live.room
   fun startRoom(ctx: Context): Boolean {
-    if (listening || saving) return true
+    if (listening) return true
     val c = connector() ?: return false
     val app = ctx.applicationContext
     savedMeeting = null
     val lang = language(app)
-    val s = LiveSession.room(lang, "Android (in person)", c, scheduler)
-    s.setListener { onRoomChange(app, it) }
+    // The last room still being saved (the server away) keeps trying in the queue; this one's session comes after it.
+    room?.takeIf { it.ended() && it.phase() == LiveSession.Phase.SAVING && it !in saves }?.let { saves.addFirst(it) }
+    val journal = if (SusDemo.isActive) null else journals?.create(lang, APP, "room")
+    val s = LiveSession.room(lang, APP, c, scheduler, journal)
+    s.setListener { onSessionChange(app, it) }
     val t = LiveTranscript("room") { seg -> s.segment(seg) }
     room = s
     transcript = t
     roomStartedAt = SystemClock.elapsedRealtime()
     demoClock = 0.0
     demoStill = false
-    s.start()
+    kick()
     SusLiveService.start(app)
     if (SusDemo.isActive) startDemoEars(t) else {
       val e = SusLiveEars(app, object : SusLiveEars.Out {
@@ -184,7 +271,10 @@ object SusLive {
     demoEars = null
     transcript?.finish(now)
     earsStatus = SusLiveEars.Status.STOPPED
+    stoppedAt = SystemClock.elapsedRealtime()
     s.end(discard)
+    // Until the gateway says saved, the worker comes back for it (also after the app is killed or the phone restarts).
+    if (s.journalId() != null && hasPending()) SusLiveSaveWorker.schedule(ctx.applicationContext)
     Log.i("Suslik", "live: room stopped (${if (discard) "discard" else "save"}): $s")
     changed()
   }
@@ -368,6 +458,7 @@ object SusLive {
   }
 
   private const val PREFS = "suslik_live"
+  private const val APP = "Android (in person)"
 
   private val DEMO_EN = listOf(
     "Thanks for coming in. Let's go through the budget for next quarter.",

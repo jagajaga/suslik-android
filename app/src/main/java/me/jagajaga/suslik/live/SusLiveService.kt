@@ -26,6 +26,10 @@ import org.thunderdog.challegram.R
  * microphone (Android lets an app hear the microphone in the background only so). Its notification says it is
  * listening, how long, and has Stop; tapping it opens the live screen. Holds a partial wake lock while listening
  * (at most 4 h). The service itself hears nothing: [SusLive] and [SusLiveEars] do.
+ *
+ * After Stop it stays while the meeting is being saved, saying so (and that the words are kept on the phone while the
+ * server is away), for at most [HANDOFF_MS]: then it goes and [SusLiveSaveWorker] keeps trying until the server has it
+ * (the words stay in the journal meanwhile, also if Android ends the app).
  */
 class SusLiveService : Service() {
   private var wake: PowerManager.WakeLock? = null
@@ -62,9 +66,20 @@ class SusLiveService : Service() {
 
   private var shown: String? = null
 
+  private val handoff = Runnable { refresh() }
+
   private fun refresh() {
-    if (!SusLive.listening && !SusLive.saving) { stopSelf(); return }
-    val key = "${SusLive.listening}/${SusLive.saving}"
+    val waited = SystemClock.elapsedRealtime() - SusLive.stoppedAt
+    if (!SusLive.listening && !(SusLive.saving && waited < HANDOFF_MS)) {
+      if (SusLive.saving) Log.i("Suslik", "live: still saving after ${waited / 1000} s: the worker takes over")
+      stopSelf()
+      return
+    }
+    if (SusLive.saving) {
+      main.removeCallbacks(handoff)
+      main.postDelayed(handoff, HANDOFF_MS - waited + 1000)
+    }
+    val key = "${SusLive.listening}/${SusLive.saving}/${SusLive.reconnecting}"
     if (key == shown) return
     shown = key
     getSystemService(NotificationManager::class.java)?.notify(ID, notification())
@@ -78,12 +93,16 @@ class SusLiveService : Service() {
       .setOngoing(true)
       .setCategory(Notification.CATEGORY_SERVICE)
       .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-    if (SusLive.saving) {
+    if (SusLive.saving && SusLive.reconnecting) {
+      b.setContentTitle(tr("Saving…", "Сохраняю…"))
+        .setContentText(tr("Kept on this phone until the server is back", "Хранится на телефоне, пока сервер не вернётся"))
+    } else if (SusLive.saving) {
       b.setContentTitle(tr("Saving the meeting…", "Сохраняю встречу…"))
         .setContentText(tr("Summary, decisions and action items are being written", "Пишется итог, решения и задачи"))
     } else {
-      b.setContentTitle(tr("Listening to the meeting", "Слушаю встречу"))
-        .setContentText(tr("Tell the others you are transcribing. Only text is kept.", "Скажите остальным, что ведёте расшифровку. Сохраняется только текст."))
+      b.setContentTitle(if (SusLive.reconnecting) tr("Listening · reconnecting…", "Слушаю · переподключаюсь…") else tr("Listening to the meeting", "Слушаю встречу"))
+        .setContentText(if (SusLive.reconnecting) tr("No connection to your server: the words are kept on this phone meanwhile.", "Нет связи с сервером: слова пока хранятся на телефоне.")
+          else tr("Tell the others you are transcribing. Only text is kept.", "Скажите остальным, что ведёте расшифровку. Сохраняется только текст."))
         .setUsesChronometer(true)
         .setWhen(System.currentTimeMillis() - (SystemClock.elapsedRealtime() - SusLive.roomStartedAt).coerceAtLeast(0))
         .setShowWhen(true)
@@ -94,14 +113,19 @@ class SusLiveService : Service() {
   }
 
   override fun onDestroy() {
+    main.removeCallbacks(handoff)
     SusLive.removeListener(onChange)
     runCatching { wake?.release() }
     wake = null
     super.onDestroy()
   }
 
+  private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
   companion object {
     private const val ID = 0x5115
+    /** How long after Stop the service waits for the save (then the worker does). */
+    private const val HANDOFF_MS = 15 * 60_000L
     const val CHANNEL = "suslik_live"
     const val ACTION_STOP = "me.jagajaga.suslik.live.STOP"
 

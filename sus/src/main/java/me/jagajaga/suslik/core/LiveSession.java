@@ -4,11 +4,15 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
@@ -27,6 +31,15 @@ import java.util.regex.Pattern;
  * <p><b>Text only.</b> The socket here can only carry text ({@link Socket#send(String)} is its one way out), and every
  * frame is checked by {@link #textOnly} before it leaves: a field named like sound (audio, pcm, wav, samples…) is a bug
  * and is refused here as the gateway would (it closes the socket for it).
+ *
+ * <p><b>Surviving the gateway (2026-11-25: a redeploy during a call lost it).</b> A room's segments are kept on the
+ * phone ({@link LiveJournal}) until the gateway says the call is saved or discarded. The socket is reconnected with
+ * backoff (1–15 s, jittered) for as long as the call needs saving; a socket that stays open but answers nothing is
+ * dropped (an unacked segment after {@link #ACK_MS}, an unanswered start/resume/join after {@link #REPLY_MS}); after a
+ * resume the unacked segments go again, at most {@link #PACE_PER_SECOND} a second. End goes only once every segment is
+ * acked and names how many there are (count): a gateway missing some answers 409 and gets them all again. A session the
+ * gateway closed without this phone (the idle sweep while it was offline, or unknown: 404) is continued in a new one
+ * that gets the segments it lacks. After the app was killed, {@link #restore} finishes the save from the journal.
  *
  * <p>All methods are thread-safe; the listener is called on whatever thread changed the state and must only post.
  */
@@ -56,6 +69,8 @@ public final class LiveSession {
 
   public interface Scheduler {
     void later (long ms, Runnable r);
+    /** A monotonic clock in ms (tests play it). */
+    default long now () { return System.nanoTime() / 1_000_000L; }
   }
 
   public interface Listener {
@@ -121,8 +136,16 @@ public final class LiveSession {
   /** Field names that would carry sound; refused before a frame leaves (the gateway's AUDIO_KEY). */
   static final Pattern AUDIO_KEY = Pattern.compile("audio|pcm|wav|sample|opus|m4a|mp3|aac|flac|caf|blob|bytes|buffer", Pattern.CASE_INSENSITIVE);
   static final long[] BACKOFF_MS = {1000, 2000, 4000, 8000, 15000};
-  /** End waits this long for the last segments' acks, then ends anyway. */
-  static final long END_WAIT_MS = 8000;
+  /** A sent segment unacked this long on an open socket: the socket is dead (acks come within ~250 ms). */
+  static final long ACK_MS = 15000;
+  /** A start, resume or join unanswered this long (nothing at all heard since): the socket is dead. */
+  static final long REPLY_MS = 20000;
+  /** How often the liveness check looks while something waits for an answer. */
+  static final long WATCH_MS = 5000;
+  /** Segments per second at most (the gateway takes 20; a resend after a reconnect stays under it). */
+  static final int PACE_PER_SECOND = 15;
+  /** The gateway answered End "failed" (it has every segment and retries by itself): End is asked again this late. */
+  static final long FAILED_RETRY_MS = 5 * 60_000;
 
   public final Role role;
   private final Connector connector;
@@ -145,16 +168,35 @@ public final class LiveSession {
   private String meetingId, meetingTitle;
   private String error;
 
-  private final TreeMap<Integer, JSONObject> unacked = new TreeMap<>();
+  /** The current session's segments by seq (all of them: a gateway missing some gets them again). */
+  private TreeMap<Integer, JSONObject> inSession = new TreeMap<>();
+  /** Those of them the gateway has not acked (stored) yet. */
+  private TreeMap<Integer, JSONObject> unacked = new TreeMap<>();
+  private final ArrayDeque<Integer> outbox = new ArrayDeque<>();
+  private final ArrayDeque<Long> sendTimes = new ArrayDeque<>();
+  private boolean pumpScheduled;
+  /** Segments sent on this socket and not acked yet: when each went. */
+  private final Map<Integer, Long> inFlight = new HashMap<>();
+  /** When a start/resume/join went with nothing heard since (-1: none waiting). */
+  private long requestAt = -1;
+  private boolean watching;
   private int seq;
   private int ids;
   private Socket socket;
   private Link current; // the socket's link; callbacks of an older one are ignored
   private boolean connected;
   private boolean leaving;
+  private boolean begun;
+  /** Refused for good (signed out, not the owner, no live assistant): no more reconnects. */
+  private boolean stopped;
   private int attempt;
+  private int retries;
   private Boolean endDiscard; // set once End was asked for
   private boolean endSent;
+  /** The gateway answered End "failed": it holds every segment and keeps trying to save by itself. */
+  private boolean serverHasAll;
+  private LiveJournal journal;
+  private Random random = new Random();
 
   private LiveSession (Role role, String mode, String lang, String app, Connector connector, Scheduler scheduler) {
     this.role = role;
@@ -167,7 +209,43 @@ public final class LiveSession {
 
   /** An in-person meeting heard by this phone. [lang]: auto | en | ru. */
   public static LiveSession room (String lang, String app, Connector connector, Scheduler scheduler) {
-    return new LiveSession(Role.ROOM, "room", lang, app, connector, scheduler);
+    return room(lang, app, connector, scheduler, null);
+  }
+
+  /** The same, its transcript kept in [journal] until the gateway has it (null: nothing kept, the offline demo). */
+  public static LiveSession room (String lang, String app, Connector connector, Scheduler scheduler, LiveJournal journal) {
+    LiveSession s = new LiveSession(Role.ROOM, "room", lang, app, connector, scheduler);
+    s.journal = journal;
+    return s;
+  }
+
+  /**
+   * A room the app was killed in the middle of (or before it was saved), from its journal: it resumes its session and
+   * saves it (Stop is implied: the microphone went with the app). Null when there is nothing to save (the journal is
+   * deleted then).
+   */
+  public static LiveSession restore (LiveJournal journal, Connector connector, Scheduler scheduler) {
+    LiveJournal.Loaded l = journal.load();
+    if (l.session == null && l.inSession.isEmpty()) {
+      journal.delete();
+      return null;
+    }
+    LiveSession s = new LiveSession(Role.ROOM, l.mode != null ? l.mode : "room", l.lang, l.app, connector, scheduler);
+    s.journal = journal;
+    s.sessionId = l.session;
+    s.startedAt = l.startedAt;
+    for (Map.Entry<Integer, JSONObject> e : l.segments.entrySet()) {
+      int n = e.getKey();
+      JSONObject f = e.getValue();
+      s.seq = Math.max(s.seq, n);
+      s.lines.add(new Line(n, f.optString("speaker"), f.optDouble("t0", 0), f.optDouble("t1", 0), f.optString("text")));
+      if (!l.inSession.contains(n)) continue;
+      s.inSession.put(n, f);
+      if (!l.acked.contains(n)) s.unacked.put(n, f);
+    }
+    s.endDiscard = l.end != null ? l.end : Boolean.FALSE;
+    if (l.end == null) journal.end(false, l.session);
+    return s;
   }
 
   /** Following his session on another device (the Mac). */
@@ -206,13 +284,25 @@ public final class LiveSession {
   public synchronized String error () { return error; }
   public synchronized boolean connected () { return connected; }
   public synchronized int unackedCount () { return unacked.size(); }
+  /** {@link #start} was called. */
+  public synchronized boolean begun () { return begun; }
+  /** Refused for good (signed out, not the owner, no assistant on the server): it will not reconnect by itself. */
+  public synchronized boolean stopped () { return stopped; }
+  /** Stop was pressed (the session is being saved, or waits for the server to save it). */
+  public synchronized boolean ended () { return endDiscard != null; }
+  /** The gateway said "failed": it has the whole transcript and keeps trying to save it. */
+  public synchronized boolean serverHasAll () { return serverHasAll; }
+  /** The journal's local id (null: nothing kept on the phone). */
+  public synchronized String journalId () { return journal != null ? journal.localId() : null; }
 
   // ---------------------------------------------------------------- actions
 
+  /** Connects (once). A room may be made, and hear, before it starts: its words wait in the journal till then. */
   public void start () {
     synchronized (this) {
-      if (phase != Phase.IDLE) return;
-      phase = Phase.CONNECTING;
+      if (begun || isOver()) return;
+      begun = true;
+      if (phase == Phase.IDLE) phase = endDiscard != null ? Phase.SAVING : Phase.CONNECTING;
       connect();
     }
     changed();
@@ -231,12 +321,13 @@ public final class LiveSession {
       put(f, "t1", round(Math.max(s.t0, s.t1)));
       put(f, "text", text);
       if (s.lang != null) put(f, "lang", s.lang);
+      // On the phone first: whatever happens to the socket or the app, the words stay until the gateway has them.
+      if (journal != null) journal.segment(f);
+      inSession.put(n, f);
       unacked.put(n, f);
       lines.add(new Line(n, s.speaker, s.t0, s.t1, text));
-      if (connected && sessionId != null) {
-        put(f, "session", sessionId);
-        send(f);
-      }
+      queue(n);
+      pump();
     }
     changed();
   }
@@ -296,25 +387,22 @@ public final class LiveSession {
   }
 
   /**
-   * ROOM: Stop. The last segments go first (End waits for their acks, at most END_WAIT_MS), then the gateway writes
-   * the meeting; [discard]: nothing is kept.
+   * ROOM: Stop. End goes once the gateway has acked every segment (however long the server is away: the journal keeps
+   * them meanwhile), with their count; then the gateway writes the meeting. [discard]: nothing is kept (it goes at once).
    */
   public void end (boolean discard) {
     synchronized (this) {
       if (role != Role.ROOM || endDiscard != null || isOver()) return;
       endDiscard = discard;
-      if (sessionId == null) {
-        // Nothing reached the gateway: nothing to keep.
+      if (sessionId == null && inSession.isEmpty()) {
+        // Nothing was said and nothing reached the gateway: nothing to keep.
         phase = Phase.DISCARDED;
+        if (journal != null) journal.delete();
         leave0();
       } else {
-        phase = Phase.SAVING;
+        if (journal != null) journal.end(discard, sessionId);
+        if (!stopped) phase = Phase.SAVING;
         maybeSendEnd();
-        scheduler.later(END_WAIT_MS, () -> {
-          synchronized (LiveSession.this) {
-            if (!endSent && connected) sendEnd();
-          }
-        });
       }
     }
     changed();
@@ -348,24 +436,32 @@ public final class LiveSession {
       connected = true;
       attempt = 0;
       if (role == Role.COMPANION) {
+        // Every (re)connect joins again: the gateway's view replaces what the phone showed.
         JSONObject f = frame("live.join");
         put(f, "id", nextId("j"));
         send(f);
+        request();
       } else if (sessionId == null) {
-        JSONObject f = frame("live.start");
-        put(f, "id", nextId("s"));
-        put(f, "mode", mode);
-        if (lang != null) put(f, "lang", lang);
-        if (app != null) put(f, "app", app);
-        send(f);
+        sendStart();
       } else {
         JSONObject f = frame("live.resume");
         put(f, "id", nextId("r"));
         put(f, "session", sessionId);
         send(f);
+        request();
       }
     }
     changed();
+  }
+
+  private void sendStart () {
+    JSONObject f = frame("live.start");
+    put(f, "id", nextId("s"));
+    put(f, "mode", mode);
+    if (lang != null) put(f, "lang", lang);
+    if (app != null) put(f, "app", app);
+    send(f);
+    request();
   }
 
   private void closed (Link from, int code, String reason) {
@@ -374,24 +470,152 @@ public final class LiveSession {
       current = null;
       connected = false;
       socket = null;
+      socketGone();
       if (code == 1003) error = "refused: " + reason;
       if (code == 4401 || code == 4403 || code == 4501) {
         // Refused before the socket opened: signed out, not the owner's account, or no live assistant on the server.
+        // A room's journal stays: the next start of the app (signed in again) saves it.
         error = code == 4401 ? "signed out" : code == 4403 ? "owner only" : "not set up";
+        stopped = true;
         phase = isOver() ? phase : Phase.FAILED;
         return;
       }
       // A saved or discarded room has left already; a companion keeps following after a call ends.
       if (leaving) return;
-      long wait = BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)];
-      attempt++;
+      reconnectLater();
+    }
+    changed();
+  }
+
+  /** The socket is open but nothing comes back (2026-11-18 on the Mac: open through the proxy after a restart). */
+  private void lost (String why) {
+    Socket s = socket;
+    current = null;
+    connected = false;
+    socket = null;
+    socketGone();
+    error = why;
+    if (s != null) s.close();
+    if (!leaving) reconnectLater();
+  }
+
+  private void socketGone () {
+    outbox.clear();
+    inFlight.clear();
+    requestAt = -1;
+    endSent = false; // asked again after the resume (ending again is safe)
+  }
+
+  /** Backoff 1, 2, 4, 8, 15 s, up to a fifth shorter at random (phones reconnecting together spread out); never gives up. */
+  private void reconnectLater () {
+    long base = BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)];
+    attempt++;
+    long wait = Math.max(BACKOFF_MS[0], base - Math.round(base * 0.2 * random.nextDouble()));
+    scheduler.later(wait, () -> {
+      synchronized (LiveSession.this) {
+        if (!leaving && !stopped && socket == null) connect();
+      }
+    });
+  }
+
+  /** Test seam: the jitter's randomness. */
+  synchronized void random (Random r) { random = r; }
+
+  // ---------------------------------------------------------------- liveness
+
+  private void request () {
+    requestAt = scheduler.now();
+    watch();
+  }
+
+  private void watch () {
+    if (watching || !connected) return;
+    watching = true;
+    scheduler.later(WATCH_MS, () -> {
+      boolean dropped;
+      synchronized (LiveSession.this) {
+        watching = false;
+        dropped = checkAlive();
+      }
+      if (dropped) changed();
+    });
+  }
+
+  /** True when the socket was found dead and dropped. */
+  private boolean checkAlive () {
+    if (leaving || !connected) return false;
+    long now = scheduler.now();
+    boolean dead = requestAt >= 0 && now - requestAt >= REPLY_MS;
+    for (long at : inFlight.values()) if (now - at >= ACK_MS) dead = true;
+    if (dead) {
+      lost("no answer from the server");
+      return true;
+    }
+    if (requestAt >= 0 || !inFlight.isEmpty()) watch();
+    return false;
+  }
+
+  // ---------------------------------------------------------------- sending segments, paced
+
+  private void queue (int n) {
+    if (!outbox.contains(n)) outbox.addLast(n);
+  }
+
+  private void pump () {
+    if (!connected || sessionId == null || leaving) return;
+    long now = scheduler.now();
+    while (!sendTimes.isEmpty() && now - sendTimes.peekFirst() >= 1000) sendTimes.pollFirst();
+    while (!outbox.isEmpty() && sendTimes.size() < PACE_PER_SECOND) {
+      int n = outbox.pollFirst();
+      JSONObject f = unacked.get(n);
+      if (f == null) continue;
+      put(f, "session", sessionId);
+      boolean first = !inFlight.containsKey(n);
+      if (first) inFlight.put(n, now); // before it goes: its ack may come back at once
+      if (send(f)) sendTimes.addLast(now);
+      else if (first) inFlight.remove(n);
+    }
+    if (!outbox.isEmpty() && !pumpScheduled) {
+      pumpScheduled = true;
+      long wait = Math.max(50, 1000 - (now - sendTimes.peekFirst()));
       scheduler.later(wait, () -> {
         synchronized (LiveSession.this) {
-          if (!leaving && socket == null) connect();
+          pumpScheduled = false;
+          pump();
         }
       });
     }
-    changed();
+    if (!inFlight.isEmpty()) watch();
+  }
+
+  /** The gateway stored these: off the list (and noted in the journal, so a restart does not wait for them again). */
+  private void acked (Collection<Integer> seqs) {
+    List<Integer> got = new ArrayList<>();
+    for (int n : seqs) {
+      inFlight.remove(n);
+      if (unacked.remove(n) != null) got.add(n);
+    }
+    if (journal != null) journal.acked(got);
+  }
+
+  /**
+   * The gateway closed the session without this phone (or does not know it): a new one gets [carry] (the segments it
+   * lacks) and everything said from now on; End, if pressed, ends that one.
+   */
+  private void newSession (Collection<Integer> carry) {
+    TreeMap<Integer, JSONObject> moved = new TreeMap<>();
+    for (int n : carry) {
+      JSONObject f = inSession.get(n);
+      if (f != null) moved.put(n, f);
+    }
+    inSession = moved;
+    unacked = new TreeMap<>(moved);
+    if (journal != null) journal.carry(moved.keySet());
+    sessionId = null;
+    endSent = false;
+    outbox.clear();
+    inFlight.clear();
+    if (connected) sendStart();
   }
 
   private void received (Link from, String text) {
@@ -403,6 +627,7 @@ public final class LiveSession {
     }
     synchronized (this) {
       if (leaving || from != current) return;
+      requestAt = -1; // something came back: the socket is alive
       handle(f);
     }
     changed();
@@ -414,12 +639,26 @@ public final class LiveSession {
       case "live.started": {
         JSONObject s = f.optJSONObject("session");
         if (s == null) return;
-        readSession(s);
-        // A resume or a start: everything not acknowledged goes again, in order (a resent seq is a no-op there).
-        for (JSONObject seg : unacked.values()) {
-          put(seg, "session", sessionId);
-          send(seg);
+        if (role == Role.ROOM) {
+          String state = s.optString("state", "open");
+          if (!state.isEmpty() && !"open".equals(state) && (!unacked.isEmpty() || endDiscard == null)) {
+            // Closed without this phone (the idle sweep saved it while the phone was away): what it lacks, and what
+            // is still to be said, go to a new session.
+            newSession(unacked.keySet());
+            return;
+          }
         }
+        String before = sessionId;
+        readSession(s);
+        error = null; // connected and answered: whatever went wrong before is over
+        if (journal != null && sessionId != null && !sessionId.equals(before)) journal.session(sessionId);
+        // Stored as many as this session has: every one of them is there (only its own seqs are stored).
+        int stored = s.optInt("stored", -1);
+        if (role == Role.ROOM && stored >= 0 && stored >= inSession.size() && !unacked.isEmpty()) acked(new ArrayList<>(unacked.keySet()));
+        // A resume or a start: everything not acknowledged goes again, in order, paced (a resent seq is a no-op there).
+        outbox.clear();
+        outbox.addAll(unacked.keySet());
+        pump();
         maybeSendEnd();
         return;
       }
@@ -429,8 +668,10 @@ public final class LiveSession {
         return;
       case "live.ack": {
         JSONArray seqs = f.optJSONArray("seqs");
-        if (seqs != null) for (int i = 0; i < seqs.length(); i++) unacked.remove(seqs.optInt(i));
-        else if (f.has("seq")) unacked.remove(f.optInt("seq"));
+        List<Integer> got = new ArrayList<>();
+        if (seqs != null) for (int i = 0; i < seqs.length(); i++) got.add(seqs.optInt(i));
+        else if (f.has("seq")) got.add(f.optInt("seq"));
+        acked(got);
         maybeSendEnd();
         return;
       }
@@ -495,8 +736,23 @@ public final class LiveSession {
         String state = f.optString("state", s != null ? s.optString("state") : "");
         if (s != null) readMeeting(s);
         Phase p = phaseOf(state);
+        if (role == Role.ROOM && p == Phase.OPEN) return;
         if (p != null) phase = p;
-        if (role == Role.ROOM && (p == Phase.SAVED || p == Phase.DISCARDED)) leave0();
+        if (role != Role.ROOM) return;
+        if (p == Phase.SAVED || p == Phase.DISCARDED) {
+          // The gateway has the call (End named every segment): nothing needs to stay on the phone.
+          if (journal != null) journal.delete();
+          leave0();
+        } else if (p == Phase.FAILED) {
+          // It holds every segment and retries the save by itself; asked again later (the journal stays until then).
+          serverHasAll = true;
+          endSent = false;
+          scheduler.later(FAILED_RETRY_MS, () -> {
+            synchronized (LiveSession.this) {
+              maybeSendEnd();
+            }
+          });
+        }
         return;
       }
       case "live.error": {
@@ -511,16 +767,101 @@ public final class LiveSession {
             return;
           }
         }
-        error = msg;
-        if (role == Role.ROOM && (("live.segment".equals(of) && status == 409) || ("live.resume".equals(of) && status == 404)
-          || ("live.start".equals(of)) || ("live.end".equals(of) && status != 409))) {
-          // The session ended without this phone (another device started one, or the idle sweep), or never began.
-          if (!"live.start".equals(of) || sessionId == null) phase = Phase.FAILED;
-        }
+        if (role == Role.ROOM) roomError(of, status, msg, f);
+        else error = msg;
         return;
       }
       default:
     }
+  }
+
+  private void roomError (String of, int status, String msg, JSONObject f) {
+    long retryAfter = f.optLong("retryAfterMs", 0);
+    switch (of) {
+      case "live.segment": {
+        int n = f.optInt("seq", -1);
+        inFlight.remove(n);
+        if (status == 429) {
+          // Not stored (too many at once): again a little later.
+          scheduler.later(Math.max(250, retryAfter > 0 ? retryAfter : 1000), () -> {
+            synchronized (LiveSession.this) {
+              if (unacked.containsKey(n)) {
+                queue(n);
+                pump();
+              }
+            }
+          });
+          return;
+        }
+        error = msg;
+        if (status == 409) {
+          // Its session was ended without this phone (another device started one): this phone stops listening, and
+          // End names only what the gateway took.
+          List<Integer> one = Collections.singletonList(n);
+          unacked.remove(n);
+          inSession.remove(n);
+          if (journal != null) journal.drop(one);
+          if (endDiscard == null) phase = Phase.FAILED;
+          maybeSendEnd();
+        }
+        return;
+      }
+      case "live.resume":
+        error = msg;
+        if (status == 404) unknownSession();
+        else lost(msg);
+        return;
+      case "live.start":
+        error = msg;
+        if (endDiscard == null && inSession.isEmpty()) {
+          // Never began (the day's limit, no assistant on the server…): nothing was said yet, so nothing is lost.
+          if (sessionId == null) phase = Phase.FAILED;
+          return;
+        }
+        // Words wait for a session: asked again (never given up while the call needs saving).
+        scheduler.later(Math.max(retryAfter, backoff(++retries)), () -> {
+          synchronized (LiveSession.this) {
+            if (connected && sessionId == null && !leaving) sendStart();
+          }
+        });
+        return;
+      case "live.end":
+        error = msg;
+        endSent = false;
+        if (status == 409) {
+          // "Missing segments": the gateway lacks some it once acked (or never got): all of them again, then End.
+          unacked = new TreeMap<>(inSession);
+          outbox.clear();
+          outbox.addAll(unacked.keySet());
+          pump();
+        } else if (status == 404) {
+          unknownSession();
+        } else {
+          scheduler.later(backoff(++retries), () -> {
+            synchronized (LiveSession.this) {
+              maybeSendEnd();
+            }
+          });
+        }
+        return;
+      default:
+        error = msg;
+    }
+  }
+
+  /** The gateway does not know the session (404): everything of it goes to a new one, unless there is nothing. */
+  private void unknownSession () {
+    if (inSession.isEmpty() && endDiscard != null) {
+      phase = Phase.DISCARDED;
+      if (journal != null) journal.delete();
+      leave0();
+      return;
+    }
+    newSession(new ArrayList<>(inSession.keySet()));
+  }
+
+  private static long backoff (int attempt) {
+    return BACKOFF_MS[Math.min(Math.max(attempt - 1, 0), BACKOFF_MS.length - 1)];
   }
 
   // ---------------------------------------------------------------- helpers
@@ -534,7 +875,8 @@ public final class LiveSession {
     readEvent(s.optJSONObject("event"), s.optJSONArray("people"));
     readMeeting(s);
     Phase p = phaseOf(s.optString("state"));
-    if (p != null) phase = p;
+    // A room after Stop stays "saving" until End's answer, whatever a resume says.
+    if (p != null && !(role == Role.ROOM && endDiscard != null)) phase = p;
   }
 
   private void clearSession () {
@@ -624,16 +966,17 @@ public final class LiveSession {
     return phase == Phase.SAVED || phase == Phase.DISCARDED || phase == Phase.CLOSED;
   }
 
+  /** End goes once every segment is acked (a discard at once); never while the socket is down. */
   private void maybeSendEnd () {
-    if (endDiscard != null && !endSent && connected && sessionId != null && unacked.isEmpty()) sendEnd();
-  }
-
-  private void sendEnd () {
+    if (endDiscard == null || endSent || !connected || sessionId == null || leaving || isOver()) return;
+    if (!endDiscard && !unacked.isEmpty()) return;
     JSONObject f = frame("live.end");
     put(f, "id", nextId("e"));
     put(f, "session", sessionId);
-    if (Boolean.TRUE.equals(endDiscard)) put(f, "discard", true);
-    endSent = send(f);
+    if (endDiscard) put(f, "discard", true);
+    else put(f, "count", inSession.size()); // the gateway ends only once it holds this many
+    endSent = true; // before it goes: its answer may come back at once
+    if (!send(f)) endSent = false;
   }
 
   private void leave0 () {
@@ -704,7 +1047,7 @@ public final class LiveSession {
   /** For logs: the counts, never the words. */
   @Override
   public synchronized String toString () {
-    return "live " + role + " " + phase + " session=" + sessionId + " lines=" + lines.size() + " unacked=" + unacked.size() + " answers=" + answers.size() + (connected ? " connected" : "");
+    return "live " + role + " " + phase + " session=" + sessionId + " lines=" + lines.size() + " inSession=" + inSession.size() + " unacked=" + unacked.size() + " answers=" + answers.size() + (connected ? " connected" : "") + (endDiscard != null ? " ended" : "") + (journal != null ? " kept" : "");
   }
 
   /** Test seam: the frames still waiting for an ack, by seq. */

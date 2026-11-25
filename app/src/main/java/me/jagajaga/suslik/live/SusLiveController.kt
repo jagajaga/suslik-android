@@ -105,8 +105,27 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
       val st = room.phase()
       when (st) {
         LiveSession.Phase.SAVING -> {
-          multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, tr("Stopped", "Остановлено"),
+          if (room.connected()) multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, tr("Stopped", "Остановлено"),
             tr("Saving the meeting: the summary, decisions and action items are being written…", "Сохраняю встречу: пишутся итог, решения и задачи…"))
+          else multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, tr("Saving… (kept on this phone until the server is back)", "Сохраняю… (хранится на телефоне, пока сервер не вернётся)"),
+            tr("No connection to your server right now. Every word is kept on this phone and goes to the server as soon as it answers; the meeting is made then.",
+              "Сейчас нет связи с сервером. Каждое слово хранится на телефоне и уйдёт на сервер, как только он ответит; тогда и появится встреча."))
+        }
+        LiveSession.Phase.FAILED -> if (room.serverHasAll()) {
+          multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, tr("Saving on your server", "Сохраняется на сервере"),
+            tr("Your server has the whole transcript and keeps trying to make the meeting.", "У сервера вся расшифровка, он продолжает пытаться создать встречу."))
+          plain(ListItem.TYPE_SEPARATOR)
+          action("done", R.id.btn_suslikLiveDone, R.drawable.baseline_close_24, tr("Done", "Готово"))
+        } else {
+          val why = when (room.error()) {
+            "owner only" -> tr("Only the owner's account can use the live assistant.", "Живой помощник есть только у владельца.")
+            "not set up" -> tr("Your server has no live assistant yet.", "На вашем сервере пока нет живого помощника.")
+            else -> tr("The meeting could not be saved", "Не удалось сохранить встречу") + (room.error()?.let { ": $it" } ?: ".")
+          } + (if (room.journalId() != null && room.lines().isNotEmpty()) " " + tr("The transcript is kept on this phone and is sent once that is fixed.",
+            "Расшифровка хранится на телефоне и уйдёт, когда это будет исправлено.") else "")
+          multi("status", R.id.btn_suslikLiveProblem, R.drawable.baseline_error_24, tr("Not saved", "Не сохранено"), why, TONE_RED)
+          plain(ListItem.TYPE_SEPARATOR)
+          action("done", R.id.btn_suslikLiveDone, R.drawable.baseline_close_24, tr("Done", "Готово"))
         }
         LiveSession.Phase.SAVED -> {
           multi("status", R.id.btn_suslikLiveOpen, R.drawable.baseline_check_circle_24, tr("Saved to Meetings", "Сохранено во Встречах"),
@@ -116,7 +135,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
           plain(ListItem.TYPE_SEPARATOR)
           action("done", R.id.btn_suslikLiveDone, R.drawable.baseline_close_24, tr("Done", "Готово"))
         }
-        LiveSession.Phase.DISCARDED, LiveSession.Phase.FAILED, LiveSession.Phase.CLOSED -> {
+        LiveSession.Phase.DISCARDED, LiveSession.Phase.CLOSED -> {
           val why = when {
             st == LiveSession.Phase.DISCARDED -> tr("Almost nothing was said, so no meeting was made.", "Почти ничего не сказано, встреча не создана.")
             room.error() == "owner only" -> tr("Only the owner's account can use the live assistant.", "Живой помощник есть только у владельца.")
@@ -136,7 +155,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
         }
       }
       plain(ListItem.TYPE_SHADOW_BOTTOM)
-      if (room.phase() == LiveSession.Phase.OPEN || room.phase() == LiveSession.Phase.CONNECTING) {
+      if (room.phase() == LiveSession.Phase.OPEN || room.phase() == LiveSession.Phase.CONNECTING || (room.phase() == LiveSession.Phase.IDLE && SusLive.listening)) {
         note("consent", consent() + gaps())
         earsProblem()?.let { (title, text) ->
           plain(ListItem.TYPE_SHADOW_TOP)
@@ -289,17 +308,18 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
 
   private fun statusTitle(): String {
     val t = LiveText.clock(SusLive.elapsed())
-    return if (SusLive.room?.connected() == false && SusLive.listening) tr("Listening · %s · reconnecting", "Слушаю · %s · переподключаюсь").format(t)
+    return if (SusLive.reconnecting && SusLive.listening) tr("Listening · %s · Reconnecting…", "Слушаю · %s · Переподключаюсь…").format(t)
     else tr("Listening · %s", "Слушаю · %s").format(t)
   }
 
-  private fun statusValue(): String = when (SusLive.earsStatus) {
+  private fun statusValue(): String = if (SusLive.reconnecting) tr("words kept on this phone", "слова хранятся на телефоне") else when (SusLive.earsStatus) {
     SusLiveEars.Status.STARTING -> tr("starting…", "запускаю…")
     SusLiveEars.Status.PAUSED -> tr("paused while you ask", "пауза, пока вы спрашиваете")
     else -> tr("in the room", "в комнате")
   }
 
   private fun macValue(s: LiveSession): String {
+    if (!s.connected()) return tr("Reconnecting…", "Переподключаюсь…")
     val started = s.startedAt()?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
     val t = started?.let { LiveText.clock((System.currentTimeMillis() - it) / 1000.0) } ?: ""
     return listOfNotNull(t.ifEmpty { null }, s.eventTitle()).joinToString(" · ")

@@ -24,7 +24,9 @@ import java.util.stream.Stream;
  * from the sources (run from sus/, as CI does):
  *
  * <ul>
- * <li>no live file writes anything to disk (no file streams, app folders, MediaStore, MediaRecorder);</li>
+ * <li>no live file writes anything to disk (no file streams, app folders, MediaStore, MediaRecorder) but the
+ *     transcript journal (LiveJournal, 2026-11-25: the words wait on the phone while the gateway is away), whose records
+ *     can hold only words, times and ids ({@link LiveJournal#FIELDS}), checked on every write;</li>
  * <li>the microphone (AudioRecord) is opened in one file only, SusLiveEars, whose sound goes nowhere but the pipe to the
  *     on-device recognizer (createPipe) and never to the network;</li>
  * <li>the recognizer's own sound buffers are dropped (onBufferReceived does nothing);</li>
@@ -58,7 +60,7 @@ public class LiveNoAudioGuardTest {
     try (Stream<Path> s = Files.list(LIVE)) {
       out.addAll(s.filter(p -> p.toString().endsWith(".kt") || p.toString().endsWith(".java")).sorted().collect(Collectors.toList()));
     }
-    for (String f : new String[] {"LiveSession.java", "LiveTranscript.java", "LiveText.java", "DemoLive.java"}) out.add(CORE.resolve(f));
+    for (String f : new String[] {"LiveSession.java", "LiveTranscript.java", "LiveText.java", "DemoLive.java", "LiveJournal.java"}) out.add(CORE.resolve(f));
     return out;
   }
 
@@ -67,14 +69,59 @@ public class LiveNoAudioGuardTest {
       + "MediaStore|cacheDir|filesDir|getCacheDir|getFilesDir|getExternalFilesDir|externalCacheDir|getExternalStorage|"
       + "MediaRecorder\\(|setOutputFile|MediaMuxer|ParcelFileDescriptor\\.open\\(|\\.wav\\b|\\.pcm\\b|\\.m4a\\b|\\.ogg\\b|SharedPreferences.*(pcm|chunk)");
 
+  static final Path JOURNAL = CORE.resolve("LiveJournal.java");
+  /** The one place the app names a folder for live: the journal's, handed to LiveJournal (which alone writes there). */
+  static final String JOURNAL_DIR = "LiveJournal.Dir(java.io.File(app.filesDir, \"live\"))";
+
   @Test
-  public void liveCodeWritesNothingToDisk () throws IOException {
+  public void liveCodeWritesNothingToDiskButTheJournal () throws IOException {
     List<Path> files = liveFiles();
-    assertTrue("the live files are where this test looks: " + files, files.size() >= 9);
+    assertTrue("the live files are where this test looks: " + files, files.size() >= 10);
     for (Path f : files) {
-      Matcher m = DISK.matcher(code(f));
-      assertFalse(f + " writes to disk (" + (m.find() ? m.group() : "") + ")", DISK.matcher(code(f)).find());
+      if (f.equals(JOURNAL)) continue; // below
+      String c = code(f);
+      if (f.equals(LIVE.resolve("SusLive.kt"))) {
+        assertTrue("SusLive hands the journal its folder", c.contains(JOURNAL_DIR));
+        c = c.replace(JOURNAL_DIR, "");
+      }
+      Matcher m = DISK.matcher(c);
+      assertFalse(f + " writes to disk (" + (m.find() ? m.group() : "") + ")", DISK.matcher(c).find());
     }
+  }
+
+  @Test
+  public void theJournalWritesOneCheckedLineAtATime () {
+    String j = code(JOURNAL);
+    Matcher m = Pattern.compile("FileOutputStream\\(").matcher(j);
+    int streams = 0;
+    while (m.find()) streams++;
+    assertEquals("one file stream: the append", 1, streams);
+    Matcher w = Pattern.compile("\\.write\\(").matcher(j);
+    int writes = 0;
+    while (w.find()) writes++;
+    assertEquals("one write: a JSON line", 1, writes);
+    assertTrue(j.contains("out.write(line.getBytes(UTF8));"));
+    Matcher body = Pattern.compile("(?s)private void append \\(JSONObject r\\) \\{(.*?)\\n  \\}").matcher(j);
+    assertTrue(body.find());
+    assertTrue("every record is checked before it is written", body.group(1).trim().startsWith("check(r);"));
+    assertTrue(body.group(1).contains("String line = r.toString() + \"\\n\";"));
+    assertFalse("nothing else on disk", j.matches("(?s).*(RandomAccessFile|FileWriter|Files\\.write|MediaStore|MediaRecorder|ObjectOutputStream|DataOutputStream).*"));
+    // Its fields: words, times, ids. None named like sound.
+    assertEquals(new java.util.TreeSet<>(java.util.Arrays.asList("k", "v", "local", "session", "lang", "app", "mode", "startedAt", "seq",
+      "speaker", "t0", "t1", "text", "discard", "seqs")), new java.util.TreeSet<>(LiveJournal.FIELDS));
+    for (String f : LiveJournal.FIELDS) assertFalse(f, LiveSession.AUDIO_KEY.matcher(f).find());
+  }
+
+  @Test
+  public void aJournalRecordWithAnythingElseIsRefused () {
+    for (String bad : new String[] {"audio", "pcm", "samples", "note", "url"}) {
+      org.json.JSONObject r = new org.json.JSONObject().put("k", "seg").put(bad, "x");
+      try {
+        LiveJournal.check(r);
+        org.junit.Assert.fail(bad + " went into the journal");
+      } catch (IllegalStateException expected) { }
+    }
+    LiveJournal.check(new org.json.JSONObject().put("k", "seg").put("seq", 1).put("text", "the audio was bad")); // words are fine
   }
 
   @Test

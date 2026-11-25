@@ -54,12 +54,41 @@ public class LiveSessionTest {
     }
   }
 
-  /** Runs delayed work when the test says so. */
+  /** Runs delayed work when the test says so, on a clock the test moves. */
   static final class Clock implements LiveSession.Scheduler {
+    long t;
     final List<Runnable> due = new ArrayList<>();
+    final List<Long> at = new ArrayList<>();
     final List<Long> delays = new ArrayList<>();
-    @Override public void later (long ms, Runnable r) { due.add(r); delays.add(ms); }
-    void run () { List<Runnable> l = new ArrayList<>(due); due.clear(); for (Runnable r : l) r.run(); }
+    @Override public void later (long ms, Runnable r) { due.add(r); at.add(t + ms); delays.add(ms); }
+    @Override public long now () { return t; }
+    /** Everything queued now, in time order (the clock moves to each one's time). */
+    void run () {
+      List<Runnable> l = new ArrayList<>(due);
+      List<Long> a = new ArrayList<>(at);
+      due.clear();
+      at.clear();
+      Integer[] order = new Integer[l.size()];
+      for (int i = 0; i < order.length; i++) order[i] = i;
+      java.util.Arrays.sort(order, (x, y) -> Long.compare(a.get(x), a.get(y)));
+      for (int i : order) {
+        t = Math.max(t, a.get(i));
+        l.get(i).run();
+      }
+    }
+    /** Moves the clock [ms] on, running whatever falls due on the way (also what that schedules). */
+    void advance (long ms) {
+      long end = t + ms;
+      while (true) {
+        int next = -1;
+        for (int i = 0; i < at.size(); i++) if (at.get(i) <= end && (next < 0 || at.get(i) < at.get(next))) next = i;
+        if (next < 0) break;
+        Runnable r = due.remove(next);
+        t = Math.max(t, at.remove(next));
+        r.run();
+      }
+      t = end;
+    }
   }
 
   static JSONObject o (Object... kv) {
@@ -130,6 +159,7 @@ public class LiveSessionTest {
     Wire w = new Wire();
     Clock c = new Clock();
     LiveSession s = LiveSession.room("ru", null, w, c);
+    s.random(new java.util.Random() { @Override public double nextDouble () { return 0; } }); // no jitter here
     s.start();
     for (int i = 0; i < 7; i++) {
       w.down();
@@ -222,7 +252,7 @@ public class LiveSessionTest {
   }
 
   @Test
-  public void endWithoutAnAckGoesAfterTheWait () {
+  public void endWithoutAnAckNeverGoesButADiscardGoesAtOnce () {
     Wire w = new Wire();
     Clock c = new Clock();
     LiveSession s = LiveSession.room("ru", null, w, c);
@@ -230,11 +260,20 @@ public class LiveSessionTest {
     w.up();
     w.say("type", "live.started", "id", "x", "session", session("S1", "open"));
     s.segment(seg(1, "Без подтверждения."));
-    s.end(true);
+    s.end(false);
+    c.advance(10_000); // the old 8 s wait is gone: End never goes with a segment the gateway may not have
     assertNull(w.last("live.end"));
-    assertEquals(LiveSession.END_WAIT_MS, (long) c.delays.get(c.delays.size() - 1));
-    c.run();
-    assertTrue(w.last("live.end").getBoolean("discard"));
+    assertEquals(LiveSession.Phase.SAVING, s.phase());
+
+    LiveSession d = LiveSession.room("ru", null, w, c);
+    d.start();
+    w.up();
+    w.say("type", "live.started", "id", "y", "session", session("S2", "open"));
+    d.segment(seg(1, "Не сохранять."));
+    d.end(true);
+    JSONObject end = w.last("live.end");
+    assertTrue(end.getBoolean("discard"));
+    assertFalse("a discard names no count", end.has("count"));
   }
 
   @Test
@@ -319,7 +358,6 @@ public class LiveSessionTest {
     assertEquals("MEET", s.meetingId());
     assertTrue("still following", w.open);
     w.down(); // and after a drop it comes back (the next call)
-    assertEquals(1, c.due.size());
     c.run();
     assertEquals(2, w.connects);
     w.up();
@@ -350,7 +388,9 @@ public class LiveSessionTest {
     assertEquals(LiveSession.Phase.CLOSED, s.phase());
     assertFalse(w.open);
     w.link.onClosed(1000, "bye");
-    assertEquals("no reconnect after leaving", 0, c.due.size());
+    int n = w.connects;
+    c.advance(60_000);
+    assertEquals("no reconnect after leaving", n, w.connects);
   }
 
   @Test
@@ -410,7 +450,7 @@ public class LiveSessionTest {
     known.put("live.segment", set("type", "session", "seq", "speaker", "t0", "t1", "text", "lang"));
     known.put("live.lang", set("type", "session", "lang"));
     known.put("live.ask", set("type", "id", "session", "question", "via"));
-    known.put("live.end", set("type", "id", "session", "discard"));
+    known.put("live.end", set("type", "id", "session", "discard", "count"));
     java.util.Set<String> types = new java.util.HashSet<>();
     for (JSONObject f : w.sent) types.add(f.getString("type"));
     assertEquals("every kind of frame was sent", known.keySet(), types);

@@ -45,7 +45,9 @@ class SusLiveSocket(private val server: String, private val token: String) : Liv
     val HTTP: OkHttpClient = OkHttpClient.Builder()
       .connectTimeout(15, TimeUnit.SECONDS)
       .readTimeout(0, TimeUnit.SECONDS)
-      .pingInterval(20, TimeUnit.SECONDS)
+      // A pong missing by the next ping fails the socket (OkHttp): a dead connection is noticed within 10-20 s even
+      // when nothing else is said (LiveSession's own check needs a segment or a request waiting for an answer).
+      .pingInterval(10, TimeUnit.SECONDS)
       .build()
   }
 }
