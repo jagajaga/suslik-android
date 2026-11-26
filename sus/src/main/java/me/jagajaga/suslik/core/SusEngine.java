@@ -122,6 +122,7 @@ public final class SusEngine implements Client.Engine {
       e.post(() -> {
         if (e.backend == null) return;
         e.backend.setBackground(background);
+        if (background && e.chatsLoaded) e.saveChatsNow(false); // the process may be killed from here on
         // Back in front: whatever the live stream missed (it may have been paused, or died without
         // noticing) shows up in the chat list, and catch-up brings it into held and open chats.
         if (!background && e.isReady() && e.chatsLoaded) e.refreshChats();
@@ -311,6 +312,17 @@ public final class SusEngine implements Client.Engine {
   /** Run after a chat list refresh that starts after they were added completes (success or not). */
   private final List<Runnable> afterNextRefresh = new ArrayList<>();
   private SusException chatsLoadError;
+  /** The chat list and recent messages kept on the phone (see {@link ChatStore}); the account's file. */
+  private ChatStore chatStore = new ChatStore(null);
+  /** What the file held at start, applied when the session is ready. */
+  private ChatStore.Snapshot savedChats;
+  /** Chats shown from the file that the server has not listed yet: their newest message there is old news too. */
+  private final Set<Long> fromStore = new HashSet<>();
+  /** The gateway's last folders view (its JSON), kept with the chats. */
+  private String foldersJson;
+  private boolean chatsSaveScheduled;
+  private static volatile long chatsFreshAt;
+  private static volatile boolean chatsFromStore;
   private final List<Pending> waitingForChats = new ArrayList<>();
   /** Asked before setTdlibParameters loaded the stored session (GetServerUrl): answered once it is loaded. */
   private final List<Pending> waitingForSession = new ArrayList<>();
@@ -412,6 +424,7 @@ public final class SusEngine implements Client.Engine {
     if (updateHandler == null) {
       return;
     }
+    if (chatsLoaded && !(update instanceof TdApi.UpdateFile) && !(update instanceof TdApi.UpdateChatAction)) saveChatsSoon();
     try {
       updateHandler.onResult(update);
     } catch (Throwable t) {
@@ -1210,7 +1223,12 @@ public final class SusEngine implements Client.Engine {
     draftSync = new DraftSync(dir);
     draftsInFlight.clear();
     draftsAgain.clear();
+    chatStore = new ChatStore(dir);
+    savedChats = null;
     if (session != null) {
+      long t0 = System.currentTimeMillis();
+      savedChats = chatStore.load(ChatStore.account(session.serverUrl, session.token));
+      if (savedChats != null) log("chats: %d restored from the phone (%d windows) in %d ms", savedChats.chats.size(), savedChats.windows.size(), System.currentTimeMillis() - t0);
       drafts.load();
       if (!drafts.all().isEmpty()) log("drafts: %d restored", drafts.all().size());
       comments.load();
@@ -1229,6 +1247,7 @@ public final class SusEngine implements Client.Engine {
       drafts.clear();
       comments.clear();
       draftSync.clear();
+      chatStore.clear();
     }
     String filesDir = params.filesDirectory != null && !params.filesDirectory.isEmpty() ? params.filesDirectory : dir.getPath();
     files.setCacheDir(new File(filesDir, "suslik"));
@@ -1445,6 +1464,7 @@ public final class SusEngine implements Client.Engine {
         log("notifier failed: %s", t);
       }
     }
+    restoreSavedChats();
     refreshChats();
     resumeOutbox();
     List<Pending> woke = new ArrayList<>(waitingForReady);
@@ -1465,7 +1485,7 @@ public final class SusEngine implements Client.Engine {
       @Override
       public void onFolders (String json) {
         SusFolders.View v = SusFolders.parse(json);
-        if (v != null) post(() -> { if (backend == b) applyFolders(v); });
+        if (v != null) post(() -> { if (backend == b) { foldersJson = json; applyFolders(v); } });
       }
 
       @Override
@@ -1656,6 +1676,8 @@ public final class SusEngine implements Client.Engine {
       drafts.clear();
       comments.clear();
       draftSync.clear();
+      chatStore.clear();
+      chatsFreshAt = 0;
       session = null;
       Notifier n = notifier;
       if (n != null) {
@@ -1666,6 +1688,7 @@ public final class SusEngine implements Client.Engine {
         }
       }
     }
+    if (!forgetSession && session != null && chatsLoaded) saveChatsNow(true); // closing: written before the thread goes
     for (Pending w : waitingForSession) reply(w, new TdApi.Text(""));
     waitingForSession.clear();
     if (p != null) reply(p, new TdApi.Ok());
@@ -1797,6 +1820,81 @@ public final class SusEngine implements Client.Engine {
   }
 
   // feature: chats.list
+  // feature: cache.offline
+  /** When the server last answered the chat list (ms; 0: not since this account signed in on this phone). */
+  public static long chatsFreshAt () {
+    return chatsFreshAt;
+  }
+
+  /** The chats on screen are the phone's copy: the server has not answered the list since the app started. */
+  public static boolean chatsFromStore () {
+    return chatsFromStore;
+  }
+
+  private static final long CHATS_SAVE_DELAY_MS = 8000;
+  private final ExecutorService saver = Executors.newSingleThreadExecutor(r -> {
+    Thread t = new Thread(r, "Suslik chats saver");
+    t.setDaemon(true);
+    return t;
+  });
+
+  /** The chats as the file had them, before the server answers: the list and recent history at once (also offline). */
+  private void restoreSavedChats () {
+    ChatStore.Snapshot s = savedChats;
+    savedChats = null;
+    if (s == null || !chats.isEmpty() || s.chats.isEmpty()) return;
+    for (SusModel.ChatInfo info : s.chats) {
+      applyChat(info);
+      fromStore.add(info.id);
+      ChatState c = chats.get(info.id);
+      List<SusModel.MessageInfo> window = s.windows.get(info.id);
+      if (c != null && window != null) for (SusModel.MessageInfo m : window) c.messages.put(m.id, m);
+    }
+    if (s.folders != null) {
+      SusFolders.View v = SusFolders.parse(s.folders);
+      if (v != null) {
+        foldersJson = s.folders;
+        applyFolders(v);
+      }
+    }
+    chatsLoaded = true;
+    chatsFromStore = true;
+    chatsFreshAt = s.freshAt;
+    emitUnreadCounts();
+  }
+
+  /** The chats or their messages changed: written a few seconds later (once for a burst). */
+  private void saveChatsSoon () {
+    if (chatsSaveScheduled || session == null) return;
+    chatsSaveScheduled = true;
+    postDelayed(() -> { if (chatsSaveScheduled) saveChatsNow(false); }, CHATS_SAVE_DELAY_MS);
+  }
+
+  /** Writes the chat list and the recent chats' newest messages ({@link ChatStore}); [sync]: before returning. */
+  private void saveChatsNow (boolean sync) {
+    chatsSaveScheduled = false;
+    if (session == null || closed) return;
+    List<ChatState> recent = new ArrayList<>(chats.values());
+    recent.sort((a, b) -> Long.compare(order(b), order(a)));
+    List<SusModel.ChatInfo> infos = new ArrayList<>();
+    List<Long> ids = new ArrayList<>();
+    Map<Long, java.util.Collection<SusModel.MessageInfo>> held = new HashMap<>();
+    for (ChatState c : recent) {
+      if (c.info.lastMessage == null && c.messages.isEmpty()) continue; // a new chat with nothing in it yet is the server's to list
+      infos.add(c.info);
+      ids.add(c.info.id);
+      if (!c.messages.isEmpty()) held.put(c.info.id, c.messages.values());
+    }
+    String json = ChatStore.encode(ChatStore.account(session.serverUrl, session.token), infos, ids, held, foldersJson, chatsFreshAt);
+    ChatStore store = chatStore;
+    try {
+      java.util.concurrent.Future<?> done = saver.submit(() -> store.save(json));
+      if (sync) done.get(5, TimeUnit.SECONDS);
+    } catch (Exception e) {
+      log("chats: not saved (%s)", e);
+    }
+  }
+
   private void refreshChats () {
     if (backend == null) {
       return;
@@ -1821,11 +1919,20 @@ public final class SusEngine implements Client.Engine {
         }
       } else {
         chatsLoadError = null;
+        chatsFreshAt = System.currentTimeMillis(); // before the updates below, which screens read it on
+        chatsFromStore = false;
         Set<Long> seen = new HashSet<>();
         for (SusModel.ChatInfo chat : list) {
           seen.add(chat.id);
+          ChatState held = chats.get(chat.id);
+          if (held != null && fromStore.remove(chat.id) && chat.lastMessage != null) {
+            // Shown from the phone's copy: what arrived since is as old as it would be on a start without one.
+            held.notifiedUpTo = Math.max(held.notifiedUpTo, chat.lastMessage.id);
+          }
           applyChat(chat);
         }
+        fromStore.clear();
+        saveChatsSoon();
         // A chat on screen after a reconnect or coming back: what changed in its newest messages meanwhile.
         for (ChatState c : chats.values()) {
           if (c.opened && !c.messages.isEmpty()) catchUp(c, true);
@@ -2160,7 +2267,10 @@ public final class SusEngine implements Client.Engine {
         return;
       }
       SusFolders.View v = SusFolders.parse(json);
-      if (v != null) applyFolders(v);
+      if (v != null) {
+        foldersJson = json;
+        applyFolders(v);
+      }
     }));
   }
 
@@ -2204,7 +2314,10 @@ public final class SusEngine implements Client.Engine {
       }
       b.request("GET", "/api/v1/folders", null, onThread((view, err2) -> {
         SusFolders.View v = err2 == null ? SusFolders.parse(view) : null;
-        if (v != null) applyFolders(v);
+        if (v != null) {
+          foldersJson = view;
+          applyFolders(v);
+        }
         then.accept(folderView);
       }));
     }));
@@ -3164,7 +3277,9 @@ public final class SusEngine implements Client.Engine {
       b.history(c.info.id, before, Math.max(needOlder, 30), onThread((page, error) -> {
         if (backend != b) return;
         if (error != null) {
-          reply(p, toError(error));
+          // Offline or the server not answering: what the phone holds (its saved window) rather than nothing.
+          if (!c.messages.isEmpty()) answerHistory(p, c, fromGateway, limit, offset);
+          else reply(p, toError(error));
           return;
         }
         for (SusModel.MessageInfo m : page.messages) {

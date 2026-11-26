@@ -93,6 +93,7 @@ public final class GatewayBackend implements SusBackend {
       public void onFailure (Call call, IOException e) {
         SusException failure = new SusException(0, "Network error: " + e.getMessage());
         failure.network = true;
+        failure.timeout = e instanceof java.io.InterruptedIOException; // OkHttp's call, connect and read timeouts
         callback.onResult(null, failure);
       }
 

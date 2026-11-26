@@ -13,6 +13,8 @@ public class SusException extends Exception {
   public String body;
   /** True only when the request never got an answer (OkHttp onFailure). */
   public boolean network;
+  /** A {@link #network} failure that was a timeout (the server or the way to it did not answer in time). */
+  public boolean timeout;
   /** The Retry-After header of a non-2xx answer, in seconds, or -1. */
   public long retryAfterSeconds = -1;
 
