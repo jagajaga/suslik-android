@@ -270,6 +270,14 @@ if [ -n "${SUSLIK_GATE:-}" ]; then
   sent_photo_all
   adb logcat -d > "$OUT/logcat.txt"
   if grep -A2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG"; then fail "gate: the app crashed while sending a photo"; grep -A30 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -A30 "Process: $PKG" | head -40; fi
+  # Offline first (feature cache.offline): every main screen from the phone's copy with the network down (fails at
+  # once / hangs until the timeout), with the one freshness indicator, within the cold-start budget (offline.sh).
+  . "$HERE/offline.sh"
+  front() { adb shell monkey --pct-syskeys 0 -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3; }
+  front_link() { adb shell am start -a android.intent.action.VIEW -d "'suslik://$1'" $PKG >/dev/null; }
+  offline_gate
+  adb logcat -d > "$OUT/logcat.txt"
+  if grep -A2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG"; then fail "gate: the app crashed in the offline checks"; grep -A30 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -A30 "Process: $PKG" | head -40; fi
   echo "gate finished (fail=$FAIL)"
   exit $FAIL
 fi
