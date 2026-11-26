@@ -37,11 +37,15 @@ object SusDemo {
   }
 
   /**
-   * The demo's network for the cache captures (People and Meetings open from what the phone saved): "normal", "slow"
-   * (every read answers after [SLOW_NET_MS]) or "offline" (every read fails after [OFFLINE_MS]). Kept across restarts.
+   * The demo's network (the cache captures, CI's offline gate; feature cache.offline): "normal", "slow" (every read
+   * answers after [SLOW_NET_MS]), "offline" (no network: every call fails at once, as in airplane mode) or "hang" (the
+   * server does not answer: every call fails after [HANG_MS], the read timeout). The engine's demo server
+   * ([me.jagajaga.suslik.core.FakeBackend.setNetwork]) and the app's own demo data (People, Meetings) both follow it.
+   * Kept across restarts.
    */
   const val SLOW_NET_MS = 8000L
-  const val OFFLINE_MS = 1500L
+  const val OFFLINE_MS = 300L
+  val HANG_MS = me.jagajaga.suslik.core.Freshness.READ_TIMEOUT_S * 1000L
 
   @Volatile
   private var netMode: String? = null
@@ -49,26 +53,37 @@ object SusDemo {
   fun setNet(context: Context, mode: String) {
     context.getSharedPreferences("suslik_meetings", Context.MODE_PRIVATE).edit().putString("demo_net", mode).commit()
     netMode = mode
+    me.jagajaga.suslik.core.FakeBackend.setNetwork(mode)
     android.util.Log.i("Suslik", "demo network: $mode")
+    if (mode == "normal" || mode == "slow") me.jagajaga.suslik.cache.SusNet.back()
   }
 
   fun net(context: Context?): String = netMode
-    ?: context?.getSharedPreferences("suslik_meetings", Context.MODE_PRIVATE)?.getString("demo_net", "normal")?.also { netMode = it }
+    ?: context?.getSharedPreferences("suslik_meetings", Context.MODE_PRIVATE)?.getString("demo_net", "normal")?.also {
+      netMode = it
+      me.jagajaga.suslik.core.FakeBackend.setNetwork(it)
+    }
     ?: "normal"
 
-  /** How long a demo read takes, or null when it fails (offline). */
+  /** How long a demo read takes, or null when it fails ([readFailure] says how, after [failDelay]). */
   fun readDelay(context: Context?): Long? = when (net(context)) {
     "slow" -> SLOW_NET_MS
-    "offline" -> null
+    "offline", "hang" -> null
     else -> 0L
   }
 
-  /** A demo read over [net]: waits like the network would, and throws when it is offline. */
+  /** How long a failing demo read takes to fail: at once offline, the read timeout on a hanging server. */
+  fun failDelay(context: Context?): Long = if (net(context) == "hang") HANG_MS else OFFLINE_MS
+
+  /** The failing demo read's message, as the engine words its failures (SusNet tells offline from a timeout by it). */
+  fun readFailure(context: Context?): String = if (net(context) == "hang") "Network error: timeout" else "Network error: Unable to resolve host"
+
+  /** A demo read over [net]: waits like the network would, and throws when it is offline or hangs. */
   suspend fun read(context: Context?) {
     val delay = readDelay(context)
     if (delay == null) {
-      kotlinx.coroutines.delay(OFFLINE_MS)
-      throw java.io.IOException(tr("No connection", "Нет соединения"))
+      kotlinx.coroutines.delay(failDelay(context))
+      throw if (net(context) == "hang") java.net.SocketTimeoutException(readFailure(context)) else java.io.IOException(readFailure(context))
     }
     if (delay > 0) kotlinx.coroutines.delay(delay)
   }

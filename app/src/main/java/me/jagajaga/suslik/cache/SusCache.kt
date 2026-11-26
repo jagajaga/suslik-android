@@ -10,8 +10,10 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
- * What People and Meetings last showed, kept on the phone per signed-in account (owner, 2026-11-11: "not loading + we
- * need cache for meetings and people"): the lists, a person's page, a recording's detail (its summary and transcript).
+ * What the screens last showed, kept on the phone per signed-in account (owner, 2026-11-11: "not loading + we need
+ * cache for meetings and people"; 2026-11-26: "all apps must be fast and work offline with cache"): People and
+ * Meetings (the lists, a person's page, a recording's detail), and every section's GET answers through [SusGet]
+ * (Graphs, Memory, Notes, Inbox, Favourites, Files, Settings, Connections), each with the server's ETag.
  * A screen draws what is here at once and refreshes in the background ([SusSync]).
  *
  * Entries are the server's JSON (Meetings) or the page's own JSON ([PeopleCodec]), one file each under
@@ -24,7 +26,8 @@ object SusCache {
   private const val PREFS = "suslik_cache"
   private const val KEY_STALE = "stale_before"
 
-  class Entry(val text: String, val savedAt: Long, val stale: Boolean)
+  /** [etag]: the server's validator for [text] (sent as If-None-Match, [SusGet]), null without one. */
+  class Entry(val text: String, val savedAt: Long, val stale: Boolean, val etag: String? = null)
 
   private var app: Context? = null
 
@@ -65,23 +68,25 @@ object SusCache {
     val account = account() ?: return null
     val id = "$account/$key"
     val before = staleBefore()
-    memory[id]?.let { return Entry(it.text, it.savedAt, it.savedAt < before) }
+    memory[id]?.let { return Entry(it.text, it.savedAt, it.savedAt < before, it.etag) }
     val f = dir(account)?.let { File(it, fileName(key)) } ?: return null
     val text = runCatching { f.readText() }.getOrNull() ?: return null
     val at = f.lastModified()
-    memory[id] = Entry(text, at, false)
-    return Entry(text, at, at < before)
+    val etag = runCatching { File(f.path + ".etag").takeIf { it.isFile }?.readText() }.getOrNull()
+    memory[id] = Entry(text, at, false, etag)
+    return Entry(text, at, at < before, etag)
   }
 
-  /** Saves [text] as [key] (on a background thread; [read] sees it at once). */
+  /** Saves [text] as [key] with the server's [etag] (on a background thread; [read] sees it at once). */
   @JvmStatic
+  @JvmOverloads
   @Synchronized
-  fun write(key: String, text: String) {
+  fun write(key: String, text: String, etag: String? = null) {
     val account = account() ?: return
     val now = System.currentTimeMillis()
     val cached = memory["$account/$key"]
-    if (cached != null && cached.text == text && cached.savedAt >= staleBefore()) return // nothing new
-    memory["$account/$key"] = Entry(text, now, false)
+    if (cached != null && cached.text == text && cached.etag == etag) { touch(key); return } // nothing new: only fresher
+    memory["$account/$key"] = Entry(text, now, false, etag)
     val d = dir(account) ?: return
     writer.execute {
       runCatching {
@@ -91,9 +96,23 @@ object SusCache {
         tmp.writeText(text)
         if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
         f.setLastModified(now)
+        val tag = File(f.path + ".etag")
+        if (etag != null) tag.writeText(etag) else tag.delete()
         trim(d.parentFile)
       }.onFailure { android.util.Log.w("Suslik", "cache: write $key", it) }
     }
+  }
+
+  /** The server said [key] is still what is saved (a 304): it counts as fresh from now. */
+  @JvmStatic
+  @Synchronized
+  fun touch(key: String) {
+    val account = account() ?: return
+    val now = System.currentTimeMillis()
+    val e = memory["$account/$key"] ?: read(key) ?: return
+    memory["$account/$key"] = Entry(e.text, now, false, e.etag)
+    val f = dir(account)?.let { File(it, fileName(key)) } ?: return
+    writer.execute { f.setLastModified(now) }
   }
 
   /** Something was named, confirmed or merged: every entry is old news (still drawn, refreshed at once). */
@@ -107,11 +126,12 @@ object SusCache {
 
   /** Newest first within [MAX_BYTES], across accounts; an emptied account folder goes too. */
   private fun trim(root: File?) {
-    val files = root?.listFiles()?.flatMap { it.listFiles()?.toList().orEmpty() }?.filter { it.isFile }?.sortedByDescending { it.lastModified() } ?: return
+    val files = root?.listFiles()?.flatMap { it.listFiles()?.toList().orEmpty() }?.filter { it.isFile && !it.name.endsWith(".etag") }
+      ?.sortedByDescending { it.lastModified() } ?: return
     var total = 0L
     for (f in files) {
       total += f.length()
-      if (total > MAX_BYTES) f.delete()
+      if (total > MAX_BYTES) { f.delete(); File(f.path + ".etag").delete() }
     }
     root.listFiles()?.filter { it.isDirectory && it.list()?.isEmpty() == true }?.forEach { it.delete() }
   }

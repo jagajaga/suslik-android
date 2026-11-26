@@ -41,10 +41,17 @@ object SusConnect {
 
   private fun client(seconds: Int): SecretsClient? {
     val late = tr("Your server did not answer in time. Try again in a moment.", "Сервер не ответил вовремя. Попробуйте чуть позже.")
-    if (SusDemo.isActive) return SecretsClient(SecretsClient.timeouts(DemoConnect.INSTANCE, late), offlineText())
+    if (SusDemo.isActive) return SecretsClient(SecretsClient.timeouts(demoNet() ?: DemoConnect.INSTANCE, late), offlineText())
     val server = SusEngine.sessionServer() ?: return null
     val token = SusEngine.sessionToken() ?: return null
     return SecretsClient(SecretsClient.timeouts(SecretsClient.http(server, token, seconds), late), offlineText())
+  }
+
+  /** The demo's network down (feature cache.offline): no answer at once, or after the read timeout; null when up. */
+  private fun demoNet(): SecretsClient.Transport? = when (SusDemo.net(null)) {
+    "offline" -> SecretsClient.Transport { _, _, _ -> throw java.io.IOException("Network error: Unable to resolve host") }
+    "hang" -> SecretsClient.Transport { _, _, _ -> Thread.sleep(SusDemo.HANG_MS); throw java.net.SocketTimeoutException("timeout") }
+    else -> null
   }
 
   /** The slow calls run on their own line: a page's polling is not held up behind a 2-minute check. */
@@ -98,22 +105,45 @@ object SusConnect {
 
   /**
    * GET /api/v1/connect. [then] gets the overview, or null with the problem; a server without the connector (501
-   * not_enabled) or another account (403 owner_only) hides the row from then on.
+   * not_enabled) or another account (403 owner_only) hides the row from then on. With a page's [sync] (feature
+   * cache.offline): the phone's copy first ([then] at once), the server's after it; a failure keeps the copy and tells
+   * [sync]; with nothing saved, a network failure says the contract's words.
    */
-  fun load(c: Context, then: (Connect.Overview?, Secrets.Problem?) -> Unit) = call("GET", Connect.BASE, null, READ_SECONDS) { r ->
-    val o = if (r.ok()) Connect.overview(r.json()) else null
-    if (o != null) {
-      overview = o
-      val key = server()
-      val e = prefs(c).edit().putBoolean("available", true)
-      if (key.isNotEmpty()) Connect.cacheable(r.json())?.let { e.putString("cache:$key", it).putLong("cacheAt:$key", System.currentTimeMillis()) }
-      e.apply()
-    } else if (r.problem?.action == Secrets.Action.HIDE) {
-      overview = null
-      val key = server()
-      prefs(c).edit().putBoolean("available", false).remove("cache:$key").remove("cacheAt:$key").apply()
+  fun load(c: Context, sync: me.jagajaga.suslik.cache.SusSync? = null, then: (Connect.Overview?, Secrets.Problem?) -> Unit) {
+    me.jagajaga.suslik.cache.SusCache.init(c)
+    val saved = if (sync != null) me.jagajaga.suslik.cache.SusCache.read(Connect.BASE) else null
+    val shown = saved?.let { runCatching { Connect.overview(JSONObject(it.text)) }.getOrNull() }
+    if (shown != null && saved != null) {
+      overview = shown
+      then(shown, null)
+      sync?.shown(true)
+      sync?.begin(Connect.BASE, saved.savedAt, saved.stale)
     }
-    then(o, if (o == null) r.problem ?: Secrets.problem(500, null, null, tr("Not an answer about connections.", "Ответ сервера не о подключениях.")) else null)
+    call("GET", Connect.BASE, null, READ_SECONDS) { r ->
+      val o = if (r.ok()) Connect.overview(r.json()) else null
+      if (o != null) {
+        overview = o
+        val key = server()
+        val e = prefs(c).edit().putBoolean("available", true)
+        if (key.isNotEmpty()) Connect.cacheable(r.json())?.let { e.putString("cache:$key", it).putLong("cacheAt:$key", System.currentTimeMillis()) }
+        e.apply()
+        r.json()?.let { me.jagajaga.suslik.cache.SusCache.write(Connect.BASE, it.toString()) }
+        sync?.done(Connect.BASE)
+      } else if (r.problem?.action == Secrets.Action.HIDE) {
+        overview = null
+        val key = server()
+        prefs(c).edit().putBoolean("available", false).remove("cache:$key").remove("cacheAt:$key").apply()
+      }
+      if (o == null && shown != null && r.problem?.action != Secrets.Action.HIDE) {
+        val p = r.problem
+        sync?.failed(Connect.BASE, me.jagajaga.suslik.cache.SusNet.failure(p?.status ?: 0, if ((p?.status ?: 0) == 0) "network error" else p?.message), saved?.savedAt ?: 0L) { load(c, sync, then) }
+        return@call
+      }
+      val problem = if (o != null) null else r.problem?.let { p ->
+        if (p.status == 0 && sync != null) Secrets.problem(0, null, null, me.jagajaga.suslik.cache.SusGet.Problem(me.jagajaga.suslik.cache.SusNet.failure(0, "network error"), 0, "").text) else p
+      } ?: Secrets.problem(500, null, null, tr("Not an answer about connections.", "Ответ сервера не о подключениях."))
+      then(o, problem)
+    }
   }
 
   /** "2 connected · 1 needs you", the Settings row's line. */

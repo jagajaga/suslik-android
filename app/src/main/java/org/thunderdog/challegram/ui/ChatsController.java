@@ -810,6 +810,8 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
     runOnUiThreadOptional(() -> {
       initialLoadFinished = true;
       adapter.addMore(parsedChats.toArray(new TGChat[0]));
+      // Suslik (feature cache.offline): when the chat list first has rows, and whether they are the phone's copy.
+      if (!parsedChats.isEmpty() && isBaseController()) me.jagajaga.suslik.cache.SusSync.content("chats", me.jagajaga.suslik.core.SusEngine.chatsFromStore());
     });
   }
 

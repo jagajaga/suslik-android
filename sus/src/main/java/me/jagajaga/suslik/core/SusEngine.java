@@ -584,6 +584,29 @@ public final class SusEngine implements Client.Engine {
           : a.errorBody ? new TdApi.Error(error.code, GatewayError.wire(error)) : toError(error))));
         return;
       }
+      // feature: cache.offline
+      case SusFunctions.ApiGet.CONSTRUCTOR: {
+        SusFunctions.ApiGet g = (SusFunctions.ApiGet) f;
+        if (backend == null || !isReady()) {
+          reply(p, new TdApi.Error(401, "Not signed in"));
+          return;
+        }
+        backend.get(g.path, g.ifNoneMatch, onThread((answer, error) -> {
+          if (error != null) {
+            reply(p, toError(error));
+            return;
+          }
+          try {
+            org.json.JSONObject o = new org.json.JSONObject().put("status", answer.status)
+              .put("etag", answer.etag != null ? answer.etag : org.json.JSONObject.NULL)
+              .put("body", answer.body != null ? answer.body : org.json.JSONObject.NULL);
+            reply(p, new TdApi.Text(o.toString()));
+          } catch (org.json.JSONException e) {
+            reply(p, new TdApi.Error(0, "Bad response: " + e.getMessage()));
+          }
+        }));
+        return;
+      }
       // feature: notes
       case SusFunctions.Fetch.CONSTRUCTOR: {
         SusFunctions.Fetch fetch = (SusFunctions.Fetch) f;
@@ -3328,8 +3351,16 @@ public final class SusEngine implements Client.Engine {
         out.sort((a, b) -> Long.compare(b.id, a.id));
       }
     }
+    if (!out.isEmpty() && historyShown.add(c.info.id)) {
+      // feature: cache.offline
+      // The emulator gate reads it: a chat opened offline shows its saved messages
+      log("content chat: %s, %d messages", chatsFromStore || fromStore.contains(c.info.id) ? "phone" : "server", out.size());
+    }
     reply(p, new TdApi.Messages(c.messages.size(), out.toArray(new TdApi.Message[0])));
   }
+
+  /** Chats whose history was answered since the engine started (the first one is logged). */
+  private final Set<Long> historyShown = new HashSet<>();
 
   // feature: chat.favourites
   private void setFavourite (Pending p, SusFunctions.SetFavourite s) {

@@ -213,7 +213,7 @@ class SusNotesController(context: Context, tdlib: Tdlib) : NotesList(context, td
   }
 
   private fun load() {
-    SusApi.call("GET", "/api/v1/notes", null) { json, err ->
+    cachedGet("/api/v1/notes") { json, err ->
       UI.post {
         if (isDestroyed) return@post
         val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
@@ -227,15 +227,15 @@ class SusNotesController(context: Context, tdlib: Tdlib) : NotesList(context, td
       }
     }
     val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-    SusApi.call("GET", "/api/v1/notes/daily?date=$date", null) { json, _ ->
-      val row = json?.let { runCatching { JSONObject(it).optJSONObject("note")?.let(NoteRow::parse) }.getOrNull() } ?: return@call
+    cachedGet("/api/v1/notes/daily?date=$date") { json, _ ->
+      val row = json?.let { runCatching { JSONObject(it).optJSONObject("note")?.let(NoteRow::parse) }.getOrNull() } ?: return@cachedGet
       UI.post {
         if (isDestroyed) return@post
         today = row
         rebuild()
         // "3 entries": the daily note's top-level items.
-        SusApi.call("GET", "/api/v1/notes/note?path=" + SusApi.q(row.path), null) { j, _ ->
-          val note = j?.let { runCatching { Note.parse(JSONObject(it)) }.getOrNull() } ?: return@call
+        cachedGet("/api/v1/notes/note?path=" + SusApi.q(row.path)) { j, _ ->
+          val note = j?.let { runCatching { Note.parse(JSONObject(it)) }.getOrNull() } ?: return@cachedGet
           UI.post {
             if (isDestroyed) return@post
             todayEntries = note.blocks.count { (it is NoteMarkdown.Block.Bullet && it.depth == 0) || it is NoteMarkdown.Block.Paragraph }
@@ -295,7 +295,7 @@ class SusNoteFolderController(context: Context, tdlib: Tdlib, private val folder
 
   override fun onCreateView(context: Context, recyclerView: CustomRecyclerView) {
     super.onCreateView(context, recyclerView)
-    SusApi.call("GET", "/api/v1/notes?dir=" + SusApi.q(folder.path), null) { json, err ->
+    cachedGet("/api/v1/notes?dir=" + SusApi.q(folder.path)) { json, err ->
       UI.post {
         if (isDestroyed) return@post
         val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }

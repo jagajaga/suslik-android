@@ -8,7 +8,6 @@ import android.content.Context
 import android.view.View
 import android.widget.LinearLayout
 import androidx.recyclerview.widget.RecyclerView
-import me.jagajaga.suslik.cache.SusSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -203,13 +202,6 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     scope.cancel()
   }
 
-  /** "Updating…" / "Couldn't update" over the saved list. */
-  private val sync by lazy { SusSync(this, "people") } // made before the first load, which runs before the frame exists
-
-  override fun onRoot(root: android.widget.FrameLayout) {
-    sync.attach(root)
-  }
-
   /** What the phone saved at once (no spinner over it), then the server's list in place. */
   private fun load() {
     var stale = false
@@ -219,7 +211,7 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       android.util.Log.i("Suslik", "people: from cache, ${saved.people.size} people, ${saved.unknown.size} to name" + if (old) " (stale)" else "")
       rebuild()
     }
-    if (data != null) sync.begin(stale)
+    if (data != null) { sync.shown(true); sync.begin(stale, PeopleData.listSavedAt()) }
     scope.launch {
       runCatching { PeopleData.list(context()) }
         .onSuccess { fresh ->
@@ -231,7 +223,7 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
           if (it is kotlinx.coroutines.CancellationException) return@onFailure // the screen closed
           android.util.Log.w("Suslik", "people: list", it)
           val message = it.message ?: it.javaClass.simpleName
-          if (data == null) { error = message; rebuild() } else sync.failed(message) { load() }
+          if (data == null) { error = me.jagajaga.suslik.cache.SusNet.words(message, message); rebuild() } else sync.failed(message) { load() }
         }
     }
   }

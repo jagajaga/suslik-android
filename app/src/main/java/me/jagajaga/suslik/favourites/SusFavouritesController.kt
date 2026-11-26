@@ -167,6 +167,9 @@ class SusFavouritesController(context: Context, tdlib: Tdlib) : SusList(context,
     focusedOnce = true
   }
 
+  /** The list is the page: with nothing saved, a failed load says so instead of a spinner. */
+  override val pageLoads: Boolean get() = true
+
   private fun load() = api("GET", "/api/v1/favourites") { j ->
     val arr = j.getJSONArray("favourites")
     all = withWaitingStars((0 until arr.length()).map { Favourite.parse(arr.getJSONObject(it)) })

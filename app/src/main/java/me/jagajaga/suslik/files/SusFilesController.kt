@@ -73,6 +73,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
   /** The files on screen in order, for selection (select all, list order). */
   private val entries: List<FileList.Entry>? get() = rows?.map { it.entry }
   /** Every file of the gateway (all pages; null until loaded). */
+  private val SAVED = "files-saved"
   private var files: List<FileList.Entry>? = null
   /** Finished meetings as transcript rows (side menu Files only; null until loaded), with each one's length in seconds. */
   private var transcripts: List<FileList.Entry>? = null
@@ -344,9 +345,10 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
   private fun load() {
     if (chatId == 0L) loadTranscripts()
     val run = ++loading
+    if (files == null) showSaved()
     val acc = ArrayList<FileList.Entry>()
     fun page(cursor: String?) {
-      api("GET", FileList.pagePath(chatId, cursor)) { j ->
+      api("GET", FileList.pagePath(chatId, cursor), cache = false) { j ->
         if (run != loading) return@api // a newer load is on its way
         val text = j.toString()
         acc.addAll(FileList.parse(text))
@@ -355,6 +357,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
           page(next)
         } else {
           files = acc
+          sync.done(SAVED)
           show()
         }
       }
@@ -362,12 +365,40 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
     page(null)
   }
 
+  /** With nothing on screen yet, a failed load says so in the middle; over the phone's copy, the capsule says it. */
+  override val pageLoads: Boolean get() = files == null
+
+  /**
+   * The phone's copy at once (feature: cache.offline): every page the last load saved, chained by their cursors, when
+   * the chain is whole (a list cut short would look like files gone).
+   */
+  private fun showSaved() {
+    me.jagajaga.suslik.cache.SusCache.init(context())
+    val saved = ArrayList<FileList.Entry>()
+    var cursor: String? = null
+    var oldest = Long.MAX_VALUE
+    var stale = false
+    while (true) {
+      val e = me.jagajaga.suslik.cache.SusCache.read(FileList.pagePath(chatId, cursor)) ?: return
+      saved.addAll(FileList.parse(e.text))
+      oldest = minOf(oldest, e.savedAt)
+      stale = stale || e.stale
+      cursor = FileList.next(e.text) ?: break
+      if (saved.size >= 20000) break
+    }
+    files = saved
+    sync.shown(true)
+    sync.begin(SAVED, oldest, stale)
+    show()
+  }
+
   /** The finished meetings (Meeting Sync through the gateway): each one's transcript is a row. */
   private fun loadTranscripts() {
     me.jagajaga.suslik.meetings.MeetingData.get("/v1/recordings?limit=500") { o, _ ->
       if (isDestroyed) return@get
-      // Meetings unreachable: the files alone (never a list waiting for them).
-      val done = if (o == null) emptyList() else me.jagajaga.suslik.meetings.MeetingData.parseList(o).filter { it.done }
+      // Meetings unreachable: the phone's copy of them, else the files alone (never a list waiting for them).
+      val list = o ?: me.jagajaga.suslik.meetings.MeetingData.cached("/v1/recordings?limit=500")?.first
+      val done = if (list == null) emptyList() else me.jagajaga.suslik.meetings.MeetingData.parseList(list).filter { it.done }
       for (r in done) r.duration?.let { lengths[r.id] = it }
       transcripts = done.map { r -> FileList.transcript(r.id, r.title ?: r.filename, r.sortKey / 1000) }
       show()

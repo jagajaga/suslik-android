@@ -93,7 +93,7 @@ class SusImportController(context: Context, tdlib: Tdlib) : SusConnectPage(conte
   private var overview: Connect.Overview? = SusConnect.overview
   private var problem: String? = null
 
-  override fun reload() = SusConnect.load(context()) { o, p ->
+  override fun reload() = SusConnect.load(context(), sync) { o, p ->
     if (isDestroyed) return@load
     if (o != null) {
       overview = o

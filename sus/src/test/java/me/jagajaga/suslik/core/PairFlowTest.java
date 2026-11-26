@@ -149,7 +149,8 @@ public class PairFlowTest {
     assertTrue(call(client, new SusFunctions.Pair(url, CODE, "Pixel 9")) instanceof TdApi.Ok);
     await(s -> s instanceof TdApi.AuthorizationStateReady);
 
-    assertEquals(1, requests());
+    // One pairing request; once ready the engine may already be asking for the chats (not counted here).
+    synchronized (methods) { assertEquals(1, java.util.Collections.frequency(paths, "/api/v1/pair")); }
     assertEquals("POST", methods.get(0));
     assertEquals("/api/v1/pair", paths.get(0));
     assertNull(auths.get(0));

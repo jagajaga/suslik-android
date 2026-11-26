@@ -247,14 +247,14 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
       }
     }
     val saved = detail != null
-    if (saved) sync?.begin(stale)
+    if (saved) { sync?.shown(true); sync?.begin(stale, me.jagajaga.suslik.cache.SusCache.read(path)?.savedAt ?: 0L) }
     MeetingData.get(path) { o, err ->
       if (isDestroyed) return@get
       val d = o?.let { runCatching { MeetingData.parseDetail(it) }.getOrNull() }
       when {
         d == null && detail != null -> sync?.failed(err) { load() }
         d == null -> {
-          failed = err ?: tr("Can't load this recording", "Не удалось загрузить запись")
+          failed = me.jagajaga.suslik.cache.SusNet.words(err, tr("Can't load this recording", "Не удалось загрузить запись"))
           fillAll()
         }
         else -> {

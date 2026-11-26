@@ -269,6 +269,8 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     // Suslik: the way to the AI's folder suggestions, a glass pill left of the compose button (shown while some wait).
     suslikSuggestionsBanner = me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.create(this);
     contentView.addView(suslikSuggestionsBanner);
+    // Suslik (feature cache.offline): how old the chats on screen are, when they are the phone's copy.
+    suslikFreshness = new me.jagajaga.suslik.cache.SusChatsFreshness(this, contentView, suslikSuggestionsBanner);
     checkComposeWrapPaddings();
     contentView.addView(composeWrap);
 
@@ -827,6 +829,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     if (suslikSuggestionsBanner == null) return;
     if (suslikSearching) suslikSuggestionsBanner.setVisibility(View.GONE);
     else me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.refresh(suslikSuggestionsBanner);
+    checkComposeWrapPaddings(); // the freshness capsule sits above the pill while it shows
   }
 
   /*@Override
@@ -1064,6 +1067,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   }
 
   private @Nullable View suslikSuggestionsBanner;
+  private @Nullable me.jagajaga.suslik.cache.SusChatsFreshness suslikFreshness;
 
   private void checkComposeWrapPaddings () {
     if (composeWrap != null) {
@@ -1075,6 +1079,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         lp.rightMargin = Screen.dp(16f + 56f + 12f);
         lp.bottomMargin = paddingBottom + Screen.dp(16f + 28f) - Screen.dp(me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.HEIGHT_DP / 2f);
         suslikSuggestionsBanner.setLayoutParams(lp);
+        if (suslikFreshness != null) suslikFreshness.place(lp.bottomMargin);
       }
       composeWrap.setPadding(composeWrap.getPaddingLeft(), composeWrap.getPaddingTop(), composeWrap.getPaddingRight(), paddingBottom);
       composeWrap.setClipToPadding(paddingBottom == 0);
@@ -1188,6 +1193,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   @Override
   public void destroy () {
     super.destroy();
+    if (suslikFreshness != null) suslikFreshness.destroy();
     tdlib.listeners().removeOptionListener(this);
     context().appUpdater().removeListener(this);
     tdlib.context().global().removeCountersListener(this);

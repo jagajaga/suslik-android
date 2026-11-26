@@ -107,10 +107,32 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
   /** Called once the list exists. */
   protected open fun onReady() {}
 
-  /** The screen's frame once the list is in it: for what floats over the rows ([me.jagajaga.suslik.cache.SusSync]). */
+  /** The screen's frame once the list is in it: for what floats over the rows. */
   protected open fun onRoot(root: android.widget.FrameLayout) {}
 
-  override fun onCreateView(context: Context): View = super.onCreateView(context).also { (it as? android.widget.FrameLayout)?.let(::onRoot) }
+  /**
+   * How fresh what the page shows is: the app's one freshness indicator, over the list's bottom left ([api]'s GETs
+   * and the page's own loads report to it). Made before the first load, which can run before the frame exists.
+   */
+  // feature: cache.offline
+  protected val sync: me.jagajaga.suslik.cache.SusSync by lazy { me.jagajaga.suslik.cache.SusSync(this, syncName) }
+
+  /** The page's name in the log ("sync inbox: …", "content inbox: …"). */
+  protected open val syncName: String get() = javaClass.simpleName.removePrefix("Sus").removeSuffix("Controller").lowercase()
+
+  /**
+   * Whether the page's GETs ([api]) are its whole content: with nothing saved, a failed load says so in the middle of
+   * the page ([me.jagajaga.suslik.cache.SusSync.problem]) instead of leaving a spinner. Otherwise (a page of its own
+   * rows with a few values from the server) the capsule says it.
+   */
+  protected open val pageLoads: Boolean get() = false
+
+  override fun onCreateView(context: Context): View = super.onCreateView(context).also { v ->
+    (v as? android.widget.FrameLayout)?.let { root ->
+      sync.attach(root)
+      onRoot(root)
+    }
+  }
 
   override fun onCreateView(context: Context, recyclerView: CustomRecyclerView) {
     adapter = object : SettingsAdapter(this@SusList) {
@@ -173,7 +195,21 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
     if (ready) ids.forEach { adapter.updateValuedSettingById(it) }
   }
 
-  protected fun api(method: String, path: String, body: String? = null, onJson: (JSONObject) -> Unit) {
+  /**
+   * A gateway call. A GET is cache first ([me.jagajaga.suslik.cache.SusGet]): [onJson] gets the phone's copy at once
+   * and the server's answer when it differs, so it can run twice ([cache] false: only the server's, still saved).
+   */
+  protected fun api(method: String, path: String, body: String? = null, cache: Boolean = true, onJson: (JSONObject) -> Unit) {
+    if (method == "GET" && me.jagajaga.suslik.cache.SusGet.cacheable(path)) {
+      // feature: cache.offline
+      me.jagajaga.suslik.cache.SusGet.get(this, sync, path, cache, { text, _ ->
+        runCatching { onJson(JSONObject(text)) }.onFailure { android.util.Log.w("Suslik", "$syncName: $path", it) }
+      }) { problem ->
+        if (pageLoads) sync.problem(problem.text) { api(method, path, body, cache, onJson) }
+        else sync.failed(path, problem.failure, 0L) { api(method, path, body, cache, onJson) }
+      }
+      return
+    }
     tdlib.client().send(SusFunctions.Api(method, path, body)) { r ->
       UI.post {
         if (isDestroyed) return@post
@@ -184,6 +220,14 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
       }
     }
   }
+
+  /**
+   * A GET in [me.jagajaga.suslik.ui.SusApi.call]'s shape, cache first: [done] gets the phone's copy at once and the
+   * server's answer when it differs, or (nothing saved) null and the contract's words for the failure.
+   */
+  // feature: cache.offline
+  protected fun cachedGet(path: String, done: (String?, String?) -> Unit) =
+    me.jagajaga.suslik.cache.SusGet.get(this, sync, path, { text, _ -> done(text, null) }) { p -> done(null, p.text) }
 
   private val optionIds = intArrayOf(R.id.btn_suslikOption0, R.id.btn_suslikOption1, R.id.btn_suslikOption2,
     R.id.btn_suslikOption3, R.id.btn_suslikOption4, R.id.btn_suslikOption5)

@@ -292,6 +292,52 @@ public final class GatewayBackend implements SusBackend {
     call(rb.build(), JSONObject::toString, callback);
   }
 
+  // feature: cache.offline
+  @Override
+  public void get (String path, String ifNoneMatch, Callback<Conditional> callback) {
+    Request.Builder rb = request(url(path)).get();
+    if (ifNoneMatch != null && !ifNoneMatch.isEmpty()) rb.header("If-None-Match", ifNoneMatch);
+    http.newCall(rb.build()).enqueue(new okhttp3.Callback() {
+      @Override
+      public void onFailure (Call call, IOException e) {
+        SusException failure = new SusException(0, "Network error: " + e.getMessage());
+        failure.network = true;
+        failure.timeout = e instanceof java.io.InterruptedIOException;
+        callback.onResult(null, failure);
+      }
+
+      @Override
+      public void onResponse (Call call, Response response) {
+        try (ResponseBody body = response.body()) {
+          String etag = response.header("ETag");
+          if (response.code() == 304) {
+            callback.onResult(new Conditional(304, etag != null ? etag : ifNoneMatch, null), null);
+            return;
+          }
+          String text = body != null ? body.string() : "";
+          if (!response.isSuccessful()) {
+            String message = "HTTP " + response.code();
+            try {
+              JSONObject err = new JSONObject(text);
+              message = err.optString("error", err.optString("detail", message));
+            } catch (JSONException ignored) { }
+            SusException failure = new SusException(response.code(), message);
+            failure.body = text;
+            callback.onResult(null, failure);
+            if (response.code() == 401 && token != null) {
+              EventListener l = listener;
+              if (l != null) l.onLoggedOut();
+            }
+            return;
+          }
+          callback.onResult(new Conditional(200, etag, text.isEmpty() ? "{}" : text), null);
+        } catch (IOException e) {
+          callback.onResult(null, new SusException(0, "Bad response: " + e.getMessage()));
+        }
+      }
+    });
+  }
+
   @Override
   public void postJson (String path, String json, Callback<String> callback) {
     JSONObject body;

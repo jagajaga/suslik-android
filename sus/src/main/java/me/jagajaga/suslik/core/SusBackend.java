@@ -133,6 +133,24 @@ public interface SusBackend {
   /** Downloads a gateway file into dest (via a temporary file, renamed when complete). */
   void download (String fileId, java.io.File dest, Progress progress, Callback<java.io.File> callback);
 
+  /** A GET's answer: its status (200, or 304 when [ifNoneMatch] still matches), ETag and body (null on a 304). */
+  final class Conditional {
+    public final int status;
+    public final String etag;
+    public final String body;
+
+    public Conditional (int status, String etag, String body) {
+      this.status = status;
+      this.etag = etag;
+      this.body = body;
+    }
+  }
+
+  /** A conditional GET (feature: cache.offline); a backend without ETags answers every time in full. */
+  default void get (String path, String ifNoneMatch, Callback<Conditional> callback) {
+    request("GET", path, null, (json, error) -> callback.onResult(error == null ? new Conditional(200, null, json) : null, error));
+  }
+
   /** GETs a gateway answer that is a file (a path under /api/v1 with its query) into dest; a failure keeps its body. */
   // feature: notes
   default void fetch (String path, java.io.File dest, Callback<java.io.File> callback) {

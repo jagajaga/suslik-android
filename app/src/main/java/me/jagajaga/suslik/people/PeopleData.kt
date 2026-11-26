@@ -45,6 +45,10 @@ object PeopleData {
     return PeopleCodec.list(e.text)?.let { it to e.stale }
   }
 
+  /** When the list ([LIST_KEY]) / a person's page was saved (ms; 0: never): the freshness indicator's age. */
+  fun listSavedAt(): Long = SusCache.read(LIST_KEY)?.savedAt ?: 0L
+  fun personSavedAt(id: String): Long = SusCache.read(personKey(id))?.savedAt ?: 0L
+
   /** A person's page as the phone last saw it (see [cachedList]). */
   fun cachedPerson(context: Context, id: String): Pair<PersonPage, Boolean>? {
     SusCache.init(context)

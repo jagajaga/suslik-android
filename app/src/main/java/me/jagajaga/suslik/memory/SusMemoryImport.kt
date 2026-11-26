@@ -44,18 +44,22 @@ object SusMemoryImport {
 
   /** Fetches the import; [done] runs on the UI thread. Failures are quiet: the callers show them in place. */
   fun load(tdlib: Tdlib, done: (Answer) -> Unit) {
-    tdlib.client().send(SusFunctions.Api("GET", MemoryImport.PATH, null)) { r ->
-      val answer = when (r) {
-        is TdApi.Text -> runCatching { Answer.Loaded(MemoryImport.parse(r.text)) }.getOrElse { Answer.Failed(it.message ?: it.toString()) }
-        is TdApi.Error -> when (r.code) {
-          404 -> Answer.Missing
-          403 -> Answer.Forbidden
-          else -> Answer.Failed(r.message)
-        }
-        else -> Answer.Failed(r.toString())
-      }
-      UI.post { done(answer) }
+    tdlib.client().send(SusFunctions.Api("GET", MemoryImport.PATH, null)) { r -> UI.post { done(answer(r)) } }
+  }
+
+  /** The same for a page: the phone's copy at once, then the server's ([me.jagajaga.suslik.cache.SusGet]). */
+  // feature: cache.offline
+  fun load(owner: org.thunderdog.challegram.navigation.ViewController<*>, sync: me.jagajaga.suslik.cache.SusSync?, done: (Answer) -> Unit) =
+    me.jagajaga.suslik.cache.SusGet.send(owner, sync, MemoryImport.PATH) { r -> done(answer(r)) }
+
+  private fun answer(r: TdApi.Object): Answer = when (r) {
+    is TdApi.Text -> runCatching { Answer.Loaded(MemoryImport.parse(r.text)) }.getOrElse { Answer.Failed(it.message ?: it.toString()) }
+    is TdApi.Error -> when (r.code) {
+      404 -> Answer.Missing
+      403 -> Answer.Forbidden
+      else -> Answer.Failed(r.message)
     }
+    else -> Answer.Failed(r.toString())
   }
 
   fun icon(m: MemoryImport): Int = when (m.state) {

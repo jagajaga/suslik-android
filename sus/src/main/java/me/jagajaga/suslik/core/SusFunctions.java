@@ -218,6 +218,27 @@ public final class SusFunctions {
   }
 
   /**
+   * A conditional GET for a screen that keeps its answers on the phone (feature: cache.offline): [ifNoneMatch] is the
+   * ETag saved with the copy, or null. Returns TdApi.Text with JSON {"status":200|304,"etag":"…"|null,"body":"…"}:
+   * 304 (no body) when the copy is still what the server has. A server without ETags always answers 200.
+   */
+  public static final class ApiGet extends TdApi.Function<TdApi.Text> {
+    public static final int CONSTRUCTOR = 0x5a5a0041;
+    public String path;
+    public String ifNoneMatch;
+
+    public ApiGet (String path, String ifNoneMatch) {
+      this.path = path;
+      this.ifNoneMatch = ifNoneMatch;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
+
+  /**
    * The tables in a message's Markdown, as JSON
    * {"tables":[{"header":[..],"rows":[[..]],"alignments":[..]}]} in TdApi.Text.
    */

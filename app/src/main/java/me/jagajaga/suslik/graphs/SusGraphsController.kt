@@ -119,7 +119,8 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     if (loading.contains(path) || (!force && (answers.containsKey(path) || failures.containsKey(path)))) return
     loading.add(path)
     failures.remove(path)
-    tdlib.client().send(SusFunctions.Api("GET", path, null)) { r ->
+    // feature: cache.offline
+    me.jagajaga.suslik.cache.SusGet.send(this, sync, path) { r ->
       val parsed: Any? = (r as? TdApi.Text)?.let { t -> runCatching { parse(path, t.text) }.getOrNull() }
       UI.post {
         loading.remove(path)

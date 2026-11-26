@@ -25,7 +25,7 @@ import org.thunderdog.challegram.tool.UI
  * two taps and the amount. Read-only (no sheet) when the server cannot write it (501) or it is not his (403).
  */
 // feature: memory.page
-class SusMemoryCap(private val host: ViewController<*>, private val saved: () -> Unit) {
+class SusMemoryCap(private val host: ViewController<*>, private val saved: () -> Unit, private val sync: me.jagajaga.suslik.cache.SusSync? = null) {
   private val ru: Boolean get() = java.util.Locale.getDefault().language == "ru"
 
   /** The cap's answer; null while unknown or when he cannot change it here. */
@@ -33,7 +33,7 @@ class SusMemoryCap(private val host: ViewController<*>, private val saved: () ->
     private set
 
   fun load() {
-    host.tdlib().client().send(SusFunctions.Api("GET", MemoryCap.PATH, null)) { r ->
+    me.jagajaga.suslik.cache.SusGet.send(host, sync, MemoryCap.PATH) { r -> // feature: cache.offline
       val c = (r as? TdApi.Text)?.let { runCatching { MemoryCap.parse(it.text) }.getOrNull() }
       UI.post {
         if (host.isDestroyed) return@post

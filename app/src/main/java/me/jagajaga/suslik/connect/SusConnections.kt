@@ -368,7 +368,7 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
 
   override fun onSwitching() = render(signature())
 
-  override fun reload() = SusConnect.load(context()) { o, p ->
+  override fun reload() = SusConnect.load(context(), sync) { o, p ->
     if (isDestroyed) return@load
     if (o != null) {
       overview = o
@@ -501,7 +501,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
     if (conn != null && l != null && l.isRunning) followLogin() else loadAll()
   }
 
-  private fun loadAll() = SusConnect.load(context()) { o, p ->
+  private fun loadAll() = SusConnect.load(context(), sync) { o, p ->
     if (isDestroyed) return@load
     val c = o?.get(cid)
     if (c != null) {

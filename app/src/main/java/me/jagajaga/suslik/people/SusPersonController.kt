@@ -290,7 +290,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
         extras = true
         loadExtras(saved)
       }
-      if (page != null) sync?.begin(stale)
+      if (page != null) { sync?.shown(true); sync?.begin(stale, PeopleData.personSavedAt(personId)) }
       runCatching { PeopleData.person(context(), personId) }
         .onSuccess { fresh ->
           error = null
@@ -302,7 +302,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
           if (it is kotlinx.coroutines.CancellationException) return@onFailure // the screen closed
           android.util.Log.w("Suslik", "people: person $personId", it)
           val message = it.message ?: it.javaClass.simpleName
-          if (page == null) { error = message; showHeader(); fill() } else sync?.failed(message) { load() }
+          if (page == null) { error = me.jagajaga.suslik.cache.SusNet.words(message, message); showHeader(); fill() } else sync?.failed(message) { load() }
         }
     }
   }

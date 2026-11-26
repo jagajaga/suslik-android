@@ -2733,8 +2733,8 @@ PY
           cache)
             # People and Meetings open from what the phone saved (owner, 2026-11-11: "not loading + we need cache for
             # meetings and people"): filled once with real taps, then the app restarted with every read slow (8 s) and
-            # then failing. The rows are on screen at once from disk, "Updating…" after a second, "Couldn't update ·
-            # Retry" when the read failed, the saved rows staying; never an empty screen with a spinner.
+            # then with no network. The rows are on screen at once from disk, "Updating…" after a second, "Offline ·
+            # updated …" when the read failed offline, the saved rows staying; never an empty screen with a spinner.
             C="capture-${1%%x*}-$theme-cache"
             cl() { adb logcat -d -s Suslik:I | grep -c "$1" || true; }
             front_link settings/demo-net-normal; sleep 1
@@ -2767,8 +2767,8 @@ PY
                 dump "$OUT/.ca.xml"; shot "$C-$net-1b-people-fresh"
                 grep -q 'content-desc="sync · ' "$OUT/.ca.xml" && fail "cache ($C slow): the status stayed after the fresh list came"
               else
-                grep -q 'content-desc="sync · Couldn.t update · Retry"' "$OUT/.ca.xml" && echo "cache offline: Couldn't update · Retry over the saved rows" \
-                  || fail "cache ($C offline): no Couldn't update over the saved People"
+                grep -q 'content-desc="sync · Offline · updated ' "$OUT/.ca.xml" && echo "cache offline: Offline · updated … over the saved rows" \
+                  || fail "cache ($C offline): no Offline · updated … over the saved People"
               fi
               tap "$OUT/.ca.xml" text "Blake Ito · " || fail "cache ($C $net): could not tap Blake Ito"
               sleep 3; dump "$OUT/.ca.xml"; shot "$C-$net-2-person"

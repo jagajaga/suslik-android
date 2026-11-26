@@ -74,10 +74,31 @@ object SusNotes {
     val path = link.id ?: return
     val workspace = link.kind == SusLink.Kind.WORKSPACE
     val route = if (workspace) "/api/v1/notes/workspace?path=" else "/api/v1/notes/note?path="
-    SusApi.callCoded("GET", route + SusApi.q(path), null) { json, err ->
+    val key = route + SusApi.q(path)
+    // feature: cache.offline
+    // The copy this phone saved opens at once (also offline); the server's goes in its place
+    // for the next time.
+    me.jagajaga.suslik.cache.SusCache.init(UI.getContext())
+    val saved = me.jagajaga.suslik.cache.SusCache.read(key)?.let { e ->
+      runCatching { Note.parse(JSONObject(e.text)) }.getOrNull()
+    }
+    if (saved != null) {
+      val n = if (saved.mtime == 0L && mtime > 0) saved.copy(mtime = mtime) else saved
+      remember(n)
+      me.jagajaga.suslik.cache.SusSync.content("note", true)
+      show(n, then)
+    }
+    SusApi.callCoded("GET", key, null) { json, err ->
       UI.post {
         val note = json?.let { runCatching { Note.parse(JSONObject(it)) }.getOrNull() }
+        if (note != null && json != null) me.jagajaga.suslik.cache.SusCache.write(key, json)
+        if (saved != null) return@post // on screen from the copy
         if (note == null) {
+          if (err != null && err.status == 0) { // never reached the server
+            val f = me.jagajaga.suslik.cache.SusNet.failure(0, err.message.ifEmpty { "network error" })
+            UI.showToast(me.jagajaga.suslik.cache.SusGet.Problem(f, 0, "").text, Toast.LENGTH_LONG)
+            return@post
+          }
           when (val f = err?.let { NoteFailure.of(path, workspace, it) }) {
             is NoteFailure.Gone -> show(Note.gone(f.path), then)
             is NoteFailure.Message -> UI.showToast(f.text, Toast.LENGTH_LONG)
@@ -87,6 +108,7 @@ object SusNotes {
         }
         val n = if (note.mtime == 0L && mtime > 0) note.copy(mtime = mtime) else note
         remember(n)
+        me.jagajaga.suslik.cache.SusSync.content("note", false)
         show(n, then)
       }
     }

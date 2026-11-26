@@ -151,8 +151,8 @@ object SusDemoLinks {
       }
       "demo-upload-instant-off" -> me.jagajaga.suslik.meetings.SusUploads.setInstant(activity.applicationContext, false)
       "demo-upload-timeline" -> android.util.Log.i("Suslik", "upload timeline: " + me.jagajaga.suslik.meetings.SusUploads.diagnostics(activity))
-      // The cache captures: reads slow or failing, so People and Meetings show what the phone saved.
-      "demo-net-normal", "demo-net-slow", "demo-net-offline" -> me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, page.removePrefix("demo-net-"))
+      // The cache captures and the offline gate: reads slow, failing at once (no network) or timing out (feature cache.offline).
+      "demo-net-normal", "demo-net-slow", "demo-net-offline", "demo-net-hang" -> me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, page.removePrefix("demo-net-"))
       "demo-battery-ok", "demo-battery-optimized" -> me.jagajaga.suslik.settings.SusDemo.setBatteryOk(activity, page == "demo-battery-ok")
       // The menu checks (smoke page "menus"): the sample data again, kept from here on across restarts, as a server would.
       "demo-menus-reset" -> {

@@ -135,6 +135,9 @@ class SusInboxController(context: Context, tdlib: Tdlib) : SusList(context, tdli
     scope.cancel()
   }
 
+  /** The list is the page: with nothing saved, a failed load says so instead of a spinner. */
+  override val pageLoads: Boolean get() = true
+
   private fun load() = api("GET", "/api/v1/inbox") { j ->
     val arr = j.getJSONArray("items")
     all = (0 until arr.length()).map { InboxItem.parse(arr.getJSONObject(it) as JSONObject) }

@@ -159,7 +159,7 @@ object MeetingData {
       val delay = if (method == "GET") SusDemo.readDelay(SusCache.context) else 0L
       val answer = Runnable {
         when {
-          delay == null -> done(null, tr("No connection", "Нет соединения"))
+          delay == null -> done(null, SusDemo.readFailure(SusCache.context))
           demo == null -> done(null, "Not in the demo")
           else -> {
             if (cache) settled(method, path, demo.toString())
@@ -167,7 +167,7 @@ object MeetingData {
           }
         }
       }
-      org.thunderdog.challegram.tool.UI.post(answer, delay ?: SusDemo.OFFLINE_MS)
+      org.thunderdog.challegram.tool.UI.post(answer, delay ?: SusDemo.failDelay(SusCache.context))
       return
     }
     SusApi.call(method, PREFIX + path, body) { json, err ->

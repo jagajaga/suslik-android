@@ -53,9 +53,9 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   private var importAnswer: SusMemoryImport.Answer? = null
   private var importLoading = false
   private var overview: Connect.Overview? = SusConnect.overview
-  private val health: SusDataHealth = SusDataHealth(this, ::onHealth)
+  private val health: SusDataHealth by lazy { SusDataHealth(this, ::onHealth, sync) }
   /** Your cap, changed here ([SusMemoryCap]); saving reloads the import, whose estimate follows the cap. */
-  private val capEditor = SusMemoryCap(this) { loadImport() }
+  private val capEditor by lazy { SusMemoryCap(this, { loadImport() }, sync) }
   private val tick = Runnable { reload(); schedule() }
 
   private val memoryImport: MemoryImport? get() = (importAnswer as? SusMemoryImport.Answer.Loaded)?.m
@@ -157,7 +157,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   private fun reload(healthToo: Boolean = false) {
     if (isDestroyed) return
     loadImport()
-    SusConnect.load(context()) { o, _ ->
+    SusConnect.load(context(), sync) { o, _ ->
       if (isDestroyed) return@load
       if (o != null) {
         overview = o
@@ -177,7 +177,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   private fun loadImport() {
     if (importLoading || isDestroyed) return
     importLoading = true
-    SusMemoryImport.load(tdlib) { a ->
+    SusMemoryImport.load(this, sync) { a ->
       importLoading = false
       if (isDestroyed) return@load
       // a failed refresh keeps what is on screen; only the first load shows the failure

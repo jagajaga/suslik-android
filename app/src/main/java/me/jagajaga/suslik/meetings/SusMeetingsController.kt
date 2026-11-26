@@ -14,7 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import me.jagajaga.suslik.cache.SusSync
 import me.jagajaga.meetingsync.FileUpload
 import me.jagajaga.meetingsync.Prefs
 import me.jagajaga.meetingsync.UploadBook
@@ -217,13 +216,6 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     me.jagajaga.suslik.live.SusLive.unfollow()
   }
 
-  /** "Updating…" / "Couldn't update" over the saved list. */
-  private val sync by lazy { SusSync(this, "meetings") } // made before the first load, which runs before the frame exists
-
-  override fun onRoot(root: android.widget.FrameLayout) {
-    sync.attach(root)
-  }
-
   /** What the phone saved at once (no spinner over it), then the server's list in place. */
   private fun load() {
     var stale = false
@@ -236,7 +228,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       }
     }
     val saved = all != null && error == null
-    if (saved) sync.begin(stale)
+    if (saved) { sync.shown(true); sync.begin(stale, me.jagajaga.suslik.cache.SusCache.read(LIST)?.savedAt ?: 0L) }
     MeetingData.get(LIST) { o, err ->
       if (isDestroyed) return@get
       val fresh = o?.let { runCatching { MeetingData.parseList(it) }.getOrNull() }
@@ -252,7 +244,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         sync.failed(err) { load() }
       } else {
         all = emptyList()
-        error = err
+        error = me.jagajaga.suslik.cache.SusNet.words(err, tr("Can't load the meetings", "Не удалось загрузить встречи"))
         rebuild()
       }
     }

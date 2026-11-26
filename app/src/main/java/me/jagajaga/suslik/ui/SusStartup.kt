@@ -32,6 +32,8 @@ object SusStartup {
     me.jagajaga.suslik.people.SusNaming.install(context)
     org.thunderdog.challegram.tool.UI.post({ runCatching { me.jagajaga.suslik.people.SusNaming.adopt() } }, 8000)
     me.jagajaga.suslik.core.BackgroundWork.setStorage(java.io.File(context.filesDir, "suslik-background-work.json"))
+    // The demo's network as the last run left it (CI's offline gate restarts the app with it down; feature cache.offline).
+    me.jagajaga.suslik.settings.SusDemo.net(context) // also sets the engine's demo server's
     // Sample data of the native screens for the offline demo (server "demo").
     FakeBackend.extraRoutes = FakeBackend.DemoRoutes { _, path, _ -> me.jagajaga.suslik.notes.NotesDemo.answer(path) }
     FakeBackend.demoMeetings = FakeBackend.DemoMeetings { id -> me.jagajaga.suslik.meetings.MeetingsDemo.contextMeeting(id) }
