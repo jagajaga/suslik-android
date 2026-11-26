@@ -49,8 +49,11 @@ internal class Multi(val text: String, val code: Int = 0, val red: Boolean = fal
   var wrapper: TextWrapper? = null
 }
 
+// red: the row's text colour (SettingView draws the text with its own colour, not the wrapper's: a red wrapper alone
+// stayed the regular colour); the list sets it from the item on every bind, so a reused row is not left red.
 internal fun multi(id: Int, icon: Int, under: String, text: String, code: Int = 0, red: Boolean = false, payload: Any? = null) =
   ListItem(ListItem.TYPE_INFO_MULTILINE, id, icon, under, false).setData(Multi(text, code, red, payload))
+    .apply { if (red) setTextColorId(ColorId.textNegative) }
 
 /** The row's payload: a Multi row's, or the item's own data. */
 internal val ListItem.payload: Any? get() = (data as? Multi)?.payload ?: data
@@ -223,7 +226,7 @@ abstract class SusSecretsPage(context: Context, tdlib: Tdlib) : SusList(context,
       "rejected" -> tr("refused", "отклонено")
       else -> a.optString("state")
     }
-    val keys = a.optJSONArray("keys")?.let { k -> (0 until k.length()).joinToString(", ") { k.optString(it) } }.orEmpty()
+    val keys = a.optJSONArray("keys")?.let { k -> (0 until k.length()).joinToString(", ") { keyName(k.optString(it)) } }.orEmpty()
     val line = keys.ifEmpty { tr("A change", "Изменение") } + ": " + a.optString("message").ifEmpty { state }
     return multi(id, org.thunderdog.challegram.R.drawable.baseline_history_24,
       tr("Last apply", "Применение") + " · " + moment(context(), a.optLong("at")) + " · " + byText(a.optString("source")),

@@ -1365,6 +1365,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   public void onFocus () {
     super.onFocus();
     me.jagajaga.suslik.ui.SusUpdater.checkLater(this); // Suslik: self-update from the gateway
+    suslikRefreshSuggestionsBanner(); // Suslik: the pill again after a page over the list (the import offer ends once a source is on)
     // FIXME check tdlib.isUnauthorized()
     tdlib.context().changePreferredAccountId(tdlib.id(), TdlibManager.SWITCH_REASON_NAVIGATION);
     if (UI.TEST_MODE == UI.TEST_MODE_USER) {

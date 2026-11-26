@@ -33,9 +33,29 @@ import org.thunderdog.challegram.tool.Screen
  * wait. The capsule glass of the chat's pinned bar (STYLE_DENSE, a soft shadow): the same pill, not a new one.
  */
 // feature: chats.folders.suggestions
+// feature: connect.list
+/*
+ * The same pill is the first-run offer to import history (Telegram, WhatsApp: nothing is imported until he turns a
+ * source on): "Import my history" while Settings ▸ Connections is there, both sources are off and no folder
+ * suggestions wait (on a new server none do: they come from the history). ✕ hides the offer for good; turning a
+ * source on ends it by itself.
+ */
 object SusFolderSuggestionsBanner {
   private const val PREFS = "suslik_folders"
   private const val KEY_DISMISSED = "suggestions_dismissed"
+  private const val KEY_IMPORT_DISMISSED = "import_offer_dismissed"
+  /** The demo's captures: the import offer over the demo's folder suggestions (suslik://settings/demo-import-offer). */
+  @JvmStatic var demoPreferImport = false
+
+  /** The pill on screen now (the chat list's), so a demo link can make it look again at once. */
+  private var live: java.lang.ref.WeakReference<View>? = null
+
+  /** Looks again at what the pill on screen offers (after a demo link changed it). */
+  @JvmStatic
+  fun refreshLive() {
+    live?.get()?.let { refresh(it) }
+  }
+  private var loading = false
   const val HEIGHT_DP = 44f
 
   @JvmStatic
@@ -56,6 +76,7 @@ object SusFolderSuggestionsBanner {
     owner.addThemeInvalidateListener(pill)
 
     val icon = ImageView(ctx)
+    icon.id = R.id.btn_suslikImportBanner
     icon.setImageResource(R.drawable.baseline_star_24)
     icon.colorFilter = PorterDuffColorFilter(Theme.getColor(ColorId.iconActive), PorterDuff.Mode.SRC_IN)
     owner.addThemeFilterListener(icon, ColorId.iconActive)
@@ -83,33 +104,85 @@ object SusFolderSuggestionsBanner {
     owner.addThemeFilterListener(close, ColorId.icon)
     close.contentDescription = tr("Hide", "Скрыть")
     close.setOnClickListener {
-      prefs(ctx).edit().putString(KEY_DISMISSED, SusEngine.folderSuggestionKey()).apply()
-      android.util.Log.i("Suslik", "folder suggestions banner: dismissed")
+      if (pill.tag == MODE_IMPORT) {
+        prefs(ctx).edit().putBoolean(KEY_IMPORT_DISMISSED, true).apply()
+        android.util.Log.i("Suslik", "import offer: dismissed")
+      } else {
+        prefs(ctx).edit().putString(KEY_DISMISSED, SusEngine.folderSuggestionKey()).apply()
+        android.util.Log.i("Suslik", "folder suggestions banner: dismissed")
+      }
       refresh(pill)
     }
     pill.addView(close, LinearLayout.LayoutParams(Screen.dp(36f), Screen.dp(36f)))
 
-    pill.setOnClickListener { SusFolderSuggestions.show(owner) }
+    pill.setOnClickListener {
+      if (pill.tag == MODE_IMPORT) {
+        android.util.Log.i("Suslik", "import offer: opened")
+        owner.navigateTo(me.jagajaga.suslik.connect.SusImportController(owner.context(), owner.tdlib()))
+      } else SusFolderSuggestions.show(owner)
+    }
     pill.contentDescription = ""
     pill.layoutParams = FrameLayoutFix.newParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(HEIGHT_DP), Gravity.BOTTOM or Gravity.START)
     pill.visibility = View.GONE
+    live = java.lang.ref.WeakReference(pill)
     refresh(pill)
     return pill
   }
 
-  /** Shown with the current count while suggestions wait and the owner has not hidden this set of them. */
+  private const val MODE_FOLDERS = "folders"
+  private const val MODE_IMPORT = "import"
+
+  /**
+   * Folder suggestions with the current count while they wait and the owner has not hidden this set of them; else the
+   * import offer while it applies; else nothing.
+   */
   @JvmStatic
   fun refresh(pill: View) {
+    val ctx = pill.context
     val n = SusEngine.folderSuggestionCount()
     val key = SusEngine.folderSuggestionKey()
-    val dismissed = prefs(pill.context).getString(KEY_DISMISSED, null)
-    val show = n > 0 && key != dismissed
-    val label = me.jagajaga.suslik.core.FolderReview.pillLabel(n, java.util.Locale.getDefault().language == "ru")
+    val dismissed = prefs(ctx).getString(KEY_DISMISSED, null)
+    val folders = n > 0 && key != dismissed
+    val offer = offersImport(pill)
+    val mode = when {
+      offer && (!folders || demoPreferImport) -> MODE_IMPORT
+      folders -> MODE_FOLDERS
+      else -> null
+    }
+    val label = if (mode == MODE_IMPORT) me.jagajaga.suslik.connect.SusImportController.title()
+      else me.jagajaga.suslik.core.FolderReview.pillLabel(n, java.util.Locale.getDefault().language == "ru")
     (pill.findViewById<TextView>(R.id.btn_suslikFolderSuggestionsBanner))?.text = label
+    (pill.findViewById<ImageView>(R.id.btn_suslikImportBanner))?.setImageResource(if (mode == MODE_IMPORT) R.drawable.baseline_history_24 else R.drawable.baseline_star_24)
     pill.contentDescription = label
+    val wasMode = pill.tag
+    pill.tag = mode
     val was = pill.visibility == View.VISIBLE
+    val show = mode != null
     pill.visibility = if (show) View.VISIBLE else View.GONE
-    if (was != show) android.util.Log.i("Suslik", "folder suggestions banner: " + if (show) "shown ($n)" else "hidden")
+    if (was != show || wasMode != mode) android.util.Log.i("Suslik", when (mode) {
+      MODE_IMPORT -> "import offer: shown"
+      MODE_FOLDERS -> "folder suggestions banner: shown ($n)"
+      else -> "folder suggestions banner: hidden"
+    })
+  }
+
+  /**
+   * The first-run import offer: the server has Connections (the owner), Telegram and WhatsApp are both off with no
+   * sign-in running, and he has not hidden it. Asks the server once when it does not know yet, then looks again.
+   */
+  private fun offersImport(pill: View): Boolean {
+    val ctx = pill.context
+    if (prefs(ctx).getBoolean(KEY_IMPORT_DISMISSED, false) || !me.jagajaga.suslik.connect.SusConnect.isAvailable(ctx)) return false
+    val o = me.jagajaga.suslik.connect.SusConnect.overview
+    if (o == null) {
+      if (!loading) {
+        loading = true
+        me.jagajaga.suslik.connect.SusConnect.load(ctx) { _, _ -> loading = false; if (me.jagajaga.suslik.connect.SusConnect.overview != null) refresh(pill) }
+      }
+      return false
+    }
+    val sources = listOf("telegram", "whatsapp").mapNotNull { o.get(it) }
+    return sources.isNotEmpty() && sources.all { it.history?.isOn() == false && it.runningLogin() == null }
   }
 
   private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

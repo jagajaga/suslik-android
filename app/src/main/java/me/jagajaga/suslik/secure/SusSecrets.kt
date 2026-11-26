@@ -261,11 +261,11 @@ object SusSecrets {
     }, wait)
   }
 
-  /** "Applying OPENAI_API_KEY…", for the status row; null when nothing is followed. */
+  /** "OpenAI API key: applying", for the status row; null when nothing is followed. */
   fun followedLine(): Pair<String, Boolean>? {
     val f = followed ?: return null
     val c = f.change
-    val keys = c.keys.joinToString(", ").ifEmpty { f.op }
+    val keys = c.keys.joinToString(", ") { keyName(it) }.ifEmpty { f.op }
     val restarts = c.keys.any { k -> Secrets.secret(overview, k)?.optBoolean("restartsAssistant", false) == true }
     return when (c.phase) {
       Secrets.Phase.WAITING -> tr("Sent: waiting for your server", "Отправлено: ждём сервер") to false

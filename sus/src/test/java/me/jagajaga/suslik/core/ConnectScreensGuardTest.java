@@ -122,6 +122,11 @@ public class ConnectScreensGuardTest {
       String body = function(src, f);
       assertTrue(f + " checks Connect.openable first", body.contains("if (!Connect.openable(url)) return"));
     }
+    // Telegram's login link: only tg://login?token=…, checked first; it is a secret, so no log line carries it.
+    String tg = function(src, "openLoginLink");
+    assertTrue("openLoginLink checks Connect.telegramLoginLink first", tg.contains("if (!Connect.telegramLoginLink(link)) return")
+      && tg.indexOf("Connect.telegramLoginLink(link)") < tg.indexOf("Intent("));
+    for (String line : tg.split("\n")) if (line.contains("Log.")) assertFalse("the link is never logged: " + line.trim(), line.contains("link"));
     for (Path p : files()) {
       String s = read(p);
       assertFalse(p.getFileName() + ": SusFunctions.Api signs out on a refusal", s.contains("SusFunctions"));

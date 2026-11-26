@@ -157,11 +157,28 @@ class SusMemoryImportController(context: Context, tdlib: Tdlib) : SusList(contex
         }
         card(this, listOf(SusMemoryImport.statusRow(m)))
         note(this, MemoryImportText.explain(m, ru))
-        if (m.sources.isNotEmpty()) {
+        // A source he has not turned on is an opt-in row below, never a progress row (Connections has the last word).
+        val offIds = me.jagajaga.suslik.connect.SusImportController.SOURCES.filter { id ->
+          me.jagajaga.suslik.connect.SusConnect.overview?.get(id)?.history?.isOn() == false
+        }
+        val onSources = m.sources.filter { it.id !in offIds }
+        if (onSources.isNotEmpty()) {
           header(this, MemoryImportText.sourcesHeader(ru))
-          card(this, m.sources.map { s ->
+          card(this, onSources.map { s ->
             valued(R.id.btn_suslikMemoryImportSource, SusMemoryImport.sourceIcon(s.id), MemoryImportText.sourceLabel(s.id, ru), MemoryImportText.sourceValue(s, ru))
           })
+        }
+        // feature: connect.list
+        // Each history source is opt-in: Telegram and WhatsApp import nothing until he turns them on (Import my history),
+        // and the cap counts a source only once it is on (the server's rule).
+        val off = offIds
+        if (off.isNotEmpty()) {
+          header(this, tr("Not imported", "Не импортируется"))
+          card(this, off.map { id ->
+            valued(R.id.btn_suslikMemoryImportOptIn, SusMemoryImport.sourceIcon(id), MemoryImportText.sourceLabel(id, ru), tr("Off · tap to turn it on", "Выключено · нажмите, чтобы включить"))
+          })
+          note(this, tr("Nothing from a source goes into your memory until you turn it on. Your cap applies to a source only once it is on.",
+            "Из источника ничего не попадает в память, пока вы его не включите. Лимит учитывает источник, только когда он включён."))
         }
         val ai = buildList<ListItem> {
           m.ai?.let { add(valued(R.id.btn_suslikMemoryImportAi, if (it == MemoryImport.Ai.SUBSCRIPTION) R.drawable.baseline_credit_card_24 else R.drawable.baseline_vpn_key_24,
@@ -194,6 +211,8 @@ class SusMemoryImportController(context: Context, tdlib: Tdlib) : SusList(contex
   private fun reload() {
     if (loading || isDestroyed) return
     loading = true
+    // Which history sources are on (Connections): the opt-in rows; nothing on a server without Connections.
+    if (me.jagajaga.suslik.connect.SusConnect.isAvailable(context())) me.jagajaga.suslik.connect.SusConnect.load(context()) { _, _ -> if (!isDestroyed && !loading) rebuild() }
     SusMemoryImport.load(tdlib) { a ->
       loading = false
       if (isDestroyed) return@load
@@ -239,6 +258,10 @@ class SusMemoryImportController(context: Context, tdlib: Tdlib) : SusList(contex
   }
 
   override fun onClick(v: View) {
+    if (v.id == R.id.btn_suslikMemoryImportOptIn) {
+      navigateTo(me.jagajaga.suslik.connect.SusImportController(context(), tdlib))
+      return
+    }
     if (v.id == R.id.btn_suslikMemoryImportRetry) {
       answer = null
       rebuild()

@@ -76,11 +76,11 @@ class SusGoogleController(context: Context, tdlib: Tdlib) : SusSecretsPage(conte
         .ifEmpty { listOf("GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET") }
       needs.forEachIndexed { i, k ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-        add(valued(R.id.btn_suslikSecretKeyRow, R.drawable.baseline_vpn_key_24, k, Secrets.secret(SusSecrets.overview, k)?.let { stateLine(it) } ?: tr("Not set", "Не задан")).setData(k))
+        add(valued(R.id.btn_suslikSecretKeyRow, R.drawable.baseline_vpn_key_24, keyName(k), Secrets.secret(SusSecrets.overview, k)?.let { stateLine(it) } ?: tr("Not set", "Не задан")).setData(k))
       }
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-      add(note(tr("To enable linking, set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET first.",
-        "Чтобы привязывать аккаунты, сначала задайте GOOGLE_OAUTH_CLIENT_ID и GOOGLE_OAUTH_CLIENT_SECRET.")))
+      add(note(tr("To enable linking, set your Google OAuth client ID and secret first.",
+        "Чтобы привязывать аккаунты, сначала задайте ID и секрет вашего клиента Google OAuth.")))
     }
   }
 

@@ -34,11 +34,14 @@ public final class Connect {
   /** One sign-in (Login): its state, the server's sentence, and what that state carries. */
   public static final class Login {
     public final String id, state, message, url, hint;
+    /** state qr, telegram: Telegram's login link (tg://login?token=…), "" when none or malformed. A secret: never logged. */
+    public final String link;
     public final long at, expires;
     /** state qr: the modules, row by row ("1" dark); null otherwise or when malformed. */
     public final boolean[][] qr;
 
-    Login (String id, String state, String message, long at, String url, boolean[][] qr, long expires, String hint) {
+    Login (String id, String state, String message, long at, String url, boolean[][] qr, long expires, String hint, String link) {
+      this.link = link;
       this.id = id;
       this.state = state;
       this.message = message;
@@ -64,6 +67,36 @@ public final class Connect {
     return "done".equals(loginState) || "failed".equals(loginState) || "cancelled".equals(loginState);
   }
 
+  /**
+   * A source's history import: off (nothing is imported until he turns it on, by connecting it), connecting (the
+   * sign-in runs), importing (the first import, started at once), done (new messages follow daily), failed.
+   */
+  public static final class History {
+    public final String state, message;
+    public final long at;
+
+    History (String state, String message, long at) {
+      this.state = state;
+      this.message = message;
+      this.at = at;
+    }
+
+    /** He opted in: anything but off. */
+    public boolean isOn () {
+      return !"off".equals(state);
+    }
+  }
+
+  private static final java.util.Set<String> HISTORY_STATES = new java.util.HashSet<>(java.util.Arrays.asList("off", "connecting", "importing", "done", "failed"));
+
+  /** A history answer; null when there is none or its state is not one of the contract's. */
+  public static History history (JSONObject j) {
+    if (j == null) return null;
+    String state = str(j, "state");
+    if (!HISTORY_STATES.contains(state)) return null;
+    return new History(state, str(j, "message"), j.optLong("at", 0));
+  }
+
   /** An account linked to a connection: Google's labelled accounts, WhatsApp's backup account, Telegram's "@name". */
   public static final class Account {
     public final String label, email;
@@ -77,6 +110,10 @@ public final class Connect {
   public static final class Connection {
     public final String id, title, blurb, kind, state, detail;
     public final List<String> needs;
+    /** telegram, whatsapp: the history import (off until he opts in by connecting); null for the others. */
+    public final History history;
+    /** What to call each missing key ("WhatsApp backup key"), by key; "" when the server did not say (older servers). */
+    public final java.util.Map<String, String> needLabels;
     /** The server module behind it (null: none). */
     public final String module;
     public final boolean moduleOn;
@@ -84,7 +121,9 @@ public final class Connect {
     public final Login login;
 
     Connection (String id, String title, String blurb, String kind, String state, String detail, List<String> needs,
-                String module, boolean moduleOn, List<Account> accounts, Login login) {
+                java.util.Map<String, String> needLabels, String module, boolean moduleOn, List<Account> accounts, Login login, History history) {
+      this.history = history;
+      this.needLabels = needLabels;
       this.id = id;
       this.title = title;
       this.blurb = blurb;
@@ -162,7 +201,9 @@ public final class Connect {
     if (state.isEmpty()) return null;
     JSONObject q = j.optJSONObject("qr");
     boolean[][] qr = q == null ? null : qr(q.optInt("size", 0), q.optJSONArray("rows"));
-    return new Login(str(j, "id"), state, str(j, "message"), j.optLong("at", 0), str(j, "url"), qr, j.optLong("expires", 0), str(j, "hint"));
+    String link = str(j, "link");
+    return new Login(str(j, "id"), state, str(j, "message"), j.optLong("at", 0), str(j, "url"), qr, j.optLong("expires", 0), str(j, "hint"),
+      telegramLoginLink(link) ? link : "");
   }
 
   /** A Connection answer (also what PUT …/module returns); null without an id. */
@@ -178,8 +219,27 @@ public final class Connect {
       if (o != null) accounts.add(new Account(str(o, "label"), str(o, "email")));
     }
     return new Connection(id, str(j, "title"), str(j, "blurb"), str(j, "kind"), str(j, "state"), str(j, "detail"),
-      strings(j.optJSONArray("needs")), m == null ? null : str(m, "name"), m != null && m.optBoolean("on", false), accounts,
-      login(j.optJSONObject("login")));
+      strings(j.optJSONArray("needs")), needLabels(j.optJSONArray("needsKeys")), m == null ? null : str(m, "name"), m != null && m.optBoolean("on", false), accounts,
+      login(j.optJSONObject("login")), history(j.optJSONObject("history")));
+  }
+
+  private static java.util.Map<String, String> needLabels (JSONArray a) {
+    java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+    if (a != null) for (int i = 0; i < a.length(); i++) {
+      JSONObject o = a.optJSONObject(i);
+      if (o != null && !str(o, "key").isEmpty()) out.put(str(o, "key"), str(o, "label"));
+    }
+    return out;
+  }
+
+  /**
+   * What to call a key a connection still needs: the connection's own label for it, else the Secrets catalog's
+   * ([secrets]: its overview, may be null), else the name in words. Never the variable name: that is only for the link.
+   */
+  public static String needLabel (Connection c, String key, JSONObject secrets) {
+    String l = c == null ? null : c.needLabels.get(key);
+    if (l != null && !l.trim().isEmpty()) return l.trim();
+    return Secrets.labelOf(secrets, key);
   }
 
   /** GET /api/v1/connect: the connections in the contract's order (unknown ids after them); null when it is not one. */
@@ -287,6 +347,39 @@ public final class Connect {
 
   public static boolean emailOk (String email) {
     return email != null && EMAIL.matcher(email.trim()).matches();
+  }
+
+  // ---------------------------------------------------------------- Telegram's login link, WhatsApp's key
+
+  private static final Pattern TG_LOGIN = Pattern.compile("^tg://login\\?token=[A-Za-z0-9_=-]{8,512}$");
+
+  /** Telegram's login link as the gateway checks it: tg://login?token=…, nothing else opens from here. */
+  public static boolean telegramLoginLink (String link) {
+    return link != null && TG_LOGIN.matcher(link).matches();
+  }
+
+  /**
+   * The WhatsApp backup's 64-digit key in what he pasted ("1234 5678 …", dashes, line breaks): its digits when there are
+   * exactly 64 of them, else "". The server strips the same.
+   */
+  public static String whatsappKey (CharSequence pasted) {
+    if (pasted == null) return "";
+    String digits = pasted.toString().replaceAll("[^0-9]", "");
+    return digits.length() == 64 ? digits : "";
+  }
+
+  /** How many digits a paste has (to say "the clipboard has 12 digits; the key has 64"). */
+  public static int digitCount (CharSequence pasted) {
+    return pasted == null ? 0 : pasted.toString().replaceAll("[^0-9]", "").length();
+  }
+
+  /**
+   * What a sign-in that ended in failure says, to show as is with "Start again" ("That cloud password is not right;
+   * start again"): its message, "" when it has none (the app says it failed), null when it did not fail.
+   */
+  public static String failure (Login l) {
+    if (l == null || !"failed".equals(l.state)) return null;
+    return l.message == null ? "" : l.message.trim();
   }
 
   // ---------------------------------------------------------------- the QR code

@@ -408,6 +408,44 @@ public final class Secrets {
   }
 
   /** The secrets[] entry for [key], or null (a new Slack workspace's keys are not listed). */
+  /**
+   * What to call a key on screen ("WhatsApp backup key"), never its variable name: the server's `label`, else (the web
+   * panel sends "") its description, else the name in words ("Openai api key"). [secret] may be null.
+   */
+  public static String keyLabel (JSONObject secret, String key) {
+    String label = secret == null ? "" : secret.optString("label", "").trim();
+    if (!label.isEmpty() && !"null".equals(label)) return label;
+    String desc = secret == null ? "" : secret.optString("description", "").trim();
+    if (!desc.isEmpty() && !"null".equals(desc)) return desc;
+    return humanKey(key);
+  }
+
+  /**
+   * The keys the server marks `required`, in its order: what the key list puts under "Required". The server decides
+   * (its AI provider's key, unless it runs on a subscription, and what a switched-on module needs); the app never does.
+   */
+  public static List<String> requiredKeys (JSONObject overview) {
+    List<String> out = new ArrayList<>();
+    JSONArray list = overview == null ? null : overview.optJSONArray("secrets");
+    for (int i = 0; list != null && i < list.length(); i++) {
+      JSONObject s = list.optJSONObject(i);
+      if (s != null && s.optBoolean("required", false) && !s.optString("key").isEmpty()) out.add(s.optString("key"));
+    }
+    return out;
+  }
+
+  /** [key]'s label in the overview's catalog (see keyLabel). */
+  public static String labelOf (JSONObject overview, String key) {
+    return keyLabel(secret(overview, key), key);
+  }
+
+  /** A variable name in words, the last resort: "OPENAI_API_KEY" → "Openai api key". */
+  public static String humanKey (String key) {
+    if (key == null || key.isEmpty()) return "Key";
+    String words = key.toLowerCase(Locale.ROOT).replace('_', ' ').trim().replaceAll(" +", " ");
+    return words.isEmpty() ? "Key" : Character.toUpperCase(words.charAt(0)) + words.substring(1);
+  }
+
   public static JSONObject secret (JSONObject overview, String key) {
     JSONArray list = overview == null ? null : overview.optJSONArray("secrets");
     for (int i = 0; list != null && i < list.length(); i++) {

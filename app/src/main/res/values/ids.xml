@@ -1527,6 +1527,17 @@
   <item type="id" name="edit_suslikConnectNumbers" />
   <item type="id" name="edit_suslikConnectToken" />
   <item type="id" name="edit_suslikConnectPassword" />
+  <item type="id" name="btn_suslikConnectQrInstead" />
+  <item type="id" name="btn_suslikConnectRetry" />
+  <item type="id" name="btn_suslikConnectFailure" />
+  <item type="id" name="btn_suslikConnectHistory" />
+  <item type="id" name="btn_suslikConnectPasteKey" />
+  <item type="id" name="controller_suslikImport" />
+  <item type="id" name="btn_suslikImportHistory" />
+  <item type="id" name="btn_suslikImportTelegram" />
+  <item type="id" name="btn_suslikImportWhatsapp" />
+  <item type="id" name="btn_suslikMemoryImportOptIn" />
+  <item type="id" name="btn_suslikImportBanner" />
   <item type="id" name="btn_suslikSecureAgain" />
   <item type="id" name="btn_suslikSecretsKeys" />
   <item type="id" name="btn_suslikSecretsGoogle" />

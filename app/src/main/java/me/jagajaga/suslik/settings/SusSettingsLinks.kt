@@ -66,6 +66,7 @@ object SusSettingsLinks {
       in Regex("secrets-key-[A-Z][A-Z0-9_]{0,99}").let { r -> listOfNotNull(page?.takeIf { it.matches(r) }) } ->
         me.jagajaga.suslik.secure.SusSecretKeyController(activity, tdlib, page!!.removePrefix("secrets-key-"))
       "connections" -> me.jagajaga.suslik.connect.SusConnectionsController(activity, tdlib)
+      "import-history" -> me.jagajaga.suslik.connect.SusImportController(activity, tdlib)
       // One connection's page, e.g. suslik://settings/connections-telegram.
       "connections-google", "connections-whatsapp", "connections-telegram", "connections-bot", "connections-tailnet" ->
         me.jagajaga.suslik.connect.SusConnectionController(activity, tdlib, page!!.removePrefix("connections-"))
