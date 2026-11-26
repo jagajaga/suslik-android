@@ -115,7 +115,8 @@ object SusMemoryImport {
   fun spendingRows(m: MemoryImport, ru: Boolean): List<ListItem> = buildList {
     m.ai?.let { add(valued(R.id.btn_suslikMemoryImportAi, if (it == MemoryImport.Ai.SUBSCRIPTION) R.drawable.baseline_credit_card_24 else R.drawable.baseline_vpn_key_24,
       MemoryImportText.paidWithTitle(ru), MemoryImportText.paidWith(it, ru))) }
-    m.cap?.let { add(valued(R.id.btn_suslikMemoryImportAi, R.drawable.baseline_data_usage_24, MemoryImportText.capTitle(ru), MemoryImportText.cap(it, ru))) }
+    // Your cap: he changes it here when the server lets him (memory/SusMemoryCap)
+    m.cap?.let { add(valued(R.id.btn_suslikMemoryCap, R.drawable.baseline_data_usage_24, MemoryImportText.capTitle(ru), MemoryImportText.cap(it, ru))) }
     m.spent?.let { add(valued(R.id.btn_suslikMemoryImportAi, R.drawable.baseline_history_24, MemoryImportText.spentTitle(it, ru), MemoryImportText.spent(it, m.cap, ru))) }
     if (m.ai == MemoryImport.Ai.API_KEY && m.left > 0 && m.estimateUsd != null) {
       add(valued(R.id.btn_suslikMemoryImportAi, R.drawable.baseline_schedule_24, MemoryImportText.costTitle(ru), MemoryImportText.cost(m.estimateUsd!!, ru)))

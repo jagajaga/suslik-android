@@ -8,6 +8,7 @@
   <item name="btn_suslikMemoryImportAi" type="id"/>
   <item name="btn_suslikMemoryImportRetry" type="id"/>
   <item name="btn_suslikMemoryConnections" type="id"/>
+  <item name="btn_suslikMemoryCap" type="id"/>
   <item name="btn_suslikDataHealthRow" type="id"/>
   <item name="btn_suslikDataHealthCount" type="id"/>
   <item name="btn_suslikDataHealthRetry" type="id"/>

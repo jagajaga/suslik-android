@@ -55,6 +55,8 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   private var importLoading = false
   private var overview: Connect.Overview? = SusConnect.overview
   private val health: SusDataHealth = SusDataHealth(this, ::onHealth)
+  /** Your cap, changed here ([SusMemoryCap]); saving reloads the import, whose estimate follows the cap. */
+  private val capEditor = SusMemoryCap(this) { loadImport() }
   private val tick = Runnable { reload(); schedule() }
 
   private val memoryImport: MemoryImport? get() = (importAnswer as? SusMemoryImport.Answer.Loaded)?.m
@@ -138,6 +140,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       R.id.btn_suslikImportTelegram, R.id.btn_suslikImportWhatsapp ->
         ((v.tag as? ListItem)?.data as? Connect.Connection)?.let { SusImportController.openSource(this, it) }
       R.id.btn_suslikMemoryConnections -> navigateTo(SusConnectionsController(context(), tdlib))
+      R.id.btn_suslikMemoryCap -> capEditor.edit()
       R.id.btn_suslikMemoryImportRetry -> {
         importAnswer = null
         rebuild()
@@ -185,7 +188,10 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       // a failed refresh keeps what is on screen; only the first load shows the failure
       if (a is SusMemoryImport.Answer.Failed && importAnswer is SusMemoryImport.Answer.Loaded) return@load
       importAnswer = a
-      (a as? SusMemoryImport.Answer.Loaded)?.let { SusMemoryBadge.update(m = it.m) }
+      (a as? SusMemoryImport.Answer.Loaded)?.let {
+        SusMemoryBadge.update(m = it.m)
+        if (it.m.ai != null) capEditor.load() // the mode follows the import (a subscription or an API key)
+      }
       rebuild()
     }
   }

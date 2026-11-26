@@ -10,6 +10,10 @@ import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
 /**
  * The demo's GET /api/v1/memory-import (FakeBackend), one answer per state the captures show (suslik://settings/
  * demo-memory-import-<state>): an API key importing, paused by its cap, a subscription before its first hour (time left
@@ -20,7 +24,7 @@ import java.util.Locale;
 public final class DemoMemoryImport {
   private DemoMemoryImport () { }
 
-  public static final String[] STATES = {"importing", "paused", "subscription", "done", "monthly", "waiting", "off"};
+  public static final String[] STATES = {"importing", "paused", "subscription", "subscription-week", "done", "monthly", "waiting", "off"};
 
   private static volatile String state = "importing";
 
@@ -28,11 +32,12 @@ public final class DemoMemoryImport {
     return state;
   }
 
-  /** Picks the answer the demo gives; false for a state it does not have. */
+  /** Picks the answer the demo gives (and forgets a cap he set); false for a state it does not have. */
   public static boolean setState (String s) {
     for (String known : STATES) {
       if (known.equals(s)) {
         state = s;
+        ownerCap = null;
         return true;
       }
     }
@@ -40,7 +45,66 @@ public final class DemoMemoryImport {
   }
 
   public static String json () {
-    return json(state, System.currentTimeMillis() / 1000, ZoneId.systemDefault());
+    return withOwnerCap(json(state, System.currentTimeMillis() / 1000, ZoneId.systemDefault()));
+  }
+
+  // ---------------------------------------------------------------- the cap (Memory ▸ Your cap)
+
+  /** The cap he set here ({"share": …} or {"usd": …, "period": …}), until the state changes; null: the setup's. */
+  // feature: memory.page
+  private static volatile JSONObject ownerCap;
+
+  /** The import's answer with his cap in it and the time and money left scaled to it, as the server counts them. */
+  static String withOwnerCap (String json) {
+    JSONObject cap = ownerCap;
+    if (cap == null) return json;
+    try {
+      JSONObject o = new JSONObject(json);
+      double old = MemoryCap.rate(MemoryImport.Budget.parse(o.optJSONObject("cap"))), now = MemoryCap.rate(MemoryImport.Budget.parse(cap));
+      o.put("cap", new JSONObject(cap.toString()));
+      JSONObject est = o.optJSONObject("estimate");
+      if (est != null && old > 0 && now > 0 && !est.isNull("seconds")) est.put("seconds", Math.round(est.optLong("seconds") * old / now));
+      return o.toString();
+    } catch (JSONException e) {
+      return json;
+    }
+  }
+
+  /** GET / PUT {@link MemoryCap#PATH} in the demo: a String answer, a {@link SusException} for a refusal, or null for another path. */
+  public static Object capAnswer (String method, String path, String body) {
+    if (!MemoryCap.PATH.equals(path)) return null;
+    try {
+      JSONObject im = new JSONObject(json());
+      boolean sub = "subscription".equals(im.optString("ai"));
+      if ("off".equals(state) || im.isNull("ai")) return new SusException(404, "The memory import is off");
+      if ("PUT".equals(method)) {
+        JSONObject b = new JSONObject(body == null ? "{}" : body);
+        if (sub) {
+          double share = b.optDouble("share", Double.NaN);
+          long pct = Math.round(share * 100);
+          if (Double.isNaN(share) || pct < 1 || pct > 99 || Math.abs(share * 100 - pct) > 1e-6) return new SusException(400, "share: a whole percent from 1 to 99");
+          ownerCap = new JSONObject().put("share", pct / 100.0);
+        } else {
+          long usd = b.optLong("usd", -1);
+          String period = b.optString("period", "");
+          if (usd < 1 || usd > 999_999 || b.optDouble("usd") != usd || !("day".equals(period) || "month".equals(period))) {
+            return new SusException(400, "usd: whole dollars from 1 to 999999; period: day or month");
+          }
+          ownerCap = new JSONObject().put("usd", usd).put("period", period);
+        }
+        im = new JSONObject(json());
+      }
+      JSONObject choices = sub ? new JSONObject().put("shares", new JSONArray().put(0.1).put(0.2).put(0.35).put(0.5)).put("min", 0.01).put("max", 0.99)
+        : new JSONObject().put("periods", new JSONArray().put("day").put("month")).put("min", 1).put("max", 999_999);
+      JSONObject est = im.optJSONObject("estimate");
+      JSONObject answer = new JSONObject().put("mode", sub ? "subscription" : "api-key").put("cap", im.opt("cap"))
+        .put("source", ownerCap != null ? "owner" : "setup").put("choices", choices)
+        .put("estimate", new JSONObject().put("seconds", est == null ? JSONObject.NULL : est.opt("seconds")).put("usd", est == null ? JSONObject.NULL : est.opt("usd")).put("cap", im.opt("cap")))
+        .put("episodesLeft", im.optJSONObject("episodes") == null ? 0 : im.optJSONObject("episodes").optLong("left"));
+      return answer.toString();
+    } catch (JSONException e) {
+      return new SusException(400, "Not JSON");
+    }
   }
 
   /** The answer for [s] at [nowSeconds]; a pause ends on the hour, two to three hours later in [zone]. */
@@ -67,6 +131,11 @@ public final class DemoMemoryImport {
           + "\"sources\":[{\"id\":\"telegram\",\"total\":8000,\"done\":96},{\"id\":\"whatsapp\",\"total\":3000,\"done\":0},{\"id\":\"gmail\",\"total\":1000,\"done\":24}]"
           + ",\"episodes\":{\"total\":12000,\"done\":120,\"left\":11880},\"estimate\":{\"seconds\":null,\"usd\":null}"
           + ",\"spent\":{\"share\":0.01},\"paused_until\":null,\"paused_reason\":null,\"updated\":" + nowSeconds + "}";
+      case "subscription-week":
+        // a subscription past its first hour: the time left is known (the cap's sheet shows it change)
+        return "{\"state\":\"importing\",\"ai\":\"subscription\",\"cap\":{\"share\":0.2},\"sources\":" + sources
+          + ",\"episodes\":" + episodes + ",\"estimate\":{\"seconds\":5184000,\"usd\":null}"
+          + ",\"spent\":{\"share\":0.07},\"paused_until\":null,\"paused_reason\":null,\"updated\":" + nowSeconds + "}";
       case "done":
         return "{\"state\":\"done\"," + apiKey
           + "\"sources\":[{\"id\":\"telegram\",\"total\":8000,\"done\":8000},{\"id\":\"whatsapp\",\"total\":3000,\"done\":3000},{\"id\":\"gmail\",\"total\":1000,\"done\":1000}]"
