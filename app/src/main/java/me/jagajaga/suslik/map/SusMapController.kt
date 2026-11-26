@@ -192,7 +192,7 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
     }
     val app = context.applicationContext
     thread(name = "suslik-map", isDaemon = true) {
-      val result = runCatching { Prefs(app).let { ServerApi(it.server, it.token) }.recent(limit = 5000, person = person) }
+      val result = runCatching { Prefs(app).let { ServerApi(it.server, it.token, ServerApi.screenReads) }.recent(limit = 5000, person = person) }
       UI.post {
         if (isDestroyed) return@post
         result.onSuccess { show(it) }.onFailure { UI.showToast(it.message ?: it.toString(), android.widget.Toast.LENGTH_LONG) }

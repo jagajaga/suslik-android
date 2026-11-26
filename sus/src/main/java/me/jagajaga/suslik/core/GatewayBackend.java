@@ -32,11 +32,29 @@ import okhttp3.WebSocketListener;
  */
 public final class GatewayBackend implements SusBackend {
   private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
+  /**
+   * Every request has a total timeout (the offline-first contract; feature cache.offline): a screen's read 15 s
+   * ({@link Freshness#READ_TIMEOUT_S}, connect 10 s), a change 30 s, a slow read the gateway does on purpose (a chat's
+   * export, a person's dossier) 120 s. Uploads and downloads go by chunk (60 s with nothing read, OkHttp's 10 s per
+   * write); the live stream by its pings. A timeout is SusException.timeout: the screen says "The server didn't
+   * answer in 15 s." (sus Freshness), never an endless spinner.
+   */
+  public static final int CONNECT_TIMEOUT_S = 10, WRITE_TIMEOUT_S = 30, SLOW_READ_TIMEOUT_S = 120;
   private static final OkHttpClient SHARED = new OkHttpClient.Builder()
-    .connectTimeout(15, TimeUnit.SECONDS)
+    .connectTimeout(CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
     .pingInterval(20, TimeUnit.SECONDS)
     .build();
+  static final OkHttpClient READS = SHARED.newBuilder().callTimeout(Freshness.READ_TIMEOUT_S, TimeUnit.SECONDS).build();
+  static final OkHttpClient WRITES = SHARED.newBuilder().callTimeout(WRITE_TIMEOUT_S, TimeUnit.SECONDS).build();
+  static final OkHttpClient SLOW_READS = SHARED.newBuilder().callTimeout(SLOW_READ_TIMEOUT_S, TimeUnit.SECONDS).build();
+
+  /** The client whose total timeout fits [request] (see {@link #CONNECT_TIMEOUT_S}). */
+  static OkHttpClient clientFor (String method, String path) {
+    if (!"GET".equals(method)) return WRITES;
+    if (path != null && (path.contains("/export") || path.contains("/dossier"))) return SLOW_READS;
+    return READS;
+  }
   /** Same pool, fewer keep-alive pings for the live stream while the app is in the background. */
   private static final OkHttpClient BACKGROUND = SHARED.newBuilder()
     .pingInterval(45, TimeUnit.SECONDS)
@@ -88,7 +106,7 @@ public final class GatewayBackend implements SusBackend {
   }
 
   private <T> void call (Request request, Parser<T> parser, Callback<T> callback) {
-    http.newCall(request).enqueue(new okhttp3.Callback() {
+    clientFor(request.method(), request.url().encodedPath()).newCall(request).enqueue(new okhttp3.Callback() {
       @Override
       public void onFailure (Call call, IOException e) {
         SusException failure = new SusException(0, "Network error: " + e.getMessage());
@@ -297,7 +315,7 @@ public final class GatewayBackend implements SusBackend {
   public void get (String path, String ifNoneMatch, Callback<Conditional> callback) {
     Request.Builder rb = request(url(path)).get();
     if (ifNoneMatch != null && !ifNoneMatch.isEmpty()) rb.header("If-None-Match", ifNoneMatch);
-    http.newCall(rb.build()).enqueue(new okhttp3.Callback() {
+    clientFor("GET", path).newCall(rb.build()).enqueue(new okhttp3.Callback() {
       @Override
       public void onFailure (Call call, IOException e) {
         SusException failure = new SusException(0, "Network error: " + e.getMessage());

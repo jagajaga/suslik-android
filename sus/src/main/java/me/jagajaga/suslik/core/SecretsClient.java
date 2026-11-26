@@ -115,13 +115,17 @@ public final class SecretsClient {
 
   private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
   private static final OkHttpClient HTTP = new OkHttpClient.Builder()
-    .connectTimeout(15, TimeUnit.SECONDS)
+    .connectTimeout(GatewayBackend.CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
     .readTimeout(40, TimeUnit.SECONDS)   // a change waits up to 15 s for the host on the server
+    .callTimeout(GatewayBackend.WRITE_TIMEOUT_S, TimeUnit.SECONDS)
     .build();
+  /** A page's read: 15 s in all (the offline-first contract), as the gateway's other screens. */
+  private static final OkHttpClient READ = HTTP.newBuilder().callTimeout(Freshness.READ_TIMEOUT_S, TimeUnit.SECONDS).build();
 
   /** The signed-in gateway: [server] as the session has it (base URL), [token] the session token. */
   public static Transport http (String server, String token) {
-    return http(HTTP, server, token);
+    Transport reads = http(READ, server, token), changes = http(HTTP, server, token);
+    return (method, path, body) -> ("GET".equals(method) ? reads : changes).send(method, path, body);
   }
 
   private static final java.util.Map<Integer, OkHttpClient> BOUNDED = new java.util.concurrent.ConcurrentHashMap<>();

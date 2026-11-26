@@ -472,10 +472,25 @@ class ServerApi(baseUrl: String, private val token: String, private val client: 
     }
 
     companion object {
+        /** Uploads and background work: per write and per read, never in all (a long upload is not a stall). */
         val defaultClient: OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(10, TimeUnit.MINUTES) // per write; a slow uplink stalls, it doesn't time out the whole upload
             .readTimeout(5, TimeUnit.MINUTES)
+            .build()
+
+        /** A screen's reads (People, a person, the map): 15 s in all, connect 10 s (the offline-first contract). */
+        val screenReads: OkHttpClient = defaultClient.newBuilder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.SECONDS)
+            .build()
+
+        /** A change made on a screen (naming a voice, editing a person): 30 s in all. */
+        val screenChanges: OkHttpClient = defaultClient.newBuilder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
             .build()
     }
 }

@@ -26,7 +26,7 @@ import org.thunderdog.challegram.telegram.Tdlib
  * and the chats (gateway). In the offline demo, [PeopleDemo]'s sample data instead.
  */
 object PeopleData {
-  private fun api(context: Context): ServerApi = Prefs(context).let { ServerApi(it.server, it.token) }
+  private fun api(context: Context): ServerApi = Prefs(context).let { ServerApi(it.server, it.token, ServerApi.screenReads) }
 
   /** Base URL and headers for a voice sample (played by MediaPlayer); null in the demo. */
   fun sample(context: Context, voiceId: String): Pair<String, Map<String, String>>? {
