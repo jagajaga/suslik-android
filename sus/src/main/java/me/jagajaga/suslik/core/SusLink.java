@@ -31,7 +31,9 @@ import java.net.URLEncoder;
  *   suslik://favourites                     the starred messages
  *   suslik://view/<table|code>?d=<base64url>  a table or code block at full width (Markdown.viewLink)
  *   suslik://settings[/&lt;page&gt;]                 Settings, or one of its pages
- *   suslik://graphs[/&lt;view&gt;[/&lt;person&gt;]]        Graphs (circles, pulse, meetings[?days=N], health; person/&lt;id&gt;, intro/&lt;id&gt;)
+ *   suslik://graphs[/&lt;view&gt;[/&lt;person&gt;]]        Graphs (circles, pulse, meetings[?days=N]; person/&lt;id&gt;, intro/&lt;id&gt;)
+ *   suslik://memory                         Memory: the memory import, its sources, data health (also graphs/health,
+ *                                           Data health's old place, and settings/memory-import)
  *   suslik://pair?server=&lt;url&gt;&amp;code=&lt;code&gt;   pairing with a server (SusPairLink parses it; parse here returns null)
  *   https://&lt;server&gt;/pair?code=&lt;code&gt;          the pairing landing link (SusPairLink too; null here)
  * </pre>
@@ -41,7 +43,7 @@ import java.net.URLEncoder;
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
-  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, WORKSPACE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE, GRAPHS, LIVE }
+  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, WORKSPACE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE, GRAPHS, LIVE, MEMORY }
 
   public final Kind kind;
   /** CHAT: the chat; 0 otherwise. */
@@ -121,8 +123,10 @@ public final class SusLink {
   public String mapMeeting () { return kind == Kind.MAP && id != null && id.startsWith("meeting:") ? id.substring(8) : null; }
   public static SusLink inbox (String id) { return new SusLink(Kind.INBOX, 0, 0, id); }
   public static SusLink favourites () { return new SusLink(Kind.FAVOURITES, 0, 0, null); }
+  // feature: memory.page
+  public static SusLink memory () { return new SusLink(Kind.MEMORY, 0, 0, null); }
   /**
-   * The Graphs section: [view] (circles, person, intro, pulse, meetings, health; null = the section as it was) and its
+   * The Graphs section: [view] (circles, person, intro, pulse, meetings; null = the section as it was) and its
    * subject (person and intro: the person; meetings: the days).
    */
   // feature: graphs
@@ -178,6 +182,7 @@ public final class SusLink {
       case VIEW: return SCHEME + "://view/" + id + "?d=" + tab;
       case SKILL: return SCHEME + "://skill/" + id + (tab != null ? "?at=" + tab : "");
       case LIVE: return SCHEME + "://live" + (tab != null ? "?do=" + tab : "");
+      case MEMORY: return SCHEME + "://memory";
       case SETTINGS: return SCHEME + "://settings" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
       case GRAPHS: {
         if (id == null) return SCHEME + "://graphs";
@@ -308,6 +313,8 @@ public final class SusLink {
       }
       case "favourites":
         return path.isEmpty() ? favourites() : null;
+      case "memory":
+        return path.isEmpty() ? memory() : null;
       case "live": {
         if (!path.isEmpty()) return null;
         for (String kv : query.split("&")) if (kv.equals("do=start")) return live("start");
@@ -317,7 +324,9 @@ public final class SusLink {
         if (path.isEmpty()) return graphs(null, null);
         int at = path.indexOf('/');
         String view = (at < 0 ? path : path.substring(0, at)).toLowerCase(java.util.Locale.ROOT);
-        if (!view.matches("circles|person|intro|pulse|meetings|health")) return null;
+        // Data health moved to the Memory page: its old link goes there.
+        if ("health".equals(view) && at < 0) return memory();
+        if (!view.matches("circles|person|intro|pulse|meetings")) return null;
         if (at >= 0) {
           if (!"person".equals(view) && !"intro".equals(view)) return null;
           String who = path.substring(at + 1);

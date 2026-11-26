@@ -7,7 +7,7 @@ package me.jagajaga.suslik.ui
 /**
  * How Suslik moves between screens.
  *
- * - Top-level sections (Chats, Meetings, People, Notes, Inbox, Settings) are opened from the side menu through
+ * - Top-level sections (Chats, Meetings, People, Graphs, Memory, Notes, Inbox, Settings…) are opened from the side menu through
  *   [SusDrawer.openSection], which marks them with `ViewController.setSuslikTopLevel`. They show the menu button,
  *   it opens the side menu, and Back on them opens the side menu too: they never go "back" to Chats.
  * - Every other page sits in the stack with a back arrow that goes back.

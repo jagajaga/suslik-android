@@ -1536,7 +1536,6 @@
   <item type="id" name="btn_suslikImportHistory" />
   <item type="id" name="btn_suslikImportTelegram" />
   <item type="id" name="btn_suslikImportWhatsapp" />
-  <item type="id" name="btn_suslikMemoryImportOptIn" />
   <item type="id" name="btn_suslikImportBanner" />
   <item type="id" name="btn_suslikSecureAgain" />
   <item type="id" name="btn_suslikSecretsKeys" />

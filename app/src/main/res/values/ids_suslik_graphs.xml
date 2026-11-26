@@ -15,7 +15,6 @@
   <item type="id" name="btn_suslikGraphsPick" />
   <item type="id" name="btn_suslikGraphsIntroOf" />
   <item type="id" name="btn_suslikGraphsToggle" />
-  <item type="id" name="btn_suslikGraphsCount" />
   <item type="id" name="btn_suslikGraphsRefresh" />
   <item type="id" name="btn_suslikGraphsOpen" />
   <item type="id" name="btn_suslikGraphsNetwork" />

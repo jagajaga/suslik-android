@@ -1,0 +1,238 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.memory
+
+import android.content.Context
+import android.view.View
+import me.jagajaga.suslik.connect.SusConnect
+import me.jagajaga.suslik.connect.SusConnectionsController
+import me.jagajaga.suslik.connect.SusImportController
+import me.jagajaga.suslik.core.Connect
+import me.jagajaga.suslik.core.MemoryImport
+import me.jagajaga.suslik.core.MemoryImportText
+import me.jagajaga.suslik.core.MemoryPage
+import me.jagajaga.suslik.graphs.SusDataHealth
+import me.jagajaga.suslik.settings.SusDemo
+import me.jagajaga.suslik.settings.SusList
+import me.jagajaga.suslik.settings.addCard
+import me.jagajaga.suslik.settings.addHeader
+import me.jagajaga.suslik.settings.addNote
+import me.jagajaga.suslik.settings.tr
+import me.jagajaga.suslik.ui.SusSection
+import org.thunderdog.challegram.MainActivity
+import org.thunderdog.challegram.R
+import org.thunderdog.challegram.component.base.SettingView
+import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.theme.ColorId
+import org.thunderdog.challegram.tool.UI
+import org.thunderdog.challegram.ui.ListItem
+import org.thunderdog.challegram.widget.BetterChatView
+
+/**
+ * Memory, its own item in the side menu (owner, 2026-11-26: "Memory etc must be a separate point on the left"): what
+ * goes into Suslik's memory and how it is doing, on one page. From the top: what needs him (the side menu's badge, core
+ * [MemoryPage.attention]); the memory import's status row (progress, backlog, pauses; [SusMemoryImport]); each source
+ * on one card, the history sources as their opt-in rows (Import my history's, [SusImportController.sourceRow]) with
+ * their count in the import once on, the others with their count, and the way to Settings ▸ Connections for the
+ * sign-ins and keys; the AI use against the cap; data health, each source's freshness, the data problems and the
+ * graph's counts ([SusDataHealth], formerly Graphs ▸ Data health).
+ *
+ * Every part comes from its own answer and shows what it has: an older server leaves its part out. The import refreshes
+ * every minute on screen and everything again when he comes back (from Connections, say).
+ * suslik://memory, suslik://graphs/health and suslik://settings/memory-import open it.
+ */
+// feature: memory.page
+class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), SusSection {
+  override val sectionId: Int get() = R.id.btn_suslikMemory
+  override fun getId(): Int = R.id.controller_suslikMemory
+  override fun getName(): CharSequence = MemoryPage.title(ru)
+
+  private val ru: Boolean get() = java.util.Locale.getDefault().language == "ru"
+
+  private var importAnswer: SusMemoryImport.Answer? = null
+  private var importLoading = false
+  private var overview: Connect.Overview? = SusConnect.overview
+  private val health: SusDataHealth = SusDataHealth(this, ::onHealth)
+  private val tick = Runnable { reload(); schedule() }
+
+  private val memoryImport: MemoryImport? get() = (importAnswer as? SusMemoryImport.Answer.Loaded)?.m
+
+  // ---------------------------------------------------------------- rows
+
+  override fun items(): List<ListItem> = buildList {
+    val m = memoryImport
+    val o = overview
+    val h = health.health
+    val sections = MemoryPage.sections(m, o, h, SusConnect.isAvailable(context()))
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "memory page: " + sections.joinToString(",") + " import=" + (m?.state ?: importAnswer?.javaClass?.simpleName ?: "loading"))
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    if (MemoryPage.Section.ATTENTION in sections) addNote(MemoryPage.attentionText(MemoryPage.attention(m, o, h, ru), ru), ColorId.textNegative)
+    importRows(this)
+    // One card for the sources: the opt-ins, the other sources' counts, then the way to their sign-ins and keys.
+    val optIns = MemoryPage.historyRows(o)
+    val rows = ArrayList<ListItem>()
+    optIns.forEach { id -> o?.get(id)?.let { rows += SusImportController.sourceRow(it) } }
+    MemoryPage.progressRows(m, o).forEach { rows += SusMemoryImport.progressRow(it, ru) }
+    if (MemoryPage.Section.CONNECTIONS in sections) {
+      rows += ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikMemoryConnections, R.drawable.baseline_link_24, SusConnectionsController.title(), false)
+    }
+    if (rows.isNotEmpty()) {
+      addHeader(MemoryImportText.sourcesHeader(ru))
+      addCard(rows)
+      addNote(MemoryPage.sourcesNote(optIns.isNotEmpty(), ru))
+    }
+    if (m != null && MemoryPage.hasSpending(m)) {
+      addHeader(MemoryImportText.spendingHeader(ru))
+      addCard(SusMemoryImport.spendingRows(m, ru))
+    }
+    health.rows(this, MemoryPage.healthHeader(ru))
+  }
+
+  /** The import's part: its status row and what it is, or why there is none. */
+  private fun importRows(list: MutableList<ListItem>) {
+    val a = importAnswer
+    // an older server, another account: no part at all
+    if (a == SusMemoryImport.Answer.Missing || a == SusMemoryImport.Answer.Forbidden) return
+    list.addHeader(MemoryImportText.title(ru))
+    when (a) {
+      null -> list.addNote(MemoryImportText.loading(ru))
+      is SusMemoryImport.Answer.Failed -> {
+        list.addNote(a.message, ColorId.textNegative)
+        list.addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikMemoryImportRetry, R.drawable.baseline_refresh_24, tr("Try again", "Попробовать снова"), false)))
+      }
+      is SusMemoryImport.Answer.Loaded -> when {
+        a.m.state == MemoryImport.State.OFF -> list.addNote(MemoryImportText.off(ru))
+        !a.m.isShown -> list.addNote(MemoryPage.waiting(ru))
+        else -> {
+          list.addCard(listOf(SusMemoryImport.statusRow(a.m)))
+          list.addNote(MemoryImportText.explain(a.m, ru))
+        }
+      }
+      else -> {}
+    }
+  }
+
+  override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
+    view.setSuslikIconTile(0)
+    if (SusMemoryImport.bind(item, view)) return
+    val c = item.data as? Connect.Connection
+    when {
+      c != null -> SusImportController.bindSource(view, c, isUpdate, MemoryPage.progressOf(memoryImport, c))
+      item.id == R.id.btn_suslikMemoryConnections -> {
+        view.setSuslikIconTile(CONNECTIONS_TILE)
+        view.setData(SusConnect.summary(overview))
+      }
+      else -> health.bind(item, view)
+    }
+  }
+
+  override fun bindChat(item: ListItem, view: BetterChatView) {
+    if (health.owns(item)) health.bindChat(item, view)
+  }
+
+  override fun onClick(v: View) {
+    if (health.onClick(v)) return
+    when (v.id) {
+      R.id.btn_suslikImportTelegram, R.id.btn_suslikImportWhatsapp ->
+        ((v.tag as? ListItem)?.data as? Connect.Connection)?.let { SusImportController.openSource(this, it) }
+      R.id.btn_suslikMemoryConnections -> navigateTo(SusConnectionsController(context(), tdlib))
+      R.id.btn_suslikMemoryImportRetry -> {
+        importAnswer = null
+        rebuild()
+        loadImport()
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- loading
+
+  override fun onReady() {
+    getRecyclerView().itemAnimator = null // rows refresh in place; nothing drawn twice while one animates
+    reload()
+  }
+
+  /** Everything asked again now (the demo's states). */
+  fun refreshNow() = reload(healthToo = true)
+
+  private fun reload(healthToo: Boolean = false) {
+    if (isDestroyed) return
+    loadImport()
+    SusConnect.load(context()) { o, _ ->
+      if (isDestroyed) return@load
+      if (o != null) {
+        overview = o
+        SusMemoryBadge.update(o = o)
+      }
+      rebuild()
+    }
+    health.load(force = healthToo)
+  }
+
+  /** Data health answered (or failed): the badge learns it, the page shows it. */
+  private fun onHealth() {
+    health.health?.let { SusMemoryBadge.update(h = it) }
+    rebuild()
+  }
+
+  private fun loadImport() {
+    if (importLoading || isDestroyed) return
+    importLoading = true
+    SusMemoryImport.load(tdlib) { a ->
+      importLoading = false
+      if (isDestroyed) return@load
+      // a failed refresh keeps what is on screen; only the first load shows the failure
+      if (a is SusMemoryImport.Answer.Failed && importAnswer is SusMemoryImport.Answer.Loaded) return@load
+      importAnswer = a
+      (a as? SusMemoryImport.Answer.Loaded)?.let { SusMemoryBadge.update(m = it.m) }
+      rebuild()
+    }
+  }
+
+  private fun schedule() {
+    UI.removePendingRunnable(tick)
+    if (!isDestroyed && isFocused) UI.post(tick, SusMemoryImport.REFRESH_MS)
+  }
+
+  private var focusedOnce = false
+
+  override fun onFocus() {
+    super.onFocus()
+    if (focusedOnce) reload(healthToo = true)
+    focusedOnce = true
+    schedule()
+  }
+
+  override fun onBlur() {
+    super.onBlur()
+    UI.removePendingRunnable(tick)
+  }
+
+  override fun onActivityResume() {
+    super.onActivityResume()
+    if (isFocused) { reload(); schedule() }
+  }
+
+  override fun onActivityPause() {
+    super.onActivityPause()
+    UI.removePendingRunnable(tick)
+  }
+
+  override fun destroy() {
+    super.destroy()
+    UI.removePendingRunnable(tick)
+  }
+
+  companion object {
+    /** Connections' tile, as on Settings. */
+    private val CONNECTIONS_TILE = 0xFF22B3A0.toInt()
+
+    /** suslik://memory (also graphs/health and settings/memory-import): the section, over the chat list. */
+    @JvmStatic
+    fun open(activity: MainActivity) {
+      if (activity.navigation().currentStackItem is SusMemoryController) return
+      me.jagajaga.suslik.ui.SusDrawer.openSection(activity, SusMemoryController(activity, activity.currentTdlib()))
+    }
+  }
+}

@@ -3,7 +3,7 @@
 An Android client for a personal AI assistant: every chat is a conversation with your own
 assistant bot (an OpenClaw agent) running behind a small self-hosted
 server, the Suslik gateway (`suslik/` in the [suslik](https://github.com/jagajaga/suslik) repository). Next to the chats it shows the
-assistant's meetings (recordings, transcripts, summaries), people, notes, graphs and inbox.
+assistant's meetings (recordings, transcripts, summaries), people, notes, graphs, memory and inbox.
 
 It is built on the [Telegram X](https://github.com/TGX-Android/Telegram-X) user interface, but it
 does not use Telegram: no Telegram account, phone number or network. TDLib is replaced by a
@@ -92,12 +92,12 @@ Where this app stands (generated from `features.yml` by `scripts/docs_check.py -
 <!-- generated:features -->
 | Status on this app | Features |
 |---|---|
-| done | 111 |
+| done | 112 |
 | partial | 4 |
 | missing | 1 |
 | n/a | 3 |
 
-119 features in the registry. Missing here, present on the Mac app: `chats.auto_rename`.
+120 features in the registry. Missing here, present on the Mac app: `chats.auto_rename`.
 <!-- /generated:features -->
 
 ### Safety checks

@@ -77,7 +77,7 @@ object SusConnect {
     val moving = o.connections.count { Connect.tone(it) == Connect.Tone.MOVING }
     return listOfNotNull(
       tr("$ok connected", "подключено: $ok"),
-      needs.takeIf { it > 0 }?.let { tr("$it need you", "ждут вас: $it") },
+      needs.takeIf { it > 0 }?.let { tr(if (it == 1) "1 needs you" else "$it need you", "ждут вас: $it") },
       moving.takeIf { it > 0 }?.let { tr("$it in progress", "в процессе: $it") }
     ).joinToString(" · ")
   }

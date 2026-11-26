@@ -24,8 +24,8 @@ interface SusSection {
 }
 
 /**
- * The side menu (design 01), Telegram X's drawer: Chats, Meetings, People, Graphs, Notes, Inbox (unread count), then
- * Settings and Night Mode. The section on screen is highlighted. Sections sit right over the chat list as
+ * The side menu (design 01), Telegram X's drawer: Chats, Meetings, People, Graphs, Memory (a badge when something there
+ * needs him), Notes, Inbox (unread count), Favourites, Files, then Settings and Night Mode. The section on screen is highlighted. Sections sit right over the chat list as
  * top-level screens (menu button, Back opens this menu; see [SusNavigation]); Chats is the item that returns there.
  */
 object SusDrawer {
@@ -36,6 +36,8 @@ object SusDrawer {
     item(R.id.btn_suslikPeople, R.drawable.baseline_group_24, SusStrings.get(SusStrings.PEOPLE)),
     // feature: graphs
     item(R.id.btn_suslikGraphs, R.drawable.baseline_bubble_chart_24, tr("Graphs", "Графы")),
+    // feature: memory.page
+    item(R.id.btn_suslikMemory, R.drawable.baseline_psychology_24, me.jagajaga.suslik.core.MemoryPage.title(java.util.Locale.getDefault().language == "ru")),
     item(R.id.btn_suslikNotes, R.drawable.baseline_description_24, SusStrings.get(SusStrings.NOTES)),
     item(R.id.btn_suslikInbox, R.drawable.baseline_inbox_24, SusStrings.get(SusStrings.INBOX)),
     item(R.id.btn_suslikFavourites, R.drawable.baseline_star_border_24, SusStrings.get(SusStrings.FAVOURITES)),
@@ -52,6 +54,7 @@ object SusDrawer {
       R.id.btn_suslikMeetings -> openSection(context, me.jagajaga.suslik.meetings.SusMeetingsController(context, context.currentTdlib()))
       R.id.btn_suslikPeople -> openSection(context, me.jagajaga.suslik.people.SusPeopleController(context, context.currentTdlib()))
       R.id.btn_suslikGraphs -> openSection(context, me.jagajaga.suslik.graphs.SusGraphsController(context, context.currentTdlib()).also { it.show(null, null) })
+      R.id.btn_suslikMemory -> openSection(context, me.jagajaga.suslik.memory.SusMemoryController(context, context.currentTdlib()))
       R.id.btn_suslikNotes -> me.jagajaga.suslik.notes.SusNotes.open(context, null)
       R.id.btn_suslikInbox -> openSection(context, me.jagajaga.suslik.inbox.SusInboxController(context, context.currentTdlib()))
       R.id.btn_suslikFavourites -> openSection(context, me.jagajaga.suslik.favourites.SusFavouritesController(context, context.currentTdlib()))
@@ -104,7 +107,7 @@ object SusDrawer {
     return R.id.btn_suslikChats
   }
 
-  /** Screens that are not ours to mark: Inbox and Settings by id, Meetings / People by their package. */
+  /** Screens that are not ours to mark: Inbox and Settings by id, Meetings / People by their package, Memory's pages. */
   private fun sectionOf(c: ViewController<*>): Int? = when {
     c.id == R.id.controller_suslikInbox -> R.id.btn_suslikInbox
     c.id == R.id.controller_suslikFavourites -> R.id.btn_suslikFavourites
@@ -114,19 +117,44 @@ object SusDrawer {
       if (Regex("People|Person|Voice", RegexOption.IGNORE_CASE).containsMatchIn(c.javaClass.simpleName)) R.id.btn_suslikPeople else R.id.btn_suslikMeetings
     c.javaClass.name.startsWith("me.jagajaga.suslik.people.") -> R.id.btn_suslikPeople
     c.javaClass.name.startsWith("me.jagajaga.suslik.notes.") -> R.id.btn_suslikNotes
+    c.javaClass.name.startsWith("me.jagajaga.suslik.memory.") -> R.id.btn_suslikMemory
     else -> null
   }
 
   private var inboxUnread = 0
 
+  /** Our rows' counters: Inbox's unread count; Memory's "!" (Telegram X's failed-message mark) when it needs him. */
   @JvmStatic
-  fun unreadCount(id: Int): Int = if (id == R.id.btn_suslikInbox) inboxUnread else 0
+  fun unreadCount(id: Int): Int = when (id) {
+    R.id.btn_suslikInbox -> inboxUnread
+    R.id.btn_suslikMemory -> if (me.jagajaga.suslik.memory.SusMemoryBadge.isOn) org.thunderdog.challegram.telegram.Tdlib.CHAT_FAILED else 0
+    else -> 0
+  }
 
-  /** The menu is about to show: highlight the current section, refresh the inbox count. */
+  /** What a row says to TalkBack (and the emulator checks' UI dump): Memory says why it has its badge. */
+  @JvmStatic
+  fun describe(id: Int, title: CharSequence?): CharSequence? {
+    if (id != R.id.btn_suslikMemory || !me.jagajaga.suslik.memory.SusMemoryBadge.isOn) return title
+    val ru = java.util.Locale.getDefault().language == "ru"
+    return title.toString() + ". " + me.jagajaga.suslik.core.MemoryPage.attentionText(me.jagajaga.suslik.memory.SusMemoryBadge.reasons(ru), ru)
+  }
+
+  private var shown: java.lang.ref.WeakReference<SettingsAdapter>? = null
+
+  init {
+    // The badge came or went (the Memory page loaded, the side menu asked): its row redraws.
+    me.jagajaga.suslik.memory.SusMemoryBadge.listen {
+      shown?.get()?.let { a -> a.indexOfViewById(R.id.btn_suslikMemory).takeIf { it >= 0 }?.let { a.notifyItemChanged(it) } }
+    }
+  }
+
+  /** The menu is about to show: highlight the current section, refresh the inbox count and Memory's badge. */
   @JvmStatic
   fun onShow(context: BaseActivity, adapter: SettingsAdapter?) {
     adapter ?: return
+    shown = java.lang.ref.WeakReference(adapter)
     refreshRows(adapter)
+    me.jagajaga.suslik.memory.SusMemoryBadge.refresh(context, context.currentTdlib())
     SusApi.call("GET", "/api/v1/inbox", null) { json, _ ->
       val n = json?.let { runCatching { JSONObject(it).getJSONArray("items") }.getOrNull() }?.let { a ->
         (0 until a.length()).count { !a.getJSONObject(it).optBoolean("read") }
@@ -141,7 +169,7 @@ object SusDrawer {
   }
 
   private fun refreshRows(adapter: SettingsAdapter) {
-    for (id in intArrayOf(R.id.btn_suslikChats, R.id.btn_suslikMeetings, R.id.btn_suslikPeople, R.id.btn_suslikGraphs, R.id.btn_suslikNotes, R.id.btn_suslikInbox, R.id.btn_settings)) {
+    for (id in intArrayOf(R.id.btn_suslikChats, R.id.btn_suslikMeetings, R.id.btn_suslikPeople, R.id.btn_suslikGraphs, R.id.btn_suslikMemory, R.id.btn_suslikNotes, R.id.btn_suslikInbox, R.id.btn_settings)) {
       adapter.indexOfViewById(id).takeIf { it >= 0 }?.let { adapter.notifyItemChanged(it) }
     }
   }

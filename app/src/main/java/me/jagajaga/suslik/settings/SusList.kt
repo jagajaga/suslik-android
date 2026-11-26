@@ -52,6 +52,29 @@ internal fun rowTime(context: Context, millis: Long, kind: MeetingTime.Kind): St
  */
 internal fun datePattern(skeleton: String): String = android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), skeleton)
 
+/** [rows] on one card (Telegram X's shadows; the liquid look's inset card), separated. Nothing for no rows. */
+fun MutableList<ListItem>.addCard(rows: List<ListItem>) {
+  if (rows.isEmpty()) return
+  add(ListItem(ListItem.TYPE_SHADOW_TOP))
+  rows.forEachIndexed { i, r ->
+    if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
+    add(r)
+  }
+  add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+}
+
+/** A section's header over its card. */
+fun MutableList<ListItem>.addHeader(text: String) {
+  add(ListItem(ListItem.TYPE_HEADER, 0, 0, text, false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
+}
+
+/** A line of text between cards; [color] a ColorId (0: the description's own). */
+fun MutableList<ListItem>.addNote(text: String, color: Int = 0) {
+  val item = ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, text, false)
+  if (color != 0) item.setTextColorId(color)
+  add(item)
+}
+
 /** Telegram X's own list screen (RecyclerViewController + SettingsAdapter + ListItem), as every settings page uses it. */
 abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<Void>(context, tdlib), View.OnClickListener {
   protected lateinit var adapter: SettingsAdapter

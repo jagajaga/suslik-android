@@ -327,7 +327,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
       headerView.getExpanderView().setExpanded(true, false);
     }
 
-    // Suslik (design 01): Chats, Meetings, People, Notes, Inbox; then Settings and Night Mode. No contacts, calls,
+    // Suslik (design 01): Chats, Meetings, People, Graphs, Memory, Notes, Inbox, Favourites, Files; then Settings and Night Mode. No contacts, calls,
     // saved messages or invites; new chats from the chat list's button, archived chats from its archive row.
     items.addAll(me.jagajaga.suslik.ui.SusDrawer.items());
     items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
@@ -376,8 +376,9 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
           view.setClickBait(settingsClickBait.isError, settingsClickBait.iconRes, isUpdate);
         } else {
           view.setClickBait(false, 0, isUpdate);
-          // Suslik: the section on screen is highlighted; Inbox shows its unread count.
+          // Suslik: the section on screen is highlighted; Inbox shows its unread count, Memory a "!" when it needs him.
           view.setUnreadCount(me.jagajaga.suslik.ui.SusDrawer.unreadCount(itemId), false, isUpdate);
+          view.setContentDescription(me.jagajaga.suslik.ui.SusDrawer.describe(itemId, item.getString()));
         }
         view.setActive(itemId == me.jagajaga.suslik.ui.SusDrawer.activeId(DrawerController.this.context()), isUpdate);
       }
@@ -896,7 +897,7 @@ public class DrawerController extends ViewController<Void> implements View.OnCli
         needAnimationDelay = true;
         account.context().changePreferredAccountId(account.id, TdlibManager.SWITCH_REASON_USER_CLICK);
       }
-    } else if (viewId == R.id.btn_suslikChats || viewId == R.id.btn_suslikMeetings || viewId == R.id.btn_suslikPeople || viewId == R.id.btn_suslikGraphs || viewId == R.id.btn_suslikNotes || viewId == R.id.btn_suslikInbox || viewId == R.id.btn_suslikFavourites || viewId == R.id.btn_suslikFiles) {
+    } else if (viewId == R.id.btn_suslikChats || viewId == R.id.btn_suslikMeetings || viewId == R.id.btn_suslikPeople || viewId == R.id.btn_suslikGraphs || viewId == R.id.btn_suslikMemory || viewId == R.id.btn_suslikNotes || viewId == R.id.btn_suslikInbox || viewId == R.id.btn_suslikFavourites || viewId == R.id.btn_suslikFiles) {
       close(0f, null);
       me.jagajaga.suslik.ui.SusDrawer.onClick(context, viewId);
     } else if (viewId == R.id.btn_contacts) {

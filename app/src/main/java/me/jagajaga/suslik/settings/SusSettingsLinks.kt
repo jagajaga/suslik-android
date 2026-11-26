@@ -46,6 +46,12 @@ object SusSettingsLinks {
     }
     if (SusDemo.isActive && page != null && me.jagajaga.suslik.ui.SusDemoLinks.open(activity, page)) return
     if (SusDemo.isActive) SusDemo.seedUploads(activity)
+    // feature: memory.page
+    // Settings ▸ Memory import moved to the side menu's Memory page; its link goes there.
+    if (page == "memory-import") {
+      me.jagajaga.suslik.memory.SusMemoryController.open(activity)
+      return
+    }
     val nav = activity.navigation()
     // Back from Google's consent page (its "Back to Suslik" link): the connection's page is still open under it.
     if (page == "connections" && (nav.currentStackItem is me.jagajaga.suslik.connect.SusConnectionController ||
@@ -59,7 +65,6 @@ object SusSettingsLinks {
       "storage" -> SusStorageController(activity, tdlib)
       "updates" -> SusUpdatesController(activity, tdlib)
       "read-aloud" -> SusReadAloudController(activity, tdlib)
-      "memory-import" -> SusMemoryImportController(activity, tdlib)
       "secure", "secrets" -> me.jagajaga.suslik.secure.SusSecretsController(activity, tdlib)
       "secrets-keys" -> me.jagajaga.suslik.secure.SusSecretKeysController(activity, tdlib)
       // One key's page, e.g. suslik://settings/secrets-key-OPENAI_API_KEY (the name only; nothing secret in a link).

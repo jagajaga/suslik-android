@@ -15,7 +15,7 @@ ui.py <dump.xml> filerow [n] the n-th file row under the Files chips (0 first)
 ui.py <dump.xml> title      prints the header title
 ui.py <dump.xml> drawer     exits 0 when the side menu is open
 ui.py <dump.xml> chip <label>  a filter chip (Files) / filerow: the first row under the chips
-ui.py <dump.xml> drawerrow <n>  n-th row of the side menu (0 Chats, 1 Meetings, 2 People, 3 Graphs, 4 Notes, 5 Inbox, 6 Favourites, 7 Files, 8 Settings)
+ui.py <dump.xml> drawerrow <n>  n-th row of the side menu (0 Chats, 1 Meetings, 2 People, 3 Graphs, 4 Memory, 5 Notes, 6 Inbox, 7 Favourites, 8 Files, 9 Settings)
 ui.py <dump.xml> resid <name>   top-most node with resource id …:id/<name>
 ui.py <dump.xml> topbtn <n>     the header's n-th button from the right (0: the ⋮, as topright)
 ui.py <dump.xml> bigrow <n>     n-th full-width clickable row below the header (0 first, -1 last): rows drawn on a canvas

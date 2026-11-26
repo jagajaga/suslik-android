@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik: the side menu's Memory page (memory/SusMemoryController.kt): the memory import, its sources, data health. -->
+<resources>
+  <item name="controller_suslikMemory" type="id"/>
+  <item name="btn_suslikMemory" type="id"/>
+  <item name="btn_suslikMemoryImportStatus" type="id"/>
+  <item name="btn_suslikMemoryImportSource" type="id"/>
+  <item name="btn_suslikMemoryImportAi" type="id"/>
+  <item name="btn_suslikMemoryImportRetry" type="id"/>
+  <item name="btn_suslikMemoryConnections" type="id"/>
+  <item name="btn_suslikDataHealthRow" type="id"/>
+  <item name="btn_suslikDataHealthCount" type="id"/>
+  <item name="btn_suslikDataHealthRetry" type="id"/>
+</resources>

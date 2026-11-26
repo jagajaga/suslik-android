@@ -39,9 +39,12 @@ public final class Graphs {
    */
   public static final int MAX_NETWORK_NODES = 250, MAX_NETWORK_EDGES = 750;
 
-  /** The section's views, in the order of its tabs (the most useful first, as the spec ranks them). */
+  /**
+   * The section's views, in the order of its tabs (the most useful first, as the spec ranks them). Data health is not
+   * one: it is on the Memory page ({@link #HEALTH_PATH}, {@link MemoryPage}).
+   */
   public enum View {
-    CIRCLES("circles"), PERSON("person"), INTRO("intro"), PULSE("pulse"), MEETINGS("meetings"), HEALTH("health");
+    CIRCLES("circles"), PERSON("person"), INTRO("intro"), PULSE("pulse"), MEETINGS("meetings");
 
     /** Its name in suslik://graphs/&lt;key&gt;. */
     public final String key;
@@ -68,12 +71,14 @@ public final class Graphs {
       case INTRO: return BASE + "/path?to=" + enc(subject) + (from != null && !from.isEmpty() ? "&from=" + enc(from) : "") + "&limit=30";
       case PULSE: return BASE + "/pulse";
       case MEETINGS: return BASE + "/meetings?days=" + days + "&limit=60";
-      case HEALTH: return BASE + "/health";
       default: throw new IllegalArgumentException();
     }
   }
 
   public static final String ISSUES_PATH = BASE + "/issues?kind=all&limit=200";
+  /** Data health: each source's freshness, the graph's counts (the Memory page; was the Graphs view "health"). */
+  // feature: memory.page
+  public static final String HEALTH_PATH = BASE + "/health";
 
   // feature: graphs.circles.names
   /** The request that renames a circle (PUT; body {@link #renameCircleBody}); his name wins over the generated one. */
