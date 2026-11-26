@@ -28,6 +28,7 @@ public class MemoryPageTest {
 
   @After public void calmDown () {
     DemoGraphs.setHealthFresh(false);
+    DemoConnect.INSTANCE.reset();
   }
 
   private static MemoryImport importIn (String state) throws Exception {
@@ -47,8 +48,10 @@ public class MemoryPageTest {
     return Connect.overview(new JSONObject("{\"connections\":[" + String.join(",", conns) + "]}"));
   }
 
+  /** The demo's data health with Telegram's import on (its backup behind unless [fresh]). */
   private static Graphs.Health health (boolean fresh) throws Exception {
     DemoGraphs.setHealthFresh(fresh);
+    DemoConnect.INSTANCE.demoImported("telegram");
     return Graphs.parseHealth(DemoGraphs.answer("GET", Graphs.HEALTH_PATH));
   }
 
@@ -108,9 +111,32 @@ public class MemoryPageTest {
     Connect.Overview o = overview(conn("whatsapp", true, "importing", "WHATSAPP_DECRYPTION_KEY"));
     List<MemoryPage.Attention> all = MemoryPage.attention(importIn("paused"), o, health(false), false);
     assertEquals(Arrays.asList("paused", "missing_key:whatsapp", "stale_source:telegram"), reasons(importIn("paused"), o, health(false)));
-    assertEquals("Needs your attention: the import is paused · WhatsApp needs a key · Telegram is behind", MemoryPage.attentionText(all, false));
-    assertEquals("Требует внимания: импорт на паузе · WhatsApp: нужен ключ · Telegram отстаёт",
+    // the backup (the chat mirror's freshness) is named as such, never as the import into memory
+    assertEquals("Needs your attention: the import is paused · WhatsApp needs a key · Telegram backup is 8 days behind", MemoryPage.attentionText(all, false));
+    assertEquals("Требует внимания: импорт на паузе · WhatsApp: нужен ключ · резервная копия Telegram отстаёт на 8 дней",
       MemoryPage.attentionText(MemoryPage.attention(importIn("paused"), o, health(false), true), true));
+  }
+
+  @Test public void aSourceTurnedOffIsNeverBehind () throws Exception {
+    Graphs.Health stale = health(false); // Telegram's backup 8 days behind
+    // Telegram's import off (he never turned it on): its backup's freshness is not his worry, no badge
+    Connect.Overview off = overview(conn("telegram", true, "off"));
+    assertFalse(MemoryPage.isTurnedOn("telegram", off));
+    assertFalse(MemoryPage.isTurnedOn("groups", off));
+    assertTrue(MemoryPage.attention(null, off, stale, false).isEmpty());
+    assertFalse(MemoryPage.needsAttention(importIn("importing"), off, stale));
+    // on: it is
+    assertEquals(Collections.singletonList("stale_source:telegram"), reasons(null, overview(conn("telegram", true, "done")), stale));
+    // the server's own word for an import that is off: "off" is no problem whatever Connections says
+    Graphs.Health offHealth = Graphs.parseHealth("{\"catalog\":[{\"id\":\"telegram\",\"label\":\"Telegram\",\"inGraph\":true,\"status\":\"off\",\"graphSources\":[\"telegram\"]}],"
+      + "\"sources\":[{\"id\":\"telegram\",\"label\":\"Telegram chats\",\"status\":\"off\"}]}");
+    assertTrue(MemoryPage.attention(null, null, offHealth, false).isEmpty());
+    // and the demo's start mirrors the server: Telegram's import off, its backup "off", nothing behind
+    DemoConnect.INSTANCE.reset();
+    DemoGraphs.setHealthFresh(false);
+    Graphs.Health start = Graphs.parseHealth(DemoGraphs.answer("GET", Graphs.HEALTH_PATH));
+    assertEquals("off", start.catalog.get(0).status);
+    assertTrue(start.warnings.stream().noneMatch(w -> "telegram".equals(w.source) || "groups".equals(w.source)));
   }
 
   // ---------------------------------------------------------------- the page
@@ -164,8 +190,16 @@ public class MemoryPageTest {
       Connect.Overview o = demoConnect();
       // calm (suslik://settings/demo-memory-calm): importing, every source fresh, WhatsApp's missing key is for a source still off
       assertFalse(MemoryPage.needsAttention(importIn("importing"), o, health(true)));
-      // attention (demo-memory-attention): paused by its cap, Telegram behind
-      assertEquals(Arrays.asList("paused", "stale_source:telegram"), reasons(importIn("paused"), o, health(false)));
+      // the demo's start (demo-memory-reset): importing, Telegram's import off and so not behind
+      DemoConnect.INSTANCE.reset();
+      DemoGraphs.setHealthFresh(false);
+      assertFalse(MemoryPage.needsAttention(importIn("importing"), demoConnect(),
+        Graphs.parseHealth(DemoGraphs.answer("GET", Graphs.HEALTH_PATH))));
+      // attention (demo-memory-attention): paused by its cap, Telegram's import on and its backup behind
+      Graphs.Health h = health(false);
+      o = Connect.overview(new JSONObject(new String(DemoConnect.INSTANCE.send("GET", Connect.BASE, null).bytes, StandardCharsets.UTF_8)));
+      assertEquals("done", o.get("telegram").history.state);
+      assertEquals(Arrays.asList("paused", "stale_source:telegram"), reasons(importIn("paused"), o, h));
       assertEquals(Arrays.asList(MemoryPage.Section.ATTENTION, MemoryPage.Section.IMPORT, MemoryPage.Section.SOURCES, MemoryPage.Section.CONNECTIONS,
         MemoryPage.Section.SPENDING, MemoryPage.Section.HEALTH), MemoryPage.sections(importIn("paused"), o, health(false), true));
     } finally {

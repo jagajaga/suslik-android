@@ -49,11 +49,18 @@ public final class MemoryPage {
   public static final class Attention {
     public final Reason reason;
     public final String id, label;
+    /** STALE_SOURCE: how many days its backup is behind; -1 when not known. */
+    public final long days;
 
     Attention (Reason reason, String id, String label) {
+      this(reason, id, label, -1);
+    }
+
+    Attention (Reason reason, String id, String label, long days) {
       this.reason = reason;
       this.id = id;
       this.label = label;
+      this.days = days;
     }
 
     @Override
@@ -65,6 +72,29 @@ public final class MemoryPage {
   /** A connection he turned on: its server module, or its history import. */
   public static boolean isOn (Connect.Connection c) {
     return c.moduleOn || (c.history != null && c.history.isOn());
+  }
+
+  /** The connection behind a data health source (its catalog id or graph source id); null when none is known. */
+  static String connectionOf (String healthId) {
+    switch (healthId == null ? "" : healthId) {
+      case "telegram": case "groups": return "telegram";
+      case "whatsapp": case "wagroups": return "whatsapp";
+      case "gmail": case "email": case "calendar": case "contacts": return "google";
+      case "meetings": return "meetings";
+      default: return null;
+    }
+  }
+
+  /**
+   * Whether he turned on what feeds a data health source: its history import (Telegram, WhatsApp), else its
+   * connection. A source whose import is off is never behind for him: its backup is not his to keep fresh (the
+   * server says "off" too, jagajaga/suslik #29). Unknown (no Connections, no such connection): the server's word.
+   */
+  public static boolean isTurnedOn (String healthId, Connect.Overview o) {
+    String id = connectionOf(healthId);
+    Connect.Connection c = o == null || id == null ? null : o.get(id);
+    if (c == null) return true;
+    return c.history != null ? c.history.isOn() : isOn(c);
   }
 
   /** What needs him, in the page's order: the import, then keys, then stale sources. Empty: no badge. */
@@ -81,10 +111,15 @@ public final class MemoryPage {
       Set<String> covered = new HashSet<>();
       for (Graphs.CatalogEntry c : h.catalog) {
         covered.addAll(c.graphSources);
-        if ("stale".equals(c.status)) out.add(new Attention(Reason.STALE_SOURCE, c.id, GraphText.catalogLabel(c, ru)));
+        if (!"stale".equals(c.status) || !isTurnedOn(c.id, o)) continue;
+        long days = -1;
+        for (Graphs.Source s : h.sources) if (c.graphSources.contains(s.id) && "stale".equals(s.status)) days = Math.max(days, Math.round(s.dataAgeDays));
+        out.add(new Attention(Reason.STALE_SOURCE, c.id, GraphText.catalogLabel(c, ru), days));
       }
       for (Graphs.Source s : h.sources) {
-        if ("stale".equals(s.status) && !covered.contains(s.id)) out.add(new Attention(Reason.STALE_SOURCE, s.id, GraphText.sourceLabel(s, ru)));
+        if ("stale".equals(s.status) && !covered.contains(s.id) && isTurnedOn(s.id, o)) {
+          out.add(new Attention(Reason.STALE_SOURCE, s.id, GraphText.sourceLabel(s, ru), Math.round(s.dataAgeDays)));
+        }
       }
     }
     return out;
@@ -95,7 +130,10 @@ public final class MemoryPage {
     return !attention(m, o, h, false).isEmpty();
   }
 
-  /** "Needs your attention: the import is paused · WhatsApp needs a key · Telegram is behind". */
+  /**
+   * "Needs your attention: the import is paused · WhatsApp needs a key · Telegram backup is 8 days behind". A stale
+   * source is its backup (the chat mirror's freshness), never the import into memory: two things, two names.
+   */
   public static String attentionText (List<Attention> list, boolean ru) {
     StringBuilder b = new StringBuilder(ru ? "Требует внимания: " : "Needs your attention: ");
     for (int i = 0; i < list.size(); i++) {
@@ -104,7 +142,10 @@ public final class MemoryPage {
       switch (a.reason) {
         case PAUSED: b.append(ru ? "импорт на паузе" : "the import is paused"); break;
         case MISSING_KEY: b.append(ru ? a.label + ": нужен ключ" : a.label + " needs a key"); break;
-        case STALE_SOURCE: b.append(ru ? a.label + " отстаёт" : a.label + " is behind"); break;
+        case STALE_SOURCE:
+          if (ru) b.append("резервная копия ").append(a.label).append(a.days > 0 ? " отстаёт на " + GraphText.count(a.days, "", "", "день", "дня", "дней", true) : " отстаёт");
+          else b.append(a.label).append(" backup is ").append(a.days > 0 ? GraphText.count(a.days, "day", "days", "", "", "", false) + " behind" : "behind");
+          break;
       }
     }
     return b.toString();
