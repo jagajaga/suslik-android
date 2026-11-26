@@ -155,11 +155,22 @@ public final class Connect {
   public static final class Overview {
     public final List<Connection> connections;
     public final String busyId, busyMessage;
+    /** More connectors (Slack, Garmin, …) and his own MCP servers; null from a server that has none (an older one). */
+    public final More more;
+    /** When this answer came, in ms, if it is the one kept on the phone (not confirmed by the server yet); 0: just now. */
+    public final long cachedAt;
 
-    Overview (List<Connection> connections, String busyId, String busyMessage) {
+    Overview (List<Connection> connections, String busyId, String busyMessage, More more, long cachedAt) {
       this.connections = connections;
       this.busyId = busyId;
       this.busyMessage = busyMessage;
+      this.more = more;
+      this.cachedAt = cachedAt;
+    }
+
+    /** Read from the phone's copy, not from the server just now: its states may be old. */
+    public boolean isCached () {
+      return cachedAt > 0;
     }
 
     public Connection get (String id) {
@@ -244,6 +255,40 @@ public final class Connect {
 
   /** GET /api/v1/connect: the connections in the contract's order (unknown ids after them); null when it is not one. */
   public static Overview overview (JSONObject j) {
+    return overview(j, 0);
+  }
+
+  /** The answer kept on the phone ([cache]), from [at] ms; null when there is none or it is not one. */
+  public static Overview cached (String cache, long at) {
+    if (cache == null || cache.isEmpty()) return null;
+    try {
+      return overview(new JSONObject(cache), Math.max(1, at));
+    } catch (Exception e) { // org.json's JSONException is checked on Android
+      return null;
+    }
+  }
+
+  /**
+   * What of an answer is kept on the phone (the pages draw it at once next time, also offline): everything but the
+   * sign-ins, which carry Telegram's login link and QR code (secrets) and are stale a minute later anyway.
+   */
+  public static String cacheable (JSONObject answer) {
+    if (answer == null || answer.optJSONArray("connections") == null) return null;
+    try {
+      JSONObject copy = new JSONObject(answer.toString());
+      JSONArray a = copy.getJSONArray("connections");
+      for (int i = 0; i < a.length(); i++) {
+        JSONObject c = a.optJSONObject(i);
+        if (c != null) c.put("login", JSONObject.NULL);
+      }
+      copy.put("busy", JSONObject.NULL);
+      return copy.toString();
+    } catch (Exception e) { // org.json's JSONException is checked on Android
+      return null;
+    }
+  }
+
+  static Overview overview (JSONObject j, long cachedAt) {
     if (j == null) return null;
     JSONArray a = j.optJSONArray("connections");
     if (a == null) return null;
@@ -254,12 +299,303 @@ public final class Connect {
     }
     list.sort((x, y) -> Integer.compare(order(x.id), order(y.id)));
     JSONObject b = j.optJSONObject("busy");
-    return new Overview(list, b == null ? null : str(b, "id"), b == null ? null : str(b, "message"));
+    return new Overview(list, b == null ? null : str(b, "id"), b == null ? null : str(b, "message"), more(j.optJSONObject("more")), cachedAt);
   }
 
   private static int order (String id) {
     int i = IDS.indexOf(id);
     return i < 0 ? IDS.size() : i;
+  }
+
+  // ---------------------------------------------------------------- more connectors (docs/API.md "More connectors")
+
+  /** The built-in connections the setup step offers, in its order (the rest are in the catalog). */
+  public static final List<String> SETUP_IDS = Collections.unmodifiableList(java.util.Arrays.asList("google", "telegram", "whatsapp"));
+
+  /** The built-in connections the catalog lists first: every one the setup step does not offer, in the contract's order. */
+  public static List<Connection> catalogBuiltIns (Overview o) {
+    List<Connection> out = new ArrayList<>();
+    if (o != null) for (Connection c : o.connections) if (!SETUP_IDS.contains(c.id)) out.add(c);
+    return out;
+  }
+
+  /** What one input of a connector's form asks for. [pattern] "" takes anything but nothing. */
+  public static final class Field {
+    public final String name, label, placeholder, pattern, hint;
+    public final boolean secret;
+
+    Field (String name, String label, boolean secret, String placeholder, String pattern, String hint) {
+      this.name = name;
+      this.label = label;
+      this.secret = secret;
+      this.placeholder = placeholder;
+      this.pattern = pattern;
+      this.hint = hint;
+    }
+
+    /** What he typed is worth sending: something, and what the pattern asks (a pattern the phone cannot read is the server's to check). */
+    public boolean accepts (String typed) {
+      if (typed == null || typed.trim().isEmpty()) return false;
+      if (pattern.isEmpty()) return true;
+      try {
+        return Pattern.compile(pattern).matcher(typed.trim()).find();
+      } catch (RuntimeException e) {
+        return true;
+      }
+    }
+  }
+
+  /** An account of a connector: a Slack workspace (label "work", name "Acme (ann)"), a Garmin account. */
+  public static final class MoreAccount {
+    public final String label, name;
+
+    MoreAccount (String label, String name) {
+      this.label = label;
+      this.name = name;
+    }
+  }
+
+  /** The page a connector's values come from ("Create the Slack app"); https only. */
+  public static final class Link {
+    public final String title, url;
+
+    Link (String title, String url) {
+      this.title = title;
+      this.url = url;
+    }
+  }
+
+  /** A connector beyond the built-in connections. Unknown ids are drawn the same way: everything comes from the server. */
+  public static final class Connector {
+    public final String id, title, blurb, reads, kind, state, detail;
+    public final List<MoreAccount> accounts;
+    public final boolean multiple;
+    public final List<Field> fields;
+    public final List<String> steps;
+    public final Link link;
+    /** kind keys: the keys still missing, key → what to call it; empty when connected. */
+    public final java.util.Map<String, String> needsKeys;
+
+    Connector (String id, String title, String blurb, String reads, String kind, String state, String detail, List<MoreAccount> accounts,
+               boolean multiple, List<Field> fields, List<String> steps, Link link, java.util.Map<String, String> needsKeys) {
+      this.id = id;
+      this.title = title;
+      this.blurb = blurb;
+      this.reads = reads;
+      this.kind = kind;
+      this.state = state;
+      this.detail = detail;
+      this.accounts = accounts;
+      this.multiple = multiple;
+      this.fields = fields;
+      this.steps = steps;
+      this.link = link;
+      this.needsKeys = needsKeys;
+    }
+
+    public boolean isKeys () {
+      return "keys".equals(kind);
+    }
+
+    public boolean isConnected () {
+      return "connected".equals(state);
+    }
+
+    /** The server said where it stands (a bundled entry has not yet). */
+    public boolean isKnown () {
+      return !UNKNOWN.equals(state);
+    }
+
+    /** Its form is offered: not connected yet, or connected and another account may be added (Slack workspaces). */
+    public boolean offersForm () {
+      return !isKeys() && !"unavailable".equals(state) && !fields.isEmpty() && (!isConnected() || multiple);
+    }
+
+    /** Settings ▸ Connections lists it under More Connectors: connected, or waiting on him, or failed. */
+    public boolean isInUse () {
+      return isConnected() || "waiting".equals(state) || "failed".equals(state) || !accounts.isEmpty();
+    }
+  }
+
+  /** One of his own MCP servers. [header] is the header's name only: its value never comes back. */
+  public static final class Custom {
+    public final String id, name, url, host, header, state, detail;
+    public final int tools;
+    public final long at;
+
+    Custom (String id, String name, String url, String host, String header, String state, String detail, int tools, long at) {
+      this.id = id;
+      this.name = name;
+      this.url = url;
+      this.host = host;
+      this.header = header;
+      this.state = state;
+      this.detail = detail;
+      this.tools = tools;
+      this.at = at;
+    }
+
+    public boolean isConnected () {
+      return "connected".equals(state);
+    }
+  }
+
+  public static final class More {
+    public final List<Connector> connectors;
+    public final List<Custom> custom;
+    public final boolean customAvailable;
+    /** Why he cannot add his own server here (when not [customAvailable]): the server's sentence. */
+    public final String customWhy;
+
+    More (List<Connector> connectors, List<Custom> custom, boolean customAvailable, String customWhy) {
+      this.connectors = connectors;
+      this.custom = custom;
+      this.customAvailable = customAvailable;
+      this.customWhy = customWhy;
+    }
+
+    public Connector get (String id) {
+      for (Connector c : connectors) if (c.id.equals(id)) return c;
+      return null;
+    }
+
+    public Custom custom (String id) {
+      for (Custom c : custom) if (c.id.equals(id)) return c;
+      return null;
+    }
+  }
+
+  private static final java.util.Set<String> CONNECTOR_STATES = new java.util.HashSet<>(java.util.Arrays.asList("off", "connected", "waiting", "failed", "unavailable"));
+  /** A bundled catalog entry's state: the server has not said yet. */
+  public static final String UNKNOWN = "unknown";
+
+  /**
+   * The catalog the app ships (resources connect/catalog.json: the contract's connectors, what each adds, its steps
+   * and fields, no states), so the very first "Add a connector" draws at once, also offline. Every state is
+   * [UNKNOWN] until the server answers; null if the file is missing or broken.
+   */
+  public static More bundledMore () {
+    try (java.io.InputStream in = Connect.class.getResourceAsStream("/connect/catalog.json")) {
+      if (in == null) return null;
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      byte[] buf = new byte[8192];
+      for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+      JSONObject j = new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+      List<Connector> list = new ArrayList<>();
+      JSONArray a = j.optJSONArray("connectors");
+      if (a != null) for (int i = 0; i < a.length(); i++) {
+        Connector c = connector(a.optJSONObject(i), true);
+        if (c != null) list.add(c);
+      }
+      return new More(list, new ArrayList<>(), false, "");
+    } catch (Exception e) { // a broken file; org.json's JSONException is checked on Android
+      return null;
+    }
+  }
+
+  /** A Field; null without a name. */
+  public static Field field (JSONObject j) {
+    if (j == null || str(j, "name").isEmpty()) return null;
+    String name = str(j, "name");
+    return new Field(name, str(j, "label").isEmpty() ? name : str(j, "label"), j.optBoolean("secret", false), str(j, "placeholder"), str(j, "pattern"), str(j, "hint"));
+  }
+
+  private static List<Field> fields (JSONArray a) {
+    List<Field> out = new ArrayList<>();
+    if (a != null) for (int i = 0; i < a.length(); i++) {
+      Field f = field(a.optJSONObject(i));
+      if (f != null) out.add(f);
+    }
+    return out;
+  }
+
+  /** A Connector answer (also what POST / DELETE …/more/:id return); null without an id. An unknown state reads as off. */
+  public static Connector connector (JSONObject j) {
+    return connector(j, false);
+  }
+
+  private static Connector connector (JSONObject j, boolean bundled) {
+    if (j == null || str(j, "id").isEmpty()) return null;
+    List<MoreAccount> accounts = new ArrayList<>();
+    JSONArray a = j.optJSONArray("accounts");
+    if (a != null) for (int i = 0; i < a.length(); i++) {
+      JSONObject o = a.optJSONObject(i);
+      if (o != null) accounts.add(new MoreAccount(str(o, "label"), str(o, "name")));
+    }
+    JSONObject l = j.optJSONObject("link");
+    Link link = l != null && Secrets.openable(str(l, "url")) ? new Link(str(l, "title"), str(l, "url")) : null;
+    String state = bundled ? UNKNOWN : CONNECTOR_STATES.contains(str(j, "state")) ? str(j, "state") : "off";
+    String kind = "keys".equals(str(j, "kind")) ? "keys" : "form";
+    return new Connector(str(j, "id"), str(j, "title").isEmpty() ? str(j, "id") : str(j, "title"), str(j, "blurb"), str(j, "reads"), kind, state,
+      str(j, "detail"), accounts, j.optBoolean("multiple", false), fields(j.optJSONArray("fields")), strings(j.optJSONArray("steps")), link,
+      needLabels(j.optJSONArray("needsKeys")));
+  }
+
+  /** A Custom answer; null without an id. */
+  public static Custom custom (JSONObject j) {
+    if (j == null || str(j, "id").isEmpty()) return null;
+    String url = str(j, "url");
+    String host = str(j, "host").isEmpty() ? hostOf(url) : str(j, "host");
+    return new Custom(str(j, "id"), str(j, "name").isEmpty() ? host : str(j, "name"), url, host, str(j, "header"),
+      "connected".equals(str(j, "state")) ? "connected" : "failed", str(j, "detail"), Math.max(0, j.optInt("tools", 0)), j.optLong("at", 0));
+  }
+
+  /** `more`; null when absent (an older server: no catalog beyond the built-in connections, no own servers). */
+  public static More more (JSONObject j) {
+    if (j == null) return null;
+    List<Connector> list = new ArrayList<>();
+    JSONArray a = j.optJSONArray("connectors");
+    if (a != null) for (int i = 0; i < a.length(); i++) {
+      Connector c = connector(a.optJSONObject(i));
+      if (c != null) list.add(c);
+    }
+    List<Custom> own = new ArrayList<>();
+    JSONArray cu = j.optJSONArray("custom");
+    if (cu != null) for (int i = 0; i < cu.length(); i++) {
+      Custom c = custom(cu.optJSONObject(i));
+      if (c != null) own.add(c);
+    }
+    return new More(list, own, j.optBoolean("customAvailable", false), str(j, "customWhy"));
+  }
+
+  /** How a connector's row looks: green connected, blue waiting on him, red failed, plain otherwise. */
+  public static Tone tone (Connector c) {
+    switch (c.state) {
+      case "connected": return Tone.CONNECTED;
+      case "waiting": return Tone.MOVING;
+      case "failed": return Tone.FAILED;
+      default: return Tone.OFF;
+    }
+  }
+
+  /** The host of an http(s) URL ("mcp.linear.app"), "" when it has none. */
+  public static String hostOf (String url) {
+    if (url == null) return "";
+    try {
+      java.net.URI u = new java.net.URI(url.trim());
+      return u.getHost() == null ? "" : u.getHost();
+    } catch (Exception e) {
+      return "";
+    }
+  }
+
+  /** An MCP server's address as he may add it: https, with a host. The server checks the rest (that it answers as MCP). */
+  public static boolean mcpUrlOk (String url) {
+    if (url == null) return false;
+    String t = url.trim();
+    return t.regionMatches(true, 0, "https://", 0, 8) && !hostOf(t).isEmpty() && !t.contains(" ");
+  }
+
+  private static final Pattern HEADER_NAME = Pattern.compile("^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,64}$");
+
+  /** A header's name (an HTTP token: "Authorization", "X-Api-Key"); "" is fine: no header. */
+  public static boolean headerNameOk (String name) {
+    return name == null || name.trim().isEmpty() || HEADER_NAME.matcher(name.trim()).matches();
+  }
+
+  /** The name he gives his own server: something, up to 40 characters. */
+  public static boolean customNameOk (String name) {
+    return name != null && !name.trim().isEmpty() && name.trim().length() <= 40;
   }
 
   // ---------------------------------------------------------------- what a row shows

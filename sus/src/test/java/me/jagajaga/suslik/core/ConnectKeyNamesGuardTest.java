@@ -120,6 +120,22 @@ public class ConnectKeyNamesGuardTest {
         if (f != null) shown.add(where + " " + c.id + " failure: " + f);
       }
     }
+    more(shown, where, o.more);
+  }
+
+  /** What the catalog, a connector's page and More Connectors show of `more`. */
+  private static void more (List<String> shown, String where, Connect.More m) {
+    if (m == null) return;
+    for (Connect.Connector c : m.connectors) {
+      for (String t : new String[] {c.title, c.blurb, c.reads, c.detail}) shown.add(where + " " + c.id + ": " + t);
+      for (String t : c.steps) shown.add(where + " " + c.id + " step: " + t);
+      for (Connect.Field f : c.fields) shown.add(where + " " + c.id + " field: " + f.label + " / " + f.hint + " / " + f.placeholder);
+      for (String label : c.needsKeys.values()) shown.add(where + " " + c.id + " needs: " + label);
+      for (Connect.MoreAccount a : c.accounts) shown.add(where + " " + c.id + " account: " + a.name + " " + a.label);
+      if (c.link != null) shown.add(where + " " + c.id + " link: " + c.link.title);
+    }
+    for (Connect.Custom c : m.custom) shown.add(where + " custom: " + c.name + " " + c.detail + " " + c.header);
+    shown.add(where + " customWhy: " + m.customWhy);
   }
 
   private static void refusal (List<String> shown, SecretsClient.Result r, String where) {
@@ -164,10 +180,21 @@ public class ConnectKeyNamesGuardTest {
     // WhatsApp once its key is set: ready, then its sign-in.
     DemoSecrets.INSTANCE.markSet("WHATSAPP_DECRYPTION_KEY", "9e1f");
     collect(shown, "whatsapp key set");
+    // More connectors: Garmin's second form (the emailed code), a refused Slack token, Fireflies' key set; the bundled catalog.
+    refusal(shown, c.post("/api/v1/connect/more/slack", "{\"values\":{\"label\":\"Bad!\",\"token\":\"x\"}}"), "slack");
+    c.post("/api/v1/connect/more/slack", "{\"values\":{\"label\":\"lakeside\",\"token\":\"xoxp-1234567890-BADefghij-XYZ\"}}");
+    c.post("/api/v1/connect/more/garmin", "{\"values\":{\"email\":\"adrian@example.com\",\"password\":\"x\"}}");
+    collect(shown, "garmin code");
+    refusal(shown, c.post("/api/v1/connect/more/fireflies", "{\"values\":{}}"), "fireflies");
+    DemoSecrets.INSTANCE.markSet("FIREFLIES_API_KEY", "ab12");
+    collect(shown, "fireflies key set");
+    more(shown, "bundled", Connect.bundledMore());
 
     List<String> bad = shown.stream().filter(t -> !variables(t).isEmpty()).collect(Collectors.toList());
     assertEquals("what the Connections pages show, with a variable name in it", new ArrayList<String>(), bad);
     assertTrue("the missing key's button was among them", shown.contains("start whatsapp needs: WhatsApp backup key"));
+    assertTrue("a connector's missing key too", shown.contains("start fireflies needs: Fireflies API key"));
+    assertTrue("and the bundled catalog's", shown.contains("bundled fireflies needs: Fireflies API key"));
   }
 
   @Test public void theSecretsKeyPagesNameEveryKeyInWords () {

@@ -92,6 +92,45 @@ public class ConnectScreensGuardTest {
     assertTrue("editRow keeps the base's secret fields", function(src, "editRow").contains("super.editRow(item, edit)"));
   }
 
+  @Test public void aConnectorsSecretsAndHisServersKeyAreTakenBeforeSending () {
+    String src = read(CONNECT.resolve("SusConnectors.kt"));
+    // A connector's form: a secret field is a registered secret row, read from the draft only, taken before the POST.
+    assertTrue(src.contains("if (f.secret) secretRow("));
+    String typed = function(src, "typed");
+    assertTrue("a secret field is read from the draft, never the row", typed.contains("if (f.secret) draft.peek(fieldName(row))"));
+    String connect = function(src, "connect");
+    assertTrue("taken (and blanked) before it is sent", connect.contains("takeTyped(") && connect.indexOf("takeTyped(") < connect.indexOf("/more/"));
+    assertTrue("the secrets sent are the taken ones", connect.contains("if (f.secret) secrets[row] else row.stringValue"));
+    // His own MCP server: the value is a secret row, taken before the POST, never read from the row.
+    assertTrue(src.contains("private val value = secretRow(R.id.edit_suslikCustomValue"));
+    String add = function(src, "add");
+    assertTrue(add.contains("takeTyped(value)") && add.indexOf("takeTyped(value)") < add.indexOf("/custom"));
+    assertFalse("never read from the row", add.contains("value.stringValue"));
+    // Every connector page and the setup step keep the Secrets pages' protections.
+    for (String page : new String[] {"SusConnectorsController", "SusConnectorController", "SusCustomMcpController"}) {
+      assertTrue(page + " is a SusConnectPage", Pattern.compile("class " + page + "\\([^)]*\\) : SusConnectPage\\(").matcher(src).find());
+    }
+    assertTrue(Pattern.compile("class SusSetupController\\([^)]*\\) : SusConnectPage\\(").matcher(read(CONNECT.resolve("SusSetup.kt"))).find());
+  }
+
+  @Test public void googleHasOneWayInFromEveryPlace () throws IOException {
+    // The setup step, the catalog and Settings ▸ Connections open a connection through openConnection, and Google through
+    // openGoogleConnect, where its setup wizard plugs in: no page starts Google's sign-in its own way.
+    String base = read(CONNECT.resolve("SusConnections.kt"));
+    assertTrue(base.contains("if (c.id == \"google\") return openGoogleConnect(c)"));
+    assertTrue(base.contains("protected fun openGoogleConnect(c: Connect.Connection)"));
+    int ways = 0;
+    for (Path p : files()) {
+      String s = read(p);
+      if (!p.getFileName().toString().equals("SusConnections.kt")) {
+        assertFalse(p.getFileName() + " opens Google's page its own way", s.contains("SusConnectionController(context(), tdlib, \"google\""));
+      }
+      Matcher m = Pattern.compile("openConnection\\(").matcher(s);
+      while (m.find()) ways++;
+    }
+    assertTrue("Connections, the catalog and the setup step use it", ways >= 4);
+  }
+
   @Test public void nothingLogsAValue () throws IOException {
     Pattern log = Pattern.compile("(Log\\.[a-z]\\(|println\\(|printStackTrace)[^\\n]*");
     Pattern bad = Pattern.compile("\\$\\{?(typed|token|password|value|code|cookie|t\\b|r\\.value|redirect|body|text|url|l\\.url|login\\?\\.url)");

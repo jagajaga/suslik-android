@@ -97,6 +97,25 @@ object SusDemoLinks {
         me.jagajaga.suslik.core.DemoConnect.INSTANCE.reset()
         me.jagajaga.suslik.connect.SusConnect.reset()
       }
+      // More connectors and the setup step (connect/SusConnectors.kt, SusSetup.kt): test values in the open form (a
+      // server that does not answer with -down), the server out of reach and back, the step's "skipped" forgotten.
+      "demo-connector-fill", "demo-connector-fill-down" -> when (val c = activity.navigation().currentStackItem) {
+        is me.jagajaga.suslik.connect.SusConnectorController -> if (!c.fillDemo()) return false
+        is me.jagajaga.suslik.connect.SusCustomMcpController -> c.fillDemo(page.endsWith("-down"))
+        else -> return false
+      }
+      // Out of reach as after a restart: this run's answer forgotten, so the pages draw the phone's copy ("As of …").
+      "demo-connect-offline" -> {
+        me.jagajaga.suslik.core.DemoConnect.offline = true
+        me.jagajaga.suslik.connect.SusConnect.reset()
+      }
+      "demo-connect-online" -> me.jagajaga.suslik.core.DemoConnect.offline = false
+      "demo-setup-reset" -> {
+        activity.getSharedPreferences("suslik_connect", android.content.Context.MODE_PRIVATE).edit().apply {
+          activity.getSharedPreferences("suslik_connect", android.content.Context.MODE_PRIVATE).all.keys
+            .filter { it.startsWith("skipped:") || it.startsWith("setup_offered:") }.forEach { remove(it) }
+        }.apply()
+      }
       "demo-connect-telegram-password" -> if (!me.jagajaga.suslik.core.DemoConnect.INSTANCE.askTelegramPassword()) return false
       "demo-connect-bot-message" -> if (!me.jagajaga.suslik.core.DemoConnect.INSTANCE.botMessaged()) return false
       "demo-connect-fill" -> if ((activity.navigation().currentStackItem as? me.jagajaga.suslik.connect.SusConnectionController)?.fillDemo() != true) return false

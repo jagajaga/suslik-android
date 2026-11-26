@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik: the first run's optional "Connect your sources" step and More Connectors (connect/SusSetup.kt, SusConnectors.kt). -->
+<resources>
+  <item name="controller_suslikSetup" type="id"/>
+  <item name="controller_suslikConnectors" type="id"/>
+  <item name="controller_suslikConnector" type="id"/>
+  <item name="controller_suslikCustomMcp" type="id"/>
+  <item name="btn_suslikSetupSource" type="id"/>
+  <item name="btn_suslikSetupConnectGoogle" type="id"/>
+  <item name="btn_suslikSetupConnectTelegram" type="id"/>
+  <item name="btn_suslikSetupConnectWhatsapp" type="id"/>
+  <item name="btn_suslikSetupSkipGoogle" type="id"/>
+  <item name="btn_suslikSetupSkipTelegram" type="id"/>
+  <item name="btn_suslikSetupSkipWhatsapp" type="id"/>
+  <item name="btn_suslikSetupAdd" type="id"/>
+  <item name="btn_suslikSetupContinue" type="id"/>
+  <item name="btn_suslikMoreConnector" type="id"/>
+  <item name="btn_suslikMoreCustom" type="id"/>
+  <item name="btn_suslikMoreOwn" type="id"/>
+  <item name="btn_suslikMoreAdd" type="id"/>
+  <item name="btn_suslikConnectorStatus" type="id"/>
+  <item name="btn_suslikConnectorLink" type="id"/>
+  <item name="btn_suslikConnectorConnect" type="id"/>
+  <item name="btn_suslikConnectorDisconnect" type="id"/>
+  <item name="btn_suslikConnectorKey" type="id"/>
+  <item name="btn_suslikConnectorCheck0" type="id"/>
+  <item name="btn_suslikConnectorCheck1" type="id"/>
+  <item name="btn_suslikConnectorCheck2" type="id"/>
+  <item name="btn_suslikConnectorCheck3" type="id"/>
+  <item name="edit_suslikConnectorSecret0" type="id"/>
+  <item name="edit_suslikConnectorSecret1" type="id"/>
+  <item name="edit_suslikConnectorSecret2" type="id"/>
+  <item name="edit_suslikConnectorSecret3" type="id"/>
+  <item name="edit_suslikConnectorText0" type="id"/>
+  <item name="edit_suslikConnectorText1" type="id"/>
+  <item name="edit_suslikConnectorText2" type="id"/>
+  <item name="edit_suslikConnectorText3" type="id"/>
+  <item name="edit_suslikCustomName" type="id"/>
+  <item name="edit_suslikCustomUrl" type="id"/>
+  <item name="edit_suslikCustomHeader" type="id"/>
+  <item name="edit_suslikCustomValue" type="id"/>
+  <item name="btn_suslikCustomUrlCheck" type="id"/>
+  <item name="btn_suslikCustomAdd" type="id"/>
+  <item name="btn_suslikCustomStatus" type="id"/>
+</resources>

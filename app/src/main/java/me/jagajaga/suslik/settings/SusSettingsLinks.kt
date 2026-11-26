@@ -72,6 +72,12 @@ object SusSettingsLinks {
         me.jagajaga.suslik.secure.SusSecretKeyController(activity, tdlib, page!!.removePrefix("secrets-key-"))
       "connections" -> me.jagajaga.suslik.connect.SusConnectionsController(activity, tdlib)
       "import-history" -> me.jagajaga.suslik.connect.SusImportController(activity, tdlib)
+      // The first run's optional step, the catalog, one connector (e.g. suslik://settings/connector-slack), his own MCP server.
+      "setup-connections" -> me.jagajaga.suslik.connect.SusSetupController(activity, tdlib)
+      "connectors" -> me.jagajaga.suslik.connect.SusConnectorsController(activity, tdlib)
+      "connector-custom" -> me.jagajaga.suslik.connect.SusCustomMcpController(activity, tdlib)
+      in Regex("connector-[a-z0-9_-]{1,40}").let { r -> listOfNotNull(page?.takeIf { it.matches(r) }) } ->
+        me.jagajaga.suslik.connect.SusConnectorController(activity, tdlib, page!!.removePrefix("connector-"))
       // One connection's page, e.g. suslik://settings/connections-telegram.
       "connections-google", "connections-whatsapp", "connections-telegram", "connections-bot", "connections-tailnet" ->
         me.jagajaga.suslik.connect.SusConnectionController(activity, tdlib, page!!.removePrefix("connections-"))

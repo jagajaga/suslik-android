@@ -482,4 +482,241 @@ public class ConnectTest {
     assertEquals(java.util.Collections.singletonList("keys"), Secrets.only(o));
     assertNull(Secrets.only(new JSONObject()));
   }
+
+  // ---------------------------------------------------------------- more connectors (docs/API.md "More connectors")
+
+  @Test public void anOlderServerHasNoMore () {
+    Connect.Overview o = Connect.overview(new JSONObject(SAMPLE));
+    assertNull("no `more`: no catalog beyond the built-ins, no own servers", o.more);
+    List<String> ids = new ArrayList<>();
+    for (Connect.Connection c : Connect.catalogBuiltIns(o)) ids.add(c.id);
+    assertEquals("the catalog's built-ins: the ones the setup step does not offer", java.util.Arrays.asList("bot", "meetings", "tailnet"), ids);
+    assertTrue(Connect.catalogBuiltIns(null).isEmpty());
+  }
+
+  @Test public void readsMoreAsTheContractWritesIt () {
+    Connect.More m = Connect.more(new JSONObject("{\"connectors\":["
+      + "{\"id\":\"slack\",\"title\":\"Slack\",\"blurb\":\"b\",\"reads\":\"r\",\"kind\":\"form\",\"state\":\"connected\",\"detail\":\"Connected: Acme (ann)\","
+      + "\"accounts\":[{\"label\":\"work\",\"name\":\"Acme (ann)\"}],\"multiple\":true,"
+      + "\"fields\":[{\"name\":\"token\",\"label\":\"User OAuth Token\",\"secret\":true,\"placeholder\":\"xoxp-…\",\"pattern\":\"^xoxp-[A-Za-z0-9-]{20,250}$\",\"hint\":\"starts with xoxp-\"},{\"label\":\"no name\"}],"
+      + "\"steps\":[\"one\",\"two\"],\"link\":{\"title\":\"Create the Slack app\",\"url\":\"https://api.slack.com/apps?new_app=1\"},\"needsKeys\":[]},"
+      + "{\"id\":\"weather\",\"title\":\"Weather\",\"kind\":\"something-new\",\"state\":\"sleeping\",\"link\":{\"title\":\"x\",\"url\":\"javascript:alert(1)\"}},"
+      + "{\"id\":\"fireflies\",\"title\":\"Fireflies\",\"kind\":\"keys\",\"state\":\"off\",\"needsKeys\":[{\"key\":\"FIREFLIES_API_KEY\",\"label\":\"Fireflies API key\"}]},"
+      + "{\"title\":\"no id\"}],"
+      + "\"custom\":[{\"id\":\"linear\",\"name\":\"Linear\",\"url\":\"https://mcp.linear.app/mcp\",\"header\":\"Authorization\",\"state\":\"connected\",\"tools\":23,\"at\":5},"
+      + "{\"id\":\"x\",\"url\":\"https://x.example/mcp\",\"state\":\"weird\"}],\"customAvailable\":true,\"customWhy\":\"\"}"));
+    assertEquals(3, m.connectors.size());
+    Connect.Connector s = m.get("slack");
+    assertTrue(s.isConnected());
+    assertTrue("another workspace while connected", s.offersForm());
+    assertTrue(s.isInUse());
+    assertEquals("Acme (ann)", s.accounts.get(0).name);
+    assertEquals("a field without a name is dropped", 1, s.fields.size());
+    Connect.Field t = s.fields.get(0);
+    assertTrue(t.secret);
+    assertFalse(t.accepts("xoxb-123"));
+    assertFalse(t.accepts(""));
+    assertTrue(t.accepts("xoxp-1234567890-abcdefghij-XYZ"));
+    assertEquals("https://api.slack.com/apps?new_app=1", s.link.url);
+    assertEquals(Connect.Tone.CONNECTED, Connect.tone(s));
+    Connect.Connector w = m.get("weather");
+    assertEquals("an unknown state is off", "off", w.state);
+    assertEquals("an unknown kind is a form", "form", w.kind);
+    assertNull("only https links", w.link);
+    assertFalse("nothing to fill in", w.offersForm());
+    Connect.Connector f = m.get("fireflies");
+    assertTrue(f.isKeys());
+    assertFalse(f.offersForm());
+    assertEquals("Fireflies API key", f.needsKeys.get("FIREFLIES_API_KEY"));
+    assertFalse(f.isInUse());
+    assertEquals(2, m.custom.size());
+    assertEquals("mcp.linear.app", m.custom("linear").host);
+    assertEquals(23, m.custom("linear").tools);
+    assertEquals("x.example", m.custom("x").name);
+    assertEquals("failed", m.custom("x").state);
+    assertTrue(m.customAvailable);
+    assertNull(Connect.more(null));
+  }
+
+  @Test public void aFieldTakesAnythingButNothingWithoutAPattern () {
+    Connect.Field f = Connect.field(new JSONObject().put("name", "password").put("secret", true).put("pattern", ""));
+    assertEquals("the name stands in for a missing label", "password", f.label);
+    assertTrue(f.accepts("hunter2"));
+    assertFalse(f.accepts("  "));
+    Connect.Field broken = Connect.field(new JSONObject().put("name", "x").put("pattern", "(["));
+    assertTrue("a pattern the phone cannot read is the server's to check", broken.accepts("a"));
+  }
+
+  @Test public void checksHisOwnServerAsHeTypesIt () {
+    assertTrue(Connect.mcpUrlOk("https://mcp.linear.app/mcp"));
+    assertTrue(Connect.mcpUrlOk(" HTTPS://mcp.example.com/sse "));
+    assertFalse("https only: a key goes with it", Connect.mcpUrlOk("http://mcp.example.com/mcp"));
+    assertFalse(Connect.mcpUrlOk("https://"));
+    assertFalse(Connect.mcpUrlOk("mcp.example.com"));
+    assertFalse(Connect.mcpUrlOk(null));
+    assertTrue(Connect.headerNameOk("Authorization"));
+    assertTrue(Connect.headerNameOk("X-Api-Key"));
+    assertTrue("cleared: no header", Connect.headerNameOk(""));
+    assertFalse(Connect.headerNameOk("Bearer abc"));
+    assertFalse(Connect.headerNameOk("Auth:x"));
+    assertTrue(Connect.customNameOk("Linear"));
+    assertFalse(Connect.customNameOk(" "));
+    assertFalse(Connect.customNameOk("x".repeat(41)));
+    assertEquals("mcp.linear.app", Connect.hostOf("https://mcp.linear.app/mcp"));
+    assertEquals("", Connect.hostOf("not a url"));
+  }
+
+  @Test public void theDemoHasTheContractsMore () {
+    Connect.More m = overview().more;
+    assertNotNull(m);
+    List<String> ids = new ArrayList<>();
+    for (Connect.Connector c : m.connectors) ids.add(c.id + "=" + c.state);
+    assertEquals(java.util.Arrays.asList("slack=connected", "garmin=off", "fireflies=off", "flights=connected"), ids);
+    assertEquals("Search and read your Slack; writes only after you approve the text.", m.get("slack").blurb);
+    assertEquals(2, m.get("slack").fields.size());
+    assertEquals(3, m.get("slack").steps.size());
+    assertEquals("Fireflies API key", m.get("fireflies").needsKeys.get("FIREFLIES_API_KEY"));
+    assertEquals("linear", m.custom.get(0).id);
+    assertTrue(m.customAvailable);
+    for (Connect.Connector c : m.connectors) assertFalse(c.id + " says what it adds", c.blurb.isEmpty());
+  }
+
+  private static Connect.Connector connector (SecretsClient.Result r) {
+    assertTrue(r.problem == null ? "" : r.problem.toString(), r.ok());
+    return Connect.connector(r.json());
+  }
+
+  @Test public void theDemoConnectsSlackAndGarminAndDisconnects () {
+    SecretsClient c = new SecretsClient(DemoConnect.INSTANCE, "offline");
+    // Slack: a bad nickname names the field; a second workspace; a refused token comes back failed with its detail.
+    SecretsClient.Result bad = c.post("/api/v1/connect/more/slack", "{\"values\":{\"label\":\"Work!\",\"token\":\"xoxp-1234567890-abcdefghij-XYZ\"}}");
+    assertEquals("bad_value", bad.problem.code);
+    assertTrue(bad.problem.message.startsWith("Workspace nickname"));
+    assertEquals("bad_value", c.post("/api/v1/connect/more/slack", "{\"values\":{\"label\":\"work\",\"token\":\"xoxp-1234567890-abcdefghij-XYZ\"}}").problem.code);
+    Connect.Connector s = connector(c.post("/api/v1/connect/more/slack", "{\"values\":{\"label\":\"lakeside\",\"token\":\"xoxp-1234567890-BADefghij-XYZ\"}}"));
+    assertEquals("failed", s.state);
+    assertFalse(s.detail.isEmpty());
+    s = connector(c.post("/api/v1/connect/more/slack", "{\"values\":{\"label\":\"lakeside\",\"token\":\"xoxp-1234567890-abcdefghij-XYZ\"}}"));
+    assertEquals(2, s.accounts.size());
+    assertEquals("bad_request", c.call("DELETE", "/api/v1/connect/more/slack?account=nope", null).problem.code);
+    s = connector(c.call("DELETE", "/api/v1/connect/more/slack?account=work", null));
+    assertEquals(1, s.accounts.size());
+    assertEquals("lakeside", s.accounts.get(0).label);
+    // Garmin: the email and password, then the code Garmin emails (a new form), connected; then disconnected.
+    Connect.Connector g = connector(c.post("/api/v1/connect/more/garmin", "{\"values\":{\"email\":\"adrian@example.com\",\"password\":\"x\"}}"));
+    assertEquals("waiting", g.state);
+    assertEquals(1, g.fields.size());
+    assertEquals("code", g.fields.get(0).name);
+    assertEquals("waiting", overview().more.get("garmin").state);
+    assertEquals("bad_value", c.post("/api/v1/connect/more/garmin", "{\"values\":{\"code\":\"12\"}}").problem.code);
+    g = connector(c.post("/api/v1/connect/more/garmin", "{\"values\":{\"code\":\"123456\"}}"));
+    assertEquals("connected", g.state);
+    assertEquals("adrian@example.com", g.accounts.get(0).name);
+    assertFalse("one Garmin account", g.offersForm());
+    assertEquals("off", connector(c.call("DELETE", "/api/v1/connect/more/garmin?account=garmin", null)).state);
+    // Keys: Fireflies is connected once its key is set in Secrets.
+    assertEquals("bad_request", c.post("/api/v1/connect/more/fireflies", "{\"values\":{}}").problem.code);
+    DemoSecrets.INSTANCE.markSet("FIREFLIES_API_KEY", "ab12");
+    assertEquals("connected", overview().more.get("fireflies").state);
+    assertTrue(overview().more.get("fireflies").needsKeys.isEmpty());
+    assertEquals("unknown", c.post("/api/v1/connect/more/nope", "{\"values\":{}}").problem.code);
+  }
+
+  @Test public void theDemoAddsAndRemovesHisOwnServer () {
+    long was = DemoConnect.customCheckMs;
+    DemoConnect.customCheckMs = 0;
+    try {
+      SecretsClient c = new SecretsClient(DemoConnect.INSTANCE, "offline");
+      SecretsClient.Result r = c.post("/api/v1/connect/custom", "{\"name\":\"Notion\",\"url\":\"https://mcp.notion.example/mcp\",\"header\":\"Authorization\",\"value\":\"Bearer x\"}");
+      assertTrue(r.ok());
+      Connect.Custom n = Connect.custom(r.json());
+      assertEquals("notion", n.id);
+      assertEquals(12, n.tools);
+      assertFalse("the value never comes back", r.json().has("value"));
+      assertEquals(2, overview().more.custom.size());
+      SecretsClient.Result down = c.post("/api/v1/connect/custom", "{\"name\":\"Down\",\"url\":\"https://down.example.invalid/mcp\",\"header\":\"\",\"value\":\"\"}");
+      assertEquals(422, down.problem.status);
+      assertEquals("unreachable", down.problem.code);
+      assertFalse(down.problem.message.isEmpty());
+      assertEquals("bad_value", c.post("/api/v1/connect/custom", "{\"name\":\"X\",\"url\":\"http://x.example/mcp\",\"header\":\"\",\"value\":\"\"}").problem.code);
+      assertEquals("bad_value", c.post("/api/v1/connect/custom", "{\"name\":\"X\",\"url\":\"https://x.example/mcp\",\"header\":\"\",\"value\":\"secret\"}").problem.code);
+      assertTrue(c.call("DELETE", "/api/v1/connect/custom/notion", null).json().getBoolean("ok"));
+      assertEquals("unknown", c.call("DELETE", "/api/v1/connect/custom/notion", null).problem.code);
+      assertEquals(1, overview().more.custom.size());
+    } finally {
+      DemoConnect.customCheckMs = was;
+    }
+  }
+
+  // ---------------------------------------------------------------- fast and offline: the phone's copy, the bundled catalog
+
+  @Test public void thePhonesCopyKeepsNoSignInAndReadsAsCached () {
+    SecretsClient c = new SecretsClient(DemoConnect.INSTANCE, "offline");
+    c.post("/api/v1/connect/telegram/login", "{}");
+    now.addAndGet(1600);
+    JSONObject answer = c.get(Connect.BASE).json();
+    assertTrue("the live answer has Telegram's login link", answer.toString().contains(DemoConnect.TELEGRAM_LINK));
+    String kept = Connect.cacheable(answer);
+    assertFalse("no login link on the phone", kept.contains("tg://login"));
+    assertFalse("no QR code on the phone", kept.contains("\"qr\""));
+    Connect.Overview o = Connect.cached(kept, 1_769_999_000_000L);
+    assertTrue(o.isCached());
+    assertEquals(1_769_999_000_000L, o.cachedAt);
+    assertNull(o.get("telegram").login);
+    assertEquals("connected", o.get("google").state);
+    assertEquals("the catalog comes along", "connected", o.more.get("slack").state);
+    assertFalse("a fresh answer is not cached", Connect.overview(answer).isCached());
+    assertNull(Connect.cached(null, 1));
+    assertNull(Connect.cached("not json", 1));
+    assertNull(Connect.cached("{}", 1));
+    assertNull(Connect.cacheable(new JSONObject("{\"error\":\"x\"}")));
+  }
+
+  @Test public void theBundledCatalogIsTheContractsWithoutStates () {
+    Connect.More b = Connect.bundledMore();
+    assertNotNull("connect/catalog.json ships with the app", b);
+    Connect.More demo = overview().more;
+    assertEquals(demo.connectors.size(), b.connectors.size());
+    for (Connect.Connector d : demo.connectors) {
+      Connect.Connector x = b.get(d.id);
+      assertNotNull(d.id + " is bundled", x);
+      assertFalse(d.id + ": the bundle claims no state", x.isKnown());
+      assertFalse(x.isConnected());
+      assertFalse(x.isInUse());
+      assertEquals(Connect.Tone.OFF, Connect.tone(x));
+      assertEquals(d.title, x.title);
+      assertEquals(d.blurb, x.blurb);
+      assertEquals(d.reads, x.reads);
+      assertEquals(d.kind, x.kind);
+    }
+    assertEquals(2, b.get("slack").fields.size());
+    assertEquals("https://api.slack.com/apps?new_app=1", b.get("slack").link.url);
+    assertFalse("no own servers before the server says it takes them", b.customAvailable);
+    assertTrue(b.custom.isEmpty());
+  }
+
+  @Test public void aCallThatRunsOutOfTimeSaysSo () {
+    SecretsClient.Transport slow = (m, p, b) -> { throw new java.net.SocketTimeoutException("timeout"); };
+    SecretsClient.Result r = new SecretsClient(SecretsClient.timeouts(slow, "The server did not answer in time."), "offline").post("/api/v1/connect/custom", "{}");
+    assertEquals(504, r.problem.status);
+    assertEquals("timeout", r.problem.code);
+    assertEquals(Secrets.Action.LATER, r.problem.action);
+    assertEquals("The server did not answer in time.", r.problem.message);
+    SecretsClient.Transport down = (m, p, b) -> { throw new java.net.ConnectException("refused"); };
+    SecretsClient.Result n = new SecretsClient(SecretsClient.timeouts(down, "x"), "No connection").get(Connect.BASE);
+    assertEquals("no network is not a timeout", 0, n.problem.status);
+    assertEquals("No connection", n.problem.message);
+  }
+
+  @Test public void theDemoServerCanBeOutOfReach () {
+    DemoConnect.offline = true;
+    try {
+      SecretsClient.Result r = new SecretsClient(DemoConnect.INSTANCE, "No connection").get(Connect.BASE);
+      assertEquals(0, r.problem.status);
+      assertEquals(Secrets.Action.LATER, r.problem.action);
+    } finally {
+      DemoConnect.offline = false;
+    }
+    assertTrue(new SecretsClient(DemoConnect.INSTANCE, "x").get(Connect.BASE).ok());
+  }
 }

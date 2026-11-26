@@ -80,6 +80,10 @@ public final class DemoConnect implements SecretsClient.Transport {
     googleState = null;
     googleLabel = null;
     whatsappEmail = null;
+    slackAccounts = null;
+    garminState = "off";
+    garminEmail = null;
+    custom.clear();
   }
 
   private void seed () throws JSONException {
@@ -373,15 +377,49 @@ public final class DemoConnect implements SecretsClient.Transport {
 
   // ---------------------------------------------------------------- routes
 
+  private static final Pattern MORE = Pattern.compile("^/api/v1/connect/more/([a-z0-9_-]+)(\\?.*)?$");
+  private static final String CUSTOM_PATH = "/api/v1/connect/custom";
+  private static final Pattern CUSTOM_ID = Pattern.compile("^/api/v1/connect/custom/([a-z0-9_-]+)$");
   private static final Pattern MODULE = Pattern.compile("^/api/v1/connect/([a-z]+)/module$");
   private static final Pattern LOGIN = Pattern.compile("^/api/v1/connect/([a-z]+)/login$");
 
+  /** How long the demo "checks" his own MCP server before it answers (the gateway connects to it, up to ~45 s). Tests: 0. */
+  static volatile long customCheckMs = 2500;
+
+  /** The demo's server out of reach (suslik://settings/demo-connect-offline): every call fails as with no network. */
+  public static volatile boolean offline = false;
+
   @Override
-  public synchronized SecretsClient.Reply send (String method, String path, String body) {
+  public SecretsClient.Reply send (String method, String path, String body) {
+    // Unchecked: SecretsClient reads any failure of the transport as no network.
+    if (offline) throw new java.io.UncheckedIOException(new java.io.IOException("offline"));
+    // His own server is checked outside the lock: the page keeps polling while it waits, as against the gateway.
+    if ("POST".equals(method) && CUSTOM_PATH.equals(path) && customCheckMs > 0) {
+      try {
+        Thread.sleep(customCheckMs);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
+    return answer(method, path, body);
+  }
+
+  private synchronized SecretsClient.Reply answer (String method, String path, String body) {
     try {
       seed();
       settle();
       if ("GET".equals(method) && Connect.BASE.equals(path)) return SecretsClient.Reply.json(200, overview().toString());
+      Matcher mm = MORE.matcher(path);
+      if (mm.matches() && ("POST".equals(method) || "DELETE".equals(method))) {
+        return "POST".equals(method) ? moreConnect(mm.group(1), new JSONObject(body == null ? "{}" : body))
+          : moreDisconnect(mm.group(1), Connect.query(path, "account"));
+      }
+      if ("POST".equals(method) && CUSTOM_PATH.equals(path)) return customAdd(new JSONObject(body == null ? "{}" : body));
+      mm = CUSTOM_ID.matcher(path);
+      if (mm.matches() && "DELETE".equals(method)) {
+        if (custom.remove(mm.group(1)) == null) return error(404, "unknown", "No such server");
+        return SecretsClient.Reply.json(200, new JSONObject().put("ok", true).toString());
+      }
       Matcher m = MODULE.matcher(path);
       if (m.matches() && "PUT".equals(method)) return module(m.group(1), new JSONObject(body == null ? "{}" : body));
       m = LOGIN.matcher(path);
@@ -425,7 +463,7 @@ public final class DemoConnect implements SecretsClient.Transport {
       if (c.switchUntil > 0) busy = c;
     }
     return new JSONObject().put("connections", a).put("busy", busy == null ? JSONObject.NULL
-      : new JSONObject().put("id", busy.id).put("message", busy.detail).put("at", now() / 1000));
+      : new JSONObject().put("id", busy.id).put("message", busy.detail).put("at", now() / 1000)).put("more", more());
   }
 
   private SecretsClient.Reply module (String id, JSONObject b) throws JSONException {
@@ -558,6 +596,182 @@ public final class DemoConnect implements SecretsClient.Transport {
     } catch (JSONException e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  // ---------------------------------------------------------------- more connectors and his own MCP servers
+
+  /**
+   * The contract's demo data (docs/API.md "More connectors"): Slack connected with one workspace (more can be added),
+   * Garmin off (its sign-in asks for the code Garmin emails: a second form), Fireflies waiting for its key in Secrets,
+   * flight prices connected, and one own MCP server (Linear). No token, password or code is kept: only whether one came.
+   */
+  private JSONArray slackAccounts;
+  private String garminState = "off";
+  private String garminEmail;
+  private final Map<String, JSONObject> custom = new LinkedHashMap<>();
+  static final String FIREFLIES_KEY = "FIREFLIES_API_KEY";
+
+  private static JSONObject field (String name, String label, boolean secret, String placeholder, String pattern, String hint) throws JSONException {
+    return new JSONObject().put("name", name).put("label", label).put("secret", secret).put("placeholder", placeholder).put("pattern", pattern).put("hint", hint);
+  }
+
+  private void seedMore () throws JSONException {
+    if (slackAccounts != null) return;
+    slackAccounts = new JSONArray().put(new JSONObject().put("label", "work").put("name", "Acme (ann)"));
+    custom.put("linear", new JSONObject().put("id", "linear").put("name", "Linear").put("url", "https://mcp.linear.app/mcp").put("host", "mcp.linear.app")
+      .put("header", "Authorization").put("state", "connected").put("detail", "Connected: 23 tools").put("tools", 23).put("at", now() / 1000));
+  }
+
+  private static JSONObject connector (String id, String title, String blurb, String reads, String kind) throws JSONException {
+    return new JSONObject().put("id", id).put("title", title).put("blurb", blurb).put("reads", reads).put("kind", kind)
+      .put("accounts", new JSONArray()).put("multiple", false).put("fields", new JSONArray()).put("steps", new JSONArray())
+      .put("link", JSONObject.NULL).put("needsKeys", new JSONArray());
+  }
+
+  private JSONObject slack () throws JSONException {
+    boolean on = slackAccounts.length() > 0;
+    StringBuilder names = new StringBuilder();
+    for (int i = 0; i < slackAccounts.length(); i++) names.append(i > 0 ? ", " : "").append(slackAccounts.getJSONObject(i).optString("name"));
+    return connector("slack", "Slack", "Search and read your Slack; writes only after you approve the text.",
+      "Reads the channels and messages your Slack account can see.", "form")
+      .put("state", on ? "connected" : "off").put("detail", on ? "Connected: " + names : "")
+      .put("accounts", new JSONArray(slackAccounts.toString())).put("multiple", true)
+      .put("fields", new JSONArray()
+        .put(field("label", "Workspace nickname", false, "work", "^[a-z][a-z0-9_]{0,15}$", "a-z, 0-9, _; starts with a letter"))
+        .put(field("token", "User OAuth Token", true, "xoxp-…", "^xoxp-[A-Za-z0-9-]{20,250}$", "starts with xoxp-")))
+      .put("steps", new JSONArray()
+        .put("Open the link: Slack creates a small app for your workspace from Suslik's manifest.")
+        .put("Install it to your workspace.")
+        .put("In OAuth & Permissions, copy the User OAuth Token (xoxp-…) and paste it here."))
+      .put("link", new JSONObject().put("title", "Create the Slack app").put("url", "https://api.slack.com/apps?new_app=1"));
+  }
+
+  private JSONObject garmin () throws JSONException {
+    JSONObject g = connector("garmin", "Garmin", "Your sleep, HRV, workouts and daily health report.",
+      "Reads your Garmin Connect health data; changes nothing there.", "form")
+      .put("steps", new JSONArray().put("Sign in with your Garmin Connect email and password.").put("If Garmin emails you a code, enter it on the next screen."));
+    switch (garminState) {
+      case "waiting":
+        return g.put("state", "waiting").put("detail", "Garmin emailed you a code: enter it below.")
+          .put("fields", new JSONArray().put(field("code", "Code from Garmin", false, "123456", "^\\d{6}$", "6 digits")));
+      case "connected":
+        return g.put("state", "connected").put("detail", "Connected: " + garminEmail)
+          .put("accounts", new JSONArray().put(new JSONObject().put("label", "garmin").put("name", garminEmail)));
+      default:
+        return g.put("state", "off").put("detail", "")
+          .put("fields", new JSONArray()
+            .put(field("email", "Garmin email", false, "you@example.com", "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", "the email you sign in to Garmin Connect with"))
+            .put(field("password", "Garmin password", true, "", "", "")));
+    }
+  }
+
+  private JSONObject fireflies () throws JSONException {
+    boolean key = DemoSecrets.INSTANCE.isSet(FIREFLIES_KEY);
+    JSONObject f = connector("fireflies", "Fireflies", "Meetings Fireflies recorded become notes.", "Reads your Fireflies transcripts.", "keys")
+      .put("state", key ? "connected" : "off").put("detail", key ? "Connected" : "Needs the Fireflies API key");
+    if (!key) f.put("needsKeys", new JSONArray().put(new JSONObject().put("key", FIREFLIES_KEY).put("label", "Fireflies API key")));
+    return f;
+  }
+
+  private JSONObject more () throws JSONException {
+    seedMore();
+    JSONArray own = new JSONArray();
+    for (JSONObject c : custom.values()) own.put(new JSONObject(c.toString()));
+    return new JSONObject()
+      .put("connectors", new JSONArray().put(slack()).put(garmin()).put(fireflies())
+        .put(connector("flights", "Flight prices", "Live flight prices and the cheapest days to fly.", "Searches flights; books nothing.", "keys")
+          .put("state", "connected").put("detail", "Connected")))
+      .put("custom", own).put("customAvailable", true).put("customWhy", "");
+  }
+
+  private SecretsClient.Reply moreAnswer (String id) throws JSONException {
+    JSONObject c = "slack".equals(id) ? slack() : "garmin".equals(id) ? garmin() : null;
+    return SecretsClient.Reply.json(200, c == null ? "{}" : c.toString());
+  }
+
+  /** A field's value against its pattern, as the gateway checks it: 400 bad_value naming the field and why. */
+  private static SecretsClient.Reply badValue (JSONObject connector, JSONObject values) throws JSONException {
+    JSONArray fields = connector.getJSONArray("fields");
+    for (int i = 0; i < fields.length(); i++) {
+      JSONObject f = fields.getJSONObject(i);
+      String v = values.optString(f.getString("name")).trim();
+      String pattern = f.optString("pattern");
+      if (v.isEmpty()) return error(400, "bad_value", f.optString("label") + ": empty");
+      if (!pattern.isEmpty() && !Pattern.compile(pattern).matcher(v).find()) return error(400, "bad_value", f.optString("label") + ": " + f.optString("hint"));
+    }
+    return null;
+  }
+
+  private SecretsClient.Reply moreConnect (String id, JSONObject b) throws JSONException {
+    seedMore();
+    if ("fireflies".equals(id) || "flights".equals(id)) return error(400, "bad_request", "This connector takes a key: set it in Settings ▸ Secrets");
+    if (!"slack".equals(id) && !"garmin".equals(id)) return error(404, "unknown", "No such connector");
+    JSONObject values = b.optJSONObject("values");
+    if (values == null) return error(400, "bad_request", "values: the form's fields");
+    JSONObject now = "slack".equals(id) ? slack() : garmin();
+    SecretsClient.Reply bad = badValue(now, values);
+    if (bad != null) return bad;
+    if ("slack".equals(id)) {
+      String label = values.getString("label").trim();
+      for (int i = 0; i < slackAccounts.length(); i++) {
+        if (label.equals(slackAccounts.getJSONObject(i).optString("label"))) return error(400, "bad_value", "Workspace nickname: «" + label + "» is linked already");
+      }
+      if (values.getString("token").contains("BAD")) {
+        return SecretsClient.Reply.json(200, slack().put("state", "failed").put("detail", "Slack refused the token (invalid_auth): copy it again from OAuth & Permissions").toString());
+      }
+      slackAccounts.put(new JSONObject().put("label", label).put("name", Character.toUpperCase(label.charAt(0)) + label.substring(1) + " (ann)"));
+      return moreAnswer(id);
+    }
+    if ("waiting".equals(garminState)) {
+      if ("000000".equals(values.getString("code").trim())) {
+        return SecretsClient.Reply.json(200, garmin().put("state", "failed").put("detail", "Garmin did not take that code: sign in again for a new one").toString());
+      }
+      garminState = "connected";
+    } else if (!"connected".equals(garminState)) {
+      garminEmail = values.getString("email").trim();
+      garminState = "waiting";
+    }
+    return moreAnswer(id);
+  }
+
+  private SecretsClient.Reply moreDisconnect (String id, String account) throws JSONException {
+    seedMore();
+    if ("slack".equals(id)) {
+      JSONArray left = new JSONArray();
+      boolean found = false;
+      for (int i = 0; i < slackAccounts.length(); i++) {
+        JSONObject a = slackAccounts.getJSONObject(i);
+        if (a.optString("label").equals(account)) found = true;
+        else left.put(a);
+      }
+      if (!found) return error(400, "bad_request", "account: which workspace to disconnect");
+      slackAccounts = left;
+      return moreAnswer(id);
+    }
+    if ("garmin".equals(id)) {
+      garminState = "off";
+      garminEmail = null;
+      return moreAnswer(id);
+    }
+    return error(404, "unknown", "No such connector");
+  }
+
+  private SecretsClient.Reply customAdd (JSONObject b) throws JSONException {
+    seedMore();
+    String name = b.optString("name").trim(), url = b.optString("url").trim(), header = b.optString("header").trim();
+    if (!Connect.customNameOk(name)) return error(400, "bad_value", "Name: up to 40 characters");
+    if (!Connect.mcpUrlOk(url)) return error(400, "bad_value", "Server URL: an https:// address");
+    if (!Connect.headerNameOk(header)) return error(400, "bad_value", "Header: letters, digits and dashes");
+    if (header.isEmpty() && !b.optString("value").isEmpty()) return error(400, "bad_value", "Header: name the header the value goes in");
+    String host = Connect.hostOf(url);
+    if (host.endsWith(".invalid")) return error(422, "unreachable", "No MCP server answered at " + host + ": the connection was refused.");
+    for (JSONObject c : custom.values()) if (url.equals(c.optString("url"))) return error(400, "bad_value", "Server URL: this server is added already");
+    String id = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+    if (id.isEmpty() || custom.containsKey(id)) id = "mcp-" + Long.toHexString(now() % 0xFFFFF);
+    JSONObject c = new JSONObject().put("id", id).put("name", name).put("url", url).put("host", host).put("header", header)
+      .put("state", "connected").put("detail", "Connected: 12 tools").put("tools", 12).put("at", now() / 1000);
+    custom.put(id, c);
+    return SecretsClient.Reply.json(200, c.toString());
   }
 
   // ---------------------------------------------------------------- the demo's QR code

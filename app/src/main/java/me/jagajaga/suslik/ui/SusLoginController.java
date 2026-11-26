@@ -157,6 +157,8 @@ public class SusLoginController extends EditBaseController<Void> implements Sett
     username.setStringValue("demo");
     password.setStringValue(me.jagajaga.suslik.core.FakeBackend.DEMO_PASSWORD);
     code.setStringValue("123456");
+    // CI's captures and launch gate come to the chat list: no setup step over it (typing "demo" still offers it).
+    me.jagajaga.suslik.connect.SusSetup.setQuietSignIn(true);
     onDoneClick();
   }
 
@@ -214,9 +216,11 @@ public class SusLoginController extends EditBaseController<Void> implements Sett
         setDoneInProgress(false);
         if (result.getConstructor() == TdApi.Error.CONSTRUCTOR) {
           TdApi.Error error = (TdApi.Error) result;
+          me.jagajaga.suslik.connect.SusSetup.setQuietSignIn(false);
           UI.showToast(error.message, android.widget.Toast.LENGTH_LONG);
         } else {
           hideSoftwareKeyboard();
+          me.jagajaga.suslik.connect.SusSetup.signedIn(context()); // the optional "Connect your sources" step comes next
         }
       });
     });
@@ -285,6 +289,8 @@ public class SusLoginController extends EditBaseController<Void> implements Sett
           showPairError(SusPairMessagesKt.pairErrorText(error, host));
         } else {
           hideSoftwareKeyboard();
+          // The optional "Connect your sources" step comes next (not in CI's setup-link checks, which expect the chat list).
+          if (!me.jagajaga.suslik.settings.SusDemo.INSTANCE.pairChecks(context())) me.jagajaga.suslik.connect.SusSetup.signedIn(context());
         }
       });
     });
@@ -297,6 +303,7 @@ public class SusLoginController extends EditBaseController<Void> implements Sett
       if (url.isEmpty()) return;
       setDoneInProgress(true);
       SusPasskeys.signIn(this, url, ok -> {
+        if (ok) me.jagajaga.suslik.connect.SusSetup.signedIn(context());
         if (!isDestroyed()) setDoneInProgress(false);
       });
     }

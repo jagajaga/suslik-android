@@ -24,10 +24,12 @@ import me.jagajaga.suslik.secure.SusSecretsPage
 import me.jagajaga.suslik.secure.action
 import me.jagajaga.suslik.secure.header
 import me.jagajaga.suslik.secure.keyName
+import me.jagajaga.suslik.secure.moment
 import me.jagajaga.suslik.secure.multi
 import me.jagajaga.suslik.secure.note
 import me.jagajaga.suslik.secure.valued
 import me.jagajaga.suslik.settings.SusDemo
+import me.jagajaga.suslik.settings.addCard
 import me.jagajaga.suslik.settings.tr
 import org.json.JSONObject
 import org.thunderdog.challegram.R
@@ -102,7 +104,7 @@ private fun toneColor(t: Connect.Tone): Int = when (t) {
  * What a running sign-in waits for, in a few words. [short]: the connection's own page, where the sign-in's card below
  * already says the server's sentence (it is not said twice).
  */
-private fun loginLine(cid: String, l: Connect.Login, short: Boolean): String = when (l.state) {
+internal fun loginLine(cid: String, l: Connect.Login, short: Boolean): String = when (l.state) {
   "qr" -> tr("Waiting for you to confirm in Telegram", "Ждёт подтверждения в Telegram")
   "password" -> tr("Waiting for the cloud password", "Ждёт облачный пароль")
   "open_url" -> tr("Waiting for the sign-in", "Ждёт входа")
@@ -174,6 +176,167 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
     UI.showToast(r.problem?.message ?: tr("Something went wrong.", "Что-то пошло не так."), Toast.LENGTH_LONG)
   }
 
+  // ---------------------------------------------------------------- a built-in connection's row and its way in (shared)
+
+  /** Switches he just flipped: where they go, until the server says it got there (the switch shows it at once). */
+  protected val going = mutableMapOf<String, Boolean>()
+
+  /** Forgets the flips the server has caught up with. */
+  protected fun settleGoing(o: Connect.Overview) {
+    o.connections.forEach { c -> if (c.state != "switching" && going[c.id] == c.moduleOn) going.remove(c.id) }
+  }
+
+  /** Where the switch is drawn: where it is going while it switches (a switch flips at once), else where it is. */
+  protected fun on(c: Connect.Connection): Boolean = going[c.id] ?: if (c.state == "switching") !c.moduleOn else c.moduleOn
+
+  /** A built-in connection's row, as Settings ▸ Connections draws it (also the catalog's). */
+  protected fun connectionRow(c: Connect.Connection): ListItem {
+    val type = if (c.isToggle()) ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER else ListItem.TYPE_VALUED_SETTING_COMPACT
+    return ListItem(type, rowId(c.id), connectIcon(c.id), SusConnect.title(c.id, c.title), false).setData(c)
+  }
+
+  /** Binds [connectionRow]: its tile, its line coloured by its state, its switch. */
+  protected fun bindConnection(item: ListItem, view: SettingView, c: Connect.Connection, isUpdate: Boolean) {
+    view.setSuslikIconTile(connectTile(c.id))
+    val switching = going[c.id]
+    view.setData(when {
+      switching != null && c.state != "switching" -> if (switching) tr("Switching on…", "Включается…") else tr("Switching off…", "Выключается…")
+      // The server's sentence names the key and where to set it, more than a row's one line holds: the row opens it.
+      c.needs.isNotEmpty() && c.runningLogin() == null -> if (c.needs.size == 1) tr("Needs a key · tap to set it", "Нужен ключ · нажмите, чтобы задать")
+        else tr("Needs ${c.needs.size} keys · tap to set them", "Нужны ключи (${c.needs.size}) · нажмите, чтобы задать")
+      else -> rowLine(c)
+    })
+    view.setDataColorId(toneColor(if (switching != null) Connect.Tone.MOVING else Connect.tone(c)))
+    if (item.viewType == ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER) view.toggler.setRadioEnabled(on(c), isUpdate)
+  }
+
+  /**
+   * The one way into a built-in connection, whatever row was tapped (Settings ▸ Connections, the setup step's Connect,
+   * the catalog): its missing keys in Settings ▸ Secrets (WhatsApp asks for its one key on its own page), its page, or
+   * its switch.
+   */
+  protected fun openConnection(c: Connect.Connection) {
+    if (c.id == "google") return openGoogleConnect(c)
+    openConnectionFlow(c)
+  }
+
+  /**
+   * Google's Connect, from every place that offers it. The guided Google setup wizard (own Cloud project, OAuth client,
+   * account linking; being built separately) plugs in here: until then a server without its OAuth client sends him to
+   * Settings ▸ Secrets for the missing key, and one with it to the account sign-in page, as the Connections row did.
+   */
+  // feature: connect.google
+  protected fun openGoogleConnect(c: Connect.Connection) = openConnectionFlow(c)
+
+  private fun openConnectionFlow(c: Connect.Connection) {
+    // WhatsApp asks for its one key on its own page (where WhatsApp shows it, and Paste); other keys open in Secrets.
+    if (c.needs.isNotEmpty() && !(c.id == "whatsapp" && c.needs == listOf(SusConnectionController.WHATSAPP_KEY))) return openKeys(c)
+    if (!c.isToggle()) { navigateTo(SusConnectionController(context(), tdlib, c.id)); return }
+    // feature: connect.modules
+    val o = SusConnect.overview
+    if (c.state == "switching" || going[c.id] != null) return UI.showToast(rowLine(c), Toast.LENGTH_SHORT)
+    if (o != null && o.isBusy() && o.busyId != c.id) return UI.showToast(o.busyMessage ?: tr("Another switch is running.", "Идёт другое переключение."), Toast.LENGTH_SHORT)
+    val to = !c.moduleOn
+    if (to) switch(c, true)
+    else confirm(if (c.id == "tailnet") tr("Switch Tailscale off? Devices that reach this server through your tailnet lose it.",
+        "Выключить Tailscale? Устройства, которые заходят на сервер через вашу сеть Tailscale, потеряют к нему доступ.")
+      else tr("Switch meeting notes off? New recordings are no longer transcribed.", "Выключить заметки встреч? Новые записи больше не будут расшифровываться."),
+      tr("Switch off", "Выключить"), R.drawable.baseline_cancel_24) { switch(c, false) }
+  }
+
+  /** Called when a switch changed (to draw it at once); the page reloads after the server's answer. */
+  protected open fun onSwitching() {}
+
+  private fun switch(c: Connect.Connection, on: Boolean) {
+    going[c.id] = on
+    onSwitching()
+    SusConnect.call("PUT", "${Connect.BASE}/${c.id}/module", JSONObject().put("on", on)) { r ->
+      if (isDestroyed) return@call
+      if (!r.ok()) {
+        going.remove(c.id)
+        failed(r)
+      }
+      if (SusDemo.isActive) android.util.Log.i("Suslik", "connect switch ${c.id} on=$on ok=${r.ok()} ${r.problem?.code ?: ""}")
+      reload()
+    }
+  }
+
+  /** The keys a connection still needs: one opens its page, several are offered in a sheet (by their labels). */
+  private fun openKeys(c: Connect.Connection) {
+    if (c.needs.size == 1) { navigateTo(SusSecretKeyController(context(), tdlib, c.needs[0])); return }
+    val keys = c.needs.take(6)
+    choose(keys.map { keySetText(c, it) }) { i -> navigateTo(SusSecretKeyController(context(), tdlib, keys[i])) }
+  }
+
+  // ---------------------------------------------------------------- the server out of reach (fast, and offline)
+
+  /** The last load failed for want of the server (no network, out of reach, too slow): what to say, else null. */
+  protected var unreachable: String? = null
+
+  /** A load's outcome for [unreachable]: a refusal of the network kind (or a timeout) is "out of reach". */
+  protected fun noteReach(p: me.jagajaga.suslik.core.Secrets.Problem?) {
+    unreachable = if (p != null && p.action == me.jagajaga.suslik.core.Secrets.Action.LATER) p.message else null
+  }
+
+  /** The one line a page says when the server is out of reach: what happened, and that nothing waits for it. */
+  protected fun offlineLine(): String = tr("You're offline or your server is out of reach. You can connect these later in Settings ▸ Connections.",
+    "Нет связи с сервером. Подключить всё это можно позже в Настройках ▸ Подключения.")
+
+  /** "As of 14:02": when the copy on screen came from the server. */
+  protected fun asOf(at: Long): String = tr("As of ", "По состоянию на ") + moment(context(), at / 1000)
+
+  /**
+   * Under the page's first line while what is drawn is not confirmed by the server: "Checking with your server…" (the
+   * phone's copy, from when), or, out of reach, the offline line and Try again.
+   */
+  protected fun MutableList<ListItem>.reachRows(o: Connect.Overview?, answered: Boolean) {
+    when {
+      unreachable != null -> {
+        add(note(offlineLine() + (o?.takeIf { it.isCached() }?.let { " " + asOf(it.cachedAt) + "." } ?: "")).setTextColorId(ColorId.textNegative))
+        addCard(listOf(action(R.id.btn_suslikConnectRetry, R.drawable.baseline_refresh_24, tr("Try again", "Попробовать снова"))))
+      }
+      !answered -> add(note(tr("Checking with your server…", "Сверяемся с сервером…") + (o?.takeIf { it.isCached() }?.let { " " + asOf(it.cachedAt) + "." } ?: "")))
+    }
+  }
+
+  /** A tap on something that needs the server before it answered: out of reach (say so), or still checking. */
+  protected fun notYet() = if (unreachable != null) explainOffline()
+    else UI.showToast(tr("One moment: checking with your server.", "Минуту: сверяемся с сервером."), Toast.LENGTH_SHORT)
+
+  // ---------------------------------------------------------------- more connectors' rows (SusConnectors.kt draws them)
+
+  /** Binds a More Connectors row (a connector, his own server, "Your own MCP server"); false for others. */
+  protected fun bindMore(item: ListItem, view: SettingView): Boolean = bindMoreRow(item, view)
+
+  /** A tap on a More Connectors row: the connector's page, his own server's sheet, the custom form; false for others. */
+  protected fun openMore(item: ListItem): Boolean {
+    when (val d = item.data) {
+      is Connect.Connector -> navigateTo(SusConnectorController(context(), tdlib, d.id))
+      is Connect.Custom -> customSheet(d)
+      is OwnServer -> navigateTo(SusCustomMcpController(context(), tdlib))
+      else -> return false
+    }
+    return true
+  }
+
+  /** His own server: what it is, and Remove (the sheet is the confirmation). */
+  private fun customSheet(c: Connect.Custom) {
+    val info = listOf(c.name, c.url, listOfNotNull(c.header.takeIf { it.isNotEmpty() }?.let { tr("Header: ", "Заголовок: ") + it }, toolsText(c.tools)).joinToString(" · "),
+      c.detail).filter { it.isNotEmpty() }.joinToString("\n")
+    confirm(info + "\n\n" + tr("Remove it? The assistant can no longer use its tools.", "Удалить его? Ассистент больше не сможет пользоваться его инструментами."),
+      tr("Remove", "Удалить"), R.drawable.baseline_delete_24) {
+      SusConnect.call("DELETE", "${Connect.BASE}/custom/${android.net.Uri.encode(c.id)}", null) { r ->
+        if (isDestroyed) return@call
+        if (SusDemo.isActive) android.util.Log.i("Suslik", "connect custom remove ok=${r.ok()}")
+        if (r.ok()) UI.showToast(tr("Removed ${c.name}.", "${c.name} удалён."), Toast.LENGTH_SHORT) else failed(r)
+        reload()
+      }
+    }
+  }
+
+  /** A tap on Connect while the server is out of reach: say so, nothing else. */
+  protected fun explainOffline() = UI.showToast(tr("You're offline: connect this once your server is back.", "Нет связи с сервером: подключите это, когда он снова будет доступен."), Toast.LENGTH_LONG)
+
   /** A t.me link: the Telegram app takes it when it is there (https only, as everything this page opens). */
   protected fun openTelegram(url: String) {
     if (!Connect.openable(url)) return
@@ -200,17 +363,17 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
     fun title() = tr("Connections", "Подключения")
   }
 
-  private var overview: Connect.Overview? = SusConnect.overview
+  private var overview: Connect.Overview? = SusConnect.known(context)
   private var problem: String? = null
-  /** Switches he just flipped: where they go, until the server says it got there (the switch shows it at once). */
-  private val going = mutableMapOf<String, Boolean>()
+
+  override fun onSwitching() = render(signature())
 
   override fun reload() = SusConnect.load(context()) { o, p ->
     if (isDestroyed) return@load
     if (o != null) {
       overview = o
       problem = null
-      o.connections.forEach { c -> if (c.state != "switching" && going[c.id] == c.moduleOn) going.remove(c.id) }
+      settleGoing(o)
       if (SusDemo.isActive) android.util.Log.i("Suslik", "connect root: " + o.connections.joinToString(" ") { it.id + "=" + it.state } +
         (o.busyId?.let { " busy=$it" } ?: ""))
     } else {
@@ -221,11 +384,9 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
   }
 
   private fun signature(): String = (problem ?: "") + "|" + going + "|" + (overview?.let { o ->
-    o.busyId + o.connections.joinToString { c -> c.id + c.state + c.detail + c.moduleOn + c.needs + (c.runningLogin()?.state ?: "") + c.accounts.size }
+    o.busyId + o.cachedAt + o.connections.joinToString { c -> c.id + c.state + c.detail + c.moduleOn + c.needs + (c.runningLogin()?.state ?: "") + c.accounts.size } +
+      moreSignature(o.more)
   } ?: "-")
-
-  /** Where the switch is drawn: where it is going while it switches (a switch flips at once), else where it is. */
-  private fun on(c: Connect.Connection): Boolean = going[c.id] ?: if (c.state == "switching") !c.moduleOn else c.moduleOn
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -245,8 +406,7 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     o.connections.forEachIndexed { i, c ->
       if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-      val type = if (c.isToggle()) ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER else ListItem.TYPE_VALUED_SETTING_COMPACT
-      add(ListItem(type, rowId(c.id), connectIcon(c.id), SusConnect.title(c.id, c.title), false).setData(c))
+      add(connectionRow(c))
       if (Connect.offersTailnetSignIn(c) && going[c.id] == null) {
         add(ListItem(ListItem.TYPE_SEPARATOR))
         add(valued(R.id.btn_suslikConnectTailnetSignIn, R.drawable.baseline_open_in_browser_24, tr("Sign in to Tailscale", "Войти в Tailscale"),
@@ -256,9 +416,18 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     add(note(if (o.isBusy()) tr("One switch at a time: the others wait until this one is done.", "Переключается по одному: остальные ждут, пока закончится этот.")
       else tr("A row in red needs you: tap it to see what is missing.", "Красная строка ждёт вас: нажмите, чтобы увидеть, чего не хватает.")))
+    // feature: connect.list
+    // More Connectors: the connectors in use and his own MCP servers, each with what it adds; the catalog adds more.
+    o.more?.let { m ->
+      add(header(tr("More Connectors", "Другие подключения")))
+      addCard(m.connectors.filter { it.isInUse() }.map { connectorRow(it) } + m.custom.map { customRow(it) } +
+        action(R.id.btn_suslikMoreAdd, R.drawable.baseline_add_24, tr("Add a Connector…", "Добавить подключение…")))
+      add(note(tr("Slack, Garmin, your own MCP server and more. Tap one to disconnect it.", "Slack, Garmin, свой MCP-сервер и другое. Нажмите, чтобы отключить.")))
+    }
   }
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
+    if (bindMore(item, view)) return
     val c = item.data as? Connect.Connection
     if (c == null) {
       view.setSuslikIconTile(when (item.id) {
@@ -270,58 +439,17 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
       super.bind(item, view, isUpdate)
       return
     }
-    view.setSuslikIconTile(connectTile(c.id))
-    val switching = going[c.id]
-    view.setData(when {
-      switching != null && c.state != "switching" -> if (switching) tr("Switching on…", "Включается…") else tr("Switching off…", "Выключается…")
-      // The server's sentence names the key and where to set it, more than a row's one line holds: the row opens it.
-      c.needs.isNotEmpty() && c.runningLogin() == null -> if (c.needs.size == 1) tr("Needs a key · tap to set it", "Нужен ключ · нажмите, чтобы задать")
-        else tr("Needs ${c.needs.size} keys · tap to set them", "Нужны ключи (${c.needs.size}) · нажмите, чтобы задать")
-      else -> rowLine(c)
-    })
-    view.setDataColorId(toneColor(if (switching != null) Connect.Tone.MOVING else Connect.tone(c)))
-    if (item.viewType == ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER) view.toggler.setRadioEnabled(on(c), isUpdate)
+    bindConnection(item, view, c, isUpdate)
   }
 
   override fun onClick(v: View) {
     val item = v.tag as? ListItem ?: return
     if (v.id == R.id.btn_suslikImportHistory) { navigateTo(SusImportController(context(), tdlib)); return }
     if (v.id == R.id.btn_suslikConnectTailnetSignIn) { navigateTo(SusConnectionController(context(), tdlib, "tailnet", start = true)); return }
+    if (v.id == R.id.btn_suslikMoreAdd) { navigateTo(SusConnectorsController(context(), tdlib)); return }
+    if (openMore(item)) return
     val c = item.data as? Connect.Connection ?: return
-    // WhatsApp asks for its one key on its own page (where WhatsApp shows it, and Paste); other keys open in Secrets.
-    if (c.needs.isNotEmpty() && !(c.id == "whatsapp" && c.needs == listOf(SusConnectionController.WHATSAPP_KEY))) return openKeys(c)
-    if (!c.isToggle()) { navigateTo(SusConnectionController(context(), tdlib, c.id)); return }
-    // feature: connect.modules
-    val o = overview
-    if (c.state == "switching" || going[c.id] != null) return UI.showToast(rowLine(c), Toast.LENGTH_SHORT)
-    if (o != null && o.isBusy() && o.busyId != c.id) return UI.showToast(o.busyMessage ?: tr("Another switch is running.", "Идёт другое переключение."), Toast.LENGTH_SHORT)
-    val to = !c.moduleOn
-    if (to) switch(c, true)
-    else confirm(if (c.id == "tailnet") tr("Switch Tailscale off? Devices that reach this server through your tailnet lose it.",
-        "Выключить Tailscale? Устройства, которые заходят на сервер через вашу сеть Tailscale, потеряют к нему доступ.")
-      else tr("Switch meeting notes off? New recordings are no longer transcribed.", "Выключить заметки встреч? Новые записи больше не будут расшифровываться."),
-      tr("Switch off", "Выключить"), R.drawable.baseline_cancel_24) { switch(c, false) }
-  }
-
-  private fun switch(c: Connect.Connection, on: Boolean) {
-    going[c.id] = on
-    render(signature())
-    SusConnect.call("PUT", "${Connect.BASE}/${c.id}/module", JSONObject().put("on", on)) { r ->
-      if (isDestroyed) return@call
-      if (!r.ok()) {
-        going.remove(c.id)
-        failed(r)
-      }
-      if (SusDemo.isActive) android.util.Log.i("Suslik", "connect switch ${c.id} on=$on ok=${r.ok()} ${r.problem?.code ?: ""}")
-      reload()
-    }
-  }
-
-  /** The keys a connection still needs: one opens its page, several are offered in a sheet (by their labels). */
-  private fun openKeys(c: Connect.Connection) {
-    if (c.needs.size == 1) { navigateTo(SusSecretKeyController(context(), tdlib, c.needs[0])); return }
-    val keys = c.needs.take(6)
-    choose(keys.map { keySetText(c, it) }) { i -> navigateTo(SusSecretKeyController(context(), tdlib, keys[i])) }
+    openConnection(c)
   }
 }
 
@@ -635,8 +763,15 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   // feature: connect.whatsapp
   private fun MutableList<ListItem>.addWhatsappKey(c: Connect.Connection) {
     add(header(tr("Your backup's 64-digit key", "64-значный ключ резервной копии")))
-    add(note(tr("In WhatsApp: Settings ▸ Chats ▸ Chat backup ▸ End-to-end encrypted backup. Turn it on with “Use 64-digit encryption key instead”, copy the key, then come back here.",
-      "В WhatsApp: Настройки ▸ Чаты ▸ Резервная копия ▸ Сквозное шифрование. Включите его через «Использовать 64-значный ключ», скопируйте ключ и вернитесь сюда.")))
+    // The phone-side steps, numbered (the setup step's Connect lands here too).
+    add(note(tr("1. In WhatsApp: Settings ▸ Chats ▸ Chat backup ▸ End-to-end encrypted backup ▸ Turn on ▸ “Use 64-digit encryption key instead”.\n" +
+        "2. Copy the key, keep a copy somewhere safe, and tap Back up.\n" +
+        "3. Come back here and paste the key.\n" +
+        "4. Sign in to the Google account the backup goes to.",
+      "1. В WhatsApp: Настройки ▸ Чаты ▸ Резервная копия ▸ Сквозное шифрование ▸ Включить ▸ «Использовать 64-значный ключ».\n" +
+        "2. Скопируйте ключ, сохраните его копию в надёжном месте и нажмите «Создать копию».\n" +
+        "3. Вернитесь сюда и вставьте ключ.\n" +
+        "4. Войдите в аккаунт Google, куда сохраняется копия.")))
     if (keySaving) card(multi(0, R.drawable.baseline_sync_24, tr("Saving", "Сохранение"), tr("Saving the key on your server…", "Ключ сохраняется на сервере…")))
     else card(action(R.id.btn_suslikConnectPasteKey, R.drawable.baseline_content_paste_24, tr("Paste the key", "Вставить ключ")))
     add(note(tr("Only the digits are kept: spaces, dashes and line breaks are fine. The key goes to your server and is not shown again.",

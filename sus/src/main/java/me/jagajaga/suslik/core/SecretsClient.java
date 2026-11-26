@@ -124,6 +124,31 @@ public final class SecretsClient {
     return http(HTTP, server, token);
   }
 
+  private static final java.util.Map<Integer, OkHttpClient> BOUNDED = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /**
+   * The same, with the whole call bounded by [seconds] (connecting, sending, waiting, reading): a page never waits
+   * longer than that. Wrap it in [timeouts] to tell a timeout from no network.
+   */
+  public static Transport http (String server, String token, int seconds) {
+    OkHttpClient c = BOUNDED.computeIfAbsent(seconds, s -> HTTP.newBuilder().readTimeout(s, TimeUnit.SECONDS).callTimeout(s, TimeUnit.SECONDS).build());
+    return http(c, server, token);
+  }
+
+  /**
+   * [t], where a call that ran out of time comes back as 504 `timeout` with [message] (the screen says that, not "no
+   * connection"); other failures pass as they are.
+   */
+  public static Transport timeouts (Transport t, String message) {
+    return (method, path, body) -> {
+      try {
+        return t.send(method, path, body);
+      } catch (java.io.InterruptedIOException e) {
+        return Reply.json(504, "{\"error\":" + JSONObject.quote(message) + ",\"code\":\"timeout\"}");
+      }
+    };
+  }
+
   static Transport http (OkHttpClient client, String server, String token) {
     String base = server.endsWith("/") ? server.substring(0, server.length() - 1) : server;
     return (method, path, body) -> {

@@ -31,22 +31,64 @@ object SusConnect {
   var overview: Connect.Overview? = null
     private set
 
-  private fun client(): SecretsClient? {
-    val offline = tr("No connection to your server. Try again in a moment.", "Нет связи с сервером. Попробуйте чуть позже.")
-    if (SusDemo.isActive) return SecretsClient(DemoConnect.INSTANCE, offline)
+  /** Bounded waits (owner, 2026-11-26: "all apps must be fast and work offline with cache"): no page waits longer. */
+  const val READ_SECONDS = 20
+  /** A connector's sign-in or his own MCP server: the server talks to the other side first (up to ~45–120 s). */
+  const val SLOW_SECONDS = 130
+  private const val CALL_SECONDS = 45
+
+  fun offlineText() = tr("No connection to your server. Try again in a moment.", "Нет связи с сервером. Попробуйте чуть позже.")
+
+  private fun client(seconds: Int): SecretsClient? {
+    val late = tr("Your server did not answer in time. Try again in a moment.", "Сервер не ответил вовремя. Попробуйте чуть позже.")
+    if (SusDemo.isActive) return SecretsClient(SecretsClient.timeouts(DemoConnect.INSTANCE, late), offlineText())
     val server = SusEngine.sessionServer() ?: return null
     val token = SusEngine.sessionToken() ?: return null
-    return SecretsClient(SecretsClient.http(server, token), offline)
+    return SecretsClient(SecretsClient.timeouts(SecretsClient.http(server, token, seconds), late), offlineText())
   }
 
-  /** One call off the main thread; [then] runs on it with the outcome. */
-  fun call(method: String, path: String, body: JSONObject?, then: (SecretsClient.Result) -> Unit) {
+  /** The slow calls run on their own line: a page's polling is not held up behind a 2-minute check. */
+  private val slowIo = Executors.newSingleThreadExecutor { r -> Thread(r, "sus-connect-slow").apply { isDaemon = true } }
+
+  /** One call off the main thread, at most [seconds] (0: the usual 45 s); [then] runs on it with the outcome. */
+  fun call(method: String, path: String, body: JSONObject?, seconds: Int = 0, then: (SecretsClient.Result) -> Unit) {
     val text = body?.toString()
-    io.execute {
-      val r = client()?.call(method, path, text)
+    val limit = if (seconds > 0) seconds else CALL_SECONDS
+    (if (limit > CALL_SECONDS) slowIo else io).execute {
+      val r = client(limit)?.call(method, path, text)
         ?: SecretsClient(SecretsClient.Transport { _, _, _ -> throw java.io.IOException() }, tr("Not signed in.", "Вы не вошли.")).get(path)
       UI.post { then(r) }
     }
+  }
+
+  // ---------------------------------------------------------------- the phone's copy (fast, and offline)
+
+  private fun server(): String = SusEngine.sessionServer() ?: ""
+
+  /**
+   * The last answer kept on this phone for the server signed in to (no sign-ins in it: Connect.cacheable), marked as
+   * not confirmed; null when there is none. Pages draw it at once and refresh behind it.
+   */
+  fun cached(c: Context): Connect.Overview? {
+    val p = prefs(c)
+    val key = server().ifEmpty { return null }
+    return Connect.cached(p.getString("cache:$key", null), p.getLong("cacheAt:$key", 0L))
+  }
+
+  /** What a page draws before its first answer: this run's last answer, else the phone's copy. */
+  fun known(c: Context): Connect.Overview? = overview ?: cached(c)
+
+  /** The catalog to draw: the server's, else the one the app ships (every state unknown); null when the server has none. */
+  fun catalog(o: Connect.Overview?): Connect.More? = if (o == null) bundled else o.more
+
+  private val bundled: Connect.More? by lazy { Connect.bundledMore() }
+
+  // ---------------------------------------------------------------- the setup step's local "skipped"
+
+  fun skipped(c: Context, id: String): Boolean = prefs(c).getBoolean("skipped:${server()}:$id", false)
+
+  fun setSkipped(c: Context, id: String, on: Boolean) {
+    prefs(c).edit().putBoolean("skipped:${server()}:$id", on).apply()
   }
 
   private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -58,14 +100,18 @@ object SusConnect {
    * GET /api/v1/connect. [then] gets the overview, or null with the problem; a server without the connector (501
    * not_enabled) or another account (403 owner_only) hides the row from then on.
    */
-  fun load(c: Context, then: (Connect.Overview?, Secrets.Problem?) -> Unit) = call("GET", Connect.BASE, null) { r ->
+  fun load(c: Context, then: (Connect.Overview?, Secrets.Problem?) -> Unit) = call("GET", Connect.BASE, null, READ_SECONDS) { r ->
     val o = if (r.ok()) Connect.overview(r.json()) else null
     if (o != null) {
       overview = o
-      prefs(c).edit().putBoolean("available", true).apply()
+      val key = server()
+      val e = prefs(c).edit().putBoolean("available", true)
+      if (key.isNotEmpty()) Connect.cacheable(r.json())?.let { e.putString("cache:$key", it).putLong("cacheAt:$key", System.currentTimeMillis()) }
+      e.apply()
     } else if (r.problem?.action == Secrets.Action.HIDE) {
       overview = null
-      prefs(c).edit().putBoolean("available", false).apply()
+      val key = server()
+      prefs(c).edit().putBoolean("available", false).remove("cache:$key").remove("cacheAt:$key").apply()
     }
     then(o, if (o == null) r.problem ?: Secrets.problem(500, null, null, tr("Not an answer about connections.", "Ответ сервера не о подключениях.")) else null)
   }

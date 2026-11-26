@@ -646,7 +646,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         # The demo's server keeps namings as a real one does (a confirmed Speaker 3 stays named): pages that name
         # Speaker 3 start from the sample data.
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
-        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|live|selection|chipwrap) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; *) front_link "$page" ;; esac
+        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|live|selection|chipwrap) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         case "$page" in
@@ -3630,6 +3630,85 @@ PY
             # Inline chips at the end of a line: every line starts at the text's edge, a chip that fits is one pill
             # (chipwrap.sh, chipwrap_check.py).
             . "$HERE/chipwrap.sh"
+            ;;
+          setup-connect)
+            # The first run's optional "Connect your sources" step and More Connectors (connect/SusSetup.kt,
+            # SusConnectors.kt; docs/API.md "More connectors") on the demo connector: the step's states (connected,
+            # skipped, a sign-in running, needs a key), the catalog, Slack's form, Garmin's emailed-code form, his own MCP
+            # server (checking, then the server's refusal), Settings ▸ Connections ▸ More Connectors, and the server out
+            # of reach (the step and the catalog drawn from the phone's copy, one line saying so). Real taps by resource
+            # id; values from demo links (adb typing drops characters).
+            K="capture-${1%%x*}-$theme-setup"
+            read -r KW KH <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
+            klog() { adb logcat -d -s Suslik:I | grep "$1" | tail -n +$(( $2 + 1 )); }
+            kmark() { adb logcat -d -s Suslik:I | grep -c "$1" || true; }
+            kwait() { local i r; for i in $(seq 1 "${3:-10}"); do r=$(klog "$1" "$2" | tail -1); [ -n "$r" ] && break; sleep 1; done; echo "${r#*$1}"; }
+            kup() { adb shell input swipe $((KW / 2)) $((KH * 75 / 100)) $((KW / 2)) $((KH * 25 / 100)) 500; sleep 2; }
+            krid() { # a real tap on the row with that resource id, scrolling down to it when needed
+              local i xy
+              for i in 1 2 3 4 5; do
+                dump "$OUT/.set.xml"
+                xy=$(ui "$OUT/.set.xml" resid "$1") && [ "${xy#* }" -gt $((KH * 12 / 100)) ] && [ "${xy#* }" -lt $((KH * 95 / 100)) ] && { adb shell input tap $xy; return 0; }
+                adb shell input swipe $((KW / 2)) $((KH * 70 / 100)) $((KW / 2)) $((KH * 40 / 100)) 400; sleep 1
+              done
+              fail "setup ($K): no row $1 on screen"; return 1
+            }
+            kback() { adb shell input keyevent 4; sleep 2; }
+            front_link settings/demo-connect-online; front_link settings/demo-connect-reset; front_link settings/demo-secrets-reset; front_link settings/demo-setup-reset; sleep 1
+            front_link chats; sleep 2
+            M=$(kmark "setup: "); front_link settings/setup-connections; sleep 4
+            case "$(kwait "setup: " "$M")" in "google=connected telegram=off whatsapp=needs"*) echo "setup: the step's demo states" ;; *) fail "setup ($K): states '$(kwait "setup: " "$M")'" ;; esac
+            shot "$K-01-step"
+            M=$(kmark "setup: skipped"); krid btn_suslikSetupSkipWhatsapp; sleep 2
+            [ -n "$(kwait "setup: skipped" "$M" 10)" ] && echo "setup: Skip on WhatsApp" || fail "setup ($K): Skip did nothing"
+            # Telegram's Connect is its Connections row's page; Open in Telegram there starts the sign-in, which keeps running.
+            S=$(kmark "connect screen: connection-telegram"); krid btn_suslikSetupConnectTelegram; sleep 3
+            [ "$(kmark "connect screen: connection-telegram")" -gt "$S" ] && echo "setup: Connect opened Telegram's own page" || fail "setup ($K): Connect did not open Telegram's page"
+            shot "$K-02-telegram-page"
+            krid btn_suslikConnectStart; sleep 3; kback; sleep 2
+            M=$(kmark "setup: "); sleep 2
+            case "$(kwait "setup: " "$M" 6)" in *"telegram=moving whatsapp=skipped"*) echo "setup: connected, signing in, skipped" ;; *) fail "setup ($K): states '$(kwait "setup: " "$M")'" ;; esac
+            shot "$K-03-step-states"
+            kup; shot "$K-04-step-bottom"
+            krid btn_suslikSetupAdd; sleep 3
+            shot "$K-05-catalog"
+            kup; shot "$K-06-catalog-bottom"
+            front_link chats; sleep 2
+            front_link settings/connector-slack; sleep 3
+            shot "$K-07-slack"
+            front_link settings/demo-connector-fill; sleep 2; kup
+            shot "$K-08-slack-filled"
+            front_link chats; sleep 2
+            front_link settings/connector-garmin; sleep 3
+            front_link settings/demo-connector-fill; sleep 1
+            A=$(kmark "connect connector answer garmin"); krid btn_suslikConnectorConnect; sleep 3
+            case "$(kwait "connect connector answer garmin " "$A")" in waiting) echo "setup: Garmin asks for the emailed code" ;; *) fail "setup ($K): Garmin answered '$(kwait "connect connector answer garmin " "$A")'" ;; esac
+            dump "$OUT/.set.xml"; n=$(ui "$OUT/.set.xml" editlen 0 2>/dev/null || echo 0)
+            [ "$n" = 0 ] && echo "setup: the new form starts empty" || fail "setup ($K): the code field holds $n characters"
+            shot "$K-09-garmin-code"
+            front_link chats; sleep 2
+            front_link settings/connector-custom; sleep 3
+            shot "$K-10-custom"
+            front_link settings/demo-connector-fill-down; sleep 1
+            A=$(kmark "connect custom answer"); krid btn_suslikCustomAdd; sleep 1
+            shot "$K-11-custom-checking"
+            case "$(kwait "connect custom answer " "$A" 15)" in unreachable) echo "setup: his own server refused with the server's sentence" ;; *) fail "setup ($K): custom answered '$(kwait "connect custom answer " "$A")'" ;; esac
+            sleep 1; shot "$K-12-custom-failed"
+            front_link chats; sleep 2
+            front_link settings/connections; sleep 4; kup; kup
+            shot "$K-13-connections-more"
+            front_link chats; sleep 2
+            # Out of reach: drawn at once from the phone's copy, one line says so; Skip and Continue still work.
+            front_link settings/demo-connect-offline; sleep 1
+            M=$(kmark "setup: "); front_link settings/setup-connections; sleep 6
+            case "$(kwait "setup: " "$M")" in *"cached=true offline=true") echo "setup: offline, drawn from the phone's copy" ;; *) fail "setup ($K): offline said '$(kwait "setup: " "$M")'" ;; esac
+            shot "$K-14-step-offline"
+            M=$(kmark "setup: continue"); krid btn_suslikSetupContinue; sleep 3
+            [ "$(kmark "setup: continue")" -gt "$M" ] && echo "setup: Continue works offline" || fail "setup ($K): Continue did nothing offline"
+            front_link settings/connectors; sleep 6
+            shot "$K-15-catalog-offline"
+            front_link settings/demo-connect-online; front_link settings/demo-connect-reset; front_link settings/demo-setup-reset
+            front_link chats; sleep 2
             ;;
           *) shot "capture-${1%%x*}-$theme-$name" ;;
         esac
