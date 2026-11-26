@@ -145,7 +145,18 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
 
   /** Rows came or went. */
   protected fun rebuild() {
-    if (ready) adapter.setItems(items(), false)
+    if (!ready) return
+    // The adapter replaces every row when their number changes, which drops the list to its top: a row that left (a
+    // fixed problem on Memory) must not move the page away from where he tapped. The first row on screen stays put.
+    val rv = getRecyclerView()
+    val lm = rv.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+    val first = lm?.findFirstVisibleItemPosition() ?: androidx.recyclerview.widget.RecyclerView.NO_POSITION
+    // The offset is counted from inside the list's top padding (the page scrolls under its header): without it every
+    // rebuild would move the page by that padding.
+    val top = if (first >= 0) (lm?.findViewByPosition(first)?.top ?: 0) - rv.paddingTop else 0
+    val before = adapter.itemCount
+    adapter.setItems(items(), false)
+    if (first > 0 && adapter.itemCount != before && adapter.itemCount > 0) lm?.scrollToPositionWithOffset(minOf(first, adapter.itemCount - 1), top)
   }
 
   /** A field's value set in place: the row on screen gets it now, one off screen when it is bound (a rebuild for this

@@ -958,7 +958,7 @@ public final class Graphs {
       if (!available) return false;
       switch (kind) {
         case "open": return link != null && link.startsWith(SusLink.SCHEME + "://");
-        case "rename": case "merge": case "different":
+        case "rename": case "merge": case "different": case "not_person":
           return "POST".equals(method) && path != null && path.startsWith("/api/v1/meetings/v1/people/") && !path.contains("..") && !path.contains("://");
         case "ask": return prompt != null && !prompt.trim().isEmpty();
         default: return false;
