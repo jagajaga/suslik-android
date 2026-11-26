@@ -28,7 +28,6 @@ import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
-import org.thunderdog.challegram.widget.BetterChatView
 
 /**
  * Memory, its own item in the side menu (owner, 2026-11-26: "Memory etc must be a separate point on the left"): what
@@ -128,10 +127,6 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       }
       else -> health.bind(item, view)
     }
-  }
-
-  override fun bindChat(item: ListItem, view: BetterChatView) {
-    if (health.owns(item)) health.bindChat(item, view)
   }
 
   override fun onClick(v: View) {

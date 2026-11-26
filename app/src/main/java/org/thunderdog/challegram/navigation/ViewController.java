@@ -2732,6 +2732,8 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
           v.getLocationOnScreen(at);
           android.util.Log.i("Suslik", "menus option|" + ((TextView) v).getText() + "|" + at[0] + "|" + at[1] + "|" + (at[0] + v.getWidth()) + "|" + (at[1] + v.getHeight()) + "|" + suslikIdName(v));
         }
+        // the sheet's question as laid out, line by line: the smoke checks no word is left alone on a line
+        if (suslikInfo != null) android.util.Log.i("Suslik", "menus info lines|" + android.text.TextUtils.join("|", optionsWrap.suslikInfoLines()));
         android.util.Log.i("Suslik", "menus options end");
       }, 900);
     }

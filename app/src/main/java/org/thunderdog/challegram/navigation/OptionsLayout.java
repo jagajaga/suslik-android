@@ -359,6 +359,11 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
     }
   }
 
+  /** Suslik (demo checks only): the info text's lines as laid out ([CustomTextView#suslikLines]). */
+  public java.util.List<String> suslikInfoLines () {
+    return textView.getVisibility() == View.VISIBLE ? textView.suslikLines() : java.util.Collections.emptyList();
+  }
+
   public int getTextHeight () {
     if (textView.getVisibility() == View.VISIBLE) {
       return textView.getCurrentHeight(UI.getContext(getContext()).getControllerWidth(textView));

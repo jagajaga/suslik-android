@@ -34,6 +34,15 @@ fi
 if hits=$(grep -rnE '(ComplexHeaderView\(|ComplexRecyclerView\(|override fun getMaximumHeaderHeight|: *ViewPagerController<|ViewPagerHeaderView(Compact)?\()' "$SRC" 2>/dev/null | grep -v '/ui/SusProfilePager.kt:') && [ -n "$hits" ]; then
   err "own profile header / tab pager in Suslik code: extend ui/SusProfilePager (the person and recording pages do):"; echo "$hits"
 fi
+# The Memory page (memory/ and the Data health rows it hosts, graphs/SusDataHealth.kt): one row look, SettingView rows
+# with the square icon tile (setSuslikIconTile). A chat row with a round avatar there was the odd one out (owner,
+# 2026-11-26); a Data health row that is not tiled fails too.
+MEM="$SRC/suslik/memory $SRC/suslik/graphs/SusDataHealth.kt"
+if hits=$(grep -rnE '(TYPE_CHAT_BETTER|BetterChatView|AvatarPlaceholder|\.setAvatar\()' $MEM 2>/dev/null) && [ -n "$hits" ]; then
+  err "round-avatar chat rows on the Memory page: its rows are SettingView rows with the square icon tile (setSuslikIconTile):"; echo "$hits"
+fi
+grep -q 'TYPE_INFO_MULTILINE, R.id.btn_suslikDataHealthRow' $SRC/suslik/graphs/SusDataHealth.kt && grep -q 'setSuslikIconTile(' $SRC/suslik/graphs/SusDataHealth.kt \
+  || err "Data health rows are no longer the Memory page's tiled SettingView rows (graphs/SusDataHealth.kt)"
 # Custom View classes: only the reviewed ones.
 allowed=$(grep -vE '^\s*(#|$)' scripts/native-views.txt | awk '{print $1}')
 while IFS= read -r line; do

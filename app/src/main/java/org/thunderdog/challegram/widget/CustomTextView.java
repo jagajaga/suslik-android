@@ -441,6 +441,33 @@ public class CustomTextView extends View implements TGLegacyManager.EmojiLoadLis
     }
   }
 
+  /**
+   * Suslik (demo checks only): the text's lines as laid out (each line's span of the source text, trimmed), so the
+   * emulator smoke can see a word left alone on a line; the text is drawn on a canvas, out of the UI dump's reach.
+   */
+  public java.util.List<String> suslikLines () {
+    java.util.List<String> out = new java.util.ArrayList<>();
+    TextEntry entry = this.text.singletonItem();
+    if (entry == null || entry.content == null) return out;
+    Text t = entry.content;
+    java.util.List<int[]> spans = new java.util.ArrayList<>();
+    java.util.List<String> sources = new java.util.ArrayList<>();
+    for (int i = 0; i < t.suslikPartCount(); i++) {
+      org.thunderdog.challegram.util.text.TextPart part = t.getTextPart(i);
+      int line = part.getLineIndex();
+      while (spans.size() <= line) { spans.add(null); sources.add(null); }
+      int[] span = spans.get(line);
+      if (span == null) { spans.set(line, new int[] {part.getStart(), part.getEnd()}); sources.set(line, part.getLine()); }
+      else { span[0] = Math.min(span[0], part.getStart()); span[1] = Math.max(span[1], part.getEnd()); }
+    }
+    for (int i = 0; i < spans.size(); i++) {
+      int[] span = spans.get(i);
+      String src = sources.get(i);
+      out.add(span == null || src == null ? "" : src.substring(Math.max(0, span[0]), Math.min(src.length(), span[1])).trim());
+    }
+    return out;
+  }
+
   @Override
   public boolean onTouchEvent (MotionEvent event) {
     if (!Views.isValid(this)) {

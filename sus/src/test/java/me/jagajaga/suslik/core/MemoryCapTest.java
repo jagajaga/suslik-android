@@ -87,8 +87,11 @@ public class MemoryCapTest {
   @Test public void theQuestionKeepsTheValueWhole () throws Exception {
     // at 720 px the value broke as "$5 a" / "day": it has a line of its own
     assertEquals("How much may the import spend?\nNow: $5 a day", MemoryCap.parse(KEY).question(false));
-    assertTrue(MemoryCap.parse(SUB).question(false).endsWith("?\nNow: 20%"));
-    assertTrue(MemoryCap.parse(KEY).question(true).contains("?\nСейчас: "));
+    // "How much of your subscription's week may the import use?" left "use?" alone at 1080 px: a question that fits a
+    // line, the share in the value's words (the emulator smoke checks no line is a single word, at 1080 and 720 px)
+    assertEquals("How much may the import use?\nNow: 20% of your weekly limit", MemoryCap.parse(SUB).question(false));
+    assertEquals("Сколько может тратить импорт?\nСейчас: 20% недельного лимита", MemoryCap.parse(SUB).question(true));
+    assertEquals("Сколько может тратить импорт?\nСейчас: $5 в день", MemoryCap.parse(KEY).question(true));
   }
 
   @Test public void putBodies () {

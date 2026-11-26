@@ -160,18 +160,17 @@ public final class MemoryCap {
     return ru ? "В месяц" : "Per month";
   }
 
-  /** The sheet's question, the value now on a line of its own (Telegram X's text breaks even at a no-break space). */
+  /**
+   * The sheet's question, short enough for one line at 720 px, and the value now on a line of its own: "How much may the
+   * import use?" / "Now: 20% of your weekly limit". (The longer "How much of your subscription's week may the import
+   * use?" left "use?" alone on a line at 1080 px; Telegram X's text breaks even at a no-break space, so lines are kept
+   * whole by their length. The emulator smoke checks no line of it is a single word, at both widths.)
+   */
   public String question (boolean ru) {
-    return questionText(ru).replace(" Now: ", "\nNow: ").replace(" Сейчас: ", "\nСейчас: ");
-  }
-
-  private String questionText (boolean ru) {
-    if (subscription) {
-      return ru ? "Какую долю недельного лимита подписки может тратить импорт? Сейчас: " + MemoryImportText.share(cap != null && cap.share != null ? cap.share : 0, true)
-        : "How much of your subscription's week may the import use? Now: " + MemoryImportText.share(cap != null && cap.share != null ? cap.share : 0, false);
-    }
-    return ru ? "Сколько может тратить импорт? Сейчас: " + (cap != null ? MemoryImportText.cap(cap, true) : "—")
-      : "How much may the import spend? Now: " + (cap != null ? MemoryImportText.cap(cap, false) : "—");
+    String now = cap != null && (cap.usd != null || cap.share != null) ? MemoryImportText.cap(cap, ru) : "—";
+    String q = subscription ? (ru ? "Сколько может тратить импорт?" : "How much may the import use?")
+      : (ru ? "Сколько может тратить импорт?" : "How much may the import spend?");
+    return q + "\n" + (ru ? "Сейчас: " : "Now: ") + now;
   }
 
   /** The field's hint: the range and, once the value is valid, its effect. */
