@@ -56,6 +56,16 @@ object SusSettingsLinks {
     // Back from Google's consent page (its "Back to Suslik" link): the connection's page is still open under it.
     if (page == "connections" && (nav.currentStackItem is me.jagajaga.suslik.connect.SusConnectionController ||
         nav.currentStackItem is me.jagajaga.suslik.connect.SusConnectionsController)) return
+    // feature: connect.google_setup
+    // The guided Google setup; also the page Google's "Back to Suslik" button opens: the wizard is under it already.
+    // Google's own page while Google is not connected (a Memory source's "Set up", a Data health row) is the guided setup.
+    if (page == "google-setup" || page == "connections-google" &&
+        me.jagajaga.suslik.connect.SusConnect.overview?.get("google")?.state.let { it != null && it != "connected" }) {
+      if (nav.currentStackItem !is me.jagajaga.suslik.connect.SusGoogleSetupController) {
+        nav.navigateTo(me.jagajaga.suslik.connect.SusGoogleSetupController(activity, tdlib))
+      }
+      return
+    }
     val c = when (page) {
       "passkeys" -> SusPasskeysController(activity, tdlib)
       "devices" -> SusDevicesController(activity, tdlib)

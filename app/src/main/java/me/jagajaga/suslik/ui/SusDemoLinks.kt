@@ -119,6 +119,19 @@ object SusDemoLinks {
       "demo-connect-telegram-password" -> if (!me.jagajaga.suslik.core.DemoConnect.INSTANCE.askTelegramPassword()) return false
       "demo-connect-bot-message" -> if (!me.jagajaga.suslik.core.DemoConnect.INSTANCE.botMessaged()) return false
       "demo-connect-fill" -> if ((activity.navigation().currentStackItem as? me.jagajaga.suslik.connect.SusConnectionController)?.fillDemo() != true) return false
+      // feature: connect.google_setup
+      // The guided Google setup from a server where Google was never set up; a client in the open form (right, or with
+      // a secret Google refuses); a step shown directly; the Calendar API found off by the next check.
+      "demo-google-fresh" -> {
+        me.jagajaga.suslik.core.DemoConnect.INSTANCE.googleFresh()
+        me.jagajaga.suslik.connect.SusGoogleSetup.reset(activity)
+        me.jagajaga.suslik.secure.SusSecrets.reset()
+      }
+      "demo-google-fill", "demo-google-fill-wrong" -> if ((activity.navigation().currentStackItem as? me.jagajaga.suslik.connect.SusGoogleSetupController)
+          ?.fillDemo(page.endsWith("-wrong")) != true) return false
+      "demo-google-calendar-off" -> me.jagajaga.suslik.core.DemoConnect.INSTANCE.googleCalendarOff(true)
+      in Regex("demo-google-step-[a-z]+").let { r -> listOfNotNull(page.takeIf { it.matches(r) }) } ->
+        if ((activity.navigation().currentStackItem as? me.jagajaga.suslik.connect.SusGoogleSetupController)?.demoStep(page.removePrefix("demo-google-step-")) != true) return false
       // The first-run import offer over the demo's folder suggestions, offered again (the captures of the chat list).
       "demo-import-offer" -> {
         me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.demoPreferImport = true

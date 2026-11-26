@@ -221,12 +221,15 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
   }
 
   /**
-   * Google's Connect, from every place that offers it. The guided Google setup wizard (own Cloud project, OAuth client,
-   * account linking; being built separately) plugs in here: until then a server without its OAuth client sends him to
-   * Settings ▸ Secrets for the missing key, and one with it to the account sign-in page, as the Connections row did.
+   * Google's Connect, from every place that offers it: while Google is not connected (no client, no account, a failed
+   * link) the guided Google setup (SusGoogleSetup), step by step; once connected, its page (accounts, another account).
    */
   // feature: connect.google
-  protected fun openGoogleConnect(c: Connect.Connection) = openConnectionFlow(c)
+  // feature: connect.google_setup
+  protected fun openGoogleConnect(c: Connect.Connection) {
+    if (c.state != "connected" && c.runningLogin() == null) { SusGoogleSetup.open(this) { reload() }; return }
+    openConnectionFlow(c)
+  }
 
   private fun openConnectionFlow(c: Connect.Connection) {
     // WhatsApp asks for its one key on its own page (where WhatsApp shows it, and Paste); other keys open in Secrets.
@@ -714,6 +717,10 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
         card(action(R.id.btn_suslikConnectStart, R.drawable.baseline_open_in_browser_24, tr("Continue with Google", "Продолжить с Google")))
         add(note(tr("Google's page opens in your browser. Once you allow access, Suslik finishes by itself.",
           "Страница Google откроется в браузере. Когда вы разрешите доступ, Суслик закончит сам.")))
+        // feature: connect.google_setup
+        card(action(R.id.btn_suslikConnectGuide, R.drawable.baseline_playlist_add_check_24, tr("Guided setup and check", "Пошаговая настройка и проверка")))
+        add(note(tr("Step by step: your Google app, what Suslik may read, more accounts, and a check that Gmail, Calendar and Contacts answer.",
+          "По шагам: ваше приложение Google, что Суслику можно читать, ещё аккаунты и проверка, что Gmail, Календарь и Контакты отвечают.")))
       }
       "whatsapp" -> {
         if (!prefilled && email.stringValue.isEmpty()) {
@@ -915,6 +922,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
       R.id.btn_suslikConnectRetry -> begin()
       R.id.btn_suslikConnectPasteKey -> pasteKey()
       R.id.btn_suslikConnectBotFather -> openTelegram("https://t.me/BotFather")
+      R.id.btn_suslikConnectGuide -> SusGoogleSetup.open(this) { loadAll() }
     }
   }
 

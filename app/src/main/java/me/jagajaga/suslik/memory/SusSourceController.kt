@@ -365,6 +365,12 @@ class SusSourceController(
   private fun openConnection(id: String) {
     val c = SusConnect.overview?.get(id)
     if (SusDemo.isActive) android.util.Log.i("Suslik", "memory source connection $id")
+    // feature: connect.google_setup
+    // Gmail, Calendar, Contacts while Google is not connected: the guided Google setup.
+    if (id == "google" && c != null && c.state != "connected" && c.runningLogin() == null) {
+      me.jagajaga.suslik.connect.SusGoogleSetup.open(this)
+      return
+    }
     if (c != null && !c.isToggle()) navigateTo(SusConnectionController(context(), tdlib, id))
     else navigateTo(SusConnectionsController(context(), tdlib))
   }

@@ -1,0 +1,130 @@
+{
+    "path": "external",
+    "paths": {
+        "personal": [
+            "personal",
+            "apis",
+            "link",
+            "check"
+        ],
+        "external": [
+            "project",
+            "consent",
+            "publish",
+            "client",
+            "apis",
+            "link",
+            "check"
+        ]
+    },
+    "done": {
+        "personal": false,
+        "project": true,
+        "apis": false,
+        "consent": true,
+        "publish": true,
+        "client": false,
+        "link": true,
+        "check": false
+    },
+    "next": {
+        "personal": "personal",
+        "external": "client"
+    },
+    "finished": false,
+    "via": "server",
+    "clientType": "web",
+    "redirectUris": [
+        {
+            "uri": "https://box.example.org/api/v1/connect/google/callback",
+            "required": true,
+            "state": "missing"
+        },
+        {
+            "uri": "http://localhost:8765/",
+            "required": false,
+            "state": "ok"
+        }
+    ],
+    "links": {
+        "personal": "https://console.cloud.google.com/auth/overview/personal?clientType=web",
+        "project": "https://console.cloud.google.com/projectcreate",
+        "apis": "https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,calendar-json.googleapis.com,people.googleapis.com&project=123456789012",
+        "consent": "https://console.cloud.google.com/auth/overview?project=123456789012",
+        "publish": "https://console.cloud.google.com/auth/audience?project=123456789012",
+        "client": "https://console.cloud.google.com/auth/clients/create?project=123456789012",
+        "clients": "https://console.cloud.google.com/auth/clients?project=123456789012",
+        "permissions": "https://myaccount.google.com/permissions"
+    },
+    "client": {
+        "set": true,
+        "project": "123456789012",
+        "type": "web",
+        "path": "external",
+        "checkedAt": 7
+    },
+    "accounts": [
+        {
+            "label": "personal",
+            "email": "ann@example.com",
+            "parts": [
+                "gmail",
+                "calendar"
+            ],
+            "actions": true,
+            "triage": false,
+            "linkedAt": 100,
+            "expiresAt": 0
+        },
+        {
+            "label": "work",
+            "email": "",
+            "parts": null,
+            "actions": false,
+            "triage": false,
+            "linkedAt": 0,
+            "expiresAt": 0
+        }
+    ],
+    "testing": false,
+    "check": {
+        "at": 120,
+        "ok": false,
+        "accounts": [
+            {
+                "label": "personal",
+                "email": "ann@example.com",
+                "token": {
+                    "ok": true,
+                    "message": ""
+                },
+                "apis": {
+                    "gmail": {
+                        "state": "ok",
+                        "count": 48210,
+                        "message": ""
+                    },
+                    "calendar": {
+                        "state": "disabled",
+                        "count": 0,
+                        "message": "off",
+                        "fixUrl": "https://console.cloud.google.com/flows/enableapi?apiid=calendar-json.googleapis.com&project=123456789012"
+                    },
+                    "contacts": {
+                        "state": "skipped",
+                        "count": 0,
+                        "message": ""
+                    }
+                }
+            }
+        ]
+    },
+    "login": {
+        "id": "google",
+        "state": "open_url",
+        "message": "Approve",
+        "at": 5,
+        "url": "https://accounts.google.com/o/oauth2/v2/auth?x=1"
+    },
+    "labelPattern": "^[a-z][a-z0-9_]{0,15}$"
+}

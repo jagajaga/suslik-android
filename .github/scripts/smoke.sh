@@ -646,7 +646,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         # The demo's server keeps namings as a real one does (a confirmed Speaker 3 stays named): pages that name
         # Speaker 3 start from the sample data.
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
-        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|live|selection|chipwrap) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; *) front_link "$page" ;; esac
+        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|live|selection|chipwrap) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         case "$page" in
@@ -1588,6 +1588,99 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             swipe_up; swipe_up; shot "$S-29-attempts"
             back
             shot "$S-30-root-after"
+            ;;
+          google-setup)
+            # The guided Google setup (connect/SusGoogleSetup.kt, docs/API.md "Google setup") on the demo server, from a
+            # server where Google was never set up: Connections ▸ Google opens it; one account (Personal mode): Google's
+            # page, the client refused (a secret Google does not take), then saved; the APIs; Link account through the
+            # server (the demo plays Google's answer); the live check; the result told to the caller. Then several accounts:
+            # the External steps and the unverified-app warning; a disabled API found by the check. Real taps by resource id.
+            C="capture-${1%%x*}-$theme-google"
+            read -r CW CH <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
+            glog() { adb logcat -d -s Suslik:I | grep "$1" | tail -n +$(( $2 + 1 )); }
+            gmark() { adb logcat -d -s Suslik:I | grep -c "$1" || true; }
+            gwait() { # gwait <pattern> <mark> <glob> [seconds]: the newest line after the mark matches the glob
+              local i r; for i in $(seq 1 "${4:-12}"); do r=$(glog "$1" "$2" | tail -1); r=${r#*$1}; case "$r" in $3) echo "google-setup: $1$r"; return 0 ;; esac; sleep 1; done
+              fail "google-setup ($C): '$1' is '$r', not $3"; return 1
+            }
+            grid() { # grid <id>: a real tap on the row with that resource id, scrolling down to it when needed
+              local i xy
+              for i in 1 2 3 4 5 6; do
+                dump "$OUT/.gs.xml"
+                # below the header and above the gesture bar: the page's last card sits low once scrolled to the end
+                xy=$(ui "$OUT/.gs.xml" resid "$1") && [ "${xy#* }" -gt $((CH * 12 / 100)) ] && [ "${xy#* }" -lt $((CH * 95 / 100)) ] && { adb shell input tap $xy; return 0; }
+                adb shell input swipe $((CW / 2)) $((CH * 70 / 100)) $((CW / 2)) $((CH * 40 / 100)) 400; sleep 1
+              done
+              fail "google-setup ($C): no row $1 on screen"; return 1
+            }
+            gtop() { adb shell input swipe $((CW / 2)) $((CH * 30 / 100)) $((CW / 2)) $((CH * 90 / 100)) 200; adb shell input swipe $((CW / 2)) $((CH * 30 / 100)) $((CW / 2)) $((CH * 90 / 100)) 200; sleep 1; }
+            gdown() { adb shell input swipe $((CW / 2)) $((CH * 80 / 100)) $((CW / 2)) $((CH * 25 / 100)) 500; sleep 2; }
+            if [ "$lang" = ru ]; then G_TOUCH="Подтвердить касанием"; G_DONE="Готово"; else G_TOUCH="Touch to confirm"; G_DONE="Done"; fi
+            gtouch() { # gtouch <mark>: a real tap on "Touch to confirm" where the sheet drew it
+              local n xy; for n in $(seq 1 8); do sleep 1; [ "$(gmark "menus options end")" -gt "$1" ] && break; done
+              xy=$(adb logcat -d -s Suslik:I | grep "menus option|$G_TOUCH|" | tail -1 | sed 's/^.*menus option|[^|]*|//' | awk -F'|' '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
+              [ -n "$xy" ] || { fail "google-setup ($C): no \"$G_TOUCH\" in the sheet"; return 1; }
+              adb shell input tap $xy; sleep 2
+            }
+            front_link settings/demo-connect-reset; front_link settings/demo-secrets-reset; front_link settings/demo-google-fresh; sleep 1
+            # This phone set up for changes once (Settings ▸ Secrets): a one-time step of any change.
+            front_link settings/secrets; sleep 4
+            dump "$OUT/.gs.xml"
+            if ui "$OUT/.gs.xml" resid btn_suslikSecureSetup >/dev/null; then
+              OB=$(gmark "menus options end"); grid btn_suslikSecureSetup
+              sleep 2; dump "$OUT/.gs.xml"; xy=$(ui "$OUT/.gs.xml" exact "$G_DONE") && adb shell input tap $xy || adb shell input keyevent 66
+              gtouch "$OB"
+            fi
+            adb shell input keyevent 4; sleep 2
+            # One account: Connections ▸ Google opens the wizard at its question.
+            front_link settings/connections; sleep 4
+            M=$(gmark "google setup: "); grid btn_suslikConnectGoogle; sleep 3
+            gwait "google setup: " "$M" "step=choose*"
+            shot "$C-00-choose"
+            M=$(gmark "connect screen: "); grid btn_suslikGoogleOne; sleep 3
+            gwait "connect screen: " "$M" "google-setup-personal"
+            shot "$C-01-personal"
+            gdown; shot "$C-02-personal-client"
+            M=$(gmark "secrets answer google.client"); front_link settings/demo-google-fill-wrong; sleep 1
+            OB=$(gmark "menus options end"); grid btn_suslikGoogleSave; gtouch "$OB"
+            gwait "secrets answer google.client " "$M" "ok=false*"
+            M=$(gmark "secrets answer google.client"); front_link settings/demo-google-fill; sleep 1
+            OB=$(gmark "menus options end"); grid btn_suslikGoogleSave; gtouch "$OB"
+            gwait "secrets answer google.client " "$M" "ok=true*"
+            sleep 3; gtop; shot "$C-03-client-saved"
+            gdown; shot "$C-04-client-saved-bottom"
+            M=$(gmark "connect screen: "); grid btn_suslikGoogleNext; sleep 2
+            gwait "connect screen: " "$M" "google-setup-apis"
+            gtop; shot "$C-05-apis"
+            M=$(gmark "connect screen: "); grid btn_suslikGoogleNext; sleep 2
+            gwait "connect screen: " "$M" "google-setup-link"
+            gtop; shot "$C-06-link"
+            gdown; shot "$C-07-link-bottom"
+            M=$(gmark "google setup: "); grid btn_suslikGoogleLink; sleep 1
+            gwait "google setup: " "$M" "*login=open_url*"
+            gtop; shot "$C-08-link-waiting"
+            M=$(gmark "google setup: "); gwait "google setup: " "$M" "step=check*check=true*" 20
+            sleep 2; gtop; shot "$C-09-check"
+            gdown; shot "$C-10-check-bottom"
+            M=$(gmark "google setup result"); grid btn_suslikGoogleDone; sleep 2
+            gwait "google setup result " "$M" "DONE"
+            # Several accounts: the External steps, the warning Google shows; a disabled API found by the check.
+            front_link settings/demo-connect-reset; front_link settings/demo-google-fresh; sleep 1
+            M=$(gmark "google setup: "); front_link settings/google-setup; sleep 4
+            gwait "google setup: " "$M" "step=choose*"
+            M=$(gmark "connect screen: "); grid btn_suslikGoogleSeveral; sleep 3
+            gwait "connect screen: " "$M" "google-setup-project"
+            shot "$C-11-project"
+            for st in consent publish client apis; do front_link "settings/demo-google-step-$st"; sleep 2; gtop; shot "$C-12-$st"; done
+            front_link settings/demo-google-step-link; sleep 2; gdown; gdown; shot "$C-13-link-warning"
+            adb shell input keyevent 4; sleep 1
+            front_link settings/demo-secrets-reset; front_link settings/demo-connect-reset; front_link settings/demo-google-calendar-off; sleep 1
+            M=$(gmark "google setup: "); front_link settings/google-setup; sleep 4
+            front_link settings/demo-google-step-check; sleep 2
+            M=$(gmark "google setup: "); grid btn_suslikGoogleCheck; gwait "google setup: " "$M" "*check=false*"
+            sleep 1; gtop; shot "$C-14-check-problem"
+            front_link settings/demo-connect-reset; front_link settings/demo-secrets-reset
+            adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 1
             ;;
           connections|import)
             # Settings ▸ Connections (connect/, docs/API.md "Connections") on the demo connector: the six rows and their

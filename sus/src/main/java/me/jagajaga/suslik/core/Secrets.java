@@ -37,9 +37,12 @@ public final class Secrets {
 
   public static final String BASE = "/api/v1/secrets";
 
-  /** Every change the host knows (selfadmin/appops.py OPS), in the contract's order. */
+  /**
+   * Every change the host knows (selfadmin/appops.py OPS), in the contract's order; google.client (the guided Google
+   * setup) is taken by a server set up from the setup page (its connector), not by the web panel's host.
+   */
   public static final List<String> OPS = Collections.unmodifiableList(Arrays.asList(
-    "device.enroll", "device.forget", "secret.set", "secret.clear", "google.unlink", "slack.unlink", "grant.revoke",
+    "device.enroll", "device.forget", "secret.set", "secret.clear", "google.client", "google.unlink", "slack.unlink", "grant.revoke",
     "card.save", "card.delete", "pay.save", "pay.limits", "pay.on", "pay.off",
     "approval.approve", "approval.always", "approval.deny", "selfadmin.lock", "selfadmin.unlock"));
 
@@ -52,7 +55,7 @@ public final class Secrets {
 
   /** Changes that carry something he typed (a secret, a card): after sending, that is gone, and a retry means typing it again. */
   public static boolean carriesTyped (String op, JSONObject args) {
-    if ("secret.set".equals(op) || "card.save".equals(op)) return true;
+    if ("secret.set".equals(op) || "card.save".equals(op) || "google.client".equals(op)) return true;
     return "pay.save".equals(op) && args != null && args.optJSONObject("card") != null;
   }
 

@@ -177,6 +177,7 @@ controller SusCardController glass list page (SusList → RecyclerViewController
 controller SusConnectPage glass list page (SusSecretsPage → SusList → RecyclerViewController), the base of the Settings ▸ Connections pages: frosted bar, inset cards, glass header buttons
 controller SusConnectionsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusConnectionController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusGoogleSetupController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusImportController glass list page (SusConnectPage → SusList → RecyclerViewController), Import my history: frosted bar, inset cards, glass header buttons
 controller SusSetupController glass list page (SusConnectPage → SusList → RecyclerViewController), the first run's optional Connect your sources: frosted bar, inset cards, glass header buttons
 controller SusConnectorsController glass list page (SusConnectPage → SusList → RecyclerViewController), Add a Connector (the catalog): frosted bar, inset cards, glass header buttons

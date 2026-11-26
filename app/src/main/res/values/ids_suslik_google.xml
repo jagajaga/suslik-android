@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik: the guided Google setup (connect/SusGoogleSetup.kt). -->
+<resources>
+  <item name="btn_suslikConnectGuide" type="id"/>
+  <item name="btn_suslikGoogleActions" type="id"/>
+  <item name="btn_suslikGoogleBack" type="id"/>
+  <item name="btn_suslikGoogleCalendar" type="id"/>
+  <item name="btn_suslikGoogleCancel" type="id"/>
+  <item name="btn_suslikGoogleCheck" type="id"/>
+  <item name="btn_suslikGoogleClientState" type="id"/>
+  <item name="btn_suslikGoogleContacts" type="id"/>
+  <item name="btn_suslikGoogleCopy" type="id"/>
+  <item name="btn_suslikGoogleDone" type="id"/>
+  <item name="btn_suslikGoogleFix" type="id"/>
+  <item name="btn_suslikGoogleGmail" type="id"/>
+  <item name="btn_suslikGoogleHealth" type="id"/>
+  <item name="btn_suslikGoogleJson" type="id"/>
+  <item name="btn_suslikGoogleLink" type="id"/>
+  <item name="btn_suslikGoogleNext" type="id"/>
+  <item name="btn_suslikGoogleOne" type="id"/>
+  <item name="btn_suslikGoogleOpen" type="id"/>
+  <item name="btn_suslikGoogleRedirects" type="id"/>
+  <item name="btn_suslikGoogleReplace" type="id"/>
+  <item name="btn_suslikGoogleRelink" type="id"/>
+  <item name="btn_suslikGoogleReopen" type="id"/>
+  <item name="btn_suslikGoogleSave" type="id"/>
+  <item name="btn_suslikGoogleSeveral" type="id"/>
+  <item name="btn_suslikGoogleStep" type="id"/>
+  <item name="btn_suslikGoogleTriage" type="id"/>
+  <item name="btn_suslikGoogleWay" type="id"/>
+  <item name="controller_suslikGoogleSetup" type="id"/>
+  <item name="edit_suslikGoogleClientId" type="id"/>
+  <item name="edit_suslikGoogleClientSecret" type="id"/>
+  <item name="edit_suslikGoogleLabel" type="id"/>
+</resources>

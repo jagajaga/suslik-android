@@ -501,6 +501,11 @@ features:
     title: "Connect a Google account for Gmail and Calendar: consent in the system browser, the app catches the loopback redirect"
     android: done
     mac: done
+  - id: connect.google_setup
+    title: "Guided Google setup: each Google Cloud page one tap away (Personal mode or External), the OAuth client pasted or its JSON file, accounts linked with labels and parts, Google's answer to this server, a live check"
+    android: done
+    mac: done
+    notes: "GET /api/v1/connect/google/setup (docs/API.md Google setup); one entry point with a done/skipped result for Settings ▸ Connections, Data health rows and first-run setup"
   - id: connect.whatsapp
     title: "Connect the WhatsApp backup's Google account: Google's sign-in in an in-app view, the token goes to the server only"
     android: done
@@ -533,7 +538,7 @@ features:
     title: "Notifications for new replies"
     android: done
     mac: done
-    android_notes: "Google push on the owner's server, else a 15-minute background fetch; plus the background connection"
+    android_notes: "Google push + background connection"
     mac_notes: "local notifications from the live connection (no APNs)"
   - id: notify.actions
     title: "Reply and Mark as read from a notification; tapping opens at the first reply"
@@ -618,8 +623,37 @@ features:
     mac: done
     notes: "one tap sends a predefined ask (gateway live.ask with action); the last minute is cut from the transcript's timestamps on the server; the answer streams into the usual answer card with quotes"
     android_notes: "in the room and while following the Mac's call"
+  - id: local_mcp.host
+    title: "Local tools: run MCP servers on this computer (stdio or local HTTP), add/edit/remove, import from Claude Desktop, status, tools and logs"
+    android: n/a
+    mac: done
+    notes: "Settings ▸ Tools; started with the app, restarted on a crash with backoff; Node found through the login shell; the design notes"
+    deferred: "not applicable: local MCP servers are programs on a desktop computer"
+  - id: local_mcp.firefox
+    title: "Add Firefox: the bot browses in your own Firefox profile (Mozilla's firefox-mcp, connects to the running Firefox)"
+    android: n/a
+    mac: done
+    notes: "his default profile by default (another or a separate one optional); reopens Firefox with remote control once"
+    deferred: "not applicable: Firefox MCP runs on the Mac"
+  - id: local_mcp.relay
+    title: "The bot uses your computer's local tools through Suslik (one MCP server on the gateway, owner's chats only)"
+    android: n/a
+    mac: done
+    notes: "gateway /internal/mcp/mac on the bot listener, tools mac_<server>__<tool>, calls over the app's live socket; offline = clear error"
+    deferred: "not applicable: the phone runs no local tools"
+  - id: local_mcp.activity
+    title: "What the bot ran on your computer: a small card under the reply, a local log of every call, and one Local tools off switch"
+    android: n/a
+    mac: done
+    notes: "no per-tool approvals (owner: local tools run like any other bot tool); the card comes from the message's localTools"
+    android_notes: "a phone shows the reply; the 'On your Mac' card is drawn on the Mac only"
+    deferred: "not applicable: the tools run on the computer that shows the card"
   - id: auth.pair
-    title: "Connect with a setup code: the setup page's QR opens the landing page, or a suslik://pair link"
+    title: "Sign in with a setup link or QR code"
     android: done
-    mac: missing
-    deferred: "setup plan 3 (Mac) adds the suslik://pair handler"
+    mac: done
+  - id: setup.local_mac
+    title: "Run Suslik on this Mac"
+    android: n/a
+    mac: done
+    notes: "starts again at launch and login; the Mac stays awake while it runs (both can be turned off in Settings)"

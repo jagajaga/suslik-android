@@ -68,6 +68,16 @@ public final class DemoConnect implements SecretsClient.Transport {
   private String googleState;
   private String googleLabel;
   private String whatsappEmail;
+  // The guided Google setup (GoogleSetup): how the client was set up, whether its redirect URI is on it, what each
+  // account was linked for, and the last live check.
+  /** The demo server's public callback (as the gateway computes it from its public name). */
+  public static final String CALLBACK = "https://suslik.example.org/api/v1/connect/google/callback";
+  private String googlePath = "";
+  private String googleType = "";
+  private String googleRedirect = "unknown";
+  private JSONObject googleCheck;
+  private JSONObject googleAsk;
+  private final Map<String, JSONObject> googleNotes = new LinkedHashMap<>();
 
   private DemoConnect () { }
 
@@ -84,6 +94,13 @@ public final class DemoConnect implements SecretsClient.Transport {
     garminState = "off";
     garminEmail = null;
     custom.clear();
+    googlePath = "";
+    googleType = "";
+    googleRedirect = "unknown";
+    googleCheck = null;
+    googleAsk = null;
+    googleNotes.clear();
+    calendarOff = false;
   }
 
   private void seed () throws JSONException {
@@ -140,6 +157,17 @@ public final class DemoConnect implements SecretsClient.Transport {
       w.state = "off";
       w.needs = new String[0];
       w.detail = "Ready to connect";
+    }
+    Conn g = conns.get("google");
+    boolean client = DemoSecrets.INSTANCE.isSet("GOOGLE_OAUTH_CLIENT_ID") && DemoSecrets.INSTANCE.isSet("GOOGLE_OAUTH_CLIENT_SECRET");
+    if (!client && g.accounts.length() == 0) {
+      g.state = "needs_keys";
+      g.needs = new String[] {"GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET"};
+      g.detail = "Needs your Google OAuth client (Settings ▸ Secrets)";
+    } else if ("needs_keys".equals(g.state)) {
+      g.state = "off";
+      g.needs = new String[0];
+      g.detail = "Off";
     }
     for (Conn c : conns.values()) {
       if (c.switchUntil > 0 && t >= c.switchUntil) {
@@ -208,6 +236,11 @@ public final class DemoConnect implements SecretsClient.Transport {
       case "google": {
         String email = googleLabel + "@example.com";
         c.accounts.put(account(googleLabel, email));
+        c.on = true;
+        JSONObject ask = googleAsk != null ? googleAsk : new JSONObject().put("parts", new JSONArray().put("gmail").put("calendar").put("contacts"));
+        googleNotes.put(googleLabel, new JSONObject().put("parts", ask.optJSONArray("parts")).put("actions", ask.optBoolean("actions"))
+          .put("triage", ask.optBoolean("triage")).put("linkedAt", now() / 1000).put("expiresAt", 0));
+        googleAsk = null;
         c.state = "connected";
         c.detail = "Connected: " + emails(c.accounts);
         l.put("message", "Google account «" + googleLabel + "» linked: " + email);
@@ -285,6 +318,125 @@ public final class DemoConnect implements SecretsClient.Transport {
       .put("module", c.moduleName == null ? JSONObject.NULL : new JSONObject().put("name", c.moduleName).put("on", c.on))
       .put("accounts", new JSONArray(c.accounts.toString())).put("login", c.login == null ? JSONObject.NULL : new JSONObject(c.login.toString()))
       .put("history", history(c) == null ? JSONObject.NULL : history(c));
+  }
+
+  // ---------------------------------------------------------------- the guided Google setup
+
+  private boolean clientSet () {
+    return DemoSecrets.INSTANCE.isSet("GOOGLE_OAUTH_CLIENT_ID") && DemoSecrets.INSTANCE.isSet("GOOGLE_OAUTH_CLIENT_SECRET");
+  }
+
+  /** The client was saved (the demo's Secrets took the signed change): its kind and the way it was made. */
+  public synchronized void clientSaved (String type, String path, boolean redirectAdded) {
+    googleType = "desktop".equals(type) ? "desktop" : "web".equals(type) ? "web" : "";
+    googlePath = GoogleSetup.PERSONAL.equals(path) || GoogleSetup.EXTERNAL.equals(path) ? path : "";
+    googleRedirect = redirectAdded ? "ok" : "missing";
+    googleCheck = null;
+  }
+
+  /** suslik://settings/demo-google-fresh: a server where Google was never set up (no client, no account). */
+  public synchronized void googleFresh () {
+    try {
+      seed();
+      Conn g = conns.get("google");
+      g.accounts = new JSONArray();
+      g.login = null;
+      g.on = false;
+      g.state = "needs_keys";
+      googlePath = "";
+      googleType = "";
+      googleRedirect = "unknown";
+      googleCheck = null;
+      googleNotes.clear();
+      DemoSecrets.INSTANCE.markUnset("GOOGLE_OAUTH_CLIENT_ID");
+      DemoSecrets.INSTANCE.markUnset("GOOGLE_OAUTH_CLIENT_SECRET");
+    } catch (JSONException e) {
+      // the seed is constant
+    }
+  }
+
+  /** suslik://settings/demo-google-calendar-off: the next check finds the Calendar API off in the project. */
+  private boolean calendarOff;
+
+  public synchronized void googleCalendarOff (boolean off) {
+    calendarOff = off;
+  }
+
+  private JSONObject check () throws JSONException {
+    Conn g = conns.get("google");
+    JSONArray out = new JSONArray();
+    boolean ok = g.accounts.length() > 0;
+    for (int i = 0; i < g.accounts.length(); i++) {
+      JSONObject a = g.accounts.getJSONObject(i);
+      JSONObject n = googleNotes.get(a.optString("label"));
+      JSONArray parts = n == null ? null : n.optJSONArray("parts");
+      JSONObject apis = new JSONObject();
+      long[] counts = {48_210 - 9_000L * i, 3 + i, 812 - 300L * i};
+      for (int k = 0; k < GoogleSetup.PARTS.size(); k++) {
+        String part = GoogleSetup.PARTS.get(k);
+        boolean asked = parts == null || parts.toString().contains("\"" + part + "\"");
+        if (!asked) apis.put(part, new JSONObject().put("state", "skipped").put("count", 0));
+        else if ("calendar".equals(part) && calendarOff) {
+          ok = false;
+          apis.put(part, new JSONObject().put("state", "disabled").put("count", 0)
+            .put("message", "This API is off in your Google Cloud project: turn it on, wait a minute, check again")
+            .put("fixUrl", "https://console.cloud.google.com/flows/enableapi?apiid=calendar-json.googleapis.com&project=123456789012"));
+        } else apis.put(part, new JSONObject().put("state", "ok").put("count", counts[k]));
+      }
+      out.put(new JSONObject().put("label", a.optString("label")).put("email", a.optString("email"))
+        .put("token", new JSONObject().put("ok", true).put("message", "")).put("apis", apis));
+    }
+    return new JSONObject().put("at", now() / 1000).put("ok", ok).put("accounts", out);
+  }
+
+  private JSONObject googleSetup () throws JSONException {
+    Conn g = conns.get("google");
+    boolean set = clientSet();
+    String project = set ? "123456789012" : "";
+    boolean clientDone = set && !"missing".equals(googleRedirect);
+    JSONArray accounts = new JSONArray();
+    long linkedAt = 0;
+    for (int i = 0; i < g.accounts.length(); i++) {
+      JSONObject a = g.accounts.getJSONObject(i);
+      JSONObject n = googleNotes.get(a.optString("label"));
+      JSONObject out = new JSONObject().put("label", a.optString("label")).put("email", a.optString("email"))
+        .put("parts", n == null ? JSONObject.NULL : n.optJSONArray("parts")).put("actions", n != null && n.optBoolean("actions"))
+        .put("triage", n != null && n.optBoolean("triage")).put("linkedAt", n == null ? 0 : n.optLong("linkedAt")).put("expiresAt", 0);
+      linkedAt = Math.max(linkedAt, out.optLong("linkedAt"));
+      accounts.put(out);
+    }
+    boolean disabled = googleCheck != null && googleCheck.toString().contains("\"disabled\"");
+    boolean checked = googleCheck != null && googleCheck.optBoolean("ok") && googleCheck.optLong("at") >= linkedAt && accounts.length() > 0;
+    JSONObject done = new JSONObject().put("personal", clientDone).put("project", set).put("apis", set && !disabled && accounts.length() > 0).put("consent", set)
+      .put("publish", set).put("client", clientDone).put("link", accounts.length() > 0).put("check", checked);
+    JSONObject paths = new JSONObject()
+      .put(GoogleSetup.PERSONAL, new JSONArray().put("personal").put("apis").put("link").put("check"))
+      .put(GoogleSetup.EXTERNAL, new JSONArray().put("project").put("consent").put("publish").put("client").put("apis").put("link").put("check"));
+    JSONObject next = new JSONObject();
+    for (String way : new String[] {GoogleSetup.PERSONAL, GoogleSetup.EXTERNAL}) {
+      JSONArray steps = paths.getJSONArray(way);
+      String n = steps.getString(steps.length() - 1);
+      for (int i = 0; i < steps.length(); i++) if (!done.optBoolean(steps.getString(i))) { n = steps.getString(i); break; }
+      next.put(way, n);
+    }
+    String q = set ? "?project=" + project : "";
+    String console = "https://console.cloud.google.com";
+    JSONObject links = new JSONObject()
+      .put("personal", console + "/auth/overview/personal?clientType=web")
+      .put("project", console + "/projectcreate")
+      .put("apis", console + "/flows/enableapi?apiid=gmail.googleapis.com,calendar-json.googleapis.com,people.googleapis.com" + (set ? "&project=" + project : ""))
+      .put("consent", console + "/auth/overview" + q).put("publish", console + "/auth/audience" + q)
+      .put("client", console + "/auth/clients/create" + q).put("clients", console + "/auth/clients" + q)
+      .put("permissions", "https://myaccount.google.com/permissions");
+    JSONArray redirects = new JSONArray()
+      .put(new JSONObject().put("uri", CALLBACK).put("required", true).put("state", set ? googleRedirect : "unknown"))
+      .put(new JSONObject().put("uri", "http://localhost:8765/").put("required", false).put("state", set ? "ok" : "unknown"));
+    return new JSONObject().put("path", googlePath).put("paths", paths).put("done", done).put("next", next)
+      .put("finished", clientDone && accounts.length() > 0 && checked)
+      .put("via", "server").put("clientType", "web").put("redirectUris", redirects).put("links", links)
+      .put("client", new JSONObject().put("set", set).put("project", project).put("type", googleType).put("path", googlePath).put("checkedAt", 0))
+      .put("accounts", accounts).put("testing", false).put("check", googleCheck == null ? JSONObject.NULL : googleCheck)
+      .put("login", g.login == null ? JSONObject.NULL : new JSONObject(g.login.toString())).put("labelPattern", Connect.LABEL.pattern());
   }
 
   // ---------------------------------------------------------------- the demo's own controls (links for the captures)
@@ -446,6 +598,16 @@ public final class DemoConnect implements SecretsClient.Transport {
             break;
         }
       }
+      if ("GET".equals(method) && GoogleSetup.PATH.equals(path)) return SecretsClient.Reply.json(200, googleSetup().toString());
+      if ("POST".equals(method) && GoogleSetup.REDIRECTS.equals(path)) {
+        if (clientSet()) googleRedirect = "ok";
+        return SecretsClient.Reply.json(200, googleSetup().toString());
+      }
+      if ("POST".equals(method) && GoogleSetup.CHECK.equals(path)) {
+        if (!clientSet()) return error(400, "needs_keys", "Add your Google OAuth client first");
+        googleCheck = check();
+        return SecretsClient.Reply.json(200, googleSetup().toString());
+      }
       if ("POST".equals(method) && "/api/v1/connect/google/code".equals(path)) return googleCode(new JSONObject(body));
       if ("POST".equals(method) && "/api/v1/connect/whatsapp/token".equals(path)) return waiting("whatsapp", "token", new JSONObject(body), "open_url");
       if ("POST".equals(method) && "/api/v1/connect/telegram/password".equals(path)) return waiting("telegram", "password", new JSONObject(body), "password");
@@ -503,8 +665,14 @@ public final class DemoConnect implements SecretsClient.Transport {
     switch (c.id) {
       case "google": {
         String label = b.optString("label"), redirect = b.optString("redirectUri");
+        boolean server = "server".equals(b.optString("via"));
+        if (server) redirect = CALLBACK;
         if (!Connect.labelOk(label)) return error(400, "bad_request", "The nickname is a-z, 0-9 and _, up to 16, starting with a letter");
-        if (!redirect.matches("^http://(127\\.0\\.0\\.1|\\[::1\\]):\\d{1,5}/$")) return error(400, "bad_request", "redirectUri must be a loopback address");
+        if (!server && !redirect.matches("^http://(127\\.0\\.0\\.1|\\[::1\\]):\\d{1,5}/$")) return error(400, "bad_request", "redirectUri must be a loopback address");
+        JSONArray parts = b.optJSONArray("parts");
+        if (parts != null && parts.length() == 0) return error(400, "bad_request", "parts are gmail, calendar and contacts");
+        googleAsk = new JSONObject().put("parts", parts != null ? parts : new JSONArray().put("gmail").put("calendar").put("contacts"))
+          .put("actions", b.optBoolean("actions")).put("triage", b.optBoolean("triage"));
         for (int i = 0; i < c.accounts.length(); i++) {
           if (label.equals(c.accounts.getJSONObject(i).optString("label"))) return error(400, "bad_request", "«" + label + "» is linked already");
         }
@@ -515,6 +683,12 @@ public final class DemoConnect implements SecretsClient.Transport {
           "&access_type=offline&prompt=consent&code_challenge=demo-challenge&code_challenge_method=S256" +
           "&redirect_uri=" + enc(redirect) + "&state=" + googleState;
         newLogin(c, "open_url", "Choose your Google account and allow access").put("url", url);
+        if (server) {
+          // the demo plays the browser: Google's answer reaches the server's callback after a few seconds
+          c.loginNext = now() + 7000;
+          c.loginNextState = "done";
+          googleState = null;
+        }
         break;
       }
       case "whatsapp": {
