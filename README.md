@@ -92,12 +92,12 @@ Where this app stands (generated from `features.yml` by `scripts/docs_check.py -
 <!-- generated:features -->
 | Status on this app | Features |
 |---|---|
-| done | 112 |
+| done | 113 |
 | partial | 4 |
 | missing | 1 |
 | n/a | 3 |
 
-120 features in the registry. Missing here, present on the Mac app: `chats.auto_rename`.
+121 features in the registry. Missing here, present on the Mac app: `chats.auto_rename`.
 <!-- /generated:features -->
 
 ### Safety checks

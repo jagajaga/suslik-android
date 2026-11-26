@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik: Memory ▸ a Data health source's setup page (memory/SusSourceController.kt). -->
+<resources>
+  <item name="controller_suslikMemorySource" type="id"/>
+  <item name="btn_suslikSourceHeader" type="id"/>
+  <item name="btn_suslikSourceBehind" type="id"/>
+  <item name="btn_suslikSourceFix" type="id"/>
+  <item name="btn_suslikSourceMemory" type="id"/>
+  <item name="btn_suslikSourceSince" type="id"/>
+  <item name="btn_suslikSourcePriority" type="id"/>
+  <item name="btn_suslikSourceFeedNow" type="id"/>
+  <item name="btn_suslikSourceBackup" type="id"/>
+  <item name="btn_suslikSourceRunNow" type="id"/>
+  <item name="btn_suslikSourceInfo" type="id"/>
+  <item name="btn_suslikSourceScope" type="id"/>
+  <item name="btn_suslikSourceNamespace" type="id"/>
+  <item name="btn_suslikSourceConnection" type="id"/>
+  <item name="btn_suslikSourceUpload" type="id"/>
+  <item name="btn_suslikSourceRemove" type="id"/>
+</resources>

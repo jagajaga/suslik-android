@@ -154,6 +154,7 @@ controller SusLoginController glass sign-in: the fields as an inset card, glass 
 controller SusMapController glass map page: glass header buttons, the place panel a floating glass card over the map
 controller SusMeetingSettingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusMemoryController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusSourceController glass list page (SusList → RecyclerViewController), Memory ▸ a source's setup: frosted bar, inset cards, glass header buttons
 controller SusLiveController glass list page (SusList → RecyclerViewController): frosted bar, inset cards (status, ask, answer cards, transcript), glass header buttons
 controller SusMeetingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusNoteController glass note page via InstantViewController: scrolls under the frosted bar, glass header buttons

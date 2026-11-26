@@ -1,0 +1,669 @@
+{
+ "sources": [
+  {
+   "id": "telegram",
+   "label": "Telegram",
+   "kind": "graph",
+   "status": "ok",
+   "how": "Backed up daily and fed into the graph daily.",
+   "episodes": 24680,
+   "oldest": "2015-01-01",
+   "newest": "2026-11-22",
+   "memory": {
+    "on": true,
+    "since": null,
+    "sinceOffered": true,
+    "priority": "normal",
+    "waitsFor": null,
+    "schedule": "daily at 13:00",
+    "lastRun": {
+     "at": 1795611600,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "canFeedNow": true,
+    "canRemove": true
+   },
+   "backup": {
+    "word": "backup",
+    "on": true,
+    "schedule": "daily at 12:00",
+    "lastRun": {
+     "at": 1795608000,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "newest": "2026-11-22",
+    "canRunNow": true
+   },
+   "scope": [
+    {
+     "id": "private",
+     "label": "Private chats",
+     "value": "all 250"
+    },
+    {
+     "id": "groups",
+     "label": "Groups of up to 25 people",
+     "rule": "Groups with more than 25 people are not backed up (your rule).",
+     "value": "40"
+    },
+    {
+     "id": "groups-out",
+     "items": [
+      "Group 1 (30)",
+      "Group 2 (31)",
+      "Group 3 (32)",
+      "Group 4 (33)",
+      "Group 5 (34)",
+      "Group 6 (35)"
+     ],
+     "label": "Groups over 25 people, left out",
+     "value": "6"
+    },
+    {
+     "id": "groups-kept",
+     "items": [
+      "Group 1 (30)",
+      "Group 2 (31)",
+      "Group 3 (32)",
+      "Group 4 (33)",
+      "Group 5 (34)",
+      "Group 6 (35)"
+     ],
+     "label": "Big groups kept anyway",
+     "value": "6"
+    },
+    {
+     "id": "channels",
+     "items": [],
+     "label": "Channels you picked",
+     "rule": "Channels are backed up only when picked (the bot's /chats).",
+     "value": "0"
+    }
+   ],
+   "behind": null,
+   "connection": {
+    "id": "telegram",
+    "title": "Telegram account"
+   },
+   "upload": null,
+   "notes": [
+    "The schedule is fixed: memory is fed at 13:00, right after the 12:00 backup, so they run in order.",
+    "Backups are kept for good: they are what memory is fed from again."
+   ],
+   "namespaces": [],
+   "actions": {
+    "backup-now": null,
+    "feed-now": null,
+    "remove": null
+   }
+  },
+  {
+   "id": "whatsapp",
+   "label": "WhatsApp",
+   "kind": "graph",
+   "status": "stale",
+   "how": "Backed up daily from the phone's Google Drive backup and fed into the graph daily, newest months first; groups of more than 25 people stay out.",
+   "episodes": 3456,
+   "oldest": "2016-01-01",
+   "newest": "2026-11-19",
+   "memory": {
+    "on": true,
+    "since": null,
+    "sinceOffered": true,
+    "priority": "normal",
+    "waitsFor": null,
+    "schedule": "daily at 13:45",
+    "lastRun": {
+     "at": 1795614300,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "canFeedNow": true,
+    "canRemove": true
+   },
+   "backup": {
+    "word": "backup",
+    "on": true,
+    "schedule": "daily at 13:00",
+    "lastRun": {
+     "at": 1795611600,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "newest": "2026-11-19",
+    "canRunNow": true,
+    "phones": [
+     {
+      "backupDate": "2026-11-20",
+      "needsKey": true,
+      "phone": "…1000"
+     },
+     {
+      "backupDate": "2026-06-01",
+      "needsKey": true,
+      "phone": "…2111"
+     },
+     {
+      "backupDate": "2026-11-19",
+      "needsKey": false,
+      "phone": "…3222"
+     }
+    ]
+   },
+   "scope": [
+    {
+     "id": "chats",
+     "label": "Private chats and small groups",
+     "rule": "The backup keeps every chat of the phone's backup.",
+     "value": "all"
+    },
+    {
+     "id": "groups-out",
+     "items": [
+      "Group 1 (30)",
+      "Group 2 (31)",
+      "Group 3 (32)",
+      "Group 4 (33)",
+      "Group 5 (34)",
+      "Group 6 (35)"
+     ],
+     "label": "Groups over 25 people, kept out of memory",
+     "rule": "Groups with more than 25 people stay out of memory (your rule).",
+     "value": "6"
+    }
+   ],
+   "behind": {
+    "reason": "phone-backup",
+    "text": "Your phone last backed up WhatsApp to Google Drive on 19 Nov. On the phone: WhatsApp ▸ Settings ▸ Chats ▸ Chat backup ▸ Back up; the next import takes it.",
+    "fix": null
+   },
+   "connection": {
+    "id": "whatsapp",
+    "title": "WhatsApp"
+   },
+   "upload": null,
+   "notes": [
+    "The backup reads your phone's WhatsApp backup on Google Drive: it is only as new as the phone's last backup.",
+    "Backups are kept for good: they are what memory is fed from again."
+   ],
+   "namespaces": [],
+   "actions": {
+    "backup-now": null,
+    "feed-now": null,
+    "remove": null
+   }
+  },
+  {
+   "id": "gmail",
+   "label": "Gmail",
+   "kind": "graph",
+   "status": "ok",
+   "how": "Imported and fed into the graph daily.",
+   "episodes": 13579,
+   "oldest": "2010-01-01",
+   "newest": "2026-11-22",
+   "memory": {
+    "on": true,
+    "since": null,
+    "sinceOffered": false,
+    "priority": "normal",
+    "waitsFor": null,
+    "schedule": "daily at 13:30",
+    "lastRun": {
+     "at": 1795613400,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "canFeedNow": true,
+    "canRemove": true
+   },
+   "backup": {
+    "word": "backup",
+    "on": true,
+    "schedule": "daily at 13:30",
+    "lastRun": {
+     "at": 1795613400,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "newest": "",
+    "canRunNow": true,
+    "accounts": [
+     "me@example.org",
+     "work@example.com"
+    ]
+   },
+   "scope": [
+    {
+     "id": "accounts",
+     "items": [
+      "me@example.org",
+      "work@example.com"
+     ],
+     "label": "Accounts",
+     "value": "2"
+    },
+    {
+     "id": "filter",
+     "label": "Kept",
+     "rule": "Mail between people is kept: threads you wrote or took part in, mail from saved contacts and people, and dated commitments a service sent you (bookings, tickets, appointments). Bulk and machine mail is left out of the backup and of memory: mailing lists and newsletters, promotions and social updates, invitation and reply churn, and automated senders. Every thread left out is logged with its reason and can be brought back.",
+     "value": ""
+    },
+    {
+     "counts": [
+      {
+       "reason": "app/service notification",
+       "threads": 5000
+      },
+      {
+       "reason": "calendar",
+       "threads": 3000
+      },
+      {
+       "reason": "automated / bulk",
+       "threads": 2000
+      },
+      {
+       "reason": "transactional (receipt/billing/no-reply)",
+       "threads": 1500
+      },
+      {
+       "reason": "machine noise (cron/alert/self-note)",
+       "threads": 500
+      },
+      {
+       "reason": "unsubscribe request",
+       "threads": 200
+      },
+      {
+       "reason": "promotions/social",
+       "threads": 100
+      },
+      {
+       "reason": "automated sender",
+       "threads": 45
+      }
+     ],
+     "id": "dropped",
+     "items": [
+      "app/service notification: 5,000",
+      "calendar: 3,000",
+      "automated / bulk: 2,000",
+      "transactional (receipt/billing/no-reply): 1,500",
+      "machine noise (cron/alert/self-note): 500",
+      "unsubscribe request: 200",
+      "promotions/social: 100",
+      "automated sender: 45"
+     ],
+     "label": "Left out",
+     "value": "12,345"
+    }
+   ],
+   "behind": null,
+   "connection": {
+    "id": "google",
+    "title": "Gmail and Calendar"
+   },
+   "upload": null,
+   "notes": [
+    "No start date: the mail feeder cannot leave out older mail by date.",
+    "The filter is not changed here: a thread it left out by mistake is brought back on the server (unfilter.py)."
+   ],
+   "namespaces": [],
+   "actions": {
+    "backup-now": null,
+    "feed-now": null,
+    "remove": null
+   }
+  },
+  {
+   "id": "meetings",
+   "label": "Recorded meetings",
+   "kind": "graph",
+   "status": "ok",
+   "how": "Fed into the graph daily.",
+   "episodes": 321,
+   "oldest": "2017-01-01",
+   "newest": "2026-11-18",
+   "memory": {
+    "on": true,
+    "since": null,
+    "sinceOffered": false,
+    "priority": null,
+    "waitsFor": null,
+    "schedule": "daily at 05:15",
+    "lastRun": {
+     "at": 1795670100,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "canFeedNow": true,
+    "canRemove": true
+   },
+   "backup": null,
+   "scope": [],
+   "behind": null,
+   "connection": {
+    "id": "meetings",
+    "title": "Meeting notes"
+   },
+   "upload": null,
+   "notes": [
+    "No separate backup: recordings and their notes already live in your vault."
+   ],
+   "namespaces": [],
+   "actions": {
+    "backup-now": null,
+    "feed-now": null,
+    "remove": null
+   }
+  },
+  {
+   "id": "calendar",
+   "label": "Google Calendar",
+   "kind": "direct",
+   "status": "outside",
+   "how": "Exported to the vault every hour; Suslik reads it directly, it is not fed into the graph.",
+   "episodes": 0,
+   "oldest": "2026-06-01",
+   "newest": "2026-11-17",
+   "memory": null,
+   "backup": {
+    "word": "sync",
+    "on": true,
+    "schedule": "hourly",
+    "lastRun": {
+     "at": 1795683600,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "newest": "",
+    "canRunNow": true
+   },
+   "scope": [],
+   "behind": null,
+   "connection": {
+    "id": "google",
+    "title": "Gmail and Calendar"
+   },
+   "upload": null,
+   "notes": [
+    "Not fed into memory: Suslik reads your calendar directly, and Meetings uses it to name recordings."
+   ],
+   "namespaces": [],
+   "actions": {
+    "backup-now": null,
+    "feed-now": null,
+    "remove": null
+   }
+  },
+  {
+   "id": "contacts",
+   "label": "Google Contacts",
+   "kind": "direct",
+   "status": "outside",
+   "how": "Synced daily into the people registry, which names people across sources; not fed into the graph.",
+   "episodes": 0,
+   "oldest": "2026-06-01",
+   "newest": "2026-11-17",
+   "memory": null,
+   "backup": {
+    "word": "sync",
+    "on": true,
+    "schedule": "daily at 06:20",
+    "lastRun": {
+     "at": 1795674000,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "newest": "",
+    "canRunNow": true
+   },
+   "scope": [],
+   "behind": null,
+   "connection": {
+    "id": "google",
+    "title": "Gmail and Calendar"
+   },
+   "upload": null,
+   "notes": [
+    "Not fed into memory: contacts live in the people registry, which names people across all your sources.",
+    "Pausing the sync also stops new names reaching WhatsApp and meetings."
+   ],
+   "namespaces": [],
+   "actions": {
+    "backup-now": null,
+    "feed-now": null,
+    "remove": null
+   }
+  },
+  {
+   "id": "location",
+   "label": "Google Maps timeline",
+   "kind": "graph",
+   "status": "ok",
+   "how": "Fed into the graph by itself whenever a Timeline export from the phone is sent to the assistant (Google Takeout no longer includes Timeline).",
+   "episodes": 246,
+   "oldest": "2017-01-01",
+   "newest": "2026-11-12",
+   "memory": {
+    "on": true,
+    "since": null,
+    "sinceOffered": false,
+    "priority": null,
+    "waitsFor": null,
+    "schedule": "every 15 minutes",
+    "lastRun": {
+     "at": 1795686300,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "canFeedNow": true,
+    "canRemove": true
+   },
+   "backup": null,
+   "scope": [
+    {
+     "id": "uploads",
+     "items": [],
+     "label": "Timeline exports waiting",
+     "value": "0"
+    },
+    {
+     "id": "last",
+     "label": "Last export",
+     "value": "2026-11-12"
+    }
+   ],
+   "behind": null,
+   "connection": null,
+   "upload": {
+    "kind": "timeline",
+    "help": "On your phone: Settings ▸ Location ▸ Location services ▸ Timeline ▸ Export Timeline data. Send the file here: it goes into memory within 15 minutes."
+   },
+   "notes": [
+    "New data comes from a Timeline export you send: Google no longer puts Timeline in Takeout."
+   ],
+   "namespaces": [],
+   "actions": {
+    "backup-now": null,
+    "feed-now": null,
+    "remove": null
+   }
+  },
+  {
+   "id": "notes",
+   "label": "Notes and diary",
+   "kind": "graph",
+   "status": "manual",
+   "how": "Fed into the graph by hand (notes-feeder); no daily job.",
+   "episodes": 1234,
+   "oldest": "2019-01-01",
+   "newest": "2019-01-02",
+   "memory": {
+    "on": null,
+    "since": null,
+    "sinceOffered": false,
+    "priority": null,
+    "waitsFor": null,
+    "schedule": "",
+    "lastRun": null,
+    "canFeedNow": false,
+    "canRemove": true
+   },
+   "backup": null,
+   "scope": [
+    {
+     "id": "folders",
+     "items": [
+      "Diary"
+     ],
+     "label": "Folders fed into memory",
+     "rule": "Notes go into memory by hand (notes-feeder), from these vault folders.",
+     "value": "1"
+    }
+   ],
+   "behind": null,
+   "connection": null,
+   "upload": null,
+   "notes": [
+    "Notes go into memory by hand (notes-feeder): there is no daily job to switch."
+   ],
+   "namespaces": [],
+   "actions": {
+    "backup-now": null,
+    "feed-now": null,
+    "remove": null
+   }
+  },
+  {
+   "id": "garmin",
+   "label": "Garmin",
+   "kind": "direct",
+   "status": "outside",
+   "how": "Synced every 30 minutes for Suslik to read; not fed into the graph.",
+   "episodes": 0,
+   "oldest": "2026-06-01",
+   "newest": "2026-11-17",
+   "memory": null,
+   "backup": {
+    "word": "sync",
+    "on": true,
+    "schedule": "every 30 minutes",
+    "lastRun": {
+     "at": 1795685400,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "newest": "",
+    "canRunNow": true
+   },
+   "scope": [],
+   "behind": null,
+   "connection": null,
+   "upload": null,
+   "notes": [
+    "Not fed into memory: Suslik reads health numbers directly, and a graph of facts does not suit them."
+   ],
+   "namespaces": [],
+   "actions": {
+    "backup-now": null,
+    "feed-now": null,
+    "remove": null
+   }
+  },
+  {
+   "id": "slack",
+   "label": "Slack",
+   "kind": "direct",
+   "status": "outside",
+   "how": "Read live by Suslik; neither backed up nor fed into the graph.",
+   "episodes": 0,
+   "oldest": "2026-06-01",
+   "newest": "2026-11-17",
+   "memory": null,
+   "backup": null,
+   "scope": [],
+   "behind": null,
+   "connection": null,
+   "upload": null,
+   "notes": [
+    "Read live when you ask: nothing is stored, so there is no backup to switch or to feed into memory.",
+    "Its sign-in is in Settings ▸ Secrets."
+   ],
+   "namespaces": [],
+   "actions": {
+    "backup-now": null,
+    "feed-now": null,
+    "remove": null
+   }
+  },
+  {
+   "id": "other",
+   "label": "Other namespaces",
+   "kind": "other",
+   "status": "manual",
+   "how": "",
+   "episodes": 25,
+   "oldest": "2026-06-01",
+   "newest": "2026-11-17",
+   "memory": {
+    "on": null,
+    "since": null,
+    "sinceOffered": false,
+    "priority": null,
+    "waitsFor": null,
+    "schedule": "",
+    "lastRun": null,
+    "canFeedNow": false,
+    "canRemove": true
+   },
+   "backup": null,
+   "scope": [],
+   "behind": null,
+   "connection": null,
+   "upload": null,
+   "notes": [
+    "Merging into a source is not offered: moving episodes between namespaces would change what Suslik finds for each chat."
+   ],
+   "namespaces": [
+    {
+     "ns": "scratch",
+     "episodes": 19,
+     "examples": [
+      "A test note",
+      "Another"
+     ],
+     "detail": "last written 2026-10-02"
+    },
+    {
+     "ns": "import_old",
+     "episodes": 6,
+     "examples": [
+      "Old import"
+     ],
+     "detail": "last written 2026-03-11"
+    }
+   ],
+   "actions": {
+    "backup-now": null,
+    "feed-now": null,
+    "remove": null
+   }
+  }
+ ],
+ "updated": 1795686600
+}

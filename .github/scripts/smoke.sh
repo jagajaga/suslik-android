@@ -605,7 +605,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
   # "nav" in the page list runs the navigation check below instead of capturing a page.
   # Liquid glass surfaces (design/liquid-coverage.md): popups, chat details, search fields, shares.
   SURFACES="surface-chat surface-scroll surface-reply surface-edit surface-select surface-search surface-emoji surface-attach surface-actions surface-hint surface-options surface-more surface-alert surface-rename surface-toast surface-search-chats surface-search-people surface-share-in surface-media surface-unread surface-from-list"
-  DEFAULT_PAGES="chats drawer settings settings/meetings settings/uploads settings/passkeys settings/devices settings/notifications settings/storage settings/updates settings/interface settings/read-aloud settings/demo-read-aloud settings/demo-read-aloud-paused settings/demo-memory-import-paused settings/demo-memory-import-subscription settings/demo-memory-import-done settings/demo-memory-import-importing inbox people people/voices person/v_blake person/v_blake?tab=info person/v_blake?tab=chats person/v_blake?tab=notes meetings meeting/demo-meeting-1 meeting/demo-meeting-1?tab=transcript meeting/demo-meeting-1?tab=naming meeting/demo-meeting-1?tab=people picker meeting/demo-meeting-1?tab=progress meeting/demo-meeting-1?tab=progress-done meeting/demo-meeting-1?tab=progress-failed meeting/demo-meeting-1?tab=progress-live meeting/demo-meeting-1?tab=naming-mid meeting/demo-meeting-1?tab=naming-mid-people meeting/demo-meeting-1?tab=naming-done meeting/demo-meeting-1?tab=naming-done-people meeting/demo-meeting-1?tab=naming-failed settings/demo-naming-voices settings/demo-naming-person naming-flow notes note/People/Blake%20Kim.md workspace skill/community-people-scouting skill-notice map graphs memory settings/demo-menu settings/demo-notify-inbox settings/demo-notify-chat settings/demo-meeting-chat settings/demo-chat settings/demo-chat-typing thinking background meetings-select cache update $SURFACES"
+  DEFAULT_PAGES="chats drawer settings settings/meetings settings/uploads settings/passkeys settings/devices settings/notifications settings/storage settings/updates settings/interface settings/read-aloud settings/demo-read-aloud settings/demo-read-aloud-paused settings/demo-memory-import-paused settings/demo-memory-import-subscription settings/demo-memory-import-done settings/demo-memory-import-importing inbox people people/voices person/v_blake person/v_blake?tab=info person/v_blake?tab=chats person/v_blake?tab=notes meetings meeting/demo-meeting-1 meeting/demo-meeting-1?tab=transcript meeting/demo-meeting-1?tab=naming meeting/demo-meeting-1?tab=people picker meeting/demo-meeting-1?tab=progress meeting/demo-meeting-1?tab=progress-done meeting/demo-meeting-1?tab=progress-failed meeting/demo-meeting-1?tab=progress-live meeting/demo-meeting-1?tab=naming-mid meeting/demo-meeting-1?tab=naming-mid-people meeting/demo-meeting-1?tab=naming-done meeting/demo-meeting-1?tab=naming-done-people meeting/demo-meeting-1?tab=naming-failed settings/demo-naming-voices settings/demo-naming-person naming-flow notes note/People/Blake%20Kim.md workspace skill/community-people-scouting skill-notice map graphs memory memory-sources settings/demo-menu settings/demo-notify-inbox settings/demo-notify-chat settings/demo-meeting-chat settings/demo-chat settings/demo-chat-typing thinking background meetings-select cache update $SURFACES"
   PAGES=" ${CAPTURE_PAGES:-$DEFAULT_PAGES} "
   case "$PAGES" in *" nav "*) NAV=1 ;; *) NAV="" ;; esac
   case "$PAGES" in *" frames "*) FRAMES=1 ;; *) FRAMES="" ;; esac
@@ -646,7 +646,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         # The demo's server keeps namings as a real one does (a confirmed Speaker 3 stays named): pages that name
         # Speaker 3 start from the sample data.
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
-        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|live|selection|chipwrap) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; *) front_link "$page" ;; esac
+        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|live|selection|chipwrap) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         case "$page" in
@@ -3149,14 +3149,16 @@ PY
                 case "$seen" in *" $id "*) ;; *) fail "memory ($MP): $id never came on screen" ;; esac
               done
               echo "memory: seen$seen"
-              # Data health's sources: WhatsApp's card opens its sheet (as it did on Graphs).
-              # (a card under the frosted header is in the dump too: only one well below the header is tapped)
+              # Data health's sources: WhatsApp's row opens its setup page (memory/SusSourceController; the read-only
+              # sheet only on a server without it). (a row under the frosted header is in the dump too: only one well
+              # below the header is tapped)
               for _ in $(seq 1 12); do dump "$OUT/.mem.xml"; xy=$(ui "$OUT/.mem.xml" text "WhatsApp, " 2>/dev/null) && [ "${xy#* }" -gt $((MH * 20 / 100)) ] && break; xy=""; adb shell input swipe $((MW / 12)) $((MH * 40 / 100)) $((MW / 12)) $((MH * 70 / 100)) 900; sleep 1; done
-              c0=$(mcount "graphs source sheet whatsapp")
+              c0=$(mcount "memory source page whatsapp")
               if [ -n "$xy" ] && adb shell input tap $xy; then
-                sleep 3; shot "$MP-4-whatsapp-sheet"
-                [ "$(mcount "graphs source sheet whatsapp")" -gt "$c0" ] && echo "memory: data health's WhatsApp card opens its sheet" || fail "memory ($MP): the WhatsApp card opened nothing"
-                adb shell input keyevent 4; sleep 1
+                sleep 3; shot "$MP-4-whatsapp-page"
+                [ "$(mcount "memory source page whatsapp")" -gt "$c0" ] && echo "memory: data health's WhatsApp row opens its setup page" || fail "memory ($MP): the WhatsApp row opened no setup page"
+                [ "$(ui "$OUT/$MP-4-whatsapp-page.xml" title 2>/dev/null)" = "WhatsApp" ] || fail "memory ($MP): the WhatsApp row opened '$(ui "$OUT/$MP-4-whatsapp-page.xml" title 2>/dev/null)'"
+                adb shell input keyevent 4; sleep 2
               else fail "memory ($MP): no WhatsApp card in data health"; fi
               # Connections, from its row.
               for _ in $(seq 1 12); do dump "$OUT/.mem.xml"; xy=$(ui "$OUT/.mem.xml" resid btn_suslikMemoryConnections) && [ "${xy#* }" -gt $((MH * 20 / 100)) ] && break; xy=""; adb shell input swipe $((MW / 12)) $((MH * 35 / 100)) $((MW / 12)) $((MH * 75 / 100)) 900; sleep 1; done
@@ -3224,6 +3226,98 @@ PY
                 grep -q 'text="300"' "$OUT/.mem.xml" && { fail "memory ($MP): the cap's alert stayed open"; adb shell input keyevent 4; sleep 1; }
               else fail "memory ($MP): no Per month in the API key's sheet"; fi
             fi
+            front_link settings/demo-memory-reset; front_link chats; sleep 2
+            ;;
+          memory-sources)
+            # A source's setup page (owner, 2026-11-26; memory/SusSourceController, sus MemorySources): each source
+            # offers only what its answer says. Telegram behind (the attention demo): why and its fix, memory (switch,
+            # start date, priority, last run, Feed now), the backup, what it includes, its sign-in, its notes, the
+            # danger zone; a real tap on the switch pauses feeding ("off") and another turns it back on; Remove from
+            # memory asks first, naming the episodes the page shows. Gmail's mail filter as its own part; WhatsApp's
+            # phones; other's namespaces; the location's Timeline export; a source read directly. Scrolled through,
+            # each one: <width>-<theme>-memory-sources-<id>-<n>.png. Back to the demo's start after.
+            SP="capture-${1%%x*}-$theme-memory-sources"
+            read -r SW SH <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
+            slast() { adb logcat -d -s Suslik:I | grep "$1" | tail -n +$(( $2 + 1 )) | tail -1 | sed "s/^.*$1//"; }
+            scount() { adb logcat -d -s Suslik:I | grep -c "$1" || true; }
+            sopen() { # sopen <id>: the page by its demo link, its sections logged
+              local c i; c=$(scount "memory source page $1: ")
+              front_link "settings/demo-memory-source-$1"
+              for i in $(seq 1 12); do [ "$(scount "memory source page $1: ")" -gt "$c" ] && break; sleep 1; done
+              sleep 2; slast "memory source page $1: " "$c"
+            }
+            sscroll() { # sscroll <id>: shots top to bottom, until the page stops moving
+              local k prev=""
+              for k in $(seq 1 10); do
+                shot "$SP-$1-$k"
+                cur=$(grep -o 'content-desc="[^"]*"' "$OUT/$SP-$1-$k.xml" | md5sum)
+                [ "$cur" = "$prev" ] && { rm -f "$OUT/$SP-$1-$k.png" "$OUT/$SP-$1-$k.xml"; break; }
+                prev=$cur
+                adb shell input swipe $((SW / 12)) $((SH * 80 / 100)) $((SW / 12)) $((SH * 30 / 100)) 1200; sleep 2
+              done
+            }
+            sback() { adb shell input keyevent 4; sleep 2; }
+            front_link settings/demo-memory-reset; sleep 1; front_link settings/demo-memory-attention; sleep 2
+            r=$(sopen telegram)
+            case "$r" in "HEADER,BEHIND,MEMORY,BACKUP,SCOPE,CONNECTION,NOTES,DANGER status=stale"*) echo "memory-sources: telegram $r" ;; *) fail "memory-sources ($SP): Telegram's page shows '$r'" ;; esac
+            dump "$OUT/.src.xml"
+            [ "$(ui "$OUT/.src.xml" title 2>/dev/null)" = "Telegram" ] || fail "memory-sources ($SP): Telegram's page is titled '$(ui "$OUT/.src.xml" title 2>/dev/null)'"
+            # feeding off and on again, by real taps on the switch
+            S=$(scount "memory source shown telegram")
+            if tap "$OUT/.src.xml" resid btn_suslikSourceMemory; then
+              for _ in $(seq 1 8); do [ "$(scount "memory source shown telegram")" -gt "$S" ] && break; sleep 1; done
+              r=$(slast "memory source shown telegram " "$S")
+              case "$r" in "status=off memory=false"*) echo "memory-sources: the switch paused feeding ($r)" ;; *) fail "memory-sources ($SP): the switch gave '$r'" ;; esac
+              sleep 1; shot "$SP-telegram-paused"
+              S=$(scount "memory source shown telegram"); dump "$OUT/.src.xml"; tap "$OUT/.src.xml" resid btn_suslikSourceMemory
+              for _ in $(seq 1 8); do [ "$(scount "memory source shown telegram")" -gt "$S" ] && break; sleep 1; done
+              case "$(slast "memory source shown telegram " "$S")" in *"memory=true"*) echo "memory-sources: and on again" ;; *) fail "memory-sources ($SP): the switch did not turn feeding back on" ;; esac
+            else fail "memory-sources ($SP): no Feed into memory switch"; fi
+            sleep 1; sscroll telegram
+            # the danger zone: its confirmation names the episodes, red; cancelled
+            C=$(scount "memory source confirm telegram: ")
+            dump "$OUT/.src.xml"
+            if tap "$OUT/.src.xml" resid btn_suslikSourceRemove; then
+              sleep 2; shot "$SP-telegram-confirm"
+              r=$(slast "memory source confirm telegram: " "$C")
+              case "$r" in "Remove "*" episodes of Telegram from memory? Feeding stops. The backup is kept"*) echo "memory-sources: $r" ;; *) fail "memory-sources ($SP): the confirmation says '$r'" ;; esac
+              sback
+            else fail "memory-sources ($SP): no Remove from memory at the bottom"; fi
+            sback
+            # Offline (owner: "all apps must be fast and work offline with cache"): the page opens from what the phone
+            # kept and says so; a switch flipped offline is drawn at once and waits ("waiting to send"); Remove from
+            # memory is off (no confirmation); back online, what waited is sent by itself and the mark goes.
+            front_link settings/demo-memory-sources-offline; sleep 1
+            r=$(sopen telegram)
+            case "$r" in *" offline"*) echo "memory-sources: offline, from the kept answer: $r" ;; *) fail "memory-sources ($SP): offline, Telegram's page shows '$r'" ;; esac
+            shot "$SP-telegram-offline"
+            P=$(scount "memory source page telegram: "); dump "$OUT/.src.xml"
+            if tap "$OUT/.src.xml" resid btn_suslikSourceMemory; then
+              for _ in $(seq 1 8); do [ "$(scount "memory source page telegram: ")" -gt "$P" ] && break; sleep 1; done
+              sleep 2
+              case "$(slast "memory source page telegram: " "$P")" in *"waiting=memory"*) echo "memory-sources: the switch waits to be sent" ;; *) fail "memory-sources ($SP): offline, the switch shows '$(slast "memory source page telegram: " "$P")'" ;; esac
+              shot "$SP-telegram-waiting"
+            else fail "memory-sources ($SP): offline, no Feed into memory switch"; fi
+            for _ in $(seq 1 10); do dump "$OUT/.src.xml"; ui "$OUT/.src.xml" resid btn_suslikSourceRemove >/dev/null && break; adb shell input swipe $((SW / 12)) $((SH * 80 / 100)) $((SW / 12)) $((SH * 30 / 100)) 900; sleep 1; done
+            C=$(scount "memory source confirm telegram: ")
+            tap "$OUT/.src.xml" resid btn_suslikSourceRemove && sleep 2
+            shot "$SP-telegram-offline-remove"
+            [ "$(scount "memory source confirm telegram: ")" = "$C" ] && echo "memory-sources: offline, Remove from memory asks nothing (needs the server)" || { fail "memory-sources ($SP): offline, Remove from memory opened its confirmation"; sback; }
+            S=$(scount "memory source shown telegram"); front_link settings/demo-memory-sources-online
+            for _ in $(seq 1 25); do [ "$(scount "memory source shown telegram")" -gt "$S" ] && break; sleep 1; done
+            case "$(slast "memory source shown telegram " "$S")" in "status=off memory=false"*) echo "memory-sources: back online, the waiting change was sent" ;; *) fail "memory-sources ($SP): back online, nothing was sent ('$(slast "memory source shown telegram " "$S")')" ;; esac
+            sleep 2; shot "$SP-telegram-sent"
+            sback
+            front_link settings/demo-memory-reset; sleep 1
+            for id in gmail whatsapp other location calendar; do
+              r=$(sopen $id)
+              case "$id:$r" in
+                gmail:*FILTER*|whatsapp:*BACKUP*|other:*NAMESPACES*|location:*UPLOAD*|calendar:"HEADER,BACKUP,CONNECTION,NOTES"*) echo "memory-sources: $id $r" ;;
+                *) fail "memory-sources ($SP): $id's page shows '$r'" ;;
+              esac
+              sscroll $id
+              sback
+            done
             front_link settings/demo-memory-reset; front_link chats; sleep 2
             ;;
           live)

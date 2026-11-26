@@ -40,10 +40,39 @@ object SusDemoLinks {
       me.jagajaga.suslik.core.DemoMemoryImport.setState(if (page == "demo-memory-attention") "paused" else "importing")
       me.jagajaga.suslik.core.DemoGraphs.setHealthFresh(page == "demo-memory-calm")
       if (page == "demo-memory-attention") me.jagajaga.suslik.core.DemoConnect.INSTANCE.demoImported("telegram")
-      if (page == "demo-memory-reset") me.jagajaga.suslik.core.DemoConnect.INSTANCE.reset()
+      if (page == "demo-memory-reset") {
+        me.jagajaga.suslik.core.DemoConnect.INSTANCE.reset()
+        me.jagajaga.suslik.core.DemoMemorySources.reset()
+      }
       me.jagajaga.suslik.connect.SusConnect.reset()
       me.jagajaga.suslik.memory.SusMemoryBadge.forget()
       (activity.navigation().currentStackItem as? me.jagajaga.suslik.memory.SusMemoryController)?.refreshNow()
+      return true
+    }
+    // feature: memory.sources
+    // The sources' server out of reach and back (the offline captures: the kept answer, the queue, Remove off).
+    if (page == "demo-memory-sources-offline" || page == "demo-memory-sources-online") {
+      me.jagajaga.suslik.core.DemoMemorySources.setOffline(page.endsWith("offline"))
+      return true
+    }
+    // A source's setup page over Memory, as Data health's row opens it (the captures of each source):
+    // demo-memory-source-<id>.
+    if (page.startsWith("demo-memory-source-")) {
+      val id = page.removePrefix("demo-memory-source-")
+      val tdlib = activity.currentTdlib()
+      if (activity.navigation().currentStackItem !is me.jagajaga.suslik.memory.SusMemoryController) me.jagajaga.suslik.memory.SusMemoryController.open(activity)
+      tdlib.client().send(me.jagajaga.suslik.core.SusFunctions.Api("GET", me.jagajaga.suslik.core.MemorySources.PATH, null)) { r ->
+        val all = (r as? org.drinkless.tdlib.TdApi.Text)?.let { runCatching { me.jagajaga.suslik.core.MemorySources.parseAll(it.text) }.getOrNull() }
+        org.thunderdog.challegram.tool.UI.post({
+          // offline: what the phone kept, as Data health's row opens it
+          val kept = if (all == null) me.jagajaga.suslik.memory.SusSourcesStore.kept(activity) else null
+          val list = all ?: kept?.all ?: return@post
+          val s = list.get(id) ?: return@post
+          if (all != null) me.jagajaga.suslik.memory.SusSourcesStore.keepList(activity, (r as org.drinkless.tdlib.TdApi.Text).text)
+          activity.navigation().currentStackItem?.navigateTo(me.jagajaga.suslik.memory.SusSourceController(activity, tdlib, s, list,
+            kept?.savedAt ?: System.currentTimeMillis(), all == null))
+        }, 600)
+      }
       return true
     }
     when (page) {
