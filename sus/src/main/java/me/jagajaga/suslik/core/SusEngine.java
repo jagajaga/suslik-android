@@ -82,6 +82,12 @@ public final class SusEngine implements Client.Engine {
 
     /** How many chats of the main list are unread (not muted): the launcher badge (NotifyBadge). */
     default void onUnreadChats (int count) { }
+
+    /**
+     * A change made offline was refused by the server once it could be sent (feature cache.offline): it was taken back
+     * on screen; [what] is "title", "archived", "muted", "markedUnread", "read" or the app's request key.
+     */
+    default void onChangeRefused (String what, String message) { }
   }
 
   /** Longest notification preview, in UTF-16 units. */
@@ -559,6 +565,19 @@ public final class SusEngine implements Client.Engine {
         // feature: chats.sync.drafts
         if (c != null) draftChanged(chatId);
         reply(p, new TdApi.Ok());
+        return;
+      }
+      // feature: cache.offline
+      case SusFunctions.QueueRequest.CONSTRUCTOR: {
+        SusFunctions.QueueRequest q = (SusFunctions.QueueRequest) f;
+        if (pendingChanges == null || !isReady()) {
+          reply(p, new TdApi.Error(401, "Not signed in"));
+          return;
+        }
+        List<PendingChanges.Change> list = new ArrayList<>();
+        list.add(PendingChanges.Change.request(q.key, q.method, q.path, q.body, nowMs()));
+        reply(p, new TdApi.Ok()); // done at once on screen; the server gets it when it can
+        sendChanges(list, true, error -> { });
         return;
       }
       case SusFunctions.PushWake.CONSTRUCTOR:
@@ -2040,7 +2059,7 @@ public final class SusEngine implements Client.Engine {
   }
 
   private void applyChat (SusModel.ChatInfo info) {
-    info = withPendingPin(info);
+    info = withPendingChat(withPendingPin(info));
     ChatState c = chats.get(info.id);
     boolean background = BackgroundWork.setChatCount(info.id, info.backgroundRunning);
     if (background && c != null) emitListLine(info.id);
@@ -2696,6 +2715,14 @@ public final class SusEngine implements Client.Engine {
       reply(p, notFound("Chat"));
       return;
     }
+    if (pinned == null) { // feature cache.offline: a rename or an archive works offline, sent when it can be
+      List<PendingChanges.Change> list = new ArrayList<>();
+      long at = nowMs();
+      if (title != null) list.add(PendingChanges.Change.chat(chatId, "title", JSONObject.quote(title), at));
+      if (archived != null) list.add(PendingChanges.Change.chat(chatId, "archived", archived.toString(), at));
+      changeChat(p, chatId, list);
+      return;
+    }
     backend.updateChat(chatId, title, archived, pinned, onThread((info, error) -> {
       if (error != null) {
         reply(p, toError(error));
@@ -2737,6 +2764,16 @@ public final class SusEngine implements Client.Engine {
     ChatState c = chats.get(chatId);
     if (c == null || backend == null) {
       reply(p, notFound("Chat"));
+      return;
+    }
+    // feature: cache.offline
+    // Mute and the unread mark work offline, sent when they can be
+    if (pendingChanges != null) {
+      List<PendingChanges.Change> list = new ArrayList<>();
+      long at = nowMs();
+      if (muted != null) list.add(PendingChanges.Change.chat(chatId, "muted", muted.toString(), at));
+      if (markedUnread != null) list.add(PendingChanges.Change.chat(chatId, "markedUnread", markedUnread.toString(), at));
+      changeChat(p, chatId, list);
       return;
     }
     backend.updateChatFlags(chatId, muted, markedUnread, onThread((info, error) -> {
@@ -2880,6 +2917,69 @@ public final class SusEngine implements Client.Engine {
   }
 
   /** A chat from the gateway with the pin still waiting here applied over it. */
+  /** [info] with the title, archive, mute and unread mark changed here and not yet sent over it (feature cache.offline). */
+  private SusModel.ChatInfo withPendingChat (SusModel.ChatInfo info) {
+    if (pendingChanges == null || !pendingChanges.waits(info.id)) return info;
+    SusModel.ChatInfo n = info.copy();
+    for (String field : CHAT_FIELDS) {
+      PendingChanges.Change w = pendingChanges.chat(info.id, field);
+      if (w == null) continue;
+      Object v;
+      try {
+        v = new org.json.JSONTokener(w.value).nextValue();
+      } catch (Exception e) { // JSONException, checked on Android
+        continue;
+      }
+      switch (field) {
+        case "title": n.title = String.valueOf(v); break;
+        case "archived": n.archived = Boolean.TRUE.equals(v); break;
+        case "muted": n.muted = Boolean.TRUE.equals(v); break;
+        default: n.markedUnread = Boolean.TRUE.equals(v); break;
+      }
+    }
+    PendingChanges.Change r = pendingChanges.read(info.id);
+    if (r != null && r.messageId > n.lastReadId) { // read here, not yet on the server: still read
+      n.lastReadId = r.messageId;
+      if (n.lastMessage == null || n.lastMessage.id <= r.messageId) n.unreadCount = 0;
+      n.markedUnread = false;
+    }
+    return n;
+  }
+
+  private static final String[] CHAT_FIELDS = {"title", "archived", "muted", "markedUnread"};
+
+  /** How many changes made on this phone wait for the server (the app's pending marks). */
+  public static int pendingChangeCount () {
+    PendingChanges pc = PENDING;
+    return pc != null ? pc.size() : 0;
+  }
+
+  /** Whether a change of [chatId] made on this phone waits for the server. */
+  public static boolean chatChangeWaits (long chatId) {
+    PendingChanges pc = PENDING;
+    return pc != null && pc.waits(chatId);
+  }
+
+  /** The keys of the app's requests that wait for the server ({@link SusFunctions.QueueRequest}). */
+  public static List<String> waitingRequests () {
+    PendingChanges pc = PENDING;
+    return pc != null ? pc.requestKeys() : new ArrayList<>();
+  }
+
+  /** Queues [list] (each field of a chat), shows it at once and sends it; the reply never waits for the server. */
+  private void changeChat (Pending p, long chatId, List<PendingChanges.Change> list) {
+    ChatState c = chats.get(chatId);
+    if (c == null) {
+      reply(p, notFound("Chat"));
+      return;
+    }
+    for (PendingChanges.Change ch : list) pendingChanges.put(ch);
+    applyChat(c.info.copy()); // with the waiting changes over it
+    emitUnreadCounts();
+    reply(p, new TdApi.Ok());
+    if (backend != null) sendChanges(list, error -> { });
+  }
+
   private SusModel.ChatInfo withPendingPin (SusModel.ChatInfo info) {
     PendingChanges.Change w = pendingChanges != null ? pendingChanges.pin(info.id) : null;
     if (w == null || w.on == info.pinned) return info;
@@ -2933,6 +3033,13 @@ public final class SusEngine implements Client.Engine {
           body = new JSONObject().put("chatIds", ids).put("at", ch.at).toString();
           break;
         }
+        case PendingChanges.CHAT:
+        case PendingChanges.READ:
+        case PendingChanges.REQUEST:
+          method = ch.method();
+          path = ch.path();
+          body = ch.body();
+          break;
         default:
           method = ch.on ? "POST" : "DELETE";
           path = "/api/v1/chats/" + ch.chatId + "/messages/" + ch.messageId + "/favourite" + (ch.on ? "" : "?at=" + ch.at);
@@ -2943,9 +3050,10 @@ public final class SusEngine implements Client.Engine {
       done.done(new SusException(400, e.getMessage()));
       return;
     }
-    b.request(method, path, body, onThread((json, error) -> {
+    b.request(method, path, body, ch.idem, onThread((json, error) -> {
       if (backend != b) return;
-      if (error != null && error.code == 0) {
+      // No answer, or the gateway still runs the first try: kept, sent again on the next connection.
+      if (error != null && (error.code == 0 || error.code == 409)) {
         done.done(null);
         return;
       }
@@ -2953,8 +3061,19 @@ public final class SusEngine implements Client.Engine {
       if (error != null) {
         log("pins/stars: %s refused (%d)", ch.key(), error.code);
         if (PendingChanges.STAR.equals(ch.kind)) showStar(ch.chatId, ch.messageId, !ch.on, null);
-        refreshChats();
-        done.done(error);
+        refreshChats(); // what the server holds goes back on screen
+        if (PendingChanges.CHAT.equals(ch.kind) || PendingChanges.READ.equals(ch.kind) || PendingChanges.REQUEST.equals(ch.kind)) {
+          Notifier n = notifier;
+          if (n != null) {
+            try {
+              n.onChangeRefused(PendingChanges.CHAT.equals(ch.kind) || PendingChanges.REQUEST.equals(ch.kind) ? ch.field : "read", error.getMessage());
+            } catch (Throwable t) {
+              log("notifier failed: %s", t);
+            }
+          }
+        }
+        if (rest.isEmpty()) done.done(error);
+        else sendChanges(new ArrayList<>(rest), done); // the others still go
         return;
       }
       showAnswer(ch, json);
@@ -2964,8 +3083,13 @@ public final class SusEngine implements Client.Engine {
 
   /** The gateway's answer to a change: its pinned order, or the message's star as it holds it now. */
   private void showAnswer (PendingChanges.Change ch, String json) {
+    if (PendingChanges.READ.equals(ch.kind) || PendingChanges.REQUEST.equals(ch.kind)) return;
     try {
       JSONObject o = new JSONObject(json);
+      if (PendingChanges.CHAT.equals(ch.kind)) {
+        if (o.has("id")) applyChat(GatewayBackend.parseChat(o)); // the chat as the server holds it now
+        return;
+      }
       if (PendingChanges.STAR.equals(ch.kind)) {
         JSONObject m = o.optJSONObject("message");
         if (m != null && pendingChanges.star(ch.chatId, ch.messageId) == null) showStar(ch.chatId, ch.messageId, m.optBoolean("favourite", false), ch.entry);
@@ -2984,10 +3108,23 @@ public final class SusEngine implements Client.Engine {
   /** The changes made while the gateway could not be reached, oldest first (on every reconnect). */
   private void sendPendingChanges () {
     if (pendingChanges == null || pendingChanges.isEmpty()) return;
+    if (pendingSending) { // one pass at a time (a reconnect and a push can both ask): the next one after it
+      pendingAgain = true;
+      return;
+    }
+    pendingSending = true;
     List<PendingChanges.Change> list = pendingChanges.all();
     log("pins/stars: sending %d waiting change(s)", list.size());
-    sendChanges(list, false, error -> { });
+    sendChanges(list, false, error -> {
+      pendingSending = false;
+      if (pendingAgain) {
+        pendingAgain = false;
+        sendPendingChanges();
+      }
+    });
   }
+
+  private boolean pendingSending, pendingAgain;
 
   // Stars
 
@@ -3131,7 +3268,13 @@ public final class SusEngine implements Client.Engine {
         emit(new TdApi.UpdateChatIsMarkedAsUnread(c.info.id, false));
       }
       emitUnreadCounts();
-      if (backend != null) {
+      if (backend != null && pendingChanges != null) {
+        // feature: cache.offline
+        // Kept until the server has it (before, a read made offline was lost)
+        List<PendingChanges.Change> read = new ArrayList<>();
+        read.add(PendingChanges.Change.read(c.info.id, maxId, nowMs()));
+        sendChanges(read, true, error -> { });
+      } else if (backend != null) {
         backend.markRead(c.info.id, maxId);
       }
       if (!appInBackground) {

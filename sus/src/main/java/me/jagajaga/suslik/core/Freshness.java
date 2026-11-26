@@ -116,6 +116,22 @@ public final class Freshness {
 
   private static final String[] SECRET = {"/api/v1/secrets", "/api/v1/secure", "/api/v1/auth", "/api/v1/pair"};
 
+  /**
+   * A change made offline that the server refused once it could be sent (it was taken back on screen): [what] the
+   * engine's name for it ("title", "archived", "muted", "markedUnread", "read", or the app's request key).
+   */
+  public static String refused (String what, String serverMessage, boolean ru) {
+    String thing;
+    String w = what == null ? "" : what;
+    if (w.equals("title")) thing = ru ? "Название чата не изменено" : "The chat's name was not changed";
+    else if (w.equals("archived")) thing = ru ? "Архив не изменён" : "The archive was not changed";
+    else if (w.equals("muted")) thing = ru ? "Звук чата не изменён" : "The chat's sound was not changed";
+    else if (w.equals("markedUnread")) thing = ru ? "Отметка «непрочитано» не изменена" : "The unread mark was not changed";
+    else if (w.startsWith("inbox:")) thing = ru ? "Входящие не изменены" : "The Inbox was not changed";
+    else thing = ru ? "Изменение не сохранено" : "The change was not saved";
+    return serverMessage != null && !serverMessage.isEmpty() ? thing + ": " + serverMessage : thing + ".";
+  }
+
   public static boolean ru () {
     return "ru".equals(Locale.getDefault().getLanguage());
   }

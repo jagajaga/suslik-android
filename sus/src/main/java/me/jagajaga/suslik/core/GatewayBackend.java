@@ -295,8 +295,14 @@ public final class GatewayBackend implements SusBackend {
 
   @Override
   public void request (String method, String path, String json, Callback<String> callback) {
+    request(method, path, json, null, callback);
+  }
+
+  @Override
+  public void request (String method, String path, String json, String idempotencyKey, Callback<String> callback) {
     String m = method == null ? "GET" : method.toUpperCase(java.util.Locale.ROOT);
     Request.Builder rb = request(url(path));
+    if (idempotencyKey != null && !idempotencyKey.isEmpty() && !m.equals("GET")) rb.header("Idempotency-Key", idempotencyKey);
     RequestBody body = null;
     if (!m.equals("GET")) {
       try {

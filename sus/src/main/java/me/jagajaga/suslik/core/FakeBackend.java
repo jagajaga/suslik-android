@@ -178,6 +178,13 @@ public final class FakeBackend implements SusBackend {
     lastServer = this;
   }
 
+  /** Tests: a chat as the demo server holds it now (whatever the network), or null. */
+  static synchronized SusModel.ChatInfo serverChat (long chatId) {
+    FakeBackend server = lastServer;
+    SusModel.ChatInfo c = server != null ? server.chats.get(chatId) : null;
+    return c != null ? copy(c) : null;
+  }
+
   /** The demo for an engine that resumes a stored session: the same chats, messages and files as before. */
   public static FakeBackend resumed () {
     FakeBackend server = lastServer;
@@ -677,8 +684,98 @@ public final class FakeBackend implements SusBackend {
     return "{\"id\":" + chat.id + ",\"title\":" + org.json.JSONObject.quote(chat.title) + "}";
   }
 
+  /**
+   * The gateway's Idempotency-Key contract, kept by the demo server (feature cache.offline): a retry with the same
+   * key and the same method and path gets the stored answer and does nothing again; another method or path, 422.
+   */
+  private static final java.util.Map<String, String[]> idempotent = new java.util.concurrent.ConcurrentHashMap<>();
+  /** Requests the demo server applied, per Idempotency-Key (tests: a retry is not applied twice). */
+  static final java.util.Map<String, Integer> appliedByKey = new java.util.concurrent.ConcurrentHashMap<>();
+  private static final java.util.Set<String> inFlight = java.util.concurrent.ConcurrentHashMap.newKeySet();
+  /** Requests the demo server applied, per "METHOD path" (tests: a retry with a new key would count twice). */
+  static final java.util.Map<String, Integer> appliedByRequest = new java.util.concurrent.ConcurrentHashMap<>();
+  /** Tests: the next keyed change is applied but its answer never reaches the phone. */
+  static volatile boolean loseNextChangeAnswer;
+  /** Tests: keyed changes take this long on the server (a retry can come while the first try runs). */
+  static volatile long slowChangesMs;
+
+  @Override
+  public void request (String method, String path, String json, String idempotencyKey, Callback<String> callback) {
+    if (idempotencyKey == null || "GET".equals(method)) {
+      request(method, path, json, callback);
+      return;
+    }
+    if (unreachable(callback)) return;
+    String[] held = idempotent.get(idempotencyKey);
+    if (held == null && !inFlight.add(idempotencyKey)) { // the first try still runs
+      later(() -> callback.onResult(null, new SusException(409, "idempotency_in_progress")));
+      return;
+    }
+    if (held != null) {
+      if (!held[0].equals(method + " " + path)) {
+        later(() -> callback.onResult(null, new SusException(422, "idempotency_key_reused")));
+      } else {
+        later(() -> callback.onResult(held[1], null));
+      }
+      return;
+    }
+    Runnable apply = () -> request(method, path, json, (answer, error) -> {
+      if (error == null) {
+        idempotent.put(idempotencyKey, new String[] {method + " " + path, answer});
+        appliedByKey.merge(idempotencyKey, 1, Integer::sum);
+        appliedByRequest.merge(method + " " + path, 1, Integer::sum);
+      }
+      inFlight.remove(idempotencyKey);
+      if (error == null && loseNextChangeAnswer) {
+        loseNextChangeAnswer = false;
+        SusException lost = new SusException(0, "Network error: connection reset");
+        lost.network = true;
+        callback.onResult(null, lost);
+        return;
+      }
+      callback.onResult(answer, error);
+    });
+    long slow = slowChangesMs;
+    if (slow > 0) timer.schedule(apply, slow, TimeUnit.MILLISECONDS);
+    else apply.run();
+  }
+
   @Override
   public void request (String method, String path, String json, Callback<String> callback) {
+    java.util.regex.Matcher chatPatch = path == null ? null : java.util.regex.Pattern.compile("^/api/v1/chats/(\\d+)(/read)?$").matcher(path);
+    if (chatPatch != null && chatPatch.matches() && ("PATCH".equals(method) || ("POST".equals(method) && chatPatch.group(2) != null))) {
+      if (unreachable(callback)) return;
+      if (syncUnreachable) { // tests: the change cannot get through while the rest of the server answers
+        later(() -> callback.onResult(null, new SusException(0, "Network error: Failed to connect")));
+        return;
+      }
+      long chatId = Long.parseLong(chatPatch.group(1));
+      org.json.JSONObject b;
+      try {
+        b = new org.json.JSONObject(json == null || json.isEmpty() ? "{}" : json);
+      } catch (org.json.JSONException e) {
+        later(() -> callback.onResult(null, new SusException(400, "Bad JSON")));
+        return;
+      }
+      if (chatPatch.group(2) != null) {
+        markRead(chatId, b.optLong("messageId"));
+        later(() -> callback.onResult("{}", null));
+        return;
+      }
+      Boolean archived = b.has("archived") ? b.optBoolean("archived") : null, muted = b.has("muted") ? b.optBoolean("muted") : null;
+      Boolean unread = b.has("markedUnread") ? b.optBoolean("markedUnread") : null;
+      String title = b.has("title") ? b.optString("title") : null;
+      Callback<SusModel.ChatInfo> answer = (chat, error) -> {
+        try {
+          callback.onResult(error == null ? ChatStore.chatJson(chat).toString() : null, error);
+        } catch (org.json.JSONException e) {
+          callback.onResult(null, new SusException(500, e.getMessage()));
+        }
+      };
+      if (title != null || archived != null) updateChat(chatId, title, archived, null, answer);
+      else updateChatFlags(chatId, muted, unread, answer);
+      return;
+    }
     if (unreachable(callback)) return;
     DemoRoutes extra = extraRoutes;
     String own = extra != null ? extra.answer(method, path, json) : null;
@@ -1822,6 +1919,13 @@ public final class FakeBackend implements SusBackend {
       throw new RuntimeException(e);
     }
     return png.toByteArray();
+  }
+
+  /** Tests: the chat deleted on another device while this phone was offline (no event reaches it). */
+  synchronized void deleteChatOnServer (long chatId) {
+    chats.remove(chatId);
+    messages.remove(chatId);
+    deletedChats.add(chatId);
   }
 
   @Override

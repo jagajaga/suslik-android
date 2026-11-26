@@ -68,6 +68,16 @@ object SusNet {
     listen()
   }
 
+  /** A change made offline was refused once sent: a quiet message; the Inbox reloads what the server holds. */
+  @JvmStatic
+  fun refused(what: String?, message: String?) {
+    android.util.Log.w("Suslik", "change refused: $what")
+    UI.post {
+      UI.showToast(Freshness.refused(what, message, Freshness.ru()), android.widget.Toast.LENGTH_LONG)
+      if (what?.startsWith("inbox:") == true) me.jagajaga.suslik.inbox.SusInbox.bump()
+    }
+  }
+
   /** The network came back (the system's call-back, or the demo's switch). */
   @JvmStatic
   fun back() {

@@ -72,6 +72,14 @@ public interface SusBackend {
   /** Any JSON API call (GET/POST/PATCH/DELETE) on the gateway; returns the response text. */
   void request (String method, String path, String json, Callback<String> callback);
 
+  /**
+   * [request] with an Idempotency-Key (feature cache.offline): the gateway answers a retry with the same key with the
+   * first answer and does nothing again. A backend that does not know the header simply sends the request.
+   */
+  default void request (String method, String path, String json, String idempotencyKey, Callback<String> callback) {
+    request(method, path, json, callback);
+  }
+
   /** POSTs a JSON body to an API path and returns the JSON response text. */
   void postJson (String path, String json, Callback<String> callback);
 

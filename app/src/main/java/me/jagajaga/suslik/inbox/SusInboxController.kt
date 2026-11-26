@@ -140,7 +140,11 @@ class SusInboxController(context: Context, tdlib: Tdlib) : SusList(context, tdli
 
   private fun load() = api("GET", "/api/v1/inbox") { j ->
     val arr = j.getJSONArray("items")
+    // What was read or dismissed here and waits for the server stays so (feature cache.offline).
+    val waiting = me.jagajaga.suslik.core.SusEngine.waitingRequests().toHashSet()
     all = (0 until arr.length()).map { InboxItem.parse(arr.getJSONObject(it) as JSONObject) }
+      .filter { "inbox:${it.id}:dismiss" !in waiting }
+      .map { if ("inbox:${it.id}:read" in waiting && !it.read) it.copy(read = true) else it }
     if (selection.retain(all.orEmpty().map { it.id })) closeSelectMode()
     else if (selection.isActive) setSelectedCount(selection.count())
     rebuild()
@@ -280,19 +284,18 @@ class SusInboxController(context: Context, tdlib: Tdlib) : SusList(context, tdli
     post(ids, "/dismiss")
   }
 
+  /**
+   * Tells the gateway, also offline (feature cache.offline): each item's read or dismiss waits in the engine's queue
+   * (kept across restarts, sent with its Idempotency-Key when the server can be reached); a refusal comes back as a
+   * message and the list as the server holds it (SusNet.refused).
+   */
   private fun post(ids: List<String>, action: String) {
     if (ids.isEmpty()) return
     var left = ids.size
-    var error: String? = null
     ids.forEach { id ->
-      SusInbox.call("POST", "/api/v1/inbox/${android.net.Uri.encode(id)}$action", "{}") { json, err ->
-        UI.post {
-          if (json == null) error = err ?: "?"
-          if (--left == 0) {
-            SusInbox.bump() // the drawer's unread count, and the list from the server
-            error?.let { if (!isDestroyed) UI.showToast(it, android.widget.Toast.LENGTH_SHORT) }
-          }
-        }
+      val path = "/api/v1/inbox/${android.net.Uri.encode(id)}$action"
+      tdlib.client().send(me.jagajaga.suslik.core.SusFunctions.QueueRequest("inbox:$id${action.replace('/', ':')}", "POST", path, "{}")) {
+        UI.post { if (--left == 0) android.util.Log.i("Suslik", "inbox: $action queued for ${ids.size} item(s)") }
       }
     }
   }

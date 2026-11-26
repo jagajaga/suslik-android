@@ -303,6 +303,12 @@ public final class SusNotifier implements SusEngine.Notifier {
     unreadChats = count;
   }
 
+  /** A change made offline was refused once sent (feature cache.offline): it is back as the server has it; say so. */
+  @Override
+  public void onChangeRefused (String what, String message) {
+    me.jagajaga.suslik.cache.SusNet.refused(what, message);
+  }
+
   private static int otherChatNotifications (NotificationManager nm, int id) {
     int n = 0;
     try {

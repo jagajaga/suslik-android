@@ -218,6 +218,32 @@ public final class SusFunctions {
   }
 
   /**
+   * A change the app made on screen at once (an Inbox item read or dismissed), for the server when it can be reached
+   * (feature cache.offline): kept with the engine's pins and stars (PendingChanges, across restarts), sent with its own
+   * Idempotency-Key on every try; a newer request with the same [key] replaces it while it waits. Returns Ok at once;
+   * a refusal comes back through the notifier (onChangeRefused with [key]).
+   */
+  public static final class QueueRequest extends TdApi.Function<TdApi.Ok> {
+    public static final int CONSTRUCTOR = 0x5a5a0042;
+    public String key;
+    public String method;
+    public String path;
+    public String body;
+
+    public QueueRequest (String key, String method, String path, String body) {
+      this.key = key;
+      this.method = method;
+      this.path = path;
+      this.body = body;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
+
+  /**
    * A conditional GET for a screen that keeps its answers on the phone (feature: cache.offline): [ifNoneMatch] is the
    * ETag saved with the copy, or null. Returns TdApi.Text with JSON {"status":200|304,"etag":"…"|null,"body":"…"}:
    * 304 (no body) when the copy is still what the server has. A server without ETags always answers 200.
