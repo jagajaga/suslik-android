@@ -346,10 +346,13 @@ public final class MemoryImportText {
     }
   }
 
-  /** "2,100 of 8,000", "Done · 8,000", "Counting…". */
+  /**
+   * "2,100 of 8,000", "Done · 8,000", "Nothing to import". The server lists a source only once it has counted it
+   * (done = what is in the graph already, the whole history), so a total of 0 is a counted zero, never "Counting…".
+   */
   public static String sourceValue (MemoryImport.Source s, boolean ru) {
     if (s.total <= 0) {
-      return ru ? "Подсчёт…" : "Counting…";
+      return ru ? "Нечего импортировать" : "Nothing to import";
     }
     if (s.done >= s.total) {
       return (ru ? "Готово · " : "Done · ") + GraphText.num(s.total, ru);
