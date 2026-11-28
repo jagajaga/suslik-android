@@ -7114,6 +7114,7 @@ public class Settings {
   private Long _addedFeaturesNotifications, _removedFeaturesNotifications;
 
   public long getAddedFeaturesNotifications () {
+    if (!me.jagajaga.suslik.core.UpstreamPromos.SHOWN) return 0; // Suslik: no Telegram X feature notices
     if (_addedFeaturesNotifications == null) {
       _addedFeaturesNotifications = pmc.getLong(KEY_FEATURES_ADDED_NOTIFICATIONS, 0);
     }
@@ -7121,6 +7122,7 @@ public class Settings {
   }
 
   public long getRemovedFeaturesNotifications () {
+    if (!me.jagajaga.suslik.core.UpstreamPromos.SHOWN) return 0; // Suslik: no Telegram X feature notices
     if (_removedFeaturesNotifications == null) {
       _removedFeaturesNotifications = pmc.getLong(KEY_FEATURES_REMOVED_NOTIFICATIONS, 0);
     }

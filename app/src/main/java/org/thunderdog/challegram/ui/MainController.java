@@ -1218,6 +1218,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   private void showSuggestions () {
     if (!UI.inUiThread())
       throw new IllegalStateException();
+    if (!me.jagajaga.suslik.core.UpstreamPromos.SHOWN) return; // Suslik: none of Telegram X's promo sheets
     if (showLanguageSuggestion()) {
       return;
     }
@@ -3141,7 +3142,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       }
       checkMenu();
       checkMargins();
-      showFoldersSetupSuggestion();
+      showSuggestions(); // Suslik: through the one gate (the folders sheet opened past it when folders came late)
     }
   }
 

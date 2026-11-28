@@ -262,6 +262,11 @@ if [ -n "${SUSLIK_GATE:-}" ]; then
   for p in $GATE_PARTS; do case "$p" in launch|photo[1-4]|offline[12]) ;; *) echo "::error::unknown gate part: $p"; exit 1 ;; esac; done
   echo "gate parts:$GATE_PARTS"
   if part launch; then
+  # No Telegram X promo sheet over the first open (UpstreamPromos: "Folders are here!" covered Settings, 2026-11-28).
+  # The chat list offers its sheets once connected, so look a few seconds after the list shows: any open popup layer
+  # (sheets, menus, alerts) in the activity's view tree fails.
+  sleep 5
+  if adb shell dumpsys activity top | grep -q 'PopupLayout'; then shot 03-popup; fail "gate: a sheet is open over the first chat list (a Telegram X promo?)"; fi
   tap "$OUT/03-chats.xml" firstrow; sleep 6
   shot 04-chat
   seen 04-chat edit 0 || fail "gate: the first chat did not open (no message field)"
