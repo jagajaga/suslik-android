@@ -116,6 +116,19 @@ object SusFolderSuggestionsBanner {
     owner.addThemeTextColorListener(text, ColorId.text)
     text.isSingleLine = true
     text.ellipsize = TextUtils.TruncateAt.END
+    // Tidy up's words cut off: the next shorter of them (Tidy.Activity.labels) instead, so what failed stays readable;
+    // the shortest still cut (360 dp): on two smaller lines, which fit the pill's 44 dp.
+    text.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+      val t = v as TextView
+      @Suppress("UNCHECKED_CAST")
+      val labels = t.getTag(R.id.btn_suslikTidyActivity) as? List<String> ?: return@addOnLayoutChangeListener
+      val layout = t.layout ?: return@addOnLayoutChangeListener
+      val cut = layout.getEllipsisCount(layout.lineCount - 1) > 0
+      val at = labels.indexOf(t.text.toString())
+      if (!cut || at < 0) return@addOnLayoutChangeListener
+      if (at + 1 < labels.size) t.post { t.text = labels[at + 1] }
+      else if (t.maxLines == 1) t.post { twoLines(t, true) }
+    }
     // The label gives way (…) when the pill is as wide as it may be: the close button keeps its 36 dp (at 360 dp a
     // long label squeezed it to half and cut its cross off).
     pill.addView(text, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -173,6 +186,15 @@ object SusFolderSuggestionsBanner {
   private const val MODE_FOLDERS = "folders"
   private const val MODE_IMPORT = "import"
   private const val MODE_TIDY = "tidy"
+  /** The pill's label on one 15 sp line (as every pill), or on two 13 sp lines (Tidy up's shortest words, still cut). */
+  private fun twoLines(t: TextView, two: Boolean) {
+    if ((t.maxLines == 2) == two) return
+    t.isSingleLine = !two
+    t.maxLines = if (two) 2 else 1
+    t.setLineSpacing(0f, if (two) 0.95f else 1f)
+    t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, if (two) 13f else 15f)
+  }
+
   private const val MODE_ACTIVITY = "tidy-activity"
   private const val KEY_TIDY_DISMISSED = "tidy_dismissed_"
   private const val KEY_ACTIVITY_DISMISSED = "tidy_activity_dismissed"
@@ -208,7 +230,14 @@ object SusFolderSuggestionsBanner {
       MODE_IMPORT -> me.jagajaga.suslik.connect.SusImportController.title()
       else -> me.jagajaga.suslik.core.FolderReview.pillLabel(n)
     }
-    (pill.findViewById<TextView>(R.id.btn_suslikFolderSuggestionsBanner))?.text = label
+    (pill.findViewById<TextView>(R.id.btn_suslikFolderSuggestionsBanner))?.let {
+      it.setTag(R.id.btn_suslikTidyActivity, if (mode == MODE_ACTIVITY) activity!!.labels() else null)
+      // The whole words again whenever they change (a shorter one may have been shown for the earlier words).
+      if (it.text.toString() != label && (mode != MODE_ACTIVITY || activity!!.labels().indexOf(it.text.toString()) < 0)) {
+        twoLines(it, false)
+        it.text = label
+      }
+    }
     val running = mode == MODE_ACTIVITY && activity!!.active > 0
     (pill.findViewById<ImageView>(R.id.btn_suslikImportBanner))?.let {
       it.setImageResource(when {

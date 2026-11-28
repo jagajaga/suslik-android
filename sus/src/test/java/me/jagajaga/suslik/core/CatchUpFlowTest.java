@@ -97,6 +97,8 @@ public class CatchUpFlowTest {
         @Override public void onTyping (long chatId, boolean active) { if (!cut) l.onTyping(chatId, active); }
         @Override public void onConnectionState (boolean connected) { if (!cut) l.onConnectionState(connected); }
         @Override public void onLoggedOut () { l.onLoggedOut(); }
+        @Override public void onFolders (String json) { if (!cut) l.onFolders(json); }
+        @Override public void onTidy (String json) { if (!cut) l.onTidy(json); }
       });
     }
   }

@@ -642,10 +642,20 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
   # The newest "card fold:" line after $1 earlier ones.
   card_fold_log() { adb logcat -d -s Suslik:I | grep "card fold: " | tail -n +$(($1 + 1)) | tail -1 | sed 's/.*card fold: //'; }
   widget_pair() { [ -z "${SUSLIK_SLOW:-}" ] && return 0; [[ "|$2|" == *"|${1%%x*}-$theme|"* ]]; }
+  # A real tap on the Tidy screen's row with that resource id (Open, Retry), scrolled into view when needed.
+  tidy_tap() {
+    local i xy w h
+    read -r w h <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
+    for i in 1 2 3 4; do
+      dump "$OUT/.tidy.xml" && xy=$(ui "$OUT/.tidy.xml" resid "$1") && [ "${xy#* }" -gt $((h * 12 / 100)) ] && [ "${xy#* }" -lt $((h * 92 / 100)) ] && { adb shell input tap $xy; return 0; }
+      adb shell input swipe $((w / 2)) $((h * 70 / 100)) $((w / 2)) $((h * 40 / 100)) 400; sleep 1
+    done
+    return 1
+  }
   # "nav" in the page list runs the navigation check below instead of capturing a page.
   # Liquid glass surfaces (design/liquid-coverage.md): popups, chat details, search fields, shares.
   SURFACES="surface-chat surface-scroll surface-reply surface-edit surface-select surface-search surface-emoji surface-attach surface-actions surface-hint surface-options surface-more surface-alert surface-rename surface-toast surface-search-chats surface-search-people surface-share-in surface-media surface-unread surface-from-list"
-  DEFAULT_PAGES="chats drawer settings settings/meetings settings/uploads settings/passkeys settings/devices settings/notifications settings/storage settings/updates settings/interface settings/read-aloud settings/demo-read-aloud settings/demo-read-aloud-paused settings/demo-memory-import-paused settings/demo-memory-import-subscription settings/demo-memory-import-done settings/demo-memory-import-importing inbox people people/voices person/v_blake person/v_blake?tab=info person/v_blake?tab=chats person/v_blake?tab=notes meetings meeting/demo-meeting-1 meeting/demo-meeting-1?tab=transcript meeting/demo-meeting-1?tab=naming meeting/demo-meeting-1?tab=people picker meeting/demo-meeting-1?tab=progress meeting/demo-meeting-1?tab=progress-done meeting/demo-meeting-1?tab=progress-failed meeting/demo-meeting-1?tab=progress-live meeting/demo-meeting-1?tab=naming-mid meeting/demo-meeting-1?tab=naming-mid-people meeting/demo-meeting-1?tab=naming-done meeting/demo-meeting-1?tab=naming-done-people meeting/demo-meeting-1?tab=naming-failed settings/demo-naming-voices settings/demo-naming-person naming-flow notes note/People/Blake%20Kim.md workspace skill/community-people-scouting skill-notice map graphs memory memory-sources connectors settings/demo-menu settings/demo-notify-inbox settings/demo-notify-chat settings/demo-meeting-chat settings/demo-chat settings/demo-chat-typing thinking background meetings-select cache update settings/demo-tidy-folder tidy/5 settings/demo-tidy-confirm settings/demo-tidy-confirm-all settings/demo-tidy-combining settings/demo-tidy-combined settings/demo-tidy-closed settings/demo-tidy-norecent settings/demo-tidy-hint settings/demo-newthread-menu settings/demo-newthread-week settings/demo-newthread-source settings/demo-newthread-varmond settings/demo-newthread-offline $SURFACES"
+  DEFAULT_PAGES="chats drawer settings settings/meetings settings/uploads settings/passkeys settings/devices settings/notifications settings/storage settings/updates settings/interface settings/read-aloud settings/demo-read-aloud settings/demo-read-aloud-paused settings/demo-memory-import-paused settings/demo-memory-import-subscription settings/demo-memory-import-done settings/demo-memory-import-importing inbox people people/voices person/v_blake person/v_blake?tab=info person/v_blake?tab=chats person/v_blake?tab=notes meetings meeting/demo-meeting-1 meeting/demo-meeting-1?tab=transcript meeting/demo-meeting-1?tab=naming meeting/demo-meeting-1?tab=people picker meeting/demo-meeting-1?tab=progress meeting/demo-meeting-1?tab=progress-done meeting/demo-meeting-1?tab=progress-failed meeting/demo-meeting-1?tab=progress-live meeting/demo-meeting-1?tab=naming-mid meeting/demo-meeting-1?tab=naming-mid-people meeting/demo-meeting-1?tab=naming-done meeting/demo-meeting-1?tab=naming-done-people meeting/demo-meeting-1?tab=naming-failed settings/demo-naming-voices settings/demo-naming-person naming-flow notes note/People/Blake%20Kim.md workspace skill/community-people-scouting skill-notice map graphs memory memory-sources connectors settings/demo-menu settings/demo-notify-inbox settings/demo-notify-chat settings/demo-meeting-chat settings/demo-chat settings/demo-chat-typing thinking background meetings-select cache update settings/demo-tidy-folder tidy/5 settings/demo-tidy-confirm settings/demo-tidy-confirm-all settings/demo-tidy-combining settings/demo-tidy-combined settings/demo-tidy-open settings/demo-tidy-retry settings/demo-tidy-closed settings/demo-tidy-norecent settings/demo-tidy-hint settings/demo-newthread-menu settings/demo-newthread-week settings/demo-newthread-source settings/demo-newthread-varmond settings/demo-newthread-offline $SURFACES"
   PAGES=" ${CAPTURE_PAGES:-$DEFAULT_PAGES} "
   case "$PAGES" in *" nav "*) NAV=1 ;; *) NAV="" ;; esac
   case "$PAGES" in *" frames "*) FRAMES=1 ;; *) FRAMES="" ;; esac
@@ -3930,6 +3940,17 @@ PY
           *demo-tidy-combining|*demo-tidy-closed) sleep 2; adb exec-out screencap -p > "$OUT/capture-${1%%x*}-$theme-$name.png"; sleep 0.7; adb exec-out screencap -p > "$OUT/capture-${1%%x*}-$theme-$name-b.png"; echo "shot capture-${1%%x*}-$theme-$name (+b)" ;;
           # Combine all in the background: Golvik's job (~4 s), then the cabin's, which fails once (~3.5 s).
           *demo-tidy-combined) sleep 9; shot "capture-${1%%x*}-$theme-$name" ;;
+          # Then Open on Golvik's done card, pressed: the new chat. Back on the Trips tab, it is read (no unread badge).
+          *demo-tidy-open) sleep 9; T="capture-${1%%x*}-$theme-$name"
+            if tidy_tap btn_suslikTidyOpen; then sleep 4; shot "$T"; else fail "tidy ($T): no Open row on the done card"; fi
+            front_link settings/demo-tidy-folder; sleep 4; shot "$T-list" ;;
+          # Then Retry on the cabin's failed card, pressed: running at once (its progress circle turns, so no UI dump,
+          # and a second frame), then done ("Combined into “Lake cabin weekend”").
+          *demo-tidy-retry) sleep 9; T="capture-${1%%x*}-$theme-$name"
+            if tidy_tap btn_suslikTidyRetry; then
+              sleep 1.5; adb exec-out screencap -p > "$OUT/$T.png"; sleep 0.7; adb exec-out screencap -p > "$OUT/$T-b.png"; echo "shot $T (+b)"
+              sleep 6; shot "$T-done"
+            else fail "tidy ($T): no Retry row on the failed card"; fi ;;
           # The offline refusal is a toast (3.5 s): captured at once, before calm's UI dumps.
           *demo-newthread-offline) adb exec-out screencap -p > "$OUT/capture-${1%%x*}-$theme-$name.png"; echo "shot capture-${1%%x*}-$theme-$name" ;;
           *) shot "capture-${1%%x*}-$theme-$name" ;;

@@ -327,6 +327,25 @@ public final class Tidy {
     public boolean doneOnly () {
       return active == 0 && failed == 0 && done > 0;
     }
+
+    /**
+     * The server's words for the pill, longest first: the whole text, then without the middle parts, then the part that
+     * matters most alone (what failed, else what runs). The pill shows the first that fits ("Combined 1 group · 1 g…"
+     * cut off the failure at 360 dp). Parts are the gateway's, joined by " · "; nothing is reworded here.
+     */
+    public java.util.List<String> labels () {
+      java.util.List<String> out = new java.util.ArrayList<>();
+      String[] parts = text == null ? new String[0] : text.split(" · ");
+      if (parts.length == 0) return out;
+      out.add(text);
+      String first = parts[0], last = parts[parts.length - 1];
+      if (parts.length > 2) out.add(failed > 0 ? first + " · " + last : first);
+      if (parts.length > 1) {
+        String alone = failed > 0 ? last : first;
+        if (!out.contains(alone)) out.add(alone);
+      }
+      return out;
+    }
   }
 
   /** Chat.combining: a chat a job is still making; the chat list shows text ("summarising…") under its name. */

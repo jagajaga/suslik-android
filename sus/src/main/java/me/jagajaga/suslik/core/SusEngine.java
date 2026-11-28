@@ -2215,6 +2215,10 @@ public final class SusEngine implements Client.Engine {
       emit(new TdApi.UpdateChatPosition(info.id, new TdApi.ChatPosition(TdFactory.chatList(old), 0, false, null)));
       emit(new TdApi.UpdateChatAddedToList(info.id, TdFactory.chatList(info)));
       emit(new TdApi.UpdateChatRemovedFromList(info.id, TdFactory.chatList(old)));
+      // Archived: out of its folder tabs too (unarchived: back, with emitPositions below).
+      if (info.archived) for (SusFolders.Folder fo : folderView.of(info.id)) {
+        emit(new TdApi.UpdateChatPosition(info.id, new TdApi.ChatPosition(new TdApi.ChatListFolder(fo.id), 0, false, null)));
+      }
     }
     if (old.archived != info.archived || old.pinned != info.pinned || old.pinOrder != info.pinOrder || old.updatedAt != info.updatedAt) {
       emitPositions(c);
@@ -2238,6 +2242,7 @@ public final class SusEngine implements Client.Engine {
     if (info.lastReadId > old.lastReadId && c.notifiedUpTo > 0 && info.lastReadId >= c.notifiedUpTo) {
       notifyChatRead(info.id); // read on another device
     }
+    if (old.archived != info.archived) emitUnreadCounts(); // the lists' counts, its folder tabs' too
   }
 
   /** Fetches what a held chat missed after {@link CatchUp#cursor} and applies it (see {@link CatchUp}). */
@@ -2373,9 +2378,12 @@ public final class SusEngine implements Client.Engine {
     return new TdApi.ChatPosition(TdFactory.chatList(c.info), order(c), c.info.pinned, null);
   }
 
-  /** The chat's place in its main or archive list and in every folder it is in (SusFolders). */
+  /**
+   * The chat's place in its main or archive list and in every folder it is in (SusFolders). An archived chat is in no
+   * folder tab (as on the Mac): the gateway's folders still list it, e.g. the chats Tidy up combined and archived.
+   */
   private TdApi.ChatPosition[] positions (ChatState c) {
-    List<SusFolders.Folder> in = folderView.of(c.info.id);
+    List<SusFolders.Folder> in = c.info.archived ? java.util.Collections.emptyList() : folderView.of(c.info.id);
     TdApi.ChatPosition[] out = new TdApi.ChatPosition[1 + in.size()];
     out[0] = position(c);
     for (int i = 0; i < in.size(); i++) out[i + 1] = new TdApi.ChatPosition(new TdApi.ChatListFolder(in.get(i).id), order(c), false, null);
@@ -2431,7 +2439,7 @@ public final class SusEngine implements Client.Engine {
     emit(new TdApi.UpdateChatFolders(SusFolders.infos(v), 0, false));
     for (SusFolders.Change ch : SusFolders.diff(before, v)) {
       ChatState c = chats.get(ch.chatId);
-      if (c == null) continue;
+      if (c == null || c.info.archived) continue; // never in a folder tab
       emit(new TdApi.UpdateChatPosition(ch.chatId, new TdApi.ChatPosition(new TdApi.ChatListFolder(ch.folderId), ch.in ? order(c) : 0, false, null)));
     }
     emitUnreadCounts();
@@ -2712,7 +2720,7 @@ public final class SusEngine implements Client.Engine {
       int total = 0, unread = 0, unreadUnmuted = 0, marked = 0, markedUnmuted = 0, unreadMessages = 0, unmutedMessages = 0;
       for (long id : fo.chatIds) {
         ChatState c = chats.get(id);
-        if (c == null) continue;
+        if (c == null || c.info.archived) continue;
         total++;
         if (c.info.unreadCount > 0 || c.info.markedUnread) {
           unread++;
@@ -2768,7 +2776,7 @@ public final class SusEngine implements Client.Engine {
     SusFolders.Folder folder = list instanceof TdApi.ChatListFolder ? folderView.folder(((TdApi.ChatListFolder) list).chatFolderId) : null;
     List<ChatState> matching = new ArrayList<>();
     for (ChatState c : chats.values()) {
-      if (list instanceof TdApi.ChatListFolder ? folder != null && folder.chatIds.contains(c.info.id) : c.info.archived == archive) matching.add(c);
+      if (list instanceof TdApi.ChatListFolder ? folder != null && !c.info.archived && folder.chatIds.contains(c.info.id) : c.info.archived == archive) matching.add(c);
     }
     matching.sort((a, b) -> {
       if (folder == null && a.info.pinned != b.info.pinned) return a.info.pinned ? -1 : 1;
@@ -4914,6 +4922,14 @@ public final class SusEngine implements Client.Engine {
     if (at >= 0) r.quote.position = at;
   }
 
+  /**
+   * Whether the chat row [chat] already accounts for [m]: at or before its read position (read), or at or before its
+   * last message (the row's unreadCount, from the gateway, counts it). Only a message after both is a new one to count.
+   */
+  static boolean alreadyCounted (SusModel.MessageInfo m, SusModel.ChatInfo chat) {
+    return m.id <= chat.lastReadId || (chat.lastMessage != null && m.id <= chat.lastMessage.id);
+  }
+
   /** New or updated message from the gateway (send confirmation, bot reply, stream delta). */
   private void applyMessage (SusModel.MessageInfo m) {
     ChatState c = chats.get(m.chatId);
@@ -4934,6 +4950,9 @@ public final class SusEngine implements Client.Engine {
       // The server's copy is already shown (history loaded meanwhile): drop the local bubbles.
       emit(new TdApi.UpdateDeleteMessages(c.info.id, localIds, true, false));
     }
+    // A message the chat row already has (read, or counted in its unread) is not news when it is not held here: the
+    // gateway's edit of it, e.g. a combine's digest replacing the new chat's read first message.
+    boolean counted = alreadyCounted(m, c.info);
     c.messages.put(m.id, m);
     if (m.date > c.info.updatedAt) {
       c.info.updatedAt = m.date;
@@ -4952,7 +4971,7 @@ public final class SusEngine implements Client.Engine {
       }
     } else if (existing == null) {
       for (TdApi.Message part : parts) emit(new TdApi.UpdateNewMessage(part));
-      if (m.fromBot && !c.opened && !applyingCatchUp) {
+      if (m.fromBot && !c.opened && !applyingCatchUp && !counted) {
         c.info.unreadCount++;
         emit(new TdApi.UpdateChatReadInbox(c.info.id, TdFactory.readUpToTdId(c.info.lastReadId), c.info.unreadCount));
         emitUnreadCounts();

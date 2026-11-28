@@ -18,7 +18,7 @@ import org.thunderdog.challegram.tool.UI
  *
  * Combine all and the background jobs: the one "Before combining" for both Trips groups, the cards while the jobs are
  * held at "summarising", the cards once done (Golvik combined with Open and Undo; the cabin's first try failed, with
- * Retry), the chat list with the Tidy screen closed (the indicator and the new chat's "summarising…"), and the
+ * Retry; Open and Retry then pressed by the captures), the chat list with the Tidy screen closed (the indicator and the new chat's "summarising…"), and the
  * screen without "Recently combined".
  */
 // feature: chats.folders.tidy
@@ -55,8 +55,9 @@ object TidyDemo {
         SusLinks.route(activity, SusLink.tidy(it))
       }
       // The Tidy screen, then Combine all (agreed): in the background; a few seconds later Golvik's card says
-      // "Combined into “Golvik trip”" with Open and Undo, the cabin's says why it failed, with Retry.
-      "demo-tidy-combined" -> travel(activity).takeIf { it > 0 }?.let {
+      // "Combined into “Golvik trip”" with Open and Undo, the cabin's says why it failed, with Retry. The captures
+      // then press Open (-open: the new chat) or Retry (-retry: the cabin's card running, then done) for real.
+      "demo-tidy-combined", "demo-tidy-open", "demo-tidy-retry" -> travel(activity).takeIf { it > 0 }?.let {
         then = Then.COMBINE_ALL
         SusLinks.route(activity, SusLink.tidy(it))
       }
