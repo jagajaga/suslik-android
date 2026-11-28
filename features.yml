@@ -579,7 +579,9 @@ features:
   - id: i18n.ru
     title: "Russian UI"
     android: done
-    mac: done
+    mac: n/a
+    mac_notes: "the Mac and iPhone apps are English only (suslik-mac #22); speech keeps its own language"
+    deferred: "not applicable: the Apple apps are English only by choice"
     android_notes: "Suslik's own strings RU/EN; Telegram X's from its Russian pack (values-ru, 62 Suslik-changed strings stay English: scripts/ru-english-only.txt)"
   - id: share_in
     title: "Share files and text from other apps into a new chat"
