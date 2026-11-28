@@ -5,13 +5,17 @@
 package me.jagajaga.suslik.memory
 
 import android.content.Context
+import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.core.MemoryImport
 import me.jagajaga.suslik.core.MemoryImportText
+import me.jagajaga.suslik.core.MemoryPage
 import me.jagajaga.suslik.core.SusFunctions
+import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
 import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.tool.Paints
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
@@ -96,7 +100,8 @@ object SusMemoryImport {
     "gmail" -> R.drawable.baseline_email_24
     "maps" -> R.drawable.baseline_map_24
     "meetings" -> R.drawable.baseline_graphic_eq_24
-    else -> R.drawable.baseline_forum_24
+    // a connector's source (cx-oura): its connector's icon, as Connections draws it
+    else -> me.jagajaga.suslik.core.MemoryPage.connectorOf(id)?.let { me.jagajaga.suslik.connect.connectorIcon(it) } ?: R.drawable.baseline_forum_24
   }
 
   /** A value shown at the row's end, and the row's icon tile (the liquid look's coloured square). */
@@ -109,11 +114,33 @@ object SusMemoryImport {
     ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, id, icon, title, false).setData(Valued(value, tile))
 
   /** A source's coloured tile, as its connection has on Connections (Gmail is Google's). */
-  fun sourceTile(id: String): Int = me.jagajaga.suslik.connect.connectTile(if (id == "gmail") "google" else id).takeIf { it != 0 } ?: 0xFF8E99A4.toInt()
+  fun sourceTile(id: String): Int = me.jagajaga.suslik.core.MemoryPage.connectorOf(id)?.let { me.jagajaga.suslik.connect.connectorTile(it) }
+    ?: me.jagajaga.suslik.connect.connectTile(if (id == "gmail") "google" else id).takeIf { it != 0 } ?: 0xFF8E99A4.toInt()
 
   /** A source the import counts without an opt-in row (Gmail, Maps, Meetings): its count. */
   fun progressRow(s: MemoryImport.Source, ru: Boolean): ListItem =
-    valued(R.id.btn_suslikMemoryImportSource, sourceIcon(s.id), MemoryImportText.sourceLabel(s.id, ru), MemoryImportText.sourceValue(s, ru), sourceTile(s.id))
+    valued(R.id.btn_suslikMemoryImportSource, sourceIcon(s.id), MemoryImportText.sourceLabel(s, ru), MemoryImportText.sourceValue(s, ru), sourceTile(s.id))
+
+  /** A connector's row among the sources: the history opt-ins' kind of row, its switch pausing or resuming the import. */
+  fun connectorRow(c: Connect.Connector): ListItem =
+    ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikMemoryConnector, me.jagajaga.suslik.connect.connectorIcon(c.id), c.title, false).setData(c)
+
+  /** Binds [connectorRow]: its tile, the count (blue while it runs, green once done) and the switch ([going]: where a tap sent it). */
+  fun bindConnector(view: SettingView, c: Connect.Connector, progress: MemoryImport.Source?, going: Boolean?, isUpdate: Boolean) {
+    val m = c.memory ?: return
+    val on = going ?: m.on
+    view.setSuslikIconTile(if (c.isCustom()) me.jagajaga.suslik.connect.OWN_TILE else me.jagajaga.suslik.connect.connectorTile(c.id))
+    val line = if (going != null && going != m.on) (if (going) tr("Turning on…", "Включается…") else tr("Pausing…", "Ставится на паузу…"))
+      else MemoryPage.connectorValue(c, progress, ru())
+    view.setData(line)
+    view.contentDescription = c.title + ", " + line + ", " + if (on) tr("on", "включено") else tr("off", "выключено")
+    view.setDataColorId(if (going != null && going != m.on) ColorId.textNeutral else when {
+      !on -> 0
+      progress != null && progress.total > 0 && progress.done >= progress.total -> ColorId.textSecure
+      else -> ColorId.textNeutral
+    })
+    view.toggler.setRadioEnabled(on, isUpdate)
+  }
 
   /** What pays for the import, the cap, what is spent and, with an API key, what is left to pay. */
   fun spendingRows(m: MemoryImport, ru: Boolean): List<ListItem> = buildList {

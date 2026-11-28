@@ -113,6 +113,52 @@ public class ConnectScreensGuardTest {
     assertTrue(Pattern.compile("class SusSetupController\\([^)]*\\) : SusConnectPage\\(").matcher(read(CONNECT.resolve("SusSetup.kt"))).find());
   }
 
+  @Test public void theConnectorFrameworksTokensAndApprovalsAreTakenBeforeSending () {
+    String src = read(CONNECT.resolve("SusConnectors.kt"));
+    // A connector's `token` way: a registered secret row, checked from the draft, taken (and blanked) before the POST.
+    assertTrue(src.contains("secretRow(R.id.edit_suslikConnectorToken"));
+    String token = function(src, "sendToken");
+    assertTrue("taken before it is sent", token.contains("takeTyped(row)") && token.indexOf("takeTyped(row)") < token.indexOf("Connect.tokenPath("));
+    assertFalse("never read from the row", token.contains("row.stringValue"));
+    // The browser sign-in opens only the server's page, through openBrowser (https only, a Custom Tab).
+    String oauth = function(src, "signInInBrowser");
+    assertTrue(oauth.contains("Connect.oauthPath(") && oauth.contains("openBrowser(url)"));
+    assertFalse("no other way out", oauth.contains("Intent("));
+    // The approval sheet: a SusConnectPage; Approve is the signed connector.approve (as Secrets' changes), its token taken first.
+    String approval = read(CONNECT.resolve("SusConnectorApproval.kt"));
+    assertTrue(Pattern.compile("class SusConnectorApprovalController\\([^)]*\\) : SusConnectPage\\(").matcher(approval).find());
+    assertTrue(approval.contains("secretRow(R.id.edit_suslikApprovalToken"));
+    String approve = function(approval, "approve");
+    assertTrue("signed, through the Secrets pages' one way", approve.contains("SusSecrets.send(this, \"connector.approve\""));
+    assertTrue("the digest of what he read, the token's hash signed and the token beside it", approve.contains("Secrets.approveArgs(p.id, p.digest, token)") && approve.contains("secret = token"));
+    assertFalse("the token is never one of the signed args", approve.contains("put(\"secret\""));
+    assertTrue("the token taken before the change is built", approve.contains("takeTyped(row)") && approve.indexOf("takeTyped(row)") < approve.indexOf("SusSecrets.send("));
+    assertFalse("never read from the row", approve.contains("row.stringValue"));
+    // Turning his own connector on and deleting it are signed too; nothing here posts a change of its own.
+    assertTrue(function(src, "turnOn").contains("SusSecrets.send(this, \"connector.on\""));
+    assertTrue(function(src, "delete").contains("SusSecrets.send(this, \"connector.delete\""));
+    for (String f : new String[] {src, approval}) assertFalse("signed changes go through SusSecrets.send only", f.contains("/api/v1/secrets/changes") || f.contains("Secrets.BASE"));
+  }
+
+  @Test public void connectorsAreSourcesOnMemoryThroughTheOneRowAndOneSwitch () {
+    Path memory = Paths.get("../app/src/main/java/me/jagajaga/suslik/memory");
+    String page = read(memory.resolve("SusMemoryController.kt"));
+    String row = read(memory.resolve("SusMemoryImport.kt"));
+    // the page builds a connector's row only through SusMemoryImport.connectorRow (a toggler row, like the history sources')
+    assertTrue(page.contains("SusMemoryImport.connectorRow(") && page.contains("SusMemoryImport.bindConnector("));
+    assertFalse("no row of its own on the page", page.contains("TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER"));
+    assertTrue(row.contains("fun connectorRow(") && row.contains("TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER"));
+    // the switch is the source's own (PUT /api/v1/memory/sources/cx-<id>), as the connector sheet's: never a route of its own
+    String set = function(page, "setConnectorMemory");
+    assertTrue(set.contains("MemorySources.setMemory(\"cx-\" + c.id, to)"));
+    assertFalse(set.contains("/api/v1/connect"));
+  }
+
+  @Test public void theApprovalSheetKeepsEveryHostWhole () {
+    String approval = read(CONNECT.resolve("SusConnectorApproval.kt"));
+    assertTrue("every line of the summary goes through the one helper", function(approval, "part").contains("Connect.keepHosts("));
+  }
+
   @Test public void googleHasOneWayInFromEveryPlace () throws IOException {
     // The setup step, the catalog and Settings ▸ Connections open a connection through openConnection, and Google through
     // openGoogleConnect, where its setup wizard plugs in: no page starts Google's sign-in its own way.

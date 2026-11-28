@@ -13,6 +13,7 @@ import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.core.MemoryImport
 import me.jagajaga.suslik.core.MemoryImportText
 import me.jagajaga.suslik.core.MemoryPage
+import me.jagajaga.suslik.core.MemorySources
 import me.jagajaga.suslik.graphs.SusDataHealth
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
@@ -75,6 +76,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     val optIns = MemoryPage.historyRows(o)
     val rows = ArrayList<ListItem>()
     optIns.forEach { id -> o?.get(id)?.let { rows += SusImportController.sourceRow(it) } }
+    MemoryPage.connectorRows(o).forEach { rows += SusMemoryImport.connectorRow(it) }
     MemoryPage.progressRows(m, o).forEach { rows += SusMemoryImport.progressRow(it, ru) }
     if (MemoryPage.Section.CONNECTIONS in sections) {
       rows += ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikMemoryConnections, R.drawable.baseline_link_24, SusConnectionsController.title(), false)
@@ -119,7 +121,9 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     view.setSuslikIconTile(0)
     if (SusMemoryImport.bind(item, view)) return
     val c = item.data as? Connect.Connection
+    val cx = item.data as? Connect.Connector
     when {
+      cx != null -> SusMemoryImport.bindConnector(view, cx, MemoryPage.progressOf(memoryImport, cx), memoryGoing[cx.id], isUpdate)
       c != null -> SusImportController.bindSource(view, c, isUpdate, MemoryPage.progressOf(memoryImport, c))
       item.id == R.id.btn_suslikMemoryConnections -> {
         view.setSuslikIconTile(CONNECTIONS_TILE)
@@ -134,6 +138,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     when (v.id) {
       R.id.btn_suslikImportTelegram, R.id.btn_suslikImportWhatsapp ->
         ((v.tag as? ListItem)?.data as? Connect.Connection)?.let { SusImportController.openSource(this, it) }
+      R.id.btn_suslikMemoryConnector -> ((v.tag as? ListItem)?.data as? Connect.Connector)?.let { setConnectorMemory(it) }
       R.id.btn_suslikMemoryConnections -> navigateTo(SusConnectionsController(context(), tdlib))
       R.id.btn_suslikMemoryCap -> capEditor.edit()
       R.id.btn_suslikMemoryImportRetry -> {
@@ -141,6 +146,28 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         rebuild()
         loadImport()
       }
+    }
+  }
+
+  /** A connector's switch, flipped here: where it goes until the server says it got there (connector id → on). */
+  private val memoryGoing = HashMap<String, Boolean>()
+
+  /** The connector's memory, paused or resumed: the source's own switch (PUT /api/v1/memory/sources/cx-<id>), drawn at once. */
+  private fun setConnectorMemory(c: Connect.Connector) {
+    val m = c.memory ?: return
+    if (memoryGoing.containsKey(c.id)) return
+    val to = !m.on
+    memoryGoing[c.id] = to
+    rebuild()
+    val req = MemorySources.setMemory("cx-" + c.id, to)
+    SusConnect.call(req.method, req.path, org.json.JSONObject(req.body)) { r ->
+      if (isDestroyed) return@call
+      if (SusDemo.isActive) android.util.Log.i("Suslik", "memory connector ${c.id} on=$to ok=${r.ok()}")
+      if (!r.ok()) {
+        memoryGoing.remove(c.id)
+        UI.showToast(r.problem?.message?.ifEmpty { null } ?: tr("Could not change it.", "Не удалось изменить."), android.widget.Toast.LENGTH_LONG)
+      }
+      reload()
     }
   }
 
@@ -162,6 +189,8 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       if (o != null) {
         overview = o
         SusMemoryBadge.update(o = o)
+        // what he flipped has arrived (or the server says otherwise): the switch follows the answer
+        memoryGoing.keys.removeAll { id -> o.more?.get(id)?.memory?.on == memoryGoing[id] }
       }
       rebuild()
     }

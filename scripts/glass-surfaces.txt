@@ -181,8 +181,9 @@ controller SusConnectionController glass list page (SusList → RecyclerViewCont
 controller SusGoogleSetupController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusImportController glass list page (SusConnectPage → SusList → RecyclerViewController), Import my history: frosted bar, inset cards, glass header buttons
 controller SusSetupController glass list page (SusConnectPage → SusList → RecyclerViewController), the first run's optional Connect your sources: frosted bar, inset cards, glass header buttons
-controller SusConnectorsController glass list page (SusConnectPage → SusList → RecyclerViewController), Add a Connector (the catalog): frosted bar, inset cards, glass header buttons
-controller SusConnectorController glass list page (SusConnectPage → SusList → RecyclerViewController), one connector's form or keys: frosted bar, inset cards, glass header buttons
+controller SusConnectorsController glass list page (SusConnectPage → SusList → RecyclerViewController), Add a service (the catalog): frosted bar, inset cards, glass header buttons
+controller SusConnectorController glass list page (SusConnectPage → SusList → RecyclerViewController), one connector's sheet (its ways to sign in, form or keys, Add to memory): frosted bar, inset cards, glass header buttons
+controller SusConnectorApprovalController glass list page (SusConnectPage → SusList → RecyclerViewController), a proposed connector's approval sheet: frosted bar, inset cards, glass header buttons
 controller SusCustomMcpController glass list page (SusConnectPage → SusList → RecyclerViewController), his own MCP server: frosted bar, inset cards, glass header buttons
 controller SusLimitsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusPeopleController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons

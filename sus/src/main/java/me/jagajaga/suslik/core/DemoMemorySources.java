@@ -27,7 +27,9 @@ import java.util.regex.Pattern;
  * the server shapes it, from a neutral copy of a real answer (resources/demo/memory-sources.json, its days moved to
  * today) joined with the demo's data health (DemoGraphs: label, status, episodes, dates), so the Data health rows and
  * the pages agree. PUT changes only what a source offers (anything else 400); the actions are queued, run 2 s later and
- * are done 6 s after they were asked, as the host does at its next minute; removing takes its episodes out.
+ * are done 6 s after they were asked, as the host does at its next minute; removing takes its episodes out. The
+ * connectors' sources (cx-oura from the catalog, memory on; cx-my-weather, his own, once approved, memory off) are
+ * invented like the rest.
  */
 // feature: memory.sources
 public final class DemoMemorySources {
@@ -83,7 +85,7 @@ public final class DemoMemorySources {
     }
     String[] parts = rest.substring(1).split("/");
     String id = parts[0];
-    JSONObject spec = spec(id);
+    JSONObject spec = shown(id) ? spec(id) : null;
     if (spec == null) return new SusException(404, "No such source");
     if (parts.length == 1) {
       if ("GET".equals(method)) return shape(id, now).toString();
@@ -103,8 +105,17 @@ public final class DemoMemorySources {
   // ---------------------------------------------------------------- the copy
 
   private static JSONObject base () throws JSONException {
-    if (base == null) base = new JSONObject(moved(read(), LocalDate.now(ZoneOffset.UTC)));
+    if (base == null) base = new JSONObject(moved(read(), today.get()));
     return base;
+  }
+
+  /** Today (UTC), whose date the copy's days are moved to; a test sets its own. */
+  private static java.util.function.Supplier<LocalDate> today = () -> LocalDate.now(ZoneOffset.UTC);
+
+  /** Moves the copy's days to [day] (null: the real today). Tests that spell a date out use it, so the clock's day never matters. */
+  public static synchronized void setToday (LocalDate day) {
+    today = day == null ? () -> LocalDate.now(ZoneOffset.UTC) : () -> day;
+    base = null;
   }
 
   private static String read () {
@@ -158,8 +169,31 @@ public final class DemoMemorySources {
   private static JSONArray list (long now) throws JSONException {
     JSONArray out = new JSONArray();
     JSONArray a = base().optJSONArray("sources");
-    if (a != null) for (int i = 0; i < a.length(); i++) out.put(shape(a.getJSONObject(i).getString("id"), now));
+    if (a != null) for (int i = 0; i < a.length(); i++) {
+      String id = a.getJSONObject(i).getString("id");
+      if (shown(id)) out.put(shape(id, now));
+    }
     return out;
+  }
+
+  /**
+   * A connector's source (cx-<id>) is there while its connector is: the catalog's (cx-oura) always, his own
+   * (cx-my-weather) once its proposal was approved in the demo's Connections.
+   */
+  private static boolean shown (String id) {
+    return !id.startsWith("cx-my-") || DemoConnect.installed(id.substring(3));
+  }
+
+  /** A connector's memory opt-in for DemoConnect (`memory` in GET /api/v1/connect): {on, episodes}; null when it has none. */
+  public static synchronized JSONObject memoryOf (String id) {
+    try {
+      if (spec(id) == null || !shown(id)) return null;
+      JSONObject s = shape(id, System.currentTimeMillis() / 1000);
+      JSONObject m = s.optJSONObject("memory");
+      return new JSONObject().put("on", m != null && m.optBoolean("on", false)).put("episodes", s.optLong("episodes", 0));
+    } catch (JSONException e) {
+      return null;
+    }
   }
 
   private static JSONObject health () {
@@ -214,7 +248,8 @@ public final class DemoMemorySources {
     JSONObject m = out.optJSONObject("memory");
     if (m != null) {
       boolean feed = feeds(spec);
-      boolean on = set.optBoolean("memory", true);
+      // A connector's memory starts off (nothing imports until he turns it on); the others as the copy says.
+      boolean on = set.optBoolean("memory", !feed || spec.getJSONObject("memory").optBoolean("on", true));
       if (feed) m.put("on", on);
       if (m.optBoolean("sinceOffered")) m.put("since", set.has("since") ? set.get("since") : JSONObject.NULL);
       if (!m.isNull("priority")) m.put("priority", set.optString("priority", "normal"));

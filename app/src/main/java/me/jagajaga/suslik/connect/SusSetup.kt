@@ -61,7 +61,7 @@ object SusSetup {
 /**
  * "Connect your sources": Google, Telegram and WhatsApp, each with what it gives Suslik, its state (connected and the
  * account, skipped, a sign-in running, not connected) and Connect (the very flow its Settings ▸ Connections row opens)
- * and Skip; then "Add a connector…" (the catalog) and Continue, which is always there. Drawn at once from the phone's
+ * and Skip; then "Add a service" (the catalog) and Continue, which is always there. Drawn at once from the phone's
  * copy, refreshed behind it while in view; out of reach, one line says so and Skip and Continue keep working.
  */
 // feature: connect.list
@@ -175,9 +175,9 @@ class SusSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(contex
         bindTitledRow(view, title(c.id), blurb(c.id), connectTile(c.id), null, title(c.id) + ", " + blurb(c.id))
       item.id == R.id.btn_suslikSetupAdd -> {
         val more = overview?.more
-        bindTitledRow(view, tr("Add a connector…", "Добавить подключение…"),
-          if (more != null) tr("Slack, Garmin, your own MCP server and more.", "Slack, Garmin, свой MCP-сервер и другое.")
-          else tr("Telegram bot, meeting notes and Tailscale.", "Бот в Telegram, заметки встреч и Tailscale."), 0, null, tr("Add a connector", "Добавить подключение"))
+        bindTitledRow(view, tr("Add a service", "Добавить сервис"),
+          if (more != null) tr("Slack, Garmin, Oura, your own MCP server and more.", "Slack, Garmin, Oura, свой MCP-сервер и другое.")
+          else tr("Telegram bot, meeting notes and Tailscale.", "Бот в Telegram, заметки встреч и Tailscale."), 0, null, tr("Add a service", "Добавить сервис"))
       }
       c != null && item.viewType == ListItem.TYPE_VALUED_SETTING_COMPACT -> {
         view.setSuslikIconTile(0)

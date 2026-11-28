@@ -32,6 +32,7 @@ public class ActionsQueueTest {
   @Before
   public void setUp () throws Exception {
     dir = Files.createTempDirectory("actions").toFile();
+    SusEngine.closeAllForTest(); // an earlier test's engine would flush the shared queue and read the shared network
     FakeBackend.setNetwork("normal");
     FakeBackend.setSendFailure("off");
     SusEngine.setBackendFactory((serverUrl, token) -> {

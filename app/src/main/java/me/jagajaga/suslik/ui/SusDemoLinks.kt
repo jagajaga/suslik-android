@@ -112,6 +112,8 @@ object SusDemoLinks {
         me.jagajaga.suslik.connect.SusConnect.reset()
       }
       "demo-connect-online" -> me.jagajaga.suslik.core.DemoConnect.offline = false
+      // Oura signed out: its sheet shows the ways to sign in (the browser, a personal token).
+      "demo-connector-oura-off" -> me.jagajaga.suslik.core.DemoConnect.INSTANCE.ouraSignedOut()
       "demo-setup-reset" -> {
         activity.getSharedPreferences("suslik_connect", android.content.Context.MODE_PRIVATE).edit().apply {
           activity.getSharedPreferences("suslik_connect", android.content.Context.MODE_PRIVATE).all.keys

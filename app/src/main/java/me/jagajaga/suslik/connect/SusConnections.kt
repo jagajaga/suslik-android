@@ -19,6 +19,7 @@ import android.widget.ImageView
 import android.widget.Toast
 import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.core.SecretsClient
+import me.jagajaga.suslik.graphs.askInNewChat
 import me.jagajaga.suslik.secure.SusSecretKeyController
 import me.jagajaga.suslik.secure.SusSecretsPage
 import me.jagajaga.suslik.secure.action
@@ -306,17 +307,26 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
   protected fun notYet() = if (unreachable != null) explainOffline()
     else UI.showToast(tr("One moment: checking with your server.", "Минуту: сверяемся с сервером."), Toast.LENGTH_SHORT)
 
-  // ---------------------------------------------------------------- more connectors' rows (SusConnectors.kt draws them)
+  // ---------------------------------------------------------------- your connectors' rows (SusConnectors.kt draws them)
 
-  /** Binds a More Connectors row (a connector, his own server, "Your own MCP server"); false for others. */
+  /** Binds a Your connectors or catalog row (a connector, a proposal, his own server, "Your own MCP server", "Ask Suslik"); false for others. */
   protected fun bindMore(item: ListItem, view: SettingView): Boolean = bindMoreRow(item, view)
 
-  /** A tap on a More Connectors row: the connector's page, his own server's sheet, the custom form; false for others. */
+  /**
+   * A tap on a Your connectors or catalog row: the connector's sheet, a proposal's approval sheet, his own server's
+   * sheet, the custom form, a new chat asking for another service; false for others.
+   */
   protected fun openMore(item: ListItem): Boolean {
     when (val d = item.data) {
       is Connect.Connector -> navigateTo(SusConnectorController(context(), tdlib, d.id))
+      is InUse -> navigateTo(SusConnectorController(context(), tdlib, d.c.id))
+      is Connect.Proposal -> navigateTo(SusConnectorApprovalController(context(), tdlib, d.id))
       is Connect.Custom -> customSheet(d)
       is OwnServer -> navigateTo(SusCustomMcpController(context(), tdlib))
+      is AskSuslik -> {
+        if (SusDemo.isActive) android.util.Log.i("Suslik", "connect ask suslik")
+        askInNewChat(askStarter())
+      }
       else -> return false
     }
     return true
@@ -420,12 +430,13 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
     add(note(if (o.isBusy()) tr("One switch at a time: the others wait until this one is done.", "Переключается по одному: остальные ждут, пока закончится этот.")
       else tr("A row in red needs you: tap it to see what is missing.", "Красная строка ждёт вас: нажмите, чтобы увидеть, чего не хватает.")))
     // feature: connect.list
-    // More Connectors: the connectors in use and his own MCP servers, each with what it adds; the catalog adds more.
+    // Your connectors: the catalog's and his own in use (state, memory), the ones waiting for his approval, his own MCP
+    // servers; the last row adds a service from the catalog. An older server (no `more`): no section.
     o.more?.let { m ->
-      add(header(tr("More Connectors", "Другие подключения")))
-      addCard(m.connectors.filter { it.isInUse() }.map { connectorRow(it) } + m.custom.map { customRow(it) } +
-        action(R.id.btn_suslikMoreAdd, R.drawable.baseline_add_24, tr("Add a Connector…", "Добавить подключение…")))
-      add(note(tr("Slack, Garmin, your own MCP server and more. Tap one to disconnect it.", "Slack, Garmin, свой MCP-сервер и другое. Нажмите, чтобы отключить.")))
+      add(header(tr("Your connectors", "Ваши подключения")))
+      addCard(m.connectors.filter { it.isInUse() }.map { inUseRow(it) } + m.proposals.map { proposalRow(it) } + m.custom.map { customRow(it) } + addServiceRow())
+      add(note(tr("Services you connected, your own connectors and MCP servers. Tap one to see it, approve it or disconnect it.",
+        "Подключённые сервисы, ваши подключения и MCP-серверы. Нажмите, чтобы открыть, одобрить или отключить.")))
     }
   }
 

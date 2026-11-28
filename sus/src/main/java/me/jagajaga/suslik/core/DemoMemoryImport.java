@@ -110,7 +110,7 @@ public final class DemoMemoryImport {
   /** The answer for [s] at [nowSeconds]; a pause ends on the hour, two to three hours later in [zone]. */
   public static String json (String s, long nowSeconds, ZoneId zone) {
     long until = ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowSeconds), zone).truncatedTo(ChronoUnit.HOURS).plusHours(3).toEpochSecond();
-    String sources = "[{\"id\":\"telegram\",\"total\":8000,\"done\":2100},{\"id\":\"whatsapp\",\"total\":3000,\"done\":900},{\"id\":\"gmail\",\"total\":1000,\"done\":400}]";
+    String sources = "[{\"id\":\"telegram\",\"total\":8000,\"done\":2100},{\"id\":\"whatsapp\",\"total\":3000,\"done\":900},{\"id\":\"gmail\",\"total\":1000,\"done\":400},{\"id\":\"cx-oura\",\"label\":\"Oura\",\"total\":1240,\"done\":412}]";
     String episodes = "{\"total\":12000,\"done\":3400,\"left\":8600}";
     String apiKey = "\"ai\":\"api-key\",\"cap\":{\"usd\":5,\"period\":\"day\"},";
     switch (s) {

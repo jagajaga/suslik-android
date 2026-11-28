@@ -46,6 +46,25 @@ internal fun ViewController<*>.optionsSheet(info: String, ids: List<Int>, titles
   }
 }
 
+/**
+ * A new chat with the assistant, [prompt] in its message field as a draft he reads, edits and sends himself (a data
+ * problem's "Ask Suslik", Connections' "Ask Suslik to connect another service"): one way, from every page.
+ */
+internal fun ViewController<*>.askInNewChat(prompt: String) {
+  val host = this
+  val tdlib = tdlib()
+  tdlib.client().send(SusFunctions.CreateChat("")) { r ->
+    if (r !is TdApi.Chat) {
+      UI.post { UI.showToast((r as? TdApi.Error)?.message ?: "?", android.widget.Toast.LENGTH_LONG) }
+      return@send
+    }
+    val draft = TdApi.DraftMessage(null, (System.currentTimeMillis() / 1000).toInt(), TdApi.DraftMessageContentText(TdApi.FormattedText(prompt, arrayOf()), null), 0, null)
+    tdlib.client().send(TdApi.SetChatDraftMessage(r.id, null, draft)) {
+      UI.post { if (!host.isDestroyed) tdlib.ui().openChat(host, r.id, null) }
+    }
+  }
+}
+
 /** A suslik:// link from a sheet, as everywhere. */
 internal fun ViewController<*>.openSusLink(link: String) {
   val a = context() as? MainActivity ?: return
@@ -261,7 +280,8 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
     "location" -> R.drawable.baseline_location_on_24
     "garmin" -> R.drawable.baseline_favorite_24
     "slack", "assistant" -> R.drawable.baseline_forum_24
-    else -> R.drawable.baseline_storage_24
+    // a connector's source (cx-oura, its namespace cx_oura): its connector's icon, as Connections draws it
+    else -> me.jagajaga.suslik.core.MemoryPage.connectorOf(id)?.let { me.jagajaga.suslik.connect.connectorIcon(it) } ?: R.drawable.baseline_storage_24
   }
 
   private fun rowIcon(data: Any): Int = when (data) {
@@ -501,17 +521,5 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
   }
 
   /** A new chat with the prompt as its draft: he reads it and sends it himself (nothing goes out on its own). */
-  private fun ask(prompt: String) {
-    val tdlib = host.tdlib()
-    tdlib.client().send(SusFunctions.CreateChat("")) { r ->
-      if (r !is TdApi.Chat) {
-        UI.post { UI.showToast((r as? TdApi.Error)?.message ?: "?", android.widget.Toast.LENGTH_LONG) }
-        return@send
-      }
-      val draft = TdApi.DraftMessage(null, (System.currentTimeMillis() / 1000).toInt(), TdApi.DraftMessageContentText(TdApi.FormattedText(prompt, arrayOf()), null), 0, null)
-      tdlib.client().send(TdApi.SetChatDraftMessage(r.id, null, draft)) {
-        UI.post { if (!host.isDestroyed) tdlib.ui().openChat(host, r.id, null) }
-      }
-    }
-  }
+  private fun ask(prompt: String) = host.askInNewChat(prompt)
 }

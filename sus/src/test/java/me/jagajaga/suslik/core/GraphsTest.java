@@ -306,8 +306,10 @@ public class GraphsTest {
     assertFalse(Graphs.parsePulse(DemoGraphs.answer("GET", Graphs.path(Graphs.View.PULSE, null, null, 60))).rising.isEmpty());
     assertNotNull(Graphs.parsePulse(DemoGraphs.answer("GET", Graphs.path(Graphs.View.PULSE, null, null, 60))).laggingTelegram());
     Graphs.Health h = Graphs.parseHealth(DemoGraphs.answer("GET", Graphs.HEALTH_PATH));
-    assertEquals(10, h.sources.size());
-    assertEquals(10, h.catalog.size());
+    assertEquals(11, h.sources.size());
+    assertEquals("the built-in sources, the catalog connector Oura (cx-oura) and his own Weather (cx-my-weather)", 12, h.catalog.size());
+    assertEquals("cx-oura", h.catalog.get(10).id);
+    assertEquals("cx-my-weather", h.catalog.get(11).id);
     Graphs.Graph meetings = Graphs.parseGraph(DemoGraphs.answer("GET", Graphs.path(Graphs.View.MEETINGS, null, null, 60)));
     assertEquals(2, meetings.threads.size());
     assertTrue(meetings.threads.get(0).meetings.size() >= 2);

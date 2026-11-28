@@ -612,6 +612,87 @@
    }
   },
   {
+   "id": "cx-oura",
+   "label": "Oura",
+   "kind": "graph",
+   "status": "ok",
+   "how": "Fetched every 6 hours by its connector and fed into the graph.",
+   "episodes": 412,
+   "oldest": "2025-11-27",
+   "newest": "2026-11-26",
+   "memory": {
+    "on": true,
+    "since": null,
+    "sinceOffered": false,
+    "priority": "normal",
+    "waitsFor": null,
+    "schedule": "every 6 hours",
+    "lastRun": {
+     "at": 1795670000,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "canFeedNow": true,
+    "canRemove": true
+   },
+   "backup": null,
+   "scope": [],
+   "behind": null,
+   "connection": {
+    "id": "more:oura",
+    "title": "Oura"
+   },
+   "upload": null,
+   "notes": [
+    "Fetched by its connector in a sandbox that reaches only api.ouraring.com. Each day becomes an episode; weekly summaries follow."
+   ],
+   "namespaces": [],
+   "actions": {
+    "backup-now": null,
+    "feed-now": null,
+    "remove": null
+   }
+  },
+  {
+   "id": "cx-my-weather",
+   "label": "Weather",
+   "kind": "graph",
+   "status": "off",
+   "how": "Fetched every 6 hours by your own connector; not fed into memory until you turn it on.",
+   "episodes": 0,
+   "oldest": "",
+   "newest": "",
+   "memory": {
+    "on": false,
+    "since": null,
+    "sinceOffered": false,
+    "priority": "normal",
+    "waitsFor": null,
+    "schedule": "every 6 hours",
+    "lastRun": null,
+    "canFeedNow": false,
+    "canRemove": false
+   },
+   "backup": null,
+   "scope": [],
+   "behind": null,
+   "connection": {
+    "id": "more:my-weather",
+    "title": "Weather"
+   },
+   "upload": null,
+   "notes": [
+    "Your own connector, approved by you. Fetched in a sandbox that reaches only api.open-meteo.com."
+   ],
+   "namespaces": [],
+   "actions": {
+    "backup-now": null,
+    "feed-now": null,
+    "remove": null
+   }
+  },
+  {
    "id": "other",
    "label": "Other namespaces",
    "kind": "other",

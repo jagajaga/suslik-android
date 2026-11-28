@@ -82,10 +82,13 @@ object SusSettingsLinks {
         me.jagajaga.suslik.secure.SusSecretKeyController(activity, tdlib, page!!.removePrefix("secrets-key-"))
       "connections" -> me.jagajaga.suslik.connect.SusConnectionsController(activity, tdlib)
       "import-history" -> me.jagajaga.suslik.connect.SusImportController(activity, tdlib)
-      // The first run's optional step, the catalog, one connector (e.g. suslik://settings/connector-slack), his own MCP server.
+      // The first run's optional step, the catalog (Add a service), one connector (e.g. suslik://settings/connector-oura), his own MCP server.
       "setup-connections" -> me.jagajaga.suslik.connect.SusSetupController(activity, tdlib)
       "connectors" -> me.jagajaga.suslik.connect.SusConnectorsController(activity, tdlib)
       "connector-custom" -> me.jagajaga.suslik.connect.SusCustomMcpController(activity, tdlib)
+      // A proposed connector's approval sheet (suslik://connector-proposal/<id> comes here, e.g. from its Inbox item).
+      in Regex("connector-proposal-[A-Za-z0-9_-]{1,64}").let { r -> listOfNotNull(page?.takeIf { it.matches(r) }) } ->
+        me.jagajaga.suslik.connect.SusConnectorApprovalController(activity, tdlib, page!!.removePrefix("connector-proposal-"))
       in Regex("connector-[a-z0-9_-]{1,40}").let { r -> listOfNotNull(page?.takeIf { it.matches(r) }) } ->
         me.jagajaga.suslik.connect.SusConnectorController(activity, tdlib, page!!.removePrefix("connector-"))
       // One connection's page, e.g. suslik://settings/connections-telegram.

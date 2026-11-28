@@ -12,6 +12,9 @@ import me.jagajaga.suslik.connect.SusConnectionController
 import me.jagajaga.suslik.connect.SusConnectionsController
 import me.jagajaga.suslik.connect.connectIcon
 import me.jagajaga.suslik.connect.connectTile
+import me.jagajaga.suslik.connect.connectorIcon
+import me.jagajaga.suslik.connect.connectorTile
+import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.core.MemorySources
 import me.jagajaga.suslik.core.MemorySources.BackupRow
 import me.jagajaga.suslik.core.MemorySources.MemoryRow
@@ -147,7 +150,10 @@ class SusSourceController(
         Section.CONNECTION -> {
           val c = s.connection!!
           addHeader(MemorySources.connectionHeader(ru))
-          addCard(listOf(valued(R.id.btn_suslikSourceConnection, connectIcon(c.id), SusConnect.title(c.id, c.title), MemorySources.connectionLine(ru), connectTile(c.id).takeIf { it != 0 } ?: GREY)))
+          // a connector's (connection "more:<id>"): its connector's icon and tile, as Connections draws its row
+          val cx = Connect.moreId(c.id)
+          addCard(listOf(if (cx != null) valued(R.id.btn_suslikSourceConnection, connectorIcon(cx), c.title.ifEmpty { cx }, MemorySources.connectionLine(ru), connectorTile(cx))
+            else valued(R.id.btn_suslikSourceConnection, connectIcon(c.id), SusConnect.title(c.id, c.title), MemorySources.connectionLine(ru), connectTile(c.id).takeIf { it != 0 } ?: GREY)))
         }
         Section.UPLOAD -> {
           val u = s.upload!!
@@ -365,6 +371,9 @@ class SusSourceController(
   private fun openConnection(id: String) {
     val c = SusConnect.overview?.get(id)
     if (SusDemo.isActive) android.util.Log.i("Suslik", "memory source connection $id")
+    // feature: connect.list
+    // A connector's source: its connector's sheet (sign-in, Add to memory, last run).
+    Connect.moreId(id)?.let { navigateTo(me.jagajaga.suslik.connect.SusConnectorController(context(), tdlib, it)); return }
     // feature: connect.google_setup
     // Gmail, Calendar, Contacts while Google is not connected: the guided Google setup.
     if (id == "google" && c != null && c.state != "connected" && c.runningLogin() == null) {

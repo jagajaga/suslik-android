@@ -571,7 +571,7 @@ public class ConnectTest {
     assertNotNull(m);
     List<String> ids = new ArrayList<>();
     for (Connect.Connector c : m.connectors) ids.add(c.id + "=" + c.state);
-    assertEquals(java.util.Arrays.asList("slack=connected", "garmin=off", "fireflies=off", "flights=connected"), ids);
+    assertEquals(java.util.Arrays.asList("slack=connected", "garmin=off", "fireflies=off", "flights=connected", "oura=connected", "my-weather=connected"), ids);
     assertEquals("Search and read your Slack; writes only after you approve the text.", m.get("slack").blurb);
     assertEquals(2, m.get("slack").fields.size());
     assertEquals(3, m.get("slack").steps.size());
@@ -676,8 +676,8 @@ public class ConnectTest {
     Connect.More b = Connect.bundledMore();
     assertNotNull("connect/catalog.json ships with the app", b);
     Connect.More demo = overview().more;
-    assertEquals(demo.connectors.size(), b.connectors.size());
-    for (Connect.Connector d : demo.connectors) {
+    assertEquals("every catalog connector is bundled (his own never are)", demo.catalog().size(), b.connectors.size());
+    for (Connect.Connector d : demo.catalog()) {
       Connect.Connector x = b.get(d.id);
       assertNotNull(d.id + " is bundled", x);
       assertFalse(d.id + ": the bundle claims no state", x.isKnown());
@@ -691,6 +691,9 @@ public class ConnectTest {
     }
     assertEquals(2, b.get("slack").fields.size());
     assertEquals("https://api.slack.com/apps?new_app=1", b.get("slack").link.url);
+    assertEquals("Oura's ways in ship too", java.util.Arrays.asList("oauth2", "token"), kinds(b.get("oura")));
+    assertFalse("but no sign-in is offered before the server says where it stands", b.get("oura").offersSignIn());
+    assertTrue(b.proposals.isEmpty());
     assertFalse("no own servers before the server says it takes them", b.customAvailable);
     assertTrue(b.custom.isEmpty());
   }
@@ -718,5 +721,249 @@ public class ConnectTest {
       DemoConnect.offline = false;
     }
     assertTrue(new SecretsClient(DemoConnect.INSTANCE, "x").get(Connect.BASE).ok());
+  }
+
+  // ---------------------------------------------------------------- the connector framework (docs/API.md "Connector framework")
+
+  private static List<String> kinds (Connect.Connector c) {
+    List<String> out = new ArrayList<>();
+    for (Connect.Auth a : c.ways()) out.add(a.kind);
+    return out;
+  }
+
+  @Test public void readsTheFrameworksFieldsAndProposals () {
+    Connect.More m = Connect.more(new JSONObject("{\"connectors\":["
+      + "{\"id\":\"oura\",\"title\":\"Oura\",\"source\":\"catalog\",\"state\":\"connected\",\"on\":true,\"needsSignin\":true,"
+      + "\"auth\":[{\"kind\":\"oauth2\",\"label\":\"Sign in with Oura\",\"steps\":[\"one\"]},{\"kind\":\"token\",\"label\":\"Use a personal token\","
+      + "\"field\":{\"label\":\"Personal access token\",\"pattern\":\"^[A-Za-z0-9_-]{20,200}$\"}},{\"kind\":\"telepathy\",\"label\":\"?\"},{\"label\":\"no kind\"}],"
+      + "\"memory\":{\"on\":true,\"episodes\":1180,\"ready\":60},\"lastRun\":{\"at\":1770000000,\"ok\":false,\"message\":\"Oura answered 401\"},"
+      + "\"summary\":{\"fetches\":[\"Daily sleep\"],\"domains\":[\"api.ouraring.com\"],\"every\":\"Every 6 hours\",\"stores\":[\"Each day\"],"
+      + "\"needs\":[{\"kind\":\"oauth2\",\"label\":\"Your Oura sign-in\"},\"plain words\"],\"script\":null}},"
+      + "{\"id\":\"my-weather\",\"title\":\"Weather\",\"source\":\"custom\",\"state\":\"off\",\"on\":false,\"digest\":\"abc\",\"auth\":[{\"kind\":\"none\",\"label\":\"No sign-in\"}],"
+      + "\"memory\":{\"on\":false,\"episodes\":0,\"ready\":14},\"lastRun\":1770000100}],"
+      + "\"custom\":[],\"customAvailable\":true,\"customWhy\":\"\","
+      + "\"proposals\":[{\"id\":\"p1\",\"title\":\"Withings\",\"state\":\"update\",\"at\":5},{\"id\":\"p2\",\"state\":\"weird\"},{\"title\":\"no id\"}]}"));
+    Connect.Connector o = m.get("oura");
+    assertFalse(o.isCustom());
+    assertEquals("an unknown kind and a kindless entry are not drawn", java.util.Arrays.asList("oauth2", "token"), kinds(o));
+    assertEquals(3, o.auth.size());
+    Connect.Auth t = o.ways().get(1);
+    assertTrue("a token is always a secret field", t.field.secret);
+    assertEquals("token", t.field.name);
+    assertEquals("Personal access token", t.field.label);
+    assertFalse(t.field.accepts("short"));
+    assertTrue(t.field.accepts("abcdefghij0123456789_-"));
+    assertEquals("one", o.ways().get(0).steps.get(0));
+    assertTrue("connected but its sign-in expired: the ways in are offered again", o.offersSignIn());
+    assertEquals(Connect.Tone.FAILED, Connect.tone(o));
+    assertTrue(o.memory.on);
+    assertEquals(1180, o.memory.episodes);
+    assertEquals(60, o.memory.ready);
+    assertFalse(o.lastRun.ok);
+    assertEquals("Oura answered 401", o.lastRun.message);
+    assertEquals("api.ouraring.com", o.summary.domains.get(0));
+    assertEquals("Every 6 hours", o.summary.every);
+    assertEquals(2, o.summary.needs.size());
+    assertEquals("plain words", o.summary.needs.get(1).label);
+    assertNull("no need of kind token", o.summary.token());
+    assertEquals(-1, o.summary.scriptLines);
+    Connect.Connector w = m.get("my-weather");
+    assertTrue(w.isCustom());
+    assertFalse(w.on);
+    assertEquals("abc", w.digest);
+    assertEquals(Connect.Tone.OFF, Connect.tone(w));
+    assertTrue("his own are always in Your connectors", w.isInUse());
+    assertEquals("a bare time is a last run", 1770000100L, w.lastRun.at);
+    assertEquals(java.util.Arrays.asList("none"), kinds(w));
+    assertEquals(java.util.Arrays.asList(w), m.own());
+    assertEquals(java.util.Arrays.asList(o), m.catalog());
+    assertEquals(2, m.proposals.size());
+    assertTrue(m.proposal("p1").isUpdate());
+    assertEquals("an unknown state is new", "new", m.proposal("p2").state);
+    assertEquals("p2", m.proposal("p2").title);
+  }
+
+  @Test public void anOlderServerSendsNoneOfIt () {
+    Connect.More m = Connect.more(new JSONObject("{\"connectors\":[{\"id\":\"garmin\",\"title\":\"Garmin\",\"kind\":\"form\",\"state\":\"off\","
+      + "\"fields\":[{\"name\":\"email\",\"label\":\"Garmin email\"}]}],\"custom\":[],\"customAvailable\":false,\"customWhy\":\"\"}"));
+    Connect.Connector g = m.get("garmin");
+    assertTrue("a catalog entry", !g.isCustom());
+    assertTrue("on", g.on);
+    assertTrue(g.auth.isEmpty());
+    assertTrue(g.ways().isEmpty());
+    assertFalse("no ways: the form is the way, as before", g.offersSignIn());
+    assertTrue(g.offersForm());
+    assertNull(g.memory);
+    assertNull(g.lastRun);
+    assertFalse(g.needsSignin);
+    assertTrue(g.summary.isEmpty());
+    assertEquals("", g.digest);
+    assertFalse(g.isInUse());
+    assertTrue(m.proposals.isEmpty());
+    assertEquals(Connect.Tone.OFF, Connect.tone(g));
+  }
+
+  @Test public void readsAProposalForTheApprovalSheet () {
+    Connect.Proposal p = Connect.proposal(new JSONObject("{\"id\":\"demo\",\"digest\":\"d1\",\"title\":\"Withings\",\"state\":\"new\",\"at\":7,"
+      + "\"summary\":{\"fetches\":[\"Weight measurements\"],\"domains\":[\"wbsapi.withings.net\"],\"every\":\"Every 6 hours\",\"stores\":[\"Each weigh-in\"],"
+      + "\"needs\":[{\"kind\":\"token\",\"label\":\"Your Withings token\"}],\"script\":{\"lines\":34}},"
+      + "\"definition\":{\"id\":\"my-withings\",\"domains\":[\"wbsapi.withings.net\"]},\"transform\":\"def transform(f, ctx):\\n  return []\\n\"}"));
+    assertEquals("d1", p.digest);
+    assertFalse(p.isUpdate());
+    assertEquals(34, p.summary.scriptLines);
+    assertEquals("Your Withings token", p.summary.token().label);
+    assertTrue(p.definition.contains("my-withings"));
+    assertTrue("the raw definition, indented", Connect.pretty(p.definition).contains("\n  \"domains\""));
+    assertEquals("not JSON: as sent", "x", Connect.pretty("x"));
+    assertTrue(p.transform.startsWith("def transform"));
+    assertNull(Connect.proposal(new JSONObject("{\"title\":\"no id\"}")));
+    assertEquals("/api/v1/connect/proposals/demo", Connect.proposalPath("demo"));
+    assertEquals("/api/v1/connect/more/oura/oauth", Connect.oauthPath("oura"));
+    assertTrue(Connect.proposalIdOk("p_7Kx-2"));
+    assertFalse(Connect.proposalIdOk("../x"));
+    assertFalse(Connect.proposalIdOk(""));
+    assertEquals("oura", Connect.moreId("more:oura"));
+    assertNull(Connect.moreId("google"));
+    assertNull(Connect.moreId("more:"));
+  }
+
+  @Test public void theDemoSignsInToOuraByTheBrowserOrAToken () {
+    SecretsClient c = new SecretsClient(DemoConnect.INSTANCE, "offline");
+    Connect.Connector o = overview().more.get("oura");
+    assertTrue(o.isConnected());
+    assertTrue("memory on in the demo", o.memory.on);
+    assertEquals(java.util.Arrays.asList("oauth2", "token"), kinds(o));
+    assertFalse(o.offersSignIn());
+    assertTrue(o.isInUse());
+    assertEquals("3 requests to api.ouraring.com", o.lastRun.message);
+    // signed out: the browser's page, then the demo's callback 3 s later
+    DemoConnect.INSTANCE.ouraSignedOut();
+    assertTrue(overview().more.get("oura").offersSignIn());
+    SecretsClient.Result r = c.post(Connect.oauthPath("oura"), "{}");
+    assertTrue(Secrets.openable(r.json().getString("url")));
+    assertEquals("waiting", overview().more.get("oura").state);
+    now.addAndGet(3100);
+    assertEquals("connected", overview().more.get("oura").state);
+    // a personal token: checked as the gateway does; a refused one comes back failed with its detail
+    DemoConnect.INSTANCE.ouraSignedOut();
+    assertEquals("bad_value", c.post(Connect.tokenPath("oura"), "{\"token\":\"short\"}").problem.code);
+    assertEquals("failed", connector(c.post(Connect.tokenPath("oura"), "{\"token\":\"BADabcdefghij0123456789\"}")).state);
+    Connect.Connector ok = connector(c.post(Connect.tokenPath("oura"), "{\"token\":\"abcdefghij0123456789_-\"}"));
+    assertTrue(ok.isConnected());
+    assertFalse("no token comes back", c.get(Connect.BASE).json().toString().contains("abcdefghij0123456789"));
+    assertEquals("unknown", c.post(Connect.oauthPath("garmin"), "{}").problem.code);
+    assertEquals("a connector without a token way takes none", "unknown", c.post(Connect.tokenPath("slack"), "{\"token\":\"abcdefghij0123456789_-\"}").problem.code);
+    assertEquals("off", connector(c.call("DELETE", "/api/v1/connect/more/oura?account=oura", null)).state);
+  }
+
+  @Test public void theDemoHasHisWeatherConnectedAndTwoProposalsToApprove () {
+    SecretsClient c = new SecretsClient(DemoConnect.INSTANCE, "offline");
+    Connect.More m = overview().more;
+    // Weather is his own, approved long ago: connected, memory off, 1,240 days ready; never also "waiting for approval"
+    Connect.Connector w = m.get("my-weather");
+    assertTrue(w.isCustom());
+    assertTrue(w.isConnected());
+    assertFalse("memory stays off until he turns it on", w.memory.on);
+    assertEquals(1240, w.memory.ready);
+    assertTrue(DemoConnect.installed("my-weather"));
+    assertEquals(java.util.Arrays.asList("air-quality", "withings"), proposalIds(m));
+    assertNull("a connector is never also waiting for approval", m.proposal("my-weather"));
+    Connect.Proposal listed = m.proposal("air-quality");
+    assertEquals("Air quality", listed.title);
+    Connect.Proposal p = Connect.proposal(c.get(Connect.proposalPath("air-quality")).json());
+    assertEquals(DemoConnect.digest(DemoConnect.AIR_QUALITY_DEFINITION), p.digest);
+    assertEquals(java.util.Arrays.asList("air-quality-api.open-meteo.com"), p.summary.domains);
+    assertEquals(java.util.Arrays.asList("Reads from air-quality-api.open-meteo.com"), p.summary.fetches);
+    assertNull("keyless: no token field", p.summary.token());
+    assertTrue(Connect.pretty(p.definition).contains("air-quality-api.open-meteo.com/v1/air-quality"));
+    assertTrue("its namespace spells the id with underscores", p.definition.contains("cx_air_quality"));
+    assertEquals("unknown", c.get(Connect.proposalPath("nope")).problem.code);
+    // an edited proposal cannot be approved with the old digest: stale, nothing activated
+    try {
+      DemoConnect.INSTANCE.signed("connector.approve", new JSONObject().put("id", "air-quality").put("digest", "0000"));
+      throw new AssertionError("approved with another digest");
+    } catch (DemoConnect.Stale e) {
+      assertTrue(e.getMessage().contains("changed"));
+    }
+    assertEquals(2, overview().more.proposals.size());
+    String said = DemoConnect.INSTANCE.signed("connector.approve", new JSONObject().put("id", "air-quality").put("digest", p.digest));
+    assertTrue(said.contains("Air quality is on"));
+    assertEquals(java.util.Arrays.asList("withings"), proposalIds(overview().more));
+    // off is unsigned; on again only signed (with what is installed), never by PUT
+    String bad = c.call("PUT", "/api/v1/connect/more/my-weather", "{\"on\":true}").problem.code;
+    assertEquals("signed_required", bad);
+    assertFalse(connector(c.call("PUT", "/api/v1/connect/more/my-weather", "{\"on\":false}")).on);
+    DemoConnect.INSTANCE.signed("connector.on", new JSONObject().put("id", "my-weather").put("digest", overview().more.get("my-weather").digest));
+    assertTrue(overview().more.get("my-weather").on);
+    assertTrue(DemoConnect.INSTANCE.signed("connector.delete", new JSONObject().put("id", "my-weather").put("data", "keep")).contains("stays"));
+    assertNull(overview().more.get("my-weather"));
+    assertFalse(DemoConnect.installed("my-weather"));
+  }
+
+  private static List<String> proposalIds (Connect.More m) {
+    List<String> out = new ArrayList<>();
+    for (Connect.Proposal p : m.proposals) out.add(p.id);
+    return out;
+  }
+
+  @Test public void theDemosConnectorMemoryIsPutOnTheConnectorToo () {
+    DemoMemorySources.reset();
+    try {
+      SecretsClient c = new SecretsClient(DemoConnect.INSTANCE, "offline");
+      assertTrue(connector(c.call("PUT", "/api/v1/connect/more/my-weather", "{\"memory\":true}")).memory.on);
+      assertFalse(connector(c.call("PUT", "/api/v1/connect/more/my-weather", "{\"memory\":false}")).memory.on);
+    } finally {
+      DemoMemorySources.reset();
+    }
+  }
+
+  @Test public void theDemosWithingsProposalNeedsItsTokenBesideTheSignedPayload () throws Exception {
+    SecretsClient c = new SecretsClient(DemoConnect.INSTANCE, "offline");
+    Connect.Proposal p = Connect.proposal(c.get(Connect.proposalPath("withings")).json());
+    assertEquals("Withings", p.title);
+    assertEquals(java.util.Arrays.asList("wbsapi.withings.net"), p.summary.domains);
+    assertEquals("Your Withings token", p.summary.token().label);
+    assertEquals("token", p.summary.needs.get(0).kind);
+    try {
+      DemoConnect.INSTANCE.signed("connector.approve", new JSONObject().put("id", "withings").put("digest", p.digest));
+      throw new AssertionError("approved without its token");
+    } catch (IllegalArgumentException e) {
+      assertTrue(e.getMessage().contains("token"));
+    }
+    assertTrue(DemoConnect.INSTANCE.signed("connector.approve", new JSONObject().put("id", "withings").put("digest", p.digest), "tok-abcdefghij").contains("Withings is on"));
+    assertNull(overview().more.proposal("withings"));
+  }
+
+  @Test public void aLongHostNameGetsALineOfItsOwn () {
+    assertEquals("Reads from\nair-quality-api.open-meteo.com", Connect.keepHosts("Reads from air-quality-api.open-meteo.com"));
+    assertEquals("Reads from\nwbsapi.withings.net, daily.", Connect.keepHosts("Reads from wbsapi.withings.net, daily."));
+    assertEquals("a short host stays in its sentence", "Reads from api.ouraring.com", Connect.keepHosts("Reads from api.ouraring.com"));
+    assertEquals("a host that starts the line stays", "air-quality-api.open-meteo.com", Connect.keepHosts("air-quality-api.open-meteo.com"));
+    assertEquals("no host, no change", "Every 6 hours. Weekly summary", Connect.keepHosts("Every 6 hours. Weekly summary"));
+    assertEquals("a plain hyphenated word is not a host", "open-meteo needs no key", Connect.keepHosts("open-meteo needs no key"));
+    assertNull(Connect.keepHosts(null));
+  }
+
+  @Test public void theDemoRejectsAProposal () {
+    SecretsClient c = new SecretsClient(DemoConnect.INSTANCE, "offline");
+    assertTrue(c.call("DELETE", Connect.proposalPath("air-quality"), null).json().getBoolean("ok"));
+    assertTrue(c.call("DELETE", Connect.proposalPath("withings"), null).json().getBoolean("ok"));
+    assertTrue(overview().more.proposals.isEmpty());
+    assertEquals("unknown", c.call("DELETE", Connect.proposalPath("air-quality"), null).problem.code);
+  }
+
+  @Test public void theDemosConnectorSheetTurnsMemoryOnThroughTheMemorySources () {
+    DemoMemorySources.reset();
+    try {
+      SecretsClient c = new SecretsClient(DemoConnect.INSTANCE, "offline");
+      assertTrue(overview().more.get("oura").memory.on);
+      MemorySources.Request off = MemorySources.setMemory("cx-oura", false);
+      SecretsClient.Result r = c.call(off.method, off.path, off.body);
+      assertTrue(r.problem == null ? "" : r.problem.toString(), r.ok());
+      assertFalse(overview().more.get("oura").memory.on);
+      assertTrue("his own connector's source is there too", c.call("PUT", MemorySources.path("cx-my-weather"), "{\"memory\":true}").ok());
+    } finally {
+      DemoMemorySources.reset();
+    }
   }
 }

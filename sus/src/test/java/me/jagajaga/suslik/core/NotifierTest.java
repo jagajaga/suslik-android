@@ -75,7 +75,8 @@ public class NotifierTest {
     @Override public void close () { demo.close(); }
   }
 
-  private void install () {
+  private void install () throws InterruptedException {
+    SusEngine.closeAllForTest(); // earlier tests' engines would act on this notifier too
     SusEngine.setNotifier(new SusEngine.Notifier() {
       @Override
       public void onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId) {

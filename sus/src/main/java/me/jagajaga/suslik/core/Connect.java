@@ -365,8 +365,106 @@ public final class Connect {
     }
   }
 
+  /**
+   * One way to sign in to a connector (docs/API.md "Connector framework"), in the order the sheet shows them: `oauth2`
+   * (a button that opens the browser; the server's callback finishes it), `token` (a pasted secret: [field]), `form`
+   * (the connector's [Connector#fields], e.g. Garmin's email and password), `none` (keyless). An unknown kind is drawn
+   * as nothing: the sheet dispatches on the kind the server sends, never on words.
+   */
+  public static final class Auth {
+    public static final String OAUTH = "oauth2", TOKEN = "token", FORM = "form", NONE = "none";
+    public final String kind, label;
+    /** kind token: the field it asks for (always secret); null otherwise. */
+    public final Field field;
+    public final List<String> steps;
+
+    Auth (String kind, String label, Field field, List<String> steps) {
+      this.kind = kind;
+      this.label = label;
+      this.field = field;
+      this.steps = steps;
+    }
+
+    /** A kind this app can draw. */
+    public boolean isKnown () {
+      return OAUTH.equals(kind) || TOKEN.equals(kind) || FORM.equals(kind) || NONE.equals(kind);
+    }
+  }
+
+  /** A connector's memory opt-in (default off): whether it feeds memory, what is in it, and what is fetched and ready. */
+  public static final class MemoryState {
+    public final boolean on;
+    /** Episodes in memory from it; days (records) fetched and ready to import. -1 when the server did not say. */
+    public final long episodes, ready;
+
+    MemoryState (boolean on, long episodes, long ready) {
+      this.on = on;
+      this.episodes = episodes;
+      this.ready = ready;
+    }
+  }
+
+  /** A connector's last run: when (unix seconds), whether it worked, the server's sentence ("3 requests to api.ouraring.com"). */
+  public static final class Run {
+    public final long at;
+    public final boolean ok;
+    public final String message;
+
+    Run (long at, boolean ok, String message) {
+      this.at = at;
+      this.ok = ok;
+      this.message = message;
+    }
+  }
+
+  /** Something a connector needs to run: its kind ("token": a secret field on the approval sheet) and the server's words. */
+  public static final class Need {
+    public final String kind, label;
+
+    Need (String kind, String label) {
+      this.kind = kind;
+      this.label = label;
+    }
+
+    public boolean isToken () {
+      return Auth.TOKEN.equals(kind);
+    }
+  }
+
+  /**
+   * The plain-language summary the server builds from a definition (never text the assistant wrote): what it fetches,
+   * from which domains, how often, what it stores, what it needs, and its script's size. Any part may be empty.
+   */
+  public static final class Summary {
+    public final List<String> fetches, domains, stores;
+    public final String every;
+    public final List<Need> needs;
+    /** The transform script's lines; -1: no script. */
+    public final int scriptLines;
+
+    Summary (List<String> fetches, List<String> domains, String every, List<String> stores, List<Need> needs, int scriptLines) {
+      this.fetches = fetches;
+      this.domains = domains;
+      this.every = every;
+      this.stores = stores;
+      this.needs = needs;
+      this.scriptLines = scriptLines;
+    }
+
+    public boolean isEmpty () {
+      return fetches.isEmpty() && domains.isEmpty() && every.isEmpty() && stores.isEmpty() && needs.isEmpty() && scriptLines < 0;
+    }
+
+    /** The need of kind token (the approval sheet asks for it in a secure field); null when it needs none. */
+    public Need token () {
+      for (Need n : needs) if (n.isToken()) return n;
+      return null;
+    }
+  }
+
   /** A connector beyond the built-in connections. Unknown ids are drawn the same way: everything comes from the server. */
   public static final class Connector {
+    public static final String CATALOG = "catalog", CUSTOM = "custom";
     public final String id, title, blurb, reads, kind, state, detail;
     public final List<MoreAccount> accounts;
     public final boolean multiple;
@@ -375,9 +473,24 @@ public final class Connect {
     public final Link link;
     /** kind keys: the keys still missing, key → what to call it; empty when connected. */
     public final java.util.Map<String, String> needsKeys;
+    /** "catalog" or "custom" ("" from an older server: a catalog entry). */
+    public final String source;
+    /** The ways to sign in, in order; empty from an older server (its [fields] are the form). */
+    public final List<Auth> auth;
+    /** Turned on (false: he turned it off; it keeps its sign-in). An older server sends nothing: on. */
+    public final boolean on;
+    /** Its memory opt-in; null when the server says nothing (an older one, or a connector without memory). */
+    public final MemoryState memory;
+    public final Run lastRun;
+    /** Its sign-in expired or was refused: "Sign in again". */
+    public final boolean needsSignin;
+    public final Summary summary;
+    /** His own connector: the digest of what is installed (connector.on signs it); "" when the server sends none. */
+    public final String digest;
 
     Connector (String id, String title, String blurb, String reads, String kind, String state, String detail, List<MoreAccount> accounts,
-               boolean multiple, List<Field> fields, List<String> steps, Link link, java.util.Map<String, String> needsKeys) {
+               boolean multiple, List<Field> fields, List<String> steps, Link link, java.util.Map<String, String> needsKeys,
+               String source, List<Auth> auth, boolean on, MemoryState memory, Run lastRun, boolean needsSignin, Summary summary, String digest) {
       this.id = id;
       this.title = title;
       this.blurb = blurb;
@@ -391,6 +504,14 @@ public final class Connect {
       this.steps = steps;
       this.link = link;
       this.needsKeys = needsKeys;
+      this.source = source;
+      this.auth = auth;
+      this.on = on;
+      this.memory = memory;
+      this.lastRun = lastRun;
+      this.needsSignin = needsSignin;
+      this.summary = summary;
+      this.digest = digest;
     }
 
     public boolean isKeys () {
@@ -401,6 +522,11 @@ public final class Connect {
       return "connected".equals(state);
     }
 
+    /** One of his own (approved from a proposal), not the catalog's. */
+    public boolean isCustom () {
+      return CUSTOM.equals(source);
+    }
+
     /** The server said where it stands (a bundled entry has not yet). */
     public boolean isKnown () {
       return !UNKNOWN.equals(state);
@@ -408,12 +534,50 @@ public final class Connect {
 
     /** Its form is offered: not connected yet, or connected and another account may be added (Slack workspaces). */
     public boolean offersForm () {
-      return !isKeys() && !"unavailable".equals(state) && !fields.isEmpty() && (!isConnected() || multiple);
+      return !isKeys() && !"unavailable".equals(state) && !fields.isEmpty() && (!isConnected() || multiple || needsSignin);
     }
 
-    /** Settings ▸ Connections lists it under More Connectors: connected, or waiting on him, or failed. */
+    /** The sign-in blocks are offered: it has ways in, and is not connected yet (or must sign in again). */
+    public boolean offersSignIn () {
+      return !auth.isEmpty() && !isKeys() && !"unavailable".equals(state) && isKnown() && (!isConnected() || needsSignin);
+    }
+
+    /** Its ways in this app can draw, in the server's order; an older server's form is its one way. */
+    public List<Auth> ways () {
+      List<Auth> out = new ArrayList<>();
+      for (Auth a : auth) if (a.isKnown() && (!Auth.FORM.equals(a.kind) || !fields.isEmpty()) && (!Auth.TOKEN.equals(a.kind) || a.field != null)) out.add(a);
+      return out;
+    }
+
+    /** Settings ▸ Connections lists it under Your connectors: in use, waiting on him, failed, turned off, or his own. */
     public boolean isInUse () {
-      return isConnected() || "waiting".equals(state) || "failed".equals(state) || !accounts.isEmpty();
+      return isConnected() || "waiting".equals(state) || "failed".equals(state) || !accounts.isEmpty() || needsSignin || isCustom()
+        || (memory != null && memory.on);
+    }
+  }
+
+  /** A connector the assistant proposed, waiting for his signed approval: a new one, or an update of an installed one. */
+  public static final class Proposal {
+    public static final String NEW = "new", UPDATE = "update";
+    public final String id, title, state, digest;
+    public final long at;
+    /** GET …/proposals/:id only (the list has none): the server's summary, the raw definition (JSON text) and script. */
+    public final Summary summary;
+    public final String definition, transform;
+
+    Proposal (String id, String title, String state, long at, String digest, Summary summary, String definition, String transform) {
+      this.id = id;
+      this.title = title;
+      this.state = state;
+      this.at = at;
+      this.digest = digest;
+      this.summary = summary;
+      this.definition = definition;
+      this.transform = transform;
+    }
+
+    public boolean isUpdate () {
+      return UPDATE.equals(state);
     }
   }
 
@@ -446,12 +610,34 @@ public final class Connect {
     public final boolean customAvailable;
     /** Why he cannot add his own server here (when not [customAvailable]): the server's sentence. */
     public final String customWhy;
+    /** Connectors waiting for his approval; empty from a server without the connector framework. */
+    public final List<Proposal> proposals;
 
-    More (List<Connector> connectors, List<Custom> custom, boolean customAvailable, String customWhy) {
+    More (List<Connector> connectors, List<Custom> custom, boolean customAvailable, String customWhy, List<Proposal> proposals) {
       this.connectors = connectors;
       this.custom = custom;
       this.customAvailable = customAvailable;
       this.customWhy = customWhy;
+      this.proposals = proposals;
+    }
+
+    /** The catalog's connectors (the Services section): every one that is not his own. */
+    public List<Connector> catalog () {
+      List<Connector> out = new ArrayList<>();
+      for (Connector c : connectors) if (!c.isCustom()) out.add(c);
+      return out;
+    }
+
+    /** His own connectors (approved proposals). */
+    public List<Connector> own () {
+      List<Connector> out = new ArrayList<>();
+      for (Connector c : connectors) if (c.isCustom()) out.add(c);
+      return out;
+    }
+
+    public Proposal proposal (String id) {
+      for (Proposal p : proposals) if (p.id.equals(id)) return p;
+      return null;
     }
 
     public Connector get (String id) {
@@ -471,7 +657,7 @@ public final class Connect {
 
   /**
    * The catalog the app ships (resources connect/catalog.json: the contract's connectors, what each adds, its steps
-   * and fields, no states), so the very first "Add a connector" draws at once, also offline. Every state is
+   * and fields, no states), so the very first "Add a service" draws at once, also offline. Every state is
    * [UNKNOWN] until the server answers; null if the file is missing or broken.
    */
   public static More bundledMore () {
@@ -487,7 +673,7 @@ public final class Connect {
         Connector c = connector(a.optJSONObject(i), true);
         if (c != null) list.add(c);
       }
-      return new More(list, new ArrayList<>(), false, "");
+      return new More(list, new ArrayList<>(), false, "", new ArrayList<>());
     } catch (Exception e) { // a broken file; org.json's JSONException is checked on Android
       return null;
     }
@@ -526,9 +712,124 @@ public final class Connect {
     Link link = l != null && Secrets.openable(str(l, "url")) ? new Link(str(l, "title"), str(l, "url")) : null;
     String state = bundled ? UNKNOWN : CONNECTOR_STATES.contains(str(j, "state")) ? str(j, "state") : "off";
     String kind = "keys".equals(str(j, "kind")) ? "keys" : "form";
+    JSONObject m = j.optJSONObject("memory");
+    MemoryState memory = m == null ? null : new MemoryState(m.optBoolean("on", false), m.optLong("episodes", -1), m.optLong("ready", -1));
     return new Connector(str(j, "id"), str(j, "title").isEmpty() ? str(j, "id") : str(j, "title"), str(j, "blurb"), str(j, "reads"), kind, state,
       str(j, "detail"), accounts, j.optBoolean("multiple", false), fields(j.optJSONArray("fields")), strings(j.optJSONArray("steps")), link,
-      needLabels(j.optJSONArray("needsKeys")));
+      needLabels(j.optJSONArray("needsKeys")), Connector.CUSTOM.equals(str(j, "source")) ? Connector.CUSTOM : Connector.CATALOG,
+      auths(j.optJSONArray("auth")), j.optBoolean("on", true), memory, run(j.opt("lastRun")), j.optBoolean("needsSignin", false), summary(j.optJSONObject("summary")),
+      str(j, "digest"));
+  }
+
+  private static List<Auth> auths (JSONArray a) {
+    List<Auth> out = new ArrayList<>();
+    if (a != null) for (int i = 0; i < a.length(); i++) {
+      JSONObject o = a.optJSONObject(i);
+      if (o == null || str(o, "kind").isEmpty()) continue;
+      Field field = null;
+      if (Auth.TOKEN.equals(str(o, "kind"))) {
+        JSONObject f = o.optJSONObject("field");
+        String label = f == null || str(f, "label").isEmpty() ? str(o, "label") : str(f, "label");
+        field = new Field(f == null || str(f, "name").isEmpty() ? "token" : str(f, "name"), label, true,
+          f == null ? "" : str(f, "placeholder"), f == null ? "" : str(f, "pattern"), f == null ? "" : str(f, "hint"));
+      }
+      out.add(new Auth(str(o, "kind"), str(o, "label"), field, strings(o.optJSONArray("steps"))));
+    }
+    return out;
+  }
+
+  /** A last run: {at, ok, message}, or a bare time (unix seconds); null without a time. */
+  static Run run (Object o) {
+    if (o instanceof Number) return ((Number) o).longValue() > 0 ? new Run(((Number) o).longValue(), true, "") : null;
+    if (!(o instanceof JSONObject)) return null;
+    JSONObject j = (JSONObject) o;
+    long at = j.optLong("at", 0);
+    return at > 0 ? new Run(at, j.optBoolean("ok", true), str(j, "message")) : null;
+  }
+
+  /** The server's summary of a definition; an empty one when absent. A need is {kind, label} or plain words (no kind). */
+  public static Summary summary (JSONObject j) {
+    List<Need> needs = new ArrayList<>();
+    JSONArray n = j == null ? null : j.optJSONArray("needs");
+    if (n != null) for (int i = 0; i < n.length(); i++) {
+      JSONObject o = n.optJSONObject(i);
+      if (o != null && !str(o, "label").isEmpty()) needs.add(new Need(str(o, "kind"), str(o, "label")));
+      else if (o == null && !n.optString(i, "").isEmpty()) needs.add(new Need("", n.optString(i, "")));
+    }
+    JSONObject script = j == null ? null : j.optJSONObject("script");
+    return new Summary(strings(j == null ? null : j.optJSONArray("fetches")), strings(j == null ? null : j.optJSONArray("domains")),
+      str(j, "every"), strings(j == null ? null : j.optJSONArray("stores")), needs, script == null ? -1 : Math.max(0, script.optInt("lines", 0)));
+  }
+
+  /** A proposal: an entry of `more.proposals` or GET …/proposals/:id; null without an id. An unknown state reads as new. */
+  public static Proposal proposal (JSONObject j) {
+    if (j == null || str(j, "id").isEmpty()) return null;
+    Object d = j.opt("definition");
+    String definition = d instanceof JSONObject ? ((JSONObject) d).toString() : d instanceof String ? (String) d : "";
+    return new Proposal(str(j, "id"), str(j, "title").isEmpty() ? str(j, "id") : str(j, "title"),
+      Proposal.UPDATE.equals(str(j, "state")) ? Proposal.UPDATE : Proposal.NEW, j.optLong("at", 0), str(j, "digest"),
+      summary(j.optJSONObject("summary")), definition, str(j, "transform"));
+  }
+
+  /** The raw definition as he reads it: indented JSON (as sent when it is not JSON). */
+  public static String pretty (String definition) {
+    if (definition == null || definition.isEmpty()) return "";
+    try {
+      return new JSONObject(definition).toString(2);
+    } catch (Exception e) { // org.json's JSONException is checked on Android
+      return definition;
+    }
+  }
+
+  /** A memory source's connection "more:oura" names the connector oura; null for a built-in connection's id. */
+  public static String moreId (String connectionId) {
+    if (connectionId == null || !connectionId.startsWith("more:") || connectionId.length() <= 5) return null;
+    return connectionId.substring(5);
+  }
+
+  /** The proposals' paths (docs/API.md "Connector framework"). */
+  public static String proposalPath (String id) {
+    return BASE + "/proposals/" + id;
+  }
+
+  private static final Pattern HOST = Pattern.compile("(?i)\\b[a-z0-9]+(?:[.-][a-z0-9]+)*\\.[a-z]{2,}\\b");
+
+  /** A host longer than this does not share a line with the words before it. */
+  static final int HOST_OWN_LINE = 18;
+
+  /**
+   * [text] with a long host name on a line of its own: "Reads from air-quality-api.open-meteo.com" becomes "Reads
+   * from" and the host under it, so a line break never falls inside the host ("open-meteo." / "com"). The app's text
+   * layout breaks after any '.' or '-' (a word joiner does not stop it), so the break is made here, before the host,
+   * where it belongs. A short host stays in its sentence. Used wherever the apps show a connector's summary.
+   */
+  public static String keepHosts (String text) {
+    if (text == null || text.indexOf('.') < 0) return text;
+    java.util.regex.Matcher m = HOST.matcher(text);
+    StringBuilder out = new StringBuilder();
+    int at = 0;
+    while (m.find()) {
+      boolean own = m.group().length() > HOST_OWN_LINE && m.start() > 0 && text.charAt(m.start() - 1) == ' ';
+      out.append(text, at, own ? m.start() - 1 : m.start());
+      if (own) out.append('\n');
+      out.append(m.group());
+      at = m.end();
+    }
+    return out.append(text, at, text.length()).toString();
+  }
+
+  /** POST {token}: a token-auth connector's sign-in (checked against its field's pattern, sealed by the server). */
+  public static String tokenPath (String id) {
+    return BASE + "/more/" + id + "/token";
+  }
+
+  public static String oauthPath (String id) {
+    return BASE + "/more/" + id + "/oauth";
+  }
+
+  /** A proposal id as a link may carry it (suslik://connector-proposal/<id>): letters, digits, - and _. */
+  public static boolean proposalIdOk (String id) {
+    return id != null && id.matches("[A-Za-z0-9_-]{1,64}");
   }
 
   /** A Custom answer; null without an id. */
@@ -555,11 +856,19 @@ public final class Connect {
       Custom c = custom(cu.optJSONObject(i));
       if (c != null) own.add(c);
     }
-    return new More(list, own, j.optBoolean("customAvailable", false), str(j, "customWhy"));
+    List<Proposal> proposals = new ArrayList<>();
+    JSONArray pr = j.optJSONArray("proposals");
+    if (pr != null) for (int i = 0; i < pr.length(); i++) {
+      Proposal p = proposal(pr.optJSONObject(i));
+      if (p != null) proposals.add(p);
+    }
+    return new More(list, own, j.optBoolean("customAvailable", false), str(j, "customWhy"), proposals);
   }
 
-  /** How a connector's row looks: green connected, blue waiting on him, red failed, plain otherwise. */
+  /** How a connector's row looks: red when it must sign in again, plain when turned off, green connected, blue waiting on him, red failed. */
   public static Tone tone (Connector c) {
+    if (c.needsSignin) return Tone.FAILED;
+    if (!c.on && c.isKnown()) return Tone.OFF;
     switch (c.state) {
       case "connected": return Tone.CONNECTED;
       case "waiting": return Tone.MOVING;

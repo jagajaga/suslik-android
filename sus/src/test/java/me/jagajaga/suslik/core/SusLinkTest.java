@@ -76,6 +76,19 @@ public class SusLinkTest {
   }
 
   @Test
+  public void aConnectorProposalOpensItsApprovalSheet () {
+    // The Inbox item "Approve the Weather connector?" links suslik://connector-proposal/<id> (docs/API.md "Connector framework").
+    SusLink l = SusLink.parse("suslik://connector-proposal/p_7Kx-2");
+    assertEquals(SusLink.Kind.SETTINGS, l.kind);
+    assertEquals("connector-proposal-p_7Kx-2", l.id);
+    assertEquals("suslik://settings/connector-proposal-p_7Kx-2", l.toUri());
+    assertEquals(l, SusLink.parse(l.toUri()));
+    assertNull(SusLink.parse("suslik://connector-proposal/"));
+    assertNull(SusLink.parse("suslik://connector-proposal/a/b"));
+    assertNull(SusLink.parse("suslik://connector-proposal/a%20b"));
+  }
+
+  @Test
   public void notesPageAndMap () {
     assertEquals("suslik://notes", SusLink.notes().toUri());
     assertEquals(SusLink.notes(), SusLink.parse("suslik://notes"));

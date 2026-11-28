@@ -613,7 +613,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
   # "nav" in the page list runs the navigation check below instead of capturing a page.
   # Liquid glass surfaces (design/liquid-coverage.md): popups, chat details, search fields, shares.
   SURFACES="surface-chat surface-scroll surface-reply surface-edit surface-select surface-search surface-emoji surface-attach surface-actions surface-hint surface-options surface-more surface-alert surface-rename surface-toast surface-search-chats surface-search-people surface-share-in surface-media surface-unread surface-from-list"
-  DEFAULT_PAGES="chats drawer settings settings/meetings settings/uploads settings/passkeys settings/devices settings/notifications settings/storage settings/updates settings/interface settings/read-aloud settings/demo-read-aloud settings/demo-read-aloud-paused settings/demo-memory-import-paused settings/demo-memory-import-subscription settings/demo-memory-import-done settings/demo-memory-import-importing inbox people people/voices person/v_blake person/v_blake?tab=info person/v_blake?tab=chats person/v_blake?tab=notes meetings meeting/demo-meeting-1 meeting/demo-meeting-1?tab=transcript meeting/demo-meeting-1?tab=naming meeting/demo-meeting-1?tab=people picker meeting/demo-meeting-1?tab=progress meeting/demo-meeting-1?tab=progress-done meeting/demo-meeting-1?tab=progress-failed meeting/demo-meeting-1?tab=progress-live meeting/demo-meeting-1?tab=naming-mid meeting/demo-meeting-1?tab=naming-mid-people meeting/demo-meeting-1?tab=naming-done meeting/demo-meeting-1?tab=naming-done-people meeting/demo-meeting-1?tab=naming-failed settings/demo-naming-voices settings/demo-naming-person naming-flow notes note/People/Blake%20Kim.md workspace skill/community-people-scouting skill-notice map graphs memory memory-sources settings/demo-menu settings/demo-notify-inbox settings/demo-notify-chat settings/demo-meeting-chat settings/demo-chat settings/demo-chat-typing thinking background meetings-select cache update settings/demo-tidy-folder tidy/5 settings/demo-tidy-confirm settings/demo-tidy-combined settings/demo-tidy-hint settings/demo-newthread-menu settings/demo-newthread-week settings/demo-newthread-source settings/demo-newthread-varmond settings/demo-newthread-offline $SURFACES"
+  DEFAULT_PAGES="chats drawer settings settings/meetings settings/uploads settings/passkeys settings/devices settings/notifications settings/storage settings/updates settings/interface settings/read-aloud settings/demo-read-aloud settings/demo-read-aloud-paused settings/demo-memory-import-paused settings/demo-memory-import-subscription settings/demo-memory-import-done settings/demo-memory-import-importing inbox people people/voices person/v_blake person/v_blake?tab=info person/v_blake?tab=chats person/v_blake?tab=notes meetings meeting/demo-meeting-1 meeting/demo-meeting-1?tab=transcript meeting/demo-meeting-1?tab=naming meeting/demo-meeting-1?tab=people picker meeting/demo-meeting-1?tab=progress meeting/demo-meeting-1?tab=progress-done meeting/demo-meeting-1?tab=progress-failed meeting/demo-meeting-1?tab=progress-live meeting/demo-meeting-1?tab=naming-mid meeting/demo-meeting-1?tab=naming-mid-people meeting/demo-meeting-1?tab=naming-done meeting/demo-meeting-1?tab=naming-done-people meeting/demo-meeting-1?tab=naming-failed settings/demo-naming-voices settings/demo-naming-person naming-flow notes note/People/Blake%20Kim.md workspace skill/community-people-scouting skill-notice map graphs memory memory-sources connectors settings/demo-menu settings/demo-notify-inbox settings/demo-notify-chat settings/demo-meeting-chat settings/demo-chat settings/demo-chat-typing thinking background meetings-select cache update settings/demo-tidy-folder tidy/5 settings/demo-tidy-confirm settings/demo-tidy-combined settings/demo-tidy-hint settings/demo-newthread-menu settings/demo-newthread-week settings/demo-newthread-source settings/demo-newthread-varmond settings/demo-newthread-offline $SURFACES"
   PAGES=" ${CAPTURE_PAGES:-$DEFAULT_PAGES} "
   case "$PAGES" in *" nav "*) NAV=1 ;; *) NAV="" ;; esac
   case "$PAGES" in *" frames "*) FRAMES=1 ;; *) FRAMES="" ;; esac
@@ -654,7 +654,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         # The demo's server keeps namings as a real one does (a confirmed Speaker 3 stays named): pages that name
         # Speaker 3 start from the sample data.
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
-        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|live|selection|chipwrap) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *) front_link "$page" ;; esac
+        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|live|selection|chipwrap) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         case "$page" in tidy/*) name="tidy-$name" ;; esac
@@ -3733,11 +3733,102 @@ PY
             # (chipwrap.sh, chipwrap_check.py).
             . "$HERE/chipwrap.sh"
             ;;
+          connectors)
+            # The connector framework (docs/API.md "Connector framework"; connect/SusConnectors.kt,
+            # SusConnectorApproval.kt) on the demo connector: "Add a service" (Built in, Services, Your own with Ask
+            # Suslik), Oura's sheet connected (last run, Add to memory) and signed out (the browser's sign-in and the
+            # personal token; a real tap on "Sign in with Oura" follows the demo's callback to connected), the proposed
+            # Air quality and Withings connectors' approval sheets (the server's summary; Approve, Reject), Settings ▸ Connections ▸ Your
+            # connectors (Oura in memory, Weather waiting for approval, + Add a service), and the connectors' sources on
+            # Memory (Oura's row in Data health, its source page). Shots: <width>-<theme>-connectors-<page>.png.
+            X="capture-${1%%x*}-$theme-connectors"
+            read -r XW XH <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
+            xlog() { adb logcat -d -s Suslik:I | grep "$1" | tail -n +$(( $2 + 1 )); }
+            xmark() { adb logcat -d -s Suslik:I | grep -c "$1" || true; }
+            xwait() { local i r; for i in $(seq 1 "${3:-10}"); do r=$(xlog "$1" "$2" | tail -1); [ -n "$r" ] && break; sleep 1; done; echo "${r#*$1}"; }
+            xup() { adb shell input swipe $((XW / 12)) $((XH * 80 / 100)) $((XW / 12)) $((XH * 30 / 100)) 900; sleep 2; }
+            xscroll() { # xscroll <name>: shots top to bottom until the page stops moving (<name>, <name>-2, …)
+              local k prev="" cur
+              for k in 1 2 3 4 5 6; do
+                local n="$X-$1"; [ "$k" -gt 1 ] && n="$X-$1-$k"
+                shot "$n"
+                cur=$(grep -o 'content-desc="[^"]*"\|text="[^"]*"' "$OUT/$n.xml" | md5sum)
+                [ "$cur" = "$prev" ] && { rm -f "$OUT/$n.png" "$OUT/$n.xml"; break; }
+                prev=$cur; xup
+              done
+            }
+            front_link settings/demo-connect-online; front_link settings/demo-connect-reset; front_link settings/demo-secrets-reset; front_link settings/demo-memory-reset; sleep 1
+            front_link chats; sleep 2
+            M=$(xmark "connect catalog: "); front_link settings/connectors; sleep 5
+            case "$(xwait "connect catalog: " "$M")" in *"oura=connected"*"cached=false offline=false") echo "connectors: the catalog lists Oura from the server" ;; *) fail "connectors ($X): catalog '$(xwait "connect catalog: " "$M")'" ;; esac
+            xscroll catalog
+            front_link chats; sleep 2
+            M=$(xmark "connect connector oura: "); front_link settings/connector-oura; sleep 4
+            case "$(xwait "connect connector oura: " "$M")" in "state=connected"*"memory=true"*) echo "connectors: Oura connected, memory on" ;; *) fail "connectors ($X): Oura '$(xwait "connect connector oura: " "$M")'" ;; esac
+            xscroll oura
+            front_link chats; sleep 2
+            front_link settings/demo-connector-oura-off
+            M=$(xmark "connect connector oura: "); front_link settings/connector-oura; sleep 4
+            case "$(xwait "connect connector oura: " "$M")" in "state=off"*"ways=oauth2,token"*) echo "connectors: Oura signed out offers the browser and a token" ;; *) fail "connectors ($X): Oura signed out '$(xwait "connect connector oura: " "$M")'" ;; esac
+            xscroll oura-signin
+            # A real tap on "Sign in with Oura": the server's page (not opened in the demo), followed until connected.
+            for _ in 1 2 3 4; do adb shell input swipe $((XW / 12)) $((XH * 30 / 100)) $((XW / 12)) $((XH * 80 / 100)) 400; done; sleep 1
+            dump "$OUT/.cx.xml"; A=$(xmark "connect connector oauth oura"); M=$(xmark "state=connected")
+            if tap "$OUT/.cx.xml" resid btn_suslikConnectorOauth; then
+              case "$(xwait "connect connector oauth oura " "$A")" in "ok=true"*) echo "connectors: the server gave Oura's sign-in page" ;; *) fail "connectors ($X): no sign-in page" ;; esac
+              sleep 1; shot "$X-oura-waiting"
+              for _ in $(seq 1 10); do [ "$(xmark "state=connected")" -gt "$M" ] && break; sleep 1; done
+              [ "$(xmark "state=connected")" -gt "$M" ] && echo "connectors: the browser's sign-in finished: connected" || fail "connectors ($X): the sign-in never finished"
+            else fail "connectors ($X): no Sign in with Oura button"; fi
+            front_link chats; sleep 2
+            M=$(xmark "connect proposal air-quality: "); front_link settings/connector-proposal-air-quality; sleep 4
+            case "$(xwait "connect proposal air-quality: " "$M")" in "state=new fetches=1 domains=air-quality-api.open-meteo.com token=false script=-1") echo "connectors: the Air quality proposal's summary" ;; *) fail "connectors ($X): proposal '$(xwait "connect proposal air-quality: " "$M")'" ;; esac
+            xscroll proposal
+            front_link chats; sleep 2
+            # Withings needs a token: the sheet's secure field (the token is never typed here; the field is what is looked at)
+            M=$(xmark "connect proposal withings: "); front_link settings/connector-proposal-withings; sleep 4
+            case "$(xwait "connect proposal withings: " "$M")" in "state=new fetches=1 domains=wbsapi.withings.net token=true script=-1") echo "connectors: the Withings proposal asks for its token" ;; *) fail "connectors ($X): Withings proposal '$(xwait "connect proposal withings: " "$M")'" ;; esac
+            xscroll proposal-withings
+            front_link chats; sleep 2
+            front_link settings/connections; sleep 4
+            for _ in $(seq 1 8); do dump "$OUT/.cx.xml"; xy=$(ui "$OUT/.cx.xml" resid btn_suslikMoreAdd) && [ "${xy#* }" -lt $((XH * 88 / 100)) ] && break; xup; done
+            ui "$OUT/.cx.xml" resid btn_suslikMoreAdd >/dev/null && echo "connectors: Your connectors ends with + Add a service" || fail "connectors ($X): no + Add a service on Connections"
+            grep -q 'content-desc="Air quality, Waiting for your approval"' "$OUT/.cx.xml" && echo "connectors: the proposal waits in Your connectors" || fail "connectors ($X): no Air quality proposal row in Your connectors"
+            shot "$X-connections-end"
+            # and back up to the section's header: "Your connectors" with its first rows
+            for _ in $(seq 1 12); do
+              dump "$OUT/.cx.xml"; xy=$(ui "$OUT/.cx.xml" text "Your connectors" 2>/dev/null) && [ "${xy#* }" -gt $((XH * 14 / 100)) ] && break
+              adb shell input swipe $((XW / 12)) $((XH * 40 / 100)) $((XW / 12)) $((XH * 62 / 100)) 700; sleep 2
+            done
+            ui "$OUT/.cx.xml" text "Your connectors" >/dev/null 2>&1 && echo "connectors: Your connectors has its header" || fail "connectors ($X): no Your connectors header on Connections"
+            shot "$X-connections"
+            front_link chats; sleep 2
+            # Weather, his own connector (approved earlier in the demo, memory off), is among the sources beside Oura.
+            front_link memory; sleep 6
+            # The sources card: Oura (its count, switch on) and the approved Weather (what is ready, switch off) in the
+            # same row as every source, scrolled until both are on screen with the card's header above them.
+            xsmall() { adb shell input swipe $((XW / 12)) $((XH * 70 / 100)) $((XW / 12)) $((XH * 50 / 100)) 700; sleep 2; }
+            for _ in $(seq 1 24); do dump "$OUT/.cx.xml"; grep -q 'days ready' "$OUT/.cx.xml" && break; xsmall; done
+            if grep -q 'days imported' "$OUT/.cx.xml" && grep -q 'days ready' "$OUT/.cx.xml"; then
+              xsmall; dump "$OUT/.cx.xml"; shot "$X-memory"; echo "connectors: Oura (importing) and Weather (ready) are sources on Memory"
+            else fail "connectors ($X): no Oura and Weather rows among the sources on Memory"; shot "$X-memory-debug"; adb logcat -d -s Suslik:I | grep "memory page" | tail -3; fi
+            # A real tap on Weather's switch: it is imported (memory on), as the sources' own switch does.
+            A=$(xmark "memory connector my-weather on=true")
+            if tap "$OUT/.cx.xml" text "Weather, "; then
+              for _ in $(seq 1 8); do [ "$(xmark "memory connector my-weather on=true")" -gt "$A" ] && break; sleep 1; done
+              [ "$(xmark "memory connector my-weather on=true")" -gt "$A" ] && echo "connectors: Weather's row turned its memory on" || fail "connectors ($X): Weather's row did not turn memory on"
+            else fail "connectors ($X): no Weather row to tap"; fi
+            M=$(xmark "memory source page cx-oura: "); front_link settings/demo-memory-source-cx-oura; sleep 5
+            case "$(xwait "memory source page cx-oura: " "$M")" in *MEMORY*CONNECTION*) echo "connectors: Oura's source page" ;; *) fail "connectors ($X): Oura's source page '$(xwait "memory source page cx-oura: " "$M")'" ;; esac
+            xscroll memory-source
+            front_link settings/demo-connect-reset; front_link settings/demo-memory-reset
+            front_link chats; sleep 2
+            ;;
           setup-connect)
-            # The first run's optional "Connect your sources" step and More Connectors (connect/SusSetup.kt,
+            # The first run's optional "Connect your sources" step and Your connectors (connect/SusSetup.kt,
             # SusConnectors.kt; docs/API.md "More connectors") on the demo connector: the step's states (connected,
             # skipped, a sign-in running, needs a key), the catalog, Slack's form, Garmin's emailed-code form, his own MCP
-            # server (checking, then the server's refusal), Settings ▸ Connections ▸ More Connectors, and the server out
+            # server (checking, then the server's refusal), Settings ▸ Connections ▸ Your connectors, and the server out
             # of reach (the step and the catalog drawn from the phone's copy, one line saying so). Real taps by resource
             # id; values from demo links (adb typing drops characters).
             K="capture-${1%%x*}-$theme-setup"

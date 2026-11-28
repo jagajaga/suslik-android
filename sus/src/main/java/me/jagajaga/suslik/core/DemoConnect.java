@@ -94,6 +94,7 @@ public final class DemoConnect implements SecretsClient.Transport {
     garminState = "off";
     garminEmail = null;
     custom.clear();
+    resetFramework();
     googlePath = "";
     googleType = "";
     googleRedirect = "unknown";
@@ -168,6 +169,11 @@ public final class DemoConnect implements SecretsClient.Transport {
       g.state = "off";
       g.needs = new String[0];
       g.detail = "Off";
+    }
+    if (ouraSignInUntil > 0 && t >= ouraSignInUntil) {
+      ouraSignInUntil = 0;
+      ouraState = "connected";
+      ouraRun = t / 1000;
     }
     for (Conn c : conns.values()) {
       if (c.switchUntil > 0 && t >= c.switchUntil) {
@@ -530,6 +536,10 @@ public final class DemoConnect implements SecretsClient.Transport {
   // ---------------------------------------------------------------- routes
 
   private static final Pattern MORE = Pattern.compile("^/api/v1/connect/more/([a-z0-9_-]+)(\\?.*)?$");
+  private static final Pattern TOKEN = Pattern.compile("^/api/v1/connect/more/([a-z0-9_-]+)/token$");
+  private static final Pattern OAUTH = Pattern.compile("^/api/v1/connect/more/([a-z0-9_-]+)/oauth$");
+  private static final Pattern PROPOSAL = Pattern.compile("^/api/v1/connect/proposals/([A-Za-z0-9_-]+)$");
+  private static final String PROPOSALS = "/api/v1/connect/proposals";
   private static final String CUSTOM_PATH = "/api/v1/connect/custom";
   private static final Pattern CUSTOM_ID = Pattern.compile("^/api/v1/connect/custom/([a-z0-9_-]+)$");
   private static final Pattern MODULE = Pattern.compile("^/api/v1/connect/([a-z]+)/module$");
@@ -553,15 +563,84 @@ public final class DemoConnect implements SecretsClient.Transport {
         Thread.currentThread().interrupt();
       }
     }
-    return answer(method, path, body);
+    // The connector sheet's "Add to memory" goes to the memory sources' own route (as on the Memory page): the demo's
+    // memory sources answer it, outside this lock (they read which of his connectors are installed without it).
+    if (path != null && path.startsWith(MemorySources.PATH)) {
+      Object a = DemoMemorySources.answer(method, path, body);
+      if (a instanceof String) return SecretsClient.Reply.json(200, (String) a);
+      SusException e = a instanceof SusException ? (SusException) a : new SusException(404, "Not found");
+      return error(e.code, e.code == 404 ? "unknown" : "bad_request", e.getMessage());
+    }
+    // The connectors' memory opt-ins are read here, before this object's lock: the memory sources' own lock comes first
+    // (its answers read this connector's state through the data health), so taking them in the other order deadlocks.
+    Matcher put = path == null ? null : MORE.matcher(path);
+    if ("PUT".equals(method) && put != null && put.matches() && body != null && body.contains("\"memory\"")) {
+      // PUT …/more/:id {memory}: the connector's memory switch, which is the source's own (cx-<id>).
+      try {
+        JSONObject b = new JSONObject(body);
+        if (b.has("memory")) {
+          MemorySources.Request req = MemorySources.setMemory("cx-" + put.group(1), b.getBoolean("memory"));
+          Object a = DemoMemorySources.answer(req.method, req.path, req.body);
+          if (!(a instanceof String)) {
+            SusException e = a instanceof SusException ? (SusException) a : new SusException(404, "Not found");
+            return error(e.code, e.code == 404 ? "unknown" : "bad_request", e.getMessage());
+          }
+          return withMemory(() -> connectorAnswer(put.group(1)));
+        }
+      } catch (JSONException e) {
+        return error(400, "bad_request", "memory: true or false");
+      }
+    }
+    return withMemory(() -> answer(method, path, body));
   }
+
+  private SecretsClient.Reply withMemory (java.util.function.Supplier<SecretsClient.Reply> then) {
+    java.util.Map<String, JSONObject> mem = new java.util.HashMap<>();
+    for (String id : new String[] {OURA, WEATHER}) mem.put(id, DemoMemorySources.memoryOf("cx-" + id));
+    MEMORY_READ.set(mem);
+    try {
+      return then.get();
+    } finally {
+      MEMORY_READ.remove();
+    }
+  }
+
+  private synchronized SecretsClient.Reply connectorAnswer (String id) {
+    try {
+      seed();
+      settle();
+      seedMore();
+      return moreAnswer(id);
+    } catch (JSONException e) {
+      return error(500, "internal", "demo");
+    }
+  }
+
+  private static final ThreadLocal<java.util.Map<String, JSONObject>> MEMORY_READ = new ThreadLocal<>();
 
   private synchronized SecretsClient.Reply answer (String method, String path, String body) {
     try {
       seed();
       settle();
       if ("GET".equals(method) && Connect.BASE.equals(path)) return SecretsClient.Reply.json(200, overview().toString());
+      Matcher tm = TOKEN.matcher(path);
+      if (tm.matches() && "POST".equals(method)) return token(tm.group(1), new JSONObject(body == null ? "{}" : body));
+      Matcher om = OAUTH.matcher(path);
+      if (om.matches() && "POST".equals(method)) return oauth(om.group(1));
+      if (PROPOSALS.equals(path) && "POST".equals(method)) return error(400, "bad_request", "The demo takes no new proposals: ask the assistant on a real server");
+      Matcher pm = PROPOSAL.matcher(path);
+      if (pm.matches()) {
+        seedProposals();
+        JSONObject p = proposals.get(pm.group(1));
+        if (p == null) return error(404, "unknown", "This proposal was approved, rejected or has expired");
+        if ("GET".equals(method)) return SecretsClient.Reply.json(200, p.toString());
+        if ("DELETE".equals(method)) {
+          proposals.remove(pm.group(1));
+          return SecretsClient.Reply.json(200, new JSONObject().put("ok", true).toString());
+        }
+      }
       Matcher mm = MORE.matcher(path);
+      if (mm.matches() && "PUT".equals(method)) return turn(mm.group(1), new JSONObject(body == null ? "{}" : body));
       if (mm.matches() && ("POST".equals(method) || "DELETE".equals(method))) {
         return "POST".equals(method) ? moreConnect(mm.group(1), new JSONObject(body == null ? "{}" : body))
           : moreDisconnect(mm.group(1), Connect.query(path, "account"));
@@ -849,17 +928,23 @@ public final class DemoConnect implements SecretsClient.Transport {
 
   private JSONObject more () throws JSONException {
     seedMore();
+    seedProposals();
     JSONArray own = new JSONArray();
     for (JSONObject c : custom.values()) own.put(new JSONObject(c.toString()));
-    return new JSONObject()
-      .put("connectors", new JSONArray().put(slack()).put(garmin()).put(fireflies())
-        .put(connector("flights", "Flight prices", "Live flight prices and the cheapest days to fly.", "Searches flights; books nothing.", "keys")
-          .put("state", "connected").put("detail", "Connected")))
-      .put("custom", own).put("customAvailable", true).put("customWhy", "");
+    JSONArray list = new JSONArray().put(slack()).put(garmin()).put(fireflies())
+      .put(connector("flights", "Flight prices", "Live flight prices and the cheapest days to fly.", "Searches flights; books nothing.", "keys")
+        .put("state", "connected").put("detail", "Connected"))
+      .put(oura());
+    if (weatherOn != null) list.put(weather());
+    JSONArray waiting = new JSONArray();
+    for (JSONObject p : proposals.values()) {
+      waiting.put(new JSONObject().put("id", p.getString("id")).put("title", p.getString("title")).put("state", p.getString("state")).put("at", p.getLong("at")));
+    }
+    return new JSONObject().put("connectors", list).put("custom", own).put("customAvailable", true).put("customWhy", "").put("proposals", waiting);
   }
 
   private SecretsClient.Reply moreAnswer (String id) throws JSONException {
-    JSONObject c = "slack".equals(id) ? slack() : "garmin".equals(id) ? garmin() : null;
+    JSONObject c = "slack".equals(id) ? slack() : "garmin".equals(id) ? garmin() : OURA.equals(id) ? oura() : WEATHER.equals(id) && weatherOn != null ? weather() : null;
     return SecretsClient.Reply.json(200, c == null ? "{}" : c.toString());
   }
 
@@ -878,6 +963,7 @@ public final class DemoConnect implements SecretsClient.Transport {
 
   private SecretsClient.Reply moreConnect (String id, JSONObject b) throws JSONException {
     seedMore();
+    if (OURA.equals(id)) return error(400, "bad_request", "A token goes to …/token: {token}");
     if ("fireflies".equals(id) || "flights".equals(id)) return error(400, "bad_request", "This connector takes a key: set it in Settings ▸ Secrets");
     if (!"slack".equals(id) && !"garmin".equals(id)) return error(404, "unknown", "No such connector");
     JSONObject values = b.optJSONObject("values");
@@ -927,6 +1013,10 @@ public final class DemoConnect implements SecretsClient.Transport {
       garminEmail = null;
       return moreAnswer(id);
     }
+    if (OURA.equals(id)) {
+      ouraState = "off";
+      return moreAnswer(id);
+    }
     return error(404, "unknown", "No such connector");
   }
 
@@ -946,6 +1036,274 @@ public final class DemoConnect implements SecretsClient.Transport {
       .put("state", "connected").put("detail", "Connected: 12 tools").put("tools", 12).put("at", now() / 1000);
     custom.put(id, c);
     return SecretsClient.Reply.json(200, c.toString());
+  }
+
+  // ---------------------------------------------------------------- the connector framework (docs/API.md "Connector framework")
+
+  /**
+   * Oura from the catalog, connected with its memory on (its sign-in by the browser, or a personal token); one proposal
+   * waiting for his approval: Weather, a keyless Open-Meteo connector the assistant drafted. Approving it (the signed
+   * connector.approve, through the demo's Secrets) installs his own connector my-weather, on, memory off. Invented data:
+   * the account, the counts and the times are made up.
+   */
+  static final String OURA = "oura", WEATHER = "my-weather";
+  /** Oura's sign-in page in the demo (never opened: the demo has no network; its "callback" comes 3 s later). */
+  public static final String OURA_AUTHORIZE = "https://cloud.ouraring.com/oauth/authorize?response_type=code&client_id=demo-client&state=demo-state";
+  private String ouraState = "connected";
+  private long ouraSignInUntil, ouraRun;
+  /** my-weather, his own connector (approved long ago in the demo): null when deleted; else whether it is on. */
+  private Boolean weatherOn = Boolean.TRUE;
+  private long weatherRun;
+  private final Map<String, JSONObject> proposals = new LinkedHashMap<>();
+  /** His connectors installed (read by the demo's memory sources and data health without this object's lock). */
+  private static final java.util.Set<String> INSTALLED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+  static { INSTALLED.add(WEATHER); }
+
+  private void resetFramework () {
+    ouraState = "connected";
+    ouraSignInUntil = 0;
+    ouraRun = 0;
+    weatherOn = Boolean.TRUE;
+    weatherRun = now() / 1000 - 90 * 60;
+    proposals.clear();
+    proposalsSeeded = false;
+    INSTALLED.clear();
+    INSTALLED.add(WEATHER);
+  }
+
+  /** Whether his own connector [id] is installed (approved); lock-free. */
+  public static boolean installed (String id) {
+    return INSTALLED.contains(id);
+  }
+
+  /** The demo's Oura, signed out (the sign-in sheet's captures: suslik://settings/demo-connector-oura-off). */
+  public synchronized void ouraSignedOut () {
+    ouraState = "off";
+    ouraSignInUntil = 0;
+  }
+
+  private static JSONObject auth (String kind, String label, String... steps) throws JSONException {
+    JSONArray a = new JSONArray();
+    for (String x : steps) a.put(x);
+    return new JSONObject().put("kind", kind).put("label", label).put("steps", a);
+  }
+
+  private static JSONArray lines (String... lines) {
+    JSONArray a = new JSONArray();
+    for (String x : lines) a.put(x);
+    return a;
+  }
+
+  /** The memory opt-in as the memory sources keep it (cx-<id>): on, its episodes, and what is fetched and ready. */
+  private static JSONObject memory (String id, long ready) throws JSONException {
+    java.util.Map<String, JSONObject> read = MEMORY_READ.get();
+    JSONObject s = read == null ? null : read.get(id);
+    boolean on = s != null && s.optBoolean("on", false);
+    return new JSONObject().put("on", on).put("episodes", s == null ? 0 : s.optLong("episodes", 0)).put("ready", ready);
+  }
+
+  private JSONObject oura () throws JSONException {
+    long t = now() / 1000;
+    boolean connected = "connected".equals(ouraState);
+    JSONObject o = connector(OURA, "Oura", "Your sleep, readiness and activity, and how they trend.",
+      "Reads your daily sleep, readiness and activity from Oura; changes nothing there.", "form")
+      .put("source", "catalog").put("on", true)
+      .put("state", ouraSignInUntil > 0 ? "waiting" : ouraState)
+      .put("detail", ouraSignInUntil > 0 ? "Waiting for Oura's sign-in in the browser" : connected ? "Connected as alex@example.org" : "")
+      .put("auth", new JSONArray()
+        .put(auth("oauth2", "Sign in with Oura", "Your browser opens Oura's sign-in page.", "Allow Suslik to read your daily data; you come back here by yourself."))
+        .put(auth("token", "Use a personal token", "On cloud.ouraring.com, open Personal Access Tokens and create one.", "Paste it here: it goes to your server once and is never shown again.")
+          .put("field", new JSONObject().put("name", "token").put("label", "Personal access token").put("placeholder", "")
+            .put("pattern", "^[A-Za-z0-9_-]{20,200}$").put("hint", "20 or more letters, digits, - and _"))))
+      .put("memory", memory(OURA, connected ? 1240 : 0))
+      .put("needsSignin", false)
+      .put("lastRun", connected ? new JSONObject().put("at", ouraRun > 0 ? ouraRun : t - 42 * 60).put("ok", true).put("message", "3 requests to api.ouraring.com") : JSONObject.NULL)
+      .put("summary", new JSONObject().put("fetches", lines("Reads from api.ouraring.com")).put("domains", lines("api.ouraring.com"))
+        .put("every", "Every 6 hours").put("stores", lines("Each day becomes a memory episode", "A weekly summary of sleep, readiness and steps"))
+        .put("needs", new JSONArray().put(new JSONObject().put("kind", "oauth2").put("label", "Your Oura sign-in"))).put("script", JSONObject.NULL));
+    if (connected) o.put("accounts", new JSONArray().put(new JSONObject().put("label", "oura").put("name", "alex@example.org")));
+    return o;
+  }
+
+  private JSONObject airQualitySummary () throws JSONException {
+    return new JSONObject().put("fetches", lines("Reads from air-quality-api.open-meteo.com"))
+      .put("domains", lines("air-quality-api.open-meteo.com")).put("every", "Every 6 hours")
+      .put("stores", lines("Each day's air quality becomes a memory episode", "A weekly summary of fine particles and pollen"))
+      .put("needs", new JSONArray().put(new JSONObject().put("kind", "none").put("label", "Nothing: Open-Meteo needs no key or sign-in")))
+      .put("script", JSONObject.NULL);
+  }
+
+  /** The Air quality proposal's definition: Open-Meteo's air quality API, keyless; no script. */
+  static final String AIR_QUALITY_DEFINITION = "{\"id\":\"air-quality\",\"version\":1,\"title\":\"Air quality\","
+    + "\"blurb\":\"Daily air quality where you live, and how the week compares.\",\"domains\":[\"air-quality-api.open-meteo.com\"],"
+    + "\"auth\":[{\"kind\":\"none\",\"label\":\"No sign-in needed\"}],"
+    + "\"fetch\":[{\"id\":\"daily\",\"url\":\"https://air-quality-api.open-meteo.com/v1/air-quality\","
+    + "\"query\":{\"latitude\":\"52.52\",\"longitude\":\"13.41\",\"hourly\":\"pm2_5,pm10,european_aqi\",\"past_days\":\"7\"},"
+    + "\"items\":\"hourly\",\"key\":\"{time}\",\"every\":\"6h\",\"backfillDays\":30}],"
+    + "\"episodes\":[{\"from\":\"daily\",\"name\":\"Air quality · {time}\",\"when\":\"{time}\","
+    + "\"body\":\"Fine particles {pm2_5|round1} µg/m³, coarse {pm10|round1} µg/m³; European index {european_aqi|round}.\"}],"
+    + "\"memory\":{\"group\":\"cx_air_quality\",\"kind\":\"air\"}}";
+
+  private JSONObject weatherSummary () throws JSONException {
+    return new JSONObject().put("fetches", lines("Reads from api.open-meteo.com"))
+      .put("domains", lines("api.open-meteo.com")).put("every", "Every 6 hours")
+      .put("stores", lines("Each day's weather becomes a memory episode", "A weekly summary of temperature and rain"))
+      .put("needs", new JSONArray().put(new JSONObject().put("kind", "none").put("label", "Nothing: Open-Meteo needs no key or sign-in")))
+      .put("script", JSONObject.NULL);
+  }
+
+  private JSONObject weather () throws JSONException {
+    boolean on = Boolean.TRUE.equals(weatherOn);
+    return connector(WEATHER, "Weather", "Daily weather where you live, and how the week compares.", "Reads forecasts and past days from Open-Meteo; needs no account.", "form")
+      .put("source", "custom").put("on", on).put("state", on ? "connected" : "off").put("detail", on ? "Running" : "Turned off")
+      .put("auth", new JSONArray().put(auth("none", "No sign-in needed")))
+      .put("digest", digest(WEATHER_DEFINITION))
+      .put("memory", memory(WEATHER, 1240)).put("needsSignin", false)
+      .put("lastRun", weatherRun > 0 ? new JSONObject().put("at", weatherRun).put("ok", true).put("message", "2 requests to api.open-meteo.com") : JSONObject.NULL)
+      .put("summary", weatherSummary());
+  }
+
+  private JSONObject withingsSummary () throws JSONException {
+    return new JSONObject().put("fetches", lines("Reads from wbsapi.withings.net"))
+      .put("domains", lines("wbsapi.withings.net")).put("every", "Every 6 hours")
+      .put("stores", lines("Each weigh-in becomes a memory episode", "A weekly summary of weight"))
+      .put("needs", new JSONArray().put(new JSONObject().put("kind", "token").put("label", "Your Withings token")))
+      .put("script", JSONObject.NULL);
+  }
+
+  /** The Withings proposal's definition (a bearer token; no script). */
+  static final String WITHINGS_DEFINITION = "{\"id\":\"my-withings\",\"version\":1,\"title\":\"Withings\","
+    + "\"blurb\":\"Weight and body measurements from your Withings scale.\",\"domains\":[\"wbsapi.withings.net\"],"
+    + "\"auth\":[{\"kind\":\"token\",\"label\":\"Your Withings token\"}],"
+    + "\"fetch\":[{\"id\":\"weights\",\"url\":\"https://wbsapi.withings.net/measure\","
+    + "\"query\":{\"action\":\"getmeas\",\"meastype\":\"1\"},\"items\":\"body.measuregrps\",\"key\":\"{grpid}\",\"every\":\"6h\",\"backfillDays\":90}],"
+    + "\"episodes\":[{\"from\":\"weights\",\"name\":\"Weigh-in · {date}\",\"when\":\"{date}\","
+    + "\"body\":\"Weight {kg|round1} kg.\"}],"
+    + "\"facts\":[{\"from\":\"weights\",\"every\":\"week\",\"value\":\"kg\",\"name\":\"Weight · week of {week.start}\","
+    + "\"body\":\"Weight averaged {mean|round1} kg over the week of {week.start}; {trend} than the week before.\"}],"
+    + "\"memory\":{\"group\":\"cx_my_withings\",\"kind\":\"weight\"}}";
+
+  /** The proposal's definition, as the assistant would draft it for Open-Meteo (keyless). */
+  static final String WEATHER_DEFINITION = "{\"id\":\"my-weather\",\"version\":1,\"title\":\"Weather\","
+    + "\"blurb\":\"Daily weather where you live, and how the week compares.\",\"domains\":[\"api.open-meteo.com\"],"
+    + "\"auth\":[{\"kind\":\"none\",\"label\":\"No sign-in needed\"}],"
+    + "\"fetch\":[{\"id\":\"daily\",\"url\":\"https://api.open-meteo.com/v1/forecast\","
+    + "\"query\":{\"latitude\":\"52.52\",\"longitude\":\"13.41\",\"daily\":\"temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max\",\"past_days\":\"7\"},"
+    + "\"items\":\"daily\",\"key\":\"{time}\",\"every\":\"6h\",\"backfillDays\":30}],"
+    + "\"episodes\":[{\"from\":\"daily\",\"name\":\"Weather · {time}\",\"when\":\"{time}\","
+    + "\"body\":\"High {temperature_2m_max|round1} °C, low {temperature_2m_min|round1} °C; rain {precipitation_sum|round1} mm; wind up to {wind_speed_10m_max|round} km/h.\"}],"
+    + "\"facts\":[{\"from\":\"daily\",\"every\":\"week\",\"value\":\"temperature_2m_max\",\"name\":\"Weather · highs · week of {week.start}\","
+    + "\"body\":\"Highs averaged {mean|round1} °C over the week of {week.start}; {trend} than the week before.\"}],"
+    + "\"memory\":{\"group\":\"cx_my_weather\",\"kind\":\"weather\"}}";
+
+  static String digest (String definition) {
+    try {
+      byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(definition.getBytes(StandardCharsets.UTF_8));
+      StringBuilder b = new StringBuilder();
+      for (byte x : h) b.append(String.format(Locale.ROOT, "%02x", x));
+      return b.toString();
+    } catch (java.security.NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private void seedProposals () throws JSONException {
+    if (!proposals.isEmpty() || proposalsSeeded) return;
+    proposalsSeeded = true;
+    proposals.put("air-quality", new JSONObject().put("id", "air-quality").put("title", "Air quality").put("state", "new").put("at", now() / 1000 - 25 * 60)
+      .put("digest", digest(AIR_QUALITY_DEFINITION)).put("summary", airQualitySummary()).put("definition", new JSONObject(AIR_QUALITY_DEFINITION)).put("transform", ""));
+    // One that needs a token: the sheet's secure field (approving it takes the token along; the demo keeps none).
+    proposals.put("withings", new JSONObject().put("id", "withings").put("title", "Withings").put("state", "new").put("at", now() / 1000 - 3 * 3600)
+      .put("digest", digest(WITHINGS_DEFINITION)).put("summary", withingsSummary()).put("definition", new JSONObject(WITHINGS_DEFINITION)).put("transform", ""));
+  }
+
+  private boolean proposalsSeeded;
+
+  /** POST …/more/:id/oauth: the page to open; the demo's "callback" connects it 3 s later. */
+  private SecretsClient.Reply oauth (String id) throws JSONException {
+    if (!OURA.equals(id)) return error(404, "unknown", "This connector has no browser sign-in");
+    ouraSignInUntil = now() + 3000;
+    return SecretsClient.Reply.json(200, new JSONObject().put("url", OURA_AUTHORIZE).toString());
+  }
+
+  /** POST …/more/:id/token {token}: only a connector whose auth has a token takes one. */
+  private SecretsClient.Reply token (String id, JSONObject b) throws JSONException {
+    seedMore();
+    if (!OURA.equals(id)) return error(404, "unknown", "This connector takes no token");
+    return ouraToken(b.optString("token", ""));
+  }
+
+  /** A personal token, checked as the gateway does (the field's pattern, then the provider). No token is kept. */
+  private SecretsClient.Reply ouraToken (String given) throws JSONException {
+    String token = given == null ? "" : given.trim();
+    if (!token.matches("^[A-Za-z0-9_-]{20,200}$")) return error(400, "bad_value", "Personal access token: 20 or more letters, digits, - and _");
+    if (token.contains("BAD")) return SecretsClient.Reply.json(200, oura().put("state", "failed").put("detail", "Oura refused the token (401): create a new one and paste it again").toString());
+    ouraState = "connected";
+    ouraSignInUntil = 0;
+    ouraRun = now() / 1000;
+    return moreAnswer(OURA);
+  }
+
+  /** PUT …/more/:id {on:false}: off, unsigned (it only takes power away); on again is the signed connector.on. */
+  private SecretsClient.Reply turn (String id, JSONObject b) throws JSONException {
+    if (!WEATHER.equals(id) || weatherOn == null) return error(404, "unknown", "No such connector of yours");
+    if (!b.has("on")) return error(400, "bad_request", "on: false turns it off");
+    if (b.optBoolean("on")) return error(400, "signed_required", "Turning it on again is a signed change (connector.on)");
+    weatherOn = false;
+    return moreAnswer(id);
+  }
+
+  /**
+   * The signed changes (DemoSecrets applies them after checking the signature): the message he reads, or an
+   * IllegalArgumentException with the server's sentence when refused.
+   */
+  public synchronized String signed (String op, JSONObject a) {
+    return signed(op, a, null);
+  }
+
+  /** A change the proposal read has outdated: the server's 409 stale (nothing is activated). */
+  public static final class Stale extends IllegalArgumentException {
+    Stale (String message) {
+      super(message);
+    }
+  }
+
+  /** As [signed(String, JSONObject)], with the token that came beside the signed payload (connector.approve), or null. */
+  public synchronized String signed (String op, JSONObject a, String secret) {
+    try {
+      seed();
+      seedMore();
+      seedProposals();
+      switch (op) {
+        case "connector.approve": {
+          JSONObject p = proposals.get(a.optString("id"));
+          if (p == null) throw new IllegalArgumentException("Nothing like that is waiting: it was approved, rejected or has expired.");
+          if (!p.optString("digest").equals(a.optString("digest"))) throw new Stale("Not approved: the proposal changed since you read it. Open it again.");
+          boolean needsToken = false;
+          JSONArray needs = p.getJSONObject("summary").optJSONArray("needs");
+          for (int i = 0; needs != null && i < needs.length(); i++) needsToken |= "token".equals(needs.getJSONObject(i).optString("kind"));
+          if (needsToken && (secret == null || secret.trim().isEmpty())) throw new IllegalArgumentException(p.getString("title") + " needs its token: paste it on the approval sheet.");
+          // The demo installs nothing more of his own (Weather is the one invented connector of his); the token is not kept.
+          proposals.remove(p.getString("id"));
+          return p.getString("title") + " is on. Its first run starts now; nothing goes into memory until you turn that on.";
+        }
+        case "connector.on":
+          if (!WEATHER.equals(a.optString("id")) || weatherOn == null) throw new IllegalArgumentException("No such connector of yours.");
+          if (!digest(WEATHER_DEFINITION).equals(a.optString("digest"))) throw new IllegalArgumentException("Not turned on: what is installed changed since you read it.");
+          weatherOn = true;
+          return "Weather is on again.";
+        case "connector.delete":
+          if (!WEATHER.equals(a.optString("id")) || weatherOn == null) throw new IllegalArgumentException("No such connector of yours.");
+          weatherOn = null;
+          weatherRun = 0;
+          INSTALLED.remove(WEATHER);
+          return "forget".equals(a.optString("data")) ? "Weather is deleted, and what it put into memory is being removed." : "Weather is deleted; what it put into memory stays.";
+        default:
+          throw new IllegalArgumentException("unknown change");
+      }
+    } catch (JSONException e) {
+      throw new IllegalArgumentException("bad request");
+    }
   }
 
   // ---------------------------------------------------------------- the demo's QR code

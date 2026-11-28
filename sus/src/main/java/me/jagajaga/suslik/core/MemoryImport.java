@@ -90,12 +90,19 @@ public final class MemoryImport {
   }
 
   public static final class Source {
-    /** telegram, whatsapp, gmail, maps, meetings (or a newer one the app does not know: shown by its id). */
+    /** telegram, whatsapp, gmail, maps, meetings, a connector's cx-<id> (or a newer one: shown by its label, else its id). */
     public final String id;
+    /** The server's name for it ("Oura"), "" when it sends none (the built-in sources are named by the app). */
+    public final String label;
     public final long total, done;
 
     Source (String id, long total, long done) {
+      this(id, "", total, done);
+    }
+
+    Source (String id, String label, long total, long done) {
       this.id = id;
+      this.label = label == null ? "" : label;
       this.total = total;
       this.done = done;
     }
@@ -158,7 +165,7 @@ public final class MemoryImport {
           continue;
         }
         long total = Math.max(0, s.optLong("total"));
-        m.sources.add(new Source(s.optString("id"), total, Math.max(0, Math.min(total, s.optLong("done")))));
+        m.sources.add(new Source(s.optString("id"), s.isNull("label") ? "" : s.optString("label", ""), total, Math.max(0, Math.min(total, s.optLong("done")))));
       }
     }
     JSONObject ep = o.optJSONObject("episodes");

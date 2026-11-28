@@ -124,7 +124,7 @@ public class SecretsTest {
   }
 
   @Test public void exactlyTheThreeThatTakePowerAwayAreUnsigned () {
-    assertEquals(19, Secrets.OPS.size());
+    assertEquals(22, Secrets.OPS.size());
     List<String> unsigned = new ArrayList<>();
     for (String op : Secrets.OPS) if (!Secrets.needsSignature(op)) unsigned.add(op);
     assertEquals(Arrays.asList("pay.off", "approval.deny", "selfadmin.lock"), unsigned);   // = overview stepUp.unsigned
@@ -132,6 +132,39 @@ public class SecretsTest {
     assertTrue(Secrets.carriesTyped("card.save", new JSONObject()));
     assertFalse(Secrets.carriesTyped("pay.save", new JSONObject()));
     assertFalse(Secrets.carriesTyped("secret.clear", new JSONObject()));
+    assertTrue("a connector's token typed on the approval sheet", Secrets.carriesTyped("connector.approve", Secrets.approveArgs("p1", "d1", "abc")));
+    assertFalse("a keyless connector's approval carries nothing typed", Secrets.carriesTyped("connector.approve", Secrets.approveArgs("p1", "d1", null)));
+    for (String op : new String[] {"connector.approve", "connector.on", "connector.delete"}) assertTrue(op + " is signed", Secrets.needsSignature(op));
+  }
+
+  @Test public void aConnectorsTokenTravelsBesideTheSignedPayloadWithOnlyItsHashInside () throws Exception {
+    // sha256("abc"): the contract's lowercase hex of the token's UTF-8 bytes
+    assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Secrets.sha256Hex("abc"));
+    JSONObject args = Secrets.approveArgs("p1", "d1", "abc");
+    assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", args.getString("secretHash"));
+    assertFalse("the token is not an arg", args.has("secret"));
+    String payload = Secrets.payload("0123456789abcdef0123", "connector.approve", args, 1L, "nonce-nonce-nonce-1", 3);
+    assertFalse("the token is not in what is signed", payload.contains("\"abc\""));
+    JSONObject body = new JSONObject(Secrets.body(payload, "KEY", "SIG", "abc"));
+    assertEquals("abc", body.getString("secret"));
+    assertEquals(payload, body.getString("payload"));
+    String keyless = Secrets.payload("0123456789abcdef0123", "connector.approve", Secrets.approveArgs("p1", "d1", null), 1L, "nonce-nonce-nonce-1", 3);
+    assertFalse("without a token neither field is sent", Secrets.body(keyless, "KEY", "SIG", null).contains("secret") || keyless.contains("secret"));
+    assertFalse(Secrets.approveArgs("p1", "d1", "").has("secretHash"));
+    assertFalse(Secrets.approveArgs("p1", "d1", null).has("secretHash"));
+  }
+
+  @Test public void staleAndLostApprovalsSayToSignAgain () throws Exception {
+    Secrets.Problem stale = Secrets.problem(409, "{\"error\":\"The proposal changed since you read it\",\"code\":\"stale\"}", null, "");
+    assertEquals(Secrets.Action.STALE, stale.action);
+    for (String code : new String[] {"stale", "mismatch", "lost"}) {
+      Secrets.Change c = Secrets.change(new JSONObject("{\"id\":\"x\",\"state\":\"done\",\"ok\":false,\"code\":\"" + code + "\",\"message\":\"m\"}"));
+      assertTrue(code, c.mustSignAgain());
+      assertFalse(c.ok());
+      assertEquals(code, c.code);
+    }
+    assertFalse("a connector's own refusal is shown, not re-signed", Secrets.change(new JSONObject("{\"id\":\"x\",\"state\":\"done\",\"ok\":false,\"code\":\"bad_value\",\"message\":\"m\"}")).mustSignAgain());
+    assertFalse(Secrets.change(new JSONObject("{\"id\":\"x\",\"state\":\"done\",\"ok\":true,\"message\":\"m\"}")).mustSignAgain());
   }
 
   @Test public void enrolledMeansTheOverviewListsThisKey () throws Exception {
@@ -399,7 +432,42 @@ public class SecretsTest {
     return change(op, args, signed, DemoSecrets.DEVICE, DemoSecrets.clock.getAsLong(), Secrets.newNonce(new SecureRandom()));
   }
 
+  /** connector.approve signed here, [secret] beside the payload (null: none). */
+  private JSONObject approve (JSONObject args, String secret) throws Exception {
+    String key = Base64.getEncoder().encodeToString(phone.getPublic().getEncoded());
+    String p = Secrets.payload(Secrets.newId(new SecureRandom()), "connector.approve", args, DemoSecrets.clock.getAsLong(), Secrets.newNonce(new SecureRandom()), DemoSecrets.DEVICE);
+    return call("POST", "/api/v1/secrets/changes", Secrets.body(p, key, sign(phone.getPrivate(), p), secret));
+  }
+
   private static long t = 1_800_000_000_000L;
+
+  @Test public void theDemoTakesAConnectorsTokenOnlyBesideTheSignedPayloadAndOnlyWithItsHash () throws Exception {
+    DemoSecrets.clock = () -> t;
+    DemoConnect.INSTANCE.reset();
+    try {
+      change("device.enroll", new JSONObject().put("code", DemoSecrets.CODE), true);
+      String digest = DemoConnect.digest(DemoConnect.WITHINGS_DEFINITION);
+      // no token, or a token that is not the hashed one, or a hash with none, or the token inside the payload: 400 bad_secret
+      assertEquals("bad_secret", approve(Secrets.approveArgs("withings", digest, null).put("secretHash", Secrets.sha256Hex("tok")), null).getString("problem"));
+      assertEquals("bad_secret", approve(Secrets.approveArgs("withings", digest, "tok"), "another").getString("problem"));
+      assertEquals("bad_secret", approve(Secrets.approveArgs("withings", digest, null), "tok").getString("problem"));
+      assertEquals("bad_secret", approve(Secrets.approveArgs("withings", digest, "tok").put("secret", "tok"), "tok").getString("problem"));
+      // a token on any other op is refused
+      String key = Base64.getEncoder().encodeToString(phone.getPublic().getEncoded());
+      String other = Secrets.payload(Secrets.newId(new SecureRandom()), "secret.clear", new JSONObject().put("key", "TEST_DUMMY_KEY"), t, Secrets.newNonce(new SecureRandom()), DemoSecrets.DEVICE);
+      assertEquals("bad_request", call("POST", "/api/v1/secrets/changes", Secrets.body(other, key, sign(phone.getPrivate(), other), "tok")).getString("problem"));
+      // another digest: 409 stale, nothing activated
+      JSONObject stale = approve(Secrets.approveArgs("withings", "0000", "tok"), "tok");
+      assertEquals("stale", stale.getString("problem"));
+      assertEquals(409, stale.getInt("status"));
+      // the right one: done
+      JSONObject ok = approve(Secrets.approveArgs("withings", digest, "tok-abcdefghij"), "tok-abcdefghij");
+      assertTrue(ok.toString(), ok.getBoolean("ok"));
+      assertTrue(ok.getString("message").contains("Withings is on"));
+    } finally {
+      DemoConnect.INSTANCE.reset();
+    }
+  }
 
   @Test public void theDemoChecksWhatTheGatewayChecks () throws Exception {
     DemoSecrets.clock = () -> t;

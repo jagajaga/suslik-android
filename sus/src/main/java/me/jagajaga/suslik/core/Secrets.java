@@ -39,12 +39,16 @@ public final class Secrets {
 
   /**
    * Every change the host knows (selfadmin/appops.py OPS), in the contract's order; google.client (the guided Google
-   * setup) is taken by a server set up from the setup page (its connector), not by the web panel's host.
+   * setup) is taken by a server set up from the setup page (its connector), not by the web panel's host. The
+   * connector framework's three (docs/API.md "Connectors"): connector.approve {id, digest, secretHash?} activates
+   * a proposed connector only while its digest matches what he read (its token travels beside the signed payload); connector.on {id, digest} turns his own back on;
+   * connector.delete {id, data: keep|forget}. Turning one off is unsigned and not a change (PUT …/more/:id).
    */
   public static final List<String> OPS = Collections.unmodifiableList(Arrays.asList(
     "device.enroll", "device.forget", "secret.set", "secret.clear", "google.client", "google.unlink", "slack.unlink", "grant.revoke",
     "card.save", "card.delete", "pay.save", "pay.limits", "pay.on", "pay.off",
-    "approval.approve", "approval.always", "approval.deny", "selfadmin.lock", "selfadmin.unlock"));
+    "approval.approve", "approval.always", "approval.deny", "selfadmin.lock", "selfadmin.unlock",
+    "connector.approve", "connector.on", "connector.delete"));
 
   /** What only takes power away: sent without a signature (and without the prompt), as the web panel asks no code. */
   public static final Set<String> UNSIGNED = Collections.unmodifiableSet(new TreeSet<>(Arrays.asList("pay.off", "approval.deny", "selfadmin.lock")));
@@ -56,6 +60,7 @@ public final class Secrets {
   /** Changes that carry something he typed (a secret, a card): after sending, that is gone, and a retry means typing it again. */
   public static boolean carriesTyped (String op, JSONObject args) {
     if ("secret.set".equals(op) || "card.save".equals(op) || "google.client".equals(op)) return true;
+    if ("connector.approve".equals(op)) return args != null && args.has("secretHash");
     return "pay.save".equals(op) && args != null && args.optJSONObject("card") != null;
   }
 
@@ -116,6 +121,40 @@ public final class Secrets {
       quote(b, sigB64);
     }
     return b.append('}').toString();
+  }
+
+  /** POST /api/v1/secrets/changes with [secret] beside the signed payload (connector.approve's token); null or "": none. */
+  public static String body (String payload, String keyB64, String sigB64, String secret) {
+    String b = body(payload, keyB64, sigB64);
+    if (secret == null || secret.isEmpty()) return b;
+    StringBuilder out = new StringBuilder(b.length() + secret.length() + 16);
+    out.append(b, 0, b.length() - 1).append(",\"secret\":");
+    quote(out, secret);
+    return out.append('}').toString();
+  }
+
+  /** Lowercase hex SHA-256 of [text]'s UTF-8 bytes (the token's hash in connector.approve's args). */
+  public static String sha256Hex (String text) {
+    try {
+      byte[] h = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+      return hex(h, h.length);
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /**
+   * connector.approve's signed args: {id, digest} and, with a token, its hash. The token itself is never in the args:
+   * it goes as the request's top-level `secret`, which the gateway checks against the hash and never forwards.
+   */
+  public static JSONObject approveArgs (String id, String digest, String token) {
+    try {
+      JSONObject a = new JSONObject().put("id", id).put("digest", digest);
+      if (token != null && !token.isEmpty()) a.put("secretHash", sha256Hex(token));
+      return a;
+    } catch (org.json.JSONException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   /** The canonical JSON of [value] (JSONObject keys sorted). */
@@ -226,6 +265,8 @@ public final class Secrets {
     LATER,
     /** the session itself is gone (401 without a step-up code). */
     SIGN_IN,
+    /** stale (409): what he read changed (a connector's proposal): read it again, then ask again. */
+    STALE,
     /** anything else: show the message. */
     SHOW
   }
@@ -280,6 +321,7 @@ public final class Secrets {
       case "step_up_expired":
       case "replayed": action = Action.CONFIRM_AGAIN; break;
       case "rate_limited": action = Action.WAIT; break;
+      case "stale": action = Action.STALE; break;
       case "not_enabled":
       case "owner_only": action = Action.HIDE; break;
       case "panel_error":
@@ -307,8 +349,15 @@ public final class Secrets {
     /** The applier's sentence (secret ops), or "". */
     public final String applyMessage;
     public final List<String> keys;
+    /** Why a refused change was (ChangeState.code: stale, mismatch, lost, unknown, bad_value, …), or "". */
+    public final String code;
 
     Change (String id, Phase phase, String message, String applyMessage, List<String> keys) {
+      this(id, phase, message, applyMessage, keys, "");
+    }
+
+    Change (String id, Phase phase, String message, String applyMessage, List<String> keys, String code) {
+      this.code = code == null ? "" : code;
       this.id = id;
       this.phase = phase;
       this.message = message;
@@ -325,6 +374,11 @@ public final class Secrets {
       return phase != Phase.REFUSED && phase != Phase.FAILED;
     }
 
+    /** A connector change the server could not apply as signed (it changed, was refused by the host, or got lost): sign it again. */
+    public boolean mustSignAgain () {
+      return phase == Phase.REFUSED && ("stale".equals(code) || "mismatch".equals(code) || "lost".equals(code));
+    }
+
     @Override
     public String toString () {
       return id + " " + phase;
@@ -336,7 +390,7 @@ public final class Secrets {
     String id = j.optString("id");
     if (!"done".equals(j.optString("state"))) return new Change(id, Phase.WAITING, "", "", Collections.emptyList());
     String message = j.optString("message");
-    if (!j.optBoolean("ok")) return new Change(id, Phase.REFUSED, message, "", Collections.emptyList());
+    if (!j.optBoolean("ok")) return new Change(id, Phase.REFUSED, message, "", Collections.emptyList(), j.optString("code", ""));
     JSONObject a = j.optJSONObject("apply");
     if (a == null) return new Change(id, Phase.DONE, message, "", Collections.emptyList());
     List<String> keys = new ArrayList<>();

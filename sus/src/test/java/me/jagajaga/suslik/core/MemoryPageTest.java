@@ -161,13 +161,39 @@ public class MemoryPageTest {
     assertEquals(Arrays.asList("telegram", "whatsapp"), MemoryPage.historyRows(o));
     List<String> progress = new ArrayList<>();
     for (MemoryImport.Source s : MemoryPage.progressRows(m, o)) progress.add(s.id);
-    assertEquals(Collections.singletonList("gmail"), progress);
+    assertEquals("a connector the phone has no row for yet is a progress row", Arrays.asList("gmail", "cx-oura"), progress);
     // Telegram is on: its row carries its progress in the import; WhatsApp is off: its opt-in, no progress
     assertEquals(2100, MemoryPage.progressOf(m, o.get("telegram")).done);
     assertNull(MemoryPage.progressOf(m, o.get("whatsapp")));
     // without Connections every source is a progress row
-    assertEquals(3, MemoryPage.progressRows(m, null).size());
+    assertEquals(4, MemoryPage.progressRows(m, null).size());
     assertTrue(MemoryPage.historyRows(null).isEmpty());
+  }
+
+  @Test public void connectorsAreSourcesWithTheirOwnRowAndSwitch () throws Exception {
+    try {
+      Connect.Overview o = demoConnect();
+      MemoryImport m = importIn("importing");
+      // Oura (memory on) and Weather (his own, memory off): a row each, with the import's count for Oura, not a second progress row
+      assertEquals(Arrays.asList("oura", "my-weather"), ids(MemoryPage.connectorRows(o)));
+      assertEquals("412 of 1,240 days imported", MemoryPage.connectorValue(o.more.get("oura"), MemoryPage.progressOf(m, o.more.get("oura")), false));
+      assertEquals("Дней импортировано: 412 из " + GraphText.num(1240, true), MemoryPage.connectorValue(o.more.get("oura"), MemoryPage.progressOf(m, o.more.get("oura")), true));
+      for (MemoryImport.Source s : MemoryPage.progressRows(m, o)) assertFalse(s.id, s.id.startsWith("cx-"));
+      Connect.Connector w = o.more.get("my-weather");
+      assertFalse(w.memory.on);
+      assertNull("off: no progress in the import", MemoryPage.progressOf(m, w));
+      assertEquals("1,240 days ready", MemoryPage.connectorValue(w, null, false));
+      assertEquals("Готово к импорту дней: " + GraphText.num(1240, true), MemoryPage.connectorValue(w, null, true));
+      assertEquals("a graph namespace names its connector too", "my-weather", MemoryPage.connectorOf("cx_my_weather"));
+    } finally {
+      DemoConnect.INSTANCE.reset();
+    }
+  }
+
+  private static List<String> ids (List<Connect.Connector> l) {
+    List<String> out = new ArrayList<>();
+    for (Connect.Connector c : l) out.add(c.id);
+    return out;
   }
 
   @Test public void spendingOnlyWhenTheImportSaysWhatItCosts () throws Exception {
@@ -202,6 +228,37 @@ public class MemoryPageTest {
       assertEquals(Arrays.asList("paused", "stale_source:telegram"), reasons(importIn("paused"), o, h));
       assertEquals(Arrays.asList(MemoryPage.Section.ATTENTION, MemoryPage.Section.IMPORT, MemoryPage.Section.SOURCES, MemoryPage.Section.CONNECTIONS,
         MemoryPage.Section.SPENDING, MemoryPage.Section.HEALTH), MemoryPage.sections(importIn("paused"), o, health(false), true));
+    } finally {
+      DemoConnect.INSTANCE.reset();
+    }
+  }
+
+  // ---------------------------------------------------------------- connectors' sources (cx-<id>)
+
+  @Test public void aConnectorsSourceIsReadFromItsIdAndItsMemoryOptIn () throws Exception {
+    assertEquals("oura", MemoryPage.connectorOf("cx-oura"));
+    assertEquals("graph namespaces have an underscore", "my-weather", MemoryPage.connectorOf("cx_my-weather"));
+    assertNull(MemoryPage.connectorOf("telegram"));
+    assertNull(MemoryPage.connectorOf("cx-"));
+    assertNull(MemoryPage.connectorOf(null));
+    Connect.Overview o = Connect.overview(new JSONObject("{\"connections\":[],\"more\":{\"connectors\":["
+      + "{\"id\":\"oura\",\"state\":\"connected\",\"memory\":{\"on\":false,\"episodes\":0,\"ready\":1240}},"
+      + "{\"id\":\"my-weather\",\"source\":\"custom\",\"state\":\"connected\",\"memory\":{\"on\":true,\"episodes\":9}}]}}"));
+    assertFalse("memory off: never behind for him", MemoryPage.isTurnedOn("cx-oura", o));
+    assertFalse(MemoryPage.isTurnedOn("cx_oura", o));
+    assertTrue(MemoryPage.isTurnedOn("cx-my-weather", o));
+    assertTrue("a connector the phone does not know: the server's word", MemoryPage.isTurnedOn("cx-withings", o));
+    assertTrue("no Connections answer: the server's word", MemoryPage.isTurnedOn("cx-oura", null));
+  }
+
+  @Test public void theDemosDataHealthListsOuraAfterTheBuiltInSources () throws Exception {
+    try {
+      Graphs.Health h = Graphs.parseHealth(DemoGraphs.answer("GET", Graphs.HEALTH_PATH));
+      assertEquals("cx-oura", h.catalog.get(h.catalog.size() - 2).id);
+      assertEquals("cx-my-weather", h.catalog.get(h.catalog.size() - 1).id);
+      Connect.Overview o = demoConnect();
+      assertTrue("Oura's memory is on in the demo", o.more.get("oura").memory.on);
+      assertFalse("a fresh source raises nothing", MemoryPage.attention(importIn("importing"), o, h, false).toString().contains("cx-"));
     } finally {
       DemoConnect.INSTANCE.reset();
     }

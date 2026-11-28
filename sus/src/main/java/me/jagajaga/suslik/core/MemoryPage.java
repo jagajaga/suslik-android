@@ -86,11 +86,27 @@ public final class MemoryPage {
   }
 
   /**
+   * The connector behind a data health or memory source: cx-oura (its catalog and memory source id) and cx_oura (its
+   * graph namespace) are Oura's; null for any other source. Read from the id the server sends, never from a list.
+   */
+  public static String connectorOf (String sourceId) {
+    if (sourceId == null || sourceId.length() <= 3 || !(sourceId.startsWith("cx-") || sourceId.startsWith("cx_"))) return null;
+    // a graph namespace spells the connector's id with underscores (cx_my_weather): the connector is my-weather
+    return sourceId.startsWith("cx_") ? sourceId.substring(3).replace('_', '-') : sourceId.substring(3);
+  }
+
+  /**
    * Whether he turned on what feeds a data health source: its history import (Telegram, WhatsApp), else its
    * connection. A source whose import is off is never behind for him: its backup is not his to keep fresh (the
    * server says "off" too, jagajaga/suslik #29). Unknown (no Connections, no such connection): the server's word.
    */
   public static boolean isTurnedOn (String healthId, Connect.Overview o) {
+    // A connector's source (catalog id cx-<id>, graph source cx_<id>): its memory opt-in, as Connections says it.
+    String cx = connectorOf(healthId);
+    if (cx != null) {
+      Connect.Connector c = o == null || o.more == null ? null : o.more.get(cx);
+      return c == null || c.memory == null || c.memory.on;
+    }
     String id = connectionOf(healthId);
     Connect.Connection c = o == null || id == null ? null : o.get(id);
     if (c == null) return true;
@@ -162,13 +178,62 @@ public final class MemoryPage {
     return out;
   }
 
-  /** The import's other sources (Gmail, Maps, Meetings): progress rows. A history source has its opt-in row instead. */
+  /**
+   * The connectors among the sources (catalog or his own), in the server's order: connected, turned on and with a
+   * memory opt-in. One row each, with its switch (pause, resume, import), whatever else the import counts.
+   */
+  public static List<Connect.Connector> connectorRows (Connect.Overview o) {
+    List<Connect.Connector> out = new ArrayList<>();
+    if (o == null || o.more == null) return out;
+    for (Connect.Connector c : o.more.connectors) if (c.memory != null && c.isConnected() && c.on) out.add(c);
+    return out;
+  }
+
+  /** The import's other sources (Gmail, Maps, Meetings): progress rows. A history source and a connector have their rows instead. */
   public static List<MemoryImport.Source> progressRows (MemoryImport m, Connect.Overview o) {
     List<MemoryImport.Source> out = new ArrayList<>();
     if (m == null || !m.isShown()) return out;
     List<String> optIns = historyRows(o);
-    for (MemoryImport.Source s : m.sources) if (!optIns.contains(s.id)) out.add(s);
+    List<Connect.Connector> cx = connectorRows(o);
+    outer:
+    for (MemoryImport.Source s : m.sources) {
+      if (optIns.contains(s.id)) continue;
+      for (Connect.Connector c : cx) if (s.id.equals("cx-" + c.id)) continue outer;
+      out.add(s);
+    }
     return out;
+  }
+
+  /** A connector's progress in the import, when it counts it (memory on); null when there is none. */
+  public static MemoryImport.Source progressOf (MemoryImport m, Connect.Connector c) {
+    if (m == null || !m.isShown() || c.memory == null || !c.memory.on) return null;
+    for (MemoryImport.Source s : m.sources) if (s.id.equals("cx-" + c.id)) return s;
+    return null;
+  }
+
+  /**
+   * What a connector's row says at its end. On: "412 of 1,240 days imported" (the import's count, else what is in
+   * memory of what was fetched), "All 1,240 days imported". Off: "1,240 days ready" before the first import,
+   * "Paused · 412 days in memory" after it; "Memory off" when there is nothing yet. The switch is the action: on
+   * pauses it, off imports (or resumes).
+   */
+  public static String connectorValue (Connect.Connector c, MemoryImport.Source progress, boolean ru) {
+    Connect.MemoryState m = c.memory;
+    if (m == null) return "";
+    long done = Math.max(0, m.episodes), total = Math.max(m.ready, done);
+    if (progress != null) {
+      done = progress.done;
+      total = progress.total;
+    }
+    if (m.on) {
+      if (total <= 0) return ru ? "Включено: новые дни идут в память" : "On: new days go into memory";
+      if (done >= total) return ru ? "Импортированы все дни: " + GraphText.num(total, true) : "All " + GraphText.num(total, false) + " days imported";
+      return ru ? "Дней импортировано: " + GraphText.num(done, true) + " из " + GraphText.num(total, true)
+        : GraphText.num(done, false) + " of " + GraphText.num(total, false) + " days imported";
+    }
+    if (m.episodes > 0) return ru ? "Пауза · в памяти дней: " + GraphText.num(m.episodes, true) : "Paused · " + GraphText.num(m.episodes, false) + " days in memory";
+    if (m.ready > 0) return ru ? "Готово к импорту дней: " + GraphText.num(m.ready, true) : GraphText.num(m.ready, false) + " days ready";
+    return ru ? "Память выключена" : "Memory off";
   }
 
   /** A history source's progress in the import, shown on its opt-in row once it is on; null when there is none. */
@@ -188,7 +253,7 @@ public final class MemoryPage {
     List<Section> out = new ArrayList<>();
     if (!attention(m, o, h, false).isEmpty()) out.add(Section.ATTENTION);
     if (m != null && m.isShown()) out.add(Section.IMPORT);
-    if (!historyRows(o).isEmpty() || !progressRows(m, o).isEmpty()) out.add(Section.SOURCES);
+    if (!historyRows(o).isEmpty() || !connectorRows(o).isEmpty() || !progressRows(m, o).isEmpty()) out.add(Section.SOURCES);
     if (connections || o != null) out.add(Section.CONNECTIONS);
     if (hasSpending(m)) out.add(Section.SPENDING);
     if (h != null) out.add(Section.HEALTH);

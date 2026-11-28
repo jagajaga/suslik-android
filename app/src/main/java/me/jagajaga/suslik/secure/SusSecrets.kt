@@ -112,10 +112,10 @@ object SusSecrets {
    * Sends one change. [what] is the line the prompt shows ("Set OPENAI_API_KEY"). [done] gets the host's answer (or
    * null when nothing was sent or it was refused before reaching the host); its message was shown already.
    */
-  fun send(page: SusSecretsPage, op: String, args: JSONObject, what: String, done: (Secrets.Change?) -> Unit = {}) {
+  fun send(page: SusSecretsPage, op: String, args: JSONObject, what: String, secret: String? = null, done: (Secrets.Change?) -> Unit = {}) {
     val o = overview
     if (o == null || thisDevice(o) < 0) {
-      loadOverview(page) { j -> if (j != null && thisDevice(j) >= 0) send(page, op, args, what, done) else done(null) }
+      loadOverview(page) { j -> if (j != null && thisDevice(j) >= 0) send(page, op, args, what, secret, done) else done(null) }
       return
     }
     if (Secrets.needsSignature(op) && op != "device.enroll" && !enrolled(o)) {
@@ -131,7 +131,7 @@ object SusSecrets {
     val payload = Secrets.payload(Secrets.newId(random), op, args, System.currentTimeMillis(), Secrets.newNonce(random), thisDevice(o))
     if (SusDemo.isActive) android.util.Log.i("Suslik", "secrets op $op signed=${Secrets.needsSignature(op)}")
     val post = { sig: String? ->
-      call("POST", "${Secrets.BASE}/changes", Secrets.body(payload, key, sig)) { r -> answered(page, op, args, what, r, done) }
+      call("POST", "${Secrets.BASE}/changes", Secrets.body(payload, key, sig, secret)) { r -> answered(page, op, args, what, r, done) }
     }
     if (!Secrets.needsSignature(op)) return post(null)
     val title = if (op == "device.enroll") tr("Set up this phone", "Настроить этот телефон") else tr("Confirm the change", "Подтвердите изменение")
@@ -154,7 +154,13 @@ object SusSecrets {
     val change = Secrets.change(j)
     if (SusDemo.isActive) android.util.Log.i("Suslik", "secrets answer $op ok=${change.ok()} ${change.phase} ${change.message}")
     val said = change.message.ifEmpty { if (change.phase == Secrets.Phase.WAITING) tr("Sent. Your server is still working on it.", "Отправлено. Сервер ещё работает над этим.") else "" }
-    if (said.isNotEmpty()) UI.showToast(said, if (change.ok()) Toast.LENGTH_SHORT else Toast.LENGTH_LONG)
+    if (change.mustSignAgain()) {
+      // a connector change the server could not apply as signed: what he typed is gone with it
+      UI.showToast(when (change.code) {
+        "stale" -> tr("It changed since you read it. Open it again, then approve.", "Оно изменилось с тех пор, как вы его прочитали. Откройте его снова и одобрите.")
+        else -> tr("Not applied. Approve again to sign it again.", "Не применено. Одобрите снова, чтобы подписать заново.")
+      } + if (said.isNotEmpty()) "\n$said" else "", Toast.LENGTH_LONG)
+    } else if (said.isNotEmpty()) UI.showToast(said, if (change.ok()) Toast.LENGTH_SHORT else Toast.LENGTH_LONG)
     if (!change.settled()) follow(change, op)
     done(change)
   }
@@ -175,6 +181,8 @@ object SusSecrets {
         }
       }
       Secrets.Action.WAIT -> UI.showToast(p.message + " " + waitText(p.retryAfterSec), Toast.LENGTH_LONG)
+      // a connector's proposal changed under him: read again (the page reloads), then ask again
+      Secrets.Action.STALE -> UI.showToast(tr("It changed since you read it. Open it again, then approve.", "Оно изменилось с тех пор, как вы его прочитали. Откройте его снова и одобрите.") + if (p.message.isNotEmpty()) "\n" + p.message else "", Toast.LENGTH_LONG)
       Secrets.Action.HIDE -> {
         hidden = true
         UI.showToast(p.message, Toast.LENGTH_LONG)

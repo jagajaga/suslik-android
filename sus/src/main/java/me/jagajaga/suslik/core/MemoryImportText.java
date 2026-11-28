@@ -282,7 +282,7 @@ public final class MemoryImportText {
   private static String sourcesLine (MemoryImport m, boolean ru) {
     List<String> names = new ArrayList<>();
     for (MemoryImport.Source s : m.sources) {
-      names.add(sourceLabel(s.id, ru));
+      names.add(sourceLabel(s, ru));
     }
     if (names.isEmpty()) {
       return null;
@@ -335,14 +335,28 @@ public final class MemoryImportText {
     return ru ? "Расход на ИИ" : "AI use";
   }
 
+  /** A source of the import by name: the app's own for the built-in ones, else the server's label (a connector's "Oura"). */
+  public static String sourceLabel (MemoryImport.Source s, boolean ru) {
+    String own = builtInLabel(s.id, ru);
+    return own != null ? own : !s.label.isEmpty() ? s.label : sourceLabel(s.id, ru);
+  }
+
   public static String sourceLabel (String id, boolean ru) {
+    String own = builtInLabel(id, ru);
+    if (own != null) return own;
+    String cx = MemoryPage.connectorOf(id); // a connector's source (cx-withings) without a label: the connector's id
+    return capitalize(cx != null ? cx : id);
+  }
+
+  /** The app's own name of a built-in source; null for any other. */
+  private static String builtInLabel (String id, boolean ru) {
     switch (id) {
       case "telegram": return "Telegram";
       case "whatsapp": return "WhatsApp";
       case "gmail": return "Gmail";
       case "maps": return ru ? "Google Карты" : "Google Maps";
       case "meetings": return ru ? "Встречи" : "Meetings";
-      default: return capitalize(id);
+      default: return null;
     }
   }
 

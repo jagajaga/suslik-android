@@ -80,7 +80,8 @@ public class MemorySourcesTest {
 
   @Test public void readsTheDemosEverySource () throws Exception {
     MemorySources.All all = demo();
-    assertEquals(Arrays.asList("telegram", "whatsapp", "gmail", "meetings", "calendar", "contacts", "location", "notes", "garmin", "slack", "other"),
+    // the server's order (no fixed order on the phone): the connectors' sources after the built-in ones
+    assertEquals(Arrays.asList("telegram", "whatsapp", "gmail", "meetings", "calendar", "contacts", "location", "notes", "garmin", "slack", "cx-oura", "cx-my-weather", "other"),
       all.sources.stream().map(s -> s.id).collect(java.util.stream.Collectors.toList()));
     MemorySources.Source wa = all.get("whatsapp");
     assertEquals(3, wa.backup.phones.size());
@@ -345,6 +346,32 @@ public class MemorySourcesTest {
       assertEquals(Section.BEHIND, sections.get(1));
     } finally {
       DemoConnect.INSTANCE.reset();
+    }
+  }
+
+  @Test public void aConnectorsSourceIsLikeEveryOther () throws Exception {
+    DemoConnect.INSTANCE.reset();
+    try {
+      MemorySources.Source oura = demo().get("cx-oura");
+      assertEquals("its label is the server's", "Oura", MemorySources.title(oura, false));
+      assertEquals("Oura", MemorySources.title(oura, true));
+      assertTrue("Oura's memory is on in the demo", oura.memory.on);
+      assertEquals(412, oura.episodes);
+      assertEquals("its connection is its connector", "oura", Connect.moreId(oura.connection.id));
+      MemorySources.Source w = demo().get("cx-my-weather");
+      assertNotNull(w);
+      assertFalse("a connector's memory starts off: nothing imports until he turns it on", w.memory.on);
+      assertEquals("off", w.status);
+      assertEquals("his own connector's connection too", "my-weather", Connect.moreId(w.connection.id));
+      DemoConnect.INSTANCE.signed("connector.delete", new JSONObject().put("id", "my-weather").put("data", "keep"));
+      assertNull("his own connector's source is there while it is installed", demo().get("cx-my-weather"));
+      DemoConnect.INSTANCE.reset();
+      // the same switch as every source's: PUT {memory}
+      MemorySources.Request on = MemorySources.setMemory("cx-my-weather", true);
+      assertTrue(MemorySources.parseSource((String) DemoMemorySources.answer(on.method, on.path, on.body)).memory.on);
+    } finally {
+      DemoConnect.INSTANCE.reset();
+      DemoMemorySources.reset();
     }
   }
 }

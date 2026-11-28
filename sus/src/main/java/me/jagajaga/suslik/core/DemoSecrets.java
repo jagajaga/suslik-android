@@ -131,7 +131,7 @@ public final class DemoSecrets implements SecretsClient.Transport {
       .put(secret("SLACK_CLIENT_ID_LAKESIDE", "Slack «lakeside»: the app's Client ID, for Slack sign-in.", false, null, "1234567890.1234567890", "^\\d+\\.\\d+$", false).put("kind", "slack_client_id"))
       .put(secret("SLACK_CLIENT_SECRET_LAKESIDE", "Slack «lakeside»: the app's Client Secret.", false, null, "32 characters 0-9 a-f", "^[0-9a-f]{32}$", false).put("kind", "slack_client_secret"))
       .put(secret("WHATSAPP_DECRYPTION_KEY", "The key of your WhatsApp backup (64 hex characters): WhatsApp ▸ Chats ▸ Chat backup ▸ End-to-end encrypted backup.", false, null, "64 characters 0-9 a-f", "^[0-9a-f]{64}$", false))
-      .put(secret("FIREFLIES_API_KEY", "Fireflies: meetings it recorded become notes (Settings ▸ Connections ▸ Add a connector).", false, null, "", "", false))
+      .put(secret("FIREFLIES_API_KEY", "Fireflies: meetings it recorded become notes (Settings ▸ Connections ▸ Add a service).", false, null, "", "", false))
       .put(secret("TEST_DUMMY_KEY", "Restarts nothing: for trying a change.", false, null, "", "", false));
     JSONObject google = new JSONObject().put("configured", true)
       .put("scopes", new JSONArray().put("calendar").put("gmail").put("tasks").put("contacts").put("docs").put("drive.file"))
@@ -331,6 +331,7 @@ public final class DemoSecrets implements SecretsClient.Transport {
 
   private SecretsClient.Reply submit (JSONObject b) throws JSONException {
     String payload = b.optString("payload"), key = b.optString("key"), sig = b.has("sig") ? b.optString("sig") : null;
+    String secret = b.has("secret") ? b.optString("secret") : null;
     JSONObject p;
     try {
       p = new JSONObject(payload);
@@ -341,6 +342,14 @@ public final class DemoSecrets implements SecretsClient.Transport {
     JSONObject a = p.optJSONObject("args");
     if (!id.matches("[a-f0-9]{16,32}") || a == null || key.length() < 40) return error(400, "bad_request", "bad request", 0);
     if (!Secrets.OPS.contains(op)) return error(400, "unknown_op", "Unknown change '" + op + "'", 0);
+    // A token travels beside the signed payload, only for connector.approve, and only with the hash the payload signs.
+    if (secret != null && !"connector.approve".equals(op)) return error(400, "bad_request", "secret is only for connector.approve", 0);
+    if ("connector.approve".equals(op)) {
+      boolean hash = a.has("secretHash");
+      if (a.has("secret") || hash != (secret != null) || (hash && !Secrets.sha256Hex(secret).equals(a.optString("secretHash")))) {
+        return error(400, "bad_secret", "The token does not match its hash, or only one of the two came", 0);
+      }
+    }
     if (p.optLong("device", -1) != DEVICE) return error(403, "wrong_device", "This change was signed for another signed-in device", 0);
     if (Math.abs(now() - p.optLong("ts")) > 300_000) return error(400, "step_up_expired", "This confirmation is too old; confirm again", 0);
     if (!p.optString("nonce").matches("[A-Za-z0-9_-]{16,64}")) return error(400, "bad_request", "bad request", 0);
@@ -357,7 +366,7 @@ public final class DemoSecrets implements SecretsClient.Transport {
     JSONObject out = new JSONObject().put("id", id).put("state", "done").put("at", now() / 1000);
     String message;
     try {
-      message = apply(op, a, key);
+      message = apply(op, a, key, secret);
       out.put("ok", true).put("message", message);
       if (op.startsWith("secret.") || op.equals("google.unlink") || op.equals("slack.unlink")) {
         String k = op.equals("google.unlink") ? "GOOGLE_REFRESH_TOKEN_" + a.optString("label").toUpperCase(Locale.ROOT)
@@ -370,14 +379,22 @@ public final class DemoSecrets implements SecretsClient.Transport {
         out.put("apply", new JSONObject().put("state", "staged").put("keys", new JSONArray().put(k)).put("at", now() / 1000).put("message", "waiting for the host to apply it"));
       }
     } catch (Refused e) {
+      // the connector says "changed since he read it" at once, as the server does: 409 stale, nothing kept
+      if ("stale".equals(e.code)) return error(409, "stale", e.getMessage(), 0);
       out.put("ok", false).put("message", e.getMessage());
+      if (!e.code.isEmpty()) out.put("code", e.code);
     }
     changes.put(id, out);
     return SecretsClient.Reply.json(200, out.toString());
   }
 
   private static final class Refused extends Exception {
-    Refused (String message) { super(message); }
+    final String code;
+    Refused (String message) { this(message, ""); }
+    Refused (String message, String code) {
+      super(message);
+      this.code = code;
+    }
   }
 
   /** Staged secret changes move on with time: staged → applying (0.5 s) → applied (restarting keys after 4 s, others 2.5 s). */
@@ -416,7 +433,7 @@ public final class DemoSecrets implements SecretsClient.Transport {
     return "secret";
   }
 
-  private String apply (String op, JSONObject a, String key) throws JSONException, Refused {
+  private String apply (String op, JSONObject a, String key, String secret) throws JSONException, Refused {
     JSONObject sa = selfadmin;
     switch (op) {
       case "device.enroll": {
@@ -529,6 +546,19 @@ public final class DemoSecrets implements SecretsClient.Transport {
         if (!sa.optBoolean("locked")) return "It was not locked.";
         sa.put("locked", false);
         return "Unlocked.";
+      // feature: connect.list
+      // The connector framework's signed changes (DemoConnect keeps the connectors): refused with the server's sentence.
+      case "connector.approve":
+      case "connector.on":
+      case "connector.delete": {
+        try {
+          return DemoConnect.INSTANCE.signed(op, a, secret);
+        } catch (DemoConnect.Stale e) {
+          throw new Refused(e.getMessage(), "stale");
+        } catch (IllegalArgumentException e) {
+          throw new Refused(e.getMessage());
+        }
+      }
       default:
         throw new Refused("unknown change");
     }

@@ -261,4 +261,15 @@ public class MemoryImportTest {
       assertTrue(s, MemoryImportText.headline(m, NOW, BERLIN, true, false).length() > 0);
     }
   }
+
+  @Test
+  public void aConnectorsSourceIsNamedByTheServer () throws Exception {
+    MemoryImport m = MemoryImport.parse("{\"state\":\"waiting\",\"sources\":[{\"id\":\"telegram\",\"label\":\"Telegram chats\",\"total\":0,\"done\":0},"
+      + "{\"id\":\"cx-oura\",\"label\":\"Oura\",\"total\":0,\"done\":0},{\"id\":\"cx-withings\",\"total\":0,\"done\":0}],"
+      + "\"episodes\":{\"total\":0,\"done\":0,\"left\":0}}");
+    assertEquals("a built-in source keeps the app's own name", "Telegram", MemoryImportText.sourceLabel(m.sources.get(0), false));
+    assertEquals("Oura", MemoryImportText.sourceLabel(m.sources.get(1), false));
+    assertEquals("no label: its connector's id", "Withings", MemoryImportText.sourceLabel(m.sources.get(2), false));
+    assertEquals("From Telegram, Oura and Withings", MemoryImportText.detail(m, false));
+  }
 }

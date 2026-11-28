@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Suslik: the first run's optional "Connect your sources" step and More Connectors (connect/SusSetup.kt, SusConnectors.kt). -->
+<!-- Suslik: the first run's optional "Connect your sources" step, Your connectors, Add a service and the connector approval (connect/SusSetup.kt, SusConnectors.kt, SusConnectorApproval.kt). -->
 <resources>
   <item name="controller_suslikSetup" type="id"/>
   <item name="controller_suslikConnectors" type="id"/>
@@ -18,6 +18,7 @@
   <item name="btn_suslikMoreCustom" type="id"/>
   <item name="btn_suslikMoreOwn" type="id"/>
   <item name="btn_suslikMoreAdd" type="id"/>
+  <item name="btn_suslikMemoryConnector" type="id"/>
   <item name="btn_suslikConnectorStatus" type="id"/>
   <item name="btn_suslikConnectorLink" type="id"/>
   <item name="btn_suslikConnectorConnect" type="id"/>
@@ -42,4 +43,25 @@
   <item name="btn_suslikCustomUrlCheck" type="id"/>
   <item name="btn_suslikCustomAdd" type="id"/>
   <item name="btn_suslikCustomStatus" type="id"/>
+  <!-- the connector framework: a proposal's row, Ask Suslik, a connector's sign-in blocks, memory, last run, on/off, delete -->
+  <item name="btn_suslikMoreProposal" type="id"/>
+  <item name="btn_suslikMoreAsk" type="id"/>
+  <item name="btn_suslikConnectorOauth" type="id"/>
+  <item name="btn_suslikConnectorToken" type="id"/>
+  <item name="btn_suslikConnectorTokenCheck" type="id"/>
+  <item name="edit_suslikConnectorToken" type="id"/>
+  <item name="btn_suslikConnectorMemory" type="id"/>
+  <item name="btn_suslikConnectorRun" type="id"/>
+  <item name="btn_suslikConnectorTurnOn" type="id"/>
+  <item name="btn_suslikConnectorTurnOff" type="id"/>
+  <item name="btn_suslikConnectorDelete" type="id"/>
+  <item name="btn_suslikConnectorKeep" type="id"/>
+  <item name="btn_suslikConnectorForget" type="id"/>
+  <item name="controller_suslikConnectorApproval" type="id"/>
+  <item name="btn_suslikApprovalRow" type="id"/>
+  <item name="btn_suslikApprovalDefinition" type="id"/>
+  <item name="btn_suslikApprovalScript" type="id"/>
+  <item name="btn_suslikApprovalApprove" type="id"/>
+  <item name="btn_suslikApprovalReject" type="id"/>
+  <item name="edit_suslikApprovalToken" type="id"/>
 </resources>

@@ -123,7 +123,16 @@ public class ConnectKeyNamesGuardTest {
     more(shown, where, o.more);
   }
 
-  /** What the catalog, a connector's page and More Connectors show of `more`. */
+  /** The server's summary of a definition, as the connector and approval sheets show it. */
+  private static void summary (List<String> shown, String where, Connect.Summary s) {
+    for (String t : s.fetches) shown.add(where + " fetches: " + t);
+    for (String t : s.domains) shown.add(where + " from: " + t);
+    for (String t : s.stores) shown.add(where + " stores: " + t);
+    for (Connect.Need n : s.needs) shown.add(where + " needs: " + n.label);
+    shown.add(where + " every: " + s.every);
+  }
+
+  /** What the catalog, a connector's page and Your connectors show of `more`. */
   private static void more (List<String> shown, String where, Connect.More m) {
     if (m == null) return;
     for (Connect.Connector c : m.connectors) {
@@ -133,7 +142,15 @@ public class ConnectKeyNamesGuardTest {
       for (String label : c.needsKeys.values()) shown.add(where + " " + c.id + " needs: " + label);
       for (Connect.MoreAccount a : c.accounts) shown.add(where + " " + c.id + " account: " + a.name + " " + a.label);
       if (c.link != null) shown.add(where + " " + c.id + " link: " + c.link.title);
+      for (Connect.Auth a : c.auth) {
+        shown.add(where + " " + c.id + " auth: " + a.label);
+        for (String t : a.steps) shown.add(where + " " + c.id + " auth step: " + t);
+        if (a.field != null) shown.add(where + " " + c.id + " auth field: " + a.field.label + " / " + a.field.hint);
+      }
+      summary(shown, where + " " + c.id, c.summary);
+      if (c.lastRun != null) shown.add(where + " " + c.id + " last run: " + c.lastRun.message);
     }
+    for (Connect.Proposal p : m.proposals) shown.add(where + " proposal: " + p.title);
     for (Connect.Custom c : m.custom) shown.add(where + " custom: " + c.name + " " + c.detail + " " + c.header);
     shown.add(where + " customWhy: " + m.customWhy);
   }

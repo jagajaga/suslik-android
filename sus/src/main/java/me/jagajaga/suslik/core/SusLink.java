@@ -286,6 +286,10 @@ public final class SusLink {
       }
       case "notes":
         return path.isEmpty() ? notes() : null;
+      // feature: connect.list
+      // A proposed connector's approval sheet (the Inbox item "Approve the … connector?"): a Settings page.
+      case "connector-proposal":
+        return Connect.proposalIdOk(path) ? settings("connector-proposal-" + path) : null;
       case "skill": {
         if (!isSkillName(path)) return null;
         long at = 0;
