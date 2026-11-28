@@ -63,7 +63,6 @@ import org.thunderdog.challegram.loader.ImageFile;
 import org.thunderdog.challegram.loader.ImageLoader;
 import org.thunderdog.challegram.loader.gif.GifBridge;
 import org.thunderdog.challegram.navigation.ViewController;
-import org.thunderdog.challegram.sync.SyncHelper;
 import org.thunderdog.challegram.theme.ColorId;
 import org.thunderdog.challegram.theme.Theme;
 import org.thunderdog.challegram.tool.Strings;
@@ -1290,12 +1289,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       Log.v("INITIALIZATION: TDLIB FINISHED INITIALIZATION & SENT VALID AUTH STATE IN %dMS, WASTED: %dMS", timeSinceInitialization - timeWasted, timeWasted);
     }
     Log.i(Log.TAG_ACCOUNTS, "updateAuthState accountId:%d %s", accountId, newAuthState.getClass().getSimpleName());
-    if (newStatus == Status.READY) {
-      setNeedPeriodicSync(true);
-    } else if (newStatus == Status.UNAUTHORIZED) {
-      setNeedPeriodicSync(false);
-    }
-
     final long myUserId = myUserId();
     context().onAuthStateChanged(this, newAuthState, newStatus, myUserId);
     listeners().updateAuthorizationState(newAuthState);
@@ -10569,35 +10562,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
         }
       }
     };
-  }
-
-  // Periodic sync
-
-  private boolean needPeriodicSync, hasPeriodicSync;
-
-  private void setNeedPeriodicSync (boolean need) {
-    if (this.needPeriodicSync != need) {
-      this.needPeriodicSync = need;
-      if (need) {
-        schedulePeriodicSync();
-      } else {
-        cancelPeriodicSync();
-      }
-    }
-  }
-
-  private void schedulePeriodicSync () {
-    if (!hasPeriodicSync) {
-      SyncHelper.register(UI.getContext(), accountId);
-      this.hasPeriodicSync = true;
-    }
-  }
-
-  private void cancelPeriodicSync () {
-    if (hasPeriodicSync) {
-      SyncHelper.cancel(UI.getContext(), accountId);
-      this.hasPeriodicSync = false;
-    }
   }
 
   // Events

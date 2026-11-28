@@ -56,7 +56,6 @@ import org.thunderdog.challegram.navigation.ActivityResultHandler;
 import org.thunderdog.challegram.navigation.MoreDelegate;
 import org.thunderdog.challegram.navigation.SettingsWrapBuilder;
 import org.thunderdog.challegram.navigation.ViewController;
-import org.thunderdog.challegram.sync.SyncAdapter;
 import org.thunderdog.challegram.telegram.GlobalTokenStateListener;
 import org.thunderdog.challegram.telegram.NotificationSettingsListener;
 import org.thunderdog.challegram.telegram.Tdlib;
@@ -424,9 +423,6 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
 
   private @DrawableRes int getErrorIcon (@TdlibNotificationManager.Status int status) {
     switch (status) {
-      case TdlibNotificationManager.Status.DISABLED_APP_SYNC:
-      case TdlibNotificationManager.Status.DISABLED_SYNC:
-        return R.drawable.baseline_sync_problem_24;
       case TdlibNotificationManager.Status.PUSH_SERVICE_MISSING:
         return R.drawable.baseline_system_update_24;
       case TdlibNotificationManager.Status.PUSH_SERVICE_ERROR:
@@ -444,10 +440,6 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
 
   private @StringRes int getErrorText (@TdlibNotificationManager.Status int status) {
     switch (status) {
-      case TdlibNotificationManager.Status.DISABLED_SYNC:
-        return R.string.TurnSyncOnSystem;
-      case TdlibNotificationManager.Status.DISABLED_APP_SYNC:
-        return R.string.TurnSyncOnApp;
       case TdlibNotificationManager.Status.PUSH_SERVICE_MISSING:
         return R.string.InstallGooglePlayServices;
       case TdlibNotificationManager.Status.INTERNAL_ERROR:
@@ -477,12 +469,6 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
         break;
       case TdlibNotificationManager.Status.BLOCKED_CATEGORY:
         guideRes = R.string.NotificationsGuideBlockedCategory;
-        break;
-      case TdlibNotificationManager.Status.DISABLED_SYNC:
-        guideRes = R.string.NotificationsGuideSyncGlobalOff;
-        break;
-      case TdlibNotificationManager.Status.DISABLED_APP_SYNC:
-        guideRes = R.string.NotificationsGuideSyncAppOff;
         break;
       case TdlibNotificationManager.Status.PUSH_SERVICE_MISSING:
         guideRes = R.string.NotificationsGuideFirebaseUnavailable;
@@ -1478,12 +1464,6 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
     } else if (viewId == R.id.btn_showAdvanced) {
       @TdlibNotificationManager.Status int status = tdlib.notifications().getNotificationBlockStatus();
       switch (status) {
-        case TdlibNotificationManager.Status.DISABLED_APP_SYNC:
-        case TdlibNotificationManager.Status.DISABLED_SYNC: {
-          SyncAdapter.turnOnSync(context, tdlib, status == TdlibNotificationManager.Status.DISABLED_SYNC);
-          checkInErrorMode();
-          break;
-        }
         case TdlibNotificationManager.Status.INTERNAL_ERROR: {
           String report = tdlib.settings().buildNotificationReport();
           if (!StringUtils.isEmpty(report)) {

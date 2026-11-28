@@ -505,7 +505,7 @@ public class Settings {
   public static final long TUTORIAL_DEVELOPER_MODE = 1 << 4;
   public static final long TUTORIAL_TESTER_MODE = 1 << 5;
   public static final long TUTORIAL_EMOJI_TONE_ALL = 1 << 6;
-  public static final long TUTORIAL_SYNC_SETTINGS = 1 << 7;
+  // 1 << 7 was the system sync tip (removed): installs may still have it set, so it is not reused.
   public static final long TUTORIAL_EMOJI_PACKS = 1 << 8;
   public static final long TUTORIAL_SCHEDULE = 1 << 9;
   public static final long TUTORIAL_SET_REMINDER = 1 << 10;
@@ -6558,13 +6558,6 @@ public class Settings {
       }
     }
     return null;
-  }
-
-  // Sync
-
-  public long getPeriodicSyncFrequencySeconds () {
-    // TODO
-    return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N ? TimeUnit.MINUTES.toSeconds(30) : TimeUnit.HOURS.toSeconds(1);
   }
 
   // Push token

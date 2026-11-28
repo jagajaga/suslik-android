@@ -87,7 +87,6 @@ public class Config {
 
   public static final boolean FAKE_BACKGROUND_CONNECTION_STATE = true;
 
-  public static final boolean NEED_SYSTEM_SYNC = true;
   public static final boolean TEST_CONFETTI = false;
 
   public static final boolean NOTIFICATION_AUTO_CANCEL = true;
@@ -213,7 +212,6 @@ public class Config {
   public static final boolean EXPLICIT_DICE_AVAILABLE = false;
 
   public static final boolean FOREGROUND_SERVICE_DEMO = false;
-  public static final boolean FOREGROUND_CONTACTS_SYNC_DEMO = false;
   public static final boolean TEST_SYNC_CONTACTS_PROMPT = false;
 
   public static boolean useCloudPlayback (TdApi.Message playPauseFile) {

@@ -95,7 +95,6 @@ import org.thunderdog.challegram.navigation.ViewPagerHeaderViewCompact;
 import org.thunderdog.challegram.navigation.ViewPagerTopView;
 import org.thunderdog.challegram.support.RippleSupport;
 import org.thunderdog.challegram.support.ViewSupport;
-import org.thunderdog.challegram.sync.SyncAdapter;
 import org.thunderdog.challegram.telegram.ChatFilter;
 import org.thunderdog.challegram.telegram.ChatFolderStyle;
 import org.thunderdog.challegram.telegram.ChatFoldersListener;
@@ -1422,9 +1421,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     if (Config.ENABLE_TEST_HOOKS) {
       addStartupMarker();
     }
-    if (checkSyncAlert()) {
-      return;
-    }
     tdlib.checkDeadlocks(() -> runOnUiThreadOptional(() -> {
       if (isFocused() && context.getActivityState() == UI.State.RESUMED) {
         boolean needNotifications = fromAppResume || !notificationsRequested;
@@ -2507,57 +2503,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       c.setArguments(shareArgs);
       c.show();
     })));
-  }
-
-  // Sync alert
-
-  private SettingsWrap syncAlertWrap;
-  private boolean syncShown;
-
-  private boolean showSyncAlert () {
-    if (syncShown || (syncAlertWrap != null && syncAlertWrap.window != null && !syncAlertWrap.window.isWindowHidden()))
-      return true;
-    if (!Settings.instance().needTutorial(Settings.TUTORIAL_SYNC_SETTINGS))
-      return false;
-    syncAlertWrap = showSettings(new SettingsWrapBuilder(R.id.btn_notificationSettings).setIntDelegate((id, result) -> {
-      SyncAdapter.turnOnSync(context, tdlib, true);
-    }).setDismissListener(popup -> {
-      syncAlertWrap = null;
-      showAnnoyingAlertsForCompliance(false);
-    }).setOnActionButtonClick((wrap, view, isCancel) -> {
-      if (isCancel) {
-        int i = wrap.adapter.indexOfViewById(R.id.btn_neverAllow);
-        if (i != -1 && wrap.adapter.getItems().get(i).isSelected()) {
-          Settings.instance().markTutorialAsComplete(Settings.TUTORIAL_SYNC_SETTINGS);
-        }
-      }
-      return false;
-    }).setCancelStr(R.string.NotificationSyncDecline).setSaveStr(R.string.NotificationSyncAccept).setAllowResize(false).setRawItems(new ListItem[] {
-      new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_neverAllow, 0, R.string.NeverShowAgain, false)
-    }).addHeaderItem(Lang.getMarkdownString(this, R.string.NotificationSyncOffWarn)));
-    if (syncAlertWrap != null) {
-      syncShown = true;
-      return true;
-    }
-    return false;
-  }
-
-  private void hideSyncAlert () {
-    if (syncAlertWrap != null) {
-      if (syncAlertWrap.window != null)
-        syncAlertWrap.window.hideWindow(true);
-      syncAlertWrap = null;
-      syncShown = false;
-    }
-  }
-
-  private boolean checkSyncAlert () {
-    if (tdlib.notifications().needSyncAlert()) {
-      return showSyncAlert();
-    } else {
-      hideSyncAlert();
-      return false;
-    }
   }
 
   // Chat folders

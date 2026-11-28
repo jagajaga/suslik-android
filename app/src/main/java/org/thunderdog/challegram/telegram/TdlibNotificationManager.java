@@ -50,7 +50,6 @@ import org.thunderdog.challegram.helper.Recorder;
 import org.thunderdog.challegram.navigation.ViewController;
 import org.thunderdog.challegram.service.FetchNotificationService;
 import org.thunderdog.challegram.service.PushProcessor;
-import org.thunderdog.challegram.sync.SyncAdapter;
 import org.thunderdog.challegram.theme.ColorId;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.ui.MainController;
@@ -530,8 +529,6 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
       case Status.BLOCKED_ALL:
       case Status.MISSING_PERMISSION:
       case Status.BLOCKED_CATEGORY:
-      case Status.DISABLED_APP_SYNC:
-      case Status.DISABLED_SYNC:
       case Status.PUSH_SERVICE_MISSING:
       case Status.PUSH_SERVICE_ERROR:
 
@@ -545,20 +542,8 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
     return false;
   }
 
-  public boolean needSyncAlert () {
-    return isSyncDisabledGlobally() && !hasRemotePushService();
-  }
-
   private boolean hasRemotePushService () {
     return DeviceTokenRetrieverInstance.get().isAvailable(AppContext.get());
-  }
-
-  private boolean isSyncDisabledGlobally () {
-    return !SyncAdapter.isSyncEnabledGlobally();
-  }
-
-  private boolean isSyncDisabledForApp () {
-    return !SyncAdapter.isSyncEnabled(UI.getContext());
   }
 
   @Retention(RetentionPolicy.SOURCE)
@@ -566,8 +551,6 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
     Status.NOT_BLOCKED,
     Status.BLOCKED_CATEGORY,
     Status.BLOCKED_ALL,
-    Status.DISABLED_SYNC,
-    Status.DISABLED_APP_SYNC,
     Status.PUSH_SERVICE_MISSING,
     Status.INTERNAL_ERROR,
     Status.ACCOUNT_NOT_SELECTED,
@@ -579,8 +562,6 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
       NOT_BLOCKED = 0,
       BLOCKED_CATEGORY = 1,
       BLOCKED_ALL = 2,
-      DISABLED_SYNC = 3,
-      DISABLED_APP_SYNC = 4,
       PUSH_SERVICE_MISSING = 5,
       INTERNAL_ERROR = 6,
       ACCOUNT_NOT_SELECTED = 7,
@@ -609,11 +590,6 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
     }
     boolean hasPushServices = hasRemotePushService();
     if (!hasPushServices) {
-      // Sync matters only when push service (firebase, hms, ...) unavailable
-      if (isSyncDisabledGlobally())
-        return Status.DISABLED_SYNC;
-      if (isSyncDisabledForApp())
-        return Status.DISABLED_APP_SYNC;
       return Status.PUSH_SERVICE_MISSING;
     }
     if (tdlib.settings().hasNotificationProblems())

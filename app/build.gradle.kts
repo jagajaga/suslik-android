@@ -339,8 +339,7 @@ android {
     multiDexEnabled = true
 
     resValue("string", "AppName", config.applicationName)
-    resValue("string", "account_type", "${config.applicationId}.sync.account")
-    resValue("string", "content_authority", "${config.applicationId}.sync.provider")
+    resValue("string", "legacy_account_type", "${config.applicationId}.sync.account") // LegacyAccount
 
     buildConfigString("PROJECT_NAME", config.applicationName)
 

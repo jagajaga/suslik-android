@@ -281,8 +281,6 @@ public class SettingsController extends ViewController<Void> implements
         return R.string.NotificationsErrorPermission;
       case TdlibNotificationManager.Status.BLOCKED_CATEGORY:
         return R.string.NotificationsErrorBlockedCategory;
-      case TdlibNotificationManager.Status.DISABLED_SYNC:
-      case TdlibNotificationManager.Status.DISABLED_APP_SYNC:
       case TdlibNotificationManager.Status.PUSH_SERVICE_MISSING:
       case TdlibNotificationManager.Status.PUSH_SERVICE_ERROR:
         return R.string.NotificationsErrorBackground;

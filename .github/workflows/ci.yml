@@ -84,6 +84,8 @@ jobs:
         run: python3 scripts/test_release_job.py
       - name: Setup-link intent filters stay unverified and on the three hosts
         run: python3 scripts/test_pair_intent_filters.py
+      - name: The manifest plugs into no system account or sync, and names each permission once
+        run: python3 scripts/manifest_check.py source && python3 scripts/test_manifest_check.py
       - name: The docs match the code (generated tables, links, named paths)
         run: python3 scripts/docs_check.py && python3 scripts/test_docs_check.py
       - name: gitleaks (pinned, checksum-verified)

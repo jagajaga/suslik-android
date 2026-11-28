@@ -260,6 +260,10 @@ jobs:
           fi
           rm -rf "$tmp"
 
+      - name: The APK asks for the reviewed permissions only (scripts/apk-permissions.txt), with no system account or sync
+        working-directory: ${{ env.SUSLIK_WS }}
+        run: python3 scripts/manifest_check.py apk "$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)"
+
       - name: Native screens only, in the APK
         working-directory: ${{ env.SUSLIK_WS }}
         run: scripts/check-native.sh "$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)"

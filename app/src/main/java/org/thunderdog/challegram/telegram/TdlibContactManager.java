@@ -40,7 +40,6 @@ import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.core.Background;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
-import org.thunderdog.challegram.service.SyncContactsService;
 import org.thunderdog.challegram.theme.Theme;
 import org.thunderdog.challegram.tool.Intents;
 import org.thunderdog.challegram.tool.Strings;
@@ -627,51 +626,6 @@ public class TdlibContactManager implements CleanupStartupDelegate {
       pendingImportTask.cancel();
       pendingImportTask = null;
     }
-    stopForeground();
-  }
-
-  public void startForeground (RunnableBool after) {
-    String text;
-    if (tdlib.accountId() != TdlibAccount.NO_ID && tdlib.context().isMultiUser()) {
-      text = Lang.getString(R.string.RetrievingText, tdlib.account().getLongName());
-    } else {
-      text = null;
-    }
-    SyncContactsService.startForegroundTask(
-      AppContext.get(),
-      Lang.getString(R.string.SyncContactsProgress),
-      text,
-      U.getOtherNotificationChannel(), 0,
-      0,
-      tdlib.accountId(),
-      after
-    );
-  }
-
-  private boolean foregroundShowing;
-
-  public void stopForeground () {
-    if (foregroundShowing) {
-      if (Config.FOREGROUND_CONTACTS_SYNC_DEMO) {
-        UI.post(() -> {
-          SyncContactsService.stopForegroundTask(
-            AppContext.get(),
-            0,
-            tdlib.accountId()
-          );
-          foregroundShowing = false;
-        }, 3000L);
-      } else {
-        boolean result = SyncContactsService.stopForegroundTask(
-          AppContext.get(),
-          0,
-          tdlib.accountId()
-        );
-        if (result) {
-          foregroundShowing = false;
-        }
-      }
-    }
   }
 
   private void startContactsSync () {
@@ -687,7 +641,6 @@ public class TdlibContactManager implements CleanupStartupDelegate {
           importContactsImpl(this, success -> UI.execute(() -> {
             if (isPending()) {
               setState(success ? STATE_FINISHED : STATE_NOT_STARTED);
-              stopForeground();
             }
           }));
         }
@@ -695,23 +648,9 @@ public class TdlibContactManager implements CleanupStartupDelegate {
 
       this.pendingImportTask = task;
 
-      Runnable act = () -> UI.execute(() -> {
-        if (task.isPending()) {
-          startForeground(success -> {
-            if (task.isPending()) {
-              if (success) {
-                foregroundShowing = true;
-                Background.instance().post(task);
-              } else {
-                Log.w(Log.TAG_CONTACT, "Unable to start dataSync service to import contacts");
-                setState(STATE_NOT_STARTED);
-              }
-            }
-          });
-        }
-      });
+      Runnable act = () -> Background.instance().post(task);
 
-      if (!Config.FOREGROUND_CONTACTS_SYNC_DEMO && ignoreIfNoChanges) {
+      if (ignoreIfNoChanges) {
         Background.instance().post(() -> {
           if (!hasChanges()) {
             Log.i(Log.TAG_CONTACT, "No contact changes has been found, aborting.");
