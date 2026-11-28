@@ -47,7 +47,6 @@ import org.thunderdog.challegram.U;
 import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
-import org.thunderdog.challegram.receiver.LiveLocationReceiver;
 import org.thunderdog.challegram.receiver.TGShareBroadcastReceiver;
 import org.thunderdog.challegram.telegram.TdlibNotificationChannelGroup;
 import org.thunderdog.challegram.theme.ColorId;
@@ -85,19 +84,9 @@ public class Intents {
   // "chat_id" -> long
   public static final String ACTION_OPEN_CHAT = PACKAGE_NAME + ".OPEN_CHAT";
 
-  public static final String ACTION_OPEN_CALL = PACKAGE_NAME + ".OPEN_CALL";
-
-  public static final String ACTION_END_CALL = PACKAGE_NAME + ".END_CALL";
-  public static final String ACTION_DECLINE_CALL = PACKAGE_NAME + ".DECLINE_CALL";
-  public static final String ACTION_ANSWER_CALL = PACKAGE_NAME + ".ANSWER_CALL";
-
   public static final String ACTION_OPEN_LOGS = PACKAGE_NAME + ".OPEN_LOGS";
   public static final String ACTION_OPEN_PLAYER = PACKAGE_NAME + ".OPEN_PLAYER";
 
-  public static final String ACTION_LOCATION_VIEW = PACKAGE_NAME + ".ACTION_VIEW_LOCATION";
-  public static final String ACTION_LOCATION_RESOLVE = PACKAGE_NAME + ".ACTION_RESOLVE_LOCATION";
-  public static final String ACTION_LOCATION_STOP = PACKAGE_NAME + ".ACTION_STOP_LOCATION";
-  public static final String CHANNEL_ID_LOCATION = "location";
 
   public static final String ACTION_OPEN_MAIN = PACKAGE_NAME + ".OPEN_MAIN";
 
@@ -681,32 +670,11 @@ public class Intents {
     return intent;
   }
 
-  public static Intent valueOfCall () {
-    Intent intent = new Intent(UI.getContext(), MainActivity.class);
-    secureIntent(intent, false);
-    intent.setAction(Intents.ACTION_OPEN_CALL);
-    return intent;
-  }
-
   public static Intent valueOfPlayer (int accountId) {
     Intent intent = new Intent(UI.getContext(), MainActivity.class);
     secureIntent(intent, false);
     intent.setAction(Intents.ACTION_OPEN_PLAYER + "." + accountId);
     intent.putExtra("account_id", accountId);
-    return intent;
-  }
-
-  public static Intent valueOfLocation (boolean resolveError) {
-    Intent intent = new Intent(UI.getContext(), MainActivity.class);
-    secureIntent(intent, false);
-    intent.setAction(resolveError ? ACTION_LOCATION_RESOLVE : ACTION_LOCATION_VIEW);
-    return intent;
-  }
-
-  public static Intent valueOfLocationReceiver (String action) {
-    Intent intent = new Intent(UI.getContext(), LiveLocationReceiver.class);
-    secureIntent(intent, false);
-    intent.setAction(action);
     return intent;
   }
 

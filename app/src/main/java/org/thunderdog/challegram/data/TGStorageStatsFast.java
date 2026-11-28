@@ -31,7 +31,6 @@ import org.thunderdog.challegram.tool.Strings;
 import org.thunderdog.challegram.unsorted.AppContext;
 import org.thunderdog.challegram.unsorted.Settings;
 import org.thunderdog.challegram.unsorted.Test;
-import org.thunderdog.challegram.voip.VoIPPersistentConfig;
 
 import java.io.File;
 
@@ -42,7 +41,7 @@ public class TGStorageStatsFast {
   private final long filesSize, databaseSize, languagePackDatabaseSize;
 
   // Application
-  private final long pmcSize, accountsConfigSize, voipConfigSize, paintsSize, privateCameraMediaSize, snapshotsSize;
+  private final long pmcSize, accountsConfigSize, paintsSize, privateCameraMediaSize, snapshotsSize;
   private final long debugJunkSize, testJunkSize, oldTdlibLogJunkSize;
   private final File[] internalJunk, externalJunk, privateCameraMedia;
   private final long emojiUnusedSize, emojiUsedSize;
@@ -75,7 +74,6 @@ public class TGStorageStatsFast {
     this.paintsSize = FileUtils.getSize(PaintState.getPaintsDir());
     this.snapshotsSize = FileUtils.getSize(SessionSnapshot.getSnapshotsDir());
     this.accountsConfigSize = TdlibManager.getAccountConfigFileSize();
-    this.voipConfigSize = VoIPPersistentConfig.getVoipConfigFileSize();
 
     this.lottieFiles = FileUtils.getAllFiles(LottieCache.getCacheDir());
     long lottieSize = 0;
@@ -221,12 +219,12 @@ public class TGStorageStatsFast {
   }
 
   public long getSettingsSize () {
-    return pmcSize + accountsConfigSize + voipConfigSize;
+    return pmcSize + accountsConfigSize;
   }
 
   public long getTotalSize () {
     return /*TDLib*/ filesSize + databaseSize + languagePackDatabaseSize +
-           /*App*/ pmcSize + accountsConfigSize + voipConfigSize + snapshotsSize + paintsSize + emojiUsedSize + emojiUnusedSize + lottieSize +
+           /*App*/ pmcSize + accountsConfigSize + snapshotsSize + paintsSize + emojiUsedSize + emojiUnusedSize + lottieSize +
            /*Junk*/ debugJunkSize + testJunkSize + oldTdlibLogJunkSize;
   }
 

@@ -36,11 +36,9 @@ import org.thunderdog.challegram.R;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
 import org.thunderdog.challegram.player.TGPlayerController;
-import org.thunderdog.challegram.telegram.CallManager;
 import org.thunderdog.challegram.telegram.TGLegacyAudioManager;
 import org.thunderdog.challegram.telegram.TGLegacyManager;
 import org.thunderdog.challegram.telegram.Tdlib;
-import org.thunderdog.challegram.telegram.TdlibCache;
 import org.thunderdog.challegram.telegram.TdlibContext;
 import org.thunderdog.challegram.telegram.TdlibManager;
 import org.thunderdog.challegram.theme.ColorId;
@@ -50,18 +48,14 @@ import org.thunderdog.challegram.tool.Drawables;
 import org.thunderdog.challegram.tool.Paints;
 import org.thunderdog.challegram.tool.Screen;
 import org.thunderdog.challegram.tool.UI;
-import org.thunderdog.challegram.ui.CallController;
 import org.thunderdog.challegram.ui.PlaybackController;
 import org.thunderdog.challegram.unsorted.Settings;
 import org.thunderdog.challegram.unsorted.Size;
 import org.thunderdog.challegram.util.CounterPlaybackSpeedDrawableSet;
-import org.thunderdog.challegram.util.RateLimiter;
 import org.thunderdog.challegram.util.text.Counter;
 import org.thunderdog.challegram.util.text.Text;
 import org.thunderdog.challegram.util.text.TextColorSet;
 import org.thunderdog.challegram.util.text.TextColorSets;
-import org.thunderdog.challegram.voip.annotation.CallState;
-import org.thunderdog.challegram.voip.gui.CallSettings;
 import org.thunderdog.challegram.widget.PopupLayout;
 import org.thunderdog.challegram.widget.ShadowView;
 
@@ -78,7 +72,7 @@ import me.vkryl.core.StringUtils;
 import me.vkryl.core.lambda.Destroyable;
 import tgx.td.Td;
 
-public class HeaderFilling extends Drawable implements TGLegacyAudioManager.PlayListener, FactorAnimator.Target, CallManager.CurrentCallListener, TdlibCache.CallStateChangeListener, Runnable, TGPlayerController.TrackChangeListener, TGPlayerController.TrackListener, ClickHelper.Delegate, Destroyable, TGLegacyManager.EmojiLoadListener {
+public class HeaderFilling extends Drawable implements TGLegacyAudioManager.PlayListener, FactorAnimator.Target, TGPlayerController.TrackChangeListener, TGPlayerController.TrackListener, ClickHelper.Delegate, Destroyable, TGLegacyManager.EmojiLoadListener {
   private HeaderView headerView; // Header that holds the filling
   private final @Nullable NavigationController navigationController;
 
@@ -98,7 +92,6 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
   // Player
 
   private static final int SECTION_AUDIO = 1 << 1;
-  private static final int SECTION_CALL = 1 << 2;
 
   private Tdlib playingMessageTdlib;
   private TdApi.Message playingMessage;
@@ -110,7 +103,7 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
   private boolean showOngoingBar;
   private int ongoingSections;
 
-  private Drawable hangIcon, micIcon, forwardIcon;
+  private Drawable forwardIcon;
   private final BoolAnimator speedIsActive;
   private final @Nullable Counter speedCounter;
 
@@ -143,8 +136,6 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
 
     this.fillFactor = 1f;
 
-    this.micIcon = Drawables.get(parent.getResources(), R.drawable.baseline_mic_24);
-    this.hangIcon = Drawables.get(parent.getResources(), R.drawable.baseline_call_end_24);
     this.forwardIcon = Drawables.get(parent.getResources(), R.drawable.baseline_fast_forward_24);
     this.speedIsActive = new BoolAnimator(0, (a, b, c, d) -> invalidate(), AnimatorUtils.DECELERATE_INTERPOLATOR, 180L);
 
@@ -162,7 +153,6 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
         .build();
 
       TdlibManager.instance().player().addTrackChangeListener(this);
-      initCallListeners();
       updateSpeedCounter(TdlibManager.instance().player().getSpeed(), false);
     } else {
       this.speedCounter = null;
@@ -499,9 +489,7 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
       rectWidth = width;
     }
 
-    if (isCurrentSection(SECTION_CALL)) {
-      drawOngoingCall(c, playerTop, rectWidth, playerBottom);
-    } else if (isCurrentSection(SECTION_AUDIO)) {
+    if (isCurrentSection(SECTION_AUDIO)) {
       drawOngoingAudio(c, playerTop, rectWidth, playerBottom);
     }
   }
@@ -795,318 +783,7 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
     setSeekFactor(seekTo);
   }
 
-  // Calls
-
-  private Tdlib callTdlib;
-  private TdApi.Call call;
-
-  private int getCallId () {
-    return call != null ? call.id : 0;
-  }
-
-  private void initCallListeners () {
-    TdlibManager.instance().calls().addCurrentCallListener(this);
-    setCall(TdlibManager.instance().calls().getCurrentCallTdlib(), TdlibManager.instance().calls().getCurrentCall(), true);
-  }
-
-  @Override
-  public void onCurrentCallChanged (final Tdlib tdlib, @Nullable final TdApi.Call call) {
-    UI.post(() -> setCall(tdlib, call, false));
-  }
-
-  @Override
-  public void onCallUpdated (final TdApi.Call call) {
-    if (getCallId() == call.id) {
-      updateCall(call);
-    }
-  }
-
-  @Override
-  public void onCallStateChanged (final int callId, final int newState) {
-    if (getCallId() == callId && newState == CallState.ESTABLISHED) {
-      buildCall();
-      invalidateOngoingBar();
-    }
-  }
-
-  @Override
-  public void onCallBarsCountChanged (int callId, int barsCount) { }
-
-  @Override
-  public void onCallSettingsChanged (final int callId, final CallSettings settings) {
-    if (getCallId() == callId) {
-      setCallMuted(settings.isMicMuted(), isOngoingBarVisible());
-    }
-  }
-
-  private TdApi.CallState previousCallState;
-
-  private void updateCall (TdApi.Call call) {
-    this.previousCallState = this.call != null ? this.call.state : null;
-    this.call = call;
-    buildCall();
-    invalidateOngoingBar();
-  }
-
-  private void buildCall () {
-    if (call == null) {
-      return;
-    }
-    TdApi.User user = callTdlib.cache().user(call.userId);
-    String callState;
-    if (previousCallState != null && call.state.getConstructor() == TdApi.CallStateHangingUp.CONSTRUCTOR) {
-      callState = TD.getCallState2(call, previousCallState, TdlibManager.instance().calls().getCallDuration(callTdlib, call.id), true);
-    } else {
-      callState = TD.getCallState(call, TdlibManager.instance().calls().getCallDuration(callTdlib, call.id), true);
-    }
-    setText(TD.getUserName(user), "  " + callState, textLeft * 2);
-    if (!TD.isFinished(call)) {
-      CallSettings settings = callTdlib.cache().getCallSettings(call.id);
-      setCallMuted(settings != null && settings.isMicMuted(), isOngoingBarVisible());
-    }
-    setCallActive(!TD.isFinished(call), true, call != null ? call.state : null);
-    setCallIncoming(!TD.isFinished(call) && !call.isOutgoing && call.state.getConstructor() == TdApi.CallStatePending.CONSTRUCTOR, isOngoingBarVisible());
-    setCallFlashing(TD.getCallNeedsFlashing(call));
-    updateCallLooping();
-  }
-
-  private void setCall (@Nullable Tdlib tdlib, @Nullable TdApi.Call call, final boolean force) {
-    if (this.call != null) {
-      this.callTdlib.cache().unsubscribeFromCallUpdates(this.call.id, this);
-    }
-    final Tdlib oldTdlib = this.callTdlib;
-    final TdApi.Call oldCall = this.call;
-    if (call != null) {
-      this.call = call;
-      this.callTdlib = tdlib;
-      tdlib.cache().subscribeToCallUpdates(call.id, this);
-    }
-    if (call != null || oldCall == null || force) {
-      this.call = call;
-      setShowOngoingSection(SECTION_CALL, call != null, false, force);
-    } else {
-      UI.post(() -> {
-        if (HeaderFilling.this.callTdlib != null && HeaderFilling.this.callTdlib.id() == oldTdlib.id() &&
-          HeaderFilling.this.call != null && oldCall.id == HeaderFilling.this.call.id) {
-          HeaderFilling.this.call = null;
-          HeaderFilling.this.callTdlib = null;
-          setShowOngoingSection(SECTION_CALL, false, false, false);
-        }
-      }, isOngoingBarVisible() ? 2000 : 0);
-    }
-  }
-
-  private void updateCallLooping () {
-    setCallIsLooping(call != null && call.state.getConstructor() == TdApi.CallStateReady.CONSTRUCTOR);
-  }
-
-  private boolean isCallLooping;
-
-  private void setCallIsLooping (boolean isLooping) {
-    if (this.isCallLooping != isLooping) {
-      this.isCallLooping = isLooping;
-      if (isLooping) {
-        UI.post(this);
-      } else {
-        UI.removePendingRunnable(this);
-      }
-    }
-  }
-
-  @Override
-  public void run () {
-    if (call != null) {
-      buildCall();
-      invalidateOngoingBar();
-      if (isCallLooping) {
-        UI.post(this, getTimeTillNextUpdate());
-      }
-    }
-  }
-
-  private long getTimeTillNextUpdate () {
-    return TdlibManager.instance().calls().getTimeTillNextCallDurationUpdate(callTdlib, call.id);
-  }
-
-  private boolean isCallActive;
-  private static final int ANIMATOR_CALL_ACTIVE_ID = 4;
-  private FactorAnimator callActiveAnimator;
-  private float callActiveFactor;
-
-  private void setCallActive (boolean isActive, boolean animated, TdApi.CallState state) {
-    if (this.isCallActive != isActive) {
-      this.isCallActive = isActive;
-      final float toFactor = isActive ? 1f : 0f;
-      if (animated) {
-        if (callActiveAnimator == null) {
-          callActiveAnimator = new FactorAnimator(ANIMATOR_CALL_ACTIVE_ID, this, AnimatorUtils.DECELERATE_INTERPOLATOR, 180l, this.callActiveFactor);
-        }
-        callActiveAnimator.animateTo(toFactor);
-      } else {
-        if (callActiveAnimator != null) {
-          callActiveAnimator.forceFactor(toFactor);
-        }
-        setCallActiveFactor(callActiveFactor);
-      }
-    }
-  }
-
-  private void setCallActiveFactor (float factor) {
-    if (this.callActiveFactor != factor) {
-      this.callActiveFactor = factor;
-      invalidateOngoingBar();
-    }
-  }
-
-  private boolean isCallPendingIncoming;
-  private static final int ANIMATOR_CALL_INCOMING_ID = 5;
-  private FactorAnimator callIncomingAnimator;
-  private float callIncomingFactor;
-
-  private void setCallIncoming (boolean isIncoming, boolean animated) {
-    if (this.isCallPendingIncoming != isIncoming) {
-      this.isCallPendingIncoming = isIncoming;
-      final float toFactor = isIncoming ? 1f : 0f;
-      if (animated) {
-        if (callIncomingAnimator == null) {
-          callIncomingAnimator = new FactorAnimator(ANIMATOR_CALL_INCOMING_ID, this, AnimatorUtils.DECELERATE_INTERPOLATOR, 180l, this.callIncomingFactor);
-        }
-        callIncomingAnimator.animateTo(toFactor);
-      } else {
-        if (callIncomingAnimator != null) {
-          callIncomingAnimator.forceFactor(toFactor);
-        }
-        setCallIncomingFactor(toFactor);
-      }
-    }
-  }
-
-  private void setCallIncomingFactor (float factor) {
-    if (this.callIncomingFactor != factor) {
-      this.callIncomingFactor = factor;
-      invalidateOngoingBar();
-    }
-  }
-
-  private boolean isCallFlashing;
-  private static final int ANIMATOR_CALL_FLASH_ID = 6;
-  private FactorAnimator callFlashAnimator;
-  private float callFlashFactor;
-
-  private void setCallFlashing (boolean isCallFlashing) {
-    if (this.isCallFlashing != isCallFlashing) {
-      this.isCallFlashing = isCallFlashing;
-      if (isCallFlashing) {
-        if (callFlashAnimator == null) {
-          callFlashAnimator = new FactorAnimator(ANIMATOR_CALL_FLASH_ID, this, AnimatorUtils.DECELERATE_INTERPOLATOR, CallController.CALL_FLASH_DURATION);
-          callFlashAnimator.setStartDelay(CallController.CALL_FLASH_DELAY);
-        }
-        if (!callFlashAnimator.isAnimating()) {
-          callFlashAnimator.forceFactor(0f);
-          callFlashAnimator.animateTo(1f);
-        }
-      } else {
-        flashCallBar.cancelIfScheduled();
-        if (callFlashAnimator != null && callFlashAnimator.getFactor() == 0f) {
-          callFlashAnimator.forceFactor(0f);
-        }
-      }
-    }
-  }
-
-  private void setCallFlashFactor (float flashFactor) {
-    if (this.callFlashFactor != flashFactor) {
-      this.callFlashFactor = flashFactor;
-      invalidateOngoingBar();
-    }
-  }
-
-  private static final int ANIMATOR_CALL_MUTE_ID = 2;
-
-  private boolean isCallMuted;
-  private FactorAnimator callMuteAnimator;
-  private float callMuteFactor;
-
-  private void setCallMuted (boolean isCallMuted, boolean animated) {
-    if (this.isCallMuted != isCallMuted) {
-      this.isCallMuted = isCallMuted;
-      final float toFactor = isCallMuted ? 1f : 0f;
-      if (animated) {
-        if (callMuteAnimator == null) {
-          callMuteAnimator = new FactorAnimator(ANIMATOR_CALL_MUTE_ID, this, AnimatorUtils.DECELERATE_INTERPOLATOR, 180l, this.callMuteFactor);
-        }
-        callMuteAnimator.animateTo(toFactor);
-      } else {
-        if (callMuteAnimator != null) {
-          callMuteAnimator.forceFactor(toFactor);
-        }
-        setCallMuteFactor(toFactor);
-      }
-    }
-  }
-
-  private void setCallMuteFactor (float factor) {
-    if (this.callMuteFactor != factor) {
-      this.callMuteFactor = factor;
-      invalidateOngoingBar();
-    }
-  }
-
-  private void toggleCallMute () {
-    if (call != null) {
-      CallSettings settings = callTdlib.cache().getCallSettings(call.id);
-      if (settings == null) {
-        settings = new CallSettings(callTdlib, call.id);
-      }
-      setCallMuted(!settings.isMicMuted(), true);
-      settings.setMicMuted(isCallMuted);
-    }
-  }
-
-  private void openCall () {
-    TdlibManager.instance().calls().openCurrentCall();
-  }
-
-  private void drawOngoingCall (Canvas c, int playerTop, float rectWidth, int playerBottom) {
-    final int backgroundColor = ColorUtils.fromToArgb(Theme.getColor(ColorId.headerBarCallMuted), ColorUtils.fromToArgb(Theme.getColor(ColorId.headerBarCallActive), Theme.getColor(ColorId.headerBarCallIncoming), callIncomingFactor), (1f - callMuteFactor) * callActiveFactor);
-    if (restoreRect && restorePixels > 0) {
-      c.drawRect(rectWidth, playerTop, width, playerBottom, Paints.fillingPaint(backgroundColor));
-    }
-    final int playerFillingColor = ColorUtils.alphaColor(dropShadowAlpha, backgroundColor);
-
-    c.drawRect(0, playerTop, rectWidth, playerBottom, Paints.fillingPaint(playerFillingColor));
-
-    Paint iconPaint = Paints.whitePorterDuffPaint();
-
-    // Mute button
-    iconPaint.setAlpha((int) (255f * dropShadowAlpha * callActiveFactor * (1f - callIncomingFactor)));
-    int cx = width - Screen.dp(12f) - micIcon.getMinimumWidth();
-    int cy = playerTop + Screen.dp(6f);
-    Drawables.draw(c, micIcon, cx, cy, iconPaint);
-    DrawAlgorithms.drawCross(c, cx + micIcon.getMinimumWidth() / 2, cy + micIcon.getMinimumHeight() / 2, callMuteFactor, ColorUtils.color(iconPaint.getAlpha(), 0xffffff), playerFillingColor);
-
-    // Call button
-    iconPaint.setAlpha((int) (255f * dropShadowAlpha));
-    cx = Screen.dp(18f);
-    cy = playerTop + Screen.dp(6f);
-
-    float callRotationFactor = callIncomingFactor * callActiveFactor;
-    if (callRotationFactor != 0f) {
-      c.save();
-      c.rotate(225f * callRotationFactor, cx + hangIcon.getMinimumWidth() / 2, cy + hangIcon.getMinimumHeight() / 2);
-    }
-    Drawables.draw(c, hangIcon, cx, cy, iconPaint);
-    if (callActiveFactor != 1f) {
-      DrawAlgorithms.drawCross(c, cx + hangIcon.getMinimumWidth() / 2, cy + hangIcon.getMinimumHeight() / 2 - Screen.dp(2f), 1f - callActiveFactor, ColorUtils.color((int) (255f * dropShadowAlpha), 0xffffff), backgroundColor);
-    }
-    if (callRotationFactor != 0f) {
-      c.restore();
-    }
-    iconPaint.setAlpha(0xff);
-
-    float textAlpha = ((float) 0xe0 / (float) 0xff) * (callFlashFactor <= .5f ? 1f - (callFlashFactor / .5f) : (callFlashFactor - .5f) / .5f);
-    drawOngoingText(c, playerTop, rectWidth, playerBottom, textLeft, TextColorSets.WHITE, 1f, textAlpha);
-  }
+  // Suslik: no calls, so no call bar.
 
   // Show/hide ongoing bar
 
@@ -1127,9 +804,7 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
         }
       }/* else if ((ongoingSections & SECTION_LOCATION) != 0) {
         buildLocation();
-      }*/ else if ((ongoingSections & SECTION_CALL) != 0) {
-        buildCall();
-      } else if ((ongoingSections & SECTION_AUDIO) != 0) {
+      }*/ else if ((ongoingSections & SECTION_AUDIO) != 0) {
         buildAudio();
       }
       if (isShowing || ongoingSections != 0) {
@@ -1149,9 +824,6 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
       /*case SECTION_LOCATION:
         buildLocation();
         break;*/
-      case SECTION_CALL:
-        buildCall();
-        break;
       case SECTION_AUDIO:
         buildAudio();
         break;
@@ -1207,45 +879,11 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
         setPlayPauseFactor(factor);
         break;
       }
-      case ANIMATOR_CALL_MUTE_ID: {
-        setCallMuteFactor(factor);
-        break;
-      }
-      case ANIMATOR_CALL_ACTIVE_ID: {
-        setCallActiveFactor(factor);
-        break;
-      }
-      case ANIMATOR_CALL_INCOMING_ID: {
-        setCallIncomingFactor(factor);
-        break;
-      }
-      case ANIMATOR_CALL_FLASH_ID: {
-        setCallFlashFactor(factor);
-        break;
-      }
     }
   }
-
-  private final RateLimiter flashCallBar = new RateLimiter(() -> {
-    if (isCallFlashing) {
-      callFlashAnimator.animateTo(1f);
-    }
-  }, 100L, null);
 
   @Override
-  public void onFactorChangeFinished (int id, float finalFactor, FactorAnimator callee) {
-    switch (id) {
-      case ANIMATOR_CALL_FLASH_ID: {
-        if (finalFactor == 1f) {
-          callFlashAnimator.forceFactor(0f);
-          if (isCallFlashing) {
-            flashCallBar.run();
-          }
-        }
-        break;
-      }
-    }
-  }
+  public void onFactorChangeFinished (int id, float finalFactor, FactorAnimator callee) { }
 
   // Touch processing
 
@@ -1271,9 +909,6 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
 
   @Override
   public boolean needLongPress (float x, float y) {
-    if (BitwiseUtils.hasFlag(ongoingSections, SECTION_CALL)) {
-      return false;
-    }
     if (BitwiseUtils.hasFlag(ongoingSections, SECTION_AUDIO)) {
       int rIndex = getRightButtonIndex(width, x);
       return rIndex == 2;
@@ -1349,11 +984,7 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
     switch (index) {
       case 0: { // play/pause or mute/unute
         performSoundFeedback();
-        if (BitwiseUtils.hasFlag(ongoingSections, SECTION_CALL)) {
-          if (isCallActive && !isCallPendingIncoming) {
-            toggleCallMute();
-          }
-        } else if (BitwiseUtils.hasFlag(ongoingSections, SECTION_AUDIO)) {
+        if (BitwiseUtils.hasFlag(ongoingSections, SECTION_AUDIO)) {
           if (!playPause()) {
             openPlayer();
           }
@@ -1361,9 +992,6 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
         return true;
       }
       case 1: {
-        if (BitwiseUtils.hasFlag(ongoingSections, SECTION_CALL)) {
-          return false;
-        }
         if (BitwiseUtils.hasFlag(ongoingSections, SECTION_AUDIO)) {
           TdlibManager.instance().player().playNextMessageInQueue();
           return true;
@@ -1371,9 +999,6 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
         break;
       }
       case 2: {
-        if (BitwiseUtils.hasFlag(ongoingSections, SECTION_CALL)) {
-          return false;
-        }
         if (BitwiseUtils.hasFlag(ongoingSections, SECTION_AUDIO)) {
           onPlaybackSpeedClick();
           return true;
@@ -1389,17 +1014,7 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
       // Do nothing
     } else*/
    performSoundFeedback();
-   if (BitwiseUtils.hasFlag(ongoingSections, SECTION_CALL)) {
-      if (isCallActive) {
-        if (call != null && headerView != null) {
-          if (isCallPendingIncoming) {
-            TdlibManager.instance().calls().acceptCall(headerView.getContext(), callTdlib, call.id);
-          } else {
-            TdlibManager.instance().calls().hangUp(callTdlib, call.id);
-          }
-        }
-      }
-    } else if (BitwiseUtils.hasFlag(ongoingSections, SECTION_AUDIO)) {
+   if (BitwiseUtils.hasFlag(ongoingSections, SECTION_AUDIO)) {
       TdlibManager.instance().player().stopPlayback(true);
     }
   }
@@ -1409,9 +1024,7 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
       openLiveLocationList();
     } else*/
     performSoundFeedback();
-    if (BitwiseUtils.hasFlag(ongoingSections, SECTION_CALL)) {
-      openCall();
-    } else if (BitwiseUtils.hasFlag(ongoingSections, SECTION_AUDIO)) {
+    if (BitwiseUtils.hasFlag(ongoingSections, SECTION_AUDIO)) {
       openPlayer();
     }
   }

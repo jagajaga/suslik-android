@@ -49,9 +49,13 @@ object PushManagerBridge {
   @JvmStatic fun onMessageReceived (service: Service, payload: Map<String, Any>, sentTime: Long, ttl: Int) =
     manager.onMessageReceived(service, payload, sentTime, ttl)
 
-  @JvmStatic fun log(format: String, vararg args: Any) =
-    manager.log(format, *args)
+  // Suslik: nothing initializes the bridge (Telegram X's push handling is gone), so these say nothing. The token
+  // retrievers pass the push token and the installation ID in their messages: neither may reach the device's log.
+  @JvmStatic fun log(format: String, vararg args: Any) {
+    if (::managerFactory.isInitialized) manager.log(format, *args)
+  }
 
-  @JvmStatic fun error(format: String, t: Throwable?) =
-    manager.error(format, t)
+  @JvmStatic fun error(format: String, t: Throwable?) {
+    if (::managerFactory.isInitialized) manager.error(format, t)
+  }
 }

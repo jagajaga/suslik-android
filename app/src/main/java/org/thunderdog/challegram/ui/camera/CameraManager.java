@@ -235,8 +235,6 @@ public abstract class CameraManager <T extends View> {
   public final boolean startVideoCapture (int outRotation) {
     if (takingPhoto || takingVideo)
       return false;
-    if (TdlibManager.instance().calls().promptActiveCall())
-      return false;
     return onStartVideoCapture(outRotation);
   }
 

@@ -129,8 +129,6 @@ public class Config {
 
   public static final boolean TEST_CHANGELOG = false;
 
-  public static final boolean SERVICES_ENABLED = true; // !BuildConfig.DEBUG;
-
   public static final boolean PIN_BITMAP_ENABLED = Build.VERSION.SDK_INT < Build.VERSION_CODES.M && Build.VERSION.SDK_INT >= Build.VERSION_CODES.HONEYCOMB;
   public static final boolean GCM_ENABLED = true;
 
@@ -211,7 +209,6 @@ public class Config {
   public static final boolean CUTOUT_ENABLED = true; // Build.VERSION.SDK_INT < Build.VERSION_CODES.O;
   public static final boolean EXPLICIT_DICE_AVAILABLE = false;
 
-  public static final boolean FOREGROUND_SERVICE_DEMO = false;
   public static final boolean TEST_SYNC_CONTACTS_PROMPT = false;
 
   public static boolean useCloudPlayback (TdApi.Message playPauseFile) {

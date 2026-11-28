@@ -55,7 +55,6 @@ import org.thunderdog.challegram.navigation.HeaderView;
 import org.thunderdog.challegram.navigation.NavigationController;
 import org.thunderdog.challegram.navigation.RootDrawable;
 import org.thunderdog.challegram.navigation.ViewController;
-import org.thunderdog.challegram.service.NetworkListenerService;
 import org.thunderdog.challegram.telegram.TdlibDelegate;
 import org.thunderdog.challegram.telegram.TdlibManager;
 import org.thunderdog.challegram.theme.Theme;
@@ -196,12 +195,6 @@ public class UI {
   }
 
   private static long lastResumeTime;
-
-  public static void startNotificationService () {
-    if (Config.SERVICES_ENABLED) {
-      startService(new Intent(AppContext.get(), NetworkListenerService.class), false, false, null);
-    }
-  }
 
   public static boolean isTablet () {
     if (isTablet == null) {

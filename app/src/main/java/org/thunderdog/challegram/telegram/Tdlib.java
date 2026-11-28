@@ -78,8 +78,6 @@ import org.thunderdog.challegram.util.DrawableProvider;
 import org.thunderdog.challegram.util.UserProvider;
 import org.thunderdog.challegram.util.WrapperProvider;
 import org.thunderdog.challegram.util.text.Letters;
-import org.thunderdog.challegram.voip.VoIPLogs;
-import org.thunderdog.challegram.voip.annotation.CallState;
 
 import java.io.File;
 import java.lang.annotation.Retention;
@@ -6618,69 +6616,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     }
   }
 
-  public boolean notifyPushProcessingTakesTooLong (long pushId) { // Called from Firebase thread
-    TdApi.AuthorizationState authorizationState = this.authorizationState;
-    if (authorizationState != null) {
-      switch (authorizationState.getConstructor()) {
-        case TdApi.AuthorizationStateLoggingOut.CONSTRUCTOR:
-        case TdApi.AuthorizationStateClosing.CONSTRUCTOR:
-          // Make sure action finishes even if it causes ANR.
-          return false;
-      }
-    }
-    notifications().notifyPushProcessingTakesTooLong();
-    return true;
-  }
-
-  void processPushOrSync (long pushId, String payload, @Nullable Runnable after) {
-    TDLib.Tag.notifications(pushId, accountId, "Started processing push notification, hasAfter:%b", after != null);
-    incrementNotificationReferenceCount();
-    send(new TdApi.ProcessPushNotification(payload), (ok, error) -> {
-      Runnable notificationChecker = () -> {
-        TDLib.Tag.notifications(pushId, accountId, "Making sure all notifications displayed");
-        incrementNotificationReferenceCount();
-        if (after != null) {
-          notifications().releaseTdlibReference(() -> {
-            TDLib.Tag.notifications(pushId, accountId, "Making sure we're not in AuthorizationStateLoggingOut");
-            awaitClose(() -> {
-              TDLib.Tag.notifications(pushId, accountId, "Finished processing push. Invoking after()");
-              after.run();
-            }, false);
-          });
-        } else {
-          notifications().releaseTdlibReference(() -> {
-            TDLib.Tag.notifications(pushId, accountId, "All notifications displayed. But there's no after() callback.");
-          });
-        }
-      };
-
-      if (ok != null) {
-        TDLib.Tag.notifications(pushId, accountId, "Ensuring updateActiveNotifications was sent. ignoreNotificationUpdates:%b, receivedActiveNotificationsTime:%d, receivedActiveNotificationsIgnored: %b", ignoreNotificationUpdates, receivedActiveNotificationsTime, receivedActiveNotificationsIgnored);
-        awaitNotificationInitialization(notificationChecker);
-      } else if (error != null) {
-        if (error.code == 401) {
-          TDLib.Tag.notifications(pushId, accountId, "TDLib tells to expect AuthorizationStateLoggingOut: %s, waiting.", error);
-          awaitClose(() -> {
-            if (after != null) {
-              TDLib.Tag.notifications(pushId, accountId, "Finished processing push. Invoking after()");
-              after.run();
-            } else {
-              TDLib.Tag.notifications(pushId, accountId, "All notifications displayed. But there's no after() callback.");
-            }
-          }, true);
-        } else {
-          TDLib.Tag.notifications(pushId, accountId, "Failed to process push: %s, performing full sync.", TD.toErrorString(error));
-          setHasUnprocessedPushes(true);
-          sync(pushId, () -> {
-            setHasUnprocessedPushes(false);
-            notificationChecker.run();
-          }, true, false);
-        }
-      }
-      decrementNotificationReferenceCount();
-    });
-  }
-
   private void reloadOption (String name) {
     send(new TdApi.GetOption(name), (value, error) -> {
       if (value != null) {
@@ -7158,8 +7093,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
   private static final int MSG_ACTION_UPDATE_CHAT_ACTION = 1;
   private static final int MSG_ACTION_UPDATE_CALL = 2;
   private static final int MSG_ACTION_DISPATCH_UNREAD_COUNTER = 3;
-  private static final int MSG_ACTION_CALL_STATE = 5;
-  private static final int MSG_ACTION_CALL_BARS = 6;
   private static final int MSG_ACTION_PAUSE = 7;
   private static final int MSG_ACTION_USER_STATUS = 8;
   private static final int MSG_ACTION_DISPATCH_TERMS_OF_SERVICE = 9;
@@ -7176,12 +7109,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
         break;
       case MSG_ACTION_DISPATCH_UNREAD_COUNTER:
         dispatchUnreadCounters((TdApi.ChatList) msg.obj, msg.arg1, msg.arg2 == 1);
-        break;
-      case MSG_ACTION_CALL_STATE:
-        cache().onCallStateChanged(msg.arg1, msg.arg2);
-        break;
-      case MSG_ACTION_CALL_BARS:
-        cache().onCallSignalBarsChanged(msg.arg1, msg.arg2);
         break;
       case MSG_ACTION_PAUSE:
         doPause();
@@ -7208,16 +7135,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
   @AnyThread
   public void dispatchUserStatus (TdApi.UpdateUserStatus update, boolean uiOnly) {
     ui().sendMessage(ui().obtainMessage(MSG_ACTION_USER_STATUS, uiOnly ? 1 : 0, 0, update));
-  }
-
-  @AnyThread
-  public void dispatchCallStateChanged (final int callId, final @CallState int newState) {
-    ui().sendMessage(ui().obtainMessage(MSG_ACTION_CALL_STATE, callId, newState));
-  }
-
-  @AnyThread
-  public void dispatchCallBarsCount (final int callId, final int barsCount) {
-    ui().sendMessage(ui().obtainMessage(MSG_ACTION_CALL_BARS, callId, barsCount));
   }
 
   // Updates: NOTIFICATIONS
@@ -7515,10 +7432,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
     if (!isDebugInstance() && update.message.chatId == ChatId.fromUserId(TdConstants.TELEGRAM_ACCOUNT_ID)) {
       listeners.notifySessionListPossiblyChanged(true);
-    }
-
-    if (update.message.content.getConstructor() == TdApi.MessageCall.CONSTRUCTOR) {
-      updateSuitableCallLogInformation(update.message.chatId, update.message.isOutgoing, update.message);
     }
   }
 
@@ -8646,72 +8559,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     }
   }
 
-  private static class CallLog {
-    public final int callId;
-    public final long chatId;
-    public final boolean isOutgoing;
-    public final VoIPLogs.Pair files;
-
-    public long guessedMessageId;
-
-    public CallLog (TdApi.Call call, VoIPLogs.Pair files) {
-      this.callId = call.id;
-      this.chatId = ChatId.fromUserId(call.userId);
-      this.isOutgoing = call.isOutgoing;
-      this.files = files;
-    }
-  }
-
-  private Map<Long, List<CallLog>> callLogs;
-
-  @AnyThread
-  public @Nullable VoIPLogs.Pair findCallLogInformation (long chatId, long messageId) {
-    synchronized (dataLock) {
-      List<CallLog> list = callLogs != null ? callLogs.get(chatId) : null;
-      if (list != null) {
-        for (CallLog callLog : list) {
-          if (callLog.chatId == chatId && callLog.guessedMessageId == messageId) {
-            return callLog.files;
-          }
-        }
-      }
-    }
-    return null;
-  }
-
-  @AnyThread
-  public void updateSuitableCallLogInformation (long chatId, boolean isOutgoing, TdApi.Message callMessage) {
-    synchronized (dataLock) {
-      List<CallLog> list = callLogs != null ? callLogs.get(chatId) : null;
-      if (list != null) {
-        for (CallLog callLog : list) {
-          if (callLog.guessedMessageId == 0 && callLog.chatId == chatId && callLog.isOutgoing == isOutgoing) {
-            callLog.guessedMessageId = callMessage.id;
-            // TODO some persistence?
-            break;
-          }
-        }
-      }
-    }
-  }
-
-  @AnyThread
-  public void storeCallLogInformation (TdApi.Call call, VoIPLogs.Pair logFiles) {
-    CallLog callLog = new CallLog(call, logFiles);
-    synchronized (dataLock) {
-      if (callLogs == null) {
-        callLogs = new LinkedHashMap<>();
-      }
-      long chatId = ChatId.fromUserId(call.userId);
-      List<CallLog> list = callLogs.get(chatId);
-      if (list == null) {
-        list = new ArrayList<>();
-        callLogs.put(chatId, list);
-      }
-      list.add(callLog);
-    }
-  }
-
   @TdlibThread
   private void updateCall (TdApi.UpdateCall update) {
     boolean haveActiveCalls;
@@ -8726,7 +8573,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       haveActiveCalls = !activeCalls.isEmpty();
     }
     setHaveActiveCalls(haveActiveCalls);
-    context.global().onUpdateCall(this, update);
 
     ui().sendMessage(ui().obtainMessage(MSG_ACTION_UPDATE_CALL, update));
     listeners.updateCall(update);
@@ -8739,7 +8585,6 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
   @TdlibThread
   private void updateGroupCall (TdApi.UpdateGroupCall update) {
-    context.global().onUpdateGroupCall(this, update);
     listeners.updateGroupCall(update);
   }
 

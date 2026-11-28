@@ -12,5 +12,4 @@
 -keep class org.thunderdog.challegram.unsorted.AppState
 -keep class org.thunderdog.challegram.unsorted.Settings
 -keep class org.thunderdog.challegram.unsorted.DeviceTokenRetrieverInstance
--keep class org.thunderdog.challegram.service.PushHandler
 -keep class org.thunderdog.challegram.push.FirebaseDeviceTokenRetriever

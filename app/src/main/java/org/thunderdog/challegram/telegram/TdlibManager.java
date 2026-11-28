@@ -93,49 +93,6 @@ import tgx.td.Td;
 public class TdlibManager implements Iterable<TdlibAccount>, UI.StateListener {
   // Util
 
-  public static final int SYNC_CAUSE_WORK_MANAGER = 0;
-  public static final int SYNC_CAUSE_BOOT = 1;
-  public static final int SYNC_CAUSE_SYSTEM_SYNC = 2;
-  public static final int SYNC_CAUSE_DELETED_MESSAGES = 3;
-
-  public static boolean makeSync (Context context, int accountId, int cause, long causePushId, boolean sync, long timeout) {
-    final long ms = SystemClock.uptimeMillis();
-    AppContext.init(context);
-    final long taskId = causePushId == 0 ? Settings.instance().newPushId() : causePushId;
-    final AtomicBoolean success = sync ? new AtomicBoolean(false) : null;
-    final CountDownLatch latch = sync ? new CountDownLatch(1) : null;
-    if (accountId == TdlibAccount.NO_ID) {
-      TDLib.Tag.notifications(taskId, accountId, "Performing sync for all accounts, cause: %d, synchronized: %b, timeout: %d, initialized in: %d", cause, sync, timeout, SystemClock.uptimeMillis() - ms);
-    } else {
-      TDLib.Tag.notifications(taskId, accountId, "Performing sync for account, cause: %d, synchronized: %b, timeout: %d, initialized in: %d", cause, sync, timeout, SystemClock.uptimeMillis() - ms);
-    }
-    TdlibManager.instanceForAccountId(accountId).sync(taskId, accountId, () -> {
-      if (sync) {
-        synchronized (success) {
-          success.set(true);
-          latch.countDown();
-        }
-      }
-      TDLib.Tag.notifications(taskId, accountId, "Finished sync in %dms", SystemClock.uptimeMillis() - ms);
-    }, true, true, Config.MAX_RUNNING_TDLIBS, null);
-    if (sync) {
-      try {
-        if (timeout > 0) {
-          latch.await(timeout, TimeUnit.MILLISECONDS);
-        } else {
-          latch.await();
-        }
-      } catch (InterruptedException e) {
-        TDLib.Tag.notifications(taskId, accountId, "Sync was interrupted, elapsed: %dms", SystemClock.uptimeMillis() - ms);
-      }
-      synchronized (success) {
-        return success.get();
-      }
-    } else {
-      return true;
-    }
-  }
-
   @Retention(RetentionPolicy.SOURCE)
   @IntDef({
     ExternalAction.MARK_AS_HIDDEN,
@@ -312,7 +269,6 @@ public class TdlibManager implements Iterable<TdlibAccount>, UI.StateListener {
   private final TdlibNotificationManager.NotificationQueue notificationQueue = new TdlibNotificationManager.NotificationQueue("NotificationQueue", this);
   private final NotificationIcons notificationIcons =
     Config.REUSE_NOTIFICATION_ICONS ? new NotificationIcons(4 * 1024 * 1024) : null;
-  private final CallManager calls = new CallManager(this);
   private final Settings.ProxyChangeListener proxyChangeListener = new Settings.ProxyChangeListener() {
     @Override
     public void onProxyConfigurationChanged (int proxyId, @Nullable TdApi.Proxy proxy, String description, boolean isCurrent, boolean isNewAdd) {
@@ -494,10 +450,6 @@ public class TdlibManager implements Iterable<TdlibAccount>, UI.StateListener {
 
   public TdlibListenersGlobal global () {
     return global;
-  }
-
-  public CallManager calls () {
-    return calls;
   }
 
   public LiveLocationManager liveLocation () {
@@ -1556,26 +1508,6 @@ public class TdlibManager implements Iterable<TdlibAccount>, UI.StateListener {
         tdlib.sync(pushId, onDone, needNotifications, needNetworkRequest);
       }
     }, limit, null, after);
-  }
-
-  public boolean notifyPushProcessingTakesTooLong (int accountId, long pushId) {
-    TDLib.Tag.notifications(pushId, accountId, "Trying to speed up notification displaying by aborting some of operations");
-    if (accountId != TdlibAccount.NO_ID) {
-      Tdlib tdlib = account(accountId).activeTdlib();
-      return tdlib == null || tdlib.notifyPushProcessingTakesTooLong(pushId);
-    }
-    int failureCount = 0;
-    for (TdlibAccount account : this) {
-      Tdlib tdlib = account.activeTdlib();
-      if (tdlib != null && !tdlib.notifyPushProcessingTakesTooLong(pushId)) {
-        failureCount++;
-      }
-    }
-    return failureCount == 0;
-  }
-
-  public void processPushOrSync (long pushId, int accountId, String payload,  @Nullable Runnable after) {
-    performTdlibTask(pushId, accountId, (account, onDone) -> account.tdlib().processPushOrSync(pushId, payload, onDone), Config.MAX_RUNNING_TDLIBS, null, after);
   }
 
   public void cleanupLoggedOutAccounts () {

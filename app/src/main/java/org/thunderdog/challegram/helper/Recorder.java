@@ -32,7 +32,6 @@ import org.thunderdog.challegram.core.BaseThread;
 import org.thunderdog.challegram.filegen.GenerationInfo;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.tool.UI;
-import org.thunderdog.challegram.voip.VoIPServerConfig;
 
 import java.io.File;
 import java.nio.ByteBuffer;
@@ -466,43 +465,8 @@ public class Recorder implements Runnable {
     return lastAmplitude;
   }
 
-  private static Pattern makeNonEmptyRegex(String configKey){
-    String r= VoIPServerConfig.getString(configKey, "");
-    if(TextUtils.isEmpty(r))
-      return null;
-    try{
-      return Pattern.compile(r);
-    }catch(Exception x){
-      Log.e(x);
-      return null;
-    }
-  }
-
+  // Suslik: the lists of known-good effects came with a call's server config; no calls, so none is known good.
   public static boolean isGoodAudioEffect(AudioEffect effect){
-    Pattern globalImpl=makeNonEmptyRegex("adsp_good_impls"), globalName=makeNonEmptyRegex("adsp_good_names");
-    AudioEffect.Descriptor desc=effect.getDescriptor();
-    Log.d(effect.getClass().getSimpleName()+": implementor="+desc.implementor+", name="+desc.name);
-    if(globalImpl!=null && globalImpl.matcher(desc.implementor).find()){
-      return true;
-    }
-    if(globalName!=null && globalName.matcher(desc.name).find()){
-      return true;
-    }
-    if(effect instanceof AcousticEchoCanceler){
-      Pattern impl=makeNonEmptyRegex("aaec_good_impls"), name=makeNonEmptyRegex("aaec_good_names");
-      if(impl!=null && impl.matcher(desc.implementor).find())
-        return true;
-      if(name!=null && name.matcher(desc.name).find())
-        return true;
-    }
-    if(effect instanceof NoiseSuppressor){
-      Pattern impl=makeNonEmptyRegex("ans_good_impls"), name=makeNonEmptyRegex("ans_good_names");
-      if (impl!=null && impl.matcher(desc.implementor).find()) {
-        return true;
-      }
-
-      return name != null && name.matcher(desc.name).find();
-    }
     return false;
   }
 

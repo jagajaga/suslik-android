@@ -39,11 +39,6 @@
 # Keep log
 -keep class org.thunderdog.challegram.Log
 -keepclassmembers class org.thunderdog.challegram.Log { *; }
-# Keep all related to VoIP
--keep class org.thunderdog.challegram.voip.**
--keepclassmembers class org.thunderdog.challegram.voip.** { *; }
-# Keep sync services
--keep class org.thunderdog.challegram.sync.**
 
 # https://github.com/androidx/media/issues/2535
 -keep class androidx.media3.transformer.ExoPlayerAssetLoader$Factory { *; }

@@ -72,7 +72,6 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <!-- Suslik: SusConnectionService keeps the gateway connection for notifications (Android 14+) -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
   <!-- Suslik: Settings → Meetings asks to be let off battery optimisation so recordings upload at once (self-distributed, not Play) -->
@@ -159,22 +158,6 @@
     <service android:name="me.jagajaga.suslik.notify.SusFetchJob"
       android:exported="false"
       android:permission="android.permission.BIND_JOB_SERVICE" />
-    <service
-      android:name=".service.NetworkListenerService"
-      android:enabled="true"
-      android:exported="false"
-      android:stopWithTask="false" />
-
-    <service
-      android:name=".service.FetchNotificationService"
-      android:enabled="true"
-      android:exported="false"
-      android:foregroundServiceType="specialUse"
-      android:stopWithTask="false">
-      <property
-        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-        android:value="Telegram X is a messaging app. Users expect to receive instant new message notifications, and the app to be auto-started. A foreground service is required for push messages that require one-time end-to-end encryption key exchange (such as when users receive the first message from a new Secret Chat), for which there is no Firebase Cloud Messaging integration. Other foreground service types do not fit this use case, or can't be used on Android 15 because there are time limits or auto-starting on boot is not allowed. Using the Android work manager isn't an option either." />
-    </service>
 
     <!-- Suslik: keeps the gateway WebSocket alive for notifications while the app is closed.
          remoteMessaging on Android 14+, dataSync on Android 13 (chosen at runtime). -->
@@ -225,17 +208,6 @@
         android:resource="@xml/legacy_account" />
     </service>
 
-    <service
-      android:name=".service.BootListenerService"
-      android:enabled="@bool/bootServiceEnabled"
-      android:exported="false"
-      android:stopWithTask="false">
-      <intent-filter>
-        <action android:name="${applicationId}.start" />
-        <action android:name="android.intent.action.BOOT_COMPLETED" />
-      </intent-filter>
-    </service>
-
     <provider
       android:name="androidx.startup.InitializationProvider"
       android:authorities="${applicationId}.androidx-startup"
@@ -261,35 +233,7 @@
       android:name=".receiver.TGRemoveAllReceiver"
       android:exported="false" />
 
-    <activity
-      android:name=".voip.gui.VoIPFeedbackActivity"
-      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout"
-      android:excludeFromRecents="true"
-      android:taskAffinity="${applicationId}.voip"
-      android:theme="@style/TransparentTheme"
-      android:exported="false" />
-
-    <!-- VoIP -->
-    <service
-      android:name=".service.TGCallService"
-      android:exported="false"
-      android:foregroundServiceType="phoneCall|microphone|mediaPlayback" />
-    <receiver android:name=".receiver.VoIPMediaButtonReceiver"
-      android:exported="false">
-      <intent-filter>
-        <action android:name="android.intent.action.MEDIA_BUTTON" />
-      </intent-filter>
-    </receiver>
-
     <!-- Reply -->
-    <receiver
-      android:name=".receiver.TGAutoMessageReceiver"
-      android:exported="false">
-      <intent-filter>
-        <action android:name="org.thunderdog.challegram.ACTION_MESSAGE_REPLY" />
-        <action android:name="org.thunderdog.challegram.ACTION_MESSAGE_HEARD" />
-      </intent-filter>
-    </receiver>
     <receiver
       android:name=".receiver.TGWearReplyReceiver"
       android:enabled="true"
@@ -309,17 +253,6 @@
       </intent-filter>
     </receiver>-->
 
-    <receiver
-      android:name=".receiver.CallBroadcastReceiver"
-      android:enabled="true"
-      android:exported="false">
-      <intent-filter>
-        <action android:name="org.thunderdog.challegram.END_CALL" />
-        <action android:name="org.thunderdog.challegram.DECLINE_CALL" />
-        <action android:name="org.thunderdog.challegram.ANSWER_CALL" />
-      </intent-filter>
-    </receiver>
-
     <!-- Music -->
     <receiver
       android:name=".receiver.AudioMediaReceiver"
@@ -338,20 +271,6 @@
       android:name=".service.AudioService"
       android:exported="false"
       android:foregroundServiceType="mediaPlayback" />
-    <service
-      android:name=".service.LiveLocationService"
-      android:exported="false"
-      android:foregroundServiceType="location" />
-
-    <receiver
-      android:name=".receiver.LiveLocationReceiver"
-      android:enabled="true"
-      android:exported="false">
-      <intent-filter>
-        <action android:name="org.thunderdog.challegram.ACTION_STOP_LOCATION" />
-      </intent-filter>
-    </receiver>
-
 
     <!-- Suslik: Android's "Manage space" button (Settings → Apps → Suslik → Storage) opens Suslik's storage page. -->
     <activity

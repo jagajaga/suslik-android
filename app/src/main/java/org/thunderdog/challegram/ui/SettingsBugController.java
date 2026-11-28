@@ -62,7 +62,6 @@ import org.thunderdog.challegram.util.AppUpdater;
 import org.thunderdog.challegram.util.Crash;
 import org.thunderdog.challegram.util.StringList;
 import org.thunderdog.challegram.v.CustomRecyclerView;
-import org.thunderdog.challegram.voip.VoIP;
 import org.thunderdog.challegram.widget.BetterChatView;
 import org.thunderdog.challegram.widget.MaterialEditTextGroup;
 
@@ -788,10 +787,6 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
           // items.add(new SettingItem(SettingItem.TYPE_SEPARATOR_FULL));
           items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_secret_readAllChats, 0, R.string.ReadAllChats, false));
           items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-          items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_secret_tgcalls, 0, "tgcalls versions (not persistent)", false));
-          items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-          items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_secret_tgcallsOptions, 0, "tgcalls options (not persistent)", false));
-          items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
           items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_secret_tdlibDatabaseStats, 0, "TDLib database statistics", false));
           items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
           items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_secret_databaseStats, 0, "Other internal statistics", false));
@@ -1196,73 +1191,6 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
       UI.copyText(U.getApkFingerprint("SHA1"), R.string.CopiedText);
     } else if (viewId == R.id.btn_secret_pushStats) {
       UI.copyText(Settings.instance().getPushMessageStats(), R.string.CopiedText);
-    } else if (viewId == R.id.btn_secret_tgcalls || viewId == R.id.btn_secret_tgcallsOptions) {
-      SettingsWrapBuilder builder = new SettingsWrapBuilder(viewId);
-      List<ListItem> items = new ArrayList<>();
-
-      if (viewId == R.id.btn_secret_tgcalls) {
-        String[] versions = VoIP.getAvailableVersions(false);
-        Arrays.sort(versions, (a, b) -> {
-          VoIP.Version aVersion = new VoIP.Version(a);
-          VoIP.Version bVersion = new VoIP.Version(b);
-          return bVersion.compareTo(aVersion);
-        });
-        for (String version : versions) {
-          items.add(new ListItem(ListItem.TYPE_CHECKBOX_OPTION, viewId, 0, version, !VoIP.isForceDisabled(version)).setStringValue(version));
-        }
-      } else {
-        int index = 0;
-        int[] options = VoIP.getAllDebugOptions();
-        for (@VoIP.DebugOption int option : options) {
-          items.add(new ListItem(ListItem.TYPE_CHECKBOX_OPTION, viewId, 0, VoIP.getDebugOptionName(option), VoIP.isDebugOptionEnabled(option))
-            .setIntValue(option)
-          );
-        }
-      }
-
-      builder.setRawItems(items);
-      builder.setDisableToggles(true);
-      builder.setOnSettingItemClick((view, settingsId, item, doneButton, settingsAdapter, window) -> {
-        if (item.getViewType() == ListItem.TYPE_CHECKBOX_OPTION && item.getId() == viewId) {
-          if (viewId == R.id.btn_secret_tgcallsOptions && !item.isSelected()) {
-            //noinspection WrongConstant
-            @VoIP.DebugOption int option = item.getIntValue();
-            if ((VoIP.DebugOption.SERVER_FILTERS_MASK & option) != 0) {
-              for (ListItem otherItem : settingsAdapter.getItems()) {
-                if (otherItem != item && otherItem.getId() == viewId && otherItem.isSelected() && ((VoIP.DebugOption.SERVER_FILTERS_MASK & otherItem.getIntValue()) != 0)) {
-                  window.showErrorTooltip(this, view, "You can enable only one server filter at a time");
-                  return;
-                }
-              }
-            }
-          }
-          final boolean isSelect = settingsAdapter.toggleView(view);
-          item.setSelected(isSelect);
-        }
-      });
-      builder.setOnActionButtonClick((wrap, view, isCancel) -> {
-        if (isCancel) {
-          return false;
-        }
-
-        for (ListItem item : wrap.adapter.getItems()) {
-          if (item.getViewType() == ListItem.TYPE_CHECKBOX_OPTION && item.getId() == viewId) {
-            boolean isEnabled = item.isSelected();
-            if (viewId == R.id.btn_secret_tgcalls) {
-              String version = item.getStringValue();
-              VoIP.setForceDisableVersion(version, !isEnabled);
-            } else if (viewId == R.id.btn_secret_tgcallsOptions) {
-              //noinspection WrongConstant
-              VoIP.setDebugOptionEnabled(item.getIntValue(), isEnabled);
-            }
-          }
-        }
-
-        return false;
-      });
-      builder.setSaveStr(R.string.Save);
-
-      showSettings(builder);
     } else if (viewId == R.id.btn_debugSwitchRtl) {
       context.addRemoveRtlSwitch();
     } else if (viewId == R.id.btn_secret_replacePhoneNumber) {

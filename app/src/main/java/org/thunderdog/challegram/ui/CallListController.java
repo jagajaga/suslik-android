@@ -266,12 +266,6 @@ public class CallListController extends RecyclerViewController<Void> implements
       topChatsAdapter = new SettingsAdapter(this, v -> {
         ListItem item = (ListItem) v.getTag();
         final int itemId = item.getId();
-        if (itemId == R.id.search_chat_top) {
-          final TGFoundChat chat = (TGFoundChat) item.getData();
-          if (chat.getId() != 0) {
-            tdlib.context().calls().makeCall(CallListController.this, chat.getUserId(), null);
-          }
-        }
       }, this) {
         @Override
         protected void setChatData (ListItem item, VerticalChatView chatView) {
@@ -643,10 +637,7 @@ public class CallListController extends RecyclerViewController<Void> implements
   @Override
   public void onClick (View v) {
     ListItem item = (ListItem) v.getTag();
-    if (item != null && item.getViewType() == ListItem.TYPE_CHAT_BETTER) {
-      CallItem call = (CallItem) item.getData();
-      tdlib.context().calls().makeCall(CallListController.this, call.getUserId(), null);
-    }
+    // Suslik: no calls, so a call in the list does not call back.
   }
 
   @Override
@@ -710,9 +701,7 @@ public class CallListController extends RecyclerViewController<Void> implements
     return new ForceTouchView.ActionListener() {
       @Override
       public void onForceTouchAction (ForceTouchView.ForceTouchContext context, int actionId, Object arg) {
-        if (actionId == R.id.btn_phone_call) {
-          tdlib.context().calls().makeCallDelayed(CallListController.this, userId, null, true);
-        } else if (actionId == R.id.btn_delete) {
+        if (actionId == R.id.btn_delete) {
           if (call != null) {
             String firstName = tdlib.senderName(new TdApi.MessageSenderUser(call.getUserId()), true);
             CharSequence text = Lang.getStringBold(R.string.QDeleteCallFromRecent);

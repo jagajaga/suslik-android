@@ -36,7 +36,6 @@ import org.drinkless.tdlib.TdApi;
 import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
-import org.thunderdog.challegram.helper.LiveLocationHelper;
 import org.thunderdog.challegram.loader.gif.LottieCache;
 import org.thunderdog.challegram.navigation.BackHeaderButton;
 import org.thunderdog.challegram.navigation.NavigationStack;
@@ -44,12 +43,10 @@ import org.thunderdog.challegram.navigation.SettingsWrap;
 import org.thunderdog.challegram.navigation.SettingsWrapBuilder;
 import org.thunderdog.challegram.navigation.ViewController;
 import org.thunderdog.challegram.support.ViewSupport;
-import org.thunderdog.challegram.sync.TemporaryNotification;
 import org.thunderdog.challegram.telegram.AccountSwitchReason;
 import org.thunderdog.challegram.telegram.GlobalAccountListener;
 import org.thunderdog.challegram.telegram.GlobalCountersListener;
 import org.thunderdog.challegram.telegram.GlobalResolvableProblemListener;
-import org.thunderdog.challegram.telegram.LiveLocationManager;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.telegram.TdlibAccount;
 import org.thunderdog.challegram.telegram.TdlibBadgeCounter;
@@ -64,7 +61,6 @@ import org.thunderdog.challegram.tool.Screen;
 import org.thunderdog.challegram.tool.Strings;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.tool.Views;
-import org.thunderdog.challegram.ui.CallController;
 import org.thunderdog.challegram.ui.CreateChannelController;
 import org.thunderdog.challegram.ui.CreateGroupController;
 import org.thunderdog.challegram.ui.EditChatFolderController;
@@ -99,7 +95,6 @@ import org.thunderdog.challegram.widget.NoScrollTextView;
 import org.thunderdog.challegram.widget.PopupLayout;
 
 import java.util.ArrayList;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -889,21 +884,6 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
       return true;
     }
 
-    if (Intents.ACTION_LOCATION_RESOLVE.equals(action)) {
-      resolveLiveLocationError(true);
-      return true;
-    }
-
-    if (Intents.ACTION_LOCATION_VIEW.equals(action)) {
-      openLiveLocation();
-      return true;
-    }
-
-    if (Intents.ACTION_OPEN_CALL.equals(action)) {
-      openCallController();
-      return true;
-    }
-
     if (action.startsWith(Intents.ACTION_OPEN_PLAYER)) {
       openPlayerController(intent.getIntExtra("account_id", TdlibAccount.NO_ID));
       return true;
@@ -1133,39 +1113,6 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
         }
       }
     }
-  }
-
-  // Live Location
-
-  public void openLiveLocation () {
-    if (navigation.isEmpty()) {
-      initDefault(currentTdlib().id(), false);
-    }
-    LinkedList<TdlibAccount> accounts = new LinkedList<>();
-
-    for (TdlibAccount account : TdlibManager.instance()) {
-      if (account.hasTdlib(true) && account.tdlib().cache().hasOutputLocations()) {
-        accounts.add(account);
-      }
-    }
-    if (accounts.isEmpty()) {
-      return;
-    }
-
-    if (accounts.size() == 1) {
-      new LiveLocationHelper(this, accounts.get(0).tdlib(), 0, null, null, false, null).init().openLiveLocationList(false).destroy();
-      return;
-    }
-
-    performAs(accounts, null, null, account -> account.tdlib().awaitInitialization(() -> handler.post(() -> new LiveLocationHelper(MainActivity.this, account.tdlib(), 0, null, null, false, null).init().openLiveLocationList(true).destroy())));
-  }
-
-  private void resolveLiveLocationError (boolean force) {
-    LiveLocationManager manager = tdlib.context().liveLocation();
-    if (!manager.hasResolvableError()) {
-      return;
-    }
-    manager.resolveError(this);
   }
 
   // Sharing
@@ -1513,30 +1460,6 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     }
   }
 
-  private void openCallController () {
-    TdApi.Call call = TdlibManager.instance().calls().getCurrentCall();
-    Tdlib tdlib = TdlibManager.instance().calls().getCurrentCallTdlib();
-
-    if (call == null) {
-      if (navigation.isEmpty()) {
-        initDefault(currentTdlib().id(), false);
-      }
-      UI.showToast(R.string.CallNoLongerActive, Toast.LENGTH_SHORT);
-      return;
-    }
-
-    ViewController<?> c = navigation.getCurrentStackItem();
-    if (c != null && c.tdlibId() == tdlib.id() && c instanceof CallController && ((CallController) c).compareUserId(call.userId)) {
-      ((CallController) c).replaceCall(call);
-      return;
-    }
-
-    CallController controller = new CallController(this, tdlib);
-    controller.setArguments(new CallController.Arguments(call));
-
-    navigateToSafely(controller);
-  }
-
   public void navigateToSafely (@NonNull ViewController<?> c) {
     if (isActivityBusyWithSomething()) {
       c.getValue();
@@ -1596,8 +1519,6 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     tdlib.contacts().makeSilentPermissionCheck(this);
     tdlib.context().global().notifyResolvableProblemAvailabilityMightHaveChanged();
     tdlib.context().dateManager().checkCurrentDate();
-    UI.startNotificationService();
-    TemporaryNotification.hide(this);
   }
 
   @Override

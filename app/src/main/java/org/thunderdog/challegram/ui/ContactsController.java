@@ -461,8 +461,6 @@ public class ContactsController extends TelegramViewController<ContactsControlle
           if (delegate.onSenderPick(this, v, pickedSenderId = u.getSenderId())) {
             navigateBack();
           }
-        } else if (mode == MODE_CALL) {
-          tdlib.context().calls().makeCall(this, u.getUserId(), null);
         } else {
           tdlib.ui().openPrivateChat(this, u.getUserId(), null);
         }

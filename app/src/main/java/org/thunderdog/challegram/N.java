@@ -158,15 +158,12 @@ public final class N {
       FfmpegLibrary.setLibraries();
       if (BuildConfig.DEBUG) {
         android.util.Log.v("tgx", String.format(Locale.US,
-          "leveldb %s, libopus %s, libvpx %s, ffmpeg %s, tgcalls %s",
+          "leveldb %s, libopus %s, libvpx %s, ffmpeg %s",
           LevelDB.getVersion(),
           OpusLibrary.getVersion(),
           VpxLibrary.getVersion(),
-          FfmpegLibrary.getVersion(),
-          BuildConfig.CALLS_AVAILABLE ?
-            TextUtils.join("+", N.getTgCallsVersions()) :
-            "disabled"
-        ));
+          FfmpegLibrary.getVersion()
+        )); // Suslik: no tgcalls versions (its natives look up the call classes, which are gone)
       }
     }
   }

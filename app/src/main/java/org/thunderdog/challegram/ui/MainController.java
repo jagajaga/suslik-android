@@ -776,7 +776,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   @Override
   public void onActivityResume () {
     super.onActivityResume();
-    UI.startNotificationService();
     showAnnoyingAlertsForCompliance(true);
   }
 

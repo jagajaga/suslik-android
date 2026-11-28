@@ -14,54 +14,18 @@
  */
 package org.thunderdog.challegram
 
-import android.content.Context
 import androidx.work.Configuration
-import com.google.firebase.messaging.FirebaseMessaging
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.MainScope
-import org.thunderdog.challegram.push.FirebaseDeviceTokenRetriever
-import org.thunderdog.challegram.service.PushHandler
 import org.thunderdog.challegram.telegram.TdlibManager
 import org.thunderdog.challegram.unsorted.AppContext
-import org.thunderdog.challegram.unsorted.DeviceTokenRetrieverInstance
-import org.thunderdog.challegram.unsorted.Settings
-import tgx.bridge.*
-import tgx.extension.TelegramXExtension
 import tgx.flavor.TgxApplication
 
 class BaseApplication : TgxApplication(), Configuration.Provider {
-  companion object {
-    lateinit var scope: CoroutineScope
-  }
-
   override fun onCreate() {
     super.onCreate()
-    scope = MainScope()
     // Suslik: route engine diagnostics to logcat (never contains credentials or message text)
     me.jagajaga.suslik.core.SusEngine.setLogger { message -> android.util.Log.i("Suslik", message) }
     // Tables and code render to the bubble's monospace width; the last one measured, so the first frame is right.
     getSharedPreferences("suslik_mono", MODE_PRIVATE).getInt("columns", 0).takeIf { it > 0 }?.let { me.jagajaga.suslik.core.Markdown.setMonoColumns(it) }
-
-    PushManagerBridge.initialize(
-      scope,
-
-      object : PushManagerFactory {
-        override fun onCreatePushManager(): PushManager =
-          PushHandler()
-      },
-      object : DeviceTokenRetrieverFactory {
-        override fun onCreateNewTokenRetriever(context: Context): DeviceTokenRetriever {
-          val defaultTokenRetriever = FirebaseDeviceTokenRetriever()
-          val tokenRetriever = TelegramXExtension.createNewTokenRetriever(context)
-          return tokenRetriever?.takeIf {
-            !BuildConfig.EXPERIMENTAL && (
-              Settings.instance().isExperimentEnabled(Settings.EXPERIMENT_FLAG_FORCE_ALTERNATIVE_PUSH_SERVICE) ||
-              !defaultTokenRetriever.isAvailable(applicationContext)
-            )
-          } ?: defaultTokenRetriever
-        }
-      }
-    )
 
     AppContext.init(applicationContext)
     // Suslik: own notifications for bot replies + the connection service (see SusNotifier).
@@ -70,14 +34,6 @@ class BaseApplication : TgxApplication(), Configuration.Provider {
     me.jagajaga.suslik.meetings.SusUploads.install(this) // Meetings: this phone's recordings (off until turned on)
     me.jagajaga.suslik.live.SusLive.install(this) // Live: a meeting's words kept on the phone are saved once the server has them
     me.jagajaga.suslik.ui.SusStartup.install(this) // Suslik's picture for the owner, demo data of the native screens
-
-    if (!BuildConfig.EXPERIMENTAL) {
-      val deviceTokenRetriever = DeviceTokenRetrieverInstance.get()
-      TelegramXExtension.configure(this, deviceTokenRetriever)
-      if (deviceTokenRetriever !is FirebaseDeviceTokenRetriever) {
-        FirebaseMessaging.getInstance().isAutoInitEnabled = false
-      }
-    }
   }
 
   override fun onTrimMemory(level: Int) {

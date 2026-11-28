@@ -14,9 +14,7 @@
  */
 package org.thunderdog.challegram.telegram;
 
-import android.content.Intent;
 import android.location.Location;
-import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
@@ -33,7 +31,6 @@ import org.thunderdog.challegram.R;
 import org.thunderdog.challegram.U;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.helper.LocationHelper;
-import org.thunderdog.challegram.service.LiveLocationService;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.unsorted.AppContext;
 
@@ -262,21 +259,13 @@ public class LiveLocationManager implements LocationHelper.LocationChangeListene
     handler.sendMessage(Message.obtain(handler, ACTION_DISPATCH_LOCATION_CHANGED, heading, 0, location));
   }
 
-  private CancellationSignal serviceLaunchCancellationSignal;
-
   @Override
   public void onFullnessStateChanged (ReferenceList<?> list, boolean isFull) {
     synchronized (this) {
       if (this.isActive != isFull) {
         this.isActive = isFull;
-        if (serviceLaunchCancellationSignal != null) {
-          serviceLaunchCancellationSignal.cancel();
-          serviceLaunchCancellationSignal = null;
-        }
-        Intent serviceIntent = new Intent(AppContext.get(), LiveLocationService.class);
+        // Suslik: no live location service (live location is unreachable in Suslik).
         if (isFull) {
-          serviceLaunchCancellationSignal = new CancellationSignal();
-          UI.startService(serviceIntent, true, true, serviceLaunchCancellationSignal);
           if (location == null) {
             performWorker(null);
           } else {
@@ -284,7 +273,6 @@ public class LiveLocationManager implements LocationHelper.LocationChangeListene
           }
           dispatchLocation(location, heading);
         } else {
-          AppContext.get().stopService(serviceIntent);
           cancelLocationWorker();
           dispatchLocation(null, 0);
         }

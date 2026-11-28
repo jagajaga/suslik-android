@@ -21,7 +21,6 @@ import androidx.annotation.UiThread;
 import org.drinkless.tdlib.TdApi;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.unsorted.Settings;
-import org.thunderdog.challegram.voip.gui.CallSettings;
 
 import me.vkryl.core.reference.ReferenceList;
 
@@ -31,7 +30,6 @@ public class TdlibListenersGlobal {
   private final ReferenceList<GlobalConnectionListener> connectionListeners = new ReferenceList<>(true);
   private final ReferenceList<GlobalMessageListener> messageListeners = new ReferenceList<>(true);
   private final ReferenceList<GlobalAccountListener> accountListeners = new ReferenceList<>(true);
-  private final ReferenceList<GlobalCallListener> callListeners = new ReferenceList<>(true);
   private final ReferenceList<GlobalCountersListener> countersListeners = new ReferenceList<>();
   private final ReferenceList<GlobalTokenStateListener> tokenStateListeners = new ReferenceList<>(true);
   private final ReferenceList<GlobalProxyPingListener> proxyPingListeners = new ReferenceList<>();
@@ -286,46 +284,6 @@ public class TdlibListenersGlobal {
   void notifyAccountMoved (TdlibAccount account, int fromPosition, int toPosition) {
     for (GlobalAccountListener listener : accountListeners) {
       listener.onActiveAccountMoved(account, fromPosition, toPosition);
-    }
-  }
-
-  // Calls
-
-  public void addCallListener (GlobalCallListener listener) {
-    callListeners.add(listener);
-  }
-
-  public void removeCallListener (GlobalCallListener listener) {
-    callListeners.remove(listener);
-  }
-
-  @TdlibThread
-  void onUpdateCall (Tdlib tdlib, TdApi.UpdateCall update) {
-    for (GlobalCallListener listener : callListeners) {
-      listener.onUpdateCall(tdlib, update);
-    }
-  }
-
-  @TdlibThread
-  void onUpdateGroupCall (Tdlib tdlib, TdApi.UpdateGroupCall update) {
-    for (GlobalCallListener listener : callListeners) {
-      listener.onUpdateGroupCall(tdlib, update);
-    }
-  }
-
-  // Calls (legacy)
-
-  @UiThread
-  void notifyCallUpdated (Tdlib tdlib, TdApi.Call call) {
-    for (GlobalCallListener listener : callListeners) {
-      listener.onCallUpdated(tdlib, call);
-    }
-  }
-
-  @UiThread
-  void notifyCallSettingsChanged (Tdlib tdlib, int callId, CallSettings settings) {
-    for (GlobalCallListener listener : callListeners) {
-      listener.onCallSettingsChanged(tdlib, callId, settings);
     }
   }
 }

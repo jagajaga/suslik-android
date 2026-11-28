@@ -486,9 +486,7 @@ public class ProfileController extends ViewController<ProfileController.Args> im
     } else if (id == R.id.menu_btn_manage) {
       manageChat();
     } else if (id == R.id.menu_btn_call) {
-      if (userFull != null) {
-        tdlib.context().calls().makeCall(this, user.id, userFull);
-      }
+      // Suslik: no calls (the button is not offered, see SusCalls).
       /*case R.id.menu_btn_edit: {
         if (supergroupFull != null) {
           final EditChannelController channelController = new EditChannelController();

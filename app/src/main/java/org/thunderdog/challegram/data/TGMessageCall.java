@@ -111,61 +111,7 @@ public class TGMessageCall extends TGMessage {
     c.drawText(trimmedSubtitle, startX + Screen.dp(20f), startY + Screen.dp(41f), Paints.getRegularTextPaint(13f, getDecentColor()));
   }
 
-  private boolean caught;
-  private float startX, startY;
-
-  @Override
-  public boolean onTouchEvent (MessageView view, MotionEvent e) {
-    if (super.onTouchEvent(view, e)) {
-      return true;
-    }
-
-    float x = e.getX();
-    float y = e.getY();
-
-    switch (e.getAction()) {
-      case MotionEvent.ACTION_DOWN: {
-        caught = x >= getContentX() && x <= getContentX() + getContentWidth() && y >= getContentY() && y <= getContentY() + getContentHeight();
-        startX = x;
-        startY = y;
-        return caught;
-      }
-      case MotionEvent.ACTION_CANCEL: {
-        if (caught) {
-          caught = false;
-          return true;
-        }
-        break;
-      }
-      case MotionEvent.ACTION_MOVE: {
-        if (caught && Math.abs(x - startX) > Screen.getTouchSlop() && Math.abs(y - startY) > Screen.getTouchSlop()) {
-          caught = false;
-          return true;
-        }
-        break;
-      }
-      case MotionEvent.ACTION_UP: {
-        if (caught) {
-          caught = true;
-          long userId;
-          if (isOutgoing()) {
-            userId = ChatId.toUserId(msg.chatId);
-          } else {
-            userId = Td.getSenderUserId(msg);
-          }
-          if (userId == 0) {
-            return false;
-          }
-          performClickSoundFeedback();
-          tdlib.context().calls().makeCall(controller(), userId, null);
-          return true;
-        }
-        break;
-      }
-    }
-
-    return caught;
-  }
+  // Suslik: no calls, so a call message does not call back when tapped.
 
   @Override
   protected int getContentWidth () {

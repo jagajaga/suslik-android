@@ -151,6 +151,34 @@ class Links(unittest.TestCase):
         self.assertTrue(mc.check_manage_space(relative, source), "a relative name (resolved against the package) must fail")
 
 
+def service(attrs="", action=""):
+    f = f'<intent-filter><action android:name="{action}" /></intent-filter>' if action else ""
+    return f'    <service android:exported="false" {attrs}>{f}</service>\n'
+
+
+class Background(unittest.TestCase):
+    def check(self, xml):
+        return mc.check_source(mutant(REAL, "  </application>", xml), ALLOWED)
+
+    def test_the_real_services_pass(self):
+        root = mc.ET.fromstring(REAL)
+        types = [s.get(mc.A + "foregroundServiceType") for s in root.iter("service") if s.get(mc.A + "foregroundServiceType")]
+        self.assertTrue(types, "the manifest has foreground services to check")
+        self.assertEqual(mc.check_background(root, ALLOWED), [])
+
+    def test_mutant_service_types_without_their_permission_fail(self):
+        for t, perm in (("phoneCall|microphone", "PHONE_CALL"), ("location", "LOCATION"), ("specialUse", "SPECIAL_USE")):
+            p = self.check(service(f'android:name="x.AnyService" android:foregroundServiceType="{t}"'))
+            self.assertEqual([x for x in p if "FOREGROUND_SERVICE_" + perm in x][:1], p[:1], (t, p))
+            self.assertTrue(p, t)
+
+    def test_mutant_foreign_boot_or_push_component_fails(self):
+        for action in mc.BACKGROUND_STARTS:
+            p = self.check(service('android:name="org.other.AnyService"', action))
+            self.assertTrue(any("org.other.AnyService" in x and action in x for x in p), (action, p))
+            self.assertEqual(self.check(service('android:name="me.jagajaga.suslik.AnyService"', action)), [])
+
+
 def dump(perms):
     return "package: me.jagajaga.suslik\n" + "".join(f"uses-permission: name='{p}'\n" for p in sorted(perms))
 

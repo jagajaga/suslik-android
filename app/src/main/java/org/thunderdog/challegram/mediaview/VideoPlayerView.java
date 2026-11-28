@@ -49,7 +49,6 @@ import org.thunderdog.challegram.mediaview.crop.CropEffectFactory;
 import org.thunderdog.challegram.mediaview.crop.CropState;
 import org.thunderdog.challegram.mediaview.crop.CroppedLayout;
 import org.thunderdog.challegram.mediaview.data.MediaItem;
-import org.thunderdog.challegram.telegram.CallManager;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.telegram.TdlibDataSource;
 import org.thunderdog.challegram.telegram.TdlibFilesManager;
@@ -69,7 +68,7 @@ import me.vkryl.core.StringUtils;
 import me.vkryl.core.lambda.CancellableRunnable;
 import tgx.td.data.HlsVideo;
 
-public class VideoPlayerView implements Player.Listener, CallManager.CurrentCallListener, Runnable {
+public class VideoPlayerView implements Player.Listener, Runnable {
   private final Context context;
   private final Handler seekHandler;
   // private final TrackSelector selector;
@@ -154,11 +153,6 @@ public class VideoPlayerView implements Player.Listener, CallManager.CurrentCall
     setMuted(mediaItem != null && mediaItem.needMute());
     setLooping(forceLooping || (mediaItem != null && (mediaItem.isSecret() || mediaItem.isGifType())));
     setNoProgressUpdates(mediaItem != null && mediaItem.isSecret());
-    if (mediaItem != null) {
-      TdlibManager.instance().calls().addCurrentCallListener(this);
-    } else {
-      TdlibManager.instance().calls().removeCurrentCallListener(this);
-    }
     if (this.currentItem == mediaItem) {
       return;
     }
@@ -567,22 +561,8 @@ public class VideoPlayerView implements Player.Listener, CallManager.CurrentCall
     }
   }
 
-  @Override
-  public void onCurrentCallChanged (Tdlib tdlib, @Nullable final TdApi.Call call) {
-    setForcelyMuted(call != null);
-  }
-
-  private boolean forcelyMuted;
-
-  private void setForcelyMuted (boolean muted) {
-    if (this.forcelyMuted != muted) {
-      this.forcelyMuted = muted;
-      checkMuted();
-    }
-  }
-
   private void checkMuted () {
-    boolean muted = isMuted || forcelyMuted;
+    boolean muted = isMuted;
     if (player != null) {
       player.setVolume(muted ? 0f : 1f);
     }

@@ -690,10 +690,6 @@ public class RecordAudioVideoController implements
       return false;
     }
 
-    if (tdlib.context().calls().promptActiveCall()) {
-      return false;
-    }
-
     // Suslik: voice only. Telegram X recorded a round video message here when the button was in video mode; its
     // recorder is gone (sus ComposerPickersGuardTest), and the engine refuses a video message anyway.
     if (requestPermissions(!inRaiseMode)) {

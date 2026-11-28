@@ -2376,8 +2376,6 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     showOptions(new int[]{R.id.btn_phone_call, R.id.btn_telegram_call}, new String[]{Lang.getString(R.string.PhoneCall), Lang.getString(R.string.VoipInCallBranding)}, (itemView, id) -> {
       if (id == R.id.btn_phone_call) {
         Intents.openNumber(TD.getPhoneNumber(phoneNumber));
-      } else if (id == R.id.btn_telegram_call) {
-        tdlib.context().calls().makeCall(ViewController.this, userId, null);
       }
       return true;
     });

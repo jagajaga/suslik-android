@@ -119,7 +119,6 @@ import org.thunderdog.challegram.navigation.StopwatchHeaderButton;
 import org.thunderdog.challegram.navigation.TooltipOverlayView;
 import org.thunderdog.challegram.navigation.ViewController;
 import org.thunderdog.challegram.support.ViewSupport;
-import org.thunderdog.challegram.telegram.CallManager;
 import org.thunderdog.challegram.telegram.MessageListener;
 import org.thunderdog.challegram.telegram.RightId;
 import org.thunderdog.challegram.telegram.TGLegacyManager;
@@ -194,7 +193,7 @@ public class MediaViewController extends ViewController<MediaViewController.Args
   MediaStackCallback, MediaFiltersAdapter.Callback, Watcher, RotationControlView.Callback, MediaView.ClickListener,
   EmojiLayout.Listener, InputView.InputListener, InlineResultsWrap.OffsetProvider,
   MediaCellView.Callback, SliderView.Listener, TGLegacyManager.EmojiLoadListener, Menu, MoreDelegate,
-  PopupLayout.TouchSectionProvider, FlingDetector.Callback, CallManager.CurrentCallListener,
+  PopupLayout.TouchSectionProvider, FlingDetector.Callback,
   ColorPreviewView.BrushChangeListener, PaintState.UndoStateListener, MediaView.FactorChangeListener,
   EmojiToneHelper.Delegate, MessageListener, InputView.SelectionChangeListener, PopupLayout.ShowListener,
   RootFrameLayout.InsetsChangeListener{
@@ -5367,7 +5366,6 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     loadMoreIfNeeded();
 
     TGLegacyManager.instance().addEmojiListener(this);
-    tdlib.context().calls().addCurrentCallListener(this);
     if (stack.getCurrent().getSourceChatId() != 0) {
       subscribeToChatId(stack.getCurrent().getSourceChatId());
     }
@@ -5518,7 +5516,6 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     if (secretView != null) {
       secretView.destroy();
     }
-    tdlib.context().calls().removeCurrentCallListener(this);
     context.removeFullScreenView(this, true);
     context.removeHideNavigationView(this);
     if (captionView instanceof Destroyable) {
@@ -5531,13 +5528,6 @@ public class MediaViewController extends ViewController<MediaViewController.Args
       sendButton.destroySlowModeCounterController();
     }
     subscribeToChatId(0);
-  }
-
-  @Override
-  public void onCurrentCallChanged (Tdlib tdlib, @Nullable TdApi.Call call) {
-    if (call != null && !call.isOutgoing && !TD.isActive(call) && !TD.isFinished(call)) {
-      minimizeOrClose();
-    }
   }
 
   @Override

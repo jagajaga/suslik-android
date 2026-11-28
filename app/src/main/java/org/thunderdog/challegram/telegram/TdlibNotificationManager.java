@@ -48,8 +48,6 @@ import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.data.TD;
 import org.thunderdog.challegram.helper.Recorder;
 import org.thunderdog.challegram.navigation.ViewController;
-import org.thunderdog.challegram.service.FetchNotificationService;
-import org.thunderdog.challegram.service.PushProcessor;
 import org.thunderdog.challegram.theme.ColorId;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.ui.MainController;
@@ -480,13 +478,6 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
 
     // FIXME?
     // tdlib.context().global().addAccountListener(this);
-  }
-
-  /**
-   * Called from {@link org.thunderdog.challegram.service.PushProcessor} when push processing takes too long.
-   * */
-  public void notifyPushProcessingTakesTooLong () {
-    notification.abortCancelableOperations();
   }
 
   public Tdlib tdlib () {
@@ -2166,17 +2157,6 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
 
   @TdlibThread
   void onUpdateNotificationGroup (TdApi.UpdateNotificationGroup update) {
-    if (Config.FOREGROUND_SERVICE_DEMO) {
-      Context context = UI.getContext();
-      @PushProcessor.ShowStatus int result = PushProcessor.showForegroundNotification(context, tdlib.context(), false, -1, tdlib.accountId(), true, new CountDownLatch(0));
-      queue.post(() -> {
-        if (result != PushProcessor.ShowStatus.NOT_SHOWN) {
-          FetchNotificationService.stopForegroundTask(context, -1, tdlib.accountId());
-        }
-        sendLockedMessage(Message.obtain(queue.getHandler(), ON_UPDATE_NOTIFICATION_GROUP, new Object[] {this, update}), null);
-      }, 1500L);
-      return;
-    }
     sendLockedMessage(Message.obtain(queue.getHandler(), ON_UPDATE_NOTIFICATION_GROUP, new Object[] {this, update}), null);
   }
 

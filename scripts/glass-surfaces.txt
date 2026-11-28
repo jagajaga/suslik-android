@@ -16,7 +16,6 @@ base DrawerController app/src/main/java/org/thunderdog/challegram/navigation/Dra
 
 controller BottomSheetBaseRecyclerViewController exempt unreachable: bottom-sheet bases with no reachable subclass
 controller BottomSheetViewController exempt unreachable: bottom-sheet bases with no reachable subclass
-controller CallController exempt unreachable: calls removed (ARCHITECTURE "Removed")
 controller CallListController exempt unreachable: calls removed (ARCHITECTURE "Removed")
 controller CameraController exempt full-screen camera viewfinder: the live picture is the whole screen and its controls sit on it, as in the system camera; nothing scrolls, no sheet
 controller ChatFolderInviteLinkController exempt unreachable: chat folders are off (hasFolders false)
@@ -229,7 +228,6 @@ popup app/src/main/java/org/thunderdog/challegram/mediaview/VideoPlayerView.java
 popup app/src/main/java/org/thunderdog/challegram/navigation/HeaderFilling.java glass playback speed menu: MenuMoreWrap (glass) over the blurred backdrop
 popup app/src/main/java/org/thunderdog/challegram/navigation/HeaderView.java glass ⋮ menus (MenuMoreWrap glass), button labels as GlassToast
 popup app/src/main/java/org/thunderdog/challegram/navigation/ViewController.java glass showOptions / showPopup → OptionsLayout glass card; showSettings; openInputAlert → GlassDialogs
-popup app/src/main/java/org/thunderdog/challegram/telegram/CallManager.java exempt unreachable: calls removed
 popup app/src/main/java/org/thunderdog/challegram/telegram/TdlibContactManager.java exempt unreachable: contacts removed
 popup app/src/main/java/org/thunderdog/challegram/telegram/TdlibUi.java glass option sheets and alerts through showOptions / showAlert (glass)
 popup app/src/main/java/org/thunderdog/challegram/theme/ThemeManager.java glass its alert goes through showAlert → GlassDialogs
@@ -243,4 +241,3 @@ popup app/src/main/java/org/thunderdog/challegram/ui/SettingsLanguageController.
 popup app/src/main/java/org/thunderdog/challegram/ui/SettingsNotificationController.java exempt unreachable: Telegram notification settings removed
 popup app/src/main/java/org/thunderdog/challegram/ui/ShareController.java glass the picker sheet is glass (its folder menu is unreachable: folders off)
 popup app/src/main/java/org/thunderdog/challegram/util/HapticMenuHelper.java glass send button long-press menu: MenuMoreWrap (glass)
-popup app/src/main/java/org/thunderdog/challegram/voip/gui/VoIPFeedbackActivity.java exempt unreachable: calls removed

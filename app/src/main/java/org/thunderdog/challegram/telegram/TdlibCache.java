@@ -43,8 +43,6 @@ import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.util.AppUpdater;
 import org.thunderdog.challegram.util.DrawableProvider;
 import org.thunderdog.challegram.util.text.Letters;
-import org.thunderdog.challegram.voip.annotation.CallState;
-import org.thunderdog.challegram.voip.gui.CallSettings;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -102,13 +100,6 @@ public class TdlibCache implements LiveLocationManager.OutputDelegate, CleanupSt
     void onSecretChatUpdated (TdApi.SecretChat secretChat);
   }
 
-  public interface CallStateChangeListener {
-    void onCallUpdated (TdApi.Call call);
-    void onCallStateChanged (int callId, int newState);
-    void onCallSettingsChanged (int callId, CallSettings settings);
-    void onCallBarsCountChanged (int callId, int barsCount);
-  }
-
   public interface ChatMemberStatusChangeListener {
     void onChatMemberStatusChange (long chatId, TdApi.ChatMember member);
   }
@@ -146,9 +137,6 @@ public class TdlibCache implements LiveLocationManager.OutputDelegate, CleanupSt
   private final ReferenceIntMap<SecretChatDataChangeListener> secretChatListeners = new ReferenceIntMap<>();
 
   private final SparseArrayCompat<TdApi.Call> calls = new SparseArrayCompat<>();
-  private final SparseArrayCompat<CallSettings> callSettings = new SparseArrayCompat<>();
-  private final ReferenceList<CallStateChangeListener> callsGlobalListeners = new ReferenceList<>();
-  private final ReferenceIntMap<CallStateChangeListener> callListeners = new ReferenceIntMap<>();
 
   private final ReferenceList<ChatMemberStatusChangeListener> chatMemberStatusGlobalListeners = new ReferenceList<>(true);
   private final ReferenceLongMap<ChatMemberStatusChangeListener> chatMemberStatusListeners = new ReferenceLongMap<>(true);
@@ -341,7 +329,6 @@ public class TdlibCache implements LiveLocationManager.OutputDelegate, CleanupSt
     supergroupsFulls.clear();
     secretChats.clear();
     calls.clear();
-    callSettings.clear();
     replaceOutputLocationList(null);
     myUserId = 0;
     downloadUrl = null;
@@ -669,26 +656,6 @@ public class TdlibCache implements LiveLocationManager.OutputDelegate, CleanupSt
 
   // Calls
 
-  @UiThread
-  void onCallStateChanged (final int callId, final @CallState int newState) {
-    if (newState == CallState.ESTABLISHED) {
-      notifyCallListeners(callsGlobalListeners.iterator(), callId, newState, false);
-      notifyCallListeners(callListeners.iterator(callId), callId, newState, false);
-    }
-  }
-
-  @UiThread
-  void onCallSignalBarsChanged (final int callId, final int barsCount) {
-    notifyCallListeners(callsGlobalListeners.iterator(), callId, barsCount, true);
-    notifyCallListeners(callListeners.iterator(callId), callId, barsCount, true);
-  }
-
-  public CallSettings getCallSettings (int callId) {
-    synchronized (dataLock) {
-      return callSettings.get(callId);
-    }
-  }
-
   public TdApi.Call getPendingCall () {
     synchronized (dataLock) {
       final int size = calls.size();
@@ -719,24 +686,11 @@ public class TdlibCache implements LiveLocationManager.OutputDelegate, CleanupSt
       boolean nowActive = !TD.isFinished(call);
       delta = wasActive != nowActive ? (nowActive ? 1 : -1) : 0;
     }
-    notifyListeners(callsGlobalListeners.iterator(), call);
-    notifyListeners(callListeners.iterator(call.id), call);
-    tdlib.context().global().notifyCallUpdated(tdlib, call);
     if (delta == 1) {
       tdlib.incrementCallReferenceCount();
     } else if (delta == -1) {
       tdlib.decrementCallReferenceCount();
     }
-  }
-
-  @UiThread
-  public void onUpdateCallSettings (int callId, CallSettings settings) {
-    synchronized (dataLock) {
-      callSettings.put(callId, settings);
-    }
-    notifyListeners(callsGlobalListeners.iterator(), callId, settings);
-    notifyListeners(callListeners.iterator(callId), callId, settings);
-    tdlib.context().global().notifyCallSettingsChanged(tdlib, callId, settings);
   }
 
   // Listeners
@@ -757,9 +711,6 @@ public class TdlibCache implements LiveLocationManager.OutputDelegate, CleanupSt
     if (globalListener instanceof SecretChatDataChangeListener) {
       putGlobalSecretChatListener((SecretChatDataChangeListener) globalListener);
     }
-    if (globalListener instanceof CallStateChangeListener) {
-      putGlobalCallListener((CallStateChangeListener) globalListener);
-    }
   }
 
   public void unsubscribeFromGlobalUpdates (Object globalListener) {
@@ -778,17 +729,6 @@ public class TdlibCache implements LiveLocationManager.OutputDelegate, CleanupSt
     if (globalListener instanceof SecretChatDataChangeListener) {
       deleteGlobalSecretChatListener((SecretChatDataChangeListener) globalListener);
     }
-    if (globalListener instanceof CallStateChangeListener) {
-      deleteGlobalCallListener((CallStateChangeListener) globalListener);
-    }
-  }
-
-  public void addGlobalCallsListener (CallStateChangeListener listener) {
-    putGlobalCallListener(listener);
-  }
-
-  public void removeGlobalCallListener (CallStateChangeListener listener) {
-    deleteGlobalCallListener(listener);
   }
 
   public void addGlobalChatMemberStatusListener (ChatMemberStatusChangeListener listener) {
@@ -866,14 +806,6 @@ public class TdlibCache implements LiveLocationManager.OutputDelegate, CleanupSt
 
   public void unsubscribeFromSecretChatUpdates (int secretChatId, SecretChatDataChangeListener listener) {
     deleteSecretChatListener(secretChatId, listener);
-  }
-
-  public void subscribeToCallUpdates (int callId, CallStateChangeListener listener) {
-    putCallListener(callId, listener);
-  }
-
-  public void unsubscribeFromCallUpdates (int callId, CallStateChangeListener listener) {
-    putCallListener(callId, listener);
   }
 
   public void addMyUserListener (MyUserDataChangeListener listener) {
@@ -1650,36 +1582,6 @@ public class TdlibCache implements LiveLocationManager.OutputDelegate, CleanupSt
     }
   }
 
-  private static void notifyCallListeners (@Nullable Iterator<CallStateChangeListener> list, int callId, int arg1, boolean isStrength) {
-    if (list != null) {
-      if (isStrength) {
-        while (list.hasNext()) {
-          list.next().onCallBarsCountChanged(callId, arg1);
-        }
-      } else {
-        while (list.hasNext()) {
-          list.next().onCallStateChanged(callId, arg1);
-        }
-      }
-    }
-  }
-
-  private static void notifyListeners (@Nullable Iterator<CallStateChangeListener> list, int callId, CallSettings settings) {
-    if (list != null) {
-      while (list.hasNext()) {
-        list.next().onCallSettingsChanged(callId, settings);
-      }
-    }
-  }
-
-  private static void notifyListeners (@Nullable Iterator<CallStateChangeListener> list, TdApi.Call call) {
-    if (list != null) {
-      while (list.hasNext()) {
-        list.next().onCallUpdated(call);
-      }
-    }
-  }
-
   private static void notifyListeners (@Nullable Iterator<BasicGroupDataChangeListener> list, long basicGroupId, TdApi.BasicGroupFullInfo groupFull) {
     if (list != null) {
       while (list.hasNext()) {
@@ -1843,22 +1745,6 @@ public class TdlibCache implements LiveLocationManager.OutputDelegate, CleanupSt
 
   private void deleteSecretChatListener (int secretChatId, SecretChatDataChangeListener listener) {
     secretChatListeners.remove(secretChatId, listener);
-  }
-
-  private void putGlobalCallListener (CallStateChangeListener listener) {
-    callsGlobalListeners.add(listener);
-  }
-
-  private void deleteGlobalCallListener (CallStateChangeListener listener) {
-    callsGlobalListeners.remove(listener);
-  }
-
-  private void putCallListener (int callId, CallStateChangeListener listener) {
-    callListeners.add(callId, listener);
-  }
-
-  private void deleteCallListener (int callId, CallStateChangeListener listener) {
-    callListeners.remove(callId, listener);
   }
 
   // Setters (internal)

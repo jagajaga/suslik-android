@@ -316,9 +316,7 @@ public abstract class TelegramViewController<T> extends ViewController<T> {
       return new ForceTouchView.ActionListener() {
         @Override
         public void onForceTouchAction (ForceTouchView.ForceTouchContext context, int actionId, Object arg) {
-          if (actionId == R.id.btn_phone_call) {
-            tdlib.context().calls().makeCallDelayed(TelegramViewController.this, chat.getUserId(), null, true);
-          } else if (actionId == R.id.btn_pinUnpinChat || actionId == R.id.btn_archiveUnarchiveChat || actionId == R.id.btn_notifications || actionId == R.id.btn_markChatAsRead || actionId == R.id.btn_markChatAsUnread || actionId == R.id.btn_removeChatFromListOrClearHistory || actionId == R.id.btn_removePsaChatFromList) {
+          if (actionId == R.id.btn_pinUnpinChat || actionId == R.id.btn_archiveUnarchiveChat || actionId == R.id.btn_notifications || actionId == R.id.btn_markChatAsRead || actionId == R.id.btn_markChatAsUnread || actionId == R.id.btn_removeChatFromListOrClearHistory || actionId == R.id.btn_removePsaChatFromList) {
             tdlib.ui().processChatAction(TelegramViewController.this, chat.getList(), chat.getChatId(), chat.getMessageThread(), new TdApi.MessageSourceSearch(), actionId, null);
           } else if (actionId == R.id.btn_selectChat) {
             onFoundChatClick(v, chat);

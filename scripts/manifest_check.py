@@ -11,6 +11,9 @@ Rules:
     system account after an update, and goes once installs have updated);
   - a permission is named once in the source manifest: a second line silently wins over `tools:node="remove"`
     (GET_ACCOUNTS reached the APK that way);
+  - a foreground service's types are ones the app may use: each type's FOREGROUND_SERVICE_* permission is in
+    scripts/apk-permissions.txt (Telegram X declared call, live location and special-use services without them);
+  - only Suslik's own components are started by the system in the background, at boot or by a Google push message;
   - the app opens only its own links: a browsable VIEW filter is the suslik: scheme or the https /pair setup link
     (scripts/test_pair_intent_filters.py pins its hosts), and nothing asks Android to verify a domain (autoVerify), as
     Suslik owns none (Telegram X's t.me, telegram.me, telegram.dog, tx.me and tg: filters opened Suslik for nothing);
@@ -87,6 +90,7 @@ def check_source(text: str, allowed: set[str], res_xml: str = RES_XML) -> list[s
             problems.append(f"uses-permission {name} is not in scripts/apk-permissions.txt")
     problems += [f"uses-permission {n} is named {k} times (the last line wins over tools:node=\"remove\")"
                  for n, k in seen.items() if k > 1]
+    problems += check_background(root, allowed)
     problems += check_links(root)
     for m in root.iter("meta-data"):
         res = m.get(A + "resource", "")
@@ -96,6 +100,29 @@ def check_source(text: str, allowed: set[str], res_xml: str = RES_XML) -> list[s
     return problems
 
 
+
+
+# What starts a component without the user: the boot and a Google push message.
+BACKGROUND_STARTS = ("android.intent.action.BOOT_COMPLETED", "com.google.firebase.MESSAGING_EVENT")
+OWN_PACKAGE = "me.jagajaga."
+
+
+def check_background(root, allowed: set[str]) -> list[str]:
+    problems = []
+    app = root.find("application")
+    for kind in COMPONENTS:
+        for c in (app.iter(kind) if app is not None else []):
+            name = c.get(A + "name", "?")
+            for t in filter(None, (x.strip() for x in (c.get(A + "foregroundServiceType") or "").split("|"))):
+                # dataSync -> DATA_SYNC, as Android names the permission
+                need = "android.permission.FOREGROUND_SERVICE_" + "".join("_" + ch if ch.isupper() else ch for ch in t).upper()
+                if need not in allowed:
+                    problems.append(f"{kind} {name} is a {t} foreground service, but {need} is not in scripts/apk-permissions.txt")
+            starts = {a.get(A + "name") for f in c.findall("intent-filter") for a in f.findall("action")}
+            for b in BACKGROUND_STARTS:
+                if b in starts and not name.startswith(OWN_PACKAGE):
+                    problems.append(f"{kind} {name} is not Suslik's, but {b} starts it")
+    return problems
 
 
 def check_links(root) -> list[str]:

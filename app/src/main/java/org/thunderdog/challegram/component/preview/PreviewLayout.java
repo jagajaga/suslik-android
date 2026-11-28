@@ -260,9 +260,7 @@ public abstract class PreviewLayout extends FrameLayoutFix implements View.OnCli
       }
 
       if (popup != null && popup.setPreview(service)) {
-        if (!parent.tdlib().context().calls().promptActiveCall()) {
-          popup.show();
-        }
+        popup.show();
         return true;
       }
     }
