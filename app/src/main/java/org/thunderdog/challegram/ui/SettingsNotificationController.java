@@ -1733,14 +1733,6 @@ public class SettingsNotificationController extends RecyclerViewController<Setti
     } else if (viewId == R.id.btn_notifications_channel || viewId == R.id.btn_customChat_channel) {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         String channelId = tdlib.notifications().getSystemChannelId(getScope(item), customChatId);
-        if (customChatId == 0) {
-          try {
-            tdlib.notifications().createChannels();
-          } catch (TdlibNotificationChannelGroup.ChannelCreationFailureException e) {
-            context.tooltipManager().builder(v).icon(R.drawable.baseline_error_24).show(tdlib, Log.toString(e));
-            return;
-          }
-        }
         Intent intent = new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS);
         intent.putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, channelId);
         intent.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.getPackageName());

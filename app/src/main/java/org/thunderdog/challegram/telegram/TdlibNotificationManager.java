@@ -108,7 +108,7 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
 
   private static final int PLAY_SOUND = 0;
   private static final int REBUILD_NOTIFICATION = 1;
-  private static final int ENSURE_CHANNELS = 2;
+  private static final int REMOVE_TELEGRAM_CHANNELS = 2;
   private static final int ON_UPDATE_NOTIFICATION_CHANNELS = 3;
   private static final int ON_UPDATE_ACTIVE_NOTIFICATIONS = 4;
   // private static final int ON_UPDATE_HAVE_PENDING_NOTIFICATIONS = 5;
@@ -349,17 +349,9 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
           ((TdlibNotificationManager) msg.obj).rebuildNotification();
           break;
         }
-        case ENSURE_CHANNELS: {
+        case REMOVE_TELEGRAM_CHANNELS: {
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Tdlib tdlib = ((TdlibNotificationManager) msg.obj).tdlib;
-            TdlibNotificationChannelGroup.cleanupChannelGroups(context);
-            try {
-              tdlib.notifications().createChannels();
-            } catch (TdlibNotificationChannelGroup.ChannelCreationFailureException e) {
-              TDLib.Tag.notifications("Unable to create notification channels:\n%s", Log.toString(e));
-              tdlib.settings().trackNotificationChannelProblem(e, 0);
-            }
-            TdlibNotificationChannelGroup.cleanupChannels(tdlib);
+            TdlibNotificationChannelGroup.removeAll();
           }
           break;
         }
@@ -1123,34 +1115,12 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
 
   // Channel utils
 
-  private TdlibNotificationChannelGroup channelGroupCache;
-
-  public void createChannels () throws TdlibNotificationChannelGroup.ChannelCreationFailureException {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      long accountUserId = tdlib.myUserId(true);
-      if (accountUserId != 0) {
-        getChannelCache().create(tdlib.myUser());
-      }
-    }
-  }
-
+  /**
+   * Suslik posts on its own channels (SusNotifier) and has no Telegram ones: Telegram X's per-account group with its
+   * Private Chats, Groups and Channels is never made again, and startup removes it from older installs.
+   */
   public TdlibNotificationChannelGroup getChannelCache () throws TdlibNotificationChannelGroup.ChannelCreationFailureException {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      long accountUserId = tdlib.myUserId(true);
-      boolean isDebug = tdlib.account().isDebug();
-      int globalVersion = getChannelsGlobalVersion();
-      TdApi.User account = myUser();
-      if (accountUserId == 0) {
-        if (channelGroupCache != null)
-          return channelGroupCache;
-        throw new IllegalStateException("Cannot retrieve accountUserId, required by channelGroup, authorizationStatus: " + tdlib.authorizationStatus());
-      }
-      if (channelGroupCache == null || !channelGroupCache.compareTo(accountUserId, isDebug, globalVersion)) {
-        channelGroupCache = new TdlibNotificationChannelGroup(tdlib, accountUserId, isDebug, globalVersion, account);
-      }
-      return channelGroupCache;
-    }
-    return null;
+    throw new TdlibNotificationChannelGroup.ChannelCreationFailureException("Suslik has no Telegram notification channels");
   }
 
   public Object getSystemChannel (TdlibNotificationGroup group) throws TdlibNotificationChannelGroup.ChannelCreationFailureException {
@@ -1161,10 +1131,6 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
   }
 
   public boolean resetChannelCache (long accountUserId) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && channelGroupCache != null && channelGroupCache.getAccountUserId() == accountUserId) {
-      channelGroupCache = null;
-      return true;
-    }
     return false;
   }
 
@@ -1996,7 +1962,7 @@ public class TdlibNotificationManager implements UI.StateListener, Passcode.Lock
   @Override
   public void onPerformStartup (boolean isAfterRestart) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      sendLockedMessage(Message.obtain(queue.getHandler(), ENSURE_CHANNELS, this), null);
+      sendLockedMessage(Message.obtain(queue.getHandler(), REMOVE_TELEGRAM_CHANNELS, this), null);
     }
   }
 

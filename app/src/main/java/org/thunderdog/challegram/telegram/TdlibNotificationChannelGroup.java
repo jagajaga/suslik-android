@@ -88,36 +88,10 @@ public class TdlibNotificationChannelGroup {
     this.isDebug = isDebugAccount;
     this.globalVersion = globalVersion;
     this.groupId = makeGroupId(accountUserId, isDebugAccount);
-    create(account);
   }
 
   public boolean compareTo (long accountUserId, boolean isDebug, long globalVersion) {
     return this.accountUserId == accountUserId && this.isDebug == isDebug && this.globalVersion == globalVersion;
-  }
-
-  private static String getChannelGroupName (long userId, TdApi.User user, boolean isDebug) {
-    String name = Lang.getDebugString(TD.getUserName(userId, user), isDebug);
-    if (StringUtils.isEmpty(name)) {
-      name = "#" + userId;
-    }
-    return name;
-  }
-
-  public void create (@Nullable TdApi.User account) throws ChannelCreationFailureException {
-    NotificationManager m = (NotificationManager) AppContext.get().getSystemService(Context.NOTIFICATION_SERVICE);
-    if (m == null)
-      throw new ChannelCreationFailureException("Notification service unavailable");
-    try {
-      final String groupName = getChannelGroupName(accountUserId, account, isDebug);
-      android.app.NotificationChannelGroup group;
-      group = new android.app.NotificationChannelGroup(this.groupId, groupName);
-      m.createNotificationChannelGroup(group);
-    } catch (Throwable t) {
-      throw new ChannelCreationFailureException(t);
-    }
-    createCommonChannel(tdlib, m, tdlib.notifications().scopePrivate());
-    createCommonChannel(tdlib, m, tdlib.notifications().scopeGroup());
-    createCommonChannel(tdlib, m, tdlib.notifications().scopeChannel());
   }
 
   private Object createCommonChannel (Tdlib tdlib, NotificationManager m, TdApi.NotificationSettingsScope scope) throws ChannelCreationFailureException {
@@ -393,14 +367,22 @@ public class TdlibNotificationChannelGroup {
     return b.toString();
   }
 
-  public static void updateGroup (@NonNull TdApi.User user, boolean isDebug) {
+  /**
+   * Removes Telegram X's notification channels from older installs: every channel group of the app with the channels
+   * in it (Private Chats and Mentions, Groups, Channels, custom chat channels). Suslik's own channels are not grouped.
+   */
+  @RequiresApi(Build.VERSION_CODES.O)
+  public static void removeAll () {
     NotificationManager m = (NotificationManager) AppContext.get().getSystemService(Context.NOTIFICATION_SERVICE);
-    if (m != null) {
-      final String groupId = makeGroupId(user.id, isDebug);
-      final String groupName = getChannelGroupName(user.id, user, isDebug);
-      android.app.NotificationChannelGroup group;
-      group = new android.app.NotificationChannelGroup(groupId, groupName);
-      m.createNotificationChannelGroup(group);
+    if (m == null)
+      return;
+    try {
+      for (android.app.NotificationChannelGroup group : m.getNotificationChannelGroups()) {
+        m.deleteNotificationChannelGroup(group.getId());
+        TDLib.Tag.notifications("Removed Telegram X's notification channel group %s", group.getId());
+      }
+    } catch (Throwable t) {
+      Log.e("Unable to remove Telegram X's notification channels", t);
     }
   }
 
@@ -501,44 +483,8 @@ public class TdlibNotificationChannelGroup {
     }
     NotificationManager m = (NotificationManager) AppContext.get().getSystemService(Context.NOTIFICATION_SERVICE);
     if (m != null) {
-      if (customChatId != 0) {
-        TdApi.Chat chat = tdlib.chat(customChatId);
-        if (chat != null) {
-          android.app.NotificationChannel channel = (android.app.NotificationChannel) makeCustomChannel(tdlib, accountUserId, isDebug, globalVersion, chat.id, channelVersion);
-          if (tdlib.notifications().hasCustomChatSettings(customChatId)) {
-            try {
-              m.createNotificationChannel(channel);
-            } catch (Throwable t) {
-              throw new ChannelCreationFailureException(t);
-            }
-          }
-        }
-      } else {
-        tdlib.notifications().createChannels();
-      }
       while (channelVersion > 0) {
         m.deleteNotificationChannel(makeChannelId(accountUserId, globalVersion, scope, customChatId, --channelVersion));
-      }
-    }
-  }
-
-  public static void updateChat (Tdlib tdlib, long accountUserId, TdApi.Chat chat) throws ChannelCreationFailureException {
-    if (accountUserId == 0) {
-      return;
-    }
-    NotificationManager m = (NotificationManager) AppContext.get().getSystemService(Context.NOTIFICATION_SERVICE);
-    if (m != null) {
-      long channelVersion = tdlib.notifications().getChannelVersion(null, chat.id);
-      String channelId = makeChannelId(accountUserId, tdlib.notifications().getChannelsGlobalVersion(), null, chat.id, channelVersion);
-      android.app.NotificationChannel channel = m.getNotificationChannel(channelId);
-      if (channel != null) {
-        channel.setName(tdlib.chatTitle(chat));
-        setChannelDescription(tdlib, channel, chat.id);
-        try {
-          m.createNotificationChannel(channel);
-        } catch (Throwable t) {
-          throw new ChannelCreationFailureException(t);
-        }
       }
     }
   }
@@ -568,14 +514,6 @@ public class TdlibNotificationChannelGroup {
           if (StringUtils.equalsOrBothEmpty(group.getId(), groupId)) {
             m.deleteNotificationChannelGroup(groupId);
           }
-        }
-      }
-      if (recreate) {
-        try {
-          tdlib.notifications().createChannels();
-        } catch (ChannelCreationFailureException e) {
-          TDLib.Tag.notifications("Unable to recreate notification channels:\n%s", Log.toString(e));
-          tdlib.settings().trackNotificationChannelProblem(e, 0);
         }
       }
     }
