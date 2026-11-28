@@ -40,18 +40,17 @@ import me.vkryl.android.animator.FactorAnimator;
 import me.vkryl.core.lambda.CancellableRunnable;
 import me.vkryl.core.lambda.Destroyable;
 
-public class VoiceVideoButtonView extends View implements FactorAnimator.Target, Settings.VideoModePreferenceListener, Destroyable, TooltipOverlayView.LocationProvider {
+/** Suslik: the mic (voice messages only: no switch to round video messages), Send, or search. */
+public class VoiceVideoButtonView extends View implements FactorAnimator.Target, Destroyable, TooltipOverlayView.LocationProvider {
   private boolean hasTouchControls;
 
-  private final Drawable sendIcon, micIcon, videoIcon, searchIcon;
+  private final Drawable sendIcon, micIcon, searchIcon;
 
   public VoiceVideoButtonView (Context context) {
     super(context);
     sendIcon = Drawables.get(getResources(), R.drawable.deproko_baseline_send_24);
     micIcon = Drawables.get(getResources(), R.drawable.deproko_baseline_msg_voice_24);
-    videoIcon = Drawables.get(getResources(), R.drawable.deproko_baseline_msg_video_24);
     searchIcon = Drawables.get(getResources(), R.drawable.baseline_search_24);
-    setInVideoMode(Settings.instance().preferVideoMode(), false);
   }
 
   @Override
@@ -63,27 +62,12 @@ public class VoiceVideoButtonView extends View implements FactorAnimator.Target,
   public void setHasTouchControls (boolean hasTouchControls) {
     if (this.hasTouchControls != hasTouchControls) {
       this.hasTouchControls = hasTouchControls;
-      if (hasTouchControls) {
-        Settings.instance().addVideoPreferenceChangeListener(this);
-      } else {
-        Settings.instance().removeVideoPreferenceChangeListener(this);
-      }
       invalidate();
     }
   }
 
-  private static final int ANIMATOR_VIDEO_MODE = 0, ANIMATOR_SEARCH_MODE = 1;
-  private final BoolAnimator inVideoMode = new BoolAnimator(ANIMATOR_VIDEO_MODE, this, AnimatorUtils.DECELERATE_INTERPOLATOR, 120l);
+  private static final int ANIMATOR_SEARCH_MODE = 1;
   private final BoolAnimator inSearchMode = new BoolAnimator(ANIMATOR_SEARCH_MODE, this, AnimatorUtils.DECELERATE_INTERPOLATOR, 180l);
-
-  @Override
-  public void onPreferVideoModeChanged (boolean preferVideoMode) {
-    setInVideoMode(preferVideoMode, hasTouchControls);
-  }
-
-  public void setInVideoMode (boolean inVideoMode, boolean animated) {
-    this.inVideoMode.setValue(inVideoMode, animated);
-  }
 
   public void setInSearchMode (boolean inSearchMode, boolean animated) {
     this.inSearchMode.setValue(inSearchMode, animated);
@@ -107,9 +91,7 @@ public class VoiceVideoButtonView extends View implements FactorAnimator.Target,
   public void onFactorChangeFinished (int id, float finalFactor, FactorAnimator callee) { }
 
   @Override
-  public void performDestroy () {
-    Settings.instance().removeVideoPreferenceChangeListener(this);
-  }
+  public void performDestroy () { }
 
   private Paint paint;
 
@@ -145,7 +127,6 @@ public class VoiceVideoButtonView extends View implements FactorAnimator.Target,
     final int viewHeight = getMeasuredHeight();
     final int cx = getPaddingLeft() + (viewWidth - getPaddingLeft() - getPaddingRight()) / 2;
     final int cy = viewHeight / 2;
-    final float videoFactor = inVideoMode.getFloatValue();
     final float searchFactor = inSearchMode.getFloatValue();
 
     final Paint paint = suslikOnTint && me.jagajaga.suslik.ui.glass.GlassComposer.onTint() ? suslikWhitePaint() :
@@ -161,15 +142,8 @@ public class VoiceVideoButtonView extends View implements FactorAnimator.Target,
           c.scale(scale, scale, cx, cy);
         }
 
-        int y;
-
-        y = (int) (cy + (cy + videoIcon.getMinimumHeight() / 2) * videoFactor);
-        paint.setAlpha((int) ((float) savedAlpha * ((1f - videoFactor) * alpha)));
-        Drawables.drawCentered(c, micIcon, cx, y, paint);
-
-        y = (int) (cy - (cy + videoIcon.getMinimumHeight() / 2) * (1f - videoFactor));
-        paint.setAlpha((int) ((float) savedAlpha * videoFactor * alpha));
-        Drawables.drawCentered(c, videoIcon, cx, y, paint);
+        paint.setAlpha((int) ((float) savedAlpha * alpha));
+        Drawables.drawCentered(c, micIcon, cx, cy, paint);
 
         if (scale != 1f) {
           c.restore();
@@ -261,7 +235,8 @@ public class VoiceVideoButtonView extends View implements FactorAnimator.Target,
 
   private void performTap () {
     ViewUtils.onClick(this);
-    Settings.instance().setPreferVideoMode(!inVideoMode.getValue());
+    // Suslik: a tap never switches to video messages; the composer says to hold the mic (MessagesController.onRecordAudioVideoError).
+    Settings.instance().notifyRecordAudioVideoError();
   }
 
   private void checkDraggingCircle () {

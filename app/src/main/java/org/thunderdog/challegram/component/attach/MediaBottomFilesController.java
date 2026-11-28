@@ -137,48 +137,9 @@ public class MediaBottomFilesController extends MediaBottomBaseController<Void> 
     openSystemPicker(context, null, callback);
   }
 
-  /**
-   * Suslik: the system's file picker, several files of any kind at once (long-press to select). [initialUri]: where it
-   * opens (null: where the system likes).
-   */
+  /** Suslik: the system's file picker, several files of any kind at once (me.jagajaga.suslik.ui.SusAttach.openFiles). */
   public static void openSystemPicker (org.thunderdog.challegram.BaseActivity context, @Nullable Uri initialUri, RunnableData<Set<Uri>> callback) {
-    final Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
-      .addCategory(Intent.CATEGORY_OPENABLE)
-      .setType("*/*")
-      .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-      .putExtra("android.content.extra.SHOW_ADVANCED", true);
-    if (initialUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-      intent.putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI, initialUri);
-    }
-    context.putActivityResultHandler(Intents.ACTIVITY_RESULT_FILES, (requestCode, resultCode, data) -> {
-      if (resultCode == Activity.RESULT_OK) {
-        // Use a LinkedHashSet to maintain any ordering that may be
-        // present in the ClipData
-        LinkedHashSet<Uri> uris = new LinkedHashSet<>();
-        Uri dataUri = data.getData();
-        if (dataUri != null) {
-          uris.add(dataUri);
-        }
-        ClipData clipData = data.getClipData();
-        if (clipData != null) {
-          for (int i = 0; i < clipData.getItemCount(); i++) {
-            Uri uri = clipData.getItemAt(i).getUri();
-            if (uri != null) {
-              uris.add(uri);
-            }
-          }
-        }
-        if (!uris.isEmpty()) {
-          callback.runWithData(uris);
-        }
-      }
-    });
-    try {
-      context.startActivityForResult(intent, Intents.ACTIVITY_RESULT_FILES);
-    } catch (ActivityNotFoundException e) {
-      UI.showToast(R.string.NoFilePicker, Toast.LENGTH_SHORT);
-      Log.i(e);
-    }
+    me.jagajaga.suslik.ui.SusAttach.openFiles(context, initialUri, callback);
   }
 
   private SettingsAdapter adapter;

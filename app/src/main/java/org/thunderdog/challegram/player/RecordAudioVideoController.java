@@ -1043,9 +1043,6 @@ public class RecordAudioVideoController implements
       recordAnimator.setInterpolator(AnimatorUtils.ACCELERATE_INTERPOLATOR);
     }
     this.recordAnimator.setValue(isRecording, animated);
-    if (isRecording) {
-      voiceVideoButtonView.setInVideoMode(mode == RECORD_MODE_VIDEO, recordFactor > 0f);
-    }
 
     videoTimelineView.setVisibility(mode == RECORD_MODE_VIDEO_EDIT ? View.VISIBLE : View.GONE);
     audioPreviewView.setVisibility(mode == RECORD_MODE_AUDIO_EDIT ? View.VISIBLE : View.GONE);
@@ -1075,7 +1072,9 @@ public class RecordAudioVideoController implements
       return false;
     }
 
-    final boolean needVideo = !inRaiseMode && preferVideoMode;
+    // Suslik: voice only. Telegram X recorded a round video message here when the button was in video mode; nothing
+    // opens the round camera now (sus ComposerPickersGuardTest), and the engine refuses a video message anyway.
+    final boolean needVideo = false;
     if (requestPermissions(needVideo, !inRaiseMode)) {
       return false;
     }
@@ -1120,20 +1119,6 @@ public class RecordAudioVideoController implements
 
     UI.getContext(context).closeAllMedia(true);
 
-    if (needVideo) {
-      if (ownedCamera != null) {
-        throw new IllegalStateException();
-      }
-      isCameraReady = false;
-      ownedCamera = context.takeCameraOwnership(new ViewController.CameraOpenOptions()
-        .mode(CameraController.MODE_ROUND_VIDEO)
-        .readyListener(this)
-      );
-      if (ownedCamera == null) {
-        return false;
-      }
-      prepareVideoRecording();
-    }
 
     if (sendHelper != null)
       sendHelper.detachFromView(sendButton);

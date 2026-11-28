@@ -1496,15 +1496,19 @@ public class TD {
             MediaStore.MediaColumns.MIME_TYPE,
             MediaStore.MediaColumns.DATE_MODIFIED
           } : new String[] {
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.MediaColumns.SIZE,
-            MediaStore.MediaColumns.MIME_TYPE
+            // Suslik: what every provider must answer (a picker's or a document provider's pick need not know MediaStore's
+            // columns); the type from the resolver.
+            android.provider.OpenableColumns.DISPLAY_NAME,
+            android.provider.OpenableColumns.SIZE
           };
           c = UI.getContext().getContentResolver().query(uri, columns, null, null, null);
           if (c != null && c.moveToFirst()) {
-            String displayName = c.getString(0).trim();
-            long size = c.getLong(1);
-            String mimeType = null; try { mimeType = c.getString(2).trim(); } catch (Throwable ignored) { }
+            String displayName = c.isNull(0) ? "" : c.getString(0).trim();
+            long size = c.isNull(1) ? 0 : c.getLong(1);
+            String mimeType = null;
+            try {
+              mimeType = Config.ALLOW_DATE_MODIFIED_RESOLVING ? c.getString(2).trim() : UI.getContext().getContentResolver().getType(uri);
+            } catch (Throwable ignored) { }
             if (Config.ALLOW_DATE_MODIFIED_RESOLVING) {
               try { modified = Math.max(0, c.getLong(3)); } catch (Throwable ignored) { }
             }

@@ -84,8 +84,6 @@ adb logcat -v time > "$OUT/logcat-live.txt" 2>&1 &
 adb uninstall $PKG >/dev/null 2>&1 || true
 adb install -r "$APK" || exit 1
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
-# The attach sheet opens on the gallery: no permission prompt over it in the captures.
-for p in READ_MEDIA_IMAGES READ_MEDIA_VIDEO; do adb shell pm grant $PKG android.permission.$p 2>/dev/null || true; done
 adb shell monkey --pct-syskeys 0 -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
 # The sign-in screen is up when its first field is (up to 30 s; the shot shows whatever is there after).
 for _ in $(seq 1 10); do sleep 2; dump "$OUT/.start.xml" && ui "$OUT/.start.xml" edit 0 >/dev/null 2>&1 && break; done
@@ -660,7 +658,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
   # "nav" in the page list runs the navigation check below instead of capturing a page.
   # Liquid glass surfaces (design/liquid-coverage.md): popups, chat details, search fields, shares.
   SURFACES="surface-chat surface-scroll surface-reply surface-edit surface-select surface-search surface-emoji surface-attach surface-actions surface-hint surface-options surface-more surface-alert surface-rename surface-toast surface-search-chats surface-search-people surface-share-in surface-media surface-unread surface-from-list"
-  DEFAULT_PAGES="chats drawer settings settings/meetings settings/uploads settings/passkeys settings/devices settings/notifications settings/storage settings/updates settings/interface settings/read-aloud settings/demo-read-aloud settings/demo-read-aloud-paused settings/demo-memory-import-paused settings/demo-memory-import-subscription settings/demo-memory-import-done settings/demo-memory-import-importing inbox people people/voices person/v_blake person/v_blake?tab=info person/v_blake?tab=chats person/v_blake?tab=notes meetings meeting/demo-meeting-1 meeting/demo-meeting-1?tab=transcript meeting/demo-meeting-1?tab=naming meeting/demo-meeting-1?tab=people picker meeting/demo-meeting-1?tab=progress meeting/demo-meeting-1?tab=progress-done meeting/demo-meeting-1?tab=progress-failed meeting/demo-meeting-1?tab=progress-live meeting/demo-meeting-1?tab=naming-mid meeting/demo-meeting-1?tab=naming-mid-people meeting/demo-meeting-1?tab=naming-done meeting/demo-meeting-1?tab=naming-done-people meeting/demo-meeting-1?tab=naming-failed settings/demo-naming-voices settings/demo-naming-person naming-flow notes note/People/Blake%20Kim.md workspace skill/community-people-scouting skill-notice map graphs memory memory-sources connectors settings/demo-menu settings/demo-notify-inbox settings/demo-notify-chat settings/demo-meeting-chat settings/demo-chat settings/demo-chat-typing thinking background meetings-select cache update settings/demo-tidy-folder tidy/5 settings/demo-tidy-confirm settings/demo-tidy-confirm-all settings/demo-tidy-combining settings/demo-tidy-combined settings/demo-tidy-open settings/demo-tidy-retry settings/demo-tidy-closed settings/demo-tidy-norecent settings/demo-tidy-hint settings/demo-newthread-menu settings/demo-newthread-week settings/demo-newthread-source settings/demo-newthread-varmond settings/demo-newthread-offline $SURFACES"
+  DEFAULT_PAGES="chats drawer settings settings/meetings settings/uploads settings/passkeys settings/devices settings/notifications settings/storage settings/updates settings/interface settings/read-aloud settings/demo-read-aloud settings/demo-read-aloud-paused settings/demo-memory-import-paused settings/demo-memory-import-subscription settings/demo-memory-import-done settings/demo-memory-import-importing inbox people people/voices person/v_blake person/v_blake?tab=info person/v_blake?tab=chats person/v_blake?tab=notes meetings meeting/demo-meeting-1 meeting/demo-meeting-1?tab=transcript meeting/demo-meeting-1?tab=naming meeting/demo-meeting-1?tab=people picker meeting/demo-meeting-1?tab=progress meeting/demo-meeting-1?tab=progress-done meeting/demo-meeting-1?tab=progress-failed meeting/demo-meeting-1?tab=progress-live meeting/demo-meeting-1?tab=naming-mid meeting/demo-meeting-1?tab=naming-mid-people meeting/demo-meeting-1?tab=naming-done meeting/demo-meeting-1?tab=naming-done-people meeting/demo-meeting-1?tab=naming-failed settings/demo-naming-voices settings/demo-naming-person naming-flow notes note/People/Blake%20Kim.md workspace skill/community-people-scouting skill-notice map graphs memory memory-sources connectors settings/demo-menu settings/demo-notify-inbox settings/demo-notify-chat settings/demo-meeting-chat settings/demo-chat attach-plus settings/demo-chat-typing thinking background meetings-select cache update settings/demo-tidy-folder tidy/5 settings/demo-tidy-confirm settings/demo-tidy-confirm-all settings/demo-tidy-combining settings/demo-tidy-combined settings/demo-tidy-open settings/demo-tidy-retry settings/demo-tidy-closed settings/demo-tidy-norecent settings/demo-tidy-hint settings/demo-newthread-menu settings/demo-newthread-week settings/demo-newthread-source settings/demo-newthread-varmond settings/demo-newthread-offline $SURFACES"
   PAGES=" ${CAPTURE_PAGES:-$DEFAULT_PAGES} "
   case "$PAGES" in *" nav "*) NAV=1 ;; *) NAV="" ;; esac
   case "$PAGES" in *" frames "*) FRAMES=1 ;; *) FRAMES="" ;; esac
@@ -691,7 +689,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         # The demo's server keeps namings as a real one does (a confirmed Speaker 3 stays named): pages that name
         # Speaker 3 start from the sample data.
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
-        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|live|selection|chipwrap) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *) front_link "$page" ;; esac
+        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|live|selection|chipwrap|attach-plus) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         case "$page" in tidy/*) name="tidy-$name" ;; esac
@@ -2664,6 +2662,74 @@ PY
             adb shell input keyevent 4; cz 2
             cshot "$C-17-chats-after-send"
             continue ;;
+          attach-plus)
+            # The composer's "+" with real taps (ui/SusAttach; owner, 2026-11-28: Media and Files, the system's pickers,
+            # and voice messages only): the composer, the "+" menu (Telegram X's option sheet, exactly Media and Files),
+            # the system photo picker with a picture picked (the preview with its caption, sent), the system file picker
+            # with a PDF (the composer's row, sent), a tap on the mic (a hint, never video mode), the mic held (recording)
+            # and let go (a voice message sent). What the demo server got is the check ("demo: the server got").
+            A="capture-${1%%x*}-$theme-attach-plus"
+            read -r W H < <(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')
+            D=${2:-420}
+            ap_kb_down() { adb shell dumpsys input_method | grep -q "mInputShown=true" && { adb shell input keyevent 4; sleep 2; }; true; }
+            ap_snap() { adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
+            ap_got() { adb logcat -d -s Suslik:I | grep "demo: the server got" | tail -n +$(($1 + 1)) | grep -c "$2" || true; }
+            ap_count() { adb logcat -d -s Suslik:I | grep -c "demo: the server got" || true; }
+            ap_plus() { dump "$OUT/.ap.xml"; tap "$OUT/.ap.xml" text "Attach" || { fail "attach-plus ($A): no \"+\" in the composer"; return 1; }; sleep 3; }
+            front_link settings/demo-attach-seed; sleep 3
+            front_link settings/demo-chat; sleep 10; ap_kb_down
+            shot "$A-1-composer"
+            # 1. The menu: exactly Media and Files (the sheet logs its rows: "menus option|<title>|…").
+            before=$(adb logcat -d -s Suslik:I | grep -c "menus option|" || true)
+            ap_plus || continue
+            ap_snap "$A-2-menu"
+            opts=$(adb logcat -d -s Suslik:I | grep "menus option|" | tail -n +$((before + 1)) | cut -d'|' -f2 | tr '\n' ' ')
+            echo "attach-plus $A: the \"+\" offers: $opts"
+            [ "$opts" = "Media Files " ] || fail "attach-plus ($A): the \"+\" offers \"$opts\", not Media and Files"
+            # 2. Media: the system photo picker, a picture, its preview with a caption, Send.
+            n=$(ap_count)
+            dump "$OUT/.ap.xml"; tap "$OUT/.ap.xml" textis "Media" || adb shell input tap $(( W / 4 )) $(( H - (360 * D / 420) ))
+            for _ in 1 2 3 4 5 6; do sleep 4; dump "$OUT/.ap.xml" && grep -q 'package="com[^"]*providers.media' "$OUT/.ap.xml" && break; done
+            grep -q 'package="com[^"]*providers.media' "$OUT/.ap.xml" || fail "attach-plus ($A): Media did not open the system photo picker"
+            sleep 2; ap_snap "$A-3-photo-picker"
+            tap "$OUT/.ap.xml" text "Photo taken" || fail "attach-plus ($A): no picture in the photo picker"
+            sleep 2; dump "$OUT/.ap.xml"; ap_snap "$A-4-photo-picked"
+            tap "$OUT/.ap.xml" text "Add (" || tap "$OUT/.ap.xml" textis "Add" || fail "attach-plus ($A): no Add in the photo picker"
+            sleep 12; ap_kb_down; ap_snap "$A-5-photo-preview"
+            dump "$OUT/.ap.xml"; ui "$OUT/.ap.xml" text "caption" >/dev/null || fail "attach-plus ($A): the picked picture opened no preview"
+            adb shell input tap $(( W - W * 75 / 1080 )) $(( H - H * 77 / 2400 )); sleep 20; ap_kb_down
+            ap_snap "$A-6-photo-sent"
+            [ "$(ap_got "$n" "image/")" -ge 1 ] || fail "attach-plus ($A): the server got no picture"
+            # 3. Files: the system file picker, the seeded PDF, the composer's row, Send.
+            n=$(ap_count)
+            ap_plus || continue
+            dump "$OUT/.ap.xml"; tap "$OUT/.ap.xml" textis "Files" || adb shell input tap $(( W / 4 )) $(( H - (220 * D / 420) ))
+            for _ in 1 2 3 4 5 6; do sleep 4; dump "$OUT/.ap.xml" && grep -q 'package="com[^"]*documentsui' "$OUT/.ap.xml" && break; done
+            grep -q 'package="com[^"]*documentsui' "$OUT/.ap.xml" || fail "attach-plus ($A): Files did not open the system file picker"
+            if ! ui "$OUT/.ap.xml" text "suslik-plus-report" >/dev/null; then
+              # Not among the recent files: the side list's Downloads.
+              tap "$OUT/.ap.xml" text "Show roots"; sleep 3; dump "$OUT/.ap.xml"; tap "$OUT/.ap.xml" textis "Downloads"; sleep 5; dump "$OUT/.ap.xml"
+            fi
+            ap_snap "$A-7-file-picker"
+            tap "$OUT/.ap.xml" text "suslik-plus-report" || fail "attach-plus ($A): the seeded PDF is not in the file picker"
+            sleep 12; ap_kb_down; ap_snap "$A-8-file-row"
+            dump "$OUT/.ap.xml"; tap "$OUT/.ap.xml" send; sleep 20; ap_kb_down
+            ap_snap "$A-9-file-sent"
+            [ "$(ap_got "$n" "suslik-plus-report.pdf (application/pdf)")" -ge 1 ] || fail "attach-plus ($A): the server got no PDF"
+            # 4. The mic: a tap only says to hold it (never video mode); held, it records; let go, a voice message goes.
+            n=$(ap_count)
+            adb shell pm grant $PKG android.permission.RECORD_AUDIO 2>/dev/null || true
+            mx=$(( W - (87 * D / 160) )); my=$(( H - (34 * D / 160) ))
+            adb shell input tap $mx $my; sleep 1; ap_snap "$A-10-mic-tapped"
+            adb shell input swipe $mx $my $mx $my 8000 &
+            hold=$!
+            sleep 4; ap_snap "$A-11-recording"
+            wait $hold
+            sleep 15; ap_snap "$A-12-voice-sent"
+            [ "$(ap_got "$n" "audio/ogg")" -ge 1 ] || fail "attach-plus ($A): the server got no voice message"
+            [ "$(adb logcat -d -s Suslik:I | grep -c 'send refused: a video message' || true)" -eq 0 ] || fail "attach-plus ($A): something tried to send a video message"
+            adb logcat -d -s Suslik:I | grep -E "attach: |demo: the server got" | tail -6 | sed "s/^/$A log: /"
+            adb shell input keyevent 4; sleep 2 ;;
           voice-hold)
             # Deep glass moved the mic beside the send circle: a real long press has to start a recording there.
             V="capture-${1%%x*}-$theme-voice"

@@ -418,7 +418,7 @@ object SusDemoLinks {
         demoPick(activity, "suslik-pick-2.png", "image/png", 3)
         demoPick(activity, "suslik-pick-3.webp", "image/webp", 4)
         demoPick(activity, "suslik-pick-отчёт.pdf", "application/pdf", 5)
-        org.thunderdog.challegram.component.attach.MediaBottomFilesController.openSystemPicker(activity,
+        SusAttach.openFiles(activity,
           android.provider.DocumentsContract.buildRootUri("com.android.providers.downloads.documents", "downloads")) { uris ->
           android.util.Log.i("Suslik", "demo attach: the picker gave ${uris.size} files")
           SusPaste.attachFiles(c, uris)
@@ -435,6 +435,13 @@ object SusDemoLinks {
         SusPaste.attachFiles(c, (1..22).map { demoPick(activity, "suslik-many-$it.jpg", "image/jpeg", it) })
       }
       "demo-attach-nolimit" -> me.jagajaga.suslik.core.FakeBackend.demoUploadLimit(4096L shl 20)
+      // The "+" check (smoke page attach-plus): a picture for the system photo picker and a PDF for the file picker, newest
+      // on the phone so both pickers show them first.
+      "demo-attach-seed" -> {
+        demoPick(activity, "suslik-plus-photo.jpg", "image/jpeg", 3)
+        demoPick(activity, "suslik-plus-report.pdf", "application/pdf", 5)
+        android.util.Log.i("Suslik", "demo attach: seeded the pickers")
+      }
       "demo-photo-bot" -> {
         val file = demoPhoto(java.io.File(activity.cacheDir, "bot-photo.jpg"), true)
         android.util.Log.i("Suslik", "demo bot photo: " + me.jagajaga.suslik.core.FakeBackend.demoBotPhoto("Code review", file, 1280, 960))
@@ -775,13 +782,25 @@ object SusDemoLinks {
   private var lastDemoPhoto: java.io.File? = null
 
   /** The newest picture under Pictures/Screenshots (the sent-photo check pushes one there), as a content:// URI. */
+  /**
+   * The screenshot the sent-photo check pushed (.github/scripts/sent-photo.sh: into this app's own files folder,
+   * sent-photo/), put into the phone's Screenshots as a new picture of its name. The app reads no other app's
+   * pictures (no storage permission), so it adds the one a keyboard or the clipboard would hand it.
+   */
   private fun newestScreenshot(activity: MainActivity): android.net.Uri? {
+    val source = java.io.File(activity.getExternalFilesDir(null), "sent-photo").listFiles()
+      ?.filter { it.isFile && it.name.endsWith(".jpg") }?.maxByOrNull { it.lastModified() } ?: return null
+    val resolver = activity.contentResolver
     val store = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-    return activity.contentResolver.query(store, arrayOf(android.provider.MediaStore.MediaColumns._ID),
-      android.provider.MediaStore.MediaColumns.RELATIVE_PATH + " LIKE ?", arrayOf("Pictures/Screenshots%"),
-      android.provider.MediaStore.MediaColumns.DATE_ADDED + " DESC")?.use {
-      if (it.moveToFirst()) android.content.ContentUris.withAppendedId(store, it.getLong(0)) else null
+    resolver.delete(store, android.provider.MediaStore.MediaColumns.DISPLAY_NAME + "=?", arrayOf(source.name))
+    val values = android.content.ContentValues().apply {
+      put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, source.name)
+      put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+      put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Screenshots")
     }
+    val uri = resolver.insert(store, values) ?: return null
+    resolver.openOutputStream(uri)!!.use { out -> source.inputStream().use { it.copyTo(out) } }
+    return uri
   }
 
   /** A numbered picture (or a PDF, or a 2 MB file) in the phone's shared storage, replacing an older one of that name. */

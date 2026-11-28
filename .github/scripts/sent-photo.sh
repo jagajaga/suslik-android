@@ -18,17 +18,12 @@
 SP_NAME="Screenshot_20261121_190814_Telegram Beta.jpg"
 
 sp_push() {
-  # A fresh copy each pass (new MediaStore row, newest first); the old ones go.
-  adb shell "rm -f '/sdcard/Pictures/Screenshots/'*.jpg" >/dev/null 2>&1
-  adb shell mkdir -p /sdcard/Pictures/Screenshots >/dev/null 2>&1
-  adb push "$HERE/sent-photo.jpg" "/sdcard/Pictures/Screenshots/$SP_NAME" >/dev/null || return 1
-  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "'file:///sdcard/Pictures/Screenshots/${SP_NAME// /%20}'" >/dev/null 2>&1
-  local i
-  for i in 1 2 3 4 5 6 7 8 9 10; do
-    adb shell content query --uri content://media/external/images/media --projection _display_name 2>/dev/null | grep -q "Telegram Beta" && return 0
-    sleep 1
-  done
-  return 1
+  # A fresh copy each pass, into the app's own files folder: the app reads no other app's pictures (no storage
+  # permission), so the demo link adds it to the phone's Screenshots itself (newest first) and hands that over.
+  local dir="/sdcard/Android/data/$PKG/files/sent-photo"
+  adb shell "rm -rf '$dir'; mkdir -p '$dir'" >/dev/null 2>&1
+  adb push "$HERE/sent-photo.jpg" "$dir/$SP_NAME" >/dev/null || return 1
+  adb shell ls "'$dir/$SP_NAME'" >/dev/null 2>&1
 }
 
 # "id l t r b clear top bottom sending=… receiver=… file=… local=…" of the newest sent photo, or nothing.
@@ -100,7 +95,7 @@ sent_photo() {
   adb shell wm size "$size"; adb shell wm density "$density"; sleep 2
   adb shell am start -a android.intent.action.VIEW -d "'suslik://settings/theme-$theme'" $PKG >/dev/null; sleep 3
   read -r W H < <(adb shell wm size | tail -1 | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
-  sp_push || { fail "sent photo $pass: the screenshot did not reach MediaStore"; return 1; }
+  sp_push || { fail "sent photo $pass: the screenshot did not reach the phone"; return 1; }
   # The first open after a cold start can land before the chat list is there: open again until the field shows.
   for i in 1 2 3 4; do
     sp_open_chat 7

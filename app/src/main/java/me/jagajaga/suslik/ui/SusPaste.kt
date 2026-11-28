@@ -36,7 +36,7 @@ import java.util.UUID
  * Pictures and files put into the message field: Paste (the field's menu, a keyboard's clipboard panel, a hardware
  * keyboard), a keyboard's image, GIF or sticker (commitContent), a drop from another window. Pictures open Telegram X's
  * photo preview with the caption field, as a camera shot does; other files become the composer's attached files, as the
- * system picker's do. A clip with only text is not touched. What to do with a clip: sus PasteContent (JVM-tested).
+ * system pickers' do (ui/SusAttach). A clip with only text is not touched. What to do with a clip: sus PasteContent (JVM-tested).
  *
  * A picture is copied at once: a keyboard's or clipboard's permission on the URI ends with the clip or the keyboard's
  * next action, and the preview can stay open for a while. Copies live in the cache; a discarded one goes with the
@@ -46,7 +46,7 @@ import java.util.UUID
 object SusPaste {
   private const val COPIES_KEEP_MS = 7L * 24 * 3600 * 1000
 
-  private fun canAttach(c: MessagesController?): Boolean =
+  internal fun canAttach(c: MessagesController?): Boolean =
     c != null && !c.isDestroyed && c.chatId != 0L && !c.isEditingMessage && !c.isEditingCaption
 
   /** Paste in the message field. False: not a picture or file, Telegram X's text paste goes on as ever. */
@@ -133,6 +133,9 @@ object SusPaste {
       }
     }
   }
+
+  /** Pictures picked in the system photo picker (ui/SusAttach): copied, then the photo preview with its caption. */
+  internal fun previewPictures(c: MessagesController, uris: List<Uri>) = copyAndPreview(c, uris, null, null)
 
   private fun copyAndPreview(c: MessagesController, uris: List<Uri>, mimeType: String?, release: Runnable?) {
     val context = c.context()

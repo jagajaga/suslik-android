@@ -76,7 +76,6 @@ import org.thunderdog.challegram.U;
 import org.thunderdog.challegram.component.MediaCollectorDelegate;
 import org.thunderdog.challegram.component.attach.CustomItemAnimator;
 import org.thunderdog.challegram.component.attach.MediaBottomFilesController;
-import org.thunderdog.challegram.component.attach.MediaLayout;
 import org.thunderdog.challegram.component.attach.MediaToReplacePickerManager;
 import org.thunderdog.challegram.component.attach.SponsoredMessagesInfoController;
 import org.thunderdog.challegram.component.base.SettingView;
@@ -361,7 +360,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private VoiceVideoButtonView recordButton;
   private SendButton sendButton;
   private HapticMenuHelper sendMenu;
-  private CameraAccessImageView mediaButton;
+  private ImageView mediaButton; // Suslik: a plain button (a camera button opened the camera on a swipe up)
   private boolean suslikTwoLevel;
   private static final float SUSLIK_SEND_IDLE_ALPHA = .55f;
   private InvisibleImageView cameraButton, scheduleButton;
@@ -1223,7 +1222,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(49f));
 
-    mediaButton = new CameraAccessImageView(context, this);
+    mediaButton = new ImageView(context);
     mediaButton.setId(R.id.msg_attach);
     mediaButton.setContentDescription("Attach"); // Suslik: accessibility + UI tests
     mediaButton.setScaleType(ImageView.ScaleType.CENTER);
@@ -2214,7 +2213,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       toggleEmojiKeyboard();
     } else if (viewId == R.id.msg_attach) {
       hideBottomHint();
-      openMediaView(false, false);
+      me.jagajaga.suslik.ui.SusAttach.open(this); // Suslik: Media or Files, the system's pickers
     } else if (viewId == R.id.msg_send) {
       if (suslikTwoLevel && !sendShown.getValue()) {
         return; // the idle arrow: nothing to send yet
@@ -3441,15 +3440,13 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @Override
   public void onPreferVideoModeChanged (boolean preferVideoMode) {
-    if (!sendShown.getValue()) {
-      showBottomHint(preferVideoMode ? R.string.HoldToVideo : R.string.HoldToAudio);
-    }
+    // Suslik: voice only, never video mode.
   }
 
   @Override
   public void onRecordAudioVideoError (boolean preferVideoMode) {
     if (!sendShown.getValue()) {
-      showBottomHint(preferVideoMode ? R.string.HoldToVideo : R.string.HoldToAudio);
+      showBottomHint(R.string.HoldToAudio); // Suslik: a tap on the mic says to hold it (voice only)
     }
   }
 
@@ -6924,14 +6921,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
     }
   }
 
-  private MediaToReplacePickerManager mediaPickerManager;
 
   @Override
   public void onMessageMediaReplaceRequested (ReplyBarView view, TdApi.Message message) {
-    if (mediaPickerManager == null) {
-      mediaPickerManager = new MediaToReplacePickerManager(this);
-    }
-    mediaPickerManager.openMediaView(this::setMessageMediaEdited, getChatId(), null, false, this, message);
+    // Suslik: never offered (ReplyBarView: the engine cannot replace a message's file), so no attach sheet to pick one.
   }
 
   @Override
@@ -10465,37 +10458,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   // Attach
 
-  private boolean openingMediaLayout;
-
-  private void openMediaView (boolean ignorePermissionRequest, boolean noMedia) {
-    if (openingMediaLayout) {
-      return;
-    }
-
-    if (!ignorePermissionRequest && context().permissions().requestReadExternalStorage(Permissions.ReadType.IMAGES_AND_VIDEOS, grantType -> {
-      openMediaView(true, grantType == Permissions.GrantResult.NONE);
-    })) {
-      return;
-    }
-
-    final MediaLayout mediaLayout;
-
-    mediaLayout = new MediaLayout(this);
-    mediaLayout.initDefault(this);
-    if (noMedia) {
-      mediaLayout.setNoMediaAccess();
-    }
-
-    openingMediaLayout = true;
-    mediaLayout.preload(() -> {
-      if (isFocused() && !isDestroyed()) {
-        mediaLayout.show();
-      }
-      openingMediaLayout = false;
-    }, 300l);
-
-    // mediaLayout.show();
-  }
+  // Suslik: the "+" opens SusAttach (the system's photo and file pickers), never Telegram X's attach sheet.
 
   /*@Override
   public void onSendPaths (String[] paths, boolean areFiles) {
@@ -13450,7 +13413,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
         openEmojiKeyboard();
         return true;
       case "attach":
-        openMediaView(false, false);
+        me.jagajaga.suslik.ui.SusAttach.open(this);
         return true;
       case "actions":
         openChatProfile(getChatId());

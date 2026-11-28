@@ -178,7 +178,7 @@ public final class TdFactory {
     p.canSendDocuments = true;
     p.canSendPhotos = true;
     p.canSendVideos = true;
-    p.canSendVideoNotes = true;
+    p.canSendVideoNotes = false; // voice only: no round video messages (SusEngine.VIDEO_MESSAGES_REFUSED)
     p.canSendVoiceNotes = true;
     p.canSendOtherMessages = false;
     p.canAddLinkPreviews = true;

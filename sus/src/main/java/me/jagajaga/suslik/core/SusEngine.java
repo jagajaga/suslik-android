@@ -4425,6 +4425,11 @@ public final class SusEngine implements Client.Engine {
       reply(p, notFound("Chat"));
       return;
     }
+    if (hasVideoMessage(java.util.Arrays.asList(a.inputMessageContents))) {
+      log("send refused: a video message in an album");
+      reply(p, new TdApi.Error(400, VIDEO_MESSAGES_REFUSED));
+      return;
+    }
     List<TdApi.Message> sent = new ArrayList<>();
     List<Runnable> afterReply = new ArrayList<>();
     replyForNextSend = a.replyTo; // the first message carries the reply
@@ -4441,7 +4446,22 @@ public final class SusEngine implements Client.Engine {
     for (Runnable r : afterReply) r.run();
   }
 
+  /** Why a round video message (TdApi.InputMessageVideoNote) never goes: the composer records voice only. */
+  static final String VIDEO_MESSAGES_REFUSED = "Video messages are not sent in Suslik: record a voice message";
+
+  private static boolean hasVideoMessage (List<TdApi.InputMessageContent> contents) {
+    for (TdApi.InputMessageContent content : contents) {
+      if (content instanceof TdApi.InputMessageVideoNote) return true;
+    }
+    return false;
+  }
+
   private void sendMedia (Pending p, ChatState c, TdApi.InputMessageContent content) {
+    if (hasVideoMessage(java.util.Collections.singletonList(content))) {
+      log("send refused: a video message");
+      reply(p, new TdApi.Error(400, VIDEO_MESSAGES_REFUSED));
+      return;
+    }
     List<TdApi.Message> sent = new ArrayList<>();
     List<Runnable> afterReply = new ArrayList<>();
     startAttachments(c, java.util.Collections.singletonList(content), sent, afterReply);

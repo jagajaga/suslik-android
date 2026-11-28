@@ -313,7 +313,8 @@ public class ReplyBarView extends FrameLayoutFix implements View.OnClickListener
   public void setEditingMessage (MessageWithProperties msg, @Nullable MediaToReplacePickerManager.LocalPickedFile localPickedFile) {
     final boolean hasReplacedImage = localPickedFile != null && localPickedFile.imageGalleryFile != null;
 
-    final boolean canReplace = localPickedFile != null || tdlib.canEditMedia(msg, false);
+    // Suslik: no "replace the file" (the engine edits a failed message's text only; its picker was Telegram X's attach sheet).
+    final boolean canReplace = false;
     final boolean canEdit = canReplace && (localPickedFile == null && tdlib.canEditMedia(msg, true) || hasReplacedImage);
 
     if (msg.message.mediaAlbumId != 0) {

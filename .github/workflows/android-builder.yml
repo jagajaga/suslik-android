@@ -245,13 +245,14 @@ jobs:
           line="apk $(awk -v b="$bytes" 'BEGIN{printf "%.1f", b/1000000}') MB ($bytes bytes), gradle ${BUILD_SECONDS}s, extractNativeLibs=${extract:-unset}"
           { echo "### $line"; echo '```'; ls -l "$apk"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           echo "$line"
-          # Method and class counts, biggest packages, and manifest components with no class in the APK.
+          # Method and class counts, biggest packages, and manifest components with no class in the APK (but Google Play
+          # services' ModuleDependencies: a disabled marker for the photo picker's backport, never a class of ours).
           DEXDUMP=$(ls -d "$ANDROID_HOME"/build-tools/*/dexdump | sort -V | tail -1)
           tmp=$(mktemp -d "$SUSLIK_BUILD_ROOT/tmp/apk.XXXXXX"); (cd "$tmp" && unzip -q "$OLDPWD/$apk" 'classes*.dex')
           methods=0; for f in "$tmp"/classes*.dex; do m=$("$DEXDUMP" -f "$f" 2>/dev/null | awk '/^method_ids_size/{print $3}'); methods=$((methods + m)); done
           for f in "$tmp"/classes*.dex; do "$DEXDUMP" "$f" 2>/dev/null | sed -n "s/^ *Class descriptor *: 'L\(.*\);'/\1/p"; done > "$tmp/classes.txt"
           { echo "methods $methods, classes $(wc -l < "$tmp/classes.txt")"; sed -E 's#^(([^/]+/){1,3}).*#\1#' "$tmp/classes.txt" | sort | uniq -c | sort -rn | head -40; } | tee -a "$GITHUB_STEP_SUMMARY"
-          "$AAPT2" dump xmltree --file AndroidManifest.xml "$apk" | awk '/E: (activity|service|receiver|provider)( |$)/{c=1;next} c&&/android:name/{print;c=0}' | sed -n 's/.*="\([^"]*\)".*/\1/p' | tr . / | while read -r c; do grep -qx "$c" "$tmp/classes.txt" || echo "::warning::manifest component missing from the APK: $c"; done
+          "$AAPT2" dump xmltree --file AndroidManifest.xml "$apk" | awk '/E: (activity|service|receiver|provider)( |$)/{c=1;next} c&&/android:name/{print;c=0}' | sed -n 's/.*="\([^"]*\)".*/\1/p' | tr . / | grep -vx 'com/google/android/gms/metadata/ModuleDependencies' | while read -r c; do grep -qx "$c" "$tmp/classes.txt" || echo "::warning::manifest component missing from the APK: $c"; done
           grep -E '^com/google/android/' "$tmp/classes.txt" | sed -E 's#^(([^/]+/){5}).*#\1#' | sort | uniq -c | sort -rn | head -20 | tee -a "$GITHUB_STEP_SUMMARY"
           # Removed on purpose (only Firebase Messaging and Credential Manager may bring Google Play code).
           if grep -E '^(com/google/android/recaptcha|com/google/mlkit|com/android/billingclient|com/google/android/gms/(maps|location|safetynet|internal/mlkit)|com/google/android/play/core|com/google/zxing)/' "$tmp/classes.txt" | head -5 | grep .; then

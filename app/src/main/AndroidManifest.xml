@@ -58,7 +58,8 @@
   <uses-permission android:name="android.permission.FLASHLIGHT" />
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+  <!-- Suslik: no photo or video storage access; the composer uses the system pickers (ui/SusAttach). Meeting Sync's own
+       READ_EXTERNAL_STORAGE (up to Android 12) and READ_MEDIA_AUDIO read the recordings folder. -->
   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
   <uses-permission android:name="android.permission.RECORD_AUDIO" />
   <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -84,8 +85,9 @@
     tools:ignore="RequestInstallPackagesPolicy" />
   <!--<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />-->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-  <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />
+  <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove" />
+  <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" tools:node="remove" />
   <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
 
   <uses-permission android:name="com.sec.android.provider.badge.permission.READ" />
@@ -154,6 +156,17 @@
       android:name="google_analytics_adid_collection_enabled"
       android:value="false" />
 
+    <!-- Suslik: the composer's Media (ui/SusAttach) on phones without Android's photo picker: Google Play services'
+         backport of it (androidx PickVisualMedia's documented module dependency). -->
+    <service android:name="com.google.android.gms.metadata.ModuleDependencies"
+      android:enabled="false"
+      android:exported="false"
+      tools:ignore="MissingClass">
+      <intent-filter>
+        <action android:name="com.google.android.gms.metadata.MODULE_DEPENDENCIES" />
+      </intent-filter>
+      <meta-data android:name="photopicker_activity:0:required" android:value="" />
+    </service>
     <!-- Suslik: the bot's inbox -->
     <!-- Suslik: Reply and Mark as read on chat notifications -->
     <receiver android:name="me.jagajaga.suslik.notify.SusNotificationActions" android:exported="false" />

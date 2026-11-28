@@ -846,6 +846,12 @@ public final class FakeBackend implements SusBackend {
     if (answerLost) later(() -> callback.onResult(null, new SusException(0, "Network error: timeout")));
     else later(() -> ok(callback, mine));
     String answer = mine.attachments.isEmpty() ? "Ты написал: " + text : filesAnswer(mine);
+    if (!mine.attachments.isEmpty()) {
+      // What the emulator checks read (smoke page attach-plus): the files the "server" got with this message.
+      StringBuilder got = new StringBuilder();
+      for (SusModel.AttachmentInfo a : mine.attachments) got.append(got.length() == 0 ? "" : ", ").append(a.name).append(" (").append(a.mimeType).append(')');
+      SusEngine.log("demo: the server got %d file(s): %s", mine.attachments.size(), got);
+    }
     if (mine.replyTo > 0) {
       // The demo bot shows that it knows what was answered (the gateway gives the real bot the same).
       String about = mine.replyQuote;

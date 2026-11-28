@@ -51,6 +51,17 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
     clip or the system picker (`ACTION_OPEN_DOCUMENT`, multi-select) become the composer's file rows. A text clip is Telegram
     X's paste, unchanged (`PasteContent`). Tests: `AttachFlowTest`, `AttachPlanTest`; emulator: smoke pages
     `settings/demo-attach`, `settings/demo-attach-files`, `settings/demo-attach-limits`.
+  - The composer's "+" (`ui/SusAttach`, `AttachChoices`): Telegram X's option sheet with two choices, Media and Files,
+    both the system's pickers. Media is Android's photo picker (`PickMultipleVisualMedia`, `ACTION_PICK_IMAGES`; cloud
+    photos with Google Photos; Google Play services' backport, else the document picker, on older phones), pictures and
+    videos (the gateway's upload takes any type), up to 20; Files is `ACTION_OPEN_DOCUMENT` with multi-select. Picks are
+    read through the ContentResolver (name and size from `OpenableColumns`): only pictures open the photo preview with a
+    caption, anything else becomes the composer's file rows; one message either way. The app asks for no photo or video
+    storage access (Meeting Sync's recordings folder keeps its audio access). The mic records voice messages only: no
+    tap switch to round videos, the recorder never opens the round camera, chats say `canSendVideoNotes` false and the
+    engine refuses an `InputMessageVideoNote`. Tests: `AttachChoicesTest`, `NoVideoMessagesTest`,
+    `ComposerPickersGuardTest` (no attach sheet or round-video recorder from the composer, with mutants); emulator: smoke
+    page `attach-plus`.
   - Unsent messages (`Outbox`, `SendRetry`): every outgoing message has a client id that the gateway stores (unique per
     chat) and passes to OpenClaw as `idempotencyKey`; every attempt reuses it, so the bot hears a message once however
     often it is sent. A failure that is the connection or a restarting gateway (no answer, 408, 429, 500, 502, 503, 504)
@@ -456,7 +467,8 @@ button), contacts (sync prompt, contacts permission), location, the bot START bu
 the "bot" subtitle (a chat with the bot has no subtitle at all: the title sits centred in the bar, and only live
 states show under it — "typing…", the connection while it is not up; `ui/SusChatSubtitle`), Telegram settings/profile pages (replaced by Suslik's own), message actions the
 server can't do (Telegram forwarding, translate, report, reactions…), attachment kinds other than
-files and photos, every user-visible "Telegram" string, TDLib and OpenSSL native builds, legacy
+files and photos, Telegram X's attach sheet and gallery grid (the "+" opens the system pickers) and round video messages
+(the mic records voice only), every user-visible "Telegram" string, TDLib and OpenSSL native builds, legacy
 flavors. Telegram-only requests (stickers, channels, groups, contacts,
 stories, Premium, payments…) are answered with a quiet "unsupported" error and their entry
 points are not offered.

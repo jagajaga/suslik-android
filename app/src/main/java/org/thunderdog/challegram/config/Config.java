@@ -184,7 +184,7 @@ public class Config {
   public static final boolean SLOW_VIDEO_SWITCH = Device.IS_SAMSUNG; // TODO make
 
   public static final boolean ROUND_VIDEOS_PLAYBACK_SUPPORTED = Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP;
-  public static final boolean ROUND_VIDEOS_RECORD_SUPPORTED = Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR2;
+  public static final boolean ROUND_VIDEOS_RECORD_SUPPORTED = false; // Suslik: voice messages only, no round video messages
 
   public static final boolean DEBUG_CLIPPING = false;
   public static final boolean USE_CRASHLYTICS = false;
