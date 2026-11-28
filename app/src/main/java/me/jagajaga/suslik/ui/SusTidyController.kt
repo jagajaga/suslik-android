@@ -31,14 +31,24 @@ import org.thunderdog.challegram.widget.BetterChatView
  * server words them, then the chats as the folder suggestions' rows (Telegram X's chat row, a check mark on the
  * picture while checked; a blocked chat says why and cannot be checked; one that asks first says what will happen),
  * then Combine and Not these. Recently combined chats follow, each with Undo. Drawn from the phone's copy at once.
+ *
+ * With two or more groups to combine, "Combine all · 3 groups, 8 chats" comes first (feature combine_all). Combining
+ * runs in the background (feature background): the group's card becomes its job, "Combining…" / "Summarising 3
+ * chats…" with Telegram X's progress circle, then "Combined into “…”" with Open and Undo; a failed one is the normal
+ * card again with the job's words and Retry. The screen stays usable and can be left meanwhile.
  */
 // feature: chats.folders.tidy
+// feature: chats.folders.tidy.combine_all
+// feature: chats.folders.tidy.background
 class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: Int) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikTidy
   override fun getName(): CharSequence = "Tidy up"
 
   /** A chat row: its group and the server's row. */
   private class ChatRow(val group: Tidy.Group, val row: Tidy.Row)
+
+  /** A group's job row (under way or done): the new chat's name and the job's words. */
+  private class JobRow(val group: Tidy.Group, val job: Tidy.Job)
 
   /** What is checked, per group (the server's choice until he taps). */
   private val checked = HashMap<Long, MutableSet<Long>>()
@@ -60,21 +70,45 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
       add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0,
         if (v.computing) "Looking for similar chats…" else "Nothing to tidy up in this folder", false))
     }
+    if (Tidy.offersCombineAll(groups)) {
+      // feature: chats.folders.tidy.combine_all
+      addCard(listOf(combineAllRow(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikTidyCombineAll, R.drawable.baseline_done_all_24, "", false), groups)))
+    }
     for (g in groups) {
       add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikTidyHeadline, 0, g.headline, false).setTextColorId(ColorId.textNeutral))
       if (g.reason.isNotEmpty()) add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikTidyReason, 0, g.reason, false).setTextColorId(ColorId.textLight))
+      val job = g.job
+      if (job != null && !job.failed()) {
+        // feature: chats.folders.tidy.background
+        val rows = arrayListOf(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikTidyJob).setData(JobRow(g, job)))
+        if (job.done() && job.chatId > 0) rows.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikTidyOpen, R.drawable.baseline_forum_24, "Open", false).setData(job))
+        if (job.done() && job.combine != null) rows.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikTidyJobUndo, R.drawable.baseline_undo_24, "Undo", false).setData(job))
+        addCard(rows)
+        continue
+      }
+      // A failed job: why, as the server says (nothing was lost), over the group as it is now, with Retry.
+      if (job != null) add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikTidyJobError, 0, job.text, false).setTextColorId(ColorId.textNegative))
       val rows = ArrayList<ListItem>()
       for (r in g.chats) rows.add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikTidyRow).setData(ChatRow(g, r)))
-      rows.add(combineRow(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikTidyCombine, R.drawable.baseline_forum_24, "", false).setData(g), g))
+      if (job != null) {
+        rows.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikTidyRetry, R.drawable.baseline_refresh_24, job.retryLabel.ifEmpty { "Retry" }, false)
+          .setTextColorId(ColorId.textNeutral).setData(g))
+        rows.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikTidyJobDismiss, R.drawable.baseline_eye_off_24, "Hide the error", false).setData(g))
+      } else {
+        rows.add(combineRow(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikTidyCombine, R.drawable.baseline_forum_24, "", false).setData(g), g))
+      }
       rows.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikTidyDismiss, R.drawable.baseline_close_24, "Not these", false).setData(g))
       addCard(rows)
     }
-    if (v.recent.isNotEmpty()) {
+    // "Recently combined" only with rows under it (a header over nothing looked broken).
+    val recent = v.recent.map { ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikTidyRecent).setData(it) }
+    if (recent.isNotEmpty()) {
       addHeader("Recently combined")
-      addCard(v.recent.map { ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikTidyRecent).setData(it) })
+      addCard(recent)
       add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "Tap one to undo it: the chats come back from the archive.", false))
     }
   }
+
 
   /** "Combine 3 chats", in the accent while two or more are checked (else grey: a tap says why). */
   private fun combineRow(item: ListItem, g: Tidy.Group): ListItem {
@@ -83,6 +117,17 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
     item.setTextColorId(if (n >= 2) ColorId.textNeutral else ColorId.textLight)
     return item
   }
+
+  /** "Combine all · 3 groups, 8 chats" from the ticks as they are, in the accent while something can be combined. */
+  private fun combineAllRow(item: ListItem, groups: List<Tidy.Group>): ListItem {
+    val picks = Tidy.picks(groups, checkedMap(groups))
+    item.setString(Tidy.combineAllLabel(picks.size, Tidy.chatCount(picks)))
+    item.setTextColorId(if (picks.isNotEmpty()) ColorId.textNeutral else ColorId.textLight)
+    item.setData(groups)
+    return item
+  }
+
+  private fun checkedMap(groups: List<Tidy.Group>): Map<Long, Set<Long>> = groups.filter { it.open() }.associate { it.id to checkedOf(it) }
 
   override fun createRow(): View = BetterChatView(context(), tdlib).apply {
     id = R.id.btn_suslikTidyRow
@@ -99,7 +144,30 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
     when (val d = item.data) {
       is ChatRow -> bindChat(row, d)
       is Tidy.Combine -> bindRecent(row, d)
+      is JobRow -> bindJob(row, d)
     }
+    if (item.data !is JobRow) row.setSuslikProgress(false)
+  }
+
+  /** A job under way (Telegram X's progress circle before its words) or done (a check mark): the new chat's name over it. */
+  private fun bindJob(row: BetterChatView, d: JobRow) {
+    val j = d.job
+    val chatId = if (j.chatId > 0) j.chatId else d.group.chats.firstOrNull()?.id ?: 0L
+    avatar(row, chatId)
+    // Done: the server's words whole on two lines, as the recent rows (one line cut "Combined 3 chats into “Berg…" at 360 dp).
+    val h = Screen.dp(if (j.done()) 80f else 72f)
+    if (row.layoutParams.height != h) row.layoutParams = row.layoutParams.apply { height = h }
+    row.setTitleColorSet(TextColorSets.Regular.NORMAL)
+    row.setTitle(j.title.ifEmpty { d.group.title })
+    row.setTime("")
+    row.setSideText(null)
+    row.setSubtitleLines(if (j.done()) 2 else 1)
+    row.setSuslikProgress(j.active())
+    if (j.done()) row.setSubtitleIcon(R.drawable.baseline_check_18, ColorId.iconActive) else row.setSubtitleIcon(0, ColorId.NONE)
+    // Done: the combine's own words ("Combined 3 chats into “…”") say more under the new chat's name than the job's.
+    row.setSubtitle(if (j.done()) j.combine?.text?.ifEmpty { null } ?: j.text else j.text)
+    row.setIsChecked(false, false)
+    row.contentDescription = listOf(j.title, j.text).filter { it.isNotEmpty() }.joinToString(", ")
   }
 
   private fun avatar(row: BetterChatView, chatId: Long) {
@@ -149,6 +217,7 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
 
   override fun onReady() {
     SusTidy.install(context())
+    SusTidy.host(this)
     SusTidy.addListener(onChange)
     SusTidy.refresh(this, sync, true)
     android.util.Log.i("Suslik", "tidy shown: folder $folderId, ${SusTidy.view().forFolder(folderId).size} groups")
@@ -175,7 +244,15 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
         val what = when (val d = item.data) {
           is ChatRow -> "chat|${d.row.title}|${if (checkedOf(d.group).contains(d.row.id)) "on" else "off"}"
           is Tidy.Combine -> "recent|${d.title}"
-          is Tidy.Group -> if (item.id == R.id.btn_suslikTidyCombine) "combine|${d.id}" else "dismiss|${d.id}"
+          is JobRow -> "job|${d.group.id}|${d.job.state}|${d.job.text}"
+          is Tidy.Job -> if (item.id == R.id.btn_suslikTidyOpen) "open|${d.groupId}" else "undo|${d.groupId}"
+          is List<*> -> "combineall|${item.string}"
+          is Tidy.Group -> when (item.id) {
+            R.id.btn_suslikTidyCombine -> "combine|${d.id}"
+            R.id.btn_suslikTidyRetry -> "retry|${d.id}"
+            R.id.btn_suslikTidyJobDismiss -> "hide|${d.id}"
+            else -> "dismiss|${d.id}"
+          }
           else -> continue
         }
         android.util.Log.i("Suslik", "tidy row|$what|${at[0] + v.width / 2}|${at[1] + v.height / 2}")
@@ -183,15 +260,15 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
     }, 900)
   }
 
+  /** Combine all, as a tap ([confirmed]: without the confirmation; demo captures of the cards and the indicator). */
+  fun demoCombineAll(confirmed: Boolean) {
+    val groups = SusTidy.view().forFolder(folderId)
+    SusTidy.combineAll(this, folderId, groups, checkedMap(groups), confirmed) { checked.remove(it.group.id) }
+  }
+
   /** The first group's Combine, as a tap (demo captures of the confirmation). */
   fun demoCombineFirst() {
     val g = SusTidy.view().forFolder(folderId).firstOrNull() ?: return
-    SusTidy.combine(this, folderId, g, checkedOf(g)) { checked.remove(g.id) }
-  }
-
-  /** A group's Combine with nothing to confirm (demo captures of the new chat and its Undo). */
-  fun demoCombineQuiet() {
-    val g = SusTidy.view().forFolder(folderId).firstOrNull { Tidy.toConfirm(it, checkedOf(it)).isEmpty() && Tidy.canCombine(it, checkedOf(it)) } ?: return
     SusTidy.combine(this, folderId, g, checkedOf(g)) { checked.remove(g.id) }
   }
 
@@ -213,15 +290,31 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
             combineRow(items[at], d.group)
             adapter.notifyItemChanged(at)
           }
+          val all = items.indexOfFirst { it.id == R.id.btn_suslikTidyCombineAll }
+          if (all >= 0) {
+            combineAllRow(items[all], SusTidy.view().forFolder(folderId))
+            adapter.notifyItemChanged(all)
+          }
           logRows()
         }
       }
       is Tidy.Group -> when (item.id) {
         R.id.btn_suslikTidyCombine -> SusTidy.combine(this, folderId, d, checkedOf(d)) { checked.remove(d.id) }
+        R.id.btn_suslikTidyRetry -> SusTidy.retry(this, folderId, d) { checked.remove(d.id) }
+        R.id.btn_suslikTidyJobDismiss -> SusTidy.dismissJob(this, d)
         R.id.btn_suslikTidyDismiss -> {
           checked.remove(d.id)
           SusTidy.dismiss(this, d)
         }
+      }
+      is List<*> -> if (item.id == R.id.btn_suslikTidyCombineAll) {
+        val groups = SusTidy.view().forFolder(folderId)
+        SusTidy.combineAll(this, folderId, groups, checkedMap(groups)) { checked.remove(it.group.id) }
+      }
+      is JobRow -> if (d.job.done()) SusTidy.openCombined(this, d.job)
+      is Tidy.Job -> when (item.id) {
+        R.id.btn_suslikTidyOpen -> SusTidy.openCombined(this, d)
+        R.id.btn_suslikTidyJobUndo -> d.combine?.let { SusTidy.askUndo(this, it) { } }
       }
       is Tidy.Combine -> SusTidy.askUndo(this, d) { }
     }

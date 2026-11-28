@@ -40,6 +40,13 @@ import org.thunderdog.challegram.tool.Screen
  */
 // feature: chats.folders.tidy
 /*
+ * While Tidy up combines in the background and its screen is closed, the pill is the small indicator first, in every
+ * tab (feature chats.folders.tidy.background): the server's view.activity words ("Combining 2 groups… · 1 done",
+ * "1 group couldn’t be combined") with Telegram X's progress circle while one runs; a tap opens Tidy up where the jobs
+ * are, ✕ hides these words. Only finished ones: it goes by itself after a few seconds.
+ */
+// feature: chats.folders.tidy.background
+/*
  * The same pill is the first-run offer to import history (Telegram, WhatsApp: nothing is imported until he turns a
  * source on): "Import my history" while Settings ▸ Connections is there, both sources are off and no folder
  * suggestions wait (on a new server none do: they come from the history). ✕ hides the offer for good; turning a
@@ -70,6 +77,7 @@ object SusFolderSuggestionsBanner {
   fun create(owner: ViewController<*>): View {
     val ctx = owner.context()
     SusTidy.install(ctx)
+    SusTidy.host(owner)
     folderOf = (owner as? org.thunderdog.challegram.ui.MainController)?.let { main -> { main.suslikCurrentFolderId() } }
     val pill = LinearLayout(ctx)
     pill.orientation = LinearLayout.HORIZONTAL
@@ -91,6 +99,14 @@ object SusFolderSuggestionsBanner {
     icon.colorFilter = PorterDuffColorFilter(Theme.getColor(ColorId.iconActive), PorterDuff.Mode.SRC_IN)
     owner.addThemeFilterListener(icon, ColorId.iconActive)
     pill.addView(icon, LinearLayout.LayoutParams(Screen.dp(20f), Screen.dp(20f)))
+    // Tidy up's jobs under way: Telegram X's progress circle in the icon's place.
+    val progress = org.thunderdog.challegram.widget.ProgressComponentView(ctx)
+    progress.id = R.id.btn_suslikTidyActivity
+    progress.initBig(1f)
+    // The whole view is redrawn each frame: the glass pill under it repaints with it (a partial redraw left the arc still).
+    progress.setUseStupidInvalidate()
+    progress.visibility = View.GONE
+    pill.addView(progress, LinearLayout.LayoutParams(Screen.dp(20f), Screen.dp(20f)))
 
     val text = TextView(ctx)
     text.id = R.id.btn_suslikFolderSuggestionsBanner
@@ -114,9 +130,12 @@ object SusFolderSuggestionsBanner {
     owner.addThemeFilterListener(close, ColorId.icon)
     close.contentDescription = "Hide"
     close.setOnClickListener {
-      if (pill.tag == MODE_TIDY) {
+      if (pill.tag == MODE_ACTIVITY) {
+        prefs(ctx).edit().putString(KEY_ACTIVITY_DISMISSED, SusTidy.activity()?.text ?: "").apply()
+        android.util.Log.i("Suslik", "tidy activity: hidden")
+      } else if (pill.tag == MODE_TIDY) {
         val folder = folderOf?.invoke() ?: 0
-        prefs(ctx).edit().putString(KEY_TIDY_DISMISSED + folder, me.jagajaga.suslik.core.Tidy.key(SusTidy.groupsFor(folder))).apply()
+        prefs(ctx).edit().putString(KEY_TIDY_DISMISSED + folder, me.jagajaga.suslik.core.Tidy.key(SusTidy.openGroupsFor(folder))).apply()
         android.util.Log.i("Suslik", "tidy entry: dismissed in folder $folder")
       } else if (pill.tag == MODE_IMPORT) {
         prefs(ctx).edit().putBoolean(KEY_IMPORT_DISMISSED, true).apply()
@@ -130,7 +149,11 @@ object SusFolderSuggestionsBanner {
     pill.addView(close, LinearLayout.LayoutParams(Screen.dp(36f), Screen.dp(36f)))
 
     pill.setOnClickListener {
-      if (pill.tag == MODE_TIDY) {
+      if (pill.tag == MODE_ACTIVITY) {
+        val folder = SusTidy.activityFolder(folderOf?.invoke() ?: 0)
+        android.util.Log.i("Suslik", "tidy activity: opened in folder $folder")
+        if (folder > 0) SusTidy.open(owner, folder)
+      } else if (pill.tag == MODE_TIDY) {
         val folder = folderOf?.invoke() ?: 0
         android.util.Log.i("Suslik", "tidy entry: opened in folder $folder")
         SusTidy.open(owner, folder)
@@ -150,7 +173,9 @@ object SusFolderSuggestionsBanner {
   private const val MODE_FOLDERS = "folders"
   private const val MODE_IMPORT = "import"
   private const val MODE_TIDY = "tidy"
+  private const val MODE_ACTIVITY = "tidy-activity"
   private const val KEY_TIDY_DISMISSED = "tidy_dismissed_"
+  private const val KEY_ACTIVITY_DISMISSED = "tidy_activity_dismissed"
 
   /**
    * Folder suggestions with the current count while they wait and the owner has not hidden this set of them; else the
@@ -166,28 +191,44 @@ object SusFolderSuggestionsBanner {
     val offer = offersImport(pill)
     // Tidy up first in a folder tab: it is about the chats on screen.
     val folder = folderOf?.invoke() ?: 0
-    val tidyGroups = if (folder > 0) SusTidy.groupsFor(folder) else emptyList()
+    val tidyGroups = if (folder > 0) SusTidy.openGroupsFor(folder) else emptyList()
     val tidy = tidyGroups.isNotEmpty() && prefs(ctx).getString(KEY_TIDY_DISMISSED + folder, null) != me.jagajaga.suslik.core.Tidy.key(tidyGroups)
+    // Tidy up's jobs while its screen is closed: before everything else, in any tab.
+    val activity = SusTidy.activity()?.takeIf { it.text != prefs(ctx).getString(KEY_ACTIVITY_DISMISSED, null) }
     val mode = when {
+      activity != null -> MODE_ACTIVITY
       tidy -> MODE_TIDY
       offer && (!folders || demoPreferImport) -> MODE_IMPORT
       folders -> MODE_FOLDERS
       else -> null
     }
     val label = when (mode) {
+      MODE_ACTIVITY -> activity!!.text
       MODE_TIDY -> me.jagajaga.suslik.core.Tidy.pillLabel(tidyGroups.size)
       MODE_IMPORT -> me.jagajaga.suslik.connect.SusImportController.title()
       else -> me.jagajaga.suslik.core.FolderReview.pillLabel(n)
     }
     (pill.findViewById<TextView>(R.id.btn_suslikFolderSuggestionsBanner))?.text = label
-    (pill.findViewById<ImageView>(R.id.btn_suslikImportBanner))?.setImageResource(if (mode == MODE_IMPORT) R.drawable.baseline_history_24 else R.drawable.baseline_star_24)
+    val running = mode == MODE_ACTIVITY && activity!!.active > 0
+    (pill.findViewById<ImageView>(R.id.btn_suslikImportBanner))?.let {
+      it.setImageResource(when {
+        mode == MODE_IMPORT -> R.drawable.baseline_history_24
+        mode == MODE_ACTIVITY && activity!!.failed > 0 -> R.drawable.baseline_error_24
+        mode == MODE_ACTIVITY -> R.drawable.baseline_check_circle_24
+        else -> R.drawable.baseline_star_24
+      })
+      it.visibility = if (running) View.GONE else View.VISIBLE
+    }
+    pill.findViewById<View>(R.id.btn_suslikTidyActivity)?.visibility = if (running) View.VISIBLE else View.GONE
+    val wasLabel = pill.contentDescription?.toString()
     pill.contentDescription = label
     val wasMode = pill.tag
     pill.tag = mode
     val was = pill.visibility == View.VISIBLE
     val show = mode != null
     pill.visibility = if (show) View.VISIBLE else View.GONE
-    if (was != show || wasMode != mode) android.util.Log.i("Suslik", when (mode) {
+    if (was != show || wasMode != mode || (mode == MODE_ACTIVITY && wasLabel != label)) android.util.Log.i("Suslik", when (mode) {
+      MODE_ACTIVITY -> "tidy activity: shown \"$label\""
       MODE_TIDY -> "tidy entry: shown in folder $folder (${tidyGroups.size})"
       MODE_IMPORT -> "import offer: shown"
       MODE_FOLDERS -> "folder suggestions banner: shown ($n)"

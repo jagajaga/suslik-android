@@ -15,4 +15,13 @@
   <item name="btn_suslikTidyNoticeOk" type="id"/>
   <item name="btn_suslikTidyContinue" type="id"/>
   <item name="btn_suslikTidyNotNow" type="id"/>
+  <!-- Combine all and the background jobs (feature chats.folders.tidy.combine_all, .background). -->
+  <item name="btn_suslikTidyCombineAll" type="id"/>
+  <item name="btn_suslikTidyJob" type="id"/>
+  <item name="btn_suslikTidyJobError" type="id"/>
+  <item name="btn_suslikTidyOpen" type="id"/>
+  <item name="btn_suslikTidyJobUndo" type="id"/>
+  <item name="btn_suslikTidyRetry" type="id"/>
+  <item name="btn_suslikTidyJobDismiss" type="id"/>
+  <item name="btn_suslikTidyActivity" type="id"/>
 </resources>

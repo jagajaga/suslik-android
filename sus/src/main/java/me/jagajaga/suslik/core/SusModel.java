@@ -51,6 +51,9 @@ public final class SusModel {
     /** A new chat that looks like an earlier one: "Continue there?" (Tidy.Hint), else null. */
     // feature: chats.tidy.hint
     public Tidy.Hint continueHint;
+    /** A chat a Tidy up job is still making: "summarising…" under its name in the list (Tidy.Combining), else null. */
+    // feature: chats.folders.tidy.background
+    public Tidy.Combining combining;
     public MessageInfo lastMessage;
 
     public ChatInfo () { }
@@ -67,7 +70,7 @@ public final class SusModel {
       n.avatarEmoji = avatarEmoji; n.avatarCategory = avatarCategory; n.avatarFileId = avatarFileId; n.avatarVersion = avatarVersion;
       n.sessionKey = sessionKey; n.archived = archived; n.pinned = pinned; n.pinOrder = pinOrder; n.muted = muted;
       n.markedUnread = markedUnread; n.backgroundRunning = backgroundRunning; n.lastReadId = lastReadId; n.unreadCount = unreadCount;
-      n.origin = origin; n.meetingIds = meetingIds; n.sourceChatIds = sourceChatIds; n.continueHint = continueHint; n.lastMessage = lastMessage;
+      n.origin = origin; n.meetingIds = meetingIds; n.sourceChatIds = sourceChatIds; n.continueHint = continueHint; n.combining = combining; n.lastMessage = lastMessage;
       return n;
     }
   }

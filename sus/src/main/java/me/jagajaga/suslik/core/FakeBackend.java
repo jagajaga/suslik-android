@@ -248,6 +248,11 @@ public final class FakeBackend implements SusBackend {
     SusModel.ChatInfo checkIn = addChat("Hotel check-in time", now - 320, "What time can we check in at the hotel in Golvik on the 3rd?",
       "Check-in at Harbour Lofts starts at 15:00; they keep bags from 10:00 if you arrive early.");
     checkIn.continueHint = DemoTidy.hint(hotel.id, hotel.title);
+    // A second group in Trips (Combine all; it fails once so Retry can be seen): an invented cabin weekend.
+    addChat("Cabin booking for the weekend", now - 3 * day - 3600, "Book the lake cabin for 14–16 March, for four, with the sauna.",
+      "Booked: the cabin with the sauna, Friday 16:00 to Sunday 12:00, €360 for the weekend. I set a check-in reminder for Friday at 14:00.");
+    addChat("Packing list for the cabin", now - 5 * day - 3600, "What should we pack for the cabin weekend?",
+      "Bedding and towels (not provided), firewood for the first evening, food for Saturday, boots for the lake path, and a torch.");
   }
 
   private DemoTidy demoTidy;
@@ -264,6 +269,11 @@ public final class FakeBackend implements SusBackend {
 
   /** Tidy's combine: a new chat with the digest as its first message, made from [sources]; the app hears of it. */
   SusModel.ChatInfo addCombinedChat (String title, String digest, List<Long> sources) {
+    return addCombinedChat(title, digest, sources, null);
+  }
+
+  /** As above, [combining]: a job still making it ("summarising…" in the list). */
+  SusModel.ChatInfo addCombinedChat (String title, String digest, List<Long> sources, Tidy.Combining combining) {
     SusModel.ChatInfo chat;
     SusModel.MessageInfo first;
     synchronized (this) {
@@ -271,6 +281,7 @@ public final class FakeBackend implements SusBackend {
       chat = new SusModel.ChatInfo(nextChatId++, title, now);
       chat.sessionKey = "demo:tidy:" + chat.id;
       chat.sourceChatIds.addAll(sources);
+      chat.combining = combining;
       SusModel.ChatInfo src = sources.isEmpty() ? null : chats.get(sources.get(0));
       if (src != null) {
         chat.avatarEmoji = src.avatarEmoji;
@@ -320,6 +331,46 @@ public final class FakeBackend implements SusBackend {
     }
     EventListener l = listener;
     if (l != null) l.onChatDeleted(id);
+  }
+
+  /** A Tidy up job moved on: the chat's "combining" (null: done), and the app hears of it. */
+  // feature: chats.folders.tidy.background
+  void setCombining (long id, Tidy.Combining combining) {
+    SusModel.ChatInfo shown;
+    synchronized (this) {
+      SusModel.ChatInfo c = chats.get(id);
+      if (c == null || deletedChats.contains(id)) return;
+      c.combining = combining;
+      shown = copy(c);
+    }
+    EventListener l = listener;
+    if (l != null) l.onChatUpdated(shown);
+  }
+
+  /** The new chat's first message becomes the digest once it is written (the gateway's "message" event). */
+  void replaceFirstMessage (long chatId, String text) {
+    SusModel.MessageInfo m;
+    SusModel.ChatInfo shown;
+    synchronized (this) {
+      SusModel.ChatInfo c = chats.get(chatId);
+      List<SusModel.MessageInfo> list = messages.get(chatId);
+      if (c == null || list == null || list.isEmpty() || deletedChats.contains(chatId)) return;
+      SusModel.MessageInfo first = list.get(0);
+      m = new SusModel.MessageInfo(first.id, chatId, first.fromBot, text, first.date);
+      list.set(0, m);
+      if (c.lastMessage != null && c.lastMessage.id == first.id) c.lastMessage = m;
+      shown = copy(c);
+    }
+    EventListener l = listener;
+    if (l != null) {
+      l.onMessage(m);
+      l.onChatUpdated(shown);
+    }
+  }
+
+  /** Demo timers (Tidy up's jobs), on the demo server's own thread. */
+  void schedule (Runnable r, long ms) {
+    timer.schedule(r, ms, TimeUnit.MILLISECONDS);
   }
 
   /** A chat's continueHint changed (answered, or a demo link set it), and the app hears of it. */
@@ -546,6 +597,7 @@ public final class FakeBackend implements SusBackend {
     n.meetingIds = new ArrayList<>(c.meetingIds);
     n.sourceChatIds = new ArrayList<>(c.sourceChatIds);
     n.continueHint = c.continueHint;
+    n.combining = c.combining;
     n.avatarEmoji = c.avatarEmoji;
     n.avatarCategory = c.avatarCategory;
     n.avatarFileId = c.avatarFileId;

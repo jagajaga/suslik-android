@@ -59,8 +59,15 @@ public final class Tidy {
     public final Set<Integer> folderIds;
     public final String headline, about, title, reason;
     public final List<Row> chats;
+    /** The group's newest combine job (TidyGroup.job): under way, just done, or failed; null when none. */
+    // feature: chats.folders.tidy.background
+    public final Job job;
 
     public Group (long id, Set<Integer> folderIds, String headline, String about, String title, String reason, List<Row> chats) {
+      this(id, folderIds, headline, about, title, reason, chats, null);
+    }
+
+    public Group (long id, Set<Integer> folderIds, String headline, String about, String title, String reason, List<Row> chats, Job job) {
       this.id = id;
       this.folderIds = folderIds;
       this.headline = headline;
@@ -68,6 +75,17 @@ public final class Tidy {
       this.title = title;
       this.reason = reason;
       this.chats = chats;
+      this.job = job;
+    }
+
+    /** The same group with [job] (null: without one). */
+    public Group withJob (Job job) {
+      return new Group(id, folderIds, headline, about, title, reason, chats, job);
+    }
+
+    /** Ticks, Combine and Not these: no job, or a failed one (shown with Retry). */
+    public boolean open () {
+      return job == null || job.failed();
     }
 
     public Row row (long chatId) {
@@ -111,12 +129,37 @@ public final class Tidy {
     public final List<Combine> recent;
     public final long computedAt;
     public final boolean computing;
+    /** Every job the sheet shows (view.jobs); empty from a server without background combines. */
+    public final List<Job> jobs;
+    /** The small indicator's words while the sheet is closed (view.activity), or null. */
+    public final Activity activity;
 
     public View (List<Group> groups, List<Combine> recent, long computedAt, boolean computing) {
+      this(groups, recent, computedAt, computing, new ArrayList<>(), null);
+    }
+
+    public View (List<Group> groups, List<Combine> recent, long computedAt, boolean computing, List<Job> jobs, Activity activity) {
       this.groups = groups;
       this.recent = recent;
       this.computedAt = computedAt;
       this.computing = computing;
+      this.jobs = jobs;
+      this.activity = activity;
+    }
+
+    /** A job is queued or running (its group's, or one of view.jobs): the app keeps asking while the live stream is down. */
+    // feature: chats.folders.tidy.background
+    public boolean active () {
+      for (Job j : jobs) if (j.active()) return true;
+      for (Group g : groups) if (g.job != null && g.job.active()) return true;
+      return false;
+    }
+
+    /** The view with group [groupId] carrying [job] (what the screen shows at once after a tap). */
+    public View withJob (long groupId, Job job) {
+      List<Group> out = new ArrayList<>();
+      for (Group g : groups) out.add(g.id == groupId ? g.withJob(job) : g);
+      return new View(out, recent, computedAt, computing, jobs, activity);
     }
 
     public Group group (long id) {
@@ -136,14 +179,14 @@ public final class Tidy {
     public View without (long groupId) {
       List<Group> left = new ArrayList<>();
       for (Group g : groups) if (g.id != groupId) left.add(g);
-      return new View(left, recent, computedAt, computing);
+      return new View(left, recent, computedAt, computing, jobs, activity);
     }
 
     /** The view without a recent combine (undone). */
     public View withoutCombine (long combineId) {
       List<Combine> left = new ArrayList<>();
       for (Combine c : recent) if (c.id != combineId) left.add(c);
-      return new View(groups, left, computedAt, computing);
+      return new View(groups, left, computedAt, computing, jobs, activity);
     }
   }
 
@@ -191,7 +234,7 @@ public final class Tidy {
           rows.add(new Row(c.optLong("id"), text(c, "title"), c.optLong("updatedAt"), text(c, "when"), state.isEmpty() ? "ok" : state,
             text(c, "note"), strings(c.optJSONArray("confirm")), !blocked && c.optBoolean("checked", true)));
         }
-        groups.add(new Group(g.optLong("id"), folders, text(g, "headline"), text(g, "about"), text(g, "title"), text(g, "reason"), rows));
+        groups.add(new Group(g.optLong("id"), folders, text(g, "headline"), text(g, "about"), text(g, "title"), text(g, "reason"), rows, job(g.optJSONObject("job"))));
       }
       List<Combine> recent = new ArrayList<>();
       JSONArray rs = o.optJSONArray("recent");
@@ -199,7 +242,13 @@ public final class Tidy {
         Combine c = combine(rs.optJSONObject(i));
         if (c != null) recent.add(c);
       }
-      return new View(groups, recent, o.optLong("computedAt"), o.optBoolean("computing", false));
+      List<Job> jobs = new ArrayList<>();
+      JSONArray js = o.optJSONArray("jobs");
+      if (js != null) for (int i = 0; i < js.length(); i++) {
+        Job j = job(js.optJSONObject(i));
+        if (j != null) jobs.add(j);
+      }
+      return new View(groups, recent, o.optLong("computedAt"), o.optBoolean("computing", false), jobs, activity(o.optJSONObject("activity")));
     } catch (JSONException e) {
       return null;
     }
@@ -210,6 +259,353 @@ public final class Tidy {
     JSONObject u = r.optJSONObject("undo");
     Undo undo = new Undo(text(u, "question"), text(u, "text"), text(u, "removeLabel"), text(u, "keepLabel"));
     return new Combine(r.optLong("id"), r.optLong("chatId"), text(r, "title"), text(r, "text"), longs(r.optJSONArray("sourceIds")), undo, r.optLong("createdAt"));
+  }
+
+  // ------------------------------------------------------------------ combining in the background
+
+  /**
+   * A combine job (TidyJob, docs/API.md "Combining in the background"): Combine and Combine all answer at once with
+   * one per group; the server runs them one at a time and words every step (text). An id below zero is the phone's own
+   * stand-in, shown from the tap until the server's answer.
+   */
+  // feature: chats.folders.tidy.background
+  public static final class Job {
+    public final long id, groupId, chatId, combineId, createdAt, updatedAt;
+    public final String state, step, text, title, error, retryLabel;
+    public final List<Long> chatIds;
+    public final Combine combine;
+
+    public Job (long id, long groupId, String state, String step, String text, long chatId, String title, List<Long> chatIds,
+                long combineId, Combine combine, String error, String retryLabel, long createdAt, long updatedAt) {
+      this.id = id;
+      this.groupId = groupId;
+      this.state = state;
+      this.step = step;
+      this.text = text;
+      this.chatId = chatId;
+      this.title = title;
+      this.chatIds = chatIds;
+      this.combineId = combineId;
+      this.combine = combine;
+      this.error = error;
+      this.retryLabel = retryLabel;
+      this.createdAt = createdAt;
+      this.updatedAt = updatedAt;
+    }
+
+    public boolean active () {
+      return "queued".equals(state) || "running".equals(state);
+    }
+
+    public boolean done () {
+      return "done".equals(state);
+    }
+
+    public boolean failed () {
+      return "failed".equals(state);
+    }
+
+    /** The phone's stand-in until the server answers (never sent to the server: retry, dismiss need a real one). */
+    public boolean local () {
+      return id < 0;
+    }
+  }
+
+  /** view.activity: how many combines run, failed or just finished, and the indicator's words. */
+  public static final class Activity {
+    public final int active, failed, done;
+    public final String text;
+
+    public Activity (int active, int failed, int done, String text) {
+      this.active = active;
+      this.failed = failed;
+      this.done = done;
+      this.text = text;
+    }
+
+    /** Only finished ones: the indicator goes by itself a few seconds after it appeared. */
+    public boolean doneOnly () {
+      return active == 0 && failed == 0 && done > 0;
+    }
+  }
+
+  /** Chat.combining: a chat a job is still making; the chat list shows text ("summarising…") under its name. */
+  public static final class Combining {
+    public final long jobId;
+    public final String state, text;
+
+    public Combining (long jobId, String state, String text) {
+      this.jobId = jobId;
+      this.state = state;
+      this.text = text;
+    }
+
+    JSONObject json () throws JSONException {
+      return new JSONObject().put("jobId", jobId).put("state", state).put("text", text);
+    }
+
+    @Override
+    public boolean equals (Object o) {
+      if (!(o instanceof Combining)) return false;
+      Combining c = (Combining) o;
+      return jobId == c.jobId && state.equals(c.state) && text.equals(c.text);
+    }
+
+    @Override
+    public int hashCode () {
+      return java.util.Objects.hash(jobId, state, text);
+    }
+  }
+
+  static Job job (JSONObject j) {
+    if (j == null || j.optLong("id") <= 0) return null;
+    String state = text(j, "state");
+    return new Job(j.optLong("id"), j.optLong("groupId"), state.isEmpty() ? "queued" : state, text(j, "step"), text(j, "text"), j.optLong("chatId"),
+      text(j, "title"), longs(j.optJSONArray("chatIds")), j.optLong("combineId"), combine(j.optJSONObject("combine")), text(j, "error"),
+      text(j, "retryLabel"), j.optLong("createdAt"), j.optLong("updatedAt"));
+  }
+
+  static Activity activity (JSONObject a) {
+    if (a == null) return null;
+    int active = Math.max(0, a.optInt("active")), failed = Math.max(0, a.optInt("failed")), done = Math.max(0, a.optInt("done"));
+    String t = text(a, "text");
+    if (t.isEmpty() || active + failed + done == 0) return null;
+    return new Activity(active, failed, done, t);
+  }
+
+  /** A chat's "combining" (null, absent or malformed: none). */
+  public static Combining combining (JSONObject o) {
+    if (o == null || text(o, "text").isEmpty()) return null;
+    return new Combining(o.optLong("jobId"), text(o, "state"), text(o, "text"));
+  }
+
+  /** What the group shows from the tap until the server's answer: "Combining…" (the server's first words too). */
+  public static Job localJob (Group g, List<Long> chatIds) {
+    return new Job(-g.id, g.id, "queued", "queued", "Combining…", 0, g.title, chatIds, 0, null, "", "", 0, 0);
+  }
+
+  /**
+   * An older server's answer ({combine, chat}, after it waited): already done. Shown in the group's place as the new
+   * server does, "Combined into “…”" with Open and Undo.
+   */
+  public static Job doneJob (Group g, Combined c) {
+    String t = c.combine.title.isEmpty() ? g.title : c.combine.title;
+    return new Job(-g.id, g.id, "done", "done", "Combined into “" + t + "”", c.chatId, t,
+      c.combine.sourceIds, c.combine.id, c.combine, "", "", c.combine.createdAt, c.combine.createdAt);
+  }
+
+  /**
+   * The server's view with what the phone knows sooner: [mine] (groupId → the group with the job it shows: a tap the
+   * server has not answered yet, or an older server's finished combine) wins over a group without a job (or with a
+   * failed one), and is put back where the server no longer lists it (an older server drops a combined group). A job
+   * of the server's own (under way or done) always wins. Combines shown in place leave "recent".
+   */
+  public static View overlay (View v, java.util.Map<Long, Group> mine) {
+    if (mine.isEmpty()) return v;
+    List<Group> out = new ArrayList<>();
+    Set<Long> seen = new LinkedHashSet<>();
+    Set<Long> inPlace = new LinkedHashSet<>();
+    for (Group g : v.groups) {
+      Group m = mine.get(g.id);
+      seen.add(g.id);
+      if (m != null && (g.job == null || g.job.failed())) {
+        out.add(m);
+        if (m.job != null && m.job.combineId > 0) inPlace.add(m.job.combineId);
+      } else {
+        out.add(g);
+      }
+    }
+    int at = 0;
+    for (Group m : mine.values()) {
+      if (seen.contains(m.id)) continue;
+      out.add(Math.min(at++, out.size()), m);
+      if (m.job != null && m.job.combineId > 0) inPlace.add(m.job.combineId);
+    }
+    for (Group g : out) if (g.job != null && g.job.done() && g.job.combineId > 0) inPlace.add(g.job.combineId);
+    List<Combine> recent = new ArrayList<>();
+    for (Combine c : v.recent) if (!inPlace.contains(c.id)) recent.add(c);
+    return new View(out, recent, v.computedAt, v.computing, v.jobs, v.activity);
+  }
+
+  /**
+   * How long until the app asks GET /api/v1/tidy again: while a job is queued or running, every 3 s with the live
+   * connection down (no events tell it), a slow safety ask every 15 s while it is up; 0: not at all.
+   */
+  public static long pollDelayMs (View v, boolean liveUp) {
+    if (v == null || !v.active()) return 0;
+    return liveUp ? POLL_LIVE_MS : POLL_DOWN_MS;
+  }
+
+  public static final long POLL_DOWN_MS = 3000, POLL_LIVE_MS = 15000;
+
+  /** A finished-only indicator stays this long after it first showed. */
+  public static final long DONE_SHOWN_MS = 6000;
+
+  /** Whether the indicator shows [a] now: under way or failed, yes; only finished, for [DONE_SHOWN_MS] after [since]. */
+  public static boolean activityShows (Activity a, long since, long now) {
+    if (a == null) return false;
+    if (!a.doneOnly()) return true;
+    return since > 0 && now - since < DONE_SHOWN_MS;
+  }
+
+  public static String jobPath (long jobId) {
+    return PATH + "/jobs/" + jobId;
+  }
+
+  public static String retryPath (long jobId) {
+    return PATH + "/jobs/" + jobId + "/retry";
+  }
+
+  public static String dismissJobPath (long jobId) {
+    return PATH + "/jobs/" + jobId + "/dismiss";
+  }
+
+  /** A background combine's or a retry's answer {job, view}; null when it is not one (an older server's {combine, chat}). */
+  public static final class Started {
+    public final Job job;
+    public final View view;
+
+    Started (Job job, View view) {
+      this.job = job;
+      this.view = view;
+    }
+  }
+
+  public static Started started (String json) {
+    try {
+      JSONObject o = new JSONObject(json);
+      Job j = job(o.optJSONObject("job"));
+      if (j == null) return null;
+      JSONObject v = o.optJSONObject("view");
+      return new Started(j, v != null ? parse(v.toString()) : null);
+    } catch (JSONException e) {
+      return null;
+    }
+  }
+
+  // ------------------------------------------------------------------ combine all
+
+  /** One group of Combine all: its checked chats (two or more), and the ones that ask first. */
+  // feature: chats.folders.tidy.combine_all
+  public static final class Pick {
+    public final Group group;
+    public final List<Long> chatIds;
+    public final List<Row> asks;
+
+    Pick (Group group, List<Long> chatIds, List<Row> asks) {
+      this.group = group;
+      this.chatIds = chatIds;
+      this.asks = asks;
+    }
+  }
+
+  public static final String COMBINE_ALL_PATH = PATH + "/combine-all";
+
+  /** Combine all is offered while two or more groups listed have no job (or a failed one). */
+  public static boolean offersCombineAll (List<Group> groups) {
+    int n = 0;
+    for (Group g : groups) if (g.open()) n++;
+    return n >= 2;
+  }
+
+  /**
+   * What Combine all sends: every listed group without a job (or with a failed one) and two or more checked, with its
+   * ticks as they are ([checked] by group id; a group not in it, as the server checked it). Fewer than two: left out.
+   */
+  public static List<Pick> picks (List<Group> groups, java.util.Map<Long, Set<Long>> checked) {
+    List<Pick> out = new ArrayList<>();
+    for (Group g : groups) {
+      if (!g.open()) continue;
+      Set<Long> c = checked.get(g.id);
+      if (c == null) c = initiallyChecked(g);
+      List<Long> ids = chosen(g, c);
+      if (ids.size() < 2) continue;
+      out.add(new Pick(g, ids, toConfirm(g, c)));
+    }
+    return out;
+  }
+
+  public static int chatCount (List<Pick> picks) {
+    int n = 0;
+    for (Pick p : picks) n += p.chatIds.size();
+    return n;
+  }
+
+  /** Every chat of [picks] that asks first, across the groups: one "Before combining" for all of them. */
+  public static List<Row> asksOf (List<Pick> picks) {
+    List<Row> out = new ArrayList<>();
+    for (Pick p : picks) out.addAll(p.asks);
+    return out;
+  }
+
+  /** "Combine all · 3 groups, 8 chats": what the button will touch. */
+  public static String combineAllLabel (int groups, int chats) {
+    return "Combine all · " + (groups == 1 ? "1 group" : groups + " groups") + ", " + (chats == 1 ? "1 chat" : chats + " chats");
+  }
+
+  /** Before combining all: "2 chats need your OK before 3 groups are combined:" (the server's 409 words it the same). */
+  public static String confirmAllText (int chats, int groups) {
+    return (chats == 1 ? "1 chat needs" : chats + " chats need") + " your OK before " + (groups == 1 ? "1 group is" : groups + " groups are") + " combined:";
+  }
+
+  /** Combine all's body: {groups: [{id, chatIds}], folderId (left out without one), confirm, lang, clientKey}. */
+  public static String combineAllBody (List<Pick> picks, int folderId, List<String> confirm, String clientKey) {
+    try {
+      JSONArray gs = new JSONArray();
+      for (Pick p : picks) gs.put(new JSONObject().put("id", p.group.id).put("chatIds", new JSONArray(p.chatIds)));
+      JSONObject o = new JSONObject().put("groups", gs);
+      if (folderId > 0) o.put("folderId", folderId);
+      o.put("confirm", new JSONArray(confirm)).put("lang", "en").put("clientKey", clientKey == null ? "" : clientKey);
+      return o.toString();
+    } catch (JSONException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** Combine all's answer {jobs, skipped: [{groupId, error}], view}; null when it is not one. */
+  public static final class AllStarted {
+    public final List<Job> jobs;
+    public final List<Long> skipped;
+    public final String skippedError;
+    public final View view;
+
+    AllStarted (List<Job> jobs, List<Long> skipped, String skippedError, View view) {
+      this.jobs = jobs;
+      this.skipped = skipped;
+      this.skippedError = skippedError;
+      this.view = view;
+    }
+  }
+
+  public static AllStarted allStarted (String json) {
+    try {
+      JSONObject o = new JSONObject(json);
+      JSONArray js = o.optJSONArray("jobs");
+      if (js == null) return null;
+      List<Job> jobs = new ArrayList<>();
+      for (int i = 0; i < js.length(); i++) {
+        Job j = job(js.optJSONObject(i));
+        if (j != null) jobs.add(j);
+      }
+      List<Long> skipped = new ArrayList<>();
+      String error = "";
+      JSONArray sk = o.optJSONArray("skipped");
+      if (sk != null) for (int i = 0; i < sk.length(); i++) {
+        JSONObject x = sk.optJSONObject(i);
+        if (x == null) continue;
+        skipped.add(x.optLong("groupId"));
+        if (error.isEmpty()) error = text(x, "error");
+      }
+      JSONObject v = o.optJSONObject("view");
+      return new AllStarted(jobs, skipped, error, v != null ? parse(v.toString()) : null);
+    } catch (JSONException e) {
+      return null;
+    }
+  }
+
+  /** A server without Combine all (404 on /combine-all, or 405): the app combines the groups one after another. */
+  public static boolean noCombineAll (int status) {
+    return status == 404 || status == 405;
   }
 
   // ------------------------------------------------------------------ the folder's entry
@@ -292,10 +688,16 @@ public final class Tidy {
 
   /** Combine's body: {chatIds, folderId (where it was opened; left out without one), confirm, lang, clientKey}. */
   public static String combineBody (List<Long> chatIds, int folderId, List<String> confirm, String clientKey) {
+    return combineBody(chatIds, folderId, confirm, clientKey, false);
+  }
+
+  /** As above; [background]: the server answers at once with the job ({job, view}); an older one ignores it and waits. */
+  public static String combineBody (List<Long> chatIds, int folderId, List<String> confirm, String clientKey, boolean background) {
     try {
       JSONObject o = new JSONObject().put("chatIds", new JSONArray(chatIds));
       if (folderId > 0) o.put("folderId", folderId);
       o.put("confirm", new JSONArray(confirm)).put("lang", "en").put("clientKey", clientKey == null ? "" : clientKey);
+      if (background) o.put("background", true);
       return o.toString();
     } catch (JSONException e) {
       throw new IllegalStateException(e);
@@ -311,11 +713,16 @@ public final class Tidy {
   /** What the server asked to confirm before it combines (a 409 with "confirm"). */
   public static final class Ask {
     public final String token, text;
-    public final long chatId;
+    public final long chatId, groupId;
 
     public Ask (String token, long chatId, String text) {
+      this(token, chatId, 0, text);
+    }
+
+    public Ask (String token, long chatId, long groupId, String text) {
       this.token = token;
       this.chatId = chatId;
+      this.groupId = groupId;
       this.text = text;
     }
   }
@@ -326,12 +733,16 @@ public final class Tidy {
     public final String error;
     public final List<Ask> confirm;
     public final boolean blocked;
+    /** The confirmation's title ("Before combining") and, for Combine all, its line over the list; "" when not given. */
+    public final String title, text;
 
-    Refusal (int status, String error, List<Ask> confirm, boolean blocked) {
+    Refusal (int status, String error, List<Ask> confirm, boolean blocked, String title, String text) {
       this.status = status;
       this.error = error;
       this.confirm = confirm;
       this.blocked = blocked;
+      this.title = title;
+      this.text = text;
     }
 
     public boolean asksToConfirm () {
@@ -343,20 +754,23 @@ public final class Tidy {
   public static Refusal refusal (int status, String body) {
     List<Ask> asks = new ArrayList<>();
     String error = body == null ? "" : body;
+    String title = "", text = "";
     boolean blocked = false;
     if (body != null && body.startsWith("{")) {
       try {
         JSONObject o = new JSONObject(body);
         error = text(o, "error");
+        title = text(o, "title");
+        text = text(o, "text");
         JSONArray a = o.optJSONArray("confirm");
         if (a != null) for (int i = 0; i < a.length(); i++) {
           JSONObject x = a.optJSONObject(i);
-          if (x != null && !text(x, "token").isEmpty()) asks.add(new Ask(text(x, "token"), x.optLong("chatId"), text(x, "text")));
+          if (x != null && !text(x, "token").isEmpty()) asks.add(new Ask(text(x, "token"), x.optLong("chatId"), x.optLong("groupId"), text(x, "text")));
         }
         blocked = o.optJSONArray("blocked") != null;
       } catch (JSONException ignored) { }
     }
-    return new Refusal(status, error, asks, blocked);
+    return new Refusal(status, error, asks, blocked, title, text);
   }
 
   public static List<String> askTokens (List<Ask> asks) {
@@ -440,12 +854,14 @@ public final class Tidy {
 
   // ------------------------------------------------------------------ the app's own words
 
-  public enum Action { COMBINE, DISMISS, UNDO, CONTINUE }
+  public enum Action { COMBINE, COMBINE_ALL, RETRY, DISMISS, UNDO, CONTINUE }
 
   /** What a tap that needs the server says when the phone is offline (never a spinner). */
   public static String offline (Action a) {
     switch (a) {
       case COMBINE: return "Combining needs the server, and you're offline. Try again when you're back online.";
+      case COMBINE_ALL: return "Combining all the groups needs the server, and you're offline. Try again when you're back online.";
+      case RETRY: return "Retrying needs the server, and you're offline. Try again when you're back online.";
       case DISMISS: return "Turning this down needs the server, and you're offline. Try again when you're back online.";
       case UNDO: return "Undoing needs the server, and you're offline. Try again when you're back online.";
       default: return "This needs the server, and you're offline. Try again when you're back online.";

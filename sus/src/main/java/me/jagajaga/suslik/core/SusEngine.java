@@ -576,8 +576,10 @@ public final class SusEngine implements Client.Engine {
         }
         List<PendingChanges.Change> list = new ArrayList<>();
         list.add(PendingChanges.Change.request(q.key, q.method, q.path, q.body, nowMs()));
+        // Kept first, then answered: whoever asks next finds it waiting (the reply raced the queue before).
+        for (PendingChanges.Change c : list) pendingChanges.put(c);
         reply(p, new TdApi.Ok()); // done at once on screen; the server gets it when it can
-        sendChanges(list, true, error -> { });
+        sendChanges(list, error -> { });
         return;
       }
       case SusFunctions.PushWake.CONSTRUCTOR:
@@ -1501,6 +1503,7 @@ public final class SusEngine implements Client.Engine {
     emit(new TdApi.UpdateScopeNotificationSettings(new TdApi.NotificationSettingsScopeChannelChats(), TdFactory.scopeNotificationSettings()));
     setAuthState(new TdApi.AuthorizationStateReady());
     emit(new TdApi.UpdateConnectionState(new TdApi.ConnectionStateConnecting()));
+    liveConnected = false;
     Notifier n = notifier;
     if (n != null) {
       try {
@@ -1631,6 +1634,7 @@ public final class SusEngine implements Client.Engine {
       public void onConnectionState (boolean connected) {
         post(() -> {
           if (backend != b) return;
+          liveConnected = connected;
           emit(new TdApi.UpdateConnectionState(connected ? new TdApi.ConnectionStateReady() : new TdApi.ConnectionStateConnecting()));
           Notifier n = notifier;
           if (n != null) {
@@ -1722,6 +1726,33 @@ public final class SusEngine implements Client.Engine {
         log("hint listener failed: %s", t);
       }
     }
+  }
+
+  // Tidy up in the background: the new chat a job is still making says so in the list ("summarising…").
+  // feature: chats.folders.tidy.background
+  private static final java.util.concurrent.ConcurrentHashMap<Long, Tidy.Combining> COMBINING = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** Chat.combining's words for the chat list ("summarising…"), or null when no job is making the chat. */
+  public static String chatCombiningText (long chatId) {
+    Tidy.Combining c = COMBINING.get(chatId);
+    return c != null && !c.text.isEmpty() ? c.text : null;
+  }
+
+  /** Keeps the chat's "combining"; true when the list's line changes. */
+  private static boolean noteCombining (SusModel.ChatInfo info) {
+    Tidy.Combining was = info.combining != null ? COMBINING.put(info.id, info.combining) : COMBINING.remove(info.id);
+    return !java.util.Objects.equals(was, info.combining);
+  }
+
+  private static volatile boolean liveConnected;
+
+  /**
+   * Whether the live connection (the gateway's event stream) is up now: while it is down nothing tells the app that a
+   * Tidy up job moved on, so the Tidy screen asks every few seconds (Tidy.pollDelayMs).
+   */
+  // feature: chats.folders.tidy.background
+  public static boolean liveConnected () {
+    return liveConnected;
   }
 
   private static volatile boolean botConnected = true;
@@ -2133,7 +2164,7 @@ public final class SusEngine implements Client.Engine {
     info = withPendingChat(withPendingPin(info));
     ChatState c = chats.get(info.id);
     boolean background = BackgroundWork.setChatCount(info.id, info.backgroundRunning);
-    if (background && c != null) emitListLine(info.id);
+    if ((noteCombining(info) || background) && c != null) emitListLine(info.id);
     if (c == null) {
       c = new ChatState();
       c.info = info;

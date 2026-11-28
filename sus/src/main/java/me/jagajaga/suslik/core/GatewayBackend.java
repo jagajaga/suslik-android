@@ -183,6 +183,7 @@ public final class GatewayBackend implements SusBackend {
     org.json.JSONArray sources = j.optJSONArray("sourceChatIds");
     if (sources != null) for (int i = 0; i < sources.length(); i++) if (sources.optLong(i) > 0) c.sourceChatIds.add(sources.optLong(i));
     c.continueHint = Tidy.hint(j.optJSONObject("continueHint")); // feature: chats.tidy.hint
+    c.combining = Tidy.combining(j.optJSONObject("combining")); // feature: chats.folders.tidy.background
     JSONObject avatar = j.optJSONObject("avatar");
     if (avatar != null) {
       c.avatarEmoji = avatar.optString("emoji", "");

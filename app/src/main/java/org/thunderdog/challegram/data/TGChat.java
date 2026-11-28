@@ -1342,6 +1342,17 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
       return;
     }
 
+    String suslikCombining = me.jagajaga.suslik.core.SusEngine.chatCombiningText(chat.id);
+    if (suslikCombining != null) {
+      // Suslik: "summarising…" while a Tidy up job is still making this chat (Chat.combining, the server's words), in
+      // the accent colour of a chat action, as "working in background…" below.
+      // feature: chats.folders.tidy.background
+      setTextValue(suslikCombining, new TextEntity[] {
+        new TextEntityCustom(context, tdlib, null, 0, suslikCombining.length(), 0, null).setCustomColorSet(TextColorSets.Regular.LINK)
+      }, false);
+      setPrefix();
+      return;
+    }
     if (me.jagajaga.suslik.core.BackgroundWork.working(chat.id)) {
       // Suslik: "working in background…" while the bot runs background work for the chat (BackgroundWork), in the
       // accent colour Telegram X gives a chat action.

@@ -93,7 +93,7 @@ public class EngineFlowTest {
     assertEquals(404, ((TdApi.Error) end).code);
 
     TdApi.Chats chats = (TdApi.Chats) call(client, new TdApi.GetChats(new TdApi.ChatListMain(), 10));
-    assertEquals(30, chats.totalCount); // incl. the demo people, meeting and reading chats, the seven interactive-card chats, the four widget chats, the tables chat, the selection chat, the workspace chat, the chip-wrap chat and Tidy up's eight
+    assertEquals(32, chats.totalCount); // incl. the demo people, meeting and reading chats, the seven interactive-card chats, the four widget chats, the tables chat, the selection chat, the workspace chat, the chip-wrap chat and Tidy up's ten
     long chatId = chats.chatIds[0];
 
     // message search (the demo answers like the gateway): a person's name finds the chats mentioning them

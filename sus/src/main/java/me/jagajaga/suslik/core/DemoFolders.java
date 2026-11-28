@@ -69,7 +69,8 @@ final class DemoFolders {
     add("Plans", "🗓️", "Trip to Varmond", "Week plan", "Dinner on Thursday");
     Folder work = add("Work", "💻", "Code review", "Week plan");
     // Tidy up's demo (DemoTidy, the same as the Mac's): the Golvik trip in Trips, the Acme invoice in Finance.
-    add("Trips", "🧳", "Flights to Golvik", "Golvik hotel", "Dinner in Golvik", "Golvik weather", "Hotel check-in time");
+    add("Trips", "🧳", "Flights to Golvik", "Golvik hotel", "Dinner in Golvik", "Golvik weather", "Hotel check-in time",
+      "Cabin booking for the weekend", "Packing list for the cabin");
     add("Finance", "💶", "Acme invoice #2291", "Was the Acme fee taken twice?", "Car insurance renewal");
     Suggestion first = new Suggestion(nextSuggestion++, work.id, "");
     for (String t : new String[] {"Chat A", "Trip to Varmond"}) {
