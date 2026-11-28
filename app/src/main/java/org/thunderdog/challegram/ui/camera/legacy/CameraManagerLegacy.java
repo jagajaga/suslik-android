@@ -27,7 +27,6 @@ import androidx.annotation.UiThread;
 
 import org.thunderdog.challegram.Log;
 import org.thunderdog.challegram.loader.ImageGalleryFile;
-import org.thunderdog.challegram.player.RoundVideoRecorder;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.ui.camera.CameraDelegate;
 import org.thunderdog.challegram.ui.camera.CameraError;
@@ -39,8 +38,6 @@ import me.vkryl.core.MathUtils;
 public class CameraManagerLegacy extends CameraManagerTexture {
 
   private CameraApi api;
-
-  private boolean useRoundRender;
 
   private volatile int availableCameraCount = -1;
 
@@ -108,23 +105,6 @@ public class CameraManagerLegacy extends CameraManagerTexture {
 
   // API
 
-  public boolean useRoundRender () {
-    synchronized (this) {
-      return useRoundRender;
-    }
-  }
-
-  public void setUseRoundRender (boolean useRoundRender) {
-    synchronized (this) {
-      if (this.useRoundRender != useRoundRender) {
-        this.useRoundRender = useRoundRender;
-        if (!useRoundRender) {
-          api.destroyRoundRenderer();
-        }
-      }
-    }
-  }
-
   @Override
   protected void onTakePhoto (int trimWidth, int trimHeight, int outRotation) {
     api.takePhoto(trimWidth, trimHeight, outRotation);
@@ -143,28 +123,6 @@ public class CameraManagerLegacy extends CameraManagerTexture {
   @Override
   protected void onFinishOrCancelVideoCapture () {
     api.finishOrCancelVideoCapture();
-  }
-
-  /**
-   * Async request to start round video capturin.
-   * */
-  public boolean requestRoundVideoCapture (String key, RoundVideoRecorder.Delegate delegate, String outputPath) {
-    Log.i(Log.TAG_CAMERA, "requestRoundCapture, key: %s", key);
-    if (api.isVideoRecordSupported()) {
-      api.startRoundVideoCapture(key, delegate, outputPath);
-      return true;
-    }
-    return false;
-  }
-
-  /**
-   * Async request to stop round video capture.
-   *
-   * Calling this method after {@link #requestRoundVideoCapture} returned {@code false}
-   * is undefined behavior
-   * */
-  public void finishOrCancelRoundVideoCapture (String key, boolean saveResult) {
-    api.finishOrCancelRoundVideoCapture(key, saveResult);
   }
 
   @UiThread

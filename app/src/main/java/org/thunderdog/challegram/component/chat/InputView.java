@@ -144,6 +144,13 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
   private CharSequence placeholderSubtitleText;
 
   private final BoolAnimator showPlaceholder = new BoolAnimator(0, (a, b, c, d) -> invalidate(), AnimatorUtils.DECELERATE_INTERPOLATOR, 180L);
+  /** Suslik: the placeholder steps aside while a voice message is recorded (the recording's bar is under it). */
+  private final BoolAnimator placeholderHidden = new BoolAnimator(0, (a, b, c, d) -> invalidate(), AnimatorUtils.DECELERATE_INTERPOLATOR, 180L);
+
+  public void setPlaceholderHidden (boolean hidden, boolean animated) {
+    placeholderHidden.setValue(hidden, animated);
+  }
+
   private final BoolAnimator hasSubPlaceholder = new BoolAnimator(0, (a, b, c, d) -> invalidate(), AnimatorUtils.DECELERATE_INTERPOLATOR, 180L);
   private final ReplaceAnimator<Text> subtitleReplaceAnimator = new ReplaceAnimator<>(a -> invalidate(), AnimatorUtils.DECELERATE_INTERPOLATOR, 180L);
 
@@ -1395,7 +1402,7 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
   @Override
   protected void onDraw (Canvas c) {
     final int x = getPaddingLeft() + Screen.dp(placeholderIcon != null ? 20 : 0);
-    final float alpha = showPlaceholder.getFloatValue();
+    final float alpha = showPlaceholder.getFloatValue() * (1f - placeholderHidden.getFloatValue());
     final int offset = (int) (hasSubPlaceholder.getFloatValue() * (getTextSize() / 18 * 8));
     final int baseline = getBaseline();
 

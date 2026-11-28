@@ -31,7 +31,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.drinkless.tdlib.TdApi;
-import org.thunderdog.challegram.BaseActivity;
 import org.thunderdog.challegram.Log;
 import org.thunderdog.challegram.U;
 import org.thunderdog.challegram.config.Device;
@@ -365,12 +364,8 @@ public final class TdlibFileGenerationManager {
       return;
     }
     if (conversion.startsWith("round")) {
-      BaseActivity context = UI.getUiContext();
-      if (context != null) {
-        context.getRecordAudioVideoController().setRoundGeneration(conversion, generationId, destinationPath);
-      } else {
-        failGeneration(originalPath, conversion, generationId, ERROR_BAD_INPUT, "Video is no longer recording");
-      }
+      // Suslik: voice only (the round-video recorder is gone), so nothing asks for a round video's file now.
+      failGeneration(originalPath, conversion, generationId, ERROR_BAD_INPUT, "Video messages are not recorded");
       return;
     }
     if (conversion.startsWith(GenerationInfo.TYPE_LOTTIE_STICKER_PREVIEW)) {

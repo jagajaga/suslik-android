@@ -26,7 +26,6 @@ import org.thunderdog.challegram.Log;
 import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.core.BaseThread;
 import org.thunderdog.challegram.loader.ImageGalleryFile;
-import org.thunderdog.challegram.player.RoundVideoRecorder;
 import org.thunderdog.challegram.ui.camera.CameraFeatures;
 import org.thunderdog.challegram.ui.camera.CameraManager;
 
@@ -97,7 +96,7 @@ public abstract class CameraApi {
   protected abstract void onPreviewSizeChanged (int newWidth, int newHeight);
 
   private boolean isCameraBusy () {
-    return isVideoCapturing || (roundRecorder != null && roundRecorder.isCapturing());
+    return isVideoCapturing;
   }
 
   /**
@@ -143,13 +142,6 @@ public abstract class CameraApi {
     if (!checkCameraThread()) {
       if (!hasMessages(ACTION_SWITCH_TO_NEXT_CAMERA)) {
         sendMessage(ACTION_SWITCH_TO_NEXT_CAMERA);
-      }
-      return;
-    }
-
-    if (roundRecorder != null) {
-      if (roundRecorder.canSwitchToNewCamera()) {
-        onNextCameraSourceRequested();
       }
       return;
     }
@@ -634,10 +626,6 @@ public abstract class CameraApi {
   private static final int ACTION_TAKE_PHOTO = -11;
   private static final int ACTION_FORCE_OUTPUT_ORIENTATION = -12;
   private static final int ACTION_CHANGE_CAPTURE_STATE = -13;
-  private static final int ACTION_START_ROUND_CAPTURE = -14;
-  private static final int ACTION_FINISH_ROUND_CAPTURE = -15;
-  private static final int ACTION_OPEN_CAMERA_IF_NEEDED = -16;
-  private static final int ACTION_DESTROY_ROUND_RENDERER = -17;
 
   private void handleInternalMessage (Message msg) {
     switch (msg.what) {
@@ -677,23 +665,6 @@ public abstract class CameraApi {
       case ACTION_CHANGE_CAPTURE_STATE:
         setVideoCapturing(msg.arg1 == 1);
         break;
-      case ACTION_START_ROUND_CAPTURE: {
-        Object[] data = (Object[]) msg.obj;
-        startRoundVideoCapture((String) data[0], (RoundVideoRecorder.Delegate) data[1], (String) data[2]);
-        data[0] = null;
-        data[1] = null;
-        data[2] = null;
-        break;
-      }
-      case ACTION_FINISH_ROUND_CAPTURE:
-        finishOrCancelRoundVideoCapture((String) msg.obj, msg.arg1 == 1);
-        break;
-      case ACTION_OPEN_CAMERA_IF_NEEDED:
-        openCameraIfStillNeeded((RoundVideoRecorder) msg.obj);
-        break;
-      case ACTION_DESTROY_ROUND_RENDERER:
-        destroyRoundRenderer();
-        break;
     }
   }
 
@@ -708,22 +679,6 @@ public abstract class CameraApi {
 
   @WorkerThread
   protected abstract boolean openCamera (SurfaceTexture texture) throws Throwable;
-
-  public final void openCameraIfStillNeeded (RoundVideoRecorder recorder) {
-    if (!checkCameraThread()) {
-      sendMessage(ACTION_OPEN_CAMERA_IF_NEEDED, recorder);
-      return;
-    }
-    if (this.roundRecorder == recorder && isCameraActive && !cameraOpened) {
-      try {
-        openCamera(recorder.getCameraTexture());
-        cameraOpened = true;
-      } catch (Throwable t) {
-        Log.w(Log.TAG_CAMERA, "Cannot open camera lately");
-        setCameraActive(false);
-      }
-    }
-  }
 
   @WorkerThread
   protected abstract int calculateDisplayOrientation ();
@@ -742,17 +697,6 @@ public abstract class CameraApi {
     if (mNumberOfCameras != num) {
       mNumberOfCameras = num;
       manager.setAvailableCameraCount(num);
-    }
-  }
-
-  public final void destroyRoundRenderer () {
-    if (!checkCameraThread()) {
-      sendMessage(ACTION_DESTROY_ROUND_RENDERER);
-      return;
-    }
-    if (roundRecorder != null) {
-      roundRecorder.destroy();
-      roundRecorder = null;
     }
   }
 
@@ -775,19 +719,8 @@ public abstract class CameraApi {
             if (surface == null) {
               throw new NullPointerException();
             }
-            if (manager.useRoundRender()) {
-              if (roundRecorder == null) {
-                roundRecorder = new RoundVideoRecorder(this, surface, mSurfaceWidth, mSurfaceHeight);
-                roundRecorder.setPreviewSizes(getCameraOutputWidth(), getCameraOutputHeight(), calculateDisplayOrientation());
-                roundRecorder.openCamera();
-              } else {
-                roundRecorder.setPreviewSizes(getCameraOutputWidth(), getCameraOutputHeight(), calculateDisplayOrientation());
-                roundRecorder.switchToNewCamera();
-              }
-            } else {
-              success = openCamera(surface);
-              cameraOpened = success;
-            }
+            success = openCamera(surface);
+            cameraOpened = success;
           } catch (Throwable t) {
             Log.w(Log.TAG_CAMERA, "Cannot open camera", t);
             success = false;
@@ -801,9 +734,6 @@ public abstract class CameraApi {
         } catch (Throwable t) {
           Log.w(Log.TAG_CAMERA, "Cannot close camera, but we ignore it.", t);
         }
-        if (roundRecorder != null) {
-          roundRecorder.onCameraClose();
-        }
         cameraOpened = false;
         success = !isActive;
       }
@@ -813,27 +743,5 @@ public abstract class CameraApi {
         manager.switchToLegacyApi();
       }
     }
-  }
-
-  // Round render
-
-  private RoundVideoRecorder roundRecorder;
-
-  public final void startRoundVideoCapture (String key, RoundVideoRecorder.Delegate delegate, String outputPath) {
-    if (!checkCameraThread()) {
-      sendMessage(ACTION_START_ROUND_CAPTURE, new Object[] {key, delegate, outputPath});
-      return;
-    }
-
-    roundRecorder.startCapture(delegate, key, outputPath);
-  }
-
-  public final void finishOrCancelRoundVideoCapture (String key, boolean saveResult) {
-    if (!checkCameraThread()) {
-      sendMessage(ACTION_FINISH_ROUND_CAPTURE, saveResult ? 1 : 0, 0, key);
-      return;
-    }
-
-    roundRecorder.finishCapture(key, saveResult);
   }
 }

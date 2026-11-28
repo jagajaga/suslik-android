@@ -40,6 +40,16 @@ class GlassComposer @JvmOverloads constructor(private val twoLevel: Boolean = fa
       capsule.bounds = b
       capsule.inset.set(0, 0, 0, 0)
       capsule.draw(c)
+      if (twoLevel) {
+        // The opaque look keeps the send button's circle: a plain disc in the accent, where the glass one sits.
+        val rtl = org.thunderdog.challegram.core.Lang.rtl()
+        val away = Glass.dp(TWO_LEVEL_MARGIN_DP + TWO_LEVEL_CIRCLE_INSET_DP + TWO_LEVEL_CIRCLE_DP / 2f)
+        val cx = if (rtl) b.left + away else b.right - away
+        val cy = b.bottom - Glass.dp(ROW_DP) / 2f - twoLevelRowLift()
+        disc.color = Glass.accent()
+        disc.alpha = discAlpha
+        c.drawCircle(cx, cy, Glass.dp(TWO_LEVEL_CIRCLE_DP) / 2f, disc)
+      }
       return
     }
     if (twoLevel) {
@@ -77,7 +87,10 @@ class GlassComposer @JvmOverloads constructor(private val twoLevel: Boolean = fa
     outline.alpha = 0f
   }
 
-  override fun setAlpha(alpha: Int) { capsule.alpha = alpha; circle.alpha = alpha }
+  private val disc = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+  private var discAlpha = 255
+
+  override fun setAlpha(alpha: Int) { capsule.alpha = alpha; circle.alpha = alpha; discAlpha = alpha }
   override fun setColorFilter(colorFilter: ColorFilter?) {}
   @Deprecated("Deprecated in Java")
   override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
@@ -123,8 +136,8 @@ class GlassComposer @JvmOverloads constructor(private val twoLevel: Boolean = fa
       v.setPadding(side, Glass.dp(TWO_LEVEL_TEXT_TOP_DP).toInt(), side, Glass.dp(ROW_DP + TWO_LEVEL_LIFT_DP).toInt())
     }
 
-    /** Whether the mic / send button sits on the tinted circle now (it then draws its icon white). */
-    @JvmStatic fun onTint(): Boolean = Glass.on()
+    /** Whether the send button sits on its circle (it then draws its icon white): glass or, glass off, the plain disc. */
+    @JvmStatic fun onTint(): Boolean = true
 
     /** The icon's colour on the bright circle: dark on the bright green at night (the mockup's `--onsend`), else white. */
     @JvmStatic fun onTintColor(): Int = if (DeepGlass.family()?.accent == 0xFF2BD08C.toInt()) 0xFF04241A.toInt() else -1

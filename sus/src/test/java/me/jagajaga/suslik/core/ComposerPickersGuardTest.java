@@ -35,6 +35,7 @@ public class ComposerPickersGuardTest {
   static final Path MESSAGES = JAVA.resolve("org/thunderdog/challegram/ui/MessagesController.java");
   static final Path RECORD_BUTTON = JAVA.resolve("org/thunderdog/challegram/component/chat/VoiceVideoButtonView.java");
   static final Path RECORDER = JAVA.resolve("org/thunderdog/challegram/player/RecordAudioVideoController.java");
+  static final Path ROUND_VIDEO_RECORDER = JAVA.resolve("org/thunderdog/challegram/player/RoundVideoRecorder.java");
   static final Path CONFIG = JAVA.resolve("org/thunderdog/challegram/config/Config.java");
   static final Path ATTACH = JAVA.resolve("me/jagajaga/suslik/ui/SusAttach.kt");
   static final Path MANIFEST = Paths.get("../app/src/main/AndroidManifest.xml");
@@ -88,10 +89,14 @@ public class ComposerPickersGuardTest {
     return out;
   }
 
-  /** What lets the recorder start a round video; empty when nothing does. */
+  /**
+   * What lets the recorder start a round video; empty when nothing does. Telegram X's round-video recorder itself is
+   * gone: its class, the recorder's video mode, the video message it sent.
+   */
   static List<String> recorderViolations (String recorder, String config) {
     List<String> out = new ArrayList<>();
-    Matcher m = Pattern.compile("\\bMODE_ROUND_VIDEO\\b|\\btakeCameraOwnership\\s*\\(|\\bsetInVideoMode\\s*\\(").matcher(code(recorder));
+    Matcher m = Pattern.compile("\\bMODE_ROUND_VIDEO\\b|\\btakeCameraOwnership\\s*\\(|\\bsetInVideoMode\\s*\\("
+      + "|\\bRoundVideoRecorder\\b|\\bRECORD_MODE_VIDEO\\w*|\\bInputMessageVideoNote\\b").matcher(code(recorder));
     while (m.find()) out.add("RecordAudioVideoController: " + m.group());
     if (!Pattern.compile("ROUND_VIDEOS_RECORD_SUPPORTED\\s*=\\s*false\\s*;").matcher(code(config)).find()) {
       out.add("Config: ROUND_VIDEOS_RECORD_SUPPORTED is not false");
@@ -133,6 +138,7 @@ public class ComposerPickersGuardTest {
   @Test
   public void nothingCanStartARoundVideo () {
     assertEquals(new ArrayList<String>(), recorderViolations(read(RECORDER), read(CONFIG)));
+    assertFalse("Telegram X's round-video recorder is back", Files.exists(ROUND_VIDEO_RECORDER));
   }
 
   @Test
@@ -179,6 +185,10 @@ public class ComposerPickersGuardTest {
     caught(recorderViolations(body + "  void m () { context.takeCameraOwnership(new ViewController.CameraOpenOptions().mode(CameraController.MODE_ROUND_VIDEO)); }\n}\n", config),
       "the recorder opening the round camera");
     caught(recorderViolations(body + "  void m () { voiceVideoButtonView.setInVideoMode(true, true); }\n}\n", config), "the button switched to video");
+    caught(recorderViolations(body + "  private static final int RECORD_MODE_VIDEO = 2;\n}\n", config), "the recorder's video mode back");
+    caught(recorderViolations(body + "  void m (RoundVideoRecorder.Delegate d) { }\n}\n", config), "the round-video recorder back");
+    caught(recorderViolations(body + "  void m () { tdlib.sendMessage(0, null, null, null, new TdApi.InputMessageVideoNote(null, null), null); }\n}\n", config),
+      "the recorder sending a video message");
     caught(recorderViolations(recorder, config.replaceFirst("ROUND_VIDEOS_RECORD_SUPPORTED\\s*=\\s*false", "ROUND_VIDEOS_RECORD_SUPPORTED = true")),
       "Telegram X's switch back on");
   }

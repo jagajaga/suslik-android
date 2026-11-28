@@ -516,9 +516,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
 
       List<ListItem> other = new ArrayList<>();
       other.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_systemFonts, 0, R.string.UseSystemFonts));
-      if (Config.CUSTOM_CAMERA_AVAILABLE) {
-        other.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_cameraType, 0, R.string.CameraUseSystem));
-      }
+      // Suslik: no "Use system camera": the composer has no camera ("+" offers the system's pickers).
       addSuslikSection(items, R.string.Other, other);
     } else if (mode == MODE_CAMERA_SETTINGS) {
       // TODO
