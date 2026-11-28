@@ -32,8 +32,11 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.Toast;
 
+import androidx.annotation.DrawableRes;
+import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.annotation.UiThread;
 import androidx.collection.LongSparseArray;
 import androidx.core.os.CancellationSignal;
@@ -2531,12 +2534,9 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
     noChatsAdapter = new SettingsAdapter(this, v -> {
       final int viewId = v.getId();
-      if (viewId == R.id.btn_invite) {
-        tdlib.contacts().startSyncIfNeeded(context(), true, () -> {
-          if (parentController != null) {
-            parentController.navigateTo(new PeopleController(context, tdlib).setNeedSearch().setNeedTutorial());
-          }
-        });
+      if (viewId == R.id.btn_suslikStartChat) {
+        // The same as the pencil button: a new chat with the assistant.
+        me.jagajaga.suslik.ui.SusActions.newChat(parentController != null ? parentController : this);
       } else if (viewId == R.id.btn_archive) {
         ChatsController c = new ChatsController(context, tdlib);
         c.setArguments(new Arguments(ChatPosition.CHAT_LIST_ARCHIVE).setNeedMessagesSearch(true));
@@ -2567,20 +2567,15 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
       items.add(new ListItem(ListItem.TYPE_EMPTY, 0, 0, R.string.NoArchive));
     } else if (chatList instanceof TdApi.ChatListFolder) {
       items.add(new ListItem(ListItem.TYPE_ICONIZED_EMPTY, R.id.changePhoneText, R.drawable.baseline_folder_open_96, Lang.getMarkdownString(this, R.string.FolderNoChatsToDisplay)));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-      items.add(new ListItem(ListItem.TYPE_BUTTON, R.id.btn_editFolder, 0, R.string.EditFolder));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+      addEmptyAction(items, R.id.btn_editFolder, R.drawable.baseline_edit_24, R.string.EditFolder);
     } else if (archiveList != null && archiveList.totalCount() > 0) {
       items.add(new ListItem(ListItem.TYPE_ICONIZED_EMPTY, R.id.changePhoneText, R.drawable.baseline_archive_96, Lang.getMarkdownString(this, R.string.OpenArchiveHint), false));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-      items.add(new ListItem(ListItem.TYPE_BUTTON, R.id.btn_archive, 0, R.string.OpenArchive));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+      addEmptyAction(items, R.id.btn_archive, R.drawable.baseline_archive_24, R.string.OpenArchive);
     } else {
-      int count = tdlib.contacts().getRegisteredCount();
-      items.add(new ListItem(ListItem.TYPE_CHATS_PLACEHOLDER, R.id.inviteFriendsText, R.drawable.baseline_forum_96, makeContactsDesc(), false));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-      items.add(new ListItem(ListItem.TYPE_BUTTON, R.id.btn_invite, 0, count > 0 ? R.string.ShowContacts : R.string.InviteContacts));
-      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+      // Suslik: a chat is with the assistant, so the empty list offers one (Telegram X invited contacts here). The
+      // same empty state as an empty folder or archive above.
+      items.add(new ListItem(ListItem.TYPE_ICONIZED_EMPTY, R.id.changePhoneText, R.drawable.baseline_forum_96, Lang.getMarkdownString(this, R.string.SusNoChats), false));
+      addEmptyAction(items, R.id.btn_suslikStartChat, R.drawable.baseline_create_24, R.string.SusStartChat);
     }
 
     /*if (ContactsManager.instance().getAvailableRegisteredCount() > 0) {
@@ -2605,10 +2600,18 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
     noChatsView.setLayoutManager(new LinearLayoutManager(context(), RecyclerView.VERTICAL, false));
     // noChatsView.setItemAnimator(null);
     noChatsView.setAdapter(noChatsAdapter);
-    noChatsView.setBackgroundColor(Theme.backgroundColor());
-    addThemeBackgroundColorListener(noChatsView, ColorId.background);
+    // Suslik: the page background and rounded cards of every other list (RecyclerViewController), not a flat colour.
+    ViewSupport.setThemedBackground(noChatsView, ColorId.background, this);
+    me.jagajaga.suslik.ui.glass.GlassCards.attach(noChatsView);
     noChatsView.setLayoutParams(new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     contentView.addView(noChatsView, contentView.indexOfChild(chatsView) + 1);
+  }
+
+  /** An empty list's one action: a row in a card, as Settings' actions ("Create New Folder"). */
+  private static void addEmptyAction (List<ListItem> items, @IdRes int id, @DrawableRes int icon, @StringRes int text) {
+    items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
+    items.add(new ListItem(ListItem.TYPE_SETTING, id, icon, text).setTextColorId(ColorId.textNeutral));
+    items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
   }
 
   private CharSequence makeContactsDesc () {

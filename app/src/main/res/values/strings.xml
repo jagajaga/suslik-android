@@ -1849,6 +1849,9 @@
   <string name="VoipEndCall">End call</string>
   <string name="HangUp">Hang up</string>
   <string name="ChatQuickActions">Swipe actions</string>
+  <string name="SwipeToReply">Swipe to reply</string>
+  <string name="SusNoChats">**No chats yet**\n\nAsk Suslik anything.</string>
+  <string name="SusStartChat">Start a chat</string>
   <string name="LoopAnimatedStickers">Loop Animated Stickers</string>
   <string name="AnimatedEmoji">Animated Emoji</string>
   <string name="Duration">Duration</string>

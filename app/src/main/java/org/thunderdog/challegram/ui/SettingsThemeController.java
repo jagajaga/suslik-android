@@ -167,8 +167,6 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
           v.getToggler().setRadioEnabled(Settings.instance().needAutoplayGIFs(), isUpdate);
         } else if (itemId == R.id.btn_saveToGallery) {
           v.getToggler().setRadioEnabled(Settings.instance().needSaveEditedMediaToGallery(), isUpdate);
-        } else if (itemId == R.id.btn_mosaic) {
-          v.getToggler().setRadioEnabled(Settings.instance().rememberAlbumSetting(), isUpdate);
         } else if (itemId == R.id.btn_cameraSetting) {
           v.getToggler().setRadioEnabled(Settings.instance().getNewSetting(item.getLongId()) != item.getBoolValue(), isUpdate);
         } else if (itemId == R.id.btn_cameraRatio) {
@@ -280,20 +278,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
           int time = v.getId() == R.id.btn_autoNightModeScheduled_timeOn ? Settings.instance().getNightModeScheduleOn() : Settings.instance().getNightModeScheduleOff();
           v.setData(U.timeToString(time));
         } else if (itemId == R.id.btn_chatSwipes) {
-          StringBuilder b = new StringBuilder();
-          if (Settings.instance().needChatQuickShare()) {
-            b.append(Lang.getString(R.string.QuickActionSettingShare));
-          }
-          if (Settings.instance().needChatQuickReply()) {
-            if (b.length() > 0) {
-              b.append(Lang.getConcatSeparator());
-            }
-            b.append(Lang.getString(R.string.QuickActionSettingReply));
-          }
-          if (b.length() == 0) {
-            b.append(Lang.getString(R.string.QuickActionSettingNone));
-          }
-          v.setData(b.toString());
+          v.getToggler().setRadioEnabled(Settings.instance().needChatQuickReply(), isUpdate);
         } else if (itemId == R.id.btn_systemEmoji) {
           v.getToggler().setRadioEnabled(Settings.instance().useSystemEmoji(), isUpdate);
         } else if (itemId == R.id.btn_customVibrations) {
@@ -512,11 +497,10 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       }
 
       addSuslikSection(items, R.string.Chats, Arrays.asList(
-        new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_chatSwipes, 0, R.string.ChatQuickActions),
+        new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_chatSwipes, 0, R.string.SwipeToReply),
         new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_sendByEnter, 0, R.string.SendByEnter),
         new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_hideChatKeyboard, 0, R.string.HideChatKeyboard),
         new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_saveToGallery, 0, R.string.SaveOutgoingPhotos),
-        new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_mosaic, 0, R.string.RememberAlbumSetting),
         new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_markdown, 0, R.string.EditMarkdown)
       ));
       items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Lang.getMarkdownString(this, R.string.EditMarkdownHint2), false));
@@ -1024,13 +1008,8 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
     } else if (viewId == R.id.btn_instantViewMode) {
       showInstantViewOptions();
     } else if (viewId == R.id.btn_chatSwipes) {
-      showSettings(R.id.btn_chatSwipes, new ListItem[] {
-        new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_messageShare, 0, R.string.Share, R.id.btn_messageShare, Settings.instance().needChatQuickShare()),
-        new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.btn_messageReply, 0, R.string.Reply, R.id.btn_messageReply, Settings.instance().needChatQuickReply())
-      }, (id, result) -> {
-        Settings.instance().setDisableChatQuickActions(result.get(R.id.btn_messageShare) != R.id.btn_messageShare, result.get(R.id.btn_messageReply) != R.id.btn_messageReply);
-        adapter.updateValuedSettingById(R.id.btn_chatSwipes);
-      });
+      // Suslik: swipe a message to reply; Telegram X's swipe to share is off.
+      Settings.instance().setDisableChatQuickActions(true, !adapter.toggleView(v));
     } else if (viewId == R.id.btn_systemEmoji) {
       Settings.instance().setUseSystemEmoji(adapter.toggleView(v));
     } else if (viewId == R.id.btn_customVibrations) {
@@ -1075,8 +1054,6 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       showUpdateOptions();
     } else if (viewId == R.id.btn_saveToGallery) {
       Settings.instance().setSaveEditedMediaToGallery(adapter.toggleView(v));
-    } else if (viewId == R.id.btn_mosaic) {
-      Settings.instance().setRememberAlbumSetting(adapter.toggleView(v));
     } else if (viewId == R.id.btn_chatFontSize) {
       MessagesController controller = new MessagesController(context, tdlib);
       controller.setArguments(new MessagesController.Arguments(MessagesController.PREVIEW_MODE_FONT_SIZE, null, null));

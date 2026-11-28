@@ -1317,7 +1317,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       tools.setColorFilter(Theme.iconColor());
       addThemeFilterListener(tools, ColorId.icon);
       tools.setOnClickListener(v -> showOptions(null, new int[] {R.id.btn_suslikComposerEmoji, R.id.btn_camera},
-        new String[] {"Emoji and stickers", "Camera"},
+        new String[] {"Emoji", "Camera"},
         new int[] {OptionColor.NORMAL, OptionColor.NORMAL},
         new int[] {R.drawable.baseline_emoticon_outline_24, R.drawable.baseline_camera_alt_24},
         (itemView, id) -> {
@@ -9172,9 +9172,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
         });
 
         emojiLayout = emojiKeyboardFrameLayout.contentView.emojiLayout;
-        emojiLayout.initWithMediasEnabled(this, true, this, this, false);
-        emojiLayout.setAllowPremiumFeatures(isSelfChat());
-        emojiLayout.setAllowMedia(!hasAttachedFiles());
+        // Suslik: emoji only. Telegram X's sticker, GIF and trending pages had nothing to show, and its premium
+        // features (the trending emoji tab, emoji packs) are Telegram's.
+        emojiLayout.initWithMediasEnabled(this, false, this, this, false);
+        emojiLayout.setAllowPremiumFeatures(false);
         emojiLayout.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         bottomWrap.addView(emojiKeyboardFrameLayout);
       }
@@ -11581,6 +11582,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private boolean canSearchByUserId () {
+    // Suslik: no sender filter in chat search (a chat is the owner and the bot; Telegram X's member picker found nobody).
+    if (true) return false;
     return !isEventLog() && chat != null && !tdlib.isDirectMessagesChat(chat.id) && (tdlib.isMultiChat(chat.id) || tdlib.isUserChat(chat.id));
   }
 
@@ -11832,10 +11835,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
     searchJumpToDateButton.setId(R.id.btn_search_jump);
     searchJumpToDateButton.setOnClickListener(onClickListener);
     searchJumpToDateButton.setLayoutParams(fp);
+    // Suslik: no calendar in chat search (the engine has no GetChatMessageByDate: every date went to the first message).
+    searchJumpToDateButton.setVisibility(View.GONE);
     searchControlsLayout.addView(searchJumpToDateButton);
 
     fp = FrameLayoutFix.newParams(Screen.dp(52f), Screen.dp(49f), Gravity.LEFT | Gravity.CENTER_VERTICAL);
-    fp.leftMargin = Screen.dp(42.5f * 2);
+    fp.leftMargin = Screen.dp(42.5f); // Suslik: first in the row (setSearchByVisible moves it 42.5 dp further left)
     searchSetTypeFilterButton = Views.newImageButton(context, R.drawable.baseline_filter_variant_remove_24, ColorId.icon, this);
     searchSetTypeFilterButton.setId(R.id.btn_search_setTypeFilter);
     searchSetTypeFilterButton.setOnClickListener(onClickListener);
@@ -13060,9 +13065,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (inputView != null) {
       inputView.getInlineSearchContext().setIsCaption(hasAttachedFiles);
       checkSendButton(animated);
-    }
-    if (emojiLayout != null) {
-      emojiLayout.setAllowMedia(!hasAttachedFiles);
     }
   }
 

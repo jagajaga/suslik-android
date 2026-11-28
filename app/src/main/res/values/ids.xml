@@ -1605,6 +1605,7 @@
   <item type="id" name="btn_suslikInterfaceOptions" />
   <item type="id" name="btn_suslikMeetingSettings" />
   <item type="id" name="btn_suslikStoragePage" />
+  <item type="id" name="btn_suslikStartChat" />
   <item type="id" name="btn_suslikUpdates" />
   <item type="id" name="btn_suslikLogout" />
   <item type="id" name="btn_suslikPasskeyEntry" />

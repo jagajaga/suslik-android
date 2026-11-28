@@ -3080,7 +3080,7 @@ public class Settings {
   }
 
   public boolean needChatQuickShare () {
-    return checkNegativeSetting(FLAG_OTHER_NO_CHAT_QUICK_SHARE);
+    return false; // Suslik: messages swipe to reply only (Interface → Swipe to reply)
   }
 
   public boolean needChatQuickReply () {
