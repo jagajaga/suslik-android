@@ -144,7 +144,7 @@ public final class SusStrings {
     "Created from Telegram",
     "Instant notifications",
     "Google push",
-    "Replies arrive by Google push, so nothing of Суслик runs in the background. A push only says that something happened; the text comes from your server.",
+    "Replies arrive by Google push, so nothing of Suslik runs in the background. A push only says that something happened; the text comes from your server.",
     "Select text",
     "Select",
     "Reply",

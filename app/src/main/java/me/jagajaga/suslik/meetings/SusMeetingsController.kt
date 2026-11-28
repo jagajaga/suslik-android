@@ -43,7 +43,7 @@ import org.thunderdog.challegram.v.CustomRecyclerView
  * date and length; this phone's upload in progress on top with its ring; map and search in the header.
  *
  * Long-pressing a meeting selects it as Telegram X selects chats: the header becomes a counter with a close button,
- * rows get check marks, taps add or remove rows, and "Ask Суслик" in the selection header starts one chat whose context
+ * rows get check marks, taps add or remove rows, and "Ask Suslik" in the selection header starts one chat whose context
  * is the selected meetings (gateway POST /api/v1/discussions); Share beside it sends them as Markdown files. The chat opens over this list, so Back returns here.
  * No floating button: Telegram X's selection modes act from the header only, and its header-edge button would cover
  * that action.
@@ -340,7 +340,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
 
   /**
    * The selected meetings as Markdown files to Android's share sheet (SusMeetingShare asks what goes in first). The
-   * selection stays, to share again another way or ask Суслик about the same meetings.
+   * selection stays, to share again another way or ask Suslik about the same meetings.
    */
   private fun shareSelected() {
     val ids = selection.ids()
@@ -354,7 +354,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       header.addButton(menu, R.id.menu_btn_suslikShareMeetings, R.drawable.baseline_share_24, getSelectHeaderIconColorId(), this, Screen.dp(52f))
         .contentDescription = "Share the selected meetings as files"
       header.addButton(menu, R.id.menu_btn_suslikAskMeetings, R.drawable.baseline_chat_bubble_24, getSelectHeaderIconColorId(), this, Screen.dp(52f))
-        .contentDescription = "Ask Суслик about the selected meetings"
+        .contentDescription = "Ask Suslik about the selected meetings"
       return
     }
     if (id == R.id.menu_suslikMeetings) {

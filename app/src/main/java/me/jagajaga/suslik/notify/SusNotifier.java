@@ -265,7 +265,7 @@ public final class SusNotifier implements SusEngine.Notifier {
       while (list.size() > LINES) list.remove(0);
       recent = new ArrayList<>(list);
     }
-    // Design 13: the chat's picture, "Суслик · <chat> · 2 min" in the header line, the replies as text.
+    // Design 13: the chat's picture, "Suslik · <chat> · 2 min" in the header line, the replies as text.
     StringBuilder text = new StringBuilder();
     for (Line line : recent) {
       if (text.length() > 0) text.append('\n');

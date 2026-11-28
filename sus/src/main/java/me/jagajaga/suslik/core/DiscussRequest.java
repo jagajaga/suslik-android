@@ -7,7 +7,7 @@ package me.jagajaga.suslik.core;
 import java.util.UUID;
 
 /**
- * "Ask Суслик" / "Discuss" on meetings, one at a time: the gateway takes 2-5 s to build the chat, and every tap
+ * "Ask Suslik" / "Discuss" on meetings, one at a time: the gateway takes 2-5 s to build the chat, and every tap
  * while it worked used to make another chat (five on 2026-11-03). {@link #start()} gives the request its client
  * key (the gateway returns the chat that key made, however often it is sent) or null while one is running.
  */

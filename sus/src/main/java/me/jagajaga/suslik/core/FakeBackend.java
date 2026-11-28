@@ -1686,7 +1686,7 @@ public final class FakeBackend implements SusBackend {
         List<SusModel.MessageInfo> list = messages.get(c.id);
         if (list == null) continue;
         for (SusModel.MessageInfo m : list) {
-          DemoFind.Doc md = new DemoFind.Doc(Find.MESSAGE, "message:" + c.id + ":" + m.id, c.title, m.fromBot ? "Суслик" : "You", m.text.replaceAll("(?m)^#+\\s*|[*`]+", "").replace('\n', ' '), // plain text, as the gateway indexes it
+          DemoFind.Doc md = new DemoFind.Doc(Find.MESSAGE, "message:" + c.id + ":" + m.id, c.title, m.fromBot ? "Suslik" : "You", m.text.replaceAll("(?m)^#+\\s*|[*`]+", "").replace('\n', ' '), // plain text, as the gateway indexes it
             "suslik://chat/" + c.id + "?message=" + m.id, m.date).put("chatId", c.id).put("messageId", m.id);
           md.folder = d.folder;
           md.hasFile = !m.attachments.isEmpty();

@@ -1,4 +1,4 @@
-# Суслик (Suslik) for Android
+# Suslik for Android
 
 An Android client for a personal AI assistant: every chat is a conversation with your own
 assistant bot (an OpenClaw agent) running behind a small self-hosted

@@ -276,10 +276,10 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
   }
 
   private fun earsProblem(): Pair<String, String>? = when (SusLive.earsStatus) {
-    SusLiveEars.Status.NO_PERMISSION -> "No microphone" to "Allow Суслик to use the microphone in Android's settings."
-    SusLiveEars.Status.NO_RECOGNIZER -> "No speech recognizer" to "This phone has no speech recognizer Суслик can use. Install or update “Speech Recognition & Synthesis from Google” (or Android System Intelligence) from Google Play."
+    SusLiveEars.Status.NO_PERMISSION -> "No microphone" to "Allow Suslik to use the microphone in Android's settings."
+    SusLiveEars.Status.NO_RECOGNIZER -> "No speech recognizer" to "This phone has no speech recognizer Suslik can use. Install or update “Speech Recognition & Synthesis from Google” (or Android System Intelligence) from Google Play."
     SusLiveEars.Status.LANGUAGE_MISSING -> "Speech pack missing" to "The speech pack for this language is not on the phone yet. Android is downloading it; listening starts again once it is there."
-    SusLiveEars.Status.CLOUD -> "Online recognizer" to "This phone has no on-device recognizer, so Android's recognizer sends the sound to its servers to write it down. Суслик keeps no sound either way."
+    SusLiveEars.Status.CLOUD -> "Online recognizer" to "This phone has no on-device recognizer, so Android's recognizer sends the sound to its servers to write it down. Suslik keeps no sound either way."
     else -> if (SusLive.callActive(context())) "A call started" to "Android silences the microphone for other apps during a call, so nothing is heard until it ends." else null
   }
 
@@ -462,7 +462,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
     val go = {
       withMic(a) { granted ->
         if (!granted) {
-          UI.showToast("Суслик needs the microphone to hear the meeting", Toast.LENGTH_LONG)
+          UI.showToast("Suslik needs the microphone to hear the meeting", Toast.LENGTH_LONG)
           return@withMic
         }
         if (!SusLive.startRoom(a)) UI.showToast("Sign in to your server first", Toast.LENGTH_SHORT)

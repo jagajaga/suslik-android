@@ -2,18 +2,18 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
   <string name="language_continueInLanguage">Continue in English</string>
 
-  <string name="Page1Title">Суслик</string>
+  <string name="Page1Title">Suslik</string>
   <string name="Page2Title">Fast</string>
   <string name="Page3Title">Free</string>
   <string name="Page4Title">Powerful</string>
   <string name="Page5Title">Secure</string>
   <string name="Page6Title">Cloud-Based</string>
   <string name="Page1Message">The world\'s **fastest** messaging app.\nIt is **free** and **secure**.</string>
-  <string name="Page2Message">**Суслик** delivers messages\nfaster than any other application.</string>
-  <string name="Page3Message">**Суслик** provides free unlimited\ncloud storage for chats and media.</string>
-  <string name="Page4Message">**Суслик** has no limits on\nthe size of your media and chats.</string>
-  <string name="Page5Message">**Суслик** keeps your messages\nsafe from hacker attacks.</string>
-  <string name="Page6Message">**Суслик** lets you access your\nmessages from multiple devices.</string>
+  <string name="Page2Message">**Suslik** delivers messages\nfaster than any other application.</string>
+  <string name="Page3Message">**Suslik** provides free unlimited\ncloud storage for chats and media.</string>
+  <string name="Page4Message">**Suslik** has no limits on\nthe size of your media and chats.</string>
+  <string name="Page5Message">**Suslik** keeps your messages\nsafe from hacker attacks.</string>
+  <string name="Page6Message">**Suslik** lets you access your\nmessages from multiple devices.</string>
   <string name="StartMessaging">Start Messaging</string>
 
   <string name="network_Connecting">Connecting…</string>
@@ -30,7 +30,7 @@
   <string name="network_LookupFailed">No routes found, connecting directly…</string>
   <string name="network_LookupFailedProxy">No routes found, using the previous proxy…</string>
 
-  <string name="AppNameAndVersion">Суслик %1$s</string>
+  <string name="AppNameAndVersion">Suslik %1$s</string>
   <string name="language_code">en</string>
   <string name="language_emoji">&#127482;&#127480;</string>
   <string name="language_name">English</string>
@@ -38,7 +38,7 @@
   <string name="language_dateFormatLocale">en-UK</string>
   <string name="language_rtl">0</string>
   <string name="language_disable_lowercase">0</string>
-  <string name="language_continueInLanguagePopupText">**Суслик** is now available in **English**.\n\nWould you like to switch app language?\n\nYou can revert changes anytime later in Settings&#160;&gt;&#160;Language.</string>
+  <string name="language_continueInLanguagePopupText">**Suslik** is now available in **English**.\n\nWould you like to switch app language?\n\nYou can revert changes anytime later in Settings&#160;&gt;&#160;Language.</string>
   <string name="language_appliedLanguage">App language has been set to English.</string>
   <string name="MoreLanguages">More Languages</string>
   <string name="timestamp_now">just now</string>
@@ -109,9 +109,9 @@
   <string name="format_notificationTicker">%1$s: %2$s</string>
   <string name="format_sessionsAndWebsites">%1$s, %2$s</string>
   <string name="login_PhoneNumber">Phone number</string>
-  <string name="login_PremiumRequiredTitle">Суслик Premium required</string>
+  <string name="login_PremiumRequiredTitle">Suslik Premium required</string>
   <string name="login_PremiumRequiredBtn">Visit telegram.org</string>
-  <string name="login_PremiumRequired">**Суслик Premium** is required to proceed.\n\nUnfortunately, it\'s currently not possible to make in-app purchases through **Суслик**.\n\nPlease use one of other official apps and enter the same phone number to set up the subscription.</string>
+  <string name="login_PremiumRequired">**Suslik Premium** is required to proceed.\n\nUnfortunately, it\'s currently not possible to make in-app purchases through **Suslik**.\n\nPlease use one of other official apps and enter the same phone number to set up the subscription.</string>
   <string name="login_error">Error: %1$s. __Contact us__, if you need help.</string>
   <string name="login_Code">Code</string>
   <string name="login_LastDigits_one">Last %1$s digit</string>
@@ -250,8 +250,8 @@
   <string name="xOtherUsernames_other">%1$s others</string>
   <string name="xContacts_one">%1$s contact</string>
   <string name="xContacts_other">%1$s contacts</string>
-  <string name="xContactsJoined_one">%1$s contact on Суслик</string>
-  <string name="xContactsJoined_other">%1$s contacts on Суслик</string>
+  <string name="xContactsJoined_one">%1$s contact on Suslik</string>
+  <string name="xContactsJoined_other">%1$s contacts on Suslik</string>
   <string name="ForwardLastXMessages_one">Forward last %1$s message</string>
   <string name="ForwardLastXMessages_other">Forward last %1$s messages</string>
   <string name="xBytes_one">%1$s byte</string>
@@ -514,7 +514,7 @@
   <string name="PasscodeInvalidPin">Invalid PIN</string>
   <string name="PasscodeInvalidPattern">Invalid Pattern</string>
 
-  <string name="ChangePasscodeInfo">When a passcode is set, a lock icon appears above your chat list. Tap it to lock your Суслик app.\n\nNote: if you forget your passcode, you\'ll need to log out or reinstall the app. All your Secret Chats will be lost.</string>
+  <string name="ChangePasscodeInfo">When a passcode is set, a lock icon appears above your chat list. Tap it to lock your Suslik app.\n\nNote: if you forget your passcode, you\'ll need to log out or reinstall the app. All your Secret Chats will be lost.</string>
   <string name="AutoLock">Auto-Lock</string>
   <string name="AutoLockDisabled">Disabled</string>
   <string name="AutoLockInstant">Instant</string>
@@ -557,14 +557,14 @@
   <string name="fingerprint_fail">Unknown finger</string>
   <string name="biometrics_hint3">Please add biometrics in System Settings &gt; Security &gt; Biometrics.</string>
   <string name="biometrics_fail">Unknown biometrics</string>
-  <string name="cam_hint">Please allow Суслик to use camera in System Settings &gt; Apps &gt; Суслик &gt; Permissions</string>
+  <string name="cam_hint">Please allow Suslik to use camera in System Settings &gt; Apps &gt; Suslik &gt; Permissions</string>
   <string name="Settings">Settings</string>
   <string name="LogOut">Log out</string>
   <string name="DeleteAccount">Delete account</string>
   <string name="DeleteAccountBtn">Permanently delete account</string>
   <string name="DeleteAccountInfo">Access to your chats will be lost forever. All existing chats will see you as Deleted Account. Using the same phone number will create a new account.</string>
   <string name="DeleteMyAccount">Delete my account now</string>
-  <string name="DeleteMyAccountInfo">Permanently delete the account, and all associated information from Суслик servers.</string>
+  <string name="DeleteMyAccountInfo">Permanently delete the account, and all associated information from Suslik servers.</string>
   <string name="Mute">Mute</string>
   <string name="Unmute">Unmute</string>
   <string name="returnToGroup">Return to Group</string>
@@ -615,7 +615,7 @@
   <string name="NoContacts">No contacts to display</string>
   <string name="ChannelOwner">Owner</string>
   <string name="Administrator">Administrator</string>
-  <string name="LinkInfo">Anyone who has Суслик installed will be able to join your group by following this link.</string>
+  <string name="LinkInfo">Anyone who has Suslik installed will be able to join your group by following this link.</string>
   <string name="ChannelAddAdmin">Add administrator</string>
   <string name="InviteLink">Invite Link</string>
   <string name="FolderLink">Folder Link</string>
@@ -754,7 +754,7 @@
   <string name="RecentAdmins">Admins</string>
   <string name="ClearRecentsHint">Clear recent searches?</string>
   <string name="PublicLinkTooShort">Public link is too short</string>
-  <string name="PublicLinkIsInvalid">You can use only a–z, 0–9 and underscores for a Суслик public link.</string>
+  <string name="PublicLinkIsInvalid">You can use only a–z, 0–9 and underscores for a Suslik public link.</string>
   <string name="SaveToGallery">Save to Gallery</string>
   <string name="SaveXToGallery_one">Save %1$s file to Gallery</string>
   <string name="SaveXToGallery_other">Save %1$s files to Gallery</string>
@@ -934,7 +934,7 @@
   <string name="Contacts">Contacts</string>
   <string name="Invite">Invite</string>
   <string name="Help">Help</string>
-  <string name="AskAQuestionInfo">Please note that Суслик Support is done by volunteers. We try to respond as quickly as possible, but it may take a while.\n\nPlease take a look at the [Суслик FAQ](https://telegram.org/faq#general-questions): it has answers to most questions and important tips for [troubleshooting](https://telegram.org/faq#troubleshooting).</string>
+  <string name="AskAQuestionInfo">Please note that Suslik Support is done by volunteers. We try to respond as quickly as possible, but it may take a while.\n\nPlease take a look at the [Suslik FAQ](https://telegram.org/faq#general-questions): it has answers to most questions and important tips for [troubleshooting](https://telegram.org/faq#troubleshooting).</string>
   <string name="AskButton">Ask a volunteer</string>
   <string name="OpenThisLink">Open this link?\n\n%1$s</string>
   <string name="YouCantSendMessages">You can\'t send messages to this chat</string>
@@ -968,7 +968,7 @@
   <string name="NotificationsDisabled">Disabled</string>
   <string name="PrivacySettings">Privacy and Security</string>
   <string name="AskAQuestion">Ask a Question</string>
-  <string name="TelegramFAQ">Суслик FAQ</string>
+  <string name="TelegramFAQ">Suslik FAQ</string>
   <string name="HideForYourself">Dismiss for yourself</string>
   <string name="DataSaver">Data Saver</string>
   <string name="DataSaverDesc">With Data Saver enabled, media will never download automatically. All pending downloads are paused.</string>
@@ -1030,7 +1030,7 @@
   <string name="ThisDevice">This Device</string>
   <string name="Devices">Devices</string>
   <string name="NoOtherSessions">No Other Active Sessions</string>
-  <string name="NoOtherSessionsInfo">You can log in to Суслик from other mobile, tablet and desktop devices, using the same phone number. All your data will be instantly synchronized.</string>
+  <string name="NoOtherSessionsInfo">You can log in to Suslik from other mobile, tablet and desktop devices, using the same phone number. All your data will be instantly synchronized.</string>
   <string name="TerminateAllSessions">Terminate All Other Sessions</string>
   <string name="ClearOtherSessionsHelp">Logs out all devices except for this one.</string>
   <string name="TerminateSessionQuestion">Terminate this session?</string>
@@ -1059,13 +1059,13 @@
   <string name="NeverAllow">Never Allow</string>
   <string name="SetAdditionalPassword">Set additional password</string>
   <string name="SetAdditionalPasswordInfo">You can set a password that will be required when you log in on a new device in addition to the code you get via SMS.</string>
-  <string name="EnabledPasswordText">You have enabled Two-Step verification.\nYou\'ll need the password you set up here to log in to your Суслик account.</string>
+  <string name="EnabledPasswordText">You have enabled Two-Step verification.\nYou\'ll need the password you set up here to log in to your Suslik account.</string>
   <string name="ChangePassword">Change Password</string>
   <string name="DisablePassword">Disable Password</string>
   <string name="SetRecoveryEmail">Set Recovery Email</string>
   <string name="ChangeRecoveryEmail">Change Recovery Email</string>
   <string name="TurnPasswordOffQuestion">Are you sure you want to disable your password?</string>
-  <string name="TurnPasswordOffQuestion2">Are you sure you want to disable your password?\n\n**Warning**! All data saved in your Суслик Passport will be lost!</string>
+  <string name="TurnPasswordOffQuestion2">Are you sure you want to disable your password?\n\n**Warning**! All data saved in your Suslik Passport will be lost!</string>
   <string name="YourPassword">Your Password</string>
   <string name="EnterAPassword">Enter a password</string>
   <string name="ReEnterAPassword">Re-enter a password</string>
@@ -1092,7 +1092,7 @@
   <string name="LoginEmailInfo">Please enter your valid email address.</string>
   <string name="Skip">Skip</string>
   <string name="Warning">Warning</string>
-  <string name="YourEmailSkipWarningText">No, seriously.\n\nIf you forget your password, you will lose access to your Суслик account. There will be no way to restore it.</string>
+  <string name="YourEmailSkipWarningText">No, seriously.\n\nIf you forget your password, you will lose access to your Suslik account. There will be no way to restore it.</string>
   <string name="PasswordDoNotMatch">Passwords do not match</string>
   <string name="CheckYourVerificationEmail">Please check your email and click on the validation link to complete Two-Step Verification setup. Be sure to check the spam folder as well.</string>
   <string name="InvalidCode">Invalid code. Please try again.</string>
@@ -1116,7 +1116,7 @@
   <string name="SoundDisabled">Disabled</string>
   <string name="InChatSound">In-Chat Sounds</string>
   <string name="InChatSoundInfo">Play sounds for incoming and outgoing messages when chat is open.</string>
-  <string name="EventNewContactInfo">Receive notification when one of your contacts becomes available on Суслик.</string>
+  <string name="EventNewContactInfo">Receive notification when one of your contacts becomes available on Suslik.</string>
   <string name="PinnedMessages">Pinned Messages</string>
   <string name="RepeatNotifications">Repeat Notifications</string>
   <string name="RepeatNotificationsDisabled">Disabled</string>
@@ -1162,47 +1162,47 @@
   <string name="ChatThemeDisabled">%1$s disabled the chat theme</string>
   <string name="ChatThemeDisabled_outgoing">You disabled the chat theme</string>
 
-  <string name="YouGiftedPremium_one">You gifted %1$s month of Суслик Premium for %2$s</string>
-  <string name="YouGiftedPremium_other">You gifted %1$s months of Суслик Premium for %2$s</string>
+  <string name="YouGiftedPremium_one">You gifted %1$s month of Suslik Premium for %2$s</string>
+  <string name="YouGiftedPremium_other">You gifted %1$s months of Suslik Premium for %2$s</string>
 
-  <string name="YouGiftedPremiumTo_one">You gifted %3$s %1$s month of Суслик Premium for %2$s</string>
-  <string name="YouGiftedPremiumTo_other">You gifted %3$s %1$s months of Суслик Premium for %2$s</string>
+  <string name="YouGiftedPremiumTo_one">You gifted %3$s %1$s month of Suslik Premium for %2$s</string>
+  <string name="YouGiftedPremiumTo_other">You gifted %3$s %1$s months of Suslik Premium for %2$s</string>
 
-  <string name="GiftedPremium_one">%2$s gifted you %1$s month of Суслик Premium for %3$s</string>
-  <string name="GiftedPremium_other">%2$s gifted you %1$s months of Суслик Premium for %3$s</string>
+  <string name="GiftedPremium_one">%2$s gifted you %1$s month of Suslik Premium for %3$s</string>
+  <string name="GiftedPremium_other">%2$s gifted you %1$s months of Suslik Premium for %3$s</string>
 
-  <string name="AnonymousGiftedPremium_one">Someone gifted you %1$s month of Суслик Premium for %2$s</string>
-  <string name="AnonymousGiftedPremium_other">Someone gifted you %1$s months of Суслик Premium for %2$s</string>
+  <string name="AnonymousGiftedPremium_one">Someone gifted you %1$s month of Suslik Premium for %2$s</string>
+  <string name="AnonymousGiftedPremium_other">Someone gifted you %1$s months of Suslik Premium for %2$s</string>
 
-  <string name="YouGiftedPremiumDays_one">You gifted %1$s day of Суслик Premium for %2$s</string>
-  <string name="YouGiftedPremiumDays_other">You gifted %1$s days of Суслик Premium for %2$s</string>
+  <string name="YouGiftedPremiumDays_one">You gifted %1$s day of Suslik Premium for %2$s</string>
+  <string name="YouGiftedPremiumDays_other">You gifted %1$s days of Suslik Premium for %2$s</string>
 
-  <string name="YouGiftedPremiumDaysTo_one">You gifted %3$s %1$s day of Суслик Premium for %2$s</string>
-  <string name="YouGiftedPremiumDaysTo_other">You gifted %3$s %1$s days of Суслик Premium for %2$s</string>
+  <string name="YouGiftedPremiumDaysTo_one">You gifted %3$s %1$s day of Suslik Premium for %2$s</string>
+  <string name="YouGiftedPremiumDaysTo_other">You gifted %3$s %1$s days of Suslik Premium for %2$s</string>
 
-  <string name="GiftedPremiumDays_one">%2$s gifted you %1$s day of Суслик Premium for %3$s</string>
-  <string name="GiftedPremiumDays_other">%2$s gifted you %1$s days of Суслик Premium for %3$s</string>
+  <string name="GiftedPremiumDays_one">%2$s gifted you %1$s day of Suslik Premium for %3$s</string>
+  <string name="GiftedPremiumDays_other">%2$s gifted you %1$s days of Suslik Premium for %3$s</string>
 
-  <string name="AnonymousGiftedPremiumDays_one">Someone gifted you %1$s day of Суслик Premium for %2$s</string>
-  <string name="AnonymousGiftedPremiumDays_other">Someone gifted you %1$s days of Суслик Premium for %2$s</string>
+  <string name="AnonymousGiftedPremiumDays_one">Someone gifted you %1$s day of Suslik Premium for %2$s</string>
+  <string name="AnonymousGiftedPremiumDays_other">Someone gifted you %1$s days of Suslik Premium for %2$s</string>
 
-  <string name="YouGiftedPremiumCode_one">You sent Gift Code for %1$s month of Суслик Premium</string>
-  <string name="YouGiftedPremiumCode_other">You sent Gift Code for %1$s months of Суслик Premium</string>
+  <string name="YouGiftedPremiumCode_one">You sent Gift Code for %1$s month of Suslik Premium</string>
+  <string name="YouGiftedPremiumCode_other">You sent Gift Code for %1$s months of Suslik Premium</string>
 
-  <string name="GiftedPremiumCode_one">%2$s sent you a Gift Code for %1$s month of Суслик Premium</string>
-  <string name="GiftedPremiumCode_other">%2$s sent you a Gift Code for %1$s months of Суслик Premium</string>
+  <string name="GiftedPremiumCode_one">%2$s sent you a Gift Code for %1$s month of Suslik Premium</string>
+  <string name="GiftedPremiumCode_other">%2$s sent you a Gift Code for %1$s months of Suslik Premium</string>
 
-  <string name="AnonymousGiftedPremiumCode_one">Someone sent you a Gift Code for %1$s month of Суслик Premium</string>
-  <string name="AnonymousGiftedPremiumCode_other">Someone sent you a Gift Code for %1$s months of Суслик Premium</string>
+  <string name="AnonymousGiftedPremiumCode_one">Someone sent you a Gift Code for %1$s month of Suslik Premium</string>
+  <string name="AnonymousGiftedPremiumCode_other">Someone sent you a Gift Code for %1$s months of Suslik Premium</string>
 
-  <string name="YouGiftedPremiumCodeDays_one">You sent Gift Code for %1$s day of Суслик Premium</string>
-  <string name="YouGiftedPremiumCodeDays_other">You sent Gift Code for %1$s days of Суслик Premium</string>
+  <string name="YouGiftedPremiumCodeDays_one">You sent Gift Code for %1$s day of Suslik Premium</string>
+  <string name="YouGiftedPremiumCodeDays_other">You sent Gift Code for %1$s days of Suslik Premium</string>
 
-  <string name="GiftedPremiumCodeDays_one">%2$s sent you a Gift Code for %1$s day of Суслик Premium</string>
-  <string name="GiftedPremiumCodeDays_other">%2$s sent you a Gift Code for %1$s days of Суслик Premium</string>
+  <string name="GiftedPremiumCodeDays_one">%2$s sent you a Gift Code for %1$s day of Suslik Premium</string>
+  <string name="GiftedPremiumCodeDays_other">%2$s sent you a Gift Code for %1$s days of Suslik Premium</string>
 
-  <string name="AnonymousGiftedPremiumCodeDays_one">Someone sent you a Gift Code for %1$s day of Суслик Premium</string>
-  <string name="AnonymousGiftedPremiumCodeDays_other">Someone sent you a Gift Code for %1$s days of Суслик Premium</string>
+  <string name="AnonymousGiftedPremiumCodeDays_one">Someone sent you a Gift Code for %1$s day of Suslik Premium</string>
+  <string name="AnonymousGiftedPremiumCodeDays_other">Someone sent you a Gift Code for %1$s days of Suslik Premium</string>
 
   <string name="BotDataSent">Data from the \"%1$s\" button was transferred to the bot</string>
 
@@ -1508,16 +1508,16 @@
   <string name="UsernameInvalidShort">A username must have at least 5 characters.</string>
   <string name="UsernameInvalidLong">Username can\'t exceed 32 characters.</string>
   <string name="UsernameInvalidStartNumber">Usernames can\'t start with a number.</string>
-  <string name="UsernameHelp">You can choose a username on **Суслик**. If you do, people will be able to find you by this username and contact you without knowing your phone number.\n\nYou can use **a–z**, **0–9** and underscores.\nMinimum length is **5** characters.</string>
+  <string name="UsernameHelp">You can choose a username on **Suslik**. If you do, people will be able to find you by this username and contact you without knowing your phone number.\n\nYou can use **a–z**, **0–9** and underscores.\nMinimum length is **5** characters.</string>
   <string name="UsernameChecking">Checking username…</string>
   <string name="UsernameAvailable">%1$s is available.</string>
   <string name="UsernameCurrent">%1$s is your current username.</string>
-  <string name="ThisLinkWillOpen">This link will open a chat with you on Суслик:</string>
-  <string name="ThisLinkOpens">This link opens a chat with you on Суслик:</string>
+  <string name="ThisLinkWillOpen">This link will open a chat with you on Suslik:</string>
+  <string name="ThisLinkOpens">This link opens a chat with you on Suslik:</string>
   <string name="FeatureUnavailable">Sorry, this feature is currently not available in your region.</string>
   <string name="PhoneNumberChange">Change Number</string>
   <string name="PhoneNumberChangeDone">Continue</string>
-  <string name="PhoneNumberHelp">You can change your Суслик number here. Your account and all your cloud data — messages, media, contacts, etc. will be moved to the new number.</string>
+  <string name="PhoneNumberHelp">You can change your Suslik number here. Your account and all your cloud data — messages, media, contacts, etc. will be moved to the new number.</string>
   <string name="PhoneNumberAlert">Users will see your new number if they have it in their address book or your privacy settings allow them to see it. You can modify this in Settings &gt; Privacy and Security &gt; Phone number.</string>
   <string name="PhoneNumberInUse">Sorry, this number is already in use.</string>
   <string name="ChangePhoneHelp">Your new number will receive a confirmation code via call or SMS.</string>
@@ -1531,9 +1531,9 @@
   <string name="SentSmsPhraseHint">We\'ve sent you an SMS with a secret phrase that starts with \"%2$s\" to your phone %1$s.</string>
   <string name="SentSmsCode">We\'ve sent an SMS with an activation code to your phone **%1$s**.</string>
   <string name="SendingSmsCode">We are sending an SMS with an activation code to your phone **%1$s**…</string>
-  <string name="SentAppCode">We\'ve sent the code to the **Суслик** app on your other device.</string>
+  <string name="SentAppCode">We\'ve sent the code to the **Suslik** app on your other device.</string>
   <string name="SentEmailCode">We\'ve sent the code to your email %1$s.</string>
-  <string name="SentCallOnly">We\'ve sent an activation call to your phone **%1$s**.\n\nDon\'t accept the call, Суслик will process everything automatically.</string>
+  <string name="SentCallOnly">We\'ve sent an activation call to your phone **%1$s**.\n\nDon\'t accept the call, Suslik will process everything automatically.</string>
   <string name="SentCallCode">Calling your phone **%1$s** to dictate the code.</string>
   <string name="SentMissedCall">Within next few seconds you should receive a short call from a phone number which starts with **%1$s**.</string>
   <string name="SentMissedCallXDigits_one">Please enter the last **%1$s digit** of the missed call.</string>
@@ -1559,8 +1559,8 @@
   <string name="SimilarBots">Similar Bots</string>
   <string name="xSimilarBots_one">%1$s similar bot</string>
   <string name="xSimilarBots_other">%1$s similar bots</string>
-  <string name="xMoreWithPremium_one">%1$s more with **Суслик Premium**</string>
-  <string name="xMoreWithPremium_other">%1$s more with **Суслик Premium**</string>
+  <string name="xMoreWithPremium_one">%1$s more with **Suslik Premium**</string>
+  <string name="xMoreWithPremium_other">%1$s more with **Suslik Premium**</string>
   <string name="format_xChatsAndMoreWithPremium">%1$s, %2$s</string>
   <string name="EncryptionKey">Encryption Key</string>
   <string name="PictureAndText">Picture and text</string>
@@ -1674,7 +1674,7 @@
   <string name="UserRestrictionsUntilForever">Forever</string>
   <string name="ClearCacheHint">This operation may take a few minutes to complete</string>
   <string name="ClearCacheHint2">Calculating storage usage by your chats… This operation may take a few minutes to complete</string>
-  <string name="KeepMediaInfo">Photos, videos and other files from cloud chats that you have **not accessed** during this period will be removed from this device to save disk space.\n\nAll media will stay in the Суслик cloud and can be re-downloaded if you need it again.</string>
+  <string name="KeepMediaInfo">Photos, videos and other files from cloud chats that you have **not accessed** during this period will be removed from this device to save disk space.\n\nAll media will stay in the Suslik cloud and can be re-downloaded if you need it again.</string>
   <string name="LocalDatabase">Local Database</string>
   <string name="FeatureUnavailableSorry">Sorry</string>
   <string name="LocalDatabaseExcuse">For now it\'s not possible to clear Local Database without losing all Secret Chats and deleting downloaded files.\n\nIf you still want to reduce Local Database size, use three-dot menu&#160;&gt;&#160;Erase All Data.\n\nIt saves more data than logging out, reinstalling the app or clearing its data.</string>
@@ -1788,9 +1788,9 @@
   <string name="Calls">Calls</string>
   <string name="Allow">Allow</string>
   <string name="ContactAdded">Contact added</string>
-  <string name="SuggestInvitingUser">%1$s is not on Суслик yet. Would you like to invite them via SMS?</string>
-  <string name="SuggestInvitingUserCommon_one">%2$s is not on Суслик yet. Would you like to invite them via SMS? They may have up to %1$s contact on Суслик.</string>
-  <string name="SuggestInvitingUserCommon_other">%2$s is not on Суслик yet. Would you like to invite them via SMS? They may have up to %1$s contacts on Суслик.</string>
+  <string name="SuggestInvitingUser">%1$s is not on Suslik yet. Would you like to invite them via SMS?</string>
+  <string name="SuggestInvitingUserCommon_one">%2$s is not on Suslik yet. Would you like to invite them via SMS? They may have up to %1$s contact on Suslik.</string>
+  <string name="SuggestInvitingUserCommon_other">%2$s is not on Suslik yet. Would you like to invite them via SMS? They may have up to %1$s contacts on Suslik.</string>
   <string name="OutgoingCall">Outgoing Call</string>
   <string name="IncomingCall">Incoming Call</string>
   <string name="MissedCall">Missed Call</string>
@@ -1833,8 +1833,8 @@
   <string name="VoipUnknown">Call answered</string>
   <string name="VoipBusy">Line Busy</string>
   <string name="VoipDisconnect">Disconnected</string>
-  <string name="VoipBranding">Суслик Call</string>
-  <string name="CallBrandingIncoming">Incoming Суслик Call</string>
+  <string name="VoipBranding">Suslik Call</string>
+  <string name="CallBrandingIncoming">Incoming Suslik Call</string>
   <string name="OnMobileNetwork">On Mobile Network</string>
   <string name="OnRoaming">While Roaming</string>
   <string name="UseLessDataAlways">Always</string>
@@ -1852,7 +1852,7 @@
   <string name="LoopAnimatedStickers">Loop Animated Stickers</string>
   <string name="AnimatedEmoji">Animated Emoji</string>
   <string name="Duration">Duration</string>
-  <string name="VoipRateCallAlert">Please rate the quality of your Суслик call</string>
+  <string name="VoipRateCallAlert">Please rate the quality of your Suslik call</string>
   <string name="VoipFeedbackCommentHint">Add an optional comment</string>
   <string name="VoipAudioRoutingEarpiece">Earpiece</string>
   <string name="VoipAudioRoutingSpeaker">Speaker</string>
@@ -1879,7 +1879,7 @@
   <string name="ProxyUsernameHint">Username</string>
   <string name="ProxyPasswordHint">Password</string>
   <string name="ProxySecretHint">Secret</string>
-  <string name="ProxyInfo">Proxy servers may be helpful in accessing Суслик if there is no connection in a specific region.</string>
+  <string name="ProxyInfo">Proxy servers may be helpful in accessing Suslik if there is no connection in a specific region.</string>
   <string name="ProxyErrorDetailed">Error (%1$s)</string>
   <string name="ProxyError">Error</string>
   <string name="ProxyErrorDirect">Problems detected</string>
@@ -1897,7 +1897,7 @@
   <string name="ProxyAutoSwitchHint">Automatically try different connections when the app takes too long to connect. This may increase the time needed to establish connection on weak networks.</string>
   <string name="EnableProxyAlertTitle">Are you sure you want to enable this proxy?</string>
   <string name="EnableProxyAlertHint">You can change your proxy server later in Settings &gt; Data and Storage.</string>
-  <string name="EnableProxyAlertHintMtproto">This proxy may display a sponsored channel in your chat list. This doesn\'t reveal any of your Суслик traffic.</string>
+  <string name="EnableProxyAlertHintMtproto">This proxy may display a sponsored channel in your chat list. This doesn\'t reveal any of your Suslik traffic.</string>
   <string name="ProxyEnable">Enable</string>
   <string name="ProxySaveForLater">Save Proxy</string>
   <string name="UseProxyUsername">Username</string>
@@ -1914,7 +1914,7 @@
   <string name="SavedXFiles_one">Saved %1$s file</string>
   <string name="SavedXFiles_other">Saved %1$s files</string>
   <string name="CallNoLongerActive">This call is no longer active</string>
-  <string name="NotificationContactJoined">%1$s joined Суслик!</string>
+  <string name="NotificationContactJoined">%1$s joined Suslik!</string>
   <string name="DeleteEntry">Delete Entry</string>
   <string name="Sticker">Sticker</string>
   <string name="AnimatedSticker">Animated Sticker</string>
@@ -2108,7 +2108,7 @@
   <string name="ReactionsLimitChatDesc">Limit the number of different reactions that can be added to a message, including already sent ones.</string>
   <string name="AvailableReactions">Available reactions</string>
   <string name="PremiumReactions">Premium reactions</string>
-  <string name="PremiumReactionsLocked">Subscribe to **Суслик Premium** to be able to use reactions below.</string>
+  <string name="PremiumReactionsLocked">Subscribe to **Suslik Premium** to be able to use reactions below.</string>
   <string name="QuickReactionsLimit">Reached the limit of quick reactions</string>
   <string name="QuickReaction">Quick Reaction</string>
   <string name="QuickReactionDisabled">Disabled</string>
@@ -2197,7 +2197,7 @@
   <string name="UploadingPhotoWait">Uploading photo, please wait…</string>
   <string name="DeletingPhotoWait">Deleting profile photo, please wait…</string>
   <string name="ChatTitleEmpty">Chat name can\'t be empty</string>
-  <string name="ChannelLinkInfo">Anyone who has Суслик installed will be able to join your channel by following this link.</string>
+  <string name="ChannelLinkInfo">Anyone who has Suslik installed will be able to join your channel by following this link.</string>
   <string name="ChannelLink">Channel Link</string>
   <string name="GroupLink">Group Link</string>
   <string name="Apply">Apply</string>
@@ -2219,8 +2219,8 @@
   <string name="LinkInvalidShort">Public links must have at least 5 characters.</string>
   <string name="LinkInvalidLong">Public link must not exceed 32 characters.</string>
   <string name="LinkInvalidStartNumber">Sorry, a link can\'t start with a number.</string>
-  <string name="LinkGroupHelp">You can set a public link on **Суслик**. If you do, other people will be able to find and join your group by this link.\n\nYou can use **a–z**, **0–9** and underscores.\nMinimum length is **5** characters.</string>
-  <string name="LinkChannelHelp">You can set a public link on **Суслик**. If you do, other people will be able to find and follow your channel by this link.\n\nYou can use **a–z**, **0–9** and underscores.\nMinimum length is **5** characters.</string>
+  <string name="LinkGroupHelp">You can set a public link on **Suslik**. If you do, other people will be able to find and join your group by this link.\n\nYou can use **a–z**, **0–9** and underscores.\nMinimum length is **5** characters.</string>
+  <string name="LinkChannelHelp">You can set a public link on **Suslik**. If you do, other people will be able to find and follow your channel by this link.\n\nYou can use **a–z**, **0–9** and underscores.\nMinimum length is **5** characters.</string>
   <string name="LinkChecking">Checking link availability…</string>
   <string name="LinkCurrent">t.me/%1$s is your current public link.</string>
   <string name="LoadingActions">Loading actions…</string>
@@ -2541,11 +2541,11 @@
   <string name="RemoveFromFavorites">Remove from Favorites</string>
   <string name="HoldToAudio">Hold to record audio. Tap to switch to video.</string>
   <string name="HoldToVideo">Hold to record video. Tap to switch to audio.</string>
-  <string name="MessageContainsPremiumFeatures">Sending animated emoji requires **Суслик Premium**</string>
-  <string name="UserNewChatRetricted">%1$s accepts new chats only from contacts and **Суслик&#160;Premium** users.</string>
+  <string name="MessageContainsPremiumFeatures">Sending animated emoji requires **Suslik Premium**</string>
+  <string name="UserNewChatRetricted">%1$s accepts new chats only from contacts and **Suslik&#160;Premium** users.</string>
   <string name="UserMessagesPaid_one">Message %2$s for %1$s **star** per message</string>
   <string name="UserMessagesPaid_other">Message %2$s for %1$s **stars** per message</string>
-  <string name="SecretChatFeatureUnsupported">%1$s\'s Суслик client doesn\'t support this feature. They need to install an update first.</string>
+  <string name="SecretChatFeatureUnsupported">%1$s\'s Suslik client doesn\'t support this feature. They need to install an update first.</string>
   <string name="UseHqRoundVideos">Record HQ Round Videos</string>
   <string name="DiscardVideoMessageTitle">Discard Video Message</string>
   <string name="DiscardVideoMessageDescription">Are you sure you want to discard your video message?</string>
@@ -2614,31 +2614,31 @@
   <string name="MessageNotFound">Message not found</string>
   <string name="MessageReplyPrivate">This message is from a private chat</string>
 
-  <string name="SyncHintTitle2">Sync contacts with Суслик?</string>
+  <string name="SyncHintTitle2">Sync contacts with Suslik?</string>
   <string name="SyncBtn">Sync</string>
   <string name="SyncLearnMore">Privacy Policy</string>
-  <string name="SyncHint3">Contacts on your device (phone numbers, first and last names) will be continuously uploaded to **Суслик** servers so you could find them in **Contacts** section, or receive a notification once they join.\n\nData is transmitted only to **Суслик**, and never shared with third-parties. When you delete a contact on your device while sync is on, it will also be deleted from **Суслик** servers.\n\nYou can always turn sync off or clear data on **Суслик** servers via **Settings &gt; Privacy and Security &gt; Delete Synced Contacts**.\n\nTo turn sync on, you also have to allow **%1$s** to access contacts on your device.</string>
-  <string name="SyncHintRetry2">To turn contacts sync on and seamlessly upload them to Суслик, allow access to your contacts.\n\nTap **Settings** &gt; **Permissions**, and turn **Contacts** on.</string>
-  <string name="SyncHintUnavailable2">Tap Settings &gt; Permissions, and turn Contacts on to allow **%1$s** access to your contacts to find them on Суслик.</string>
+  <string name="SyncHint3">Contacts on your device (phone numbers, first and last names) will be continuously uploaded to **Suslik** servers so you could find them in **Contacts** section, or receive a notification once they join.\n\nData is transmitted only to **Suslik**, and never shared with third-parties. When you delete a contact on your device while sync is on, it will also be deleted from **Suslik** servers.\n\nYou can always turn sync off or clear data on **Suslik** servers via **Settings &gt; Privacy and Security &gt; Delete Synced Contacts**.\n\nTo turn sync on, you also have to allow **%1$s** to access contacts on your device.</string>
+  <string name="SyncHintRetry2">To turn contacts sync on and seamlessly upload them to Suslik, allow access to your contacts.\n\nTap **Settings** &gt; **Permissions**, and turn **Contacts** on.</string>
+  <string name="SyncHintUnavailable2">Tap Settings &gt; Permissions, and turn Contacts on to allow **%1$s** access to your contacts to find them on Suslik.</string>
 
   <string name="Continue">Continue</string>
-  <string name="NoChatsText">**No chats to show**\n\nInvite your friends and family to&#160;join&#160;Суслик</string>
+  <string name="NoChatsText">**No chats to show**\n\nInvite your friends and family to&#160;join&#160;Suslik</string>
   <string name="ShowContacts">Start a chat</string>
-  <string name="ContactsOnTelegramSingle">%1$s is using&#160;Суслик</string>
-  <string name="ContactsOnTelegramSeveral">%1$s and %2$s are&#160;using&#160;Суслик</string>
-  <string name="ContactsOnTelegramMany_one">%2$s and %1$s more of your contacts are&#160;using&#160;Суслик</string>
-  <string name="ContactsOnTelegramMany_other">%2$s and %1$s more of your contacts are&#160;using&#160;Суслик</string>
+  <string name="ContactsOnTelegramSingle">%1$s is using&#160;Suslik</string>
+  <string name="ContactsOnTelegramSeveral">%1$s and %2$s are&#160;using&#160;Suslik</string>
+  <string name="ContactsOnTelegramMany_one">%2$s and %1$s more of your contacts are&#160;using&#160;Suslik</string>
+  <string name="ContactsOnTelegramMany_other">%2$s and %1$s more of your contacts are&#160;using&#160;Suslik</string>
   <string name="SearchPeople">Search People</string>
-  <string name="ManyContactsJoined">1000+ contacts on Суслик</string>
-  <string name="InviteTextCommonMany_one">Hey, I\'m using Суслик to chat – and so is %1$s of our other contacts. Join us! Download it here: %2$s</string>
-  <string name="InviteTextCommonMany_other">Hey, I\'m using Суслик to chat – and so are %1$s of our other contacts. Join us! Download it here: %2$s</string>
-  <string name="InviteTextCommonOverThousand">Hey, I\'m using Суслик to chat – and so are 1000+ of our other contacts. Join us! Download it here: %1$s</string>
+  <string name="ManyContactsJoined">1000+ contacts on Suslik</string>
+  <string name="InviteTextCommonMany_one">Hey, I\'m using Suslik to chat – and so is %1$s of our other contacts. Join us! Download it here: %2$s</string>
+  <string name="InviteTextCommonMany_other">Hey, I\'m using Suslik to chat – and so are %1$s of our other contacts. Join us! Download it here: %2$s</string>
+  <string name="InviteTextCommonOverThousand">Hey, I\'m using Suslik to chat – and so are 1000+ of our other contacts. Join us! Download it here: %1$s</string>
   <string name="InviteContacts">Invite Contacts</string>
   <string name="NoRestrictionsHint">Specify at least one restriction rule</string>
   <string name="NoAdminRulesHint">Specify at least one admin rule</string>
   <string name="CustomTitleTooBig">Member tag is too long</string>
   <string name="CustomTitleEmoji">Member tag must not include emoji</string>
-  <string name="SecretLinkPreviewAlert">Would you like to enable extended link previews in Secret Chats? Note that link previews are generated on Суслик servers.</string>
+  <string name="SecretLinkPreviewAlert">Would you like to enable extended link previews in Secret Chats? Note that link previews are generated on Suslik servers.</string>
   <string name="SecretChatContextBotAlert">Please note that inline bots are provided by third-party developers. For the bot to work, the symbols you type after the bot\'s username are sent to the respective developer.</string>
   <string name="ClearRecentEmojiAction">Clear Recent Emoji</string>
   <string name="ClearRecentReactionsAction">Clear Recent Reactions</string>
@@ -2660,7 +2660,7 @@
   <string name="RecoveryCodeResent">The verification code has been resent to your email.</string>
   <string name="RecoveryCodeSentEmailUnknown">We\'ve sent you a 6-digit recovery code. Please check your email and enter it here.</string>
   <string name="RestoreEmailTroubleUnknown">Having trouble accessing your email?</string>
-  <string name="VoipInCallBranding">Суслик Call</string>
+  <string name="VoipInCallBranding">Suslik Call</string>
   <string name="PhoneCall">Phone Call</string>
   <string name="SetAsCurrent">Set as current</string>
   <string name="ArchiveStickerSet">Archive sticker set %1$s? You can restore it later in Settings &gt; Stickers &gt; Archived.</string>
@@ -2712,7 +2712,7 @@
   <string name="IncognitoKeyboardInfo">Request keyboard to not update any personalized data such as typing history and personalized language model based on what you type in Secret Chats.\n\nBe aware that this setting is not a guarantee, and some IMEs may not respect it.</string>
   <string name="FailureMessageText">This message could not be displayed because of an error. We are very sorry for that.\n\nPlease copy the scary error details below and submit them to @tgandroidtests so we can investigate the issue. Thank you!</string>
   <string name="PrivacyCallsP2PTitle2">Peer-to-Peer in Calls</string>
-  <string name="PeerToPeerInfo">Disabling peer-to-peer will relay all calls through Суслик servers to avoid revealing your IP address, but may decrease audio quality.</string>
+  <string name="PeerToPeerInfo">Disabling peer-to-peer will relay all calls through Suslik servers to avoid revealing your IP address, but may decrease audio quality.</string>
   <string name="AutoNightDisabled">Disabled</string>
   <string name="AutoNightSystem">System Default</string>
   <string name="AutoNightSystemQ">System</string>
@@ -2729,17 +2729,17 @@
   <string name="AutoNightModeDescriptionSystemQ">Switch to night theme based on your system settings.</string>
   <string name="AutoNightModeDescriptionSystem">Switch to night theme based on the value provided by system.</string>
   <string name="PrivacyBots">Bots</string>
-  <string name="WebSessionsTitle">Logged In with Суслик</string>
-  <string name="NoActiveLogins">**No active logins**\n\nYou can log in on websites that support signing&#160;in&#160;with&#160;Суслик.</string>
+  <string name="WebSessionsTitle">Logged In with Suslik</string>
+  <string name="NoActiveLogins">**No active logins**\n\nYou can log in on websites that support signing&#160;in&#160;with&#160;Suslik.</string>
   <string name="TerminateAllWebSessions">Disconnect All Websites</string>
-  <string name="ClearOtherWebSessionsHelp">You can log in on websites that support signing in with Суслик.</string>
+  <string name="ClearOtherWebSessionsHelp">You can log in on websites that support signing in with Suslik.</string>
   <string name="OtherWebSessions">Connected Websites</string>
   <string name="TerminateWebSessionQuestion">Disconnect %1$s?</string>
   <string name="DisconnectWebsite">Disconnect</string>
   <string name="DisconnectWebsiteAction">Disconnect Website</string>
   <string name="DisconnectAllWebsitesHint">Are you sure you want to disconnect all websites?</string>
   <string name="DisconnectWebsiteBan">Block %1$s</string>
-  <string name="ConnectedWebsitesDesc">Tap to disconnect from your Суслик account.</string>
+  <string name="ConnectedWebsitesDesc">Tap to disconnect from your Suslik account.</string>
   <string name="NotificationsLed">Light</string>
   <string name="LedDisabled">Disabled</string>
   <string name="LedDefault">Default</string>
@@ -2860,7 +2860,7 @@
   <string name="Proceed">Proceed</string>
   <string name="LiveLocationError">Unable to detect current location.</string>
   <string name="AutoInstantView">Open in Instant View</string>
-  <string name="AutoInstantViewDesc">Whenever you open a link, Суслик will try to generate an Instant View page for it.</string>
+  <string name="AutoInstantViewDesc">Whenever you open a link, Suslik will try to generate an Instant View page for it.</string>
   <string name="AutoInstantViewNone">No links</string>
   <string name="AutoInstantViewTelegram">telegram.org + telegra.ph</string>
   <string name="AutoInstantViewAll">All links</string>
@@ -2897,8 +2897,8 @@
   <string name="PrivacyAddToGroupsExceptionOn">Allowed</string>
   <string name="PrivacyAddToGroupsExceptionOff">Disallowed</string>
   <string name="PrivacyAddToGroupsExceptionContacts">Only contacts</string>
-  <string name="PrivacyAddToGroupsExceptionContactsAndPremium">Only contacts and **Суслик Premium** users</string>
-  <string name="PrivacyAddToGroupsExceptionPremium">Only **Суслик Premium** users</string>
+  <string name="PrivacyAddToGroupsExceptionContactsAndPremium">Only contacts and **Suslik Premium** users</string>
+  <string name="PrivacyAddToGroupsExceptionPremium">Only **Suslik Premium** users</string>
   <string name="PrivacyCallsNobody">Nobody can call you</string>
   <string name="PrivacyCallsNobodyExcept">Nobody (%1$s) can call you</string>
   <string name="PrivacyCallsContacts">Only contacts can call you</string>
@@ -2939,7 +2939,7 @@
   <string name="SyncContactsInfoOn">Contacts from this device will be added to your account.</string>
   <string name="SyncContactsDelete">Delete Synced Contacts</string>
   <string name="SyncContactsDeleteButton">Delete Synced Contacts</string>
-  <string name="SyncContactsDeleteInfo">This will remove your contacts from the Суслик servers. If \'Sync Contacts\' is enabled, contacts will be re-synced.</string>
+  <string name="SyncContactsDeleteInfo">This will remove your contacts from the Suslik servers. If \'Sync Contacts\' is enabled, contacts will be re-synced.</string>
   <string name="BotWebsiteAllowed">You allowed this bot to message you when you logged in on %1$s.</string>
   <string name="BotWebappAllowed">You allowed this bot to message you in its web-app.</string>
   <string name="BotAttachAllowed">You allowed this bot to message you when you added it to your attachment menu.</string>
@@ -2948,11 +2948,11 @@
   <string name="QuickActionSettingShare">Share</string>
   <string name="QuickActionSettingReply">Reply</string>
   <string name="SecretWebPage">Link Previews</string>
-  <string name="SecretWebPageInfo">Link previews will be generated on Суслик servers. We do not store any data about the links you send.</string>
+  <string name="SecretWebPageInfo">Link previews will be generated on Suslik servers. We do not store any data about the links you send.</string>
   <string name="PrivacyPaymentsClear">Clear Payment and Shipping Info</string>
   <string name="PrivacyClearShipping">Shipping info</string>
   <string name="PrivacyClearPayment">Payment info</string>
-  <string name="PrivacyPaymentsClearAlert">Delete your shipping info and instruct all payment providers to remove your saved credit cards? Note that Суслик never stores your credit card data.</string>
+  <string name="PrivacyPaymentsClearAlert">Delete your shipping info and instruct all payment providers to remove your saved credit cards? Note that Suslik never stores your credit card data.</string>
   <string name="SuggestContacts">Suggest Frequent Contacts</string>
   <string name="SuggestContactsAlert">This will delete all data about the people you message frequently as well as the inline bots you are likely to use.</string>
   <string name="SuggestContactsDone">Delete and Disable</string>
@@ -3092,7 +3092,7 @@
   <string name="MapPreviewProviderNone">No Previews</string>
   <string name="MapPreviewProviderUnset">Unset</string>
   <string name="MapPreviewProviderGoogle">Google Maps</string>
-  <string name="MapPreviewProviderTelegram">Суслик</string>
+  <string name="MapPreviewProviderTelegram">Suslik</string>
   <string name="InvalidLocalisation">Invalid Localization File</string>
   <string name="LanguageInfo">Are you sure you want to apply this localization file?\n\nLanguage: %1$s (%2$s)\nLocale: %3$s, %4$s\nTranslated: %5$d%% (%6$s)</string>
   <string name="TranslationsMissing_one">%1$s untranslated</string>
@@ -3106,7 +3106,7 @@
   <string name="TranslationMoreTitle">Can\'t find your language?</string>
   <string name="TranslationMoreDone">Got it</string>
   <string name="TranslationMoreCreate">Create</string>
-  <string name="TranslationMoreText">The list of available languages is managed by the [Translation Platform](https://translations.telegram.org).\n\nСуслик will offer you to switch to your language when a corresponding translation becomes officially available.\n\nWhile you\'re waiting, you can install custom localization files, join the [translation process](https://translations.telegram.org/en/android_x/), or create [your own](https://t.me/tgx_android_translate/) localization files.</string>
+  <string name="TranslationMoreText">The list of available languages is managed by the [Translation Platform](https://translations.telegram.org).\n\nSuslik will offer you to switch to your language when a corresponding translation becomes officially available.\n\nWhile you\'re waiting, you can install custom localization files, join the [translation process](https://translations.telegram.org/en/android_x/), or create [your own](https://t.me/tgx_android_translate/) localization files.</string>
   <string name="OK">OK</string>
   <string name="DeleteLanguageConfirm">Are you sure you want to delete this localization file?\n\n%1$s / %2$s will no longer be available in the list of installed languages.</string>
   <string name="RemoveLanguage">Delete Localization</string>
@@ -3174,13 +3174,13 @@
   <string name="RootDirectory">Root Directory</string>
   <string name="ApplicationFolder">Application Files</string>
   <string name="ApplicationFolderExternal">Application Media</string>
-  <string name="ApplicationFolderWarning">**Warning!**\n\nThe folder you are about to access contains your private Суслик data.\n\nDon\'t send files from this folder to anyone, unless you know what you are doing.</string>
+  <string name="ApplicationFolderWarning">**Warning!**\n\nThe folder you are about to access contains your private Suslik data.\n\nDon\'t send files from this folder to anyone, unless you know what you are doing.</string>
   <string name="ApplicationFolderWarningConfirm">Proceed</string>
 
   <string name="SessionSnapshot">Session Snapshot</string>
   <string name="SessionSnapshots">Session Snapshots</string>
   <string name="SessionSnapshotDesc">Send private authorization data</string>
-  <string name="SessionSnapshotWarning">**Warning!**\n\nThe snapshot you are about to send contains access to your Суслик account.\n\nDon\'t send or forward it to anyone, unless you know what you are doing.</string>
+  <string name="SessionSnapshotWarning">**Warning!**\n\nThe snapshot you are about to send contains access to your Suslik account.\n\nDon\'t send or forward it to anyone, unless you know what you are doing.</string>
   <string name="SessionSnapshotInfo">Session snapshots are archives that include all your authorization data that you must never share with anyone. Would you like to delete them?</string>
 
   <string name="SaveOutgoingPhotos">Save edited photos to Gallery</string>
@@ -3209,8 +3209,8 @@
   <string name="json_2_text5">Wait, we could have made so much money on this!</string>
 
   <string name="json_3_name">Eileen Lockhard</string>
-  <string name="json_3_text1">So, why is Суслик cool?</string>
-  <string name="json_3_text2">Well, look. Суслик is superfast and you can use it on all your devices at the same time – phones, tablets, even desktops.</string>
+  <string name="json_3_text1">So, why is Suslik cool?</string>
+  <string name="json_3_text2">Well, look. Suslik is superfast and you can use it on all your devices at the same time – phones, tablets, even desktops.</string>
   <string name="json_3_text3">&#128564;</string>
   <string name="json_3_text4">And it has secret chats, like this one, with end-to-end encryption!</string>
   <string name="json_3_text5">End encryption to what end??</string>
@@ -3223,35 +3223,35 @@
 
   <string name="json_ChatDemo">0</string>
 
-  <string name="ChangeLogText">**Суслик** was updated to version %1$s\n\nBrief overview of new features:\n%2$s</string>
+  <string name="ChangeLogText">**Suslik** was updated to version %1$s\n\nBrief overview of new features:\n%2$s</string>
 
   <string name="LoginErrorOffline">You\'re currently offline. Please connect to the Internet in order to start messaging.</string>
   <string name="LoginErrorAirplane">You currently have airplane mode enabled. Please turn it off or connect to Wi-Fi in order to start messaging.</string>
-  <string name="LoginErrorLongConnecting">Суслик is unable to quickly establish connection with the server.\n\nPlease check your network connection or wait until this pop-up disappears automatically.\n\nProxy servers may be helpful in accessing Суслик if there is no connection in your region.</string>
+  <string name="LoginErrorLongConnecting">Suslik is unable to quickly establish connection with the server.\n\nPlease check your network connection or wait until this pop-up disappears automatically.\n\nProxy servers may be helpful in accessing Suslik if there is no connection in your region.</string>
 
   <string name="HelpEmailError">Please send an email to %1$s and tell us about your problem</string>
 
   <string name="email_SmsHelp">sms@telegram.org</string>
   <string name="email_LoginHelp">recover@telegram.org</string>
 
-  <string name="email_LoginTooLong_subject">Суслик connection issue</string>
-  <string name="email_LoginTooLong_text">My Internet service provider is: (please enter the name)\n\nI\'ve just installed the application and tried to start messaging, but Суслик is unable to connect to the server. Please help.\n\nApp version: %1$s\nLanguage: %2$s\nAwait time: %3$s\nSystem Language: %4$s\nSystem Version: %5$s</string>
+  <string name="email_LoginTooLong_subject">Suslik connection issue</string>
+  <string name="email_LoginTooLong_text">My Internet service provider is: (please enter the name)\n\nI\'ve just installed the application and tried to start messaging, but Suslik is unable to connect to the server. Please help.\n\nApp version: %1$s\nLanguage: %2$s\nAwait time: %3$s\nSystem Language: %4$s\nSystem Version: %5$s</string>
 
-  <string name="email_LoginDeadEnd_subject">Суслик SMS not sent: %1$s</string>
-  <string name="email_LoginDeadEnd_text">My Internet service provider is: (please enter the name)\n\nI\'m trying to use my mobile phone number: %1$s\nBut Суслик could not send me SMS with the confirmation code. Please help.\n\nBelow are all details that might help understanding the issue.\nError: %3$s\n%2$s</string>
+  <string name="email_LoginDeadEnd_subject">Suslik SMS not sent: %1$s</string>
+  <string name="email_LoginDeadEnd_text">My Internet service provider is: (please enter the name)\n\nI\'m trying to use my mobile phone number: %1$s\nBut Suslik could not send me SMS with the confirmation code. Please help.\n\nBelow are all details that might help understanding the issue.\nError: %3$s\n%2$s</string>
 
   <string name="email_InvalidNumber_subject">Invalid phone number: %1$s</string>
-  <string name="email_InvalidNumber_text">My mobile phone operator: (please enter the name)\nI\'m trying to use my mobile phone number: %1$s\nBut Суслик says it\'s invalid. Please help.</string>
+  <string name="email_InvalidNumber_text">My mobile phone operator: (please enter the name)\nI\'m trying to use my mobile phone number: %1$s\nBut Suslik says it\'s invalid. Please help.</string>
 
   <string name="email_BannedNumber_subject">Banned phone number: %1$s</string>
-  <string name="email_BannedNumber_text">I\'m trying to use my mobile phone number: %1$s\nBut Суслик says it\'s banned. Please help.</string>
+  <string name="email_BannedNumber_text">I\'m trying to use my mobile phone number: %1$s\nBut Suslik says it\'s banned. Please help.</string>
 
-  <string name="email_LoginError_subject">Суслик error: %1$s</string>
-  <string name="email_LoginError_text">I\'m trying to use my mobile phone number: %1$s\nBut Суслик shows an error. Please help.\nError: %2$s</string>
+  <string name="email_LoginError_subject">Suslik error: %1$s</string>
+  <string name="email_LoginError_text">I\'m trying to use my mobile phone number: %1$s\nBut Suslik shows an error. Please help.\nError: %2$s</string>
 
   <string name="email_metadata">App version: %1$s\nLanguage: %2$s\nSystem Language: %3$s\nSystem Version: %4$s</string>
 
-  <string name="SignOutHint2">Are you sure you want to log out as %1$s?\n\nNote that you can seamlessly use Суслик on all your devices at once.\n\nRemember, logging out kills all your Secret Chats. Downloaded media will be erased from this device.</string>
+  <string name="SignOutHint2">Are you sure you want to log out as %1$s?\n\nNote that you can seamlessly use Suslik on all your devices at once.\n\nRemember, logging out kills all your Secret Chats. Downloaded media will be erased from this device.</string>
   <string name="RemoveAccountHint2">Sign out as %1$s? All secret chats on this account will be lost. Downloaded media will be erased from this device.</string>
 
   <string name="SignOutAlt">Alternative options</string>
@@ -3448,18 +3448,18 @@
   <string name="ShareTextChannel">%1$s\'s photo</string>
 
   <string name="ShareTextLink">Check out %1$s: %2$s</string>
-  <string name="ShareTextProfileLink">Contact %1$s on Суслик: %2$s</string>
+  <string name="ShareTextProfileLink">Contact %1$s on Suslik: %2$s</string>
   <string name="ShareTextProfileLink2">Contact %1$s: %2$s</string>
-  <string name="ShareTextMyLink">Contact me on Суслик: %1$s</string>
-  <string name="ShareTextMyLink2">My Суслик link: %1$s</string>
-  <string name="ShareTextBotLink">Use %1$s on Суслик: %2$s</string>
-  <string name="ShareTextChatLink">Join "%1$s" on Суслик: %2$s</string>
-  <string name="ShareTextChannelLink">Follow %1$s on Суслик: %2$s</string>
-  <string name="ShareTextProxyLink">Proxy for Суслик: %1$s. This link may be helpful in accessing Суслик if there is no connection in your region.</string>
-  <string name="ShareTextProxyLink2">%1$s\n\nThis link may be helpful in accessing Суслик in censored regions.</string>
-  <string name="ShareTextStickerLink">Check out "%1$s" sticker set for Суслик: %2$s</string>
+  <string name="ShareTextMyLink">Contact me on Suslik: %1$s</string>
+  <string name="ShareTextMyLink2">My Suslik link: %1$s</string>
+  <string name="ShareTextBotLink">Use %1$s on Suslik: %2$s</string>
+  <string name="ShareTextChatLink">Join "%1$s" on Suslik: %2$s</string>
+  <string name="ShareTextChannelLink">Follow %1$s on Suslik: %2$s</string>
+  <string name="ShareTextProxyLink">Proxy for Suslik: %1$s. This link may be helpful in accessing Suslik if there is no connection in your region.</string>
+  <string name="ShareTextProxyLink2">%1$s\n\nThis link may be helpful in accessing Suslik in censored regions.</string>
+  <string name="ShareTextStickerLink">Check out "%1$s" sticker set for Suslik: %2$s</string>
   <string name="ShareTextStickerLink2">Check out "%1$s" sticker set: %2$s</string>
-  <string name="ShareTextLanguageLink">Check out %1$s translation for Суслик: %2$s</string>
+  <string name="ShareTextLanguageLink">Check out %1$s translation for Suslik: %2$s</string>
 
   <string name="ShareTitleText">Share to…</string>
 
@@ -3518,7 +3518,7 @@
   <string name="DoneSave">Saved</string>
 
   <string name="CancelAccountReset">Cancel Account Reset</string>
-  <string name="CancelAccountResetInfo">Somebody with access to your phone number **%1$s** has requested to delete your Суслик account and reset your 2-Step Verification password.\n\nIf this wasn\'t you, please enter the code we\'ve just sent you via SMS to your number. You can also cancel this by **changing your phone number** to a number you control.</string>
+  <string name="CancelAccountResetInfo">Somebody with access to your phone number **%1$s** has requested to delete your Suslik account and reset your 2-Step Verification password.\n\nIf this wasn\'t you, please enter the code we\'ve just sent you via SMS to your number. You can also cancel this by **changing your phone number** to a number you control.</string>
 
   <string name="mentionCount_one">%1$s mention</string>
   <string name="mentionCount_other">%1$s mentions</string>
@@ -3616,8 +3616,8 @@
   <string name="format_pinned">Pinned: %1$s</string>
   <string name="format_notificationTitlePinned">%1$s (pinned message)</string>
 
-  <string name="error_PremiumActive">You already have Суслик Premium subscription active until %1$s.</string>
-  <string name="error_USER_NOT_MUTUAL_CONTACT">If a person has left the group in the past, you need to be in their Суслик contacts to add them back.\n\nThey can still join via the group\'s invite link as long as they are not on the Removed Users list.</string>
+  <string name="error_PremiumActive">You already have Suslik Premium subscription active until %1$s.</string>
+  <string name="error_USER_NOT_MUTUAL_CONTACT">If a person has left the group in the past, you need to be in their Suslik contacts to add them back.\n\nThey can still join via the group\'s invite link as long as they are not on the Removed Users list.</string>
   <string name="error_CHAT_SEND_POLL_FORBIDDEN">The admins of this group have restricted your ability to send polls.</string>
   <string name="error_LANG_CODE_NOT_SUPPORTED">Sorry, this language pack doesn\'t exist</string>
   <string name="error_APP_UPGRADE_NEEDED">This feature is not available. Please make sure the app is up-to-date, or wait for new updates.</string>
@@ -3631,7 +3631,7 @@
   <string name="error_CHANNELS_TOO_MUCH">Sorry, you are a member of too many groups or channels. Please leave some before joining a new one.</string>
   <string name="error_PHONE_NUMBER_BANNED">Sorry, this phone number is banned. Contact us at login@telegram.org if you need help.</string>
   <string name="error_CHANNELS_ADMIN_LOCATED_TOO_MUCH">Sorry, you have too many location-based groups already. Please delete one of your existing ones first.</string>
-  <string name="error_PREMIUM_ACCOUNT_REQUIRED">This feature requires Суслик Premium subscription.</string>
+  <string name="error_PREMIUM_ACCOUNT_REQUIRED">This feature requires Suslik Premium subscription.</string>
   <string name="error_INVITE_REQUEST_SENT">Request to join this chat has been sent.</string>
   <string name="error_INVITE_SLUG_EXPIRED">The link is expired or was revoked by creator.</string>
   <string name="errorPrivacyAddMember">Sorry, the user restricted who can add them to chats in their privacy settings.</string>
@@ -3676,18 +3676,18 @@
 
   <string name="ResetNotificationsConfirm">Reset all notification settings, including custom notification settings for your contacts, groups and channels?</string>
 
-  <string name="NotificationsGuideBlockedApp">Notifications from Суслик are blocked in system settings. Tap System Notification Settings to unblock them.</string>
+  <string name="NotificationsGuideBlockedApp">Notifications from Suslik are blocked in system settings. Tap System Notification Settings to unblock them.</string>
   <string name="NotificationsGuideBlockedCategory">Notifications for the current account are disabled in system settings.\n\nTo enable notifications:\n• Tap System Notification Settings\n• Find the "%1$s" notification category\n• Turn the toggle on to unblock notifications.</string>
-  <string name="NotificationsGuideBlockedAll">Notifications from Суслик are blocked in your device settings.\n\nTo enable notifications:\n• Tap System Notification Settings.\n• Turn on Show Notifications.</string>
-  <string name="NotificationsGuidePermission">Notifications from Суслик are blocked in your system settings.\n\nTo enable notifications:\n• Go to system settings – Applications – Суслик.\n• Tap Notifications – Allow notifications.</string>
+  <string name="NotificationsGuideBlockedAll">Notifications from Suslik are blocked in your device settings.\n\nTo enable notifications:\n• Tap System Notification Settings.\n• Turn on Show Notifications.</string>
+  <string name="NotificationsGuidePermission">Notifications from Suslik are blocked in your system settings.\n\nTo enable notifications:\n• Go to system settings – Applications – Suslik.\n• Tap Notifications – Allow notifications.</string>
   <string name="NotificationsGuideSyncGlobalOff">You have data sync turned off in system settings. Notifications may not arrive when app is closed.\n\nData sync may be implicitly turned off by the battery optimization mode on your device.</string>
-  <string name="NotificationsGuideSyncAppOff">You have data sync turned off for Суслик. Notifications may not arrive when app is closed.\n\nData sync may be implicitly turned off by the battery optimization mode on your device.</string>
+  <string name="NotificationsGuideSyncAppOff">You have data sync turned off for Suslik. Notifications may not arrive when app is closed.\n\nData sync may be implicitly turned off by the battery optimization mode on your device.</string>
   <string name="NotificationsGuideFirebaseUnavailable">Google Play Services are unavailable. Please check you have them installed and up-to-date.\n\nNotifications may arrive with big delays or not arrive at all without them.</string>
-  <string name="NotificationsGuideFirebaseError">**Firebase Services** have failed to function properly due to error: %1$s\n\nNotifications may arrive with big delays or not arrive at all without them.\n\nPlease make sure:\n• Google Play Services are installed and up-to-date: https://support.google.com/googleplay/answer/9037938?hl=en\n• Суслик is up-to-date\n• Firebase services are enabled\n• They are not blocked by your Internet service or DNS provider\n• If you have firewall or ad blocking software, Firebase domains are whitelisted\n• You can see 404 message in a browser on this page: https://firebaseinstallations.googleapis.com/\n• System date and time is correct\n• Problem doesn\'t go away after restarting your device\n• All system updates are installed\n• You are using the **official** version of Суслик: @tgx_log\n\nIf the steps above do not help, try again with VPN that you trust, as it might be caused by Internet censorship applied by authorities in your region.</string>
-  <string name="NotificationsGuideError">**Суслик** was unable to display some notifications for this account due to an unknown system error.\n\nPlease make sure:\n• All system updates are installed\n• Суслик is up-to-date\n• There are no notification restrictions in system settings.\n\nIf the steps above do not help, you might want to share the detailed error report to @tgandroidtests, or look up for troubleshooting tips for your device.</string>
-  <string name="NotificationsGuideErrorChat">**Суслик** was unable to display some notifications from %1$s due to an unknown system error.\n\nPlease make sure:\n• All system updates are installed\n• Суслик is up-to-date\n• There are no notification restrictions in system settings.\n\nIf the steps above do not help, you might want to share the detailed error report to @tgandroidtests, or look up for troubleshooting tips for your device.</string>
-  <string name="NotificationsGuideCategoryLimit">**Суслик** was unable to display some notifications for this account due to notification categories system limit.\n\nPlease make sure:\n• All system updates are installed\n• Суслик is up-to-date\n• There are no notification restrictions in system settings.\n\nIf the steps above do not help, you might want to ask @tgandroidtests for troubleshooting tips for your device, or re-install Суслик, which should help resolving this error, but requires logging in to your account again.</string>
-  <string name="NotificationsGuideCategoryLimitErrorChat">**Суслик** was unable to display some notifications from %1$s due to notification categories system limit.\n\nPlease make sure:\n• All system updates are installed\n• Суслик is up-to-date\n• There are no notification restrictions in system settings.\n\nIf the steps above do not help, you might want to ask @tgandroidtests for troubleshooting tips for your device, or re-install Суслик, which should help resolving this error, but requires logging in to your account again.</string>
+  <string name="NotificationsGuideFirebaseError">**Firebase Services** have failed to function properly due to error: %1$s\n\nNotifications may arrive with big delays or not arrive at all without them.\n\nPlease make sure:\n• Google Play Services are installed and up-to-date: https://support.google.com/googleplay/answer/9037938?hl=en\n• Suslik is up-to-date\n• Firebase services are enabled\n• They are not blocked by your Internet service or DNS provider\n• If you have firewall or ad blocking software, Firebase domains are whitelisted\n• You can see 404 message in a browser on this page: https://firebaseinstallations.googleapis.com/\n• System date and time is correct\n• Problem doesn\'t go away after restarting your device\n• All system updates are installed\n• You are using the **official** version of Suslik: @tgx_log\n\nIf the steps above do not help, try again with VPN that you trust, as it might be caused by Internet censorship applied by authorities in your region.</string>
+  <string name="NotificationsGuideError">**Suslik** was unable to display some notifications for this account due to an unknown system error.\n\nPlease make sure:\n• All system updates are installed\n• Suslik is up-to-date\n• There are no notification restrictions in system settings.\n\nIf the steps above do not help, you might want to share the detailed error report to @tgandroidtests, or look up for troubleshooting tips for your device.</string>
+  <string name="NotificationsGuideErrorChat">**Suslik** was unable to display some notifications from %1$s due to an unknown system error.\n\nPlease make sure:\n• All system updates are installed\n• Suslik is up-to-date\n• There are no notification restrictions in system settings.\n\nIf the steps above do not help, you might want to share the detailed error report to @tgandroidtests, or look up for troubleshooting tips for your device.</string>
+  <string name="NotificationsGuideCategoryLimit">**Suslik** was unable to display some notifications for this account due to notification categories system limit.\n\nPlease make sure:\n• All system updates are installed\n• Suslik is up-to-date\n• There are no notification restrictions in system settings.\n\nIf the steps above do not help, you might want to ask @tgandroidtests for troubleshooting tips for your device, or re-install Suslik, which should help resolving this error, but requires logging in to your account again.</string>
+  <string name="NotificationsGuideCategoryLimitErrorChat">**Suslik** was unable to display some notifications from %1$s due to notification categories system limit.\n\nPlease make sure:\n• All system updates are installed\n• Suslik is up-to-date\n• There are no notification restrictions in system settings.\n\nIf the steps above do not help, you might want to ask @tgandroidtests for troubleshooting tips for your device, or re-install Suslik, which should help resolving this error, but requires logging in to your account again.</string>
   <string name="TurnSyncOnApp">Turn on data sync</string>
   <string name="TurnSyncOnSystem">Turn on data sync</string>
   <string name="InstallGooglePlayServices">Get Google Play Services</string>
@@ -3797,19 +3797,19 @@
   <string name="LaunchAppUserSubtitle">offline</string>
 
   <string name="LaunchSubtitleDiskFull">Disk storage is full</string>
-  <string name="LaunchAppGuideDiskFull">Суслик has previously failed to launch because the device storage was full.\n\nMake sure there\'s enough storage space available and press **Launch App** to try again.\n\nCurrently available: %1$s</string>
+  <string name="LaunchAppGuideDiskFull">Suslik has previously failed to launch because the device storage was full.\n\nMake sure there\'s enough storage space available and press **Launch App** to try again.\n\nCurrently available: %1$s</string>
 
   <string name="LaunchSubtitleDatabaseBroken">Corrupted database</string>
-  <string name="LaunchAppGuideDatabaseBroken">Суслик has previously failed to launch because TDLib data has been corrupted. This could have happened because of device storage failure.\n\nPress **Launch App** to continue. If application keeps failing, follow these steps:\n\n• Check you have enough disk space available: **%1$s**.\n• Ensure there are no other storage issues, such as SD-card being ejected or unrecognized.\n• Restart your device.\n\nIf this does not help, you may want to look for similar issues on [TDLib\'s GitHub page](https://github.com/tdlib/td/issues) for possible resolutions, or create a new one, including error message and device details.</string>
+  <string name="LaunchAppGuideDatabaseBroken">Suslik has previously failed to launch because TDLib data has been corrupted. This could have happened because of device storage failure.\n\nPress **Launch App** to continue. If application keeps failing, follow these steps:\n\n• Check you have enough disk space available: **%1$s**.\n• Ensure there are no other storage issues, such as SD-card being ejected or unrecognized.\n• Restart your device.\n\nIf this does not help, you may want to look for similar issues on [TDLib\'s GitHub page](https://github.com/tdlib/td/issues) for possible resolutions, or create a new one, including error message and device details.</string>
 
   <string name="LaunchSubtitleExternalError">External error</string>
-  <string name="LaunchAppGuideExternalError">Суслик has previously failed to launch because of device error.\n\nPress **Launch App** to try again. If application keeps failing, follow these steps:\n\n• Check you have enough disk space available: **%1$s**.\n• Ensure there are no other storage issues, such as SD-card being ejected or unrecognized.\n• Restart your device.\n\nIf this does not help, you may want to look for similar issues on [TDLib\'s GitHub page](https://github.com/tdlib/td/issues) for possible resolutions, or create a new one, including error message and device details.</string>
+  <string name="LaunchAppGuideExternalError">Suslik has previously failed to launch because of device error.\n\nPress **Launch App** to try again. If application keeps failing, follow these steps:\n\n• Check you have enough disk space available: **%1$s**.\n• Ensure there are no other storage issues, such as SD-card being ejected or unrecognized.\n• Restart your device.\n\nIf this does not help, you may want to look for similar issues on [TDLib\'s GitHub page](https://github.com/tdlib/td/issues) for possible resolutions, or create a new one, including error message and device details.</string>
 
   <string name="LaunchSubtitleTdlibIssue">TDLib fatal error. Version: %1$s</string>
-  <string name="LaunchAppGuideTdlibIssue">Суслик has previously failed to launch because of TDLib fatal error.\n\nPress **Launch App** to try again. If application continues to fail, follow these steps:\n\n• [Verify](%2$s) you have the latest Суслик version installed.\n• Restart your device.\n\n**If the steps above do not help**\n\n1. Share error details with TDLib developers using one of the following ways:\n— Privately via [@tdlib_bot](https://t.me/tdlib_bot) by using another device or [Суслик Web](https://web.telegram.org/).\n— Publicly via [GitHub page](https://github.com/tdlib/td/issues). **Do not** share **tdlib_log.txt** publicly.\n2. Kindly wait for the response.\n3. Change log settings below as requested by TDLib developers.\n4. Press **Launch App** to make app force stop again.\n5. Share **tdlib_log.txt** with TDLib developers and wait for the problem to be resolved.\n6. Once updated, you\'ll be able to launch app normally.\n\n**Alternative options**\n\n• Search for similar issues on [GitHub](https://github.com/tdlib/td/issues) to see if there are common solutions.\n• Reinstall the app. Secret chats will be lost. If you use same phone number you were logged in, all other chats and data will be restored from the Суслик cloud.</string>
+  <string name="LaunchAppGuideTdlibIssue">Suslik has previously failed to launch because of TDLib fatal error.\n\nPress **Launch App** to try again. If application continues to fail, follow these steps:\n\n• [Verify](%2$s) you have the latest Suslik version installed.\n• Restart your device.\n\n**If the steps above do not help**\n\n1. Share error details with TDLib developers using one of the following ways:\n— Privately via [@tdlib_bot](https://t.me/tdlib_bot) by using another device or [Suslik Web](https://web.telegram.org/).\n— Publicly via [GitHub page](https://github.com/tdlib/td/issues). **Do not** share **tdlib_log.txt** publicly.\n2. Kindly wait for the response.\n3. Change log settings below as requested by TDLib developers.\n4. Press **Launch App** to make app force stop again.\n5. Share **tdlib_log.txt** with TDLib developers and wait for the problem to be resolved.\n6. Once updated, you\'ll be able to launch app normally.\n\n**Alternative options**\n\n• Search for similar issues on [GitHub](https://github.com/tdlib/td/issues) to see if there are common solutions.\n• Reinstall the app. Secret chats will be lost. If you use same phone number you were logged in, all other chats and data will be restored from the Suslik cloud.</string>
 
   <string name="LaunchSubtitleFatalError">Unexpected error</string>
-  <string name="LaunchAppGuideFatalError">Суслик has closed unexpectedly the last time you were using it.\n\nPress **Launch App** to try again.</string>
+  <string name="LaunchAppGuideFatalError">Suslik has closed unexpectedly the last time you were using it.\n\nPress **Launch App** to try again.</string>
 
   <string name="SelfDestructPhoto">Self-Destruct Photo</string>
   <string name="SelfDestructVideo">Self-Destruct Video</string>
@@ -3837,7 +3837,7 @@
   <string name="SendVideoError">Unsupported video format. Try using less video options or sending this video as a file. See log for details.</string>
 
   <string name="Optimizing">Optimizing Database</string>
-  <string name="OptimizingInfo">Суслик optimizes the database after an update. Please wait. This operation may take a while.</string>
+  <string name="OptimizingInfo">Suslik optimizes the database after an update. Please wait. This operation may take a while.</string>
 
   <string name="ShareContentUnsupported">Sorry, this type of media is not yet supported.</string>
 
@@ -3875,7 +3875,7 @@
   <string name="SettingsAndThemes">Settings and Themes</string>
 
   <string name="Paints">Drawings</string>
-  <string name="PaintsInfo">Суслик remembers vector drawings you made via the in-app image editor for possible future use.\n\nWould you like to make Суслик unsee them?</string>
+  <string name="PaintsInfo">Suslik remembers vector drawings you made via the in-app image editor for possible future use.\n\nWould you like to make Suslik unsee them?</string>
 
   <string name="JunkFiles">Unused Files</string>
   <string name="JunkFilesInfo">Service files that were created while using some features or older app versions.</string>
@@ -3885,7 +3885,7 @@
   <string name="ShowOtherChats">Show Other Chats</string>
 
   <string name="UseSystemFonts">Use System Fonts</string>
-  <string name="UseSystemFontsHint">**Warning!**\n\nСуслик does not guarantee proper rendering of system fonts.</string>
+  <string name="UseSystemFontsHint">**Warning!**\n\nSuslik does not guarantee proper rendering of system fonts.</string>
 
   <string name="RestartEffect">Restart the app for this to take effect.</string>
 
@@ -3985,15 +3985,15 @@
   <string name="ChatBannedUntil">Admins have banned you in this group until %1$s</string>
 
   <string name="UpgradeChatPrompt">To perform this action, this chat will be converted to supergroup.\n\n**Note**: new members will not see messages sent before the conversion.</string>
-  <string name="AppUpdateReady">Суслик is ready to be updated.</string>
+  <string name="AppUpdateReady">Suslik is ready to be updated.</string>
   <string name="AppUpdateRestart">Restart</string>
   <string name="AppUpdateInstall">Update</string>
 
   <string name="GroupLinkSet">Tap to set public group link</string>
   <string name="ChannelLinkSet">Tap to set public channel link</string>
 
-  <string name="AgeVerification_one">You must be at least %1$s year old to use Суслик.</string>
-  <string name="AgeVerification_other">You must be at least %1$s years old to use Суслик.</string>
+  <string name="AgeVerification_one">You must be at least %1$s year old to use Suslik.</string>
+  <string name="AgeVerification_other">You must be at least %1$s years old to use Suslik.</string>
 
   <string name="TermsOfService">Terms of Service</string>
   <string name="TermsOfServiceDone">Agree</string>
@@ -4175,7 +4175,7 @@
   <string name="SharePhoneNumberAction">Share My Phone Number</string>
   <string name="PhoneNumber">Phone Number</string>
   <string name="WhoCanSeePhone">Who can see your Phone Number?</string>
-  <string name="WhoCanSeePhoneInfo">Users who have your number saved in their contacts will also see it on Суслик.</string>
+  <string name="WhoCanSeePhoneInfo">Users who have your number saved in their contacts will also see it on Suslik.</string>
   <string name="WhoCanSeeBio">Who can see your bio?</string>
   <string name="WhoCanSeeBioInfo">You can restrict who can see the bio on your profile with granular precision.</string>
   <string name="WhoCanSeeBirthdate">Who can see your birthday?</string>
@@ -4213,18 +4213,18 @@
 
   <!--<string name="PrivacyAllowFindingNobody">Nobody can see your phone number</string>
   <string name="PrivacyAllowFindingNobodyExcept">Nobody (%1$s) can see your phone number</string>-->
-  <string name="PrivacyAllowFindingContacts">Only contacts can find you on Суслик</string>
-  <string name="PrivacyAllowFindingContactsExcept">Only contacts (%1$s) can find you on Суслик</string>
-  <string name="PrivacyAllowFindingEverybody">Everybody can find you on Суслик</string>
-  <string name="PrivacyAllowFindingEverybodyExcept">Everybody (%1$s) can find you on Суслик</string>
+  <string name="PrivacyAllowFindingContacts">Only contacts can find you on Suslik</string>
+  <string name="PrivacyAllowFindingContactsExcept">Only contacts (%1$s) can find you on Suslik</string>
+  <string name="PrivacyAllowFindingEverybody">Everybody can find you on Suslik</string>
+  <string name="PrivacyAllowFindingEverybodyExcept">Everybody (%1$s) can find you on Suslik</string>
 
   <string name="ShareMyNumber">Share my phone number with %1$s</string>
 
   <string name="FindingByPhoneNumber">Finding by Phone Number</string>
   <string name="WhoCanFindByPhone">Who can find me by my number?</string>
-  <string name="WhoCanFindByPhoneInfoEveryone">Users who have your number saved in the contacts list will also see it on Суслик.</string>
-  <string name="WhoCanFindByPhoneInfoEveryoneLink">Users who have your number saved in the contacts list will also see it on Суслик.\n\nThis public link opens a chat with you: %1$s</string>
-  <string name="WhoCanFindByPhoneInfoContacts">Users who add your number to their contacts will see it on Суслик only if they are your contacts.</string>
+  <string name="WhoCanFindByPhoneInfoEveryone">Users who have your number saved in the contacts list will also see it on Suslik.</string>
+  <string name="WhoCanFindByPhoneInfoEveryoneLink">Users who have your number saved in the contacts list will also see it on Suslik.\n\nThis public link opens a chat with you: %1$s</string>
+  <string name="WhoCanFindByPhoneInfoContacts">Users who add your number to their contacts will see it on Suslik only if they are your contacts.</string>
 
   <string name="NumberHidden">Number is unknown</string>
   <string name="NumberHiddenHint">Phone number will be visible once %1$s adds you as a contact or changes their privacy settings.</string>
@@ -4643,7 +4643,7 @@
   <string name="StatsMessageSignature">Author Signature</string>
 
   <string name="SendDiceAsEmoji">Send as emoji</string>
-  <string name="SendDiceHint">Send a %1$s emoji to any chat to get a random number from Суслик.</string>
+  <string name="SendDiceHint">Send a %1$s emoji to any chat to get a random number from Suslik.</string>
   <string name="SendDice">Send a dice</string>
   <string name="SendUnknownDice">Try your luck</string>
   <string name="SendUnknownDiceHint">Send a %1$s emoji to any chat to try your luck.</string>
@@ -4678,7 +4678,7 @@
   <string name="PrivacyDefaultChat">Default for %1$s</string>
   <string name="PrivacyDefaultContacts">Default for contacts</string>
   <string name="PrivacyDefaultBots">Default for bots and mini apps</string>
-  <string name="PrivacyDefaultPremium">Default for **Суслик Premium** users</string>
+  <string name="PrivacyDefaultPremium">Default for **Suslik Premium** users</string>
   <string name="PrivacyDefaultXChats_one">Default for %1$s chat</string>
   <string name="PrivacyDefaultXChats_other">Default for %1$s chats</string>
 
@@ -4697,14 +4697,14 @@
   <string name="PrivacyReadDateExceptionOn">Allowed</string>
   <string name="PrivacyReadDateExceptionOff">Disallowed</string>
   <string name="PrivacyReadDateExceptionContacts">Only contacts</string>
-  <string name="PrivacyReadDateExceptionPremium">Only **Суслик Premium** users</string>
-  <string name="PrivacyReadDateExceptionContactsAndPremium">Only contacts and **Суслик Premium** users</string>
+  <string name="PrivacyReadDateExceptionPremium">Only **Suslik Premium** users</string>
+  <string name="PrivacyReadDateExceptionContactsAndPremium">Only contacts and **Suslik Premium** users</string>
   <string name="PrivacyReadDateDefaultAll">Default</string>
 
   <string name="EditPrivacyForward">Forward My Messages</string>
   <string name="EditPrivacyCall">Call Me</string>
   <string name="EditPrivacyCallP2P">Use Peer-to-Peer in Calls</string>
-  <string name="EditPrivacyCallP2PInfo">Disabling peer-to-peer will relay calls with %1$s through Суслик servers to avoid revealing your IP address, but will slightly decrease audio quality.</string>
+  <string name="EditPrivacyCallP2PInfo">Disabling peer-to-peer will relay calls with %1$s through Suslik servers to avoid revealing your IP address, but will slightly decrease audio quality.</string>
   <string name="EditPrivacyChatInvite">Add Me to Groups and Channels</string>
   <string name="EditPrivacyChatInviteGroup">Add Me to Other Chats</string>
   <string name="EditPrivacyGroupInfo">These are default privacy settings applied to %1$s members. You can check your privacy settings for specific users on their profile page.</string>
@@ -4739,7 +4739,7 @@
   <string name="PsaHideConfirm">Hide %1$s?</string>
   <string name="PsaHideConfirmCovid">Hide COVID-19 notifications from %1$s?</string>
 
-  <string name="ProxySponsorAlert">This channel is shown by your proxy server. To remove this channel from your chat list, disable the proxy in Суслик Settings.</string>
+  <string name="ProxySponsorAlert">This channel is shown by your proxy server. To remove this channel from your chat list, disable the proxy in Suslik Settings.</string>
 
   <string name="DebugVerbosity">Verbosity Level</string>
   <string name="DebugLogTags">Log Tags</string>
@@ -4861,10 +4861,10 @@
   <string name="DownloadUpdateSize">Download update (%1$s)</string>
   <string name="DownloadUpdate">Download update</string>
   <string name="UpdateSourceChanges">View source code changes</string>
-  <string name="AppUpdateAvailablePrompt">A new **Суслик** update is available. Would you like to download? (%1$s)</string>
-  <string name="AppUpdateAvailableVersionPrompt">A new **Суслик** `%2$s` update is available. Would you like to download? (%1$s)</string>
+  <string name="AppUpdateAvailablePrompt">A new **Suslik** update is available. Would you like to download? (%1$s)</string>
+  <string name="AppUpdateAvailableVersionPrompt">A new **Suslik** `%2$s` update is available. Would you like to download? (%1$s)</string>
 
-  <string name="AppSignature">**Суслик** `%1$s`</string>
+  <string name="AppSignature">**Suslik** `%1$s`</string>
 
   <string name="ScanQR">Scan QR</string>
   <string name="ScanQRLogInInfo">Use camera to sign in on the desktop app.</string>
@@ -4998,10 +4998,10 @@
   <string name="ChatBackgroundTypeMulticolor">multicolor gradient</string>
   <string name="ChatBackgroundBlur">Blurred</string>
 
-  <string name="NoCloudThemeSupport">This theme is not designed for **Суслик**.\n\nHowever, you may check for user-made themes in @tgx_perfection.</string>
+  <string name="NoCloudThemeSupport">This theme is not designed for **Suslik**.\n\nHowever, you may check for user-made themes in @tgx_perfection.</string>
 
   <string name="TransferOwnershipSecurityAlert">Security Check</string>
-  <string name="TransferOwnershipSecurityPasswordNeeded">Sorry, but you can only transfer ownership if you have set up **Two-Step Verification** on your Суслик account.</string>
+  <string name="TransferOwnershipSecurityPasswordNeeded">Sorry, but you can only transfer ownership if you have set up **Two-Step Verification** on your Suslik account.</string>
   <string name="TransferOwnershipSecurityWaitPassword">Sorry, but you need to wait **%1$s** before you can transfer ownership, because you\'ve set a password just recently.</string>
   <string name="TransferOwnershipSecurityWaitSession">Sorry, but you need to wait **%1$s** before you can transfer ownership, because you\'ve signed in on the current device just recently.</string>
   <string name="TransferOwnershipSecurityActionSetPassword">Set password</string>
@@ -5039,11 +5039,11 @@
 
   <string name="ReminderCheckPhoneNumber">Check your phone number</string>
   <string name="ReminderCheckPhoneNumberText">Is %1$s still your number?</string>
-  <string name="ReminderCheckPhoneNumberDescription">Keep your number up to date to ensure you can always log into Суслик.</string>
+  <string name="ReminderCheckPhoneNumberDescription">Keep your number up to date to ensure you can always log into Suslik.</string>
   <string name="ReminderCheckPhoneNumberHide">Keep %1$s</string>
   <string name="ReminderCheckTfaPassword">Check your password</string>
   <string name="ReminderCheckTfaPasswordText">Do you still remember your password?</string>
-  <string name="ReminderCheckTfaPasswordDescription">Check that you still remember your 2-Step Verification password to ensure you can always log into Суслик.</string>
+  <string name="ReminderCheckTfaPasswordDescription">Check that you still remember your 2-Step Verification password to ensure you can always log into Suslik.</string>
   <string name="ReminderCheckTfaPasswordHide">Hide Suggestion</string>
   <string name="ReminderSetBirthdate">Let people know when you\'re celebrating</string>
   <string name="ReminderSetBirthdateText">Add your birthday</string>
@@ -5130,8 +5130,8 @@
 
   <string name="SponsoredSign">ad</string>
   <string name="SponsoredInfoMenu">What are sponsored messages?</string>
-  <string name="SponsoredInfoText">Unlike other apps, Суслик never uses your private data to target ads. Sponsored messages on Суслик are based solely on the topic of the public channels in which they are shown. This means that no user data is mined or analyzed to display ads, and every user viewing a channel on Суслик sees the same sponsored messages.\n\nUnlike other apps, Суслик doesn\'t track whether you tapped on a sponsored message and doesn\'t profile you based on your activity. We also prevent external links in sponsored messages to ensure that third parties can’t spy on our users. We believe that everyone has the right to privacy, and technological platforms should respect that.\n\nСуслик offers a free and unlimited service to hundreds of millions of users, which involves significant server and traffic costs. In order to remain independent and stay true to its values, Суслик developed a paid tool to promote messages with user privacy in mind. We welcome responsible advertisers at:</string>
-  <string name="SponsoredInfoText2">Sponsored Messages are currently in test mode. Once they are fully launched and allow Суслик to cover its basic costs, we will start sharing ad revenue with the owners of public channels in which sponsored messages are displayed.\n\nOnline ads should no longer be synonymous with abuse of user privacy. Let us redefine how a tech company should operate – together.</string>
+  <string name="SponsoredInfoText">Unlike other apps, Suslik never uses your private data to target ads. Sponsored messages on Suslik are based solely on the topic of the public channels in which they are shown. This means that no user data is mined or analyzed to display ads, and every user viewing a channel on Suslik sees the same sponsored messages.\n\nUnlike other apps, Suslik doesn\'t track whether you tapped on a sponsored message and doesn\'t profile you based on your activity. We also prevent external links in sponsored messages to ensure that third parties can’t spy on our users. We believe that everyone has the right to privacy, and technological platforms should respect that.\n\nSuslik offers a free and unlimited service to hundreds of millions of users, which involves significant server and traffic costs. In order to remain independent and stay true to its values, Suslik developed a paid tool to promote messages with user privacy in mind. We welcome responsible advertisers at:</string>
+  <string name="SponsoredInfoText2">Sponsored Messages are currently in test mode. Once they are fully launched and allow Suslik to cover its basic costs, we will start sharing ad revenue with the owners of public channels in which sponsored messages are displayed.\n\nOnline ads should no longer be synonymous with abuse of user privacy. Let us redefine how a tech company should operate – together.</string>
   <string name="SponsoredInfoAction">Learn More</string>
 
   <string name="NoFilePicker">Application to browse files not found</string>
@@ -5212,12 +5212,12 @@
   <string name="SessionTerminatesCustomAlertTitle">Number of Days</string>
   <string name="SessionTerminatesCustomAlertHint">Accepted from 1 to 366</string>
 
-  <string name="LocationAlertBot">To make a location-based search via %1$s, allow Суслик access to your location.</string>
-  <string name="LocationAlertBotDisclaimer">Note that Суслик does not have any control over how the location data is processed by %1$s.</string>
-  <string name="LocationAlertLiveLocation">To send a Live Location, allow Суслик access to your location in the background. This feature will send a message with your location that will be updated in real time for the duration you choose even if you\'re not using the app. You can stop Live Location at any time.</string>
-  <string name="LocationAlertSunriseSunset">To calculate sunrise and sunset times, allow Суслик access to your location.</string>
-  <string name="LocationAlertLocation">To send a nearby place or your location, allow Суслик access to your location.</string>
-  <string name="LocationAlertLocationDisclaimer">Суслик does not use location data for any hidden purposes, and accesses it only by your explicit request.</string>
+  <string name="LocationAlertBot">To make a location-based search via %1$s, allow Suslik access to your location.</string>
+  <string name="LocationAlertBotDisclaimer">Note that Suslik does not have any control over how the location data is processed by %1$s.</string>
+  <string name="LocationAlertLiveLocation">To send a Live Location, allow Suslik access to your location in the background. This feature will send a message with your location that will be updated in real time for the duration you choose even if you\'re not using the app. You can stop Live Location at any time.</string>
+  <string name="LocationAlertSunriseSunset">To calculate sunrise and sunset times, allow Suslik access to your location.</string>
+  <string name="LocationAlertLocation">To send a nearby place or your location, allow Suslik access to your location.</string>
+  <string name="LocationAlertLocationDisclaimer">Suslik does not use location data for any hidden purposes, and accesses it only by your explicit request.</string>
 
   <string name="RequestToJoinGroupInfo">This group accepts new members only after they are being accepted by admins.</string>
   <string name="RequestToJoinChannelInfo">This channel accepts new subscribers only after they are approved by its admins.</string>
@@ -5246,7 +5246,7 @@
   <string name="xPRs_other">%1$s PRs</string>
   <string name="PR">PR #%1$d</string>
 
-  <string name="OpenSourceGuide">**Суслик** is open source and based on **Telegram X** (GNU GPL v3). You can view the exact source code used to make the version you have installed.</string>
+  <string name="OpenSourceGuide">**Suslik** is open source and based on **Telegram X** (GNU GPL v3). You can view the exact source code used to make the version you have installed.</string>
 
   <string name="ResetPasswordWait">You recently requested a password reset that was canceled. Please wait %1$s before making a new request.</string>
   <string name="RestorePasswordNoEmailText2">Since you didn’t provide a recovery email when setting up your password, your remaining options are either to remember your password or wait 7 days until your password is reset.</string>
@@ -5259,33 +5259,33 @@
   <string name="CancelPasswordResetYes">YES</string>
 
   <string name="ExperimentalBuildTitle">Caution: experimental build</string>
-  <string name="ExperimentalBuildInfo">This version of **Суслик** is not designed for long-term use.\n\nIt may completely stop working over a time and you cannot turn notifications on.\n\nIf you are looking for the proper Суслик APK file, see https://t.me/tgx_log</string>
+  <string name="ExperimentalBuildInfo">This version of **Suslik** is not designed for long-term use.\n\nIt may completely stop working over a time and you cannot turn notifications on.\n\nIf you are looking for the proper Suslik APK file, see https://t.me/tgx_log</string>
 
-  <string name="PremiumRequiredSticker">Sending this sticker requires a **Суслик Premium** subscription.</string>
-  <string name="PremiumRequiredVoiceVideo">This setting requires a **Суслик Premium** subscription.</string>
-  <string name="PremiumRequiredNewChats">This setting requires a **Суслик Premium** subscription.</string>
-  <string name="PremiumRequired">This feature requires a **Суслик Premium** subscription.</string>
-  <string name="PremiumRequiredMoveFolder">Subscribe to **Суслик Premium** to move the "%1$s" folder.</string>
+  <string name="PremiumRequiredSticker">Sending this sticker requires a **Suslik Premium** subscription.</string>
+  <string name="PremiumRequiredVoiceVideo">This setting requires a **Suslik Premium** subscription.</string>
+  <string name="PremiumRequiredNewChats">This setting requires a **Suslik Premium** subscription.</string>
+  <string name="PremiumRequired">This feature requires a **Suslik Premium** subscription.</string>
+  <string name="PremiumRequiredMoveFolder">Subscribe to **Suslik Premium** to move the "%1$s" folder.</string>
 
   <string name="LimitCreateFolder_one">You have reached the limit of **%1$s** folder.</string>
   <string name="LimitCreateFolder_other">You have reached the limit of **%1$s** folders.</string>
-  <string name="PremiumLimitCreateFolder_one">You have reached the limit of %1$s folder. You can double the limit to %2$s by subscribing to **Суслик Premium**</string>
-  <string name="PremiumLimitCreateFolder_other">You have reached the limit of %1$s folders. You can double the limit to %2$s by subscribing to **Суслик Premium**</string>
+  <string name="PremiumLimitCreateFolder_one">You have reached the limit of %1$s folder. You can double the limit to %2$s by subscribing to **Suslik Premium**</string>
+  <string name="PremiumLimitCreateFolder_other">You have reached the limit of %1$s folders. You can double the limit to %2$s by subscribing to **Suslik Premium**</string>
 
   <string name="LimitChatsInFolder_one">Sorry, you can\'t add more than **%1$s** chat to a folder. Please create a new one.</string>
   <string name="LimitChatsInFolder_other">Sorry, you can\'t add more than **%1$s** chats to a folder. Please create a new one.</string>
-  <string name="PremiumLimitChatsInFolder_one">Sorry, you can\'t add more than %1$s chat to a folder. You can increase the limit to %2$s by subscribing to **Суслик Premium**.</string>
-  <string name="PremiumLimitChatsInFolder_other">Sorry, you can\'t add more than %1$s chats to a folder. You can increase the limit to %2$s by subscribing to **Суслик Premium**.</string>
+  <string name="PremiumLimitChatsInFolder_one">Sorry, you can\'t add more than %1$s chat to a folder. You can increase the limit to %2$s by subscribing to **Suslik Premium**.</string>
+  <string name="PremiumLimitChatsInFolder_other">Sorry, you can\'t add more than %1$s chats to a folder. You can increase the limit to %2$s by subscribing to **Suslik Premium**.</string>
 
   <string name="LimitAddShareableFolder_one">Sorry, you can\'t have more than **%1$s** shareable folder.</string>
   <string name="LimitAddShareableFolder_other">Sorry, you can\'t have more than **%1$s** shareable folders.</string>
-  <string name="PremiumLimitAddShareableFolder_one">You can only have %1$s shareable folder. You can increase the limit to %2$s by subscribing to **Суслик Premium**.</string>
-  <string name="PremiumLimitAddShareableFolder_other">You can only have %1$s shareable folders. You can increase the limit to %2$s by subscribing to **Суслик Premium**.</string>
+  <string name="PremiumLimitAddShareableFolder_one">You can only have %1$s shareable folder. You can increase the limit to %2$s by subscribing to **Suslik Premium**.</string>
+  <string name="PremiumLimitAddShareableFolder_other">You can only have %1$s shareable folders. You can increase the limit to %2$s by subscribing to **Suslik Premium**.</string>
 
   <string name="LimitChatFolderInviteLink_one">Sorry, you can\'t have more than **%1$s** link to a folder.</string>
   <string name="LimitChatFolderInviteLink_other">Sorry, you can\'t have more than **%1$s** links to a folder.</string>
-  <string name="PremiumLimitChatFolderInviteLink_one">You can only create **%1$s** link. You can increase the limit to %2$s by subscribing to **Суслик Premium**.</string>
-  <string name="PremiumLimitChatFolderInviteLink_other">You can only create **%1$s** links. You can increase the limit to %2$s by subscribing to **Суслик Premium**.</string>
+  <string name="PremiumLimitChatFolderInviteLink_one">You can only create **%1$s** link. You can increase the limit to %2$s by subscribing to **Suslik Premium**.</string>
+  <string name="PremiumLimitChatFolderInviteLink_other">You can only create **%1$s** links. You can increase the limit to %2$s by subscribing to **Suslik Premium**.</string>
 
   <string name="XRestrictedVoiceMessages">%1$s doesn\'t accept voice messages.</string>
   <string name="XRestrictedVideoMessages">%1$s doesn\'t accept video messages.</string>
@@ -5298,9 +5298,9 @@
   <string name="UsernamePurchasable">This username is unavailable. However, it is available for purchase. [Learn more…](%1$s)</string>
 
   <string name="AggressiveAntiSpam">Aggressive Anti-Spam</string>
-  <string name="AggressiveAntiSpamDesc">Суслик will filter more spam, but may occasionally affect ordinary messages. You can report False Positives in Recent Actions.</string>
+  <string name="AggressiveAntiSpamDesc">Suslik will filter more spam, but may occasionally affect ordinary messages. You can report False Positives in Recent Actions.</string>
   <string name="ReportFalsePositive">Report False Positive</string>
-  <string name="ReportFalsePositiveOk">Суслик moderators will review your report. Thank you!</string>
+  <string name="ReportFalsePositiveOk">Suslik moderators will review your report. Thank you!</string>
   <string name="AggressiveAntiSpamBot">You can manage anti-spam settings on Manage Group screen</string>
 
   <string name="HideMembers">Hide Members</string>
@@ -5584,9 +5584,9 @@
   <string name="SuperGroupId">Supergroup ID</string>
   <string name="ChannelId">Channel ID</string>
 
-  <string name="BoostingGiveawayJustStarted">%1$s just started a giveaway of Суслик Premium subscriptions for its followers.</string>
-  <string name="BoostingGiveawayServiceWinnersSelected_one">%1$s winner of the giveaway was randomly selected by Суслик and received their gift link in a private message.</string>
-  <string name="BoostingGiveawayServiceWinnersSelected_other">%1$s winners of the giveaway were randomly selected by Суслик and received their gift link in a private message.</string>
+  <string name="BoostingGiveawayJustStarted">%1$s just started a giveaway of Suslik Premium subscriptions for its followers.</string>
+  <string name="BoostingGiveawayServiceWinnersSelected_one">%1$s winner of the giveaway was randomly selected by Suslik and received their gift link in a private message.</string>
+  <string name="BoostingGiveawayServiceWinnersSelected_other">%1$s winners of the giveaway were randomly selected by Suslik and received their gift link in a private message.</string>
 
   <string name="Giveaway">Giveaway</string>
 
@@ -5611,20 +5611,20 @@
 
   <string name="SwipeToSwapLinkPreview">Swipe to choose specific link preview</string>
 
-  <string name="MessageRestrictedByTelegram">This is a service message from Суслик</string>
-  <string name="MessageUnsupportedHint">This message is unsupported in the installed version of Суслик.</string>
+  <string name="MessageRestrictedByTelegram">This is a service message from Suslik</string>
+  <string name="MessageUnsupportedHint">This message is unsupported in the installed version of Suslik.</string>
 
   <string name="ConfirmPasswordAlertHint">Please enter your 2-Step verification password to confirm the action.</string>
   <string name="DeleteAccountReason">Reason</string>
-  <string name="DeleteAccountDescription">**Note:** you can simultaneously use your Суслик account on as many devices as you want, and change the phone number without starting over.\n\nYou should use this option if you want to erase all data associated with your account on Суслик servers forever.</string>
-  <string name="DeleteAccountConfirmFirst">**Wait. You are entering danger zone.**\n\nThis action will permanently erase all data associated with your account on Суслик servers. There will be no way to restore it.\n\nAccess to any channels or groups, where you are the only admin, **will be lost forever**.</string>
+  <string name="DeleteAccountDescription">**Note:** you can simultaneously use your Suslik account on as many devices as you want, and change the phone number without starting over.\n\nYou should use this option if you want to erase all data associated with your account on Suslik servers forever.</string>
+  <string name="DeleteAccountConfirmFirst">**Wait. You are entering danger zone.**\n\nThis action will permanently erase all data associated with your account on Suslik servers. There will be no way to restore it.\n\nAccess to any channels or groups, where you are the only admin, **will be lost forever**.</string>
   <string name="DeleteAccountConfirmFirstBtn">Show alternatives</string>
   <string name="DeleteAccountConfirm">**No, seriously.**\n\nThis will permanently delete all data associated with your account. There will be no way to restore it.\n\nAccess to any channels or groups, where you are the only admin, **will be lost forever**.</string>
   <string name="DeleteAccountConfirmBtn">Proceed anyway</string>
-  <string name="DeleteAccountConfirmFinal">**Danger:** this is the last confirmation prompt.\n\nOnce you press the button below, all data will be erased from Суслик servers. Using the same phone number will create a new empty account.</string>
+  <string name="DeleteAccountConfirmFinal">**Danger:** this is the last confirmation prompt.\n\nOnce you press the button below, all data will be erased from Suslik servers. Using the same phone number will create a new empty account.</string>
   <string name="DeleteAccountConfirmFinalBtn">Alright, delete account.</string>
   <string name="AccountDeleted">Account deleted</string>
-  <string name="AccountDeletedText">Your account %1$s (%2$s) is now deleted from Суслик servers, and can no longer be restored.\n\nUsing the same phone number will create a new account.</string>
+  <string name="AccountDeletedText">Your account %1$s (%2$s) is now deleted from Suslik servers, and can no longer be restored.\n\nUsing the same phone number will create a new account.</string>
   <string name="ViewOnce">View once</string>
   <string name="ConvertToBroadcastGroup">Convert to Broadcast Group</string>
   <string name="ConvertToBroadcastGroupDesc_one">Broadcast groups can have over %1$s member, but only admins can send messages in them.</string>
@@ -5658,41 +5658,41 @@
   <string name="GiveawayWinnersSelectionDateHeader">Winners Selection Date</string>
   <string name="GiveawayWinnersSelectionDate">%1$s at %2$s</string>
 
-  <string name="xGiveawayWinnersSelectedText_one">%1$s winner of the **Giveaway** was randomly selected by Суслик.</string>
-  <string name="xGiveawayWinnersSelectedText_other">%1$s winners of the **Giveaway** were randomly selected by Суслик.</string>
-  <string name="xGiveawayPrizePremium_one">%1$s **Суслик Premium** subscription %2$s.</string>
-  <string name="xGiveawayPrizePremium_other">%1$s **Суслик Premium** subscriptions %2$s.</string>
+  <string name="xGiveawayWinnersSelectedText_one">%1$s winner of the **Giveaway** was randomly selected by Suslik.</string>
+  <string name="xGiveawayWinnersSelectedText_other">%1$s winners of the **Giveaway** were randomly selected by Suslik.</string>
+  <string name="xGiveawayPrizePremium_one">%1$s **Suslik Premium** subscription %2$s.</string>
+  <string name="xGiveawayPrizePremium_other">%1$s **Suslik Premium** subscriptions %2$s.</string>
   <string name="xGiveawayPrizePremiumMonths_one">for %1$s month</string>
   <string name="xGiveawayPrizePremiumMonths_other">for %1$s months</string>
-  <string name="xGiveawayPrizeStar_one">%1$s **Суслик Star**.</string>
-  <string name="xGiveawayPrizeStar_other">%1$s **Суслик Stars**.</string>
-  <string name="xGiveawayPrizeReceivedInfo_one">Your prize is a **Суслик Premium** subscription for **%1$s** month.</string>
-  <string name="xGiveawayPrizeReceivedInfo_other">Your prize is a **Суслик Premium** subscription for **%1$s** months.</string>
-  <string name="xGiveawayPrizeReceivedInfoDays_one">Your prize is a **Суслик Premium** subscription for **%1$s** day.</string>
-  <string name="xGiveawayPrizeReceivedInfoDays_other">Your prize is a **Суслик Premium** subscription for **%1$s** days.</string>
+  <string name="xGiveawayPrizeStar_one">%1$s **Suslik Star**.</string>
+  <string name="xGiveawayPrizeStar_other">%1$s **Suslik Stars**.</string>
+  <string name="xGiveawayPrizeReceivedInfo_one">Your prize is a **Suslik Premium** subscription for **%1$s** month.</string>
+  <string name="xGiveawayPrizeReceivedInfo_other">Your prize is a **Suslik Premium** subscription for **%1$s** months.</string>
+  <string name="xGiveawayPrizeReceivedInfoDays_one">Your prize is a **Suslik Premium** subscription for **%1$s** day.</string>
+  <string name="xGiveawayPrizeReceivedInfoDays_other">Your prize is a **Suslik Premium** subscription for **%1$s** days.</string>
 
   <string name="xGiveawayWinnersCountMore_one">and %1$s more.</string>
   <string name="xGiveawayWinnersCountMore_other">and %1$s more.</string>
 
-  <string name="xGiveawayUnclaimedPrizeReceivedInfo_one">This prize is a **Суслик Premium** subscription for **%1$s** month.</string>
-  <string name="xGiveawayUnclaimedPrizeReceivedInfo_other">This prize is a **Суслик Premium** subscription for **%1$s** months.</string>
+  <string name="xGiveawayUnclaimedPrizeReceivedInfo_one">This prize is a **Suslik Premium** subscription for **%1$s** month.</string>
+  <string name="xGiveawayUnclaimedPrizeReceivedInfo_other">This prize is a **Suslik Premium** subscription for **%1$s** months.</string>
 
-  <string name="xGiveawayUnclaimedPrizeReceivedInfoDays_one">This prize is a **Суслик Premium** subscription for **%1$s** day.</string>
-  <string name="xGiveawayUnclaimedPrizeReceivedInfoDays_other">This prize is a **Суслик Premium** subscription for **%1$s** days.</string>
+  <string name="xGiveawayUnclaimedPrizeReceivedInfoDays_one">This prize is a **Suslik Premium** subscription for **%1$s** day.</string>
+  <string name="xGiveawayUnclaimedPrizeReceivedInfoDays_other">This prize is a **Suslik Premium** subscription for **%1$s** days.</string>
 
-  <string name="xTelegramPremiumForMonth_one">Суслик Premium for %1$s month</string>
-  <string name="xTelegramPremiumForMonth_other">Суслик Premium for %1$s months</string>
+  <string name="xTelegramPremiumForMonth_one">Suslik Premium for %1$s month</string>
+  <string name="xTelegramPremiumForMonth_other">Suslik Premium for %1$s months</string>
 
-  <string name="xTelegramPremiumForDays_one">Суслик Premium for %1$s day</string>
-  <string name="xTelegramPremiumForDays_other">Суслик Premium for %1$s days</string>
+  <string name="xTelegramPremiumForDays_one">Suslik Premium for %1$s day</string>
+  <string name="xTelegramPremiumForDays_other">Suslik Premium for %1$s days</string>
 
   <string name="format_GiveawayDateTime">%1$s at %2$s</string>
 
   <string name="Gift">Gift</string>
   <string name="GiftLink">Gift link</string>
-  <string name="GiftLinkDesc">This link allows you to activate a **Суслик Premium** subscription</string>
+  <string name="GiftLinkDesc">This link allows you to activate a **Suslik Premium** subscription</string>
   <string name="GiftLinkActivated">Activated Gift link</string>
-  <string name="GiftLinkActivatedDesc">This link was used to activate a **Суслик Premium** subscription</string>
+  <string name="GiftLinkActivatedDesc">This link was used to activate a **Suslik Premium** subscription</string>
   <string name="GiftLinkRedeem">Redeem gift link</string>
   <string name="GiftDate">Date</string>
   <string name="GiftFrom">From</string>
@@ -5724,12 +5724,12 @@
   <string name="GiveawayOngoingYouEligible">You can participate in this giveaway</string>
   <string name="GiveawayOngoingYouRestricted">You can’t participate in this giveaway</string>
 
-  <string name="GiveawayInfoOngoingPart1_one">This giveaway is sponsored by the admins of %2$s, who acquired %1$s Суслик Premium subscription for %3$s months for its followers.</string>
-  <string name="GiveawayInfoOngoingPart1_other">This giveaway is sponsored by the admins of %2$s, who acquired %1$s Суслик Premium subscriptions for %3$s months for its followers.</string>
-  <string name="GiveawayInfoOngoingPart1Stars_one">This giveaway is sponsored by the admins of %2$s, who acquired %1$s Суслик Star for its followers.</string>
-  <string name="GiveawayInfoOngoingPart1Stars_other">This giveaway is sponsored by the admins of %2$s, who acquired %1$s Суслик Stars for its followers.</string>
-  <string name="GiveawayInfoOngoingPart2_one">On %2$s, Суслик will automatically select %1$s random user that joined %3$s.</string>
-  <string name="GiveawayInfoOngoingPart2_other">On %2$s, Суслик will automatically select %1$s random users that joined %3$s.</string>
+  <string name="GiveawayInfoOngoingPart1_one">This giveaway is sponsored by the admins of %2$s, who acquired %1$s Suslik Premium subscription for %3$s months for its followers.</string>
+  <string name="GiveawayInfoOngoingPart1_other">This giveaway is sponsored by the admins of %2$s, who acquired %1$s Suslik Premium subscriptions for %3$s months for its followers.</string>
+  <string name="GiveawayInfoOngoingPart1Stars_one">This giveaway is sponsored by the admins of %2$s, who acquired %1$s Suslik Star for its followers.</string>
+  <string name="GiveawayInfoOngoingPart1Stars_other">This giveaway is sponsored by the admins of %2$s, who acquired %1$s Suslik Stars for its followers.</string>
+  <string name="GiveawayInfoOngoingPart2_one">On %2$s, Suslik will automatically select %1$s random user that joined %3$s.</string>
+  <string name="GiveawayInfoOngoingPart2_other">On %2$s, Suslik will automatically select %1$s random users that joined %3$s.</string>
 
   <string name="GiveawayInfoPartExtended_one">%2$s also included %1$s %3$s with the prizes. The channel admins are responsible for delivering these prizes.</string>
   <string name="GiveawayInfoPartExtended_other">%2$s also included %1$s %3$s with the prizes. The channel admins are responsible for delivering these prizes.</string>
@@ -5739,20 +5739,20 @@
   <string name="GiveawayInfoOngoingPartRestrictedCountry">You are not eligible to participate in this giveaway because your country (%1$s) is not included in the terms of the giveaway.</string>
   <string name="GiveawayInfoOngoingPartEligible">To take part in this giveaway please join the channel %1$s before %2$s.</string>
 
-  <string name="GiveawayInfoEndedPart1_one">This giveaway was sponsored by the admins of %2$s, who acquired %1$s Суслик Premium subscription for %3$s months for its followers.</string>
-  <string name="GiveawayInfoEndedPart1_other">This giveaway was sponsored by the admins of %2$s, who acquired %1$s Суслик Premium subscriptions for %3$s months for its followers.</string>
-  <string name="GiveawayInfoEndedPart1Stars_one">This giveaway was sponsored by the admins of %2$s, who acquired %1$s Суслик Star for its followers.</string>
-  <string name="GiveawayInfoEndedPart1Stars_other">This giveaway was sponsored by the admins of %2$s, who acquired %1$s Суслик Stars for its followers.</string>
-  <string name="GiveawayInfoEndedPart2_one">On %2$s, Суслик automatically selected %1$s random user that joined %3$s.</string>
-  <string name="GiveawayInfoEndedPart2_other">On %2$s, Суслик automatically selected %1$s random users that joined %3$s.</string>
+  <string name="GiveawayInfoEndedPart1_one">This giveaway was sponsored by the admins of %2$s, who acquired %1$s Suslik Premium subscription for %3$s months for its followers.</string>
+  <string name="GiveawayInfoEndedPart1_other">This giveaway was sponsored by the admins of %2$s, who acquired %1$s Suslik Premium subscriptions for %3$s months for its followers.</string>
+  <string name="GiveawayInfoEndedPart1Stars_one">This giveaway was sponsored by the admins of %2$s, who acquired %1$s Suslik Star for its followers.</string>
+  <string name="GiveawayInfoEndedPart1Stars_other">This giveaway was sponsored by the admins of %2$s, who acquired %1$s Suslik Stars for its followers.</string>
+  <string name="GiveawayInfoEndedPart2_one">On %2$s, Suslik automatically selected %1$s random user that joined %3$s.</string>
+  <string name="GiveawayInfoEndedPart2_other">On %2$s, Suslik automatically selected %1$s random users that joined %3$s.</string>
   <string name="GiveawayInfoEndedPart3_one">%1$s of the winners already used their gift link.</string>
   <string name="GiveawayInfoEndedPart3_other">%1$s of the winners already used their gift links.</string>
 
   <string name="GiveawayInfoClose">Close</string>
   <string name="GiveawayViewMyPrize">View my prize</string>
 
-  <string name="EmulatorWarning">You are running **Суслик** on an **emulated device**.\n\n**Note**: if you don\'t have an **existing** Суслик account, you may need a **real device** to create it.\n\nIn case you see this warning on a real device (such as phone, tablet, etc), press **report issue**.</string>
-  <string name="EmulatorWarningStrict">You are running **Суслик** on an **emulated device**.\n\n**Note**: if you don\'t have an **existing** Суслик account, you may need a **real device** to create it.\n\nIf you have your phone connected to a PC, disconnect it and restart Суслик.</string>
+  <string name="EmulatorWarning">You are running **Suslik** on an **emulated device**.\n\n**Note**: if you don\'t have an **existing** Suslik account, you may need a **real device** to create it.\n\nIn case you see this warning on a real device (such as phone, tablet, etc), press **report issue**.</string>
+  <string name="EmulatorWarningStrict">You are running **Suslik** on an **emulated device**.\n\n**Note**: if you don\'t have an **existing** Suslik account, you may need a **real device** to create it.\n\nIf you have your phone connected to a PC, disconnect it and restart Suslik.</string>
   <string name="EmulatorWarningTitle">Emulator detected</string>
   <string name="EmulatorWarningBtnReport">Report issue</string>
   <string name="EmulatorWarningBtnOk">Got it</string>
@@ -5832,8 +5832,8 @@
 
   <string name="DraftPreFillWarning">Your previous draft message in this chat is about to be replaced.</string>
 
-  <string name="AllowPremiumInvite">**Суслик Premium** subscribers</string>
-  <string name="AllowPremiumInviteDesc">Always allow users with **Суслик Premium** subscription to add you to groups and channels.</string>
+  <string name="AllowPremiumInvite">**Suslik Premium** subscribers</string>
+  <string name="AllowPremiumInviteDesc">Always allow users with **Suslik Premium** subscription to add you to groups and channels.</string>
 
   <string name="AllowBotsAndMiniApps">Allow Bots and Mini Apps</string>
   <string name="AllowBotsAndMiniAppsDesc">Automatically accept gifts from bots and mini apps.</string>
@@ -5843,9 +5843,9 @@
   <string name="HideReadTime">Hide Read Time</string>
   <string name="HideReadTimeDesc">Hide the time when you read messages from people who can\'t see your last seen. If you turn this on, their read time will also be hidden from you (unless you are a Premium user).\n\nThis setting does not affect group chats.</string>
 
-  <string name="ChangeEmailPromptText">This email address will be used every time you log in to your Суслик account from a new device.</string>
+  <string name="ChangeEmailPromptText">This email address will be used every time you log in to your Suslik account from a new device.</string>
   <string name="ChangeEmailPromptButton">Change Email</string>
-  <string name="ChangeEmailInfo">You will receive Суслик login codes via email and not SMS. Please enter an email address to which you have access.</string>
+  <string name="ChangeEmailInfo">You will receive Suslik login codes via email and not SMS. Please enter an email address to which you have access.</string>
   <string name="ChangeEmailHint">Your new email</string>
   <string name="ChangeEmailResend">Re-send Code</string>
   <string name="ChangeEmailResendConfirm">New email was sent to %1$s.</string>
@@ -5902,7 +5902,7 @@
   <string name="ReportAdOk">Ad will be reviewed by moderators.</string>
   <string name="ReportAdFail">There was an error while reporting this ad.</string>
   <string name="ReportAdHidden">You will no longer see any ads.</string>
-  <string name="ReportAdPremiumRequired">**Суслик Premium** subscription is required to hide ads.</string>
+  <string name="ReportAdPremiumRequired">**Suslik Premium** subscription is required to hide ads.</string>
 
   <string name="xBotUsers_one">%1$s monthly user</string>
   <string name="xBotUsers_other">%1$s monthly users</string>

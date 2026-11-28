@@ -2380,13 +2380,13 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             echo "$last" | grep -q "HTTP 206, resumed from [1-9]" || echo "::warning::update ($U): the retry did not resume with a range"
             sleep 2; shot "$U-6-ready" ;;
           meetings-select)
-            # Long-press a meeting (selection opens), tap two more, then Ask Суслик: a chat with them as its context.
+            # Long-press a meeting (selection opens), tap two more, then Ask Suslik: a chat with them as its context.
             dump "$OUT/.meet.xml"
             xy=$(ui "$OUT/.meet.xml" text "Meeting 1") && adb shell input swipe $xy $xy 900; sleep 1.5
             tap "$OUT/.meet.xml" text "Meeting 3"; sleep 1
             tap "$OUT/.meet.xml" text "Kestrel growth"; sleep 1.5
             shot "capture-${1%%x*}-$theme-meetings-selected"
-            tap "$OUT/capture-${1%%x*}-$theme-meetings-selected.xml" text "Ask Суслик" || fail "no Ask Суслик button in the selection header"
+            tap "$OUT/capture-${1%%x*}-$theme-meetings-selected.xml" text "Ask Suslik" || fail "no Ask Suslik button in the selection header"
             sleep 6
             shot "capture-${1%%x*}-$theme-meetings-context-chat"
             # Bubbles are drawn on a canvas (not in the UI dump): the screenshot shows the context message.

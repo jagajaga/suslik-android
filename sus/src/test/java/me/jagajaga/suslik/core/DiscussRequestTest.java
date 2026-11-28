@@ -9,7 +9,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-/** One "Ask Суслик" request at a time, each with its own client key. */
+/** One "Ask Suslik" request at a time, each with its own client key. */
 public class DiscussRequestTest {
   @Test
   public void tapsWhileRunningAreIgnored () {

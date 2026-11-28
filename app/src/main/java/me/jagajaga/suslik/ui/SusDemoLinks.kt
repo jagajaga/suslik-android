@@ -268,7 +268,7 @@ object SusDemoLinks {
       "demo-surface-searchhere" -> (activity.navigation().currentStackItem ?: return false).suslikDemoOpenSearch()
       "demo-surface-toast" -> org.thunderdog.challegram.tool.UI.showToast("Copied to the clipboard", android.widget.Toast.LENGTH_LONG)
       "demo-surface-alert" -> (activity.navigation().currentStackItem ?: return false).openAlert(R.string.Confirm,
-        "Sign out of Суслик on this phone? Your chats stay on the server.", { _, _ -> })
+        "Sign out of Suslik on this phone? Your chats stay on the server.", { _, _ -> })
       "demo-surface-rename" -> chatIdByTitle(activity, "Trip to Varmond").takeIf { it != 0L }?.let { SusActions.rename(activity.navigation().currentStackItem ?: return false, it) }
       "demo-surface-more" -> (activity.navigation().currentStackItem ?: return false).showMore(intArrayOf(R.id.btn_suslikUpdates, R.id.btn_suslikLogout),
         arrayOf("Check for updates", "Sign out"), 0)

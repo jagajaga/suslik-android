@@ -121,7 +121,7 @@ object SusInbox {
     val b = Notification.Builder(context, if (item.high) CHANNEL_URGENT else CHANNEL)
       .setSmallIcon(R.drawable.suslik_notification)
       .setLargeIcon(me.jagajaga.suslik.notify.SusNotifyLook.suslik(context)) // design 13: Suslik's picture
-      .setSubText(SusStrings.get(SusStrings.INBOX)) // "Суслик · Inbox · now"
+      .setSubText(SusStrings.get(SusStrings.INBOX)) // "Suslik · Inbox · now"
       .setContentTitle(item.title)
       .setWhen(if (item.createdAt > 0) item.createdAt * 1000 else System.currentTimeMillis())
       .setShowWhen(true)

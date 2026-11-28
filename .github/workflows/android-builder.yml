@@ -175,7 +175,7 @@ jobs:
           {
             echo "sdk.dir=$ANDROID_HOME"
             echo "app.id=me.jagajaga.suslik"
-            echo "app.name=Суслик"
+            echo "app.name=Suslik"
             echo "app.download_url=https://github.com/jagajaga/suslik-android"
             echo "app.sources_url=https://github.com/jagajaga/suslik-android"
             echo "app.experimental=true"

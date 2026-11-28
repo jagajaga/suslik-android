@@ -80,7 +80,7 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
       add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikMeetInstant, 0, "Upload instantly", false))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
       if (SusUploads.isSamsung || SusDemo.isActive) {
-        add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "Samsung: also add Суслик to Settings → Battery → Background usage limits → Never sleeping apps.", false))
+        add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "Samsung: also add Suslik to Settings → Battery → Background usage limits → Never sleeping apps.", false))
       }
     } else {
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
@@ -238,7 +238,7 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
 
   /** One line why, then Android's own "let the app run in the background" dialog. */
   private fun askExemption() {
-    showOptions("To send a recording as soon as it is saved, Суслик needs to run in the background.",
+    showOptions("To send a recording as soon as it is saved, Suslik needs to run in the background.",
       intArrayOf(R.id.btn_done, R.id.btn_cancel), arrayOf("Allow", "Not now"),
       intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
       intArrayOf(R.drawable.baseline_schedule_24, R.drawable.baseline_close_24)) { _, id ->

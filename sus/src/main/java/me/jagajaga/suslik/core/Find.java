@@ -423,7 +423,7 @@ public final class Find {
     return item.title;
   }
 
-  /** The server's "You" / "Суслик" for messages, in the app's language. */
+  /** The server's "You" / "Suslik" for messages, in the app's language. */
   public static String subtitle (Item item) {
     if (MESSAGE.equals(item.type) && "You".equals(item.subtitle)) return "You";
     return item.subtitle;

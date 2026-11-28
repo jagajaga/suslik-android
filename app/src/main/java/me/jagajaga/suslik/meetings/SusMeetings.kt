@@ -123,7 +123,7 @@ object SusMeetings {
     }
   }
 
-  /** One "Discuss" / "Ask Суслик" request at a time; each carries its own client key (the gateway is idempotent on it). */
+  /** One "Discuss" / "Ask Suslik" request at a time; each carries its own client key (the gateway is idempotent on it). */
   private val discussRequest = me.jagajaga.suslik.core.DiscussRequest()
 
   val isDiscussing: Boolean get() = discussRequest.isRunning

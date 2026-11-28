@@ -269,7 +269,7 @@ jobs:
           {
             echo "sdk.dir=$ANDROID_HOME"
             echo "app.id=me.jagajaga.suslik"
-            echo "app.name=Суслик"
+            echo "app.name=Suslik"
             echo "app.download_url=https://github.com/jagajaga/suslik-android"
             echo "app.sources_url=https://github.com/jagajaga/suslik-android"
             echo "app.experimental=true"
@@ -637,7 +637,7 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          printf 'sdk.dir=%s\napp.id=me.jagajaga.suslik\napp.name=Суслик\napp.download_url=https://github.com/jagajaga/suslik-android\napp.sources_url=https://github.com/jagajaga/suslik-android\napp.experimental=true\napp.version=%s\ntgx.extension=none\n' "$ANDROID_HOME" "$GITHUB_RUN_NUMBER" > local.properties
+          printf 'sdk.dir=%s\napp.id=me.jagajaga.suslik\napp.name=Suslik\napp.download_url=https://github.com/jagajaga/suslik-android\napp.sources_url=https://github.com/jagajaga/suslik-android\napp.experimental=true\napp.version=%s\ntgx.extension=none\n' "$ANDROID_HOME" "$GITHUB_RUN_NUMBER" > local.properties
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/suslik.jks"
           printf 'keystore.file=%s\nkeystore.password=%s\nkey.alias=suslik\nkey.password=%s\n' \
             "$RUNNER_TEMP/suslik.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/keystore.properties"
