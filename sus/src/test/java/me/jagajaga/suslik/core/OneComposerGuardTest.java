@@ -19,8 +19,9 @@ import java.util.regex.Pattern;
  * <li>MessagesController always builds the two-level composer: no switch between it and Telegram X's one-line bar
  *     (that switch was decided once per chat screen from glass, theme and preview state, so some chats kept the
  *     old bar), and nothing in the app builds a one-level GlassComposer;</li>
- * <li>the buttons' row is "+", emoji, mic and send: no camera in it and no camera click handled, no "Use system
- *     camera" setting;</li>
+ * <li>the buttons' row is "+", mic and send, its views listed in full: no emoji button (the keyboard has its own),
+ *     no camera and no "Use system camera" setting; nothing opens Telegram X's emoji panel, message options included
+ *     (they hid the keyboard behind it);</li>
  * <li>recording hides the field's placeholder, lets the circle around the mic reach the screen's edge (its
  *     parents stop clipping it), and has no view-once button (the engine has no view-once).</li>
  * </ul>
@@ -50,16 +51,26 @@ public class OneComposerGuardTest {
   }
 
   @Test
-  public void theRowIsPlusEmojiMicAndSend () {
-    Matcher m = Pattern.compile("attachButtons\\.addView\\((\\w+)\\)").matcher(MESSAGES);
+  public void theRowIsPlusMicAndSend () {
+    Matcher m = Pattern.compile("attachButtons\\.addView\\(([^)]*)\\)").matcher(MESSAGES);
     StringBuilder added = new StringBuilder();
     while (m.find()) added.append(m.group(1)).append(' ');
-    String row = added.toString();
-    assertTrue("the emoji button is in the row: " + row, row.contains("emojiButton "));
-    assertTrue("the mic is in the row: " + row, row.contains("recordButton "));
-    assertFalse("no camera in the row: " + row, row.contains("cameraButton"));
+    // The whole row, so nothing joins it unseen. The first three are Telegram's own and stay hidden in Suslik's chats.
+    assertEquals("the buttons before Send", "commandButton silentButton scheduleButton recordButton ", added.toString());
     assertFalse("no camera handled in a chat", MESSAGES.contains("R.id.btn_camera"));
     assertFalse("no Use system camera setting", THEME.contains("R.string.CameraUseSystem"));
+  }
+
+  /** No emoji button, and no other way to Telegram X's emoji panel: a chat never makes the panel's frame. */
+  @Test
+  public void aChatHasNoEmojiPanel () {
+    assertFalse("no emoji button handled in a chat", MESSAGES.contains("R.id.msg_emoji"));
+    assertFalse("a chat never makes the emoji panel", MESSAGES.contains("new KeyboardFrameLayout("));
+    assertFalse("a chat never shows the emoji panel", MESSAGES.contains("setEmojiShown(true"));
+    String open = UpstreamPromosGuardTest.body(MESSAGES, "private void prepareToShowMessageOptions (");
+    assertTrue("message options hide the keyboard itself", open.contains("hideSoftwareKeyboard();"));
+    String closed = UpstreamPromosGuardTest.body(MESSAGES, "private void onHideMessageOptions (");
+    assertTrue("and bring it back", closed.contains("showKeyboard();"));
   }
 
   @Test

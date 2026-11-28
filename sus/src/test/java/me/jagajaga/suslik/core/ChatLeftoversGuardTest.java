@@ -14,8 +14,7 @@ import java.util.regex.Pattern;
  * Read from the sources (run from sus/, as CI does):
  *
  * <ul>
- * <li>the chat's emoji panel is emoji only: built without media (no sticker, GIF or trending page), never switched
- *     back to media, and without Telegram's premium features (the trending emoji tab);</li>
+ * <li>a chat builds no emoji panel, so no sticker, GIF or trending page either (OneComposerGuardTest has its button);</li>
  * <li>chat search has no sender filter (canSearchByUserId answers false before anything else), and no calendar while
  *     the engine cannot jump to a date;</li>
  * <li>Settings → Interface: no "Remember media grouping" row, and the swipe row is a single switch, as nothing but
@@ -33,13 +32,9 @@ public class ChatLeftoversGuardTest {
   static final String CHATS = UpstreamPromosGuardTest.code(TGX.resolve("ui/ChatsController.java"));
 
   @Test
-  public void emojiPanelIsEmojiOnly () {
-    Matcher m = Pattern.compile("emojiLayout\\.initWithMediasEnabled\\(this, (\\w+),").matcher(MESSAGES);
-    assertTrue("the chat builds its emoji panel", m.find());
-    assertTrue("the chat's emoji panel is built without media", m.group(1).equals("false"));
-    assertFalse("the chat's emoji panel has one initWithMediasEnabled", m.find());
-    assertFalse("the chat never switches its emoji panel to media", MESSAGES.contains("emojiLayout.setAllowMedia("));
-    assertTrue("no premium emoji features in a chat", MESSAGES.contains("emojiLayout.setAllowPremiumFeatures(false)"));
+  public void aChatBuildsNoEmojiPanel () {
+    assertFalse("a chat builds no emoji panel", MESSAGES.contains("initWithMediasEnabled("));
+    assertFalse("a chat never switches a panel to media", MESSAGES.contains("emojiLayout.setAllowMedia("));
   }
 
   @Test

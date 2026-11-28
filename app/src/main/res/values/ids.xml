@@ -1643,8 +1643,6 @@
   <item type="id" name="btn_suslikShare" />
   <item type="id" name="btn_suslikTable" />
   <item type="id" name="controller_suslikTable" />
-  <item type="id" name="btn_suslikComposerTools" />
-  <item type="id" name="btn_suslikComposerEmoji" />
   <item type="id" name="btn_suslikAttachMedia" />
   <item type="id" name="btn_suslikAttachFiles" />
 </resources>

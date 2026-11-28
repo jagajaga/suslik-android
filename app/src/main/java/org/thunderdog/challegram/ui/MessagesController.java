@@ -356,7 +356,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private EmojiLayout emojiLayout;
   private TextFormattingLayout textFormattingLayout;
   private AttachLinearLayout attachButtons;
-  private ImageView emojiButton;
   private VoiceVideoButtonView recordButton;
   private SendButton sendButton;
   private HapticMenuHelper sendMenu;
@@ -1143,17 +1142,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
       params.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
     }
 
-    emojiButton = new ImageView(context);
-    emojiButton.setId(R.id.msg_emoji);
-    emojiButton.setScaleType(ImageView.ScaleType.CENTER);
-    emojiButton.setImageResource(EmojiLayout.getTargetIcon(true));
-    emojiButton.setColorFilter(Theme.iconColor());
-    addThemeFilterListener(emojiButton, ColorId.icon);
-    emojiButton.setOnClickListener(this);
-    emojiButton.setContentDescription("Emoji"); // Suslik: accessibility + UI tests
-    // Suslik: in the buttons' row, before the mic (Telegram X had it at the start of its one-line bar).
-    emojiButton.setLayoutParams(new LinearLayout.LayoutParams(Screen.dp(42f), Screen.dp(49f)));
-
     params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(49f));
     params.addRule(RelativeLayout.ALIGN_PARENT_TOP);
     if (Lang.rtl()) {
@@ -1268,8 +1256,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (scheduleButton != null) {
       attachButtons.addView(scheduleButton);
     }
-    // The row is "+", emoji, mic and send (design/depth.mjs). No camera: "+" offers the system pickers.
-    attachButtons.addView(emojiButton);
+    // The row is "+", mic and send. No emoji button (the keyboard has its own) and no camera ("+" offers the pickers).
     attachButtons.addView(recordButton);
     attachButtons.updatePivot();
 
@@ -1520,7 +1507,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     contentView.addView(goToPrevFoundMessageButtonBadge);
 
     if (previewMode == PREVIEW_MODE_NONE) {
-      contentView.addView(mediaButton); // the emoji button is in the buttons' row (attachButtons)
+      contentView.addView(mediaButton);
       contentView.addView(attachButtons);
       contentView.addView(sendButton);
       contentView.addView(messageSenderButton);
@@ -2138,8 +2125,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
     } else if (viewId == R.id.btn_chatAction) {
       processChatAction();
-    } else if (viewId == R.id.msg_emoji) {
-      toggleEmojiKeyboard();
     } else if (viewId == R.id.msg_attach) {
       hideBottomHint();
       me.jagajaga.suslik.ui.SusAttach.open(this); // Suslik: Media or Files, the system's pickers
@@ -3416,7 +3401,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
         replyBarView.setVisibility(View.VISIBLE);
       }
       mediaButton.setVisibility(View.VISIBLE);
-      emojiButton.setVisibility(View.VISIBLE);
       attachButtons.setVisibility(View.VISIBLE);
       sendButton.setVisibility(View.VISIBLE);
     } else {
@@ -3428,7 +3412,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
       bottomShadowView.setVisibility(View.GONE);
       mediaButton.setVisibility(View.GONE);
-      emojiButton.setVisibility(View.GONE);
       attachButtons.setVisibility(View.GONE);
       sendButton.setVisibility(View.GONE);
       messageSenderButton.setVisibility(View.GONE);
@@ -3545,7 +3528,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (inputView != null && inputView.getVisibility() == View.VISIBLE) {
       int inputY = Views.getLocationInWindow(inputView)[1] - baseY;
       if (y >= inputY && y < inputY + inputView.getMeasuredHeight()) {
-        return x < emojiButton.getMeasuredWidth() || inputView.isEmpty();
+        return x < mediaButton.getMeasuredWidth() || inputView.isEmpty();
       }
     }
 
@@ -4862,14 +4845,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
       @Override
       protected void onCustomShowComplete () {
         super.onCustomShowComplete();
-        optimizeEmojiLayoutForOptionsWindow(true);
       }
     };
     PopupLayout result = r.show();
     r.setDismissListener(new PopupLayout.DismissListener() {
       @Override
       public void onPopupDismiss (PopupLayout popup) {
-        optimizeEmojiLayoutForOptionsWindow(false);
         isMessageOptionsVisible = false;
       }
 
@@ -4884,28 +4865,16 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private boolean needShowKeyboardAfterHideMessageOptions;
-  private boolean needShowEmojiKeyboardAfterHideMessageOptions;
 
   private void prepareToShowMessageOptions () {
     needShowKeyboardAfterHideMessageOptions = getKeyboardState();
-    needShowEmojiKeyboardAfterHideMessageOptions = emojiShown;
-    if (needShowKeyboardAfterHideMessageOptions) {    // показываем emoji-клавиатуру, чтобы скрыть системную
-      openEmojiKeyboard();                            // делаем emojiLayout невидимым для оптимизации
-      emojiLayout.optimizeForDisplayMessageOptionsWindow(true);
-    }                                                 // todo: если меню сообщения ниже EmojiLayout, то не скрывать?
-  }
-
-  private void optimizeEmojiLayoutForOptionsWindow (boolean needOptimize) {
-    if (needShowKeyboardAfterHideMessageOptions || needShowEmojiKeyboardAfterHideMessageOptions) {
-      emojiLayout.optimizeForDisplayMessageOptionsWindow(needOptimize);
+    if (needShowKeyboardAfterHideMessageOptions) {
+      hideSoftwareKeyboard(); // Suslik: back when the options close (Telegram X opened its emoji panel in its place)
     }
   }
 
   private void onHideMessageOptions () {
-    if (needShowEmojiKeyboardAfterHideMessageOptions) {
-      openEmojiKeyboard();
-      emojiLayout.optimizeForDisplayMessageOptionsWindow(false);
-    } else if (needShowKeyboardAfterHideMessageOptions) {
+    if (needShowKeyboardAfterHideMessageOptions) {
       showKeyboard();
     }
   }
@@ -5693,8 +5662,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private void cancelSheduledKeyboardOpeningAndHideAllKeyboards () {
-    if (needShowKeyboardAfterHideMessageOptions || needShowEmojiKeyboardAfterHideMessageOptions) {
-      needShowEmojiKeyboardAfterHideMessageOptions = false;
+    if (needShowKeyboardAfterHideMessageOptions) {
       needShowKeyboardAfterHideMessageOptions = false;
       hideAllKeyboards();
     }
@@ -6321,7 +6289,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     hideAttachButtons();
     hideSendButton();
-    hideEmojiButton();
 
     if (initialized) {
       bottomWrap.addView(actionButtonWrap, Math.min(bottomWrap.getChildCount(), 1));
@@ -6343,7 +6310,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
       checkSendButton(false);
     }
 
-    displayEmojiButton();
 
     actionShowing = false;
   }
@@ -7568,7 +7534,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
     TdApi.Message msg = m.message;
     TdApi.MessageProperties properties = m.properties;
 
-    needShowEmojiKeyboardAfterHideMessageOptions = false;
     saveDraft();
 
     if (inSelectMode()) {
@@ -7914,7 +7879,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     float y = bottomWrap.getTop() + (inputView != null ? inputView.getBottom() : Screen.dp(49f)) - Screen.dp(49f) - me.jagajaga.suslik.ui.glass.GlassComposer.twoLevelRowLift() - getKeyboardOffset();
 
     sendButton.setTranslationY(y);
-    attachButtons.setTranslationY(y); // with the emoji button and the mic in it
+    attachButtons.setTranslationY(y); // with the mic in it
     mediaButton.setTranslationY(y);
     messageSenderButton.setTranslationY(y);
 
@@ -9032,14 +8997,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   private boolean emojiShown, emojiState;
 
-  private void toggleEmojiKeyboard () {
-    if (emojiShown) {
-      closeEmojiKeyboard();
-    } else {
-      openEmojiKeyboard();
-    }
-  }
-
   private float getKeyboardOffset () {
     return emojiKeyboardFrameLayout != null ? emojiKeyboardFrameLayout.getLayoutTranslationOffset() : 0f;
   }
@@ -9058,57 +9015,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
       Views.setPaddingBottom(bottomWrap, height);
       if (bottomSpace.setLayoutHeight(height, false)) {
         onMessagesFrameChanged();
-      }
-    }
-  }
-
-  private void openEmojiKeyboard () {
-    if (!emojiShown) {
-      if (emojiKeyboardFrameLayout == null) {
-        emojiKeyboardFrameLayout = new KeyboardFrameLayout(context());
-        emojiKeyboardFrameLayout.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        emojiKeyboardFrameLayout.setParentView(bottomWrap, contentView, contentView);
-        emojiKeyboardFrameLayout.setUpdateTranslationListener(this::onKeyboardLayoutTranslation);
-        emojiKeyboardFrameLayout.setExtraBottomInset(extraBottomInset, extraBottomInsetWithoutIme);
-
-        textFormattingLayout = emojiKeyboardFrameLayout.contentView.textFormattingLayout;
-        textFormattingLayout.init(this, inputView, new TextFormattingLayout.Delegate() {
-          @Override
-          public void onWantsCloseTextFormattingKeyboard () {
-            closeTextFormattingKeyboard();
-          }
-
-          @Override
-          public void onWantsOpenTextFormattingKeyboard () {
-            openEmojiKeyboard();
-          }
-        });
-
-        emojiLayout = emojiKeyboardFrameLayout.contentView.emojiLayout;
-        // Suslik: emoji only. Telegram X's sticker, GIF and trending pages had nothing to show, and its premium
-        // features (the trending emoji tab, emoji packs) are Telegram's.
-        emojiLayout.initWithMediasEnabled(this, false, this, this, false);
-        emojiLayout.setAllowPremiumFeatures(false);
-        emojiLayout.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        bottomWrap.addView(emojiKeyboardFrameLayout);
-      }
-      emojiKeyboardFrameLayout.setVisible(true);
-
-      // updateButtonsY();
-
-      if (commandsShown) {
-        emojiState = commandsState;
-        forceCloseCommandsKeyboard();
-      } else {
-        emojiState = getKeyboardState();
-      }
-
-      setEmojiShown(true, true);
-      if (emojiState) {
-        emojiButton.setImageResource(R.drawable.baseline_keyboard_24);
-        emojiKeyboardFrameLayout.hideKeyboard(inputView);
-      } else {
-        emojiButton.setImageResource(R.drawable.baseline_direction_arrow_down_24);
       }
     }
   }
@@ -9150,7 +9056,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
         emojiKeyboardFrameLayout.setVisible(false);
       }
       setEmojiShown(false, false);
-      emojiButton.setImageResource(getTargetIcon(true));
     }
   }
 
@@ -9167,7 +9072,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
         emojiKeyboardFrameLayout.showKeyboard(inputView);
       }
       setEmojiShown(false, true);
-      emojiButton.setImageResource(getTargetIcon(true));
     }
   }
 
@@ -9913,16 +9817,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private void hideAttachButtons () {
     attachButtons.setVisibility(View.INVISIBLE);
     messageSenderButton.setVisibility(View.INVISIBLE);
-  }
-
-  private void displayEmojiButton () {
-    emojiButton.setVisibility(View.VISIBLE);
-    emojiButton.setOnClickListener(this);
-  }
-
-  private void hideEmojiButton () {
-    emojiButton.setVisibility(View.INVISIBLE);
-    emojiButton.setOnClickListener(null);
   }
 
   public SendButton getSendButton () {
@@ -12677,9 +12571,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
   @Override
   public void onInputSelectionExistChanged (InputView v, boolean hasSelection) {
     textInputHasSelection = hasSelection;
-    if (!emojiShown) {
-      emojiButton.setImageResource(getTargetIcon(true));
-    }
   }
 
   public void onInputSpansChanged (InputView view) {
@@ -12696,10 +12587,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (textFormattingVisible && emojiShown) {
       closeEmojiKeyboard();
     }
-  }
-
-  public @DrawableRes int getTargetIcon (boolean isMessage) {
-    return (textInputHasSelection || (textFormattingVisible && emojiShown)) ? R.drawable.baseline_format_text_24 : EmojiLayout.getTargetIcon(isMessage);
   }
 
   @Override
@@ -13298,9 +13185,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
         return true;
       case "search":
         openSearchMode();
-        return true;
-      case "emoji":
-        openEmojiKeyboard();
         return true;
       case "attach":
         me.jagajaga.suslik.ui.SusAttach.open(this);
