@@ -52,6 +52,7 @@ public class ChatFolderIconSelector {
   private final Delegate delegate;
   private final View popupView;
   private final GridLayoutManager layoutManager;
+  private final RecyclerView recyclerView;
   private final @Nullable String selectedIconName;
 
   private PopupLayout popupLayout;
@@ -118,7 +119,7 @@ public class ChatFolderIconSelector {
 
     layoutManager = new GridLayoutManager(context, computeSpanCount(Screen.currentWidth()));
     popupAdapter.setItems(items, false);
-    RecyclerView recyclerView = new RecyclerView(context);
+    RecyclerView recyclerView = this.recyclerView = new RecyclerView(context);
     recyclerView.setLayoutManager(layoutManager);
     recyclerView.setAdapter(popupAdapter);
     ViewSupport.setThemedBackground(recyclerView, ColorId.background);
@@ -138,7 +139,17 @@ public class ChatFolderIconSelector {
     int itemCount = layoutManager.getItemCount();
     int spanCount = layoutManager.getSpanCount();
     int rowCount = (itemCount + spanCount - 1) / spanCount;
-    int popupHeight = rowCount * (Screen.currentWidth() / spanCount) + Screen.dp(7f);
+    // Suslik: the last row clears the navigation bar (it sat under the gesture handle); the sheet's colour fills below it.
+    int navigationBar = 0;
+    if (context instanceof android.app.Activity) {
+      androidx.core.view.WindowInsetsCompat insets = androidx.core.view.ViewCompat.getRootWindowInsets(((android.app.Activity) context).getWindow().getDecorView());
+      if (insets != null) {
+        navigationBar = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom;
+      }
+    }
+    recyclerView.setPadding(0, 0, 0, navigationBar);
+    recyclerView.setClipToPadding(false);
+    int popupHeight = rowCount * (Screen.currentWidth() / spanCount) + Screen.dp(7f) + navigationBar;
 
     popupLayout = new PopupLayout(context) {
       @Override

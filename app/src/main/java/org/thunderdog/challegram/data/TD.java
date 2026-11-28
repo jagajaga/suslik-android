@@ -5910,8 +5910,8 @@ public class TD {
         return R.drawable.baseline_assignment_24;
       case "Cat":
         return R.drawable.templarian_baseline_cat_24;
-      case "Crown":
-        return R.drawable.baseline_crown_24;
+      case "Crown": // Suslik: no Telegram Premium crown; a folder that has it shows a star
+        return R.drawable.baseline_star_24;
       case "Favorite":
         return R.drawable.baseline_star_24;
       case "Flower":
@@ -5932,16 +5932,16 @@ public class TD {
         return R.drawable.baseline_school_24;
       case "Work":
         return R.drawable.baseline_work_24;
-      case "Airplane":
-        return R.drawable.baseline_telegram_24;
+      case "Airplane": // Suslik: a plane, not Telegram's logo
+        return R.drawable.baseline_airplane_24;
       case "Book":
         return R.drawable.baseline_book_24;
       case "Light":
         return R.drawable.deproko_baseline_lamp_filled_24;
       case "Like":
         return R.drawable.baseline_thumb_up_24;
-      case "Money":
-        return R.drawable.baseline_currency_bitcoin_24;
+      case "Money": // Suslik: a wallet, not Bitcoin
+        return R.drawable.baseline_account_balance_wallet_24;
       case "Note":
         return R.drawable.baseline_music_note_24;
       case "Palette":
@@ -5959,7 +5959,9 @@ public class TD {
     }
   }
 
-  public static final String[] ICON_NAMES = {"All", "Unread", "Unmuted", "Bots", "Channels", "Groups", "Private", "Custom", "Setup", "Cat", "Crown", "Favorite", "Flower", "Game", "Home", "Love", "Mask", "Party", "Sport", "Study", "Trade", "Travel", "Work", "Airplane", "Book", "Light", "Like", "Money", "Note", "Palette"};
+  // Suslik: the folder icon picker. Telegram's own icons are left out (the crown of Telegram Premium, the paper plane of
+  // Telegram's logo as "Airplane", Bitcoin as "Money"); a folder that already has one of those names gets a plain one.
+  public static final String[] ICON_NAMES = {"All", "Unread", "Unmuted", "Bots", "Channels", "Groups", "Private", "Custom", "Setup", "Cat", "Favorite", "Flower", "Game", "Home", "Love", "Mask", "Party", "Sport", "Study", "Trade", "Travel", "Work", "Book", "Light", "Like", "Note", "Palette"};
 
   public static @Nullable String joinChatFolderNamesToString (Tdlib tdlib, TdApi.Chat chat, int excludeChatFolderId) {
     TdApi.ChatPosition[] chatPositions = chat.positions;

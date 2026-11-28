@@ -59,6 +59,11 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
   // ThemeId.java
   // ColorId.java
 
+  /** Suslik: one of its own Deep glass themes (the only built-in themes Settings → Themes offers). */
+  public static boolean isDeepTheme (@ThemeId int themeId) {
+    return themeId == ThemeId.DEEP_GREEN || themeId == ThemeId.DEEP_GREEN_LIGHT || themeId == ThemeId.DEEP_BLUE || themeId == ThemeId.DEEP_BLUE_LIGHT;
+  }
+
   public static boolean isCustomTheme (@ThemeId int themeId) {
     return resolveCustomThemeId(themeId) != ThemeId.NONE;
   }
@@ -145,32 +150,11 @@ public class ThemeManager implements FactorAnimator.Target, GlobalAccountListene
 
   public List<ThemeInfo> getBuiltinThemes () {
     final boolean suslikDark = isCurrentThemeDark();
-    int[] builtInThemeIds = BuildConfig.DEBUG ? new int[] {
+    // Suslik: its own Deep glass themes only (Telegram X's Classic, accent and night themes are gone; installs that
+    // were on one moved to Deep glass, TdlibSettingsManager.suslikMigrateToDeepOnly).
+    int[] builtInThemeIds = new int[] {
       suslikDark ? ThemeId.DEEP_GREEN : ThemeId.DEEP_GREEN_LIGHT,
       suslikDark ? ThemeId.DEEP_BLUE : ThemeId.DEEP_BLUE_LIGHT,
-      ThemeId.CLASSIC,
-      ThemeId.BLUE,
-      ThemeId.RED,
-      ThemeId.ORANGE,
-      ThemeId.GREEN,
-      ThemeId.PINK,
-      ThemeId.CYAN,
-      ThemeId.NIGHT_BLUE,
-      ThemeId.NIGHT_BLACK,
-      ThemeId.BLACK_WHITE,
-      ThemeId.WHITE_BLACK,
-    } : new int[] {
-      suslikDark ? ThemeId.DEEP_GREEN : ThemeId.DEEP_GREEN_LIGHT,
-      suslikDark ? ThemeId.DEEP_BLUE : ThemeId.DEEP_BLUE_LIGHT,
-      ThemeId.CLASSIC,
-      ThemeId.BLUE,
-      ThemeId.RED,
-      ThemeId.ORANGE,
-      ThemeId.GREEN,
-      ThemeId.PINK,
-      ThemeId.CYAN,
-      ThemeId.NIGHT_BLUE,
-      ThemeId.NIGHT_BLACK
     };
     List<ThemeInfo> themes = new ArrayList<>(builtInThemeIds.length);
     for (int themeId : builtInThemeIds) {

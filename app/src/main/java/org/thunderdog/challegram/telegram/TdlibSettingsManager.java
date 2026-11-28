@@ -466,7 +466,10 @@ public class TdlibSettingsManager implements CleanupStartupDelegate {
     final int accountId = tdlib.id();
     final String doneKey = key("suslik_deep_glass", accountId);
     Settings prefs = Settings.instance();
-    if (prefs.getBoolean(doneKey, false)) return;
+    if (prefs.getBoolean(doneKey, false)) {
+      suslikMigrateToDeepOnly(prefs, accountId);
+      return;
+    }
     int theme = ThemeManager.restoreThemeId(readDefault(prefs, THEME_GLOBAL_THEME_KEY, 0, accountId), true);
     SharedPreferences.Editor editor = prefs.edit();
     editor.putBoolean(doneKey, true);
@@ -481,6 +484,29 @@ public class TdlibSettingsManager implements CleanupStartupDelegate {
     }
     editor.apply();
     prefs.setPreferVideoMode(false); // the mic in the composer (round videos are Telegram X's first-run default)
+    suslikMigrateToDeepOnly(prefs, accountId);
+  }
+
+  /**
+   * Suslik: Settings → Themes offers Deep glass only (Telegram X's Classic, accent and night themes and the "Bubbles in
+   * Chats" choice are gone). An account still on one of those, as its theme, day theme or night theme, moves once to
+   * Deep glass green, light or dark as it was; a custom theme stays. Chats are bubbles.
+   */
+  private void suslikMigrateToDeepOnly (Settings prefs, int accountId) {
+    final String doneKey = key("suslik_deep_only", accountId);
+    if (prefs.getBoolean(doneKey, false)) return;
+    SharedPreferences.Editor editor = prefs.edit();
+    editor.putBoolean(doneKey, true);
+    for (String themeKey : new String[] {THEME_GLOBAL_THEME_KEY, THEME_GLOBAL_THEME_DAYLIGHT_KEY, THEME_GLOBAL_THEME_NIGHT_KEY}) {
+      int saved = readDefault(prefs, themeKey, 0, accountId);
+      if (saved != 0 && !ThemeManager.isCustomTheme(saved) && !ThemeManager.isDeepTheme(saved)) {
+        editor.putInt(key(themeKey, accountId), Theme.isDarkTheme(saved) ? ThemeId.DEEP_GREEN : ThemeId.DEEP_GREEN_LIGHT);
+      }
+    }
+    editor.putInt(key(THEME_CHAT_STYLE_KEY, accountId), ThemeManager.CHAT_STYLE_BUBBLES);
+    editor.apply();
+    _globalTheme = _globalThemeDaylight = _globalThemeNight = null;
+    _chatStyle = null;
   }
 
   public int globalTheme () {

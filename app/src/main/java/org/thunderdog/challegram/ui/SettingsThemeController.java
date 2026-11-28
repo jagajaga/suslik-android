@@ -363,14 +363,9 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.ChatMode));
       items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
 
-      items.add(new ListItem(ListItem.TYPE_CHECKBOX_OPTION, R.id.theme_chat_classic, 0, R.string.ChatStyleBubbles, R.id.theme_chat, chatStyle == ThemeManager.CHAT_STYLE_BUBBLES));
-      // Suslik: no channels (bubbles in channels) and no icon sets.
-
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+      // Suslik: chats are always bubbles, and the wallpaper is the theme's (Telegram X's "Bubbles in Chats", a choice of
+      // one, and its Wallpaper page, which loads Telegram's backgrounds, are gone).
       items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_chatListStyle, 0, R.string.ChatListStyle));
-
-      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-      items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_chatBackground, 0, R.string.Wallpaper));
       items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
       items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_chatFontSize, 0, R.string.TextSize));
       items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
