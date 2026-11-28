@@ -77,7 +77,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import me.leolin.shortcutbadger.ShortcutBadger;
 import me.vkryl.android.LocaleUtils;
 import me.vkryl.android.SdkVersion;
 import me.vkryl.core.ArrayUtils;
@@ -591,7 +590,6 @@ public class TdlibManager implements Iterable<TdlibAccount>, UI.StateListener {
         this.totalCounter.messageUnmutedCount += unreadUnmutedCountDelta;
       }*/
       boolean counterChanged = unreadCountDelta != 0 || unreadUnmutedCountDelta != 0;
-      updateBadgeInternal(false, counterChanged);
       if (counterChanged) {
         dispatchUnreadCount(false);
       }
@@ -630,38 +628,11 @@ public class TdlibManager implements Iterable<TdlibAccount>, UI.StateListener {
 
   public void resetBadge (boolean settingsChanged) {
     synchronized (counterLock) {
-      updateBadgeInternal(true, false);
       dispatchUnreadCount(true);
     }
     if (settingsChanged) {
       global.notifyBadgeSettingsChanged();
     }
-  }
-
-  private boolean logged;
-  private BaseThread badgeUpdaterThread;
-
-  private void updateBadgeInternal (boolean force, boolean counterChanged) {
-    if (badgeUpdaterThread == null) {
-      badgeUpdaterThread = new BaseThread("ShortcutBadgerThread") {
-        @Override
-        protected void process (Message msg) {
-          int count = msg.arg1;
-          try {
-            ShortcutBadger.applyCountOrThrow(AppContext.get(), count);
-            logged = false;
-          } catch (Throwable t) {
-            if (!logged) {
-              logged = true;
-              Log.v("Could not update app badge", t);
-            }
-          }
-        }
-      };
-    }
-    TdlibBadgeCounter badge = getTotalUnreadBadgeCounter();
-    final int count = badge.getCount();
-    badgeUpdaterThread.sendMessage(Message.obtain(badgeUpdaterThread.getHandler(), 0, count, 0), 0);
   }
 
   public void onUpdateAllNotifications () {

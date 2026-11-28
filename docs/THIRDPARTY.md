@@ -26,7 +26,6 @@ see `NOTICE`).
 * [Google Play services](https://developers.google.com/android/guides/releases) (base only) and [Firebase Messaging](https://firebase.google.com/support/release-notes/android): Google push (no Analytics)
 * [OkHttp](https://github.com/square/okhttp): HTTP and WebSocket (also the `sus` engine and `meetingsync/core`)
 * [Transcoder](https://github.com/natario1/Transcoder): video compression on old Android versions
-* [ShortcutBadger](https://github.com/leolin310148/ShortcutBadger): badge on the launcher icon
 * [ReLinker](https://github.com/KeepSafe/ReLinker): loading native libraries on old Android versions
 * [Konfetti](https://github.com/DanielMartinus/Konfetti): confetti animation
 * [sunrisesunsetlib-java](https://github.com/mikereedell/sunrisesunsetlib-java): automatic night mode

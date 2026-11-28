@@ -4,6 +4,7 @@
 python3 scripts/test_manifest_check.py"""
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -70,6 +71,84 @@ class Source(unittest.TestCase):
         line = '<uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />\n  '
         p = mc.check_source(mutant(REAL, "<queries>", line), ALLOWED)
         self.assertTrue(any("READ_SYNC_SETTINGS" in x for x in p), p)
+
+
+TME = """
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" />
+        <data android:host="t.me" />
+      </intent-filter>
+"""
+TG = """
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="tg" />
+      </intent-filter>
+"""
+EVERY_SCHEME = """
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="*" />
+    </intent>
+"""
+CAR = """
+    <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/car_desc" />
+"""
+MANAGE = mc.MANAGE_SPACE
+
+
+class Links(unittest.TestCase):
+    def check(self, xml):
+        return mc.check_source(xml, ALLOWED)
+
+    def test_mutant_tme_filter_fails(self):
+        p = self.check(mutant(REAL, "    </activity>", TME))
+        self.assertTrue(any("t.me" in x for x in p), p)
+        self.assertTrue(any("autoVerify" in x for x in p), p)
+
+    def test_mutant_tg_scheme_fails(self):
+        p = self.check(mutant(REAL, "    </activity>", TG))
+        self.assertTrue(any("'tg'" in x for x in p), p)
+
+    def test_mutant_verified_pair_link_fails(self):
+        marker = "        <data android:scheme=\"https\" android:path=\"/pair\" />"
+        self.assertIn(marker, REAL)
+        i = REAL.rindex("<intent-filter>", 0, REAL.index(marker))
+        xml = REAL[:i] + '<intent-filter android:autoVerify="true">' + REAL[i + len("<intent-filter>"):]
+        self.assertTrue(any("autoVerify" in x for x in self.check(xml)))
+
+    def test_mutant_query_every_scheme_fails(self):
+        p = self.check(mutant(REAL, "  </queries>", EVERY_SCHEME))
+        self.assertTrue(any("'*'" in x for x in p), p)
+
+    def test_mutant_android_auto_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "car_desc.xml"), "w") as f:
+                f.write('<automotiveApp><uses name="notification" /></automotiveApp>')
+            p = mc.check_source(mutant(REAL, "  </application>", CAR), ALLOWED, d)
+        self.assertTrue(any("Android Auto" in x and "meta-data" in x for x in p), p)
+        self.assertTrue(any("car_desc.xml" in x for x in p), p)
+
+    def test_manage_space_opens_suslik_storage(self):
+        with open(MANAGE, encoding="utf-8") as f:
+            source = f.read()
+        root = mc.ET.fromstring(REAL)
+        self.assertEqual(mc.check_manage_space(root, source), [])
+        no_account = source.replace("setTdlib(tdlib);", "")
+        self.assertTrue(mc.check_manage_space(root, no_account), "no setTdlib before the page must fail")
+        old = source.replace("new SusStorageController(", "new SettingsCacheController(")
+        self.assertTrue(mc.check_manage_space(root, old), "Telegram X's cache page must fail")
+        wired = f'android:manageSpaceActivity="{mc.MANAGE_SPACE_CLASS}"'
+        self.assertIn(wired, REAL)
+        unwired = mc.ET.fromstring(REAL.replace(wired, ""))
+        self.assertTrue(mc.check_manage_space(unwired, source), "an unwired Manage space button must fail")
+        relative = mc.ET.fromstring(REAL.replace(wired, 'android:manageSpaceActivity=".ManageSpaceActivity"'))
+        self.assertTrue(mc.check_manage_space(relative, source), "a relative name (resolved against the package) must fail")
 
 
 def dump(perms):

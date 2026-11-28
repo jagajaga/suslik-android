@@ -53,11 +53,6 @@
 # MP4Parser
 -keep class * implements com.coremedia.iso.boxes.Box { *; }
 
-# https://github.com/leolin310148/ShortcutBadger/blob/master/ShortcutBadger/proguard-rules.pro
--keep class me.leolin.shortcutbadger.impl.** {
-  <init>(...);
-}
-
 # https://github.com/square/okhttp/blob/master/okhttp/src/main/resources/META-INF/proguard/okhttp3.pro
 # https://github.com/square/okio/blob/master/okio/src/jvmMain/resources/META-INF/proguard/okio.pro
 # JSR 305 annotations are for embedding nullability information.

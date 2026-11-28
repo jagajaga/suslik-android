@@ -11,6 +11,12 @@ Rules:
     system account after an update, and goes once installs have updated);
   - a permission is named once in the source manifest: a second line silently wins over `tools:node="remove"`
     (GET_ACCOUNTS reached the APK that way);
+  - the app opens only its own links: a browsable VIEW filter is the suslik: scheme or the https /pair setup link
+    (scripts/test_pair_intent_filters.py pins its hosts), and nothing asks Android to verify a domain (autoVerify), as
+    Suslik owns none (Telegram X's t.me, telegram.me, telegram.dog, tx.me and tg: filters opened Suslik for nothing);
+  - <queries> asks about web links only (VIEW with http or https), not every scheme;
+  - no Android Auto declaration (an automotive app descriptor in res/xml, or meta-data pointing at one);
+  - Android's "Manage space" button opens ManageSpaceActivity, which shows Suslik's storage page;
   - the APK asks for exactly the permissions in scripts/apk-permissions.txt, libraries' included. A permission
     that appears or goes away changes that file in the same pull request, where it is reviewed.
 
@@ -29,6 +35,12 @@ MANIFEST = os.path.join(ROOT, "app", "src", "main", "AndroidManifest.xml")
 ALLOWED = os.path.join(ROOT, "scripts", "apk-permissions.txt")
 A = "{http://schemas.android.com/apk/res/android}"
 T = "{http://schemas.android.com/tools}"
+
+RES_XML = os.path.join(ROOT, "app", "src", "main", "res", "xml")
+MANAGE_SPACE = os.path.join(ROOT, "app", "src", "main", "java", "org", "thunderdog", "challegram", "ManageSpaceActivity.java")
+MANAGE_SPACE_CLASS = "org.thunderdog.challegram.ManageSpaceActivity"
+OWN_SCHEME = "suslik"
+PAIR_PATH = "/pair"
 
 # The system bindings an account or a sync adapter is declared with (intent action = meta-data name).
 AUTHENTICATOR = "android.accounts.AccountAuthenticator"
@@ -55,7 +67,7 @@ def allowed_permissions(path: str = ALLOWED) -> set[str]:
         return {line.split("#", 1)[0].strip() for line in f} - {""}
 
 
-def check_source(text: str, allowed: set[str]) -> list[str]:
+def check_source(text: str, allowed: set[str], res_xml: str = RES_XML) -> list[str]:
     root = ET.fromstring(text)
     problems = []
     app = root.find("application")
@@ -75,7 +87,70 @@ def check_source(text: str, allowed: set[str]) -> list[str]:
             problems.append(f"uses-permission {name} is not in scripts/apk-permissions.txt")
     problems += [f"uses-permission {n} is named {k} times (the last line wins over tools:node=\"remove\")"
                  for n, k in seen.items() if k > 1]
+    problems += check_links(root)
+    for m in root.iter("meta-data"):
+        res = m.get(A + "resource", "")
+        if res.startswith("@xml/") and res[5:] + ".xml" in automotive_descriptors(res_xml):
+            problems.append(f"meta-data {m.get(A + 'name')} declares Android Auto ({res})")
+    problems += [f"res/xml/{f} is an Android Auto descriptor" for f in automotive_descriptors(res_xml)]
     return problems
+
+
+
+
+def check_links(root) -> list[str]:
+    problems = []
+    for f in root.iter("intent-filter"):
+        if f.get(A + "autoVerify") is not None:
+            problems.append("an intent filter asks Android to verify a domain (autoVerify): Suslik owns none")
+        actions = {a.get(A + "name") for a in f.findall("action")}
+        categories = {c.get(A + "name") for c in f.findall("category")}
+        if "android.intent.action.VIEW" not in actions or "android.intent.category.BROWSABLE" not in categories:
+            continue
+        data = [d.attrib for d in f.findall("data")]
+        schemes = {d.get(A + "scheme") for d in data if d.get(A + "scheme")}
+        hosts = sorted(d.get(A + "host") for d in data if d.get(A + "host"))
+        paths = {d.get(A + "path") for d in data if d.get(A + "path")}
+        if schemes == {OWN_SCHEME} and not hosts:
+            continue
+        if schemes == {"https"} and paths == {PAIR_PATH}:
+            continue
+        problems.append(f"a browsable link filter opens Suslik for schemes {sorted(schemes)} hosts {hosts}: only "
+                        f"{OWN_SCHEME}: and the https {PAIR_PATH} setup link are Suslik's")
+    queries = root.find("queries")
+    for i in (queries.findall("intent") if queries is not None else []):
+        if {a.get(A + "name") for a in i.findall("action")} != {"android.intent.action.VIEW"}:
+            problems.append("<queries> asks about an intent other than VIEW")
+            continue
+        schemes = {d.get(A + "scheme") for d in i.findall("data")}
+        if not schemes or not schemes <= {"http", "https"}:
+            problems.append(f"<queries> asks about VIEW for schemes {sorted(s or '?' for s in schemes)}: web links only")
+    return problems
+
+
+def automotive_descriptors(res_xml: str = RES_XML) -> list[str]:
+    out = []
+    for f in sorted(glob.glob(os.path.join(res_xml, "*.xml"))):
+        try:
+            if ET.parse(f).getroot().tag == "automotiveApp":
+                out.append(os.path.basename(f))
+        except ET.ParseError:
+            pass
+    return out
+
+
+def check_manage_space(root, activity_source: str) -> list[str]:
+    app = root.find("application")
+    target = app.get(A + "manageSpaceActivity") if app is not None else None
+    # Fully qualified: Android resolves this attribute against the package (me.jagajaga.suslik), not the code's namespace.
+    if target != MANAGE_SPACE_CLASS:
+        return [f"application manageSpaceActivity is {target!r}, not {MANAGE_SPACE_CLASS}"]
+    code = "\n".join(l.split("//", 1)[0] for l in activity_source.splitlines())
+    if "initController(new SusStorageController(" not in code:
+        return ["ManageSpaceActivity does not open SusStorageController"]
+    if code.find("setTdlib(") < 0 or code.find("setTdlib(") > code.find("initController("):
+        return ["ManageSpaceActivity opens its page before setting the account (setTdlib): it crashed on resume"]
+    return []
 
 
 def apk_permissions(dump: str) -> set[str]:
@@ -143,7 +218,10 @@ def aapt2(*args: str) -> str:
 def main(argv: list[str]) -> int:
     if argv[:1] == ["source"]:
         with open(MANIFEST, encoding="utf-8") as f:
-            problems = check_source(f.read(), allowed_permissions())
+            text = f.read()
+        with open(MANAGE_SPACE, encoding="utf-8") as f:
+            activity = f.read()
+        problems = check_source(text, allowed_permissions()) + check_manage_space(ET.fromstring(text), activity)
     elif len(argv) == 2 and argv[0] == "apk":
         problems = check_apk(aapt2("dump", "permissions", argv[1]),
                              aapt2("dump", "xmltree", "--file", "AndroidManifest.xml", argv[1]), allowed_permissions())

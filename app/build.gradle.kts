@@ -1062,10 +1062,6 @@ dependencies {
     libs.okhttp.legacy,
     libs.okhttp.latest
   )
-  // ShortcutBadger: https://github.com/leolin310148/ShortcutBadger
-  implementation(libs.shortcutbadger) {
-    artifact { type = "aar" }
-  }
   // ReLinker: https://github.com/KeepSafe/ReLinker/blob/master/CHANGELOG.md
   preMarshmallowImplementation(libs.relinker)
   // Konfetti: https://github.com/DanielMartinus/Konfetti/blob/main/README.md

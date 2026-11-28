@@ -76,7 +76,6 @@ import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-import me.leolin.shortcutbadger.ShortcutBadger;
 import me.vkryl.core.StringUtils;
 import tgx.td.ChatId;
 import tgx.td.Td;
@@ -659,9 +658,6 @@ public class TdlibNotificationStyle implements TdlibNotificationStyleDelegate, F
       if (readAction != null)
         builder.addAction(readAction);
     }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-      builder.extend(new NotificationCompat.CarExtender());
-    }
 
     styleNotification(tdlib, builder, chatId, chat, allowPreview);
 
@@ -714,10 +710,6 @@ public class TdlibNotificationStyle implements TdlibNotificationStyleDelegate, F
         } catch (Throwable t) {
           Log.i(t);
         }
-      }
-
-      if (isSummary) {
-        ShortcutBadger.applyNotification(AppContext.get(), notification, badgeCount);
       }
 
       try {
@@ -830,7 +822,6 @@ public class TdlibNotificationStyle implements TdlibNotificationStyleDelegate, F
         tdlib.settings().trackNotificationProblem(t, false, 0);
         return;
       }
-      ShortcutBadger.applyNotification(AppContext.get(), notification, badgeCount);
       try {
         if (Config.TEST_NOTIFICATION_PROBLEM_RESOLUTION)
           throw new RuntimeException();

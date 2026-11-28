@@ -22,7 +22,6 @@ google-services-plugin = "4.5.0"
 huawei-agcp = "1.9.6.300"
 huawei-hms = "6.13.0.301"
 
-shortcutbadger = "1.1.22"
 relinker = "1.4.5"
 konfetti = "2.2.0"
 transcoder = "ba8f098c94"
@@ -266,7 +265,6 @@ kotlin-compose-gradle-plugin = { module = "org.jetbrains.kotlin:compose-compiler
 androidx-credentials-core = { module = "androidx.credentials:credentials", version.ref = "androidx-credentials" }
 androidx-credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "androidx-credentials" }
 
-shortcutbadger = { module = "me.leolin:ShortcutBadger", version.ref = "shortcutbadger" }
 relinker = { module = "com.getkeepsafe.relinker:relinker", version.ref = "relinker" }
 konfetti = { module = "nl.dionsegijn:konfetti-xml", version.ref = "konfetti" }
 transcoder = { module = "com.github.natario1:Transcoder", version.ref = "transcoder" }

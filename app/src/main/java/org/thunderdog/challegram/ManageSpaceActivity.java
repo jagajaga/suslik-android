@@ -16,8 +16,9 @@ package org.thunderdog.challegram;
 
 import android.os.Bundle;
 
+import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.telegram.TdlibManager;
-import org.thunderdog.challegram.ui.SettingsCacheController;
+import me.jagajaga.suslik.settings.SusStorageController;
 
 public class ManageSpaceActivity extends BaseActivity {
   @Override
@@ -28,6 +29,10 @@ public class ManageSpaceActivity extends BaseActivity {
   @Override
   public void onCreate (Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
-    navigation.initController(new SettingsCacheController(this, TdlibManager.instance().current()));
+    // Android's "Manage space" button: Suslik's own storage page. The account is set first, as MainActivity does:
+    // BaseActivity's resume reads it.
+    Tdlib tdlib = TdlibManager.instance().current();
+    setTdlib(tdlib);
+    navigation.initController(new SusStorageController(this, tdlib));
   }
 }

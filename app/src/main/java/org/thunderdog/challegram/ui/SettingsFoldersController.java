@@ -147,8 +147,6 @@ public class SettingsFoldersController extends RecyclerViewController<Void> impl
     items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
     items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_chatFolderStyle, 0, R.string.ChatFoldersAppearance));
     items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-    items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_appBadge, 0, R.string.BadgeCounter));
-    items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
     items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_archiveAsFolder, 0, R.string.ArchiveAsFolder));
     items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
 
@@ -475,10 +473,6 @@ public class SettingsFoldersController extends RecyclerViewController<Void> impl
       boolean countMuted = adapter.toggleView(v);
       int badgeFlags = BitwiseUtils.setFlag(tdlib.settings().getChatFolderBadgeFlags(), Settings.BADGE_FLAG_MUTED, countMuted);
       tdlib.settings().setChatFolderBadgeFlags(badgeFlags);
-    } else if (v.getId() == R.id.btn_appBadge) {
-      SettingsNotificationController c = new SettingsNotificationController(context, tdlib);
-      c.setArguments(new SettingsNotificationController.Args(SettingsNotificationController.Section.APP_BADGE, 0));
-      navigateTo(c);
     } else if (v.getId() == R.id.btn_archiveAsFolder) {
       boolean showArchiveAsFolder = adapter.toggleView(v);
       tdlib.settings().setChatListEnabled(ChatPosition.CHAT_LIST_ARCHIVE, showArchiveAsFolder);

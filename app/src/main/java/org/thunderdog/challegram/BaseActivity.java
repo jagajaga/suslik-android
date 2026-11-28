@@ -2641,12 +2641,6 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     }
   }
 
-  public void requestFingerprintPermission () {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-      requestPermissions(new String[] {Manifest.permission.USE_FINGERPRINT}, REQUEST_USE_FINGERPRINT);
-    }
-  }
-
   /*public void requestMicPermission () {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
       requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, REQUEST_USE_MIC);
