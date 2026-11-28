@@ -370,11 +370,14 @@ jobs:
           echo "published after $(( $(date +%s) - $(date -d "${{ github.event.head_commit.timestamp }}" +%s) ))s from commit time"
 
   gate:
-    name: Launch smoke (gate)
+    name: Launch smoke (gate, ${{ matrix.parts }})
     # Publish gate: the exact APK of this commit must start, reach the chat list and open a chat on the CI emulator
     # before version.json changes or a GitHub release is made (a build that hung on start once went out). On an x86_64
     # emulator (KVM, the arm64 APK under ARM translation) on the CI build server's runners. A pull request runs it only when it changes the
     # smoke itself (.github/scripts/).
+    # Its parts run side by side, one emulator each (smoke.sh's SUSLIK_GATE_PARTS; each signs in on its own): the
+    # launch checks, the four sent-photo passes, the offline screens in two halves. One after the other on one
+    # emulator they took 20 minutes; side by side about 5. The gate passes when every part did (publish, release).
     needs: [changes, build, branch-build]
     if: >-
       github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (!cancelled() && (
@@ -385,8 +388,16 @@ jobs:
     runs-on: [self-hosted, suslik-linux]
     permissions:
       contents: write   # reads the draft release with the APK
-    # The sent-photo check (4 passes, 6 moments each) adds about 10 minutes to the 7 of the launch checks.
-    timeout-minutes: 40
+    strategy:
+      fail-fast: false   # every part's screenshots, also when one fails
+      matrix:
+        parts: [launch photo1, photo2, photo3, photo4, offline1, offline2]
+    # A part takes 2-4 minutes after the emulator is up; the slot's first run also makes its boot snapshot.
+    timeout-minutes: 25
+    env:
+      # What the slot's boot snapshot is taken with (emulator-slot.sh): the emulator step's inputs below.
+      SNAPSHOT_IMAGE: android-34/google_apis/x86_64
+      SNAPSHOT_CONFIG: api34 google_apis x86_64 pixel_6 cores2 ram3072M swangle_indirect
     steps:
       - uses: actions/checkout@v4
         with:
@@ -422,11 +433,32 @@ jobs:
       - name: Emulator slot
         id: slot
         run: bash .github/scripts/emulator-slot.sh
+      # The slot's boot snapshot, made once (a fresh AVD, booted cold, settled, saved on exit) and again only when the
+      # emulator, the system image or the settings change (emulator-slot.sh).
+      - name: Boot snapshot (once per slot)
+        if: steps.slot.outputs.snapshot != 'ok'
+        timeout-minutes: 8
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          emulator-port: ${{ steps.slot.outputs.port }}
+          avd-name: ${{ steps.slot.outputs.avd }}
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          cores: 2
+          ram-size: 3072M
+          force-avd-creation: true
+          disable-animations: true
+          # The snapshot is saved by the script, through the emulator's console; never on exit.
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
+          script: bash .github/scripts/emulator-snapshot.sh
       - name: Start, chat list, a chat, a sent photo
-        timeout-minutes: 34
+        timeout-minutes: 18
         uses: reactivecircus/android-emulator-runner@v2
         env:
           SUSLIK_GATE: '1'
+          SUSLIK_GATE_PARTS: ${{ matrix.parts }}
           CAPTURE_PAGES: ' '
         with:
           emulator-port: ${{ steps.slot.outputs.port }}
@@ -439,17 +471,20 @@ jobs:
           # and an input waited past 5 s, an ANR that kills the app (no dialog headless). Probe of 15 runs, #4.
           cores: 2
           ram-size: 3072M
+          # From the slot's boot snapshot, never saved over: every job starts from the same settled system (smoke.sh
+          # also uninstalls the app first). Without a snapshot the emulator boots cold, as before.
+          force-avd-creation: false
           disable-animations: true
-          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
           script: bash .github/scripts/smoke.sh suslik.apk shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: gate-screenshots
+          name: gate-screenshots-${{ strategy.job-index }}
           path: shots
           retention-days: 14
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && strategy.job-index == 0
         with:
           name: gated-apk
           path: suslik.apk

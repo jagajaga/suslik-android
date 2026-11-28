@@ -494,7 +494,10 @@ run by the safety guards).
   KVM emulator (`smoke.sh` with `SUSLIK_GATE=1`: the chat list must appear and a chat must open; then
   `offline.sh`: every main screen, opened once online, is cold-started with the demo's network down, failing at once
   and hanging until the timeout, and must show its saved content from the phone within the cold-start budget, no
-  "Loading…", and the freshness indicator's "Offline · updated …" / "Updating…"). Only a gated APK
+  "Loading…", and the freshness indicator's "Offline · updated …" / "Updating…"). Its parts run side by side, one
+  emulator each (a job matrix; `SUSLIK_GATE_PARTS`: the launch checks, the four sent-photo passes, the offline screens
+  in two halves), each booted from its runner slot's boot snapshot (`emulator-slot.sh`, made once by
+  `emulator-snapshot.sh`, never saved over). Only a gated APK
   goes out: the publish job posts it to the gateway (`POST /api/v1/app/publish`, which updates `/app/version.json`
   for the in-app updater), and the release job checks it is signed with the release key (`.github/release-cert.sha256`)
   and makes the GitHub release `v<version>` with `suslik.apk` and `SHA256SUMS`, marked latest: the setup page's

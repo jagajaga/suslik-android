@@ -157,11 +157,20 @@ sent_photo() {
   adb logcat -d -s Suslik:I | grep -E "live stream (paused|back)" | tail -2 | sed "s/^/sent photo $pass: /"
 }
 
-# The whole check: both widths, both themes, both routes. $1: "gate" keeps it to what the publish gate needs.
+# One of the four passes (1-4): each width with each theme, each route twice. The launch gate deals them out to
+# emulators side by side (smoke.sh's SUSLIK_GATE_PARTS photo1..photo4).
+sent_photo_pass() {
+  case "$1" in
+    1) sent_photo 1080x2400 420 light paste ;;
+    2) sent_photo 1080x2400 420 night keyboard ;;
+    3) sent_photo 720x1600 320 light keyboard ;;
+    4) sent_photo 720x1600 320 night paste ;;
+  esac
+}
+
+# The whole check: both widths, both themes, both routes.
 sent_photo_all() {
-  sent_photo 1080x2400 420 light paste
-  sent_photo 1080x2400 420 night keyboard
-  sent_photo 720x1600 320 light keyboard
-  sent_photo 720x1600 320 night paste
+  local n
+  for n in 1 2 3 4; do sent_photo_pass "$n"; done
   adb shell wm size reset; adb shell wm density reset; sleep 2
 }

@@ -68,17 +68,27 @@ trap 'rc=$?; own_emulator "after the smoke" || rc=1; exit $rc' EXIT
 adb shell settings put global window_animation_scale 0 2>/dev/null
 adb shell settings put secure anr_show_background 0 2>/dev/null
 adb shell settings put global hide_error_dialogs 1 2>/dev/null
-sleep 20
+# Settled = up for 45 s (a cold boot finishes at about 25 s, then the launcher and system services keep starting). A
+# boot from the slot's snapshot (emulator-slot.sh), taken after that, is settled at once.
+for _ in $(seq 1 30); do
+  up=$(adb shell cut -d. -f1 /proc/uptime 2>/dev/null | tr -d '\r')
+  [ "${up:-0}" -ge 45 ] 2>/dev/null && break
+  sleep 2
+done
+echo "emulator up for ${up:-?} s"
 calm
 adb logcat -c
 # Continuous capture: survives a hang or an emulator crash later in the run.
 adb logcat -v time > "$OUT/logcat-live.txt" 2>&1 &
+# A clean install, as on a fresh AVD: a snapshot boot must not inherit an earlier run's app or data.
+adb uninstall $PKG >/dev/null 2>&1 || true
 adb install -r "$APK" || exit 1
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 # The attach sheet opens on the gallery: no permission prompt over it in the captures.
 for p in READ_MEDIA_IMAGES READ_MEDIA_VIDEO; do adb shell pm grant $PKG android.permission.$p 2>/dev/null || true; done
 adb shell monkey --pct-syskeys 0 -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null
-sleep 15
+# The sign-in screen is up when its first field is (up to 30 s; the shot shows whatever is there after).
+for _ in $(seq 1 10); do sleep 2; dump "$OUT/.start.xml" && ui "$OUT/.start.xml" edit 0 >/dev/null 2>&1 && break; done
 shot 01-login
 
 # Fields in screen order: server, username, password, code.
@@ -222,15 +232,20 @@ elif [ "$MODE" = demo ]; then
   signed=""
   for attempt in 1 2 3 4 5; do
     adb shell am start -a android.intent.action.VIEW -d "suslik://demo-sign-in" $PKG >/dev/null
-    sleep 8
-    dump "$OUT/.signin.xml"
-    if [ -s "$OUT/.signin.xml" ] && ! ui "$OUT/.signin.xml" edit 0 >/dev/null 2>&1; then signed=1; break; fi
+    # Up to 8 s for the sign-in screen to go, looked at every 2 s.
+    for _ in 1 2 3 4; do
+      sleep 2
+      dump "$OUT/.signin.xml"
+      if [ -s "$OUT/.signin.xml" ] && ! ui "$OUT/.signin.xml" edit 0 >/dev/null 2>&1; then signed=1; break; fi
+    done
+    [ -n "$signed" ] && break
     echo "demo sign-in attempt $attempt: still on the sign-in screen"; calm; front
   done
   shot 02-filled
   [ -n "$signed" ] || fail "demo sign-in did not leave the sign-in screen"
 fi
-sleep 10
+# The chat list: up to 20 s for its first row (the gate's own check below waits longer before it fails).
+for _ in $(seq 1 10); do sleep 2; dump "$OUT/.list.xml" && ui "$OUT/.list.xml" firstrow >/dev/null 2>&1 && break; done
 shot 03-chats
 if [ -n "${SUSLIK_GATE:-}" ]; then
   # A check retries its UI dump: on the busy emulator one dump in a while comes back empty or stale.
@@ -240,6 +255,13 @@ if [ -n "${SUSLIK_GATE:-}" ]; then
   # Publish gate (ci.yml): the app must reach the chat list and open a chat, without an ANR or a crash.
   # 0.29.1.46563 hung on start (blank screen) and was published anyway: version.json now waits for this.
   seen 03-chats firstrow || fail "gate: no chat list after sign-in (blank or hung screen)"
+  # SUSLIK_GATE_PARTS: the parts this emulator runs (ci.yml deals them out to emulators side by side); unset: all of
+  # them, one after the other. Every part starts from the signed-in chat list above.
+  GATE_PARTS=" ${SUSLIK_GATE_PARTS:-launch photo1 photo2 photo3 photo4 offline1 offline2} "
+  part() { case "$GATE_PARTS" in *" $1 "*) return 0 ;; esac; return 1; }
+  for p in $GATE_PARTS; do case "$p" in launch|photo[1-4]|offline[12]) ;; *) echo "::error::unknown gate part: $p"; exit 1 ;; esac; done
+  echo "gate parts:$GATE_PARTS"
+  if part launch; then
   tap "$OUT/03-chats.xml" firstrow; sleep 6
   shot 04-chat
   seen 04-chat edit 0 || fail "gate: the first chat did not open (no message field)"
@@ -263,21 +285,31 @@ if [ -n "${SUSLIK_GATE:-}" ]; then
   grep -E "ANR in $PKG" "$OUT/logcat.txt" && fail "gate: the app did not respond (ANR) with the frosted bar on"
   if grep -A2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG"; then fail "gate: the app crashed with the frosted bar on"; fi
   grep -h "SusGlass" "$OUT/logcat.txt" | tail -20
+  fi
   # A sent photo shows its picture (owner's report 5 times, last 2026-11-22): sent through the real UI at 1080 and 720,
   # light and night, read from the screen's pixels while sending, sent, reopened, after a client restart, an app
   # restart and a reconnect (sent-photo.sh).
   . "$HERE/sent-photo.sh"
-  sent_photo_all
-  adb logcat -d > "$OUT/logcat.txt"
-  if grep -A2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG"; then fail "gate: the app crashed while sending a photo"; grep -A30 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -A30 "Process: $PKG" | head -40; fi
+  if part photo1 || part photo2 || part photo3 || part photo4; then
+    for n in 1 2 3 4; do part "photo$n" && sent_photo_pass "$n"; done
+    adb shell wm size reset; adb shell wm density reset; sleep 2
+    adb logcat -d > "$OUT/logcat.txt"
+    if grep -A2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG"; then fail "gate: the app crashed while sending a photo"; grep -A30 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -A30 "Process: $PKG" | head -40; fi
+  fi
   # Offline first (feature cache.offline): every main screen from the phone's copy with the network down (fails at
   # once / hangs until the timeout), with the one freshness indicator, within the cold-start budget (offline.sh).
   . "$HERE/offline.sh"
   front() { adb shell monkey --pct-syskeys 0 -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 3; }
   front_link() { adb shell am start -a android.intent.action.VIEW -d "'suslik://$1'" $PKG >/dev/null; }
-  offline_gate
-  adb logcat -d > "$OUT/logcat.txt"
-  if grep -A2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG"; then fail "gate: the app crashed in the offline checks"; grep -A30 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -A30 "Process: $PKG" | head -40; fi
+  # Its screens in two halves (offline.sh's OFF_PAGES): offline1 the first OFF_SPLIT, offline2 the rest.
+  if part offline1 && part offline2; then offline_gate
+  elif part offline1; then offline_gate 1 "$OFF_SPLIT"
+  elif part offline2; then offline_gate $((OFF_SPLIT + 1)) 99
+  fi
+  if part offline1 || part offline2; then
+    adb logcat -d > "$OUT/logcat.txt"
+    if grep -A2 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q "Process: $PKG"; then fail "gate: the app crashed in the offline checks"; grep -A30 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -A30 "Process: $PKG" | head -40; fi
+  fi
   echo "gate finished (fail=$FAIL)"
   exit $FAIL
 fi
