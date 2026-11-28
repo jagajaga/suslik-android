@@ -47,7 +47,7 @@ final class DemoNewThread {
   private static final Map<String, String[]> DIGESTS = new HashMap<>();
   static {
     DIGESTS.put("Trip to Varmond", new String[] {"Varmond: before Tuesday",
-      "Getting ready for Tuesday: Puffair XX 4417 at 07:05 and four nights at Casa Exemplo.",
+      "Getting ready for Tuesday: Puffair XX 4417 at 07:05 and four nights at Casa Exemplo in Strand.",
       "a reminder when check-in opens on Monday at 07:05",
       "tell the hotel the arrival time (around 10:30)"});
     DIGESTS.put("Week plan", new String[] {"Promises this week",

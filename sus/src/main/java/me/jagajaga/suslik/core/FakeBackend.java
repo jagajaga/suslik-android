@@ -62,7 +62,7 @@ public final class FakeBackend implements SusBackend {
     // messages" separator and the list's badge): the liquid glass captures of a chat's details.
     SusModel.ChatInfo varmond = addChat("Trip to Varmond", now - 3600 * 5,
       "Find me flights to Varmond for the second week of November.",
-      "Here are three options:\n\n| Airline | Price |\n|---|---|\n| TAP | €212 |\n| Puffair | €148 |",
+      "Here are three options:\n\n| Airline | Price |\n|---|---|\n| Northwind | €212 |\n| Puffair | €148 |",
       "Book the Puffair one, Tuesday morning.",
       "Done: Puffair XX 4417, Tue 07:05 → 09:40. The confirmation is in your mailbox.",
       "Find a hotel near Strand, under €150 a night.",
