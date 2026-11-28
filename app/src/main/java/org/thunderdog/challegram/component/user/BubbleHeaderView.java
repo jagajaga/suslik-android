@@ -114,6 +114,12 @@ public class BubbleHeaderView extends FrameLayoutFix implements RtlCheckListener
     editText.setLayoutParams(params);
     addView(editText);
   }
+  /** Suslik: the search field follows theme changes (it kept the colour it was made with: dark on a dark header). */
+  public void followTheme (org.thunderdog.challegram.navigation.ViewController<?> themeProvider) {
+    themeProvider.addThemeTextColorListener(editText, org.thunderdog.challegram.theme.ColorId.headerText);
+    themeProvider.addThemeHintTextColorListener(editText, org.thunderdog.challegram.theme.ColorId.headerText).setAlpha(org.thunderdog.challegram.theme.Theme.HEADER_TEXT_DECENT_ALPHA);
+  }
+
 
   private int currentTopOffset;
 

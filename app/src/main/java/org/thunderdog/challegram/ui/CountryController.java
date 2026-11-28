@@ -387,6 +387,7 @@ public class CountryController extends TelegramViewController<CountryController.
     // Header
 
     headerCell = new BubbleHeaderView(context, tdlib);
+    headerCell.followTheme(this);
     headerCell.setHint(bindLocaleChanger(R.string.SearchCountry, headerCell.getInput(), true, false));
     headerCell.setCallback(new BubbleHeaderView.Callback() {
       @Override

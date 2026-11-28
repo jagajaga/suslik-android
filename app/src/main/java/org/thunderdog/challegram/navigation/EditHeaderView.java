@@ -88,7 +88,7 @@ public class EditHeaderView extends FrameLayoutFix implements RtlCheckListener, 
       params.leftMargin = Screen.dp(96f);
     }
 
-    input = HeaderEditText.create(this, false, null);
+    input = HeaderEditText.create(this, false, parent); // Suslik: follows theme changes (it kept the old colour: dark on a dark header)
     input.setHint(Lang.getString(R.string.ChannelName));
     input.addTextChangedListener(this);
     input.checkRtl();

@@ -302,6 +302,7 @@ public class SelectChatsController extends RecyclerViewController<SelectChatsCon
     View view = super.onCreateView(context);
     if (hasBubbles()) {
       headerCell = new BubbleHeaderView(context, tdlib, MAX_BUBBLE_LINES);
+      headerCell.followTheme(this);
       if (mode == MODE_FOLDER_INCLUDE_CHATS) {
         headerCell.setHint(bindLocaleChanger(R.string.IncludeChatsHint, headerCell.getInput(), /* isHint */ true, /* isMedium */ false));
       } else if (mode == MODE_FOLDER_EXCLUDE_CHATS) {

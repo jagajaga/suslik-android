@@ -312,6 +312,7 @@ public class ContactsController extends TelegramViewController<ContactsControlle
       addMemberHeaderView.setSubtitle(chatTitle);
     } else if (hasBubbles()) {
       headerCell = new BubbleHeaderView(context, tdlib);
+      headerCell.followTheme(this);
       headerCell.setHint(bindLocaleChanger(mode == MODE_MULTI_PICK ? multiDelegate.provideMultiUserPickerHint() : R.string.SendMessageTo, headerCell.getInput(), true, false));
       headerCell.setCallback(this);
       if (pickedBubbles != null && !pickedBubbles.isEmpty()) {
