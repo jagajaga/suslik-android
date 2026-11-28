@@ -551,7 +551,8 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
         displaySubtitle.draw(c, subtitleLeft, subtitleTop, colorSet, 1f, subtitleMediaReceiver);
       }
       if (subtitleIcon != 0) {
-        Drawables.drawRtl(c, subtitleIconDrawable, Screen.dp(72f), Screen.dp(subtitleIcon == R.drawable.baseline_call_missed_18 ? 40f : 39f) + subtitleOffset, PorterDuffPaint.get(subtitleIconColorId), width, rtl);
+        // Suslik: on the subtitle's first line, wherever the row's height and the subtitle's lines put it (textDy)
+        Drawables.drawRtl(c, subtitleIconDrawable, Screen.dp(72f), Screen.dp(subtitleIcon == R.drawable.baseline_call_missed_18 ? 40f : 39f) + subtitleOffset + textDy(), PorterDuffPaint.get(subtitleIconColorId), width, rtl);
       }
     }
     if (time != null) {

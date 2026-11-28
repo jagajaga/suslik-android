@@ -17,6 +17,7 @@ import org.thunderdog.challegram.R
 object SusDemoLinks {
   fun open(activity: MainActivity, page: String): Boolean {
     if (!me.jagajaga.suslik.settings.SusDemo.isActive) return false
+    if (TidyDemo.open(activity, page)) return true // feature: chats.folders.tidy
     // The server the update demo downloads from (the captures pass their own; nothing is built in).
     if (page.startsWith("demo-update-server=")) {
       SusUpdater.demoServer = page.substringAfter('=')

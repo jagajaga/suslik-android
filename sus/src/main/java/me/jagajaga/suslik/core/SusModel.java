@@ -48,6 +48,9 @@ public final class SusModel {
     public java.util.List<String> meetingIds = new java.util.ArrayList<>();
     /** The chats this one was made from ("Chat about these" in the chat list); empty for others. */
     public java.util.List<Long> sourceChatIds = new java.util.ArrayList<>();
+    /** A new chat that looks like an earlier one: "Continue there?" (Tidy.Hint), else null. */
+    // feature: chats.tidy.hint
+    public Tidy.Hint continueHint;
     public MessageInfo lastMessage;
 
     public ChatInfo () { }
@@ -64,7 +67,7 @@ public final class SusModel {
       n.avatarEmoji = avatarEmoji; n.avatarCategory = avatarCategory; n.avatarFileId = avatarFileId; n.avatarVersion = avatarVersion;
       n.sessionKey = sessionKey; n.archived = archived; n.pinned = pinned; n.pinOrder = pinOrder; n.muted = muted;
       n.markedUnread = markedUnread; n.backgroundRunning = backgroundRunning; n.lastReadId = lastReadId; n.unreadCount = unreadCount;
-      n.origin = origin; n.meetingIds = meetingIds; n.sourceChatIds = sourceChatIds; n.lastMessage = lastMessage;
+      n.origin = origin; n.meetingIds = meetingIds; n.sourceChatIds = sourceChatIds; n.continueHint = continueHint; n.lastMessage = lastMessage;
       return n;
     }
   }

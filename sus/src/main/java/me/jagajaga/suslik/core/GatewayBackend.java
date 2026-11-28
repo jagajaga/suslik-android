@@ -182,6 +182,7 @@ public final class GatewayBackend implements SusBackend {
     if (meetings != null) for (int i = 0; i < meetings.length(); i++) c.meetingIds.add(meetings.optString(i));
     org.json.JSONArray sources = j.optJSONArray("sourceChatIds");
     if (sources != null) for (int i = 0; i < sources.length(); i++) if (sources.optLong(i) > 0) c.sourceChatIds.add(sources.optLong(i));
+    c.continueHint = Tidy.hint(j.optJSONObject("continueHint")); // feature: chats.tidy.hint
     JSONObject avatar = j.optJSONObject("avatar");
     if (avatar != null) {
       c.avatarEmoji = avatar.optString("emoji", "");
@@ -673,9 +674,15 @@ public final class GatewayBackend implements SusBackend {
 
   @Override
   public void createChat (String title, Callback<SusModel.ChatInfo> callback) {
+    createChat(title, 0, callback);
+  }
+
+  @Override
+  public void createChat (String title, int folderId, Callback<SusModel.ChatInfo> callback) {
     JSONObject json = new JSONObject();
     try {
       if (title != null) json.put("title", title);
+      if (folderId > 0) json.put("folderId", folderId); // feature: chats.tidy.hint (started in a folder: it goes there)
     } catch (JSONException ignored) { }
     call(request(url("/api/v1/chats")).post(body(json)).build(), GatewayBackend::parseChat, callback);
   }
@@ -897,6 +904,10 @@ public final class GatewayBackend implements SusBackend {
       }
       case "folders":
         l.onFolders(event.toString());
+        break;
+      // feature: chats.folders.tidy
+      case "tidy":
+        l.onTidy(event.toString());
         break;
       // feature: chats.sync.pins_favourites
       case "pins": {

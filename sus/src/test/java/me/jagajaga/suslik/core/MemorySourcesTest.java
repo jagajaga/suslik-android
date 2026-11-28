@@ -261,7 +261,9 @@ public class MemorySourcesTest {
     MemorySources.Scope last = demo().get("location").scope.get(1);
     assertEquals("Last export · " + GraphText.date(last.value, null, false), MemorySources.scopeTitle(last, null, false));
     assertFalse(MemorySources.scopeTitle(last, null, false).contains("-"));
-    assertEquals("19 episodes · last written 2026-10-03\n«A test note», «Another»", MemorySources.namespaceLines(demo().get("other").namespaces.get(0), false));
+    // the demo's days move with today (DemoMemorySources.moved): its 2026-10-02 is that many days on
+    String written = DemoMemorySources.moved("2026-10-02", LocalDate.now(java.time.ZoneOffset.UTC));
+    assertEquals("19 episodes · last written " + written + "\n«A test note», «Another»", MemorySources.namespaceLines(demo().get("other").namespaces.get(0), false));
   }
 
   @Test public void theLastActionsLine () throws Exception {

@@ -1017,6 +1017,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     if (!inSearchMode()) {
       composeWrap.show();
     }
+    suslikRefreshSuggestionsBanner(); // Suslik: Tidy up's entry belongs to the folder tab on screen
     if (hasFolders()) {
       if (composeWrap.getMainButtonId() != R.id.btn_float_compose) {
         composeWrap.replaceMainButton(R.id.btn_float_compose, R.drawable.baseline_create_24);
@@ -1372,6 +1373,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     super.onFocus();
     me.jagajaga.suslik.ui.SusUpdater.checkLater(this); // Suslik: self-update from the gateway
     suslikRefreshSuggestionsBanner(); // Suslik: the pill again after a page over the list (the import offer ends once a source is on)
+    me.jagajaga.suslik.ui.SusTidy.refresh(this, null, false); // Suslik: Tidy up's groups, in the background (feature chats.folders.tidy)
     me.jagajaga.suslik.connect.SusSetup.offer(this); // Suslik: the optional "Connect your sources" step after a sign-in
     // FIXME check tdlib.isUnauthorized()
     tdlib.context().changePreferredAccountId(tdlib.id(), TdlibManager.SWITCH_REASON_NAVIGATION);
@@ -3554,6 +3556,14 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       for (int[] r : top.suslikItemBounds()) at.append(at.length() > 0 ? ";" : "").append(loc[0] + (r[0] + r[1]) / 2).append(',').append(y);
     }
     android.util.Log.i("Suslik", "folders tabs: " + b + " current=" + getCurrentPagerItemPosition() + " at=" + at);
+  }
+
+  /** Suslik: the folder tab on screen (TDLib's chatFolderId is the gateway's folder id), 0 for All chats or no tabs. */
+  public int suslikCurrentFolderId () {
+    if (!hasFolders() || getViewPager() == null) return 0;
+    int i = getCurrentPagerItemPosition();
+    TdApi.ChatList l = i >= 0 && i < pagerChatLists.size() ? pagerChatLists.get(i) : null;
+    return l != null && TD.isChatListFolder(l) ? ((TdApi.ChatListFolder) l).chatFolderId : 0;
   }
 
   /** Suslik (demo checks): the chat list on screen, if the current page is one. */

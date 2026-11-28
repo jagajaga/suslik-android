@@ -42,6 +42,10 @@ public interface SusBackend {
     /** The folders changed (gateway "folders" event: the whole view, see SusFolders.parse). */
     default void onFolders (String json) { }
 
+    /** Tidy up changed (gateway "tidy" event: the whole view, see Tidy.parse). */
+    // feature: chats.folders.tidy
+    default void onTidy (String json) { }
+
     /** The pinned chats in their order, top first, after a pin, unpin or reorder on any device ("pins" event). */
     default void onPins (long[] chatIds) { }
 
@@ -166,6 +170,15 @@ public interface SusBackend {
   }
 
   void createChat (String title, Callback<SusModel.ChatInfo> callback);
+
+  /**
+   * A new chat started with a folder tab selected ([folderId] &gt; 0): the gateway files it there and matches its first
+   * message against that folder's recent chats (Chat.continueHint). Test doubles without folders ignore it.
+   */
+  // feature: chats.tidy.hint
+  default void createChat (String title, int folderId, Callback<SusModel.ChatInfo> callback) {
+    createChat(title, callback);
+  }
 
   void updateChat (long chatId, String title, Boolean archived, Boolean pinned, Callback<SusModel.ChatInfo> callback);
 

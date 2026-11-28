@@ -61,7 +61,19 @@ object SusFolderReview {
   @JvmStatic
   fun barHeight(): Int = Screen.dp(LABEL_DP) + Screen.dp(ACTIONS_DP)
 
-  /** The bar's views, made once per chat screen and hidden until a review fills it. */
+  /**
+   * The bar's height for what its label says now: one line for a review, as many as Tidy up's words need (a new chat's
+   * "Continue there?", a combine's notice). Measured at the bar's width (the screen's before it is laid out).
+   */
+  @JvmStatic
+  fun barHeight(bar: View?): Int {
+    val label = bar?.findViewById<TextView>(R.id.btn_suslikFolderReviewLabel) ?: return barHeight()
+    val w = (bar.parent as? View)?.width?.takeIf { it > 0 } ?: bar.width.takeIf { it > 0 } ?: Screen.currentWidth()
+    label.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+    return maxOf(Screen.dp(LABEL_DP), label.measuredHeight) + Screen.dp(ACTIONS_DP)
+  }
+
+  /** The bar's views, made once per chat screen and hidden until a review (or Tidy up, [SusTidy]) fills it. */
   @JvmStatic
   fun createBar(c: MessagesController): View {
     val ctx = c.context()
@@ -76,9 +88,11 @@ object SusFolderReview {
     label.isSingleLine = true
     label.ellipsize = TextUtils.TruncateAt.END
     label.gravity = Gravity.CENTER_VERTICAL or Gravity.START
-    label.setPadding(Screen.dp(16f), 0, Screen.dp(16f), 0)
+    // 6 dp above and below: one line still fills the 32 dp band, two lines (Tidy up's words) are not cramped.
+    label.setPadding(Screen.dp(16f), Screen.dp(6f), Screen.dp(16f), Screen.dp(6f))
+    label.minHeight = Screen.dp(LABEL_DP)
     ViewSupport.setThemedBackground(label, ColorId.filling, c)
-    bar.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(LABEL_DP)))
+    bar.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     val actions = TopBarView(ctx)
     actions.id = R.id.btn_suslikFolderReviewActions
     actions.addThemeListeners(c)
@@ -152,18 +166,31 @@ object SusFolderReview {
 
   private fun fill(c: MessagesController) {
     val item = c.suslikReview as? FolderReview.Item ?: return
-    val bar = c.suslikReviewBar() ?: return
     val folder = FolderReview.folderName(view, item)
     val at = items.indexOfFirst { it.key() == item.key() }
     val place = if (at >= 0 && items.size > 1) " · ${at + 1}/${items.size}" else ""
     val what = if (item.isCreate()) tr("new folder %s", "новая папка %s").format(folder) else folder
-    bar.findViewById<TextView>(R.id.btn_suslikFolderReviewLabel)?.text = tr("Suggested: %s", "Предложено: %s").format(what) + place
-    bar.findViewById<TopBarView>(R.id.btn_suslikFolderReviewActions)?.setItems(
+    fillBar(c, tr("Suggested: %s", "Предложено: %s").format(what) + place, 1,
       TopBarView.Item(R.id.btn_suslikFolderAccept, tr("Add", "Добавить")) { decide(c, item, true) }.setNoDismiss(),
       TopBarView.Item(R.id.btn_suslikFolderReviewOther, tr("Folder ▾", "Папка ▾")) { chooseFolder(c, item) }.setNoDismiss(),
       TopBarView.Item(R.id.btn_suslikFolderDismiss, tr("Dismiss", "Нет")) { decide(c, item, false) }.setNoDismiss().setIsNegative(),
       TopBarView.Item(R.id.btn_suslikFolderReviewNew, tr("Create", "Создать")) { newFolder(c, item) }.setNoDismiss()
     )
+  }
+
+  /**
+   * The bar's words ([lines] at most, ellipsized after) and buttons: a review's, or Tidy up's ([SusTidy]: a new chat's
+   * "Continue there?", a combine's "Undo"). One bar, one look, for every suggestion about the chat on screen.
+   */
+  @JvmStatic
+  fun fillBar(c: MessagesController, text: String, lines: Int, vararg buttons: TopBarView.Item) {
+    val bar = c.suslikReviewBar() ?: return
+    bar.findViewById<TextView>(R.id.btn_suslikFolderReviewLabel)?.let { label ->
+      label.isSingleLine = lines <= 1
+      label.maxLines = maxOf(1, lines)
+      label.text = text
+    }
+    bar.findViewById<TopBarView>(R.id.btn_suslikFolderReviewActions)?.setItems(*buttons)
     // Four buttons at 360 dp with Telegram X's 16 dp each side cut every Russian label ("ДОБАВИ…", "Н…"; visual QA
     // 2026-11-17, qa-review-03 at 720 px): 8 dp a side leaves them whole, and they still read as four buttons.
     bar.findViewById<TopBarView>(R.id.btn_suslikFolderReviewActions)?.let { actions ->
@@ -172,6 +199,7 @@ object SusFolderReview {
       }
       pad(actions)
     }
+    bar.layoutParams?.let { it.height = barHeight(bar); bar.layoutParams = it }
   }
 
   private suspend fun call(c: ViewController<*>, f: TdApi.Function<*>): TdApi.Object = suspendCancellableCoroutine { cont ->

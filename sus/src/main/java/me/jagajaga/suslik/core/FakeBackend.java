@@ -154,6 +154,8 @@ public final class FakeBackend implements SusBackend {
     DemoCards.seedSelection(this, now);
     // Inline chips at the end of a line (smoke page "chipwrap"), last so the other demo chats keep their ids.
     DemoCards.seedChipWrap(this, now);
+    // Tidy up (DemoTidy), last so the other demo chats keep their ids.
+    seedTidy(now);
     // Favourites: the flight and the hotel in "Trip to Varmond", the hotel starred last.
     star(varmond.id, 4, now - 7200);
     star(varmond.id, 8, now - 3600);
@@ -210,6 +212,163 @@ public final class FakeBackend implements SusBackend {
     chats.put(chat.id, chat);
     messages.put(chat.id, list);
     return chat;
+  }
+
+  /**
+   * Tidy up's demo chats (DemoTidy, DemoFolders' Trips and Finance), the same example as the Mac and iPhone demo: four about
+   * the Golvik trip ("Golvik hotel" pinned, "Dinner in Golvik" with a background task), two about Acme invoice #2291, a
+   * chat combined yesterday, and a new chat whose first message looks like "Golvik hotel".
+   */
+  // feature: chats.folders.tidy
+  private void seedTidy (long now) {
+    long day = 86400;
+    addChat("Flights to Golvik", now - 2 * day - 7200, "Find flights from Oslo to Golvik on 3 March, back on the 15th.",
+      "Northair at 08:10 is the best fit: 55 min, €89 return with a bag. Skyway at 09:30 is €104. Shall I hold the Northair seats?");
+    SusModel.ChatInfo hotel = addChat("Golvik hotel", now - 2 * day, "A hotel in Golvik for 3–6 March, near the harbour, for two.",
+      "Harbour Lofts has a double for the three nights at €630, breakfast included, 4 min from the funicular. Booked on your card ending 4417.");
+    if (tidyPin) {
+      hotel.pinned = true;
+      hotel.pinOrder = 1;
+    }
+    SusModel.ChatInfo dinner = addChat("Dinner in Golvik", now - 3 * day, "Book dinner for two on the 13th, somewhere with fish, around 19:30.",
+      "Looking at Fjordvik Kitchen and Lindholm Grill; I'm checking their tables for the 13th in the background and will write when one is held.");
+    dinner.backgroundRunning = 1;
+    addChat("Golvik weather", now - 4 * day, "What will the weather be in Golvik 3–6 March?",
+      "Mild and changeable: 14–18 °C, showers likely on two of the four days. Pack a rain jacket.");
+    addChat("Acme invoice #2291", now - 5 * day, "Acme sent invoice #2291 for €49. What is it for?",
+      "It's the monthly fee for the Smart plan, October. It was taken from the main account on the 3rd.");
+    addChat("Was the Acme fee taken twice?", now - 6 * day, "I see two €49 payments to Acme this month. Was the fee taken twice?",
+      "Only once: the second €49 is invoice #2291's refund being reversed. Nothing to do.");
+    // Combined yesterday from two chats (their originals are not in the demo: the archive stays empty, as the chat list's
+    // captures expect).
+    addChat("Car insurance renewal", now - day,
+      "I combined 2 chats into this one. The originals are archived and linked below.\n\n"
+        + "**Insurance quotes**\nThree quotes for the renewal; Fennel Mutual is €612 a year, €80 less than now.\n\n"
+        + "**Car insurance documents**\nThe current policy ends on 30 June; the green card is in the glovebox.\n\nCarry on here.");
+    SusModel.ChatInfo checkIn = addChat("Hotel check-in time", now - 320, "What time can we check in at the hotel in Golvik on the 12th?",
+      "Check-in at Harbour Lofts starts at 15:00; they keep bags from 10:00 if you arrive early.");
+    checkIn.continueHint = DemoTidy.hint(hotel.id, hotel.title);
+  }
+
+  private DemoTidy demoTidy;
+
+  synchronized DemoTidy tidy () {
+    if (demoTidy == null) demoTidy = new DemoTidy(this);
+    return demoTidy;
+  }
+
+  /** The chat as the demo server holds it (not a copy: read only), or null when there is none or it was deleted. */
+  synchronized SusModel.ChatInfo serverChatOf (long id) {
+    return deletedChats.contains(id) ? null : chats.get(id);
+  }
+
+  /** Tidy's combine: a new chat with the digest as its first message, made from [sources]; the app hears of it. */
+  SusModel.ChatInfo addCombinedChat (String title, String digest, List<Long> sources) {
+    SusModel.ChatInfo chat;
+    SusModel.MessageInfo first;
+    synchronized (this) {
+      long now = System.currentTimeMillis() / 1000L;
+      chat = new SusModel.ChatInfo(nextChatId++, title, now);
+      chat.sessionKey = "demo:tidy:" + chat.id;
+      chat.sourceChatIds.addAll(sources);
+      SusModel.ChatInfo src = sources.isEmpty() ? null : chats.get(sources.get(0));
+      if (src != null) {
+        chat.avatarEmoji = src.avatarEmoji;
+        chat.avatarCategory = src.avatarCategory;
+      }
+      first = new SusModel.MessageInfo(1, chat.id, true, digest, now);
+      List<SusModel.MessageInfo> list = new ArrayList<>();
+      list.add(first);
+      chat.lastMessage = first;
+      chat.lastReadId = first.id;
+      chats.put(chat.id, chat);
+      messages.put(chat.id, list);
+    }
+    SusModel.ChatInfo shown = copy(chat);
+    EventListener l = listener;
+    if (l != null) {
+      l.onChatUpdated(shown);
+      l.onMessage(first);
+    }
+    return chat;
+  }
+
+  /** Archives or brings back a chat on the demo server, and tells the app. */
+  void setArchived (long id, boolean archived) {
+    SusModel.ChatInfo shown;
+    synchronized (this) {
+      SusModel.ChatInfo c = chats.get(id);
+      if (c == null || deletedChats.contains(id) || c.archived == archived) return;
+      c.archived = archived;
+      if (archived && c.pinned) {
+        c.pinned = false;
+        c.pinOrder = 0;
+      }
+      shown = copy(c);
+    }
+    EventListener l = listener;
+    if (l != null) l.onChatUpdated(shown);
+  }
+
+  /** Deletes a chat on the demo server (Tidy's undo without keeping the new chat), and tells the app. */
+  void removeChat (long id) {
+    synchronized (this) {
+      if (!chats.containsKey(id)) return;
+      chats.remove(id);
+      messages.remove(id);
+      deletedChats.add(id);
+    }
+    EventListener l = listener;
+    if (l != null) l.onChatDeleted(id);
+  }
+
+  /** A chat's continueHint changed (answered, or a demo link set it), and the app hears of it. */
+  SusModel.ChatInfo setHint (long id, Tidy.Hint hint) {
+    SusModel.ChatInfo shown;
+    synchronized (this) {
+      SusModel.ChatInfo c = chats.get(id);
+      if (c == null) return null;
+      c.continueHint = hint;
+      shown = copy(c);
+    }
+    EventListener l = listener;
+    if (l != null) l.onChatUpdated(shown);
+    return shown;
+  }
+
+  /** "Continue there": what the owner wrote in [from] is written again in [to], as his messages. */
+  void moveOwnMessages (long from, long to) {
+    List<SusModel.MessageInfo> added = new ArrayList<>();
+    SusModel.ChatInfo shown;
+    synchronized (this) {
+      List<SusModel.MessageInfo> src = messages.get(from), dst = messages.get(to);
+      SusModel.ChatInfo target = chats.get(to);
+      if (src == null || dst == null || target == null) return;
+      long now = System.currentTimeMillis() / 1000L;
+      long next = dst.isEmpty() ? 1 : dst.get(dst.size() - 1).id + 1;
+      for (SusModel.MessageInfo m : src) {
+        if (m.fromBot) continue;
+        SusModel.MessageInfo n = new SusModel.MessageInfo(next++, to, false, m.text, now);
+        dst.add(n);
+        added.add(n);
+      }
+      if (added.isEmpty()) return;
+      target.lastMessage = added.get(added.size() - 1);
+      target.lastReadId = target.lastMessage.id;
+      target.updatedAt = now;
+      shown = copy(target);
+    }
+    EventListener l = listener;
+    if (l != null) {
+      l.onChatUpdated(shown);
+      for (SusModel.MessageInfo m : added) l.onMessage(m);
+    }
+  }
+
+  /** Sends the "tidy" event to the app, like the gateway's live stream. */
+  void emitTidy (String json) {
+    EventListener l = listener;
+    if (l != null) later(() -> l.onTidy(json));
   }
 
   /** The demo's chats (DemoFiles). */
@@ -328,6 +487,7 @@ public final class FakeBackend implements SusBackend {
     n.lastMessage = c.lastMessage;
     n.meetingIds = new ArrayList<>(c.meetingIds);
     n.sourceChatIds = new ArrayList<>(c.sourceChatIds);
+    n.continueHint = c.continueHint;
     n.avatarEmoji = c.avatarEmoji;
     n.avatarCategory = c.avatarCategory;
     n.avatarFileId = c.avatarFileId;
@@ -882,6 +1042,15 @@ public final class FakeBackend implements SusBackend {
       later(() -> callback.onResult(r.ok() ? r.text() : null, r.ok() ? null : new SusException(r.status, r.text())));
       return;
     }
+    // feature: chats.folders.tidy
+    Object tidyAnswer = tidy().route(method, path, json);
+    if (tidyAnswer != null) {
+      later(() -> {
+        if (tidyAnswer instanceof SusException) callback.onResult(null, (SusException) tidyAnswer);
+        else callback.onResult((String) tidyAnswer, null);
+      });
+      return;
+    }
     String folder = folders().route(method, path, json);
     if (folder != null) {
       later(() -> callback.onResult(folder.isEmpty() ? null : folder, folder.isEmpty() ? new SusException(404, "Folder not found") : null));
@@ -933,6 +1102,8 @@ public final class FakeBackend implements SusBackend {
 
   /** Tests: the pin events never reach the phone (lost with a socket that has not noticed yet). */
   static volatile boolean dropPinEvents;
+  /** Tests: the Tidy demo's "Golvik hotel" starts pinned; pin tests turn that off to start with nothing pinned. */
+  static volatile boolean tidyPin = true;
   /** Tests: pins and stars fail as with no network (the phone keeps them for later). */
   static volatile boolean syncUnreachable;
   /** When each chat's pin and each star last changed (ms), as the gateway's pin_at / favourite_changed_at. */
@@ -1808,6 +1979,15 @@ public final class FakeBackend implements SusBackend {
         if (!m.streaming && onDone != null) onDone.done(id);
       }, (onDone != null ? 0L : demoReplyDelayMs) + 120L * i, TimeUnit.MILLISECONDS);
     }
+  }
+
+  /** A chat started in a folder goes into it, as on the gateway (feature: chats.tidy.hint). */
+  @Override
+  public void createChat (String title, int folderId, Callback<SusModel.ChatInfo> callback) {
+    createChat(title, (chat, error) -> {
+      if (chat != null && folderId > 0) folders().addChat(folderId, chat.id, true);
+      callback.onResult(chat, error);
+    });
   }
 
   @Override

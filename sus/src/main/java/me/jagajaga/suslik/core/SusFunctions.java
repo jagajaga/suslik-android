@@ -123,9 +123,16 @@ public final class SusFunctions {
   public static final class CreateChat extends TdApi.Function<TdApi.Chat> {
     public static final int CONSTRUCTOR = 0x5a5a0002;
     public String title;
+    /** The folder tab it was started from (0: none), feature chats.tidy.hint. */
+    public int folderId;
 
     public CreateChat (String title) {
       this.title = title;
+    }
+
+    public CreateChat (String title, int folderId) {
+      this.title = title;
+      this.folderId = folderId;
     }
 
     @Override
@@ -178,6 +185,8 @@ public final class SusFunctions {
     public String body;
     /** A failure's message is the gateway's JSON error answer (GatewayError.wire), for screens that act on its code. */
     public boolean errorBody;
+    /** Sent as the Idempotency-Key header (a change the server must do once however often it is sent); null: none. */
+    public String idempotencyKey;
 
     public Api (String method, String path, String body) {
       this.method = method;

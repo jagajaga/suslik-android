@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tidy up: similar chats in a folder combined into one (ui/SusTidy, SusTidyController). -->
+<resources>
+  <item name="controller_suslikTidy" type="id"/>
+  <item name="btn_suslikTidyRow" type="id"/>
+  <item name="btn_suslikTidyRecent" type="id"/>
+  <item name="btn_suslikTidyHeadline" type="id"/>
+  <item name="btn_suslikTidyReason" type="id"/>
+  <item name="btn_suslikTidyCombine" type="id"/>
+  <item name="btn_suslikTidyDismiss" type="id"/>
+  <item name="btn_suslikTidyConfirm" type="id"/>
+  <item name="btn_suslikTidyUndoRemove" type="id"/>
+  <item name="btn_suslikTidyUndoKeep" type="id"/>
+  <item name="btn_suslikTidyUndo" type="id"/>
+  <item name="btn_suslikTidyNoticeOk" type="id"/>
+  <item name="btn_suslikTidyContinue" type="id"/>
+  <item name="btn_suslikTidyNotNow" type="id"/>
+</resources>

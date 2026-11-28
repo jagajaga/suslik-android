@@ -172,6 +172,7 @@ final class ChatStore {
       .put("backgroundRunning", c.backgroundRunning).put("origin", c.origin);
     if (c.meetingIds != null && !c.meetingIds.isEmpty()) j.put("meetingIds", new JSONArray(c.meetingIds));
     if (c.sourceChatIds != null && !c.sourceChatIds.isEmpty()) j.put("sourceChatIds", new JSONArray(c.sourceChatIds));
+    if (c.continueHint != null) j.put("continueHint", c.continueHint.json());
     boolean avatar = !c.avatarEmoji.isEmpty() || !c.avatarCategory.isEmpty() || !c.avatarFileId.isEmpty() || c.avatarVersion != 0;
     if (avatar) {
       j.put("avatar", new JSONObject().put("emoji", c.avatarEmoji).put("category", c.avatarCategory)

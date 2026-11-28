@@ -34,10 +34,16 @@ public class PinsSyncTest {
   private Client client;
   private File dir;
 
+  @org.junit.Before
+  public void setUp () {
+    FakeBackend.tidyPin = false; // the demo starts with nothing pinned here
+  }
+
   @After
   public void tearDown () {
     FakeBackend.syncUnreachable = false;
     FakeBackend.dropPinEvents = false;
+    FakeBackend.tidyPin = true;
     if (client != null) client.send(new TdApi.Close(), r -> { });
   }
 

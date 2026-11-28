@@ -15,6 +15,7 @@ import java.net.URLEncoder;
  *   suslik://meeting/&lt;recordingId&gt;[?t=&lt;s&gt;]   a recording's page in Meetings (at &lt;s&gt; seconds: its transcript there)
  *   suslik://chat/new                       a new chat with the bot
  *   suslik://folder/&lt;id&gt; | folder/new        a chat folder's tab, or a new folder
+ *   suslik://tidy/&lt;folderId&gt;                  Tidy up for a folder: its groups of similar chats to combine
  *   suslik://files | file/&lt;fileId&gt;           the Files page, or one file
  *   suslik://people[/voices]                 the People list, or its voices to name
  *   suslik://person/&lt;personId&gt;[?tab=&lt;tab&gt;]     a person's page (tab: info, meetings, chats, notes)
@@ -43,7 +44,7 @@ import java.net.URLEncoder;
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
-  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, WORKSPACE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE, GRAPHS, LIVE, MEMORY }
+  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, WORKSPACE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE, GRAPHS, LIVE, MEMORY, TIDY }
 
   public final Kind kind;
   /** CHAT: the chat; 0 otherwise. */
@@ -88,9 +89,11 @@ public final class SusLink {
   /** A file with its name (a mention's link: the name finds the file's message to open it). */
   // feature: chat.mentions
   public static SusLink file (String fileId, String name) { return new SusLink(Kind.FILE, 0, 0, fileId, name == null || name.isEmpty() ? null : name); }
-  /** FOLDER: the folder id; 0 otherwise. */
+  /** Tidy up for a folder (feature chats.folders.tidy). */
+  public static SusLink tidy (int folderId) { return new SusLink(Kind.TIDY, 0, 0, Integer.toString(folderId)); }
+  /** FOLDER, TIDY: the folder id; 0 otherwise. */
   public int folderId () {
-    if (kind != Kind.FOLDER || id == null) return 0;
+    if ((kind != Kind.FOLDER && kind != Kind.TIDY) || id == null) return 0;
     try { return Integer.parseInt(id); } catch (NumberFormatException e) { return 0; }
   }
 
@@ -166,6 +169,7 @@ public final class SusLink {
       case NEW_CHAT: return SCHEME + "://chat/new";
       case NEW_FOLDER: return SCHEME + "://folder/new";
       case FOLDER: return SCHEME + "://folder/" + id;
+      case TIDY: return SCHEME + "://tidy/" + id;
       case FILES: return SCHEME + "://files";
       case FILE: return SCHEME + "://file/" + enc(id, false);
       case PEOPLE: return SCHEME + "://people" + (id != null ? "/" + enc(id, false) : "");
@@ -348,6 +352,10 @@ public final class SusLink {
         if ("new".equals(path)) return newFolder();
         long f = parseLong(path);
         return f > 0 && f <= Integer.MAX_VALUE ? folder((int) f) : null;
+      }
+      case "tidy": {
+        long f = parseLong(path);
+        return f > 0 && f <= Integer.MAX_VALUE ? tidy((int) f) : null;
       }
       case "files":
         return path.isEmpty() ? files() : null;

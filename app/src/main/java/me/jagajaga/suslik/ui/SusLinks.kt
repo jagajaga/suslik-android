@@ -58,6 +58,7 @@ object SusLinks {
       SusLink.Kind.NEW_FOLDER -> activity.navigation()?.navigateTo(
         org.thunderdog.challegram.ui.EditChatFolderController.newFolder(activity, activity.currentTdlib()))
       SusLink.Kind.FOLDER -> showFolder(activity, link.folderId(), 0)
+      SusLink.Kind.TIDY -> SusTidy.openLink(activity, link.folderId())
       SusLink.Kind.FILES -> SusDrawer.onClick(activity, org.thunderdog.challegram.R.id.btn_suslikFiles)
       SusLink.Kind.GRAPHS -> me.jagajaga.suslik.graphs.SusGraphsController.open(activity, link)
       SusLink.Kind.MEMORY -> me.jagajaga.suslik.memory.SusMemoryController.open(activity)

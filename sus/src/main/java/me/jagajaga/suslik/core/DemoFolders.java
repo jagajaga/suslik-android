@@ -68,6 +68,9 @@ final class DemoFolders {
     Folder mail = add("Mail", "📧", "Mail triage", "Promotions cleanup", "Inbox since Friday");
     add("Plans", "🗓️", "Trip to Varmond", "Week plan", "Dinner on Thursday");
     Folder work = add("Work", "💻", "Code review", "Week plan");
+    // Tidy up's demo (DemoTidy, the same as the Mac's): the Golvik trip in Trips, the Acme invoice in Finance.
+    add("Trips", "🧳", "Flights to Golvik", "Golvik hotel", "Dinner in Golvik", "Golvik weather", "Hotel check-in time");
+    add("Finance", "💶", "Acme invoice #2291", "Was the Acme fee taken twice?", "Car insurance renewal");
     Suggestion first = new Suggestion(nextSuggestion++, work.id, "");
     for (String t : new String[] {"Chat A", "Trip to Varmond"}) {
       long id = fb.chatIdByTitle(t);
@@ -85,6 +88,26 @@ final class DemoFolders {
     }
     folders.add(f);
     return f;
+  }
+
+  /** Each folder's chats, in tab order (DemoTidy: which folders hold a group). */
+  synchronized java.util.Map<Integer, Set<Long>> membership () {
+    java.util.Map<Integer, Set<Long>> out = new java.util.LinkedHashMap<>();
+    for (Folder f : folders) out.put(f.id, new LinkedHashSet<>(f.chats));
+    return out;
+  }
+
+  /** A chat filed in a folder by the server itself (a combined chat, a chat started in a folder). */
+  synchronized void addChat (int folderId, long chatId, boolean emit) {
+    Folder f = folder(folderId);
+    if (f == null || !f.chats.add(chatId)) return;
+    f.removed.remove(chatId);
+    if (emit) changed();
+  }
+
+  /** Tells the app the folders as they are now (after DemoTidy filed chats without telling). */
+  synchronized void emitNow () {
+    changed();
   }
 
   private Folder folder (int id) {

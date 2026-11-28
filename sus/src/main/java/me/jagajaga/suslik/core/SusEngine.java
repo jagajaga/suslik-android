@@ -599,7 +599,7 @@ public final class SusEngine implements Client.Engine {
           reply(p, new TdApi.Error(401, "Not signed in"));
           return;
         }
-        backend.request(a.method, a.path, a.body, onThread((json, error) -> reply(p, error == null ? new TdApi.Text(json)
+        backend.request(a.method, a.path, a.body, a.idempotencyKey, onThread((json, error) -> reply(p, error == null ? new TdApi.Text(json)
           : a.errorBody ? new TdApi.Error(error.code, GatewayError.wire(error)) : toError(error))));
         return;
       }
@@ -1530,6 +1530,12 @@ public final class SusEngine implements Client.Engine {
         if (v != null) post(() -> { if (backend == b) { foldersJson = json; applyFolders(v); } });
       }
 
+      // feature: chats.folders.tidy
+      @Override
+      public void onTidy (String json) {
+        post(() -> { if (backend == b) applyTidy(json); });
+      }
+
       @Override
       public void onMessage (SusModel.MessageInfo message) {
         if (message.fromBot) {
@@ -1651,6 +1657,67 @@ public final class SusEngine implements Client.Engine {
         post(() -> { if (backend == b) logOut(null, true); });
       }
     });
+  }
+
+  // Tidy up (core/Tidy): the server's view arrives as the "tidy" event; the app keeps it (its cache) and shows it.
+
+  /** Listens to the "tidy" event's view (the whole view as JSON), on the engine's thread. */
+  // feature: chats.folders.tidy
+  public interface TidyListener {
+    void onTidy (String json);
+  }
+
+  private static final Set<TidyListener> tidyListeners = new java.util.concurrent.CopyOnWriteArraySet<>();
+
+  public static void addTidyListener (TidyListener l) {
+    tidyListeners.add(l);
+  }
+
+  public static void removeTidyListener (TidyListener l) {
+    tidyListeners.remove(l);
+  }
+
+  private static void applyTidy (String json) {
+    if (Tidy.parse(json) == null) return;
+    log("tidy: view");
+    for (TidyListener l : tidyListeners) {
+      try {
+        l.onTidy(json);
+      } catch (Throwable t) {
+        log("tidy listener failed: %s", t);
+      }
+    }
+  }
+
+  // A new chat's "continue there?" (Chat.continueHint): kept per chat, the open chat's bar follows it.
+  // feature: chats.tidy.hint
+  private static final java.util.concurrent.ConcurrentHashMap<Long, Tidy.Hint> HINTS = new java.util.concurrent.ConcurrentHashMap<>();
+  private static final Set<java.util.function.LongConsumer> hintListeners = new java.util.concurrent.CopyOnWriteArraySet<>();
+
+  /** The chat's continueHint as the server last said it, or null. */
+  public static Tidy.Hint chatContinueHint (long chatId) {
+    return HINTS.get(chatId);
+  }
+
+  /** Called on the engine's thread with the chat whose hint came, changed or went. */
+  public static void addHintListener (java.util.function.LongConsumer l) {
+    hintListeners.add(l);
+  }
+
+  public static void removeHintListener (java.util.function.LongConsumer l) {
+    hintListeners.remove(l);
+  }
+
+  private static void noteHint (SusModel.ChatInfo info) {
+    Tidy.Hint was = info.continueHint != null ? HINTS.put(info.id, info.continueHint) : HINTS.remove(info.id);
+    if (java.util.Objects.equals(was, info.continueHint)) return;
+    for (java.util.function.LongConsumer l : hintListeners) {
+      try {
+        l.accept(info.id);
+      } catch (Throwable t) {
+        log("hint listener failed: %s", t);
+      }
+    }
   }
 
   private static volatile boolean botConnected = true;
@@ -2077,6 +2144,7 @@ public final class SusEngine implements Client.Engine {
       if (info.origin != null) ORIGIN.put(info.id, info.origin);
       if (info.meetingIds != null && !info.meetingIds.isEmpty()) MEETINGS.put(info.id, new java.util.ArrayList<>(info.meetingIds));
       if (info.sourceChatIds != null && !info.sourceChatIds.isEmpty()) SOURCES.put(info.id, new java.util.ArrayList<>(info.sourceChatIds));
+      noteHint(info);
       emit(new TdApi.UpdateUser(botUser(info)));
       emit(new TdApi.UpdateNewChat(tdChat(c)));
       announcedChats.add(info.id);
@@ -2097,6 +2165,7 @@ public final class SusEngine implements Client.Engine {
     if (info.origin != null) ORIGIN.put(info.id, info.origin);
     if (info.meetingIds != null && !info.meetingIds.isEmpty()) MEETINGS.put(info.id, new java.util.ArrayList<>(info.meetingIds));
     if (info.sourceChatIds != null && !info.sourceChatIds.isEmpty()) SOURCES.put(info.id, new java.util.ArrayList<>(info.sourceChatIds));
+    noteHint(info);
     boolean avatarChanged = !java.util.Objects.equals(old.avatarEmoji, info.avatarEmoji) || !java.util.Objects.equals(old.avatarCategory, info.avatarCategory)
       || !java.util.Objects.equals(old.avatarFileId, info.avatarFileId) || old.avatarVersion != info.avatarVersion;
     if (!TdFactory.chatTitle(old).equals(TdFactory.chatTitle(info)) || avatarChanged) {
@@ -2697,7 +2766,7 @@ public final class SusEngine implements Client.Engine {
       return;
     }
     SusBackend b = backend;
-    b.createChat(f.title, onThread((info, error) -> {
+    b.createChat(f.title, f.folderId, onThread((info, error) -> {
       if (error != null) {
         reply(p, toError(error));
         return;

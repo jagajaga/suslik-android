@@ -14,10 +14,15 @@ import me.jagajaga.suslik.core.SusFunctions;
 public final class SusActions {
   private SusActions () { }
 
-  /** Starts a new conversation with the bot (a new OpenClaw session) and opens it. */
+  /**
+   * Starts a new conversation with the bot (a new OpenClaw session) and opens it. From a folder tab it is started in
+   * that folder (feature chats.tidy.hint: the gateway files it there and compares its first message with the folder's
+   * recent chats).
+   */
   // feature: chats.new
   public static void newChat (ViewController<?> context) {
-    context.tdlib().client().send(new SusFunctions.CreateChat(""), result -> {
+    int folderId = context instanceof org.thunderdog.challegram.ui.MainController ? ((org.thunderdog.challegram.ui.MainController) context).suslikCurrentFolderId() : 0;
+    context.tdlib().client().send(new SusFunctions.CreateChat("", folderId), result -> {
       if (result.getConstructor() == TdApi.Chat.CONSTRUCTOR) {
         long chatId = ((TdApi.Chat) result).id;
         context.tdlib().ui().post(() -> {

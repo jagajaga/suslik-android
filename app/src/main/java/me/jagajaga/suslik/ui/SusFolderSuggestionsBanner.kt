@@ -35,6 +35,12 @@ import org.thunderdog.challegram.tool.Screen
 // feature: chats.folders.suggestions
 // feature: connect.list
 /*
+ * In a folder tab it is Tidy up's entry first (feature chats.folders.tidy, ui/SusTidy): "✦ Tidy up · 2 groups of similar
+ * chats" while the folder holds groups of similar chats (the phone's copy of GET /api/v1/tidy: groups whose folderIds
+ * hold this folder); a tap opens them, ✕ hides it until the folder's groups change. "All chats" never shows it.
+ */
+// feature: chats.folders.tidy
+/*
  * The same pill is the first-run offer to import history (Telegram, WhatsApp: nothing is imported until he turns a
  * source on): "Import my history" while Settings ▸ Connections is there, both sources are off and no folder
  * suggestions wait (on a new server none do: they come from the history). ✕ hides the offer for good; turning a
@@ -58,9 +64,14 @@ object SusFolderSuggestionsBanner {
   private var loading = false
   const val HEIGHT_DP = 44f
 
+  /** The chat list's folder tab on screen (0: All chats), for Tidy up's entry. */
+  private var folderOf: (() -> Int)? = null
+
   @JvmStatic
   fun create(owner: ViewController<*>): View {
     val ctx = owner.context()
+    SusTidy.install(ctx)
+    folderOf = (owner as? org.thunderdog.challegram.ui.MainController)?.let { main -> { main.suslikCurrentFolderId() } }
     val pill = LinearLayout(ctx)
     pill.orientation = LinearLayout.HORIZONTAL
     pill.gravity = Gravity.CENTER_VERTICAL
@@ -104,7 +115,11 @@ object SusFolderSuggestionsBanner {
     owner.addThemeFilterListener(close, ColorId.icon)
     close.contentDescription = tr("Hide", "Скрыть")
     close.setOnClickListener {
-      if (pill.tag == MODE_IMPORT) {
+      if (pill.tag == MODE_TIDY) {
+        val folder = folderOf?.invoke() ?: 0
+        prefs(ctx).edit().putString(KEY_TIDY_DISMISSED + folder, me.jagajaga.suslik.core.Tidy.key(SusTidy.groupsFor(folder))).apply()
+        android.util.Log.i("Suslik", "tidy entry: dismissed in folder $folder")
+      } else if (pill.tag == MODE_IMPORT) {
         prefs(ctx).edit().putBoolean(KEY_IMPORT_DISMISSED, true).apply()
         android.util.Log.i("Suslik", "import offer: dismissed")
       } else {
@@ -116,7 +131,11 @@ object SusFolderSuggestionsBanner {
     pill.addView(close, LinearLayout.LayoutParams(Screen.dp(36f), Screen.dp(36f)))
 
     pill.setOnClickListener {
-      if (pill.tag == MODE_IMPORT) {
+      if (pill.tag == MODE_TIDY) {
+        val folder = folderOf?.invoke() ?: 0
+        android.util.Log.i("Suslik", "tidy entry: opened in folder $folder")
+        SusTidy.open(owner, folder)
+      } else if (pill.tag == MODE_IMPORT) {
         android.util.Log.i("Suslik", "import offer: opened")
         owner.navigateTo(me.jagajaga.suslik.connect.SusImportController(owner.context(), owner.tdlib()))
       } else SusFolderSuggestions.show(owner)
@@ -131,6 +150,8 @@ object SusFolderSuggestionsBanner {
 
   private const val MODE_FOLDERS = "folders"
   private const val MODE_IMPORT = "import"
+  private const val MODE_TIDY = "tidy"
+  private const val KEY_TIDY_DISMISSED = "tidy_dismissed_"
 
   /**
    * Folder suggestions with the current count while they wait and the owner has not hidden this set of them; else the
@@ -144,13 +165,22 @@ object SusFolderSuggestionsBanner {
     val dismissed = prefs(ctx).getString(KEY_DISMISSED, null)
     val folders = n > 0 && key != dismissed
     val offer = offersImport(pill)
+    // Tidy up first in a folder tab: it is about the chats on screen.
+    val folder = folderOf?.invoke() ?: 0
+    val tidyGroups = if (folder > 0) SusTidy.groupsFor(folder) else emptyList()
+    val tidy = tidyGroups.isNotEmpty() && prefs(ctx).getString(KEY_TIDY_DISMISSED + folder, null) != me.jagajaga.suslik.core.Tidy.key(tidyGroups)
     val mode = when {
+      tidy -> MODE_TIDY
       offer && (!folders || demoPreferImport) -> MODE_IMPORT
       folders -> MODE_FOLDERS
       else -> null
     }
-    val label = if (mode == MODE_IMPORT) me.jagajaga.suslik.connect.SusImportController.title()
-      else me.jagajaga.suslik.core.FolderReview.pillLabel(n, java.util.Locale.getDefault().language == "ru")
+    val ru = java.util.Locale.getDefault().language == "ru"
+    val label = when (mode) {
+      MODE_TIDY -> me.jagajaga.suslik.core.Tidy.pillLabel(tidyGroups.size, ru)
+      MODE_IMPORT -> me.jagajaga.suslik.connect.SusImportController.title()
+      else -> me.jagajaga.suslik.core.FolderReview.pillLabel(n, ru)
+    }
     (pill.findViewById<TextView>(R.id.btn_suslikFolderSuggestionsBanner))?.text = label
     (pill.findViewById<ImageView>(R.id.btn_suslikImportBanner))?.setImageResource(if (mode == MODE_IMPORT) R.drawable.baseline_history_24 else R.drawable.baseline_star_24)
     pill.contentDescription = label
@@ -160,6 +190,7 @@ object SusFolderSuggestionsBanner {
     val show = mode != null
     pill.visibility = if (show) View.VISIBLE else View.GONE
     if (was != show || wasMode != mode) android.util.Log.i("Suslik", when (mode) {
+      MODE_TIDY -> "tidy entry: shown in folder $folder (${tidyGroups.size})"
       MODE_IMPORT -> "import offer: shown"
       MODE_FOLDERS -> "folder suggestions banner: shown ($n)"
       else -> "folder suggestions banner: hidden"

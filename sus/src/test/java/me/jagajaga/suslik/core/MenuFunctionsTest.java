@@ -542,27 +542,32 @@ public class MenuFunctionsTest {
     File state = Files.createTempFile("demo-menu-state", ".json").toFile();
     state.delete();
     FakeBackend.setMenuStateFile(state);
-    FakeBackend first = new FakeBackend(0);
-    long id = listChats(first).get(1).id;
-    first.updateChatFlags(id, true, true, (c, e) -> { });
-    assertFalse("off unless a check turned it on", listChats(new FakeBackend(0)).get(1).muted);
-    FakeBackend.resetMenuState();
-    FakeBackend second = new FakeBackend(0);
-    second.updateChatFlags(id, true, true, (c, e) -> { });
-    second.updateChat(id, null, true, true, (c, e) -> { });
-    second.deleteChat(listChats(second).get(2).id, (c, e) -> { });
-    long deleted = listChats(first).get(2).id;
-    FakeBackend restarted = new FakeBackend(0);
-    SusModel.ChatInfo again = null;
-    for (SusModel.ChatInfo c : listChats(restarted)) {
-      if (c.id == id) again = c;
-      assertFalse("a deleted chat stays deleted", c.id == deleted);
+    FakeBackend.tidyPin = false; // only what this test pins is pinned
+    try {
+      FakeBackend first = new FakeBackend(0);
+      long id = listChats(first).get(1).id;
+      first.updateChatFlags(id, true, true, (c, e) -> { });
+      assertFalse("off unless a check turned it on", listChats(new FakeBackend(0)).get(1).muted);
+      FakeBackend.resetMenuState();
+      FakeBackend second = new FakeBackend(0);
+      second.updateChatFlags(id, true, true, (c, e) -> { });
+      second.updateChat(id, null, true, true, (c, e) -> { });
+      second.deleteChat(listChats(second).get(2).id, (c, e) -> { });
+      long deleted = listChats(first).get(2).id;
+      FakeBackend restarted = new FakeBackend(0);
+      SusModel.ChatInfo again = null;
+      for (SusModel.ChatInfo c : listChats(restarted)) {
+        if (c.id == id) again = c;
+        assertFalse("a deleted chat stays deleted", c.id == deleted);
+      }
+      assertNotNull(again);
+      assertTrue(again.muted && again.markedUnread && again.archived && again.pinned);
+      FakeBackend.resetMenuState();
+      restarted.updateChatFlags(id, true, true, (c, e) -> { }); // a demo server from before the reset: no longer kept
+      for (SusModel.ChatInfo c : listChats(new FakeBackend(0))) assertFalse(c.muted || c.markedUnread || c.archived || c.pinned);
+    } finally {
+      FakeBackend.tidyPin = true;
     }
-    assertNotNull(again);
-    assertTrue(again.muted && again.markedUnread && again.archived && again.pinned);
-    FakeBackend.resetMenuState();
-    restarted.updateChatFlags(id, true, true, (c, e) -> { }); // a demo server from before the reset: no longer kept
-    for (SusModel.ChatInfo c : listChats(new FakeBackend(0))) assertFalse(c.muted || c.markedUnread || c.archived || c.pinned);
   }
 
   /** A folder suggestion's review opens the chat to look at it: never read, never takes back "Mark as unread". */

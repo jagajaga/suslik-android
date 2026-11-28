@@ -978,7 +978,18 @@ public class MessagesController extends ViewController<MessagesController.Argume
     suslikReviewBar = me.jagajaga.suslik.ui.SusFolderReview.createBar(this);
     topBar.initWithList(new CollapseListView.Item[] {
       // TODO voice chat bar
-      suslikReviewItem = new CollapseListView.ViewItem(suslikReviewBar, me.jagajaga.suslik.ui.SusFolderReview.barHeight()),
+      // As tall as its words: one line for a review, two for Tidy up's (ui/SusTidy).
+      suslikReviewItem = new CollapseListView.Item() {
+        @Override
+        public int getVisualHeight () {
+          return me.jagajaga.suslik.ui.SusFolderReview.barHeight(suslikReviewBar);
+        }
+
+        @Override
+        public View getValue () {
+          return suslikReviewBar;
+        }
+      },
       pinnedMessagesItem,
       requestsItem = new CollapseListView.ViewItem(requestsView, requestsViewHeight),
       liveLocationItem = new CollapseListView.ViewItem(liveLocationView, liveLocationHeight),
@@ -3010,6 +3021,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       manager.openChat(chat, messageThread, messageTopicId, previewSearchFilter, this, areScheduled, !inPreviewMode && !isInForceTouchMode());
     }
     me.jagajaga.suslik.ui.SusMeetingBar.attach(this, chat.id); // Suslik: a chat about a meeting shows it under the header
+    me.jagajaga.suslik.ui.SusTidy.attach(this, chat.id); // Suslik: a new chat's "Continue there?", a combine's Undo
     messagesView.setClipChildren(!me.jagajaga.suslik.ui.glass.DeepGlass.on()); // Suslik: a bubble's or card's lift shadow reaches past its row
     me.jagajaga.suslik.ui.SusThinking.attach(this, messagesView, chat.id); // Suslik: the bot's thinking steps in the list
 
@@ -4441,6 +4453,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   @Override
   public void destroy () {
     me.jagajaga.suslik.ui.SusFolderReview.onDestroy(this); // Suslik: the reviewed chat may be read again
+    me.jagajaga.suslik.ui.SusTidy.detach(this);
     resetSelectableControl();
 
     discardAttachedFiles(false);

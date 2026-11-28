@@ -34,7 +34,13 @@ public class DraftsTest {
   @Before
   public void setUp () throws Exception {
     FakeBackend.setSendFailure("off");
+    FakeBackend.tidyPin = false; // the demo starts with nothing pinned: a draft's chat goes to the very top
     dir = Files.createTempDirectory("sus-drafts").toFile();
+  }
+
+  @org.junit.After
+  public void tearDown () {
+    FakeBackend.tidyPin = true;
   }
 
   private Client start () throws InterruptedException {
