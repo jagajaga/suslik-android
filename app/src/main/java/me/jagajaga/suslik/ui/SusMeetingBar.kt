@@ -44,11 +44,13 @@ object SusMeetingBar {
         c.suslikShowMeetingBar(null, "")
         return
       }
-      val head = sourcesTitle(sources.size)
-      c.suslikShowMeetingBar(sourcesMessage(chatId), head, org.thunderdog.challegram.R.drawable.baseline_forum_24)
+      // One source: a chat continued from it ("Continued in new chat", feature chats.new_thread), named in the bar.
+      val head = if (sources.size == 1) tr("Continued from", "Продолжение чата") else sourcesTitle(sources.size)
+      val one = if (sources.size == 1) c.tdlib().chatTitle(sources[0]) else null
+      c.suslikShowMeetingBar(sourcesMessage(chatId, one), head, org.thunderdog.challegram.R.drawable.baseline_forum_24)
       if (SusDemo.isActive) android.util.Log.i("Suslik", "sources bar: $head (${sources.joinToString(",")})")
       c.addOneShotFocusListener {
-        UI.post({ if (!c.isDestroyed && c.chatId == chatId) c.suslikShowMeetingBar(sourcesMessage(chatId), head, org.thunderdog.challegram.R.drawable.baseline_forum_24) }, 150)
+        UI.post({ if (!c.isDestroyed && c.chatId == chatId) c.suslikShowMeetingBar(sourcesMessage(chatId, one), head, org.thunderdog.challegram.R.drawable.baseline_forum_24) }, 150)
       }
       return
     }
@@ -83,15 +85,15 @@ object SusMeetingBar {
   }
 
   /** "From 3 chats" / «Из 3 чатов». */
-  fun sourcesTitle(count: Int): String = tr("From $count chats", "Из $count чатов")
+  fun sourcesTitle(count: Int): String = if (count == 1) tr("From 1 chat", "Из 1 чата") else tr("From $count chats", "Из $count чатов")
 
-  private fun sourcesMessage(chatId: Long) = TdApi.Message().apply {
+  private fun sourcesMessage(chatId: Long, oneTitle: String?) = TdApi.Message().apply {
     id = MESSAGE_ID
     this.chatId = chatId
     senderId = TdApi.MessageSenderUser(chatId)
     date = (System.currentTimeMillis() / 1000).toInt()
     canBeSaved = true
-    content = TdApi.MessageText(TdApi.FormattedText(tr("Tap to open one of them", "Нажмите, чтобы открыть один из них"), arrayOf()), null, null)
+    content = TdApi.MessageText(TdApi.FormattedText(oneTitle?.takeIf { it.isNotEmpty() } ?: tr("Tap to open one of them", "Нажмите, чтобы открыть один из них"), arrayOf()), null, null)
   }
 
   private fun message(chatId: Long) = TdApi.Message().apply {
@@ -109,6 +111,12 @@ object SusMeetingBar {
   fun onClick(c: MessagesController, message: TdApi.Message): Boolean {
     if (message.id != MESSAGE_ID) return false
     val sources = SusEngine.chatSources(message.chatId)
+    if (sources.size == 1 && SusEngine.chatMeetings(message.chatId).isEmpty()) {
+      // Continued from one chat: it opens, and Back returns here.
+      // feature: chats.new_thread
+      c.tdlib().ui().openChat(c, sources[0], org.thunderdog.challegram.telegram.TdlibUi.ChatOpenParameters().keepStack())
+      return true
+    }
     if (sources.isNotEmpty() && SusEngine.chatMeetings(message.chatId).isEmpty()) {
       // A chat made from other chats: pick one to open, in the order they are in the chat's context.
       val options = IntArray(sources.size) { it + 1 }

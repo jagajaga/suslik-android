@@ -583,6 +583,10 @@ public final class SusEngine implements Client.Engine {
       case SusFunctions.PushWake.CONSTRUCTOR:
         pushWake(p, (SusFunctions.PushWake) f);
         return;
+      // feature: chats.new_thread
+      case SusFunctions.ContinueChat.CONSTRUCTOR:
+        continueChat(p, (SusFunctions.ContinueChat) f);
+        return;
       case SusFunctions.Api.CONSTRUCTOR: {
         SusFunctions.Api a = (SusFunctions.Api) f;
         if ("local:cache-size".equals(a.path)) {
@@ -2774,6 +2778,41 @@ public final class SusEngine implements Client.Engine {
       applyChat(info);
       emitUnreadCounts();
       reply(p, tdChat(chats.get(info.id)));
+    }));
+  }
+
+  /**
+   * "Continue in new chat" (core/NewThread): the gateway makes the chat; it goes into the list from the answer at once
+   * (the live "chat" event brings the same chat again). The answer is the screen's (automations to ask about).
+   */
+  // feature: chats.new_thread
+  private void continueChat (Pending p, SusFunctions.ContinueChat f) {
+    if (backend == null || !isReady()) {
+      reply(p, new TdApi.Error(401, "Not signed in"));
+      return;
+    }
+    if (LocalChats.isLocal(f.chatId)) {
+      reply(p, new TdApi.Error(400, "{\"error\":\"This chat lives on this phone only\"}"));
+      return;
+    }
+    SusBackend b = backend;
+    long from = TdFactory.toGatewayMessageId(f.messageId);
+    b.request("POST", NewThread.path(f.chatId), NewThread.body(from, f.ru, f.clientKey), f.clientKey, onThread((json, error) -> {
+      if (error != null) {
+        reply(p, new TdApi.Error(error.code, GatewayError.wire(error)));
+        return;
+      }
+      NewThread.Result r = NewThread.parse(json);
+      if (r != null && backend == b) {
+        try {
+          applyChat(GatewayBackend.parseChat(r.chat));
+          emitUnreadCounts();
+        } catch (JSONException e) {
+          log("continue: chat not read: %s", e);
+        }
+      }
+      log("continue: chat %d from message %d -> %s", f.chatId, from, r != null ? Long.toString(r.chatId) : "no chat");
+      reply(p, new TdApi.Text(json));
     }));
   }
 

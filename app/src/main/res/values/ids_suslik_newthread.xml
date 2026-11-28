@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Continue in new chat: a message's conversation carried on in a new chat (ui/SusNewThread). -->
+<resources>
+  <item name="btn_suslikContinueNew" type="id"/>
+  <item name="btn_suslikNewThreadMove" type="id"/>
+  <item name="btn_suslikNewThreadKeep" type="id"/>
+</resources>

@@ -253,6 +253,32 @@ public final class SusFunctions {
   }
 
   /**
+   * "Continue in new chat" from the message [messageId] (Telegram X's id) of [chatId] (feature chats.new_thread,
+   * core/NewThread): POST /api/v1/chats/:id/continue with [clientKey] as its Idempotency-Key. The new chat is in the
+   * chat list before the answer comes back (from the answer itself, not only the live event). Returns the gateway's
+   * answer as TdApi.Text; a failure's message is GatewayError.wire. Needs the server: never queued.
+   */
+  public static final class ContinueChat extends TdApi.Function<TdApi.Text> {
+    public static final int CONSTRUCTOR = 0x5a5a0043;
+    public long chatId;
+    public long messageId;
+    public boolean ru;
+    public String clientKey;
+
+    public ContinueChat (long chatId, long messageId, boolean ru, String clientKey) {
+      this.chatId = chatId;
+      this.messageId = messageId;
+      this.ru = ru;
+      this.clientKey = clientKey;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
+
+  /**
    * A conditional GET for a screen that keeps its answers on the phone (feature: cache.offline): [ifNoneMatch] is the
    * ETag saved with the copy, or null. Returns TdApi.Text with JSON {"status":200|304,"etag":"…"|null,"body":"…"}:
    * 304 (no body) when the copy is still what the server has. A server without ETags always answers 200.

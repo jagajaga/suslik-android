@@ -222,7 +222,7 @@ public final class FakeBackend implements SusBackend {
   // feature: chats.folders.tidy
   private void seedTidy (long now) {
     long day = 86400;
-    addChat("Flights to Golvik", now - 2 * day - 7200, "Find flights from Oslo to Golvik on 3 March, back on the 15th.",
+    addChat("Flights to Golvik", now - 2 * day - 7200, "Find flights from Oslo to Golvik on 3 March, back on the 6th.",
       "Northair at 08:10 is the best fit: 55 min, €89 return with a bag. Skyway at 09:30 is €104. Shall I hold the Northair seats?");
     SusModel.ChatInfo hotel = addChat("Golvik hotel", now - 2 * day, "A hotel in Golvik for 3–6 March, near the harbour, for two.",
       "Harbour Lofts has a double for the three nights at €630, breakfast included, 4 min from the funicular. Booked on your card ending 4417.");
@@ -230,8 +230,8 @@ public final class FakeBackend implements SusBackend {
       hotel.pinned = true;
       hotel.pinOrder = 1;
     }
-    SusModel.ChatInfo dinner = addChat("Dinner in Golvik", now - 3 * day, "Book dinner for two on the 13th, somewhere with fish, around 19:30.",
-      "Looking at Fjordvik Kitchen and Lindholm Grill; I'm checking their tables for the 13th in the background and will write when one is held.");
+    SusModel.ChatInfo dinner = addChat("Dinner in Golvik", now - 3 * day, "Book dinner for two on the 4th, somewhere with fish, around 19:30.",
+      "Looking at Fjordvik Kitchen and Lindholm Grill; I'm checking their tables for the 4th in the background and will write when one is held.");
     dinner.backgroundRunning = 1;
     addChat("Golvik weather", now - 4 * day, "What will the weather be in Golvik 3–6 March?",
       "Mild and changeable: 14–18 °C, showers likely on two of the four days. Pack a rain jacket.");
@@ -245,7 +245,7 @@ public final class FakeBackend implements SusBackend {
       "I combined 2 chats into this one. The originals are archived and linked below.\n\n"
         + "**Insurance quotes**\nThree quotes for the renewal; Fennel Mutual is €612 a year, €80 less than now.\n\n"
         + "**Car insurance documents**\nThe current policy ends on 30 June; the green card is in the glovebox.\n\nCarry on here.");
-    SusModel.ChatInfo checkIn = addChat("Hotel check-in time", now - 320, "What time can we check in at the hotel in Golvik on the 12th?",
+    SusModel.ChatInfo checkIn = addChat("Hotel check-in time", now - 320, "What time can we check in at the hotel in Golvik on the 3rd?",
       "Check-in at Harbour Lofts starts at 15:00; they keep bags from 10:00 if you arrive early.");
     checkIn.continueHint = DemoTidy.hint(hotel.id, hotel.title);
   }
@@ -362,6 +362,64 @@ public final class FakeBackend implements SusBackend {
     if (l != null) {
       l.onChatUpdated(shown);
       for (SusModel.MessageInfo m : added) l.onMessage(m);
+    }
+  }
+
+  private DemoNewThread demoNewThread;
+
+  /** "Continue in new chat" on the demo server (DemoNewThread). */
+  // feature: chats.new_thread
+  synchronized DemoNewThread newThread () {
+    if (demoNewThread == null) demoNewThread = new DemoNewThread(this);
+    return demoNewThread;
+  }
+
+  /** A chat's messages as the demo server holds them (copies of the list, oldest first); empty when there is none. */
+  synchronized List<SusModel.MessageInfo> serverMessagesOf (long chatId) {
+    List<SusModel.MessageInfo> list = messages.get(chatId);
+    return list == null ? new ArrayList<>() : new ArrayList<>(list);
+  }
+
+  /** A bot line at the end of a chat (the "→ Continued in" pointer), and the app hears of it; null without the chat. */
+  SusModel.MessageInfo addBotLine (long chatId, String text) {
+    SusModel.MessageInfo m;
+    SusModel.ChatInfo shown;
+    synchronized (this) {
+      SusModel.ChatInfo c = chats.get(chatId);
+      List<SusModel.MessageInfo> list = messages.get(chatId);
+      if (c == null || list == null || deletedChats.contains(chatId)) return null;
+      long now = System.currentTimeMillis() / 1000L;
+      m = new SusModel.MessageInfo(list.isEmpty() ? 1 : list.get(list.size() - 1).id + 1, chatId, true, text, now);
+      list.add(m);
+      c.lastMessage = m;
+      c.updatedAt = now;
+      shown = copy(c);
+    }
+    EventListener l = listener;
+    if (l != null) {
+      l.onChatUpdated(shown);
+      l.onMessage(m);
+    }
+    return m;
+  }
+
+  /** Takes a bot line out again (the demo's reset), and the app hears of it. */
+  void deleteBotLine (long chatId, long messageId) {
+    SusModel.ChatInfo shown;
+    synchronized (this) {
+      SusModel.ChatInfo c = chats.get(chatId);
+      List<SusModel.MessageInfo> list = messages.get(chatId);
+      if (c == null || list == null || !list.removeIf(x -> x.id == messageId)) return;
+      if (!list.isEmpty()) {
+        c.lastMessage = list.get(list.size() - 1);
+        c.updatedAt = c.lastMessage.date; // back in its place in the list
+      }
+      shown = copy(c);
+    }
+    EventListener l = listener;
+    if (l != null) {
+      l.onMessagesDeleted(chatId, new long[] {messageId});
+      l.onChatUpdated(shown);
     }
   }
 
@@ -1040,6 +1098,15 @@ public final class FakeBackend implements SusBackend {
     if (path != null && path.startsWith(Secrets.BASE)) { // the Secrets screens call DemoSecrets directly (SecretsClient)
       SecretsClient.Reply r = DemoSecrets.INSTANCE.send(method, path, json);
       later(() -> callback.onResult(r.ok() ? r.text() : null, r.ok() ? null : new SusException(r.status, r.text())));
+      return;
+    }
+    // feature: chats.new_thread
+    Object continued = newThread().route(method, path, json);
+    if (continued != null) {
+      later(() -> {
+        if (continued instanceof SusException) callback.onResult(null, (SusException) continued);
+        else callback.onResult((String) continued, null);
+      });
       return;
     }
     // feature: chats.folders.tidy

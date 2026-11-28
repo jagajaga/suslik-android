@@ -72,6 +72,7 @@ public class MenuFunctionsTest {
     CHECKED.put("EditMessageText", "DeliveryTest");
     CHECKED.put("ResendMessages", "OutboxTest");
     CHECKED.put("SetFavourite", "FavouritesTest");
+    CHECKED.put("ContinueChat", "NewThreadTest");
     CHECKED.put("EditLast", "EditLastTest");
     CHECKED.put("GetMessageMarkdown", "OutboxTest");
     CHECKED.put("GetChatFolder", "SusFoldersTest");
@@ -142,6 +143,7 @@ public class MenuFunctionsTest {
     item("fn:SendMessage", "btn_suslikReply", "menu_btn_reply");
     item("fn:GetChats,SendMessage", "btn_suslikForward", "menu_btn_forward");
     item("fn:SetFavourite", "btn_suslikFavourite");
+    item("fn:ContinueChat,Api", "btn_suslikContinueNew"); // "Continue in new chat"; Move sends POST …/continue/automations
     item("hidden: media pager only", "menu_btn_view");
   }
 

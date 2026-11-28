@@ -22,7 +22,8 @@ import me.jagajaga.suslik.core.SusFunctions;
 
 /**
  * Suslik's message actions on top of Telegram X's menu: select, select text, reply (Telegram's reply bar; a failed
- * message or a transcript line is quoted into a composer instead), forward to another Suslik chat, open a file with another app and save files.
+ * message or a transcript line is quoted into a composer instead), forward to another Suslik chat, continue in a new chat
+ * (SusNewThread), open a file with another app and save files.
  * Share / Copy / Delete stay Telegram X's (Share is Suslik's own, see {@link SusShare}).
  */
 // feature: chat.message_actions
@@ -41,6 +42,13 @@ public final class SusMessageActions {
     add(ids, icons, strings, R.id.btn_suslikReply, R.drawable.baseline_reply_24, SusStrings.REPLY);
     if (!me.jagajaga.suslik.core.LocalChats.isLocal(messages[0].chatId)) { // a transcript line exists only on this phone
       add(ids, icons, strings, R.id.btn_suslikForward, R.drawable.baseline_forward_24, SusStrings.FORWARD);
+    }
+    // This message and what follows it, carried on in a new chat (the server makes it).
+    // feature: chats.new_thread
+    if (me.jagajaga.suslik.core.NewThread.offered(isSent, me.jagajaga.suslik.core.LocalChats.isLocal(messages[0].chatId), oneMessage(messages))) {
+      ids.append(R.id.btn_suslikContinueNew);
+      icons.append(R.drawable.baseline_add_comment_24);
+      strings.append(SusNewThread.label());
     }
     // One message (an album's parts are one): its star.
     if (!me.jagajaga.suslik.core.LocalChats.isLocal(messages[0].chatId) && oneMessage(messages)) {
@@ -86,6 +94,10 @@ public final class SusMessageActions {
     if (messages == null || messages.length == 0) return false;
     if (id == R.id.btn_suslikFavourite) {
       toggleFavourite(c, messages[0]);
+      return true;
+    }
+    if (id == R.id.btn_suslikContinueNew) { // feature: chats.new_thread
+      SusNewThread.start(c, messages[0]);
       return true;
     }
     if (id == R.id.btn_suslikSelectText) {
