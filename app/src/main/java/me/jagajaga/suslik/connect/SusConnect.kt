@@ -24,6 +24,8 @@ import java.util.concurrent.Executors
 // feature: connect.list
 object SusConnect {
   private const val PREFS = "suslik_connect"
+  /** Older versions saved the raw answer (sign-ins and all) under Connect.BASE, and an unscrubbed copy as "cache:…". */
+  private const val RAW_COPY_DROPPED = "connect_raw_copy_dropped"
   private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "sus-connect").apply { isDaemon = true } }
 
   /** The last overview (null before the first answer). */
@@ -78,7 +80,7 @@ object SusConnect {
   fun cached(c: Context): Connect.Overview? {
     val p = prefs(c)
     val key = server().ifEmpty { return null }
-    return Connect.cached(p.getString("cache:$key", null), p.getLong("cacheAt:$key", 0L))
+    return Connect.cached(p.getString("copy:$key", null), p.getLong("copyAt:$key", 0L))
   }
 
   /** What a page draws before its first answer: this run's last answer, else the phone's copy. */
@@ -110,7 +112,8 @@ object SusConnect {
    */
   fun load(c: Context, sync: me.jagajaga.suslik.cache.SusSync? = null, then: (Connect.Overview?, Secrets.Problem?) -> Unit) {
     me.jagajaga.suslik.cache.SusCache.init(c)
-    val saved = if (sync != null) me.jagajaga.suslik.cache.SusCache.read(Connect.BASE) else null
+    dropRawCopy(c)
+    val saved = if (sync != null) me.jagajaga.suslik.cache.SusCache.read(Connect.PHONE_COPY) else null
     val shown = saved?.let { runCatching { Connect.overview(JSONObject(it.text)) }.getOrNull() }
     if (shown != null && saved != null) {
       overview = shown
@@ -123,15 +126,17 @@ object SusConnect {
       if (o != null) {
         overview = o
         val key = server()
+        val kept = Connect.cacheable(r.json())
         val e = prefs(c).edit().putBoolean("available", true)
-        if (key.isNotEmpty()) Connect.cacheable(r.json())?.let { e.putString("cache:$key", it).putLong("cacheAt:$key", System.currentTimeMillis()) }
+        if (key.isNotEmpty() && kept != null) e.putString("copy:$key", kept).putLong("copyAt:$key", System.currentTimeMillis())
         e.apply()
-        r.json()?.let { me.jagajaga.suslik.cache.SusCache.write(Connect.BASE, it.toString()) }
+        if (kept != null) me.jagajaga.suslik.cache.SusCache.write(Connect.PHONE_COPY, kept)
         sync?.done(Connect.BASE)
       } else if (r.problem?.action == Secrets.Action.HIDE) {
         overview = null
         val key = server()
-        prefs(c).edit().putBoolean("available", false).remove("cache:$key").remove("cacheAt:$key").apply()
+        prefs(c).edit().putBoolean("available", false).remove("copy:$key").remove("copyAt:$key").apply()
+        me.jagajaga.suslik.cache.SusCache.forget(Connect.PHONE_COPY)
       }
       if (o == null && shown != null && r.problem?.action != Secrets.Action.HIDE) {
         val p = r.problem
@@ -143,6 +148,19 @@ object SusConnect {
       } ?: Secrets.problem(500, null, null, "Not an answer about connections.")
       then(o, problem)
     }
+  }
+
+  /**
+   * Once per install: what older versions kept with the sign-ins in it goes (the raw answer in files/sus-cache, the
+   * prefs' "cache:<server>" copies saved before extensions and his own servers' paths were scrubbed).
+   */
+  private fun dropRawCopy(c: Context) {
+    val p = prefs(c)
+    if (p.getBoolean(RAW_COPY_DROPPED, false)) return
+    me.jagajaga.suslik.cache.SusCache.dropOnce(RAW_COPY_DROPPED, Connect.BASE)
+    val e = p.edit()
+    p.all.keys.filter { it.startsWith("cache:") || it.startsWith("cacheAt:") }.forEach { e.remove(it) }
+    e.putBoolean(RAW_COPY_DROPPED, true).apply()
   }
 
   /** "2 connected · 1 needs you", the Settings row's line. */

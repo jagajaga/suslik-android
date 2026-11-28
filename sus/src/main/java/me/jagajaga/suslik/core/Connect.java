@@ -269,8 +269,17 @@ public final class Connect {
   }
 
   /**
+   * The phone's copy's key in the screens' cache (files/sus-cache, SusCache): its own, not the request path, under
+   * which older versions saved the raw answer (dropped once by SusConnect).
+   */
+  public static final String PHONE_COPY = "connect-overview";
+
+  /**
    * What of an answer is kept on the phone (the pages draw it at once next time, also offline): everything but the
-   * sign-ins, which carry Telegram's login link and QR code (secrets) and are stale a minute later anyway.
+   * sign-ins, which are secrets and stale a minute later anyway: connections[].login (Telegram's login link and QR
+   * code), busy, every extensions[].signin.login (an OAuth url with its state, QR rows, a device-link token); and his
+   * own servers by host only (more.custom[].url can carry a key in its path). Structural: fields this version does
+   * not read are scrubbed too.
    */
   public static String cacheable (JSONObject answer) {
     if (answer == null || answer.optJSONArray("connections") == null) return null;
@@ -282,6 +291,20 @@ public final class Connect {
         if (c != null) c.put("login", JSONObject.NULL);
       }
       copy.put("busy", JSONObject.NULL);
+      JSONArray ext = copy.optJSONArray("extensions");
+      if (ext != null) for (int i = 0; i < ext.length(); i++) {
+        JSONObject e = ext.optJSONObject(i);
+        JSONObject signin = e == null ? null : e.optJSONObject("signin");
+        if (signin != null) signin.remove("login");
+      }
+      JSONObject more = copy.optJSONObject("more");
+      JSONArray custom = more == null ? null : more.optJSONArray("custom");
+      if (custom != null) for (int i = 0; i < custom.length(); i++) {
+        JSONObject c = custom.optJSONObject(i);
+        if (c == null) continue;
+        if (str(c, "host").isEmpty()) c.put("host", hostOf(str(c, "url")));
+        c.remove("url");
+      }
       return copy.toString();
     } catch (Exception e) { // org.json's JSONException is checked on Android
       return null;

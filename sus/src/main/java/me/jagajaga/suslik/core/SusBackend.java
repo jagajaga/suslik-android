@@ -145,16 +145,25 @@ public interface SusBackend {
   /** Downloads a gateway file into dest (via a temporary file, renamed when complete). */
   void download (String fileId, java.io.File dest, Progress progress, Callback<java.io.File> callback);
 
-  /** A GET's answer: its status (200, or 304 when [ifNoneMatch] still matches), ETag and body (null on a 304). */
+  /**
+   * A GET's answer: its status (200, or 304 when [ifNoneMatch] still matches), ETag, body (null on a 304) and the
+   * server's Cache-Control (null without one; "no-store": the phone keeps no copy, Freshness.keepable).
+   */
   final class Conditional {
     public final int status;
     public final String etag;
     public final String body;
+    public final String cacheControl;
 
     public Conditional (int status, String etag, String body) {
+      this(status, etag, body, null);
+    }
+
+    public Conditional (int status, String etag, String body, String cacheControl) {
       this.status = status;
       this.etag = etag;
       this.body = body;
+      this.cacheControl = cacheControl;
     }
   }
 

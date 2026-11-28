@@ -5,6 +5,7 @@
 package me.jagajaga.suslik.cache
 
 import android.content.Context
+import me.jagajaga.suslik.core.Freshness
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.Executors
@@ -55,7 +56,7 @@ object SusCache {
   private fun dir(account: String): File? = app?.let { File(File(it.filesDir, "sus-cache"), account) }
 
   /** "people", "meeting-<id>", or a request path: a readable, unique file name. */
-  internal fun fileName(key: String): String = key.replace(Regex("[^A-Za-z0-9._-]"), "_").take(60) + "-" + hash(key).take(10) + ".json"
+  internal fun fileName(key: String): String = Freshness.cacheFileName(key)
 
   private fun hash(s: String): String = MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
@@ -113,6 +114,25 @@ object SusCache {
     memory["$account/$key"] = Entry(e.text, now, false, e.etag)
     val f = dir(account)?.let { File(it, fileName(key)) } ?: return
     writer.execute { f.setLastModified(now) }
+  }
+
+  /** [key] is not to be kept (the server said no-store, or an older version saved what it must not): gone from every account. */
+  @JvmStatic
+  @Synchronized
+  fun forget(key: String) {
+    memory.keys.removeAll { it.substringAfter('/') == key }
+    val root = app?.let { File(it.filesDir, "sus-cache") } ?: return
+    writer.execute { runCatching { Freshness.forget(root, key) }.onFailure { android.util.Log.w("Suslik", "cache: forget", it) } }
+  }
+
+  /** [forget] [key] once per install, the first time this runs with [flag] (a cleanup after a fix). */
+  @JvmStatic
+  @Synchronized
+  fun dropOnce(flag: String, key: String) {
+    val p = app?.getSharedPreferences(PREFS, Context.MODE_PRIVATE) ?: return
+    if (p.getBoolean(flag, false)) return
+    forget(key)
+    p.edit().putBoolean(flag, true).apply()
   }
 
   /** Something was named, confirmed or merged: every entry is old news (still drawn, refreshed at once). */

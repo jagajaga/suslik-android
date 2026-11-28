@@ -278,8 +278,9 @@ public final class SusFunctions {
 
   /**
    * A conditional GET for a screen that keeps its answers on the phone (feature: cache.offline): [ifNoneMatch] is the
-   * ETag saved with the copy, or null. Returns TdApi.Text with JSON {"status":200|304,"etag":"…"|null,"body":"…"}:
-   * 304 (no body) when the copy is still what the server has. A server without ETags always answers 200.
+   * ETag saved with the copy, or null. Returns TdApi.Text with JSON
+   * {"status":200|304,"etag":"…"|null,"cacheControl":"…"|null,"body":"…"}: 304 (no body) when the copy is still what
+   * the server has. A server without ETags always answers 200. cacheControl "no-store": keep no copy.
    */
   public static final class ApiGet extends TdApi.Function<TdApi.Text> {
     public static final int CONSTRUCTOR = 0x5a5a0041;

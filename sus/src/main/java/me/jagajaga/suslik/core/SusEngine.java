@@ -624,6 +624,7 @@ public final class SusEngine implements Client.Engine {
           try {
             org.json.JSONObject o = new org.json.JSONObject().put("status", answer.status)
               .put("etag", answer.etag != null ? answer.etag : org.json.JSONObject.NULL)
+              .put("cacheControl", answer.cacheControl != null ? answer.cacheControl : org.json.JSONObject.NULL)
               .put("body", answer.body != null ? answer.body : org.json.JSONObject.NULL);
             reply(p, new TdApi.Text(o.toString()));
           } catch (org.json.JSONException e) {

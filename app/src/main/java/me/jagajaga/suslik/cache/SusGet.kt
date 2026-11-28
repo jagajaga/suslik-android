@@ -81,7 +81,8 @@ object SusGet {
             return@post
           }
           val body = if (answer.isNull("body")) "{}" else answer.optString("body")
-          if (cacheable(path)) SusCache.write(path, body, etag)
+          val cacheControl = if (answer.isNull("cacheControl")) null else answer.optString("cacheControl")
+          if (Freshness.keepable(path, cacheControl)) SusCache.write(path, body, etag) else SusCache.forget(path)
           sync?.done(path)
           if (saved == null || body != saved.text) {
             onAnswer(body, false)

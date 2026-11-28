@@ -331,7 +331,7 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
 
   /** His own server: what it is, and Remove (the sheet is the confirmation). */
   private fun customSheet(c: Connect.Custom) {
-    val info = listOf(c.name, c.url, listOfNotNull(c.header.takeIf { it.isNotEmpty() }?.let { "Header: " + it }, toolsText(c.tools)).joinToString(" · "),
+    val info = listOf(c.name, c.url.ifEmpty { c.host }, listOfNotNull(c.header.takeIf { it.isNotEmpty() }?.let { "Header: " + it }, toolsText(c.tools)).joinToString(" · "),
       c.detail).filter { it.isNotEmpty() }.joinToString("\n")
     confirm(info + "\n\nRemove it? The assistant can no longer use its tools.",
       "Remove", R.drawable.baseline_delete_24) {

@@ -40,7 +40,7 @@ public class FreshnessTest {
   @Test public void secretsAreNeverKept () {
     assertEquals(true, Freshness.keepable("/api/v1/inbox"));
     assertEquals(true, Freshness.keepable("/api/v1/notes/note?path=People%2FA.md"));
-    assertEquals(true, Freshness.keepable("/api/v1/connect"));
+    assertEquals("Connections carries sign-ins (and is no-store)", false, Freshness.keepable("/api/v1/connect"));
     for (String p : new String[] {"/api/v1/secrets", "/api/v1/secrets/keys", "/api/v1/secure/phone", "/api/v1/connect/google/login",
       "/api/v1/auth/passkeys", "/api/v1/pair", "/api/v1/devices/tokens", "local:cache-size", null}) {
       assertEquals(p, false, Freshness.keepable(p));

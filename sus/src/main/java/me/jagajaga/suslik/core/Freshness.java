@@ -96,7 +96,9 @@ public final class Freshness {
 
   /**
    * Whether a GET's answer may be kept on the phone: the server's answers, except the contract's secret-bearing routes
-   * (Secrets, Secure, sign-in, a connection's login, anything about tokens) and the engine's local answers.
+   * (Secrets, Secure, sign-in, all of Connections: its answers carry login links, QR codes and OAuth state, and the
+   * server sends them no-store; its pages keep their own scrubbed copy, Connect.cacheable), anything about tokens, and
+   * the engine's local answers.
    */
   public static boolean keepable (String path) {
     if (path == null || !path.startsWith("/api/")) return false;
@@ -105,7 +107,49 @@ public final class Freshness {
     return !p.contains("/login") && !p.contains("token");
   }
 
-  private static final String[] SECRET = {"/api/v1/secrets", "/api/v1/secure", "/api/v1/auth", "/api/v1/pair"};
+  /** [keepable], and the server did not forbid it: a Cache-Control with no-store ([cacheControl] null: none sent). */
+  public static boolean keepable (String path, String cacheControl) {
+    if (!keepable(path)) return false;
+    if (cacheControl == null) return true;
+    for (String d : cacheControl.split(",")) {
+      if (d.trim().toLowerCase(Locale.ROOT).equals("no-store")) return false;
+    }
+    return true;
+  }
+
+  /** The file a cache entry [key] ("people", "meeting-<id>", a request path) is kept in: readable, and unique per key. */
+  public static String cacheFileName (String key) {
+    String readable = key.replaceAll("[^A-Za-z0-9._-]", "_");
+    if (readable.length() > 60) readable = readable.substring(0, 60);
+    try {
+      byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      StringBuilder hex = new StringBuilder();
+      for (int i = 0; i < 5; i++) hex.append(String.format(Locale.ROOT, "%02x", d[i] & 0xff));
+      return readable + "-" + hex + ".json";
+    } catch (java.security.NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /**
+   * Deletes entry [key] (its file, ETag and an unfinished write) from every account's folder under [root]
+   * (files/sus-cache); how many files went.
+   */
+  public static int forget (java.io.File root, String key) {
+    java.io.File[] accounts = root == null ? null : root.listFiles(java.io.File::isDirectory);
+    if (accounts == null) return 0;
+    String name = cacheFileName(key);
+    int gone = 0;
+    for (java.io.File a : accounts) {
+      for (String n : new String[] {name, name + ".etag", name + ".tmp"}) {
+        java.io.File f = new java.io.File(a, n);
+        if (f.isFile() && f.delete()) gone++;
+      }
+    }
+    return gone;
+  }
+
+  private static final String[] SECRET = {"/api/v1/secrets", "/api/v1/secure", "/api/v1/auth", "/api/v1/pair", "/api/v1/connect"};
 
   /**
    * A change made offline that the server refused once it could be sent (it was taken back on screen): [what] the

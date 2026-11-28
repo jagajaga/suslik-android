@@ -336,8 +336,9 @@ public final class GatewayBackend implements SusBackend {
       public void onResponse (Call call, Response response) {
         try (ResponseBody body = response.body()) {
           String etag = response.header("ETag");
+          String cacheControl = response.header("Cache-Control");
           if (response.code() == 304) {
-            callback.onResult(new Conditional(304, etag != null ? etag : ifNoneMatch, null), null);
+            callback.onResult(new Conditional(304, etag != null ? etag : ifNoneMatch, null, cacheControl), null);
             return;
           }
           String text = body != null ? body.string() : "";
@@ -356,7 +357,7 @@ public final class GatewayBackend implements SusBackend {
             }
             return;
           }
-          callback.onResult(new Conditional(200, etag, text.isEmpty() ? "{}" : text), null);
+          callback.onResult(new Conditional(200, etag, text.isEmpty() ? "{}" : text, cacheControl), null);
         } catch (IOException e) {
           callback.onResult(null, new SusException(0, "Bad response: " + e.getMessage()));
         }
