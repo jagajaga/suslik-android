@@ -167,23 +167,23 @@ public final class CardDraft {
   // ------------------------------------------------------------------ validation
 
   /** Why the card cannot be sent yet (shown as a toast), or null when it can. */
-  public String problem (boolean ru) {
-    if (frozen()) return ru ? "Уже отвечено" : "Already answered";
+  public String problem () {
+    if (frozen()) return "Already answered";
     switch (card.kind) {
       case Card.CHOICE:
-        return option.isEmpty() ? (ru ? "Выберите вариант" : "Pick one first") : null;
+        return option.isEmpty() ? "Pick one first" : null;
       case Card.CHECKLIST: {
         int n = selected.size();
-        if (n < card.minCount()) return ru ? "Отметьте хотя бы " + card.minCount() : "Tick at least " + card.minCount();
-        if (n > card.maxCount()) return ru ? "Не больше " + card.maxCount() : "Tick at most " + card.maxCount();
+        if (n < card.minCount()) return "Tick at least " + card.minCount();
+        if (n > card.maxCount()) return "Tick at most " + card.maxCount();
         return null;
       }
       case Card.FORM:
         for (Card.Field f : card.fields) {
           Object v = values.get(f.id);
-          if (f.required && v == null) return (ru ? "Заполните: " : "Fill in: ") + f.label;
+          if (f.required && v == null) return "Fill in: " + f.label;
           if (v instanceof Double && ((f.min != null && (Double) v < f.min) || (f.max != null && (Double) v > f.max))) {
-            return (ru ? "Вне диапазона: " : "Out of range: ") + f.label;
+            return "Out of range: " + f.label;
           }
         }
         return null;
@@ -193,25 +193,25 @@ public final class CardDraft {
   }
 
   public boolean canSubmit () {
-    return !sending && problem(false) == null;
+    return !sending && problem() == null;
   }
 
   // ------------------------------------------------------------------ texts
 
   /** The submit button: "Archive 31" for a checklist (the live count), the label otherwise. */
-  public String submitText (boolean ru) {
-    String label = card.submitLabel(ru);
+  public String submitText () {
+    String label = card.submitLabel();
     return Card.CHECKLIST.equals(card.kind) ? label + " " + selected.size() : label;
   }
 
   /** "31 of 40 selected". */
-  public String countText (boolean ru) {
-    return ru ? "Выбрано " + selected.size() + " из " + card.items.size() : selected.size() + " of " + card.items.size() + " selected";
+  public String countText () {
+    return selected.size() + " of " + card.items.size() + " selected";
   }
 
   /** The owner's answer bubble as the gateway words it (docs/API.md): what this draft would send. */
-  public String summary (String action, boolean ru) {
-    if (Card.ACTION_CANCEL.equals(action)) return "✕ " + card.cancelLabel(ru);
+  public String summary (String action) {
+    if (Card.ACTION_CANCEL.equals(action)) return "✕ " + card.cancelLabel();
     if (Card.ACTION_OPTION.equals(action)) {
       Card.Option o = card.option(option);
       return o != null ? o.label : "";
@@ -222,9 +222,9 @@ public final class CardDraft {
         return o != null ? o.label : "";
       }
       case Card.CHECKLIST:
-        return "✓ " + card.submitLabel(ru) + " " + selected.size() + " of " + card.items.size();
+        return "✓ " + card.submitLabel() + " " + selected.size() + " of " + card.items.size();
       default:
-        return "✓ " + card.submitLabel(ru);
+        return "✓ " + card.submitLabel();
     }
   }
 

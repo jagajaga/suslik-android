@@ -12,7 +12,6 @@ import me.jagajaga.suslik.secure.action
 import me.jagajaga.suslik.secure.note
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.addCard
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
 import org.thunderdog.challegram.navigation.ViewController
@@ -67,7 +66,7 @@ object SusSetup {
 // feature: connect.list
 class SusSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikSetup
-  override fun getName(): CharSequence = tr("Connect your sources", "Подключите источники")
+  override fun getName(): CharSequence = "Connect your sources"
   override fun screenName(): String = "setup"
 
   private var overview: Connect.Overview? = SusConnect.known(context)
@@ -76,10 +75,9 @@ class SusSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(contex
 
   /** The blurb of each source the step offers: what it gives Suslik. */
   private fun blurb(id: String): String = when (id) {
-    "google" -> tr("Gmail, Calendar and Contacts: Suslik remembers your mail and knows your calendar.",
-      "Gmail, Календарь и Контакты: Суслик помнит вашу почту и знает ваш календарь.")
-    "telegram" -> tr("Suslik remembers your Telegram chats.", "Суслик помнит ваши чаты в Telegram.")
-    else -> tr("Suslik remembers your WhatsApp chats, from your phone's backup.", "Суслик помнит ваши чаты в WhatsApp — из резервной копии телефона.")
+    "google" -> "Gmail, Calendar and Contacts: Suslik remembers your mail and knows your calendar."
+    "telegram" -> "Suslik remembers your Telegram chats."
+    else -> "Suslik remembers your WhatsApp chats, from your phone's backup."
   }
 
   private fun title(id: String): String = when (id) {
@@ -132,29 +130,27 @@ class SusSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(contex
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val o = overview
-    add(note(tr("Optional. You can connect any of these later in Settings ▸ Connections.",
-      "Необязательно. Подключить любой из них можно позже в Настройках ▸ Подключения.")))
+    add(note("Optional. You can connect any of these later in Settings ▸ Connections."))
     reachRows(o, answered)
     for (id in Connect.SETUP_IDS) {
       val c = o?.get(id) ?: continue
       val rows = mutableListOf(ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikSetupSource, connectIcon(id), "", false).setData(c))
       val state = stateKey(id)
       rows += when (state) {
-        "connected" -> ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, connectId(id), R.drawable.baseline_check_circle_24, tr("Connected", "Подключено"), false)
+        "connected" -> ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, connectId(id), R.drawable.baseline_check_circle_24, "Connected", false)
           .setData(c).setTextColorId(ColorId.textSecure)
-        "moving" -> ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, connectId(id), R.drawable.baseline_sync_24, tr("Signing in…", "Вход…"), false)
+        "moving" -> ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, connectId(id), R.drawable.baseline_sync_24, "Signing in…", false)
           .setData(c).setTextColorId(ColorId.textNeutral)
-        else -> ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, connectId(id), R.drawable.baseline_link_24, tr("Connect", "Подключить"), false)
+        else -> ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, connectId(id), R.drawable.baseline_link_24, "Connect", false)
           .setData(c).setTextColorId(ColorId.textNeutral)
       }
-      if (state == "off" || state == "needs") rows += action(skipId(id), R.drawable.baseline_close_24, tr("Skip", "Пропустить")).setData(c).setTextColorId(ColorId.NONE)
+      if (state == "off" || state == "needs") rows += action(skipId(id), R.drawable.baseline_close_24, "Skip").setData(c).setTextColorId(ColorId.NONE)
       addCard(rows)
     }
     // Quieter: the catalog (the built-ins the step does not offer, Slack, Garmin, his own MCP server…).
     addCard(listOf(ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikSetupAdd, R.drawable.baseline_add_24, "", false)))
-    addCard(listOf(action(R.id.btn_suslikSetupContinue, R.drawable.baseline_arrow_forward_24, tr("Continue", "Продолжить"))))
-    if (Connect.SETUP_IDS.any { stateKey(it) == "moving" }) add(note(tr("A sign-in still running finishes by itself after you continue.",
-      "Начатый вход завершится сам и после того, как вы продолжите.")))
+    addCard(listOf(action(R.id.btn_suslikSetupContinue, R.drawable.baseline_arrow_forward_24, "Continue")))
+    if (Connect.SETUP_IDS.any { stateKey(it) == "moving" }) add(note("A sign-in still running finishes by itself after you continue."))
   }
 
   /** The line under a source's Connect: the account, the sign-in's step, what it needs, skipped, not connected. */
@@ -162,10 +158,10 @@ class SusSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(contex
     "connected" -> c.accounts.map { it.email.ifEmpty { it.label } }.filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { c.detail }
     // What it waits for, in a few words (the server's own sentence is longer than the row).
     "moving" -> c.runningLogin()?.let { loginLine(c.id, it, short = true) } ?: c.detail
-    "needs" -> if (c.needs.isNotEmpty()) (if (c.id == "whatsapp") tr("Needs your backup's 64-digit key", "Нужен ключ резервной копии")
-        else tr("Needs a key first · Connect sets it", "Сначала нужен ключ · «Подключить» задаст его")) else c.detail.ifEmpty { tr("Failed", "Не удалось") }
-    "skipped" -> tr("Skipped", "Пропущено")
-    else -> tr("Not connected", "Не подключено")
+    "needs" -> if (c.needs.isNotEmpty()) (if (c.id == "whatsapp") "Needs your backup's 64-digit key"
+        else "Needs a key first · Connect sets it") else c.detail.ifEmpty { "Failed" }
+    "skipped" -> "Skipped"
+    else -> "Not connected"
   }
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
@@ -175,9 +171,9 @@ class SusSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(contex
         bindTitledRow(view, title(c.id), blurb(c.id), connectTile(c.id), null, title(c.id) + ", " + blurb(c.id))
       item.id == R.id.btn_suslikSetupAdd -> {
         val more = overview?.more
-        bindTitledRow(view, tr("Add a service", "Добавить сервис"),
-          if (more != null) tr("Slack, Garmin, Oura, your own MCP server and more.", "Slack, Garmin, Oura, свой MCP-сервер и другое.")
-          else tr("Telegram bot, meeting notes and Tailscale.", "Бот в Telegram, заметки встреч и Tailscale."), 0, null, tr("Add a service", "Добавить сервис"))
+        bindTitledRow(view, "Add a service",
+          if (more != null) "Slack, Garmin, Oura, your own MCP server and more."
+          else "Telegram bot, meeting notes and Tailscale.", 0, null, "Add a service")
       }
       c != null && item.viewType == ListItem.TYPE_VALUED_SETTING_COMPACT -> {
         view.setSuslikIconTile(0)

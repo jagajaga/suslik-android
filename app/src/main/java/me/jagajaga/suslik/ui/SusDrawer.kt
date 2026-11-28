@@ -6,7 +6,6 @@ package me.jagajaga.suslik.ui
 
 import android.content.Context
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import org.json.JSONObject
 import org.thunderdog.challegram.BaseActivity
 import org.thunderdog.challegram.R
@@ -31,17 +30,17 @@ interface SusSection {
 object SusDrawer {
   @JvmStatic
   fun items(): List<ListItem> = listOf(
-    item(R.id.btn_suslikChats, R.drawable.baseline_chat_bubble_24, tr("Chats", "Чаты")),
+    item(R.id.btn_suslikChats, R.drawable.baseline_chat_bubble_24, "Chats"),
     item(R.id.btn_suslikMeetings, R.drawable.baseline_graphic_eq_24, SusStrings.get(SusStrings.MEETINGS)),
     item(R.id.btn_suslikPeople, R.drawable.baseline_group_24, SusStrings.get(SusStrings.PEOPLE)),
     // feature: graphs
-    item(R.id.btn_suslikGraphs, R.drawable.baseline_bubble_chart_24, tr("Graphs", "Графы")),
+    item(R.id.btn_suslikGraphs, R.drawable.baseline_bubble_chart_24, "Graphs"),
     // feature: memory.page
-    item(R.id.btn_suslikMemory, R.drawable.baseline_psychology_24, me.jagajaga.suslik.core.MemoryPage.title(java.util.Locale.getDefault().language == "ru")),
+    item(R.id.btn_suslikMemory, R.drawable.baseline_psychology_24, me.jagajaga.suslik.core.MemoryPage.title()),
     item(R.id.btn_suslikNotes, R.drawable.baseline_description_24, SusStrings.get(SusStrings.NOTES)),
     item(R.id.btn_suslikInbox, R.drawable.baseline_inbox_24, SusStrings.get(SusStrings.INBOX)),
     item(R.id.btn_suslikFavourites, R.drawable.baseline_star_border_24, SusStrings.get(SusStrings.FAVOURITES)),
-    item(R.id.btn_suslikFiles, R.drawable.baseline_folder_24, tr("Files", "Файлы")),
+    item(R.id.btn_suslikFiles, R.drawable.baseline_folder_24, "Files"),
   )
 
   private fun item(id: Int, icon: Int, title: String) = ListItem(ListItem.TYPE_DRAWER_ITEM, id, icon, title, false)
@@ -135,8 +134,7 @@ object SusDrawer {
   @JvmStatic
   fun describe(id: Int, title: CharSequence?): CharSequence? {
     if (id != R.id.btn_suslikMemory || !me.jagajaga.suslik.memory.SusMemoryBadge.isOn) return title
-    val ru = java.util.Locale.getDefault().language == "ru"
-    return title.toString() + ". " + me.jagajaga.suslik.core.MemoryPage.attentionText(me.jagajaga.suslik.memory.SusMemoryBadge.reasons(ru), ru)
+    return title.toString() + ". " + me.jagajaga.suslik.core.MemoryPage.attentionText(me.jagajaga.suslik.memory.SusMemoryBadge.reasons())
   }
 
   private var shown: java.lang.ref.WeakReference<SettingsAdapter>? = null

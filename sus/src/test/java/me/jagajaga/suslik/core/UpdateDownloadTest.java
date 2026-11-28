@@ -40,14 +40,13 @@ public class UpdateDownloadTest {
   @Test
   public void textInMegabytes () {
     long total = 30589228; // the published 0.29.1.46369
-    assertEquals("29.2 MB", UpdateDownload.size(total, false));
-    assertEquals("12.3 of 29.2 MB", UpdateDownload.progress((long) (12.3 * 1048576), total, false));
-    assertEquals("12,3 из 29,2 МБ", UpdateDownload.progress((long) (12.3 * 1048576), total, true));
-    assertEquals("0.0 of 29.2 MB", UpdateDownload.progress(-5, total, false));
-    assertEquals("29.2 of 29.2 MB", UpdateDownload.progress(total + 10, total, false));
-    assertEquals("512 KB", UpdateDownload.size(512 * 1024, false));
-    assertEquals("1.2 MB/s", UpdateDownload.speed(1.2 * 1048576, false));
-    assertEquals("640 KB/s", UpdateDownload.speed(640 * 1024, false));
+    assertEquals("29.2 MB", UpdateDownload.size(total));
+    assertEquals("12.3 of 29.2 MB", UpdateDownload.progress((long) (12.3 * 1048576), total));
+    assertEquals("0.0 of 29.2 MB", UpdateDownload.progress(-5, total));
+    assertEquals("29.2 of 29.2 MB", UpdateDownload.progress(total + 10, total));
+    assertEquals("512 KB", UpdateDownload.size(512 * 1024));
+    assertEquals("1.2 MB/s", UpdateDownload.speed(1.2 * 1048576));
+    assertEquals("640 KB/s", UpdateDownload.speed(640 * 1024));
   }
 
   @Test
@@ -55,17 +54,16 @@ public class UpdateDownloadTest {
     assertEquals(-1, UpdateDownload.secondsLeft(10, 100, 0));
     assertEquals(9, UpdateDownload.secondsLeft(10, 100, 10));
     assertEquals(1, UpdateDownload.secondsLeft(99, 100, 10)); // rounded up: never "0 s left" while bytes remain
-    assertEquals("15 s left", UpdateDownload.timeLeft(15, false));
-    assertEquals("2 min left", UpdateDownload.timeLeft(100, false));
-    assertEquals("осталось 2 мин", UpdateDownload.timeLeft(100, true));
+    assertEquals("15 s left", UpdateDownload.timeLeft(15));
+    assertEquals("2 min left", UpdateDownload.timeLeft(100));
   }
 
   @Test
   public void lineShowsSpeedOnlyOnceKnown () {
     long mb = 1048576;
-    assertEquals("12.0 of 30.0 MB", UpdateDownload.line(12 * mb, 30 * mb, 0, false));
-    assertEquals("12.0 of 30.0 MB · 1.5 MB/s · 12 s left", UpdateDownload.line(12 * mb, 30 * mb, 1.5 * mb, false));
-    assertEquals("30.0 of 30.0 MB", UpdateDownload.line(30 * mb, 30 * mb, 1.5 * mb, false));
+    assertEquals("12.0 of 30.0 MB", UpdateDownload.line(12 * mb, 30 * mb, 0));
+    assertEquals("12.0 of 30.0 MB · 1.5 MB/s · 12 s left", UpdateDownload.line(12 * mb, 30 * mb, 1.5 * mb));
+    assertEquals("30.0 of 30.0 MB", UpdateDownload.line(30 * mb, 30 * mb, 1.5 * mb));
   }
 
   @Test

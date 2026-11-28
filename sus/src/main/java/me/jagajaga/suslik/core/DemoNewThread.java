@@ -104,7 +104,6 @@ final class DemoNewThread {
         if (key.equals(d.clientKey) && fb.serverChatOf(d.chatId) != null) return answer(d, source).put("reused", true).toString();
       }
     }
-    boolean ru = "ru".equals(body.optString("lang"));
     long from = body.optLong("fromMessageId", 0);
     List<SusModel.MessageInfo> all = fb.serverMessagesOf(sourceId), part = new ArrayList<>();
     boolean found = from == 0;
@@ -117,12 +116,12 @@ final class DemoNewThread {
 
     String[] d = DIGESTS.get(source.title);
     String title = d != null ? d[0] : source.title;
-    SusModel.ChatInfo chat = fb.addCombinedChat(title, digest(source, part, d, ru), java.util.Collections.singletonList(sourceId));
+    SusModel.ChatInfo chat = fb.addCombinedChat(title, digest(source, part, d), java.util.Collections.singletonList(sourceId));
     for (Map.Entry<Integer, Set<Long>> f : fb.folders().membership().entrySet()) {
       if (f.getValue().contains(sourceId)) fb.folders().addChat(f.getKey(), chat.id, false);
     }
     fb.folders().emitNow();
-    String line = "→ " + (ru ? "Продолжение в" : "Continued in") + " [" + title.replace("[", "").replace("]", "") + "](suslik://chat/" + chat.id + ")";
+    String line = "→ Continued in [" + title.replace("[", "").replace("]", "") + "](suslik://chat/" + chat.id + ")";
     SusModel.MessageInfo added = fb.addBotLine(sourceId, line);
     Made m;
     synchronized (this) {
@@ -133,7 +132,7 @@ final class DemoNewThread {
   }
 
   /** As the gateway's buildContinueContext: the link back, what it is about, Decided, Open, then "Carry on here.". */
-  private static String digest (SusModel.ChatInfo source, List<SusModel.MessageInfo> part, String[] d, boolean ru) {
+  private static String digest (SusModel.ChatInfo source, List<SusModel.MessageInfo> part, String[] d) {
     String summary, decided = "", open = "";
     if (d != null) {
       summary = d[1];
@@ -146,11 +145,11 @@ final class DemoNewThread {
       if (own.size() > 1) open = own.get(own.size() - 1);
     }
     StringBuilder b = new StringBuilder();
-    b.append(ru ? "Продолжение чата" : "Continued from").append(" **[").append(source.title.replace("[", "").replace("]", ""))
+    b.append("Continued from").append(" **[").append(source.title.replace("[", "").replace("]", ""))
       .append("](suslik://chat/").append(source.id).append(")**\n\n").append(summary);
-    if (!decided.isEmpty()) b.append('\n').append(ru ? "Решено" : "Decided").append(": ").append(decided);
-    if (!open.isEmpty()) b.append('\n').append(ru ? "Открыто" : "Open").append(": ").append(open);
-    return b.append("\n\n").append(ru ? "Продолжайте здесь." : "Carry on here.").toString();
+    if (!decided.isEmpty()) b.append('\n').append("Decided").append(": ").append(decided);
+    if (!open.isEmpty()) b.append('\n').append("Open").append(": ").append(open);
+    return b.append("\n\n").append("Carry on here.").toString();
   }
 
   private synchronized JSONArray automationsOf (SusModel.ChatInfo source) throws JSONException {

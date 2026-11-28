@@ -70,9 +70,7 @@ class SusSourceController(
   private var offline: Boolean = false,
 ) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikMemorySource
-  override fun getName(): CharSequence = MemorySources.title(source, ru)
-
-  private val ru: Boolean get() = java.util.Locale.getDefault().language == "ru"
+  override fun getName(): CharSequence = MemorySources.title(source)
   private val today: String get() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
   private val now: Long get() = System.currentTimeMillis() / 1000
   private val h24: Boolean get() = android.text.format.DateFormat.is24HourFormat(context())
@@ -107,75 +105,72 @@ class SusSourceController(
     for (section in sections) {
       when (section) {
         Section.HEADER -> {
-          addCard(listOf(info(R.id.btn_suslikSourceHeader, MemorySources.title(s, ru), MemorySources.headerLines(s, today, ru), sourceIcon(s.id), statusTile(s.status))))
-          MemorySourcesQueue.freshness(savedAt, System.currentTimeMillis(), offline, ru)?.let { note(it, if (offline) ColorId.textNegative else 0) }
-          if (s.how.isNotEmpty() && !ru) note(MemorySources.keepDatesWhole(s.how))
+          addCard(listOf(info(R.id.btn_suslikSourceHeader, MemorySources.title(s), MemorySources.headerLines(s, today), sourceIcon(s.id), statusTile(s.status))))
+          MemorySourcesQueue.freshness(savedAt, System.currentTimeMillis(), offline)?.let { note(it, if (offline) ColorId.textNegative else 0) }
+          if (s.how.isNotEmpty()) note(MemorySources.keepDatesWhole(s.how))
         }
         Section.BEHIND -> {
           // the server's sentence in a text view (its dates kept whole), its one fix under it
           val b = s.behind!!
-          addHeader(MemorySources.behindHeader(ru))
+          addHeader(MemorySources.behindHeader())
           note(MemorySources.keepDatesWhole(b.text))
-          if (MemorySources.fix(s) != null) addCard(listOf(action(R.id.btn_suslikSourceFix, fixIcon(b.fix!!.action), MemorySources.fixLabel(s, ru), RED)))
+          if (MemorySources.fix(s) != null) addCard(listOf(action(R.id.btn_suslikSourceFix, fixIcon(b.fix!!.action), MemorySources.fixLabel(s), RED)))
         }
         Section.MEMORY -> {
-          addHeader(MemorySources.memoryHeader(ru))
+          addHeader(MemorySources.memoryHeader())
           addCard(memoryRows(s, waiting))
-          s.memory?.waitsFor?.let { w -> note(MemorySources.waits(all?.get(w)?.let { MemorySources.title(it, ru) } ?: MemorySources.title(w, w, ru), ru)) }
+          s.memory?.waitsFor?.let { w -> note(MemorySources.waits(all?.get(w)?.let { MemorySources.title(it) } ?: MemorySources.title(w, w))) }
           pendingNote(s, waiting, MemorySources.FEED_NOW)
           actionNote(s, last, section)
         }
         Section.BACKUP -> {
-          addHeader(MemorySources.backupHeader(s.backup, ru))
+          addHeader(MemorySources.backupHeader(s.backup))
           addCard(backupRows(s, waiting))
           pendingNote(s, waiting, MemorySources.BACKUP_NOW)
           actionNote(s, last, section)
         }
         Section.SCOPE -> {
-          addHeader(MemorySources.scopeHeader(ru))
+          addHeader(MemorySources.scopeHeader())
           addCard(s.scope.filter { !MemorySources.isFilter(it) }.map { scopeRow(it) })
         }
         Section.FILTER -> {
-          addHeader(MemorySources.filterHeader(ru))
+          addHeader(MemorySources.filterHeader())
           addCard(s.scope.filter { MemorySources.isFilter(it) }.map { scopeRow(it) })
         }
         Section.NAMESPACES -> {
-          addHeader(MemorySources.namespacesHeader(ru))
+          addHeader(MemorySources.namespacesHeader())
           addCard(s.namespaces.map { n ->
-            info(R.id.btn_suslikSourceNamespace, n.ns, MemorySources.namespaceLines(n, ru), R.drawable.baseline_delete_24, RED, n)
+            info(R.id.btn_suslikSourceNamespace, n.ns, MemorySources.namespaceLines(n), R.drawable.baseline_delete_24, RED, n)
           })
-          note(if (offline) MemorySourcesQueue.removeNeedsServer(ru) else MemorySources.namespacesNote(ru))
+          note(if (offline) MemorySourcesQueue.removeNeedsServer() else MemorySources.namespacesNote())
           actionNote(s, last, Section.DANGER)
         }
         Section.CONNECTION -> {
           val c = s.connection!!
-          addHeader(MemorySources.connectionHeader(ru))
+          addHeader(MemorySources.connectionHeader())
           // a connector's (connection "more:<id>"): its connector's icon and tile, as Connections draws its row
           val cx = Connect.moreId(c.id)
-          addCard(listOf(if (cx != null) valued(R.id.btn_suslikSourceConnection, connectorIcon(cx), c.title.ifEmpty { cx }, MemorySources.connectionLine(ru), connectorTile(cx))
-            else valued(R.id.btn_suslikSourceConnection, connectIcon(c.id), SusConnect.title(c.id, c.title), MemorySources.connectionLine(ru), connectTile(c.id).takeIf { it != 0 } ?: GREY)))
+          addCard(listOf(if (cx != null) valued(R.id.btn_suslikSourceConnection, connectorIcon(cx), c.title.ifEmpty { cx }, MemorySources.connectionLine(), connectorTile(cx))
+            else valued(R.id.btn_suslikSourceConnection, connectIcon(c.id), SusConnect.title(c.id, c.title), MemorySources.connectionLine(), connectTile(c.id).takeIf { it != 0 } ?: GREY)))
         }
         Section.UPLOAD -> {
           val u = s.upload!!
-          addHeader(MemorySources.uploadHeader(ru))
-          addCard(listOf(action(R.id.btn_suslikSourceUpload, R.drawable.baseline_file_upload_24, MemorySources.uploadTitle(u, ru), UPLOAD)))
+          addHeader(MemorySources.uploadHeader())
+          addCard(listOf(action(R.id.btn_suslikSourceUpload, R.drawable.baseline_file_upload_24, MemorySources.uploadTitle(u), UPLOAD)))
           if (u.help.isNotEmpty()) note(u.help)
         }
         Section.NOTES -> {
-          // the server's sentences are English: a Russian phone keeps the page's own words only
-          if (!ru) {
-            addHeader(MemorySources.notesHeader(ru))
-            s.notes.forEach { note(it) }
-          }
+          addHeader(MemorySources.notesHeader())
+          s.notes.forEach { note(it) }
         }
         Section.DANGER -> {
           // set apart: more space above it than between the other parts
           add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-          addHeader(MemorySources.dangerHeader(ru))
+          addHeader(MemorySources.dangerHeader())
           // never queued: offline it is off, and says why
-          addCard(listOf(action(R.id.btn_suslikSourceRemove, R.drawable.baseline_delete_forever_24, MemorySources.removeTitle(ru), if (offline) GREY else RED,
+          addCard(listOf(action(R.id.btn_suslikSourceRemove, R.drawable.baseline_delete_forever_24, MemorySources.removeTitle(), if (offline) GREY else RED,
             if (offline) ColorId.textLight else ColorId.textNegative)))
-          note(if (offline) MemorySourcesQueue.removeNeedsServer(ru) else MemorySources.removeNote(s, ru))
+          note(if (offline) MemorySourcesQueue.removeNeedsServer() else MemorySources.removeNote(s))
           actionNote(s, last, section)
         }
       }
@@ -186,24 +181,24 @@ class SusSourceController(
   }
 
   /** [value], marked as waiting while its change ([key]) is not sent yet. */
-  private fun marked(value: String, waiting: Set<String>, key: String) = if (key in waiting) MemorySourcesQueue.pending(value, ru) else value
+  private fun marked(value: String, waiting: Set<String>, key: String) = if (key in waiting) MemorySourcesQueue.pending(value) else value
 
   private fun memoryRows(s: MemorySources.Source, waiting: Set<String>): List<ListItem> {
     val m = s.memory!!
     return MemorySources.memoryRows(s).mapNotNull { r ->
       when (r) {
-        MemoryRow.SWITCH -> toggle(R.id.btn_suslikSourceMemory, R.drawable.baseline_psychology_24, MemorySources.memorySwitch(ru),
-          if ("memory" in waiting) MemorySourcesQueue.pending(MemorySourcesQueue.onOff(m.on == true, ru), ru) else MemorySources.memorySwitchLine(m, m.on == true, ru),
+        MemoryRow.SWITCH -> toggle(R.id.btn_suslikSourceMemory, R.drawable.baseline_psychology_24, MemorySources.memorySwitch(),
+          if ("memory" in waiting) MemorySourcesQueue.pending(MemorySourcesQueue.onOff(m.on == true)) else MemorySources.memorySwitchLine(m, m.on == true),
           MEMORY, m.on == true, "memory" in waiting)
-        MemoryRow.SCHEDULE -> valued(R.id.btn_suslikSourceInfo, R.drawable.baseline_schedule_24, MemorySources.scheduleTitle(ru), MemorySources.schedule(m.schedule, ru), MEMORY)
-        MemoryRow.SINCE -> valued(R.id.btn_suslikSourceSince, R.drawable.baseline_date_range_24, MemorySources.sinceTitle(ru),
-          marked(MemorySources.sinceValue(m.since, ru), waiting, "since"), MEMORY, if ("since" in waiting) ColorId.textNeutral else 0)
-        MemoryRow.PRIORITY -> valued(R.id.btn_suslikSourcePriority, R.drawable.baseline_signal_cellular_alt_24, MemorySources.priorityTitle(ru),
-          marked(MemorySources.priority(m.priority, ru), waiting, "priority"), MEMORY, if ("priority" in waiting) ColorId.textNeutral else 0)
+        MemoryRow.SCHEDULE -> valued(R.id.btn_suslikSourceInfo, R.drawable.baseline_schedule_24, MemorySources.scheduleTitle(), MemorySources.schedule(m.schedule), MEMORY)
+        MemoryRow.SINCE -> valued(R.id.btn_suslikSourceSince, R.drawable.baseline_date_range_24, MemorySources.sinceTitle(),
+          marked(MemorySources.sinceValue(m.since), waiting, "since"), MEMORY, if ("since" in waiting) ColorId.textNeutral else 0)
+        MemoryRow.PRIORITY -> valued(R.id.btn_suslikSourcePriority, R.drawable.baseline_signal_cellular_alt_24, MemorySources.priorityTitle(),
+          marked(MemorySources.priority(m.priority), waiting, "priority"), MEMORY, if ("priority" in waiting) ColorId.textNeutral else 0)
         MemoryRow.LAST_RUN -> lastRunRow(m.lastRun!!, MEMORY)
         // its own line under the card (a sentence: a text view wraps it whole)
         MemoryRow.WAITS -> null
-        MemoryRow.FEED_NOW -> action(R.id.btn_suslikSourceFeedNow, R.drawable.baseline_update_24, MemorySources.feedNow(ru), MEMORY)
+        MemoryRow.FEED_NOW -> action(R.id.btn_suslikSourceFeedNow, R.drawable.baseline_update_24, MemorySources.feedNow(), MEMORY)
       }
     }
   }
@@ -214,33 +209,33 @@ class SusSourceController(
     var phone = 0
     return MemorySources.backupRows(s).map { r ->
       when (r) {
-        BackupRow.SWITCH -> toggle(R.id.btn_suslikSourceBackup, if (b.isSync) R.drawable.baseline_sync_24 else R.drawable.baseline_cloud_done_24, MemorySources.backupSwitch(b, ru),
-          if ("backup" in waiting) MemorySourcesQueue.pending(MemorySourcesQueue.onOff(b.on, ru), ru) else MemorySources.backupSwitchLine(b, b.on, ru),
+        BackupRow.SWITCH -> toggle(R.id.btn_suslikSourceBackup, if (b.isSync) R.drawable.baseline_sync_24 else R.drawable.baseline_cloud_done_24, MemorySources.backupSwitch(b),
+          if ("backup" in waiting) MemorySourcesQueue.pending(MemorySourcesQueue.onOff(b.on)) else MemorySources.backupSwitchLine(b, b.on),
           tile, b.on, "backup" in waiting)
         BackupRow.LAST_RUN -> lastRunRow(b.lastRun!!, tile)
-        BackupRow.NEWEST -> valued(R.id.btn_suslikSourceInfo, R.drawable.baseline_today_24, MemorySources.newestTitle(b, ru), me.jagajaga.suslik.core.GraphText.date(b.newest, today, ru) ?: b.newest, tile)
+        BackupRow.NEWEST -> valued(R.id.btn_suslikSourceInfo, R.drawable.baseline_today_24, MemorySources.newestTitle(b), me.jagajaga.suslik.core.GraphText.date(b.newest, today) ?: b.newest, tile)
         BackupRow.PHONE -> {
           val p = b.phones[phone++]
-          valued(R.id.btn_suslikSourceInfo, R.drawable.baseline_phone_24, p.phone, MemorySources.phoneLine(p, today, ru), tile, if (p.needsKey) ColorId.textNegative else 0)
+          valued(R.id.btn_suslikSourceInfo, R.drawable.baseline_phone_24, p.phone, MemorySources.phoneLine(p, today), tile, if (p.needsKey) ColorId.textNegative else 0)
         }
-        BackupRow.ACCOUNTS -> info(R.id.btn_suslikSourceInfo, MemorySources.accountsTitle(ru), b.accounts.joinToString("\n"), R.drawable.baseline_email_24, tile)
-        BackupRow.RUN_NOW -> action(R.id.btn_suslikSourceRunNow, R.drawable.baseline_sync_24, MemorySources.runNow(b, ru), tile)
+        BackupRow.ACCOUNTS -> info(R.id.btn_suslikSourceInfo, MemorySources.accountsTitle(), b.accounts.joinToString("\n"), R.drawable.baseline_email_24, tile)
+        BackupRow.RUN_NOW -> action(R.id.btn_suslikSourceRunNow, R.drawable.baseline_sync_24, MemorySources.runNow(b), tile)
       }
     }
   }
 
   private fun lastRunRow(r: MemorySources.Run, tile: Int) =
-    valued(R.id.btn_suslikSourceInfo, R.drawable.baseline_history_24, MemorySources.lastRunTitle(ru), MemorySources.lastRun(r, now, ZoneId.systemDefault(), h24, ru), tile,
+    valued(R.id.btn_suslikSourceInfo, R.drawable.baseline_history_24, MemorySources.lastRunTitle(), MemorySources.lastRun(r, now, ZoneId.systemDefault(), h24), tile,
       if (!r.ok && !r.running) ColorId.textNegative else 0)
 
   /** A view-only scope row: its title and value, its rule and items (a long list folded until tapped). */
   private fun scopeRow(sc: MemorySources.Scope): ListItem {
     val open = expanded.contains(sc.id)
-    val lines = MemorySources.scopeLines(sc, open, ru, rowLine)
+    val lines = MemorySources.scopeLines(sc, open, rowLine)
     // a count alone: one line, no empty line under it
-    if (lines.isEmpty()) return ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikSourceInfo, 0, MemorySources.scopeTitle(sc, today, ru), false).setData(Cell(MemorySources.scopeTitle(sc, today, ru)))
+    if (lines.isEmpty()) return ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikSourceInfo, 0, MemorySources.scopeTitle(sc, today), false).setData(Cell(MemorySources.scopeTitle(sc, today)))
     return ListItem(ListItem.TYPE_INFO_MULTILINE, if (MemorySources.foldable(sc)) R.id.btn_suslikSourceScope else R.id.btn_suslikSourceInfo, 0, "", false)
-      .setData(Cell(MemorySources.scopeTitle(sc, today, ru), lines = lines, key = sc.id))
+      .setData(Cell(MemorySources.scopeTitle(sc, today), lines = lines, key = sc.id))
   }
 
   /** A line of text between cards: its dates and last words kept whole (no word alone on its last line). */
@@ -248,14 +243,14 @@ class SusSourceController(
 
   /** An action asked while offline: its line until it is sent. */
   private fun MutableList<ListItem>.pendingNote(s: MemorySources.Source, waiting: Set<String>, action: String) {
-    if (action in waiting) note(MemorySourcesQueue.pendingAction(action, s.backup, ru), ColorId.textNeutral)
+    if (action in waiting) note(MemorySourcesQueue.pendingAction(action, s.backup), ColorId.textNeutral)
   }
 
   /** The last action's line, under the part it belongs to. */
   private fun MutableList<ListItem>.actionNote(s: MemorySources.Source, last: String?, section: Section) {
     if (last == null || MemorySources.actionSection(last) != section) return
     val a = s.actions[last] ?: return
-    note(MemorySources.actionLine(last, a, s.backup, now, ZoneId.systemDefault(), h24, ru), if (MemorySources.actionFailed(a)) ColorId.textNegative else 0)
+    note(MemorySources.actionLine(last, a, s.backup, now, ZoneId.systemDefault(), h24), if (MemorySources.actionFailed(a)) ColorId.textNegative else 0)
   }
 
   private fun valued(id: Int, icon: Int, title: String, value: String, tile: Int, color: Int = 0) =
@@ -318,19 +313,19 @@ class SusSourceController(
       R.id.btn_suslikSourceUpload -> s.upload?.let { pickUpload(it) }
       R.id.btn_suslikSourceRemove -> {
         if (offline) {
-          UI.showToast(MemorySourcesQueue.removeNeedsServer(ru), Toast.LENGTH_SHORT)
+          UI.showToast(MemorySourcesQueue.removeNeedsServer(), Toast.LENGTH_SHORT)
           return
         }
-        if (SusDemo.isActive) android.util.Log.i("Suslik", "memory source confirm ${s.id}: " + MemorySources.removeQuestion(s, false))
-        confirm(MemorySources.lines(MemorySources.removeQuestion(s, ru), sheetLine), MemorySources.removeAction(ru), R.drawable.baseline_delete_forever_24) { send(MemorySources.remove(s)) }
+        if (SusDemo.isActive) android.util.Log.i("Suslik", "memory source confirm ${s.id}: " + MemorySources.removeQuestion(s))
+        confirm(MemorySources.lines(MemorySources.removeQuestion(s), sheetLine), MemorySources.removeAction(), R.drawable.baseline_delete_forever_24) { send(MemorySources.remove(s)) }
       }
       R.id.btn_suslikSourceNamespace -> ((item?.data as? Cell)?.key as? MemorySources.Namespace)?.let { n ->
         if (offline) {
-          UI.showToast(MemorySourcesQueue.removeNeedsServer(ru), Toast.LENGTH_SHORT)
+          UI.showToast(MemorySourcesQueue.removeNeedsServer(), Toast.LENGTH_SHORT)
           return
         }
-        if (SusDemo.isActive) android.util.Log.i("Suslik", "memory source confirm ${s.id}/${n.ns}: " + MemorySources.removeNamespaceQuestion(n, false))
-        confirm(MemorySources.lines(MemorySources.removeNamespaceQuestion(n, ru), sheetLine), MemorySources.removeAction(ru), R.drawable.baseline_delete_forever_24) { send(MemorySources.remove(s, n)) }
+        if (SusDemo.isActive) android.util.Log.i("Suslik", "memory source confirm ${s.id}/${n.ns}: " + MemorySources.removeNamespaceQuestion(n))
+        confirm(MemorySources.lines(MemorySources.removeNamespaceQuestion(n), sheetLine), MemorySources.removeAction(), R.drawable.baseline_delete_forever_24) { send(MemorySources.remove(s, n)) }
       }
     }
   }
@@ -339,7 +334,7 @@ class SusSourceController(
     val m = source.memory ?: return
     val ids = intArrayOf(R.id.btn_suslikOption0, R.id.btn_suslikOption1, R.id.btn_suslikOption2)
     val icons = IntArray(3) { if (MemorySources.PRIORITIES[it] == m.priority) R.drawable.baseline_check_24 else R.drawable.baseline_signal_cellular_alt_24 }
-    showOptions(MemorySources.priorityQuestion(ru), ids, MemorySources.PRIORITIES.map { MemorySources.priority(it, ru) }.toTypedArray(), null, icons) { _, id ->
+    showOptions(MemorySources.priorityQuestion(), ids, MemorySources.PRIORITIES.map { MemorySources.priority(it) }.toTypedArray(), null, icons) { _, id ->
       val p = MemorySources.PRIORITIES.getOrNull(ids.indexOf(id))
       if (p != null && p != m.priority) send(MemorySources.setPriority(source.id, p))
       true
@@ -357,8 +352,8 @@ class SusSourceController(
     val dialog = android.app.DatePickerDialog(context(), Theme.dialogTheme(), { _, y, mo, d ->
       send(MemorySources.setSince(source.id, MemorySources.day(y, mo + 1, d)))
     }, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH))
-    dialog.setTitle(MemorySources.sinceQuestion(ru))
-    dialog.setButton(android.content.DialogInterface.BUTTON_NEUTRAL, MemorySources.everything(ru)) { _, _ ->
+    dialog.setTitle(MemorySources.sinceQuestion())
+    dialog.setButton(android.content.DialogInterface.BUTTON_NEUTRAL, MemorySources.everything()) { _, _ ->
       if (m.since != null) send(MemorySources.setSince(source.id, null))
     }
     dialog.datePicker.maxDate = System.currentTimeMillis()
@@ -393,7 +388,7 @@ class SusSourceController(
     val activity = context() as? BaseActivity ?: return
     MediaBottomFilesController.openSystemPicker(activity, null) { uris ->
       if (isDestroyed || uris.isEmpty()) return@openSystemPicker
-      me.jagajaga.suslik.ui.SusShareIn.toNewChat(this, uris.toList(), MemorySources.uploadMessage(u, ru))
+      me.jagajaga.suslik.ui.SusShareIn.toNewChat(this, uris.toList(), MemorySources.uploadMessage(u))
     }
   }
 
@@ -417,7 +412,7 @@ class SusSourceController(
         if (s == null) {
           val e = answer as? TdApi.Error
           if (e != null && MemorySourcesQueue.unreachable(e.code)) offline = true
-          UI.showToast(if (offline) MemorySourcesQueue.removeNeedsServer(ru) else e?.message ?: (if (ru) "Не получилось" else "That did not work"), Toast.LENGTH_LONG)
+          UI.showToast(if (offline) MemorySourcesQueue.removeNeedsServer() else e?.message ?: "That did not work", Toast.LENGTH_LONG)
           rebuild()
           return@post
         }

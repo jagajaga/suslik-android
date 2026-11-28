@@ -38,7 +38,7 @@ object SusChatSubtitle {
       ConnectionState.CONNECTING, ConnectionState.CONNECTING_TO_PROXY, ConnectionState.UPDATING, ConnectionState.WAITING_FOR_NETWORK ->
         connectionText()?.takeIf { it.isNotEmpty() } ?: background?.takeIf { it.isNotEmpty() }
       // Connected, or not known yet at start-up: the chat's background work, unless the bot itself is away.
-      else -> if (!botConnected) me.jagajaga.suslik.settings.tr("Bot offline", "Бот не в сети") else background?.takeIf { it.isNotEmpty() }
+      else -> if (!botConnected) "Bot offline" else background?.takeIf { it.isNotEmpty() }
     }
   }
 
@@ -47,7 +47,7 @@ object SusChatSubtitle {
   // feature: chat.background_work
   fun forChat(chatId: Long, status: CharSequence?, @ConnectionState connectionState: Int, connectionText: () -> CharSequence?): CharSequence? =
     choose(status, connectionState, me.jagajaga.suslik.core.SusEngine.botConnected(),
-      me.jagajaga.suslik.core.BackgroundWork.headerLine(chatId, System.currentTimeMillis(), java.util.Locale.getDefault().language == "ru"), connectionText)
+      me.jagajaga.suslik.core.BackgroundWork.headerLine(chatId, System.currentTimeMillis()), connectionText)
 
   /**
    * How far down (px) the title moves from its place above a subtitle: by [centreShift] (the distance to the middle

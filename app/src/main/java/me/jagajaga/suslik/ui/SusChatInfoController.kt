@@ -11,7 +11,6 @@ import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.core.SusLink
 import me.jagajaga.suslik.files.SusFilesController
 import me.jagajaga.suslik.meetings.MeetingData
-import me.jagajaga.suslik.settings.tr
 import me.vkryl.android.widget.FrameLayoutFix
 import org.thunderdog.challegram.MainActivity
 import org.thunderdog.challegram.R
@@ -53,7 +52,7 @@ class SusChatInfoController(context: Context, tdlib: Tdlib) : SusProfilePager(co
   override fun getChatId(): Long = chatId
   override fun getName(): CharSequence = tdlib.chatTitle(chatId)
 
-  override fun tabTitles(): List<String> = listOf(tr("About", "О чате"), tr("Files", "Файлы"))
+  override fun tabTitles(): List<String> = listOf("About", "Files")
   override fun filledHeader(view: android.widget.TextView) = me.jagajaga.suslik.people.PeopleText.filledHeader(view, this)
 
   override fun screenTab(tab: Int): Pair<View, ViewController<*>>? {
@@ -85,12 +84,12 @@ class SusChatInfoController(context: Context, tdlib: Tdlib) : SusProfilePager(co
 
   private fun subtitle(): String {
     val parts = ArrayList<String>()
-    if ("telegram" == SusEngine.chatOrigin(chatId)) parts += tr("From Telegram, read-only", "Из Telegram, только чтение")
+    if ("telegram" == SusEngine.chatOrigin(chatId)) parts += "From Telegram, read-only"
     val meetings = SusEngine.chatMeetings(chatId).size
-    if (meetings == 1) parts += tr("About a meeting", "О встрече") else if (meetings > 1) parts += tr("About %d meetings", "О встречах: %d").format(meetings)
+    if (meetings == 1) parts += "About a meeting" else if (meetings > 1) parts += "About %d meetings".format(meetings)
     val sources = SusEngine.chatSources(chatId).size
     if (sources > 0) parts += SusMeetingBar.sourcesTitle(sources)
-    return parts.joinToString(" · ").ifEmpty { tr("Chat with Suslik", "Чат с Сусликом") }
+    return parts.joinToString(" · ").ifEmpty { "Chat with Suslik" }
   }
 
   private fun rows(): List<ListItem> = buildList {
@@ -99,42 +98,42 @@ class SusChatInfoController(context: Context, tdlib: Tdlib) : SusProfilePager(co
     val sources = SusEngine.chatSources(chatId)
     if (person != null) {
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Person", "Человек"), false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Person", false).setTextColorId(ColorId.textNeutral))
       add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoPerson, R.drawable.baseline_person_24, tdlib.chatTitle(chatId), false)
-        .setStringValue(tr("Open the person's page", "Открыть страницу человека")).setData(person))
+        .setStringValue("Open the person's page").setData(person))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
     if (meetings.isNotEmpty()) {
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, if (meetings.size == 1) tr("Meeting", "Встреча") else tr("Meetings", "Встречи"), false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, if (meetings.size == 1) "Meeting" else "Meetings", false).setTextColorId(ColorId.textNeutral))
       meetings.forEachIndexed { i, id ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-        add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoMeeting, R.drawable.baseline_graphic_eq_24, meetingTitles[id] ?: tr("Recording", "Запись"), false)
-          .setStringValue(tr("Recording, transcript and notes", "Запись, расшифровка и заметки")).setData(id))
+        add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoMeeting, R.drawable.baseline_graphic_eq_24, meetingTitles[id] ?: "Recording", false)
+          .setStringValue("Recording, transcript and notes").setData(id))
       }
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
     if (sources.isNotEmpty()) {
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Made from these chats", "Собран из чатов"), false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Made from these chats", false).setTextColorId(ColorId.textNeutral))
       sources.forEachIndexed { i, id ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
         add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoSource, R.drawable.baseline_forum_24, tdlib.chatTitle(id), false)
-          .setStringValue(tr("Open the chat", "Открыть чат")).setData(id))
+          .setStringValue("Open the chat").setData(id))
       }
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoFolders, R.drawable.baseline_folder_24, tr("Folders", "Папки"), false)
-      .setStringValue(tr("Which folders the chat is in", "В каких папках чат")))
+    add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoFolders, R.drawable.baseline_folder_24, "Folders", false)
+      .setStringValue("Which folders the chat is in"))
     if ("telegram" != SusEngine.chatOrigin(chatId)) {
       add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoRename, R.drawable.baseline_edit_24, tr("Rename", "Переименовать"), false)
+      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikChatInfoRename, R.drawable.baseline_edit_24, "Rename", false)
         .setStringValue(tdlib.chatTitle(chatId)))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     if (person == null && meetings.isEmpty() && sources.isEmpty()) {
-      add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, tr("Not about a person or a meeting: an ordinary chat with Suslik.", "Не о человеке и не о встрече: обычный чат с Сусликом."), false))
+      add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "Not about a person or a meeting: an ordinary chat with Suslik.", false))
     }
   }
 

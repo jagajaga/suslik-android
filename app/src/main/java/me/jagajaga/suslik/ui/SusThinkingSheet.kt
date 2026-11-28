@@ -10,7 +10,6 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import me.jagajaga.suslik.core.ThinkingSteps
-import me.jagajaga.suslik.settings.tr
 import me.vkryl.android.widget.FrameLayoutFix
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
@@ -31,30 +30,28 @@ import java.util.Date
  * with one list row per step — the kind's icon, what it did, how long it took — as the voice progress sheet does.
  */
 object SusThinkingSheet {
-  private fun ru() = java.util.Locale.getDefault().language == "ru"
 
   /** [title] and [note] replace "Thought for 23 s" and its steps · time line (a background task's sheet). */
   fun show(owner: ViewController<*>, run: ThinkingSteps.Run, title: String? = null, note: String? = null) {
     val ctx = owner.context()
-    val ru = ru()
     val pop = PopupLayout(ctx)
     val glass = me.jagajaga.suslik.ui.glass.GlassSheet.on()
     pop.init(true)
     pop.setNeedRootInsets()
     val items = ArrayList<ListItem>()
-    items.add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikStepsTitle, 0, title ?: ThinkingSteps.thoughtFor(run, ru), false).setTextColorId(ColorId.text))
+    items.add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikStepsTitle, 0, title ?: ThinkingSteps.thoughtFor(run), false).setTextColorId(ColorId.text))
     val whenText = if (run.startedAt > 0) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(run.startedAt)) else null
     items.add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikStepsNote, 0,
-      note ?: listOfNotNull(ThinkingSteps.stepsCount(run.steps.size, ru), whenText).joinToString(" · "), false).setTextColorId(ColorId.textLight))
+      note ?: listOfNotNull(ThinkingSteps.stepsCount(run.steps.size), whenText).joinToString(" · "), false).setTextColorId(ColorId.textLight))
     items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     items.add(ListItem(ListItem.TYPE_SHADOW_TOP))
     run.steps.forEachIndexed { i, s ->
       if (i > 0) items.add(ListItem(ListItem.TYPE_SEPARATOR))
-      items.add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikStepsRow, SusThinking.icon(s.kind), SusThinking.rowText(s, ru), false).setData(s))
+      items.add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikStepsRow, SusThinking.icon(s.kind), SusThinking.rowText(s), false).setData(s))
     }
     items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     items.add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    items.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikStepsClose, R.drawable.baseline_check_24, tr("Done", "Готово"), false).setTextColorId(ColorId.textNeutral))
+    items.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikStepsClose, R.drawable.baseline_check_24, "Done", false).setTextColorId(ColorId.textNeutral))
     items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
 
     val click = View.OnClickListener { v -> if (v.id == R.id.btn_suslikStepsClose) pop.hideWindow(true) }
@@ -80,13 +77,13 @@ object SusThinkingSheet {
       override fun setValuedSetting(item: ListItem, view: SettingView, isUpdate: Boolean) {
         val s = item.data as? ThinkingSteps.Step ?: return
         view.contentDescription = item.string?.toString()
-        val took = if (s.endedAt > s.startedAt && s.startedAt > 0) ThinkingSteps.duration(s.endedAt - s.startedAt, ru) else null
+        val took = if (s.endedAt > s.startedAt && s.startedAt > 0) ThinkingSteps.duration(s.endedAt - s.startedAt) else null
         val state = when {
-          s.failed() -> tr("Didn't work", "Не получилось")
-          s.kind == "thinking" && s.summary.isNotEmpty() -> tr("Thought", "Размышление")
+          s.failed() -> "Didn't work"
+          s.kind == "thinking" && s.summary.isNotEmpty() -> "Thought"
           else -> null
         }
-        view.setData(listOfNotNull(state, took).joinToString(" · ").ifEmpty { tr("Done", "Готово") })
+        view.setData(listOfNotNull(state, took).joinToString(" · ").ifEmpty { "Done" })
         view.setIconColorId(if (s.failed()) ColorId.iconNegative else ColorId.icon)
       }
     }

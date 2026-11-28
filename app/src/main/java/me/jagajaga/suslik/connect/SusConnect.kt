@@ -11,7 +11,6 @@ import me.jagajaga.suslik.core.Secrets
 import me.jagajaga.suslik.core.SecretsClient
 import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import org.json.JSONObject
 import org.thunderdog.challegram.tool.UI
 import java.util.concurrent.Executors
@@ -37,10 +36,10 @@ object SusConnect {
   const val SLOW_SECONDS = 130
   private const val CALL_SECONDS = 45
 
-  fun offlineText() = tr("No connection to your server. Try again in a moment.", "Нет связи с сервером. Попробуйте чуть позже.")
+  fun offlineText() = "No connection to your server. Try again in a moment."
 
   private fun client(seconds: Int): SecretsClient? {
-    val late = tr("Your server did not answer in time. Try again in a moment.", "Сервер не ответил вовремя. Попробуйте чуть позже.")
+    val late = "Your server did not answer in time. Try again in a moment."
     if (SusDemo.isActive) return SecretsClient(SecretsClient.timeouts(demoNet() ?: DemoConnect.INSTANCE, late), offlineText())
     val server = SusEngine.sessionServer() ?: return null
     val token = SusEngine.sessionToken() ?: return null
@@ -63,7 +62,7 @@ object SusConnect {
     val limit = if (seconds > 0) seconds else CALL_SECONDS
     (if (limit > CALL_SECONDS) slowIo else io).execute {
       val r = client(limit)?.call(method, path, text)
-        ?: SecretsClient(SecretsClient.Transport { _, _, _ -> throw java.io.IOException() }, tr("Not signed in.", "Вы не вошли.")).get(path)
+        ?: SecretsClient(SecretsClient.Transport { _, _, _ -> throw java.io.IOException() }, "Not signed in.").get(path)
       UI.post { then(r) }
     }
   }
@@ -141,30 +140,30 @@ object SusConnect {
       }
       val problem = if (o != null) null else r.problem?.let { p ->
         if (p.status == 0 && sync != null) Secrets.problem(0, null, null, me.jagajaga.suslik.cache.SusGet.Problem(me.jagajaga.suslik.cache.SusNet.failure(0, "network error"), 0, "").text) else p
-      } ?: Secrets.problem(500, null, null, tr("Not an answer about connections.", "Ответ сервера не о подключениях."))
+      } ?: Secrets.problem(500, null, null, "Not an answer about connections.")
       then(o, problem)
     }
   }
 
   /** "2 connected · 1 needs you", the Settings row's line. */
   fun summary(o: Connect.Overview?): String {
-    if (o == null) return tr("Google, WhatsApp, Telegram, Tailscale", "Google, WhatsApp, Telegram, Tailscale")
+    if (o == null) return "Google, WhatsApp, Telegram, Tailscale"
     val (ok, needs, _) = Connect.counts(o).let { Triple(it[0], it[1], it[2]) }
     val moving = o.connections.count { Connect.tone(it) == Connect.Tone.MOVING }
     return listOfNotNull(
-      tr("$ok connected", "подключено: $ok"),
-      needs.takeIf { it > 0 }?.let { tr(if (it == 1) "1 needs you" else "$it need you", "ждут вас: $it") },
-      moving.takeIf { it > 0 }?.let { tr("$it in progress", "в процессе: $it") }
+      "$ok connected",
+      needs.takeIf { it > 0 }?.let { if (it == 1) "1 needs you" else "$it need you" },
+      moving.takeIf { it > 0 }?.let { "$it in progress" }
     ).joinToString(" · ")
   }
 
   /** The row's title in the phone's language (the server's title is English). */
   fun title(id: String, fallback: String): String = when (id) {
-    "google" -> tr("Gmail and Calendar", "Gmail и Календарь")
+    "google" -> "Gmail and Calendar"
     "whatsapp" -> "WhatsApp"
-    "telegram" -> tr("Telegram account", "Аккаунт Telegram")
-    "bot" -> tr("Telegram bot", "Бот в Telegram")
-    "meetings" -> tr("Meeting notes", "Заметки встреч")
+    "telegram" -> "Telegram account"
+    "bot" -> "Telegram bot"
+    "meetings" -> "Meeting notes"
     "tailnet" -> "Tailscale"
     else -> fallback
   }

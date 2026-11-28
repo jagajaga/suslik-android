@@ -21,7 +21,6 @@ import me.jagajaga.suslik.secure.note
 import me.jagajaga.suslik.secure.valued
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.addCard
-import me.jagajaga.suslik.settings.tr
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
@@ -68,15 +67,15 @@ internal object AskSuslik
 /** A connector's state in a few words: sign in again, turned off, the server's sentence as is, else the state; "" while it is not known yet. */
 internal fun connectorState(c: Connect.Connector): String {
   if (!c.isKnown()) return ""
-  if (c.needsSignin) return tr("Sign in again", "Войдите снова")
-  if (!c.on) return tr("Off", "Выключено")
+  if (c.needsSignin) return "Sign in again"
+  if (!c.on) return "Off"
   return c.detail.ifEmpty {
     when (c.state) {
-      "connected" -> tr("Connected", "Подключено")
-      "waiting" -> tr("Waiting for you", "Ждёт вас")
-      "failed" -> tr("Failed", "Не удалось")
-      "unavailable" -> tr("Not available on this server", "Недоступно на этом сервере")
-      else -> if (c.isKeys() && c.needsKeys.isNotEmpty()) tr("Needs a key", "Нужен ключ") else tr("Not connected", "Не подключено")
+      "connected" -> "Connected"
+      "waiting" -> "Waiting for you"
+      "failed" -> "Failed"
+      "unavailable" -> "Not available on this server"
+      else -> if (c.isKeys() && c.needsKeys.isNotEmpty()) "Needs a key" else "Not connected"
     }
   }
 }
@@ -86,10 +85,10 @@ private fun connectorLine(c: Connect.Connector, withMemory: Boolean): String {
   val state = connectorState(c)
   val m = c.memory
   if (!withMemory || m == null || !c.isKnown() || state.isEmpty()) return state
-  return state + " · " + if (m.on) tr("in memory", "в памяти") else tr("memory off", "память выключена")
+  return state + " · " + if (m.on) "in memory" else "memory off"
 }
 
-internal fun toolsText(n: Int): String = if (n == 1) tr("1 tool", "1 инструмент") else tr("$n tools", "инструментов: $n")
+internal fun toolsText(n: Int): String = if (n == 1) "1 tool" else "$n tools"
 
 /** A count as he reads it: 1,240 / 1 240. */
 internal fun countText(n: Long): String = java.text.NumberFormat.getIntegerInstance().format(n)
@@ -116,7 +115,7 @@ internal fun askRow(): ListItem =
   ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikMoreAsk, R.drawable.baseline_chat_bubble_24, "", false).setData(AskSuslik)
 
 /** "+ Add a service": the last row of Your connectors, opening the catalog. */
-internal fun addServiceRow(): ListItem = action(R.id.btn_suslikMoreAdd, R.drawable.baseline_add_24, tr("Add a service", "Добавить сервис"))
+internal fun addServiceRow(): ListItem = action(R.id.btn_suslikMoreAdd, R.drawable.baseline_add_24, "Add a service")
 
 /** What the Your connectors and catalog rows show, to redraw only when it changes. */
 internal fun moreSignature(m: Connect.More?): String = m?.let {
@@ -166,29 +165,28 @@ internal fun bindMoreRow(item: ListItem, view: SettingView): Boolean {
     is Connect.Connector -> bindConnector(view, d, withMemory = false)
     is InUse -> bindConnector(view, d.c, withMemory = true)
     is Connect.Custom -> {
-      val state = if (d.isConnected()) tr("Connected", "Подключено") else d.detail.ifEmpty { tr("Failed", "Не удалось") }
+      val state = if (d.isConnected()) "Connected" else d.detail.ifEmpty { "Failed" }
       bindTitledRow(view, d.name, d.host + " · " + toolsText(d.tools) + "\n" + state, OWN_TILE,
         if (d.isConnected()) Connect.Tone.CONNECTED else Connect.Tone.FAILED, d.name + ", " + state)
     }
     is Connect.Proposal -> {
-      val state = tr("Waiting for your approval", "Ждёт вашего одобрения")
-      bindTitledRow(view, d.title, (if (d.isUpdate()) tr("An update the assistant proposed", "Обновление, предложенное ассистентом")
-        else tr("A connector the assistant proposed", "Подключение, предложенное ассистентом")) + "\n" + state, OWN_TILE, Connect.Tone.MOVING, d.title + ", " + state)
+      val state = "Waiting for your approval"
+      bindTitledRow(view, d.title, (if (d.isUpdate()) "An update the assistant proposed"
+        else "A connector the assistant proposed") + "\n" + state, OWN_TILE, Connect.Tone.MOVING, d.title + ", " + state)
     }
-    is OwnServer -> bindTitledRow(view, tr("Your own MCP server", "Свой MCP-сервер"),
-      tr("Any MCP server on the internet: a URL and, if it needs one, a key.", "Любой MCP-сервер в интернете: адрес и, если нужен, ключ."),
-      OWN_TILE, null, tr("Your own MCP server", "Свой MCP-сервер"))
-    is AskSuslik -> bindTitledRow(view, tr("Ask Suslik to connect another service", "Попросить Суслика подключить другой сервис"),
-      tr("Say which service in a new chat: the assistant drafts a connector, and you approve it here.",
-        "Напишите в новом чате, какой сервис: ассистент подготовит подключение, а одобрите его вы — здесь."),
-      OWN_TILE, null, tr("Ask Suslik to connect another service", "Попросить Суслика подключить другой сервис"))
+    is OwnServer -> bindTitledRow(view, "Your own MCP server",
+      "Any MCP server on the internet: a URL and, if it needs one, a key.",
+      OWN_TILE, null, "Your own MCP server")
+    is AskSuslik -> bindTitledRow(view, "Ask Suslik to connect another service",
+      "Say which service in a new chat: the assistant drafts a connector, and you approve it here.",
+      OWN_TILE, null, "Ask Suslik to connect another service")
     else -> return false
   }
   return true
 }
 
 /** The first words of the chat "Ask Suslik to connect another service" opens: he finishes the sentence. */
-internal fun askStarter(): String = tr("Connect another service for me as my own connector: ", "Подключи мне ещё один сервис как моё подключение: ")
+internal fun askStarter(): String = "Connect another service for me as my own connector: "
 
 // ---------------------------------------------------------------- the catalog
 
@@ -207,7 +205,7 @@ class SusConnectorsController(context: Context, tdlib: Tdlib) : SusConnectPage(c
   override fun screenName(): String = "connectors"
 
   companion object {
-    fun title() = tr("Add a service", "Добавить сервис")
+    fun title() = "Add a service"
   }
 
   private var overview: Connect.Overview? = SusConnect.known(context)
@@ -240,25 +238,23 @@ class SusConnectorsController(context: Context, tdlib: Tdlib) : SusConnectPage(c
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val o = overview
     val more = SusConnect.catalog(o)
-    add(note(tr("Each one says what it adds. Connected ones are listed in Settings ▸ Connections, where you can disconnect them.",
-      "У каждого написано, что он добавляет. Подключённые видны в Настройках ▸ Подключения, там их можно отключить.")))
+    add(note("Each one says what it adds. Connected ones are listed in Settings ▸ Connections, where you can disconnect them."))
     reachRows(o, answered)
     val builtIns = Connect.catalogBuiltIns(o)
     if (builtIns.isNotEmpty()) {
-      add(header(tr("Built in", "Встроенные")))
+      add(header("Built in"))
       addCard(builtIns.map { connectionRow(it) })
     }
     val services = more?.catalog().orEmpty()
     if (services.isNotEmpty()) {
-      add(header(tr("Services", "Сервисы")))
+      add(header("Services"))
       addCard(services.map { connectorRow(it) })
     }
     if (o != null && o.more == null && answered && unreachable == null) {
-      add(note(tr("Your server offers no other services yet: Slack, Garmin, Oura and your own connectors come with a newer version of it.",
-        "Ваш сервер пока не предлагает других сервисов: Slack, Garmin, Oura и свои подключения появятся в его новой версии.")))
+      add(note("Your server offers no other services yet: Slack, Garmin, Oura and your own connectors come with a newer version of it."))
       return@buildList
     }
-    add(header(tr("Your own", "Своё")))
+    add(header("Your own"))
     // His own connectors (approved), then his own MCP server, then asking the assistant for another service.
     val own = more?.own().orEmpty().map { connectorRow(it) }
     when {
@@ -382,13 +378,13 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
         else ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, textIds[t++], 0, f.label).setStringValue("")
           .setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(512)))
       if (f.pattern.isNotEmpty() || f.hint.isNotEmpty() || f.placeholder.isNotEmpty()) {
-        checks[f.name] = valued(checkIds[checks.size], R.drawable.baseline_info_24, tr("Format", "Формат"), checkText(f, "")).setData(f)
+        checks[f.name] = valued(checkIds[checks.size], R.drawable.baseline_info_24, "Format", checkText(f, "")).setData(f)
       }
       f to row
     }
     token = tokenField?.let { it to secretRow(R.id.edit_suslikConnectorToken, it.label, 512) }
     tokenCheck = tokenField?.takeIf { it.pattern.isNotEmpty() || it.hint.isNotEmpty() }?.let {
-      valued(R.id.btn_suslikConnectorTokenCheck, R.drawable.baseline_info_24, tr("Format", "Формат"), checkText(it, "")).setData(it)
+      valued(R.id.btn_suslikConnectorTokenCheck, R.drawable.baseline_info_24, "Format", checkText(it, "")).setData(it)
     }
   }
 
@@ -396,35 +392,35 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
   private fun typed(f: Connect.Field, row: ListItem): String = if (f.secret) draft.peek(fieldName(row)) else row.stringValue.orEmpty()
 
   private fun checkText(f: Connect.Field, typed: String): String = when {
-    typed.isEmpty() -> f.hint.ifEmpty { tr("for example ", "например ") + f.placeholder }
-    f.accepts(typed) -> tr("Looks right", "Выглядит верно")
-    else -> tr("Not yet: ", "Пока нет: ") + f.hint.ifEmpty { tr("for example ", "например ") + f.placeholder }
+    typed.isEmpty() -> f.hint.ifEmpty { "for example " + f.placeholder }
+    f.accepts(typed) -> "Looks right"
+    else -> "Not yet: " + f.hint.ifEmpty { "for example " + f.placeholder }
   }
 
   /** The header over a way to sign in, by its kind; "Or …" after the first. */
   private fun wayHeader(a: Connect.Auth, first: Boolean): String = when (a.kind) {
-    Connect.Auth.OAUTH -> if (first) tr("Sign in in the browser", "Вход в браузере") else tr("Or sign in in the browser", "Или войдите в браузере")
-    Connect.Auth.TOKEN -> if (first) tr("Paste a token", "Вставьте токен") else tr("Or paste a token", "Или вставьте токен")
-    Connect.Auth.FORM -> if (first) tr("Your details", "Ваши данные") else tr("Or with your details", "Или по вашим данным")
-    else -> tr("No sign-in needed", "Вход не нужен")
+    Connect.Auth.OAUTH -> if (first) "Sign in in the browser" else "Or sign in in the browser"
+    Connect.Auth.TOKEN -> if (first) "Paste a token" else "Or paste a token"
+    Connect.Auth.FORM -> if (first) "Your details" else "Or with your details"
+    else -> "No sign-in needed"
   }
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val c = connector
     if (c == null) {
-      add(note(if (unreachable != null) offlineLine() else tr("Loading…", "Загрузка…")))
-      if (unreachable != null) addCard(listOf(action(R.id.btn_suslikConnectRetry, R.drawable.baseline_refresh_24, tr("Try again", "Попробовать снова"))))
+      add(note(if (unreachable != null) offlineLine() else "Loading…"))
+      if (unreachable != null) addCard(listOf(action(R.id.btn_suslikConnectRetry, R.drawable.baseline_refresh_24, "Try again")))
       return@buildList
     }
     add(note(c.blurb))
     // Its state and accounts: the server's sentence, red when it failed; the last Connect's problem first.
     val rows = mutableListOf<ListItem>()
     val state = when {
-      sending -> tr("Connecting… The server checks with ${c.title}; this can take up to two minutes.", "Подключение… Сервер проверяет у ${c.title}; это может занять до двух минут.")
+      sending -> "Connecting… The server checks with ${c.title}; this can take up to two minutes."
       failure != null -> failure!!
-      browsing() && !c.isConnected() -> tr("Waiting for you to sign in to ${c.title} in the browser…", "Ждём, когда вы войдёте в ${c.title} в браузере…")
-      else -> connectorState(c).ifEmpty { tr("Not confirmed yet", "Ещё не подтверждено") }
+      browsing() && !c.isConnected() -> "Waiting for you to sign in to ${c.title} in the browser…"
+      else -> connectorState(c).ifEmpty { "Not confirmed yet" }
     }
     val tone = if (sending || (browsing() && !c.isConnected())) Connect.Tone.MOVING else if (failure != null) Connect.Tone.FAILED else Connect.tone(c)
     rows += multi(R.id.btn_suslikConnectorStatus, when (tone) {
@@ -432,14 +428,14 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
       Connect.Tone.FAILED -> R.drawable.baseline_error_24
       Connect.Tone.MOVING -> R.drawable.baseline_sync_24
       else -> connectorIcon(c.id)
-    }, tr("Status", "Состояние"), state, red = tone == Connect.Tone.FAILED)
+    }, "Status", state, red = tone == Connect.Tone.FAILED)
     c.lastRun?.let { r ->
-      rows += multi(R.id.btn_suslikConnectorRun, if (r.ok) R.drawable.baseline_history_24 else R.drawable.baseline_error_24, tr("Last run", "Последний запуск"),
+      rows += multi(R.id.btn_suslikConnectorRun, if (r.ok) R.drawable.baseline_history_24 else R.drawable.baseline_error_24, "Last run",
         listOf(moment(context(), r.at), r.message).filter { it.isNotEmpty() }.joinToString(" · "), red = !r.ok)
     }
     c.accounts.forEach { a ->
-      rows += valued(0, R.drawable.baseline_account_circle_24, a.name.ifEmpty { a.label }, if (a.name.isNotEmpty() && a.label.isNotEmpty() && a.label != c.id) tr("nickname ", "имя ") + a.label else "")
-      rows += action(R.id.btn_suslikConnectorDisconnect, R.drawable.baseline_link_off_24, tr("Disconnect", "Отключить"), red = true).setData(a)
+      rows += valued(0, R.drawable.baseline_account_circle_24, a.name.ifEmpty { a.label }, if (a.name.isNotEmpty() && a.label.isNotEmpty() && a.label != c.id) "nickname " + a.label else "")
+      rows += action(R.id.btn_suslikConnectorDisconnect, R.drawable.baseline_link_off_24, "Disconnect", red = true).setData(a)
     }
     addCard(rows)
     if (unreachable != null) add(note(offlineLine()))
@@ -447,12 +443,12 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     // Kind keys: what is missing, set in Settings ▸ Secrets (the Connections rows' own way).
     if (c.isKeys()) {
       if (c.needsKeys.isNotEmpty()) {
-        add(header(tr("Set this key first", "Сначала задайте ключ")))
+        add(header("Set this key first"))
         addCard(c.needsKeys.map { (key, label) ->
-          valued(R.id.btn_suslikConnectorKey, R.drawable.baseline_vpn_key_24, tr("Set the ${label.ifEmpty { tr("key", "ключ") }}…", "Задать: ${label.ifEmpty { "ключ" }}…"),
-            tr("Not set yet", "Ещё не задан")).setData(key).setTextColorId(ColorId.textNegative)
+          valued(R.id.btn_suslikConnectorKey, R.drawable.baseline_vpn_key_24, "Set the ${label.ifEmpty { "key" }}…",
+            "Not set yet").setData(key).setTextColorId(ColorId.textNegative)
         })
-        add(note(tr("Keys live in Settings ▸ Secrets. Once it is set, this connects by itself.", "Ключи хранятся в Настройках ▸ Секреты. Когда ключ задан, подключение произойдёт само.")))
+        add(note("Keys live in Settings ▸ Secrets. Once it is set, this connects by itself."))
       }
       addSteps(c)
       addMemory(c)
@@ -460,7 +456,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     }
     if (!sending) {
       val ways = c.ways()
-      if (ways.isEmpty()) addForm(c, if (c.isConnected()) tr("Add another", "Добавить ещё") else tr("How to connect", "Как подключить"), legacy = true)
+      if (ways.isEmpty()) addForm(c, if (c.isConnected()) "Add another" else "How to connect", legacy = true)
       else if (c.offersSignIn() || form.isNotEmpty()) ways.forEachIndexed { i, a -> addWay(c, a, wayHeader(a, i == 0)) }
     }
     addMemory(c)
@@ -475,20 +471,20 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     if (form.isEmpty()) return
     add(header(title))
     addSteps(c)
-    if (legacy) add(header(tr("Your details", "Ваши данные")))
+    if (legacy) add(header("Your details"))
     form.forEach { (f, row) -> addCard(listOfNotNull(row, checks[f.name])) }
     if (form.any { it.first.secret }) add(note(secretNote()))
-    addCard(listOf(action(R.id.btn_suslikConnectorConnect, R.drawable.baseline_check_24, tr("Connect", "Подключить"))))
+    addCard(listOf(action(R.id.btn_suslikConnectorConnect, R.drawable.baseline_check_24, "Connect")))
   }
 
-  private fun secretNote() = tr("Sent to your server once; never kept on this phone or shown again.", "Отправляется на ваш сервер один раз; не хранится на телефоне и больше не показывается.")
+  private fun secretNote() = "Sent to your server once; never kept on this phone or shown again."
 
   /** One way to sign in, by the kind the server sent. */
   private fun MutableList<ListItem>.addWay(c: Connect.Connector, a: Connect.Auth, title: String) {
     when (a.kind) {
       Connect.Auth.OAUTH -> {
         add(header(title))
-        addCard(listOf(action(R.id.btn_suslikConnectorOauth, R.drawable.baseline_open_in_browser_24, a.label.ifEmpty { tr("Sign in", "Войти") })))
+        addCard(listOf(action(R.id.btn_suslikConnectorOauth, R.drawable.baseline_open_in_browser_24, a.label.ifEmpty { "Sign in" })))
         if (a.steps.isNotEmpty()) add(note(numbered(a.steps)))
       }
       Connect.Auth.TOKEN -> {
@@ -497,12 +493,12 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
         if (a.steps.isNotEmpty()) add(note(numbered(a.steps)))
         addCard(listOfNotNull(row, tokenCheck))
         add(note(secretNote()))
-        addCard(listOf(action(R.id.btn_suslikConnectorToken, R.drawable.baseline_check_24, a.label.ifEmpty { tr("Connect", "Подключить") })))
+        addCard(listOf(action(R.id.btn_suslikConnectorToken, R.drawable.baseline_check_24, a.label.ifEmpty { "Connect" })))
       }
       Connect.Auth.FORM -> addForm(c, title, legacy = false)
       Connect.Auth.NONE -> {
         add(header(title))
-        add(note(a.label.ifEmpty { tr("It needs no account or key.", "Ему не нужны аккаунт или ключ.") }))
+        add(note(a.label.ifEmpty { "It needs no account or key." }))
       }
     }
   }
@@ -511,7 +507,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
 
   private fun MutableList<ListItem>.addSteps(c: Connect.Connector) {
     if (c.steps.isNotEmpty()) add(note(numbered(c.steps)))
-    c.link?.let { l -> addCard(listOf(action(R.id.btn_suslikConnectorLink, R.drawable.baseline_open_in_browser_24, l.title.ifEmpty { tr("Open the page", "Открыть страницу") }))) }
+    c.link?.let { l -> addCard(listOf(action(R.id.btn_suslikConnectorLink, R.drawable.baseline_open_in_browser_24, l.title.ifEmpty { "Open the page" }))) }
   }
 
   /** "Add to memory" (off by default): what is in memory, or what is fetched and ready; the cap counts it once on. */
@@ -519,33 +515,30 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     val m = c.memory ?: return
     if (!c.isKnown()) return
     val on = memoryGoing ?: m.on
-    add(header(tr("Memory", "Память")))
+    add(header("Memory"))
     addCard(listOf(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikConnectorMemory, R.drawable.baseline_psychology_24,
-      tr("Add to memory", "Добавлять в память"), false).setData(m)))
-    add(note(if (on) tr("Each new day goes into Suslik's memory and counts toward your cap. Turn it off to stop; what is in memory stays.",
-        "Каждый новый день попадает в память Суслика и учитывается в вашем лимите. Выключите, чтобы остановить; то, что уже в памяти, останется.")
-      else tr("Off: nothing goes into memory. Fetching costs nothing; importing counts toward your cap once you turn it on.",
-        "Выключено: в память ничего не попадает. Загрузка бесплатна; импорт учитывается в лимите, когда вы его включите.")))
+      "Add to memory", false).setData(m)))
+    add(note(if (on) "Each new day goes into Suslik's memory and counts toward your cap. Turn it off to stop; what is in memory stays."
+      else "Off: nothing goes into memory. Fetching costs nothing; importing counts toward your cap once you turn it on."))
   }
 
   private fun memoryLine(m: Connect.MemoryState, on: Boolean): String = when {
-    memoryGoing != null -> if (on) tr("Turning on…", "Включается…") else tr("Turning off…", "Выключается…")
-    on && m.episodes > 0 -> tr("${countText(m.episodes)} episodes in memory", "в памяти эпизодов: ${countText(m.episodes)}")
-    on -> tr("On: new days go into memory", "Включено: новые дни идут в память")
-    m.ready > 0 -> tr("${countText(m.ready)} episodes ready to import", "к импорту готово эпизодов: ${countText(m.ready)}")
-    else -> tr("Off", "Выключено")
+    memoryGoing != null -> if (on) "Turning on…" else "Turning off…"
+    on && m.episodes > 0 -> "${countText(m.episodes)} episodes in memory"
+    on -> "On: new days go into memory"
+    m.ready > 0 -> "${countText(m.ready)} episodes ready to import"
+    else -> "Off"
   }
 
   /** His own connector: Turn off (unsigned) or Turn on (signed), and Delete (signed). */
   private fun MutableList<ListItem>.addOwn(c: Connect.Connector) {
     if (!c.isCustom() || !c.isKnown()) return
-    add(header(tr("Your connector", "Ваше подключение")))
+    add(header("Your connector"))
     addCard(listOf(
-      if (c.on) action(R.id.btn_suslikConnectorTurnOff, R.drawable.baseline_cancel_24, tr("Turn off", "Выключить"))
-      else action(R.id.btn_suslikConnectorTurnOn, R.drawable.baseline_check_24, tr("Turn on", "Включить")),
-      action(R.id.btn_suslikConnectorDelete, R.drawable.baseline_delete_24, tr("Delete", "Удалить"), red = true)))
-    add(note(tr("Turning it on and deleting it are signed changes, confirmed on this phone as for Secrets.",
-      "Включение и удаление — подписанные изменения: их подтверждают на этом телефоне, как в Секретах.")))
+      if (c.on) action(R.id.btn_suslikConnectorTurnOff, R.drawable.baseline_cancel_24, "Turn off")
+      else action(R.id.btn_suslikConnectorTurnOn, R.drawable.baseline_check_24, "Turn on"),
+      action(R.id.btn_suslikConnectorDelete, R.drawable.baseline_delete_24, "Delete", red = true)))
+    add(note("Turning it on and deleting it are signed changes, confirmed on this phone as for Secrets."))
   }
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
@@ -660,7 +653,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
       val given = url.isNotEmpty()
       if (SusDemo.isActive) android.util.Log.i("Suslik", "connect connector oauth $cid ok=$given ${r.problem?.code ?: ""}")
       if (url.isEmpty()) {
-        failure = r.problem?.message?.ifEmpty { null } ?: tr("Your server gave no sign-in page.", "Сервер не дал страницу входа.")
+        failure = r.problem?.message?.ifEmpty { null } ?: "Your server gave no sign-in page."
         return@call show()
       }
       // Ten minutes, as long as the server keeps the sign-in's state; back from the browser the page reloads at once.
@@ -677,18 +670,18 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     val next = if (r.ok()) Connect.connector(r.json()) else null
     if (SusDemo.isActive) android.util.Log.i("Suslik", "connect connector answer $cid ${next?.state ?: r.problem?.code}")
     if (next == null) {
-      failure = r.problem?.message?.ifEmpty { null } ?: tr("Something went wrong.", "Что-то пошло не так.")
+      failure = r.problem?.message?.ifEmpty { null } ?: "Something went wrong."
       return show()
     }
     connector = next
-    failure = if (next.state == "failed") next.detail.ifEmpty { tr("It did not connect.", "Не подключилось.") } else null
+    failure = if (next.state == "failed") next.detail.ifEmpty { "It did not connect." } else null
     if (next.isConnected() && next.memory == null) {
-      UI.showToast(next.detail.ifEmpty { tr("Connected.", "Подключено.") }, Toast.LENGTH_SHORT)
+      UI.showToast(next.detail.ifEmpty { "Connected." }, Toast.LENGTH_SHORT)
       navigateBack()
       return
     }
     // A connector with memory stays: "Add to memory" is the next thing he decides.
-    if (next.isConnected()) UI.showToast(next.detail.ifEmpty { tr("Connected.", "Подключено.") }, Toast.LENGTH_SHORT)
+    if (next.isConnected()) UI.showToast(next.detail.ifEmpty { "Connected." }, Toast.LENGTH_SHORT)
     show()
   }
 
@@ -716,9 +709,8 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
   /** Turn off: unsigned (it only takes power away), behind a question. */
   private fun turnOff() {
     val c = connector ?: return
-    confirm(tr("Turn ${c.title} off? It stops fetching; its sign-in and what is in memory stay. Turning it on again is a signed change.",
-      "Выключить ${c.title}? Загрузка остановится; вход и то, что уже в памяти, останутся. Включение — подписанное изменение."),
-      tr("Turn off", "Выключить"), R.drawable.baseline_cancel_24) {
+    confirm("Turn ${c.title} off? It stops fetching; its sign-in and what is in memory stay. Turning it on again is a signed change.",
+      "Turn off", R.drawable.baseline_cancel_24) {
       SusConnect.call("PUT", "${Connect.BASE}/more/${c.id}", JSONObject().put("on", false)) { r ->
         if (isDestroyed) return@call
         Connect.connector(r.json())?.takeIf { r.ok() }?.let { connector = it } ?: failed(r)
@@ -730,22 +722,21 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
   /** Turn on: the signed connector.on {id, digest} (the digest of what is installed, as the server sent it). */
   private fun turnOn() {
     val c = connector ?: return
-    SusSecrets.send(this, "connector.on", JSONObject().put("id", c.id).put("digest", c.digest), tr("Turn on ${c.title}", "Включить ${c.title}")) { reload() }
+    SusSecrets.send(this, "connector.on", JSONObject().put("id", c.id).put("digest", c.digest), "Turn on ${c.title}") { reload() }
   }
 
   /** Delete: signed connector.delete {id, data}; he chooses whether what it put into memory stays or goes. */
   private fun delete() {
     val c = connector ?: return
-    showOptions(tr("Delete ${c.title}? It stops for good and its sign-in is forgotten. What it put into memory:",
-        "Удалить ${c.title}? Оно остановится навсегда, а вход будет забыт. Что оно добавило в память:"),
+    showOptions("Delete ${c.title}? It stops for good and its sign-in is forgotten. What it put into memory:",
       intArrayOf(R.id.btn_suslikConnectorKeep, R.id.btn_suslikConnectorForget, R.id.btn_cancel),
-      arrayOf(tr("Delete, keep it in memory", "Удалить, оставить в памяти"), tr("Delete and remove it from memory", "Удалить и убрать из памяти"),
+      arrayOf("Delete, keep it in memory", "Delete and remove it from memory",
         context().getString(R.string.Cancel)),
       intArrayOf(org.thunderdog.challegram.navigation.ViewController.OptionColor.RED, org.thunderdog.challegram.navigation.ViewController.OptionColor.RED,
         org.thunderdog.challegram.navigation.ViewController.OptionColor.NORMAL),
       intArrayOf(R.drawable.baseline_delete_24, R.drawable.baseline_delete_forever_24, R.drawable.baseline_cancel_24)) { _, id ->
       val data = when (id) { R.id.btn_suslikConnectorKeep -> "keep"; R.id.btn_suslikConnectorForget -> "forget"; else -> null }
-      if (data != null) SusSecrets.send(this, "connector.delete", JSONObject().put("id", c.id).put("data", data), tr("Delete ${c.title}", "Удалить ${c.title}")) { change ->
+      if (data != null) SusSecrets.send(this, "connector.delete", JSONObject().put("id", c.id).put("data", data), "Delete ${c.title}") { change ->
         if (change?.ok() == true && !isDestroyed) navigateBack() else reload()
       }
       true
@@ -754,8 +745,8 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
 
   private fun disconnect(a: Connect.MoreAccount) {
     val c = connector ?: return
-    confirm(tr("Disconnect ${a.name.ifEmpty { a.label }}? The assistant stops reading it.", "Отключить ${a.name.ifEmpty { a.label }}? Ассистент перестанет его читать."),
-      tr("Disconnect", "Отключить"), R.drawable.baseline_link_off_24) {
+    confirm("Disconnect ${a.name.ifEmpty { a.label }}? The assistant stops reading it.",
+      "Disconnect", R.drawable.baseline_link_off_24) {
       SusConnect.call("DELETE", "${Connect.BASE}/more/${c.id}?account=" + android.net.Uri.encode(a.label), null) { r ->
         if (isDestroyed) return@call
         val next = if (r.ok()) Connect.connector(r.json()) else null
@@ -802,17 +793,17 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
 // feature: connect.list
 class SusCustomMcpController(context: Context, tdlib: Tdlib) : SusConnectPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikCustomMcp
-  override fun getName(): CharSequence = tr("Your own MCP server", "Свой MCP-сервер")
+  override fun getName(): CharSequence = "Your own MCP server"
   override fun screenName(): String = "custom-mcp"
 
-  private val name = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikCustomName, 0, tr("Name, e.g. Linear", "Название, например Linear"))
+  private val name = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikCustomName, 0, "Name, e.g. Linear")
     .setStringValue("").setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(40)))
-  private val url = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikCustomUrl, 0, tr("Server URL: https://…/mcp", "Адрес сервера: https://…/mcp"))
+  private val url = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikCustomUrl, 0, "Server URL: https://…/mcp")
     .setStringValue("").setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(500)))
-  private val urlCheck = valued(R.id.btn_suslikCustomUrlCheck, R.drawable.baseline_info_24, tr("Format", "Формат"))
-  private val headerName = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikCustomHeader, 0, tr("Header", "Заголовок"))
+  private val urlCheck = valued(R.id.btn_suslikCustomUrlCheck, R.drawable.baseline_info_24, "Format")
+  private val headerName = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikCustomHeader, 0, "Header")
     .setStringValue("Authorization").setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(64)))
-  private val value = secretRow(R.id.edit_suslikCustomValue, tr("Value: Bearer … (optional)", "Значение: Bearer … (необязательно)"), 4096)
+  private val value = secretRow(R.id.edit_suslikCustomValue, "Value: Bearer … (optional)", 4096)
 
   private var checking = false
   private var failure: String? = null
@@ -830,30 +821,29 @@ class SusCustomMcpController(context: Context, tdlib: Tdlib) : SusConnectPage(co
   private fun urlText(): String {
     val t = url.stringValue.orEmpty().trim()
     return when {
-      t.isEmpty() -> tr("https:// and the server's MCP address", "https:// и MCP-адрес сервера")
+      t.isEmpty() -> "https:// and the server's MCP address"
       Connect.mcpUrlOk(t) -> Connect.hostOf(t)
-      else -> tr("Not yet: an https:// address", "Пока нет: адрес https://")
+      else -> "Not yet: an https:// address"
     }
   }
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    add(note(tr("Any MCP server on the internet: a URL and, if it needs one, a key.", "Любой MCP-сервер в интернете: адрес и, если нужен, ключ.")))
+    add(note("Any MCP server on the internet: a URL and, if it needs one, a key."))
     if (checking || failure != null) {
-      addCard(listOf(if (checking) multi(R.id.btn_suslikCustomStatus, R.drawable.baseline_sync_24, tr("Checking", "Проверка"),
-        tr("Checking the server… Your server connects to it and lists its tools; this can take up to two minutes.", "Проверяем сервер… Ваш сервер подключается к нему и получает список инструментов; это может занять до двух минут."))
-        else multi(R.id.btn_suslikCustomStatus, R.drawable.baseline_error_24, tr("It was not added", "Не добавлен"), failure!!, red = true)))
+      addCard(listOf(if (checking) multi(R.id.btn_suslikCustomStatus, R.drawable.baseline_sync_24, "Checking",
+        "Checking the server… Your server connects to it and lists its tools; this can take up to two minutes.")
+        else multi(R.id.btn_suslikCustomStatus, R.drawable.baseline_error_24, "It was not added", failure!!, red = true)))
     }
     if (unreachable != null) add(note(offlineLine()))
-    add(header(tr("Server", "Сервер")))
+    add(header("Server"))
     urlCheck.setStringValue(urlText())
     addCard(listOf(name, url, urlCheck))
-    add(header(tr("Key, if it needs one", "Ключ, если нужен")))
+    add(header("Key, if it needs one"))
     addCard(listOf(headerName, value))
-    add(note(tr("Kept on your server; never shown again and never given to the assistant.", "Хранится на вашем сервере; больше не показывается и не передаётся ассистенту.")))
-    add(note(tr("The assistant can read everything this server returns, and the server sees what the assistant sends it. Add only servers you trust.",
-      "Ассистент читает всё, что возвращает этот сервер, а сервер видит всё, что ассистент ему отправляет. Добавляйте только серверы, которым доверяете.")))
-    if (!checking) addCard(listOf(action(R.id.btn_suslikCustomAdd, R.drawable.baseline_add_24, tr("Add", "Добавить"))))
+    add(note("Kept on your server; never shown again and never given to the assistant."))
+    add(note("The assistant can read everything this server returns, and the server sees what the assistant sends it. Add only servers you trust."))
+    if (!checking) addCard(listOf(action(R.id.btn_suslikCustomAdd, R.drawable.baseline_add_24, "Add")))
   }
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
@@ -894,10 +884,10 @@ class SusCustomMcpController(context: Context, tdlib: Tdlib) : SusConnectPage(co
     val n = name.stringValue.orEmpty().trim()
     val u = url.stringValue.orEmpty().trim()
     val h = headerName.stringValue.orEmpty().trim()
-    if (!Connect.customNameOk(n)) return UI.showToast(tr("Give it a name, up to 40 characters.", "Дайте ему название, до 40 символов."), Toast.LENGTH_LONG)
-    if (!Connect.mcpUrlOk(u)) return UI.showToast(tr("The server URL is an https:// address.", "Адрес сервера начинается с https://."), Toast.LENGTH_LONG)
-    if (!Connect.headerNameOk(h)) return UI.showToast(tr("A header's name is letters, digits and dashes, e.g. Authorization.", "Имя заголовка — буквы, цифры и дефисы, например Authorization."), Toast.LENGTH_LONG)
-    if (h.isEmpty() && draft.peek(fieldName(value)).isNotEmpty()) return UI.showToast(tr("Name the header the value goes in, e.g. Authorization.", "Укажите заголовок для значения, например Authorization."), Toast.LENGTH_LONG)
+    if (!Connect.customNameOk(n)) return UI.showToast("Give it a name, up to 40 characters.", Toast.LENGTH_LONG)
+    if (!Connect.mcpUrlOk(u)) return UI.showToast("The server URL is an https:// address.", Toast.LENGTH_LONG)
+    if (!Connect.headerNameOk(h)) return UI.showToast("A header's name is letters, digits and dashes, e.g. Authorization.", Toast.LENGTH_LONG)
+    if (h.isEmpty() && draft.peek(fieldName(value)).isNotEmpty()) return UI.showToast("Name the header the value goes in, e.g. Authorization.", Toast.LENGTH_LONG)
     // Taken and blanked now: the value lives only in the request from here on.
     val secret = takeTyped(value)[value].orEmpty().trim()
     checking = true
@@ -909,11 +899,11 @@ class SusCustomMcpController(context: Context, tdlib: Tdlib) : SusConnectPage(co
       val added = if (r.ok()) Connect.custom(r.json()) else null
       if (SusDemo.isActive) android.util.Log.i("Suslik", "connect custom answer ${added?.state ?: r.problem?.code}")
       if (added == null) {
-        failure = r.problem?.message?.ifEmpty { null } ?: tr("Something went wrong.", "Что-то пошло не так.")
+        failure = r.problem?.message?.ifEmpty { null } ?: "Something went wrong."
         rebuild()
         return@call
       }
-      UI.showToast(tr("Added ${added.name}: ", "Добавлен ${added.name}: ") + toolsText(added.tools), Toast.LENGTH_SHORT)
+      UI.showToast("Added ${added.name}: " + toolsText(added.tools), Toast.LENGTH_SHORT)
       navigateBack()
     }
   }

@@ -12,7 +12,6 @@ import android.widget.ImageView
 import android.widget.Toast
 import me.jagajaga.suslik.core.Secrets
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusMonoViewer
 import org.json.JSONObject
 import org.thunderdog.challegram.R
@@ -26,17 +25,17 @@ import org.thunderdog.challegram.ui.ListItem
 internal fun grantText(kind: String): String {
   val what = kind.substringAfter(':')
   return when (kind.substringBefore(':')) {
-    "job.run" -> tr("Run the job $what", "Запускать задачу $what")
-    "restart" -> tr("Restart $what", "Перезапускать $what")
-    "login" -> tr("Log in to $what", "Входить на $what")
-    "module.set" -> tr("Switch the module $what", "Переключать модуль $what")
-    "skill.set" -> tr("Switch the skill $what", "Переключать навык $what")
+    "job.run" -> "Run the job $what"
+    "restart" -> "Restart $what"
+    "login" -> "Log in to $what"
+    "module.set" -> "Switch the module $what"
+    "skill.set" -> "Switch the skill $what"
     else -> kind
   }
 }
 
 internal fun riskLine(p: JSONObject): String = p.optString("risk").ifEmpty {
-  if (p.optString("tier") == "high") tr("HIGH risk: read it twice", "ВЫСОКИЙ риск: прочитайте дважды") else tr("low risk", "низкий риск")
+  if (p.optString("tier") == "high") "HIGH risk: read it twice" else "low risk"
 }
 
 /**
@@ -46,7 +45,7 @@ internal fun riskLine(p: JSONObject): String = p.optString("risk").ifEmpty {
 // feature: secrets.selfadmin
 class SusSelfAdminController(context: Context, tdlib: Tdlib) : SusSecretsPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikSecretSelfadmin
-  override fun getName(): CharSequence = tr("Self-administration", "Самоуправление")
+  override fun getName(): CharSequence = "Self-administration"
 
   override fun reload() = SusSecrets.loadSelfadmin(this) { sa ->
     if (SusDemo.isActive && sa != null) android.util.Log.i("Suslik", "secrets selfadmin: pending=${sa.optJSONArray("pending")?.length() ?: 0} locked=${sa.optBoolean("locked")} grants=${sa.optJSONArray("grants")?.length() ?: 0}")
@@ -55,28 +54,25 @@ class SusSelfAdminController(context: Context, tdlib: Tdlib) : SusSecretsPage(co
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    val sa = SusSecrets.selfadmin ?: run { add(note(tr("Loading…", "Загрузка…"))); return@buildList }
-    add(note(tr("What your assistant asks to change about itself. Nothing here runs without you.",
-      "Что ассистент просит изменить в себе самом. Без вас здесь ничего не выполняется.")))
+    val sa = SusSecrets.selfadmin ?: run { add(note("Loading…")); return@buildList }
+    add(note("What your assistant asks to change about itself. Nothing here runs without you."))
     if (!sa.optBoolean("published")) {
-      add(note(tr("Self-administration is not set up on this server.", "Самоуправление на этом сервере не настроено.")))
+      add(note("Self-administration is not set up on this server."))
       return@buildList
     }
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    add(valued(0, R.drawable.baseline_gavel_24, tr("Self-administration", "Самоуправление"),
-      if (sa.optBoolean("enabled")) tr("on", "включено") else tr("OFF: the host ignores every request and decision", "ВЫКЛЮЧЕНО: сервер не принимает запросы и решения")))
+    add(valued(0, R.drawable.baseline_gavel_24, "Self-administration",
+      if (sa.optBoolean("enabled")) "on" else "OFF: the host ignores every request and decision"))
     add(ListItem(ListItem.TYPE_SEPARATOR))
-    add(ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_suslikSecretLock, R.drawable.baseline_lock_24, tr("Locked", "Заблокировано"), false))
+    add(ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_suslikSecretLock, R.drawable.baseline_lock_24, "Locked", false))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-    add(note(if (sa.optBoolean("locked")) tr("Every request is refused until you unlock (that needs your confirmation).",
-        "Все запросы отклоняются, пока вы не разблокируете (нужно подтверждение).")
-      else tr("Lock refuses every request until you unlock. Locking needs no confirmation.",
-        "Блокировка отклоняет все запросы до разблокировки. Для блокировки подтверждение не нужно.")))
+    add(note(if (sa.optBoolean("locked")) "Every request is refused until you unlock (that needs your confirmation)."
+      else "Lock refuses every request until you unlock. Locking needs no confirmation."))
 
     val pending = sa.optJSONArray("pending").objects()
-    add(header(tr("Waiting for you", "Ждёт вашего решения") + if (pending.isNotEmpty()) " (${pending.size})" else ""))
+    add(header("Waiting for you" + if (pending.isNotEmpty()) " (${pending.size})" else ""))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    if (pending.isEmpty()) add(ListItem(ListItem.TYPE_SETTING, 0, R.drawable.baseline_check_circle_24, tr("Nothing is waiting for you.", "Ничего не ждёт вашего решения."), false))
+    if (pending.isEmpty()) add(ListItem(ListItem.TYPE_SETTING, 0, R.drawable.baseline_check_circle_24, "Nothing is waiting for you.", false))
     pending.forEachIndexed { i, p ->
       if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
       val icon = when {
@@ -85,31 +81,30 @@ class SusSelfAdminController(context: Context, tdlib: Tdlib) : SusSecretsPage(co
         else -> R.drawable.baseline_gavel_24
       }
       add(multi(if (i == 0) R.id.btn_suslikSecureFirst else R.id.btn_suslikSecretRequestRow, icon, riskLine(p) + " · " + leftText(p.optLong("expires")),
-        tr("The assistant asks to ", "Ассистент просит: ") + p.optString("sentence").ifEmpty { p.optString("verb") }, payload = p))
+        "The assistant asks to " + p.optString("sentence").ifEmpty { p.optString("verb") }, payload = p))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
 
-    add(header(tr("Always allowed", "Разрешено всегда")))
+    add(header("Always allowed"))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     val grants = sa.optJSONArray("grants").objects()
-    if (grants.isEmpty()) add(ListItem(ListItem.TYPE_SETTING, 0, R.drawable.baseline_policy_24, tr("Nothing: every change asks you.", "Ничего: каждое изменение спрашивает вас."), false))
+    if (grants.isEmpty()) add(ListItem(ListItem.TYPE_SETTING, 0, R.drawable.baseline_policy_24, "Nothing: every change asks you.", false))
     grants.forEachIndexed { i, g ->
       if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
       add(valued(R.id.btn_suslikSecureGrant, R.drawable.baseline_policy_24, grantText(g.optString("kind")),
-        tr("used ${g.optInt("uses")}× · since ", "использовано ${g.optInt("uses")}× · с ") + day(g.optLong("created"))).setData(g))
+        "used ${g.optInt("uses")}× · since " + day(g.optLong("created"))).setData(g))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-    if (grants.isNotEmpty()) add(note(tr("Tap one to revoke it: the assistant asks you again next time.", "Нажмите, чтобы отозвать: ассистент снова будет спрашивать.")))
+    if (grants.isNotEmpty()) add(note("Tap one to revoke it: the assistant asks you again next time."))
 
     val history = sa.optJSONArray("history")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
     if (history.isNotEmpty()) {
-      add(header(tr("Recent history", "Недавняя история")))
+      add(header("Recent history"))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
-      add(multi(0, R.drawable.baseline_history_24, tr("newest last", "новые внизу"), history.takeLast(12).joinToString("\n")))
+      add(multi(0, R.drawable.baseline_history_24, "newest last", history.takeLast(12).joinToString("\n")))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
-    add(note(tr("Approving asks for your fingerprint, face or passcode, and the host checks it. Never give your authenticator code to the assistant.",
-      "Одобрение просит отпечаток, лицо или код телефона, и сервер это проверяет. Никогда не сообщайте ассистенту код аутентификатора.")))
+    add(note("Approving asks for your fingerprint, face or passcode, and the host checks it. Never give your authenticator code to the assistant."))
   }
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
@@ -126,14 +121,14 @@ class SusSelfAdminController(context: Context, tdlib: Tdlib) : SusSecretsPage(co
       R.id.btn_suslikSecretLock -> {
         val lock = adapter.toggleView(v)
         if (lock) SusSecrets.send(this, "selfadmin.lock", JSONObject(), "") { reload() }
-        else SusSecrets.send(this, "selfadmin.unlock", JSONObject(), tr("Unlock self-administration", "Разблокировать самоуправление")) { reload() }
+        else SusSecrets.send(this, "selfadmin.unlock", JSONObject(), "Unlock self-administration") { reload() }
       }
       R.id.btn_suslikSecureFirst, R.id.btn_suslikSecretRequestRow -> (item?.payload as? JSONObject)?.let { navigateTo(SusRequestController(context(), tdlib, it.optString("id"))) }
       R.id.btn_suslikSecureGrant -> {
         val g = item?.data as? JSONObject ?: return
-        confirm(tr("Ask me again before this: “${grantText(g.optString("kind"))}”?", "Снова спрашивать перед этим: «${grantText(g.optString("kind"))}»?"),
-          tr("Revoke", "Отозвать"), R.drawable.baseline_delete_24) {
-          SusSecrets.send(this, "grant.revoke", JSONObject().put("grant", g.optString("id")), tr("Revoke a permission", "Отозвать разрешение")) { reload() }
+        confirm("Ask me again before this: “${grantText(g.optString("kind"))}”?",
+          "Revoke", R.drawable.baseline_delete_24) {
+          SusSecrets.send(this, "grant.revoke", JSONObject().put("grant", g.optString("id")), "Revoke a permission") { reload() }
         }
       }
     }
@@ -147,7 +142,7 @@ class SusSelfAdminController(context: Context, tdlib: Tdlib) : SusSecretsPage(co
 // feature: secrets.selfadmin
 class SusRequestController(context: Context, tdlib: Tdlib, private val id: String) : SusSecretsPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikSecretRequest
-  override fun getName(): CharSequence = tr("Request", "Запрос")
+  override fun getName(): CharSequence = "Request"
 
   override fun reload() = SusSecrets.loadSelfadmin(this) { rebuild() }
 
@@ -156,30 +151,29 @@ class SusRequestController(context: Context, tdlib: Tdlib, private val id: Strin
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val p = request() ?: run {
-      add(note(if (SusSecrets.selfadmin == null) tr("Loading…", "Загрузка…") else tr("This request is no longer waiting: it was decided, cancelled or it expired.",
-        "Этот запрос больше не ждёт: он решён, отменён или истёк.")))
+      add(note(if (SusSecrets.selfadmin == null) "Loading…" else "This request is no longer waiting: it was decided, cancelled or it expired."))
       return@buildList
     }
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    add(multi(0, R.drawable.baseline_gavel_24, tr("The assistant asks to", "Ассистент просит"), p.optString("sentence").ifEmpty { p.optString("verb") }))
+    add(multi(0, R.drawable.baseline_gavel_24, "The assistant asks to", p.optString("sentence").ifEmpty { p.optString("verb") }))
     add(ListItem(ListItem.TYPE_SEPARATOR))
-    add(multi(0, R.drawable.baseline_warning_24, tr("Risk", "Риск"), riskLine(p), red = p.optString("tier") == "high"))
+    add(multi(0, R.drawable.baseline_warning_24, "Risk", riskLine(p), red = p.optString("tier") == "high"))
     add(ListItem(ListItem.TYPE_SEPARATOR))
     val exactly = p.optString("verb") + " " + (p.opt("args")?.takeIf { it != JSONObject.NULL }?.let { Secrets.json(it) } ?: "{}")
-    add(multi(0, R.drawable.baseline_code_24, tr("Exactly", "Точно"), exactly, code = exactly.length))
+    add(multi(0, R.drawable.baseline_code_24, "Exactly", exactly, code = exactly.length))
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(valued(0, R.drawable.baseline_schedule_24, leftText(p.optLong("expires")).replaceFirstChar { it.uppercase() }, "id " + p.optString("id")))
     p.optString("error").takeIf { it.isNotEmpty() && it != "null" }?.let {
       add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(multi(0, R.drawable.baseline_error_24, tr("Last attempt", "Последняя попытка"), it, red = true))
+      add(multi(0, R.drawable.baseline_error_24, "Last attempt", it, red = true))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     p.optString("reason").takeIf { it.isNotEmpty() }?.let {
-      add(note(tr("Why, in the assistant's own words (not verified): “$it”", "Почему, словами ассистента (не проверено): «$it»")))
+      add(note("Why, in the assistant's own words (not verified): “$it”"))
     }
 
     p.optJSONObject("summary")?.let { s ->
-      add(header(tr("The change", "Изменение")))
+      add(header("The change"))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(multi(0, R.drawable.baseline_code_24, listOf(s.optString("diffstat"), s.optString("tests"), s.optString("commit")).filter { it.isNotEmpty() }.joinToString(" · "),
         s.optString("title")))
@@ -192,51 +186,51 @@ class SusRequestController(context: Context, tdlib: Tdlib, private val id: Strin
       s.optJSONArray("risk")?.let { r ->
         for (i in 0 until r.length()) {
           add(ListItem(ListItem.TYPE_SEPARATOR))
-          add(multi(0, R.drawable.baseline_warning_24, tr("Risk note", "О риске"), r.optString(i)))
+          add(multi(0, R.drawable.baseline_warning_24, "Risk note", r.optString(i)))
         }
       }
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
     if (p.optBoolean("hasDiff")) {
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
-      add(action(R.id.btn_suslikSecureDiff, R.drawable.baseline_code_24, tr("Read the full diff", "Читать весь diff")))
+      add(action(R.id.btn_suslikSecureDiff, R.drawable.baseline_code_24, "Read the full diff"))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-      add(note(tr("Read the full diff before you approve.", "Прочитайте весь diff, прежде чем одобрить.")))
+      add(note("Read the full diff before you approve."))
     }
 
     p.optJSONObject("purchase")?.let { pu ->
-      add(header(tr("The payment", "Платёж")))
+      add(header("The payment"))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
-      add(multi(0, R.drawable.baseline_public_24, tr("Site and page the host sees", "Сайт и страница, которые видит сервер"), pu.optString("site") + "\n" + pu.optString("url")))
+      add(multi(0, R.drawable.baseline_public_24, "Site and page the host sees", pu.optString("site") + "\n" + pu.optString("url")))
       add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(valued(0, R.drawable.baseline_credit_card_24, tr("The button it will press", "Кнопка, которую он нажмёт"), "«" + pu.optString("button") + "»"))
+      add(valued(0, R.drawable.baseline_credit_card_24, "The button it will press", "«" + pu.optString("button") + "»"))
       add(ListItem(ListItem.TYPE_SEPARATOR))
       val seen = pu.optBoolean("amountSeen")
-      add(multi(0, if (seen) R.drawable.baseline_check_circle_24 else R.drawable.baseline_warning_24, tr("Amount printed on the page", "Сумма напечатана на странице"),
-        if (seen) tr("yes", "да") else tr("NO: compare with the screenshot", "НЕТ: сверьте со снимком"), red = !seen))
+      add(multi(0, if (seen) R.drawable.baseline_check_circle_24 else R.drawable.baseline_warning_24, "Amount printed on the page",
+        if (seen) "yes" else "NO: compare with the screenshot", red = !seen))
       val amounts = pu.optJSONArray("amounts")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
       if (amounts.isNotEmpty()) {
         add(ListItem(ListItem.TYPE_SEPARATOR))
-        add(multi(0, R.drawable.baseline_assignment_24, tr("Amounts on the page", "Суммы на странице"), amounts.joinToString(" · ")))
+        add(multi(0, R.drawable.baseline_assignment_24, "Amounts on the page", amounts.joinToString(" · ")))
       }
       if (pu.optBoolean("hasShot")) {
         add(ListItem(ListItem.TYPE_SEPARATOR))
-        add(action(R.id.btn_suslikSecretShot, R.drawable.baseline_image_24, tr("Show the screenshot", "Показать снимок экрана")))
+        add(action(R.id.btn_suslikSecretShot, R.drawable.baseline_image_24, "Show the screenshot"))
       }
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-      add(note(tr("Every payment asks for your confirmation; there is no “always”.", "Каждый платёж требует вашего подтверждения; «всегда» здесь нет.")))
+      add(note("Every payment asks for your confirmation; there is no “always”."))
     }
 
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    add(action(R.id.btn_suslikSecureApprove, R.drawable.baseline_check_24, tr("Approve once", "Одобрить один раз")))
+    add(action(R.id.btn_suslikSecureApprove, R.drawable.baseline_check_24, "Approve once"))
     if (p.optBoolean("canAlways")) {
       add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(action(R.id.btn_suslikSecretAlways, R.drawable.baseline_done_all_24, tr("Always allow this kind", "Разрешать такое всегда")))
+      add(action(R.id.btn_suslikSecretAlways, R.drawable.baseline_done_all_24, "Always allow this kind"))
     }
     add(ListItem(ListItem.TYPE_SEPARATOR))
-    add(action(R.id.btn_suslikSecureDeny, R.drawable.baseline_block_24, tr("Deny", "Отклонить"), red = true))
+    add(action(R.id.btn_suslikSecureDeny, R.drawable.baseline_block_24, "Deny", red = true))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-    add(note(tr("Approving asks for your fingerprint, face or passcode; denying does not.", "Одобрение просит отпечаток, лицо или код телефона; отказ — нет.")))
+    add(note("Approving asks for your fingerprint, face or passcode; denying does not."))
   }
 
   override fun onClick(v: View) {
@@ -252,8 +246,8 @@ class SusRequestController(context: Context, tdlib: Tdlib, private val id: Strin
         navigateTo(SusMonoViewer(context(), tdlib, "code", diff))
       }
       R.id.btn_suslikSecretShot -> navigateTo(SusShotController(context(), tdlib, p.optString("shotUrl").ifEmpty { "${Secrets.BASE}/selfadmin/$id/shot" }))
-      R.id.btn_suslikSecureApprove -> SusSecrets.send(this, "approval.approve", args, tr("Approve: ", "Одобрить: ") + what) { c -> if (c?.ok() == true) navigateBack() else reload() }
-      R.id.btn_suslikSecretAlways -> SusSecrets.send(this, "approval.always", args, tr("Always allow: ", "Разрешать всегда: ") + what) { c -> if (c?.ok() == true) navigateBack() else reload() }
+      R.id.btn_suslikSecureApprove -> SusSecrets.send(this, "approval.approve", args, "Approve: " + what) { c -> if (c?.ok() == true) navigateBack() else reload() }
+      R.id.btn_suslikSecretAlways -> SusSecrets.send(this, "approval.always", args, "Always allow: " + what) { c -> if (c?.ok() == true) navigateBack() else reload() }
       R.id.btn_suslikSecureDeny -> SusSecrets.send(this, "approval.deny", args, "") { c -> if (c?.ok() == true) navigateBack() else reload() }
     }
   }
@@ -263,7 +257,7 @@ class SusRequestController(context: Context, tdlib: Tdlib, private val id: Strin
 // feature: secrets.selfadmin
 class SusShotController(context: Context, tdlib: Tdlib, private val path: String) : SusSecretsPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikSecretShot
-  override fun getName(): CharSequence = tr("Screenshot", "Снимок экрана")
+  override fun getName(): CharSequence = "Screenshot"
 
   private var bitmap: android.graphics.Bitmap? = null
   private var failed: String? = null
@@ -273,7 +267,7 @@ class SusShotController(context: Context, tdlib: Tdlib, private val path: String
     SusSecrets.call("GET", path, null) { r ->
       if (isDestroyed) return@call
       if (!r.ok()) failed = r.problem.message
-      else bitmap = BitmapFactory.decodeByteArray(r.reply.bytes, 0, r.reply.bytes.size) ?: run { failed = tr("Not a picture.", "Это не картинка."); null }
+      else bitmap = BitmapFactory.decodeByteArray(r.reply.bytes, 0, r.reply.bytes.size) ?: run { failed = "Not a picture."; null }
       if (SusDemo.isActive) android.util.Log.i("Suslik", "secrets shot: ${bitmap?.width ?: 0}x${bitmap?.height ?: 0}")
       rebuild()
     }
@@ -286,11 +280,10 @@ class SusShotController(context: Context, tdlib: Tdlib, private val path: String
         add(ListItem(ListItem.TYPE_SHADOW_TOP))
         add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikSecretShot))
         add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-        add(note(tr("What the host saw before paying. Compare the amount and the button with what you agreed to.",
-          "Что сервер видел перед оплатой. Сверьте сумму и кнопку с тем, на что вы согласились.")))
+        add(note("What the host saw before paying. Compare the amount and the button with what you agreed to."))
       }
       failed != null -> add(note(failed!!))
-      else -> add(note(tr("Loading…", "Загрузка…")))
+      else -> add(note("Loading…"))
     }
   }
 

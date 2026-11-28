@@ -10,7 +10,6 @@ import android.text.InputType
 import android.widget.Toast
 import me.jagajaga.suslik.core.Card
 import me.jagajaga.suslik.core.CardDraft
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.data.TGMessage
 import org.thunderdog.challegram.support.ViewSupport
@@ -34,10 +33,10 @@ object SusCardInput {
         val group = c.openInputAlert(f.label, f.placeholder.ifEmpty { f.label }, R.string.Done, R.string.Cancel, current, { _, result ->
           val v = result.trim()
           if (number && v.isNotEmpty() && v.replace(',', '.').toDoubleOrNull() == null) {
-            UI.showToast(tr("Enter a number", "Введите число"), Toast.LENGTH_SHORT)
+            UI.showToast("Enter a number", Toast.LENGTH_SHORT)
             false
           } else if (f.required && v.isEmpty()) {
-            UI.showToast(tr("This field is required", "Это поле обязательно"), Toast.LENGTH_SHORT)
+            UI.showToast("This field is required", Toast.LENGTH_SHORT)
             false
           } else {
             d.set(f.id, if (number && v.isNotEmpty()) v.replace(',', '.').toDouble() else v)

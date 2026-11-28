@@ -22,7 +22,7 @@ import java.util.Date
 import java.util.Locale
 
 private fun date(unixSeconds: Long): String = if (unixSeconds <= 0) "" else
-  DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault()).format(Date(unixSeconds * 1000L))
+  DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, uiLocale()).format(Date(unixSeconds * 1000L))
 
 private fun JSONArray?.objects(): List<JSONObject> = (0 until (this?.length() ?: 0)).mapNotNull { this!!.optJSONObject(it) }
 

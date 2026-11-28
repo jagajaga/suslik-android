@@ -87,11 +87,8 @@ public class TidyTest {
 
   @Test
   public void entryLabelCountsGroups () {
-    assertEquals("Tidy up · 1 group", Tidy.pillLabel(1, false));
-    assertEquals("Tidy up · 2 groups", Tidy.pillLabel(2, false));
-    assertEquals("Порядок · 1 группа", Tidy.pillLabel(1, true));
-    assertEquals("Порядок · 3 группы", Tidy.pillLabel(3, true));
-    assertEquals("Порядок · 11 групп", Tidy.pillLabel(11, true));
+    assertEquals("Tidy up · 1 group", Tidy.pillLabel(1));
+    assertEquals("Tidy up · 2 groups", Tidy.pillLabel(2));
   }
 
   @Test
@@ -129,14 +126,14 @@ public class TidyTest {
     assertEquals("/api/v1/tidy/combines/9/undo", Tidy.undoPath(9));
     assertEquals("/api/v1/tidy/hints/40/continue", Tidy.hintPath(40, true));
     assertEquals("/api/v1/tidy/hints/40/dismiss", Tidy.hintPath(40, false));
-    JSONObject b = new JSONObject(Tidy.combineBody(Arrays.asList(11L, 12L), 7, Collections.singletonList("pinned:11"), true, "k-1"));
+    JSONObject b = new JSONObject(Tidy.combineBody(Arrays.asList(11L, 12L), 7, Collections.singletonList("pinned:11"), "k-1"));
     assertEquals("[11,12]", b.getJSONArray("chatIds").toString());
     assertEquals(7, b.getInt("folderId"));
     assertEquals("[\"pinned:11\"]", b.getJSONArray("confirm").toString());
-    assertEquals("ru", b.getString("lang"));
+    assertEquals("en", b.getString("lang"));
     assertEquals("k-1", b.getString("clientKey"));
-    assertFalse("no folder: no folderId", new JSONObject(Tidy.combineBody(Arrays.asList(1L, 2L), 0, Collections.emptyList(), false, "k")).has("folderId"));
-    assertEquals("en", new JSONObject(Tidy.combineBody(Arrays.asList(1L, 2L), 0, Collections.emptyList(), false, "k")).getString("lang"));
+    assertFalse("no folder: no folderId", new JSONObject(Tidy.combineBody(Arrays.asList(1L, 2L), 0, Collections.emptyList(), "k")).has("folderId"));
+    assertEquals("en", new JSONObject(Tidy.combineBody(Arrays.asList(1L, 2L), 0, Collections.emptyList(), "k")).getString("lang"));
     assertTrue(new JSONObject(Tidy.undoBody(true)).getBoolean("keepNew"));
   }
 
@@ -190,9 +187,8 @@ public class TidyTest {
 
   @Test
   public void offlineWordsNameTheAction () {
-    assertEquals("Combining needs the server, and you're offline. Try again when you're back online.", Tidy.offline(Tidy.Action.COMBINE, false));
-    assertTrue(Tidy.offline(Tidy.Action.UNDO, false).startsWith("Undoing needs the server"));
-    assertTrue(Tidy.offline(Tidy.Action.COMBINE, true).startsWith("Для объединения нужен сервер"));
+    assertEquals("Combining needs the server, and you're offline. Try again when you're back online.", Tidy.offline(Tidy.Action.COMBINE));
+    assertTrue(Tidy.offline(Tidy.Action.UNDO).startsWith("Undoing needs the server"));
   }
 
   // ------------------------------------------------------------------ the demo server, as the gateway
@@ -232,7 +228,7 @@ public class TidyTest {
     assertEquals(3, ids.size());
 
     // Without the pinned chat's token: 409 with what to confirm.
-    String no = call(b, "POST", Tidy.combinePath(g.id), Tidy.combineBody(ids, travel, Collections.emptyList(), false, "k1"), "k1");
+    String no = call(b, "POST", Tidy.combinePath(g.id), Tidy.combineBody(ids, travel, Collections.emptyList(), "k1"), "k1");
     assertTrue(no, no.startsWith("ERR 409 "));
     Tidy.Refusal r = Tidy.refusal(409, no.substring("ERR 409 ".length()));
     assertTrue(r.asksToConfirm());
@@ -244,13 +240,13 @@ public class TidyTest {
     assertEquals("Dinner in Golvik", g.chats.get(2).title);
     assertEquals("blocked", g.chats.get(2).state);
     List<Long> all = Arrays.asList(g.chats.get(0).id, g.chats.get(1).id, g.chats.get(2).id);
-    String blocked = call(b, "POST", Tidy.combinePath(g.id), Tidy.combineBody(all, travel, Tidy.askTokens(r.confirm), false, "k2"), "k2");
+    String blocked = call(b, "POST", Tidy.combinePath(g.id), Tidy.combineBody(all, travel, Tidy.askTokens(r.confirm), "k2"), "k2");
     assertTrue(blocked, blocked.startsWith("ERR 409 ") && blocked.contains("\"blocked\""));
 
-    String yes = call(b, "POST", Tidy.combinePath(g.id), Tidy.combineBody(ids, travel, Tidy.askTokens(r.confirm), false, "k3"), "k3");
+    String yes = call(b, "POST", Tidy.combinePath(g.id), Tidy.combineBody(ids, travel, Tidy.askTokens(r.confirm), "k3"), "k3");
     Tidy.Combined done = Tidy.combined(yes);
     assertNotNull(yes, done);
-    assertEquals("the same key: the same answer", yes, call(b, "POST", Tidy.combinePath(g.id), Tidy.combineBody(ids, travel, Tidy.askTokens(r.confirm), false, "k3"), "k3"));
+    assertEquals("the same key: the same answer", yes, call(b, "POST", Tidy.combinePath(g.id), Tidy.combineBody(ids, travel, Tidy.askTokens(r.confirm), "k3"), "k3"));
     assertTrue(FakeBackend.serverChat(ids.get(0)).archived);
     assertEquals(ids, FakeBackend.serverChat(done.chatId).sourceChatIds);
     Tidy.View after = Tidy.parse(call(b, "GET", Tidy.PATH, null, null));

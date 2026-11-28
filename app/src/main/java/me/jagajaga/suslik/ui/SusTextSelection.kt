@@ -478,8 +478,8 @@ object SusTextSelection {
         // Copy, Comment and Quote first: the floating toolbar moves what does not fit at 360 dp into its overflow.
         val inChat = message?.let { canQuote(it) } == true
         menu.add(Menu.NONE, ITEM_COPY, 0, android.R.string.copy)
-        if (inChat) menu.add(Menu.NONE, ITEM_COMMENT, 1, me.jagajaga.suslik.settings.tr("Comment", "Комментарий"))
-        if (inChat) menu.add(Menu.NONE, ITEM_QUOTE, 2, me.jagajaga.suslik.settings.tr("Quote", "Цитировать"))
+        if (inChat) menu.add(Menu.NONE, ITEM_COMMENT, 1, "Comment")
+        if (inChat) menu.add(Menu.NONE, ITEM_QUOTE, 2, "Quote")
         menu.add(Menu.NONE, ITEM_SHARE, 3, SusStrings.get(SusStrings.SHARE))
         menu.add(Menu.NONE, ITEM_ALL, 4, android.R.string.selectAll)
         return true

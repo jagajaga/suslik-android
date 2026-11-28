@@ -94,30 +94,21 @@ public class MentionsTest {
     assertEquals(Mentions.MEETING, t.type);
     assertEquals("one", t.query);
     assertEquals(Mentions.PERSON, at("@p:gr").type);
-    assertEquals(Mentions.MEETING, at("@встр:питч").type);
-    assertEquals("питч", at("@встр:питч").query);
-    assertEquals(Mentions.MEETING, at("@Встречи: питч").type);
-    assertEquals(Mentions.FILE, at("@файл:").type);
-    assertEquals(Mentions.CHAT, at("@ч:").type);
     assertNull("not a type", at("@foo:bar").type);
     assertEquals("foo:bar", at("@foo:bar").query);
   }
 
-  /** A type is its id or the start of its own name in the chips (either language), never a list of other words. */
+  /** A type is its id or the start of its own name in the chips, never a list of other words. */
   @Test
   public void aPrefixIsTheStartOfTheTypesOwnName () {
     for (String t : Mentions.TYPES) {
       assertEquals(t, Mentions.typeAlias(t));
-      for (boolean ru : new boolean[] {false, true}) {
-        String name = Find.groupTitle(t, ru, t);
-        assertEquals(name, t, Mentions.typeAlias(name));
-        assertEquals(name, t, Mentions.typeAlias(name.substring(0, name.length() - 1).toUpperCase(java.util.Locale.ROOT)));
-      }
+      String name = Find.groupTitle(t, t);
+      assertEquals(name, t, Mentions.typeAlias(name));
+      assertEquals(name, t, Mentions.typeAlias(name.substring(0, name.length() - 1).toUpperCase(java.util.Locale.ROOT)));
     }
     assertNull("Files or Folders", Mentions.typeAlias("f"));
-    assertNull("Встречи or Входящие", Mentions.typeAlias("в"));
     assertEquals(Mentions.FOLDER, Mentions.typeAlias("fo"));
-    assertNull("not a start of Встречи", Mentions.typeAlias("встреча"));
     assertNull("a synonym", Mentions.typeAlias("call"));
     assertNull(Mentions.typeAlias(""));
   }

@@ -284,13 +284,8 @@ public class TextCommentsTest {
 
   @Test
   public void pluralsInBothLanguages () {
-    assertEquals("1 comment", TextComments.countText(1, false));
-    assertEquals("3 comments", TextComments.countText(3, false));
-    assertEquals("1 комментарий", TextComments.countText(1, true));
-    assertEquals("3 комментария", TextComments.countText(3, true));
-    assertEquals("5 комментариев", TextComments.countText(5, true));
-    assertEquals("11 комментариев", TextComments.countText(11, true));
-    assertEquals("21 комментарий", TextComments.countText(21, true));
+    assertEquals("1 comment", TextComments.countText(1));
+    assertEquals("3 comments", TextComments.countText(3));
   }
 
   // Through the engine

@@ -68,18 +68,18 @@ public final class Card {
   }
 
   /** The submit button's label: the bot's, or the protocol's default for the kind. */
-  public String submitLabel (boolean ru) {
+  public String submitLabel () {
     if (!submit.isEmpty()) return submit;
     switch (kind) {
-      case CHOICE: return ru ? "Выбрать" : "Choose";
-      case FORM: return ru ? "Отправить" : "Send";
-      case CONFIRM: return ru ? "Подтвердить" : "Confirm";
-      default: return ru ? "Готово" : "Submit";
+      case CHOICE: return "Choose";
+      case FORM: return "Send";
+      case CONFIRM: return "Confirm";
+      default: return "Submit";
     }
   }
 
-  public String cancelLabel (boolean ru) {
-    return !cancel.isEmpty() ? cancel : ru ? "Отмена" : "Cancel";
+  public String cancelLabel () {
+    return !cancel.isEmpty() ? cancel : "Cancel";
   }
 
   /** Whether the card offers a cancel button (confirm always, a form when the bot gave one). */

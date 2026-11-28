@@ -1103,7 +1103,7 @@ public final class SusEngine implements Client.Engine {
   // Interactive cards (docs/API.md "Interactive cards"; Card, CardDraft, CardMarkup)
 
   static String alreadyAnswered () {
-    return "ru".equals(java.util.Locale.getDefault().getLanguage()) ? "Уже отвечено" : "Already answered";
+    return "Already answered";
   }
 
   /** The held bot message carrying card [cardId]: the one with [tdMessageId], else the newest that has it. */
@@ -2797,7 +2797,7 @@ public final class SusEngine implements Client.Engine {
     }
     SusBackend b = backend;
     long from = TdFactory.toGatewayMessageId(f.messageId);
-    b.request("POST", NewThread.path(f.chatId), NewThread.body(from, f.ru, f.clientKey), f.clientKey, onThread((json, error) -> {
+    b.request("POST", NewThread.path(f.chatId), NewThread.body(from, f.clientKey), f.clientKey, onThread((json, error) -> {
       if (error != null) {
         reply(p, new TdApi.Error(error.code, GatewayError.wire(error)));
         return;
@@ -3956,15 +3956,10 @@ public final class SusEngine implements Client.Engine {
   private static String tooLarge (String name) {
     long mb = SusFiles.maxUploadBytes >> 20;
     String limit = mb >= 1024 && mb % 1024 == 0 ? (mb >> 10) + " GB" : mb + " MB";
-    return "ru".equals(java.util.Locale.getDefault().getLanguage())
-      ? name + ": файл больше " + limit.replace("GB", "ГБ").replace("MB", "МБ") + ", такой не отправить"
-      : name + " is larger than " + limit + " and can't be sent";
+    return name + " is larger than " + limit + " and can't be sent";
   }
 
   private static String tooMany (int files) {
-    if ("ru".equals(java.util.Locale.getDefault().getLanguage())) {
-      return "Не вошло файлов: " + files + ". В одном сообщении не больше " + AlbumPlan.MAX_FILES + ", отправьте их следующим";
-    }
     return (files == 1 ? "1 file" : files + " files") + " didn't fit: a message holds up to " + AlbumPlan.MAX_FILES + ". Resend to send them as the next one";
   }
 
@@ -4641,7 +4636,7 @@ public final class SusEngine implements Client.Engine {
       String name = displayName(path);
       meta.name = name.isEmpty() ? "file" : name;
       meta.mimeType = mimeFor(meta.name, mime);
-      out.problem = meta.name + ": " + ("ru".equals(java.util.Locale.getDefault().getLanguage()) ? "не удалось прочитать файл" : "the file can't be read");
+      out.problem = meta.name + ": the file can't be read";
       out.problemCode = 400;
       part.entry = files.forUnsendable(meta.name, meta.mimeType, 0);
       return out;

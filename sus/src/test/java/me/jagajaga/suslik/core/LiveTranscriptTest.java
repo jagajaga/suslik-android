@@ -150,9 +150,8 @@ public class LiveTranscriptTest {
     assertEquals("00:05", LiveText.clock(5));
     assertEquals("12:34", LiveText.clock(754.9));
     assertEquals("1:02:05", LiveText.clock(3725));
-    assertEquals("03:12", LiveText.label(192, "room", false));
-    assertEquals("03:12 · Them", LiveText.label(192, "them", false));
-    assertEquals("03:12 · Вы", LiveText.label(192, "me", true));
+    assertEquals("03:12", LiveText.label(192, "room"));
+    assertEquals("03:12 · Them", LiveText.label(192, "them"));
     assertEquals("$40k upfront for three months; then $12k a month.", LiveText.answerText("$40k upfront for three months [00:31]; then $12k a month [00:49]."));
   }
 }

@@ -5,7 +5,6 @@
 package me.jagajaga.suslik.connect
 
 import me.jagajaga.suslik.core.Connect
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.tool.UI
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -76,15 +75,15 @@ class SusLoopback(private val onResult: (Connect.Redirect) -> Unit) {
     }
     val r = Connect.redirect(line, expected)
     val body = when (r.kind) {
-      Connect.Redirect.Kind.CODE -> Connect.loopbackPage(tr("Google said yes", "Google разрешил"),
-        tr("You can go back to Suslik: it finishes linking the account.", "Можно вернуться в Суслик: он закончит привязку аккаунта."),
-        tr("Back to Suslik", "Вернуться в Суслик"))
-      Connect.Redirect.Kind.ERROR -> Connect.loopbackPage(tr("Not linked", "Не привязано"),
-        tr("Google did not give access. You can go back to Suslik and try again.", "Google не дал доступ. Вернитесь в Суслик и попробуйте снова."),
-        tr("Back to Suslik", "Вернуться в Суслик"))
-      Connect.Redirect.Kind.WRONG_STATE -> Connect.loopbackPage(tr("This link is old", "Эта ссылка устарела"),
-        tr("It belongs to another sign-in. Go back to Suslik and start again.", "Она от другого входа. Вернитесь в Суслик и начните снова."),
-        tr("Back to Suslik", "Вернуться в Суслик"))
+      Connect.Redirect.Kind.CODE -> Connect.loopbackPage("Google said yes",
+        "You can go back to Suslik: it finishes linking the account.",
+        "Back to Suslik")
+      Connect.Redirect.Kind.ERROR -> Connect.loopbackPage("Not linked",
+        "Google did not give access. You can go back to Suslik and try again.",
+        "Back to Suslik")
+      Connect.Redirect.Kind.WRONG_STATE -> Connect.loopbackPage("This link is old",
+        "It belongs to another sign-in. Go back to Suslik and start again.",
+        "Back to Suslik")
       Connect.Redirect.Kind.OTHER -> null
     }
     val out = it.getOutputStream()

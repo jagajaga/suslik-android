@@ -593,7 +593,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
     widget_drag 3000; widget_look # the page to its end, where its buttons are
     for n in 1 2 3 4; do widget_chat_drag up; done # the chat to its newest message, so that the composer covers none of it
     adb logcat -c
-    if widget_key 'Отправить|^Send'; then
+    if widget_key '^Send'; then
       sleep $((W_NAP * 3)); wshot "$F-9-sheet"
       adb logcat -d -s SusWidget:I > "$OUT/.ws.txt"
       grep -q 'send asks' "$OUT/.ws.txt" && echo "widget flow $F: send asks first" || fail "$F: send did not open the sheet"
@@ -664,17 +664,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
   case "$PAGES" in *" uploads "*) UPLOADS=1; PAGES=$(echo " $PAGES " | sed 's/ uploads / /g') ;; *) UPLOADS="" ;; esac
   # "pair" ran at sign-in (the setup links, above), not as a page.
   case "$PAGES" in *" pair "*) PAGES=$(echo " $PAGES " | sed 's/ pair / /g') ;; esac
-  # Languages (CAPTURE_LANG, default "en"; "en ru" for both): a whole pass each, in the app's own language (Android 13+
-  # per-app locale, as the owner's Russian phone shows it). Another language's shots go to <outdir>/<lang>, same names.
-  # (Not re-indented: the loop below is 1600 lines.)
-  OUT_BASE=$OUT; LANG_SET=""
-  for lang in ${CAPTURE_LANG:-en}; do
-  if [ "$lang" != en ] || [ -n "$LANG_SET" ]; then
-    adb shell cmd locale set-app-locales $PKG --locales "$lang"; LANG_SET=1
-    adb shell am force-stop $PKG; sleep 2; front; sleep 15; front_link settings/glass-keep; sleep 1
-    echo "language: $lang ($(adb shell cmd locale get-app-locales $PKG | tr -d '\r'))"
-  fi
-  if [ "$lang" = en ]; then OUT=$OUT_BASE; else OUT=$OUT_BASE/$lang; mkdir -p "$OUT"; fi
+  lang=en   # the app is English only
   [ -n "${PAGES// /}" ] && for size in "1080x2400 420" "720x1600 320"; do
     set -- $size
     adb shell wm size "$1"; adb shell wm density "$2"; sleep 3
@@ -1155,7 +1145,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             cards_where; shot "$P-1-folded"
             if f=$(cards_reach fold); then
               read -r x y words <<< "$f"
-              case "$words" in "Show all 24"|"Показать все 24") echo "cards-pick: 8 rows and '$words'" ;; *) fail "cards-pick ($P): no 'Show all 24' fold row ($f)" ;; esac
+              case "$words" in "Show all 24") echo "cards-pick: 8 rows and '$words'" ;; *) fail "cards-pick ($P): no 'Show all 24' fold row ($f)" ;; esac
               shot "$P-1b-folded-end"
               k0=$(adb logcat -d -s Suslik:I | grep -c "card fold: " || true)
               adb shell input tap "$x" "$y"; sleep 3; shot "$P-2-unfolded"
@@ -1168,7 +1158,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
               if f=$(cards_reach fold); then
                 read -r x y words <<< "$f"
                 shot "$P-3-unfolded-end"
-                case "$words" in "Show less"|"Свернуть") ;; *) fail "cards-pick ($P): no 'Show less' at the end of the unfolded card ($words)" ;; esac
+                case "$words" in "Show less") ;; *) fail "cards-pick ($P): no 'Show less' at the end of the unfolded card ($words)" ;; esac
                 k0=$(adb logcat -d -s Suslik:I | grep -c "card fold: " || true)
                 adb shell input tap "$x" "$y"; sleep 3; shot "$P-4-folded-again"
                 l=$(card_fold_log "$k0")
@@ -1188,7 +1178,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
               case "$(cw top)" in *"answered true"*) echo "cards-pick: answered by a real tap" ;; *) fail "cards-pick ($P): the card is not answered after the tap ($(cw top))" ;; esac
               if f=$(cards_reach fold); then
                 read -r x y words <<< "$f"
-                case "$words" in "Show the list (24)"|"Показать список (24)") ;; *) fail "cards-pick ($P): the answered card has no 'Show the list (24)' ($words)" ;; esac
+                case "$words" in "Show the list (24)") ;; *) fail "cards-pick ($P): the answered card has no 'Show the list (24)' ($words)" ;; esac
                 k0=$(adb logcat -d -s Suslik:I | grep -c "card fold: " || true)
                 adb shell input tap "$x" "$y"; sleep 3; shot "$P-6-answered-list"
                 case "$(card_fold_log "$k0")" in "unfolded, 24 of 24 rows"*) ;; *) fail "cards-pick ($P): Show the list did not unfold the answered card" ;; esac
@@ -1212,7 +1202,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             front_link settings/demo-forward; sleep 4
             dump "$OUT/.fw.xml"; shot "$F-1-picker"
             t=$(python3 "$HERE/ui.py" "$OUT/.fw.xml" title 2>/dev/null)
-            case "$t" in "Forward to"*|"Переслать в"*) echo "forward-sheet: the picker is the chat list titled '$t'" ;; *) fail "forward-sheet ($F): no 'Forward to…' chat list (title '$t')" ;; esac
+            case "$t" in "Forward to"*) echo "forward-sheet: the picker is the chat list titled '$t'" ;; *) fail "forward-sheet ($F): no 'Forward to…' chat list (title '$t')" ;; esac
             tap "$OUT/.fw.xml" firstrow; sleep 5; shot "$F-2-forwarded"
             L=$(adb logcat -d -s Suslik:I | grep "forward " | tail -n +$((n0 + 1)))
             p=$(echo "$L" | grep -o "forward picked chat=[0-9-]* from=[0-9-]*" | tail -1)
@@ -1243,7 +1233,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
               adb shell input swipe $a $a 900
               for _ in 1 2 3 4 5 6 7 8; do sleep 1; [ "$(adb logcat -d -s Suslik:I | grep -c "menus options end" || true)" -gt "$o0" ] && break; done
               O=$(adb logcat -d -s Suslik:I | grep -E "menus option\||menus options end" | sed 's/^.*menus option/menus option/')
-              sxy=$(echo "$O" | awk -F'|' 'tolower($2) == "select" || $2 == "Выбрать" { x = int(($3 + $5) / 2); y = int(($4 + $6) / 2) } END { if (x) print x, y }')
+              sxy=$(echo "$O" | awk -F'|' 'tolower($2) == "select" { x = int(($3 + $5) / 2); y = int(($4 + $6) / 2) } END { if (x) print x, y }')
               if [ "$(adb logcat -d -s Suslik:I | grep -c "menus options end" || true)" -gt "$o0" ] && [ -n "$sxy" ]; then adb shell input tap $sxy
               else fail "mega-chat ($M): no Select in the chat's menu"; fi
               sleep 3; adb shell input tap $b; sleep 2
@@ -1411,7 +1401,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             tabhold 4; pick "Edit Folder"; sleep 3
             exy=""; for _ in 1 2 3 4; do dump "$OUT/.fo.xml"; exy=$(python3 "$HERE/ui.py" "$OUT/.fo.xml" edit 0 2>/dev/null) && [ -n "$exy" ] && break; sleep 2; done
             shot "$Fo-7-editor"
-            grep -qiE 'text="[^"]*(Invite|Excluded|Исключ|Приглаш)' "$OUT/.fo.xml" && fail "folders ($Fo): the folder editor still has Telegram-only rows (invite links / exclusions)" || echo "folders: the editor has no invite links or exclusions"
+            grep -qiE 'text="[^"]*(Invite|Excluded)' "$OUT/.fo.xml" && fail "folders ($Fo): the folder editor still has Telegram-only rows (invite links / exclusions)" || echo "folders: the editor has no invite links or exclusions"
             # ("Add chats" and the chat rows are drawn on a canvas, not in the dump: the screenshot shows them.)
             if [ -n "$exy" ]; then
               adb shell input tap $exy; sleep 1; adb shell input keyevent KEYCODE_MOVE_END
@@ -1515,7 +1505,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
               OB=$(smark "menus options end"); OM=$(smark "menus option|") # a sheet this tap opens is read after this
               adb shell input tap $xy; sleep 2
             }
-            if [ "$lang" = ru ]; then T_TOUCH="Подтвердить касанием"; T_UNLINK="Отвязать"; T_DONE="Готово"; else T_TOUCH="Touch to confirm"; T_UNLINK="Unlink"; T_DONE="Done"; fi
+            T_TOUCH="Touch to confirm"; T_UNLINK="Unlink"; T_DONE="Done"
             touch_ok() { sheet_pick "$1" "$T_TOUCH" "$2"; }
             step() { A=$(smark "secrets answer"); OB=$(smark "menus options end"); OM=$(smark "menus option|"); }
             back() { adb shell input keyevent 4; sleep 2; }
@@ -1656,7 +1646,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             }
             gtop() { adb shell input swipe $((CW / 2)) $((CH * 30 / 100)) $((CW / 2)) $((CH * 90 / 100)) 200; adb shell input swipe $((CW / 2)) $((CH * 30 / 100)) $((CW / 2)) $((CH * 90 / 100)) 200; sleep 1; }
             gdown() { adb shell input swipe $((CW / 2)) $((CH * 80 / 100)) $((CW / 2)) $((CH * 25 / 100)) 500; sleep 2; }
-            if [ "$lang" = ru ]; then G_TOUCH="Подтвердить касанием"; G_DONE="Готово"; else G_TOUCH="Touch to confirm"; G_DONE="Done"; fi
+            G_TOUCH="Touch to confirm"; G_DONE="Done"
             gtouch() { # gtouch <mark>: a real tap on "Touch to confirm" where the sheet drew it
               local n xy; for n in $(seq 1 8); do sleep 1; [ "$(gmark "menus options end")" -gt "$1" ] && break; done
               xy=$(adb logcat -d -s Suslik:I | grep "menus option|$G_TOUCH|" | tail -1 | sed 's/^.*menus option|[^|]*|//' | awk -F'|' '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
@@ -1769,7 +1759,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
               local i; for i in $(seq 1 15); do clog "connect $1 history: " "$2" | grep -q "history: $3" && { echo "import: $1 history $3"; return 0; }; sleep 1; done
               fail "import ($C): $1 history never $3 ($(clog "connect $1 history: " "$2" | tail -1))"; return 1
             }
-            if [ "$lang" = ru ]; then T_TOUCH="Подтвердить касанием"; T_DONE="Готово"; else T_TOUCH="Touch to confirm"; T_DONE="Done"; fi
+            T_TOUCH="Touch to confirm"; T_DONE="Done"
             itouch() { # itouch <mark>: a real tap on "Touch to confirm" where the sheet drew it
               local n xy; for n in $(seq 1 8); do sleep 1; [ "$(cmark "menus options end")" -gt "$1" ] && break; done
               xy=$(adb logcat -d -s Suslik:I | grep "menus option|$T_TOUCH|" | tail -1 | sed 's/^.*menus option|[^|]*|//' | awk -F'|' '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
@@ -1782,7 +1772,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             front_link settings/connections; sleep 3; cback
             front_link settings/memory-import; sleep 5
             dump "$OUT/.con.xml"
-            [ "$(ui "$OUT/.con.xml" title 2>/dev/null)" = "$([ "$lang" = ru ] && echo Память || echo Memory)" ] && echo "import: settings/memory-import opens Memory" \
+            [ "$(ui "$OUT/.con.xml" title 2>/dev/null)" = "Memory" ] && echo "import: settings/memory-import opens Memory" \
               || fail "import ($C): settings/memory-import opened '$(ui "$OUT/.con.xml" title 2>/dev/null)', not Memory"
             ui "$OUT/.con.xml" resid btn_suslikImportTelegram >/dev/null && ui "$OUT/.con.xml" resid btn_suslikImportWhatsapp >/dev/null \
               && echo "import: Memory offers Telegram and WhatsApp as opt-ins" || fail "import ($C): Memory shows no opt-in rows"
@@ -1801,7 +1791,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             # The pill on screen (its log line comes only when its mode changes: once per run, not per capture pass).
             front_link settings/demo-import-offer; front_link chats; sleep 5
             dump "$OUT/.con.xml"
-            if ui "$OUT/.con.xml" resid btn_suslikFolderSuggestionsBanner >/dev/null && { ui "$OUT/.con.xml" text "Import my history" >/dev/null || ui "$OUT/.con.xml" text "Импорт истории" >/dev/null; }; then
+            if ui "$OUT/.con.xml" resid btn_suslikFolderSuggestionsBanner >/dev/null && ui "$OUT/.con.xml" text "Import my history" >/dev/null; then
               echo "import: the chat list offers Import my history"
             else fail "import ($C): no first-run offer on the chat list"; fi
             shot "$C-01-first-run"
@@ -2160,7 +2150,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
                 for _ in 1 2 3; do
                   dump "$OUT/.rn.xml"
                   if ! ui "$OUT/.rn.xml" exact "Rename chat" >/dev/null && ! ui "$OUT/.rn.xml" edit 0 >/dev/null; then closed=1; break; fi
-                  tap "$OUT/.rn.xml" exact "Cancel" || tap "$OUT/.rn.xml" exact "Отмена" || true
+                  tap "$OUT/.rn.xml" exact "Cancel" || true
                   sleep 2
                 done
                 if [ -z "$closed" ]; then
@@ -2202,7 +2192,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             # The keyboard down (Back takes it down while it is up, and only then: Back without it would leave the search).
             q_kbd() { adb shell dumpsys input_method | grep -q "mInputShown=true" && { adb shell input keyevent 4; sleep 2; }; true; }
             # No call UI anywhere (feature calls.none): no node of the screen names a call.
-            q_nocalls() { grep -oiE '(text|content-desc)="[^"]*(\bcall\b|\bcalls\b|звон|вызов)[^"]*"' "$OUT/$1.xml" | head -3 | grep . && echo "::warning::qa ($1): the screen names calls"; true; }
+            q_nocalls() { grep -oiE '(text|content-desc)="[^"]*(\bcall\b|\bcalls\b)[^"]*"' "$OUT/$1.xml" | head -3 | grep . && echo "::warning::qa ($1): the screen names calls"; true; }
             # Out of a search field or a selection, never out of the app: Back only while the screen is not the plain chat list.
             q_home() { front_link chats; sleep 3; }
             if [ "$page" = qa ]; then parts="search select inbox share review similar chatinfo chat pages"; else parts=${page#qa-}; fi
@@ -2218,7 +2208,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
                   front_link settings/demo-find-blake; sleep 5; shot "$Q-search-02-results-typing"
                   q_kbd; shot "$Q-search-03-results"
                   # The first row is under the search field, not behind it (the frosted bar hid the top hit, 2026-11-16).
-                  ui "$OUT/$Q-search-03-results.xml" below "Top hit" "Лучшее совпадение" || fail "qa ($Q): the top hit is not below the search field (hidden behind the bar, or not there)"
+                  ui "$OUT/$Q-search-03-results.xml" below "Top hit" || fail "qa ($Q): the top hit is not below the search field (hidden behind the bar, or not there)"
                   q_up; shot "$Q-search-04-scrolled"; q_up; shot "$Q-search-05-scrolled"
                   # Messages only: the group's Show all is the last row on screen.
                   front_link "settings/demo-find-the%20type%3Amessage"; sleep 5; q_kbd; dump "$OUT/.q.xml"; shot "$Q-search-06-messages"
@@ -2233,22 +2223,22 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
                     xy=$(ui "$OUT/.q.xml" bigrow 0) && { adb shell input tap $xy; sleep 6; adb shell input keyevent 4; sleep 3; }
                   done
                   front_link settings/demo-find; sleep 4; q_kbd; shot "$Q-search-13-recents"
-                  ui "$OUT/$Q-search-13-recents.xml" below "Recent searches" "Недавние запросы" || fail "qa ($Q): no recent searches below the search field after opening two results"
-                  grep -qE 'text="[^"]*(folder suggestion|Папки: )' "$OUT/$Q-search-13-recents.xml" && fail "qa ($Q): the folder suggestions pill lies over the search"
+                  ui "$OUT/$Q-search-13-recents.xml" below "Recent searches" || fail "qa ($Q): no recent searches below the search field after opening two results"
+                  grep -qE 'text="[^"]*(folder suggestion)' "$OUT/$Q-search-13-recents.xml" && fail "qa ($Q): the folder suggestions pill lies over the search"
                   # Leave the search: Back while its field is there.
                   for _ in 1 2 3; do dump "$OUT/.q.xml"; ui "$OUT/.q.xml" edit 0 >/dev/null 2>&1 || break; adb shell input keyevent 4; sleep 2; done
                   front ;;
                 select)
                   # The chat list's selection bar (two chats: Chat about these, pin, mute, delete, ⋮) and the one delete sheet.
                   q_home; q_rows; xy=$(q_rowxy "Week plan")
-                  if [ -n "$xy" ] && q_hold $xy && q_pick btn_selectChat "Select" "Выбрать"; then
+                  if [ -n "$xy" ] && q_hold $xy && q_pick btn_selectChat "Select"; then
                     q_rows; xy=$(q_rowxy "Code review"); [ -n "$xy" ] && adb shell input tap $xy; sleep 2
                     shot "$Q-select-01-bar"
                     xy=$(ui "$OUT/$Q-select-01-bar.xml" topright) && q_menu $xy && { shot "$Q-select-02-more"; adb shell input keyevent 4; sleep 2; }
                     dump "$OUT/.q.xml"; xy=$(ui "$OUT/.q.xml" topbtn 1) && q_menu $xy && {
                       shot "$Q-select-03-delete-sheet"
                       [ "$(grep -c . "$OUT/.qopts")" = 2 ] || fail "qa ($Q): the delete sheet of a selection has $(grep -c . "$OUT/.qopts") items, not Delete and Cancel"
-                      q_pick btn_cancel "Cancel" "Отмена"
+                      q_pick btn_cancel "Cancel"
                     } || fail "qa ($Q): the selection bar's delete opened no sheet"
                     adb shell input keyevent 4; sleep 2 # leaves the selection, not the app
                   else fail "qa ($Q): no selection from Week plan's menu"; fi
@@ -2259,12 +2249,12 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
                   xy=$(ui "$OUT/$Q-inbox-01.xml" bigrow 0) && adb shell input swipe $xy $xy 900; sleep 2
                   xy=$(ui "$OUT/$Q-inbox-01.xml" bigrow 2) && adb shell input tap $xy; sleep 2
                   shot "$Q-inbox-02-selected"
-                  for d in "Select all|Выбрать все" "Mark as read|Прочитано" "Dismiss|Убрать"; do
+                  for d in "Select all" "Mark as read" "Dismiss"; do
                     grep -qE "content-desc=\"(${d})\"" "$OUT/$Q-inbox-02-selected.xml" || fail "qa ($Q): the Inbox selection bar has no \"${d%%|*}\""
                   done
                   adb shell input keyevent 4; sleep 2 # leaves the selection
                   dump "$OUT/.q.xml"; xy=$(ui "$OUT/.q.xml" topright) && q_menu $xy && {
-                    shot "$Q-inbox-03-more"; q_has btn_suslikInboxMarkAllRead "Mark all as read" "Прочитать все"; adb shell input keyevent 4; sleep 2
+                    shot "$Q-inbox-03-more"; q_has btn_suslikInboxMarkAllRead "Mark all as read"; adb shell input keyevent 4; sleep 2
                   } || fail "qa ($Q): the Inbox ⋮ opened no menu"
                   q_home ;;
                 share)
@@ -2272,17 +2262,17 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
                   adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "'Tram 12 before 8'" $PKG >/dev/null
                   sleep 8; shot "$Q-share-01-sheet"
                   # Its "New chat" row leads the list (it never showed on first opening, and the first row of chats broke, 2026-11-16).
-                  grep -qE 'content-desc="(New chat|Новый чат)"' "$OUT/$Q-share-01-sheet.xml" || fail "qa ($Q): the share sheet has no New chat row"
+                  grep -qE 'content-desc="New chat"' "$OUT/$Q-share-01-sheet.xml" || fail "qa ($Q): the share sheet has no New chat row"
                   adb shell input keyevent 4; sleep 2; front ;;
                 review)
                   # A folder suggestion reviewed in its chat: the bar under the header (ADD · FOLDER ▾ · DISMISS · CREATE),
                   # the other-folder sheet and the new-folder dialog. All four buttons must lie inside the screen.
                   q_home; dump "$OUT/.q.xml"; shot "$Q-review-01-pill"
                   # The pill's close button keeps its width beside the label (Russian squeezed it to half at 360 dp).
-                  cw=$(grep -oE 'content-desc="(Hide|Скрыть)"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' "$OUT/.q.xml" | head -1 | sed -E 's/.*bounds="\[([0-9]+),[0-9]+\]\[([0-9]+),.*/\1 \2/' | awk '{ print $2 - $1 }')
+                  cw=$(grep -oE 'content-desc="Hide"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' "$OUT/.q.xml" | head -1 | sed -E 's/.*bounds="\[([0-9]+),[0-9]+\]\[([0-9]+),.*/\1 \2/' | awk '{ print $2 - $1 }')
                   [ -n "$cw" ] && [ "$cw" -ge $((QD * 34 / 160)) ] && echo "qa: the pill's close button is $cw px wide" || fail "qa ($Q): the suggestions pill's close button is ${cw:-not there} px wide, not 36 dp, at ${1%%x*} px in $lang"
                   r0=$(adb logcat -d -s Suslik:I | grep -c "folder suggestions rows end" || true)
-                  xy=$(q_text "$OUT/.q.xml" "folder suggestion" "Папки: ") && adb shell input tap $xy || fail "qa ($Q): no folder suggestions pill on the chat list"
+                  xy=$(q_text "$OUT/.q.xml" "folder suggestion") && adb shell input tap $xy || fail "qa ($Q): no folder suggestions pill on the chat list"
                   for _ in 1 2 3 4 5 6; do sleep 1; [ "$(adb logcat -d -s Suslik:I | grep -c "folder suggestions rows end" || true)" -gt "$r0" ] && break; done
                   shot "$Q-review-02-list"
                   xy=$(adb logcat -d -s Suslik:I | grep "folder suggestions row|" | tail -1 | awk -F'|' '{ print $3, $4 }')
@@ -2292,7 +2282,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
                     tb=$(adb logcat -d -s Suslik:I | grep "top bar: " | tail -1 | sed 's/.*top bar: //')
                     case "$tb" in *=cut*) fail "qa ($Q): the review bar cuts a button's label at ${1%%x*} px in $lang ($tb)" ;; *=ok*=ok*=ok*=ok*) echo "qa: the review bar's four labels are whole ($tb)" ;; *) fail "qa ($Q): the review bar has not four buttons ($tb)" ;; esac
                     xy=$(q_text "$OUT/$Q-review-03-bar.xml" "▾") && q_menu $xy && { shot "$Q-review-04-folder-sheet"; adb shell input keyevent 4; sleep 2; }
-                    xy=$(q_text "$OUT/$Q-review-03-bar.xml" "Create" "Создать") && { adb shell input tap $xy; sleep 3; shot "$Q-review-05-new-folder"; dump "$OUT/.q.xml"; xy=$(q_text "$OUT/.q.xml" "Cancel" "Отмена") && adb shell input tap $xy; sleep 2; adb shell input keyevent 111; sleep 1; }
+                    xy=$(q_text "$OUT/$Q-review-03-bar.xml" "Create") && { adb shell input tap $xy; sleep 3; shot "$Q-review-05-new-folder"; dump "$OUT/.q.xml"; xy=$(q_text "$OUT/.q.xml" "Cancel") && adb shell input tap $xy; sleep 2; adb shell input keyevent 111; sleep 1; }
                     adb shell input keyevent 4; sleep 3 # the chat → the suggestions list
                   else fail "qa ($Q): the suggestions list logged no row"; fi
                   adb shell input keyevent 4; sleep 2; front ;;
@@ -2301,8 +2291,8 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
                   q_home; front_link settings/demo-folders-tab-4; sleep 2
                   b=$(q_n); front_link settings/demo-folders-tabmenu
                   if q_opts "$b"; then
-                    shot "$Q-similar-01-tab-menu"; q_has btn_suslikFolderSimilar "Find similar chats" "Найти похожие чаты"
-                    q_pick btn_suslikFolderSimilar "Find similar chats" "Найти похожие чаты" && { sleep 1; adb exec-out screencap -p > "$OUT/$Q-similar-02-toast.png"; sleep 6; shot "$Q-similar-03-found"; dump "$OUT/.q.xml"; q_text "$OUT/.q.xml" "▾" >/dev/null && { adb shell input keyevent 4; sleep 2; }; }
+                    shot "$Q-similar-01-tab-menu"; q_has btn_suslikFolderSimilar "Find similar chats"
+                    q_pick btn_suslikFolderSimilar "Find similar chats" && { sleep 1; adb exec-out screencap -p > "$OUT/$Q-similar-02-toast.png"; sleep 6; shot "$Q-similar-03-found"; dump "$OUT/.q.xml"; q_text "$OUT/.q.xml" "▾" >/dev/null && { adb shell input keyevent 4; sleep 2; }; }
                   else fail "qa ($Q): no menu on the Work tab"; fi
                   front; front_link settings/demo-folders-tab-0; sleep 2 ;;
                 chatinfo)
@@ -2330,11 +2320,11 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
                   # In a chat: "Bot offline" under the title, ⋮ with "Edit last message" and what it does, a message's
                   # menu with Export, its two ways, and the picture it makes.
                   front_link settings/demo-chat; sleep 7; front_link settings/demo-bot-offline; sleep 3; shot "$Q-chat-01-bot-offline"
-                  grep -qE 'text="(Bot offline|Бот не в сети)"' "$OUT/$Q-chat-01-bot-offline.xml" || echo "::warning::qa ($Q): no Bot offline in the dump (the subtitle may be drawn)"
+                  grep -qE 'text="Bot offline"' "$OUT/$Q-chat-01-bot-offline.xml" || echo "::warning::qa ($Q): no Bot offline in the dump (the subtitle may be drawn)"
                   xy=$(ui "$OUT/$Q-chat-01-bot-offline.xml" topright) && q_menu $xy && {
-                    shot "$Q-chat-02-more"; q_has btn_suslikEditLast "Edit last message" "Изменить последнее"
-                    grep -iE 'call|звон' "$OUT/.qopts" && fail "qa ($Q): the chat's ⋮ offers a call"
-                    q_pick btn_suslikEditLast "Edit last message" "Изменить последнее" && { sleep 1; adb exec-out screencap -p > "$OUT/$Q-chat-03-edit-last.png"; echo "shot $Q-chat-03-edit-last"; sleep 3; front_link settings/demo-reply-clear-input; sleep 1; adb shell input keyevent 111; sleep 1; }
+                    shot "$Q-chat-02-more"; q_has btn_suslikEditLast "Edit last message"
+                    grep -iE 'call' "$OUT/.qopts" && fail "qa ($Q): the chat's ⋮ offers a call"
+                    q_pick btn_suslikEditLast "Edit last message" && { sleep 1; adb exec-out screencap -p > "$OUT/$Q-chat-03-edit-last.png"; echo "shot $Q-chat-03-edit-last"; sleep 3; front_link settings/demo-reply-clear-input; sleep 1; adb shell input keyevent 111; sleep 1; }
                   } || fail "qa ($Q): the chat's ⋮ opened no menu"
                   front_link settings/demo-bot-online; sleep 2
                   front_link settings/demo-reply-where; sleep 3
@@ -2342,9 +2332,9 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
                   if [ -n "${y2:-}" ] && q_menu $(( (x1 + x2) / 2 )) $(( (y1 + y2) / 2 )); then
                     shot "$Q-chat-04-message-menu"
                     b=$(q_n)
-                    if q_pick btn_suslikExportMessage "Export" "Экспорт" && q_opts "$b"; then
+                    if q_pick btn_suslikExportMessage "Export" && q_opts "$b"; then
                       shot "$Q-chat-05-export-ways"
-                      q_pick btn_suslikExportPicture "As a picture" "Картинкой" && { sleep 4; shot "$Q-chat-06-export-share"
+                      q_pick btn_suslikExportPicture "As a picture" && { sleep 4; shot "$Q-chat-06-export-share"
                         adb exec-out su 0 sh -c "cat /data/data/$PKG/files/media/share/*.png" > "$OUT/$Q-chat-07-exported.png" 2>/dev/null; [ -s "$OUT/$Q-chat-07-exported.png" ] || rm -f "$OUT/$Q-chat-07-exported.png"
                         adb shell input keyevent 4; sleep 2; front; }
                     else fail "qa ($Q): Export opened no choice of text or picture"; fi
@@ -2817,7 +2807,7 @@ PY
             send_now() {
               dump "$OUT/.rep.xml"; tap "$OUT/.rep.xml" send || return 1; sleep 3
               local left; left=$(field)
-              case "$left" in ""|Message|Сообщение) ;; *) echo "::warning::reply ($R): '$left' still in the field after send, tapping send again"; dump "$OUT/.rep.xml"; tap "$OUT/.rep.xml" send; sleep 2 ;; esac
+              case "$left" in ""|Message) ;; *) echo "::warning::reply ($R): '$left' still in the field after send, tapping send again"; dump "$OUT/.rep.xml"; tap "$OUT/.rep.xml" send; sleep 2 ;; esac
               kb_down
             }
             # The chat on screen (after a client restart the first link can land before the chats are back).
@@ -2948,7 +2938,7 @@ PY
             P="capture-${1%%x*}-$theme-picker"
             front_link "meeting/demo-meeting-1?tab=naming"; sleep 5
             shot "$P-0-sheet"
-            dump "$OUT/.pick.xml"; tap "$OUT/.pick.xml" text "Someone else" || tap "$OUT/.pick.xml" text "Кто-то другой" || fail "picker: no Someone else… row"
+            dump "$OUT/.pick.xml"; tap "$OUT/.pick.xml" text "Someone else" || fail "picker: no Someone else… row"
             sleep 3; shot "$P-1-open"
             adb shell input text "bla"; sleep 3
             shot "$P-2-search"
@@ -3109,7 +3099,7 @@ PY
             # straight screencap; what the bar says is in the log ("naming bar <id> <status>").
             sleep 4; adb exec-out screencap -p > "$OUT/capture-${1%%x*}-$theme-$name.png"; echo "shot capture-${1%%x*}-$theme-$name"
             adb logcat -d -s Suslik:I | grep -E "naming: |naming bar " | tail -3 | sed "s/^/$name: /"
-            case "$name" in *failed) adb logcat -d -s Suslik:I | grep -q "naming: .* failed · Couldn't name\|naming: .* failed · Не удалось" \
+            case "$name" in *failed) adb logcat -d -s Suslik:I | grep -q "naming: .* failed · Couldn't name" \
               || fail "naming ($name): no failure reported" ;; esac
             front_link settings/demo-naming-reset; sleep 1
             ;;
@@ -3137,9 +3127,9 @@ PY
             adb logcat -d -s Suslik:I | grep -q "naming: start .* \"Conrad Doyle\" (was \"Speaker 3\")" || fail "naming-flow ($NF): the pick did not start a naming"
             for _ in $(seq 20); do adb logcat -d -s Suslik:I | grep -q "naming: vt-demo-[0-9]* done" && break; sleep 1; done
             sleep 3; shot "$NF-4-done"
-            grep -q 'content-desc="naming · Named in 3 meetings\|content-desc="naming · Имя применено на 3 встречах' "$OUT/$NF-4-done.xml" \
+            grep -q 'content-desc="naming · Named in 3 meetings' "$OUT/$NF-4-done.xml" \
               && echo "naming-flow: the bar says Named in 3 meetings" || fail "naming-flow ($NF): no done bar"
-            grep -q 'content-desc="[^"]*Conrad Doyle[^"]*similar voices\|content-desc="[^"]*Conrad Doyle[^"]*похожих голос' "$OUT/$NF-4-done.xml" \
+            grep -q 'content-desc="[^"]*Conrad Doyle[^"]*similar voices' "$OUT/$NF-4-done.xml" \
               && echo "naming-flow: the bar says what else changed" || fail "naming-flow ($NF): the bar does not say what else changed"
             # What must not move: the line the reader sees at the bottom stays at the same height on the screen.
             rb=$(adb logcat -d -s Suslik:I | grep "transcript: after the rebuild" | tail -n +$((n0 + 1)) | head -1 | sed 's/.*after the rebuild, //')
@@ -3156,9 +3146,9 @@ PY
             xy=$(echo "$where" | grep -o 'undo=[0-9]*,[0-9]*' | head -1 | cut -d= -f2 | tr , ' ')
             if [ -n "$xy" ]; then
               adb shell input tap $xy; sleep 1.5; adb exec-out screencap -p > "$OUT/$NF-6-undoing.png"
-              for _ in $(seq 20); do adb logcat -d -s Suslik:I | grep -q "naming: vt-demo-[0-9]* done · Undone\|naming: vt-demo-[0-9]* done · Отменено" && break; sleep 1; done
+              for _ in $(seq 20); do adb logcat -d -s Suslik:I | grep -q "naming: vt-demo-[0-9]* done · Undone" && break; sleep 1; done
               sleep 3; shot "$NF-7-undone"
-              adb logcat -d -s Suslik:I | grep -q "naming: vt-demo-[0-9]* done · Undone\|done · Отменено" && echo "naming-flow: Undo took the name back" || fail "naming-flow ($NF): Undo did not finish"
+              adb logcat -d -s Suslik:I | grep -q "naming: vt-demo-[0-9]* done · Undone" && echo "naming-flow: Undo took the name back" || fail "naming-flow ($NF): Undo did not finish"
             else fail "naming-flow ($NF): no Undo on the done bar"; fi
             front_link settings/demo-naming-reset; sleep 1
             ;;
@@ -3167,7 +3157,7 @@ PY
             # Straight screencap: a UI dump waits for the screen to be idle, which the spinning step never is.
             adb exec-out screencap -p > "$OUT/capture-${1%%x*}-$theme-$name-a.png"
             sleep 16; shot "capture-${1%%x*}-$theme-$name-b"
-            grep -q "Named Conrad Doyle" "$OUT/capture-${1%%x*}-$theme-$name-b.xml" || grep -q "Назван: Conrad Doyle" "$OUT/capture-${1%%x*}-$theme-$name-b.xml" \
+            grep -q "Named Conrad Doyle" "$OUT/capture-${1%%x*}-$theme-$name-b.xml" \
               || fail "progress: the live sheet did not reach its summary"
             ;;
           *naming-done|*naming-done-people) sleep 3; shot "capture-${1%%x*}-$theme-$name"; front_link settings/demo-naming-reset; sleep 1 ;;
@@ -3208,7 +3198,7 @@ PY
             front_link graphs/circles; sleep 4; dump "$OUT/.gs.xml"
             ui "$OUT/.gs.xml" chip "Data health" >/dev/null 2>&1 && fail "graphs ($GP): a Data health chip is still on Graphs" || echo "graphs: no Data health chip"
             front_link graphs/health; sleep 5; dump "$OUT/.gs.xml"
-            [ "$(ui "$OUT/.gs.xml" title 2>/dev/null)" = "$([ "$lang" = ru ] && echo Память || echo Memory)" ] && echo "graphs: graphs/health opens Memory" \
+            [ "$(ui "$OUT/.gs.xml" title 2>/dev/null)" = "Memory" ] && echo "graphs: graphs/health opens Memory" \
               || fail "graphs ($GP): graphs/health opened '$(ui "$OUT/.gs.xml" title 2>/dev/null)', not Memory"
             ;;
           memory)
@@ -3222,8 +3212,7 @@ PY
             # its row. Back to the demo's start after.
             MP="capture-${1%%x*}-$theme-memory"
             read -r MW MH <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
-            if [ "$lang" = ru ]; then M_TITLE="Память"; M_NEEDS="Требует внимания"; M_HEALTH="Состояние данных"; M_CONN="Подключения"
-            else M_TITLE="Memory"; M_NEEDS="Needs your attention"; M_HEALTH="Data health"; M_CONN="Connections"; fi
+            M_TITLE="Memory"; M_NEEDS="Needs your attention"; M_HEALTH="Data health"; M_CONN="Connections"
             mlast() { adb logcat -d -s Suslik:I | grep "$1" | tail -n +$(( $2 + 1 )) | tail -1 | sed "s/^.*$1//"; }
             mcount() { adb logcat -d -s Suslik:I | grep -c "$1" || true; }
             mbadge() { # mbadge <mark> <want glob>: the side menu's badge after the mark, waiting for the server's answers
@@ -3347,7 +3336,7 @@ PY
             if mcap; then
               sleep 2; shot "$MP-7-cap-period"
               minfo "$I" "API key"
-              if mopt "$([ "$lang" = ru ] && echo "В месяц" || echo "Per month")" "$O"; then
+              if mopt "Per month" "$O"; then
                 sleep 2; shot "$MP-8-cap-dollars"
                 adb shell input text 300; sleep 2
                 r=$(mlast "memory cap: typed " "$T")
@@ -3355,7 +3344,7 @@ PY
                 shot "$MP-9-cap-typed"
                 # Cancel by its button (Back first hides the keyboard, if there is one, and a second Back would leave
                 # the page for the side menu): nothing saved, the alert gone.
-                tap "$OUT/$MP-9-cap-typed.xml" exact "$([ "$lang" = ru ] && echo Отмена || echo Cancel)" || adb shell input keyevent 4
+                tap "$OUT/$MP-9-cap-typed.xml" exact "Cancel" || adb shell input keyevent 4
                 sleep 2; dump "$OUT/.mem.xml"
                 grep -q 'text="300"' "$OUT/.mem.xml" && { fail "memory ($MP): the cap's alert stayed open"; adb shell input keyevent 4; sleep 1; }
               else fail "memory ($MP): no Per month in the API key's sheet"; fi
@@ -3476,21 +3465,21 @@ PY
             [ "$(lmark "live: room started")" -gt "$r0" ] && echo "live: the room started" || fail "live ($LP): the room did not start"
             shot "$LP-3-room"
             dump "$OUT/.live.xml"
-            if grep -qiE "two million|два миллиона" "$OUT/.live.xml"; then echo "live: the fed transcript and the answer are on screen"; else fail "live ($LP): no transcript / answer text on screen"; fi
-            grep -qiE "You asked|Вы спросили" "$OUT/.live.xml" && echo "live: an answer card" || fail "live ($LP): no answer card"
+            if grep -qiE "two million" "$OUT/.live.xml"; then echo "live: the fed transcript and the answer are on screen"; else fail "live ($LP): no transcript / answer text on screen"; fi
+            grep -qiE "You asked" "$OUT/.live.xml" && echo "live: an answer card" || fail "live ($LP): no answer card"
             # Quick actions (feature live.quick; owner 2026-11-24, after Fireflies' Live Assist): four chips two by two at
             # the top of Ask; a real tap on Catch up sends live.ask action catchup and its card streams in under them.
-            lquick() { # <shot> <chip label en> <chip label ru> <card title regex>
+            lquick() { # <shot> <chip label> <card title regex>
               dump "$OUT/.live.xml"
               grep -q 'content-desc="chips|' "$OUT/.live.xml" && echo "live: quick action chips on screen" || { fail "live ($LP): no quick action chips"; return; }
               local xy
-              if xy=$(ui "$OUT/.live.xml" chip "$2") || xy=$(ui "$OUT/.live.xml" chip "$3"); then
+              if xy=$(ui "$OUT/.live.xml" chip "$2"); then
                 adb shell input tap $xy; sleep 3; shot "$1"
-                grep -qiE "$4" "$OUT/$1.xml" && grep -qiE "Quick action|Быстрое действие" "$OUT/$1.xml" && echo "live: the quick action has its card" || fail "live ($LP): tapping $2 made no card"
+                grep -qiE "$3" "$OUT/$1.xml" && grep -qiE "Quick action" "$OUT/$1.xml" && echo "live: the quick action has its card" || fail "live ($LP): tapping $2 made no card"
                 grep -q "•" "$OUT/$1.xml" && echo "live: its answer streamed in" || fail "live ($LP): $2 has no answer"
               else fail "live ($LP): no $2 chip"; fi
             }
-            lquick "$LP-3b-catch-up" "Catch up" "Что я пропустил" "Catch up \\(last 1 min\\)|Что я пропустил \\(последняя минута\\)"
+            lquick "$LP-3b-catch-up" "Catch up" "Catch up \\(last 1 min\\)"
             lup; shot "$LP-4-room-2"
             lup; shot "$LP-5-room-3"
             # Hold to ask: a real 2.5 s press on the row; the demo hears "What did they say about the price?" and asks it.
@@ -3501,7 +3490,7 @@ PY
             if xy=$(ui "$OUT/.live.xml" resid btn_suslikLiveHold) && [ "${xy#* }" -gt $((LH * 15 / 100)) ]; then
               adb shell input swipe $xy $xy 2500; sleep 3
               shot "$LP-6-asked-aloud"
-              grep -qiE "about the price|про цену" "$OUT/$LP-6-asked-aloud.xml" && echo "live: the question asked aloud has its card" || fail "live ($LP): holding the mic row asked nothing"
+              grep -qiE "about the price" "$OUT/$LP-6-asked-aloud.xml" && echo "live: the question asked aloud has its card" || fail "live ($LP): holding the mic row asked nothing"
             else fail "live ($LP): no Hold to ask row"; fi
             adb shell cmd statusbar expand-notifications; sleep 2; shot "$LP-7-notification"; adb shell cmd statusbar collapse; sleep 1
             front_link settings/demo-live-stop; sleep 1; shot "$LP-8-saving"
@@ -3510,8 +3499,8 @@ PY
             echo "live: after Stop the screen is '$t'"
             front_link settings/demo-live-mac; sleep 6; shot "$LP-10-mac"
             dump "$OUT/.live.xml"
-            grep -qiE "Your Mac is listening|Ваш Mac слушает" "$OUT/.live.xml" && echo "live: following the Mac" || fail "live ($LP): the Mac's call is not shown"
-            lquick "$LP-10b-mac-actions" "Action items" "Задачи" "Action items|Задачи"
+            grep -qiE "Your Mac is listening" "$OUT/.live.xml" && echo "live: following the Mac" || fail "live ($LP): the Mac's call is not shown"
+            lquick "$LP-10b-mac-actions" "Action items" "Action items"
             lup; shot "$LP-11-mac-2"
             front_link settings/demo-live-idle; sleep 2
             adb shell input keyevent 4; sleep 1
@@ -3943,9 +3932,6 @@ PY
       done
     done
   done
-  done
-  OUT=$OUT_BASE
-  [ -n "$LANG_SET" ] && adb shell cmd locale set-app-locales $PKG --locales "''"
   adb shell wm size reset; adb shell wm density reset; sleep 2
   if [ -n "$RESUME" ]; then . "$HERE/resume.sh"; fi
   if [ -n "$SENT_PHOTO" ]; then . "$HERE/sent-photo.sh"; if [ "$SENT_PHOTO" = one ]; then sent_photo 1080x2400 420 light paste; else sent_photo_all; fi; fi
@@ -4067,7 +4053,7 @@ if [ "$MODE" = gateway ]; then
   # Long-press the bot's reply: our message menu with Share / Open table.
   adb shell input tap $((W / 3)) $((H * 55 / 100)); sleep 2
   shot 12-message-menu
-  if tap "$OUT/12-message-menu.xml" text "Share" || tap "$OUT/12-message-menu.xml" text "Поделиться"; then
+  if tap "$OUT/12-message-menu.xml" text "Share"; then
     sleep 3; shot 13-share-sheet; adb shell input keyevent 4; sleep 2
   fi
   adb shell input keyevent 4; sleep 2
@@ -4078,7 +4064,7 @@ if [ "$MODE" = gateway ]; then
   # Drawer and our settings screen.
   adb shell input tap $((W * 7 / 100)) $((H * 6 / 100)); sleep 2
   shot 15-drawer
-  tap "$OUT/15-drawer.xml" text "Settings" || tap "$OUT/15-drawer.xml" text "Настройки" || adb shell input tap $((W / 3)) $((H * 31 / 100))
+  tap "$OUT/15-drawer.xml" text "Settings" || adb shell input tap $((W / 3)) $((H * 31 / 100))
   sleep 4
   shot 16-settings
   adb shell input swipe $((W / 2)) $((H * 75 / 100)) $((W / 2)) $((H * 25 / 100)) 400; sleep 2

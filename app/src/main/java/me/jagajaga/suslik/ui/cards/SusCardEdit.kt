@@ -11,7 +11,6 @@ import me.jagajaga.suslik.core.Card
 import me.jagajaga.suslik.core.CardMarkup
 import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.core.SusFunctions
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.ui.MessagesController
@@ -38,16 +37,16 @@ object SusCardEdit {
 
   fun open(c: MessagesController, chatId: Long, messageId: Long, card: Card) {
     val send = card.draftSend() ?: return
-    val group = c.openInputAlert(card.title, tr("Message", "Сообщение"), R.string.Send, R.string.Cancel, card.text, { _, result ->
+    val group = c.openInputAlert(card.title, "Message", R.string.Send, R.string.Cancel, card.text, { _, result ->
       val body = card.draftAnswer(result)
       when {
-        result.isBlank() -> { UI.showToast(tr("The message is empty", "Сообщение пустое"), Toast.LENGTH_SHORT); false }
-        body == null -> { UI.showToast(tr("Too long: at most ${Card.EDITED_MAX} characters", "Слишком длинно: не больше ${Card.EDITED_MAX} символов"), Toast.LENGTH_SHORT); false }
+        result.isBlank() -> { UI.showToast("The message is empty", Toast.LENGTH_SHORT); false }
+        body == null -> { UI.showToast("Too long: at most ${Card.EDITED_MAX} characters", Toast.LENGTH_SHORT); false }
         else -> {
           Log.i("Suslik", "card edit: ${card.id} ${send.id}, ${if (body.has("text")) "edited" else "as drafted"}")
           c.tdlib().client().send(SusFunctions.AnswerCard(chatId, messageId, card.id, body.toString())) { r ->
             if (r is TdApi.Error) UI.post {
-              UI.showToast(if (r.code == 409) r.message else tr("Could not send: ", "Не отправлено: ") + r.message, Toast.LENGTH_SHORT)
+              UI.showToast(if (r.code == 409) r.message else "Could not send: " + r.message, Toast.LENGTH_SHORT)
             }
           }
           true

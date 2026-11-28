@@ -20,7 +20,6 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.BackHeaderButton
 import org.thunderdog.challegram.navigation.ViewController
@@ -41,7 +40,7 @@ class SusGoogleWebSignIn(context: Context, tdlib: Tdlib) : ViewController<SusGoo
   class Args(val url: String, val onToken: (String) -> Unit)
 
   override fun getId(): Int = R.id.controller_suslikConnectWeb
-  override fun getName(): CharSequence = tr("Google sign-in", "Вход в Google")
+  override fun getName(): CharSequence = "Google sign-in"
   override fun getBackButton(): Int = BackHeaderButton.TYPE_BACK
 
   private var web: WebView? = null

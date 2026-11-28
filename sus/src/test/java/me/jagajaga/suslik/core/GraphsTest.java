@@ -133,9 +133,7 @@ public class GraphsTest {
     assertEquals(Long.valueOf(250000), h.totals.get("facts"));
     assertEquals(Long.valueOf(9), h.registry.get("pendingQuestions"));
     assertEquals(3, h.warnings.size());
-    String ru = GraphText.warning(h.warnings.get(0), h, "2026-11-19", true);
-    assertTrue(ru, ru.startsWith("Чаты Telegram: отставание 8 дней (новейшие данные 11 нояб."));
-    String en = GraphText.warning(h.warnings.get(0), h, "2026-11-19", false);
+    String en = GraphText.warning(h.warnings.get(0), h, "2026-11-19");
     assertTrue(en, en.startsWith("Telegram chats: 8 days behind (newest 11 Nov"));
   }
 
@@ -200,8 +198,7 @@ public class GraphsTest {
     Graphs.Action notPerson = marked.items.get(0).actions.get(0);
     assertTrue(notPerson.runnable());
     assertEquals("{\"what\":\"bot\"}", notPerson.body);
-    assertEquals("Not a person", GraphText.action(marked.items.get(0), notPerson, false));
-    assertEquals("Не человек", GraphText.action(marked.items.get(0), notPerson, true));
+    assertEquals("Not a person", GraphText.action(marked.items.get(0), notPerson));
     Graphs.Issues elsewhere = Graphs.parseIssues("{\"items\":[{\"id\":\"i\",\"kind\":\"junk_person\",\"actions\":[{\"kind\":\"not_person\",\"method\":\"POST\",\"path\":\"/api/v1/chats/1\"}]}]}");
     assertFalse(elsewhere.items.get(0).actions.get(0).runnable());
   }
@@ -218,67 +215,27 @@ public class GraphsTest {
   }
 
   @Test
-  public void russianPluralsNumbersAndDates () {
-    assertEquals("1 факт", GraphText.count(1, "", "", "факт", "факта", "фактов", true));
-    assertEquals("2 факта", GraphText.count(2, "", "", "факт", "факта", "фактов", true));
-    assertEquals("5 фактов", GraphText.count(5, "", "", "факт", "факта", "фактов", true));
-    assertEquals("11 фактов", GraphText.count(11, "", "", "факт", "факта", "фактов", true));
-    assertEquals("12 фактов", GraphText.count(12, "", "", "факт", "факта", "фактов", true));
-    assertEquals("21 факт", GraphText.count(21, "", "", "факт", "факта", "фактов", true));
-    assertEquals("114 фактов", GraphText.count(114, "", "", "факт", "факта", "фактов", true));
-    assertEquals("1 234", GraphText.num(1234, true));
-    assertEquals("1,234", GraphText.num(1234, false));
-    assertEquals("0,2", GraphText.dec(0.2, true));
-    assertEquals("7", GraphText.dec(7.0, false));
-    assertEquals("11 Nov", GraphText.date("2026-11-11T07:50:00Z", "2026-11-19", false));
-    assertEquals("11 нояб.", GraphText.date("2026-11-11", "2026-11-19", true));
-    assertEquals("2 May 2015", GraphText.date("2015-05-02", "2026-11-19", false));
-    assertEquals(8, Graphs.days("2026-11-11", "2026-11-19"));
-    assertEquals(366, Graphs.days("2024-01-01", "2025-01-01"));
-  }
-
-  @Test
   public void tiesAreToldFromTheirEvidence () throws Exception {
     Graphs.Graph p = Graphs.parseGraph(fixture("person"));
     Graphs.Edge e = p.edges.get(0);
-    assertEquals("23 facts in group «T.»; 3 facts in N.O.'s chat", GraphText.tie(e, false));
-    assertEquals("23 факта в группе «T.»; 3 факта в чате с N.O.", GraphText.tie(e, true));
+    assertEquals("23 facts in group «T.»; 3 facts in N.O.'s chat", GraphText.tie(e));
     Graphs.Edge m = p.edges.get(1);
-    assertEquals("4 факта в чате с Б.Г.; упоминается в чате с Б.Г.", GraphText.tie(m, true));
   }
 
   @Test
   public void pulseReasonsComeFromTheNumbers () throws Exception {
     Graphs.Pulse p = Graphs.parsePulse(fixture("pulse"));
-    assertEquals("7 days a month before, now 1", GraphText.pulseWhy(p.fading.get(0), Graphs.PulseList.FADING, p.today, false));
-    assertEquals("было 7 дней в месяц, теперь 1", GraphText.pulseWhy(p.fading.get(0), Graphs.PulseList.FADING, p.today, true));
-    assertEquals("10 дней в месяц, новый в этом году", GraphText.pulseWhy(p.rising.get(0), Graphs.PulseList.RISING, p.today, true));
-    assertEquals("13 active days in 2 weeks", GraphText.pulseWhy(p.lately.get(0), Graphs.PulseList.LATELY, p.today, false));
-    assertEquals("5,5 дня", GraphText.perMonthDays(5.5, true));
-    assertEquals("21 день", GraphText.perMonthDays(21, true));
-    assertEquals("1 day", GraphText.perMonthDays(1, false));
-    assertEquals("Данные по: Telegram 11 нояб. · почта 18 нояб. · встречи 17 нояб.", GraphText.asOf(p, true));
-  }
-
-  @Test
-  public void issueTitlesAndActionsInRussian () throws Exception {
-    Graphs.Issues issues = Graphs.parseIssues(fixture("issues"));
-    assertEquals("«Л.М.» записан как человек", GraphText.issueTitle(issues.items.get(0), "2026-11-19", true));
-    assertEquals("Чаты Telegram: ничего новее 11 нояб.", GraphText.issueTitle(issues.items.get(1), "2026-11-19", true));
-    assertEquals("последний импорт 19 нояб., новейшие данные 11 нояб.", GraphText.issueDetail(issues.items.get(1), "2026-11-19", true));
-    Graphs.Issue dup = issues.items.get(4);
-    assertEquals("«O.P.» и «O.P.» — возможно, один человек", GraphText.issueTitle(dup, "2026-11-19", true));
-    assertEquals("Open «O.P.»", GraphText.action(dup, dup.actions.get(0), false));
-    assertEquals("Это один человек", GraphText.action(dup, dup.actions.get(2), true));
-    assertTrue(GraphText.why(issues.items.get(0).actions.get(2), true).startsWith("в реестре людей"));
+    assertEquals("7 days a month before, now 1", GraphText.pulseWhy(p.fading.get(0), Graphs.PulseList.FADING, p.today));
+    assertEquals("13 active days in 2 weeks", GraphText.pulseWhy(p.lately.get(0), Graphs.PulseList.LATELY, p.today));
+    assertEquals("1 day", GraphText.perMonthDays(1));
   }
 
   @Test
   public void errorsSayWhatToDo () {
-    assertEquals("Graphs are not set up on this server", GraphText.error(501, "x", false));
-    assertEquals("The graph is restarting — try again in a few minutes", GraphText.error(503, null, false));
-    assertEquals("Not in your people", GraphText.error(404, "whatever", false));
-    assertEquals("Network error", GraphText.error(0, "Network error", false));
+    assertEquals("Graphs are not set up on this server", GraphText.error(501, "x"));
+    assertEquals("The graph is restarting — try again in a few minutes", GraphText.error(503, null));
+    assertEquals("Not in your people", GraphText.error(404, "whatever"));
+    assertEquals("Network error", GraphText.error(0, "Network error"));
   }
 
   @Test
@@ -338,9 +295,9 @@ public class GraphsTest {
     assertEquals("suslik://meeting/r1", weak.evidence.get(0).openable());
     assertNull(strong.evidence.get(0).openable());
     assertEquals("tg_1", strong.evidence.get(0).source);
-    assertEquals("Weak: Quiz night · 2 Nov 2025", GraphText.tieLines(weak, false));
-    assertEquals("a direct chat with C, last 1 Oct 2025\n3 facts in group «G»", GraphText.tieLines(strong, false));
-    assertEquals("Open «Quiz night» · 2 Nov 2025", GraphText.openEvidence(weak.evidence.get(0), false));
+    assertEquals("Weak: Quiz night · 2 Nov 2025", GraphText.tieLines(weak));
+    assertEquals("a direct chat with C, last 1 Oct 2025\n3 facts in group «G»", GraphText.tieLines(strong));
+    assertEquals("Open «Quiz night» · 2 Nov 2025", GraphText.openEvidence(weak.evidence.get(0)));
   }
 
   @Test
@@ -354,15 +311,14 @@ public class GraphsTest {
     assertEquals("attended", attended.kind);
     assertEquals(2, attended.items.size());
     assertEquals("suslik://meeting/r2", attended.items.get(0).openable());
-    assertEquals("at 2 meetings together, last 17 Nov 2025", GraphText.tie(attended, false));
-    assertEquals("both in group «Group 1» (12 members)", GraphText.tie(e.evidence.get(0), false));
-    assertEquals("оба в группе «Group 1» (12 участников)", GraphText.tie(e.evidence.get(0), true));
+    assertEquals("at 2 meetings together, last 17 Nov 2025", GraphText.tie(attended));
+    assertEquals("both in group «Group 1» (12 members)", GraphText.tie(e.evidence.get(0)));
     assertEquals(1, g.alsoMentioned.size());
     assertEquals(5, g.alsoMentionedTotal);
     Graphs.Mention m = g.alsoMentioned.get(0);
     assertEquals("Erin Q.", m.name);
     assertTrue(m.evidence.get(0).weak);
-    assertEquals("Weak: named together in 1 meeting", GraphText.tieLines(m.evidence, false));
+    assertEquals("Weak: named together in 1 meeting", GraphText.tieLines(m.evidence));
     assertEquals(1, g.directEvidence.size());
     assertEquals("dm", g.directEvidence.get(0).kind);
     assertEquals("tg_42", g.directEvidence.get(0).source);
@@ -380,19 +336,15 @@ public class GraphsTest {
       + "{\"id\":\"telegram\",\"label\":\"Telegram\",\"inGraph\":true,\"graphSources\":[\"telegram\",\"groups\"],\"episodes\":18680,\"oldest\":\"2016-04-01\",\"newest\":\"2025-11-11\",\"status\":\"stale\"}]}");
     assertFalse(h.sources.get(0).inGraph);
     assertEquals("whatsapp", h.sources.get(0).catalog);
-    assertEquals("Чаты WhatsApp", GraphText.sourceLabel(h.sources.get(0), true));
-    assertEquals("Группы WhatsApp", GraphText.sourceLabel(h.sources.get(1), true));
-    assertEquals("Fitness app runs", GraphText.sourceLabel(h.sources.get(2), true));
+    assertEquals("Fitness app runs", GraphText.sourceLabel(h.sources.get(2)));
     assertEquals(3, h.catalog.size());
     Graphs.CatalogEntry wa = h.catalog.get(0), cal = h.catalog.get(1), tg = h.catalog.get(2);
     assertEquals(Arrays.asList("whatsapp", "wagroups"), wa.graphSources);
     assertEquals("vault/WhatsApp", wa.exportWhere);
-    assertEquals("not in the graph yet · backed up 18 Nov 2025", GraphText.catalogLine(wa, "2026-11-19", false));
-    assertEquals("не в графе: Суслик читает напрямую", GraphText.catalogLine(cal, "2026-11-19", true));
-    assertEquals("Google Календарь", GraphText.catalogLabel(cal, true));
-    assertEquals("in the graph: 18,680 episodes · 1 Apr 2016 – 11 Nov 2025", GraphText.catalogLine(tg, "2026-11-19", false));
-    assertEquals("Not in graph", GraphText.status("outside", false));
-    assertEquals("Behind", GraphText.status("stale", false));
-    assertEquals("Import off", GraphText.status("off", false));
+    assertEquals("not in the graph yet · backed up 18 Nov 2025", GraphText.catalogLine(wa, "2026-11-19"));
+    assertEquals("in the graph: 18,680 episodes · 1 Apr 2016 – 11 Nov 2025", GraphText.catalogLine(tg, "2026-11-19"));
+    assertEquals("Not in graph", GraphText.status("outside"));
+    assertEquals("Behind", GraphText.status("stale"));
+    assertEquals("Import off", GraphText.status("off"));
   }
 }

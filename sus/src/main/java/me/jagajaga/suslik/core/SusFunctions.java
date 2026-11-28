@@ -262,13 +262,11 @@ public final class SusFunctions {
     public static final int CONSTRUCTOR = 0x5a5a0043;
     public long chatId;
     public long messageId;
-    public boolean ru;
     public String clientKey;
 
-    public ContinueChat (long chatId, long messageId, boolean ru, String clientKey) {
+    public ContinueChat (long chatId, long messageId, String clientKey) {
       this.chatId = chatId;
       this.messageId = messageId;
-      this.ru = ru;
       this.clientKey = clientKey;
     }
 

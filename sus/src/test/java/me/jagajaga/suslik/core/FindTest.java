@@ -60,8 +60,7 @@ public class FindTest {
     assertEquals(1, res.shown(res.group("person")).size());
     assertEquals("person:p2", res.shown(res.group("person")).get(0).ref);
     assertEquals(2, res.chips.size());
-    assertEquals("With: Owen", Find.chipLabel(res.chips.get(0), false));
-    assertEquals("Тип: встречи, файлы", Find.chipLabel(res.chips.get(1), true));
+    assertEquals("With: Owen", Find.chipLabel(res.chips.get(0)));
     Find.Group m = res.group("meeting");
     assertTrue(m.more);
     assertEquals("c5", m.cursor);
@@ -85,11 +84,10 @@ public class FindTest {
     Find.Result res = Find.parse(ANSWER);
     Find.Item meeting = res.group("meeting").items.get(0);
     assertNotNull(meeting.moment);
-    Find.Line ml = Find.momentText(meeting.moment, false);
+    Find.Line ml = Find.momentText(meeting.moment);
     assertEquals("at 12:34 · Grisha said", ml.text);
     assertArrayEquals(new int[] {11, 17}, ml.ranges[0]);
     assertEquals("Grisha", ml.text.substring(ml.ranges[0][0], ml.ranges[0][1]));
-    assertEquals("на 12:34 · Grisha said", Find.momentText(meeting.moment, true).text);
     // The row opens the meeting; the moment line opens it at t.
     assertEquals(SusLink.meeting("r1"), Find.link(meeting));
     SusLink at = Find.momentLink(meeting);
@@ -145,15 +143,11 @@ public class FindTest {
   @Test
   public void whyHintsAndTitles () throws Exception {
     Find.Result res = Find.parse(ANSWER);
-    assertEquals("translit", Find.whyHint(res.topHit, false));
-    assertEquals("опечатка", Find.whyHint(res.group("message").items.get(0), true));
-    assertNull(Find.whyHint(res.group("person").items.get(1), true));
-    assertEquals("Вы", Find.subtitle(res.group("message").items.get(0), true));
-    assertEquals("Встречи", Find.groupTitle("meeting", true, "Meetings"));
-    assertEquals("Odd", Find.groupTitle("odd", false, "Odd"));
+    assertEquals("translit", Find.whyHint(res.topHit));
+    assertNull(Find.whyHint(res.group("person").items.get(1)));
+    assertEquals("Odd", Find.groupTitle("odd", "Odd"));
     Find.Item action = Find.parse("{\"groups\":[{\"type\":\"action\",\"items\":[{\"type\":\"action\",\"ref\":\"action:new-chat\",\"title\":\"New chat\",\"deepLink\":\"suslik://chat/new\"}]}]}").groups.get(0).items.get(0);
-    assertEquals("Новый чат", Find.title(action, true));
-    assertEquals("New chat", Find.title(action, false));
+    assertEquals("New chat", Find.title(action));
     assertEquals(SusLink.newChat(), Find.link(action));
   }
 
@@ -214,14 +208,13 @@ public class FindTest {
 
     Find.Result res = Find.parse(ANSWER);
     Find.Item msg = Find.parse("{\"groups\":[{\"type\":\"message\",\"items\":[{\"type\":\"message\",\"ref\":\"m\",\"subtitle\":\"You\",\"snippet\":\"see Grisha\",\"highlights\":[[4,10]]}]}]}").groups.get(0).items.get(0);
-    Find.Line ml = Find.subtitleLine(msg, true);
-    assertEquals("Вы: see Grisha", ml.text);
+    Find.Line ml = Find.subtitleLine(msg);
     assertEquals("Grisha", ml.text.substring(ml.ranges[0][0], ml.ranges[0][1]));
-    Find.Line line = Find.subtitleLine(res.group("meeting").items.get(1), false);
+    Find.Line line = Find.subtitleLine(res.group("meeting").items.get(1));
     assertEquals("1:05", line.text);
-    Find.Line person = Find.subtitleLine(res.group("person").items.get(1), false);
+    Find.Line person = Find.subtitleLine(res.group("person").items.get(1));
     assertEquals("", person.text);
-    Find.Line meeting = Find.subtitleLine(res.group("meeting").items.get(0), false);
+    Find.Line meeting = Find.subtitleLine(res.group("meeting").items.get(0));
     assertEquals("we agreed with Grisha", meeting.text); // the summary, not the people
   }
 

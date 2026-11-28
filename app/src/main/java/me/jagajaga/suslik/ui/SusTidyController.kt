@@ -13,7 +13,6 @@ import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.addCard
 import me.jagajaga.suslik.settings.addHeader
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.data.TD
 import org.thunderdog.challegram.loader.ImageFile
@@ -36,7 +35,7 @@ import org.thunderdog.challegram.widget.BetterChatView
 // feature: chats.folders.tidy
 class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: Int) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikTidy
-  override fun getName(): CharSequence = tr("Tidy up", "Навести порядок")
+  override fun getName(): CharSequence = "Tidy up"
 
   /** A chat row: its group and the server's row. */
   private class ChatRow(val group: Tidy.Group, val row: Tidy.Row)
@@ -59,7 +58,7 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
     if (groups.isEmpty()) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0,
-        if (v.computing) tr("Looking for similar chats…", "Ищу похожие чаты…") else tr("Nothing to tidy up in this folder", "В этой папке нечего объединять"), false))
+        if (v.computing) "Looking for similar chats…" else "Nothing to tidy up in this folder", false))
     }
     for (g in groups) {
       add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikTidyHeadline, 0, g.headline, false).setTextColorId(ColorId.textNeutral))
@@ -67,22 +66,20 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
       val rows = ArrayList<ListItem>()
       for (r in g.chats) rows.add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikTidyRow).setData(ChatRow(g, r)))
       rows.add(combineRow(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikTidyCombine, R.drawable.baseline_forum_24, "", false).setData(g), g))
-      rows.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikTidyDismiss, R.drawable.baseline_close_24, tr("Not these", "Не объединять"), false).setData(g))
+      rows.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikTidyDismiss, R.drawable.baseline_close_24, "Not these", false).setData(g))
       addCard(rows)
     }
     if (v.recent.isNotEmpty()) {
-      addHeader(tr("Recently combined", "Недавно объединённые"))
+      addHeader("Recently combined")
       addCard(v.recent.map { ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikTidyRecent).setData(it) })
-      add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, tr("Tap one to undo it: the chats come back from the archive.", "Нажмите, чтобы отменить: чаты вернутся из архива."), false))
+      add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "Tap one to undo it: the chats come back from the archive.", false))
     }
   }
-
-  private fun ru() = java.util.Locale.getDefault().language == "ru"
 
   /** "Combine 3 chats", in the accent while two or more are checked (else grey: a tap says why). */
   private fun combineRow(item: ListItem, g: Tidy.Group): ListItem {
     val n = Tidy.chosen(g, checkedOf(g)).size
-    item.setString(if (ru()) "Объединить: $n" else if (n == 1) "Combine 1 chat" else "Combine $n chats")
+    item.setString(if (n == 1) "Combine 1 chat" else "Combine $n chats")
     item.setTextColorId(if (n >= 2) ColorId.textNeutral else ColorId.textLight)
     return item
   }
@@ -145,7 +142,7 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
     row.setSubtitleIcon(0, ColorId.NONE)
     row.setSubtitleLines(2)
     row.setSubtitle(c.text)
-    row.setSideText(tr("Undo", "Отменить"))
+    row.setSideText("Undo")
     row.setIsChecked(false, false)
     row.contentDescription = c.text
   }
@@ -204,7 +201,7 @@ class SusTidyController(context: Context, tdlib: Tdlib, private val folderId: In
       is ChatRow -> {
         val set = checkedOf(d.group)
         if (d.row.blocked()) {
-          UI.showToast(d.row.note.ifEmpty { tr("This chat can't be combined now", "Этот чат сейчас нельзя объединить") }, Toast.LENGTH_SHORT)
+          UI.showToast(d.row.note.ifEmpty { "This chat can't be combined now" }, Toast.LENGTH_SHORT)
           return
         }
         if (Tidy.toggle(d.group, set, d.row.id)) {

@@ -16,7 +16,6 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.tool.UI
@@ -78,8 +77,7 @@ object SusPhoneKey {
         make(false)
       }
     } catch (e: Exception) { // no secure screen lock: the keystore refuses a key that needs one
-      UI.showToast(tr("Set a screen lock on this phone first (Android settings → Security).",
-        "Сначала включите блокировку экрана (Настройки Android → Безопасность)."), Toast.LENGTH_LONG)
+      UI.showToast("Set a screen lock on this phone first (Android settings → Security).", Toast.LENGTH_LONG)
       return null
     }
     return publicKey()
@@ -104,8 +102,8 @@ object SusPhoneKey {
 
   /** Why it cannot, in words. */
   fun cannotSign(): String = if (authenticators() and DEVICE_CREDENTIAL != 0)
-    tr("Set a screen lock on this phone first (Android settings → Security).", "Сначала включите блокировку экрана (Настройки Android → Безопасность).")
-  else tr("Set up a fingerprint on this phone first (Android settings → Security).", "Сначала добавьте отпечаток в настройках Android (Безопасность).")
+    "Set a screen lock on this phone first (Android settings → Security)."
+  else "Set up a fingerprint on this phone first (Android settings → Security)."
 
   /**
    * Signs [payload] (its UTF-8 bytes, SHA256withECDSA, DER) right after the owner's fingerprint, face or passcode.
@@ -115,9 +113,9 @@ object SusPhoneKey {
     if (SusDemo.isActive) {
       val key = demoKey ?: run { ensure(); demoKey!! }
       // The demo's stand-in for the prompt: the app's own glass option sheet, tapped like the real one.
-      c.showOptions("$title\n$what\n" + tr("Demo: no fingerprint on this device.", "Демо: на этом устройстве нет отпечатка."),
+      c.showOptions("$title\n$what\n" + "Demo: no fingerprint on this device.",
         intArrayOf(R.id.btn_suslikSecureTouch, R.id.btn_cancel),
-        arrayOf(tr("Touch to confirm", "Подтвердить касанием"), c.context().getString(R.string.Cancel)),
+        arrayOf("Touch to confirm", c.context().getString(R.string.Cancel)),
         intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
         intArrayOf(R.drawable.baseline_fingerprint_24, R.drawable.baseline_cancel_24)) { _, id ->
         if (id == R.id.btn_suslikSecureTouch) {
@@ -134,11 +132,10 @@ object SusPhoneKey {
       Signature.getInstance("SHA256withECDSA").apply { initSign(store().getKey(ALIAS, null) as PrivateKey) }
     } catch (e: KeyPermanentlyInvalidatedException) { // fingerprints or the lock changed since: this key is gone for good
       forget()
-      UI.showToast(tr("Your fingerprints or screen lock changed: set this phone up again with your code.",
-        "Отпечатки или блокировка экрана изменились: настройте телефон заново с кодом."), Toast.LENGTH_LONG)
+      UI.showToast("Your fingerprints or screen lock changed: set this phone up again with your code.", Toast.LENGTH_LONG)
       return done(null)
     } catch (e: Exception) {
-      UI.showToast(tr("This phone's key cannot sign: ", "Ключ телефона не может подписать: ") + e.javaClass.simpleName, Toast.LENGTH_LONG)
+      UI.showToast("This phone's key cannot sign: " + e.javaClass.simpleName, Toast.LENGTH_LONG)
       return done(null)
     }
     val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {

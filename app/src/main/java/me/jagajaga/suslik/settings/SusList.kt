@@ -32,10 +32,6 @@ import me.jagajaga.suslik.meetings.MeetingTime
 
 internal fun str(id: Int): String = SusStrings.get(id)
 
-/** A UI string in place (English, Russian), for new screens: no shared table to collide in. */
-// feature: i18n.ru
-fun tr(en: String, ru: String): String = if (java.util.Locale.getDefault().language == "ru") ru else en
-
 /** A row's time like the chat list: "now" (within a minute, never a time still to come), today's time, else the date. */
 internal fun rowTime(context: Context, millis: Long): String =
   rowTime(context, millis, MeetingTime.kind(System.currentTimeMillis(), millis, android.text.format.DateUtils.isToday(millis)))
@@ -43,14 +39,17 @@ internal fun rowTime(context: Context, millis: Long): String =
 internal fun rowTime(context: Context, millis: Long, kind: MeetingTime.Kind): String = when (kind) {
   MeetingTime.Kind.NOW -> str(SusStrings.UP_NOW)
   MeetingTime.Kind.TIME -> android.text.format.DateFormat.getTimeFormat(context).format(millis)
-  MeetingTime.Kind.DATE -> android.text.format.DateFormat.format(datePattern("MMMd"), millis).toString()
+  MeetingTime.Kind.DATE -> java.text.SimpleDateFormat(datePattern("MMMd"), uiLocale()).format(java.util.Date(millis))
 }
 
 /**
- * A date pattern in the phone's language for [skeleton] ("MMMd", "yMMMd"): "MMM d" in English, "d MMM" in Russian.
- * The patterns were written the English way, so Russian rows said "нояб. 11" (visual QA 2026-11-16).
+ * The locale Suslik's own rows write dates in: the app's English (Telegram X's date locale), whatever the phone's
+ * language, so a date never comes out in another language than the words around it.
  */
-internal fun datePattern(skeleton: String): String = android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), skeleton)
+internal fun uiLocale(): java.util.Locale = org.thunderdog.challegram.core.Lang.dateFormatLocale()
+
+/** A date pattern for [skeleton] ("MMMd", "yMMMd") in [uiLocale]. */
+internal fun datePattern(skeleton: String): String = android.text.format.DateFormat.getBestDateTimePattern(uiLocale(), skeleton)
 
 /** [rows] on one card (Telegram X's shadows; the liquid look's inset card), separated. Nothing for no rows. */
 fun MutableList<ListItem>.addCard(rows: List<ListItem>) {

@@ -80,7 +80,7 @@ object SusLinks {
       return
     }
     if (!main.suslikShowFolder(folderId)) {
-      org.thunderdog.challegram.tool.UI.showToast(me.jagajaga.suslik.settings.tr("This folder is not on the chat list", "Этой папки нет в списке чатов"), android.widget.Toast.LENGTH_SHORT)
+      org.thunderdog.challegram.tool.UI.showToast("This folder is not on the chat list", android.widget.Toast.LENGTH_SHORT)
     }
   }
 

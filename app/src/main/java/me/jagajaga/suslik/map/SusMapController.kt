@@ -19,7 +19,6 @@ import me.jagajaga.meetingsync.RemoteRecording
 import me.jagajaga.meetingsync.ServerApi
 import me.jagajaga.suslik.core.SusLink
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusLinks
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -97,12 +96,12 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
   private var cameraSet = false
 
   override fun getId(): Int = R.id.controller_suslikMap
-  override fun getName(): CharSequence = tr("Map", "Карта")
+  override fun getName(): CharSequence = "Map"
   override fun getBackButton(): Int = BackHeaderButton.TYPE_BACK
   override fun getMenuId(): Int = R.id.menu_search
   override fun getSearchHint(): Int = R.string.Search
 
-  private fun subtitle(): String = if (!loaded) tr("Loading…", "Загрузка…") else MapPlaces.summary(places, Locale.getDefault().language != "ru")
+  private fun subtitle(): String = if (!loaded) "Loading…" else MapPlaces.summary(places)
 
   // liquid: the bar in the glass bars' colours (white / Night Blue's filling), as every other page; the map's GL surface
   // cannot be recorded into the frosted blur, so it is the bar's colour without the blur.
@@ -223,10 +222,10 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
     val items = ArrayList<ListItem>()
     if (place != null) {
       items.add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikMapPlace, R.drawable.baseline_location_on_24, place.name, false)
-        .setStringValue(listOf(place.area, MapPlaces.meetingsLabel(place.meetings.size, Locale.getDefault().language != "ru")).filter { it.isNotEmpty() }.joinToString(" · ")))
+        .setStringValue(listOf(place.area, MapPlaces.meetingsLabel(place.meetings.size)).filter { it.isNotEmpty() }.joinToString(" · ")))
       place.meetings.forEach { m -> items.add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikMapMeeting).setData(m)) }
     } else if (loaded) {
-      items.add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, tr("No meetings with a place yet", "Пока нет встреч с местом"), false))
+      items.add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, "No meetings with a place yet", false))
     }
     adapter.setItems(items, false)
     val parentHeight = (panel.parent as? View)?.height?.takeIf { it > 0 } ?: Screen.currentHeight()
@@ -252,7 +251,7 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
   }
 
   private fun day(iso: String?): String = runCatching {
-    SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd"), Locale.getDefault()).format(SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso!!.take(10))!!)
+    SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd"), me.jagajaga.suslik.settings.uiLocale()).format(SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso!!.take(10))!!)
   }.getOrDefault("")
 
   override fun onClick(v: View) {

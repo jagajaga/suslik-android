@@ -4,7 +4,6 @@
  */
 package me.jagajaga.suslik.meetings
 
-import me.jagajaga.suslik.settings.tr
 
 /**
  * A recording's picture: the emoji the server's summary chose for it (meeting-sync's `emoji`, the summary model picks
@@ -25,12 +24,12 @@ object MeetingLook {
 
   /** What a row says while the server still works on the recording. */
   fun status(r: MeetingData.Recording): String = when {
-    r.status == "failed" || r.status == "error" -> tr("Processing failed", "Не удалось обработать")
+    r.status == "failed" || r.status == "error" -> "Processing failed"
     !r.done -> when (r.stage) {
-      "transcribing" -> tr("Transcribing…", "Расшифровка…")
-      "voices", "speakers" -> tr("Recognising voices…", "Распознаём голоса…")
-      "summarizing" -> tr("Summarising…", "Пишем сводку…")
-      else -> tr("Processing…", "Обработка…")
+      "transcribing" -> "Transcribing…"
+      "voices", "speakers" -> "Recognising voices…"
+      "summarizing" -> "Summarising…"
+      else -> "Processing…"
     }
     else -> r.place ?: r.event ?: ""
   }

@@ -43,7 +43,7 @@ public class CardTest {
       + "{\"id\":\"t\",\"type\":\"toggle\",\"label\":\"Terrace\",\"value\":true},{\"id\":\"s\",\"type\":\"text\",\"label\":\"Name\",\"required\":true}]}");
     assertEquals(4.0, (Double) form.fields.get(0).value, 0);
     assertEquals(Boolean.TRUE, form.fields.get(1).value);
-    assertEquals("Send", form.submitLabel(false));
+    assertEquals("Send", form.submitLabel());
     assertFalse(form.hasCancel());
     assertTrue(card("{\"id\":\"k\",\"kind\":\"confirm\",\"title\":\"Delete?\",\"submit\":\"Delete 214\",\"danger\":true}").hasCancel());
   }
@@ -52,19 +52,19 @@ public class CardTest {
   public void checklistSelectionCountsAndBounds () {
     CardDraft d = new CardDraft(card(CHECKLIST));
     assertEquals(2, d.count());
-    assertEquals("Archive 2", d.submitText(false));
-    assertEquals("2 of 3 selected", d.countText(false));
+    assertEquals("Archive 2", d.submitText());
+    assertEquals("2 of 3 selected", d.countText());
     assertTrue(d.canSubmit());
     assertTrue(d.toggle("m2"));
-    assertEquals("Archive 3", d.submitText(false));
-    assertEquals("Tick at most 2", d.problem(false));
+    assertEquals("Archive 3", d.submitText());
+    assertEquals("Tick at most 2", d.problem());
     assertFalse(d.canSubmit());
     d.setAll(false);
-    assertEquals("Tick at least 1", d.problem(false));
+    assertEquals("Tick at least 1", d.problem());
     assertFalse(d.toggle("nope"));
     d.setAll(true);
     d.toggle("m1");
-    assertEquals("✓ Archive 2 of 3", d.summary(Card.ACTION_SUBMIT, false));
+    assertEquals("✓ Archive 2 of 3", d.summary(Card.ACTION_SUBMIT));
     JSONObject body = d.answerBody(Card.ACTION_SUBMIT);
     assertEquals("submit", body.optString("action"));
     assertEquals("[\"m2\",\"m3\"]", body.optJSONArray("selected").toString()); // the card's order
@@ -77,8 +77,8 @@ public class CardTest {
     assertFalse(d.pick("v8"));
     assertTrue(d.pick("v7"));
     assertTrue(d.canSubmit());
-    assertEquals("Choose", d.submitText(false));
-    assertEquals("Option 1", d.summary(Card.ACTION_SUBMIT, false));
+    assertEquals("Choose", d.submitText());
+    assertEquals("Option 1", d.summary(Card.ACTION_SUBMIT));
     JSONObject body = d.answerBody(Card.ACTION_SUBMIT);
     assertEquals("v7", body.optString("option"));
   }
@@ -91,10 +91,10 @@ public class CardTest {
       + "{\"id\":\"when\",\"type\":\"datetime\",\"label\":\"When\",\"value\":\"2026-11-05T20:30\"},"
       + "{\"id\":\"terrace\",\"type\":\"toggle\",\"label\":\"Terrace\"}]}");
     CardDraft d = new CardDraft(c);
-    assertEquals("Fill in: Name", d.problem(false));
+    assertEquals("Fill in: Name", d.problem());
     assertEquals(Boolean.FALSE, d.value("terrace")); // a toggle without a value is off, and is sent
     assertTrue(d.set("name", "Adrian"));
-    assertNull(d.problem(false));
+    assertNull(d.problem());
     assertTrue(d.step("guests", 1));
     assertEquals(12.0, (Double) d.value("guests"), 0);
     assertFalse(d.canStep("guests", 1));
@@ -108,8 +108,8 @@ public class CardTest {
     assertEquals(12L, v.opt("guests")); // a whole number goes as an integer
     assertEquals("2026-11-05T20:30", v.opt("when"));
     assertEquals(false, v.opt("terrace"));
-    assertEquals("✓ Book", d.summary(Card.ACTION_SUBMIT, false));
-    assertEquals("✕ Not now", d.summary(Card.ACTION_CANCEL, false));
+    assertEquals("✓ Book", d.summary(Card.ACTION_SUBMIT));
+    assertEquals("✕ Not now", d.summary(Card.ACTION_CANCEL));
     assertEquals("{\"action\":\"cancel\"}", d.answerBody(Card.ACTION_CANCEL).toString());
     assertTrue(c.hasCancel());
   }

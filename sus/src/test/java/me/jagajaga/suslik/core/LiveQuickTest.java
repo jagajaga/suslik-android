@@ -30,36 +30,34 @@ public class LiveQuickTest {
   }
 
   @Test
-  public void eachActionSendsItsOwnAskWithTheLabelInThePhonesLanguage () {
+  public void eachActionSendsItsOwnAskWithItsLabel () {
     String[][] want = {
-      {"questions", "Suggest questions", "Подсказать вопросы"},
-      {"catchup", "Catch up (last 1 min)", "Что я пропустил (последняя минута)"},
-      {"summary", "Summarize so far", "Итоги на сейчас"},
-      {"actions", "Action items", "Задачи"},
+      {"questions", "Suggest questions"},
+      {"catchup", "Catch up (last 1 min)"},
+      {"summary", "Summarize so far"},
+      {"actions", "Action items"},
     };
     assertEquals(want.length, LiveQuick.values().length);
-    for (int ru = 0; ru < 2; ru++) {
-      LiveSessionTest.Wire w = new LiveSessionTest.Wire();
-      LiveSession s = open(w);
-      for (int i = 0; i < want.length; i++) {
-        LiveQuick q = LiveQuick.values()[i];
-        String id = s.askQuick(q, ru == 1);
-        JSONObject f = w.last("live.ask");
-        assertEquals(id, f.getString("id"));
-        assertEquals("S1", f.getString("session"));
-        assertEquals(want[i][0], f.getString("action"));
-        assertEquals(want[i][1 + ru], f.getString("question"));
-        assertEquals("typed", f.getString("via"));
-        // Nothing else rides along: the gateway refuses unknown fields.
-        assertEquals(6, f.length());
-        LiveSession.Answer a = s.answers().get(i);
-        assertEquals(want[i][0], a.action);
-        assertEquals(want[i][1 + ru], a.question);
-        assertTrue(a.mine);
-        assertEquals("thinking", a.state);
-      }
-      assertEquals(4, w.all("live.ask").size());
+    LiveSessionTest.Wire w = new LiveSessionTest.Wire();
+    LiveSession s = open(w);
+    for (int i = 0; i < want.length; i++) {
+      LiveQuick q = LiveQuick.values()[i];
+      String id = s.askQuick(q);
+      JSONObject f = w.last("live.ask");
+      assertEquals(id, f.getString("id"));
+      assertEquals("S1", f.getString("session"));
+      assertEquals(want[i][0], f.getString("action"));
+      assertEquals(want[i][1], f.getString("question"));
+      assertEquals("typed", f.getString("via"));
+      // Nothing else rides along: the gateway refuses unknown fields.
+      assertEquals(6, f.length());
+      LiveSession.Answer a = s.answers().get(i);
+      assertEquals(want[i][0], a.action);
+      assertEquals(want[i][1], a.question);
+      assertTrue(a.mine);
+      assertEquals("thinking", a.state);
     }
+    assertEquals(4, w.all("live.ask").size());
   }
 
   @Test
@@ -69,7 +67,7 @@ public class LiveQuickTest {
     s.ask("Сколько?", "typed");
     assertFalse(w.last("live.ask").has("action"));
     assertNull(s.answers().get(0).action);
-    String id = s.askQuick(LiveQuick.CATCHUP, false);
+    String id = s.askQuick(LiveQuick.CATCHUP);
     w.say("type", "live.answer", "id", id, "state", "delta", "text", "• Anna");
     w.say("type", "live.answer", "id", id, "state", "done", "text", "• Anna sends the plan by Wednesday [00:48]", "quotes",
       new JSONArray().put(o("t", 48, "speaker", "room", "text", "Anna sends the plan by Wednesday.")));
@@ -77,7 +75,7 @@ public class LiveQuickTest {
     assertEquals("done", a.state);
     assertEquals("catchup", a.action);
     assertEquals(1, a.quotes.size());
-    assertNull(s.askQuick(null, false));
+    assertNull(s.askQuick(null));
   }
 
   @Test
@@ -85,7 +83,7 @@ public class LiveQuickTest {
     LiveSessionTest.Wire w = new LiveSessionTest.Wire();
     LiveSession s = open(w);
     w.down();
-    s.askQuick(LiveQuick.SUMMARY, true);
+    s.askQuick(LiveQuick.SUMMARY);
     assertEquals("error", s.answers().get(0).state);
     assertEquals(0, w.all("live.ask").size());
   }
@@ -108,7 +106,7 @@ public class LiveQuickTest {
     assertNull(s.answers().get(2).action);
     assertNull(s.answers().get(3).action);
     // Asked from this phone while following the Mac: same frame as in the room.
-    s.askQuick(LiveQuick.QUESTIONS, false);
+    s.askQuick(LiveQuick.QUESTIONS);
     assertEquals("questions", w.last("live.ask").getString("action"));
     assertEquals("M1", w.last("live.ask").getString("session"));
   }
@@ -122,11 +120,10 @@ public class LiveQuickTest {
     assertNull(LiveQuick.of(null));
     for (LiveQuick q : LiveQuick.values()) {
       assertEquals(q, LiveQuick.of(q.wire));
-      assertFalse(q.chip(false).isEmpty());
-      assertFalse(q.chip(true).isEmpty());
+      assertFalse(q.chip().isEmpty());
     }
-    assertEquals("1 min", LiveQuick.CATCHUP.chipHint(false));
-    assertNull(LiveQuick.SUMMARY.chipHint(true));
+    assertEquals("1 min", LiveQuick.CATCHUP.chipHint());
+    assertNull(LiveQuick.SUMMARY.chipHint());
   }
 
   /** The demo's socket answers quick asks as the gateway would: bullets citing the last minute for catch-up. */

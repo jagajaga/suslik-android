@@ -125,10 +125,6 @@ object VoiceTasks {
 
   // ---------------------------------------------------------------- what the sheet says
 
-  /** en/ru picked by the phone's language, like the rest of Suslik. */
-  internal var ru: () -> Boolean = { java.util.Locale.getDefault().language == "ru" }
-  private fun t(en: String, ru: String) = if (this.ru()) ru else en
-
   /** Text of a step row and its second line (counts), or null when the step is not shown (skipped / not started). */
   data class Line(val key: String, val state: VoiceTask.State, val text: String, val detail: String?, val fraction: Float?)
 
@@ -139,56 +135,56 @@ object VoiceTasks {
     val frac = if (running && s.total > 0) s.done.toFloat() / s.total else null
     when (s.key) {
       "saving" -> Line(s.key, s.state, when (task.kind) {
-        "merge" -> if (done) t("Voices joined", "Голоса объединены") else t("Joining the voices", "Объединяю голоса")
-        "split" -> if (done) t("Sample split off", "Образец отделён") else t("Splitting off the sample", "Отделяю образец")
-        "not" -> if (done) t("Answer saved", "Ответ сохранён") else t("Saving your answer", "Сохраняю ответ")
-        else -> if (done) t("Name saved: %s", "Имя сохранено: %s").format(who) else t("Saving name", "Сохраняю имя")
+        "merge" -> if (done) "Voices joined" else "Joining the voices"
+        "split" -> if (done) "Sample split off" else "Splitting off the sample"
+        "not" -> if (done) "Answer saved" else "Saving your answer"
+        else -> if (done) "Name saved: %s".format(who) else "Saving name"
       }, null, null)
       "learning" -> Line(s.key, s.state,
-        if (s.total > 0) t("Learning the voice from %s", "Изучаю голос по %s").format(samples(s.total)) else t("Learning the voice", "Изучаю голос"),
+        if (s.total > 0) "Learning the voice from %s".format(samples(s.total)) else "Learning the voice",
         null, null)
       "searching" -> {
         val n = task.suggested.size
         val merged = task.matches.count { it.merged }
         val text = if (done) when {
-          n == 0 && merged == 0 -> t("No similar voices in other recordings", "Похожих голосов в других записях нет")
-          else -> t("Found %s", "Найдено: %s").format(matches(n + merged))
-        } else t("Searching other recordings", "Ищу в других записях")
+          n == 0 && merged == 0 -> "No similar voices in other recordings"
+          else -> "Found %s".format(matches(n + merged))
+        } else "Searching other recordings"
         // The second line keeps the first short enough for 360 dp.
         val detail = when {
-          done -> if (s.total > 0) t("%d voices compared", "сравнено голосов: %d").format(s.total) else null
-          running && s.total > 0 -> t("For similar voices · %d of %d compared", "Похожие голоса · сравнено %d из %d").format(s.done, s.total)
-          else -> t("For similar voices", "Похожие голоса")
+          done -> if (s.total > 0) "%d voices compared".format(s.total) else null
+          running && s.total > 0 -> "For similar voices · %d of %d compared".format(s.done, s.total)
+          else -> "For similar voices"
         }
         Line(s.key, s.state, text, detail, frac)
       }
       else -> Line(s.key, s.state,
-        if (done) (if (s.total == 0) t("Transcripts already up to date", "Расшифровки уже в порядке") else t("Updated %s", "Обновлено: %s").format(transcripts(s.total)))
-        else t("Updating transcripts", "Обновляю расшифровки"),
-        if (running && s.total > 0) t("%d of %d", "%d из %d").format(s.done, s.total) else null, frac)
+        if (done) (if (s.total == 0) "Transcripts already up to date" else "Updated %s".format(transcripts(s.total)))
+        else "Updating transcripts",
+        if (running && s.total > 0) "%d of %d".format(s.done, s.total) else null, frac)
     }
   }
 
   /** The sheet's title. */
   fun title(task: VoiceTask, who: String): String = when (task.status) {
     VoiceTask.Status.RUNNING -> when (task.kind) {
-      "merge" -> t("Joining voices", "Объединяю голоса")
-      "split" -> t("Splitting off", "Отделяю")
-      "not" -> t("Learning from your answer", "Учитываю ответ")
-      else -> t("Naming %s", "Называю: %s").format(who)
+      "merge" -> "Joining voices"
+      "split" -> "Splitting off"
+      "not" -> "Learning from your answer"
+      else -> "Naming %s".format(who)
     }
     VoiceTask.Status.DONE -> done(task, who)
-    VoiceTask.Status.FAILED -> t("Didn't finish", "Не завершилось")
-    VoiceTask.Status.LOST -> t("Lost track of it", "Связь с задачей потеряна")
+    VoiceTask.Status.FAILED -> "Didn't finish"
+    VoiceTask.Status.LOST -> "Lost track of it"
   }
 
   private fun done(task: VoiceTask, who: String): String {
     val name = task.resultName ?: who
     return when (task.kind) {
-      "merge" -> t("United with %s", "Объединено с %s").format(name)
-      "split" -> t("Split off", "Отделено")
-      "not" -> t("Noted", "Учтено")
-      else -> if (task.name == "me") t("Marked as you", "Отмечено: это вы") else t("Named %s", "Назван: %s").format(name)
+      "merge" -> "United with %s".format(name)
+      "split" -> "Split off"
+      "not" -> "Noted"
+      else -> if (task.name == "me") "Marked as you" else "Named %s".format(name)
     }
   }
 
@@ -197,16 +193,16 @@ object VoiceTasks {
    * "Named Person A — relabelled 12 recordings · 2 similar voices to check".
    */
   fun summary(task: VoiceTask, who: String): String = when (task.status) {
-    VoiceTask.Status.FAILED -> t("Didn't finish: %s", "Не завершилось: %s").format(task.error ?: "?")
-    VoiceTask.Status.LOST -> t("The server restarted while saving. Check the person's page.", "Сервер перезапустился во время сохранения. Проверьте страницу человека.")
+    VoiceTask.Status.FAILED -> "Didn't finish: %s".format(task.error ?: "?")
+    VoiceTask.Status.LOST -> "The server restarted while saving. Check the person's page."
     VoiceTask.Status.RUNNING -> title(task, who)
     VoiceTask.Status.DONE -> buildString {
       append(done(task, who))
       val r = task.relabelled ?: 0
-      if (r == 1) append(t(" — relabelled 1 recording", " — переразмечена 1 запись"))
-      else if (r > 1) append(t(" — relabelled %d recordings", " — переразмечено записей: %d").format(r))
+      if (r == 1) append(" — relabelled 1 recording")
+      else if (r > 1) append(" — relabelled %d recordings".format(r))
       val open = task.suggested.count { it.answer == null }
-      if (open > 0) append(" · ").append(t("%s to check", "проверить: %s").format(similar(open)))
+      if (open > 0) append(" · ").append("%s to check".format(similar(open)))
     }
   }
 
@@ -214,41 +210,32 @@ object VoiceTasks {
   fun summaryRow(task: VoiceTask): String {
     val r = task.relabelled ?: 0
     return when {
-      r == 1 -> t("Relabelled 1 recording", "Переразмечена 1 запись")
-      r > 1 -> t("Relabelled %d recordings", "Переразмечено записей: %d").format(r)
-      else -> t("No transcripts needed changes", "Расшифровки менять не пришлось")
+      r == 1 -> "Relabelled 1 recording"
+      r > 1 -> "Relabelled %d recordings".format(r)
+      else -> "No transcripts needed changes"
     }
   }
 
-  private fun plural(n: Int, en1: String, enN: String, ru1: String, ru2: String, ru5: String): String =
-    if (ru()) {
-      val m10 = n % 10
-      val m100 = n % 100
-      "$n " + when {
-        m10 == 1 && m100 != 11 -> ru1
-        m10 in 2..4 && m100 !in 12..14 -> ru2
-        else -> ru5
-      }
-    } else "$n " + if (n == 1) en1 else enN
+  private fun plural(n: Int, one: String, other: String): String = "$n " + if (n == 1) one else other
 
-  fun samples(n: Int) = plural(n, "sample", "samples", "образцу", "образцам", "образцам")
-  fun matches(n: Int) = plural(n, "match", "matches", "совпадение", "совпадения", "совпадений")
-  fun transcripts(n: Int) = plural(n, "transcript", "transcripts", "расшифровка", "расшифровки", "расшифровок")
-  fun similar(n: Int) = plural(n, "similar voice", "similar voices", "похожий голос", "похожих голоса", "похожих голосов")
+  fun samples(n: Int) = plural(n, "sample", "samples")
+  fun matches(n: Int) = plural(n, "match", "matches")
+  fun transcripts(n: Int) = plural(n, "transcript", "transcripts")
+  fun similar(n: Int) = plural(n, "similar voice", "similar voices")
 
   /** A match's second line: "62% similar · 3 meetings · Meeting 1", or that it was joined on its own / answered. */
   fun matchLine(m: VoiceTask.Match): String {
     val parts = ArrayList<String>()
     when (m.answer) {
-      VoiceTask.Answer.SENDING_SAME, VoiceTask.Answer.SENDING_NOT -> parts.add(t("Saving…", "Сохраняю…"))
-      VoiceTask.Answer.SAME -> parts.add(t("Same person — joined", "Тот же человек — объединено"))
-      VoiceTask.Answer.NOT -> parts.add(t("Not them — won't be suggested again", "Не он — больше не предложим"))
-      VoiceTask.Answer.FAILED -> parts.add(t("Couldn't save — tap to try again", "Не сохранилось — нажмите ещё раз"))
+      VoiceTask.Answer.SENDING_SAME, VoiceTask.Answer.SENDING_NOT -> parts.add("Saving…")
+      VoiceTask.Answer.SAME -> parts.add("Same person — joined")
+      VoiceTask.Answer.NOT -> parts.add("Not them — won't be suggested again")
+      VoiceTask.Answer.FAILED -> parts.add("Couldn't save — tap to try again")
       null -> {}
     }
-    if (m.merged) parts.add(t("Same voice — joined automatically", "Тот же голос — объединён автоматически"))
-    else if (m.answer == null || m.answer == VoiceTask.Answer.FAILED) m.score?.let { parts.add(t("%d%% similar", "похож на %d%%").format(Math.round(it * 100))) }
-    if (m.answer == null && m.meetings != null && m.meetings > 0) parts.add(plural(m.meetings, "meeting", "meetings", "встреча", "встречи", "встреч"))
+    if (m.merged) parts.add("Same voice — joined automatically")
+    else if (m.answer == null || m.answer == VoiceTask.Answer.FAILED) m.score?.let { parts.add("%d%% similar".format(Math.round(it * 100))) }
+    if (m.answer == null && m.meetings != null && m.meetings > 0) parts.add(plural(m.meetings, "meeting", "meetings"))
     if (m.answer == null) m.recordings.firstOrNull()?.title?.let { parts.add(it) }
     return parts.joinToString(" · ")
   }

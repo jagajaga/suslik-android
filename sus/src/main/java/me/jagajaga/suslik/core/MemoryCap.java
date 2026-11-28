@@ -130,34 +130,34 @@ public final class MemoryCap {
   // ---------------------------------------------------------------- words
 
   /** "35% · about 3 weeks left", "$40 a month · about 2 months left": a choice with its effect. */
-  public String choice (MemoryImport.Budget b, boolean ru) {
-    String value = b.share != null ? MemoryImportText.share(b.share, ru) : MemoryImportText.cap(b, ru);
-    String left = left(b, ru);
+  public String choice (MemoryImport.Budget b) {
+    String value = b.share != null ? MemoryImportText.share(b.share) : MemoryImportText.cap(b);
+    String left = left(b);
     return left == null ? value : value + " · " + left;
   }
 
   /** "about 3 weeks left" at [b]; null when not known. */
-  public String left (MemoryImport.Budget b, boolean ru) {
+  public String left (MemoryImport.Budget b) {
     Long s = secondsAt(b);
     if (s == null) return null;
-    if (s <= 0) return ru ? "почти готово" : "almost done";
-    return ru ? "осталось " + MemoryImportText.duration(s, true) : MemoryImportText.duration(s, false) + " left";
+    if (s <= 0) return "almost done";
+    return MemoryImportText.duration(s) + " left";
   }
 
-  public static String title (boolean ru) {
-    return MemoryImportText.capTitle(ru);
+  public static String title () {
+    return MemoryImportText.capTitle();
   }
 
-  public static String other (boolean ru) {
-    return ru ? "Другой…" : "Other…";
+  public static String other () {
+    return "Other…";
   }
 
-  public static String perDay (boolean ru) {
-    return ru ? "В день" : "Per day";
+  public static String perDay () {
+    return "Per day";
   }
 
-  public static String perMonth (boolean ru) {
-    return ru ? "В месяц" : "Per month";
+  public static String perMonth () {
+    return "Per month";
   }
 
   /**
@@ -166,19 +166,19 @@ public final class MemoryCap {
    * use?" left "use?" alone on a line at 1080 px; Telegram X's text breaks even at a no-break space, so lines are kept
    * whole by their length. The emulator smoke checks no line of it is a single word, at both widths.)
    */
-  public String question (boolean ru) {
-    String now = cap != null && (cap.usd != null || cap.share != null) ? MemoryImportText.cap(cap, ru) : "—";
-    String q = subscription ? (ru ? "Сколько может тратить импорт?" : "How much may the import use?")
-      : (ru ? "Сколько может тратить импорт?" : "How much may the import spend?");
-    return q + "\n" + (ru ? "Сейчас: " : "Now: ") + now;
+  public String question () {
+    String now = cap != null && (cap.usd != null || cap.share != null) ? MemoryImportText.cap(cap) : "—";
+    String q = subscription ? "How much may the import use?"
+      : "How much may the import spend?";
+    return q + "\nNow: " + now;
   }
 
   /** The field's hint: the range and, once the value is valid, its effect. */
-  public String fieldHint (String typed, String period, boolean ru) {
+  public String fieldHint (String typed, String period) {
     Long v = subscription ? percent(typed) : dollars(typed);
-    String range = subscription ? String.format(Locale.ROOT, "%d–%d %%", min, max) : (ru ? "долларов, " : "dollars, ") + min + "–" + max;
+    String range = subscription ? String.format(Locale.ROOT, "%d–%d %%", min, max) : "dollars, " + min + "–" + max;
     if (v == null) return range;
-    String left = left(subscription ? share(v / 100.0) : usd(v, period), ru);
+    String left = left(subscription ? share(v / 100.0) : usd(v, period));
     return left == null ? range : left;
   }
 }

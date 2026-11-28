@@ -6,7 +6,6 @@ package me.jagajaga.suslik.meetings
 
 import android.widget.Toast
 import me.jagajaga.suslik.core.MeetingExport
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusShare
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.SettingsWrapBuilder
@@ -28,35 +27,32 @@ object SusMeetingShare {
   private const val CONTENT_FIRST = 1
   private const val LAYOUT_FIRST = 11
 
-  private fun ru() = java.util.Locale.getDefault().language == "ru"
-
   /** The option sheet for [ids] (in the order they were picked); [title] names a meeting for the "left out" toast. */
   fun ask(c: ViewController<*>, ids: List<String>, title: (String) -> String?) {
     if (ids.isEmpty()) return
-    val ru = ru()
     val content = R.id.btn_suslikMeetingExportContent
     val layout = R.id.btn_suslikMeetingExportLayout
     val items = ArrayList<ListItem>()
     MeetingExport.CONTENTS.forEachIndexed { i, x ->
       if (i > 0) items.add(ListItem(ListItem.TYPE_SEPARATOR_FULL))
-      items.add(ListItem(ListItem.TYPE_RADIO_OPTION, CONTENT_FIRST + i, 0, MeetingExport.label(x, ru), content, i == 0))
+      items.add(ListItem(ListItem.TYPE_RADIO_OPTION, CONTENT_FIRST + i, 0, MeetingExport.label(x), content, i == 0))
     }
     if (ids.size > 1) {
       // A popup has no background between its rows: the second group's label is a filled info row, as the title.
       items.add(ListItem(ListItem.TYPE_SEPARATOR_FULL))
-      items.add(ListItem(ListItem.TYPE_INFO, 0, 0, tr("Files", "Файлы"), false))
+      items.add(ListItem(ListItem.TYPE_INFO, 0, 0, "Files", false))
       items.add(ListItem(ListItem.TYPE_SEPARATOR_FULL))
       MeetingExport.LAYOUTS.forEachIndexed { i, x ->
         if (i > 0) items.add(ListItem(ListItem.TYPE_SEPARATOR_FULL))
-        items.add(ListItem(ListItem.TYPE_RADIO_OPTION, LAYOUT_FIRST + i, 0, MeetingExport.label(x, ru), layout, i == 0))
+        items.add(ListItem(ListItem.TYPE_RADIO_OPTION, LAYOUT_FIRST + i, 0, MeetingExport.label(x), layout, i == 0))
       }
     }
     c.showSettings(
       SettingsWrapBuilder(R.id.btn_suslikMeetingShareFiles)
-        .addHeaderItem(MeetingExport.title(ids.size, ru))
+        .addHeaderItem(MeetingExport.title(ids.size))
         .setRawItems(items)
         .setNeedSeparators(false)
-        .setSaveStr(tr("Share", "Поделиться"))
+        .setSaveStr("Share")
         // The rows are drawn on a canvas: their words as the description, for TalkBack and the emulator's taps.
         .setSettingProcessor { item, view, _ -> view.contentDescription = item.string }
         .setIntDelegate { _, result ->
@@ -70,7 +66,6 @@ object SusMeetingShare {
 
   /** Loads every detail (one after another, "Loading N of M…"), writes the files, opens the share sheet. */
   fun share(c: ViewController<*>, ids: List<String>, content: MeetingExport.Content, layout: MeetingExport.Layout, title: (String) -> String?) {
-    val ru = ru()
     val got = ArrayList<MeetingExport.Meeting>()
     val failed = ArrayList<String>()
     var stopped = false
@@ -86,7 +81,7 @@ object SusMeetingShare {
         finish(c, got, failed, content, layout, ids.size)
         return
       }
-      activity.showProgress(MeetingExport.progress(i + 1, ids.size, ru)) { stopped = true }
+      activity.showProgress(MeetingExport.progress(i + 1, ids.size)) { stopped = true }
       val path = "/v1/recordings/${ids[i]}/detail"
       MeetingData.get(path) { o, err ->
         // Offline: the copy this phone saved when the meeting was last opened.
@@ -110,8 +105,7 @@ object SusMeetingShare {
     layout: MeetingExport.Layout,
     asked: Int
   ) {
-    val ru = ru()
-    if (failed.isNotEmpty()) UI.showToast(MeetingExport.skipped(failed, ru), Toast.LENGTH_LONG)
+    if (failed.isNotEmpty()) UI.showToast(MeetingExport.skipped(failed), Toast.LENGTH_LONG)
     if (got.isEmpty()) return
     val dir = File(c.context().cacheDir, "export/meetings")
     Thread {

@@ -56,7 +56,7 @@ public class DemoFindTest {
     // The title's match is highlighted where it stands.
     assertEquals(1, r.topHit.titleHighlights.length);
     assertEquals("Blake", r.topHit.title.substring(r.topHit.titleHighlights[0][0], r.topHit.titleHighlights[0][1]));
-    assertNull(Find.whyHint(r.topHit, false));
+    assertNull(Find.whyHint(r.topHit));
   }
 
   @Test
@@ -76,10 +76,10 @@ public class DemoFindTest {
 
   @Test
   public void aTypoAndTheOtherScriptStillFindAndSayWhy () throws Exception {
-    assertEquals("typo", Find.whyHint(find("blaka").topHit, false));
+    assertEquals("typo", Find.whyHint(find("blaka").topHit));
     assertEquals("person:v_blake", find("blaka").topHit.ref);
     assertNull(find("идфлу").topHit); // "blake" on the Russian layout: the demo leaves layouts to the server
-    assertEquals("translit", Find.whyHint(find("вармонд").group(Find.NOTE).items.get(0), false));
+    assertEquals("translit", Find.whyHint(find("вармонд").group(Find.NOTE).items.get(0)));
     assertEquals("person:v_blake", find("bleyk").topHit.ref); // Блейк Ито, spelled as BGN does
     assertEquals("person:v_celeste", find("selesta").topHit.ref);
   }
@@ -109,8 +109,8 @@ public class DemoFindTest {
   public void filtersBecomeChipsAndNarrowTheAnswer () throws Exception {
     Find.Result r = find("checkpoint type:meeting,file from:blake");
     assertEquals(2, r.chips.size());
-    assertEquals("Type: meetings, files", Find.chipLabel(r.chips.get(0), false));
-    assertEquals("With: blake", Find.chipLabel(r.chips.get(1), false));
+    assertEquals("Type: meetings, files", Find.chipLabel(r.chips.get(0)));
+    assertEquals("With: blake", Find.chipLabel(r.chips.get(1)));
     for (Find.Group g : r.groups) assertEquals(Find.MEETING, g.type); // the file names no person
     assertEquals("checkpoint from:blake", Find.removeChip("checkpoint type:meeting,file from:blake", r.chips.get(0)));
     Find.Result files = find("file has:file in:folder");
@@ -125,11 +125,4 @@ public class DemoFindTest {
     assertTrue(find("blake -blake").isEmpty());
   }
 
-  @Test
-  public void anActionIsFoundByItsNameInRussian () throws Exception {
-    Find.Result r = find("настройки");
-    assertEquals(Find.ACTION, r.groups.get(0).type);
-    assertEquals("action:settings", r.topHit.ref);
-    assertEquals("Настройки", Find.title(r.topHit, true));
-  }
 }

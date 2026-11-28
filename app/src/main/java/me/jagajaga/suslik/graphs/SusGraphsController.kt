@@ -60,10 +60,8 @@ import kotlin.math.min
 class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), SusSection, Menu, MoreDelegate, SusGraphView.Listener {
   override val sectionId: Int get() = R.id.btn_suslikGraphs
   override fun getId(): Int = R.id.controller_suslikGraphs
-  override fun getName(): CharSequence = GraphText.section(ru)
+  override fun getName(): CharSequence = GraphText.section()
   override fun getMenuId(): Int = R.id.menu_suslikGraphs
-
-  private val ru: Boolean get() = java.util.Locale.getDefault().language == "ru"
   private val prefs = context.getSharedPreferences("suslik_graphs", Context.MODE_PRIVATE)
 
   private var current = Graphs.View.of(prefs.getString("view", null)) ?: Graphs.View.CIRCLES
@@ -131,9 +129,9 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
             if (stale(parsed)) UI.post({ if (!isDestroyed) load(path, true) }, 8000)
           }
           r is TdApi.Error -> failures[path] = r.code to r.message
-          else -> failures[path] = 0 to GraphText.error(0, null, ru)
+          else -> failures[path] = 0 to GraphText.error(0, null)
         }
-        if (r is TdApi.Error && (r.code == 403 || r.code == 501)) off = GraphText.error(r.code, r.message, ru)
+        if (r is TdApi.Error && (r.code == 403 || r.code == 501)) off = GraphText.error(r.code, r.message)
         rebuild()
       }
     }
@@ -178,13 +176,13 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     (answers[path] as? T)?.let { return it }
     val failed = failures[path]
     if (failed != null) {
-      add(list, GraphText.error(failed.first, failed.second, ru))
+      add(list, GraphText.error(failed.first, failed.second))
       list.add(ListItem(ListItem.TYPE_SHADOW_TOP))
-      list.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsRetry, R.drawable.baseline_refresh_24, if (ru) "Попробовать снова" else "Try again", false))
+      list.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsRetry, R.drawable.baseline_refresh_24, "Try again", false))
       list.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     } else {
       list.add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      list.add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, if (ru) "Загрузка…" else "Loading…", false))
+      list.add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, "Loading…", false))
     }
     return null
   }
@@ -196,7 +194,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   private fun graphCard(list: MutableList<ListItem>, g: Graphs.Graph) {
     if (g.isEmpty()) {
-      add(list, GraphText.nothingToDraw(current, days, ru))
+      add(list, GraphText.nothingToDraw(current, days))
       return
     }
     list.add(ListItem(ListItem.TYPE_SHADOW_TOP))
@@ -204,24 +202,23 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     list.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
   }
 
-  private fun updating(g: Any): String = if (stale(g)) (if (ru) " · обновляется…" else " · updating…") else ""
+  private fun updating(g: Any): String = if (stale(g)) " · updating…" else ""
 
   private fun circles(list: MutableList<ListItem>) {
     val g = answerOr<Graphs.Graph>(list, pathOf(current)) ?: return
-    list.addNote(GraphText.networkLine(g, ru) + updating(g))
+    list.addNote(GraphText.networkLine(g) + updating(g))
     graphCard(list, g)
     if (g.isEmpty()) return
-    list.addNote(if (g.ranked()) (if (ru) "Приближайте — появятся остальные люди; нажмите на точку, линию или круг"
-      else "Zoom in to see more people; tap a dot, a line or a circle")
-      else if (ru) "Сведите пальцы, чтобы приблизить; нажмите на точку — подробности" else "Pinch to zoom; tap a dot for details")
+    list.addNote(if (g.ranked()) "Zoom in to see more people; tap a dot, a line or a circle"
+      else "Pinch to zoom; tap a dot for details")
     if (g.groups.isNotEmpty()) {
-      list.addHeader(if (ru) "Круги" else "Circles")
+      list.addHeader("Circles")
       list.add(ListItem(ROW_CHIPS, R.id.btn_suslikGraphsLegend))
     }
     g.group(legend)?.let { circleRows(list, g, it) }
     val bridges = g.bridges.mapNotNull { id -> g.indexOf(id).takeIf { it >= 0 } }.take(6)
     if (bridges.isNotEmpty()) {
-      list.addHeader(if (ru) "Мосты между кругами" else "Bridges between circles")
+      list.addHeader("Bridges between circles")
       list.addCard(bridges.map { row(NodeRow(g, it)) })
     }
   }
@@ -229,22 +226,21 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   /** The focused circle: its name, what it is, Rename, and its people (most important first). */
   private fun circleRows(list: MutableList<ListItem>, g: Graphs.Graph, gr: Graphs.Group) {
     list.addHeader(gr.label)
-    GraphText.circleAbout(gr, today, ru).takeIf { it.isNotEmpty() }?.let { list.addNote(it) }
+    GraphText.circleAbout(gr, today).takeIf { it.isNotEmpty() }?.let { list.addNote(it) }
     val rows = ArrayList<ListItem>()
-    if (gr.renamable()) rows += ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsRename, R.drawable.baseline_edit_24, if (ru) "Переименовать круг" else "Rename circle", false)
-    rows += ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsCircleInfo, R.drawable.baseline_info_24, if (ru) "Из чего состоит круг" else "What this circle is made of", false)
+    if (gr.renamable()) rows += ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsRename, R.drawable.baseline_edit_24, "Rename circle", false)
+    rows += ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsCircleInfo, R.drawable.baseline_info_24, "What this circle is made of", false)
     val members = g.membersOf(gr.id)
     members.take(CIRCLE_ROWS).forEach { rows += row(NodeRow(g, it, circleOf = gr.id)) }
     list.addCard(rows)
     val more = max(gr.size, members.size) - min(members.size, CIRCLE_ROWS)
-    if (more > 0) list.addNote(if (ru) "и ещё " + GraphText.count(more.toLong(), "person", "people", "человек", "человека", "человек", true)
-      + " — приблизьте круг на графе" else "and " + GraphText.count(more.toLong(), "more person", "more people", "", "", "", false) + " — zoom into the circle on the graph")
+    if (more > 0) list.addNote("and " + GraphText.count(more.toLong(), "more person", "more people") + " — zoom into the circle on the graph")
   }
 
   private fun person(list: MutableList<ListItem>) {
     if (personId == null) {
-      add(list, if (ru) "Выберите человека — здесь будут его связи" else "Pick someone to see their ties")
-      list.addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsPick, R.drawable.baseline_person_24, if (ru) "Выбрать человека" else "Choose a person", false)))
+      add(list, "Pick someone to see their ties")
+      list.addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsPick, R.drawable.baseline_person_24, "Choose a person", false)))
       return
     }
     val g = answerOr<Graphs.Graph>(list, pathOf(current)) ?: return
@@ -257,8 +253,8 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     }
     list.addCard(listOfNotNull(
       if (subject >= 0) row(NodeRow(g, subject, header = true)) else null,
-      ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsIntroOf, R.drawable.baseline_swap_horiz_24, if (ru) "Как я с ним знаком" else "How I know them", false),
-      ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsPick, R.drawable.baseline_person_24, if (ru) "Другой человек…" else "Another person…", false),
+      ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsIntroOf, R.drawable.baseline_swap_horiz_24, "How I know them", false),
+      ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsPick, R.drawable.baseline_person_24, "Another person…", false),
     ))
     graphCard(list, g)
     if (subject >= 0) {
@@ -266,11 +262,11 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       val ties = near.filter { g.edge(it, subject)?.weak != true }.take(15)
       val weak = near.filter { g.edge(it, subject)?.weak == true }.take(10)
       if (ties.isNotEmpty()) {
-        list.addHeader(if (ru) "Самые сильные связи" else "Strongest ties")
+        list.addHeader("Strongest ties")
         list.addCard(ties.map { row(NodeRow(g, it, tieTo = subject)) })
       }
       if (weak.isNotEmpty()) {
-        list.addHeader(if (ru) "Только упоминались вместе · слабые связи" else "Only named together · weak ties")
+        list.addHeader("Only named together · weak ties")
         list.addCard(weak.map { row(NodeRow(g, it, tieTo = subject)) })
       }
     }
@@ -278,8 +274,8 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   private fun intro(list: MutableList<ListItem>) {
     if (introId == null) {
-      add(list, if (ru) "С кем вы хотите познакомиться? Покажу общих знакомых и общие чаты" else "Who do you want to reach? You'll see mutual contacts and shared chats")
-      list.addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsPick, R.drawable.baseline_person_24, if (ru) "Выбрать человека" else "Choose a person", false)))
+      add(list, "Who do you want to reach? You'll see mutual contacts and shared chats")
+      list.addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsPick, R.drawable.baseline_person_24, "Choose a person", false)))
       return
     }
     val g = answerOr<Graphs.Graph>(list, pathOf(current)) ?: return
@@ -290,19 +286,19 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   private fun introRows(list: MutableList<ListItem>, g: Graphs.Graph) {
     val them = g.subjectId?.let { g.indexOf(it) }?.takeIf { it >= 0 }
     list.addCard(listOfNotNull(
-      them?.let { row(NodeRow(g, it, header = true, title = GraphText.introTitle(g, ru))) },
-      ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsPick, R.drawable.baseline_person_24, if (ru) "Другой человек…" else "Another person…", false),
+      them?.let { row(NodeRow(g, it, header = true, title = GraphText.introTitle(g))) },
+      ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsPick, R.drawable.baseline_person_24, "Another person…", false),
       ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikGraphsToggle, R.drawable.baseline_bubble_chart_24,
-        if (showIntroGraph) (if (ru) "Скрыть граф" else "Hide the graph") else (if (ru) "Показать граф" else "Show the graph"), false),
+        if (showIntroGraph) "Hide the graph" else "Show the graph", false),
     ))
-    list.addNote(GraphText.introSummary(g, ru) + updating(g))
+    list.addNote(GraphText.introSummary(g) + updating(g))
     if (showIntroGraph) graphCard(list, g)
     if (g.directEvidence.isNotEmpty()) {
       // What ties you directly, strongest first (a direct chat, shared small groups, meetings attended together).
-      list.addHeader(if (ru) "Как вы связаны" else "How you're connected")
+      list.addHeader("How you're connected")
       list.addCard(g.directEvidence.map { row(EvidenceRow(it)) })
     } else if (g.places.isNotEmpty()) {
-      list.addHeader(if (ru) "Где вы пересекаетесь" else "Where you both are")
+      list.addHeader("Where you both are")
       list.addCard(g.places.map { row(it) })
     }
     // Mutual contacts the server marks weak (only named together somewhere) are listed apart, under their own title.
@@ -310,48 +306,48 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     val mutual = all.filter { !isWeak(g, it) }
     val weak = all.filter { isWeak(g, it) }
     if (mutual.isNotEmpty()) {
-      list.addHeader((if (ru) "Попросить познакомить · " else "Ask for an intro · ") + GraphText.num(maxOf(g.mutualTotal - weak.size, mutual.size).toLong(), ru))
+      list.addHeader("Ask for an intro · " + GraphText.num(maxOf(g.mutualTotal - weak.size, mutual.size).toLong()))
       list.addCard(mutual.map { row(NodeRow(g, it, rank = mutual.indexOf(it) + 1)) })
     }
     if (weak.isNotEmpty()) {
-      list.addHeader(if (ru) "Только упоминались вместе · слабые связи" else "Only named together · weak ties")
+      list.addHeader("Only named together · weak ties")
       list.addCard(weak.map { row(NodeRow(g, it)) })
     }
     if (g.alsoMentioned.isNotEmpty()) {
       // Named together somewhere, nothing more: never offered as an introducer, never drawn.
-      list.addHeader((if (ru) "Только упоминались вместе · " else "Only named together · ") + GraphText.num(g.alsoMentionedTotal.toLong(), ru))
+      list.addHeader("Only named together · " + GraphText.num(g.alsoMentionedTotal.toLong()))
       list.addCard(g.alsoMentioned.map { row(it) })
     }
     val chain = g.chain?.mapNotNull { id -> g.indexOf(id).takeIf { it >= 0 } }.orEmpty()
     if (chain.size > 2) {
-      list.addHeader(if (ru) "Цепочка" else "The chain")
+      list.addHeader("The chain")
       list.addCard(chain.map { row(NodeRow(g, it)) })
     }
   }
 
   private fun pulse(list: MutableList<ListItem>) {
     val p = answerOr<Graphs.Pulse>(list, pathOf(current)) ?: return
-    p.laggingTelegram()?.let { list.addNote(GraphText.telegramBanner(it, p.today ?: today, ru), ColorId.textNegative) }
+    p.laggingTelegram()?.let { list.addNote(GraphText.telegramBanner(it, p.today ?: today), ColorId.textNegative) }
     list.add(ListItem(ROW_CHIPS, R.id.btn_suslikGraphsPulseLists))
     val items = p.list(pulseList)
-    if (items.isEmpty()) add(list, if (ru) "Здесь сейчас никого" else "Nobody here right now")
+    if (items.isEmpty()) add(list, "Nobody here right now")
     else list.addCard(items.map { row(PulseRow(p, it, pulseList)) })
-    GraphText.asOf(p, ru)?.let { list.addNote(it + updating(p)) }
+    GraphText.asOf(p)?.let { list.addNote(it + updating(p)) }
   }
 
   private fun meetings(list: MutableList<ListItem>) {
     list.add(ListItem(ROW_CHIPS, R.id.btn_suslikGraphsDays))
     val g = answerOr<Graphs.Graph>(list, pathOf(current)) ?: return
-    list.addNote(GraphText.meetingsLine(g, days, ru) + updating(g))
+    list.addNote(GraphText.meetingsLine(g, days) + updating(g))
     graphCard(list, g)
     if (g.threads.isNotEmpty()) {
       // Storylines: meetings that share people and topics, most recently active first.
-      list.addHeader(if (ru) "Сюжеты" else "Storylines")
+      list.addHeader("Storylines")
       list.addCard(g.threads.map { row(ThreadRow(it)) })
     }
     val ms = g.nodes.indices.filter { g.nodes[it].kind == "meeting" }.sortedByDescending { g.nodes[it].date ?: "" }
     if (ms.isNotEmpty()) {
-      list.addHeader(if (ru) "Встречи" else "Meetings")
+      list.addHeader("Meetings")
       list.addCard(ms.map { row(NodeRow(g, it)) })
     }
   }
@@ -374,7 +370,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   private fun rowWords(d: Any?): String = when (d) {
     is NodeRow -> d.title ?: d.g.nodes[d.index].name
-    is Graphs.Place -> GraphText.place(d, ru)
+    is Graphs.Place -> GraphText.place(d)
     is PulseRow -> d.item.name
     is EvidenceRow -> d.e.title ?: d.e.kind
     is Graphs.Mention -> d.name
@@ -395,28 +391,28 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         val n = d.g.nodes[d.index]
         view.setTitle(d.title ?: n.name)
         val sub = when {
-          d.header && d.g.view == "person" -> listOfNotNull(GraphText.subtitle(d.g, n, today, ru),
-            d.g.metrics["ties"]?.let { GraphText.count(it.toLong(), "tie", "ties", "связь", "связи", "связей", ru) }).joinToString(" · ")
-          d.header -> (GraphText.subtitle(d.g, n, today, ru)?.takeIf { d.g.view != "path" } ?: if (ru) "Открыть страницу" else "Open their page")
-          d.tieTo >= 0 -> d.g.edge(d.index, d.tieTo)?.let { GraphText.tie(it, ru) } ?: ""
-          d.circleOf != Int.MIN_VALUE -> GraphText.memberLine(d.g, n, d.circleOf, today, ru)
-          n.kind == "meeting" -> listOfNotNull(GraphText.date(n.date ?: n.subtitle, today, ru),
+          d.header && d.g.view == "person" -> listOfNotNull(GraphText.subtitle(d.g, n, today),
+            d.g.metrics["ties"]?.let { GraphText.count(it.toLong(), "tie", "ties") }).joinToString(" · ")
+          d.header -> (GraphText.subtitle(d.g, n, today)?.takeIf { d.g.view != "path" } ?: "Open their page")
+          d.tieTo >= 0 -> d.g.edge(d.index, d.tieTo)?.let { GraphText.tie(it) } ?: ""
+          d.circleOf != Int.MIN_VALUE -> GraphText.memberLine(d.g, n, d.circleOf, today)
+          n.kind == "meeting" -> listOfNotNull(GraphText.date(n.date ?: n.subtitle, today),
             d.g.neighbours(d.index).take(4).joinToString(", ") { d.g.nodes[it].label }.takeIf { it.isNotEmpty() }).joinToString(" · ")
-          d.rank > 0 -> listOfNotNull(d.g.edge(d.index, 0)?.let { GraphText.tie(it, ru) }, GraphText.subtitle(d.g, n, today, ru)).firstOrNull { it.isNotEmpty() } ?: ""
-          else -> GraphText.nodeInfo(d.g, n, today, ru).replace('\n', ' ')
+          d.rank > 0 -> listOfNotNull(d.g.edge(d.index, 0)?.let { GraphText.tie(it) }, GraphText.subtitle(d.g, n, today)).firstOrNull { it.isNotEmpty() } ?: ""
+          else -> GraphText.nodeInfo(d.g, n, today).replace('\n', ' ')
         }
         view.setSubtitle(sub)
         view.setSubtitleLines(if (d.tieTo >= 0 || d.header) 2 else 1)
         if (n.kind == "meeting") {
           view.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(5), R.drawable.baseline_mic_24))
-          view.setTime(if (n.link == null) (if (ru) "без записи" else "no recording") else null)
+          view.setTime(if (n.link == null) "no recording" else null)
         } else {
           view.setAvatar(null, personAvatar(n.personId() ?: n.id, n.name))
           if (d.rank > 0) view.setTime("#" + d.rank)
         }
       }
       is Graphs.Place -> {
-        view.setTitle(GraphText.place(d, ru))
+        view.setTitle(GraphText.place(d))
         view.setNoSubtitle(true)
         val icon = when (d.kind) { "chat" -> R.drawable.baseline_chat_bubble_24; "email" -> R.drawable.baseline_email_24; "group" -> R.drawable.baseline_group_24; "meetings" -> R.drawable.baseline_mic_24; else -> R.drawable.baseline_link_24 }
         // The colour of its square in the graph (the same slot), so the row and the picture match.
@@ -425,25 +421,25 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       }
       is EvidenceRow -> {
         val e = d.e
-        view.setTitle(e.title ?: e.place?.let { GraphText.place(it, ru) } ?: e.kind)
-        view.setSubtitle(GraphText.tie(e, ru))
+        view.setTitle(e.title ?: e.place?.let { GraphText.place(it) } ?: e.kind)
+        view.setSubtitle(GraphText.tie(e))
         view.setSubtitleLines(2)
-        view.setTime(if (e.weak) (if (ru) "слабая" else "weak") else null)
+        view.setTime(if (e.weak) "weak" else null)
         val icon = when (e.kind) { "dm" -> R.drawable.baseline_chat_bubble_24; "email" -> R.drawable.baseline_email_24; "group" -> R.drawable.baseline_group_24
           "attended", "meeting" -> R.drawable.baseline_mic_24; else -> R.drawable.baseline_link_24 }
         view.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(if (e.weak) 4 else 3), icon))
       }
       is Graphs.Mention -> {
         view.setTitle(d.name)
-        view.setSubtitle(GraphText.tieLines(d.evidence, ru).replace('\n', ' '))
+        view.setSubtitle(GraphText.tieLines(d.evidence).replace('\n', ' '))
         view.setSubtitleLines(2)
         view.setAvatar(null, personAvatar(d.id, d.name))
       }
       is PulseRow -> {
         view.setTitle(d.item.name)
-        view.setSubtitle(GraphText.pulseWhy(d.item, d.list, d.p.today ?: today, ru))
+        view.setSubtitle(GraphText.pulseWhy(d.item, d.list, d.p.today ?: today))
         view.setSubtitleLines(2)
-        view.setTime(GraphText.date(d.item.last, d.p.today ?: today, ru))
+        view.setTime(GraphText.date(d.item.last, d.p.today ?: today))
         view.setSuslikBars(d.item.months)
         view.setAvatar(null, personAvatar(d.item.id, d.item.name))
       }
@@ -451,10 +447,10 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         val t = d.t
         view.setTitle(t.title)
         val last = t.meetings.lastOrNull()?.date
-        view.setSubtitle(listOfNotNull(GraphText.count(t.meetings.size.toLong(), "meeting", "meetings", "встреча", "встречи", "встреч", ru),
+        view.setSubtitle(listOfNotNull(GraphText.count(t.meetings.size.toLong(), "meeting", "meetings"),
           t.topics.take(3).joinToString(", ").takeIf { it.isNotEmpty() }, t.people.take(3).joinToString(", ") { it[1] }.takeIf { it.isNotEmpty() }).joinToString(" · "))
         view.setSubtitleLines(2)
-        view.setTime(GraphText.date(last, today, ru))
+        view.setTime(GraphText.date(last, today))
         view.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(2), R.drawable.baseline_forum_24))
       }
     }
@@ -475,7 +471,6 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       is SusGraphView -> {
         val before = graphView?.get()
         graphView = WeakReference(view)
-        view.ru = ru
         view.today = today
         val g = item.data as Graphs.Graph
         view.setGraph(g, when (current) {
@@ -496,19 +491,19 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       R.id.btn_suslikGraphsTabs -> {
         val tabs = Graphs.View.values()
         v.chips = tabs.map { t ->
-          SusChipsView.Chip(TAB_ICONS[t.ordinal], GraphText.tab(t, ru))
+          SusChipsView.Chip(TAB_ICONS[t.ordinal], GraphText.tab(t))
         }
         v.selected = tabs.indexOf(current)
         v.onChip = { i -> switchTo(tabs[i]) }
       }
       R.id.btn_suslikGraphsLegend -> {
         val g = answers[pathOf(current)] as? Graphs.Graph ?: return
-        v.chips = g.groups.map { gr -> SusChipsView.Chip(0, gr.label + if (gr.size > 0) " · " + GraphText.num(gr.size.toLong(), ru) else "", SusGraphView.colorOf(gr.color)) }
+        v.chips = g.groups.map { gr -> SusChipsView.Chip(0, gr.label + if (gr.size > 0) " · " + GraphText.num(gr.size.toLong()) else "", SusGraphView.colorOf(gr.color)) }
         v.selected = g.groups.indexOfFirst { it.id == legend }
         v.onChip = { i -> focusCircle(g, if (legend == g.groups[i].id) Int.MIN_VALUE else g.groups[i].id) }
       }
       R.id.btn_suslikGraphsDays -> {
-        v.chips = Graphs.MEETING_DAYS.map { d -> SusChipsView.Chip(0, GraphText.count(d.toLong(), "day", "days", "день", "дня", "дней", ru)) }
+        v.chips = Graphs.MEETING_DAYS.map { d -> SusChipsView.Chip(0, GraphText.count(d.toLong(), "day", "days")) }
         v.selected = Graphs.MEETING_DAYS.indexOf(days)
         v.onChip = { i ->
           days = Graphs.MEETING_DAYS[i]
@@ -520,7 +515,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       R.id.btn_suslikGraphsPulseLists -> {
         val p = answers[pathOf(Graphs.View.PULSE)] as? Graphs.Pulse ?: return
         val lists = Graphs.PulseList.values()
-        v.chips = lists.map { l -> SusChipsView.Chip(0, GraphText.pulseList(l, ru) + " · " + p.count(l)) }
+        v.chips = lists.map { l -> SusChipsView.Chip(0, GraphText.pulseList(l) + " · " + p.count(l)) }
         v.selected = lists.indexOf(pulseList)
         v.onChip = { i ->
           pulseList = lists[i]
@@ -550,10 +545,10 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   /** His own name for a circle (empty: the generated one again); the gateway keeps it. */
   private fun renameCircle(g: Graphs.Graph, gr: Graphs.Group) {
     val key = gr.key ?: return
-    openInputAlert(if (ru) "Название круга" else "Circle name", if (ru) "Название" else "Name", R.string.Save, R.string.Cancel, gr.label, { _, result ->
+    openInputAlert("Circle name", "Name", R.string.Save, R.string.Cancel, gr.label, { _, result ->
       val name = result.replace(Regex("\\s+"), " ").trim()
       if (name.length > 40) {
-        UI.showToast(if (ru) "Не длиннее 40 знаков" else "At most 40 characters", android.widget.Toast.LENGTH_SHORT)
+        UI.showToast("At most 40 characters", android.widget.Toast.LENGTH_SHORT)
         return@openInputAlert false
       }
       if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs rename $key '$name'")
@@ -577,24 +572,24 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   /** What a circle is: its place, what was folded into it and why, its people's meetings (each opens). */
   private fun circleSheet(g: Graphs.Graph, gr: Graphs.Group) {
-    val info = GraphText.circleSheet(gr, today, ru)
+    val info = GraphText.circleSheet(gr, today)
     if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs circle sheet ${gr.key}: " + info.replace('\n', ' '))
     val ids = ArrayList<Int>()
     val titles = ArrayList<String>()
     val icons = ArrayList<Int>()
     val actions = ArrayList<() -> Unit>()
     if (gr.renamable()) {
-      ids += OPTION_IDS[0]; titles += if (ru) "Переименовать" else "Rename"; icons += R.drawable.baseline_edit_24
+      ids += OPTION_IDS[0]; titles += "Rename"; icons += R.drawable.baseline_edit_24
       actions += { renameCircle(g, gr) }
     }
     for (m in gr.meetings) {
       val link = m.link?.takeIf { SusLink.parse(it) != null } ?: continue
       if (ids.size >= OPTION_IDS.size) break
-      ids += OPTION_IDS[ids.size]; titles += m.title + (GraphText.date(m.date, today, ru)?.let { " · $it" } ?: ""); icons += R.drawable.baseline_mic_24
+      ids += OPTION_IDS[ids.size]; titles += m.title + (GraphText.date(m.date, today)?.let { " · $it" } ?: ""); icons += R.drawable.baseline_mic_24
       actions += { openLink(link) }
     }
     gr.link?.takeIf { SusLink.parse(it) != null && ids.size < OPTION_IDS.size }?.let { l ->
-      ids += OPTION_IDS[ids.size]; titles += if (ru) "Открыть чат" else "Open the chat"; icons += R.drawable.baseline_forum_24
+      ids += OPTION_IDS[ids.size]; titles += "Open the chat"; icons += R.drawable.baseline_forum_24
       actions += { openLink(l) }
     }
     options(info, ids, titles, icons, actions)
@@ -654,7 +649,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   private fun pickPerson() {
     val a = context() as? MainActivity ?: return
-    val question = if (current == Graphs.View.INTRO) (if (ru) "С кем познакомиться?" else "Who do you want to reach?") else (if (ru) "Чьи связи показать?" else "Whose network?")
+    val question = if (current == Graphs.View.INTRO) "Who do you want to reach?" else "Whose network?"
     a.navigation().navigateTo(me.jagajaga.suslik.people.SusPersonPicker(a, tdlib).setup(question, emptyList(), false, { name, id ->
       show(if (current == Graphs.View.INTRO) Graphs.View.INTRO else Graphs.View.PERSON, id ?: name)
     }, allowNew = false))
@@ -664,23 +659,23 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   override fun onNode(graph: Graphs.Graph, index: Int) {
     val n = graph.nodes[index]
-    val why = if (n.evidence.isNotEmpty()) GraphText.tieLines(n.evidence, ru) else ""
-    val info = listOf(n.name, GraphText.nodeInfo(graph, n, today, ru), why).filter { it.isNotEmpty() }.joinToString("\n")
+    val why = if (n.evidence.isNotEmpty()) GraphText.tieLines(n.evidence) else ""
+    val info = listOf(n.name, GraphText.nodeInfo(graph, n, today), why).filter { it.isNotEmpty() }.joinToString("\n")
     val ids = ArrayList<Int>()
     val titles = ArrayList<String>()
     val icons = ArrayList<Int>()
     fun option(id: Int, title: String, icon: Int) { ids += id; titles += title; icons += icon }
     val person = n.personId()
     when {
-      n.kind == "meeting" && n.link != null -> option(R.id.btn_suslikGraphsOpen, if (ru) "Открыть встречу" else "Open the meeting", R.drawable.baseline_mic_24)
-      person != null && n.kind != "you" -> option(R.id.btn_suslikGraphsOpen, if (n.kind == "place") (if (ru) "Открыть человека" else "Open the person") else (if (ru) "Открыть" else "Open"), R.drawable.baseline_person_24)
+      n.kind == "meeting" && n.link != null -> option(R.id.btn_suslikGraphsOpen, "Open the meeting", R.drawable.baseline_mic_24)
+      person != null && n.kind != "you" -> option(R.id.btn_suslikGraphsOpen, if (n.kind == "place") "Open the person" else "Open", R.drawable.baseline_person_24)
     }
-    if (person != null && n.kind != "you" && !(graph.view == "person" && n.focus)) option(R.id.btn_suslikGraphsNetwork, if (ru) "Его связи" else "Their network", R.drawable.baseline_bubble_chart_24)
-    if (person != null && n.kind != "you" && !(graph.view == "path" && person == graph.subjectId)) option(R.id.btn_suslikGraphsIntro, if (ru) "Как я с ним знаком" else "How I know them", R.drawable.baseline_swap_horiz_24)
+    if (person != null && n.kind != "you" && !(graph.view == "person" && n.focus)) option(R.id.btn_suslikGraphsNetwork, "Their network", R.drawable.baseline_bubble_chart_24)
+    if (person != null && n.kind != "you" && !(graph.view == "path" && person == graph.subjectId)) option(R.id.btn_suslikGraphsIntro, "How I know them", R.drawable.baseline_swap_horiz_24)
     // What its evidence links to (a meeting attended, a shared group), as on a tie's sheet.
     val links = evidenceLinks(n.evidence, 3)
     links.forEachIndexed { i, (title, _) -> option(OPTION_IDS[i], title, R.drawable.baseline_link_24) }
-    if (ids.isEmpty()) option(R.id.btn_cancel, if (ru) "Закрыть" else "Close", R.drawable.baseline_cancel_24)
+    if (ids.isEmpty()) option(R.id.btn_cancel, "Close", R.drawable.baseline_cancel_24)
     val popup = showOptions(info, ids.toIntArray(), titles.toTypedArray(), null, icons.toIntArray()) { _, id ->
       OPTION_IDS.indexOf(id).takeIf { it in links.indices }?.let { openLink(links[it].second) }
       when (id) {
@@ -697,8 +692,8 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   private fun evidenceLinks(evidence: List<Graphs.Evidence>, max: Int): List<Pair<String, String>> {
     val out = ArrayList<Pair<String, String>>()
     for (v in evidence) {
-      v.openable()?.let { if (out.none { o -> o.second == it }) out += GraphText.openEvidence(v, ru) to it }
-      for (it in v.items) it.openable()?.let { l -> if (out.none { o -> o.second == l }) out += GraphText.openItem(it, ru) to l }
+      v.openable()?.let { if (out.none { o -> o.second == it }) out += GraphText.openEvidence(v) to it }
+      for (it in v.items) it.openable()?.let { l -> if (out.none { o -> o.second == l }) out += GraphText.openItem(it) to l }
     }
     return out.take(max)
   }
@@ -708,7 +703,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     val e = graph.edges[index]
     val a = graph.nodes[e.a]
     val b = graph.nodes[e.b]
-    val info = a.name + " — " + b.name + "\n" + GraphText.tieLines(e, ru)
+    val info = a.name + " — " + b.name + "\n" + GraphText.tieLines(e)
     val ids = ArrayList<Int>()
     val titles = ArrayList<String>()
     val icons = ArrayList<Int>()
@@ -720,7 +715,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     for (p in listOf(a, b)) {
       val id = p.personId() ?: continue
       if (p.kind == "you" || ids.size >= OPTION_IDS.size) continue
-      ids += OPTION_IDS[ids.size]; titles += (if (ru) "Связи: " else "Network of ") + p.name; icons += R.drawable.baseline_bubble_chart_24
+      ids += OPTION_IDS[ids.size]; titles += "Network of " + p.name; icons += R.drawable.baseline_bubble_chart_24
       actions += { show(Graphs.View.PERSON, id) }
     }
     if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs edge sheet ${e.source} ${e.target}: " + titles.joinToString(","))
@@ -729,14 +724,14 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   /** Evidence on its own (a direct tie, someone only named together): its lines and what it opens. */
   private fun evidenceSheet(who: String?, evidence: List<Graphs.Evidence>, personLink: String?) {
-    val info = listOfNotNull(who, GraphText.tieLines(evidence, ru)).joinToString("\n")
+    val info = listOfNotNull(who, GraphText.tieLines(evidence)).joinToString("\n")
     if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs evidence sheet ${who ?: "-"}: " + info.replace('\n', ' '))
     val ids = ArrayList<Int>()
     val titles = ArrayList<String>()
     val icons = ArrayList<Int>()
     val actions = ArrayList<() -> Unit>()
     if (personLink != null) {
-      ids += OPTION_IDS[0]; titles += if (ru) "Открыть" else "Open"; icons += R.drawable.baseline_person_24
+      ids += OPTION_IDS[0]; titles += "Open"; icons += R.drawable.baseline_person_24
       actions += { openLink(personLink) }
     }
     for ((title, link) in evidenceLinks(evidence, OPTION_IDS.size - ids.size)) {
@@ -756,19 +751,19 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     for (m in t.meetings.reversed()) {
       val link = m.link?.takeIf { SusLink.parse(it) != null } ?: continue
       if (ids.size >= OPTION_IDS.size) break
-      ids += OPTION_IDS[ids.size]; titles += m.title + (GraphText.date(m.date, today, ru)?.let { " · $it" } ?: ""); icons += R.drawable.baseline_mic_24
+      ids += OPTION_IDS[ids.size]; titles += m.title + (GraphText.date(m.date, today)?.let { " · $it" } ?: ""); icons += R.drawable.baseline_mic_24
       actions += { openLink(link) }
     }
     options(info, ids, titles, icons, actions)
   }
 
   private fun options(info: String, ids: List<Int>, titles: List<String>, icons: List<Int>, actions: List<() -> Unit>) =
-    optionsSheet(info, ids, titles, icons, actions, ru)
+    optionsSheet(info, ids, titles, icons, actions)
 
   private fun pulseSheet(d: PulseRow) {
-    val info = listOf(d.item.name, GraphText.pulseWhy(d.item, d.list, d.p.today ?: today, ru), GraphText.pulseSources(d.item, ru)).filter { it.isNotEmpty() }.joinToString("\n")
+    val info = listOf(d.item.name, GraphText.pulseWhy(d.item, d.list, d.p.today ?: today), GraphText.pulseSources(d.item)).filter { it.isNotEmpty() }.joinToString("\n")
     showOptions(info, intArrayOf(R.id.btn_suslikGraphsOpen, R.id.btn_suslikGraphsNetwork, R.id.btn_suslikGraphsIntro),
-      arrayOf(if (ru) "Открыть" else "Open", if (ru) "Его связи" else "Their network", if (ru) "Как я с ним знаком" else "How I know them"), null,
+      arrayOf("Open", "Their network", "How I know them"), null,
       intArrayOf(R.drawable.baseline_person_24, R.drawable.baseline_bubble_chart_24, R.drawable.baseline_swap_horiz_24)) { _, id ->
       when (id) {
         R.id.btn_suslikGraphsOpen -> openLink(d.item.link ?: SusLink.person(d.item.id).toUri())
@@ -784,7 +779,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   override fun fillMenuItems(id: Int, header: HeaderView, menu: LinearLayout) {
     if (id == R.id.menu_suslikGraphs) {
       header.addButton(menu, R.id.menu_btn_suslikGraphsPick, R.drawable.baseline_person_24, getHeaderIconColorId(), this, Screen.dp(49f))
-        .contentDescription = if (ru) "Выбрать человека" else "Choose a person"
+        .contentDescription = "Choose a person"
       header.addMoreButton(menu, this)
     }
   }
@@ -795,7 +790,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         if (current != Graphs.View.INTRO) current = Graphs.View.PERSON
         pickPerson()
       }
-      R.id.menu_btn_more -> showMore(intArrayOf(R.id.btn_suslikGraphsRefresh), arrayOf(if (ru) "Обновить" else "Refresh"), intArrayOf(R.drawable.baseline_refresh_24))
+      R.id.menu_btn_more -> showMore(intArrayOf(R.id.btn_suslikGraphsRefresh), arrayOf("Refresh"), intArrayOf(R.drawable.baseline_refresh_24))
     }
   }
 

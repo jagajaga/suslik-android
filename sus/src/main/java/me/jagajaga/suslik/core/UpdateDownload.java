@@ -46,22 +46,22 @@ public final class UpdateDownload {
   private static final double MB = 1024.0 * 1024.0;
 
   /** Megabytes with one decimal, binary units as Telegram X's Strings.buildSize ("29.2 MB"). */
-  public static String size (long bytes, boolean ru) {
+  public static String size (long bytes) {
     if (bytes < 1024 * 1024) {
-      return num(Math.max(0, bytes) / 1024.0, 0, ru) + (ru ? " КБ" : " KB");
+      return num(Math.max(0, bytes) / 1024.0, 0) + " KB";
     }
-    return num(bytes / MB, 1, ru) + (ru ? " МБ" : " MB");
+    return num(bytes / MB, 1) + " MB";
   }
 
   /** "12.3 of 29.2 MB": both in megabytes, the unit once. */
-  public static String progress (long done, long total, boolean ru) {
-    if (total <= 0) return size(done, ru);
-    return num(Math.max(0, Math.min(done, total)) / MB, 1, ru) + (ru ? " из " : " of ") + size(total, ru);
+  public static String progress (long done, long total) {
+    if (total <= 0) return size(done);
+    return num(Math.max(0, Math.min(done, total)) / MB, 1) + " of " + size(total);
   }
 
-  public static String speed (double bytesPerSecond, boolean ru) {
-    if (bytesPerSecond >= MB) return num(bytesPerSecond / MB, 1, ru) + (ru ? " МБ/с" : " MB/s");
-    return num(Math.max(0, bytesPerSecond) / 1024.0, 0, ru) + (ru ? " КБ/с" : " KB/s");
+  public static String speed (double bytesPerSecond) {
+    if (bytesPerSecond >= MB) return num(bytesPerSecond / MB, 1) + " MB/s";
+    return num(Math.max(0, bytesPerSecond) / 1024.0, 0) + " KB/s";
   }
 
   /** Seconds until done at this speed, -1 when unknown (no speed yet). */
@@ -71,25 +71,25 @@ public final class UpdateDownload {
     return (long) Math.ceil(rest / bytesPerSecond);
   }
 
-  public static String timeLeft (long seconds, boolean ru) {
-    if (seconds < 60) return ru ? "осталось " + seconds + " с" : seconds + " s left";
+  public static String timeLeft (long seconds) {
+    if (seconds < 60) return seconds + " s left";
     long min = (seconds + 30) / 60;
-    return ru ? "осталось " + min + " мин" : min + " min left";
+    return min + " min left";
   }
 
   /** The row's and notification's line while downloading. Speed and time left only once there is a speed. */
-  public static String line (long done, long total, double bytesPerSecond, boolean ru) {
-    StringBuilder b = new StringBuilder(progress(done, total, ru));
+  public static String line (long done, long total, double bytesPerSecond) {
+    StringBuilder b = new StringBuilder(progress(done, total));
     long left = secondsLeft(done, total, bytesPerSecond);
     if (left >= 0 && done < total) {
-      b.append(" · ").append(speed(bytesPerSecond, ru)).append(" · ").append(timeLeft(left, ru));
+      b.append(" · ").append(speed(bytesPerSecond)).append(" · ").append(timeLeft(left));
     }
     return b.toString();
   }
 
-  private static String num (double v, int decimals, boolean ru) {
+  private static String num (double v, int decimals) {
     String s = String.format(Locale.ROOT, "%." + decimals + "f", v);
-    return ru ? s.replace('.', ',') : s;
+    return s;
   }
 
   /** Speed over the last few seconds (a sliding window), so a stall shows at once and a burst does not linger. */

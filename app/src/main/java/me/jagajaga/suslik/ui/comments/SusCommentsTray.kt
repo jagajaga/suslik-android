@@ -20,7 +20,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import me.jagajaga.suslik.core.TextComments
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.glass.GlassComposer
 import me.jagajaga.suslik.ui.glass.GlassDrawable
 import me.vkryl.android.widget.FrameLayoutFix
@@ -93,7 +92,7 @@ class SusCommentsTray(context: Context, private val owner: MessagesController) :
     sendButton.setColorFilter(0xFFFFFFFF.toInt(), PorterDuff.Mode.SRC_IN)
     sendButton.scaleType = ImageView.ScaleType.CENTER
     sendButton.background = GlassDrawable.circleSelector(BUTTON_DP, ColorId.iconActive)
-    sendButton.contentDescription = tr("Send comments", "Отправить комментарии")
+    sendButton.contentDescription = "Send comments"
     sendButton.setOnClickListener { owner.suslikSendComments() }
     row.addView(sendButton, LinearLayout.LayoutParams(Screen.dp(BUTTON_DP), Screen.dp(BUTTON_DP)))
     addView(row, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -102,15 +101,14 @@ class SusCommentsTray(context: Context, private val owner: MessagesController) :
     foreground = RippleDrawable(ColorStateList(arrayOf(StateSet.WILD_CARD), intArrayOf(0x20808080)), null,
       GlassComposer.replyCard().also { it.maskOnly = true })
     setOnClickListener { SusCommentsSheet.show(owner) }
-    contentDescription = tr("Comments", "Комментарии")
+    contentDescription = "Comments"
   }
 
   /** Shows what a chat has pending. */
   fun bind(chatId: Long) {
     this.chatId = chatId
     val store = TextComments.current()
-    val ru = java.util.Locale.getDefault().language == "ru"
-    title.text = TextComments.countText(store.count(chatId), ru)
+    title.text = TextComments.countText(store.count(chatId))
     updateHint()
     val latest = store.latest(chatId) ?: return
     val fragment = latest.quote.replace(Regex("\\s+"), " ").trim()
@@ -128,8 +126,8 @@ class SusCommentsTray(context: Context, private val owner: MessagesController) :
   }
 
   private fun updateHint() {
-    hint.text = if (note) tr("your text goes along as a note", "ваш текст уйдёт как заметка")
-    else tr("sent with your next message", "уйдут со следующим сообщением")
+    hint.text = if (note) "your text goes along as a note"
+    else "sent with your next message"
   }
 
   companion object {

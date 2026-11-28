@@ -11,7 +11,6 @@ import me.jagajaga.suslik.core.SecretsClient
 import me.jagajaga.suslik.core.Secrets
 import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.ViewController
@@ -46,7 +45,7 @@ object SusSecrets {
   val newWorkspaces = linkedSetOf<String>()
 
   private fun client(): SecretsClient? {
-    val offline = tr("No connection to your server. Try again in a moment.", "Нет связи с сервером. Попробуйте чуть позже.")
+    val offline = "No connection to your server. Try again in a moment."
     if (SusDemo.isActive) {
       DemoSecrets.INSTANCE.setDeviceName(Build.MODEL)
       return SecretsClient(DemoSecrets.INSTANCE, offline)
@@ -63,7 +62,7 @@ object SusSecrets {
       val r = c?.call(method, path, body)
       UI.post {
         if (r != null) then(r)
-        else then(SecretsClient(SecretsClient.Transport { _, _, _ -> throw java.io.IOException() }, tr("Not signed in.", "Вы не вошли.")).get(path))
+        else then(SecretsClient(SecretsClient.Transport { _, _, _ -> throw java.io.IOException() }, "Not signed in.").get(path))
       }
     }
   }
@@ -119,7 +118,7 @@ object SusSecrets {
       return
     }
     if (Secrets.needsSignature(op) && op != "device.enroll" && !enrolled(o)) {
-      offerSetUp(page, tr("This phone is not set up for changes yet.", "Этот телефон ещё не настроен для изменений."))
+      offerSetUp(page, "This phone is not set up for changes yet.")
       return done(null)
     }
     if (Secrets.needsSignature(op) && !SusPhoneKey.canSign(page)) {
@@ -134,10 +133,10 @@ object SusSecrets {
       call("POST", "${Secrets.BASE}/changes", Secrets.body(payload, key, sig, secret)) { r -> answered(page, op, args, what, r, done) }
     }
     if (!Secrets.needsSignature(op)) return post(null)
-    val title = if (op == "device.enroll") tr("Set up this phone", "Настроить этот телефон") else tr("Confirm the change", "Подтвердите изменение")
+    val title = if (op == "device.enroll") "Set up this phone" else "Confirm the change"
     SusPhoneKey.sign(page, title, what, payload) { sig ->
       if (sig != null) post(sig) else {
-        if (Secrets.carriesTyped(op, args)) UI.showToast(tr("Not sent. Type it again to save it.", "Не отправлено. Введите снова, чтобы сохранить."), Toast.LENGTH_SHORT)
+        if (Secrets.carriesTyped(op, args)) UI.showToast("Not sent. Type it again to save it.", Toast.LENGTH_SHORT)
         done(null)
       }
     }
@@ -153,12 +152,12 @@ object SusSecrets {
     val j = r.json() ?: return done(null)
     val change = Secrets.change(j)
     if (SusDemo.isActive) android.util.Log.i("Suslik", "secrets answer $op ok=${change.ok()} ${change.phase} ${change.message}")
-    val said = change.message.ifEmpty { if (change.phase == Secrets.Phase.WAITING) tr("Sent. Your server is still working on it.", "Отправлено. Сервер ещё работает над этим.") else "" }
+    val said = change.message.ifEmpty { if (change.phase == Secrets.Phase.WAITING) "Sent. Your server is still working on it." else "" }
     if (change.mustSignAgain()) {
       // a connector change the server could not apply as signed: what he typed is gone with it
       UI.showToast(when (change.code) {
-        "stale" -> tr("It changed since you read it. Open it again, then approve.", "Оно изменилось с тех пор, как вы его прочитали. Откройте его снова и одобрите.")
-        else -> tr("Not applied. Approve again to sign it again.", "Не применено. Одобрите снова, чтобы подписать заново.")
+        "stale" -> "It changed since you read it. Open it again, then approve."
+        else -> "Not applied. Approve again to sign it again."
       } + if (said.isNotEmpty()) "\n$said" else "", Toast.LENGTH_LONG)
     } else if (said.isNotEmpty()) UI.showToast(said, if (change.ok()) Toast.LENGTH_SHORT else Toast.LENGTH_LONG)
     if (!change.settled()) follow(change, op)
@@ -170,10 +169,10 @@ object SusSecrets {
     when (p.action) {
       Secrets.Action.ENROLL -> offerSetUp(page, p.message)
       Secrets.Action.CONFIRM_AGAIN -> if (Secrets.carriesTyped(op, args)) {
-        UI.showToast(p.message + "\n" + tr("Type it again to save it.", "Введите снова, чтобы сохранить."), Toast.LENGTH_LONG)
+        UI.showToast(p.message + "\nType it again to save it.", Toast.LENGTH_LONG)
       } else if (!page.isDestroyed) {
         page.showOptions(p.message, intArrayOf(R.id.btn_suslikSecureAgain, R.id.btn_cancel),
-          arrayOf(tr("Confirm again", "Подтвердить снова"), page.context().getString(R.string.Cancel)),
+          arrayOf("Confirm again", page.context().getString(R.string.Cancel)),
           intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
           intArrayOf(R.drawable.baseline_fingerprint_24, R.drawable.baseline_cancel_24)) { _, id ->
           if (id == R.id.btn_suslikSecureAgain) send(page, op, args, what) { page.reload() }
@@ -182,7 +181,7 @@ object SusSecrets {
       }
       Secrets.Action.WAIT -> UI.showToast(p.message + " " + waitText(p.retryAfterSec), Toast.LENGTH_LONG)
       // a connector's proposal changed under him: read again (the page reloads), then ask again
-      Secrets.Action.STALE -> UI.showToast(tr("It changed since you read it. Open it again, then approve.", "Оно изменилось с тех пор, как вы его прочитали. Откройте его снова и одобрите.") + if (p.message.isNotEmpty()) "\n" + p.message else "", Toast.LENGTH_LONG)
+      Secrets.Action.STALE -> UI.showToast("It changed since you read it. Open it again, then approve." + if (p.message.isNotEmpty()) "\n" + p.message else "", Toast.LENGTH_LONG)
       Secrets.Action.HIDE -> {
         hidden = true
         UI.showToast(p.message, Toast.LENGTH_LONG)
@@ -194,15 +193,15 @@ object SusSecrets {
 
   private fun waitText(sec: Int): String = when {
     sec <= 0 -> ""
-    sec < 90 -> tr("Try again in $sec s.", "Попробуйте через $sec с.")
-    else -> tr("Try again in ${(sec + 59) / 60} min.", "Попробуйте через ${(sec + 59) / 60} мин.")
+    sec < 90 -> "Try again in $sec s."
+    else -> "Try again in ${(sec + 59) / 60} min."
   }
 
   fun offerSetUp(page: SusSecretsPage, why: String) {
     if (page.isDestroyed) return
-    page.showOptions(why + "\n" + tr("Set it up once with the 6-digit code of your authenticator.", "Настройте один раз с 6-значным кодом аутентификатора."),
+    page.showOptions(why + "\nSet it up once with the 6-digit code of your authenticator.",
       intArrayOf(R.id.btn_suslikSecureSetup, R.id.btn_cancel),
-      arrayOf(tr("Set up this phone", "Настроить этот телефон"), page.context().getString(R.string.Cancel)),
+      arrayOf("Set up this phone", page.context().getString(R.string.Cancel)),
       intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
       intArrayOf(R.drawable.baseline_fingerprint_24, R.drawable.baseline_cancel_24)) { _, id ->
       if (id == R.id.btn_suslikSecureSetup) setUp(page)
@@ -212,14 +211,14 @@ object SusSecrets {
 
   /** Once per phone: the authenticator's code proves it is the owner; the key is made here and signs its own set-up. */
   fun setUp(page: SusSecretsPage) {
-    val group = page.openInputAlert(tr("Set up this phone", "Настроить этот телефон"),
-      tr("6-digit code from your authenticator", "6-значный код из аутентификатора"), R.string.Done, R.string.Cancel,
+    val group = page.openInputAlert("Set up this phone",
+      "6-digit code from your authenticator", R.string.Done, R.string.Cancel,
       if (SusDemo.isActive) DemoSecrets.CODE else "", { input, result ->
         val code = result.trim().replace(" ", "")
         if (!code.matches(Regex("\\d{6}"))) return@openInputAlert false
         input.setText("")
         val name = (Build.MANUFACTURER.replaceFirstChar { it.uppercase() } + " " + Build.MODEL).trim()
-        send(page, "device.enroll", JSONObject().put("code", code).put("name", name), tr("Let this phone make changes", "Разрешить этому телефону изменения")) {
+        send(page, "device.enroll", JSONObject().put("code", code).put("name", name), "Let this phone make changes") {
           page.reload()
         }
         true
@@ -261,7 +260,7 @@ object SusSecrets {
           f.change = c
           if (SusDemo.isActive) android.util.Log.i("Suslik", "secrets apply ${f.op} ${c.phase} ${c.applyMessage}")
           if (was.phase == Secrets.Phase.WAITING && c.message.isNotEmpty()) UI.showToast(c.message, if (c.ok()) Toast.LENGTH_SHORT else Toast.LENGTH_LONG)
-          if (c.phase == Secrets.Phase.FAILED) UI.showToast(tr("Not applied: ", "Не применено: ") + c.applyMessage, Toast.LENGTH_LONG)
+          if (c.phase == Secrets.Phase.FAILED) UI.showToast("Not applied: " + c.applyMessage, Toast.LENGTH_LONG)
           if (c.settled()) loadOverview(null) { changed() } else changed()
         }
         if (c == null || !c.settled()) poll(f)
@@ -276,12 +275,12 @@ object SusSecrets {
     val keys = c.keys.joinToString(", ") { keyName(it) }.ifEmpty { f.op }
     val restarts = c.keys.any { k -> Secrets.secret(overview, k)?.optBoolean("restartsAssistant", false) == true }
     return when (c.phase) {
-      Secrets.Phase.WAITING -> tr("Sent: waiting for your server", "Отправлено: ждём сервер") to false
-      Secrets.Phase.STAGED -> tr("$keys: waiting for the host to apply it", "$keys: ждёт, пока сервер применит") to false
-      Secrets.Phase.APPLYING -> (if (restarts) tr("$keys: applying, the assistant restarts (about a minute)", "$keys: применяется, ассистент перезапускается (около минуты)")
-        else tr("$keys: applying", "$keys: применяется")) to false
-      Secrets.Phase.APPLIED -> "$keys: " + c.applyMessage.ifEmpty { tr("applied", "применено") } to false
-      Secrets.Phase.FAILED -> tr("$keys: not applied", "$keys: не применено") + c.applyMessage.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty() to true
+      Secrets.Phase.WAITING -> "Sent: waiting for your server" to false
+      Secrets.Phase.STAGED -> "$keys: waiting for the host to apply it" to false
+      Secrets.Phase.APPLYING -> (if (restarts) "$keys: applying, the assistant restarts (about a minute)"
+        else "$keys: applying") to false
+      Secrets.Phase.APPLIED -> "$keys: " + c.applyMessage.ifEmpty { "applied" } to false
+      Secrets.Phase.FAILED -> "$keys: not applied" + c.applyMessage.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty() to true
       Secrets.Phase.REFUSED -> c.message to true
       Secrets.Phase.DONE -> c.message to false
     }

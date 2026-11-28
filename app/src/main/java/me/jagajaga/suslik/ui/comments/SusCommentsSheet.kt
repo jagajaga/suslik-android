@@ -18,7 +18,6 @@ import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import me.jagajaga.suslik.core.TextComments
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.glass.GlassSheet
 import me.vkryl.android.widget.FrameLayoutFix
 import org.thunderdog.challegram.R
@@ -45,16 +44,15 @@ import org.thunderdog.challegram.widget.ShadowView
  * its text field, glass through BaseActivity.modifyAlert, at the bottom over the keyboard, the fragment quoted on top).
  */
 object SusCommentsSheet {
-  private fun ru() = java.util.Locale.getDefault().language == "ru"
 
   private fun oneLine(s: String) = s.replace(Regex("\\s+"), " ").trim()
 
   private fun rows(chatId: Long): ArrayList<ListItem> {
     val comments = TextComments.current().list(chatId)
     val items = ArrayList<ListItem>()
-    items.add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikCommentsTitle, 0, TextComments.countText(comments.size, ru()), false).setTextColorId(ColorId.text))
+    items.add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikCommentsTitle, 0, TextComments.countText(comments.size), false).setTextColorId(ColorId.text))
     items.add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikCommentsNote, 0,
-      tr("They go out as one message, with what is in the message field as an overall note.", "Уйдут одним сообщением, текст из поля ввода станет общей заметкой."), false).setTextColorId(ColorId.textLight))
+      "They go out as one message, with what is in the message field as an overall note.", false).setTextColorId(ColorId.textLight))
     items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     items.add(ListItem(ListItem.TYPE_SHADOW_TOP))
     comments.forEachIndexed { i, c ->
@@ -63,7 +61,7 @@ object SusCommentsSheet {
     }
     items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     items.add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    items.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikCommentsSend, R.drawable.baseline_send_24, tr("Send", "Отправить"), false).setTextColorId(ColorId.textNeutral))
+    items.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikCommentsSend, R.drawable.baseline_send_24, "Send", false).setTextColorId(ColorId.textNeutral))
     items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     return items
   }
@@ -144,7 +142,7 @@ object SusCommentsSheet {
   fun options(owner: MessagesController, c: TextComments.Comment, list: PopupLayout?, refresh: (() -> Unit)? = null) {
     owner.showOptions("«${oneLine(c.quote).take(120)}»\n${c.text}",
       intArrayOf(R.id.btn_suslikCommentJump, R.id.btn_suslikCommentEdit, R.id.btn_suslikCommentRemove),
-      arrayOf(tr("Jump to the message", "Перейти к сообщению"), tr("Edit", "Изменить"), tr("Remove", "Удалить")),
+      arrayOf("Jump to the message", "Edit", "Remove"),
       intArrayOf(OptionColor.NORMAL, OptionColor.NORMAL, OptionColor.RED),
       intArrayOf(R.drawable.baseline_gps_fixed_24, R.drawable.baseline_edit_24, R.drawable.baseline_delete_24)) { _, id ->
       when (id) {
@@ -182,7 +180,7 @@ object SusCommentsSheet {
   fun editor(owner: MessagesController, quote: String, value: String, delete: (() -> Unit)?, save: (String) -> Unit) {
     val ctx = owner.context()
     val field = MaterialEditTextGroup(ctx, owner.tdlib())
-    field.setHint(tr("Your comment", "Ваш комментарий"))
+    field.setHint("Your comment")
     val edit = field.editText
     edit.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
     edit.maxLines = 5
@@ -213,12 +211,12 @@ object SusCommentsSheet {
 
     val builder = AlertDialog.Builder(ctx, Theme.dialogTheme())
       .setView(content)
-      .setPositiveButton(tr("Save", "Сохранить"), null)
+      .setPositiveButton("Save", null)
       .setNegativeButton(Lang.getString(R.string.Cancel)) { d, _ ->
         Keyboard.hide(edit)
         d.dismiss()
       }
-    if (delete != null) builder.setNeutralButton(tr("Delete", "Удалить")) { d, _ ->
+    if (delete != null) builder.setNeutralButton("Delete") { d, _ ->
       Keyboard.hide(edit)
       d.dismiss()
       delete()

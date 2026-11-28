@@ -28,9 +28,6 @@ on:
       pcap:
         description: Set to 1 to record the emulator's network to shots/net.pcap (the widget sandbox proof)
         default: ''
-      lang:
-        description: Languages to capture in, e.g. "en ru" (Russian shots go to shots/ru)
-        default: en
       tag:
         description: Suffix of the captures release (captures-<branch>-<tag>), so two runs of a branch do not replace each other
         default: ''
@@ -81,7 +78,6 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           CAPTURE_PAGES: ${{ inputs.pages }}
-          CAPTURE_LANG: ${{ inputs.lang }}
           SUSLIK_GATE: ${{ inputs.gate }}
           SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # the app has no built-in server: gateway sign-in and the update demo
           SUSLIK_TEST_USERNAME: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_USERNAME || '' }}

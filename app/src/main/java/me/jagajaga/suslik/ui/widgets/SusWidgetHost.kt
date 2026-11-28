@@ -26,7 +26,6 @@ import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.Widget
 import me.jagajaga.suslik.core.WidgetPolicy
 import me.jagajaga.suslik.core.WidgetState
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
 import org.thunderdog.challegram.R
@@ -557,10 +556,10 @@ object SusWidgetHost {
     val msg = l.message ?: return
     sendOpen = true
     Log.i(TAG, "send asks")
-    val info = tr("The widget wants to send this to the chat as your message:", "Виджет хочет отправить в чат от вашего имени:") + "\n\n" + text
+    val info = "The widget wants to send this to the chat as your message:\n\n" + text
     val popup = c.showOptions(info,
       intArrayOf(R.id.btn_send, R.id.btn_edit, R.id.btn_cancel),
-      arrayOf(tr("Send", "Отправить"), tr("Edit before sending", "Изменить перед отправкой"), tr("Cancel", "Отмена")),
+      arrayOf("Send", "Edit before sending", "Cancel"),
       intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL, ViewController.OptionColor.NORMAL),
       intArrayOf(R.drawable.baseline_send_24, R.drawable.baseline_edit_24, R.drawable.baseline_cancel_24)) { _, id ->
       sendOpen = false
@@ -578,7 +577,7 @@ object SusWidgetHost {
 
   private fun sendResult(msg: TGMessage, widget: Widget, text: String) {
     msg.tdlib().client().send(SusFunctions.SendWidgetResult(msg.chatId, widget.id, text, "wr-" + UUID.randomUUID())) { r ->
-      if (r is TdApi.Error) UI.post { UI.showToast(tr("Could not send: ", "Не отправлено: ") + r.message, Toast.LENGTH_SHORT) }
+      if (r is TdApi.Error) UI.post { UI.showToast("Could not send: " + r.message, Toast.LENGTH_SHORT) }
     }
   }
 
@@ -599,8 +598,8 @@ object SusWidgetHost {
     val link = WidgetPolicy.externalLink(url) ?: return
     val c = currentController(l) ?: return
     Log.i(TAG, "link asks")
-    c.showOptions(tr("Open this link in the browser?", "Открыть ссылку в браузере?") + "\n\n" + WidgetPolicy.linkHost(link) + "\n" + link.take(160),
-      intArrayOf(R.id.btn_openLink, R.id.btn_cancel), arrayOf(tr("Open", "Открыть"), tr("Cancel", "Отмена")),
+    c.showOptions("Open this link in the browser?\n\n" + WidgetPolicy.linkHost(link) + "\n" + link.take(160),
+      intArrayOf(R.id.btn_openLink, R.id.btn_cancel), arrayOf("Open", "Cancel"),
       intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
       intArrayOf(R.drawable.baseline_open_in_browser_24, R.drawable.baseline_cancel_24)) { _, id ->
       if (id == R.id.btn_openLink) {

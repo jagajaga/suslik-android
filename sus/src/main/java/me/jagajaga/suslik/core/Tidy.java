@@ -218,11 +218,8 @@ public final class Tidy {
    * "Tidy up · 2 groups" (the folder's entry on the chat list). Short: the entry sits left of the compose button, and
    * "… 2 groups of similar chats" was cut at 360 and 412 dp (emulator captures, 2026-11-27).
    */
-  public static String pillLabel (int groups, boolean ru) {
-    if (!ru) return "Tidy up · " + (groups == 1 ? "1 group" : groups + " groups");
-    int d = groups % 10, h = groups % 100;
-    String word = d == 1 && h != 11 ? "группа" : d >= 2 && d <= 4 && (h < 12 || h > 14) ? "группы" : "групп";
-    return "Порядок · " + groups + " " + word;
+  public static String pillLabel (int groups) {
+    return "Tidy up · " + (groups == 1 ? "1 group" : groups + " groups");
   }
 
   /** Which groups the entry offers ("3,7,"): hiding the entry lasts until this changes. */
@@ -294,11 +291,11 @@ public final class Tidy {
   }
 
   /** Combine's body: {chatIds, folderId (where it was opened; left out without one), confirm, lang, clientKey}. */
-  public static String combineBody (List<Long> chatIds, int folderId, List<String> confirm, boolean ru, String clientKey) {
+  public static String combineBody (List<Long> chatIds, int folderId, List<String> confirm, String clientKey) {
     try {
       JSONObject o = new JSONObject().put("chatIds", new JSONArray(chatIds));
       if (folderId > 0) o.put("folderId", folderId);
-      o.put("confirm", new JSONArray(confirm)).put("lang", ru ? "ru" : "en").put("clientKey", clientKey == null ? "" : clientKey);
+      o.put("confirm", new JSONArray(confirm)).put("lang", "en").put("clientKey", clientKey == null ? "" : clientKey);
       return o.toString();
     } catch (JSONException e) {
       throw new IllegalStateException(e);
@@ -446,15 +443,7 @@ public final class Tidy {
   public enum Action { COMBINE, DISMISS, UNDO, CONTINUE }
 
   /** What a tap that needs the server says when the phone is offline (never a spinner). */
-  public static String offline (Action a, boolean ru) {
-    if (ru) {
-      switch (a) {
-        case COMBINE: return "Для объединения нужен сервер, а вы не в сети. Попробуйте снова, когда появится связь.";
-        case DISMISS: return "Чтобы убрать это предложение, нужен сервер, а вы не в сети. Попробуйте снова, когда появится связь.";
-        case UNDO: return "Для отмены нужен сервер, а вы не в сети. Попробуйте снова, когда появится связь.";
-        default: return "Для этого нужен сервер, а вы не в сети. Попробуйте снова, когда появится связь.";
-      }
-    }
+  public static String offline (Action a) {
     switch (a) {
       case COMBINE: return "Combining needs the server, and you're offline. Try again when you're back online.";
       case DISMISS: return "Turning this down needs the server, and you're offline. Try again when you're back online.";

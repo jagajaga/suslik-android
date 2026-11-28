@@ -5246,7 +5246,7 @@ public class TdlibUi extends Handler {
     if (!me.jagajaga.suslik.core.SusEngine.chatHasFixedAvatar(chatId)) {
       boolean hasPicture = chat.photo != null;
       ids.append(R.id.btn_suslikAvatarRegenerate);
-      strings.append(hasPicture ? me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.AVATAR_REGENERATE) : me.jagajaga.suslik.settings.SusListKt.tr("Use picture", "Использовать картинку"));
+      strings.append(hasPicture ? me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.AVATAR_REGENERATE) : "Use picture");
       colors.append(ViewController.OptionColor.NORMAL);
       icons.append(R.drawable.baseline_image_24);
       if (hasPicture) {

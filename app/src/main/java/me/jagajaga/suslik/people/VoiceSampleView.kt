@@ -11,7 +11,6 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.view.View
 import android.widget.Toast
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.chat.Waveform
 import org.thunderdog.challegram.theme.ColorId
@@ -140,7 +139,7 @@ class VoiceSampleView(context: Context) : View(context) {
       return
     }
     val (url, headers) = source?.invoke() ?: run {
-      UI.showToast(tr("The demo has no audio", "В демо нет звука"), Toast.LENGTH_SHORT)
+      UI.showToast("The demo has no audio", Toast.LENGTH_SHORT)
       return
     }
     val mp = MediaPlayer()
@@ -153,7 +152,7 @@ class VoiceSampleView(context: Context) : View(context) {
       mp.setOnPreparedListener { if (playing) it.start() }
       mp.setOnCompletionListener { release() }
       mp.setOnErrorListener { _, _, _ ->
-        UI.showToast(tr("Can't play the sample", "Не удалось включить образец"), Toast.LENGTH_SHORT)
+        UI.showToast("Can't play the sample", Toast.LENGTH_SHORT)
         release()
         true
       }

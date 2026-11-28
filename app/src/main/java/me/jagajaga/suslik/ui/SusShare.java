@@ -340,7 +340,7 @@ public final class SusShare {
 
   private static void offerZip (ViewController<?> c, File zip) {
     c.showOptions(zip.getName(), new int[] {org.thunderdog.challegram.R.id.btn_suslikZipShare, org.thunderdog.challegram.R.id.btn_suslikZipSave},
-      new String[] {SusStrings.get(SusStrings.SHARE), me.jagajaga.suslik.settings.SusListKt.tr("Save to Downloads", "Сохранить в Загрузки")}, null,
+      new String[] {SusStrings.get(SusStrings.SHARE), "Save to Downloads"}, null,
       new int[] {org.thunderdog.challegram.R.drawable.baseline_share_24, org.thunderdog.challegram.R.drawable.baseline_file_download_24}, (v, id) -> {
         if (id == org.thunderdog.challegram.R.id.btn_suslikZipShare) {
           Uri uri = U.contentUriFromFile(zip);

@@ -57,7 +57,7 @@ public class MemoryPageTest {
 
   private static List<String> reasons (MemoryImport m, Connect.Overview o, Graphs.Health h) {
     List<String> out = new ArrayList<>();
-    for (MemoryPage.Attention a : MemoryPage.attention(m, o, h, false)) out.add(a.toString());
+    for (MemoryPage.Attention a : MemoryPage.attention(m, o, h)) out.add(a.toString());
     return out;
   }
 
@@ -65,7 +65,7 @@ public class MemoryPageTest {
 
   @Test public void nothingKnownIsNoBadge () {
     assertFalse(MemoryPage.needsAttention(null, null, null));
-    assertTrue(MemoryPage.attention(null, null, null, false).isEmpty());
+    assertTrue(MemoryPage.attention(null, null, null).isEmpty());
   }
 
   @Test public void aPausedImportRaisesTheBadge () throws Exception {
@@ -92,7 +92,7 @@ public class MemoryPageTest {
   @Test public void aStaleSourceRaisesTheBadgeOncePerSource () throws Exception {
     // The demo's stalled Telegram import: Telegram's catalog entry is stale, and so are its two graph sources (chats,
     // groups); he hears it once, by the catalog's name.
-    MemoryPage.Attention a = MemoryPage.attention(null, null, health(false), false).get(0);
+    MemoryPage.Attention a = MemoryPage.attention(null, null, health(false)).get(0);
     assertEquals(Collections.singletonList("stale_source:telegram"), reasons(null, null, health(false)));
     assertEquals("Telegram", a.label);
     assertFalse(MemoryPage.needsAttention(null, null, health(true)));
@@ -109,12 +109,10 @@ public class MemoryPageTest {
 
   @Test public void allReasonsInThePagesOrderAndTheirWords () throws Exception {
     Connect.Overview o = overview(conn("whatsapp", true, "importing", "WHATSAPP_DECRYPTION_KEY"));
-    List<MemoryPage.Attention> all = MemoryPage.attention(importIn("paused"), o, health(false), false);
+    List<MemoryPage.Attention> all = MemoryPage.attention(importIn("paused"), o, health(false));
     assertEquals(Arrays.asList("paused", "missing_key:whatsapp", "stale_source:telegram"), reasons(importIn("paused"), o, health(false)));
     // the backup (the chat mirror's freshness) is named as such, never as the import into memory
-    assertEquals("Needs your attention: the import is paused · WhatsApp needs a key · Telegram backup is 8 days behind", MemoryPage.attentionText(all, false));
-    assertEquals("Требует внимания: импорт на паузе · WhatsApp: нужен ключ · резервная копия Telegram отстаёт на 8 дней",
-      MemoryPage.attentionText(MemoryPage.attention(importIn("paused"), o, health(false), true), true));
+    assertEquals("Needs your attention: the import is paused · WhatsApp needs a key · Telegram backup is 8 days behind", MemoryPage.attentionText(all));
   }
 
   @Test public void aSourceTurnedOffIsNeverBehind () throws Exception {
@@ -123,14 +121,14 @@ public class MemoryPageTest {
     Connect.Overview off = overview(conn("telegram", true, "off"));
     assertFalse(MemoryPage.isTurnedOn("telegram", off));
     assertFalse(MemoryPage.isTurnedOn("groups", off));
-    assertTrue(MemoryPage.attention(null, off, stale, false).isEmpty());
+    assertTrue(MemoryPage.attention(null, off, stale).isEmpty());
     assertFalse(MemoryPage.needsAttention(importIn("importing"), off, stale));
     // on: it is
     assertEquals(Collections.singletonList("stale_source:telegram"), reasons(null, overview(conn("telegram", true, "done")), stale));
     // the server's own word for an import that is off: "off" is no problem whatever Connections says
     Graphs.Health offHealth = Graphs.parseHealth("{\"catalog\":[{\"id\":\"telegram\",\"label\":\"Telegram\",\"inGraph\":true,\"status\":\"off\",\"graphSources\":[\"telegram\"]}],"
       + "\"sources\":[{\"id\":\"telegram\",\"label\":\"Telegram chats\",\"status\":\"off\"}]}");
-    assertTrue(MemoryPage.attention(null, null, offHealth, false).isEmpty());
+    assertTrue(MemoryPage.attention(null, null, offHealth).isEmpty());
     // and the demo's start mirrors the server: Telegram's import off, its backup "off", nothing behind
     DemoConnect.INSTANCE.reset();
     DemoGraphs.setHealthFresh(false);
@@ -176,14 +174,12 @@ public class MemoryPageTest {
       MemoryImport m = importIn("importing");
       // Oura (memory on) and Weather (his own, memory off): a row each, with the import's count for Oura, not a second progress row
       assertEquals(Arrays.asList("oura", "my-weather"), ids(MemoryPage.connectorRows(o)));
-      assertEquals("412 of 1,240 days imported", MemoryPage.connectorValue(o.more.get("oura"), MemoryPage.progressOf(m, o.more.get("oura")), false));
-      assertEquals("Дней импортировано: 412 из " + GraphText.num(1240, true), MemoryPage.connectorValue(o.more.get("oura"), MemoryPage.progressOf(m, o.more.get("oura")), true));
+      assertEquals("412 of 1,240 days imported", MemoryPage.connectorValue(o.more.get("oura"), MemoryPage.progressOf(m, o.more.get("oura"))));
       for (MemoryImport.Source s : MemoryPage.progressRows(m, o)) assertFalse(s.id, s.id.startsWith("cx-"));
       Connect.Connector w = o.more.get("my-weather");
       assertFalse(w.memory.on);
       assertNull("off: no progress in the import", MemoryPage.progressOf(m, w));
-      assertEquals("1,240 days ready", MemoryPage.connectorValue(w, null, false));
-      assertEquals("Готово к импорту дней: " + GraphText.num(1240, true), MemoryPage.connectorValue(w, null, true));
+      assertEquals("1,240 days ready", MemoryPage.connectorValue(w, null));
       assertEquals("a graph namespace names its connector too", "my-weather", MemoryPage.connectorOf("cx_my_weather"));
     } finally {
       DemoConnect.INSTANCE.reset();
@@ -258,7 +254,7 @@ public class MemoryPageTest {
       assertEquals("cx-my-weather", h.catalog.get(h.catalog.size() - 1).id);
       Connect.Overview o = demoConnect();
       assertTrue("Oura's memory is on in the demo", o.more.get("oura").memory.on);
-      assertFalse("a fresh source raises nothing", MemoryPage.attention(importIn("importing"), o, h, false).toString().contains("cx-"));
+      assertFalse("a fresh source raises nothing", MemoryPage.attention(importIn("importing"), o, h).toString().contains("cx-"));
     } finally {
       DemoConnect.INSTANCE.reset();
     }

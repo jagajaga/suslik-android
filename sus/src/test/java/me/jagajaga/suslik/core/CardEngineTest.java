@@ -105,7 +105,7 @@ public class CardEngineTest {
     Card card = CardMarkup.card(bot.replyMarkup);
     assertEquals(40, card.items.size());
     CardDraft draft = new CardDraft(card);
-    assertEquals("Archive 31", draft.submitText(false));
+    assertEquals("Archive 31", draft.submitText());
     draft.setAll(false);
     draft.toggle("m1");
     draft.toggle("m2");

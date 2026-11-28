@@ -133,18 +133,17 @@ public class MemorySourcesQueueTest {
   }
 
   @Test public void words () {
-    assertNull(MemorySourcesQueue.freshness(T - 60_000, T, false, false));
-    assertEquals("Updated 20 min ago", MemorySourcesQueue.freshness(T - 20 * 60_000, T, false, false));
-    assertEquals("Offline · updated just now", MemorySourcesQueue.freshness(T - 10_000, T, true, false));
-    assertEquals("Offline · updated 3 h ago", MemorySourcesQueue.freshness(T - 3 * 3_600_000, T, true, false));
-    assertEquals("Offline · updated 2 days ago", MemorySourcesQueue.freshness(T - 2 * 86_400_000L, T, true, false));
-    assertEquals("Нет связи с сервером · обновлено 2 дня назад", MemorySourcesQueue.freshness(T - 2 * 86_400_000L, T, true, true));
-    assertEquals("Paused: what is in memory stays · waiting to send", MemorySourcesQueue.pending("Paused: what is in memory stays", false));
+    assertNull(MemorySourcesQueue.freshness(T - 60_000, T, false));
+    assertEquals("Updated 20 min ago", MemorySourcesQueue.freshness(T - 20 * 60_000, T, false));
+    assertEquals("Offline · updated just now", MemorySourcesQueue.freshness(T - 10_000, T, true));
+    assertEquals("Offline · updated 3 h ago", MemorySourcesQueue.freshness(T - 3 * 3_600_000, T, true));
+    assertEquals("Offline · updated 2 days ago", MemorySourcesQueue.freshness(T - 2 * 86_400_000L, T, true));
+    assertEquals("Paused: what is in memory stays · waiting to send", MemorySourcesQueue.pending("Paused: what is in memory stays"));
     MemorySources.Backup b = new MemorySources.Backup();
-    assertEquals("Back up now: waits for a connection", MemorySourcesQueue.pendingAction(MemorySources.BACKUP_NOW, b, false));
+    assertEquals("Back up now: waits for a connection", MemorySourcesQueue.pendingAction(MemorySources.BACKUP_NOW, b));
     b.word = "sync";
-    assertEquals("Sync now: waits for a connection", MemorySourcesQueue.pendingAction(MemorySources.BACKUP_NOW, b, false));
-    assertEquals("Removing needs your server online.", MemorySourcesQueue.removeNeedsServer(false));
-    assertEquals("Paused · waiting to send", MemorySourcesQueue.pending(MemorySourcesQueue.onOff(false, false), false));
+    assertEquals("Sync now: waits for a connection", MemorySourcesQueue.pendingAction(MemorySources.BACKUP_NOW, b));
+    assertEquals("Removing needs your server online.", MemorySourcesQueue.removeNeedsServer());
+    assertEquals("Paused · waiting to send", MemorySourcesQueue.pending(MemorySourcesQueue.onOff(false)));
   }
 }

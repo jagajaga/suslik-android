@@ -24,9 +24,8 @@ class MapPlacesTest {
     assertEquals("100 Example St", street.name)
     assertEquals("Portland", street.area)
     assertEquals(listOf("a2", "a1", "c1"), street.meetings.map { it.id })
-    assertEquals("5 meetings in 3 places", MapPlaces.summary(places, true))
-    assertEquals("5 встреч в 3 местах", MapPlaces.summary(places, false))
-    assertEquals("1 meeting in 1 place", MapPlaces.summary(MapPlaces.group(points.take(1)), true))
+    assertEquals("5 meetings in 3 places", MapPlaces.summary(places))
+    assertEquals("1 meeting in 1 place", MapPlaces.summary(MapPlaces.group(points.take(1))))
   }
 
   @Test

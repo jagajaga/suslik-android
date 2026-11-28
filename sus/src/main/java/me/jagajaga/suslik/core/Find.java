@@ -368,82 +368,64 @@ public final class Find {
   }
 
   /** A chip's label: "From: owen", "In: Folder 1", "Type: meeting", "After: 2026-10". */
-  public static String chipLabel (Chip c, boolean ru) {
+  public static String chipLabel (Chip c) {
     String v = c.value;
     switch (c.kind) {
-      case "person": return (ru ? "С: " : "With: ") + v;
-      case "folder": return (ru ? "В папке: " : "In: ") + v;
-      case "type": return (ru ? "Тип: " : "Type: ") + typeName(v, ru);
-      case "has": return "file".equals(v) ? (ru ? "С файлами" : "Has file") : (ru ? "Есть: " : "Has: ") + v;
-      case "after": return (ru ? "После " : "After ") + v;
-      case "before": return (ru ? "До " : "Before ") + v;
+      case "person": return "With: " + v;
+      case "folder": return "In: " + v;
+      case "type": return "Type: " + typeName(v);
+      case "has": return "file".equals(v) ? "Has file" : "Has: " + v;
+      case "after": return "After " + v;
+      case "before": return "Before " + v;
       case "date": return v;
       default: return c.raw.isEmpty() ? v : c.raw;
     }
   }
 
-  private static String typeName (String list, boolean ru) {
+  private static String typeName (String list) {
     StringBuilder b = new StringBuilder();
     for (String t : list.split(",")) {
       if (t.trim().isEmpty()) continue;
       if (b.length() > 0) b.append(", ");
-      b.append(groupTitle(t.trim(), ru, null).toLowerCase(ru ? new Locale("ru") : Locale.ROOT));
+      b.append(groupTitle(t.trim(), null).toLowerCase(Locale.ROOT));
     }
     return b.length() > 0 ? b.toString() : list;
   }
 
   /** A small hint saying the match was not literal: the keyboard layout, the other script, a typo. Null for none. */
-  public static String whyHint (Item item, boolean ru) {
+  public static String whyHint (Item item) {
     if (item == null) return null;
     List<String> w = item.why;
-    if (w.contains("layout")) return ru ? "раскладка" : "layout";
-    if (w.contains("translit")) return ru ? "транслит" : "translit";
-    if (w.contains("typo")) return ru ? "опечатка" : "typo";
+    if (w.contains("layout")) return "layout";
+    if (w.contains("translit")) return "translit";
+    if (w.contains("typo")) return "typo";
     return null;
   }
 
   /** A section's title in the app's language; [fallback] (the server's) for a type the app does not know. */
-  public static String groupTitle (String type, boolean ru, String fallback) {
+  public static String groupTitle (String type, String fallback) {
     switch (type) {
-      case PERSON: return ru ? "Люди" : "People";
-      case FOLDER: return ru ? "Папки" : "Folders";
-      case CHAT: return ru ? "Чаты" : "Chats";
-      case MEETING: return ru ? "Встречи" : "Meetings";
-      case FILE: return ru ? "Файлы" : "Files";
-      case NOTE: return ru ? "Заметки" : "Notes";
-      case INBOX: return ru ? "Входящие" : "Inbox";
-      case MESSAGE: return ru ? "Сообщения" : "Messages";
-      case ACTION: return ru ? "Действия" : "Actions";
+      case PERSON: return "People";
+      case FOLDER: return "Folders";
+      case CHAT: return "Chats";
+      case MEETING: return "Meetings";
+      case FILE: return "Files";
+      case NOTE: return "Notes";
+      case INBOX: return "Inbox";
+      case MESSAGE: return "Messages";
+      case ACTION: return "Actions";
       default: return fallback != null && !fallback.isEmpty() ? fallback : type;
     }
   }
 
-  private static final String[][] ACTIONS_RU = {
-    {"new-chat", "Новый чат"}, {"new-folder", "Новая папка"}, {"inbox", "Входящие"}, {"meetings", "Встречи"},
-    {"people", "Люди"}, {"notes", "Заметки"}, {"files", "Файлы"}, {"settings", "Настройки"},
-    {"settings-notifications", "Настройки уведомлений"}, {"settings-appearance", "Оформление"},
-    {"settings-read-aloud", "Чтение вслух"}, {"settings-devices", "Устройства"}, {"settings-passkeys", "Ключи доступа"},
-    {"settings-secrets", "Секреты и платежи"}, {"settings-updates", "Обновления"}, {"settings-diagnostics", "Диагностика"},
-  };
-
-  /** An item's title as shown: the apps' own actions in Russian when the app is (the server names them in English). */
-  public static String title (Item item, boolean ru) {
-    if (ru && ACTION.equals(item.type) && item.ref.startsWith("action:")) {
-      String t = actionTitleRu(item.ref.substring("action:".length()));
-      if (t != null) return t;
-    }
+  /** An item's title as shown. */
+  public static String title (Item item) {
     return item.title;
   }
 
-  /** An app action's title in Russian ("new-chat" → "Новый чат"), null for one the app does not know. */
-  static String actionTitleRu (String id) {
-    for (String[] a : ACTIONS_RU) if (a[0].equals(id)) return a[1];
-    return null;
-  }
-
   /** The server's "You" / "Суслик" for messages, in the app's language. */
-  public static String subtitle (Item item, boolean ru) {
-    if (MESSAGE.equals(item.type) && "You".equals(item.subtitle)) return ru ? "Вы" : "You";
+  public static String subtitle (Item item) {
+    if (MESSAGE.equals(item.type) && "You".equals(item.subtitle)) return "You";
     return item.subtitle;
   }
 
@@ -496,9 +478,9 @@ public final class Find {
    * The row's second line: the snippet around the match (a message's "You: …", a transcript line's "1:05 · …"), else
    * the server's subtitle (a meeting's people, a file's type, a note's folder).
    */
-  public static Line subtitleLine (Item item, boolean ru) {
+  public static Line subtitleLine (Item item) {
     Line snip = item.snippet.isEmpty() ? null : focus(item.snippet, item.highlights);
-    String sub = subtitle(item, ru);
+    String sub = subtitle(item);
     if (MESSAGE.equals(item.type)) {
       String p = sub.isEmpty() ? "" : sub + ": ";
       return snip != null ? prefixed(p, snip) : new Line(sub, new int[0][]);
@@ -512,8 +494,8 @@ public final class Find {
   }
 
   /** The moment line under a meeting, focused on its match, highlights shifted after "at 12:34 · ". */
-  public static Line momentText (Moment m, boolean ru) {
-    String head = (ru ? "на " : "at ") + clock(m.t);
+  public static Line momentText (Moment m) {
+    String head = "at " + clock(m.t);
     if (m.snippet.isEmpty()) return new Line(head, new int[0][]);
     return prefixed(head + " · ", focus(m.snippet, m.highlights));
   }

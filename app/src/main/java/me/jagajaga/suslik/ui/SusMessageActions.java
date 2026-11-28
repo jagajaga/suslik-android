@@ -177,7 +177,7 @@ public final class SusMessageActions {
       @Override
       public boolean onChatPicked (TdApi.Chat chat, Runnable onDone) {
         if ("telegram".equals(me.jagajaga.suslik.core.SusEngine.chatOrigin(chat.id))) {
-          UI.showToast(me.jagajaga.suslik.settings.SusListKt.tr("Telegram chats are read-only here", "Чаты Telegram здесь только для чтения"), Toast.LENGTH_SHORT);
+          UI.showToast("Telegram chats are read-only here", Toast.LENGTH_SHORT);
           return false;
         }
         android.util.Log.i("Suslik", "forward picked chat=" + chat.id + " from=" + fromChatId);

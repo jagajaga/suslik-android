@@ -5,13 +5,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 
 /** The naming progress sheet's state: the server's task parsed, its steps worded, the demo's timeline. */
 class VoiceTaskTest {
-  @Before fun english() { VoiceTasks.ru = { false } }
-
   private val running = """
     {"id":"vt-1","kind":"name","voice":"voice-3","name":"Blake Ito","status":"running",
      "steps":[{"key":"saving","state":"done","done":0,"total":0},{"key":"learning","state":"done","done":4,"total":4},
@@ -153,14 +150,5 @@ class VoiceTaskTest {
     val failed = VoiceTasks.parse(VoiceTasks.demo("vt-d", "name", "v_x", "Blake Ito", 9000, failAt = 3000))
     assertEquals(VoiceTask.Status.FAILED, failed.status)
     assertEquals(VoiceTask.State.FAILED, failed.step("searching")!!.state)
-  }
-
-  @Test
-  fun russianPlurals() {
-    VoiceTasks.ru = { true }
-    assertEquals("1 совпадение", VoiceTasks.matches(1))
-    assertEquals("3 совпадения", VoiceTasks.matches(3))
-    assertEquals("11 совпадений", VoiceTasks.matches(11))
-    assertEquals("22 расшифровки", VoiceTasks.transcripts(22))
   }
 }

@@ -31,7 +31,6 @@ import me.jagajaga.suslik.secure.note
 import me.jagajaga.suslik.secure.valued
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.addCard
-import me.jagajaga.suslik.settings.tr
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
@@ -79,18 +78,18 @@ private fun rowId(id: String): Int = when (id) {
 /** A source's history import in a line: the server's sentence, or the state in words when it has none. */
 internal fun historyLine(h: Connect.History): String = h.message.ifEmpty {
   when (h.state) {
-    "connecting" -> tr("Connecting", "Подключается")
-    "importing" -> tr("Importing", "Импорт")
-    "done" -> tr("Imported; new messages daily", "Импортировано; новое — ежедневно")
-    "failed" -> tr("Stopped; tries again daily", "Остановлен; повтор ежедневно")
-    else -> tr("Not imported", "Не импортировано")
+    "connecting" -> "Connecting"
+    "importing" -> "Importing"
+    "done" -> "Imported; new messages daily"
+    "failed" -> "Stopped; tries again daily"
+    else -> "Not imported"
   }
 }
 
 /** "Set the WhatsApp backup key…": a missing key's button, by its label (Connect.needLabel), never its variable name. */
 internal fun keySetText(c: Connect.Connection, key: String): String {
   val label = Connect.needLabel(c, key, me.jagajaga.suslik.secure.SusSecrets.overview)
-  return tr("Set the $label…", "Задать: $label…")
+  return "Set the $label…"
 }
 
 /** The colour of a row's line for its tone: green working, accent moving, red when he is needed. */
@@ -106,12 +105,12 @@ private fun toneColor(t: Connect.Tone): Int = when (t) {
  * already says the server's sentence (it is not said twice).
  */
 internal fun loginLine(cid: String, l: Connect.Login, short: Boolean): String = when (l.state) {
-  "qr" -> tr("Waiting for you to confirm in Telegram", "Ждёт подтверждения в Telegram")
-  "password" -> tr("Waiting for the cloud password", "Ждёт облачный пароль")
-  "open_url" -> tr("Waiting for the sign-in", "Ждёт входа")
-  "waiting" -> if (cid == "bot" && l.url.isNotEmpty()) tr("Waiting for your first message to the bot", "Ждёт вашего первого сообщения боту")
-    else if (short) tr("Signing in…", "Вход…") else l.message.ifEmpty { tr("Signing in…", "Вход…") }
-  else -> if (short) tr("Signing in…", "Вход…") else l.message.ifEmpty { tr("Signing in…", "Вход…") }
+  "qr" -> "Waiting for you to confirm in Telegram"
+  "password" -> "Waiting for the cloud password"
+  "open_url" -> "Waiting for the sign-in"
+  "waiting" -> if (cid == "bot" && l.url.isNotEmpty()) "Waiting for your first message to the bot"
+    else if (short) "Signing in…" else l.message.ifEmpty { "Signing in…" }
+  else -> if (short) "Signing in…" else l.message.ifEmpty { "Signing in…" }
 }
 
 /** The row's line: the server's sentence, or what a running sign-in is doing. */
@@ -121,12 +120,12 @@ private fun rowLine(c: Connect.Connection): String {
   c.history?.takeIf { it.state == "importing" }?.let { return historyLine(it) }
   return c.detail.ifEmpty {
     when (c.state) {
-      "connected" -> tr("Connected", "Подключено")
-      "needs_keys" -> tr("Needs keys", "Нужны ключи")
-      "switching" -> tr("Switching…", "Переключается…")
-      "ready" -> tr("Not signed in yet", "Вход ещё не выполнен")
-      "failed" -> tr("Failed", "Не удалось")
-      else -> tr("Off", "Выключено")
+      "connected" -> "Connected"
+      "needs_keys" -> "Needs keys"
+      "switching" -> "Switching…"
+      "ready" -> "Not signed in yet"
+      "failed" -> "Failed"
+      else -> "Off"
     }
   }
 }
@@ -174,7 +173,7 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
   }
 
   protected fun failed(r: SecretsClient.Result) {
-    UI.showToast(r.problem?.message ?: tr("Something went wrong.", "Что-то пошло не так."), Toast.LENGTH_LONG)
+    UI.showToast(r.problem?.message ?: "Something went wrong.", Toast.LENGTH_LONG)
   }
 
   // ---------------------------------------------------------------- a built-in connection's row and its way in (shared)
@@ -201,10 +200,10 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
     view.setSuslikIconTile(connectTile(c.id))
     val switching = going[c.id]
     view.setData(when {
-      switching != null && c.state != "switching" -> if (switching) tr("Switching on…", "Включается…") else tr("Switching off…", "Выключается…")
+      switching != null && c.state != "switching" -> if (switching) "Switching on…" else "Switching off…"
       // The server's sentence names the key and where to set it, more than a row's one line holds: the row opens it.
-      c.needs.isNotEmpty() && c.runningLogin() == null -> if (c.needs.size == 1) tr("Needs a key · tap to set it", "Нужен ключ · нажмите, чтобы задать")
-        else tr("Needs ${c.needs.size} keys · tap to set them", "Нужны ключи (${c.needs.size}) · нажмите, чтобы задать")
+      c.needs.isNotEmpty() && c.runningLogin() == null -> if (c.needs.size == 1) "Needs a key · tap to set it"
+        else "Needs ${c.needs.size} keys · tap to set them"
       else -> rowLine(c)
     })
     view.setDataColorId(toneColor(if (switching != null) Connect.Tone.MOVING else Connect.tone(c)))
@@ -239,13 +238,12 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
     // feature: connect.modules
     val o = SusConnect.overview
     if (c.state == "switching" || going[c.id] != null) return UI.showToast(rowLine(c), Toast.LENGTH_SHORT)
-    if (o != null && o.isBusy() && o.busyId != c.id) return UI.showToast(o.busyMessage ?: tr("Another switch is running.", "Идёт другое переключение."), Toast.LENGTH_SHORT)
+    if (o != null && o.isBusy() && o.busyId != c.id) return UI.showToast(o.busyMessage ?: "Another switch is running.", Toast.LENGTH_SHORT)
     val to = !c.moduleOn
     if (to) switch(c, true)
-    else confirm(if (c.id == "tailnet") tr("Switch Tailscale off? Devices that reach this server through your tailnet lose it.",
-        "Выключить Tailscale? Устройства, которые заходят на сервер через вашу сеть Tailscale, потеряют к нему доступ.")
-      else tr("Switch meeting notes off? New recordings are no longer transcribed.", "Выключить заметки встреч? Новые записи больше не будут расшифровываться."),
-      tr("Switch off", "Выключить"), R.drawable.baseline_cancel_24) { switch(c, false) }
+    else confirm(if (c.id == "tailnet") "Switch Tailscale off? Devices that reach this server through your tailnet lose it."
+      else "Switch meeting notes off? New recordings are no longer transcribed.",
+      "Switch off", R.drawable.baseline_cancel_24) { switch(c, false) }
   }
 
   /** Called when a switch changed (to draw it at once); the page reloads after the server's answer. */
@@ -283,11 +281,10 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
   }
 
   /** The one line a page says when the server is out of reach: what happened, and that nothing waits for it. */
-  protected fun offlineLine(): String = tr("You're offline or your server is out of reach. You can connect these later in Settings ▸ Connections.",
-    "Нет связи с сервером. Подключить всё это можно позже в Настройках ▸ Подключения.")
+  protected fun offlineLine(): String = "You're offline or your server is out of reach. You can connect these later in Settings ▸ Connections."
 
   /** "As of 14:02": when the copy on screen came from the server. */
-  protected fun asOf(at: Long): String = tr("As of ", "По состоянию на ") + moment(context(), at / 1000)
+  protected fun asOf(at: Long): String = "As of " + moment(context(), at / 1000)
 
   /**
    * Under the page's first line while what is drawn is not confirmed by the server: "Checking with your server…" (the
@@ -297,15 +294,15 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
     when {
       unreachable != null -> {
         add(note(offlineLine() + (o?.takeIf { it.isCached() }?.let { " " + asOf(it.cachedAt) + "." } ?: "")).setTextColorId(ColorId.textNegative))
-        addCard(listOf(action(R.id.btn_suslikConnectRetry, R.drawable.baseline_refresh_24, tr("Try again", "Попробовать снова"))))
+        addCard(listOf(action(R.id.btn_suslikConnectRetry, R.drawable.baseline_refresh_24, "Try again")))
       }
-      !answered -> add(note(tr("Checking with your server…", "Сверяемся с сервером…") + (o?.takeIf { it.isCached() }?.let { " " + asOf(it.cachedAt) + "." } ?: "")))
+      !answered -> add(note("Checking with your server…" + (o?.takeIf { it.isCached() }?.let { " " + asOf(it.cachedAt) + "." } ?: "")))
     }
   }
 
   /** A tap on something that needs the server before it answered: out of reach (say so), or still checking. */
   protected fun notYet() = if (unreachable != null) explainOffline()
-    else UI.showToast(tr("One moment: checking with your server.", "Минуту: сверяемся с сервером."), Toast.LENGTH_SHORT)
+    else UI.showToast("One moment: checking with your server.", Toast.LENGTH_SHORT)
 
   // ---------------------------------------------------------------- your connectors' rows (SusConnectors.kt draws them)
 
@@ -334,21 +331,21 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
 
   /** His own server: what it is, and Remove (the sheet is the confirmation). */
   private fun customSheet(c: Connect.Custom) {
-    val info = listOf(c.name, c.url, listOfNotNull(c.header.takeIf { it.isNotEmpty() }?.let { tr("Header: ", "Заголовок: ") + it }, toolsText(c.tools)).joinToString(" · "),
+    val info = listOf(c.name, c.url, listOfNotNull(c.header.takeIf { it.isNotEmpty() }?.let { "Header: " + it }, toolsText(c.tools)).joinToString(" · "),
       c.detail).filter { it.isNotEmpty() }.joinToString("\n")
-    confirm(info + "\n\n" + tr("Remove it? The assistant can no longer use its tools.", "Удалить его? Ассистент больше не сможет пользоваться его инструментами."),
-      tr("Remove", "Удалить"), R.drawable.baseline_delete_24) {
+    confirm(info + "\n\nRemove it? The assistant can no longer use its tools.",
+      "Remove", R.drawable.baseline_delete_24) {
       SusConnect.call("DELETE", "${Connect.BASE}/custom/${android.net.Uri.encode(c.id)}", null) { r ->
         if (isDestroyed) return@call
         if (SusDemo.isActive) android.util.Log.i("Suslik", "connect custom remove ok=${r.ok()}")
-        if (r.ok()) UI.showToast(tr("Removed ${c.name}.", "${c.name} удалён."), Toast.LENGTH_SHORT) else failed(r)
+        if (r.ok()) UI.showToast("Removed ${c.name}.", Toast.LENGTH_SHORT) else failed(r)
         reload()
       }
     }
   }
 
   /** A tap on Connect while the server is out of reach: say so, nothing else. */
-  protected fun explainOffline() = UI.showToast(tr("You're offline: connect this once your server is back.", "Нет связи с сервером: подключите это, когда он снова будет доступен."), Toast.LENGTH_LONG)
+  protected fun explainOffline() = UI.showToast("You're offline: connect this once your server is back.", Toast.LENGTH_LONG)
 
   /** A t.me link: the Telegram app takes it when it is there (https only, as everything this page opens). */
   protected fun openTelegram(url: String) {
@@ -373,7 +370,7 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
   override fun getName(): CharSequence = title()
 
   companion object {
-    fun title() = tr("Connections", "Подключения")
+    fun title() = "Connections"
   }
 
   private var overview: Connect.Overview? = SusConnect.known(context)
@@ -405,11 +402,10 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val o = overview
     if (o == null) {
-      add(note(problem ?: tr("Loading…", "Загрузка…")))
+      add(note(problem ?: "Loading…"))
       return@buildList
     }
-    add(note(tr("Sign in to the services your assistant works with, and switch extras on. Their keys are in Settings ▸ Secrets.",
-      "Войдите в сервисы, с которыми работает ассистент, и включите дополнительные модули. Их ключи — в Настройках ▸ Секреты.")))
+    add(note("Sign in to the services your assistant works with, and switch extras on. Their keys are in Settings ▸ Secrets."))
     // Telegram and WhatsApp as one choice: what goes into the memory (off until he turns it on).
     if (o.get("telegram")?.history != null || o.get("whatsapp")?.history != null) {
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
@@ -422,21 +418,20 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
       add(connectionRow(c))
       if (Connect.offersTailnetSignIn(c) && going[c.id] == null) {
         add(ListItem(ListItem.TYPE_SEPARATOR))
-        add(valued(R.id.btn_suslikConnectTailnetSignIn, R.drawable.baseline_open_in_browser_24, tr("Sign in to Tailscale", "Войти в Tailscale"),
-          c.runningLogin()?.let { rowLine(c) } ?: tr("Adds this server to your tailnet", "Добавит этот сервер в вашу сеть Tailscale")))
+        add(valued(R.id.btn_suslikConnectTailnetSignIn, R.drawable.baseline_open_in_browser_24, "Sign in to Tailscale",
+          c.runningLogin()?.let { rowLine(c) } ?: "Adds this server to your tailnet"))
       }
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-    add(note(if (o.isBusy()) tr("One switch at a time: the others wait until this one is done.", "Переключается по одному: остальные ждут, пока закончится этот.")
-      else tr("A row in red needs you: tap it to see what is missing.", "Красная строка ждёт вас: нажмите, чтобы увидеть, чего не хватает.")))
+    add(note(if (o.isBusy()) "One switch at a time: the others wait until this one is done."
+      else "A row in red needs you: tap it to see what is missing."))
     // feature: connect.list
     // Your connectors: the catalog's and his own in use (state, memory), the ones waiting for his approval, his own MCP
     // servers; the last row adds a service from the catalog. An older server (no `more`): no section.
     o.more?.let { m ->
-      add(header(tr("Your connectors", "Ваши подключения")))
+      add(header("Your connectors"))
       addCard(m.connectors.filter { it.isInUse() }.map { inUseRow(it) } + m.proposals.map { proposalRow(it) } + m.custom.map { customRow(it) } + addServiceRow())
-      add(note(tr("Services you connected, your own connectors and MCP servers. Tap one to see it, approve it or disconnect it.",
-        "Подключённые сервисы, ваши подключения и MCP-серверы. Нажмите, чтобы открыть, одобрить или отключить.")))
+      add(note("Services you connected, your own connectors and MCP servers. Tap one to see it, approve it or disconnect it."))
     }
   }
 
@@ -490,15 +485,15 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   private var opened: String? = null
   private var started = false
 
-  private val label = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikConnectLabel, 0, tr("Nickname: personal, work", "Имя: personal, work"))
+  private val label = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikConnectLabel, 0, "Nickname: personal, work")
     .setStringValue("").setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(16)))
-  private val email = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikConnectEmail, 0, tr("Google account of the backup", "Аккаунт Google с резервной копией"))
+  private val email = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikConnectEmail, 0, "Google account of the backup")
     .setStringValue("").setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(120)))
-  private val numbers = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikConnectNumbers, 0, tr("Your WhatsApp number", "Ваш номер WhatsApp"))
+  private val numbers = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikConnectNumbers, 0, "Your WhatsApp number")
     .setStringValue("").setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(200)))
-  private val token = secretRow(R.id.edit_suslikConnectToken, tr("Token from @BotFather", "Токен от @BotFather"), 200)
-  private val tokenCheck = valued(R.id.btn_suslikConnectCheck, R.drawable.baseline_info_24, tr("Format", "Формат"))
-  private val password = secretRow(R.id.edit_suslikConnectPassword, tr("Cloud password", "Облачный пароль"), 256)
+  private val token = secretRow(R.id.edit_suslikConnectToken, "Token from @BotFather", 200)
+  private val tokenCheck = valued(R.id.btn_suslikConnectCheck, R.drawable.baseline_info_24, "Format")
+  private val password = secretRow(R.id.edit_suslikConnectPassword, "Cloud password", 256)
   /** Telegram: open the login link in Telegram as soon as it comes (he tapped Open in Telegram, or Import). */
   private var openWhenLink = false
   /** Telegram: the QR code for another device instead of the link (he asked for it, or Telegram is not on this phone). */
@@ -545,7 +540,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
       loopback?.close()
       loopback = null
       // Done: a toast. A failure stays on the page instead, in red with Start again.
-      if (was != l.state && l.state == "done") UI.showToast(l.message.ifEmpty { tr("Connected.", "Подключено.") }, Toast.LENGTH_SHORT)
+      if (was != l.state && l.state == "done") UI.showToast(l.message.ifEmpty { "Connected." }, Toast.LENGTH_SHORT)
       loadAll() // the connection's state and accounts after it
       return
     }
@@ -579,7 +574,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val c = conn
     if (c == null) {
-      add(note(problem ?: tr("Loading…", "Загрузка…")))
+      add(note(problem ?: "Loading…"))
       return@buildList
     }
     add(note(blurb(c)))
@@ -592,29 +587,29 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
       Connect.Tone.NEEDS_KEYS, Connect.Tone.FAILED -> R.drawable.baseline_error_24
       Connect.Tone.MOVING -> R.drawable.baseline_sync_24
       else -> connectIcon(cid)
-    }, tr("Status", "Состояние"), l?.let { loginLine(cid, it, short = true) } ?: rowLine(c), red = tone == Connect.Tone.NEEDS_KEYS || tone == Connect.Tone.FAILED))
+    }, "Status", l?.let { loginLine(cid, it, short = true) } ?: rowLine(c), red = tone == Connect.Tone.NEEDS_KEYS || tone == Connect.Tone.FAILED))
     c.accounts.forEach { a ->
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(valued(0, R.drawable.baseline_account_circle_24, a.email.ifEmpty { a.label }, when (cid) {
-        "google" -> tr("nickname ", "имя ") + a.label
-        "whatsapp" -> tr("the backup's Google account", "аккаунт Google с резервной копией")
-        "telegram" -> tr("signed in", "вход выполнен")
-        "bot" -> tr("your bot", "ваш бот")
+        "google" -> "nickname " + a.label
+        "whatsapp" -> "the backup's Google account"
+        "telegram" -> "signed in"
+        "bot" -> "your bot"
         else -> a.label
       }))
     }
     // Telegram, WhatsApp: the history import (off until he connects it; then importing, then done).
     c.history?.let { h ->
       add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(valued(R.id.btn_suslikConnectHistory, R.drawable.baseline_history_24, tr("History", "История"), historyLine(h)))
+      add(valued(R.id.btn_suslikConnectHistory, R.drawable.baseline_history_24, "History", historyLine(h)))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     // A sign-in that failed: the reason as the server (Telegram) gives it, first and in red, with Start again.
     if (c.needs.isEmpty()) Connect.failure(login)?.let { why ->
-      add(header(tr("The sign-in did not work", "Вход не удался")))
-      card(multi(R.id.btn_suslikConnectFailure, R.drawable.baseline_error_24, tr("Last sign-in", "Последний вход"),
-        why.ifEmpty { tr("Something went wrong. Start again.", "Что-то пошло не так. Начните заново.") }, red = true),
-        action(R.id.btn_suslikConnectRetry, R.drawable.baseline_refresh_24, tr("Start again", "Начать заново")))
+      add(header("The sign-in did not work"))
+      card(multi(R.id.btn_suslikConnectFailure, R.drawable.baseline_error_24, "Last sign-in",
+        why.ifEmpty { "Something went wrong. Start again." }, red = true),
+        action(R.id.btn_suslikConnectRetry, R.drawable.baseline_refresh_24, "Start again"))
     }
 
     // feature: connect.whatsapp
@@ -623,35 +618,29 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
       return@buildList
     }
     if (c.needs.isNotEmpty()) {
-      add(header(tr("Set these keys first", "Сначала задайте эти ключи")))
+      add(header("Set these keys first"))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       c.needs.forEachIndexed { i, k ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
         // The key's name in words ("Set the WhatsApp backup key…"); the variable name is only the link to its page.
-        add(valued(R.id.btn_suslikConnectKey, R.drawable.baseline_vpn_key_24, keySetText(c, k), tr("Not set yet", "Ещё не задан")).setData(k)
+        add(valued(R.id.btn_suslikConnectKey, R.drawable.baseline_vpn_key_24, keySetText(c, k), "Not set yet").setData(k)
           .setTextColorId(ColorId.textNegative))
       }
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-      add(note(tr("Keys live in Settings ▸ Secrets. Once they are set, come back here to connect.",
-        "Ключи хранятся в Настройках ▸ Секреты. Когда они заданы, вернитесь сюда, чтобы подключить.")))
+      add(note("Keys live in Settings ▸ Secrets. Once they are set, come back here to connect."))
       return@buildList
     }
     if (l != null) addLogin(c, l) else addForm(c)
   }
 
   private fun blurb(c: Connect.Connection): String = when (cid) {
-    "google" -> tr("The assistant reads and writes your mail and calendar, in each Google account you link.",
-      "Ассистент читает и пишет вашу почту и календарь — в каждом привязанном аккаунте Google.")
+    "google" -> "The assistant reads and writes your mail and calendar, in each Google account you link."
     // The two history sources: the server's opt-in sentence, as is.
-    "whatsapp" -> c.blurb.ifEmpty { tr("Import your WhatsApp chats from your Google Drive backup into Suslik's memory.",
-      "Импорт чатов WhatsApp из резервной копии на Google Диске в память Суслика.") }
-    "telegram" -> c.blurb.ifEmpty { tr("Import your Telegram chats into Suslik's memory.", "Импорт чатов Telegram в память Суслика.") }
-    "bot" -> tr("Write to the assistant from Telegram: your own bot, made with @BotFather in a minute.",
-      "Пишите ассистенту из Telegram: ваш собственный бот, создаётся через @BotFather за минуту.")
-    "tailnet" -> tr("Reach your server from your own devices through Tailscale, without opening it to the internet.",
-      "Заходите на сервер со своих устройств через Tailscale, не открывая его в интернет.")
-    "meetings" -> tr("Transcribes the recordings the app uploads and writes meeting notes.",
-      "Расшифровывает записи, которые загружает приложение, и пишет заметки встреч.")
+    "whatsapp" -> c.blurb.ifEmpty { "Import your WhatsApp chats from your Google Drive backup into Suslik's memory." }
+    "telegram" -> c.blurb.ifEmpty { "Import your Telegram chats into Suslik's memory." }
+    "bot" -> "Write to the assistant from Telegram: your own bot, made with @BotFather in a minute."
+    "tailnet" -> "Reach your server from your own devices through Tailscale, without opening it to the internet."
+    "meetings" -> "Transcribes the recordings the app uploads and writes meeting notes."
     else -> c.blurb
   }
 
@@ -664,7 +653,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
   }
 
-  private fun cancelRow() = action(R.id.btn_suslikConnectCancel, R.drawable.baseline_cancel_24, tr("Cancel the sign-in", "Отменить вход"), red = true)
+  private fun cancelRow() = action(R.id.btn_suslikConnectCancel, R.drawable.baseline_cancel_24, "Cancel the sign-in", red = true)
 
   /** A sign-in running: what it waits for, and Cancel. */
   private fun MutableList<ListItem>.addLogin(c: Connect.Connection, l: Connect.Login) {
@@ -673,46 +662,43 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
       // The login link opened in Telegram on this phone (Telegram asks "Log in to a new device?"); the QR code only
       // for another device.
       "qr" -> if (showQr || l.link.isEmpty()) {
-        add(header(tr("Scan on another device", "Отсканируйте на другом устройстве")))
+        add(header("Scan on another device"))
         card(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikConnectQr).setData(l.qr))
-        add(note(tr("In Telegram on your other phone or computer: Settings ▸ Devices ▸ Link Desktop Device, then point the camera at this code. A new code comes by itself every 30 seconds.",
-          "В Telegram на другом телефоне или компьютере: Настройки ▸ Устройства ▸ Подключить устройство, затем наведите камеру на этот код. Новый код появляется сам каждые 30 секунд.")))
-        if (l.link.isNotEmpty()) card(action(R.id.btn_suslikConnectOpen, R.drawable.baseline_send_24, tr("Open in Telegram on this phone", "Открыть в Telegram на этом телефоне")), cancelRow())
+        add(note("In Telegram on your other phone or computer: Settings ▸ Devices ▸ Link Desktop Device, then point the camera at this code. A new code comes by itself every 30 seconds."))
+        if (l.link.isNotEmpty()) card(action(R.id.btn_suslikConnectOpen, R.drawable.baseline_send_24, "Open in Telegram on this phone"), cancelRow())
         else card(cancelRow())
       } else {
-        card(multi(0, R.drawable.baseline_sync_24, tr("Waiting for Telegram", "Ждём Telegram"),
-          tr("In Telegram, tap Yes on “Log in to a new device?”. Suslik finishes by itself.", "В Telegram нажмите «Да» в окне «Войти на новом устройстве?». Суслик закончит сам.")),
-          action(R.id.btn_suslikConnectOpen, R.drawable.baseline_send_24, tr("Open in Telegram", "Открыть в Telegram")), cancelRow())
-        card(action(R.id.btn_suslikConnectQrInstead, R.drawable.xt3000_baseline_qrcode_scan_24, tr("Show QR code for another device", "QR-код для другого устройства")))
+        card(multi(0, R.drawable.baseline_sync_24, "Waiting for Telegram",
+          "In Telegram, tap Yes on “Log in to a new device?”. Suslik finishes by itself."),
+          action(R.id.btn_suslikConnectOpen, R.drawable.baseline_send_24, "Open in Telegram"), cancelRow())
+        card(action(R.id.btn_suslikConnectQrInstead, R.drawable.xt3000_baseline_qrcode_scan_24, "Show QR code for another device"))
       }
       // The one thing the app asks: the account's cloud password, once, here.
       "password" -> {
-        add(header(tr("Cloud password", "Облачный пароль")))
+        add(header("Cloud password"))
         card(password)
-        add(note(l.message.ifEmpty { tr("Your Telegram account has a cloud password. Enter it here to finish signing in.",
-          "У вашего аккаунта Telegram есть облачный пароль. Введите его здесь, чтобы завершить вход.") } +
-          (l.hint.takeIf { it.isNotEmpty() }?.let { tr(" Hint: ", " Подсказка: ") + it } ?: "")))
-        card(action(R.id.btn_suslikConnectSend, R.drawable.baseline_check_24, tr("Send the password", "Отправить пароль")), cancelRow())
+        add(note(l.message.ifEmpty { "Your Telegram account has a cloud password. Enter it here to finish signing in." } +
+          (l.hint.takeIf { it.isNotEmpty() }?.let { " Hint: " + it } ?: "")))
+        card(action(R.id.btn_suslikConnectSend, R.drawable.baseline_check_24, "Send the password"), cancelRow())
       }
       "open_url" -> {
         val again = when (cid) {
-          "whatsapp" -> tr("Open Google's sign-in again", "Снова открыть вход в Google")
-          "tailnet" -> tr("Open Tailscale's page again", "Снова открыть страницу Tailscale")
-          else -> tr("Open Google's page again", "Снова открыть страницу Google")
+          "whatsapp" -> "Open Google's sign-in again"
+          "tailnet" -> "Open Tailscale's page again"
+          else -> "Open Google's page again"
         }
-        card(multi(0, R.drawable.baseline_schedule_24, tr("Waiting for you", "Ждёт вас"), l.message.ifEmpty { tr("Finish the sign-in on the page that opened.", "Завершите вход на открывшейся странице.") }),
+        card(multi(0, R.drawable.baseline_schedule_24, "Waiting for you", l.message.ifEmpty { "Finish the sign-in on the page that opened." }),
           action(R.id.btn_suslikConnectOpen, R.drawable.baseline_open_in_browser_24, again), cancelRow())
       }
       else -> { // starting, waiting
-        val rows = mutableListOf(multi(0, R.drawable.baseline_sync_24, if (l.state == "starting") tr("Starting", "Запуск") else tr("Waiting", "Ожидание"),
-          l.message.ifEmpty { tr("A moment…", "Минуту…") }))
+        val rows = mutableListOf(multi(0, R.drawable.baseline_sync_24, if (l.state == "starting") "Starting" else "Waiting",
+          l.message.ifEmpty { "A moment…" }))
         // feature: connect.bot
         if (cid == "bot" && l.url.isNotEmpty()) rows.add(valued(R.id.btn_suslikConnectOpen, R.drawable.baseline_send_24,
-          l.url.removePrefix("https://"), tr("Open your bot in Telegram", "Открыть бота в Telegram")))
+          l.url.removePrefix("https://"), "Open your bot in Telegram"))
         rows.add(cancelRow())
         card(*rows.toTypedArray())
-        if (cid == "bot" && l.url.isNotEmpty()) add(note(tr("Send your bot any message from your own Telegram account: the first one tells it you are its owner.",
-          "Отправьте боту любое сообщение со своего аккаунта Telegram: первое сообщение скажет ему, что вы владелец.")))
+        if (cid == "bot" && l.url.isNotEmpty()) add(note("Send your bot any message from your own Telegram account: the first one tells it you are its owner."))
       }
     }
   }
@@ -721,54 +707,46 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   private fun MutableList<ListItem>.addForm(c: Connect.Connection) {
     when (cid) {
       "google" -> {
-        add(header(if (c.accounts.isEmpty()) tr("Connect a Google account", "Привязать аккаунт Google") else tr("Another account", "Ещё один аккаунт")))
+        add(header(if (c.accounts.isEmpty()) "Connect a Google account" else "Another account"))
         card(label)
-        add(note(tr("A short nickname for the account (a–z, 0–9, _), not the email: you choose the account on Google's page.",
-          "Короткое имя для аккаунта (a–z, 0–9, _), не почта: аккаунт вы выберете на странице Google.")))
-        card(action(R.id.btn_suslikConnectStart, R.drawable.baseline_open_in_browser_24, tr("Continue with Google", "Продолжить с Google")))
-        add(note(tr("Google's page opens in your browser. Once you allow access, Suslik finishes by itself.",
-          "Страница Google откроется в браузере. Когда вы разрешите доступ, Суслик закончит сам.")))
+        add(note("A short nickname for the account (a–z, 0–9, _), not the email: you choose the account on Google's page."))
+        card(action(R.id.btn_suslikConnectStart, R.drawable.baseline_open_in_browser_24, "Continue with Google"))
+        add(note("Google's page opens in your browser. Once you allow access, Suslik finishes by itself."))
         // feature: connect.google_setup
-        card(action(R.id.btn_suslikConnectGuide, R.drawable.baseline_playlist_add_check_24, tr("Guided setup and check", "Пошаговая настройка и проверка")))
-        add(note(tr("Step by step: your Google app, what Suslik may read, more accounts, and a check that Gmail, Calendar and Contacts answer.",
-          "По шагам: ваше приложение Google, что Суслику можно читать, ещё аккаунты и проверка, что Gmail, Календарь и Контакты отвечают.")))
+        card(action(R.id.btn_suslikConnectGuide, R.drawable.baseline_playlist_add_check_24, "Guided setup and check"))
+        add(note("Step by step: your Google app, what Suslik may read, more accounts, and a check that Gmail, Calendar and Contacts answer."))
       }
       "whatsapp" -> {
         if (!prefilled && email.stringValue.isEmpty()) {
           prefilled = true
           knownGoogleEmail()?.let { email.setStringValue(it) }
         }
-        add(header(tr("Your WhatsApp backup", "Резервная копия WhatsApp")))
+        add(header("Your WhatsApp backup"))
         card(email, numbers)
-        add(note(tr("The Google account WhatsApp backs up to (WhatsApp ▸ Settings ▸ Chats ▸ Chat backup), and your WhatsApp number with the country code.",
-          "Аккаунт Google, в который WhatsApp сохраняет копию (WhatsApp ▸ Настройки ▸ Чаты ▸ Резервная копия), и ваш номер WhatsApp с кодом страны.")))
-        card(action(R.id.btn_suslikConnectStart, R.drawable.baseline_lock_24, tr("Continue to Google's sign-in", "Перейти ко входу в Google")))
-        add(note(tr("Google's sign-in opens here in the app, in a window that keeps nothing: what it gives goes to your server once and is wiped.",
-          "Вход в Google откроется здесь, в окне, которое ничего не хранит: полученное уходит на ваш сервер один раз и стирается.")))
+        add(note("The Google account WhatsApp backs up to (WhatsApp ▸ Settings ▸ Chats ▸ Chat backup), and your WhatsApp number with the country code."))
+        card(action(R.id.btn_suslikConnectStart, R.drawable.baseline_lock_24, "Continue to Google's sign-in"))
+        add(note("Google's sign-in opens here in the app, in a window that keeps nothing: what it gives goes to your server once and is wiped."))
       }
       // feature: connect.telegram
       "telegram" -> {
         card(action(R.id.btn_suslikConnectStart, R.drawable.baseline_send_24,
-          if (c.state == "connected") tr("Sign in again in Telegram", "Войти заново через Telegram") else tr("Open in Telegram", "Открыть в Telegram")))
-        add(note(tr("Telegram asks “Log in to a new device?”: tap Yes. Your history starts importing right after. Nothing is sent from your account.",
-          "Telegram спросит «Войти на новом устройстве?»: нажмите «Да». Импорт истории начнётся сразу. От вашего имени ничего не отправляется.")))
-        card(action(R.id.btn_suslikConnectQrInstead, R.drawable.xt3000_baseline_qrcode_scan_24, tr("Show QR code for another device", "QR-код для другого устройства")))
+          if (c.state == "connected") "Sign in again in Telegram" else "Open in Telegram"))
+        add(note("Telegram asks “Log in to a new device?”: tap Yes. Your history starts importing right after. Nothing is sent from your account."))
+        card(action(R.id.btn_suslikConnectQrInstead, R.drawable.xt3000_baseline_qrcode_scan_24, "Show QR code for another device"))
       }
       "bot" -> {
-        add(header(tr("Token from @BotFather", "Токен от @BotFather")))
+        add(header("Token from @BotFather"))
         tokenCheck.setStringValue(tokenText())
         card(token, tokenCheck)
-        add(note(tr("In Telegram, open @BotFather, send /newbot, choose a name, and copy the token it gives you.",
-          "В Telegram откройте @BotFather, отправьте /newbot, выберите имя и скопируйте токен, который он пришлёт.")))
-        card(action(R.id.btn_suslikConnectBotFather, R.drawable.baseline_send_24, tr("Open @BotFather", "Открыть @BotFather")),
-          action(R.id.btn_suslikConnectStart, R.drawable.baseline_check_24, if (c.state == "connected") tr("Use this token instead", "Заменить токен") else tr("Connect the bot", "Подключить бота")))
+        add(note("In Telegram, open @BotFather, send /newbot, choose a name, and copy the token it gives you."))
+        card(action(R.id.btn_suslikConnectBotFather, R.drawable.baseline_send_24, "Open @BotFather"),
+          action(R.id.btn_suslikConnectStart, R.drawable.baseline_check_24, if (c.state == "connected") "Use this token instead" else "Connect the bot"))
       }
       "tailnet" -> if (c.moduleOn) {
         card(action(R.id.btn_suslikConnectStart, R.drawable.baseline_open_in_browser_24,
-          if (c.state == "connected") tr("Sign in again", "Войти заново") else tr("Sign in to Tailscale", "Войти в Tailscale")))
-        add(note(tr("Tailscale's page opens in your browser: sign in with the account of your tailnet.",
-          "Страница Tailscale откроется в браузере: войдите аккаунтом вашей сети.")))
-      } else add(note(tr("Switch Tailscale on in Connections first.", "Сначала включите Tailscale в Подключениях.")))
+          if (c.state == "connected") "Sign in again" else "Sign in to Tailscale"))
+        add(note("Tailscale's page opens in your browser: sign in with the account of your tailnet."))
+      } else add(note("Switch Tailscale on in Connections first."))
       else -> {}
     }
   }
@@ -780,20 +758,15 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
    */
   // feature: connect.whatsapp
   private fun MutableList<ListItem>.addWhatsappKey(c: Connect.Connection) {
-    add(header(tr("Your backup's 64-digit key", "64-значный ключ резервной копии")))
+    add(header("Your backup's 64-digit key"))
     // The phone-side steps, numbered (the setup step's Connect lands here too).
-    add(note(tr("1. In WhatsApp: Settings ▸ Chats ▸ Chat backup ▸ End-to-end encrypted backup ▸ Turn on ▸ “Use 64-digit encryption key instead”.\n" +
+    add(note("1. In WhatsApp: Settings ▸ Chats ▸ Chat backup ▸ End-to-end encrypted backup ▸ Turn on ▸ “Use 64-digit encryption key instead”.\n" +
         "2. Copy the key, keep a copy somewhere safe, and tap Back up.\n" +
         "3. Come back here and paste the key.\n" +
-        "4. Sign in to the Google account the backup goes to.",
-      "1. В WhatsApp: Настройки ▸ Чаты ▸ Резервная копия ▸ Сквозное шифрование ▸ Включить ▸ «Использовать 64-значный ключ».\n" +
-        "2. Скопируйте ключ, сохраните его копию в надёжном месте и нажмите «Создать копию».\n" +
-        "3. Вернитесь сюда и вставьте ключ.\n" +
-        "4. Войдите в аккаунт Google, куда сохраняется копия.")))
-    if (keySaving) card(multi(0, R.drawable.baseline_sync_24, tr("Saving", "Сохранение"), tr("Saving the key on your server…", "Ключ сохраняется на сервере…")))
-    else card(action(R.id.btn_suslikConnectPasteKey, R.drawable.baseline_content_paste_24, tr("Paste the key", "Вставить ключ")))
-    add(note(tr("Only the digits are kept: spaces, dashes and line breaks are fine. The key goes to your server and is not shown again.",
-      "Сохраняются только цифры: пробелы, дефисы и переносы не мешают. Ключ уходит на ваш сервер и больше не показывается.")))
+        "4. Sign in to the Google account the backup goes to."))
+    if (keySaving) card(multi(0, R.drawable.baseline_sync_24, "Saving", "Saving the key on your server…"))
+    else card(action(R.id.btn_suslikConnectPasteKey, R.drawable.baseline_content_paste_24, "Paste the key"))
+    add(note("Only the digits are kept: spaces, dashes and line breaks are fine. The key goes to your server and is not shown again."))
   }
 
   private fun pasteKey() {
@@ -801,13 +774,13 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
     val text = clip.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context())?.toString().orEmpty()
     val digits = Connect.whatsappKey(text)
     if (SusDemo.isActive) android.util.Log.i("Suslik", "connect whatsapp paste: digits=${Connect.digitCount(text)} ok=${digits.isNotEmpty()}")
-    if (digits.isEmpty()) return UI.showToast(if (Connect.digitCount(text) == 0) tr("Copy the key in WhatsApp first, then paste it here.", "Сначала скопируйте ключ в WhatsApp, потом вставьте сюда.")
-      else tr("The clipboard has ${Connect.digitCount(text)} digits; the key has 64. Copy it again in WhatsApp.", "В буфере ${Connect.digitCount(text)} цифр, а в ключе 64. Скопируйте его в WhatsApp ещё раз."), Toast.LENGTH_LONG)
+    if (digits.isEmpty()) return UI.showToast(if (Connect.digitCount(text) == 0) "Copy the key in WhatsApp first, then paste it here."
+      else "The clipboard has ${Connect.digitCount(text)} digits; the key has 64. Copy it again in WhatsApp.", Toast.LENGTH_LONG)
     // Off the clipboard once taken (Android 9+): the key is not left for other apps.
     if (android.os.Build.VERSION.SDK_INT >= 28) runCatching { clip.clearPrimaryClip() }
     val name = keyName(WHATSAPP_KEY)
     me.jagajaga.suslik.secure.SusSecrets.send(this, "secret.set", JSONObject().put("key", WHATSAPP_KEY).put("value", digits),
-      tr("Save the $name", "Сохранить «$name»")) { change ->
+      "Save the $name") { change ->
       if (isDestroyed) return@send
       keySaving = change != null && change.ok()
       loadAll()
@@ -836,7 +809,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
     try {
       context().startActivity(intent)
     } catch (e: android.content.ActivityNotFoundException) {
-      UI.showToast(tr("Telegram is not on this phone: scan the QR code with Telegram on another device.", "Telegram нет на этом телефоне: отсканируйте QR-код в Telegram на другом устройстве."), Toast.LENGTH_LONG)
+      UI.showToast("Telegram is not on this phone: scan the QR code with Telegram on another device.", Toast.LENGTH_LONG)
       showQr = true
       show()
     }
@@ -845,9 +818,9 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   private fun tokenText(): String {
     val typed = Connect.botToken(draft.peek(fieldName(token)))
     return when {
-      typed.isEmpty() -> tr("digits, a colon, then 30 or more letters", "цифры, двоеточие, затем 30 и больше символов")
-      Connect.botTokenOk(typed) -> tr("Looks right", "Похоже на правильный")
-      else -> tr("Not a token from @BotFather yet: digits, a colon, then 30 or more letters", "Пока не похоже на токен @BotFather: цифры, двоеточие, затем 30 и больше символов")
+      typed.isEmpty() -> "digits, a colon, then 30 or more letters"
+      Connect.botTokenOk(typed) -> "Looks right"
+      else -> "Not a token from @BotFather yet: digits, a colon, then 30 or more letters"
     }
   }
 
@@ -897,7 +870,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
     setPadding(0, Screen.dp(20f), 0, Screen.dp(20f))
     addView(ImageView(context).apply {
       scaleType = ImageView.ScaleType.CENTER // the bitmap is drawn at its own pixels: whole modules, no smoothing
-      contentDescription = tr("QR code to link your Telegram account", "QR-код для подключения аккаунта Telegram")
+      contentDescription = "QR code to link your Telegram account"
     }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
   }
 
@@ -966,11 +939,10 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   // feature: connect.google
   private fun google() {
     val nick = Connect.label(label.stringValue)
-    if (!Connect.labelOk(nick)) return UI.showToast(tr("A nickname is a–z, 0–9 and _, up to 16, starting with a letter: personal, work.",
-      "Имя — это a–z, 0–9 и _, до 16 символов, с буквы: personal, work."), Toast.LENGTH_LONG)
+    if (!Connect.labelOk(nick)) return UI.showToast("A nickname is a–z, 0–9 and _, up to 16, starting with a letter: personal, work.", Toast.LENGTH_LONG)
     loopback?.close()
     val lb = runCatching { SusLoopback { r -> onRedirect(r) } }.getOrElse {
-      return UI.showToast(tr("The phone did not let Suslik listen for Google's answer.", "Телефон не дал Суслику дождаться ответа Google."), Toast.LENGTH_LONG)
+      return UI.showToast("The phone did not let Suslik listen for Google's answer.", Toast.LENGTH_LONG)
     }
     loopback = lb
     post("${Connect.BASE}/google/login", JSONObject().put("label", nick).put("redirectUri", lb.redirectUri)) { l ->
@@ -988,7 +960,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
     if (r.kind == Connect.Redirect.Kind.CODE) {
       post("${Connect.BASE}/google/code", JSONObject().put("state", r.state).put("code", r.value))
     } else {
-      UI.showToast(tr("Google did not give access", "Google не дал доступ") + if (r.value.isNotEmpty()) " (${r.value})" else "", Toast.LENGTH_LONG)
+      UI.showToast("Google did not give access" + if (r.value.isNotEmpty()) " (${r.value})" else "", Toast.LENGTH_LONG)
       cancel()
     }
   }
@@ -997,9 +969,8 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   private fun whatsapp() {
     val mail = email.stringValue.trim()
     val nums = Connect.numbers(numbers.stringValue)
-    if (!Connect.emailOk(mail)) return UI.showToast(tr("Enter the Google account's email address.", "Введите адрес аккаунта Google."), Toast.LENGTH_LONG)
-    if (!Connect.numbersOk(nums)) return UI.showToast(tr("Enter your WhatsApp number with the country code, e.g. +44 7700 900123.",
-      "Введите номер WhatsApp с кодом страны, например +7 912 000-00-00."), Toast.LENGTH_LONG)
+    if (!Connect.emailOk(mail)) return UI.showToast("Enter the Google account's email address.", Toast.LENGTH_LONG)
+    if (!Connect.numbersOk(nums)) return UI.showToast("Enter your WhatsApp number with the country code, e.g. +44 7700 900123.", Toast.LENGTH_LONG)
     post("${Connect.BASE}/whatsapp/login", JSONObject().put("email", mail).put("numbers", nums)) { l ->
       if (l.state == "open_url" && l.url.isNotEmpty()) openLink(l.url)
     }
@@ -1028,7 +999,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   }
 
   private fun sendPassword() {
-    if (draft.peek(fieldName(password)).isEmpty()) return UI.showToast(tr("Enter the password first.", "Сначала введите пароль."), Toast.LENGTH_SHORT)
+    if (draft.peek(fieldName(password)).isEmpty()) return UI.showToast("Enter the password first.", Toast.LENGTH_SHORT)
     val typed = takeTyped(password)[password].orEmpty()
     post("${Connect.BASE}/telegram/password", JSONObject().put("password", typed))
   }

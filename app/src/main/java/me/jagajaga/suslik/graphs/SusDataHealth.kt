@@ -35,9 +35,9 @@ internal val OPTION_IDS = intArrayOf(R.id.btn_suslikOption0, R.id.btn_suslikOpti
 private val GOOGLE_SOURCES = setOf("gmail", "email", "calendar", "contacts")
 
 /** A sheet: [info] and its options, each running its action; with none, a Close. */
-internal fun ViewController<*>.optionsSheet(info: String, ids: List<Int>, titles: List<String>, icons: List<Int>, actions: List<() -> Unit>, ru: Boolean) {
+internal fun ViewController<*>.optionsSheet(info: String, ids: List<Int>, titles: List<String>, icons: List<Int>, actions: List<() -> Unit>) {
   if (ids.isEmpty()) {
-    showOptions(info, intArrayOf(R.id.btn_cancel), arrayOf(if (ru) "Закрыть" else "Close"), null, intArrayOf(R.drawable.baseline_cancel_24))
+    showOptions(info, intArrayOf(R.id.btn_cancel), arrayOf("Close"), null, intArrayOf(R.drawable.baseline_cancel_24))
     return
   }
   showOptions(info, ids.toIntArray(), titles.toTypedArray(), null, icons.toIntArray()) { _, id ->
@@ -85,7 +85,6 @@ internal fun ViewController<*>.openSusLink(link: String) {
 // feature: graphs.debug
 // feature: memory.sources
 class SusDataHealth(private val host: ViewController<*>, private val changed: () -> Unit, private val sync: me.jagajaga.suslik.cache.SusSync? = null) {
-  private val ru: Boolean get() = java.util.Locale.getDefault().language == "ru"
   private val today: String get() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
 
   /** Answers by path; failures as (HTTP status, message). */
@@ -173,7 +172,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
           // a refresh that failed keeps what is on screen
           answers.containsKey(path) -> if (path == MemorySources.PATH && r is TdApi.Error && me.jagajaga.suslik.core.MemorySourcesQueue.unreachable(r.code)) sourcesOffline = true
           r is TdApi.Error -> failures[path] = r.code to r.message
-          else -> failures[path] = 0 to GraphText.error(0, null, ru)
+          else -> failures[path] = 0 to GraphText.error(0, null)
         }
         changed()
       }
@@ -190,9 +189,9 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
   /** The fix of this problem not confirmed yet: its row says so instead of its detail (no spinner). */
   private fun pendingLine(issueId: String): String? {
     val f = fixes.all().firstOrNull { it.issueId == issueId } ?: return null
-    val what = GraphText.fixLabel(f.kind, ru)
-    return what + " · " + if (issueId in waiting) (if (ru) "ждёт отправки, отправится, когда будет связь" else "waiting to sync, sent when the server can be reached")
-      else (if (ru) "отправляется" else "sending")
+    val what = GraphText.fixLabel(f.kind)
+    return what + " · " + if (issueId in waiting) "waiting to sync, sent when the server can be reached"
+      else "sending"
   }
 
   /**
@@ -209,10 +208,10 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
     if (h == null) {
       val failed = failures[Graphs.HEALTH_PATH]
       if (failed != null) {
-        list.addNote(GraphText.error(failed.first, failed.second, ru), ColorId.textNegative)
-        list.addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikDataHealthRetry, R.drawable.baseline_refresh_24, if (ru) "Попробовать снова" else "Try again", false)))
+        list.addNote(GraphText.error(failed.first, failed.second), ColorId.textNegative)
+        list.addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikDataHealthRetry, R.drawable.baseline_refresh_24, "Try again", false)))
       } else {
-        list.addNote(if (ru) "Загрузка…" else "Loading…")
+        list.addNote("Loading…")
       }
       return
     }
@@ -220,11 +219,11 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
     // under them. With the catalog on screen its "Not in the graph: …" warning says the same thing twice: dropped
     // (spec §5 Health).
     list.addCard(if (h.catalog.isNotEmpty()) h.catalog.map { row(it) } else h.sources.map { row(it) })
-    for (w in h.warnings) if (!(h.catalog.isNotEmpty() && w.source == "catalog")) list.addNote(GraphText.warning(w, h, today, ru), if (w.level == "warn") ColorId.textNegative else 0)
+    for (w in h.warnings) if (!(h.catalog.isNotEmpty() && w.source == "catalog")) list.addNote(GraphText.warning(w, h, today), if (w.level == "warn") ColorId.textNegative else 0)
     if (h.catalog.isNotEmpty()) {
       val loose = h.sources.filter { s -> h.catalog.none { it.graphSources.contains(s.id) } }
       if (loose.isNotEmpty()) {
-        list.addHeader(if (ru) "Прочее в графе" else "Also in the graph")
+        list.addHeader("Also in the graph")
         list.addCard(loose.map { row(it) })
       }
     }
@@ -234,26 +233,25 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
       issues != null -> {
         val groups = Graphs.group(issues, actedNow())
         val open = Graphs.openCount(issues, actedNow())
-        list.addNote(if (open == 0) (if (ru) "Проблем в данных не найдено" else "No data problems found")
-          else if (ru) "Проблем в данных: " + GraphText.num(open.toLong(), true) + ". Нажмите на проблему, чтобы исправить"
-          else GraphText.count(open.toLong(), "data problem", "data problems", "", "", "", false) + ". Tap one to fix it")
+        list.addNote(if (open == 0) "No data problems found"
+          else GraphText.count(open.toLong(), "data problem", "data problems") + ". Tap one to fix it")
         waitingNote(list)
         for (g in groups) {
-          list.addHeader(GraphText.issueKind(g.kind, ru) + " · " + GraphText.num(g.count.toLong(), ru))
+          list.addHeader(GraphText.issueKind(g.kind) + " · " + GraphText.num(g.count.toLong()))
           list.addCard(g.items.map { row(it) })
         }
-        if (issues.shown < issues.total) list.addNote((if (ru) "Показаны " else "Showing ") + issues.shown + (if (ru) " из " else " of ") + issues.total)
+        if (issues.shown < issues.total) list.addNote("Showing " + issues.shown + " of " + issues.total)
       }
-      failed != null -> { list.addNote(GraphText.error(failed.first, failed.second, ru), ColorId.textNegative); waitingNote(list) }
-      else -> list.addNote(if (ru) "Загрузка проблем…" else "Loading problems…")
+      failed != null -> { list.addNote(GraphText.error(failed.first, failed.second), ColorId.textNegative); waitingNote(list) }
+      else -> list.addNote("Loading problems…")
     }
     for (group in listOf("totals", "registry", "network", "dates")) {
       val values = when (group) { "totals" -> h.totals; "registry" -> h.registry; "network" -> h.network; else -> h.dates }
       val rows = values.mapNotNull { (k, v) ->
-        GraphText.countLabel(group, k, ru)?.let { ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikDataHealthCount, 0, it, false).setStringValue(GraphText.num(v, ru)) }
+        GraphText.countLabel(group, k)?.let { ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikDataHealthCount, 0, it, false).setStringValue(GraphText.num(v)) }
       }
       if (rows.isEmpty()) continue
-      list.addHeader(GraphText.countsHeader(group, ru))
+      list.addHeader(GraphText.countsHeader(group))
       list.addCard(rows)
     }
   }
@@ -299,7 +297,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
    */
   private fun statusLines(status: String, line: String): String {
     val parts = line.split(" · ").filter { it.isNotEmpty() }.toMutableList()
-    if (status != "outside") parts.add(0, GraphText.status(status, ru))
+    if (status != "outside") parts.add(0, GraphText.status(status))
     if (parts.isEmpty()) return ""
     parts[0] = parts[0].replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
     val first = parts.take(if (status != "outside" && parts.size > 1) 2 else 1)
@@ -315,18 +313,18 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
     val described: String
     when (val d = item.data) {
       is Graphs.Source -> {
-        title = GraphText.sourceLabel(d, ru); lines = statusLines(d.status, GraphText.sourceLine(d, today, ru)); tile = statusTile(d.status)
-        described = title + ", " + GraphText.status(d.status, ru)
+        title = GraphText.sourceLabel(d); lines = statusLines(d.status, GraphText.sourceLine(d, today)); tile = statusTile(d.status)
+        described = title + ", " + GraphText.status(d.status)
       }
       is Graphs.CatalogEntry -> {
         // its setup's status when the server has it (feeding paused there: "off"), else the catalog's
         val status = sourceShown(d.id)?.status?.takeIf { it.isNotEmpty() } ?: d.status
-        title = GraphText.catalogLabel(d, ru); lines = statusLines(status, GraphText.catalogLine(d, today, ru)); tile = statusTile(status)
-        described = title + ", " + GraphText.status(status, ru)
+        title = GraphText.catalogLabel(d); lines = statusLines(status, GraphText.catalogLine(d, today)); tile = statusTile(status)
+        described = title + ", " + GraphText.status(status)
       }
       is Graphs.Issue -> {
         val pending = pendingLine(d.id)
-        title = GraphText.issueTitle(d, today, ru); lines = pending ?: GraphText.issueDetail(d, today, ru) ?: ""; tile = severityTile(d.severity)
+        title = GraphText.issueTitle(d, today); lines = pending ?: GraphText.issueDetail(d, today) ?: ""; tile = severityTile(d.severity)
         described = if (pending != null) "$title, $pending" else title
       }
       else -> return
@@ -380,20 +378,20 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
   private fun catalogSheet(c: Graphs.CatalogEntry) {
     val h = health
     val lines = ArrayList<String>()
-    lines += GraphText.catalogLabel(c, ru) + " · " + GraphText.status(c.status, ru)
-    lines += if (!ru && c.note != null) c.note!! else GraphText.catalogLine(c, today, ru)
-    if (!ru && c.how != null && c.note?.contains(c.how!!) != true) lines += c.how!!
-    for (id in c.graphSources) h?.sources?.firstOrNull { it.id == id }?.let { s -> lines += GraphText.sourceLabel(s, ru) + ": " + GraphText.sourceLine(s, today, ru) + " · " + GraphText.status(s.status, ru) }
-    if (c.exportWhere != null) lines += (if (ru) "Бэкап: " else "Backup: ") + c.exportWhere + (c.exportLastWrite?.let { " · " + GraphText.date(it, today, ru) } ?: "")
+    lines += GraphText.catalogLabel(c) + " · " + GraphText.status(c.status)
+    lines += if (c.note != null) c.note!! else GraphText.catalogLine(c, today)
+    if (c.how != null && c.note?.contains(c.how!!) != true) lines += c.how!!
+    for (id in c.graphSources) h?.sources?.firstOrNull { it.id == id }?.let { s -> lines += GraphText.sourceLabel(s) + ": " + GraphText.sourceLine(s, today) + " · " + GraphText.status(s.status) }
+    if (c.exportWhere != null) lines += "Backup: " + c.exportWhere + (c.exportLastWrite?.let { " · " + GraphText.date(it, today) } ?: "")
     if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs source sheet ${c.id}: " + lines.joinToString(" | "))
     // feature: connect.google_setup
     // Gmail, Calendar and Contacts come through Google: while it is not connected, the sheet opens the guided setup.
     if (needsGoogle(c)) {
-      host.optionsSheet(lines.joinToString("\n"), listOf(OPTION_IDS[0]), listOf(if (ru) "Подключить Google…" else "Set up Google…"),
-        listOf(R.drawable.baseline_link_24), listOf({ me.jagajaga.suslik.connect.SusGoogleSetup.open(host) { changed() } }), ru)
+      host.optionsSheet(lines.joinToString("\n"), listOf(OPTION_IDS[0]), listOf("Set up Google…"),
+        listOf(R.drawable.baseline_link_24), listOf({ me.jagajaga.suslik.connect.SusGoogleSetup.open(host) { changed() } }))
       return
     }
-    host.optionsSheet(lines.joinToString("\n"), emptyList(), emptyList(), emptyList(), emptyList(), ru)
+    host.optionsSheet(lines.joinToString("\n"), emptyList(), emptyList(), emptyList(), emptyList())
   }
 
   /** A Google source (Gmail, Calendar, Contacts) on a server with Connections where Google is not connected yet. */
@@ -407,12 +405,12 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
     val actions = issue.actions.filter { it.runnable() || !it.available }
     val unavailable = actions.filter { !it.available }
     val info = buildString {
-      append(GraphText.issueTitle(issue, today, ru))
-      GraphText.issueDetail(issue, today, ru).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
-      for (a in unavailable) append("\n").append(GraphText.action(issue, a, ru)).append(if (ru) " — пока нельзя: " else " — not possible yet: ").append(GraphText.why(a, ru))
+      append(GraphText.issueTitle(issue, today))
+      GraphText.issueDetail(issue, today).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
+      for (a in unavailable) append("\n").append(GraphText.action(issue, a)).append(" — not possible yet: ").append(GraphText.why(a))
     }
     if (actions.isEmpty()) {
-      host.optionsSheet(info, emptyList(), emptyList(), emptyList(), emptyList(), ru)
+      host.optionsSheet(info, emptyList(), emptyList(), emptyList(), emptyList())
       return
     }
     val ids = IntArray(actions.size) { OPTION_IDS[it.coerceAtMost(OPTION_IDS.size - 1)] }
@@ -425,10 +423,10 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
       }
     }
     if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs issue sheet ${issue.id}: " + actions.joinToString(",") { it.kind + if (it.available) "" else "(off)" } + " | " + info.replace('\n', ' '))
-    host.showOptions(info, ids, actions.map { GraphText.action(issue, it, ru) }.toTypedArray(), colors, icons) { _, id ->
+    host.showOptions(info, ids, actions.map { GraphText.action(issue, it) }.toTypedArray(), colors, icons) { _, id ->
       val a = actions.getOrNull(ids.indexOf(id)) ?: return@showOptions true
       if (!a.available) {
-        UI.showToast(GraphText.why(a, ru), android.widget.Toast.LENGTH_LONG)
+        UI.showToast(GraphText.why(a), android.widget.Toast.LENGTH_LONG)
         return@showOptions true
       }
       run(issue, a)
@@ -440,7 +438,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
     when (a.kind) {
       "open" -> a.link?.let { host.openSusLink(it) }
       "ask" -> ask(a.prompt ?: return)
-      "rename" -> host.openInputAlert(if (ru) "Новое имя" else "New name", if (ru) "Имя" else "Name", R.string.Save, R.string.Cancel, a.currentName(), { _, result ->
+      "rename" -> host.openInputAlert("New name", "Name", R.string.Save, R.string.Cancel, a.currentName(), { _, result ->
         val name = result.trim()
         if (name.isEmpty()) return@openInputAlert false
         post(issue, a, a.renameBody(name))
@@ -448,8 +446,8 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
       }, true)
       // A bot, a channel, a group or junk: one tap, as the server guessed what it is; reversible through Suslik.
       "not_person" -> post(issue, a, a.body ?: "{}")
-      "merge", "different" -> host.showOptions(GraphText.confirm(issue, a, ru), intArrayOf(R.id.btn_done, R.id.btn_cancel),
-        arrayOf(GraphText.action(issue, a, ru), if (ru) "Отмена" else "Cancel"), intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
+      "merge", "different" -> host.showOptions(GraphText.confirm(issue, a), intArrayOf(R.id.btn_done, R.id.btn_cancel),
+        arrayOf(GraphText.action(issue, a), "Cancel"), intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
         intArrayOf(if (a.kind == "merge") R.drawable.baseline_group_24 else R.drawable.baseline_swap_horiz_24, R.drawable.baseline_cancel_24)) { _, id ->
         if (id == R.id.btn_done) post(issue, a, a.body ?: "{}")
         true
@@ -516,8 +514,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
   private fun waitingNote(list: MutableList<ListItem>) {
     val n = waiting.count { it in fixes.ids() }
     if (n == 0) return
-    list.addNote(if (ru) "Ждут отправки: " + GraphText.num(n.toLong(), true) + ". Отправятся, когда будет связь с сервером"
-      else GraphText.count(n.toLong(), "fix", "fixes", "", "", "", false) + " waiting to sync. Sent when the server can be reached")
+    list.addNote(GraphText.count(n.toLong(), "fix", "fixes") + " waiting to sync. Sent when the server can be reached")
   }
 
   /** A new chat with the prompt as its draft: he reads it and sends it himself (nothing goes out on its own). */

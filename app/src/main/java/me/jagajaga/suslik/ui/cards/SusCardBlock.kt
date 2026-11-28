@@ -25,7 +25,6 @@ import me.jagajaga.suslik.core.CardDraft
 import me.jagajaga.suslik.core.CardFold
 import me.jagajaga.suslik.core.CardText
 import me.jagajaga.suslik.core.SusFunctions
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.glass.Glass
 import me.jagajaga.suslik.ui.glass.GlassDrawable
 import org.drinkless.tdlib.TdApi
@@ -201,8 +200,8 @@ class SusCardBlock(private val msg: TGMessage) {
    */
   private inner class HeaderRow(val card: Card, w: Int, val links: Boolean) : Row(1) {
     val title: StaticLayout
-    val allW = medium(14f).measureText(tr("All", "Все"))
-    val noneW = medium(14f).measureText(tr("None", "Ничего"))
+    val allW = medium(14f).measureText("All")
+    val noneW = medium(14f).measureText("None")
     val answered = card.answered()
     init {
       val right = if (links) allW + noneW + dp(14f) + dp(8f) else 0f
@@ -231,16 +230,16 @@ class SusCardBlock(private val msg: TGMessage) {
       ty += title.height
       if (card.kind == Card.CHECKLIST && !answered) {
         val p = regular(13f); p.color = lightColor()
-        line(c, d.countText(ru()), x, ty, dp(18f), p, title.width.toFloat())
+        line(c, d.countText(), x, ty, dp(18f), p, title.width.toFloat())
       }
       if (links) {
         val cy = y + h / 2f
         val p = medium(14f); p.color = accent()
         val nx = width - dp(14f) - noneW - dp(4f)
         p.alpha = if (pressedIs(this, 1)) 0x80 else 0xFF
-        baseline(c, tr("None", "Ничего"), nx, cy, p)
+        baseline(c, "None", nx, cy, p)
         p.alpha = if (pressedIs(this, 0)) 0x80 else 0xFF
-        baseline(c, tr("All", "Все"), nx - allW - dp(14f), cy, p)
+        baseline(c, "All", nx - allW - dp(14f), cy, p)
       }
     }
   }
@@ -381,7 +380,7 @@ class SusCardBlock(private val msg: TGMessage) {
             val ic = dp(22f)
             icon(c, if (f.type == Card.TIME) R.drawable.baseline_schedule_24 else R.drawable.baseline_today_24, box.left + dp(12f), box.centerY() - ic / 2f, ic, withAlpha(iconColor(), alpha))
             vp.color = withAlpha(if (value.isEmpty()) lightColor() else textColor(), alpha)
-            line(c, value.ifEmpty { f.placeholder.ifEmpty { tr("Pick", "Выбрать") } }, box.left + dp(12f) + ic + dp(12f), box.top, box.height().roundToInt(), vp, box.right - box.left - dp(12f) - ic - dp(24f))
+            line(c, value.ifEmpty { f.placeholder.ifEmpty { "Pick" } }, box.left + dp(12f) + ic + dp(12f), box.top, box.height().roundToInt(), vp, box.right - box.left - dp(12f) - ic - dp(24f))
           }
           else -> {
             vp.color = withAlpha(if (value.isEmpty()) lightColor() else textColor(), alpha)
@@ -460,7 +459,7 @@ class SusCardBlock(private val msg: TGMessage) {
           buttons.add(RectF(mid + gap / 2f, t, r, b) to 1)
         }
         card.hasCancel() -> {
-          val cw = max(dp(88f).toFloat(), medium(15.5f).measureText(card.cancelLabel(ru())) + dp(40f))
+          val cw = max(dp(88f).toFloat(), medium(15.5f).measureText(card.cancelLabel()) + dp(40f))
           buttons.add(RectF(l, t, l + cw, b) to 2)
           buttons.add(RectF(l + cw + gap, t, r, b) to 1)
         }
@@ -498,7 +497,7 @@ class SusCardBlock(private val msg: TGMessage) {
               glass(c, thumbGlass, r, 1f)
               p.color = quietOn(Theme.fillingColor())
             }
-            val label = if (d.sending) "…" else d.submitText(ru())
+            val label = if (d.sending) "…" else d.submitText()
             val withCheck = card.kind == Card.CHECKLIST
             val ic = if (withCheck) dp(20f) + dp(8f) else 0
             val tw = min(p.measureText(label), r.width() - ic - dp(24f))
@@ -509,7 +508,7 @@ class SusCardBlock(private val msg: TGMessage) {
           else -> {
             glass(c, thumbGlass, r, if (down) .7f else 1f)
             p.color = textColor()
-            val label = card.cancelLabel(ru())
+            val label = card.cancelLabel()
             baseline(c, label, r.centerX() - p.measureText(label) / 2f, r.centerY(), p)
           }
         }
@@ -520,7 +519,7 @@ class SusCardBlock(private val msg: TGMessage) {
   /** Answered: ✓ (✕ for a cancel) the answer in the text colour, then " · in Telegram · 11:52" lighter (as the Mac). */
   private inner class ResultRow(val card: Card, w: Int) : Row(8) {
     private val answer = CardFold.answerText(card)
-    private val tail = CardFold.answerTail(card, ru(), System.currentTimeMillis() / 1000L, TimeZone.getDefault()) { at ->
+    private val tail = CardFold.answerTail(card, System.currentTimeMillis() / 1000L, TimeZone.getDefault()) { at ->
       org.thunderdog.challegram.core.Lang.time(at, java.util.concurrent.TimeUnit.SECONDS)
     }
     init { h = dp(24f) + dp(12f) }
@@ -556,7 +555,7 @@ class SusCardBlock(private val msg: TGMessage) {
       val unfolded = CardFold.unfolded(card)
       icon(c, if (unfolded) R.drawable.baseline_keyboard_arrow_up_24 else R.drawable.baseline_keyboard_arrow_down_24, dp(17f).toFloat(), cy - dp(10f), dp(20f), accent())
       val p = medium(15f); p.color = accent()
-      line(c, CardFold.toggleText(card, ru()), dp(50f).toFloat(), y.toFloat(), h, p, width - dp(50f) - dp(14f).toFloat())
+      line(c, CardFold.toggleText(card), dp(50f).toFloat(), y.toFloat(), h, p, width - dp(50f) - dp(14f).toFloat())
     }
   }
 
@@ -614,7 +613,7 @@ class SusCardBlock(private val msg: TGMessage) {
     fun whole(row: Row) = RectF(0f, 0f, width.toFloat(), row.h.toFloat())
     val out = ArrayList<String>()
     out.add("top ${at[1] + drawnTop} bottom ${at[1] + drawnTop + height} answered ${card.answered()}")
-    rows.firstOrNull { it is FoldRow }?.let { out.add("fold ${pt(whole(it), it)} ${CardFold.toggleText(card, ru())}") }
+    rows.firstOrNull { it is FoldRow }?.let { out.add("fold ${pt(whole(it), it)} ${CardFold.toggleText(card)}") }
     rows.firstOrNull { it is ItemRow }?.let { out.add("item0 ${at[0] + drawnLeft + dp(27f)} ${at[1] + drawnTop + it.y + dp(20f)}") }
     (rows.firstOrNull { it is Footer } as? Footer)?.let { f -> f.buttons.firstOrNull { it.second == 1 }?.let { out.add("submit ${pt(it.first, f)}") } }
     return out
@@ -626,7 +625,7 @@ class SusCardBlock(private val msg: TGMessage) {
     val card = card ?: return
     if (d.sending) return
     if (action == Card.ACTION_SUBMIT) {
-      d.problem(ru())?.let { UI.showToast(it, Toast.LENGTH_SHORT); return }
+      d.problem()?.let { UI.showToast(it, Toast.LENGTH_SHORT); return }
     }
     d.sending = true
     msg.invalidate()
@@ -634,7 +633,7 @@ class SusCardBlock(private val msg: TGMessage) {
     msg.tdlib().client().send(SusFunctions.AnswerCard(msg.chatId, messageId, card.id, body)) { r ->
       UI.post {
         d.sending = false
-        if (r is TdApi.Error) UI.showToast(if (r.code == 409) r.message else tr("Could not send: ", "Не отправлено: ") + r.message, Toast.LENGTH_SHORT)
+        if (r is TdApi.Error) UI.showToast(if (r.code == 409) r.message else "Could not send: " + r.message, Toast.LENGTH_SHORT)
         msg.invalidate()
       }
     }
@@ -742,7 +741,6 @@ class SusCardBlock(private val msg: TGMessage) {
 
   companion object {
     private fun dp(v: Float) = Screen.dp(v)
-    private fun ru() = Locale.getDefault().language == "ru"
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).also { it.style = Paint.Style.STROKE }

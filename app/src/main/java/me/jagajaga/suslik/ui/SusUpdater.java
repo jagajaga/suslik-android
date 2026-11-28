@@ -122,14 +122,6 @@ public final class SusUpdater {
     changed();
   }
 
-  static boolean ru () {
-    return "ru".equals(Locale.getDefault().getLanguage());
-  }
-
-  static String t (String en, String ru) {
-    return ru() ? ru : en;
-  }
-
   // --- checking ---
 
   private static boolean unmetered (Context context) {
@@ -254,7 +246,7 @@ public final class SusUpdater {
     UI.post(() -> {
       if (c.isDestroyed()) return;
       String info = SusStrings.get(SusStrings.UPDATE_AVAILABLE) + ": " + r.shortName() +
-        (r.size > 0 ? " (" + UpdateDownload.size(r.size, ru()) + ")" : "");
+        (r.size > 0 ? " (" + UpdateDownload.size(r.size) + ")" : "");
       c.showOptions(info, new int[] {R.id.btn_done, R.id.btn_cancel},
         new String[] {SusStrings.get(SusStrings.UPDATE_NOW), SusStrings.get(SusStrings.UPDATE_LATER)},
         new int[] {ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL},
@@ -414,33 +406,32 @@ public final class SusUpdater {
 
   /** Subtitles for the update row, longest first (the row shows the first that fits). */
   public static String[] lines () {
-    boolean ru = ru();
     Release r = release;
     long size = total();
     switch (state) {
       case CHECKING:
-        return new String[] {t("Checking…", "Проверяю…")};
+        return new String[] {"Checking…"};
       case AVAILABLE:
-        return new String[] {UpdateDownload.size(size, ru) + " · " + t("tap to download", "нажмите, чтобы скачать"), UpdateDownload.size(size, ru)};
+        return new String[] {UpdateDownload.size(size) + " · tap to download", UpdateDownload.size(size)};
       case DOWNLOADING:
         return new String[] {
-          UpdateDownload.line(done, size, speed, ru),
-          UpdateDownload.progress(done, size, ru) + (UpdateDownload.secondsLeft(done, size, speed) >= 0 ? " · " + UpdateDownload.timeLeft(UpdateDownload.secondsLeft(done, size, speed), ru) : ""),
-          UpdateDownload.progress(done, size, ru)
+          UpdateDownload.line(done, size, speed),
+          UpdateDownload.progress(done, size) + (UpdateDownload.secondsLeft(done, size, speed) >= 0 ? " · " + UpdateDownload.timeLeft(UpdateDownload.secondsLeft(done, size, speed)) : ""),
+          UpdateDownload.progress(done, size)
         };
       case FAILED: {
-        String at = done > 0 ? UpdateDownload.progress(done, size, ru) : "";
+        String at = done > 0 ? UpdateDownload.progress(done, size) : "";
         String err = error != null ? error : "";
         return new String[] {
-          t("Stopped", "Остановлено") + (at.isEmpty() ? "" : " " + t("at", "на") + " " + at) + (err.isEmpty() ? "" : ": " + err) + " · " + t("tap to retry", "нажмите, чтобы продолжить"),
-          t("Stopped", "Остановлено") + (at.isEmpty() ? "" : " " + t("at", "на") + " " + at) + " · " + t("tap to retry", "повторить"),
-          t("Stopped · tap to retry", "Остановлено · повторить")
+          "Stopped" + (at.isEmpty() ? "" : " at " + at) + (err.isEmpty() ? "" : ": " + err) + " · tap to retry",
+          "Stopped" + (at.isEmpty() ? "" : " at " + at) + " · tap to retry",
+          "Stopped · tap to retry"
         };
       }
       case READY:
-        return new String[] {t("Downloaded and checked · tap to install", "Скачано и проверено · нажмите, чтобы установить"), t("Downloaded · tap to install", "Скачано · установить")};
+        return new String[] {"Downloaded and checked · tap to install", "Downloaded · tap to install"};
       default:
-        return new String[] {r != null ? UpdateDownload.size(size, ru) : ""};
+        return new String[] {r != null ? UpdateDownload.size(size) : ""};
     }
   }
 
@@ -448,9 +439,9 @@ public final class SusUpdater {
   @Nullable
   public static String summary () {
     switch (state) {
-      case DOWNLOADING: return t("Downloading ", "Скачивается ") + UpdateDownload.percent(done, total()) + "%";
-      case FAILED: return t("Download stopped", "Загрузка остановлена");
-      case READY: return t("Ready to install", "Готово к установке");
+      case DOWNLOADING: return "Downloading " + UpdateDownload.percent(done, total()) + "%";
+      case FAILED: return "Download stopped";
+      case READY: return "Ready to install";
       default: return null;
     }
   }

@@ -31,22 +31,20 @@ class SusReadAloudController(context: Context, tdlib: Tdlib) : SusList(context, 
 
   override fun items(): List<ListItem> = buildList {
     val eleven = SusReadAloud.useEleven(context())
-    add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Voice", "Голос"), false).setTextColorId(ColorId.textNeutral))
+    add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Voice", false).setTextColorId(ColorId.textNeutral))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikTtsEleven, 0, "ElevenLabs", R.id.btn_suslikTtsEngine, eleven))
     add(ListItem(ListItem.TYPE_SEPARATOR))
-    add(ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikTtsPhone, 0, tr("Phone voice", "Голос телефона"), R.id.btn_suslikTtsEngine, !eleven))
+    add(ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikTtsPhone, 0, "Phone voice", R.id.btn_suslikTtsEngine, !eleven))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-    add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, tr(
-      "ElevenLabs reads answers in a natural voice, Russian and English alike, through your server. Without a connection, or if it fails, the phone's voice reads instead. Tap the speaker under an answer to listen, tap again to pause, hold to stop.",
-      "ElevenLabs читает ответы естественным голосом, и по-русски, и по-английски, через ваш сервер. Без связи или при ошибке читает голос телефона. Нажмите на динамик под ответом, чтобы слушать, ещё раз — пауза, удерживайте — стоп."), false))
+    add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "ElevenLabs reads answers in a natural voice, Russian and English alike, through your server. Without a connection, or if it fails, the phone's voice reads instead. Tap the speaker under an answer to listen, tap again to pause, hold to stop.", false))
     if (!eleven) return@buildList
     val voices = info?.optJSONArray("voices")
     if (voices == null || voices.length() == 0) {
       refused?.let { add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, it, false).setTextColorId(ColorId.textNegative)) }
       return@buildList
     }
-    add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("ElevenLabs voice", "Голос ElevenLabs"), false).setTextColorId(ColorId.textNeutral))
+    add(ListItem(ListItem.TYPE_HEADER, 0, 0, "ElevenLabs voice", false).setTextColorId(ColorId.textNeutral))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     for (i in 0 until voices.length()) {
       val v = voices.getJSONObject(i)
@@ -57,11 +55,11 @@ class SusReadAloudController(context: Context, tdlib: Tdlib) : SusList(context, 
     val limits = info?.optJSONObject("limits")
     val used = info?.optLong("usedToday") ?: 0
     val perDay = limits?.optLong("perDay") ?: 0
-    add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, tr("Tap a voice to hear it.", "Нажмите на голос, чтобы послушать.") +
-      if (perDay > 0) " " + String.format(Locale.ROOT, tr("Today: %s of %s characters.", "Сегодня: %s из %s символов."), n(used), n(perDay)) else "", false))
+    add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "Tap a voice to hear it." +
+      if (perDay > 0) " " + String.format(Locale.ROOT, "Today: %s of %s characters.", n(used), n(perDay)) else "", false))
   }
 
-  private fun n(x: Long) = String.format(Locale.getDefault(), "%,d", x).replace(',', ' ')
+  private fun n(x: Long) = String.format(Locale.US, "%,d", x)
 
   private fun chosen(): String = SusReadAloud.voice(context()) ?: info?.optString("defaultVoice").orEmpty()
 
@@ -69,7 +67,7 @@ class SusReadAloudController(context: Context, tdlib: Tdlib) : SusList(context, 
     if (item.id != R.id.btn_suslikTtsVoice) return
     val v = item.data as? JSONObject ?: return
     val id = v.optString("id")
-    view.setData(if (Locale.getDefault().language == "ru") v.optString("descriptionRu", v.optString("description")) else v.optString("description"))
+    view.setData(v.optString("description"))
     view.findRadioView()?.setChecked(id == chosen(), isUpdate)
     view.setInProgress(previewing == id, isUpdate)
   }
@@ -83,7 +81,7 @@ class SusReadAloudController(context: Context, tdlib: Tdlib) : SusList(context, 
         if (isDestroyed) return@post
         when (r) {
           is org.drinkless.tdlib.TdApi.Text -> info = runCatching { JSONObject(r.text) }.getOrNull()
-          is org.drinkless.tdlib.TdApi.Error -> refused = tr("ElevenLabs is not available: ", "ElevenLabs недоступен: ") + r.message
+          is org.drinkless.tdlib.TdApi.Error -> refused = "ElevenLabs is not available: " + r.message
         }
         rebuild()
       }
@@ -119,11 +117,11 @@ class SusReadAloudController(context: Context, tdlib: Tdlib) : SusList(context, 
   }
 
   companion object {
-    fun title() = tr("Read aloud", "Чтение вслух")
+    fun title() = "Read aloud"
 
     /** The root row's value: "ElevenLabs · Sarah" or "Phone voice". */
     fun summary(context: Context): String =
       if (SusReadAloud.useEleven(context)) listOfNotNull("ElevenLabs", SusReadAloud.voiceName(context)).joinToString(" · ")
-      else tr("Phone voice", "Голос телефона")
+      else "Phone voice"
   }
 }

@@ -14,7 +14,6 @@ import android.widget.Toast
 import androidx.core.view.ContentInfoCompat
 import androidx.core.view.ViewCompat
 import me.jagajaga.suslik.core.PasteContent
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.U
 import org.thunderdog.challegram.component.attach.MediaBottomFilesController
@@ -152,7 +151,7 @@ object SusPaste {
         // Already gone.
       }
       UI.post {
-        if (unreadable) UI.showToast(tr("Could not read the pasted picture", "Не удалось прочитать вставленную картинку"), Toast.LENGTH_SHORT)
+        if (unreadable) UI.showToast("Could not read the pasted picture", Toast.LENGTH_SHORT)
         if (copies.isNotEmpty() && !c.isDestroyed) preview(c, copies)
       }
     }

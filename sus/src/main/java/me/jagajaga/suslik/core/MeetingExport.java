@@ -364,41 +364,33 @@ public final class MeetingExport {
   public static final Content[] CONTENTS = {Content.BOTH, Content.SUMMARY, Content.TRANSCRIPT};
   public static final Layout[] LAYOUTS = {Layout.PER_MEETING, Layout.ONE_FILE};
 
-  public static String label (Content c, boolean ru) {
+  public static String label (Content c) {
     switch (c) {
-      case SUMMARY: return ru ? "Только сводка" : "Summary only";
-      case TRANSCRIPT: return ru ? "Только текст встречи" : "Transcript only";
-      default: return ru ? "Сводка и текст встречи" : "Summary and transcript";
+      case SUMMARY: return "Summary only";
+      case TRANSCRIPT: return "Transcript only";
+      default: return "Summary and transcript";
     }
   }
 
-  public static String label (Layout l, boolean ru) {
-    return l == Layout.ONE_FILE ? (ru ? "Всё в одном файле" : "All in one file") : (ru ? "Файл на каждую встречу" : "One file per meeting");
+  public static String label (Layout l) {
+    return l == Layout.ONE_FILE ? "All in one file" : "One file per meeting";
   }
 
   /** "Share 3 meetings" / "Поделиться 3 встречами", the sheet's title. */
-  public static String title (int count, boolean ru) {
-    if (!ru) return count == 1 ? "Share the meeting" : "Share " + count + " meetings";
-    return count == 1 ? "Поделиться встречей" : "Поделиться " + count + " " + plural(count, "встречей", "встречами", "встречами");
+  public static String title (int count) {
+    return count == 1 ? "Share the meeting" : "Share " + count + " meetings";
   }
 
   /** "Loading 2 of 5…" while the details arrive. */
-  public static String progress (int done, int total, boolean ru) {
-    return ru ? "Загрузка " + done + " из " + total + "…" : "Loading " + done + " of " + total + "…";
+  public static String progress (int done, int total) {
+    return "Loading " + done + " of " + total + "…";
   }
 
   /** The toast naming the meetings that could not be loaded (they are left out). */
-  public static String skipped (List<String> titles, boolean ru) {
+  public static String skipped (List<String> titles) {
     String names = String.join(", ", titles);
-    if (titles.size() == 1) return (ru ? "Не удалось загрузить, пропущена: " : "Couldn't load, left out: ") + names;
-    return (ru ? "Не удалось загрузить, пропущены: " : "Couldn't load, left out: ") + names;
+    if (titles.size() == 1) return "Couldn't load, left out: " + names;
+    return "Couldn't load, left out: " + names;
   }
 
-  /** Russian plural forms: 1 встреча, 2 встречи, 5 встреч. */
-  static String plural (int n, String one, String few, String many) {
-    int m10 = n % 10, m100 = n % 100;
-    if (m10 == 1 && m100 != 11) return one;
-    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-    return many;
-  }
 }

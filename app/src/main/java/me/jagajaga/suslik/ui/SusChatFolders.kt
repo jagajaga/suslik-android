@@ -12,7 +12,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.glass.GlassSheet
 import me.vkryl.android.widget.FrameLayoutFix
 import org.drinkless.tdlib.TdApi
@@ -61,8 +60,8 @@ object SusChatFolders {
     val ordered = folders.filter { inFolder(it.id) } + folders.filter { !inFolder(it.id) }
 
     val items = ArrayList<ListItem>()
-    items.add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikChatFolders, 0, tr("Folders", "Папки"), false).setTextColorId(ColorId.text))
-    val subtitle = if (many) tr("%d chats", "Чатов: %d").format(chatIds.size) else tdlib.chatTitle(chat)
+    items.add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikChatFolders, 0, "Folders", false).setTextColorId(ColorId.text))
+    val subtitle = if (many) "%d chats".format(chatIds.size) else tdlib.chatTitle(chat)
     items.add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikChatFolderItem, 0, subtitle, false).setTextColorId(ColorId.textLight))
     items.add(ListItem(ListItem.TYPE_SHADOW_TOP))
     ordered.forEachIndexed { i, f ->
@@ -73,7 +72,7 @@ object SusChatFolders {
     }
     if (tdlib.canCreateChatFolder()) {
       if (ordered.isNotEmpty()) items.add(ListItem(ListItem.TYPE_SEPARATOR))
-      items.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_createNewFolder, R.drawable.baseline_create_new_folder_24, tr("New folder", "Новая папка"), false).setTextColorId(ColorId.textNeutral))
+      items.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_createNewFolder, R.drawable.baseline_create_new_folder_24, "New folder", false).setTextColorId(ColorId.textNeutral))
     }
     items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
 

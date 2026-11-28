@@ -92,10 +92,8 @@ class SusNamingBar(private val owner: ViewController<*>, private val inList: Boo
     invalidate()
   }
 
-  private fun ru() = SusNaming.ru()
-
-  private fun title(e: VoiceNaming.Entry) = VoiceNaming.Words.title(e, ru())
-  private fun detail(e: VoiceNaming.Entry) = if (personLine) VoiceNaming.Words.personLine(e, ru()) else VoiceNaming.Words.detail(e, ru())
+  private fun title(e: VoiceNaming.Entry) = VoiceNaming.Words.title(e)
+  private fun detail(e: VoiceNaming.Entry) = if (personLine) VoiceNaming.Words.personLine(e) else VoiceNaming.Words.detail(e)
 
   private fun actions(e: VoiceNaming.Entry): List<Action> = buildList {
     if (e.running()) return@buildList
@@ -105,9 +103,9 @@ class SusNamingBar(private val owner: ViewController<*>, private val inList: Boo
   }
 
   private fun label(a: Action) = when (a) {
-    Action.REVIEW -> VoiceNaming.Words.review(ru())
-    Action.UNDO -> VoiceNaming.Words.undo(ru())
-    Action.RETRY -> VoiceNaming.Words.retry(ru())
+    Action.REVIEW -> VoiceNaming.Words.review()
+    Action.UNDO -> VoiceNaming.Words.undo()
+    Action.RETRY -> VoiceNaming.Words.retry()
     else -> ""
   }.uppercase(java.util.Locale.getDefault())
 
@@ -122,7 +120,7 @@ class SusNamingBar(private val owner: ViewController<*>, private val inList: Boo
   private fun detailLines(e: VoiceNaming.Entry, avail: Float): List<String> {
     if (e.running()) {
       val full = detail(e)
-      val text = if (personLine || subPaint.measureText(full) <= avail) full else VoiceNaming.Words.stepShort(e, ru())
+      val text = if (personLine || subPaint.measureText(full) <= avail) full else VoiceNaming.Words.stepShort(e)
       return listOf(TextUtils.ellipsize(text, subPaint, avail, TextUtils.TruncateAt.END).toString())
     }
     val maxLines = 4

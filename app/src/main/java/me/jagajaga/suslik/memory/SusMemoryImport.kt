@@ -10,7 +10,6 @@ import me.jagajaga.suslik.core.MemoryImport
 import me.jagajaga.suslik.core.MemoryImportText
 import me.jagajaga.suslik.core.MemoryPage
 import me.jagajaga.suslik.core.SusFunctions
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
@@ -28,7 +27,7 @@ import java.time.ZoneId
  * the memory graph under the cap chosen at setup. Its rows on the Memory page ([SusMemoryController]): the status row
  * (Telegram X's multi-line info row: what is happening, a determinate bar, "3,400 of 12,000 conversation-days · about 2
  * months left · about $172 more"), each source's count and the AI use against the cap; the words are core
- * [MemoryImportText] (English and Russian). An older server answers 404 and a non-owner 403: the apps then show nothing.
+ * [MemoryImportText]. An older server answers 404 and a non-owner 403: the apps then show nothing.
  */
 // feature: memory.page
 object SusMemoryImport {
@@ -43,8 +42,6 @@ object SusMemoryImport {
   }
 
   const val REFRESH_MS = 60_000L
-
-  fun ru(): Boolean = java.util.Locale.getDefault().language == "ru"
 
   /** Fetches the import; [done] runs on the UI thread. Failures are quiet: the callers show them in place. */
   fun load(tdlib: Tdlib, done: (Answer) -> Unit) {
@@ -82,10 +79,9 @@ object SusMemoryImport {
 
   /** The status row's text, bar and line under it. */
   fun bindStatus(view: SettingView, m: MemoryImport) {
-    val ru = ru()
     val now = System.currentTimeMillis() / 1000
-    val headline = MemoryImportText.headline(m, now, zone(), h24(view.context), ru)
-    val detail = MemoryImportText.detail(m, ru)
+    val headline = MemoryImportText.headline(m, now, zone(), h24(view.context))
+    val detail = MemoryImportText.detail(m)
     view.setText(TextWrapper(headline, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
     view.setAllowMultiLineName(true)
     view.setName(detail ?: "")
@@ -118,8 +114,8 @@ object SusMemoryImport {
     ?: me.jagajaga.suslik.connect.connectTile(if (id == "gmail") "google" else id).takeIf { it != 0 } ?: 0xFF8E99A4.toInt()
 
   /** A source the import counts without an opt-in row (Gmail, Maps, Meetings): its count. */
-  fun progressRow(s: MemoryImport.Source, ru: Boolean): ListItem =
-    valued(R.id.btn_suslikMemoryImportSource, sourceIcon(s.id), MemoryImportText.sourceLabel(s, ru), MemoryImportText.sourceValue(s, ru), sourceTile(s.id))
+  fun progressRow(s: MemoryImport.Source): ListItem =
+    valued(R.id.btn_suslikMemoryImportSource, sourceIcon(s.id), MemoryImportText.sourceLabel(s), MemoryImportText.sourceValue(s), sourceTile(s.id))
 
   /** A connector's row among the sources: the history opt-ins' kind of row, its switch pausing or resuming the import. */
   fun connectorRow(c: Connect.Connector): ListItem =
@@ -130,10 +126,10 @@ object SusMemoryImport {
     val m = c.memory ?: return
     val on = going ?: m.on
     view.setSuslikIconTile(if (c.isCustom()) me.jagajaga.suslik.connect.OWN_TILE else me.jagajaga.suslik.connect.connectorTile(c.id))
-    val line = if (going != null && going != m.on) (if (going) tr("Turning on…", "Включается…") else tr("Pausing…", "Ставится на паузу…"))
-      else MemoryPage.connectorValue(c, progress, ru())
+    val line = if (going != null && going != m.on) (if (going) "Turning on…" else "Pausing…")
+      else MemoryPage.connectorValue(c, progress)
     view.setData(line)
-    view.contentDescription = c.title + ", " + line + ", " + if (on) tr("on", "включено") else tr("off", "выключено")
+    view.contentDescription = c.title + ", " + line + ", " + if (on) "on" else "off"
     view.setDataColorId(if (going != null && going != m.on) ColorId.textNeutral else when {
       !on -> 0
       progress != null && progress.total > 0 && progress.done >= progress.total -> ColorId.textSecure
@@ -143,14 +139,14 @@ object SusMemoryImport {
   }
 
   /** What pays for the import, the cap, what is spent and, with an API key, what is left to pay. */
-  fun spendingRows(m: MemoryImport, ru: Boolean): List<ListItem> = buildList {
+  fun spendingRows(m: MemoryImport): List<ListItem> = buildList {
     m.ai?.let { add(valued(R.id.btn_suslikMemoryImportAi, if (it == MemoryImport.Ai.SUBSCRIPTION) R.drawable.baseline_credit_card_24 else R.drawable.baseline_vpn_key_24,
-      MemoryImportText.paidWithTitle(ru), MemoryImportText.paidWith(it, ru))) }
+      MemoryImportText.paidWithTitle(), MemoryImportText.paidWith(it))) }
     // Your cap: he changes it here when the server lets him (memory/SusMemoryCap)
-    m.cap?.let { add(valued(R.id.btn_suslikMemoryCap, R.drawable.baseline_data_usage_24, MemoryImportText.capTitle(ru), MemoryImportText.cap(it, ru))) }
-    m.spent?.let { add(valued(R.id.btn_suslikMemoryImportAi, R.drawable.baseline_history_24, MemoryImportText.spentTitle(it, ru), MemoryImportText.spent(it, m.cap, ru))) }
+    m.cap?.let { add(valued(R.id.btn_suslikMemoryCap, R.drawable.baseline_data_usage_24, MemoryImportText.capTitle(), MemoryImportText.cap(it))) }
+    m.spent?.let { add(valued(R.id.btn_suslikMemoryImportAi, R.drawable.baseline_history_24, MemoryImportText.spentTitle(it), MemoryImportText.spent(it, m.cap))) }
     if (m.ai == MemoryImport.Ai.API_KEY && m.left > 0 && m.estimateUsd != null) {
-      add(valued(R.id.btn_suslikMemoryImportAi, R.drawable.baseline_schedule_24, MemoryImportText.costTitle(ru), MemoryImportText.cost(m.estimateUsd!!, ru)))
+      add(valued(R.id.btn_suslikMemoryImportAi, R.drawable.baseline_schedule_24, MemoryImportText.costTitle(), MemoryImportText.cost(m.estimateUsd!!)))
     }
   }
 

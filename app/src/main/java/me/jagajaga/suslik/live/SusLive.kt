@@ -344,9 +344,9 @@ object SusLive {
 
   // feature: live.quick
   /** A quick action (suggest questions, catch up, summary so far, action items): the gateway writes the ask. */
-  fun askQuick(action: me.jagajaga.suslik.core.LiveQuick, ru: Boolean): Boolean {
+  fun askQuick(action: me.jagajaga.suslik.core.LiveQuick): Boolean {
     val s = asking() ?: return false
-    return s.askQuick(action, ru) != null
+    return s.askQuick(action) != null
   }
 
   private var question: SusLiveQuestion? = null
@@ -355,7 +355,7 @@ object SusLive {
   fun holdBegin(ctx: Context, onText: (String) -> Unit, onDone: (String?) -> Unit) {
     question?.cancel()
     if (SusDemo.isActive) {
-      val q = me.jagajaga.suslik.settings.tr("What did they say about the price?", "Что сказали про цену?")
+      val q = "What did they say about the price?"
       main.postDelayed({ onText(q) }, 300)
       question = SusLiveQuestion(ctx, hearing(ctx), {}, {}).also { demoQuestion = { onDone(q) } }
       return
@@ -379,14 +379,12 @@ object SusLive {
 
   /** The demo's room: sample lines as if heard, a few at once and then one every few seconds, with partials. */
   private fun startDemoEars(t: LiveTranscript) {
-    val ru = java.util.Locale.getDefault().language == "ru"
-    DemoLive.INSTANCE.russian = ru
-    val lines = if (ru) DEMO_RU else DEMO_EN
+    val lines = DEMO
     demoClock = 0.0
     var at = 3.0
     val prefed = 6
     for (i in 0 until prefed) {
-      t.fin(lines[i], at, at + 4, if (ru) "ru" else "en")
+      t.fin(lines[i], at, at + 4, "en")
       at += 7.5
     }
     t.tick(at + 2)
@@ -405,7 +403,7 @@ object SusLive {
           if (!listening) return@postDelayed
           demoClock += 7.5
           val now = elapsed()
-          t.fin(lines[i], now - 3, now, if (ru) "ru" else "en")
+          t.fin(lines[i], now - 3, now, "en")
           i++
           changed()
           main.postDelayed(this, 2500)
@@ -424,11 +422,10 @@ object SusLive {
         demoCall = false
         DemoLive.INSTANCE.macCall = false
         if (!listening) startRoom(ctx)
-        main.postDelayed({ ask(me.jagajaga.suslik.settings.tr("How much do we have in total?", "Сколько у нас всего?"), "typed") }, 900)
+        main.postDelayed({ ask("How much do we have in total?", "typed") }, 900)
       }
       "mac" -> {
         demoCall = false
-        DemoLive.INSTANCE.russian = java.util.Locale.getDefault().language == "ru"
         DemoLive.INSTANCE.macCall = true
         if (listening) stop(ctx, discard = true)
         clearRoom()
@@ -460,7 +457,7 @@ object SusLive {
   private const val PREFS = "suslik_live"
   private const val APP = "Android (in person)"
 
-  private val DEMO_EN = listOf(
+  private val DEMO = listOf(
     "Thanks for coming in. Let's go through the budget for next quarter.",
     "We have two million in total, and marketing asks for six hundred thousand of it.",
     "That's more than last year. What changed?",
@@ -470,16 +467,5 @@ object SusLive {
     "Then let's put Friday as the deadline. Anna sends the plan by Wednesday.",
     "And the hiring budget stays as it is, eight people.",
     "Agreed. Let's meet again next Thursday to check the numbers.",
-  )
-  private val DEMO_RU = listOf(
-    "Спасибо, что пришли. Давайте пройдёмся по бюджету на следующий квартал.",
-    "Всего у нас два миллиона, и маркетинг просит из них шестьсот тысяч.",
-    "Это больше, чем в прошлом году. Что изменилось?",
-    "В основном новый регион. Мы хотим запуск в марте.",
-    "Можно разделить: четыреста сейчас и двести после первых результатов?",
-    "Нам подходит, если решение будет к пятнице.",
-    "Тогда ставим пятницу сроком. Анна присылает план к среде.",
-    "А бюджет на найм остаётся прежним, восемь человек.",
-    "Договорились. Встречаемся в следующий четверг, сверим цифры.",
   )
 }

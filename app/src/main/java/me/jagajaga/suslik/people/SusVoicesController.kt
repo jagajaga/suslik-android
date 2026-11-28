@@ -13,7 +13,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import me.jagajaga.suslik.settings.SusList
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.data.AvatarPlaceholder
 import org.thunderdog.challegram.support.RippleSupport
@@ -31,7 +30,7 @@ import org.thunderdog.challegram.widget.BetterChatView
 class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   private companion object { const val TYPE_BAR = 1 }
   override fun getId(): Int = R.id.controller_suslikVoices
-  override fun getName(): CharSequence = tr("Voices to name", "Голоса без имени")
+  override fun getName(): CharSequence = "Voices to name"
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
   private var voices: List<VoiceEntry>? = null
@@ -50,7 +49,7 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     }
     val list = voices
     if (list == null || list.isEmpty()) {
-      val text = error ?: if (list != null) tr("All caught up: every recurring voice has a name.", "Все голоса названы.") else null
+      val text = error ?: if (list != null) "All caught up: every recurring voice has a name." else null
       if (text != null) {
         add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
         add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, text, false))
@@ -89,8 +88,8 @@ class SusVoicesController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     row.setSuslikProgress(e != null)
     if (e != null) {
       // Being named: the picked person at once, the step under it (the row takes no second naming until it ends).
-      val name = e.rowName()?.let { if (it == "me") tr("You", "Вы") else it } ?: v.label
-      val step = me.jagajaga.suslik.core.VoiceNaming.Words.stepShort(e, SusNaming.ru())
+      val name = e.rowName()?.let { if (it == "me") "You" else it } ?: v.label
+      val step = me.jagajaga.suslik.core.VoiceNaming.Words.stepShort(e)
       row.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(me.jagajaga.suslik.meetings.SusTranscript.accent(name)), Letters(People.initials(name))))
       row.setTitle(name)
       row.setSubtitle(step)

@@ -116,8 +116,6 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
   /** Background work, under the live element (same look, same list space). */
   internal val background = SusBackgroundCards(c, list, painter, shimmer, { relayout() }, { v -> liveGapUnder(v) })
 
-  private fun ru() = java.util.Locale.getDefault().language == "ru"
-
   private fun setChat(id: Long) {
     background.setChat(id)
     if (chatId == id) return
@@ -337,7 +335,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     if (alpha <= 0f) return
     if (DeepGlass.on()) {
       // Deep glass: a plain grey line above the reply, on the text's own left edge: no pill.
-      val line = ThinkingSteps.thoughtFor(r, ru())
+      val line = ThinkingSteps.thoughtFor(r)
       smallPaint.typeface = Fonts.getRobotoRegular()
       smallPaint.textSize = dp(13.5f)
       smallPaint.color = withAlpha(Theme.getColor(ColorId.bubbleIn_time), alpha)
@@ -357,7 +355,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
       if (alpha >= 1f) pillRects.add(RectF(tmp).apply { inset(-dp(6f), -dp(6f)) } to r)
       return
     }
-    val text = ThinkingSteps.thoughtFor(r, ru()) + "  ›"
+    val text = ThinkingSteps.thoughtFor(r) + "  ›"
     smallPaint.typeface = Fonts.getRobotoMedium()
     smallPaint.textSize = dp(12f)
     val w = smallPaint.measureText(text) + dp(16f)
@@ -376,7 +374,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
     val pad = dp(12f)
     val icon = dp(18f)
     val maxW = min(parentWidth - left - dp(48f), dp(440f))
-    val text = ThinkingSteps.currentText(r, ru())
+    val text = ThinkingSteps.currentText(r)
     val elapsed = ThinkingSteps.elapsed(r, now)
     textPaint.typeface = Fonts.getRobotoRegular()
     textPaint.textSize = dp(15f)
@@ -426,7 +424,7 @@ class SusThinkingDecoration private constructor(private val c: MessagesControlle
       for (s in rows(r)) {
         val ry = y + rowH / 2
         drawIcon(canvas, SusThinking.icon(s.kind), left + pad, ry - icon / 2, withAlpha(light, rowsAlpha))
-        val rowText = SusThinking.rowText(s, ru())
+        val rowText = SusThinking.rowText(s)
         val t = TextUtils.ellipsize(rowText, textPaint, labelW, TextUtils.TruncateAt.END).toString()
         val rb = ry - (textPaint.descent() + textPaint.ascent()) / 2
         if (s.running()) shimmer.draw(canvas, t, tx, rb, textPaint, light, fg, rowsAlpha, now)

@@ -21,10 +21,8 @@ import org.thunderdog.challegram.tool.UI
 object SusTelegramMirror {
   private const val PREFS = "suslik_telegram_mirror"
 
-  @JvmStatic fun title(): String = tr("Copy chats to Telegram", "Копировать чаты в Telegram")
-  @JvmStatic fun hint(): String = tr(
-    "Every Суслик chat also appears as a topic in your Telegram chat with the bot, with your messages and the replies. You can continue a chat there.",
-    "Каждый чат Суслика появляется темой в вашем чате с ботом в Telegram — с вашими сообщениями и ответами. Там чат можно продолжить.")
+  @JvmStatic fun title(): String = "Copy chats to Telegram"
+  @JvmStatic fun hint(): String = "Every Суслик chat also appears as a topic in your Telegram chat with the bot, with your messages and the replies. You can continue a chat there."
 
   private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
   @JvmStatic fun isAvailable(c: Context): Boolean = prefs(c).getBoolean("available", false)

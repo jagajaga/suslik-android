@@ -59,7 +59,7 @@ public final class Mentions {
     public final String raw;
     /** The search text (the type prefix taken off). */
     public final String query;
-    /** A type typed as a prefix ("@meeting:", "@встр:"), or null. */
+    /** A type typed as a prefix "@meeting:", or null. */
     public final String type;
 
     Trigger (int start, int end, String raw, String query, String type) {
@@ -139,9 +139,9 @@ public final class Mentions {
   }
 
   /**
-   * The type a typed prefix ("meeting:", "m:", "встр:") picks, as the gateway reads it (src/mentions.js): the type's id,
-   * or the start of the type's own name as the chips and search show it in one of the app's languages
-   * ({@link Find#groupTitle}: "Meetings", "Встречи"), when no other type's name starts so. Null when it is none.
+   * The type a typed prefix ("meeting:", "m:") picks, as the gateway reads it (src/mentions.js): the type's id,
+   * or the start of the type's own name as the chips and search show it ({@link Find#groupTitle}: "Meetings"),
+   * when no other type's name starts so. Null when it is none.
    */
   public static String typeAlias (String word) {
     String w = word == null ? "" : word.trim().toLowerCase(Locale.ROOT);
@@ -149,11 +149,9 @@ public final class Mentions {
     if (TYPES.contains(w)) return w;
     String found = null;
     for (String t : TYPES) {
-      for (boolean ru : new boolean[] {false, true}) {
-        if (!Find.groupTitle(t, ru, t).toLowerCase(Locale.ROOT).startsWith(w)) continue;
-        if (found != null && !found.equals(t)) return null; // "f": Files and Folders
-        found = t;
-      }
+      if (!Find.groupTitle(t, t).toLowerCase(Locale.ROOT).startsWith(w)) continue;
+      if (found != null && !found.equals(t)) return null; // "f": Files and Folders
+      found = t;
     }
     return found;
   }

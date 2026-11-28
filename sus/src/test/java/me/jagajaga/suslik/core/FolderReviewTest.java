@@ -103,17 +103,4 @@ public class FolderReviewTest {
     assertEquals(found.get(0).id, now.get(0).suggestion.id);
   }
 
-  @Test
-  public void thePillCountsInRussianAndStaysShort () {
-    assertEquals("1 folder suggestion", FolderReview.pillLabel(1, false));
-    assertEquals("12 folder suggestions", FolderReview.pillLabel(12, false));
-    assertEquals("Папки: 1 предложение", FolderReview.pillLabel(1, true));
-    assertEquals("Папки: 2 предложения", FolderReview.pillLabel(2, true));
-    assertEquals("Папки: 5 предложений", FolderReview.pillLabel(5, true));
-    assertEquals("Папки: 11 предложений", FolderReview.pillLabel(11, true));
-    assertEquals("Папки: 21 предложение", FolderReview.pillLabel(21, true));
-    assertEquals("Папки: 24 предложения", FolderReview.pillLabel(24, true));
-    // 260 dp minus the star, the paddings and the close button leave about 21 letters of 15 sp medium.
-    for (int n : new int[] {1, 2, 5, 11, 21, 99}) org.junit.Assert.assertTrue(FolderReview.pillLabel(n, true), FolderReview.pillLabel(n, true).length() <= 21);
-  }
 }

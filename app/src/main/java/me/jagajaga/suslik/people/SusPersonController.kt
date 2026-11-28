@@ -24,7 +24,6 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.SusLink
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusLinks
 import me.jagajaga.suslik.ui.SusProfilePager
 import org.drinkless.tdlib.TdApi
@@ -116,7 +115,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   override fun onMenuItemPressed(id: Int, view: View) {
     if (id == R.id.menu_btn_more) {
       showMore(intArrayOf(R.id.btn_suslikDossierRefresh, R.id.btn_suslikPersonEdit, R.id.btn_suslikPersonMap),
-        arrayOf(tr("Refresh what we know", "Обновить сведения"), tr("Edit: name, other names", "Изменить: имя, другие имена"), tr("Meetings on the map", "Встречи на карте")), 0)
+        arrayOf("Refresh what we know", "Edit: name, other names", "Meetings on the map"), 0)
     }
   }
 
@@ -166,10 +165,10 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   override fun filledHeader(view: android.widget.TextView) = PeopleText.filledHeader(view, this)
 
   private fun tabTitle(i: Int) = when (i) {
-    TAB_INFO -> tr("Info", "Инфо")
-    TAB_MEETINGS -> tr("Meetings", "Встречи")
-    TAB_CHATS -> tr("Chats", "Чаты")
-    else -> tr("Notes", "Заметки")
+    TAB_INFO -> "Info"
+    TAB_MEETINGS -> "Meetings"
+    TAB_CHATS -> "Chats"
+    else -> "Notes"
   }
 
   override fun rowHeight(item: ListItem): Int? = when (item.viewType) {
@@ -228,20 +227,20 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
         val p = page ?: return
         row.bind(d.source, sampleCaption(d)) { PeopleData.sampleClip(context(), d) }
         row.setPlayable(VoiceSamples.audioPath(d) != null)
-        row.setRow(VoiceSamples.title(d, tr("Telegram voice note", "Голосовое из Telegram"), tr("Recording", "Запись"))) {
+        row.setRow(VoiceSamples.title(d, "Telegram voice note", "Recording")) {
           SusVoiceActions.sample(this, p, d, { row.play() }) { load() }
         }
       }
-      is PersonPage -> (view as VoiceSampleView).also { it.setRow(null, null); it.setPlayable(true) }.bind(d.voiceId ?: d.id, tr("Sample", "Образец") + " · " + People.clipsLine(d.clips, d.clipMeetings,
-        { tr(People.en(it, "clip", "clips"), People.ru(it, "фрагмент", "фрагмента", "фрагментов")) },
-        { tr("from " + People.en(it, "meeting", "meetings"), "из " + People.ru(it, "встречи", "встреч", "встреч")) })) {
+      is PersonPage -> (view as VoiceSampleView).also { it.setRow(null, null); it.setPlayable(true) }.bind(d.voiceId ?: d.id, "Sample · " + People.clipsLine(d.clips, d.clipMeetings,
+        { People.en(it, "clip", "clips") },
+        { "from " + People.en(it, "meeting", "meetings") })) {
         PeopleData.sample(context(), d.voiceId ?: d.id)
       }
     }
   }
 
   private fun sampleCaption(s: VoiceSample) = VoiceSamples.caption(s, { PeopleText.date(context(), it) }, { me.jagajaga.meetingsync.Clock.format(it) },
-    { tr("match $it%", "совпадение $it%") }, tr("confirmed", "подтверждён"), tr("linked only", "только связан"))
+    { "match $it%" }, "confirmed", "linked only")
 
   /** Demo captures (suslik://settings/demo-voice-sample): the first sample's option sheet. */
   fun demoSampleSheet() {
@@ -267,7 +266,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
         }
         view.contentDescription = d.value // the rows draw their text; the dump and screen readers get it here
       }
-      is NoteEntry -> view.setData(d.path.substringBeforeLast('/', "").ifEmpty { tr("Vault", "Хранилище") })
+      is NoteEntry -> view.setData(d.path.substringBeforeLast('/', "").ifEmpty { "Vault" })
       is String -> view.setData(d)
     }
   }
@@ -352,10 +351,10 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   private fun showHeader() {
     val p = page
     if (p == null) {
-      setHeader(tr("Person", "Человек"), error ?: "")
+      setHeader("Person", error ?: "")
       return
     }
-    val subtitle = listOfNotNull(p.company, p.lastMet?.let { tr("last met ", "виделись ") + PeopleText.date(context(), it) }
+    val subtitle = listOfNotNull(p.company, p.lastMet?.let { "last met " + PeopleText.date(context(), it) }
       ?: PeopleText.meetings(p.meetings.size).takeIf { p.meetings.isNotEmpty() }).joinToString(" · ")
     setHeader(p.name, subtitle)
     setCover(PeopleText.accent(tdlib, p.id, p.accent), Letters(People.initials(p.name)))
@@ -372,19 +371,19 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     }
     val bar = namingRows()
     setRows(TAB_INFO, bar + infoRows(p))
-    setRows(TAB_MEETINGS, bar + if (p.meetings.isEmpty()) empty(tr("No recordings with them yet", "Записей с этим человеком пока нет"))
+    setRows(TAB_MEETINGS, bar + if (p.meetings.isEmpty()) empty("No recordings with them yet")
       else p.meetings.flatMapIndexed { i, m -> listOfNotNull(if (i > 0) ListItem(ListItem.TYPE_SEPARATOR) else null,
         ListItem(ROW_CHAT, R.id.btn_suslikPeopleRow).setData(m)) } + ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     val chats = mentions
     setRows(TAB_CHATS, when {
       chats == null -> emptyList()
-      chats.isEmpty() -> empty(tr("Not mentioned in any chat yet", "Пока не упоминается в чатах"))
+      chats.isEmpty() -> empty("Not mentioned in any chat yet")
       else -> chats.flatMapIndexed { i, m -> listOfNotNull(if (i > 0) ListItem(ListItem.TYPE_SEPARATOR) else null, ListItem(ROW_CHAT, R.id.btn_suslikPersonOther).setData(m)) } + ListItem(ListItem.TYPE_SHADOW_BOTTOM)
     })
     val n = notes
     setRows(TAB_NOTES, when {
       n == null -> emptyList()
-      n.isEmpty() -> empty(tr("No notes about them yet", "Заметок о человеке пока нет"))
+      n.isEmpty() -> empty("No notes about them yet")
       else -> buildList {
         val own = n.filter { it.own }
         val linked = n.filter { !it.own }
@@ -394,7 +393,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
             add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
             add(ListItem(ListItem.TYPE_SHADOW_TOP))
           }
-          add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Linked from", "Ссылаются"), false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
+          add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Linked from", false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
           linked.forEachIndexed { i, e -> if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR)); add(noteRow(e)) }
         }
         add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
@@ -422,31 +421,31 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     fun day(iso: String?) = iso?.let { PeopleText.date(context(), it) } ?: ""
 
     when {
-      d == null && dossierError == null -> card(listOf(info(R.id.btn_suslikDossierStatus, R.drawable.baseline_history_24, tr("What we know", "Что известно"),
-        DossierRow("status", value = tr("Reading their meetings, notes, emails and messages…", "Читаю встречи, заметки, письма и переписки…")))))
-      d == null -> card(listOf(info(R.id.btn_suslikDossierStatus, R.drawable.baseline_info_24, tr("What we know", "Что известно"), DossierRow("status", value = dossierError ?: ""))))
-      !d.hasContent() && d.building() -> card(listOf(info(R.id.btn_suslikDossierStatus, R.drawable.baseline_history_24, tr("What we know", "Что известно"),
-        DossierRow("status", value = tr("Reading their meetings, notes, emails and messages…", "Читаю встречи, заметки, письма и переписки…")))))
-      !d.hasContent() -> card(listOf(info(R.id.btn_suslikDossierStatus, R.drawable.baseline_info_24, tr("What we know", "Что известно"),
-        DossierRow("status", value = tr("Nothing on record about them yet.", "О человеке пока ничего не записано.")))))
+      d == null && dossierError == null -> card(listOf(info(R.id.btn_suslikDossierStatus, R.drawable.baseline_history_24, "What we know",
+        DossierRow("status", value = "Reading their meetings, notes, emails and messages…"))))
+      d == null -> card(listOf(info(R.id.btn_suslikDossierStatus, R.drawable.baseline_info_24, "What we know", DossierRow("status", value = dossierError ?: ""))))
+      !d.hasContent() && d.building() -> card(listOf(info(R.id.btn_suslikDossierStatus, R.drawable.baseline_history_24, "What we know",
+        DossierRow("status", value = "Reading their meetings, notes, emails and messages…"))))
+      !d.hasContent() -> card(listOf(info(R.id.btn_suslikDossierStatus, R.drawable.baseline_info_24, "What we know",
+        DossierRow("status", value = "Nothing on record about them yet."))))
       else -> {
-        if (d.summary.isNotEmpty()) card(listOf(info(R.id.btn_suslikDossierWho, R.drawable.baseline_person_24, tr("Who", "Кто это"), DossierRow("who", value = d.summary))))
+        if (d.summary.isNotEmpty()) card(listOf(info(R.id.btn_suslikDossierWho, R.drawable.baseline_person_24, "Who", DossierRow("who", value = d.summary))))
         if (d.facts.isNotEmpty()) {
-          header(tr("What we know", "Что известно"))
+          header("What we know")
           card(d.facts.map { f -> info(R.id.btn_suslikDossierFact, sourceIcon(d, f), d.sourceLine(f) { day(it) }, DossierRow("fact", f, value = f.text)) })
         }
         val recent = ArrayList<ListItem>()
         d.lastContact?.let { lc ->
           recent += info(R.id.btn_suslikDossierLast, R.drawable.baseline_access_time_24,
-            tr("Last contact", "Последний контакт") + " · " + day(d.lastContactDate) + (d.lastContactKind?.let { " · " + kindName(it) } ?: ""), DossierRow("last", lc, value = lc.text))
+            "Last contact · " + day(d.lastContactDate) + (d.lastContactKind?.let { " · " + kindName(it) } ?: ""), DossierRow("last", lc, value = lc.text))
         }
-        if (d.topics.isNotEmpty()) recent += info(R.id.btn_suslikDossierTopics, R.drawable.baseline_forum_24, tr("Talked about recently", "Обсуждали недавно"),
+        if (d.topics.isNotEmpty()) recent += info(R.id.btn_suslikDossierTopics, R.drawable.baseline_forum_24, "Talked about recently",
           DossierRow("topics", value = d.topics.joinToString("\n") { "• " + it.text }))
-        if (recent.isNotEmpty()) { header(tr("Recent", "Недавно")); card(recent) }
+        if (recent.isNotEmpty()) { header("Recent"); card(recent) }
         if (d.threads.isNotEmpty()) {
-          header(tr("Open threads", "Открытые вопросы"))
+          header("Open threads")
           card(d.threads.map { t ->
-            val who = if (t.who == "them") tr("They", "Они") else tr("You", "Вы")
+            val who = if (t.who == "them") "They" else "You"
             info(R.id.btn_suslikDossierThread, if (t.who == "them") R.drawable.baseline_arrow_downward_24 else R.drawable.baseline_arrow_upward_24,
               listOf(who, d.sourceLine(t) { day(it) }).filter { it.isNotEmpty() }.joinToString(" · "), DossierRow("thread", t, value = t.text))
           })
@@ -458,8 +457,8 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     val rows = ArrayList<ListItem>()
     p.contacts.forEach { c ->
       val (id, icon, label) = when (c.kind) {
-        "phone" -> Triple(R.id.btn_suslikPersonPhone, R.drawable.baseline_phone_24, tr("Mobile", "Мобильный"))
-        "email" -> Triple(R.id.btn_suslikPersonEmail, R.drawable.baseline_email_24, tr("Email", "Почта"))
+        "phone" -> Triple(R.id.btn_suslikPersonPhone, R.drawable.baseline_phone_24, "Mobile")
+        "email" -> Triple(R.id.btn_suslikPersonEmail, R.drawable.baseline_email_24, "Email")
         "telegram" -> Triple(R.id.btn_suslikPersonOther, R.drawable.baseline_alternate_email_24, "Telegram")
         else -> Triple(R.id.btn_suslikPersonOther, R.drawable.baseline_info_24, c.kind.replaceFirstChar { it.uppercase() })
       }
@@ -467,34 +466,34 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     }
     d?.let { me.jagajaga.suslik.core.PersonDossier.merge(it.contacts, p.contacts.map { c -> arrayOf(c.kind, c.value) }) }?.forEach { c ->
       val (icon, label) = when (c.kind) {
-        "phone" -> R.drawable.baseline_phone_24 to (c.label ?: tr("Mobile", "Мобильный"))
-        "email" -> R.drawable.baseline_email_24 to tr("Email", "Почта")
+        "phone" -> R.drawable.baseline_phone_24 to (c.label ?: "Mobile")
+        "email" -> R.drawable.baseline_email_24 to "Email"
         else -> R.drawable.baseline_alternate_email_24 to "Telegram"
       }
       rows += ListItem(ListItem.TYPE_INFO_SETTING, R.id.btn_suslikDossierContact, icon, label, false).setData(DossierRow("contact", contact = c, value = c.value))
     }
     if (p.aliases.isNotEmpty()) {
-      rows += ListItem(ListItem.TYPE_INFO_SETTING, R.id.btn_suslikPersonAliases, R.drawable.baseline_person_24, tr("Also known as", "Другие имена"), false)
+      rows += ListItem(ListItem.TYPE_INFO_SETTING, R.id.btn_suslikPersonAliases, R.drawable.baseline_person_24, "Also known as", false)
         .setData(p.aliases.joinToString(", "))
     }
-    if (rows.isNotEmpty()) { header(tr("Contacts", "Контакты")); card(rows) }
+    if (rows.isNotEmpty()) { header("Contacts"); card(rows) }
 
     // Where it comes from: what each source holds (meetings open the Meetings tab).
     d?.let { sourcesLine(it) }?.takeIf { it.isNotEmpty() }?.let { line ->
-      card(listOf(info(R.id.btn_suslikDossierSources, R.drawable.baseline_layers_24, tr("From", "Источники"), DossierRow("sources", value = line))))
-      if (d.updatedAt > 0) add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, tr("Updated ", "Обновлено ") + PeopleText.date(context(), java.time.Instant.ofEpochSecond(d.updatedAt).toString()) +
-        tr(" · from ${d.sourceCount} sources. Long-press a line that is wrong.", " · из ${d.sourceCount} источников. Неверную строку — долгим нажатием."), false))
+      card(listOf(info(R.id.btn_suslikDossierSources, R.drawable.baseline_layers_24, "From", DossierRow("sources", value = line))))
+      if (d.updatedAt > 0) add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "Updated " + PeopleText.date(context(), java.time.Instant.ofEpochSecond(d.updatedAt).toString()) +
+        " · from ${d.sourceCount} sources. Long-press a line that is wrong.", false))
     }
 
     // The voice, folded: one row; open, the clips it is built from and its fixes.
     if (p.voiceId != null && (p.clips > 0 || p.samples.isNotEmpty())) {
       card(listOf(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikDossierVoice, if (voiceOpen) R.drawable.baseline_keyboard_arrow_up_24 else R.drawable.baseline_keyboard_arrow_down_24,
-        tr("Voice", "Голос"), false).setData(DossierRow("voice", value = People.clipsLine(p.clips, p.clipMeetings,
-          { tr(People.en(it, "clip", "clips"), People.ru(it, "фрагмент", "фрагмента", "фрагментов")) },
-          { tr("from " + People.en(it, "meeting", "meetings"), "из " + People.ru(it, "встречи", "встреч", "встреч")) })))))
+        "Voice", false).setData(DossierRow("voice", value = People.clipsLine(p.clips, p.clipMeetings,
+          { People.en(it, "clip", "clips") },
+          { "from " + People.en(it, "meeting", "meetings") })))))
       if (voiceOpen) addAll(voiceRows(p))
     }
-    if (isEmpty()) addAll(empty(tr("Nothing known about them yet", "О человеке пока ничего не известно")))
+    if (isEmpty()) addAll(empty("Nothing known about them yet"))
   }
 
   private fun voiceRows(p: PersonPage): List<ListItem> = buildList {
@@ -504,7 +503,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     // What the voice is built from: each sample plays in its row; tapping beside the play button opens its fixes.
     if (p.samples.isNotEmpty()) {
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Built from", "Собран из"), false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Built from", false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
       p.samples.forEachIndexed { i, s ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
         add(ListItem(ROW_SAMPLE, R.id.btn_suslikVoiceSample).setData(s))
@@ -512,12 +511,11 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceMerge, R.drawable.baseline_group_add_24, tr("Same voice as…", "Тот же голос, что…"), false))
+    add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceMerge, R.drawable.baseline_group_add_24, "Same voice as…", false))
     add(ListItem(ListItem.TYPE_SEPARATOR))
-    add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceNotSame, R.drawable.baseline_block_24, tr("Not the same as…", "Не тот же, что…"), false))
+    add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceNotSame, R.drawable.baseline_block_24, "Not the same as…", false))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-    add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, tr("Tap a recording to listen, to say it isn't ${if (p.owner) "you" else p.name}, or to split it off.",
-      "Нажмите на запись, чтобы прослушать, отметить, что это не ${if (p.owner) "вы" else p.name}, или отделить её."), false))
+    add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "Tap a recording to listen, to say it isn't ${if (p.owner) "you" else p.name}, or to split it off.", false))
   }
 
   private fun sourceIcon(d: me.jagajaga.suslik.core.PersonDossier, item: me.jagajaga.suslik.core.PersonDossier.Item): Int = when (d.firstSource(item)?.kind) {
@@ -529,24 +527,24 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   }
 
   private fun kindName(kind: String) = when (kind) {
-    "meeting" -> tr("meeting", "встреча"); "email" -> tr("email", "письмо"); "telegram" -> "Telegram"; "whatsapp" -> "WhatsApp"
-    "chat" -> tr("chat", "чат"); "note" -> tr("note", "заметка"); "calendar" -> tr("calendar", "календарь"); else -> kind
+    "meeting" -> "meeting"; "email" -> "email"; "telegram" -> "Telegram"; "whatsapp" -> "WhatsApp"
+    "chat" -> "chat"; "note" -> "note"; "calendar" -> "calendar"; else -> kind
   }
 
   /** "52 meetings · 832 lines they said · 41 notes · 8 chats · …": what each source holds about them. */
   private fun sourcesLine(d: me.jagajaga.suslik.core.PersonDossier): String {
     fun n(key: String) = d.counts[key] ?: 0
     return listOfNotNull(
-      n("meetings").takeIf { it > 0 }?.let { tr(People.en(it, "meeting", "meetings"), People.ru(it, "встреча", "встречи", "встреч")) },
-      n("transcriptLines").takeIf { it > 0 }?.let { tr("$it lines they said", "$it реплик") },
-      n("calendar").takeIf { it > 0 }?.let { tr(People.en(it, "calendar entry", "calendar entries"), "$it в календаре") },
-      n("notes").takeIf { it > 0 }?.let { tr(People.en(it, "note", "notes"), People.ru(it, "заметка", "заметки", "заметок")) },
-      n("emails").takeIf { it > 0 }?.let { tr(People.en(it, "email", "emails"), People.ru(it, "письмо", "письма", "писем")) },
-      n("telegram").takeIf { it > 0 }?.let { tr("$it Telegram " + (if (it == 1) "message" else "messages"), "$it в Telegram") },
-      n("whatsapp").takeIf { it > 0 }?.let { tr("$it WhatsApp " + (if (it == 1) "message" else "messages"), "$it в WhatsApp") },
-      n("chats").takeIf { it > 0 }?.let { tr(People.en(it, "assistant chat", "assistant chats"), People.ru(it, "чат", "чата", "чатов")) },
-      n("memory").takeIf { it > 0 }?.let { tr("$it assistant memory " + (if (it == 1) "note" else "notes"), "$it в памяти ассистента") },
-      n("googleContacts").takeIf { it > 0 }?.let { tr(People.en(it, "Google contact", "Google contacts"), "$it в контактах Google") },
+      n("meetings").takeIf { it > 0 }?.let { People.en(it, "meeting", "meetings") },
+      n("transcriptLines").takeIf { it > 0 }?.let { "$it lines they said" },
+      n("calendar").takeIf { it > 0 }?.let { People.en(it, "calendar entry", "calendar entries") },
+      n("notes").takeIf { it > 0 }?.let { People.en(it, "note", "notes") },
+      n("emails").takeIf { it > 0 }?.let { People.en(it, "email", "emails") },
+      n("telegram").takeIf { it > 0 }?.let { "$it Telegram " + (if (it == 1) "message" else "messages") },
+      n("whatsapp").takeIf { it > 0 }?.let { "$it WhatsApp " + (if (it == 1) "message" else "messages") },
+      n("chats").takeIf { it > 0 }?.let { People.en(it, "assistant chat", "assistant chats") },
+      n("memory").takeIf { it > 0 }?.let { "$it assistant memory " + (if (it == 1) "note" else "notes") },
+      n("googleContacts").takeIf { it > 0 }?.let { People.en(it, "Google contact", "Google contacts") },
     ).joinToString(" · ")
   }
 
@@ -614,7 +612,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     when (row.kind) {
       "fact", "thread" -> {
         val item = row.item ?: return false
-        showOptions(item.text, intArrayOf(R.id.btn_suslikDossierNotRight), arrayOf(tr("Not right — remove it", "Неверно — убрать")),
+        showOptions(item.text, intArrayOf(R.id.btn_suslikDossierNotRight), arrayOf("Not right — remove it"),
           intArrayOf(ViewController.OptionColor.RED), intArrayOf(R.drawable.baseline_block_24)) { _, _ ->
           PeopleData.rejectFact(p, item.text)
           dossier = d.without(item)
@@ -627,7 +625,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
         val c = row.contact ?: return false
         val kind = if (c.kind == "telegram") "telegram" else c.kind
         val value = if (c.kind == "telegram" && c.telegramChatId > 0) c.telegramChatId.toString() else c.value
-        showOptions(c.value, intArrayOf(R.id.btn_suslikDossierNotThem), arrayOf(tr("Not them — remove from ${p.name}", "Не он(а) — убрать у ${p.name}")),
+        showOptions(c.value, intArrayOf(R.id.btn_suslikDossierNotThem), arrayOf("Not them — remove from ${p.name}"),
           intArrayOf(ViewController.OptionColor.RED), intArrayOf(R.drawable.baseline_block_24)) { _, _ ->
           PeopleData.excludeContact(p, kind, value)
           loadDossier(refresh = true)
@@ -674,7 +672,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
 
   private suspend fun createChat(p: PersonPage): Long {
     if (p.meetings.isNotEmpty() && !SusDemo.isActive) {
-      UI.showToast(tr("Opening a chat about ${p.name}…", "Открываю чат о человеке…"), Toast.LENGTH_SHORT)
+      UI.showToast("Opening a chat about ${p.name}…", Toast.LENGTH_SHORT)
       // The gateway returns the chat this key made, so a retried request never makes a second one.
       val body = JSONObject().put("recordingIds", JSONArray(p.meetings.take(20).map { it.id })).put("clientKey", "person:${p.id}:${java.util.UUID.randomUUID()}").toString()
       val r = call(SusFunctions.Api("POST", "/api/v1/discussions", body))

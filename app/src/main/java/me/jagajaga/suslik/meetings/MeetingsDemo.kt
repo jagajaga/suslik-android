@@ -40,7 +40,7 @@ object MeetingsDemo {
   /** A demo recording for a chat started from it (the demo's /api/v1/discussions; the gateway does this for real). */
   fun contextMeeting(id: String): me.jagajaga.suslik.core.MeetingContextText.Meeting? = recs.firstOrNull { it.id == id }?.let { r ->
     val date = runCatching {
-      SimpleDateFormat(if (Locale.getDefault().language == "ru") "d MMM" else "MMM d", Locale.getDefault())
+      SimpleDateFormat("MMM d", Locale.getDefault())
         .format(SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).parse(r.start)!!)
     }.getOrDefault("")
     me.jagajaga.suslik.core.MeetingContextText.Meeting(r.id, r.title, date, r.duration.toDouble())

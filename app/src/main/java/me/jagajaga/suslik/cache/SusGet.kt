@@ -24,7 +24,7 @@ import org.thunderdog.challegram.tool.UI
 object SusGet {
   /** A load that failed with nothing saved: [text] is what the page says. */
   class Problem(val failure: Freshness.Failure, val code: Int, val serverMessage: String) {
-    val text: String get() = Freshness.nothingSaved(failure, serverMessage, Freshness.ru())
+    val text: String get() = Freshness.nothingSaved(failure, serverMessage)
   }
 
   /**

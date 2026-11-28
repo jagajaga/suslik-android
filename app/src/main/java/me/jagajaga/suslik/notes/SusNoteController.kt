@@ -14,7 +14,6 @@ import me.jagajaga.meetingsync.RemoteRecording
 import me.jagajaga.meetingsync.ServerApi
 import me.jagajaga.suslik.core.SusLink
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusApi
 import me.jagajaga.suslik.ui.SusChipsView
 import me.jagajaga.suslik.ui.SusLinks
@@ -60,8 +59,8 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
   }
 
   private fun meta(): String = if (note.isWorkspace) NotePage.workspaceMeta(note, NotesList.day(note.mtime)) else listOfNotNull(
-    if (note.mtime > 0) tr("Updated ", "Изменено ") + NotesList.day(note.mtime) else null,
-    meetings?.size?.takeIf { it > 0 }?.let { n -> if (n == 1) tr("1 meeting", "1 встреча") else tr("$n meetings", "встреч: $n") },
+    if (note.mtime > 0) "Updated " + NotesList.day(note.mtime) else null,
+    meetings?.size?.takeIf { it > 0 }?.let { n -> if (n == 1) "1 meeting" else "$n meetings" },
   ).joinToString(" · ")
 
   private fun page(): TdApi.WebPageInstantView {
@@ -74,13 +73,13 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
 
   private fun chips(): List<Pair<SusChipsView.Chip, () -> Unit>> = buildList {
     if (note.isWorkspace) {
-      if (note.isFile) add(SusChipsView.Chip(R.drawable.baseline_file_download_24, tr("Open", "Открыть")) to ::openFile)
+      if (note.isFile) add(SusChipsView.Chip(R.drawable.baseline_file_download_24, "Open") to ::openFile)
       return@buildList
     }
     fun go(link: SusLink): () -> Unit = { (context() as? MainActivity)?.let { SusLinks.route(it, link) } }
-    note.personId?.let { add(SusChipsView.Chip(R.drawable.baseline_person_24, tr("Person page", "Человек")) to go(SusLink.person(it))) }
-    meetings?.maxByOrNull { it.meetingStart ?: "" }?.let { add(SusChipsView.Chip(R.drawable.baseline_graphic_eq_24, tr("Last meeting", "Последняя встреча")) to go(SusLink.meeting(it.id))) }
-    if (note.personId == null) note.meetingId?.let { add(SusChipsView.Chip(R.drawable.baseline_graphic_eq_24, tr("Meeting", "Встреча")) to go(SusLink.meeting(it))) }
+    note.personId?.let { add(SusChipsView.Chip(R.drawable.baseline_person_24, "Person page") to go(SusLink.person(it))) }
+    meetings?.maxByOrNull { it.meetingStart ?: "" }?.let { add(SusChipsView.Chip(R.drawable.baseline_graphic_eq_24, "Last meeting") to go(SusLink.meeting(it.id))) }
+    if (note.personId == null) note.meetingId?.let { add(SusChipsView.Chip(R.drawable.baseline_graphic_eq_24, "Meeting") to go(SusLink.meeting(it))) }
   }
 
   private var fetching = false
@@ -139,7 +138,7 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
   override fun getHeaderIconColorId(): Int = if (isSuslikGlassBar) ColorId.icon else ColorId.headerIcon
   override fun getHeaderTextColorId(): Int = if (isSuslikGlassBar) ColorId.text else ColorId.headerText
 
-  private fun subtitle(): String = if (note.isWorkspace) tr("Assistant workspace", "Файлы ассистента") else note.folder.ifEmpty { tr("Notes", "Заметки") }
+  private fun subtitle(): String = if (note.isWorkspace) "Assistant workspace" else note.folder.ifEmpty { "Notes" }
 
   override fun getCustomHeaderCell(): View = headerCell ?: DoubleHeaderView(context()).also {
     it.setThemedTextColor(this)
@@ -169,7 +168,7 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
         navigateTo(c)
       }
       R.id.menu_btn_more -> showMore(intArrayOf(R.id.btn_suslikNoteShare, R.id.btn_suslikNoteCopyLink),
-        arrayOf(tr("Share", "Поделиться"), tr("Copy link", "Копировать ссылку")), 0)
+        arrayOf("Share", "Copy link"), 0)
       else -> super.onMenuItemPressed(id, view)
     }
   }
@@ -216,7 +215,7 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
     }
     val firstBack = items.indexOfFirst { original(it) in backlinkBlocks }
     if (firstBack >= 0) {
-      items.add(firstBack, ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Linked from", "Ссылаются"), false).setTextColorId(ColorId.textNeutral))
+      items.add(firstBack, ListItem(ListItem.TYPE_HEADER, 0, 0, "Linked from", false).setTextColorId(ColorId.textNeutral))
     }
   }
 }

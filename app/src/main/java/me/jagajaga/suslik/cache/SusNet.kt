@@ -49,7 +49,7 @@ object SusNet {
   @JvmStatic
   fun words(message: String?, fallback: String): String {
     val f = failure(0, message)
-    return if (f == Freshness.Failure.SERVER) message?.takeIf { it.isNotEmpty() } ?: fallback else Freshness.nothingSaved(f, "", Freshness.ru())
+    return if (f == Freshness.Failure.SERVER) message?.takeIf { it.isNotEmpty() } ?: fallback else Freshness.nothingSaved(f, "")
   }
 
   /** Messages of a request that never got an answer (the engine's "Network error: …", OkHttp's, the demo's). */
@@ -73,7 +73,7 @@ object SusNet {
   fun refused(what: String?, message: String?) {
     android.util.Log.w("Suslik", "change refused: $what")
     UI.post {
-      UI.showToast(Freshness.refused(what, message, Freshness.ru()), android.widget.Toast.LENGTH_LONG)
+      UI.showToast(Freshness.refused(what, message), android.widget.Toast.LENGTH_LONG)
       if (what?.startsWith("inbox:") == true) me.jagajaga.suslik.inbox.SusInbox.bump()
     }
   }

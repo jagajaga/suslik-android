@@ -22,23 +22,21 @@ public final class ChatMerge {
   }
 
   /** "A + B" / "A + B + 3 more" (RU "ещё 3"), at most 128 characters. */
-  public static String title (List<String> titles, boolean ru) {
+  public static String title (List<String> titles) {
     String head = titles.size() > 1 ? titles.get(0) + " + " + titles.get(1) : titles.isEmpty() ? "" : titles.get(0);
     int more = titles.size() - 2;
-    String out = more > 0 ? head + " + " + (ru ? "ещё " + more : more + " more") : head;
+    String out = more > 0 ? head + " + " + (more + " more") : head;
     return out.length() > 128 ? out.substring(0, 127) + "…" : out;
   }
 
   /** The chat's first (bot) line: the sources, each a suslik://chat link. */
-  public static String message (List<Long> ids, List<String> titles, boolean ru) {
+  public static String message (List<Long> ids, List<String> titles) {
     StringBuilder list = new StringBuilder();
     for (int i = 0; i < ids.size(); i++) {
       if (i > 0) list.append('\n');
       list.append(i + 1).append(". [").append(titles.get(i).replace("[", "").replace("]", "")).append("](suslik://chat/").append(ids.get(i)).append(')');
     }
     int n = ids.size();
-    return ru
-      ? "Этот чат объединяет " + n + " " + (n < 5 ? "чата" : "чатов") + ":\n" + list + "\n\nСпрашивайте о них вместе."
-      : "This chat brings together " + n + " chats:\n" + list + "\n\nAsk me about them together.";
+    return "This chat brings together " + n + " chats:\n" + list + "\n\nAsk me about them together.";
   }
 }

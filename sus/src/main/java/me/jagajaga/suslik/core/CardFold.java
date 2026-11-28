@@ -67,11 +67,11 @@ public final class CardFold {
   }
 
   /** The fold row's words: "Show all 24" / "Show the list (24)" while folded, "Show less" when unfolded. */
-  public static String toggleText (Card card, boolean ru) {
+  public static String toggleText (Card card) {
     int n = card.items.size();
-    if (unfolded(card)) return ru ? "Свернуть" : "Show less";
-    if (card.answered()) return ru ? "Показать список (" + n + ")" : "Show the list (" + n + ")";
-    return ru ? "Показать все " + n : "Show all " + n;
+    if (unfolded(card)) return "Show less";
+    if (card.answered()) return "Show the list (" + n + ")";
+    return "Show all " + n;
   }
 
   /**
@@ -101,8 +101,8 @@ public final class CardFold {
   }
 
   /** What follows the answer, lighter: " · 11:52", " · 18 Nov, 11:52", " · in Telegram · 3 Jan 2025". */
-  public static String answerTail (Card card, boolean ru, long nowSeconds, TimeZone tz) {
-    return answerTail(card, ru, nowSeconds, tz, null);
+  public static String answerTail (Card card, long nowSeconds, TimeZone tz) {
+    return answerTail(card, nowSeconds, tz, null);
   }
 
   /** The clock time as the app shows it elsewhere (12 or 24 hours); null for "HH:mm". */
@@ -110,30 +110,29 @@ public final class CardFold {
     String time (long atSeconds);
   }
 
-  public static String answerTail (Card card, boolean ru, long nowSeconds, TimeZone tz, Clock clock) {
+  public static String answerTail (Card card, long nowSeconds, TimeZone tz, Clock clock) {
     if (card.answer == null) return "";
     StringBuilder b = new StringBuilder();
-    if ("telegram".equals(card.answer.via)) b.append(" · ").append(ru ? "в Telegram" : "in Telegram");
-    if (card.answer.at > 0) b.append(" · ").append(when(card.answer.at, nowSeconds, ru, tz, clock));
+    if ("telegram".equals(card.answer.via)) b.append(" · ").append("in Telegram");
+    if (card.answer.at > 0) b.append(" · ").append(when(card.answer.at, nowSeconds, tz, clock));
     return b.toString();
   }
 
   private static final String[] MONTHS_EN = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-  private static final String[] MONTHS_RU = {"янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"};
 
   /** "11:52" today, "18 Nov, 11:52" this year, "3 Jan 2025" before. */
-  public static String when (long atSeconds, long nowSeconds, boolean ru, TimeZone tz) {
-    return when(atSeconds, nowSeconds, ru, tz, null);
+  public static String when (long atSeconds, long nowSeconds, TimeZone tz) {
+    return when(atSeconds, nowSeconds, tz, null);
   }
 
-  public static String when (long atSeconds, long nowSeconds, boolean ru, TimeZone tz, Clock clock) {
+  public static String when (long atSeconds, long nowSeconds, TimeZone tz, Clock clock) {
     Calendar at = Calendar.getInstance(tz);
     at.setTimeInMillis(atSeconds * 1000L);
     Calendar now = Calendar.getInstance(tz);
     now.setTimeInMillis(nowSeconds * 1000L);
     String time = clock != null ? clock.time(atSeconds) : String.format(java.util.Locale.ROOT, "%02d:%02d", at.get(Calendar.HOUR_OF_DAY), at.get(Calendar.MINUTE));
     if (at.get(Calendar.YEAR) == now.get(Calendar.YEAR) && at.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)) return time;
-    String day = at.get(Calendar.DAY_OF_MONTH) + " " + (ru ? MONTHS_RU : MONTHS_EN)[at.get(Calendar.MONTH)];
+    String day = at.get(Calendar.DAY_OF_MONTH) + " " + MONTHS_EN[at.get(Calendar.MONTH)];
     if (at.get(Calendar.YEAR) == now.get(Calendar.YEAR)) return day + ", " + time;
     return day + " " + at.get(Calendar.YEAR);
   }

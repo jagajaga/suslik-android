@@ -66,7 +66,7 @@ class SusSkillController(context: Context, tdlib: Tdlib, private val skill: Skil
     fun whenText(ms: Long): String {
       val then = Calendar.getInstance().apply { timeInMillis = ms }
       val sameYear = then.get(Calendar.YEAR) == Calendar.getInstance().get(Calendar.YEAR)
-      return SimpleDateFormat(me.jagajaga.suslik.settings.datePattern(if (sameYear) "MMMd" else "yMMMd") + ", HH:mm", Locale.getDefault()).format(Date(ms))
+      return SimpleDateFormat(me.jagajaga.suslik.settings.datePattern(if (sameYear) "MMMd" else "yMMMd") + ", HH:mm", me.jagajaga.suslik.settings.uiLocale()).format(Date(ms))
     }
   }
 }

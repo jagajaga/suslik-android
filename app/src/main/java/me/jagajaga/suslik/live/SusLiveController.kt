@@ -19,7 +19,6 @@ import me.jagajaga.suslik.core.LiveSession
 import me.jagajaga.suslik.core.LiveText
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusChipsView
 import org.thunderdog.challegram.MainActivity
 import org.thunderdog.challegram.R
@@ -48,9 +47,7 @@ import org.thunderdog.challegram.widget.MaterialEditTextGroup
 // feature: live.panel
 class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikLive
-  override fun getName(): CharSequence = tr("Live meeting", "Встреча вживую")
-
-  private val ru: Boolean get() = java.util.Locale.getDefault().language == "ru"
+  override fun getName(): CharSequence = "Live meeting"
 
   /** A row whose text wraps (transcript lines, answers, notes with an icon). */
   private class Multi(val text: String, val tone: Int = TONE_NORMAL) {
@@ -65,7 +62,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
   private var startWhenReady = false
   private var opened: String? = null
   private val onChange: () -> Unit = { update() }
-  private val askItem = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikLiveAsk, 0, tr("Ask about the meeting", "Спросить о встрече")).setStringValue("")
+  private val askItem = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikLiveAsk, 0, "Ask about the meeting").setStringValue("")
   private var holding = false
   private var heardQuestion = ""
 
@@ -105,53 +102,51 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
       val st = room.phase()
       when (st) {
         LiveSession.Phase.SAVING -> {
-          if (room.connected()) multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, tr("Stopped", "Остановлено"),
-            tr("Saving the meeting: the summary, decisions and action items are being written…", "Сохраняю встречу: пишутся итог, решения и задачи…"))
-          else multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, tr("Saving… (kept on this phone until the server is back)", "Сохраняю… (хранится на телефоне, пока сервер не вернётся)"),
-            tr("No connection to your server right now. Every word is kept on this phone and goes to the server as soon as it answers; the meeting is made then.",
-              "Сейчас нет связи с сервером. Каждое слово хранится на телефоне и уйдёт на сервер, как только он ответит; тогда и появится встреча."))
+          if (room.connected()) multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, "Stopped",
+            "Saving the meeting: the summary, decisions and action items are being written…")
+          else multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, "Saving… (kept on this phone until the server is back)",
+            "No connection to your server right now. Every word is kept on this phone and goes to the server as soon as it answers; the meeting is made then.")
         }
         LiveSession.Phase.FAILED -> if (room.serverHasAll()) {
-          multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, tr("Saving on your server", "Сохраняется на сервере"),
-            tr("Your server has the whole transcript and keeps trying to make the meeting.", "У сервера вся расшифровка, он продолжает пытаться создать встречу."))
+          multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, "Saving on your server",
+            "Your server has the whole transcript and keeps trying to make the meeting.")
           plain(ListItem.TYPE_SEPARATOR)
-          action("done", R.id.btn_suslikLiveDone, R.drawable.baseline_close_24, tr("Done", "Готово"))
+          action("done", R.id.btn_suslikLiveDone, R.drawable.baseline_close_24, "Done")
         } else {
           val why = when (room.error()) {
-            "owner only" -> tr("Only the owner's account can use the live assistant.", "Живой помощник есть только у владельца.")
-            "not set up" -> tr("Your server has no live assistant yet.", "На вашем сервере пока нет живого помощника.")
-            else -> tr("The meeting could not be saved", "Не удалось сохранить встречу") + (room.error()?.let { ": $it" } ?: ".")
-          } + (if (room.journalId() != null && room.lines().isNotEmpty()) " " + tr("The transcript is kept on this phone and is sent once that is fixed.",
-            "Расшифровка хранится на телефоне и уйдёт, когда это будет исправлено.") else "")
-          multi("status", R.id.btn_suslikLiveProblem, R.drawable.baseline_error_24, tr("Not saved", "Не сохранено"), why, TONE_RED)
+            "owner only" -> "Only the owner's account can use the live assistant."
+            "not set up" -> "Your server has no live assistant yet."
+            else -> "The meeting could not be saved" + (room.error()?.let { ": $it" } ?: ".")
+          } + (if (room.journalId() != null && room.lines().isNotEmpty()) " The transcript is kept on this phone and is sent once that is fixed." else "")
+          multi("status", R.id.btn_suslikLiveProblem, R.drawable.baseline_error_24, "Not saved", why, TONE_RED)
           plain(ListItem.TYPE_SEPARATOR)
-          action("done", R.id.btn_suslikLiveDone, R.drawable.baseline_close_24, tr("Done", "Готово"))
+          action("done", R.id.btn_suslikLiveDone, R.drawable.baseline_close_24, "Done")
         }
         LiveSession.Phase.SAVED -> {
-          multi("status", R.id.btn_suslikLiveOpen, R.drawable.baseline_check_circle_24, tr("Saved to Meetings", "Сохранено во Встречах"),
-            room.meetingTitle() ?: tr("Live meeting", "Встреча вживую"))
+          multi("status", R.id.btn_suslikLiveOpen, R.drawable.baseline_check_circle_24, "Saved to Meetings",
+            room.meetingTitle() ?: "Live meeting")
           plain(ListItem.TYPE_SEPARATOR)
-          action("open", R.id.btn_suslikLiveOpen, R.drawable.baseline_mic_24, tr("Open the meeting", "Открыть встречу"))
+          action("open", R.id.btn_suslikLiveOpen, R.drawable.baseline_mic_24, "Open the meeting")
           plain(ListItem.TYPE_SEPARATOR)
-          action("done", R.id.btn_suslikLiveDone, R.drawable.baseline_close_24, tr("Done", "Готово"))
+          action("done", R.id.btn_suslikLiveDone, R.drawable.baseline_close_24, "Done")
         }
         LiveSession.Phase.DISCARDED, LiveSession.Phase.CLOSED -> {
           val why = when {
-            st == LiveSession.Phase.DISCARDED -> tr("Almost nothing was said, so no meeting was made.", "Почти ничего не сказано, встреча не создана.")
-            room.error() == "owner only" -> tr("Only the owner's account can use the live assistant.", "Живой помощник есть только у владельца.")
-            room.error() == "not set up" -> tr("Your server has no live assistant yet.", "На вашем сервере пока нет живого помощника.")
-            else -> tr("The meeting could not be saved", "Не удалось сохранить встречу") + (room.error()?.let { ": $it" } ?: ".")
+            st == LiveSession.Phase.DISCARDED -> "Almost nothing was said, so no meeting was made."
+            room.error() == "owner only" -> "Only the owner's account can use the live assistant."
+            room.error() == "not set up" -> "Your server has no live assistant yet."
+            else -> "The meeting could not be saved" + (room.error()?.let { ": $it" } ?: ".")
           }
-          multi("status", R.id.btn_suslikLiveProblem, R.drawable.baseline_error_24, tr("Not saved", "Не сохранено"), why, TONE_RED)
+          multi("status", R.id.btn_suslikLiveProblem, R.drawable.baseline_error_24, "Not saved", why, TONE_RED)
           plain(ListItem.TYPE_SEPARATOR)
-          action("done", R.id.btn_suslikLiveDone, R.drawable.baseline_close_24, tr("Done", "Готово"))
+          action("done", R.id.btn_suslikLiveDone, R.drawable.baseline_close_24, "Done")
         }
         else -> {
           valued("status", R.id.btn_suslikLiveStatus, R.drawable.baseline_mic_24, statusTitle(), statusValue())
           plain(ListItem.TYPE_SEPARATOR)
-          valued("lang", R.id.btn_suslikLiveLang, R.drawable.baseline_translate_24, tr("Language", "Язык"), languageValue())
+          valued("lang", R.id.btn_suslikLiveLang, R.drawable.baseline_translate_24, "Language", languageValue())
           plain(ListItem.TYPE_SEPARATOR)
-          action("stop", R.id.btn_suslikLiveStop, R.drawable.baseline_stop_24, tr("Stop and save the meeting", "Остановить и сохранить встречу"), red = true)
+          action("stop", R.id.btn_suslikLiveStop, R.drawable.baseline_stop_24, "Stop and save the meeting", red = true)
         }
       }
       plain(ListItem.TYPE_SHADOW_BOTTOM)
@@ -168,50 +163,42 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
       val ph = mac.phase()
       val app = mac.app()?.let { appName(it) }
       if (ph == LiveSession.Phase.OPEN) {
-        valued("status", R.id.btn_suslikLiveStatus, R.drawable.baseline_forum_24, tr("Your Mac is listening", "Ваш Mac слушает") + (app?.let { " · $it" } ?: ""), macValue(mac))
+        valued("status", R.id.btn_suslikLiveStatus, R.drawable.baseline_forum_24, "Your Mac is listening" + (app?.let { " · $it" } ?: ""), macValue(mac))
       } else if (ph == LiveSession.Phase.SAVED) {
-        multi("status", R.id.btn_suslikLiveOpen, R.drawable.baseline_check_circle_24, tr("The call on your Mac ended", "Звонок на Mac закончился"),
-          mac.meetingTitle() ?: tr("Saved to Meetings", "Сохранено во Встречах"))
+        multi("status", R.id.btn_suslikLiveOpen, R.drawable.baseline_check_circle_24, "The call on your Mac ended",
+          mac.meetingTitle() ?: "Saved to Meetings")
         plain(ListItem.TYPE_SEPARATOR)
-        action("open", R.id.btn_suslikLiveOpen, R.drawable.baseline_mic_24, tr("Open the meeting", "Открыть встречу"))
+        action("open", R.id.btn_suslikLiveOpen, R.drawable.baseline_mic_24, "Open the meeting")
       } else {
-        multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, tr("The call on your Mac ended", "Звонок на Mac закончился"),
-          if (ph == LiveSession.Phase.SAVING) tr("Saving the meeting…", "Сохраняю встречу…") else tr("Not saved", "Не сохранено"))
+        multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, "The call on your Mac ended",
+          if (ph == LiveSession.Phase.SAVING) "Saving the meeting…" else "Not saved")
       }
       plain(ListItem.TYPE_SHADOW_BOTTOM)
-      if (ph == LiveSession.Phase.OPEN) note("consent", tr(
-        "Following the call on your Mac. What you ask here is answered on this phone only.",
-        "Следите за звонком на Mac. Ответы на вопросы отсюда видны только на этом телефоне."))
+      if (ph == LiveSession.Phase.OPEN) note("consent", "Following the call on your Mac. What you ask here is answered on this phone only.")
     } else {
       // ---- nothing live: start here, or why not
       if (SusLive.callActive(ctx)) {
-        multi("call", R.id.btn_suslikLiveCall, R.drawable.baseline_call_24, tr("You're on a call", "Идёт звонок"),
-          tr("This phone can't listen to calls", "Телефон не может слушать звонки"))
+        multi("call", R.id.btn_suslikLiveCall, R.drawable.baseline_call_24, "You're on a call",
+          "This phone can't listen to calls")
         plain(ListItem.TYPE_SHADOW_BOTTOM)
-        note("callWhy", tr(
-          "Android doesn't let other apps hear phone or app calls (Telegram, WhatsApp, Zoom, Meet) and silences the microphone for them while a call lasts. For a call, start Live on your Mac: this screen follows it, and you can ask from here.",
-          "Android не даёт другим приложениям слышать звонки (телефон, Telegram, WhatsApp, Zoom, Meet) и выключает для них микрофон, пока идёт звонок. Для звонка включите «Вживую» на Mac: этот экран покажет его, и спрашивать можно отсюда."))
+        note("callWhy", "Android doesn't let other apps hear phone or app calls (Telegram, WhatsApp, Zoom, Meet) and silences the microphone for them while a call lasts. For a call, start Live on your Mac: this screen follows it, and you can ask from here.")
         plain(ListItem.TYPE_SHADOW_TOP)
       }
-      action("start", R.id.btn_suslikLiveStart, R.drawable.baseline_mic_24, tr("Listen to a meeting in the room", "Слушать встречу в комнате"))
+      action("start", R.id.btn_suslikLiveStart, R.drawable.baseline_mic_24, "Listen to a meeting in the room")
       plain(ListItem.TYPE_SEPARATOR)
-      valued("lang", R.id.btn_suslikLiveLang, R.drawable.baseline_translate_24, tr("Language", "Язык"), languageValue())
+      valued("lang", R.id.btn_suslikLiveLang, R.drawable.baseline_translate_24, "Language", languageValue())
       plain(ListItem.TYPE_SHADOW_BOTTOM)
-      note("how", tr(
-        "Put the phone on the table. Android's speech recognizer writes down what is said, on this phone; only the words go to your server. No sound is recorded or sent. The phone can't tell voices apart, so everyone is in one transcript. Ask by typing or by holding the mic row. Stop makes a Meetings entry with the summary, decisions and action items.",
-        "Положите телефон на стол. Распознавание речи Android записывает сказанное прямо на телефоне; на ваш сервер уходят только слова. Звук не записывается и никуда не отправляется. Телефон не различает голоса, поэтому все говорящие в одной расшифровке. Спрашивайте текстом или удерживая строку с микрофоном. «Стоп» создаёт встречу с итогом, решениями и задачами."))
-      header("packs", tr("Speech recognition on this phone", "Распознавание речи на телефоне"))
+      note("how", "Put the phone on the table. Android's speech recognizer writes down what is said, on this phone; only the words go to your server. No sound is recorded or sent. The phone can't tell voices apart, so everyone is in one transcript. Ask by typing or by holding the mic row. Stop makes a Meetings entry with the summary, decisions and action items.")
+      header("packs", "Speech recognition on this phone")
       plain(ListItem.TYPE_SHADOW_TOP)
-      valued("packEn", R.id.btn_suslikLivePackEn, R.drawable.baseline_language_24, tr("English", "Английский"), packValue("en-US"))
+      valued("packEn", R.id.btn_suslikLivePackEn, R.drawable.baseline_language_24, "English", packValue("en-US"))
       plain(ListItem.TYPE_SEPARATOR)
-      valued("packRu", R.id.btn_suslikLivePackRu, R.drawable.baseline_language_24, tr("Russian", "Русский"), packValue("ru-RU"))
+      valued("packRu", R.id.btn_suslikLivePackRu, R.drawable.baseline_language_24, "Russian", packValue("ru-RU"))
       plain(ListItem.TYPE_SHADOW_BOTTOM)
-      note("mac", tr(
-        "Calls: when your Mac is listening to a call, it shows up here, with its transcript and answers, and you can ask from the phone.",
-        "Звонки: когда Mac слушает звонок, он появляется здесь — с расшифровкой и ответами, и спрашивать можно с телефона."))
+      note("mac", "Calls: when your Mac is listening to a call, it shows up here, with its transcript and answers, and you can ask from the phone.")
       SusLive.savedMeeting?.let {
         plain(ListItem.TYPE_SHADOW_TOP)
-        action("lastSaved", R.id.btn_suslikLiveOpen, R.drawable.baseline_mic_24, tr("Open the last saved meeting", "Открыть последнюю встречу"))
+        action("lastSaved", R.id.btn_suslikLiveOpen, R.drawable.baseline_mic_24, "Open the last saved meeting")
         plain(ListItem.TYPE_SHADOW_BOTTOM)
       }
       return out
@@ -220,106 +207,96 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
     // ---- asking, answers, transcript (this phone's room or the Mac's call)
     val s = shown ?: return out
     if (s.phase() == LiveSession.Phase.OPEN || s.phase() == LiveSession.Phase.CONNECTING) {
-      header("askHeader", tr("Ask", "Спросить"))
+      header("askHeader", "Ask")
       // feature: live.quick
       // One tap, a predefined ask (Fireflies' "Live Assist"): suggest questions, catch up on the last minute, the summary
       // so far, action items. Shown wherever the ask field is: the room here and the Mac's call followed here.
-      add("quick", "quick|$ru", ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikLiveQuick))
+      add("quick", "quick", ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikLiveQuick))
       plain(ListItem.TYPE_SHADOW_TOP)
       add("ask", "ask", askItem)
       plain(ListItem.TYPE_SEPARATOR)
-      if (holding) valued("hold", R.id.btn_suslikLiveHold, R.drawable.baseline_mic_24, heardQuestion.ifEmpty { tr("Listening to your question…", "Слушаю вопрос…") }, tr("let go to ask", "отпустите, чтобы спросить"))
-      else valued("hold", R.id.btn_suslikLiveHold, R.drawable.baseline_mic_24, tr("Ask aloud", "Спросить голосом"), tr("hold, speak, let go", "удерживайте, говорите, отпустите"))
+      if (holding) valued("hold", R.id.btn_suslikLiveHold, R.drawable.baseline_mic_24, heardQuestion.ifEmpty { "Listening to your question…" }, "let go to ask")
+      else valued("hold", R.id.btn_suslikLiveHold, R.drawable.baseline_mic_24, "Ask aloud", "hold, speak, let go")
       plain(ListItem.TYPE_SHADOW_BOTTOM)
     }
     for (a in s.answers().asReversed()) {
       plain(ListItem.TYPE_SHADOW_TOP)
       val quick = LiveQuick.of(a.action)
       val asked = when {
-        quick != null && !a.mine && room == null -> tr("Quick action on your Mac", "Быстрое действие на Mac")
-        quick != null -> tr("Quick action", "Быстрое действие")
-        !a.mine && room == null -> tr("Asked on your Mac", "Спросили на Mac")
-        a.via == "voice" -> tr("You asked aloud", "Вы спросили голосом")
-        else -> tr("You asked", "Вы спросили")
+        quick != null && !a.mine && room == null -> "Quick action on your Mac"
+        quick != null -> "Quick action"
+        !a.mine && room == null -> "Asked on your Mac"
+        a.via == "voice" -> "You asked aloud"
+        else -> "You asked"
       }
       val body = when (a.state) {
         "error" -> errorText(a.error)
         "done" -> LiveText.answerText(a.text).ifEmpty { "…" }
-        else -> LiveText.answerText(a.text).ifEmpty { tr("Thinking…", "Думаю…") }
+        else -> LiveText.answerText(a.text).ifEmpty { "Thinking…" }
       }
       multi("q:${a.id}", R.id.btn_suslikLiveAnswer, quick?.let { QUICK_ICONS[it.ordinal] } ?: R.drawable.baseline_help_outline_24, asked, a.question)
       plain(ListItem.TYPE_SEPARATOR)
-      multi("a:${a.id}", R.id.btn_suslikLiveAnswer, R.drawable.baseline_forum_24, tr("Answer", "Ответ"), body,
+      multi("a:${a.id}", R.id.btn_suslikLiveAnswer, R.drawable.baseline_forum_24, "Answer", body,
         if (a.state == "error") TONE_RED else if (a.finished()) TONE_NORMAL else TONE_LIGHT)
       for ((i, q) in a.quotes.withIndex()) {
         plain(ListItem.TYPE_SEPARATOR)
-        multi("a:${a.id}:q$i", R.id.btn_suslikLiveQuote, R.drawable.baseline_format_quote_close_24, LiveText.label(q.t, q.speaker, ru), q.text, TONE_LIGHT)
+        multi("a:${a.id}:q$i", R.id.btn_suslikLiveQuote, R.drawable.baseline_format_quote_close_24, LiveText.label(q.t, q.speaker), q.text, TONE_LIGHT)
       }
       plain(ListItem.TYPE_SHADOW_BOTTOM)
     }
     val lines = s.lines()
     val now = if (room != null) SusLive.inProgress() else ""
-    header("trHeader", tr("Transcript", "Расшифровка"))
+    header("trHeader", "Transcript")
     plain(ListItem.TYPE_SHADOW_TOP)
     if (lines.isEmpty() && now.isEmpty()) {
-      multi("empty", R.id.btn_suslikLiveLine, 0, "", tr("Nothing said yet", "Пока ничего не сказано"), TONE_LIGHT)
+      multi("empty", R.id.btn_suslikLiveLine, 0, "", "Nothing said yet", TONE_LIGHT)
     }
     val from = maxOf(0, lines.size - MAX_LINES)
     for (i in from until lines.size) {
       if (i > from) plain(ListItem.TYPE_SEPARATOR)
       val l = lines[i]
-      multi("l:${l.seq}", R.id.btn_suslikLiveLine, 0, LiveText.label(l.t0, l.speaker, ru), l.text)
+      multi("l:${l.seq}", R.id.btn_suslikLiveLine, 0, LiveText.label(l.t0, l.speaker), l.text)
     }
     if (now.isNotEmpty()) {
       if (lines.isNotEmpty()) plain(ListItem.TYPE_SEPARATOR)
-      multi("now", R.id.btn_suslikLiveNow, 0, tr("now", "сейчас"), now, TONE_LIGHT)
+      multi("now", R.id.btn_suslikLiveNow, 0, "now", now, TONE_LIGHT)
     }
     plain(ListItem.TYPE_SHADOW_BOTTOM)
-    if (from > 0) note("older", tr("Earlier lines are in the meeting once it is saved.", "Более ранние строки будут во встрече после сохранения."))
+    if (from > 0) note("older", "Earlier lines are in the meeting once it is saved.")
     return out
   }
 
-  private fun consent() = tr(
-    "Tell the others that you are transcribing this meeting. Only the words are kept: no sound is recorded or sent.",
-    "Скажите остальным, что ведёте расшифровку встречи. Сохраняются только слова: звук не записывается и не отправляется.")
+  private fun consent() = "Tell the others that you are transcribing this meeting. Only the words are kept: no sound is recorded or sent."
 
   /** Honest about what the recognizer could not hear. */
   private fun gaps(): String {
     val gap = SusLive.gapSeconds()
     if (gap < 0.5) return ""
-    return " " + tr("Restarting recognition skipped about %s s so far.", "Перезапуски распознавания пропустили примерно %s с.").format(Math.round(gap))
+    return " Restarting recognition skipped about %s s so far.".format(Math.round(gap))
   }
 
   private fun earsProblem(): Pair<String, String>? = when (SusLive.earsStatus) {
-    SusLiveEars.Status.NO_PERMISSION -> tr("No microphone", "Нет микрофона") to tr("Allow Суслик to use the microphone in Android's settings.", "Разрешите Суслику микрофон в настройках Android.")
-    SusLiveEars.Status.NO_RECOGNIZER -> tr("No speech recognizer", "Нет распознавания речи") to tr(
-      "This phone has no speech recognizer Суслик can use. Install or update “Speech Recognition & Synthesis from Google” (or Android System Intelligence) from Google Play.",
-      "На этом телефоне нет распознавания речи, которым может пользоваться Суслик. Установите или обновите «Распознавание и синтез речи от Google» (или Android System Intelligence) в Google Play.")
-    SusLiveEars.Status.LANGUAGE_MISSING -> tr("Speech pack missing", "Нет языкового пакета") to tr(
-      "The speech pack for this language is not on the phone yet. Android is downloading it; listening starts again once it is there.",
-      "Языкового пакета для этого языка ещё нет на телефоне. Android скачивает его; прослушивание начнётся снова, когда он появится.")
-    SusLiveEars.Status.CLOUD -> tr("Online recognizer", "Распознавание через интернет") to tr(
-      "This phone has no on-device recognizer, so Android's recognizer sends the sound to its servers to write it down. Суслик keeps no sound either way.",
-      "На телефоне нет распознавания на устройстве, поэтому распознаватель Android отправляет звук на свои серверы. Суслик звук не хранит в любом случае.")
-    else -> if (SusLive.callActive(context())) tr("A call started", "Начался звонок") to tr(
-      "Android silences the microphone for other apps during a call, so nothing is heard until it ends.",
-      "Во время звонка Android выключает микрофон для других приложений, поэтому до конца звонка ничего не слышно.") else null
+    SusLiveEars.Status.NO_PERMISSION -> "No microphone" to "Allow Суслик to use the microphone in Android's settings."
+    SusLiveEars.Status.NO_RECOGNIZER -> "No speech recognizer" to "This phone has no speech recognizer Суслик can use. Install or update “Speech Recognition & Synthesis from Google” (or Android System Intelligence) from Google Play."
+    SusLiveEars.Status.LANGUAGE_MISSING -> "Speech pack missing" to "The speech pack for this language is not on the phone yet. Android is downloading it; listening starts again once it is there."
+    SusLiveEars.Status.CLOUD -> "Online recognizer" to "This phone has no on-device recognizer, so Android's recognizer sends the sound to its servers to write it down. Суслик keeps no sound either way."
+    else -> if (SusLive.callActive(context())) "A call started" to "Android silences the microphone for other apps during a call, so nothing is heard until it ends." else null
   }
 
   private fun statusTitle(): String {
     val t = LiveText.clock(SusLive.elapsed())
-    return if (SusLive.reconnecting && SusLive.listening) tr("Listening · %s · Reconnecting…", "Слушаю · %s · Переподключаюсь…").format(t)
-    else tr("Listening · %s", "Слушаю · %s").format(t)
+    return if (SusLive.reconnecting && SusLive.listening) "Listening · %s · Reconnecting…".format(t)
+    else "Listening · %s".format(t)
   }
 
-  private fun statusValue(): String = if (SusLive.reconnecting) tr("words kept on this phone", "слова хранятся на телефоне") else when (SusLive.earsStatus) {
-    SusLiveEars.Status.STARTING -> tr("starting…", "запускаю…")
-    SusLiveEars.Status.PAUSED -> tr("paused while you ask", "пауза, пока вы спрашиваете")
-    else -> tr("in the room", "в комнате")
+  private fun statusValue(): String = if (SusLive.reconnecting) "words kept on this phone" else when (SusLive.earsStatus) {
+    SusLiveEars.Status.STARTING -> "starting…"
+    SusLiveEars.Status.PAUSED -> "paused while you ask"
+    else -> "in the room"
   }
 
   private fun macValue(s: LiveSession): String {
-    if (!s.connected()) return tr("Reconnecting…", "Переподключаюсь…")
+    if (!s.connected()) return "Reconnecting…"
     val started = s.startedAt()?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
     val t = started?.let { LiveText.clock((System.currentTimeMillis() - it) / 1000.0) } ?: ""
     return listOfNotNull(t.ifEmpty { null }, s.eventTitle()).joinToString(" · ")
@@ -330,28 +307,28 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
 
   private fun languageValue(): String {
     val l = SusLive.language(context())
-    val hearing = if (SusLive.hearing(context()) == "ru") tr("Russian", "русский") else tr("English", "английский")
+    val hearing = if (SusLive.hearing(context()) == "ru") "Russian" else "English"
     return when (l) {
-      "en" -> tr("English", "Английский")
-      "ru" -> tr("Russian", "Русский")
-      else -> tr("Automatic · %s", "Автоматически · %s").format(hearing)
+      "en" -> "English"
+      "ru" -> "Russian"
+      else -> "Automatic · %s".format(hearing)
     }
   }
 
   private fun packValue(tag: String): String = when (SusLiveLanguages.cached(tag)) {
-    SusLiveLanguages.Pack.INSTALLED -> tr("on this phone", "на телефоне")
-    SusLiveLanguages.Pack.DOWNLOADING -> tr("downloading…", "скачивается…")
-    SusLiveLanguages.Pack.AVAILABLE -> tr("tap to download", "нажмите, чтобы скачать")
-    SusLiveLanguages.Pack.MISSING -> tr("not available on this phone", "недоступно на телефоне")
-    SusLiveLanguages.Pack.NO_RECOGNIZER -> tr("no on-device recognizer", "нет распознавания на устройстве")
-    SusLiveLanguages.Pack.UNKNOWN -> if (SusDemo.isActive) tr("on this phone", "на телефоне") else tr("checking…", "проверяю…")
+    SusLiveLanguages.Pack.INSTALLED -> "on this phone"
+    SusLiveLanguages.Pack.DOWNLOADING -> "downloading…"
+    SusLiveLanguages.Pack.AVAILABLE -> "tap to download"
+    SusLiveLanguages.Pack.MISSING -> "not available on this phone"
+    SusLiveLanguages.Pack.NO_RECOGNIZER -> "no on-device recognizer"
+    SusLiveLanguages.Pack.UNKNOWN -> if (SusDemo.isActive) "on this phone" else "checking…"
   }
 
   private fun errorText(e: String?): String = when (e) {
-    "offline" -> tr("Not sent: no connection to your server right now.", "Не отправлено: сейчас нет связи с сервером.")
-    "closed" -> tr("Not sent: the meeting is over.", "Не отправлено: встреча закончилась.")
-    null, "" -> tr("No answer this time.", "На этот раз без ответа.")
-    else -> tr("No answer: %s", "Нет ответа: %s").format(e)
+    "offline" -> "Not sent: no connection to your server right now."
+    "closed" -> "Not sent: the meeting is over."
+    null, "" -> "No answer this time."
+    else -> "No answer: %s".format(e)
   }
 
   // ---------------------------------------------------------------- binding
@@ -380,13 +357,13 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
     if (item.id != R.id.btn_suslikLiveQuick || view !is SusChipsView) return
     val actions = LiveQuick.values()
     view.columns = 2
-    view.chips = actions.map { SusChipsView.Chip(QUICK_ICONS[it.ordinal], it.chip(ru), hint = it.chipHint(ru)) }
+    view.chips = actions.map { SusChipsView.Chip(QUICK_ICONS[it.ordinal], it.chip(), hint = it.chipHint()) }
     view.onChip = { i -> quick(actions[i]) }
   }
 
   private fun quick(action: LiveQuick) {
-    if (!SusLive.askQuick(action, ru)) {
-      UI.showToast(tr("Nothing live to ask about right now", "Сейчас не о чем спрашивать"), Toast.LENGTH_SHORT)
+    if (!SusLive.askQuick(action)) {
+      UI.showToast("Nothing live to ask about right now", Toast.LENGTH_SHORT)
       return
     }
     update()
@@ -418,7 +395,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
     val q = text?.trim().orEmpty()
     if (q.isEmpty()) return
     if (!SusLive.ask(q, via)) {
-      UI.showToast(tr("Nothing live to ask about right now", "Сейчас не о чем спрашивать"), Toast.LENGTH_SHORT)
+      UI.showToast("Nothing live to ask about right now", Toast.LENGTH_SHORT)
       return
     }
     if (via == "typed") setField(askItem, "")
@@ -436,7 +413,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
       SusLive.holdBegin(a, { heard -> heardQuestion = heard; refresh(R.id.btn_suslikLiveHold); update() }) { text ->
         holding = false
         heardQuestion = ""
-        if (text.isNullOrBlank()) UI.showToast(tr("Didn't catch the question", "Не расслышал вопрос"), Toast.LENGTH_SHORT)
+        if (text.isNullOrBlank()) UI.showToast("Didn't catch the question", Toast.LENGTH_SHORT)
         else send(text, "voice")
         update()
       }
@@ -463,7 +440,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
     when (v.id) {
       R.id.btn_suslikLiveStart -> start()
       R.id.btn_suslikLiveStop -> SusLive.stop(ctx)
-      R.id.btn_suslikLiveLang -> choose(listOf(tr("Automatic (English or Russian)", "Автоматически (английский или русский)"), tr("English", "Английский"), tr("Russian", "Русский"))) {
+      R.id.btn_suslikLiveLang -> choose(listOf("Automatic (English or Russian)", "English", "Russian")) {
         SusLive.setLanguage(ctx, listOf("auto", "en", "ru")[it])
         update()
       }
@@ -485,18 +462,16 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
     val go = {
       withMic(a) { granted ->
         if (!granted) {
-          UI.showToast(tr("Суслик needs the microphone to hear the meeting", "Суслику нужен микрофон, чтобы слышать встречу"), Toast.LENGTH_LONG)
+          UI.showToast("Суслик needs the microphone to hear the meeting", Toast.LENGTH_LONG)
           return@withMic
         }
-        if (!SusLive.startRoom(a)) UI.showToast(tr("Sign in to your server first", "Сначала войдите на сервер"), Toast.LENGTH_SHORT)
+        if (!SusLive.startRoom(a)) UI.showToast("Sign in to your server first", Toast.LENGTH_SHORT)
         update()
       }
     }
     when {
-      SusLive.callActive(a) -> confirm(tr("You're on a call: Android keeps the microphone from other apps until it ends. Listen anyway?",
-        "Идёт звонок: до его конца Android не даёт микрофон другим приложениям. Всё равно слушать?"), tr("Listen", "Слушать"), R.drawable.baseline_mic_24) { go() }
-      SusLive.macLive -> confirm(tr("Your Mac is listening to a call. Starting here ends and saves that one.",
-        "Ваш Mac слушает звонок. Если начать здесь, тот звонок закончится и сохранится."), tr("Start here", "Начать здесь"), R.drawable.baseline_mic_24) { go() }
+      SusLive.callActive(a) -> confirm("You're on a call: Android keeps the microphone from other apps until it ends. Listen anyway?", "Listen", R.drawable.baseline_mic_24) { go() }
+      SusLive.macLive -> confirm("Your Mac is listening to a call. Starting here ends and saves that one.", "Start here", R.drawable.baseline_mic_24) { go() }
       else -> go()
     }
   }

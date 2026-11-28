@@ -18,7 +18,6 @@ import me.jagajaga.meetingsync.ServerApi
 import me.jagajaga.suslik.meetings.MeetingData
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusApi
 import org.json.JSONObject
 import org.thunderdog.challegram.R
@@ -42,20 +41,20 @@ import kotlin.concurrent.thread
  * meeting-sync through the gateway proxy with this device's session.
  */
 object SusVoiceActions {
-  private fun who(p: PersonPage) = if (p.owner) tr("you", "вы") else p.name
+  private fun who(p: PersonPage) = if (p.owner) "you" else p.name
 
   private fun relabelled(r: JSONObject) = VoiceSamples.relabelled(r.optInt("relabelled")) {
-    tr(People.en(it, "recording relabelled", "recordings relabelled"), People.ru(it, "запись обновлена", "записи обновлены", "записей обновлено"))
+    People.en(it, "recording relabelled", "recordings relabelled")
   }
 
   /** Runs [call] on a worker thread against meeting-sync, then [after] with its answer on the UI thread. */
   private fun call(c: ViewController<*>, call: (ServerApi) -> JSONObject, after: (JSONObject) -> Unit) {
     if (SusDemo.isActive) {
-      UI.showToast(tr("Demo: nothing is saved", "Демо: ничего не сохраняется"), Toast.LENGTH_SHORT)
+      UI.showToast("Demo: nothing is saved", Toast.LENGTH_SHORT)
       return
     }
     val app = c.context().applicationContext
-    UI.showToast(tr("Saving…", "Сохраняю…"), Toast.LENGTH_SHORT)
+    UI.showToast("Saving…", Toast.LENGTH_SHORT)
     thread(name = "suslik-voice", isDaemon = true) {
       val r = runCatching { call(Prefs(app).let { ServerApi(it.server, it.token, ServerApi.screenChanges) }) }
       UI.post {
@@ -66,7 +65,7 @@ object SusVoiceActions {
 
   /** A red-or-blue question with one action and Cancel. */
   internal fun confirm(c: ViewController<*>, question: String, action: String, icon: Int, red: Boolean, then: () -> Unit) {
-    c.showOptions(question, intArrayOf(R.id.btn_done, R.id.btn_cancel), arrayOf(action, tr("Cancel", "Отмена")),
+    c.showOptions(question, intArrayOf(R.id.btn_done, R.id.btn_cancel), arrayOf(action, "Cancel"),
       intArrayOf(if (red) ViewController.OptionColor.RED else ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
       intArrayOf(icon, R.drawable.baseline_cancel_24)) { _, id ->
       if (id == R.id.btn_done) then()
@@ -92,11 +91,11 @@ object SusVoiceActions {
     }.toIntArray()
     val titles = actions.map {
       when (it) {
-        SampleAction.PLAY -> tr("Listen", "Прослушать")
-        SampleAction.OPEN_MEETING -> tr("Open the meeting", "Открыть встречу")
-        SampleAction.NOT_THEM -> if (p.owner) tr("Not me", "Это не я") else tr("Not ${p.name}", "Это не ${p.name}")
-        SampleAction.SPLIT -> tr("Split off as a new voice", "Отделить в новый голос")
-        SampleAction.MOVE -> tr("Move to another voice…", "Перенести в другой голос…")
+        SampleAction.PLAY -> "Listen"
+        SampleAction.OPEN_MEETING -> "Open the meeting"
+        SampleAction.NOT_THEM -> if (p.owner) "Not me" else "Not ${p.name}"
+        SampleAction.SPLIT -> "Split off as a new voice"
+        SampleAction.MOVE -> "Move to another voice…"
       }
     }.toTypedArray()
     val colors = actions.map { if (it == SampleAction.NOT_THEM) ViewController.OptionColor.RED else ViewController.OptionColor.NORMAL }.toIntArray()
@@ -109,26 +108,25 @@ object SusVoiceActions {
         SampleAction.MOVE -> R.drawable.baseline_swap_horiz_24
       }
     }.toIntArray()
-    val title = VoiceSamples.title(s, tr("Telegram voice note", "Голосовое из Telegram"), tr("Recording", "Запись"))
+    val title = VoiceSamples.title(s, "Telegram voice note", "Recording")
     c.showOptions(title, ids, titles, colors, icons) { _, id ->
       when (id) {
         R.id.btn_suslikSamplePlay -> play()
         R.id.btn_suslikSampleOpen -> s.job?.let { job ->
           (c.context() as? org.thunderdog.challegram.MainActivity)?.let { me.jagajaga.suslik.ui.SusLinks.route(it, me.jagajaga.suslik.core.SusLink.meeting(job)) }
         }
-        R.id.btn_suslikSampleNot -> confirm(c, if (p.owner) tr("Not you?", "Это не вы?") else tr("Not ${p.name}?", "Это не ${p.name}?"),
-          tr("Not ${who(p)}", "Не ${who(p)}"), R.drawable.baseline_remove_circle_24, true) {
+        R.id.btn_suslikSampleNot -> confirm(c, if (p.owner) "Not you?" else "Not ${p.name}?",
+          "Not ${who(p)}", R.drawable.baseline_remove_circle_24, true) {
           // A counter-example: voices like it are not matched to them again, what was learned from it is dropped,
           // and the meeting speaker is matched again (to someone else or a new voice).
           SusVoiceProgress.start(c, p.name, "not", "/v1/voices/" + SusApi.q(voice) + "/samples/" + SusApi.q(s.source) + "/not", JSONObject()) { reload() }
         }
-        R.id.btn_suslikSampleSplit -> confirm(c, tr("Split off from ${p.name}? This recording becomes a separate voice and is never merged back automatically.",
-          "Отделить от ${p.name}? Эта запись станет отдельным голосом и не будет объединена обратно автоматически."),
-          tr("Split off", "Отделить"), R.drawable.baseline_content_cut_24, false) {
+        R.id.btn_suslikSampleSplit -> confirm(c, "Split off from ${p.name}? This recording becomes a separate voice and is never merged back automatically.",
+          "Split off", R.drawable.baseline_content_cut_24, false) {
           SusVoiceProgress.start(c, p.name, "split", "/v1/voices/split", JSONObject().put("source", s.source)) { reload() }
         }
-        R.id.btn_suslikSampleMove -> pick(c, p, tr("Move to…", "Перенести в…"),
-          tr("“$title” leaves ${p.name}'s voice and joins the one you pick.", "«$title» уйдёт из голоса ${p.name} в выбранный голос.")) { target ->
+        R.id.btn_suslikSampleMove -> pick(c, p, "Move to…",
+          "“$title” leaves ${p.name}'s voice and joins the one you pick.") { target ->
           // Split it off, then merge the new voice into the chosen one (meeting-sync keeps the named voice).
           call(c, { api ->
             val split = api.splitSample(s.source)
@@ -136,7 +134,7 @@ object SusVoiceActions {
             val merged = api.mergeVoice(created, target.id)
             merged.put("relabelled", merged.optInt("relabelled") + split.optInt("relabelled"))
           }) { r ->
-            UI.showToast(tr("Moved to ${label(target)}", "Перенесено в ${label(target)}") + relabelled(r), Toast.LENGTH_LONG)
+            UI.showToast("Moved to ${label(target)}" + relabelled(r), Toast.LENGTH_LONG)
             reload()
           }
         }
@@ -148,8 +146,8 @@ object SusVoiceActions {
   /** "Same voice as…": merges this voice with a picked one; [after] gets the voice that remains (meeting-sync keeps the named one). */
   fun merge(c: ViewController<*>, p: PersonPage, after: (String) -> Unit) {
     val voice = p.voiceId ?: p.id
-    pick(c, p, tr("Same voice as…", "Тот же голос, что…"),
-      tr("${p.name} and the voice you pick become one: samples, meetings and names together.", "${p.name} и выбранный голос станут одним: образцы, встречи и имена вместе.")) { target ->
+    pick(c, p, "Same voice as…",
+      "${p.name} and the voice you pick become one: samples, meetings and names together.") { target ->
       SusVoiceProgress.start(c, label(target), "merge", "/v1/voices/" + SusApi.q(voice) + "/merge", JSONObject().put("into", target.id)) { t ->
         after(t.resultVoice ?: voice)
       }
@@ -159,14 +157,14 @@ object SusVoiceActions {
   /** "Not the same as…": this voice and the picked one are never merged or suggested as one again. */
   fun notSame(c: ViewController<*>, p: PersonPage, after: () -> Unit) {
     val voice = p.voiceId ?: p.id
-    pick(c, p, tr("Not the same as…", "Не тот же, что…"),
-      tr("They will never be merged or suggested as one person again.", "Их больше не будут объединять или предлагать как одного человека.")) { target ->
+    pick(c, p, "Not the same as…",
+      "They will never be merged or suggested as one person again.") { target ->
       // POST /v1/voices/<id>/not {person}: meetingsync-core has no call for it, so straight through the gateway proxy.
       SusVoiceProgress.start(c, p.name, "not", "/v1/voices/" + SusApi.q(voice) + "/not", JSONObject().put("person", target.id)) { after() }
     }
   }
 
-  internal fun label(v: VoiceChoice) = if (v.owner) tr("you", "вами") else v.label
+  internal fun label(v: VoiceChoice) = if (v.owner) "you" else v.label
 
   /** The picker page; the choice is confirmed there, then the page closes and [picked] runs. */
   private fun pick(c: ViewController<*>, p: PersonPage, title: String, hint: String, picked: (VoiceChoice) -> Unit) {
@@ -200,7 +198,7 @@ class SusVoicePickerController(context: Context, tdlib: Tdlib) : SusList(context
     add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, hint, false))
     val list = choices
     if (list.isNullOrEmpty()) {
-      val text = error ?: if (list != null) tr("No other voices yet", "Других голосов пока нет") else null
+      val text = error ?: if (list != null) "No other voices yet" else null
       if (text != null) add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, text, false))
       return@buildList
     }
@@ -216,8 +214,8 @@ class SusVoicePickerController(context: Context, tdlib: Tdlib) : SusList(context
       }
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
-    section(tr("Sounds alike", "Похожие голоса"), alike)
-    section(tr("Everyone", "Все"), rest)
+    section("Sounds alike", alike)
+    section("Everyone", rest)
   }
 
   override fun createRow(): View = BetterChatView(context(), tdlib).apply {
@@ -232,7 +230,7 @@ class SusVoicePickerController(context: Context, tdlib: Tdlib) : SusList(context
     val row = view as BetterChatView
     val v = item.data as VoiceChoice
     view.tag = item
-    val name = if (v.owner) tr("You", "Вы") else v.label
+    val name = if (v.owner) "You" else v.label
     // The same colours as People (and "You" as on a recording's People tab: your initials in blue).
     val mine = tdlib.myUser()?.let { (it.firstName + " " + it.lastName).trim() }?.takeIf { it.isNotEmpty() } ?: name
     row.setAvatar(null, if (v.owner) AvatarPlaceholder.Metadata(tdlib.accentColor(5), Letters(People.initials(mine)))
@@ -241,7 +239,7 @@ class SusVoicePickerController(context: Context, tdlib: Tdlib) : SusList(context
     row.setTitle(name)
     row.setTime(null)
     row.setSubtitle(listOfNotNull(
-      v.similarity?.let { tr("sounds ${Math.round(it * 100)}% alike", "похож на ${Math.round(it * 100)}%") },
+      v.similarity?.let { "sounds ${Math.round(it * 100)}% alike" },
       v.meetings.takeIf { it > 0 }?.let { PeopleText.meetings(it) },
     ).joinToString(" · "))
   }
@@ -265,7 +263,7 @@ class SusVoicePickerController(context: Context, tdlib: Tdlib) : SusList(context
   override fun onClick(v: View) {
     val choice = (v.tag as? ListItem)?.data as? VoiceChoice ?: return
     val then = picked ?: return
-    SusVoiceActions.confirm(this, title.removeSuffix("…") + " " + SusVoiceActions.label(choice) + "?", tr("Yes", "Да"), R.drawable.baseline_check_24, false) {
+    SusVoiceActions.confirm(this, title.removeSuffix("…") + " " + SusVoiceActions.label(choice) + "?", "Yes", R.drawable.baseline_check_24, false) {
       navigateBack()
       then(choice)
     }

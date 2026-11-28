@@ -11,7 +11,6 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.view.MotionEvent
 import android.view.View
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.theme.Theme
@@ -103,7 +102,7 @@ class SusPlayerBar(context: Context, private val owner: SusRecordingController) 
     titlePaint.color = Theme.textAccentColor()
     subPaint.color = Theme.textDecentColor()
     c.drawText(TextUtils.ellipsize(title, titlePaint, avail, TextUtils.TruncateAt.END).toString(), left, cy - Screen.dp(3f), titlePaint)
-    c.drawText(tr("%s of %s", "%s из %s").format(MeetingData.length(position), MeetingData.length(length)), left, cy + Screen.dp(16f), subPaint)
+    c.drawText("%s of %s".format(MeetingData.length(position), MeetingData.length(length)), left, cy + Screen.dp(16f), subPaint)
     // seek line (inside the capsule, along its bottom, with glass)
     val line = Screen.dp(2f).toFloat()
     val f = if (length > 0) (position / length).toFloat().coerceIn(0f, 1f) else 0f

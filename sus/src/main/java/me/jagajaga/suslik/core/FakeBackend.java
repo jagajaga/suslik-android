@@ -825,10 +825,8 @@ public final class FakeBackend implements SusBackend {
   /** POST /api/v1/chats/merge in the demo: a chat about the picked chats, with the gateway's title and first line. */
   private String merge (String json) {
     List<Long> ids = new ArrayList<>();
-    boolean ru = false;
     try {
       org.json.JSONObject o = new org.json.JSONObject(json == null ? "{}" : json);
-      ru = "ru".equals(o.optString("lang"));
       org.json.JSONArray a = o.optJSONArray("chatIds");
       for (int i = 0; a != null && i < a.length(); i++) if (!ids.contains(a.optLong(i))) ids.add(a.optLong(i));
     } catch (org.json.JSONException ignored) { }
@@ -843,10 +841,10 @@ public final class FakeBackend implements SusBackend {
         titles.add(c.title);
       }
       long now = System.currentTimeMillis() / 1000L;
-      chat = new SusModel.ChatInfo(nextChatId++, ChatMerge.title(titles, ru), now);
+      chat = new SusModel.ChatInfo(nextChatId++, ChatMerge.title(titles), now);
       chat.sessionKey = "demo:merge:" + chat.id;
       chat.sourceChatIds.addAll(ids);
-      first = new SusModel.MessageInfo(1, chat.id, true, ChatMerge.message(ids, titles, ru), now);
+      first = new SusModel.MessageInfo(1, chat.id, true, ChatMerge.message(ids, titles), now);
       List<SusModel.MessageInfo> list = new ArrayList<>();
       list.add(first);
       chat.lastMessage = first;
@@ -866,10 +864,8 @@ public final class FakeBackend implements SusBackend {
   /** POST /api/v1/discussions in the demo: a chat about the meetings with the gateway's first line. */
   private String discuss (String json) {
     List<MeetingContextText.Meeting> found = new ArrayList<>();
-    boolean ru = false;
     try {
       org.json.JSONObject o = new org.json.JSONObject(json == null ? "{}" : json);
-      ru = "ru".equals(o.optString("lang"));
       org.json.JSONArray ids = o.optJSONArray("recordingIds");
       DemoMeetings known = demoMeetings;
       for (int i = 0; ids != null && i < ids.length() && found.size() < MeetingSelection.MAX; i++) {
@@ -882,10 +878,10 @@ public final class FakeBackend implements SusBackend {
     SusModel.MessageInfo first;
     synchronized (this) {
       long now = System.currentTimeMillis() / 1000L;
-      chat = new SusModel.ChatInfo(nextChatId++, MeetingContextText.chatTitle(found, ru), now);
+      chat = new SusModel.ChatInfo(nextChatId++, MeetingContextText.chatTitle(found), now);
       chat.sessionKey = "demo:meeting:" + chat.id;
       for (MeetingContextText.Meeting m : found) chat.meetingIds.add(m.id);
-      first = new SusModel.MessageInfo(1, chat.id, true, MeetingContextText.message(found, ru, found.size() > 2 ? 64 : null), now);
+      first = new SusModel.MessageInfo(1, chat.id, true, MeetingContextText.message(found, found.size() > 2 ? 64 : null), now);
       List<SusModel.MessageInfo> list = new ArrayList<>();
       list.add(first);
       chat.lastMessage = first;
@@ -2519,7 +2515,7 @@ public final class FakeBackend implements SusBackend {
    * Demo only: background work in the chat with [title] (BackgroundWork.demo): a task running for [runningMs], and
    * with [withFinished] a done and a failed one before it.
    */
-  public static boolean demoBackground (String title, long runningMs, boolean withFinished, boolean ru) {
+  public static boolean demoBackground (String title, long runningMs, boolean withFinished) {
     FakeBackend b = current;
     EventListener l = b != null ? b.listener : null;
     if (l == null) return false;
@@ -2535,13 +2531,9 @@ public final class FakeBackend implements SusBackend {
       SusModel.ChatInfo chat = b.chats.get(chatId);
       List<SusModel.MessageInfo> list = b.messages.get(chatId);
       if (chat != null && list != null && (list.isEmpty() || !list.get(list.size() - 1).fromBot || !list.get(list.size() - 1).text.contains("Fable 5.2"))) {
-        SusModel.MessageInfo ask = new SusModel.MessageInfo(list.size() + 1, chatId, false, ru
-          ? "Собери материал для Orchard из моих встреч. Fable 5.2, thinking high."
-          : "Collect material for Orchard from my meetings. Fable 5.2, thinking high.", (now - runningMs - 6000) / 1000L);
+        SusModel.MessageInfo ask = new SusModel.MessageInfo(list.size() + 1, chatId, false, "Collect material for Orchard from my meetings. Fable 5.2, thinking high.", (now - runningMs - 6000) / 1000L);
         list.add(ask);
-        SusModel.MessageInfo ack = new SusModel.MessageInfo(list.size() + 1, chatId, true, ru
-          ? "Запустил сбор на Fable 5.2 с thinking: high. Когда закончится, пришлю файл и короткую выжимку."
-          : "Started it on Fable 5.2 with thinking: high. When it's done I'll send the file and a short summary.", (now - runningMs + 2000) / 1000L);
+        SusModel.MessageInfo ack = new SusModel.MessageInfo(list.size() + 1, chatId, true, "Started it on Fable 5.2 with thinking: high. When it's done I'll send the file and a short summary.", (now - runningMs + 2000) / 1000L);
         list.add(ack);
         chat.updatedAt = ack.date;
         chat.lastMessage = ack;
@@ -2550,7 +2542,7 @@ public final class FakeBackend implements SusBackend {
       }
     }
     for (SusModel.MessageInfo m : added) l.onMessage(m);
-    for (BackgroundWork.Item it : BackgroundWork.demo(chatId, now, runningMs, withFinished, ru)) l.onBackground(it);
+    for (BackgroundWork.Item it : BackgroundWork.demo(chatId, now, runningMs, withFinished)) l.onBackground(it);
     return true;
   }
 
@@ -2559,7 +2551,7 @@ public final class FakeBackend implements SusBackend {
    * (ThinkingSteps.demo) before answering. [frozenAtMs] >= 0 stops the turn at that moment (a still capture; past
    * the answer it ends with a short reply and the final "Thought for" state); -1 runs it live.
    */
-  public static boolean demoThinking (String title, String question, long frozenAtMs, boolean ru) {
+  public static boolean demoThinking (String title, String question, long frozenAtMs) {
     FakeBackend b = current;
     EventListener l = b != null ? b.listener : null;
     if (l == null) return false;
@@ -2579,23 +2571,21 @@ public final class FakeBackend implements SusBackend {
     l.onMessage(mine);
     String runId = "demo-" + System.currentTimeMillis();
     long start = System.currentTimeMillis() - Math.max(0, frozenAtMs);
-    String answer = ru
-      ? "Договорились о трёх вещах: пункт 1 в декабре, пункт 2 в Лиссабоне и созвон с его командой до 15 ноября. Открыто: бюджет."
-      : "Three things came out of it: item 1 in December, item 2 in Varmond, and a call with his team before Nov 15. Still open: the budget.";
+    String answer = "Three things came out of it: item 1 in December, item 2 in Varmond, and a call with his team before Nov 15. Still open: the budget.";
     if (frozenAtMs >= 0) {
       if (frozenAtMs < ThinkingSteps.DEMO_ANSWER_MS) {
-        b.later(() -> { l.onTyping(c.id, true); l.onActivity(ThinkingSteps.demo(c.id, runId, start, frozenAtMs, 0, ru)); });
+        b.later(() -> { l.onTyping(c.id, true); l.onActivity(ThinkingSteps.demo(c.id, runId, start, frozenAtMs, 0)); });
       } else {
-        b.later(() -> b.streamReply(c, answer, (id) -> l.onActivity(ThinkingSteps.demo(c.id, runId, start, frozenAtMs, id, ru))));
+        b.later(() -> b.streamReply(c, answer, (id) -> l.onActivity(ThinkingSteps.demo(c.id, runId, start, frozenAtMs, id))));
       }
       return true;
     }
     l.onTyping(c.id, true);
     for (long t : ThinkingSteps.demoTimes()) {
       b.timer.schedule(() -> {
-        l.onActivity(ThinkingSteps.demo(c.id, runId, start, t, 0, ru));
+        l.onActivity(ThinkingSteps.demo(c.id, runId, start, t, 0));
         if (t == ThinkingSteps.DEMO_ANSWER_MS) {
-          b.streamReply(c, answer, (id) -> l.onActivity(ThinkingSteps.demo(c.id, runId, start, System.currentTimeMillis() - start, id, ru)));
+          b.streamReply(c, answer, (id) -> l.onActivity(ThinkingSteps.demo(c.id, runId, start, System.currentTimeMillis() - start, id)));
         }
       }, t, TimeUnit.MILLISECONDS);
     }

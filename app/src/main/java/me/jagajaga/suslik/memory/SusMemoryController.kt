@@ -20,7 +20,6 @@ import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.addCard
 import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.settings.addNote
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusSection
 import org.thunderdog.challegram.MainActivity
 import org.thunderdog.challegram.R
@@ -47,9 +46,7 @@ import org.thunderdog.challegram.ui.ListItem
 class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), SusSection {
   override val sectionId: Int get() = R.id.btn_suslikMemory
   override fun getId(): Int = R.id.controller_suslikMemory
-  override fun getName(): CharSequence = MemoryPage.title(ru)
-
-  private val ru: Boolean get() = java.util.Locale.getDefault().language == "ru"
+  override fun getName(): CharSequence = MemoryPage.title()
 
   private var importAnswer: SusMemoryImport.Answer? = null
   private var importLoading = false
@@ -70,27 +67,27 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     val sections = MemoryPage.sections(m, o, h, SusConnect.isAvailable(context()))
     if (SusDemo.isActive) android.util.Log.i("Suslik", "memory page: " + sections.joinToString(",") + " import=" + (m?.state ?: importAnswer?.javaClass?.simpleName ?: "loading"))
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    if (MemoryPage.Section.ATTENTION in sections) addNote(MemoryPage.attentionText(MemoryPage.attention(m, o, h, ru), ru), ColorId.textNegative)
+    if (MemoryPage.Section.ATTENTION in sections) addNote(MemoryPage.attentionText(MemoryPage.attention(m, o, h)), ColorId.textNegative)
     importRows(this)
     // One card for the sources: the opt-ins, the other sources' counts, then the way to their sign-ins and keys.
     val optIns = MemoryPage.historyRows(o)
     val rows = ArrayList<ListItem>()
     optIns.forEach { id -> o?.get(id)?.let { rows += SusImportController.sourceRow(it) } }
     MemoryPage.connectorRows(o).forEach { rows += SusMemoryImport.connectorRow(it) }
-    MemoryPage.progressRows(m, o).forEach { rows += SusMemoryImport.progressRow(it, ru) }
+    MemoryPage.progressRows(m, o).forEach { rows += SusMemoryImport.progressRow(it) }
     if (MemoryPage.Section.CONNECTIONS in sections) {
       rows += ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikMemoryConnections, R.drawable.baseline_link_24, SusConnectionsController.title(), false)
     }
     if (rows.isNotEmpty()) {
-      addHeader(MemoryImportText.sourcesHeader(ru))
+      addHeader(MemoryImportText.sourcesHeader())
       addCard(rows)
-      addNote(MemoryPage.sourcesNote(optIns.isNotEmpty(), ru))
+      addNote(MemoryPage.sourcesNote(optIns.isNotEmpty()))
     }
     if (m != null && MemoryPage.hasSpending(m)) {
-      addHeader(MemoryImportText.spendingHeader(ru))
-      addCard(SusMemoryImport.spendingRows(m, ru))
+      addHeader(MemoryImportText.spendingHeader())
+      addCard(SusMemoryImport.spendingRows(m))
     }
-    health.rows(this, MemoryPage.healthHeader(ru))
+    health.rows(this, MemoryPage.healthHeader())
   }
 
   /** The import's part: its status row and what it is, or why there is none. */
@@ -98,19 +95,19 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     val a = importAnswer
     // an older server, another account: no part at all
     if (a == SusMemoryImport.Answer.Missing || a == SusMemoryImport.Answer.Forbidden) return
-    list.addHeader(MemoryImportText.title(ru))
+    list.addHeader(MemoryImportText.title())
     when (a) {
-      null -> list.addNote(MemoryImportText.loading(ru))
+      null -> list.addNote(MemoryImportText.loading())
       is SusMemoryImport.Answer.Failed -> {
         list.addNote(a.message, ColorId.textNegative)
-        list.addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikMemoryImportRetry, R.drawable.baseline_refresh_24, tr("Try again", "Попробовать снова"), false)))
+        list.addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikMemoryImportRetry, R.drawable.baseline_refresh_24, "Try again", false)))
       }
       is SusMemoryImport.Answer.Loaded -> when {
-        a.m.state == MemoryImport.State.OFF -> list.addNote(MemoryImportText.off(ru))
-        !a.m.isShown -> list.addNote(MemoryPage.waiting(ru))
+        a.m.state == MemoryImport.State.OFF -> list.addNote(MemoryImportText.off())
+        !a.m.isShown -> list.addNote(MemoryPage.waiting())
         else -> {
           list.addCard(listOf(SusMemoryImport.statusRow(a.m)))
-          list.addNote(MemoryImportText.explain(a.m, ru))
+          list.addNote(MemoryImportText.explain(a.m))
         }
       }
       else -> {}
@@ -165,7 +162,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
       if (SusDemo.isActive) android.util.Log.i("Suslik", "memory connector ${c.id} on=$to ok=${r.ok()}")
       if (!r.ok()) {
         memoryGoing.remove(c.id)
-        UI.showToast(r.problem?.message?.ifEmpty { null } ?: tr("Could not change it.", "Не удалось изменить."), android.widget.Toast.LENGTH_LONG)
+        UI.showToast(r.problem?.message?.ifEmpty { null } ?: "Could not change it.", android.widget.Toast.LENGTH_LONG)
       }
       reload()
     }

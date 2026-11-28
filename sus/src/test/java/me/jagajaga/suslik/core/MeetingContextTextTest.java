@@ -16,7 +16,7 @@ public class MeetingContextTextTest {
 
   @Test
   public void linksEveryMeetingWithDateAndLength () {
-    String m = MeetingContextText.message(Arrays.asList(PITCH, RETRO), false, null);
+    String m = MeetingContextText.message(Arrays.asList(PITCH, RETRO), null);
     assertEquals("📎 **Context: 2 meetings**\n\n"
       + "1. [Meeting 1](suslik://meeting/demo-meeting-1) — Oct 29 · 25 min\n"
       + "2. [Sprint 12 retro](suslik://meeting/demo-retro)\n\n"
@@ -35,20 +35,16 @@ public class MeetingContextTextTest {
 
   @Test
   public void saysWhenTranscriptsWereTrimmed () {
-    String m = MeetingContextText.message(Collections.singletonList(PITCH), true, 42);
-    assertTrue(m, m.startsWith("📎 **Контекст: 1 встреча**"));
-    assertTrue(m, m.endsWith("сокращённые до 42% (недостающее дочитаю, если понадобится)."));
+    String m = MeetingContextText.message(Collections.singletonList(PITCH), 42);
+    assertTrue(m, m.startsWith("📎 **Context: 1 meeting**"));
+    assertTrue(m, m.endsWith("transcripts trimmed to 42% (I can read the rest when a question needs it)."));
   }
 
   @Test
   public void chatTitles () {
-    assertEquals("Meeting 1", MeetingContextText.chatTitle(Collections.singletonList(PITCH), false));
-    assertEquals("3 meetings", MeetingContextText.chatTitle(Arrays.asList(PITCH, RETRO, PITCH), false));
-    assertEquals("3 встречи", MeetingContextText.chatTitle(Arrays.asList(PITCH, RETRO, PITCH), true));
-    assertEquals("Meeting 1 + Sprint [12] retro", MeetingContextText.chatTitle(Arrays.asList(PITCH, RETRO), false));
-    assertEquals("5 встреч", MeetingContextText.count(5, true));
-    assertEquals("22 встречи", MeetingContextText.count(22, true));
-    assertEquals("12 встреч", MeetingContextText.count(12, true));
+    assertEquals("Meeting 1", MeetingContextText.chatTitle(Collections.singletonList(PITCH)));
+    assertEquals("3 meetings", MeetingContextText.chatTitle(Arrays.asList(PITCH, RETRO, PITCH)));
+    assertEquals("Meeting 1 + Sprint [12] retro", MeetingContextText.chatTitle(Arrays.asList(PITCH, RETRO)));
   }
 
   @Test

@@ -67,7 +67,7 @@ offline_gate() {
       sleep 2.5 # past the indicator's 1 s
       # The shot's own UI dump is the one the checks read (a dump takes seconds on a busy emulator).
       shot "offline-$mode-$name"; rm -f "$OUT/.off.xml"; cp "$OUT/offline-$mode-$name.xml" "$OUT/.off.xml" 2>/dev/null
-      if grep -qE 'text="(Loading…|Загрузка…)"' "$OUT/.off.xml"; then fail "offline ($mode): $name shows Loading… over saved data"; fi
+      if grep -qE 'text="Loading…"' "$OUT/.off.xml"; then fail "offline ($mode): $name shows Loading… over saved data"; fi
       if grep -q 'content-desc="sync problem' "$OUT/.off.xml"; then fail "offline ($mode): $name says nothing is saved"; fi
       [ "$capsule" = 1 ] || continue
       # The indicator waits a second before it says Updating (the chat list checks every second): a few more looks.

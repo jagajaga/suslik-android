@@ -248,19 +248,19 @@ public final class ThinkingSteps {
   // --- wording ---
 
   /** "23 s", "1 min 5 s", "12 min" (ChatGPT: "Thought for 23s"). */
-  public static String duration (long ms, boolean ru) {
+  public static String duration (long ms) {
     long s = Math.max(1, Math.round(ms / 1000.0));
-    if (s < 60) return s + (ru ? " с" : " s");
+    if (s < 60) return s + " s";
     long m = s / 60;
     long rest = s % 60;
-    if (m >= 10 || rest == 0) return m + (ru ? " мин" : " min");
-    return m + (ru ? " мин " : " min ") + rest + (ru ? " с" : " s");
+    if (m >= 10 || rest == 0) return m + " min";
+    return m + " min " + rest + " s";
   }
 
   /** The line left above a reply: "Thought for 23 s". */
-  public static String thoughtFor (Run r, boolean ru) {
+  public static String thoughtFor (Run r) {
     long ms = r.thoughtMs > 0 ? r.thoughtMs : Math.max(0, (r.answerAt > 0 ? r.answerAt : r.endedAt) - r.startedAt);
-    return (ru ? "Думал " : "Thought for ") + duration(ms, ru);
+    return "Thought for " + duration(ms);
   }
 
   /** Live elapsed time "0:07" from the run's start (by this device's clock when the server's is ahead). */
@@ -271,22 +271,19 @@ public final class ThinkingSteps {
   }
 
   /** What the live element says: the current step's label (a thinking step's summary when it has one) + "…". */
-  public static String currentText (Run r, boolean ru) {
+  public static String currentText (Run r) {
     Step s = r.current();
     String t;
-    if (s == null) t = ru ? "Думает" : "Thinking";
-    else if ("thinking".equals(s.kind)) t = !s.summary.isEmpty() && s.running() ? s.summary : (ru ? "Думает" : "Thinking");
-    else t = s.label.isEmpty() ? (ru ? "Работает" : "Working") : s.label;
+    if (s == null) t = "Thinking";
+    else if ("thinking".equals(s.kind)) t = !s.summary.isEmpty() && s.running() ? s.summary : "Thinking";
+    else t = s.label.isEmpty() ? "Working" : s.label;
     t = t.replaceAll("[.…]+$", "");
     return t + "…";
   }
 
   /** "4 steps" for the expanded list's header. */
-  public static String stepsCount (int n, boolean ru) {
-    if (!ru) return n + (n == 1 ? " step" : " steps");
-    int m10 = n % 10, m100 = n % 100;
-    String w = m10 == 1 && m100 != 11 ? "шаг" : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? "шага" : "шагов";
-    return n + " " + w;
+  public static String stepsCount (int n) {
+    return n + (n == 1 ? " step" : " steps");
   }
 
   // --- demo (offline server "demo"; emulator captures) ---
@@ -296,18 +293,18 @@ public final class ThinkingSteps {
 
   private static final long[][] DEMO_TIMES = { {600, 2600}, {2600, 5200}, {5200, 7400}, {7400, 9000}, {9000, DEMO_ANSWER_MS} };
   private static final String[][] DEMO_STEPS = {
-    {"thinking", "Thinking", "You want to know what came out of the dinner with Victor", "Думает", "Вы хотите знать, чем закончился ужин с Виктором"},
-    {"memory", "Searching your meetings for “Victor Lindqvist”", "", "Ищу во встречах «Victor Lindqvist»", ""},
-    {"note", "Reading “2026-10-30 Dinner with Victor”", "", "Читаю «2026-10-30 Ужин с Виктором»", ""},
-    {"thinking", "Thinking", "Checking what was agreed and what is still open", "Думает", "Смотрю, о чём договорились и что ещё открыто"},
-    {"command", "Check calendar for follow-ups", "", "Проверяю календарь на продолжения", ""},
+    {"thinking", "Thinking", "You want to know what came out of the dinner with Victor"},
+    {"memory", "Searching your meetings for “Victor Lindqvist”", ""},
+    {"note", "Reading “2026-10-30 Dinner with Victor”", ""},
+    {"thinking", "Thinking", "Checking what was agreed and what is still open"},
+    {"command", "Check calendar for follow-ups", ""},
   };
 
   /**
    * The demo turn [ms] after it started at [startedAt]: five steps (thinking, a memory search, a note, thinking, a
    * command) over 10.8 s, then the answer; [messageId] != 0 marks it done with that reply.
    */
-  public static Run demo (long chatId, String runId, long startedAt, long ms, long messageId, boolean ru) {
+  public static Run demo (long chatId, String runId, long startedAt, long ms, long messageId) {
     Run r = new Run();
     r.chatId = chatId;
     r.runId = runId;
@@ -320,9 +317,9 @@ public final class ThinkingSteps {
       String[] d = DEMO_STEPS[i];
       s.id = "d" + (i + 1);
       s.kind = d[0];
-      s.label = ru ? d[3] : d[1];
+      s.label = d[1];
       // A thinking step's summary arrives a moment after it starts.
-      s.summary = ms >= from + 500 || ms >= to ? (ru ? d[4] : d[2]) : "";
+      s.summary = ms >= from + 500 || ms >= to ? (d[2]) : "";
       s.startedAt = startedAt + from;
       if (ms >= to) {
         s.endedAt = startedAt + to;

@@ -8,7 +8,6 @@ import android.widget.Toast
 import me.jagajaga.meetingsync.Prefs
 import me.jagajaga.meetingsync.ServerApi
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.tool.UI
@@ -30,7 +29,7 @@ object SusPersonEdit {
   }
 
   private fun ask(c: ViewController<*>, title: String, value: String?, then: (String) -> Unit) {
-    c.openInputAlert(title, tr("Name", "Имя"), R.string.Done, R.string.Cancel, value, { _, result ->
+    c.openInputAlert(title, "Name", R.string.Done, R.string.Cancel, value, { _, result ->
       val v = result.trim()
       if (v.isNotEmpty()) then(v)
       v.isNotEmpty()
@@ -40,7 +39,7 @@ object SusPersonEdit {
   /** Runs [call] on a worker thread against meeting-sync, then [after] on the UI thread. */
   private fun call(c: ViewController<*>, call: (ServerApi) -> Unit, after: () -> Unit) {
     if (SusDemo.isActive) {
-      UI.showToast(tr("Demo: nothing is saved", "Демо: ничего не сохраняется"), Toast.LENGTH_SHORT)
+      UI.showToast("Demo: nothing is saved", Toast.LENGTH_SHORT)
       return
     }
     val app = c.context().applicationContext
@@ -58,17 +57,17 @@ object SusPersonEdit {
     val voice = p.voiceId
     val items = ArrayList<Pair<String, () -> Unit>>()
     // A voice only (nobody linked yet) is named by picking who it is; a person's voice can be someone else's.
-    if (voice != null && !p.owner) items.add((if (reg == null) tr("Name this voice", "Назвать голос") else tr("This voice is someone else…", "Это голос другого человека…")) to {
+    if (voice != null && !p.owner) items.add((if (reg == null) "Name this voice" else "This voice is someone else…") to {
       nameVoice(c, voice, p.name, after)
     })
-    if (reg != null) items.add(tr("Rename", "Переименовать") to {
-      ask(c, tr("Rename", "Переименовать"), p.name) { name -> call(c, { api -> api.renamePerson(reg, name) }, after) }
+    if (reg != null) items.add("Rename" to {
+      ask(c, "Rename", p.name) { name -> call(c, { api -> api.renamePerson(reg, name) }, after) }
     })
     if (reg != null) {
-      items.add(tr("Add another name", "Добавить другое имя") to {
-        ask(c, tr("Another name", "Другое имя"), null) { alias -> call(c, { it.aliasPerson(reg, alias) }, after) }
+      items.add("Add another name" to {
+        ask(c, "Another name", null) { alias -> call(c, { it.aliasPerson(reg, alias) }, after) }
       })
-      if (p.aliases.isNotEmpty()) items.add(tr("Remove a name", "Убрать имя") to {
+      if (p.aliases.isNotEmpty()) items.add("Remove a name" to {
         options(c, p.aliases) { i -> call(c, { it.aliasPerson(reg, p.aliases[i], remove = true) }, after) }
       })
     }

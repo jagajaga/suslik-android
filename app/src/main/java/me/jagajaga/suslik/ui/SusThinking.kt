@@ -7,7 +7,6 @@ package me.jagajaga.suslik.ui
 import android.content.Context
 import me.jagajaga.suslik.core.TdFactory
 import me.jagajaga.suslik.core.ThinkingSteps
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.ui.MessagesController
@@ -28,7 +27,7 @@ object SusThinking {
 
   /** The chat action's text while the bot works through steps (Telegram X adds the animated dots). */
   @JvmStatic
-  fun statusText(): String = tr("thinking", "думает")
+  fun statusText(): String = "thinking"
 
   @JvmStatic
   fun attach(c: MessagesController, list: androidx.recyclerview.widget.RecyclerView, chatId: Long) {
@@ -48,7 +47,7 @@ object SusThinking {
 
   /** Long-press menu of a reply: "Show steps" (only when it has them). */
   @JvmStatic
-  fun showStepsLabel(): String = tr("Show steps", "Показать шаги")
+  fun showStepsLabel(): String = "Show steps"
 
   @JvmStatic
   fun showSteps(c: MessagesController, messages: Array<TdApi.Message>?): Boolean {
@@ -70,6 +69,6 @@ object SusThinking {
   }
 
   /** A step as a list row: a thinking step says what it thought about, when the model gave a summary. */
-  fun rowText(s: ThinkingSteps.Step, ru: Boolean): String =
-    if (s.kind == "thinking" && s.summary.isNotEmpty()) s.summary else s.label.ifEmpty { if (ru) "Шаг" else "Step" }
+  fun rowText(s: ThinkingSteps.Step): String =
+    if (s.kind == "thinking" && s.summary.isNotEmpty()) s.summary else s.label.ifEmpty { "Step"}
 }

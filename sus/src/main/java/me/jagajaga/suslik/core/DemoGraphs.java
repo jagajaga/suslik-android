@@ -520,7 +520,7 @@ public final class DemoGraphs {
       String[] m = shown.get(k);
       String day = day(Integer.parseInt(m[2]));
       String id = "m:demo-" + k;
-      JSONObject n = new JSONObject().put("id", id).put("kind", "meeting").put("label", GraphText.date(day, day, false)).put("name", m[1]).put("group", 0)
+      JSONObject n = new JSONObject().put("id", id).put("kind", "meeting").put("label", GraphText.date(day, day)).put("name", m[1]).put("group", 0)
         .put("weight", 0.8).put("subtitle", day).put("meta", new JSONObject().put("date", day).put("recordingId", m[0].isEmpty() ? JSONObject.NULL : m[0]));
       if (!m[0].isEmpty()) n.put("link", "suslik://meeting/" + m[0]);
       nodes.put(n);

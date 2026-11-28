@@ -98,9 +98,10 @@ class WorkspaceDocTest {
     // The message-456 path names the file the same way.
     assertEquals("supplier-intros-2026-03-14.md is no longer in the assistant's workspace. Ask Suslik to send it again.",
       Note.goneText("../../../home/node/.openclaw/workspace/research/supplier-intros-2026-03-14.md"))
+    // A phone set to Russian reads the same English: the app is English only.
     Locale.setDefault(Locale.forLanguageTag("ru"))
-    assertEquals("Файл не найден", Note.gone("a/b.md").title)
-    assertEquals("«b.md» больше нет в файлах ассистента. Попросите Суслика прислать его снова.", Note.goneText("a/b.md"))
+    assertEquals("File not found", Note.gone("a/b.md").title)
+    assertEquals("b.md is no longer in the assistant's workspace. Ask Suslik to send it again.", Note.goneText("a/b.md"))
   }
 
   @Test

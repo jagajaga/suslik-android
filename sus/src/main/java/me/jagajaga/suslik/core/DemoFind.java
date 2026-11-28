@@ -34,7 +34,7 @@ final class DemoFind {
     final String type, ref, title, subtitle, body, link;
     /** Unix seconds, 0 for none. */
     long at;
-    /** Other words it is found by (a person's name in the other script, an action's name in Russian). */
+    /** Other words it is found by (a person's name in the other script). */
     String keys = "";
     final Map<String, Object> extra = new LinkedHashMap<>();
     final List<String> people = new ArrayList<>();
@@ -368,7 +368,7 @@ final class DemoFind {
         best.put(type, page.get(0).score);
         JSONArray items = new JSONArray();
         for (Scored s : page) items.put(s.item);
-        groups.add(new JSONObject().put("type", type).put("title", Find.groupTitle(type, false, type)).put("total", xs.size()).put("items", items)
+        groups.add(new JSONObject().put("type", type).put("title", Find.groupTitle(type, type)).put("total", xs.size()).put("items", items)
           .put("more", more).put("cursor", more ? String.valueOf(offset + perGroup) : JSONObject.NULL));
       }
       groups.sort((a, b) -> Double.compare(best.get(b.optString("type")), best.get(a.optString("type"))));
@@ -437,11 +437,7 @@ final class DemoFind {
       {"settings-updates", "Settings › Updates", "suslik://settings/updates"},
     };
     for (String[] a : actions) {
-      Doc d = new Doc(Find.ACTION, "action:" + a[0], a[1], null, "", a[2], 0);
-      // Found by its name in either of the app's languages (as the app shows it), no other words.
-      String ru = Find.actionTitleRu(a[0]);
-      d.keys = ru == null ? "" : ru;
-      docs.add(d);
+      docs.add(new Doc(Find.ACTION, "action:" + a[0], a[1], null, "", a[2], 0));
     }
     return docs;
   }

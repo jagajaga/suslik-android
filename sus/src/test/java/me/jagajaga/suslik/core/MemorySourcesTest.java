@@ -168,31 +168,29 @@ public class MemorySourcesTest {
   @Test public void theConfirmationNamesTheEpisodes () throws Exception {
     MemorySources.Source tg = MemorySources.parseSource(TELEGRAM);
     assertEquals("Remove 64,000 episodes of Telegram from memory? Feeding stops. The backup is kept: turning feeding back on feeds it all again, which takes time and AI budget.",
-      MemorySources.removeQuestion(tg, false));
-    assertEquals("Удалить 64\u00a0000 эпизодов источника «Telegram» из памяти? Передача в память остановится. Бэкап сохранится: если снова включить передачу, всё передастся заново, а это время и бюджет ИИ.",
-      MemorySources.removeQuestion(tg, true));
+      MemorySources.removeQuestion(tg));
     MemorySources.All all = demo();
     // no backup: nothing said to be kept
     assertEquals("Remove 321 episodes of Recorded meetings from memory? Feeding stops. Turning feeding back on feeds it all again, which takes time and AI budget.",
-      MemorySources.removeQuestion(all.get("meetings"), false));
+      MemorySources.removeQuestion(all.get("meetings")));
     // fed by hand: no feeding to stop
-    assertEquals("Remove 1,234 episodes of Notes and diary from memory? They come back only when fed again by hand.", MemorySources.removeQuestion(all.get("notes"), false));
+    assertEquals("Remove 1,234 episodes of Notes and diary from memory? They come back only when fed again by hand.", MemorySources.removeQuestion(all.get("notes")));
     assertEquals("Remove 19 episodes in scratch from memory? They are deleted from the graph for good: there is no backup of them.",
-      MemorySources.removeNamespaceQuestion(all.get("other").namespaces.get(0), false));
+      MemorySources.removeNamespaceQuestion(all.get("other").namespaces.get(0)));
   }
 
   @Test public void sheetLinesNeverLeaveAWordAlone () throws Exception {
-    String q = MemorySources.lines(MemorySources.removeQuestion(MemorySources.parseSource(TELEGRAM), false), MemorySources.SHEET_LINE);
+    String q = MemorySources.lines(MemorySources.removeQuestion(MemorySources.parseSource(TELEGRAM)), MemorySources.SHEET_LINE);
     for (String line : q.split("\n")) {
       assertTrue(line, line.length() <= MemorySources.SHEET_LINE);
       assertTrue(line, line.trim().contains(" "));
     }
-    assertEquals(MemorySources.removeQuestion(MemorySources.parseSource(TELEGRAM), false), q.replace('\n', ' '));
+    assertEquals(MemorySources.removeQuestion(MemorySources.parseSource(TELEGRAM)), q.replace('\n', ' '));
     // "budget." was alone at 1080 px: it takes "AI" with it
     assertEquals("aaaa bbbb\ncccc dd", MemorySources.lines("aaaa bbbb cccc dd", 14));
     assertEquals("one\ntwo three", MemorySources.lines("one\ntwo three", 20));
-    for (String line : MemorySources.priorityQuestion(false).split("\n")) assertTrue(line, line.length() <= MemorySources.SHEET_LINE && line.contains(" "));
-    for (String line : MemorySources.priorityQuestion(true).split("\n")) assertTrue(line, line.length() <= MemorySources.SHEET_LINE && line.contains(" "));
+    for (String line : MemorySources.priorityQuestion().split("\n")) assertTrue(line, line.length() <= MemorySources.SHEET_LINE && line.contains(" "));
+    for (String line : MemorySources.priorityQuestion().split("\n")) assertTrue(line, line.length() <= MemorySources.SHEET_LINE && line.contains(" "));
   }
 
   @Test public void linesFollowTheScreen () {
@@ -207,64 +205,58 @@ public class MemorySourcesTest {
 
   @Test public void words () throws Exception {
     assertEquals(Arrays.asList("Up to date", "Behind", "Off", "Read directly", "As written"),
-      Arrays.asList(MemorySources.status("ok", false), MemorySources.status("stale", false), MemorySources.status("off", false),
-        MemorySources.status("outside", false), MemorySources.status("manual", false)));
+      Arrays.asList(MemorySources.status("ok"), MemorySources.status("stale"), MemorySources.status("off"),
+        MemorySources.status("outside"), MemorySources.status("manual")));
     MemorySources.Source tg = MemorySources.parseSource(TELEGRAM);
-    assertEquals("Behind · 64,000 episodes in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(tg, "2026-11-26", false));
-    assertEquals("Отстаёт · 64\u00a0000 эпизодов в памяти\n1 янв. 2015 – 25 нояб.", MemorySources.headerLines(tg, "2026-11-26", true));
+    assertEquals("Behind · 64,000 episodes in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(tg, "2026-11-26"));
     // read directly: no count, no range
-    assertEquals("Read directly", MemorySources.headerLines(demo().get("calendar"), "2026-11-26", false));
-    assertEquals("Back up now", MemorySources.runNow(tg.backup, false));
-    assertEquals("Sync now", MemorySources.runNow(demo().get("calendar").backup, false));
-    assertEquals("Sync", MemorySources.backupHeader(demo().get("calendar").backup, false));
-    assertEquals("Back up now", MemorySources.fixLabel(tg, false));
-    assertEquals("Сделать бэкап сейчас", MemorySources.fixLabel(tg, true));
-    assertEquals("Everything", MemorySources.sinceValue(null, false));
-    assertEquals("1 Jan 2018", MemorySources.sinceValue("2018-01-01", false));
+    assertEquals("Read directly", MemorySources.headerLines(demo().get("calendar"), "2026-11-26"));
+    assertEquals("Back up now", MemorySources.runNow(tg.backup));
+    assertEquals("Sync now", MemorySources.runNow(demo().get("calendar").backup));
+    assertEquals("Sync", MemorySources.backupHeader(demo().get("calendar").backup));
+    assertEquals("Back up now", MemorySources.fixLabel(tg));
+    assertEquals("Everything", MemorySources.sinceValue(null));
+    assertEquals("1 Jan 2018", MemorySources.sinceValue("2018-01-01"));
     // a date never breaks across lines in a sentence ("18 / Nov." at 1080 px)
     assertEquals("The backup found nothing newer than 18\u00a0Nov.", MemorySources.keepDatesWhole("The backup found nothing newer than 18 Nov."));
     assertEquals("from 1\u00a0Mar\u00a02015 to 3\u00a0нояб.", MemorySources.keepDatesWhole("from 1 Mar 2015 to 3 нояб."));
-    assertEquals("ежедневно в 13:00", MemorySources.schedule("daily at 13:00", true));
-    assertEquals("каждые 15 минут", MemorySources.schedule("every 15 minutes", true));
-    assertEquals("каждые 30 минут", MemorySources.schedule("every 30 minutes", true));
-    assertEquals("каждый час", MemorySources.schedule("hourly", true));
-    assertEquals("daily at 13:00", MemorySources.schedule("daily at 13:00", false));
-    assertEquals("Paused: what is in memory stays", MemorySources.memorySwitchLine(tg.memory, false, false));
-    assertEquals("daily at 13:00", MemorySources.memorySwitchLine(tg.memory, true, false));
+    assertEquals("daily at 13:00", MemorySources.schedule("daily at 13:00"));
+    assertEquals("Paused: what is in memory stays", MemorySources.memorySwitchLine(tg.memory, false));
+    assertEquals("daily at 13:00", MemorySources.memorySwitchLine(tg.memory, true));
     // 1795608000 = 25 Nov 2026 12:00 UTC, 13:00 in Berlin
-    assertEquals("Failed 25 Nov, 13:00: no network", MemorySources.lastRun(tg.backup.lastRun, NOW, ZONE, true, false));
+    assertEquals("Failed 25 Nov, 13:00: no network", MemorySources.lastRun(tg.backup.lastRun, NOW, ZONE, true));
     MemorySources.Run running = new MemorySources.Run();
     running.running = true;
-    assertEquals("Running now", MemorySources.lastRun(running, NOW, ZONE, true, false));
+    assertEquals("Running now", MemorySources.lastRun(running, NOW, ZONE, true));
     MemorySources.Phone p = demo().get("whatsapp").backup.phones.get(0);
     p.backupDate = "2026-11-20";
-    assertEquals("Backed up 20 Nov · needs its 64-digit key", MemorySources.phoneLine(p, "2026-11-26", false));
-    assertEquals("Waits for WhatsApp, which has a higher priority", MemorySources.waits("WhatsApp", false));
+    assertEquals("Backed up 20 Nov · needs its 64-digit key", MemorySources.phoneLine(p, "2026-11-26"));
+    assertEquals("Waits for WhatsApp, which has a higher priority", MemorySources.waits("WhatsApp"));
     // the filter: a paragraph is its rule; the left-out row its counts by reason, one a line
     MemorySources.Source gmail = demo().get("gmail");
     assertEquals("Kept", MemorySources.scopeTitle(gmail.scope.get(1)));
-    assertTrue(MemorySources.scopeLines(gmail.scope.get(1), false, false).startsWith("Mail between people is kept"));
+    assertTrue(MemorySources.scopeLines(gmail.scope.get(1), false).startsWith("Mail between people is kept"));
     assertEquals("Left out · 12,345", MemorySources.scopeTitle(gmail.scope.get(2)));
     // the counts are never folded: the filter is shown whole
     assertFalse(MemorySources.foldable(gmail.scope.get(2)));
-    assertTrue(MemorySources.scopeLines(gmail.scope.get(2), false, false).startsWith("app/service notification: 5,000\ncalendar: 3,000\n"));
-    assertTrue(MemorySources.scopeLines(gmail.scope.get(2), false, false).endsWith("\nautomated sender: 45"));
+    assertTrue(MemorySources.scopeLines(gmail.scope.get(2), false).startsWith("app/service notification: 5,000\ncalendar: 3,000\n"));
+    assertTrue(MemorySources.scopeLines(gmail.scope.get(2), false).endsWith("\nautomated sender: 45"));
     // a long list folds to three and how many more; a tap shows them all
     MemorySources.Scope out = demo().get("telegram").scope.get(2);
     assertTrue(MemorySources.foldable(out));
-    assertEquals("Group 1 (30)\nGroup 2 (31)\nGroup 3 (32)\nand 3 more · tap to show", MemorySources.scopeLines(out, false, false));
-    assertEquals(6, MemorySources.scopeLines(out, true, false).split("\n").length);
+    assertEquals("Group 1 (30)\nGroup 2 (31)\nGroup 3 (32)\nand 3 more · tap to show", MemorySources.scopeLines(out, false));
+    assertEquals(6, MemorySources.scopeLines(out, true).split("\n").length);
     // a rule over its items
     MemorySources.Scope groups = demo().get("telegram").scope.get(1);
     assertEquals("Groups of up to 25 people · 40", MemorySources.scopeTitle(groups));
-    assertEquals("Groups with more than 25 people are not\nbacked up (your rule).", MemorySources.scopeLines(groups, false, false));
+    assertEquals("Groups with more than 25 people are not\nbacked up (your rule).", MemorySources.scopeLines(groups, false));
     // a day as a value reads as one
     MemorySources.Scope last = demo().get("location").scope.get(1);
-    assertEquals("Last export · " + GraphText.date(last.value, null, false), MemorySources.scopeTitle(last, null, false));
-    assertFalse(MemorySources.scopeTitle(last, null, false).contains("-"));
+    assertEquals("Last export · " + GraphText.date(last.value, null), MemorySources.scopeTitle(last, null));
+    assertFalse(MemorySources.scopeTitle(last, null).contains("-"));
     // the demo's days move with today (DemoMemorySources.moved): its 2026-10-02 is that many days on
     String written = DemoMemorySources.moved("2026-10-02", LocalDate.now(java.time.ZoneOffset.UTC));
-    assertEquals("19 episodes · last written " + written + "\n«A test note», «Another»", MemorySources.namespaceLines(demo().get("other").namespaces.get(0), false));
+    assertEquals("19 episodes · last written " + written + "\n«A test note», «Another»", MemorySources.namespaceLines(demo().get("other").namespaces.get(0)));
   }
 
   @Test public void theLastActionsLine () throws Exception {
@@ -273,13 +265,13 @@ public class MemorySourcesTest {
     assertEquals(Section.BACKUP, MemorySources.actionSection("backup-now"));
     assertEquals(Section.MEMORY, MemorySources.actionSection("feed-now"));
     assertEquals(Section.DANGER, MemorySources.actionSection("remove"));
-    assertEquals("Back up now: running…", MemorySources.actionLine("backup-now", tg.actions.get("backup-now"), tg.backup, NOW, ZONE, true, false));
+    assertEquals("Back up now: running…", MemorySources.actionLine("backup-now", tg.actions.get("backup-now"), tg.backup, NOW, ZONE, true));
     MemorySources.Action a = new MemorySources.Action();
     a.state = "queued";
-    assertEquals("Feed now: queued, starts within a minute", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true, false));
+    assertEquals("Feed now: queued, starts within a minute", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
     a.state = "failed";
     a.message = "the feeder is busy";
-    assertEquals("Feed now: failed: the feeder is busy", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true, false));
+    assertEquals("Feed now: failed: the feeder is busy", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
     // a finished one older than a day is old news
     MemorySources.Source old = MemorySources.parseSource(TELEGRAM.replace("\"state\":\"running\",\"message\":\"\",\"at\":1795686540", "\"state\":\"done\",\"message\":\"\",\"at\":1795000000"));
     assertNull(MemorySources.lastAction(old, NOW));
@@ -353,8 +345,8 @@ public class MemorySourcesTest {
     DemoConnect.INSTANCE.reset();
     try {
       MemorySources.Source oura = demo().get("cx-oura");
-      assertEquals("its label is the server's", "Oura", MemorySources.title(oura, false));
-      assertEquals("Oura", MemorySources.title(oura, true));
+      assertEquals("its label is the server's", "Oura", MemorySources.title(oura));
+      assertEquals("Oura", MemorySources.title(oura));
       assertTrue("Oura's memory is on in the demo", oura.memory.on);
       assertEquals(412, oura.episodes);
       assertEquals("its connection is its connector", "oura", Connect.moreId(oura.connection.id));

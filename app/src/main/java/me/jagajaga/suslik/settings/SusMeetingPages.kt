@@ -75,14 +75,12 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
     if (SusUploads.isEnabled(ctx)) {
       // How soon a new recording goes out: Android's battery state for the app, and the explicit "instantly" option.
       add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikMeetBattery, R.drawable.baseline_schedule_24, tr("Background activity", "Работа в фоне"), false))
+      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikMeetBattery, R.drawable.baseline_schedule_24, "Background activity", false))
       add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikMeetInstant, 0, tr("Upload instantly", "Отправлять сразу"), false))
+      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikMeetInstant, 0, "Upload instantly", false))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
       if (SusUploads.isSamsung || SusDemo.isActive) {
-        add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, tr(
-          "Samsung: also add Суслик to Settings → Battery → Background usage limits → Never sleeping apps.",
-          "Samsung: добавьте Суслик ещё в Настройки → Батарея → Ограничения в фоне → Приложения без спящего режима."), false))
+        add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "Samsung: also add Суслик to Settings → Battery → Background usage limits → Never sleeping apps.", false))
       }
     } else {
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
@@ -132,14 +130,14 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
       R.id.btn_suslikMeetBattery -> {
         val state = if (SusDemo.isActive) SusDemo.battery(ctx) else SusUploads.battery(ctx)
         view.setData(when (state) {
-          UploadPower.Battery.UNRESTRICTED -> tr("Allowed · uploads start within a minute", "Разрешена · запись уходит за минуту")
-          UploadPower.Battery.OPTIMIZED -> tr("Battery optimised · uploads can wait hours", "Экономия батареи · запись может ждать часами")
-          UploadPower.Battery.RESTRICTED -> tr("Restricted · uploads may not run", "Ограничена · запись может не уйти")
+          UploadPower.Battery.UNRESTRICTED -> "Allowed · uploads start within a minute"
+          UploadPower.Battery.OPTIMIZED -> "Battery optimised · uploads can wait hours"
+          UploadPower.Battery.RESTRICTED -> "Restricted · uploads may not run"
         })
         view.setDataColorId(if (state == UploadPower.Battery.UNRESTRICTED) 0 else ColorId.textNegative)
       }
       R.id.btn_suslikMeetInstant -> {
-        view.setData(tr("Keeps a small notification", "Оставляет небольшое уведомление"))
+        view.setData("Keeps a small notification")
         view.toggler.setRadioEnabled(SusUploads.isInstant(ctx), isUpdate)
       }
       R.id.btn_suslikMeetShrink -> {
@@ -240,9 +238,8 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
 
   /** One line why, then Android's own "let the app run in the background" dialog. */
   private fun askExemption() {
-    showOptions(tr("To send a recording as soon as it is saved, Суслик needs to run in the background.",
-      "Чтобы отправлять запись сразу после сохранения, Суслику нужно работать в фоне."),
-      intArrayOf(R.id.btn_done, R.id.btn_cancel), arrayOf(tr("Allow", "Разрешить"), tr("Not now", "Не сейчас")),
+    showOptions("To send a recording as soon as it is saved, Суслик needs to run in the background.",
+      intArrayOf(R.id.btn_done, R.id.btn_cancel), arrayOf("Allow", "Not now"),
       intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
       intArrayOf(R.drawable.baseline_schedule_24, R.drawable.baseline_close_24)) { _, id ->
       if (id == R.id.btn_done) openBatteryScreen(UploadPower.Battery.OPTIMIZED)
@@ -369,7 +366,7 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
     }
   }
 
-  private fun mb(bytes: Long) = me.jagajaga.suslik.meetings.uploadMb(bytes)
+  private fun mb(bytes: Long) = UploadBook.mb(bytes)
 
   private fun left(seconds: Long) = if (seconds < 60) String.format(str(SusStrings.UP_LEFT_S), seconds)
     else String.format(str(SusStrings.UP_LEFT_MIN), (seconds + 30) / 60)
@@ -398,7 +395,7 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
       row.text.startsWith("Failed on the server · ") -> String.format(str(SusStrings.UP_FAILED), row.text.removePrefix("Failed on the server · "))
       f?.state == FileUpload.State.Uploading -> buildList {
         add(String.format(str(SusStrings.UP_UPLOADING), mb(f.sent), mb(size)))
-        f.speed?.takeIf { it > 0 }?.let { add(me.jagajaga.suslik.meetings.uploadSpeed(it)); add(left((size - f.sent) / it)) }
+        f.speed?.takeIf { it > 0 }?.let { add(UploadBook.speed(it)); add(left((size - f.sent) / it)) }
       }.joinToString(" · ")
       f?.state == FileUpload.State.Queued -> String.format(str(SusStrings.UP_WAITING), mb(size))
       f?.state == FileUpload.State.WaitingNetwork -> String.format(str(SusStrings.UP_NETWORK), mb(size))

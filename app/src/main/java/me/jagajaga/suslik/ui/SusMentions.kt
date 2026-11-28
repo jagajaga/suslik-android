@@ -16,7 +16,6 @@ import android.widget.Toast
 import me.jagajaga.suslik.core.FileList
 import me.jagajaga.suslik.core.Find
 import me.jagajaga.suslik.core.Mentions
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
 import org.thunderdog.challegram.BaseActivity
@@ -218,7 +217,7 @@ object SusMentions {
         UI.post {
           if (owner.isDestroyed) return@post
           if (r !is TdApi.Message) {
-            UI.showToast((r as? TdApi.Error)?.message ?: tr("The file is not available", "Файл недоступен"), Toast.LENGTH_SHORT)
+            UI.showToast((r as? TdApi.Error)?.message ?: "The file is not available", Toast.LENGTH_SHORT)
             return@post
           }
           android.util.Log.i("Suslik", "mention open file $fileId")

@@ -157,17 +157,11 @@ public class MeetingExportTest {
 
   @Test
   public void theSheetSpeaksBothLanguages () {
-    assertEquals("Share 3 meetings", MeetingExport.title(3, false));
-    assertEquals("Share the meeting", MeetingExport.title(1, false));
-    assertEquals("Поделиться 3 встречами", MeetingExport.title(3, true));
-    assertEquals("Поделиться 21 встречей", MeetingExport.title(21, true));
-    assertEquals("Поделиться встречей", MeetingExport.title(1, true));
-    assertEquals("Loading 2 of 5…", MeetingExport.progress(2, 5, false));
-    assertEquals("Загрузка 2 из 5…", MeetingExport.progress(2, 5, true));
-    assertEquals("Сводка и текст встречи", MeetingExport.label(MeetingExport.CONTENTS[0], true));
-    assertEquals("One file per meeting", MeetingExport.label(MeetingExport.LAYOUTS[0], false));
-    assertEquals("Couldn't load, left out: A, B", MeetingExport.skipped(Arrays.asList("A", "B"), false));
-    assertEquals("Не удалось загрузить, пропущена: A", MeetingExport.skipped(Arrays.asList("A"), true));
+    assertEquals("Share 3 meetings", MeetingExport.title(3));
+    assertEquals("Share the meeting", MeetingExport.title(1));
+    assertEquals("Loading 2 of 5…", MeetingExport.progress(2, 5));
+    assertEquals("One file per meeting", MeetingExport.label(MeetingExport.LAYOUTS[0]));
+    assertEquals("Couldn't load, left out: A, B", MeetingExport.skipped(Arrays.asList("A", "B")));
   }
 
   @Test

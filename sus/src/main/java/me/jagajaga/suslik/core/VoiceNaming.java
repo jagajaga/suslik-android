@@ -26,7 +26,7 @@ import java.util.Map;
  * <p>This store keeps, per task: what was asked, the name the row shows meanwhile (optimistic) and the label to put back
  * if it fails, the task as last seen, and when to ask again. Rows are busy (no second naming) while theirs runs. Pure: the
  * clock is passed in, the app does the HTTP and the drawing. Saved as JSON so a restarted app still knows what it showed;
- * running tasks it never saw are adopted from {@code GET /v1/voices/tasks}. The wording (en/ru, Russian plurals) is here
+ * running tasks it never saw are adopted from {@code GET /v1/voices/tasks}. The wording is here
  * too, so it is tested once.
  */
 // feature: meetings.voice_naming_progress
@@ -569,90 +569,79 @@ public final class VoiceNaming {
 
   // ------------------------------------------------------------------ wording
 
-  /** What a row and a bar say (English or Russian). */
+  /** What a row and a bar say. */
   public static final class Words {
     private Words () { }
 
-    /** Russian plural: 1 / 21 → one, 2–4 / 22 → few, 5–20 / 11–14 → many. */
-    public static String ru (int n, String one, String few, String many) {
-      int m10 = Math.abs(n) % 10, m100 = Math.abs(n) % 100;
-      if (m10 == 1 && m100 != 11) return one;
-      if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-      return many;
-    }
 
     private static String en (int n, String one, String other) { return n == 1 ? one : other; }
 
-    private static String who (Entry e, boolean ru) {
+    private static String who (Entry e) {
       String n = e.shownName != null ? e.shownName : e.asked.name;
-      if ("me".equals(n)) return ru ? "вы" : "you";
-      return n != null ? n : (e.oldLabel != null ? e.oldLabel : (ru ? "голос" : "the voice"));
+      if ("me".equals(n)) return "you";
+      return n != null ? n : (e.oldLabel != null ? e.oldLabel : "the voice");
     }
 
     /** The step being done, with its counts: "Comparing with other voices · 120 of 297". */
-    public static String step (Entry e, boolean ru) {
-      return step(e, ru, false);
+    public static String step (Entry e) {
+      return step(e, false);
     }
 
     /** The same, short enough for a row next to its name at 360 dp: "Comparing voices · 120 of 297". */
-    public static String stepShort (Entry e, boolean ru) {
-      return step(e, ru, true);
+    public static String stepShort (Entry e) {
+      return step(e, true);
     }
 
-    private static String step (Entry e, boolean ru, boolean shortly) {
+    private static String step (Entry e, boolean shortly) {
       Step s = e.current();
       if (s == null) return "";
       switch (s.key) {
         case "saving":
-          return e.undo() ? (ru ? "Отменяю…" : "Undoing…") : (ru ? "Сохраняю…" : "Saving…");
+          return e.undo() ? "Undoing…" : "Saving…";
         case "learning":
-          return ru ? "Изучаю голос…" : "Learning the voice…";
+          return "Learning the voice…";
         case "searching":
-          String what = shortly ? (ru ? "Сверяю голоса" : "Comparing voices") : (ru ? "Сравниваю с другими голосами" : "Comparing with other voices");
-          if (s.total > 0 && "running".equals(s.state)) return String.format(Locale.ROOT, ru ? "%s · %d из %d" : "%s · %d of %d", what, s.done, s.total);
+          String what = shortly ? "Comparing voices" : "Comparing with other voices";
+          if (s.total > 0 && "running".equals(s.state)) return String.format(Locale.ROOT, "%s · %d of %d", what, s.done, s.total);
           return what + "…";
         default:
           if (s.total > 0 && "running".equals(s.state)) {
-            if (shortly) return String.format(Locale.ROOT, ru ? "Обновляю встречи · %d из %d" : "Updating meetings · %d of %d", s.done, s.total);
-            return ru
-              ? String.format(Locale.ROOT, "Обновляю расшифровки · %d из %d %s", s.done, s.total, ru(s.total, "встречи", "встреч", "встреч"))
-              : String.format(Locale.ROOT, "Updating transcripts · %d of %d %s", s.done, s.total, en(s.total, "meeting", "meetings"));
+            if (shortly) return String.format(Locale.ROOT, "Updating meetings · %d of %d", s.done, s.total);
+            return String.format(Locale.ROOT, "Updating transcripts · %d of %d %s", s.done, s.total, en(s.total, "meeting", "meetings"));
           }
-          return ru ? "Обновляю расшифровки…" : "Updating transcripts…";
+          return "Updating transcripts…";
       }
     }
 
     /** A bar's first line. */
-    public static String title (Entry e, boolean ru) {
-      String who = who(e, ru);
+    public static String title (Entry e) {
+      String who = who(e);
       boolean me = "me".equals(e.shownName != null ? e.shownName : e.asked.name);
       if (e.running()) {
-        if (e.undo()) return ru ? "Отменяю: " + who : "Undoing " + who;
-        if (me) return ru ? "Отмечаю, что это вы" : "Marking it as you";
-        return ru ? "Называю голос: " + who : "Naming " + who;
+        if (e.undo()) return "Undoing " + who;
+        if (me) return "Marking it as you";
+        return "Naming " + who;
       }
       if (e.failed()) {
-        if (e.undo()) return ru ? "Не удалось отменить" : "Couldn't undo";
-        return ru ? "Не сохранено: " + who : "Couldn't name " + who;
+        if (e.undo()) return "Couldn't undo";
+        return "Couldn't name " + who;
       }
-      if (e.lost()) return ru ? "Связь с задачей потеряна" : "Lost track of the naming";
-      if (e.undo()) return ru ? "Отменено" : "Undone";
+      if (e.lost()) return "Lost track of the naming";
+      if (e.undo()) return "Undone";
       int n = e.relabelled;
-      if (n > 0) return ru
-        ? "Имя применено на " + n + " " + ru(n, "встрече", "встречах", "встречах")
-        : "Named in " + n + " " + en(n, "meeting", "meetings");
-      return ru ? "Имя сохранено" : "Named";
+      if (n > 0) return "Named in " + n + " " + en(n, "meeting", "meetings");
+      return "Named";
     }
 
     /** A bar's second line: the step while it runs; once over, what else changed. */
-    public static String detail (Entry e, boolean ru) {
-      if (e.running()) return step(e, ru);
-      if (e.failed()) return (e.error != null ? e.error : "?") + (e.oldLabel != null ? (ru ? " · снова «" + e.oldLabel + "»" : " · back to “" + e.oldLabel + "”") : "");
-      if (e.lost()) return ru ? "Сервер перезапустился — показано, что сохранилось" : "The server restarted — showing what it kept";
-      if (e.undo()) return (e.oldLabel != null ? e.oldLabel : who(e, ru)) + (ru ? " · имя снято" : " · name removed");
+    public static String detail (Entry e) {
+      if (e.running()) return step(e);
+      if (e.failed()) return (e.error != null ? e.error : "?") + (e.oldLabel != null ? (" · back to “" + e.oldLabel + "”") : "");
+      if (e.lost()) return "The server restarted — showing what it kept";
+      if (e.undo()) return (e.oldLabel != null ? e.oldLabel : who(e)) + " · name removed";
       List<String> parts = new ArrayList<>();
-      parts.add(cap(who(e, ru)));
-      parts.addAll(changes(e, ru));
+      parts.add(cap(who(e)));
+      parts.addAll(changes(e));
       return join(parts);
     }
 
@@ -660,53 +649,47 @@ public final class VoiceNaming {
      * What Meeting Sync did beyond saving the name (owner: "is it reprocessing other voices after I've selected the
      * one?"): "compared with 297 other voices", "2 joined automatically", "3 similar voices".
      */
-    public static List<String> changes (Entry e, boolean ru) {
+    public static List<String> changes (Entry e) {
       List<String> parts = new ArrayList<>();
       Step s = e.step("searching");
-      if (s != null && "done".equals(s.state) && s.total > 0) parts.add(ru
-        ? "сравнено с " + s.total + " " + ru(s.total, "голосом", "голосами", "голосами")
-        : s.total + " other " + en(s.total, "voice", "voices") + " compared");
-      if (e.merged > 0) parts.add(ru
-        ? "автоматически объединено: " + e.merged
-        : e.merged + " joined automatically");
-      if (e.similar > 0) parts.add(similar(e.similar, ru));
+      if (s != null && "done".equals(s.state) && s.total > 0) parts.add(s.total + " other " + en(s.total, "voice", "voices") + " compared");
+      if (e.merged > 0) parts.add(e.merged + " joined automatically");
+      if (e.similar > 0) parts.add(similar(e.similar));
       return parts;
     }
 
-    public static String similar (int n, boolean ru) {
-      return ru ? n + " " + ru(n, "похожий голос", "похожих голоса", "похожих голосов") : n + " similar " + en(n, "voice", "voices");
+    public static String similar (int n) {
+      return n + " similar " + en(n, "voice", "voices");
     }
 
     /** The person page's line while their voice is being matched: "Matching voice in 3 meetings…", else the step. */
-    public static String personLine (Entry e, boolean ru) {
-      if (!e.running()) return detail(e, ru);
+    public static String personLine (Entry e) {
+      if (!e.running()) return detail(e);
       Step r = e.step("relabelling");
-      if (r != null && "running".equals(r.state) && r.total > 0) return ru
-        ? "Сопоставляю голос на " + r.total + " " + ru(r.total, "встрече", "встречах", "встречах") + "…"
-        : "Matching voice in " + r.total + " " + en(r.total, "meeting", "meetings") + "…";
-      return step(e, ru);
+      if (r != null && "running".equals(r.state) && r.total > 0) return "Matching voice in " + r.total + " " + en(r.total, "meeting", "meetings") + "…";
+      return step(e);
     }
 
     /** People's "Voices to name" row while namings run: "Naming Conrad Doyle…" or "Naming 2 voices…". */
-    public static String peopleLine (List<Entry> running, boolean ru) {
+    public static String peopleLine (List<Entry> running) {
       if (running.isEmpty()) return null;
-      if (running.size() == 1) return title(running.get(0), ru) + "…";
+      if (running.size() == 1) return title(running.get(0)) + "…";
       int n = running.size();
-      return ru ? "Называю " + n + " " + ru(n, "голос", "голоса", "голосов") + "…" : "Naming " + n + " voices…";
+      return "Naming " + n + " voices…";
     }
 
     /** The toast when it ended off screen. */
-    public static String toast (Entry e, boolean ru) {
-      String t = title(e, ru);
+    public static String toast (Entry e) {
+      String t = title(e);
       if (e.done() && !e.undo()) {
-        return t + " · " + who(e, ru) + (e.similar > 0 ? " · " + similar(e.similar, ru) : "");
+        return t + " · " + who(e) + (e.similar > 0 ? " · " + similar(e.similar) : "");
       }
-      return t + " · " + detail(e, ru);
+      return t + " · " + detail(e);
     }
 
-    public static String review (boolean ru) { return ru ? "Посмотреть" : "Review"; }
-    public static String undo (boolean ru) { return ru ? "Отменить" : "Undo"; }
-    public static String retry (boolean ru) { return ru ? "Повторить" : "Retry"; }
+    public static String review () { return "Review"; }
+    public static String undo () { return "Undo"; }
+    public static String retry () { return "Retry"; }
 
     private static String cap (String s) {
       return s.isEmpty() ? s : s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1);

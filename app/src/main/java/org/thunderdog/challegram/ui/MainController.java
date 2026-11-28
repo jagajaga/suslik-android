@@ -1977,7 +1977,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       // Suslik: every folder in one list (owner, 2026-11-11: "in tabs where there are folders, I need a dropdown list
       // with them"), a round glass button between the tab strip and search; shown while there are folders.
       suslikFoldersButton = header.addButton(menu, R.id.menu_btn_suslikFolders, R.drawable.baseline_keyboard_arrow_down_24, 49f, this, getHeaderIconColorId());
-      suslikFoldersButton.setContentDescription(me.jagajaga.suslik.settings.SusListKt.tr("All folders", "Все папки"));
+      suslikFoldersButton.setContentDescription("All folders");
       suslikFoldersButton.setVisibility(hasFolders() ? View.VISIBLE : View.GONE);
       header.addSearchButton(menu, this);
     } else if (id == R.id.menu_clear) {
@@ -2007,7 +2007,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       } else if (TD.isChatListArchive(l)) {
         name = Lang.getString(R.string.CategoryArchive);
       } else {
-        name = me.jagajaga.suslik.settings.SusListKt.tr("All chats", "Все чаты");
+        name = "All chats";
       }
       TdlibCounter counter = tdlib.getCounter(l);
       int unread = counter != null ? counter.chatCount : 0;
@@ -2016,7 +2016,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       // The folder's own emoji is its icon: only the one on screen gets a tick, the rest an empty slot (one text column).
       icons[i] = i == current ? R.drawable.baseline_check_24 : R.drawable.suslik_blank_24;
     }
-    showOptions(me.jagajaga.suslik.settings.SusListKt.tr("Folders", "Папки"), ids, titles, null, icons, (v, id) -> {
+    showOptions("Folders", ids, titles, null, icons, (v, id) -> {
       int i = id - 1;
       if (i >= 0 && i < n && getViewPager() != null) {
         getViewPager().setCurrentItem(i, true); // the strip scrolls to the tab with it
@@ -2597,7 +2597,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       options.item(new OptionItem(R.id.btn_folderIncludeChats, Lang.getString(R.string.ChatFolderAddChats), OptionColor.NORMAL, R.drawable.baseline_add_24));
       // Suslik: the AI picks the other chats that belong here, for review (ui/SusFolderReview).
       // feature: chats.folders.similar
-      options.item(new OptionItem(R.id.btn_suslikFolderSimilar, me.jagajaga.suslik.settings.SusListKt.tr("Find similar chats", "Найти похожие чаты"), OptionColor.NORMAL, R.drawable.baseline_search_24));
+      options.item(new OptionItem(R.id.btn_suslikFolderSimilar, "Find similar chats", OptionColor.NORMAL, R.drawable.baseline_search_24));
       if (false && chatFolderInfo != null) { // Suslik: folders are the owner's own, nothing to share
         options.item(new OptionItem(R.id.btn_shareFolder, Lang.getString(R.string.ShareFolder), OptionColor.NORMAL, R.drawable.baseline_share_arrow_24));
       }
@@ -2618,9 +2618,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     // Suslik: the AI's folder suggestions and a fresh sort (core/SusFolders, gateway src/folders.js).
     int suggestions = me.jagajaga.suslik.core.SusEngine.folderSuggestionCount();
     if (suggestions > 0) {
-      options.item(new OptionItem(R.id.btn_suslikFolderSuggestions, me.jagajaga.suslik.settings.SusListKt.tr("Folder suggestions", "Предложения по папкам") + " (" + suggestions + ")", OptionColor.NORMAL, R.drawable.baseline_star_24));
+      options.item(new OptionItem(R.id.btn_suslikFolderSuggestions, "Folder suggestions (" + suggestions + ")", OptionColor.NORMAL, R.drawable.baseline_star_24));
     }
-    options.item(new OptionItem(R.id.btn_suslikFoldersRebuild, me.jagajaga.suslik.settings.SusListKt.tr("Re-sort chats with AI", "Пересобрать папки с ИИ"), OptionColor.NORMAL, R.drawable.baseline_refresh_24));
+    options.item(new OptionItem(R.id.btn_suslikFoldersRebuild, "Re-sort chats with AI", OptionColor.NORMAL, R.drawable.baseline_refresh_24));
     options.item(new OptionItem(R.id.btn_chatFolders, Lang.getString(R.string.EditFolders), OptionColor.NORMAL, R.drawable.baseline_edit_folders_24));
     showOptions(options.build(), (v, id) -> {
       if (id == R.id.btn_suslikFolderSimilar) {

@@ -10,7 +10,6 @@ import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.secure.note
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.addCard
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
 import org.thunderdog.challegram.telegram.Tdlib
@@ -33,12 +32,12 @@ class SusImportController(context: Context, tdlib: Tdlib) : SusConnectPage(conte
 
   companion object {
     val SOURCES: List<String> = me.jagajaga.suslik.core.MemoryPage.HISTORY
-    fun title() = tr("Import my history", "Импорт истории")
+    fun title() = "Import my history"
 
     /** "Telegram: importing · WhatsApp: off": the line under the way here (Connections). */
     fun summary(o: Connect.Overview?): String {
       val parts = SOURCES.mapNotNull { id -> o?.get(id)?.history?.let { h -> sourceName(id) to h } }
-      if (parts.isEmpty()) return tr("Telegram and WhatsApp, when you turn them on", "Telegram и WhatsApp — когда вы их включите")
+      if (parts.isEmpty()) return "Telegram and WhatsApp, when you turn them on"
       return parts.joinToString(" · ") { (name, h) -> name + ": " + stateWord(h) }
     }
 
@@ -58,9 +57,9 @@ class SusImportController(context: Context, tdlib: Tdlib) : SusConnectPage(conte
       view.setSuslikIconTile(connectTile(c.id))
       val h = c.history
       view.setData(when {
-        h == null -> tr("Not available on this server", "Недоступно на этом сервере")
-        !h.isOn() && c.needs.isNotEmpty() -> tr("Off · needs your backup's key first", "Выключено · сначала нужен ключ резервной копии")
-        progress != null -> me.jagajaga.suslik.core.MemoryImportText.sourceValue(progress, java.util.Locale.getDefault().language == "ru")
+        h == null -> "Not available on this server"
+        !h.isOn() && c.needs.isNotEmpty() -> "Off · needs your backup's key first"
+        progress != null -> me.jagajaga.suslik.core.MemoryImportText.sourceValue(progress)
         else -> historyLine(h)
       })
       view.setDataColorId(when {
@@ -82,11 +81,11 @@ class SusImportController(context: Context, tdlib: Tdlib) : SusConnectPage(conte
     }
 
     fun stateWord(h: Connect.History): String = when (h.state) {
-      "connecting" -> tr("connecting", "подключается")
-      "importing" -> tr("importing", "импорт")
-      "done" -> tr("imported", "импортировано")
-      "failed" -> tr("failed", "не удалось")
-      else -> tr("off", "выключено")
+      "connecting" -> "connecting"
+      "importing" -> "importing"
+      "done" -> "imported"
+      "failed" -> "failed"
+      else -> "off"
     }
   }
 
@@ -108,14 +107,12 @@ class SusImportController(context: Context, tdlib: Tdlib) : SusConnectPage(conte
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val o = overview
     if (o == null) {
-      add(note(problem ?: tr("Loading…", "Загрузка…")))
+      add(note(problem ?: "Loading…"))
       return@buildList
     }
-    add(note(tr("Choose what goes into Suslik's memory. Nothing is imported until you turn it on; then the first import starts right away and you get a notice when it is done.",
-      "Выберите, что попадёт в память Суслика. Ничего не импортируется, пока вы это не включите; затем первый импорт начинается сразу, а когда он закончится, придёт уведомление.")))
+    add(note("Choose what goes into Suslik's memory. Nothing is imported until you turn it on; then the first import starts right away and you get a notice when it is done."))
     addCard(SOURCES.mapNotNull { id -> o.get(id)?.let { sourceRow(it) } })
-    add(note(tr("Telegram: Telegram opens and asks to log in a new device, tap Yes. WhatsApp: your backup's 64-digit key, then your Google account. Each source counts toward your memory import cap only once it is on.",
-      "Telegram: откроется Telegram и спросит про вход на новом устройстве, нажмите «Да». WhatsApp: 64-значный ключ резервной копии, затем аккаунт Google. Источник учитывается в лимите импорта памяти, только когда он включён.")))
+    add(note("Telegram: Telegram opens and asks to log in a new device, tap Yes. WhatsApp: your backup's 64-digit key, then your Google account. Each source counts toward your memory import cap only once it is on."))
   }
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {

@@ -111,7 +111,7 @@ class SusSync(private val owner: ViewController<*>, private val screen: String) 
       setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
       setTextColor(Theme.getColor(ColorId.textNeutral))
       isSingleLine = true
-      text = Freshness.retry(Freshness.ru())
+      text = Freshness.retry()
     }
     owner.addThemeTextColorListener(action, ColorId.textNeutral)
     view.addView(action, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -123,7 +123,7 @@ class SusSync(private val owner: ViewController<*>, private val screen: String) 
 
   /**
    * Puts the capsule over [parent]'s bottom left ([bottomDp] above the bottom; [rightDp] from the right: the section
-   * pages have no round button there, so the age fits whole at 720 px in Russian).
+   * pages have no round button there, so the age fits whole at 720 px).
    */
   fun attach(parent: FrameLayout, bottomDp: Float = 16f, rightDp: Float = 16f) {
     this.parent = parent
@@ -209,7 +209,7 @@ class SusSync(private val owner: ViewController<*>, private val screen: String) 
         typeface = Fonts.getRobotoMedium()
         setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
         setTextColor(Theme.getColor(ColorId.textNeutral))
-        text = Freshness.tryAgain(Freshness.ru())
+        text = Freshness.tryAgain()
         setPadding(Screen.dp(16f), Screen.dp(12f), Screen.dp(16f), Screen.dp(12f))
         setOnClickListener { val r = problemRetry; clearProblem(); r?.invoke() }
       }
@@ -246,16 +246,15 @@ class SusSync(private val owner: ViewController<*>, private val screen: String) 
 
   private fun show() {
     generation++
-    val ru = Freshness.ru()
     val failed = runs.values.any { it.state == State.FAILED }
     val offline = !failed && runs.values.any { it.state == State.OFFLINE }
     val updating = !failed && !offline && runs.values.any { it.state == State.UPDATING }
     if (!failed && !offline && !updating) { view.visibility = View.GONE; lastSaid = ""; return }
     val oldest = runs.values.filter { it.savedAt > 0 }.minOfOrNull { it.savedAt } ?: 0L
     text.text = when {
-      failed -> Freshness.couldNotUpdate(ru)
-      offline -> Freshness.offline(oldest, System.currentTimeMillis(), ru)
-      else -> Freshness.updating(ru)
+      failed -> Freshness.couldNotUpdate()
+      offline -> Freshness.offline(oldest, System.currentTimeMillis())
+      else -> Freshness.updating()
     }
     // Offline has no Retry: the screen asks again by itself when the network is back.
     action.visibility = if (failed) View.VISIBLE else View.GONE

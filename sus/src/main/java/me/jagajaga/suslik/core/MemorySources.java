@@ -520,195 +520,193 @@ public final class MemorySources {
 
   // ---------------------------------------------------------------- words
 
-  public static String title (Source s, boolean ru) {
-    return title(s.id, s.label, ru);
+  public static String title (Source s) {
+    return title(s.id, s.label);
   }
 
-  public static String title (String id, String label, boolean ru) {
+  public static String title (String id, String label) {
     switch (id == null ? "" : id) {
       case "telegram": return "Telegram";
       case "whatsapp": return "WhatsApp";
       case "gmail": return "Gmail";
-      case "meetings": return ru ? "Записанные встречи" : "Recorded meetings";
-      case "calendar": return ru ? "Google Календарь" : "Google Calendar";
-      case "contacts": return ru ? "Google Контакты" : "Google Contacts";
-      case "location": return ru ? "Хронология Google Карт" : "Google Maps timeline";
-      case "notes": return ru ? "Заметки и дневник" : "Notes and diary";
+      case "meetings": return "Recorded meetings";
+      case "calendar": return "Google Calendar";
+      case "contacts": return "Google Contacts";
+      case "location": return "Google Maps timeline";
+      case "notes": return "Notes and diary";
       case "garmin": return "Garmin";
       case "slack": return "Slack";
-      case "other": return ru ? "Другие пространства" : "Other namespaces";
+      case "other": return "Other namespaces";
       default: return label != null && !label.isEmpty() ? label : id;
     }
   }
 
   /** The page's status word: "Up to date", "Behind", "Off", "Read directly", "As written". */
-  public static String status (String status, boolean ru) {
+  public static String status (String status) {
     switch (status == null ? "" : status) {
-      case "ok": return ru ? "Актуально" : "Up to date";
-      case "stale": return ru ? "Отстаёт" : "Behind";
-      case "off": return ru ? "Выключено" : "Off";
-      case "outside": return ru ? "Читается напрямую" : "Read directly";
-      case "manual": return ru ? "Как записано" : "As written";
+      case "ok": return "Up to date";
+      case "stale": return "Behind";
+      case "off": return "Off";
+      case "outside": return "Read directly";
+      case "manual": return "As written";
       default: return status == null ? "" : status;
     }
   }
 
-  public static String episodes (long n, boolean ru) {
-    return GraphText.count(n, "episode", "episodes", "эпизод", "эпизода", "эпизодов", ru);
+  public static String episodes (long n) {
+    return GraphText.count(n, "episode", "episodes");
   }
 
   /** A day with its year: "1 Jan 2015" / "1 янв. 2015" (never "today's year" left out: a start date is a date). */
-  public static String fullDate (String day, boolean ru) {
-    return GraphText.date(day, "0000", ru);
+  public static String fullDate (String day) {
+    return GraphText.date(day, "0000");
   }
 
   /**
    * The header row's lines, whole parts each: "Up to date · 64,000 episodes in memory" / "1 Jan 2015 – 25 Nov". A
    * source read directly has no episodes and no range (the dates the server has for it are not its own).
    */
-  public static String headerLines (Source s, String today, boolean ru) {
-    String first = status(s.status, ru);
+  public static String headerLines (Source s, String today) {
+    String first = status(s.status);
     if (s.isDirect() && s.episodes == 0) return first;
-    first += " · " + episodes(s.episodes, ru) + (ru ? " в памяти" : " in memory");
+    first += " · " + episodes(s.episodes) + " in memory";
     if (s.episodes == 0) return first;
-    String from = GraphText.date(s.oldest, today, ru), to = GraphText.date(s.newest, today, ru);
+    String from = GraphText.date(s.oldest, today), to = GraphText.date(s.newest, today);
     if (from != null && to != null) return first + "\n" + from + " – " + to;
-    if (to != null) return first + "\n" + (ru ? "новейшее " : "newest ") + to;
+    if (to != null) return first + "\nnewest " + to;
     return first;
   }
 
-  public static String behindHeader (boolean ru) {
-    return ru ? "Почему отстаёт" : "Why it's behind";
+  public static String behindHeader () {
+    return "Why it's behind";
   }
 
-  /** The fix's button: the server's label in English, its own words in Russian. */
-  public static String fixLabel (Source s, boolean ru) {
+  /** The fix's button: the server's label. */
+  public static String fixLabel (Source s) {
     Fix f = s.behind == null ? null : s.behind.fix;
     if (f == null) return "";
-    if (!ru && !f.label.isEmpty()) return f.label;
+    if (!f.label.isEmpty()) return f.label;
     boolean sync = s.backup != null && s.backup.isSync();
     switch (f.action) {
-      case "memory-on": return ru ? "Включить" : "Turn on";
-      case "backup-on": return ru ? (sync ? "Возобновить синхронизацию" : "Возобновить бэкап") : (sync ? "Resume the sync" : "Resume the backup");
-      case BACKUP_NOW: return runNow(s.backup, ru);
-      case FEED_NOW: return feedNow(ru);
+      case "memory-on": return "Turn on";
+      case "backup-on": return (sync ? "Resume the sync" : "Resume the backup");
+      case BACKUP_NOW: return runNow(s.backup);
+      case FEED_NOW: return feedNow();
       default: return f.label;
     }
   }
 
-  public static String memoryHeader (boolean ru) {
-    return ru ? "Память" : "Memory";
+  public static String memoryHeader () {
+    return "Memory";
   }
 
-  public static String memorySwitch (boolean ru) {
-    return ru ? "Передавать в память" : "Feed into memory";
+  public static String memorySwitch () {
+    return "Feed into memory";
   }
 
   /** The switch's line: when it runs, or what off means. */
-  public static String memorySwitchLine (Memory m, boolean on, boolean ru) {
-    if (!on) return ru ? "На паузе: то, что уже в памяти, остаётся" : "Paused: what is in memory stays";
-    return m.schedule.isEmpty() ? (ru ? "Включено" : "On") : schedule(m.schedule, ru);
+  public static String memorySwitchLine (Memory m, boolean on) {
+    if (!on) return "Paused: what is in memory stays";
+    return m.schedule.isEmpty() ? "On" : schedule(m.schedule);
   }
 
-  public static String scheduleTitle (boolean ru) {
-    return ru ? "Расписание" : "Schedule";
+  public static String scheduleTitle () {
+    return "Schedule";
   }
 
-  public static String sinceTitle (boolean ru) {
-    return ru ? "Помнить с" : "Remember from";
+  public static String sinceTitle () {
+    return "Remember from";
   }
 
-  public static String sinceValue (String since, boolean ru) {
-    return since == null ? everything(ru) : fullDate(since, ru);
+  public static String sinceValue (String since) {
+    return since == null ? everything() : fullDate(since);
   }
 
-  public static String everything (boolean ru) {
-    return ru ? "Всё" : "Everything";
+  public static String everything () {
+    return "Everything";
   }
 
-  public static String sinceQuestion (boolean ru) {
-    return ru ? "С какого дня передавать в память?" : "Feed memory from which day?";
+  public static String sinceQuestion () {
+    return "Feed memory from which day?";
   }
 
-  public static String priorityTitle (boolean ru) {
-    return ru ? "Приоритет" : "Priority";
+  public static String priorityTitle () {
+    return "Priority";
   }
 
-  public static String priority (String p, boolean ru) {
+  public static String priority (String p) {
     switch (p == null ? "" : p) {
-      case "high": return ru ? "Высокий" : "High";
-      case "low": return ru ? "Низкий" : "Low";
-      case "normal": return ru ? "Обычный" : "Normal";
+      case "high": return "High";
+      case "low": return "Low";
+      case "normal": return "Normal";
       default: return p == null ? "" : p;
     }
   }
 
   /** The priority sheet's question: what a priority does, on lines of whole words at 720 px. */
-  public static String priorityQuestion (boolean ru) {
-    return lines(ru ? "Что передавать первым при лимите ИИ?\nИсточник ждёт, пока у более важного осталась история."
-      : "What goes first under the AI cap?\nA source waits while one above it still has history to feed.", SHEET_LINE);
+  public static String priorityQuestion () {
+    return lines("What goes first under the AI cap?\nA source waits while one above it still has history to feed.", SHEET_LINE);
   }
 
-  public static String lastRunTitle (boolean ru) {
-    return ru ? "Последний запуск" : "Last run";
+  public static String lastRunTitle () {
+    return "Last run";
   }
 
   /** "Running now", "25 Nov, 13:00", "Failed 25 Nov, 13:00: no network". */
-  public static String lastRun (Run r, long nowSeconds, ZoneId zone, boolean h24, boolean ru) {
-    if (r.running) return ru ? "Идёт сейчас" : "Running now";
-    String when = r.at > 0 ? MemoryImportText.when(r.at, nowSeconds, zone, h24, ru) : "";
-    if (r.ok) return when.isEmpty() ? (ru ? "Успешно" : "OK") : when;
-    String failed = (ru ? "Ошибка" : "Failed") + (when.isEmpty() ? "" : " " + when);
+  public static String lastRun (Run r, long nowSeconds, ZoneId zone, boolean h24) {
+    if (r.running) return "Running now";
+    String when = r.at > 0 ? MemoryImportText.when(r.at, nowSeconds, zone, h24) : "";
+    if (r.ok) return when.isEmpty() ? "OK" : when;
+    String failed = "Failed" + (when.isEmpty() ? "" : " " + when);
     return r.message.isEmpty() ? failed : failed + ": " + r.message;
   }
 
-  public static String waits (String waitsForTitle, boolean ru) {
-    return ru ? "Ждёт источник «" + waitsForTitle + "»: у него приоритет выше"
-      : "Waits for " + waitsForTitle + ", which has a higher priority";
+  public static String waits (String waitsForTitle) {
+    return "Waits for " + waitsForTitle + ", which has a higher priority";
   }
 
-  public static String feedNow (boolean ru) {
-    return ru ? "Передать сейчас" : "Feed now";
+  public static String feedNow () {
+    return "Feed now";
   }
 
-  public static String backupHeader (Backup b, boolean ru) {
-    return b != null && b.isSync() ? (ru ? "Синхронизация" : "Sync") : (ru ? "Бэкап" : "Backup");
+  public static String backupHeader (Backup b) {
+    return b != null && b.isSync() ? "Sync" : "Backup";
   }
 
-  public static String backupSwitch (Backup b, boolean ru) {
-    return b.isSync() ? (ru ? "Синхронизировать" : "Sync") : (ru ? "Делать бэкап" : "Back up");
+  public static String backupSwitch (Backup b) {
+    return b.isSync() ? "Sync" : "Back up";
   }
 
-  public static String backupSwitchLine (Backup b, boolean on, boolean ru) {
-    if (!on) return ru ? "На паузе: сохранённое остаётся" : "Paused: what was saved stays";
-    return b.schedule.isEmpty() ? (ru ? "Включено" : "On") : schedule(b.schedule, ru);
+  public static String backupSwitchLine (Backup b, boolean on) {
+    if (!on) return "Paused: what was saved stays";
+    return b.schedule.isEmpty() ? "On" : schedule(b.schedule);
   }
 
-  public static String runNow (Backup b, boolean ru) {
-    return b != null && b.isSync() ? (ru ? "Синхронизировать сейчас" : "Sync now") : (ru ? "Сделать бэкап сейчас" : "Back up now");
+  public static String runNow (Backup b) {
+    return b != null && b.isSync() ? "Sync now" : "Back up now";
   }
 
-  public static String newestTitle (Backup b, boolean ru) {
-    return b.isSync() ? (ru ? "Самый новый день" : "Newest day synced") : (ru ? "Самый новый день в бэкапе" : "Newest day backed up");
+  public static String newestTitle (Backup b) {
+    return b.isSync() ? "Newest day synced" : "Newest day backed up";
   }
 
   /** A WhatsApp phone's line: "Backed up 20 Nov · needs its 64-digit key". */
-  public static String phoneLine (Phone p, String today, boolean ru) {
-    String date = GraphText.date(p.backupDate, today, ru);
-    String line = date == null ? (ru ? "Бэкапа нет" : "No backup yet") : (ru ? "Бэкап " : "Backed up ") + date;
-    return p.needsKey ? line + (ru ? " · нужен его 64-значный ключ" : " · needs its 64-digit key") : line;
+  public static String phoneLine (Phone p, String today) {
+    String date = GraphText.date(p.backupDate, today);
+    String line = date == null ? "No backup yet" : "Backed up " + date;
+    return p.needsKey ? line + " · needs its 64-digit key" : line;
   }
 
-  public static String accountsTitle (boolean ru) {
-    return ru ? "Аккаунты" : "Accounts";
+  public static String accountsTitle () {
+    return "Accounts";
   }
 
-  public static String scopeHeader (boolean ru) {
-    return ru ? "Что входит" : "What's included";
+  public static String scopeHeader () {
+    return "What's included";
   }
 
-  public static String filterHeader (boolean ru) {
-    return ru ? "Фильтр почты" : "Mail filter";
+  public static String filterHeader () {
+    return "Mail filter";
   }
 
   /** Items shown before a long list folds ("and 15 more"); the mail filter's counts never fold. */
@@ -723,21 +721,21 @@ public final class MemorySources {
    * A scope row's lines under its title: its rule, then its items (or the counts by reason), each on its own line; a
    * long list folded unless [expanded]: "Group 1 (30)", …, "and 15 more · tap to show".
    */
-  public static String scopeLines (Scope s, boolean expanded, boolean ru) {
-    return scopeLines(s, expanded, ru, ROW_LINE);
+  public static String scopeLines (Scope s, boolean expanded) {
+    return scopeLines(s, expanded, ROW_LINE);
   }
 
   /** The same, its rule kept whole in lines of at most [width] characters (the phone's width, [lineWidth]). */
-  public static String scopeLines (Scope s, boolean expanded, boolean ru, int width) {
+  public static String scopeLines (Scope s, boolean expanded, int width) {
     StringBuilder b = new StringBuilder();
     if (s.rule != null && !s.isParagraph()) b.append(lines(s.rule, width));
     List<String> items = new ArrayList<>();
     if (!s.counts.isEmpty()) {
-      for (Count c : s.counts) items.add(c.reason + ": " + GraphText.num(c.threads, ru));
+      for (Count c : s.counts) items.add(c.reason + ": " + GraphText.num(c.threads));
     } else if (foldable(s) && !expanded) {
       items.addAll(s.items.subList(0, SCOPE_ITEMS - 1));
       int more = s.items.size() - (SCOPE_ITEMS - 1);
-      items.add(ru ? "и ещё " + more + " · нажмите, чтобы показать" : "and " + more + " more · tap to show");
+      items.add("and " + more + " more · tap to show");
     } else {
       items.addAll(s.items);
     }
@@ -751,12 +749,12 @@ public final class MemorySources {
 
   /** A scope row's title: "Groups of up to 25 people · 87"; a paragraph's is its label, and its rule the lines. */
   public static String scopeTitle (Scope s) {
-    return scopeTitle(s, null, false);
+    return scopeTitle(s, null);
   }
 
   /** The same, a value that is a day in words: "Last export · 16 Nov". */
-  public static String scopeTitle (Scope s, String today, boolean ru) {
-    String v = s.value.matches("\\d{4}-\\d{2}-\\d{2}") ? GraphText.date(s.value, today, ru) : s.value;
+  public static String scopeTitle (Scope s, String today) {
+    String v = s.value.matches("\\d{4}-\\d{2}-\\d{2}") ? GraphText.date(s.value, today) : s.value;
     return v.isEmpty() ? s.label : s.label + " · " + v;
   }
 
@@ -773,13 +771,13 @@ public final class MemorySources {
     return Math.max(32, Math.min(sheet ? 64 : 72, w));
   }
 
-  public static String namespacesHeader (boolean ru) {
-    return ru ? "Пространства вне источников" : "Namespaces outside your sources";
+  public static String namespacesHeader () {
+    return "Namespaces outside your sources";
   }
 
   /** "19 episodes · last written 2026-10-02" / "«A test note», «Another»". */
-  public static String namespaceLines (Namespace n, boolean ru) {
-    String first = episodes(n.episodes, ru) + (n.detail.isEmpty() ? "" : " · " + n.detail);
+  public static String namespaceLines (Namespace n) {
+    String first = episodes(n.episodes) + (n.detail.isEmpty() ? "" : " · " + n.detail);
     if (n.examples.isEmpty()) return first;
     StringBuilder b = new StringBuilder(first).append('\n');
     for (int i = 0; i < n.examples.size(); i++) {
@@ -789,33 +787,33 @@ public final class MemorySources {
     return b.toString();
   }
 
-  public static String connectionHeader (boolean ru) {
-    return ru ? "Вход" : "Sign-in";
+  public static String connectionHeader () {
+    return "Sign-in";
   }
 
-  public static String connectionLine (boolean ru) {
-    return ru ? "Настройки ▸ Подключения" : "Settings ▸ Connections";
+  public static String connectionLine () {
+    return "Settings ▸ Connections";
   }
 
-  public static String uploadHeader (boolean ru) {
-    return ru ? "Новые данные" : "New data";
+  public static String uploadHeader () {
+    return "New data";
   }
 
-  public static String uploadTitle (Upload u, boolean ru) {
-    return "timeline".equals(u.kind) ? (ru ? "Добавить экспорт Хронологии…" : "Add Timeline export…") : (ru ? "Добавить файл…" : "Add a file…");
+  public static String uploadTitle (Upload u) {
+    return "timeline".equals(u.kind) ? "Add Timeline export…" : "Add a file…";
   }
 
   /** The chat message the export goes with (he sends it himself). */
-  public static String uploadMessage (Upload u, boolean ru) {
-    return "timeline".equals(u.kind) ? (ru ? "Экспорт Хронологии Google Карт для памяти." : "My Google Maps Timeline export, for memory.") : "";
+  public static String uploadMessage (Upload u) {
+    return "timeline".equals(u.kind) ? "My Google Maps Timeline export, for memory." : "";
   }
 
-  public static String notesHeader (boolean ru) {
-    return ru ? "Об этом источнике" : "About this source";
+  public static String notesHeader () {
+    return "About this source";
   }
 
-  public static String namespacesNote (boolean ru) {
-    return ru ? "Нажмите на пространство, чтобы удалить его из памяти." : "Tap a namespace to remove it from memory.";
+  public static String namespacesNote () {
+    return "Tap a namespace to remove it from memory.";
   }
 
   /**
@@ -855,23 +853,23 @@ public final class MemorySources {
   /** The widest line of a sheet's text that fits a 360 dp phone in Telegram X's sheet font. */
   public static final int SHEET_LINE = 38;
 
-  public static String dangerHeader (boolean ru) {
-    return ru ? "Опасная зона" : "Danger zone";
+  public static String dangerHeader () {
+    return "Danger zone";
   }
 
-  public static String removeTitle (boolean ru) {
-    return ru ? "Удалить из памяти" : "Remove from memory";
+  public static String removeTitle () {
+    return "Remove from memory";
   }
 
-  public static String removeAction (boolean ru) {
-    return ru ? "Удалить" : "Remove";
+  public static String removeAction () {
+    return "Remove";
   }
 
   /** What removing does, under the danger zone's row. */
-  public static String removeNote (Source s, boolean ru) {
-    String n = episodes(s.episodes, ru);
-    if (s.backup != null) return ru ? "Удаляет " + n + " из памяти. Бэкап остаётся." : "Takes its " + n + " out of memory. The backup stays.";
-    return ru ? "Удаляет " + n + " из памяти." : "Takes its " + n + " out of memory.";
+  public static String removeNote (Source s) {
+    String n = episodes(s.episodes);
+    if (s.backup != null) return "Takes its " + n + " out of memory. The backup stays.";
+    return "Takes its " + n + " out of memory.";
   }
 
   /**
@@ -879,46 +877,42 @@ public final class MemorySources {
    * is kept: turning feeding back on feeds it all again, which takes time and AI budget." Each sentence only where it is
    * true: feeding stops only for a source fed by a job; a backup is kept only where there is one.
    */
-  public static String removeQuestion (Source s, boolean ru) {
-    String name = title(s, ru);
-    StringBuilder b = new StringBuilder(ru ? "Удалить " + episodes(s.episodes, true) + " источника «" + name + "» из памяти?"
-      : "Remove " + episodes(s.episodes, false) + " of " + name + " from memory?");
+  public static String removeQuestion (Source s) {
+    String name = title(s);
+    StringBuilder b = new StringBuilder("Remove " + episodes(s.episodes) + " of " + name + " from memory?");
     boolean fed = s.memory != null && s.memory.on != null;
-    if (fed) b.append(ru ? " Передача в память остановится." : " Feeding stops.");
+    if (fed) b.append(" Feeding stops.");
     if (s.backup != null) {
-      b.append(ru ? " Бэкап сохранится: если снова включить передачу, всё передастся заново, а это время и бюджет ИИ."
-        : " The backup is kept: turning feeding back on feeds it all again, which takes time and AI budget.");
+      b.append(" The backup is kept: turning feeding back on feeds it all again, which takes time and AI budget.");
     } else if (fed) {
-      b.append(ru ? " Если снова включить передачу, всё передастся заново, а это время и бюджет ИИ."
-        : " Turning feeding back on feeds it all again, which takes time and AI budget.");
+      b.append(" Turning feeding back on feeds it all again, which takes time and AI budget.");
     } else {
-      b.append(ru ? " Вернуть их можно, только передав заново вручную." : " They come back only when fed again by hand.");
+      b.append(" They come back only when fed again by hand.");
     }
     return b.toString();
   }
 
-  public static String removeNamespaceQuestion (Namespace n, boolean ru) {
-    return ru ? "Удалить " + episodes(n.episodes, true) + " из пространства «" + n.ns + "»? Они удаляются из графа насовсем: бэкапа у них нет."
-      : "Remove " + episodes(n.episodes, false) + " in " + n.ns + " from memory? They are deleted from the graph for good: there is no backup of them.";
+  public static String removeNamespaceQuestion (Namespace n) {
+    return "Remove " + episodes(n.episodes) + " in " + n.ns + " from memory? They are deleted from the graph for good: there is no backup of them.";
   }
 
-  public static String actionName (String action, Backup b, boolean ru) {
+  public static String actionName (String action, Backup b) {
     switch (action) {
-      case BACKUP_NOW: return runNow(b, ru);
-      case FEED_NOW: return feedNow(ru);
-      default: return ru ? "Удаление из памяти" : "Removing from memory";
+      case BACKUP_NOW: return runNow(b);
+      case FEED_NOW: return feedNow();
+      default: return "Removing from memory";
     }
   }
 
   /** "Back up now: queued, starts within a minute" / "…: running" / "…: done at 10:04" / "…: failed: <why>". */
-  public static String actionLine (String action, Action a, Backup b, long nowSeconds, ZoneId zone, boolean h24, boolean ru) {
-    String name = actionName(action, b, ru) + ": ";
+  public static String actionLine (String action, Action a, Backup b, long nowSeconds, ZoneId zone, boolean h24) {
+    String name = actionName(action, b) + ": ";
     switch (a.state) {
-      case "queued": return name + (ru ? "в очереди, начнётся в течение минуты" : "queued, starts within a minute");
-      case "running": return name + (ru ? "идёт…" : "running…");
-      case "done": return name + (ru ? "готово " : "done ") + MemoryImportText.when(a.at, nowSeconds, zone, h24, ru)
+      case "queued": return name + "queued, starts within a minute";
+      case "running": return name + "running…";
+      case "done": return name + "done " + MemoryImportText.when(a.at, nowSeconds, zone, h24)
         + (a.message.isEmpty() ? "" : " · " + a.message);
-      case "failed": return name + (ru ? "не удалось" : "failed") + (a.message.isEmpty() ? "" : ": " + a.message);
+      case "failed": return name + "failed" + (a.message.isEmpty() ? "" : ": " + a.message);
       default: return name + a.state;
     }
   }
@@ -927,24 +921,12 @@ public final class MemorySources {
     return "failed".equals(a.state);
   }
 
-  private static final Pattern DAILY = Pattern.compile("daily at (\\d{1,2}:\\d{2})");
-  private static final Pattern EVERY = Pattern.compile("every (\\d+) (minute|minutes|hour|hours)");
 
-  /** The server's schedule in the app's language: "daily at 13:00" → "ежедневно в 13:00"; others as they are. */
-  public static String schedule (String s, boolean ru) {
-    if (s == null) return "";
-    if (!ru) return s;
-    Matcher m = DAILY.matcher(s);
-    if (m.matches()) return "ежедневно в " + m.group(1);
-    if ("hourly".equals(s)) return "каждый час";
-    m = EVERY.matcher(s);
-    if (m.matches()) {
-      long n = Long.parseLong(m.group(1));
-      boolean minutes = m.group(2).startsWith("minute");
-      return GraphText.ru(n, "каждую", "каждые", "каждые") + " " + n + " " + (minutes ? GraphText.ru(n, "минуту", "минуты", "минут") : GraphText.ru(n, "час", "часа", "часов"));
-    }
-    return s;
+  /** The server's schedule as it says it "daily at 13:00". */
+  public static String schedule (String s) {
+    return s == null ? "" : s;
   }
+
 
   private static final Pattern DAY_MONTH = Pattern.compile("(\\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|янв\\.|февр\\.|мар\\.|апр\\.|мая|июн\\.|июл\\.|авг\\.|сент\\.|окт\\.|нояб\\.|дек\\.)( \\d{4})?");
 

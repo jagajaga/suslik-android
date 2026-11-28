@@ -37,7 +37,7 @@ object SusMemoryBadge {
     private set
 
   /** What needs him (empty: nothing), in the page's order. */
-  fun reasons(ru: Boolean): List<MemoryPage.Attention> = MemoryPage.attention(memoryImport, overview, health, ru)
+  fun reasons(): List<MemoryPage.Attention> = MemoryPage.attention(memoryImport, overview, health)
 
   /** The page loaded something; null leaves that answer as it was. */
   fun update(m: MemoryImport? = null, o: Connect.Overview? = null, h: Graphs.Health? = null) {
@@ -58,7 +58,7 @@ object SusMemoryBadge {
 
   private fun recompute() {
     val on = MemoryPage.needsAttention(memoryImport, overview, health)
-    if (SusDemo.isActive) android.util.Log.i("Suslik", "memory badge: " + (if (on) "on " else "off ") + reasons(false).joinToString(",").ifEmpty { "-" })
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "memory badge: " + (if (on) "on " else "off ") + reasons().joinToString(",").ifEmpty { "-" })
     if (on != isOn) {
       isOn = on
       listeners.toList().forEach { it() }

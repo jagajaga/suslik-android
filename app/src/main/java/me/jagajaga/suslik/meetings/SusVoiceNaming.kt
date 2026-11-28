@@ -8,7 +8,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
-import me.jagajaga.suslik.settings.tr
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.data.AvatarPlaceholder
@@ -46,7 +45,7 @@ object SusVoiceNaming {
   /** The transcript's match as the sheet's first suggestion: one tap names the voice through the usual path, linked to
    *  the registry person when the match is a contact (a meeting's Telegram group member), so the name stays theirs. */
   private fun fromTranscript(g: MeetingData.Guess) = MeetingData.Suggestion(g.name, g.personId, null,
-    tr("%d%% sure from the transcript: %s", "уверенность %d%% по тексту: %s").format(Math.round(g.confidence * 100), g.evidence), 0)
+    "%d%% sure from the transcript: %s".format(Math.round(g.confidence * 100), g.evidence), 0)
 
   /** A voice heard in several meetings (People → Voices to name). [sample] is where its clip streams from. */
   fun showVoice(owner: org.thunderdog.challegram.navigation.ViewController<*>, voiceId: String, label: String,
@@ -59,7 +58,7 @@ object SusVoiceNaming {
   fun pickPerson(owner: org.thunderdog.challegram.navigation.ViewController<*>, label: String, suggestions: List<MeetingData.Suggestion>,
                  allowMe: Boolean = true, picked: (name: String, personId: String?) -> Unit) {
     val a = owner.context() as? org.thunderdog.challegram.MainActivity ?: return
-    a.navigation().navigateTo(me.jagajaga.suslik.people.SusPersonPicker(a, a.currentTdlib()).setup(tr("Who is %s?", "Кто такой %s?").format(label),
+    a.navigation().navigateTo(me.jagajaga.suslik.people.SusPersonPicker(a, a.currentTdlib()).setup("Who is %s?".format(label),
       suggestions.map { me.jagajaga.suslik.people.SusPersonPicker.Hint(it.name, it.personId, it.score, it.why) }, allowMe, picked))
   }
 
@@ -87,7 +86,7 @@ object SusVoiceNaming {
       me.jagajaga.suslik.people.SusVoiceProgress.afterPick(owner, e)
     }
 
-    var heard = tr("Naming the voice applies everywhere.", "Имя голоса применится везде.")
+    var heard = "Naming the voice applies everywhere."
     var suggestions: List<MeetingData.Suggestion> = listOfNotNull(transcriptGuess)
     val rowSample = ListItem(ListItem.TYPE_CUSTOM - TYPE_SAMPLE, R.id.btn_suslikMeetingText)
 
@@ -96,24 +95,24 @@ object SusVoiceNaming {
     // Design 06: title, "Heard in N meetings…" and the sample on the sheet's filling; then one block with the
     // suggestions under a blue "Suggestions" header, "Someone else…", "It's me", "Skip for now".
     fun items(): List<ListItem> = buildList {
-      add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikVoiceTitle, 0, tr("Who is %s?", "Кто такой %s?").format(label), false).setTextColorId(ColorId.text))
+      add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikVoiceTitle, 0, "Who is %s?".format(label), false).setTextColorId(ColorId.text))
       add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikVoiceHeard, 0, heard, false).setTextColorId(ColorId.textLight))
       add(rowSample)
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       if (suggestions.isNotEmpty()) {
-        add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Suggestions", "Варианты"), false).setTextColorId(ColorId.textNeutral))
+        add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Suggestions", false).setTextColorId(ColorId.textNeutral))
         suggestions.forEach { sug ->
           add(ListItem(ListItem.TYPE_CUSTOM - TYPE_PERSON, R.id.btn_suslikVoiceSuggestion).setData(sug))
           add(ListItem(ListItem.TYPE_SEPARATOR))
         }
       }
-      add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceOther, R.drawable.baseline_person_24, tr("Someone else…", "Кто-то другой…"), false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceOther, R.drawable.baseline_person_24, "Someone else…", false).setTextColorId(ColorId.textNeutral))
       add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceMe, R.drawable.baseline_account_circle_24, tr("It's me", "Это я"), false))
+      add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceMe, R.drawable.baseline_account_circle_24, "It's me", false))
       if (voiceOrNull != null) {
         add(ListItem(ListItem.TYPE_SEPARATOR))
-        add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceSkip, R.drawable.baseline_close_24, tr("Skip for now", "Пропустить"), false))
+        add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikVoiceSkip, R.drawable.baseline_close_24, "Skip for now", false))
       }
     }
 
@@ -171,12 +170,12 @@ object SusVoiceNaming {
       override fun modifyCustom(holder: SettingHolder, position: Int, item: ListItem, customViewType: Int, view: View, isUpdate: Boolean) {
         view.tag = item
         when (view) {
-          is me.jagajaga.suslik.people.VoiceSampleView -> view.bind(sampleKey, tr("Sample · %s", "Образец · %s").format(label)) { sampleSource() }
+          is me.jagajaga.suslik.people.VoiceSampleView -> view.bind(sampleKey, "Sample · %s".format(label)) { sampleSource() }
           is BetterChatView -> {
             val sug = item.data as MeetingData.Suggestion
             view.id = R.id.btn_suslikVoiceSuggestion
             view.setTitle(sug.name)
-            val sub = listOfNotNull(sug.score?.let { tr("%d%% match", "совпадение %d%%").format(Math.round(it * 100)) }, sug.why).joinToString(" · ")
+            val sub = listOfNotNull(sug.score?.let { "%d%% match".format(Math.round(it * 100)) }, sug.why).joinToString(" · ")
             view.setSubtitle(sub)
             view.contentDescription = "suggestion · ${sug.name} · $sub"
             // The colour People gives them (demo people have fixed colours), else the transcript's by name.
@@ -221,7 +220,7 @@ object SusVoiceNaming {
     // "Heard in N meetings" and the suggestions from the voice.
     if (voiceOrNull != null) MeetingData.get("/v1/voices/$voiceOrNull") { o, _ ->
       val v = o?.let { runCatching { MeetingData.parseVoice(it) }.getOrNull() } ?: return@get
-      if (v.meetings > 1) heard = tr("Heard in %d meetings. Naming the voice applies everywhere.", "Слышен на %d встречах. Имя голоса применится везде.").format(v.meetings)
+      if (v.meetings > 1) heard = "Heard in %d meetings. Naming the voice applies everywhere.".format(v.meetings)
       suggestions = (listOfNotNull(transcriptGuess) + v.suggestions.filter { s -> transcriptGuess == null ||
         !s.name.equals(transcriptGuess.name, ignoreCase = true) }).take(3)
       adapter.setItems(items(), false)

@@ -251,14 +251,12 @@ public class EditChatFolderController extends EditBaseController<EditChatFolderC
 
     // Suslik: a folder is its chats (the gateway's folders have a name, an emoji and chats; no chat types, exclusions or
     // invite links, which did nothing here; owner, 2026-11-11).
-    items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, me.jagajaga.suslik.settings.SusListKt.tr("Chats", "Чаты"), false));
+    items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, "Chats", false));
     items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-    items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_folderIncludeChats, R.drawable.baseline_add_24, me.jagajaga.suslik.settings.SusListKt.tr("Add chats", "Добавить чаты"), false).setTextColorId(ColorId.textNeutral));
+    items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_folderIncludeChats, R.drawable.baseline_add_24, "Add chats", false).setTextColorId(ColorId.textNeutral));
     fillIncludedChats(editedChatFolder, items);
     items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM, includedChatsNextItemId));
-    items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, me.jagajaga.suslik.settings.SusListKt.tr(
-      "The assistant files new chats that fit here by itself. A chat you add or remove stays that way.",
-      "Ассистент сам добавляет сюда подходящие новые чаты. Чат, который вы добавили или убрали, так и останется."), false));
+    items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "The assistant files new chats that fit here by itself. A chat you add or remove stays that way.", false));
 
     if (false && !isShareable()) { // Suslik: no exclusions
       items.add(new ListItem(ListItem.TYPE_HEADER_PADDED, 0, 0, R.string.FolderExcludedChats));

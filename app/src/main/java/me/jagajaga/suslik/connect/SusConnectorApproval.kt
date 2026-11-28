@@ -17,7 +17,6 @@ import me.jagajaga.suslik.secure.multi
 import me.jagajaga.suslik.secure.note
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.addCard
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusMonoViewer
 import org.json.JSONObject
 import org.thunderdog.challegram.R
@@ -39,7 +38,7 @@ import org.thunderdog.challegram.ui.ListItem
 // feature: connect.list
 class SusConnectorApprovalController(context: Context, tdlib: Tdlib, private val pid: String) : SusConnectPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikConnectorApproval
-  override fun getName(): CharSequence = proposal?.title ?: tr("Approve a connector", "Одобрить подключение")
+  override fun getName(): CharSequence = proposal?.title ?: "Approve a connector"
   override fun screenName(): String = "connector-proposal-$pid"
 
   private var proposal: Connect.Proposal? = null
@@ -64,7 +63,7 @@ class SusConnectorApprovalController(context: Context, tdlib: Tdlib, private val
         if (need != null && tokenRow == null) tokenRow = secretRow(R.id.edit_suslikApprovalToken, need.label, 4096)
         if (need == null) tokenRow = null
       } else if (unreachable == null) {
-        problem = r.problem?.message?.ifEmpty { null } ?: tr("This proposal cannot be shown.", "Это предложение нельзя показать.")
+        problem = r.problem?.message?.ifEmpty { null } ?: "This proposal cannot be shown."
       }
       if (SusDemo.isActive) android.util.Log.i("Suslik", "connect proposal $pid: " + (p?.let { "state=${it.state} fetches=${it.summary.fetches.size} " +
         "domains=${it.summary.domains.joinToString(",")} token=${it.summary.token() != null} script=${it.summary.scriptLines}" } ?: "problem=${r.problem?.code}"))
@@ -76,43 +75,39 @@ class SusConnectorApprovalController(context: Context, tdlib: Tdlib, private val
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val p = proposal
     if (p == null) {
-      add(note(problem ?: unreachable?.let { offlineLine() } ?: tr("Loading…", "Загрузка…")).apply { if (problem != null) setTextColorId(ColorId.textNegative) })
-      if (unreachable != null) addCard(listOf(action(R.id.btn_suslikConnectRetry, R.drawable.baseline_refresh_24, tr("Try again", "Попробовать снова"))))
+      add(note(problem ?: unreachable?.let { offlineLine() } ?: "Loading…").apply { if (problem != null) setTextColorId(ColorId.textNegative) })
+      if (unreachable != null) addCard(listOf(action(R.id.btn_suslikConnectRetry, R.drawable.baseline_refresh_24, "Try again")))
       return@buildList
     }
-    add(note(if (p.isUpdate()) tr("The assistant proposes an update to ${p.title}. What runs now stays as it is until you approve.",
-        "Ассистент предлагает обновить «${p.title}». То, что работает сейчас, не изменится, пока вы не одобрите.")
-      else tr("The assistant proposes a new connector. Your server wrote this summary from its definition: read it before you approve.",
-        "Ассистент предлагает новое подключение. Это описание сервер составил по его определению: прочитайте его, прежде чем одобрить.")))
+    add(note(if (p.isUpdate()) "The assistant proposes an update to ${p.title}. What runs now stays as it is until you approve."
+      else "The assistant proposes a new connector. Your server wrote this summary from its definition: read it before you approve."))
     if (unreachable != null) add(note(offlineLine()).setTextColorId(ColorId.textNegative))
     // The server's summary, one row per part, in its order (a part it does not send is left out).
     val s = p.summary
     val rows = listOfNotNull(
-      s.fetches.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_cloud_download_24, tr("Fetches", "Загружает"), it) },
-      s.domains.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_public_24, tr("From", "Откуда"), it) },
-      s.every.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_schedule_24, tr("How often", "Как часто"), listOf(it)) },
-      s.stores.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_storage_24, tr("Stores", "Сохраняет"), it) },
-      s.needs.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_vpn_key_24, tr("Needs", "Нужно"), it.map { n -> n.label }) },
-      part(R.drawable.baseline_code_24, tr("Script", "Скрипт"), listOf(if (s.scriptLines < 0) tr("None: only its definition runs", "Нет: работает только определение")
-        else tr("Includes a ${s.scriptLines}-line script; it runs only in the sandbox", "Есть скрипт на ${s.scriptLines} строк; он работает только в песочнице"))))
-    add(header(tr("What it does", "Что оно делает")))
+      s.fetches.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_cloud_download_24, "Fetches", it) },
+      s.domains.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_public_24, "From", it) },
+      s.every.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_schedule_24, "How often", listOf(it)) },
+      s.stores.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_storage_24, "Stores", it) },
+      s.needs.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_vpn_key_24, "Needs", it.map { n -> n.label }) },
+      part(R.drawable.baseline_code_24, "Script", listOf(if (s.scriptLines < 0) "None: only its definition runs"
+        else "Includes a ${s.scriptLines}-line script; it runs only in the sandbox")))
+    add(header("What it does"))
     addCard(rows)
     tokenRow?.let { row ->
-      add(header(tr("Your token", "Ваш токен")))
+      add(header("Your token"))
       addCard(listOf(row))
-      add(note(tr("Sent to your server once with your approval; never shown to the assistant, kept on this phone or shown again.",
-        "Отправляется на ваш сервер один раз вместе с одобрением; не показывается ассистенту, не хранится на телефоне и больше не показывается.")))
+      add(note("Sent to your server once with your approval; never shown to the assistant, kept on this phone or shown again."))
     }
     addCard(listOfNotNull(
-      action(R.id.btn_suslikApprovalDefinition, R.drawable.baseline_code_24, tr("View definition", "Показать определение")),
-      p.transform.takeIf { it.isNotEmpty() }?.let { action(R.id.btn_suslikApprovalScript, R.drawable.baseline_description_24, tr("View script", "Показать скрипт")) }))
+      action(R.id.btn_suslikApprovalDefinition, R.drawable.baseline_code_24, "View definition"),
+      p.transform.takeIf { it.isNotEmpty() }?.let { action(R.id.btn_suslikApprovalScript, R.drawable.baseline_description_24, "View script") }))
     addCard(listOf(
-      action(R.id.btn_suslikApprovalApprove, R.drawable.baseline_check_circle_24, if (sending) tr("Approving…", "Одобряем…") else tr("Approve", "Одобрить")),
-      action(R.id.btn_suslikApprovalReject, R.drawable.baseline_cancel_24, tr("Reject", "Отклонить"), red = true)))
+      action(R.id.btn_suslikApprovalApprove, R.drawable.baseline_check_circle_24, if (sending) "Approving…" else "Approve"),
+      action(R.id.btn_suslikApprovalReject, R.drawable.baseline_cancel_24, "Reject", red = true)))
     add(note(listOfNotNull(
-      p.at.takeIf { it > 0 }?.let { tr("Proposed ", "Предложено: ") + moment(context(), it) + "." },
-      tr("Approving is a signed change, confirmed on this phone as for Secrets; the assistant cannot approve it. Nothing goes into memory until you turn that on.",
-        "Одобрение — подписанное изменение, его подтверждают на этом телефоне, как в Секретах; ассистент одобрить его не может. В память ничего не попадает, пока вы это не включите.")
+      p.at.takeIf { it > 0 }?.let { "Proposed " + moment(context(), it) + "." },
+      "Approving is a signed change, confirmed on this phone as for Secrets; the assistant cannot approve it. Nothing goes into memory until you turn that on."
     ).joinToString(" ")))
   }
 
@@ -143,14 +138,14 @@ class SusConnectorApprovalController(context: Context, tdlib: Tdlib, private val
     if (unreachable != null) return explainOffline()
     val row = tokenRow
     if (row != null && draft.peek(fieldName(row)).isBlank()) {
-      return UI.showToast(tr("Paste the token it needs first.", "Сначала вставьте нужный ему токен."), Toast.LENGTH_LONG)
+      return UI.showToast("Paste the token it needs first.", Toast.LENGTH_LONG)
     }
     // the token is taken (and blanked) now; its hash is signed, the token itself goes beside the signed payload
     val token = if (row != null) takeTyped(row)[row].orEmpty().trim() else null
     val args = Secrets.approveArgs(p.id, p.digest, token)
     sending = true
     rebuild()
-    SusSecrets.send(this, "connector.approve", args, tr("Approve the ${p.title} connector", "Одобрить подключение «${p.title}»"), secret = token) { change ->
+    SusSecrets.send(this, "connector.approve", args, "Approve the ${p.title} connector", secret = token) { change ->
       sending = false
       if (isDestroyed) return@send
       if (SusDemo.isActive) android.util.Log.i("Suslik", "connect proposal $pid approve ok=${change?.ok()}")
@@ -161,13 +156,13 @@ class SusConnectorApprovalController(context: Context, tdlib: Tdlib, private val
   /** Reject: the proposal is deleted (unsigned: it only takes something away), behind a question. */
   private fun reject(p: Connect.Proposal) {
     if (unreachable != null) return explainOffline()
-    confirm(tr("Reject ${p.title}? The proposal is deleted; the assistant can propose it again.", "Отклонить «${p.title}»? Предложение будет удалено; ассистент сможет предложить его снова."),
-      tr("Reject", "Отклонить"), R.drawable.baseline_cancel_24) {
+    confirm("Reject ${p.title}? The proposal is deleted; the assistant can propose it again.",
+      "Reject", R.drawable.baseline_cancel_24) {
       SusConnect.call("DELETE", Connect.proposalPath(p.id), null) { r ->
         if (isDestroyed) return@call
         if (SusDemo.isActive) android.util.Log.i("Suslik", "connect proposal $pid reject ok=${r.ok()}")
         if (r.ok()) {
-          UI.showToast(tr("Rejected.", "Отклонено."), Toast.LENGTH_SHORT)
+          UI.showToast("Rejected.", Toast.LENGTH_SHORT)
           navigateBack()
         } else failed(r)
       }

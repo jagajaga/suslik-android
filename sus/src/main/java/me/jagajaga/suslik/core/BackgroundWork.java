@@ -392,13 +392,13 @@ public final class BackgroundWork {
   // --- wording ---
 
   /** "45 s", "18 min", "1 h 5 min". */
-  public static String duration (long ms, boolean ru) {
+  public static String duration (long ms) {
     long s = Math.max(1, Math.round(ms / 1000.0));
-    if (s < 60) return s + (ru ? " с" : " s");
+    if (s < 60) return s + " s";
     long m = s / 60;
-    if (m < 60) return m + (ru ? " мин" : " min");
+    if (m < 60) return m + " min";
     long h = m / 60, rest = m % 60;
-    return h + (ru ? " ч" : " h") + (rest > 0 ? " " + rest + (ru ? " мин" : " min") : "");
+    return h + " h" + (rest > 0 ? " " + rest + " min" : "");
   }
 
   /** How long a task has run (to [now] while running, to its end afterwards). */
@@ -416,46 +416,46 @@ public final class BackgroundWork {
   }
 
   /** What a running card says it does now: the current step (a thinking step's summary) + "…". */
-  public static String currentText (Item it, boolean ru) {
+  public static String currentText (Item it) {
     ThinkingSteps.Step s = it.step;
     String t;
-    if (s == null) t = ru ? "Работает" : "Working";
-    else if ("thinking".equals(s.kind)) t = !s.summary.isEmpty() ? s.summary : (ru ? "Думает" : "Thinking");
-    else t = s.label.isEmpty() ? (ru ? "Работает" : "Working") : s.label;
+    if (s == null) t = "Working";
+    else if ("thinking".equals(s.kind)) t = !s.summary.isEmpty() ? s.summary : "Thinking";
+    else t = s.label.isEmpty() ? "Working" : s.label;
     return t.replaceAll("[.…]+$", "") + "…";
   }
 
   /** The card's small line: "Fable 5.2 · high · 12 steps". */
-  public static String meta (Item it, boolean ru) {
+  public static String meta (Item it) {
     List<String> parts = new ArrayList<>();
     if (!it.modelLabel.isEmpty()) parts.add(it.modelLabel);
     else if (!it.model.isEmpty()) parts.add(it.model);
     if (!it.thinking.isEmpty()) parts.add(it.thinking);
-    if (it.stepCount > 0) parts.add(ThinkingSteps.stepsCount(it.stepCount, ru));
+    if (it.stepCount > 0) parts.add(ThinkingSteps.stepsCount(it.stepCount));
     return String.join(" · ", parts);
   }
 
   /** A finished task's one line: "Done · 18 min", "Failed: why", "Stopped · 3 min". */
-  public static String finishedLine (Item it, boolean ru) {
+  public static String finishedLine (Item it) {
     long ms = elapsedMs(it, System.currentTimeMillis());
-    if (it.failed()) return (ru ? "Не удалось: " : "Failed: ") + (it.error.isEmpty() ? (ru ? "ошибка" : "an error") : it.error);
-    if (it.cancelled()) return (ru ? "Остановлено · " : "Stopped · ") + duration(ms, ru);
-    return (ru ? "Готово · " : "Done · ") + duration(ms, ru);
+    if (it.failed()) return "Failed: " + (it.error.isEmpty() ? "an error" : it.error);
+    if (it.cancelled()) return "Stopped · " + duration(ms);
+    return "Done · " + duration(ms);
   }
 
   /** The chat list's line while the chat works in the background. */
-  public static String listLine (boolean ru) {
-    return ru ? "работает в фоне…" : "working in background…";
+  public static String listLine () {
+    return "working in background…";
   }
 
   /** The chat header's subtitle: "working · 6 min" (from the oldest running task), or null when nothing runs. */
-  public static String headerLine (long chatId, long now, boolean ru) {
+  public static String headerLine (long chatId, long now) {
     List<Item> run = running(chatId);
-    if (run.isEmpty()) return working(chatId) ? (ru ? "работает…" : "working…") : null;
+    if (run.isEmpty()) return working(chatId) ? "working…" : null;
     long ms = elapsedMs(run.get(0), now);
     long min = Math.max(1, ms / 60_000);
-    String d = min < 60 ? min + (ru ? " мин" : " min") : duration(ms, ru);
-    return (ru ? "работает · " : "working · ") + d;
+    String d = min < 60 ? min + " min" : duration(ms);
+    return "working · " + d;
   }
 
   /**
@@ -473,25 +473,25 @@ public final class BackgroundWork {
    * The demo tasks of a chat at [now]: one running for [runningMs] (an orchestrator with a helper reading meetings),
    * and, when [withFinished], one done 18 min long and one failed, ended before [now].
    */
-  public static List<Item> demo (long chatId, long now, long runningMs, boolean withFinished, boolean ru) {
+  public static List<Item> demo (long chatId, long now, long runningMs, boolean withFinished) {
     List<Item> out = new ArrayList<>();
     Item r = new Item();
     r.id = "bg_demo_running";
     r.chatId = chatId;
-    r.title = ru ? "Материал для Orchard" : "Orchard research";
+    r.title = "Orchard research";
     r.model = "claude-fable-5-2";
     r.modelLabel = "Fable 5.2";
     r.thinking = "high";
     r.startedAt = now - runningMs;
     r.receivedAt = r.startedAt;
     r.canCancel = true;
-    String helper = ru ? "Ноябрьские встречи" : "November meetings";
+    String helper = "November meetings";
     String[][] steps = {
-      {"thinking", ru ? "Думает" : "Thinking", ru ? "Нужны цитаты для слайдов про повестку и бюджет" : "You want quotes for the agenda and budget slides"},
-      {"memory", ru ? "Ищу во встречах «Orchard»" : "Searching your meetings for “Orchard”", ""},
-      {"agent", ru ? "Запускаю помощника: Ноябрьские встречи" : "Starting a helper: November meetings", ""},
-      {"note", ru ? "Читаю «2026-11-05 Orchard intro»" : "Reading “2026-11-05 Orchard intro”", ""},
-      {"note", ru ? "Читаю «2026-11-12 Orchard follow-up»" : "Reading “2026-11-12 Orchard follow-up”", ""},
+      {"thinking", "Thinking", "You want quotes for the agenda and budget slides"},
+      {"memory", "Searching your meetings for “Orchard”", ""},
+      {"agent", "Starting a helper: November meetings", ""},
+      {"note", "Reading “2026-11-05 Orchard intro”", ""},
+      {"note", "Reading “2026-11-12 Orchard follow-up”", ""},
     };
     long t = r.startedAt;
     for (int i = 0; i < steps.length; i++) {
@@ -516,23 +516,23 @@ public final class BackgroundWork {
       Item d = new Item();
       d.id = "bg_demo_done";
       d.chatId = chatId;
-      d.title = ru ? "Сводка писем за неделю" : "Weekly inbox digest";
+      d.title = "Weekly inbox digest";
       d.modelLabel = "Opus 5.5";
       d.status = DONE;
       d.startedAt = now - runningMs - 40 * 60_000L;
       d.endedAt = d.startedAt + 18 * 60_000L;
       d.stepCount = 9;
-      d.resultSummary = ru ? "Собрал 12 писем, 3 требуют ответа." : "Collected 12 threads, 3 need a reply.";
+      d.resultSummary = "Collected 12 threads, 3 need a reply.";
       d.files.add("Weekly digest.md");
       d.receivedAt = d.endedAt;
       out.add(d);
       Item f = new Item();
       f.id = "bg_demo_failed";
       f.chatId = chatId;
-      f.title = ru ? "Расшифровка звонка" : "Call transcript";
+      f.title = "Call transcript";
       f.modelLabel = "Fable 5.2";
       f.status = FAILED;
-      f.error = ru ? "Модель отклонила запрос (400)" : "LLM request rejected (400)";
+      f.error = "LLM request rejected (400)";
       f.startedAt = now - runningMs - 15 * 60_000L;
       f.endedAt = f.startedAt + 3_000L;
       f.receivedAt = f.endedAt;

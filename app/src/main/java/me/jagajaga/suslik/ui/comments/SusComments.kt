@@ -13,7 +13,6 @@ import android.view.ViewGroup
 import android.widget.Toast
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.TextComments
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.component.chat.MessageView
 import org.thunderdog.challegram.data.TGMessage
@@ -184,7 +183,7 @@ object SusComments {
     controller.tdlib().client().send(TdApi.GetMessage(c.chatId, c.messageId)) { result ->
       UI.post {
         if (result is TdApi.Message) controller.highlightMessage(tgx.td.MessageId(result.chatId, result.id))
-        else UI.showToast(tr("That message is gone", "Этого сообщения больше нет"), Toast.LENGTH_SHORT)
+        else UI.showToast("That message is gone", Toast.LENGTH_SHORT)
       }
     }
   }
@@ -232,12 +231,12 @@ object SusComments {
         two.getOrNull(0)?.message?.let { m ->
           val t = m.suslikSelectableText!!.text
           val wide = wordRange(t, .2f, .8f)
-          store.add(chatId, m.newestMessage.id, wide[0], wide[1], t.substring(wide[0], wide[1]), tr("Is this still true?", "Это всё ещё так?"), m.newestMessage.date, true)
+          store.add(chatId, m.newestMessage.id, wide[0], wide[1], t.substring(wide[0], wide[1]), "Is this still true?", m.newestMessage.date, true)
         }
         two.getOrNull(1)?.message?.let { m ->
           val t = m.suslikSelectableText!!.text
           val part = wordRange(t, .4f, .55f)
-          store.add(chatId, m.newestMessage.id, part[0], part[1], t.substring(part[0], part[1]), tr("Check this one first, please", "Сначала проверь это, пожалуйста"), m.newestMessage.date, true)
+          store.add(chatId, m.newestMessage.id, part[0], part[1], t.substring(part[0], part[1]), "Check this one first, please", m.newestMessage.date, true)
         }
         changed(controller, chatId)
       }

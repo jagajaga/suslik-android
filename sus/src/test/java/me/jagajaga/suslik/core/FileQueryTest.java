@@ -228,15 +228,14 @@ public class FileQueryTest {
   @Test
   public void dateGroupsOnlyWhenSortedByDate () throws Exception {
     List<FileQuery.Row> rows = FileQuery.rows(sample(), new FileQuery.Filters(), FileQuery.Sort.NEWEST, "", null, NOW, TZ);
-    List<FileQuery.Group> g = FileQuery.groups(rows, FileQuery.Sort.NEWEST, NOW, TZ, false);
+    List<FileQuery.Group> g = FileQuery.groups(rows, FileQuery.Sort.NEWEST, NOW, TZ);
     assertEquals(Arrays.asList("Today", "Yesterday", "This week", "November 2026", "October 2026"), g.stream().map(x -> x.title).collect(Collectors.toList()));
     assertEquals(3, g.get(4).rows.size());
-    List<FileQuery.Group> ru = FileQuery.groups(FileQuery.rows(sample(), new FileQuery.Filters(), FileQuery.Sort.OLDEST, "", null, NOW, TZ), FileQuery.Sort.OLDEST, NOW, TZ, true);
-    assertEquals(Arrays.asList("Октябрь 2026", "Ноябрь 2026", "На этой неделе", "Вчера", "Сегодня"), ru.stream().map(x -> x.title).collect(Collectors.toList()));
-    List<FileQuery.Group> byName = FileQuery.groups(rows, FileQuery.Sort.NAME, NOW, TZ, false);
+    List<FileQuery.Group> ru = FileQuery.groups(FileQuery.rows(sample(), new FileQuery.Filters(), FileQuery.Sort.OLDEST, "", null, NOW, TZ), FileQuery.Sort.OLDEST, NOW, TZ);
+    List<FileQuery.Group> byName = FileQuery.groups(rows, FileQuery.Sort.NAME, NOW, TZ);
     assertEquals(1, byName.size());
     assertNull(byName.get(0).title);
-    assertEquals(0, FileQuery.groups(new ArrayList<>(), FileQuery.Sort.SIZE, NOW, TZ, false).size());
+    assertEquals(0, FileQuery.groups(new ArrayList<>(), FileQuery.Sort.SIZE, NOW, TZ).size());
     assertEquals("today", FileQuery.groupKey(T + D, NOW, TZ));
     assertEquals("a Monday's yesterday is last week's Sunday", "yesterday", FileQuery.groupKey(T - 3 * D + H, NOW - 2 * D * 1000, TZ));
   }
@@ -244,7 +243,7 @@ public class FileQueryTest {
   @Test
   public void chipsShowTheirValueOnceSet () {
     FileQuery.Filters f = new FileQuery.Filters();
-    List<FileQuery.Chip> c = FileQuery.chips(f, FileQuery.Sort.NAME, false, false, TZ);
+    List<FileQuery.Chip> c = FileQuery.chips(f, FileQuery.Sort.NAME, false, TZ);
     assertEquals(Arrays.asList("Kind", "Chat", "Date", "From"), c.stream().map(x -> x.label).collect(Collectors.toList()));
     assertTrue(c.stream().noneMatch(x -> x.set));
     f.type = "pdf";
@@ -254,14 +253,12 @@ public class FileQueryTest {
     f.fromDay = T - 6 * D;
     f.toDay = T;
     f.sender = FileQuery.FROM_BOT;
-    c = FileQuery.chips(f, FileQuery.Sort.NAME, false, false, TZ);
+    c = FileQuery.chips(f, FileQuery.Sort.NAME, false, TZ);
     assertEquals(Arrays.asList("PDF", "Trip to Varmond", "12 Nov – 18 Nov", "From Suslik"), c.stream().map(x -> x.label).collect(Collectors.toList()));
     assertTrue(c.stream().allMatch(x -> x.set));
-    List<FileQuery.Chip> one = FileQuery.chips(new FileQuery.Filters(), FileQuery.Sort.SIZE, true, true, TZ);
-    assertEquals("a chat's tab: the sort first, no chat chip", Arrays.asList("По размеру", "Тип", "Дата", "От кого"), one.stream().map(x -> x.label).collect(Collectors.toList()));
+    List<FileQuery.Chip> one = FileQuery.chips(new FileQuery.Filters(), FileQuery.Sort.SIZE, true, TZ);
     assertEquals(FileQuery.CHIP_SORT, one.get(0).kind);
     f.range = FileQuery.Range.WEEK;
-    assertEquals("На этой неделе", FileQuery.rangeLabel(f, true, TZ));
   }
 
   @Test

@@ -127,7 +127,7 @@ def toolbar(path, pad):
     except OSError:
         return None
     box = None
-    for m in re.finditer(r'text="(Copy|Comment|Quote|Share|Select all|Копировать|Комментарий|Цитировать|Поделиться|Выбрать все)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
+    for m in re.finditer(r'text="(Copy|Comment|Quote|Share|Select all)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
         l, t, r, b = map(int, m.groups()[1:])
         box = [l, t, r, b] if box is None else [min(box[0], l), min(box[1], t), max(box[2], r), max(box[3], b)]
     return None if box is None else [box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad]

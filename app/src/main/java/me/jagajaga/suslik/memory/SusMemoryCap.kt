@@ -26,7 +26,6 @@ import org.thunderdog.challegram.tool.UI
  */
 // feature: memory.page
 class SusMemoryCap(private val host: ViewController<*>, private val saved: () -> Unit, private val sync: me.jagajaga.suslik.cache.SusSync? = null) {
-  private val ru: Boolean get() = java.util.Locale.getDefault().language == "ru"
 
   /** The cap's answer; null while unknown or when he cannot change it here. */
   var cap: MemoryCap? = null
@@ -49,21 +48,21 @@ class SusMemoryCap(private val host: ViewController<*>, private val saved: () ->
     if (SusDemo.isActive) android.util.Log.i("Suslik", "memory cap: sheet " + (if (c.subscription) "subscription" else "api-key"))
     if (c.subscription) {
       val choices = c.shares.map { MemoryCap.share(it) }
-      val titles = choices.map { c.choice(it, ru) } + MemoryCap.other(ru)
+      val titles = choices.map { c.choice(it) } + MemoryCap.other()
       val ids = IDS.copyOf(titles.size)
       val now = c.cap?.share
       val icons = IntArray(titles.size) { i ->
         if (i < choices.size && now != null && Math.abs(choices[i].share!! - now) < 1e-6) R.drawable.baseline_check_24 else if (i < choices.size) R.drawable.baseline_data_usage_24 else R.drawable.baseline_edit_24
       }
-      host.showOptions(c.question(ru), ids, titles.toTypedArray(), null, icons) { _, id ->
+      host.showOptions(c.question(), ids, titles.toTypedArray(), null, icons) { _, id ->
         val i = ids.indexOf(id)
         if (i in choices.indices) save(choices[i]) else if (i == choices.size) ask(c, null)
         true
       }
     } else {
       val monthly = c.cap?.isMonthly == true
-      host.showOptions(c.question(ru), intArrayOf(R.id.btn_suslikOption0, R.id.btn_suslikOption1),
-        arrayOf(MemoryCap.perDay(ru), MemoryCap.perMonth(ru)), null,
+      host.showOptions(c.question(), intArrayOf(R.id.btn_suslikOption0, R.id.btn_suslikOption1),
+        arrayOf(MemoryCap.perDay(), MemoryCap.perMonth()), null,
         intArrayOf(if (!monthly) R.drawable.baseline_check_24 else R.drawable.baseline_today_24, if (monthly) R.drawable.baseline_check_24 else R.drawable.baseline_date_range_24)) { _, id ->
         ask(c, if (id == R.id.btn_suslikOption1) "month" else "day")
         true
@@ -74,15 +73,15 @@ class SusMemoryCap(private val host: ViewController<*>, private val saved: () ->
 
   /** The amount in Telegram X's input alert; its hint says the range, then the time left at what he typed. */
   private fun ask(c: MemoryCap, period: String?) {
-    val title = if (c.subscription) (if (ru) "Доля недели, %" else "Share of the week, %")
-      else if (period == "month") (if (ru) "Долларов в месяц" else "Dollars a month") else (if (ru) "Долларов в день" else "Dollars a day")
+    val title = if (c.subscription) "Share of the week, %"
+      else if (period == "month") "Dollars a month" else "Dollars a day"
     val now = c.cap
     val current = when {
       c.subscription && now?.share != null -> Math.round(now.share!! * 100).toString()
       !c.subscription && now?.usd != null && (now.isMonthly == (period == "month")) -> Math.round(now.usd!!).toString()
       else -> ""
     }
-    val group = host.openInputAlert(title, c.fieldHint(current, period, ru), R.string.Save, R.string.Cancel, current, { _, typed ->
+    val group = host.openInputAlert(title, c.fieldHint(current, period), R.string.Save, R.string.Cancel, current, { _, typed ->
       val v = (if (c.subscription) c.percent(typed) else c.dollars(typed)) ?: return@openInputAlert false
       save(if (c.subscription) MemoryCap.share(v / 100.0) else MemoryCap.usd(v, period ?: "day"))
       true
@@ -92,7 +91,7 @@ class SusMemoryCap(private val host: ViewController<*>, private val saved: () ->
       override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
       override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
       override fun afterTextChanged(s: Editable?) {
-        val hint = c.fieldHint(s?.toString(), period, ru)
+        val hint = c.fieldHint(s?.toString(), period)
         group.setHint(hint)
         if (SusDemo.isActive) android.util.Log.i("Suslik", "memory cap: typed '${s}' -> $hint")
       }
@@ -107,11 +106,11 @@ class SusMemoryCap(private val host: ViewController<*>, private val saved: () ->
       UI.post {
         if (host.isDestroyed) return@post
         if (c == null) {
-          UI.showToast((r as? TdApi.Error)?.message ?: (if (ru) "Не удалось сохранить" else "Could not save"), android.widget.Toast.LENGTH_LONG)
+          UI.showToast((r as? TdApi.Error)?.message ?: "Could not save", android.widget.Toast.LENGTH_LONG)
           return@post
         }
         cap = c
-        if (SusDemo.isActive) android.util.Log.i("Suslik", "memory cap: saved $body -> " + (c.left(c.cap, false) ?: "-"))
+        if (SusDemo.isActive) android.util.Log.i("Suslik", "memory cap: saved $body -> " + (c.left(c.cap) ?: "-"))
         saved()
       }
     }

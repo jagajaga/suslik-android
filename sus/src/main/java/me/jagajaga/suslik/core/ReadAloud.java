@@ -137,11 +137,11 @@ public final class ReadAloud {
   /** The demo's answer to GET /api/v1/tts/voices: the gateway's voices, as on the server. */
   public static final String DEMO_VOICES =
     "{\"available\":true,\"model\":\"eleven_v4_turbo\",\"format\":\"mp3_44100_64\",\"defaultVoice\":\"EXAVITQu4vr4xnSDxMaL\",\"voices\":[" +
-    "{\"id\":\"EXAVITQu4vr4xnSDxMaL\",\"name\":\"Sarah\",\"gender\":\"female\",\"description\":\"Warm, calm, clear\",\"descriptionRu\":\"Тёплый, спокойный, чёткий\"}," +
-    "{\"id\":\"Xb7hH8MSUJpSbSDYk0k2\",\"name\":\"Alice\",\"gender\":\"female\",\"description\":\"Confident, British\",\"descriptionRu\":\"Уверенный, британский\"}," +
-    "{\"id\":\"pFZP5JQG7iQjIQuC4Bku\",\"name\":\"Lily\",\"gender\":\"female\",\"description\":\"Soft, velvety\",\"descriptionRu\":\"Мягкий, бархатный\"}," +
-    "{\"id\":\"nPczCjzI2devNBz1zQrb\",\"name\":\"Brian\",\"gender\":\"male\",\"description\":\"Deep, steady\",\"descriptionRu\":\"Низкий, ровный\"}," +
-    "{\"id\":\"onwK4e9ZLuTAKqWW03F9\",\"name\":\"Daniel\",\"gender\":\"male\",\"description\":\"Measured, newsreader\",\"descriptionRu\":\"Размеренный, дикторский\"}]," +
+    "{\"id\":\"EXAVITQu4vr4xnSDxMaL\",\"name\":\"Sarah\",\"gender\":\"female\",\"description\":\"Warm, calm, clear\"}," +
+    "{\"id\":\"Xb7hH8MSUJpSbSDYk0k2\",\"name\":\"Alice\",\"gender\":\"female\",\"description\":\"Confident, British\"}," +
+    "{\"id\":\"pFZP5JQG7iQjIQuC4Bku\",\"name\":\"Lily\",\"gender\":\"female\",\"description\":\"Soft, velvety\"}," +
+    "{\"id\":\"nPczCjzI2devNBz1zQrb\",\"name\":\"Brian\",\"gender\":\"male\",\"description\":\"Deep, steady\"}," +
+    "{\"id\":\"onwK4e9ZLuTAKqWW03F9\",\"name\":\"Daniel\",\"gender\":\"male\",\"description\":\"Measured, newsreader\"}]," +
     "\"limits\":{\"perRequest\":5000,\"perDay\":40000},\"usedToday\":3120}";
 
   /** The gateway's error code (JSON "code") → whether it is worth telling the owner which limit he hit. */

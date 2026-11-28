@@ -1318,7 +1318,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       tools.setColorFilter(Theme.iconColor());
       addThemeFilterListener(tools, ColorId.icon);
       tools.setOnClickListener(v -> showOptions(null, new int[] {R.id.btn_suslikComposerEmoji, R.id.btn_camera},
-        new String[] {me.jagajaga.suslik.settings.SusListKt.tr("Emoji and stickers", "Эмодзи и стикеры"), me.jagajaga.suslik.settings.SusListKt.tr("Camera", "Камера")},
+        new String[] {"Emoji and stickers", "Camera"},
         new int[] {OptionColor.NORMAL, OptionColor.NORMAL},
         new int[] {R.drawable.baseline_emoticon_outline_24, R.drawable.baseline_camera_alt_24},
         (itemView, id) -> {
@@ -4657,13 +4657,13 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (!"telegram".equals(me.jagajaga.suslik.core.SusEngine.chatOrigin(chat.id)) && !tdlib.isSelfChat(chat.id)) {
       // Suslik: the Mac's ↑ for a touch screen (chat.edit_last); ↑ on a keyboard does the same.
       ids.append(R.id.btn_suslikEditLast);
-      strings.append(me.jagajaga.suslik.settings.SusListKt.tr("Edit last message", "Изменить последнее"));
+      strings.append("Edit last message");
     }
 
     if (tdlib.chatFolders().length > 0 && !tdlib.isSelfChat(chat.id)) {
       // Suslik: which folders this chat is in, ticked and editable (core/SusFolders, ui/SusChatFolders).
       ids.append(R.id.btn_suslikChatFolders);
-      strings.append(me.jagajaga.suslik.settings.SusListKt.tr("Folders…", "Папки…"));
+      strings.append("Folders…");
     }
 
     if (tdlib.canReportChatSpam(chat.id)) {
@@ -4815,7 +4815,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (me.jagajaga.suslik.core.TdFactory.isWaitingForBot(msg.getMessage())) {
       // Suslik: stored by the server, the bot has not got it yet (it goes out by itself when the bot is back).
       if (b.length() > 0) b.append(". ");
-      b.append(me.jagajaga.suslik.settings.SusListKt.tr("Waiting for the bot", "Ждёт бота"));
+      b.append("Waiting for the bot");
     }
     if (msg.isFailed()) {
       String[] errors = msg.getFailureMessages();
@@ -6795,10 +6795,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
         // The send button's own hint, not a toast: the text in the field shows the send button, whose first-time
         // "Hold to send later" tip then lay across a toast (visual QA 2026-11-16, qa-chat-03-edit-last). One tip replaces it.
         showBottomHint("copy".equals(t[0])
-          ? me.jagajaga.suslik.settings.SusListKt.tr("Your last message: change it and send", "Ваше последнее сообщение: измените и отправьте")
-          : me.jagajaga.suslik.settings.SusListKt.tr("Taken back: change it and send", "Возвращено: измените и отправьте"), false);
+          ? "Your last message: change it and send"
+          : "Taken back: change it and send", false);
       } else if (r instanceof TdApi.Error) {
-        UI.showToast(me.jagajaga.suslik.settings.SusListKt.tr("Nothing to edit yet", "Пока нечего изменить"), Toast.LENGTH_SHORT);
+        UI.showToast("Nothing to edit yet", Toast.LENGTH_SHORT);
       }
     }));
     return true;

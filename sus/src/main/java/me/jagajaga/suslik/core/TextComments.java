@@ -430,12 +430,8 @@ public final class TextComments {
   }
 
   /** "3 comments" / "3 комментария". */
-  public static String countText (int n, boolean russian) {
-    if (!russian) return n + (n == 1 ? " comment" : " comments");
-    int d = n % 10, h = n % 100;
-    if (d == 1 && h != 11) return n + " комментарий";
-    if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return n + " комментария";
-    return n + " комментариев";
+  public static String countText (int n) {
+    return n + (n == 1 ? " comment" : " comments");
   }
 
   // File

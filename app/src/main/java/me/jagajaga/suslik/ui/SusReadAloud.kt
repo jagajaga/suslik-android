@@ -27,7 +27,6 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import me.jagajaga.suslik.core.ReadAloud
 import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import org.json.JSONObject
 import org.thunderdog.challegram.data.TGMessage
 import org.thunderdog.challegram.tool.UI
@@ -209,12 +208,12 @@ object SusReadAloud {
     when (state.failed(k, engine)) {
       ReadAloud.Action.FALLBACK -> {
         Eleven.stop()
-        UI.showToast(tr("Phone voice: ", "Голос телефона: ") + (why ?: tr("ElevenLabs is unavailable", "ElevenLabs недоступен")), Toast.LENGTH_SHORT)
+        UI.showToast("Phone voice: " + (why ?: "ElevenLabs is unavailable"), Toast.LENGTH_SHORT)
         Phone.start(UI.getContext().applicationContext, k, text)
       }
       ReadAloud.Action.STOP -> {
         stopPlayers()
-        UI.showToast(tr("Read aloud stopped", "Чтение остановлено") + (why?.let { ": $it" } ?: ""), Toast.LENGTH_SHORT)
+        UI.showToast("Read aloud stopped" + (why?.let { ": $it" } ?: ""), Toast.LENGTH_SHORT)
       }
       else -> {}
     }
@@ -250,7 +249,7 @@ object SusReadAloud {
       voice(ctx)?.let { body.put("voice", it) }
       stopPreview()
       val p = gatewayPlayer(ctx, "/api/v1/tts", body.toString().toByteArray())
-        ?: run { onFailed(k, ReadAloud.Engine.ELEVEN, tr("not signed in", "нет входа")); return }
+        ?: run { onFailed(k, ReadAloud.Engine.ELEVEN, "not signed in"); return }
       p.addListener(object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
           if (isPlaying && key == k) { onPlaying(k, ReadAloud.Engine.ELEVEN); main.removeCallbacks(tick); main.post(tick) }
@@ -279,7 +278,7 @@ object SusReadAloud {
           val j = runCatching { JSONObject(String(c.responseBody)) }.getOrNull()
           return j?.optString("error")?.takeIf { it.isNotEmpty() } ?: "HTTP ${c.responseCode}"
         }
-        if (c is HttpDataSource.HttpDataSourceException) return tr("no connection to the server", "нет связи с сервером")
+        if (c is HttpDataSource.HttpDataSourceException) return "no connection to the server"
         c = c.cause
       }
       return e.errorCodeName
@@ -312,7 +311,7 @@ object SusReadAloud {
       at = 0
       val engine = tts ?: TextToSpeech(ctx) { status ->
         ready = status == TextToSpeech.SUCCESS
-        if (!ready) { key?.let { onFailed(it, ReadAloud.Engine.PHONE, tr("no speech engine on this phone", "на телефоне нет синтеза речи")) }; return@TextToSpeech }
+        if (!ready) { key?.let { onFailed(it, ReadAloud.Engine.PHONE, "no speech engine on this phone") }; return@TextToSpeech }
         if (pendingStart) { pendingStart = false; speakFrom(at) }
       }.also { e ->
         tts = e

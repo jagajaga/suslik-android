@@ -20,7 +20,6 @@ import me.jagajaga.suslik.core.FolderReview
 import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.core.SusFolders
 import me.jagajaga.suslik.core.SusFunctions
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
 import org.thunderdog.challegram.R
@@ -120,7 +119,7 @@ object SusFolderReview {
       tdlib.client().send(TdApi.GetChat(item.chatId)) { r ->
         UI.post {
           if (from.isDestroyed) return@post
-          if (r is TdApi.Chat) open(from, item, replacing) else UI.showToast(tr("That chat is gone", "Этого чата больше нет"), Toast.LENGTH_SHORT)
+          if (r is TdApi.Chat) open(from, item, replacing) else UI.showToast("That chat is gone", Toast.LENGTH_SHORT)
         }
       }
       return
@@ -169,12 +168,12 @@ object SusFolderReview {
     val folder = FolderReview.folderName(view, item)
     val at = items.indexOfFirst { it.key() == item.key() }
     val place = if (at >= 0 && items.size > 1) " · ${at + 1}/${items.size}" else ""
-    val what = if (item.isCreate()) tr("new folder %s", "новая папка %s").format(folder) else folder
-    fillBar(c, tr("Suggested: %s", "Предложено: %s").format(what) + place, 1,
-      TopBarView.Item(R.id.btn_suslikFolderAccept, tr("Add", "Добавить")) { decide(c, item, true) }.setNoDismiss(),
-      TopBarView.Item(R.id.btn_suslikFolderReviewOther, tr("Folder ▾", "Папка ▾")) { chooseFolder(c, item) }.setNoDismiss(),
-      TopBarView.Item(R.id.btn_suslikFolderDismiss, tr("Dismiss", "Нет")) { decide(c, item, false) }.setNoDismiss().setIsNegative(),
-      TopBarView.Item(R.id.btn_suslikFolderReviewNew, tr("Create", "Создать")) { newFolder(c, item) }.setNoDismiss()
+    val what = if (item.isCreate()) "new folder %s".format(folder) else folder
+    fillBar(c, "Suggested: %s".format(what) + place, 1,
+      TopBarView.Item(R.id.btn_suslikFolderAccept, "Add") { decide(c, item, true) }.setNoDismiss(),
+      TopBarView.Item(R.id.btn_suslikFolderReviewOther, "Folder ▾") { chooseFolder(c, item) }.setNoDismiss(),
+      TopBarView.Item(R.id.btn_suslikFolderDismiss, "Dismiss") { decide(c, item, false) }.setNoDismiss().setIsNegative(),
+      TopBarView.Item(R.id.btn_suslikFolderReviewNew, "Create") { newFolder(c, item) }.setNoDismiss()
     )
   }
 
@@ -191,8 +190,8 @@ object SusFolderReview {
       label.text = text
     }
     bar.findViewById<TopBarView>(R.id.btn_suslikFolderReviewActions)?.setItems(*buttons)
-    // Four buttons at 360 dp with Telegram X's 16 dp each side cut every Russian label ("ДОБАВИ…", "Н…"; visual QA
-    // 2026-11-17, qa-review-03 at 720 px): 8 dp a side leaves them whole, and they still read as four buttons.
+    // Four buttons at 360 dp with Telegram X's 16 dp each side cut longer labels (visual QA 2026-11-17, qa-review-03
+    // at 720 px): 8 dp a side leaves them whole, and they still read as four buttons.
     bar.findViewById<TopBarView>(R.id.btn_suslikFolderReviewActions)?.let { actions ->
       fun pad(v: View) {
         if (v is TextView) v.setPadding(Screen.dp(8f), 0, Screen.dp(8f), 0) else if (v is ViewGroup) for (i in 0 until v.childCount) pad(v.getChildAt(i))
@@ -235,11 +234,11 @@ object SusFolderReview {
   private fun chooseFolder(c: MessagesController, item: FolderReview.Item) {
     val folders = view?.folders.orEmpty().filter { !(item.isAdd() && it.id == item.suggestion.folderId) }
     val ids = IntArray(folders.size + 1) { it + 1 }
-    val names = Array(folders.size + 1) { i -> if (i < folders.size) SusFolders.tabName(folders[i]) else tr("New folder…", "Новая папка…") }
+    val names = Array(folders.size + 1) { i -> if (i < folders.size) SusFolders.tabName(folders[i]) else "New folder…" }
     // A folder's own emoji is its icon (as in the folders dropdown): no generic folder icon before it, an empty slot
     // keeps the names in one column with "New folder…".
     val icons = IntArray(folders.size + 1) { i -> if (i < folders.size) R.drawable.suslik_blank_24 else R.drawable.baseline_create_new_folder_24 }
-    c.showOptions(tr("Put it in another folder", "В другую папку"), ids, names, null, icons) { _, id ->
+    c.showOptions("Put it in another folder", ids, names, null, icons) { _, id ->
       val f = folders.getOrNull(id - 1)
       if (f == null) newFolder(c, item) else scope.launch {
         for (chat in item.chats()) {
@@ -257,7 +256,7 @@ object SusFolderReview {
   /** New folder…: a folder with this chat (a new-folder suggestion's chats); the suggestion is answered. */
   private fun newFolder(c: MessagesController, item: FolderReview.Item) {
     val suggested = if (item.isCreate()) FolderReview.folderName(view, item) else ""
-    c.openInputAlert(tr("New folder", "Новая папка"), tr("For example: 🧮 Taxes", "Например: 🧮 Налоги"),
+    c.openInputAlert("New folder", "For example: 🧮 Taxes",
       R.string.Save, R.string.Cancel, suggested, { _, result ->
         val (emoji, title) = SusFolders.split(result).let { it[0] to it[1] }
         if (title.isEmpty()) return@openInputAlert false
@@ -283,13 +282,13 @@ object SusFolderReview {
   /** POST /api/v1/folders/:id/similar: the server's picks become one-chat 'add' suggestions; null when it failed. */
   // feature: chats.folders.similar
   internal suspend fun similar(c: ViewController<*>, folderId: Int): List<SusFolders.Suggestion>? {
-    UI.showToast(tr("Looking for similar chats…", "Ищу похожие чаты…"), Toast.LENGTH_SHORT)
+    UI.showToast("Looking for similar chats…", Toast.LENGTH_SHORT)
     val json = api(c, "POST", "/api/v1/folders/$folderId/similar", "{}") ?: return null
     val found = FolderReview.parseSimilar(json)
     val n = FolderReview.chatCount(found)
     android.util.Log.i("Suslik", "folder review: similar to $folderId: $n")
-    UI.showToast(if (n == 0) tr("No similar chats found", "Похожих чатов не нашлось")
-      else tr("Similar chats: %d", "Похожих чатов: %d").format(n), Toast.LENGTH_SHORT)
+    UI.showToast(if (n == 0) "No similar chats found"
+      else "Similar chats: %d".format(n), Toast.LENGTH_SHORT)
     return found
   }
 
@@ -316,7 +315,7 @@ object SusFolderReview {
     val firstFound = if (newFolderId != null) after.firstOrNull { FolderReview.isSimilar(it.suggestion) && it.suggestion.folderId == newFolderId } else null
     val next = firstFound ?: FolderReview.next(before, decided, after)
     if (next == null) {
-      UI.showToast(tr("All folder suggestions reviewed", "Все предложения по папкам разобраны"), Toast.LENGTH_SHORT)
+      UI.showToast("All folder suggestions reviewed", Toast.LENGTH_SHORT)
       c.navigateBack()
       return
     }
@@ -326,7 +325,7 @@ object SusFolderReview {
   /** A merge (no chat to open): Accept / Dismiss in an option sheet, then the next one. */
   private fun decideWhole(from: ViewController<*>, item: FolderReview.Item, replacing: MessagesController?) {
     from.showOptions(item.suggestion.text, intArrayOf(R.id.btn_suslikFolderAccept, R.id.btn_suslikFolderDismiss),
-      arrayOf(tr("Accept", "Принять"), tr("Dismiss", "Отклонить")), null,
+      arrayOf("Accept", "Dismiss"), null,
       intArrayOf(R.drawable.baseline_check_24, R.drawable.baseline_close_24)) { _, id ->
       val accept = id == R.id.btn_suslikFolderAccept
       scope.launch {
@@ -340,7 +339,7 @@ object SusFolderReview {
           val next = FolderReview.next(before, item, after)
           if (next == null) replacing.navigateBack() else open(replacing, next, replacing)
         } else {
-          UI.showToast(if (accept) tr("Done", "Готово") else tr("Dismissed", "Отклонено"), Toast.LENGTH_SHORT)
+          UI.showToast(if (accept) "Done" else "Dismissed", Toast.LENGTH_SHORT)
         }
       }
       true

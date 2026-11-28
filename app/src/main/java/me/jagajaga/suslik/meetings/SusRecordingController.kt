@@ -17,7 +17,6 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import me.jagajaga.suslik.cache.SusSync
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusApi
 import me.jagajaga.suslik.ui.SusProfilePager
 import org.drinkless.tdlib.TdApi
@@ -113,7 +112,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
   override fun getSearchHint(): Int = R.string.Search
   override fun getFloatingButtonId(): Int = R.drawable.baseline_play_arrow_36_white
 
-  override fun tabTitles(): List<String> = listOf(tr("Summary", "Сводка"), tr("Transcript", "Текст"), tr("People", "Люди"), tr("Notes", "Заметки"))
+  override fun tabTitles(): List<String> = listOf("Summary", "Transcript", "People", "Notes")
   override fun startTab(): Int = when {
     tab?.startsWith("naming-") == true -> if (tab!!.endsWith("-people")) PEOPLE else TRANSCRIPT
     tab == "naming" || tab?.startsWith("progress") == true -> TRANSCRIPT
@@ -156,14 +155,14 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
   private fun subtitle(withPlace: Boolean): String {
     val d = detail
     return listOfNotNull(
-      (d?.start ?: known?.start)?.let { SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd") + ", HH:mm", Locale.getDefault()).format(it) },
+      (d?.start ?: known?.start)?.let { SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd") + ", HH:mm", me.jagajaga.suslik.settings.uiLocale()).format(it) },
       (d?.length ?: known?.duration)?.let { MeetingData.length(it) },
       if (withPlace) (d?.place ?: d?.event?.location?.ifBlank { null } ?: known?.place) else null,
     ).joinToString(" · ")
   }
 
   private fun showHeader() {
-    setHeader(getName().toString().ifEmpty { tr("Recording", "Запись") }, subtitle(false), subtitle(true))
+    setHeader(getName().toString().ifEmpty { "Recording" }, subtitle(false), subtitle(true))
     val (emoji, accent) = MeetingLook.of(detail?.emoji ?: known?.emoji, recordingId)
     setCover(tdlib.accentColor(accent), Letters(emoji))
   }
@@ -215,7 +214,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
     nb.visibility = if (e == null) View.GONE else View.VISIBLE
   }
 
-  private fun displayName(name: String?): String = if (name == "me") tr("You", "Вы") else name ?: ""
+  private fun displayName(name: String?): String = if (name == "me") "You" else name ?: ""
 
   /** The meeting as the rows show it now: a speaker being named already carries the picked name (rolled back if it fails). */
   private fun shown(d: MeetingData.Detail): MeetingData.Detail = d.copy(speakers = d.speakers.map { sp ->
@@ -254,7 +253,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
       when {
         d == null && detail != null -> sync?.failed(err) { load() }
         d == null -> {
-          failed = me.jagajaga.suslik.cache.SusNet.words(err, tr("Can't load this recording", "Не удалось загрузить запись"))
+          failed = me.jagajaga.suslik.cache.SusNet.words(err, "Can't load this recording")
           fillAll()
         }
         else -> {
@@ -370,7 +369,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
   private fun fillAll() {
     val d = detail
     if (d == null) {
-      val wait = listOf(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL), ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, failed ?: tr("Loading…", "Загрузка…"), false))
+      val wait = listOf(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL), ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, failed ?: "Loading…", false))
       listOf(SUMMARY, PEOPLE, NOTES).forEach { setRows(it, wait) }
       return
     }
@@ -397,17 +396,17 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
     if (body) add(ListItem(ListItem.TYPE_SHADOW_TOP))
     if (d.description.isNotBlank()) addAll(ivRows(listOf(paragraph(d.description))))
     if (d.keyPoints.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Key points", "Главное"), false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Key points", false).setTextColorId(ColorId.textNeutral))
       addAll(ivRows(listOf(bullets(d.keyPoints))))
     }
     if (d.decisions.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Decisions", "Решения"), false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Decisions", false).setTextColorId(ColorId.textNeutral))
       addAll(ivRows(listOf(bullets(d.decisions))))
     }
     if (body) add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     if (d.actions.isNotEmpty()) {
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Action items", "Задачи"), false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Action items", false).setTextColorId(ColorId.textNeutral))
       d.actions.forEachIndexed { i, a ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
         add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikMeetingAction, R.drawable.baseline_check_24, a.task, false)
@@ -416,13 +415,13 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikMeetingDiscuss, R.drawable.baseline_chat_bubble_24, tr("Discuss in a chat", "Обсудить в чате"), false)
-      .setStringValue(tr("Opens a chat that already knows this meeting", "Откроет чат, который уже знает эту встречу")))
+    add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikMeetingDiscuss, R.drawable.baseline_chat_bubble_24, "Discuss in a chat", false)
+      .setStringValue("Opens a chat that already knows this meeting"))
     val place = d.place ?: d.event?.location?.ifBlank { null }
     if (place != null || d.event != null) {
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikMeetingPlace, R.drawable.baseline_location_on_24, place ?: d.event!!.title, false)
-        .setStringValue(d.event?.title?.takeIf { place != null && it.isNotBlank() }?.let { tr("Calendar: %s", "Календарь: %s").format(it) } ?: ""))
+        .setStringValue(d.event?.title?.takeIf { place != null && it.isNotBlank() }?.let { "Calendar: %s".format(it) } ?: ""))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
   }
@@ -444,7 +443,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
     val speakers = (mine.take(1) + d.speakers.filter { !it.owner })
       .sortedWith(compareByDescending<MeetingData.Speaker> { it.owner }.thenByDescending { talk[it.speaker] ?: 0.0 })
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("In this meeting", "На встрече"), false).setTextColorId(ColorId.textNeutral))
+    add(ListItem(ListItem.TYPE_HEADER, 0, 0, "In this meeting", false).setTextColorId(ColorId.textNeutral))
     speakers.forEachIndexed { i, sp ->
       if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
       val s = if (sp.owner) ownerTalk else talk[sp.speaker] ?: 0.0
@@ -456,7 +455,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
     val invited = d.event?.attendees.orEmpty().filter { it.isNotBlank() && it.lowercase() !in heard }
     if (invited.isNotEmpty()) {
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Also invited", "Ещё приглашены"), false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Also invited", false).setTextColorId(ColorId.textNeutral))
       invited.forEachIndexed { i, name ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
         add(ListItem(ROW_PERSON, R.id.btn_suslikMeetingInvited).setData(Who.Invited(name)))
@@ -473,7 +472,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
     val list = notes
     if (list.isNullOrEmpty()) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, if (list == null) tr("Loading…", "Загрузка…") else tr("No notes about this meeting", "Заметок об этой встрече нет"), false))
+      add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, if (list == null) "Loading…" else "No notes about this meeting", false))
       return@buildList
     }
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
@@ -528,7 +527,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
         if (e != null) {
           // Being named: the picked name at once, the step under it, Telegram X's progress circle at the right.
           val name = if (e.undo()) e.rowName() ?: d.sp.label else displayName(e.rowName())
-          val step = me.jagajaga.suslik.core.VoiceNaming.Words.stepShort(e, me.jagajaga.suslik.people.SusNaming.ru())
+          val step = me.jagajaga.suslik.core.VoiceNaming.Words.stepShort(e)
           setTitleColorSet(org.thunderdog.challegram.util.text.TextColorSets.Regular.NORMAL)
           setTitle(name)
           setAvatar(null, if (e.undo()) AvatarPlaceholder.Metadata(SusTranscript.unnamedColor(), Letters("?"))
@@ -543,15 +542,15 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
           else org.thunderdog.challegram.util.text.TextColorSets.Regular.NORMAL)
         when {
           sp.owner -> {
-            setTitle(tr("You", "Вы"))
+            setTitle("You")
             setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(5), letters(tdlib.myUser()?.let { it.firstName + " " + it.lastName } ?: "You")))
           }
           SusTranscript.unnamed(sp) && sp.guess != null -> {
-            setTitle(sp.label + " · " + tr("Likely %s", "Вероятно, %s").format(sp.guess.name))
+            setTitle(sp.label + " · Likely %s".format(sp.guess.name))
             setAvatar(null, AvatarPlaceholder.Metadata(SusTranscript.unnamedColor(), Letters("?")))
           }
           SusTranscript.unnamed(sp) -> {
-            setTitle(sp.label + " · " + tr("Name this voice", "Назвать голос"))
+            setTitle(sp.label + " · Name this voice")
             setAvatar(null, AvatarPlaceholder.Metadata(SusTranscript.unnamedColor(), Letters("?")))
           }
           else -> {
@@ -559,18 +558,18 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
             setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(SusTranscript.accent(sp.label)), letters(sp.label)))
           }
         }
-        val spoke = tr("Spoke %s · %d%%", "Говорил %s · %d%%").format(MeetingData.length(d.seconds), d.share)
+        val spoke = "Spoke %s · %d%%".format(MeetingData.length(d.seconds), d.share)
         val g = sp.guess?.takeIf { SusTranscript.unnamed(sp) }
-        val sub = if (g == null) spoke else spoke + " · " + tr("%d%% sure", "уверенность %d%%").format(Math.round(g.confidence * 100))
+        val sub = if (g == null) spoke else spoke + " · %d%% sure".format(Math.round(g.confidence * 100))
         setSubtitle(sub)
         // Drawn rows: name them for accessibility (and the CI check, which taps a row by what it says).
-        contentDescription = (if (sp.owner) tr("You", "Вы") else if (g != null) sp.label + " · " + tr("Likely %s", "Вероятно, %s").format(g.name)
-          else if (SusTranscript.unnamed(sp)) sp.label + " · " + tr("Name this voice", "Назвать голос") else sp.label) + " · " + sub
+        contentDescription = (if (sp.owner) "You" else if (g != null) sp.label + " · Likely %s".format(g.name)
+          else if (SusTranscript.unnamed(sp)) sp.label + " · Name this voice" else sp.label) + " · " + sub
       }
       is Who.Invited -> (view as BetterChatView).apply {
         setTitleColorSet(org.thunderdog.challegram.util.text.TextColorSets.Regular.NORMAL)
         setTitle(d.name)
-        setSubtitle(tr("From the calendar event · not heard", "Из события в календаре · не слышно"))
+        setSubtitle("From the calendar event · not heard")
         setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(SusTranscript.accent(d.name)), letters(d.name)))
       }
     }
@@ -636,12 +635,12 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
     val d = detail ?: return
     entryFor(sp)?.takeIf { it.running() }?.let { me.jagajaga.suslik.people.SusVoiceProgress.follow(this, it.id); return }
     if (sp.owner || SusTranscript.unnamed(sp) || sp.person == null) {
-      if (sp.owner) notSpeaker(d, sp, tr("you", "вы")) else openSpeaker(sp)
+      if (sp.owner) notSpeaker(d, sp, "you") else openSpeaker(sp)
       return
     }
     val who = sp.label
     showOptions(who, intArrayOf(R.id.btn_suslikMeetingSpeaker, R.id.btn_suslikVoiceOther, R.id.btn_suslikVoiceSkip),
-      arrayOf(tr("Open %s", "Открыть: %s").format(who), tr("Name this voice differently", "Назвать голос иначе"), tr("Not %s", "Это не %s").format(who)),
+      arrayOf("Open %s".format(who), "Name this voice differently", "Not %s".format(who)),
       intArrayOf(org.thunderdog.challegram.navigation.ViewController.OptionColor.NORMAL, org.thunderdog.challegram.navigation.ViewController.OptionColor.NORMAL,
         org.thunderdog.challegram.navigation.ViewController.OptionColor.RED),
       intArrayOf(R.drawable.baseline_person_24, R.drawable.baseline_edit_24, R.drawable.baseline_close_24)) { _, id ->
@@ -656,8 +655,8 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
 
   private fun notSpeaker(d: MeetingData.Detail, sp: MeetingData.Speaker, who: String) {
     if (sp.owner) {
-      showOptions(tr("This voice is not you?", "Этот голос — не вы?"), intArrayOf(R.id.btn_suslikVoiceSkip, R.id.btn_cancel),
-        arrayOf(tr("Not me", "Это не я"), org.thunderdog.challegram.core.Lang.getString(R.string.Cancel))) { _, id ->
+      showOptions("This voice is not you?", intArrayOf(R.id.btn_suslikVoiceSkip, R.id.btn_cancel),
+        arrayOf("Not me", org.thunderdog.challegram.core.Lang.getString(R.string.Cancel))) { _, id ->
         if (id == R.id.btn_suslikVoiceSkip) postNot(d, sp, "me", who)
         true
       }
@@ -737,13 +736,13 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
 
   /** "Match speakers from the transcript": ask meeting-sync again now, then show what it found. */
   private fun matchSpeakers() {
-    UI.showToast(tr("Matching speakers from the transcript…", "Сопоставляю голоса по тексту…"), android.widget.Toast.LENGTH_SHORT)
+    UI.showToast("Matching speakers from the transcript…", android.widget.Toast.LENGTH_SHORT)
     MeetingData.post("/v1/recordings/${recordingId}/speakers/match", JSONObject()) { o, err ->
       if (isDestroyed) return@post
       if (err != null) { UI.showToast(err, android.widget.Toast.LENGTH_SHORT); return@post }
       val n = o?.optJSONObject("matches")?.length() ?: 0
-      UI.showToast(if (n == 0) tr("No one to match from the transcript", "По тексту никого не узнать")
-        else tr("%d speakers matched: tap one to confirm", "Узнано голосов: %d — нажмите, чтобы подтвердить").format(n), android.widget.Toast.LENGTH_SHORT)
+      UI.showToast(if (n == 0) "No one to match from the transcript"
+        else "%d speakers matched: tap one to confirm".format(n), android.widget.Toast.LENGTH_SHORT)
       refreshGuesses(0)
     }
   }
@@ -761,9 +760,9 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
       R.id.menu_btn_more -> showMore(
         intArrayOf(R.id.btn_suslikMeetingDiscuss, R.id.btn_suslikMeetingMatch, R.id.btn_suslikMeetingMap, R.id.btn_suslikMeetingShareFiles,
           R.id.btn_suslikMeetingShare),
-        arrayOf(tr("Discuss in a chat", "Обсудить в чате"), tr("Match speakers from transcript", "Узнать голоса по тексту"),
-          tr("Show on the map", "Показать на карте"), tr("Share as files…", "Поделиться файлами…"),
-          tr("Share the summary as text", "Поделиться сводкой как текстом")),
+        arrayOf("Discuss in a chat", "Match speakers from transcript",
+          "Show on the map", "Share as files…",
+          "Share the summary as text"),
         intArrayOf(R.drawable.baseline_chat_bubble_24, R.drawable.baseline_person_24, R.drawable.baseline_map_24, R.drawable.baseline_share_24,
           R.drawable.baseline_format_quote_close_24))
     }

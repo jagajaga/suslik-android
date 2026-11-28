@@ -18,7 +18,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import me.jagajaga.suslik.core.Markdown
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.MainActivity
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.BackHeaderButton
@@ -47,7 +46,7 @@ class SusMonoViewer(context: Context, tdlib: Tdlib, private val kind: String, pr
   private var sizeDp = Settings.instance().chatFontSize - 1f
 
   override fun getId(): Int = R.id.controller_suslikMonoViewer
-  override fun getName(): CharSequence = if (kind == "table") tr("Table", "Таблица") else tr("Code", "Код")
+  override fun getName(): CharSequence = if (kind == "table") "Table" else "Code"
   override fun getBackButton(): Int = BackHeaderButton.TYPE_BACK
   override fun getMenuId(): Int = R.id.menu_suslikMonoViewer
 

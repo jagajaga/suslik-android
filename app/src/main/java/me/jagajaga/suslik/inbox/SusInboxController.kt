@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import me.jagajaga.suslik.core.InboxSelection
 import me.jagajaga.suslik.settings.SusList
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.settings.rowTime
 import me.jagajaga.suslik.ui.SusStrings
 import org.json.JSONObject
@@ -309,9 +308,9 @@ class SusInboxController(context: Context, tdlib: Tdlib) : SusList(context, tdli
       R.id.menu_suslikInboxSelect -> {
         val c = getSelectHeaderIconColorId()
         val w = Screen.dp(52f)
-        header.addButton(menu, R.id.menu_btn_suslikInboxAll, R.drawable.baseline_playlist_add_check_24, c, this, w).contentDescription = tr("Select all", "Выбрать все")
-        header.addButton(menu, R.id.menu_btn_suslikInboxRead, R.drawable.baseline_done_all_24, c, this, w).contentDescription = tr("Mark as read", "Прочитано")
-        header.addButton(menu, R.id.menu_btn_suslikInboxDismiss, R.drawable.baseline_delete_24, c, this, w).contentDescription = tr("Dismiss", "Убрать")
+        header.addButton(menu, R.id.menu_btn_suslikInboxAll, R.drawable.baseline_playlist_add_check_24, c, this, w).contentDescription = "Select all"
+        header.addButton(menu, R.id.menu_btn_suslikInboxRead, R.drawable.baseline_done_all_24, c, this, w).contentDescription = "Mark as read"
+        header.addButton(menu, R.id.menu_btn_suslikInboxDismiss, R.drawable.baseline_delete_24, c, this, w).contentDescription = "Dismiss"
       }
     }
   }
@@ -319,7 +318,7 @@ class SusInboxController(context: Context, tdlib: Tdlib) : SusList(context, tdli
   override fun onMenuItemPressed(id: Int, view: View) {
     when (id) {
       R.id.menu_btn_search -> openSearchMode()
-      R.id.menu_btn_more -> showMore(intArrayOf(R.id.btn_suslikInboxMarkAllRead), arrayOf(tr("Mark all as read", "Прочитать все")), intArrayOf(R.drawable.baseline_done_all_24))
+      R.id.menu_btn_more -> showMore(intArrayOf(R.id.btn_suslikInboxMarkAllRead), arrayOf("Mark all as read"), intArrayOf(R.drawable.baseline_done_all_24))
       R.id.menu_btn_suslikInboxAll -> if (selection.selectAll(visible().map { it.id })) {
         setSelectedCount(selection.count())
         updateChecks()

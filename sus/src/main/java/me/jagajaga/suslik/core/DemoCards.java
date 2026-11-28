@@ -297,7 +297,7 @@ final class DemoCards {
         String k = it.next();
         if (!draft.set(k, vals.opt(k))) return bad(r, "Unknown field");
       }
-      String problem = draft.problem(false);
+      String problem = draft.problem();
       if (problem != null) return bad(r, problem);
     } else if (!held.card.hasCancel()) {
       return bad(r, "This card has no cancel");
@@ -308,7 +308,7 @@ final class DemoCards {
     if (edited != null && edited.isEmpty()) return bad(r, "The edited text is empty");
     if (edited != null && edited.equals(held.card.text)) edited = null;
     long now = System.currentTimeMillis() / 1000L;
-    String summary = draft.summary(action, false) + (edited != null ? " · edited" : "");
+    String summary = draft.summary(action) + (edited != null ? " · edited" : "");
     JSONObject frozen;
     try {
       frozen = new JSONObject(held.card.json);

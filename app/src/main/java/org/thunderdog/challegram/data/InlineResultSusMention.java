@@ -44,13 +44,13 @@ public class InlineResultSusMention extends InlineResult<Mentions.Item> {
   /** The type word shown before the detail ("Meeting · …"). */
   static String kind (String type) {
     switch (type) {
-      case Mentions.PERSON: return me.jagajaga.suslik.settings.SusListKt.tr("Person", "Человек");
-      case Mentions.MEETING: return me.jagajaga.suslik.settings.SusListKt.tr("Meeting", "Встреча");
-      case Mentions.CHAT: return me.jagajaga.suslik.settings.SusListKt.tr("Chat", "Чат");
-      case Mentions.FILE: return me.jagajaga.suslik.settings.SusListKt.tr("File", "Файл");
-      case Mentions.NOTE: return me.jagajaga.suslik.settings.SusListKt.tr("Note", "Заметка");
-      case Mentions.FOLDER: return me.jagajaga.suslik.settings.SusListKt.tr("Folder", "Папка");
-      default: return me.jagajaga.suslik.settings.SusListKt.tr("Inbox", "Входящие");
+      case Mentions.PERSON: return "Person";
+      case Mentions.MEETING: return "Meeting";
+      case Mentions.CHAT: return "Chat";
+      case Mentions.FILE: return "File";
+      case Mentions.NOTE: return "Note";
+      case Mentions.FOLDER: return "Folder";
+      default: return "Inbox";
     }
   }
 

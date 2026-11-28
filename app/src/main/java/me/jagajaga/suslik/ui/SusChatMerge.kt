@@ -8,7 +8,6 @@ import android.widget.Toast
 import me.jagajaga.suslik.core.ChatMerge
 import me.jagajaga.suslik.core.DiscussRequest
 import me.jagajaga.suslik.core.SusFunctions
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,13 +26,12 @@ object SusChatMerge {
   @JvmStatic
   fun start(c: ViewController<*>, chatIds: LongArray, done: Runnable) {
     if (!ChatMerge.allowed(chatIds.size)) {
-      UI.showToast(tr("Pick 2 to 10 chats", "Выберите от 2 до 10 чатов"), Toast.LENGTH_SHORT)
+      UI.showToast("Pick 2 to 10 chats", Toast.LENGTH_SHORT)
       return
     }
     val key = request.start() ?: return
-    val ru = java.util.Locale.getDefault().language == "ru"
-    val body = JSONObject().put("chatIds", JSONArray(chatIds.toList())).put("lang", if (ru) "ru" else "en").put("clientKey", key).toString()
-    UI.showToast(tr("Gathering the chats…", "Собираю чаты…"), Toast.LENGTH_SHORT)
+    val body = JSONObject().put("chatIds", JSONArray(chatIds.toList())).put("lang", "en").put("clientKey", key).toString()
+    UI.showToast("Gathering the chats…", Toast.LENGTH_SHORT)
     val client = c.tdlib().client()
     client.send(SusFunctions.Api("POST", "/api/v1/chats/merge", body)) { r ->
       if (r !is TdApi.Text) {

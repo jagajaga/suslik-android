@@ -15,7 +15,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import me.jagajaga.suslik.core.SusEngine
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.glass.Glass
 import me.jagajaga.suslik.ui.glass.GlassDrawable
 import me.vkryl.android.widget.FrameLayoutFix
@@ -101,8 +100,8 @@ object SusFolderSuggestionsBanner {
     owner.addThemeTextColorListener(text, ColorId.text)
     text.isSingleLine = true
     text.ellipsize = TextUtils.TruncateAt.END
-    // The label gives way (…) when the pill is as wide as it may be: the close button keeps its 36 dp (in Russian at
-    // 360 dp it was squeezed to half and its cross cut off).
+    // The label gives way (…) when the pill is as wide as it may be: the close button keeps its 36 dp (at 360 dp a
+    // long label squeezed it to half and cut its cross off).
     pill.addView(text, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
       leftMargin = Screen.dp(10f)
       rightMargin = Screen.dp(4f)
@@ -113,7 +112,7 @@ object SusFolderSuggestionsBanner {
     close.scaleType = ImageView.ScaleType.CENTER
     close.colorFilter = PorterDuffColorFilter(Theme.getColor(ColorId.icon), PorterDuff.Mode.SRC_IN)
     owner.addThemeFilterListener(close, ColorId.icon)
-    close.contentDescription = tr("Hide", "Скрыть")
+    close.contentDescription = "Hide"
     close.setOnClickListener {
       if (pill.tag == MODE_TIDY) {
         val folder = folderOf?.invoke() ?: 0
@@ -175,11 +174,10 @@ object SusFolderSuggestionsBanner {
       folders -> MODE_FOLDERS
       else -> null
     }
-    val ru = java.util.Locale.getDefault().language == "ru"
     val label = when (mode) {
-      MODE_TIDY -> me.jagajaga.suslik.core.Tidy.pillLabel(tidyGroups.size, ru)
+      MODE_TIDY -> me.jagajaga.suslik.core.Tidy.pillLabel(tidyGroups.size)
       MODE_IMPORT -> me.jagajaga.suslik.connect.SusImportController.title()
-      else -> me.jagajaga.suslik.core.FolderReview.pillLabel(n, ru)
+      else -> me.jagajaga.suslik.core.FolderReview.pillLabel(n)
     }
     (pill.findViewById<TextView>(R.id.btn_suslikFolderSuggestionsBanner))?.text = label
     (pill.findViewById<ImageView>(R.id.btn_suslikImportBanner))?.setImageResource(if (mode == MODE_IMPORT) R.drawable.baseline_history_24 else R.drawable.baseline_star_24)

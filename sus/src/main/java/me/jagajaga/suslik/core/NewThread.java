@@ -46,11 +46,11 @@ public final class NewThread {
   }
 
   /** {fromMessageId (the gateway's id), lang, clientKey}; the same key goes as the Idempotency-Key header. */
-  public static String body (long fromMessageId, boolean ru, String clientKey) {
+  public static String body (long fromMessageId, String clientKey) {
     try {
       JSONObject o = new JSONObject();
       if (fromMessageId > 0) o.put("fromMessageId", fromMessageId);
-      return o.put("lang", ru ? "ru" : "en").put("clientKey", clientKey == null ? "" : clientKey).toString();
+      return o.put("lang", "en").put("clientKey", clientKey == null ? "" : clientKey).toString();
     } catch (JSONException e) {
       throw new IllegalStateException(e);
     }
@@ -156,58 +156,56 @@ public final class NewThread {
     }
   }
 
-  public static Plan plan (List<Automation> automations, boolean ru) {
+  public static Plan plan (List<Automation> automations) {
     List<Automation> ask = new ArrayList<>(), stay = new ArrayList<>();
     for (Automation a : automations) (a.movable ? ask : stay).add(a);
-    return new Plan(ask, stayNote(stay, ru));
+    return new Plan(ask, stayNote(stay));
   }
 
-  private static String quoted (String name, boolean ru) {
-    return ru ? "«" + name + "»" : "“" + name + "”";
+  private static String quoted (String name) {
+    return "“" + name + "”";
   }
 
   /** The question for one movable automation. */
-  public static String question (Automation a, boolean ru) {
-    return ru
-      ? "Автоматизация " + quoted(a.name, true) + " присылает отчёты в старый чат. Перенести её в новый чат?"
-      : "Automation " + quoted(a.name, false) + " reports to the old chat. Move it to the new chat?";
+  public static String question (Automation a) {
+    return "Automation " + quoted(a.name) + " reports to the old chat. Move it to the new chat?";
   }
 
   /** The dialog's text: the question, and the note about the others under the first one. */
-  public static String dialogText (Plan plan, int index, boolean ru) {
-    String q = question(plan.ask.get(index), ru);
+  public static String dialogText (Plan plan, int index) {
+    String q = question(plan.ask.get(index));
     return index == 0 && !plan.note.isEmpty() ? q + "\n\n" + plan.note : q;
   }
 
   /** One short note for the automations that cannot move: they stay with the old chat. */
-  public static String stayNote (List<Automation> stay, boolean ru) {
+  public static String stayNote (List<Automation> stay) {
     if (stay.isEmpty()) return "";
     StringBuilder names = new StringBuilder();
     for (int i = 0; i < stay.size(); i++) {
-      if (i > 0) names.append(i == stay.size() - 1 ? (ru ? " и " : " and ") : ", ");
-      names.append(quoted(stay.get(i).name, ru));
+      if (i > 0) names.append(i == stay.size() - 1 ? " and " : ", ");
+      names.append(quoted(stay.get(i).name));
     }
     if (stay.size() == 1) {
-      return ru ? "Автоматизация " + names + " остаётся в старом чате." : "Automation " + names + " stays with the old chat.";
+      return "Automation " + names + " stays with the old chat.";
     }
-    return ru ? "Автоматизации " + names + " остаются в старом чате." : "Automations " + names + " stay with the old chat.";
+    return "Automations " + names + " stay with the old chat.";
   }
 
-  public static String movedText (List<String> names, boolean ru) {
+  public static String movedText (List<String> names) {
     if (names.size() == 1) {
-      return ru ? "Перенесено: " + quoted(names.get(0), true) + " теперь пишет в новый чат" : "Moved: " + quoted(names.get(0), false) + " now reports to the new chat";
+      return "Moved: " + quoted(names.get(0)) + " now reports to the new chat";
     }
-    return ru ? "Автоматизации перенесены в новый чат" : "The automations now report to the new chat";
+    return "The automations now report to the new chat";
   }
 
   /** What a tap says while the phone is offline: it needs the server, and nothing waits. */
-  public static String offline (boolean ru) {
-    return ru ? "Для продолжения в новом чате нужна связь с сервером." : "Continuing in a new chat needs a connection to the server.";
+  public static String offline () {
+    return "Continuing in a new chat needs a connection to the server.";
   }
 
   /** For moving automations, offline. */
-  public static String offlineMove (boolean ru) {
-    return ru ? "Чтобы перенести автоматизацию, нужна связь с сервером." : "Moving the automation needs a connection to the server.";
+  public static String offlineMove () {
+    return "Moving the automation needs a connection to the server.";
   }
 
   /**

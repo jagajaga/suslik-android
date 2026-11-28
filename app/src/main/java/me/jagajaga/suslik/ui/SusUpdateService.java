@@ -111,7 +111,7 @@ public final class SusUpdateService extends Service {
   static void createChannel (Context context) {
     NotificationManager nm = context.getSystemService(NotificationManager.class);
     if (nm == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-    NotificationChannel c = new NotificationChannel(CHANNEL, SusUpdater.t("App updates", "Обновления приложения"), NotificationManager.IMPORTANCE_LOW);
+    NotificationChannel c = new NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_LOW);
     c.setSound(null, null);
     c.enableVibration(false);
     c.setShowBadge(false);
@@ -129,7 +129,6 @@ public final class SusUpdateService extends Service {
   }
 
   static Notification build (Context context) {
-    boolean ru = SusUpdater.ru();
     SusUpdater.Release r = SusUpdater.release();
     String name = context.getString(R.string.AppName) + (r != null ? " " + r.shortName() : "");
     long done = SusUpdater.done(), total = SusUpdater.total();
@@ -141,13 +140,13 @@ public final class SusUpdateService extends Service {
     switch (SusUpdater.state()) {
       case SusUpdater.DOWNLOADING: {
         int permille = total > 0 ? (int) Math.min(1000, done * 1000 / total) : 0;
-        b.setContentTitle(SusUpdater.t("Downloading ", "Скачивается ") + name)
-          .setContentText(UpdateDownload.line(done, total, SusUpdater.speed(), ru))
+        b.setContentTitle("Downloading " + name)
+          .setContentText(UpdateDownload.line(done, total, SusUpdater.speed()))
           .setSubText(UpdateDownload.percent(done, total) + "%")
           .setProgress(1000, permille, total <= 0)
           .setOngoing(true)
           .setCategory(Notification.CATEGORY_PROGRESS)
-          .addAction(action(context, R.drawable.baseline_cancel_24, SusUpdater.t("Cancel", "Отмена"),
+          .addAction(action(context, R.drawable.baseline_cancel_24, "Cancel",
             PendingIntent.getService(context, 2, new Intent(context, SusUpdateService.class).setAction(ACTION_CANCEL), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)));
         break;
       }
@@ -156,12 +155,12 @@ public final class SusUpdateService extends Service {
         PendingIntent pi = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
           ? PendingIntent.getForegroundService(context, 3, retry, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)
           : PendingIntent.getService(context, 3, retry, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        String at = done > 0 ? " " + SusUpdater.t("at", "на") + " " + UpdateDownload.progress(done, total, ru) : "";
-        b.setContentTitle(SusUpdater.t("Update download stopped", "Загрузка обновления остановлена"))
-          .setContentText(SusUpdater.t("Stopped", "Остановлено") + at + (SusUpdater.error() != null ? ": " + SusUpdater.error() : ""))
+        String at = done > 0 ? " at " + UpdateDownload.progress(done, total) : "";
+        b.setContentTitle("Update download stopped")
+          .setContentText("Stopped" + at + (SusUpdater.error() != null ? ": " + SusUpdater.error() : ""))
           .setAutoCancel(true)
           .setCategory(Notification.CATEGORY_ERROR)
-          .addAction(action(context, R.drawable.baseline_replay_24, SusUpdater.t("Retry", "Повторить"), pi));
+          .addAction(action(context, R.drawable.baseline_replay_24, "Retry", pi));
         break;
       }
       case SusUpdater.READY: {
@@ -169,15 +168,15 @@ public final class SusUpdateService extends Service {
         PendingIntent tap = install != null
           ? PendingIntent.getActivity(context, 4, install, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)
           : openUpdates(context);
-        b.setContentTitle(SusUpdater.t("Update downloaded", "Обновление скачано"))
-          .setContentText(SusUpdater.t("Tap to install ", "Нажмите, чтобы установить ") + name)
+        b.setContentTitle("Update downloaded")
+          .setContentText("Tap to install " + name)
           .setContentIntent(tap)
           .setAutoCancel(true)
-          .addAction(action(context, R.drawable.baseline_system_update_24, SusUpdater.t("Install", "Установить"), tap));
+          .addAction(action(context, R.drawable.baseline_system_update_24, "Install", tap));
         break;
       }
       default:
-        b.setContentTitle(name).setContentText(SusUpdater.t("Preparing the download…", "Готовлю загрузку…")).setProgress(0, 0, true).setOngoing(true);
+        b.setContentTitle(name).setContentText("Preparing the download…").setProgress(0, 0, true).setOngoing(true);
     }
     return b.build();
   }

@@ -55,16 +55,16 @@ public class MemoryCapTest {
     assertEquals(Long.valueOf(2_592_000), s.secondsAt(MemoryCap.share(0.4)));
     assertEquals(Long.valueOf(10_368_000), s.secondsAt(MemoryCap.share(0.1)));
     // "about 2 months left" becomes "about 5 weeks left" at 35 %
-    assertEquals("about 2 months left", s.left(MemoryCap.share(0.2), false));
-    assertEquals("about 5 weeks left", s.left(MemoryCap.share(0.35), false));
-    assertEquals("35% · about 5 weeks left", s.choice(MemoryCap.share(0.35), false));
+    assertEquals("about 2 months left", s.left(MemoryCap.share(0.2)));
+    assertEquals("about 5 weeks left", s.left(MemoryCap.share(0.35)));
+    assertEquals("35% · about 5 weeks left", s.choice(MemoryCap.share(0.35)));
     MemoryCap k = MemoryCap.parse(KEY); // 60 days at $5 a day
     // $150 a month is $5 a day: the same
     assertEquals(Long.valueOf(5_184_000), k.secondsAt(MemoryCap.usd(150, "month")));
     assertEquals(Long.valueOf(2_592_000), k.secondsAt(MemoryCap.usd(10, "day")));
-    assertEquals("$10 a day · about 4 weeks left", k.choice(MemoryCap.usd(10, "day"), false));
+    assertEquals("$10 a day · about 4 weeks left", k.choice(MemoryCap.usd(10, "day")));
     // unknown time left: no effect to show
-    assertNull(MemoryCap.parse("{\"mode\":\"api-key\",\"cap\":{\"usd\":5,\"period\":\"day\"}}").left(MemoryCap.usd(10, "day"), false));
+    assertNull(MemoryCap.parse("{\"mode\":\"api-key\",\"cap\":{\"usd\":5,\"period\":\"day\"}}").left(MemoryCap.usd(10, "day")));
   }
 
   @Test public void checksWhatHeTypes () throws Exception {
@@ -79,19 +79,17 @@ public class MemoryCapTest {
     assertEquals(Long.valueOf(999_999), k.dollars("999999"));
     for (String bad : new String[] {"0", "1000000", "4.5", "", "$"}) assertNull(bad, k.dollars(bad));
     // the field says the range until the value is good, then its effect
-    assertEquals("1–99 %", s.fieldHint("", null, false));
-    assertEquals("about 2 months left", s.fieldHint("20", null, false));
-    assertEquals("about 4 weeks left", k.fieldHint("10", "day", false));
+    assertEquals("1–99 %", s.fieldHint("", null));
+    assertEquals("about 2 months left", s.fieldHint("20", null));
+    assertEquals("about 4 weeks left", k.fieldHint("10", "day"));
   }
 
   @Test public void theQuestionKeepsTheValueWhole () throws Exception {
     // at 720 px the value broke as "$5 a" / "day": it has a line of its own
-    assertEquals("How much may the import spend?\nNow: $5 a day", MemoryCap.parse(KEY).question(false));
+    assertEquals("How much may the import spend?\nNow: $5 a day", MemoryCap.parse(KEY).question());
     // "How much of your subscription's week may the import use?" left "use?" alone at 1080 px: a question that fits a
     // line, the share in the value's words (the emulator smoke checks no line is a single word, at 1080 and 720 px)
-    assertEquals("How much may the import use?\nNow: 20% of your weekly limit", MemoryCap.parse(SUB).question(false));
-    assertEquals("Сколько может тратить импорт?\nСейчас: 20% недельного лимита", MemoryCap.parse(SUB).question(true));
-    assertEquals("Сколько может тратить импорт?\nСейчас: $5 в день", MemoryCap.parse(KEY).question(true));
+    assertEquals("How much may the import use?\nNow: 20% of your weekly limit", MemoryCap.parse(SUB).question());
   }
 
   @Test public void putBodies () {
@@ -105,7 +103,7 @@ public class MemoryCapTest {
     DemoMemoryImport.setState("subscription-week");
     MemoryCap s = MemoryCap.parse((String) DemoMemoryImport.capAnswer("GET", MemoryCap.PATH, null));
     assertTrue(s.subscription);
-    assertEquals("about 5 weeks left", s.left(MemoryCap.share(0.35), false));
+    assertEquals("about 5 weeks left", s.left(MemoryCap.share(0.35)));
     assertEquals("setup", s.source);
     Object put = DemoMemoryImport.capAnswer("PUT", MemoryCap.PATH, "{\"share\":0.35}");
     MemoryCap after = MemoryCap.parse((String) put);

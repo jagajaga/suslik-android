@@ -19,7 +19,6 @@ import me.jagajaga.suslik.core.Secrets
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.datePattern
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.json.JSONArray
 import org.json.JSONObject
@@ -78,16 +77,16 @@ internal fun moment(context: Context, unixSeconds: Long): String {
 /** "in 25 min" until a request expires. */
 internal fun leftText(expires: Long): String {
   val min = ((expires - System.currentTimeMillis() / 1000) / 60).coerceAtLeast(0)
-  return if (min >= 60) tr("expires in ${min / 60} h", "истекает через ${min / 60} ч") else tr("expires in $min min", "истекает через $min мин")
+  return if (min >= 60) "expires in ${min / 60} h" else "expires in $min min"
 }
 
 /** "from the app on Pixel 9" / "from the web panel" / "on the server" for changed.by / apply.source. */
 internal fun byText(by: String): String = when {
-  by.startsWith("app:") -> tr("from the app on ", "из приложения на ") + by.removePrefix("app:")
-  by == "app" -> tr("from the app", "из приложения")
-  by.startsWith("web") -> tr("from the web panel", "из веб-панели")
-  by == "app+web" -> tr("from the app and the web panel", "из приложения и веб-панели")
-  by == "host" -> tr("on the server", "на сервере")
+  by.startsWith("app:") -> "from the app on " + by.removePrefix("app:")
+  by == "app" -> "from the app"
+  by.startsWith("web") -> "from the web panel"
+  by == "app+web" -> "from the app and the web panel"
+  by == "host" -> "on the server"
   else -> by
 }
 
@@ -217,25 +216,25 @@ abstract class SusSecretsPage(context: Context, tdlib: Tdlib) : SusList(context,
   protected fun applyRow(id: Int): ListItem? {
     SusSecrets.followedLine()?.let { (line, red) ->
       return multi(id, if (red) org.thunderdog.challegram.R.drawable.baseline_error_24 else org.thunderdog.challegram.R.drawable.baseline_sync_24,
-        tr("Your last change", "Ваше последнее изменение"), line, red = red)
+        "Your last change", line, red = red)
     }
     val a = SusSecrets.overview?.optJSONObject("apply") ?: return null
     val state = when (a.optString("state")) {
-      "applied" -> tr("applied", "применено")
-      "failed" -> tr("failed", "не удалось")
-      "rejected" -> tr("refused", "отклонено")
+      "applied" -> "applied"
+      "failed" -> "failed"
+      "rejected" -> "refused"
       else -> a.optString("state")
     }
     val keys = a.optJSONArray("keys")?.let { k -> (0 until k.length()).joinToString(", ") { keyName(k.optString(it)) } }.orEmpty()
-    val line = keys.ifEmpty { tr("A change", "Изменение") } + ": " + a.optString("message").ifEmpty { state }
+    val line = keys.ifEmpty { "A change" } + ": " + a.optString("message").ifEmpty { state }
     return multi(id, org.thunderdog.challegram.R.drawable.baseline_history_24,
-      tr("Last apply", "Применение") + " · " + moment(context(), a.optLong("at")) + " · " + byText(a.optString("source")),
+      "Last apply · " + moment(context(), a.optLong("at")) + " · " + byText(a.optString("source")),
       line, red = a.optString("state") != "applied")
   }
 
   /** Opens a sign-in or set-up link of the panel in the browser (a Custom Tab, with the browser's own Authelia session). */
   protected fun openBrowser(url: String?) {
-    if (!Secrets.openable(url)) return UI.showToast(tr("That link cannot be opened.", "Эту ссылку нельзя открыть."), Toast.LENGTH_SHORT)
+    if (!Secrets.openable(url)) return UI.showToast("That link cannot be opened.", Toast.LENGTH_SHORT)
     if (SusDemo.isActive) android.util.Log.i("Suslik", "secrets browser ${Uri.parse(url).host}${Uri.parse(url).path}")
     val uri = Uri.parse(url)
     try {

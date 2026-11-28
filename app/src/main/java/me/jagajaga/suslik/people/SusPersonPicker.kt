@@ -18,7 +18,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.jagajaga.suslik.settings.SusList
-import me.jagajaga.suslik.settings.tr
 import me.vkryl.android.widget.FrameLayoutFix
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.core.Lang
@@ -90,7 +89,7 @@ class SusPersonPicker(context: Context, tdlib: Tdlib) : SusList(context, tdlib),
     class Person(val match: PersonSearch.Match) : Row()
   }
 
-  private fun scoreLine(h: Hint) = listOfNotNull(h.score?.let { tr("%d%% match", "совпадение %d%%").format(Math.round(it * 100)) }, h.why).joinToString(" · ")
+  private fun scoreLine(h: Hint) = listOfNotNull(h.score?.let { "%d%% match".format(Math.round(it * 100)) }, h.why).joinToString(" · ")
 
   private fun hintFor(c: PersonChoice): Hint? = hints.firstOrNull { (it.personId != null && it.personId == c.registryId) || it.name.equals(c.name, true) }
 
@@ -106,7 +105,7 @@ class SusPersonPicker(context: Context, tdlib: Tdlib) : SusList(context, tdlib),
     if (query.isEmpty()) {
       val top = hints.map { Row.Suggested(it, personFor(it)) } + (if (allowMe) listOf(Row.Me) else emptyList())
       if (top.isNotEmpty()) {
-        header(if (hints.isNotEmpty()) tr("Suggestions", "Варианты") else tr("You", "Вы"))
+        header(if (hints.isNotEmpty()) "Suggestions" else "You")
         rows(top)
       }
       val all = everyone
@@ -114,12 +113,11 @@ class SusPersonPicker(context: Context, tdlib: Tdlib) : SusList(context, tdlib),
       val rest = all.orEmpty().filter { it.id !in suggested }
         .sortedWith(compareByDescending<PersonChoice> { it.lastSeen ?: "" }.thenBy { it.name.lowercase() })
       if (rest.isNotEmpty()) {
-        header(tr("People", "Люди"))
+        header("People")
         rows(rest.map { Row.Person(PersonSearch.Match(it, PersonSearch.Tier.OTHER, null)) })
       }
-      val note = error ?: if (all == null) tr("Loading…", "Загрузка…") else null
-      add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, note ?: tr("Type a name to find anyone you know — by name, other name, email or phone — or to add someone new.",
-        "Введите имя, чтобы найти любого знакомого — по имени, другому имени, почте или телефону — или добавить нового человека."), false))
+      val note = error ?: if (all == null) "Loading…" else null
+      add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, note ?: "Type a name to find anyone you know — by name, other name, email or phone — or to add someone new.", false))
       return@buildList
     }
 
@@ -129,15 +127,15 @@ class SusPersonPicker(context: Context, tdlib: Tdlib) : SusList(context, tdlib),
       everyone.orEmpty().filter { PersonSearch.match(it, query).tier != PersonSearch.Tier.OTHER }
     val matches = PersonSearch.rank(pool, query)
     if (matches.isNotEmpty()) {
-      header(tr("People", "Люди"))
+      header("People")
       rows(matches.take(60).map { Row.Person(it) })
     } else if (foundFor == query) {
-      add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, tr("Nobody by that name yet.", "Никого с таким именем пока нет."), false))
+      add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "Nobody by that name yet.", false))
     }
     if (allowNew) PersonSearch.newName(query)?.let { name ->
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikPickNew, R.drawable.baseline_person_add_24,
-        tr("Create new person “%s”", "Новый человек «%s»").format(name), false).setTextColorId(ColorId.textNeutral))
+        "Create new person “%s”".format(name), false).setTextColorId(ColorId.textNeutral))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
   }
@@ -165,11 +163,11 @@ class SusPersonPicker(context: Context, tdlib: Tdlib) : SusList(context, tdlib),
         row.setSubtitle(scoreLine(r.hint))
       }
       is Row.Me -> {
-        val mine = tdlib.myUser()?.let { (it.firstName + " " + it.lastName).trim() }?.takeIf { it.isNotEmpty() } ?: tr("You", "Вы")
+        val mine = tdlib.myUser()?.let { (it.firstName + " " + it.lastName).trim() }?.takeIf { it.isNotEmpty() } ?: "You"
         row.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(5), Letters(People.initials(mine))))
-        row.setTitle(tr("It's me", "Это я"))
-        row.contentDescription = tr("It's me", "Это я")
-        row.setSubtitle(tr("Your own voice", "Ваш собственный голос"))
+        row.setTitle("It's me")
+        row.contentDescription = "It's me"
+        row.setSubtitle("Your own voice")
       }
       is Row.Person -> {
         val m = r.match
@@ -179,7 +177,7 @@ class SusPersonPicker(context: Context, tdlib: Tdlib) : SusList(context, tdlib),
         row.contentDescription = c.name
         row.setSubtitle(listOfNotNull(
           m.via?.let { "“$it”" },
-          hintFor(c)?.score?.let { tr("%d%% match", "совпадение %d%%").format(Math.round(it * 100)) },
+          hintFor(c)?.score?.let { "%d%% match".format(Math.round(it * 100)) },
           subtitle(c).takeIf { it.isNotEmpty() },
         ).joinToString(" · "))
       }
@@ -195,8 +193,8 @@ class SusPersonPicker(context: Context, tdlib: Tdlib) : SusList(context, tdlib),
   private fun source(s: String) = when (s) {
     "telegram" -> "Telegram"
     "whatsapp" -> "WhatsApp"
-    "contacts" -> tr("contacts", "контакты")
-    "calendar" -> tr("calendar", "календарь")
+    "contacts" -> "contacts"
+    "calendar" -> "calendar"
     else -> s
   }
 

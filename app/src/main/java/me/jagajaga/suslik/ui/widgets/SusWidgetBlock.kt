@@ -14,7 +14,6 @@ import android.view.View
 import android.view.ViewConfiguration
 import androidx.core.graphics.ColorUtils
 import me.jagajaga.suslik.core.Widget
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.glass.Glass
 import me.jagajaga.suslik.ui.glass.GlassDrawable
 import org.thunderdog.challegram.R
@@ -110,7 +109,7 @@ class SusWidgetBlock(private val msg: TGMessage) {
     }
     val p = hintPaint()
     p.color = Theme.getColor(ColorId.textLight)
-    val text = if (failed) tr("The widget stopped. Tap to start it again.", "Виджет остановился. Нажмите, чтобы запустить снова.") else tr("Starting…", "Запускается…")
+    val text = if (failed) "The widget stopped. Tap to start it again." else "Starting…"
     val t = TextUtils.ellipsize(text, p, (width - Screen.dp(28f)).toFloat(), TextUtils.TruncateAt.END)
     c.drawText(t, 0, t.length, (width - p.measureText(t, 0, t.length)) / 2f, top + contentHeight / 2f - (p.ascent() + p.descent()) / 2f, p)
   }

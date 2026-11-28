@@ -26,7 +26,7 @@ object SusSelectionDemo {
 
   /** The chat, its reply with a "Thought for 20 s" line above it. */
   fun open(activity: MainActivity, chatId: Long) {
-    val run = ThinkingSteps.demo(chatId, "demo-selection", System.currentTimeMillis() - 120_000, 20_000, 4, false)
+    val run = ThinkingSteps.demo(chatId, "demo-selection", System.currentTimeMillis() - 120_000, 20_000, 4)
     run.thoughtMs = 20_000
     ThinkingSteps.update(run)
     activity.suslikOpenChat(chatId, 0)

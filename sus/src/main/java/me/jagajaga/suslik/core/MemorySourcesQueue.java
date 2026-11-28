@@ -186,42 +186,42 @@ public final class MemorySourcesQueue {
   // ---------------------------------------------------------------- words
 
   /** The line under the header when the page shows a kept answer: offline, or old. Null when it is fresh. */
-  public static String freshness (long savedAtMs, long nowMs, boolean offline, boolean ru) {
+  public static String freshness (long savedAtMs, long nowMs, boolean offline) {
     long age = Math.max(0, nowMs - savedAtMs);
     if (!offline && age < OLD_MS) return null;
-    String ago = ago(age, ru);
-    if (offline) return ru ? "Нет связи с сервером · обновлено " + ago : "Offline · updated " + ago;
-    return ru ? "Обновлено " + ago : "Updated " + ago;
+    String ago = ago(age);
+    if (offline) return "Offline · updated " + ago;
+    return "Updated " + ago;
   }
 
   /** "just now", "5 min ago", "3 h ago", "2 days ago". */
-  public static String ago (long ms, boolean ru) {
+  public static String ago (long ms) {
     long min = ms / 60_000;
-    if (min < 1) return ru ? "только что" : "just now";
-    if (min < 60) return ru ? min + " мин назад" : min + " min ago";
+    if (min < 1) return "just now";
+    if (min < 60) return min + " min ago";
     long h = min / 60;
-    if (h < 24) return ru ? h + " ч назад" : h + " h ago";
+    if (h < 24) return h + " h ago";
     long d = h / 24;
-    return ru ? GraphText.count(d, "", "", "день", "дня", "дней", true) + " назад" : GraphText.count(d, "day", "days", "", "", "", false) + " ago";
+    return GraphText.count(d, "day", "days") + " ago";
   }
 
   /** A control's value while its change waits: "Paused · waiting to send" (short: a switch's line is one line). */
-  public static String pending (String value, boolean ru) {
-    return value + (ru ? " · ждёт отправки" : " · waiting to send");
+  public static String pending (String value) {
+    return value + " · waiting to send";
   }
 
   /** A switch's short state for its waiting line. */
-  public static String onOff (boolean on, boolean ru) {
-    return on ? (ru ? "Вкл." : "On") : (ru ? "На паузе" : "Paused");
+  public static String onOff (boolean on) {
+    return on ? "On" : "Paused";
   }
 
   /** An action waiting for the connection: "Back up now: waits for a connection". */
-  public static String pendingAction (String action, MemorySources.Backup b, boolean ru) {
-    return MemorySources.actionName(action, b, ru) + (ru ? ": ждёт связи с сервером" : ": waits for a connection");
+  public static String pendingAction (String action, MemorySources.Backup b) {
+    return MemorySources.actionName(action, b) + ": waits for a connection";
   }
 
   /** Why Remove from memory is off while offline. */
-  public static String removeNeedsServer (boolean ru) {
-    return ru ? "Удаление работает только онлайн." : "Removing needs your server online.";
+  public static String removeNeedsServer () {
+    return "Removing needs your server online.";
   }
 }

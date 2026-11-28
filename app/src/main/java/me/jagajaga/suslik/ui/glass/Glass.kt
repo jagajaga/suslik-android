@@ -74,8 +74,8 @@ object Glass {
     if (!initialized) init()
     return when {
       !enabledSetting() -> null
-      powerSave -> tr("Off in battery saver", "Выключено в режиме энергосбережения")
-      lowRam -> tr("Off on this phone (low memory)", "Выключено на этом телефоне (мало памяти)")
+      powerSave -> "Off in battery saver"
+      lowRam -> "Off on this phone (low memory)"
       else -> liveBarNote()
     }
   }
@@ -85,8 +85,7 @@ object Glass {
     if (!liveBarPaused()) return null
     val at = prefs().getLong("live_failed_at", 0L)
     val day = if (at > 0) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(at)) else "?"
-    return tr("Frosted bar paused: the app stopped responding on $day. It comes back by itself after the next normal start.",
-      "Матовая панель приостановлена: приложение зависло $day. Она вернётся сама после следующего нормального запуска.")
+    return "Frosted bar paused: the app stopped responding on $day. It comes back by itself after the next normal start."
   }
 
   @JvmStatic fun enabledSetting(): Boolean =
@@ -107,9 +106,7 @@ object Glass {
     refreshAll()
   }
 
-  @JvmStatic fun title(): String = tr("Liquid glass", "Жидкое стекло")
-
-  private fun tr(en: String, ru: String) = if (java.util.Locale.getDefault().language == "ru") ru else en
+  @JvmStatic fun title(): String = "Liquid glass"
 
   private fun init() {
     initialized = true

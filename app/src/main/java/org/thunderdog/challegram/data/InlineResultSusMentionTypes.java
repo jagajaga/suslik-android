@@ -59,15 +59,15 @@ public class InlineResultSusMentionTypes extends InlineResult<String> {
   }
 
   static String title (String type) {
-    if (type == null) return SusListKt.tr("All", "Все");
+    if (type == null) return "All";
     switch (type) {
-      case Mentions.PERSON: return SusListKt.tr("People", "Люди");
-      case Mentions.MEETING: return SusListKt.tr("Meetings", "Встречи");
-      case Mentions.CHAT: return SusListKt.tr("Chats", "Чаты");
-      case Mentions.FILE: return SusListKt.tr("Files", "Файлы");
-      case Mentions.NOTE: return SusListKt.tr("Notes", "Заметки");
-      case Mentions.FOLDER: return SusListKt.tr("Folders", "Папки");
-      default: return SusListKt.tr("Inbox", "Входящие");
+      case Mentions.PERSON: return "People";
+      case Mentions.MEETING: return "Meetings";
+      case Mentions.CHAT: return "Chats";
+      case Mentions.FILE: return "Files";
+      case Mentions.NOTE: return "Notes";
+      case Mentions.FOLDER: return "Folders";
+      default: return "Inbox";
     }
   }
 

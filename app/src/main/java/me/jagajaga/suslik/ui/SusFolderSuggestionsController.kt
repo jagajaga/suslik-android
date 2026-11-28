@@ -24,7 +24,6 @@ import me.jagajaga.suslik.core.SusFolders
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
 import org.thunderdog.challegram.R
@@ -57,7 +56,7 @@ import org.thunderdog.challegram.widget.BetterChatView
 class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusFolders.View) :
   SusList(context, tdlib), Menu, SelectDelegate, View.OnLongClickListener {
   override fun getId(): Int = R.id.controller_suslikFolderSuggestions
-  override fun getName(): CharSequence = tr("Folder suggestions", "Предложения по папкам")
+  override fun getName(): CharSequence = "Folder suggestions"
   override fun getSelectMenuId(): Int = R.id.menu_suslikFolderSuggestionsSelect
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -76,7 +75,7 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
     val rows = shown()
     if (rows.isEmpty()) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, tr("No folder suggestions right now", "Сейчас предложений нет"), false))
+      add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, "No folder suggestions right now", false))
     }
     rows.forEachIndexed { i, item ->
       if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
@@ -96,8 +95,8 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
 
   private fun title(item: FolderReview.Item): String = when {
     item.chatId != 0L -> item.chatTitle.ifEmpty { tdlib.chatTitle(item.chatId) }
-    item.kind() == "merge" -> tr("Merge folders", "Объединить папки")
-    else -> tr("Folder suggestion", "Предложение по папкам")
+    item.kind() == "merge" -> "Merge folders"
+    else -> "Folder suggestion"
   }
 
   /** "→ 💻 Work", "→ new ✈️ Trips, with 2 more chats", or the server's text for a merge. */
@@ -106,8 +105,8 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
     val folder = FolderReview.folderName(view, item)
     if (!item.isCreate()) return "→ $folder"
     val more = item.suggestion.chatIds.size - 1
-    val what = "→ " + tr("new %s", "новая %s").format(folder)
-    return if (more > 0) what + tr(", with %d more", ", и ещё чатов: %d").format(more) else what
+    val what = "→ new %s".format(folder)
+    return if (more > 0) what + ", with %d more".format(more) else what
   }
 
   override fun bindRow(item: ListItem, view: View) {
@@ -186,10 +185,10 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
     }
     // About folders (a merge): no chat to open.
     showOptions(e.suggestion.text, intArrayOf(R.id.btn_suslikFolderAccept, R.id.btn_suslikFolderDismiss),
-      arrayOf(tr("Accept", "Принять"), tr("Dismiss", "Отклонить")), null,
+      arrayOf("Accept", "Dismiss"), null,
       intArrayOf(R.drawable.baseline_check_24, R.drawable.baseline_close_24)) { _, id ->
       val accept = id == R.id.btn_suslikFolderAccept
-      batch(listOf(e), if (accept) tr("Done", "Готово") else null) { send(SuggestionSelection.decide(listOf(e), accept)) }
+      batch(listOf(e), if (accept) "Done" else null) { send(SuggestionSelection.decide(listOf(e), accept)) }
       true
     }
   }
@@ -258,11 +257,11 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
     val c = getSelectHeaderIconColorId()
     // Five buttons and the count: 48dp each (Telegram X's 52 leaves the count two digits on a 360dp phone).
     val w = Screen.dp(48f)
-    header.addButton(menu, R.id.menu_btn_suslikSuggestionsAll, R.drawable.baseline_playlist_add_check_24, c, this, w).contentDescription = tr("Select all", "Выбрать все")
-    header.addButton(menu, R.id.menu_btn_suslikSuggestionsAccept, R.drawable.baseline_check_24, c, this, w).contentDescription = tr("Accept", "Принять")
-    header.addButton(menu, R.id.menu_btn_suslikSuggestionsMove, R.drawable.baseline_folder_24, c, this, w).contentDescription = tr("Move to folder…", "В папку…")
-    header.addButton(menu, R.id.menu_btn_suslikSuggestionsNew, R.drawable.baseline_create_new_folder_24, c, this, w).contentDescription = tr("New folder…", "Новая папка…")
-    header.addButton(menu, R.id.menu_btn_suslikSuggestionsDismiss, R.drawable.baseline_delete_24, c, this, w).contentDescription = tr("Dismiss", "Отклонить")
+    header.addButton(menu, R.id.menu_btn_suslikSuggestionsAll, R.drawable.baseline_playlist_add_check_24, c, this, w).contentDescription = "Select all"
+    header.addButton(menu, R.id.menu_btn_suslikSuggestionsAccept, R.drawable.baseline_check_24, c, this, w).contentDescription = "Accept"
+    header.addButton(menu, R.id.menu_btn_suslikSuggestionsMove, R.drawable.baseline_folder_24, c, this, w).contentDescription = "Move to folder…"
+    header.addButton(menu, R.id.menu_btn_suslikSuggestionsNew, R.drawable.baseline_create_new_folder_24, c, this, w).contentDescription = "New folder…"
+    header.addButton(menu, R.id.menu_btn_suslikSuggestionsDismiss, R.drawable.baseline_delete_24, c, this, w).contentDescription = "Dismiss"
   }
 
   override fun onMenuItemPressed(id: Int, view: View) {
@@ -291,8 +290,8 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
 
   private fun accept(picked: List<FolderReview.Item>) {
     val shares = SuggestionSelection.byFolder(view, picked)
-    val done = if (shares.isEmpty()) tr("Done", "Готово")
-      else tr("Added: %s", "Добавлено: %s").format(shares.joinToString(", ") { "${it.folder} (${it.chats})" })
+    val done = if (shares.isEmpty()) "Done"
+      else "Added: %s".format(shares.joinToString(", ") { "${it.folder} (${it.chats})" })
     batch(picked, done) { send(SuggestionSelection.decide(picked, true)) }
   }
 
@@ -302,19 +301,19 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
       batch(picked, null) { send(SuggestionSelection.decide(picked, false)) }
       return
     }
-    confirm(tr("Dismiss %d suggestions?", "Отклонить выбранные предложения (%d)?").format(picked.size), tr("Dismiss", "Отклонить"), R.drawable.baseline_delete_24) {
+    confirm("Dismiss %d suggestions?".format(picked.size), "Dismiss", R.drawable.baseline_delete_24) {
       // What is still listed and selected now: the list may have changed under the question.
       val now = selection.items(shown())
       if (now.isEmpty()) leaveSelection() else batch(now, null) { send(SuggestionSelection.decide(now, false)) }
     }
   }
 
-  private fun chatsOnly(): String = tr("Only chat suggestions can go to a folder", "В папку можно перенести только предложения о чатах")
+  private fun chatsOnly(): String = "Only chat suggestions can go to a folder"
 
   /** "1 suggestion about folders stays in the list": the folder-moving actions do not touch a merge. */
   private fun staying(n: Int): String =
-    if (n == 1) tr("1 suggestion about folders stays in the list", "Предложения о самих папках остаются в списке: 1")
-    else tr("%d suggestions about folders stay in the list", "Предложения о самих папках остаются в списке: %d").format(n)
+    if (n == 1) "1 suggestion about folders stays in the list"
+    else "%d suggestions about folders stay in the list".format(n)
 
   /** One folder for every selected chat: added by hand (the AI never undoes that), the suggestions answered. */
   private fun move(picked: List<FolderReview.Item>) {
@@ -326,10 +325,10 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
     val folders = view.folders
     val skipped = SuggestionSelection.skipped(picked)
     val n = SuggestionSelection.chats(movable).size
-    var info = if (n == 1) tr("Move 1 chat to a folder", "Перенести в папку чатов: 1") else tr("Move %d chats to a folder", "Перенести в папку чатов: %d").format(n)
+    var info = if (n == 1) "Move 1 chat to a folder" else "Move %d chats to a folder".format(n)
     if (skipped > 0) info += "\n" + staying(skipped)
     val ids = IntArray(folders.size + 1) { it + 1 }
-    val names = Array(folders.size + 1) { i -> if (i < folders.size) SusFolders.tabName(folders[i]) else tr("New folder…", "Новая папка…") }
+    val names = Array(folders.size + 1) { i -> if (i < folders.size) SusFolders.tabName(folders[i]) else "New folder…" }
     val icons = IntArray(folders.size + 1) { i -> if (i < folders.size) R.drawable.baseline_folder_24 else R.drawable.baseline_create_new_folder_24 }
     showOptions(info, ids, names, null, icons) { _, id ->
       val f = folders.getOrNull(id - 1)
@@ -358,7 +357,7 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
     if (skipped > 0) UI.showToast(staying(skipped), Toast.LENGTH_SHORT)
     // A single new-folder suggestion among them offers its name.
     val suggested = movable.singleOrNull { it.isCreate() }?.let { FolderReview.folderName(view, it) } ?: ""
-    openInputAlert(tr("New folder", "Новая папка"), tr("For example: 🧮 Taxes", "Например: 🧮 Налоги"),
+    openInputAlert("New folder", "For example: 🧮 Taxes",
       R.string.Save, R.string.Cancel, suggested, { _, result ->
         val (emoji, title) = SusFolders.split(result).let { it[0] to it[1] }
         if (title.isEmpty()) return@openInputAlert false
@@ -435,6 +434,6 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
   private fun couldNot(failed: List<FolderReview.Item>, of: Int, reason: String?): String {
     val names = failed.take(3).joinToString(", ") { title(it) } + if (failed.size > 3) "…" else ""
     val why = if (reason.isNullOrEmpty()) "" else " ($reason)"
-    return tr("Could not change %1\$d of %2\$d: %3\$s", "Не удалось изменить %1\$d из %2\$d: %3\$s").format(failed.size, of, names) + why
+    return "Could not change %1\$d of %2\$d: %3\$s".format(failed.size, of, names) + why
   }
 }

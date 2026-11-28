@@ -25,16 +25,15 @@ public class ChatMergeTest {
 
   @Test
   public void titleNamesTwoAndCountsTheRest () {
-    assertEquals("A + B", ChatMerge.title(Arrays.asList("A", "B"), false));
-    assertEquals("A + B + 2 more", ChatMerge.title(Arrays.asList("A", "B", "C", "D"), false));
-    assertEquals("A + B + ещё 1", ChatMerge.title(Arrays.asList("A", "B", "C"), true));
+    assertEquals("A + B", ChatMerge.title(Arrays.asList("A", "B")));
+    assertEquals("A + B + 2 more", ChatMerge.title(Arrays.asList("A", "B", "C", "D")));
   }
 
   @Test
   public void firstLineLinksEachChat () {
-    String m = ChatMerge.message(Arrays.asList(7L, 9L), Arrays.asList("Axolt", "Code [review]"), false);
+    String m = ChatMerge.message(Arrays.asList(7L, 9L), Arrays.asList("Axolt", "Code [review]"));
     assertTrue(m, m.contains("1. [Axolt](suslik://chat/7)\n2. [Code review](suslik://chat/9)"));
-    assertTrue(ChatMerge.message(Arrays.asList(1L, 2L, 3L, 4L, 5L), Arrays.asList("a", "b", "c", "d", "e"), true).startsWith("Этот чат объединяет 5 чатов"));
+    assertTrue(ChatMerge.message(Arrays.asList(1L, 2L, 3L, 4L, 5L), Arrays.asList("a", "b", "c", "d", "e")).startsWith("This chat brings together 5 chats"));
   }
 
   private static String call (FakeBackend b, String body) throws InterruptedException {

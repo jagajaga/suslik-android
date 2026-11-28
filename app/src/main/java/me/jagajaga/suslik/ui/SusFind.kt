@@ -13,7 +13,6 @@ import me.jagajaga.suslik.core.Find
 import me.jagajaga.suslik.core.SusLink
 import me.jagajaga.suslik.core.TdFactory
 import me.jagajaga.suslik.settings.rowTime
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
 import org.thunderdog.challegram.MainActivity
@@ -60,7 +59,6 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
   }
 
   private val tdlib = owner.tdlib()
-  private val ru: Boolean get() = Locale.getDefault().language == "ru"
   private val requests = Find.Requests()
   private var query = ""
   private var result: Find.Result? = null
@@ -80,13 +78,13 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
 
     override fun setCustom(item: ListItem, holder: SettingHolder, position: Int) {
       val chips = result?.chips.orEmpty()
-      (holder.itemView as SusChipsView).chips = chips.map { SusChipsView.Chip(R.drawable.baseline_close_18, Find.chipLabel(it, ru)) }
+      (holder.itemView as SusChipsView).chips = chips.map { SusChipsView.Chip(R.drawable.baseline_close_18, Find.chipLabel(it)) }
     }
 
     override fun setValuedSetting(item: ListItem, view: SettingView, isUpdate: Boolean) {
       val it = item.data as? Find.Item ?: return
       val m = it.moment ?: return
-      view.setData(m.snippet.ifEmpty { tr("Open the transcript here", "Открыть расшифровку здесь") })
+      view.setData(m.snippet.ifEmpty { "Open the transcript here" })
     }
   }
 
@@ -196,10 +194,10 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
       val list = recents.list()
       if (list.isEmpty()) {
         add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0,
-          tr("Search people, meetings, files, notes, chats and messages", "Ищите людей, встречи, файлы, заметки, чаты и сообщения"), false))
+          "Search people, meetings, files, notes, chats and messages", false))
         return@buildList
       }
-      add(ListItem(ListItem.TYPE_HEADER_WITH_ACTION, R.id.btn_suslikFindRecentsHeader, R.drawable.baseline_clear_all_24, tr("Recent searches", "Недавние запросы"), false))
+      add(ListItem(ListItem.TYPE_HEADER_WITH_ACTION, R.id.btn_suslikFindRecentsHeader, R.drawable.baseline_clear_all_24, "Recent searches", false))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       list.forEachIndexed { i, q ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR_FULL))
@@ -216,7 +214,7 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
       return@buildList
     }
     r.topHit?.let { top ->
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Top hit", "Лучшее совпадение"), false))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Top hit", false))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       addItem(top)
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
@@ -226,7 +224,7 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
       if (shown.isEmpty() && !g.more) continue
       val open = g.type in expanded
       val rows = if (open) shown else shown.take(Find.LIMIT)
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, Find.groupTitle(g.type, ru, g.title), false))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, Find.groupTitle(g.type, g.title), false))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       rows.forEachIndexed { i, item ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
@@ -239,12 +237,12 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
         }
         !open && g.more -> {
           if (rows.isNotEmpty()) add(ListItem(ListItem.TYPE_SEPARATOR_FULL))
-          val label = if (g.total > rows.size) tr("Show all", "Показать все") + " (" + g.total + ")" else tr("Show all", "Показать все")
+          val label = if (g.total > rows.size) "Show all (" + g.total + ")" else "Show all"
           add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikFindMore, R.drawable.baseline_keyboard_arrow_down_24, label, false).setData(g.type).setTextColorId(ColorId.textNeutral))
         }
         open && g.more -> {
           if (rows.isNotEmpty()) add(ListItem(ListItem.TYPE_SEPARATOR_FULL))
-          add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikFindMore, R.drawable.baseline_keyboard_arrow_down_24, tr("Show more", "Показать ещё"), false).setData(g.type).setTextColorId(ColorId.textNeutral))
+          add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikFindMore, R.drawable.baseline_keyboard_arrow_down_24, "Show more", false).setData(g.type).setTextColorId(ColorId.textNeutral))
         }
       }
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
@@ -257,7 +255,7 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
     val m = item.moment ?: return
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikFindMoment, R.drawable.baseline_mic_24,
-      (if (ru) "На " else "At ") + Find.clock(m.t), false).setData(item))
+      "At " + Find.clock(m.t), false).setData(item))
   }
 
   /** The picture, accent and letters each kind of result has (as their own pages show them). */
@@ -295,16 +293,16 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
     val chat = if (item.chatId != 0L && (item.type == Find.CHAT || item.type == Find.MESSAGE)) tdlib.chat(item.chatId) else null
     if (chat != null) view.setAvatar(tdlib.chatAvatar(item.chatId), tdlib.chatPlaceholderMetadata(chat, false))
     else view.setAvatar(null, look(item))
-    val title = Find.title(item, ru)
+    val title = Find.title(item)
     view.setTitle(title, if (title == item.title) Highlight.ofRanges(item.titleHighlights, 0) else null)
-    val line = Find.subtitleLine(item, ru)
+    val line = Find.subtitleLine(item)
     view.setNoSubtitle(line.text.isEmpty())
     view.setSubtitle(line.text, Highlight.ofRanges(line.ranges, 0))
     // Why a match was not literal, once: on the top hit, and on another row only when its reason differs. On every row
     // ("layout" ×12) it cut each snippet short for a word that said the same thing (visual QA 2026-11-16, qa-search-08/09).
-    val why = Find.whyHint(item, ru)
+    val why = Find.whyHint(item)
     val top = result?.topHit
-    view.setSideText(if (why != null && (top == null || item === top || why != Find.whyHint(top, ru))) why else null)
+    view.setSideText(if (why != null && (top == null || item === top || why != Find.whyHint(top))) why else null)
     view.setTime(if (item.at > 0 && item.type != Find.PERSON && item.type != Find.FOLDER && item.type != Find.ACTION) rowTime(owner.context(), item.at * 1000) else "")
     view.setHasDot(false)
   }
@@ -318,8 +316,8 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
       R.id.btn_suslikFindMoment -> (item.data as? Find.Item)?.let { open(it, Find.momentLink(it)) }
       R.id.btn_suslikFindMore -> (item.data as? String)?.let { loadMore(it) }
       R.id.btn_suslikFindRecent -> (item.data as? String)?.let { host.setQuery(it) }
-      R.id.btn_suslikFindRecentsHeader -> owner.showOptions(tr("Clear recent searches?", "Очистить недавние запросы?"),
-        intArrayOf(R.id.btn_delete, R.id.btn_cancel), arrayOf(tr("Clear", "Очистить"), tr("Cancel", "Отмена")),
+      R.id.btn_suslikFindRecentsHeader -> owner.showOptions("Clear recent searches?",
+        intArrayOf(R.id.btn_delete, R.id.btn_cancel), arrayOf("Clear", "Cancel"),
         intArrayOf(ViewController.OptionColor.RED, ViewController.OptionColor.NORMAL), intArrayOf(R.drawable.baseline_delete_24, R.drawable.baseline_cancel_24)) { _, id ->
         if (id == R.id.btn_delete) {
           recents.clear()
@@ -335,7 +333,7 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
     val item = v.tag as? ListItem ?: return false
     if (item.id != R.id.btn_suslikFindRecent) return false
     val q = item.data as? String ?: return false
-    owner.showOptions(q, intArrayOf(R.id.btn_delete, R.id.btn_cancel), arrayOf(tr("Remove from recents", "Убрать из недавних"), tr("Cancel", "Отмена")),
+    owner.showOptions(q, intArrayOf(R.id.btn_delete, R.id.btn_cancel), arrayOf("Remove from recents", "Cancel"),
       intArrayOf(ViewController.OptionColor.RED, ViewController.OptionColor.NORMAL), intArrayOf(R.drawable.baseline_delete_24, R.drawable.baseline_cancel_24)) { _, id ->
       if (id == R.id.btn_delete) {
         recents.remove(q)
@@ -358,7 +356,7 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
     SusApi.call("POST", Find.OPENED_PATH, Find.openedBody(item.ref)) { _, err -> if (err != null) android.util.Log.w("Suslik", "find opened: $err") }
     android.util.Log.i("Suslik", "find open " + item.ref + " -> " + (link?.toUri() ?: "nothing"))
     if (link == null) {
-      UI.showToast(tr("Can't open this result", "Не удалось открыть результат"), Toast.LENGTH_SHORT)
+      UI.showToast("Can't open this result", Toast.LENGTH_SHORT)
       return
     }
     val activity = owner.context() as? MainActivity ?: return
@@ -396,7 +394,7 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
         UI.post {
           if (owner.isDestroyed) return@post
           if (r !is TdApi.Message) {
-            UI.showToast((r as? TdApi.Error)?.message ?: tr("The file is not available", "Файл недоступен"), Toast.LENGTH_SHORT)
+            UI.showToast((r as? TdApi.Error)?.message ?: "The file is not available", Toast.LENGTH_SHORT)
             return@post
           }
           if (r.content is TdApi.MessagePhoto || r.content is TdApi.MessageVideo) {

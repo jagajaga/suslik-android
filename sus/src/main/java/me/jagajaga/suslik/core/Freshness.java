@@ -8,10 +8,10 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * The words of the one freshness indicator (app cache/SusSync) and of a page that has nothing saved yet, in English and
- * Russian (the offline-first contract shared with the Mac app): "Updating…", "Offline · updated 5 min ago", "Couldn't
+ * The words of the one freshness indicator (app cache/SusSync) and of a page that has nothing saved yet (the
+ * offline-first contract shared with the Mac app): "Updating…", "Offline · updated 5 min ago", "Couldn't
  * update · Retry"; with nothing saved, "You're offline. This page hasn't been saved on this device yet." or "The server
- * didn't answer in 15 s." + "Try Again". Ages count in each language's plurals (1 день, 2 дня, 5 дней).
+ * didn't answer in 15 s." + "Try Again".
  */
 // feature: cache.offline
 public final class Freshness {
@@ -44,62 +44,53 @@ public final class Freshness {
     return Failure.OFFLINE;
   }
 
-  public static String updating (boolean ru) {
-    return ru ? "Обновление…" : "Updating…";
+  public static String updating () {
+    return "Updating…";
   }
 
-  public static String couldNotUpdate (boolean ru) {
-    return ru ? "Не удалось обновить" : "Couldn't update";
+  public static String couldNotUpdate () {
+    return "Couldn't update";
   }
 
-  public static String retry (boolean ru) {
-    return ru ? "Повторить" : "Retry";
+  public static String retry () {
+    return "Retry";
   }
 
-  public static String tryAgain (boolean ru) {
-    return ru ? "Повторить" : "Try Again";
+  public static String tryAgain () {
+    return "Try Again";
   }
 
   /** "Offline · updated 5 min ago"; [savedAt] 0 (unknown): "Offline". */
-  public static String offline (long savedAt, long now, boolean ru) {
-    String head = ru ? "Нет сети" : "Offline";
+  public static String offline (long savedAt, long now) {
+    String head = "Offline";
     if (savedAt <= 0) return head;
-    return head + " · " + (ru ? "обновлено " : "updated ") + age(savedAt, now, ru);
+    return head + " · updated " + age(savedAt, now);
   }
 
-  /** "just now", "5 min ago", "3 h ago", "1 day ago", "12 days ago" (Russian: "только что", "5 мин назад", "3 ч назад", "1 день назад", "2 дня назад", "5 дней назад"). */
-  public static String age (long then, long now, boolean ru) {
+  /** "just now", "5 min ago", "3 h ago", "1 day ago", "12 days ago". */
+  public static String age (long then, long now) {
     long s = Math.max(0, (now - then) / 1000);
-    if (s < 60) return ru ? "только что" : "just now";
+    if (s < 60) return "just now";
     long m = s / 60;
-    if (m < 60) return m + (ru ? " мин назад" : " min ago");
+    if (m < 60) return m + " min ago";
     long h = m / 60;
-    if (h < 24) return h + (ru ? " ч назад" : " h ago");
+    if (h < 24) return h + " h ago";
     long d = h / 24;
-    if (ru) return d + " " + ruPlural(d, "день", "дня", "дней") + " назад";
     return d + (d == 1 ? " day ago" : " days ago");
   }
 
-  /** The Russian form for [n]: 1, 21, 101 день; 2–4, 22 дня; 5–20, 11–14 дней. */
-  static String ruPlural (long n, String one, String few, String many) {
-    long n100 = Math.abs(n) % 100, n10 = n100 % 10;
-    if (n100 >= 11 && n100 <= 14) return many;
-    if (n10 == 1) return one;
-    if (n10 >= 2 && n10 <= 4) return few;
-    return many;
-  }
 
   /** A page with nothing saved whose load failed: what it says instead of a spinner. */
-  public static String nothingSaved (Failure f, String serverMessage, boolean ru) {
+  public static String nothingSaved (Failure f, String serverMessage) {
     switch (f) {
       case OFFLINE:
-        return ru ? "Нет сети. Эта страница ещё не сохранена на этом устройстве." : "You're offline. This page hasn't been saved on this device yet.";
+        return "You're offline. This page hasn't been saved on this device yet.";
       case TIMEOUT:
-        return ru ? "Сервер не ответил за " + READ_TIMEOUT_S + " с." : "The server didn't answer in " + READ_TIMEOUT_S + " s.";
+        return "The server didn't answer in " + READ_TIMEOUT_S + " s.";
       case UNREACHABLE:
-        return ru ? "Не удалось связаться с сервером." : "Couldn't reach the server.";
+        return "Couldn't reach the server.";
       default:
-        return serverMessage != null && !serverMessage.isEmpty() ? serverMessage : (ru ? "Не удалось загрузить." : "Couldn't load.");
+        return serverMessage != null && !serverMessage.isEmpty() ? serverMessage : "Couldn't load.";
     }
   }
 
@@ -120,19 +111,15 @@ public final class Freshness {
    * A change made offline that the server refused once it could be sent (it was taken back on screen): [what] the
    * engine's name for it ("title", "archived", "muted", "markedUnread", "read", or the app's request key).
    */
-  public static String refused (String what, String serverMessage, boolean ru) {
+  public static String refused (String what, String serverMessage) {
     String thing;
     String w = what == null ? "" : what;
-    if (w.equals("title")) thing = ru ? "Название чата не изменено" : "The chat's name was not changed";
-    else if (w.equals("archived")) thing = ru ? "Архив не изменён" : "The archive was not changed";
-    else if (w.equals("muted")) thing = ru ? "Звук чата не изменён" : "The chat's sound was not changed";
-    else if (w.equals("markedUnread")) thing = ru ? "Отметка «непрочитано» не изменена" : "The unread mark was not changed";
-    else if (w.startsWith("inbox:")) thing = ru ? "Входящие не изменены" : "The Inbox was not changed";
-    else thing = ru ? "Изменение не сохранено" : "The change was not saved";
+    if (w.equals("title")) thing = "The chat's name was not changed";
+    else if (w.equals("archived")) thing = "The archive was not changed";
+    else if (w.equals("muted")) thing = "The chat's sound was not changed";
+    else if (w.equals("markedUnread")) thing = "The unread mark was not changed";
+    else if (w.startsWith("inbox:")) thing = "The Inbox was not changed";
+    else thing = "The change was not saved";
     return serverMessage != null && !serverMessage.isEmpty() ? thing + ": " + serverMessage : thing + ".";
-  }
-
-  public static boolean ru () {
-    return "ru".equals(Locale.getDefault().getLanguage());
   }
 }

@@ -9,7 +9,6 @@ import android.graphics.drawable.Icon
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import me.jagajaga.suslik.core.SusLink
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusLinks
 import org.thunderdog.challegram.R
 
@@ -44,12 +43,12 @@ class SusLiveTile : TileService() {
   private fun update() {
     val t = qsTile ?: return
     t.icon = Icon.createWithResource(this, R.drawable.baseline_mic_24)
-    t.label = tr("Live meeting", "Встреча вживую")
+    t.label = "Live meeting"
     t.state = if (SusLive.listening) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
     t.subtitle = when {
-      SusLive.listening -> tr("Listening · tap to stop", "Слушаю · нажмите, чтобы остановить")
-      SusLive.saving -> tr("Saving…", "Сохраняю…")
-      else -> tr("Tap to listen", "Нажмите, чтобы слушать")
+      SusLive.listening -> "Listening · tap to stop"
+      SusLive.saving -> "Saving…"
+      else -> "Tap to listen"
     }
     t.updateTile()
   }

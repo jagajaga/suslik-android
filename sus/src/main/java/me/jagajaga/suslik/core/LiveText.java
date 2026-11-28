@@ -15,15 +15,15 @@ public final class LiveText {
    * Who said a line, as the screen names it: "me" is him, "them" the other side of a call; "room" (in person, one
    * microphone) names nobody, since nobody was told apart.
    */
-  public static String speaker (String speaker, boolean ru) {
-    if ("me".equals(speaker)) return ru ? "Вы" : "You";
-    if ("them".equals(speaker)) return ru ? "Собеседник" : "Them";
+  public static String speaker (String speaker) {
+    if ("me".equals(speaker)) return "You";
+    if ("them".equals(speaker)) return "Them";
     return "";
   }
 
   /** "03:12 · Them", or just "03:12" for the room. */
-  public static String label (double t0, String speaker, boolean ru) {
-    String who = speaker(speaker, ru);
+  public static String label (double t0, String speaker) {
+    String who = speaker(speaker);
     return who.isEmpty() ? clock(t0) : clock(t0) + " · " + who;
   }
 

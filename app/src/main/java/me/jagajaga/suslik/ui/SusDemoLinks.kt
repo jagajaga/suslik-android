@@ -251,9 +251,8 @@ object SusDemoLinks {
       "demo-voice-merge" -> {
         val p = me.jagajaga.suslik.people.PeopleDemo.person(me.jagajaga.suslik.people.PeopleDemo.BLAKE)
         activity.navigation().navigateTo(me.jagajaga.suslik.people.SusVoicePickerController(activity, activity.currentTdlib())
-          .setup(p, me.jagajaga.suslik.settings.tr("Same voice as…", "Тот же голос, что…"),
-            me.jagajaga.suslik.settings.tr("${p.name} and the voice you pick become one: samples, meetings and names together.",
-              "${p.name} и выбранный голос станут одним: образцы, встречи и имена вместе.")) {})
+          .setup(p, "Same voice as…",
+            "${p.name} and the voice you pick become one: samples, meetings and names together.") {})
       }
       // The update download (Settings → Updates): the real published APK, slowed down so a capture lands mid-way;
       // "-cut" drops the connection at 35 %, "-retry" then resumes it with a range.
@@ -267,17 +266,17 @@ object SusDemoLinks {
       // days of messages, two unread): reply/edit bar, selection, search, emoji panel, attach menu, chat actions sheet,
       // the "hold to record" tooltip, scrolled up (scroll-to-bottom button, date pills); and the app-wide ones.
       "demo-surface-searchhere" -> (activity.navigation().currentStackItem ?: return false).suslikDemoOpenSearch()
-      "demo-surface-toast" -> org.thunderdog.challegram.tool.UI.showToast(me.jagajaga.suslik.settings.tr("Copied to the clipboard", "Скопировано"), android.widget.Toast.LENGTH_LONG)
+      "demo-surface-toast" -> org.thunderdog.challegram.tool.UI.showToast("Copied to the clipboard", android.widget.Toast.LENGTH_LONG)
       "demo-surface-alert" -> (activity.navigation().currentStackItem ?: return false).openAlert(R.string.Confirm,
-        me.jagajaga.suslik.settings.tr("Sign out of Суслик on this phone? Your chats stay on the server.", "Выйти из Суслика на этом телефоне? Чаты останутся на сервере."), { _, _ -> })
+        "Sign out of Суслик on this phone? Your chats stay on the server.", { _, _ -> })
       "demo-surface-rename" -> chatIdByTitle(activity, "Trip to Varmond").takeIf { it != 0L }?.let { SusActions.rename(activity.navigation().currentStackItem ?: return false, it) }
       "demo-surface-more" -> (activity.navigation().currentStackItem ?: return false).showMore(intArrayOf(R.id.btn_suslikUpdates, R.id.btn_suslikLogout),
-        arrayOf(me.jagajaga.suslik.settings.tr("Check for updates", "Проверить обновления"), me.jagajaga.suslik.settings.tr("Sign out", "Выйти")), 0)
+        arrayOf("Check for updates", "Sign out"), 0)
       "demo-surface-options" -> (activity.navigation().currentStackItem ?: return false).showOptions(
-        me.jagajaga.suslik.settings.tr("Trip to Varmond", "Trip to Varmond"),
+        "Trip to Varmond",
         intArrayOf(R.id.btn_suslikUpdates, R.id.btn_suslikLogout, R.id.btn_suslikUpdates),
-        arrayOf(me.jagajaga.suslik.settings.tr("Rename", "Переименовать"), me.jagajaga.suslik.settings.tr("Export as Markdown", "Экспорт в Markdown"),
-          me.jagajaga.suslik.settings.tr("Delete chat", "Удалить чат")),
+        arrayOf("Rename", "Export as Markdown",
+          "Delete chat"),
         intArrayOf(org.thunderdog.challegram.navigation.ViewController.OptionColor.NORMAL, org.thunderdog.challegram.navigation.ViewController.OptionColor.NORMAL,
           org.thunderdog.challegram.navigation.ViewController.OptionColor.RED),
         intArrayOf(R.drawable.baseline_edit_24, R.drawable.baseline_share_24, R.drawable.baseline_delete_24)) { _, _ -> true }
@@ -743,9 +742,8 @@ object SusDemoLinks {
         // helper, after a done and a failed one; -expanded opens its steps and Stop, -sheet shows the done one's sheet,
         // -list stays on the chat list ("working in background…").
         val chat = chatIdByTitle(activity, "Chat A").takeIf { it != 0L } ?: return false
-        val ru = java.util.Locale.getDefault().language == "ru"
         SusBackgroundCards.demoExpanded = page.contains("-expanded")
-        me.jagajaga.suslik.core.FakeBackend.demoBackground("Chat A", 6 * 60_000L + 12_000L, true, ru)
+        me.jagajaga.suslik.core.FakeBackend.demoBackground("Chat A", 6 * 60_000L + 12_000L, true)
         if (!page.contains("-list")) org.thunderdog.challegram.tool.UI.post({
           activity.suslikOpenChat(chat, 0)
           if (page.contains("-sheet")) org.thunderdog.challegram.tool.UI.post({ SusBackgroundCards.demoSheet() }, 3000)
@@ -755,10 +753,9 @@ object SusDemoLinks {
         val frozen = Regex("-at-(\\d+)").find(page)?.groupValues?.get(1)?.toLongOrNull() ?: -1L
         SusThinkingDecoration.demoExpanded = page.contains("-expanded")
         activity.suslikOpenChat(chat, 0)
-        val ru = java.util.Locale.getDefault().language == "ru"
         org.thunderdog.challegram.tool.UI.post({
           me.jagajaga.suslik.core.FakeBackend.demoThinking("Code review",
-            if (ru) "Что получилось из ужина с Виктором?" else "What came out of the dinner with Victor?", frozen, ru)
+            "What came out of the dinner with Victor?", frozen)
           if (page.contains("-sheet")) org.thunderdog.challegram.tool.UI.post({
             (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.let { c ->
               me.jagajaga.suslik.core.ThinkingSteps.latest(chat)?.let { SusThinkingSheet.show(c, it) }

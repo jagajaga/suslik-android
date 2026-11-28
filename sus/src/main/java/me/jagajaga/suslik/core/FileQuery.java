@@ -63,17 +63,17 @@ public final class FileQuery {
   }
 
   /** What the kind filter calls a kind (plural, as a filter). */
-  public static String typeLabel (String type, boolean ru) {
-    if (type == null) return ru ? "Все типы" : "Any kind";
+  public static String typeLabel (String type) {
+    if (type == null) return "Any kind";
     switch (type) {
-      case IMAGE: return ru ? "Изображения" : "Images";
+      case IMAGE: return "Images";
       case PDF: return "PDF";
-      case DOCUMENT: return ru ? "Документы" : "Documents";
-      case AUDIO: return ru ? "Аудио" : "Audio";
-      case VIDEO: return ru ? "Видео" : "Video";
-      case ARCHIVE: return ru ? "Архивы" : "Archives";
-      case FileList.TRANSCRIPT: return ru ? "Расшифровки" : "Transcripts";
-      default: return ru ? "Другое" : "Other";
+      case DOCUMENT: return "Documents";
+      case AUDIO: return "Audio";
+      case VIDEO: return "Video";
+      case ARCHIVE: return "Archives";
+      case FileList.TRANSCRIPT: return "Transcripts";
+      default: return "Other";
     }
   }
 
@@ -105,26 +105,26 @@ public final class FileQuery {
     }
 
     /** The radio row in the Sort by sheet. */
-    public String option (boolean ru) {
+    public String option () {
       switch (this) {
-        case OLDEST: return ru ? "Дата добавления, сначала старые" : "Date added, oldest first";
-        case NAME: return ru ? "Имя" : "Name";
-        case SIZE: return ru ? "Размер, сначала большие" : "Size, largest first";
-        case KIND: return ru ? "Тип" : "Kind";
-        case CHAT: return ru ? "Чат" : "Chat";
-        default: return ru ? "Дата добавления, сначала новые" : "Date added, newest first";
+        case OLDEST: return "Date added, oldest first";
+        case NAME: return "Name";
+        case SIZE: return "Size, largest first";
+        case KIND: return "Kind";
+        case CHAT: return "Chat";
+        default: return "Date added, newest first";
       }
     }
 
     /** The short form (the sort chip of a chat's Files tab). */
-    public String label (boolean ru) {
+    public String label () {
       switch (this) {
-        case OLDEST: return ru ? "Сначала старые" : "Oldest first";
-        case NAME: return ru ? "По имени" : "By name";
-        case SIZE: return ru ? "По размеру" : "By size";
-        case KIND: return ru ? "По типу" : "By kind";
-        case CHAT: return ru ? "По чату" : "By chat";
-        default: return ru ? "Сначала новые" : "Newest first";
+        case OLDEST: return "Oldest first";
+        case NAME: return "By name";
+        case SIZE: return "By size";
+        case KIND: return "By kind";
+        case CHAT: return "By chat";
+        default: return "Newest first";
       }
     }
   }
@@ -291,46 +291,44 @@ public final class FileQuery {
    * The chips: Kind, Chat, Date, From, each showing its value once set. A chat's own Files tab has no Chat chip and
    * starts with the sort (it has no header menu of its own).
    */
-  public static List<Chip> chips (Filters f, Sort sort, boolean oneChat, boolean ru, TimeZone tz) {
+  public static List<Chip> chips (Filters f, Sort sort, boolean oneChat, TimeZone tz) {
     List<Chip> out = new ArrayList<>();
-    if (oneChat) out.add(new Chip(CHIP_SORT, sort.label(ru), false));
-    out.add(f.type != null ? new Chip(CHIP_TYPE, typeLabel(f.type, ru), true) : new Chip(CHIP_TYPE, ru ? "Тип" : "Kind", false));
-    if (!oneChat) out.add(f.chatId != 0 ? new Chip(CHIP_CHAT, f.chatTitle == null || f.chatTitle.isEmpty() ? (ru ? "Чат" : "Chat") : f.chatTitle, true)
-      : new Chip(CHIP_CHAT, ru ? "Чат" : "Chat", false));
-    out.add(f.range != Range.ANY ? new Chip(CHIP_DATE, rangeLabel(f, ru, tz), true) : new Chip(CHIP_DATE, ru ? "Дата" : "Date", false));
-    out.add(f.sender != null ? new Chip(CHIP_FROM, senderLabel(f.sender, ru), true) : new Chip(CHIP_FROM, ru ? "От кого" : "From", false));
+    if (oneChat) out.add(new Chip(CHIP_SORT, sort.label(), false));
+    out.add(f.type != null ? new Chip(CHIP_TYPE, typeLabel(f.type), true) : new Chip(CHIP_TYPE, "Kind", false));
+    if (!oneChat) out.add(f.chatId != 0 ? new Chip(CHIP_CHAT, f.chatTitle == null || f.chatTitle.isEmpty() ? "Chat" : f.chatTitle, true)
+      : new Chip(CHIP_CHAT, "Chat", false));
+    out.add(f.range != Range.ANY ? new Chip(CHIP_DATE, rangeLabel(f, tz), true) : new Chip(CHIP_DATE, "Date", false));
+    out.add(f.sender != null ? new Chip(CHIP_FROM, senderLabel(f.sender), true) : new Chip(CHIP_FROM, "From", false));
     return out;
   }
 
-  public static String senderLabel (String sender, boolean ru) {
-    if (FROM_ME.equals(sender)) return ru ? "От меня" : "From me";
-    if (FROM_BOT.equals(sender)) return ru ? "От Суслика" : "From Suslik";
-    return ru ? "От всех" : "Anyone";
+  public static String senderLabel (String sender) {
+    if (FROM_ME.equals(sender)) return "From me";
+    if (FROM_BOT.equals(sender)) return "From Suslik";
+    return "Anyone";
   }
 
   private static final String[] MONTHS_EN = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
-  private static final String[] MONTHS_RU = {"Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"};
   private static final String[] SHORT_EN = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-  private static final String[] SHORT_RU = {"янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"};
 
-  public static String rangeLabel (Filters f, boolean ru, TimeZone tz) {
+  public static String rangeLabel (Filters f, TimeZone tz) {
     switch (f.range) {
-      case TODAY: return ru ? "Сегодня" : "Today";
-      case WEEK: return ru ? "На этой неделе" : "This week";
-      case MONTH: return ru ? "В этом месяце" : "This month";
+      case TODAY: return "Today";
+      case WEEK: return "This week";
+      case MONTH: return "This month";
       case CUSTOM: {
         long a = Math.min(f.fromDay, f.toDay), b = Math.max(f.fromDay, f.toDay);
-        String x = day(a, ru, tz), y = day(b, ru, tz);
+        String x = day(a, tz), y = day(b, tz);
         return x.equals(y) ? x : x + " – " + y;
       }
-      default: return ru ? "Любое время" : "Any time";
+      default: return "Any time";
     }
   }
 
-  private static String day (long sec, boolean ru, TimeZone tz) {
+  private static String day (long sec, TimeZone tz) {
     Calendar c = Calendar.getInstance(tz, Locale.ROOT);
     c.setTimeInMillis(sec * 1000);
-    return c.get(Calendar.DAY_OF_MONTH) + " " + (ru ? SHORT_RU : SHORT_EN)[c.get(Calendar.MONTH)];
+    return c.get(Calendar.DAY_OF_MONTH) + " " + SHORT_EN[c.get(Calendar.MONTH)];
   }
 
   // ------------------------------------------------------------------ search
@@ -512,7 +510,7 @@ public final class FileQuery {
   }
 
   /** Sorted by date: Today, Yesterday, This week, then one block per month ("October 2026"); otherwise one block. */
-  public static List<Group> groups (List<Row> rows, Sort sort, long nowMillis, TimeZone tz, boolean ru) {
+  public static List<Group> groups (List<Row> rows, Sort sort, long nowMillis, TimeZone tz) {
     List<Group> out = new ArrayList<>();
     if (!sort.byDate()) {
       if (!rows.isEmpty()) {
@@ -526,7 +524,7 @@ public final class FileQuery {
     for (Row r : rows) {
       String key = groupKey(r.entry.date, nowMillis, tz);
       if (!key.equals(last)) {
-        out.add(new Group(groupTitle(key, ru)));
+        out.add(new Group(groupTitle(key)));
         last = key;
       }
       out.get(out.size() - 1).rows.add(r);
@@ -547,14 +545,14 @@ public final class FileQuery {
     return String.format(Locale.ROOT, "%04d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1);
   }
 
-  public static String groupTitle (String key, boolean ru) {
+  public static String groupTitle (String key) {
     switch (key) {
-      case "today": return ru ? "Сегодня" : "Today";
-      case "yesterday": return ru ? "Вчера" : "Yesterday";
-      case "week": return ru ? "На этой неделе" : "This week";
+      case "today": return "Today";
+      case "yesterday": return "Yesterday";
+      case "week": return "This week";
       default: {
         int year = Integer.parseInt(key.substring(0, 4)), month = Integer.parseInt(key.substring(5, 7));
-        return (ru ? MONTHS_RU : MONTHS_EN)[month - 1] + " " + year;
+        return MONTHS_EN[month - 1] + " " + year;
       }
     }
   }

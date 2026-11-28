@@ -6,7 +6,6 @@ package me.jagajaga.suslik.notes
 
 import me.jagajaga.suslik.core.GatewayError
 import me.jagajaga.suslik.core.SusLink
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.json.JSONArray
 import org.json.JSONObject
@@ -68,14 +67,13 @@ data class Note(
     }
 
     /** The "File not found" page of a workspace file the server no longer has ([path] as the link named it). */
-    fun gone(path: String): Note = Note(path, tr("File not found", "Файл не найден"),
+    fun gone(path: String): Note = Note(path, "File not found",
       listOf(NoteMarkdown.Block.Paragraph(listOf(NoteMarkdown.Span.Text(goneText(path))))),
       emptyMap(), emptyList(), null, null, 0, WORKSPACE, GONE, fileName(path))
 
     /** "<name> is no longer in the assistant's workspace. Ask Suslik to send it again." */
     fun goneText(path: String): String = fileName(path).let { name ->
-      tr("$name is no longer in the assistant's workspace. Ask Suslik to send it again.",
-        "«$name» больше нет в файлах ассистента. Попросите Суслика прислать его снова.")
+      "$name is no longer in the assistant's workspace. Ask Suslik to send it again."
     }
 
     private fun fileName(path: String) = path.trimEnd('/').substringAfterLast('/').ifEmpty { path }
@@ -95,9 +93,8 @@ sealed class NoteFailure {
       e.code == "file_gone" -> Gone(path)
       // An older server: no workspace route (404 without a code), or one that says so.
       e.message.contains("workspace is not set up", ignoreCase = true) || (workspace && e.status == 404 && e.code.isEmpty()) ->
-        Message(tr("This server can't open assistant files yet.", "Этот сервер пока не открывает файлы ассистента."))
-      e.code == "bad_path" -> Message(tr("Can't open this link: it points outside your notes and the assistant's workspace.",
-        "Не открыть ссылку: она ведёт за пределы заметок и файлов ассистента."))
+        Message("This server can't open assistant files yet.")
+      e.code == "bad_path" -> Message("Can't open this link: it points outside your notes and the assistant's workspace.")
       else -> Message(e.message.ifEmpty { "?" })
     }
   }
@@ -161,15 +158,14 @@ object NotePage {
   // feature: notes
   fun workspaceMeta(note: Note, day: String): String = listOfNotNull(
     if (note.isFile && note.size > 0) size(note.size) else null,
-    if (day.isNotEmpty()) tr("Updated ", "Изменено ") + day else null,
+    if (day.isNotEmpty()) "Updated " + day else null,
   ).joinToString(" · ")
 
-  /** "812 bytes", "10 KB", "4.2 MB" (Russian: "10 КБ", "4,2 МБ"). */
+  /** "812 bytes", "10 KB", "4.2 MB". */
   fun size(bytes: Long): String {
-    val ru = java.util.Locale.getDefault().language == "ru"
     return when {
-      bytes < 1024 -> "$bytes " + if (ru) "Б" else if (bytes == 1L) "byte" else "bytes"
-      else -> me.jagajaga.suslik.core.UpdateDownload.size(bytes, ru)
+      bytes < 1024 -> "$bytes " + if (bytes == 1L) "byte" else "bytes"
+      else -> me.jagajaga.suslik.core.UpdateDownload.size(bytes)
     }
   }
 

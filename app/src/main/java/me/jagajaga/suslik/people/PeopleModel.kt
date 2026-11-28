@@ -140,17 +140,6 @@ object People {
   /** English plural: "1 meeting", "2 meetings". */
   fun en(n: Int, one: String, many: String) = "$n " + if (n == 1) one else many
 
-  /** Russian plural: 1 встреча, 2 встречи, 5 встреч. */
-  fun ru(n: Int, one: String, few: String, many: String): String {
-    val m10 = n % 10
-    val m100 = n % 100
-    val w = when {
-      m10 == 1 && m100 != 11 -> one
-      m10 in 2..4 && m100 !in 12..14 -> few
-      else -> many
-    }
-    return "$n $w"
-  }
 
   /** A pseudo waveform for a voice (no waveform comes with the sample): 5-bit samples, stable per voice. */
   fun waveform(seed: String, count: Int = 128): ByteArray {

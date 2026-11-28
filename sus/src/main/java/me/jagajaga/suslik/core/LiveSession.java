@@ -339,11 +339,11 @@ public final class LiveSession {
 
   /**
    * A quick action (feature live.quick): the gateway writes the ask (and cuts the last minute for catch-up); the card
-   * and the `question` sent carry the action's label in the phone's language.
+   * and the `question` sent carry the action's label.
    */
-  public String askQuick (LiveQuick action, boolean ru) {
+  public String askQuick (LiveQuick action) {
     if (action == null) return null;
-    return ask(action.label(ru), "typed", action.wire);
+    return ask(action.label(), "typed", action.wire);
   }
 
   private String ask (String question, String via, String action) {

@@ -8,7 +8,6 @@ import android.content.Context
 import android.view.View
 import me.jagajaga.suslik.core.Secrets
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
@@ -20,13 +19,13 @@ import org.thunderdog.challegram.ui.ListItem
 internal fun stateLine(s: JSONObject): String {
   val parts = mutableListOf<String>()
   if (s.optBoolean("set")) {
-    parts.add(tr("Set", "Задан"))
+    parts.add("Set")
     s.optString("last4").takeIf { it.isNotEmpty() && it != "null" }?.let { parts.add("····$it") }
   } else {
-    parts.add(tr("Not set", "Не задан"))
-    if (s.optBoolean("required")) parts.add(tr("required", "обязательный"))
+    parts.add("Not set")
+    if (s.optBoolean("required")) parts.add("required")
   }
-  s.optJSONObject("changed")?.let { c -> if (c.optLong("at") > 0) parts.add(tr("changed ", "изменён ") + day(c.optLong("at")) + " " + byText(c.optString("by"))) }
+  s.optJSONObject("changed")?.let { c -> if (c.optLong("at") > 0) parts.add("changed " + day(c.optLong("at")) + " " + byText(c.optString("by"))) }
   return parts.joinToString(" · ")
 }
 
@@ -43,11 +42,10 @@ internal fun keyName(key: String, s: JSONObject? = Secrets.secret(SusSecrets.ove
 
 /** What a key is, in words, when the server has no description (a new Slack workspace's key). */
 internal fun kindText(key: String, kind: String): String = when {
-  kind == "slack_user_token" || key.startsWith("SLACK_USER_TOKEN_") -> tr("Slack: the User OAuth Token (xoxp-…). The host checks it with Slack and links the workspace; nothing restarts.",
-    "Slack: User OAuth Token (xoxp-…). Сервер проверит его в Slack и привяжет пространство; ничего не перезапускается.")
-  kind == "slack_client_id" || key.startsWith("SLACK_CLIENT_ID_") -> tr("Slack: the app's Client ID (for Slack sign-in).", "Slack: Client ID приложения (для входа через Slack).")
-  kind == "slack_client_secret" || key.startsWith("SLACK_CLIENT_SECRET_") -> tr("Slack: the app's Client Secret (for Slack sign-in).", "Slack: Client Secret приложения (для входа через Slack).")
-  kind == "google_token" -> tr("A Google account's token, made by signing in with Google.", "Токен аккаунта Google, создаётся входом через Google.")
+  kind == "slack_user_token" || key.startsWith("SLACK_USER_TOKEN_") -> "Slack: the User OAuth Token (xoxp-…). The host checks it with Slack and links the workspace; nothing restarts."
+  kind == "slack_client_id" || key.startsWith("SLACK_CLIENT_ID_") -> "Slack: the app's Client ID (for Slack sign-in)."
+  kind == "slack_client_secret" || key.startsWith("SLACK_CLIENT_SECRET_") -> "Slack: the app's Client Secret (for Slack sign-in)."
+  kind == "google_token" -> "A Google account's token, made by signing in with Google."
   else -> ""
 }
 
@@ -58,7 +56,7 @@ internal fun kindText(key: String, kind: String): String = when {
 // feature: secrets.keys
 class SusSecretKeysController(context: Context, tdlib: Tdlib) : SusSecretsPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikSecretKeys
-  override fun getName(): CharSequence = tr("API keys & secrets", "API-ключи и секреты")
+  override fun getName(): CharSequence = "API keys & secrets"
 
   override fun reload() = SusSecrets.loadOverview(this) { o ->
     if (SusDemo.isActive && o != null) android.util.Log.i("Suslik", "secrets keys: " + o.optJSONArray("secrets").objects().joinToString(" ") { s ->
@@ -69,9 +67,8 @@ class SusSecretKeysController(context: Context, tdlib: Tdlib) : SusSecretsPage(c
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    val o = SusSecrets.overview ?: run { add(note(tr("Loading…", "Загрузка…"))); return@buildList }
-    add(note(tr("Tap a key to set or rotate it. Values are write-only: this page never shows a stored secret, only whether it is set and its last 4 characters.",
-      "Нажмите на ключ, чтобы задать или сменить его. Значения только записываются: здесь видно лишь, задан ли ключ, и последние 4 символа.")))
+    val o = SusSecrets.overview ?: run { add(note("Loading…")); return@buildList }
+    add(note("Tap a key to set or rotate it. Values are write-only: this page never shows a stored secret, only whether it is set and its last 4 characters."))
     applyRow(R.id.btn_suslikSecretsApply)?.let {
       add(ListItem(ListItem.TYPE_SHADOW_TOP)); add(it); add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
@@ -80,8 +77,8 @@ class SusSecretKeysController(context: Context, tdlib: Tdlib) : SusSecretsPage(c
     val all = o.optJSONArray("secrets").objects()
     val required = Secrets.requiredKeys(o).toSet()
     val groups = if (required.isEmpty()) listOf(null to all)
-      else listOf(tr("Required by your setup", "Нужны вашей установке") to all.filter { it.optString("key") in required },
-        tr("Optional", "Необязательные") to all.filter { it.optString("key") !in required })
+      else listOf("Required by your setup" to all.filter { it.optString("key") in required },
+        "Optional" to all.filter { it.optString("key") !in required })
     var first = true
     groups.filter { it.second.isNotEmpty() }.forEach { (title, keys) ->
       title?.let { add(header(it)) }
@@ -99,8 +96,7 @@ class SusSecretKeysController(context: Context, tdlib: Tdlib) : SusSecretsPage(c
       }
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
-    add(note(tr("Saving a key the assistant uses restarts it (about a minute); the running backfill is untouched. Slack keys and test keys restart nothing.",
-      "Сохранение ключа, который использует ассистент, перезапускает его (около минуты); идущая загрузка истории не прерывается. Ключи Slack и тестовые ключи ничего не перезапускают.")))
+    add(note("Saving a key the assistant uses restarts it (about a minute); the running backfill is untouched. Slack keys and test keys restart nothing."))
   }
 
   override fun onClick(v: View) {
@@ -119,8 +115,8 @@ class SusSecretKeyController(context: Context, tdlib: Tdlib, private val key: St
   override fun getId(): Int = R.id.controller_suslikSecretKey
   override fun getName(): CharSequence = keyName(key)
 
-  private val value = secretRow(R.id.edit_suslikSecretValue, tr("New value", "Новое значение"), Secrets.MAX_VALUE)
-  private val check = valued(R.id.btn_suslikSecretCheck, R.drawable.baseline_info_24, tr("Format", "Формат"))
+  private val value = secretRow(R.id.edit_suslikSecretValue, "New value", Secrets.MAX_VALUE)
+  private val check = valued(R.id.btn_suslikSecretCheck, R.drawable.baseline_info_24, "Format")
 
   override fun reload() = SusSecrets.loadOverview(this) { if (it != null) rebuild() }
 
@@ -141,37 +137,34 @@ class SusSecretKeyController(context: Context, tdlib: Tdlib, private val key: St
     val desc = s?.optString("description")?.ifEmpty { null } ?: kindText(key, kind())
     if (desc.isNotEmpty() && desc != keyName(key)) add(note(desc))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    add(multi(0, R.drawable.baseline_vpn_key_24, tr("Now", "Сейчас"),
-      if (s != null) stateLine(s) else tr("Not set (a new workspace)", "Не задан (новое пространство)"), red = s?.optBoolean("required") == true && !s.optBoolean("set")))
+    add(multi(0, R.drawable.baseline_vpn_key_24, "Now",
+      if (s != null) stateLine(s) else "Not set (a new workspace)", red = s?.optBoolean("required") == true && !s.optBoolean("set")))
     applyRow(R.id.btn_suslikSecretsApply)?.takeIf { SusSecrets.followed?.change?.keys?.contains(key) == true }?.let {
       add(ListItem(ListItem.TYPE_SEPARATOR)); add(it)
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
 
     if (kind() == "google_token") {
-      add(note(tr("This token is made by signing in with Google: use Re-login on Google accounts. Clearing it unlinks the account.",
-        "Этот токен создаётся входом через Google: используйте «Войти заново» в аккаунтах Google. Удаление отвязывает аккаунт.")))
+      add(note("This token is made by signing in with Google: use Re-login on Google accounts. Clearing it unlinks the account."))
     } else {
-      add(header(if (s?.optBoolean("set") == true) tr("Rotate: enter a new value", "Сменить: введите новое значение") else tr("Set: enter the value", "Задать: введите значение")))
+      add(header(if (s?.optBoolean("set") == true) "Rotate: enter a new value" else "Set: enter the value"))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(value)
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(check.setStringValue(checkText()))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
       add(note(when {
-        kind() == "slack_user_token" -> tr("Saving sends it to your server: the host checks it with Slack and links the workspace. Nothing restarts.",
-          "После сохранения сервер проверит токен в Slack и привяжет пространство. Ничего не перезапускается.")
-        s?.optBoolean("restartsAssistant", true) != false && kind() == "secret" -> tr("Saving restarts the assistant (about a minute). The field is emptied as soon as you confirm.",
-          "Сохранение перезапустит ассистента (около минуты). Поле очищается сразу после подтверждения.")
-        else -> tr("Saving restarts nothing. The field is emptied as soon as you confirm.", "Сохранение ничего не перезапускает. Поле очищается сразу после подтверждения.")
+        kind() == "slack_user_token" -> "Saving sends it to your server: the host checks it with Slack and links the workspace. Nothing restarts."
+        s?.optBoolean("restartsAssistant", true) != false && kind() == "secret" -> "Saving restarts the assistant (about a minute). The field is emptied as soon as you confirm."
+        else -> "Saving restarts nothing. The field is emptied as soon as you confirm."
       }))
     }
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    if (kind() != "google_token") add(action(R.id.btn_suslikSecureSet, R.drawable.baseline_check_24, tr("Save", "Сохранить")))
+    if (kind() != "google_token") add(action(R.id.btn_suslikSecureSet, R.drawable.baseline_check_24, "Save"))
     if (s?.optBoolean("set") == true) {
       if (kind() != "google_token") add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(action(R.id.btn_suslikSecureClear, R.drawable.baseline_delete_24, if (kind() == "google_token") tr("Unlink this Google account", "Отвязать этот аккаунт Google")
-        else tr("Clear this secret", "Удалить этот секрет"), red = true))
+      add(action(R.id.btn_suslikSecureClear, R.drawable.baseline_delete_24, if (kind() == "google_token") "Unlink this Google account"
+        else "Clear this secret", red = true))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
   }
@@ -183,21 +176,21 @@ class SusSecretKeyController(context: Context, tdlib: Tdlib, private val key: St
     val typed = draft.peek(fieldName(value))
     val p = problem()
     return when {
-      typed.isEmpty() -> hint().ifEmpty { tr("any text, up to 8192 characters", "любой текст, до 8192 символов") }
-      p == null -> tr("Looks right", "Похоже на правильное") + hint().takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
+      typed.isEmpty() -> hint().ifEmpty { "any text, up to 8192 characters" }
+      p == null -> "Looks right" + hint().takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty()
       else -> problemText(p)
     }
   }
 
   private fun problemText(p: String): String = when (p) {
-    "empty", "too_long", "control" -> tr("That value cannot be saved (empty, too long or with control characters).", "Это значение нельзя сохранить (пустое, слишком длинное или с управляющими символами).")
-    "slack_app_token" -> tr("This is an app-level token (xapp-…): not needed here. A User OAuth Token starts with xoxp-.", "Это токен уровня приложения (xapp-…): здесь не нужен. User OAuth Token начинается с xoxp-.")
-    "slack_bot_token" -> tr("This is a bot token (xoxb-…): not used here. A User OAuth Token starts with xoxp-.", "Это токен бота (xoxb-…): здесь не используется. User OAuth Token начинается с xoxp-.")
-    "slack_cut_token" -> tr("Not a whole Slack user token: copy the User OAuth Token again.", "Это не весь токен Slack: скопируйте User OAuth Token снова.")
-    "slack_token_elsewhere" -> tr("This is a Slack token: it goes in the Slack workspace's user token (Settings ▸ Secrets ▸ Slack).", "Это токен Slack: его место в токене пространства Slack (Настройки ▸ Секреты ▸ Slack).")
-    "google_client_id" -> tr("This is the Google Client ID: paste it in the ${keyName("GOOGLE_OAUTH_CLIENT_ID")}.", "Это Google Client ID: вставьте его в «${keyName("GOOGLE_OAUTH_CLIENT_ID")}».")
-    "google_token" -> tr("This is a Google access or refresh token, not the client secret.", "Это токен доступа Google, а не секрет клиента.")
-    else -> tr("Does not look right", "Не похоже на правильное") + hint().takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
+    "empty", "too_long", "control" -> "That value cannot be saved (empty, too long or with control characters)."
+    "slack_app_token" -> "This is an app-level token (xapp-…): not needed here. A User OAuth Token starts with xoxp-."
+    "slack_bot_token" -> "This is a bot token (xoxb-…): not used here. A User OAuth Token starts with xoxp-."
+    "slack_cut_token" -> "Not a whole Slack user token: copy the User OAuth Token again."
+    "slack_token_elsewhere" -> "This is a Slack token: it goes in the Slack workspace's user token (Settings ▸ Secrets ▸ Slack)."
+    "google_client_id" -> "This is the Google Client ID: paste it in the ${keyName("GOOGLE_OAUTH_CLIENT_ID")}."
+    "google_token" -> "This is a Google access or refresh token, not the client secret."
+    else -> "Does not look right" + hint().takeIf { it.isNotEmpty() }?.let { ": $it" }.orEmpty()
   }
 
   override fun onText(id: Int, item: ListItem, text: String) {
@@ -225,19 +218,19 @@ class SusSecretKeyController(context: Context, tdlib: Tdlib, private val key: St
   override fun onClick(v: View) {
     when (v.id) {
       R.id.btn_suslikSecureSet -> save()
-      R.id.btn_suslikSecureClear -> confirm(tr("Remove the ${keyName(key)} from your server?", "Удалить «${keyName(key)}» с сервера?"), tr("Clear", "Удалить"), R.drawable.baseline_delete_24) {
-        SusSecrets.send(this, "secret.clear", JSONObject().put("key", key), tr("Clear the ${keyName(key)}", "Удалить «${keyName(key)}»")) { reload() }
+      R.id.btn_suslikSecureClear -> confirm("Remove the ${keyName(key)} from your server?", "Clear", R.drawable.baseline_delete_24) {
+        SusSecrets.send(this, "secret.clear", JSONObject().put("key", key), "Clear the ${keyName(key)}") { reload() }
       }
     }
   }
 
   private fun save() {
     val p = problem()
-    if (draft.peek(fieldName(value)).isEmpty()) return org.thunderdog.challegram.tool.UI.showToast(tr("Enter a value first.", "Сначала введите значение."), android.widget.Toast.LENGTH_SHORT)
+    if (draft.peek(fieldName(value)).isEmpty()) return org.thunderdog.challegram.tool.UI.showToast("Enter a value first.", android.widget.Toast.LENGTH_SHORT)
     if (p != null) return org.thunderdog.challegram.tool.UI.showToast(problemText(p), android.widget.Toast.LENGTH_LONG)
     // Taken and blanked now: the value lives only in the signed change from here on.
     val typed = takeTyped(value)[value].orEmpty()
-    SusSecrets.send(this, "secret.set", JSONObject().put("key", key).put("value", typed), tr("Set the ${keyName(key)}", "Задать «${keyName(key)}»")) { reload() }
+    SusSecrets.send(this, "secret.set", JSONObject().put("key", key).put("value", typed), "Set the ${keyName(key)}") { reload() }
     check.setStringValue(checkText()); check.setTextColorId(ColorId.NONE); getRecyclerView().post { if (ready) refresh(check.id) }
   }
 }

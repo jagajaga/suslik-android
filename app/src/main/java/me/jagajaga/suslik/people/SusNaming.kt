@@ -10,7 +10,6 @@ import android.widget.Toast
 import me.jagajaga.suslik.core.VoiceNaming
 import me.jagajaga.suslik.meetings.MeetingData
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusApi
 import org.json.JSONObject
 import org.thunderdog.challegram.navigation.ViewController
@@ -37,8 +36,6 @@ object SusNaming {
   private var lastAdopt = 0L
   /** Bars on screen and the entry each shows (a finished one shown there needs no toast). */
   private val shown = WeakHashMap<View, String>()
-
-  fun ru(): Boolean = java.util.Locale.getDefault().language == "ru"
   private fun now() = System.currentTimeMillis()
 
   /** Once per process (SusStartup): where namings are kept between starts. */
@@ -71,7 +68,7 @@ object SusNaming {
   fun start(kind: String, asked: VoiceNaming.Asked, path: String, body: JSONObject, shownName: String?, oldLabel: String?): VoiceNaming.Entry? {
     val e = store().begin(kind, asked, path, body.toString(), shownName, oldLabel, now())
     if (e == null) {
-      UI.showToast(tr("This voice is still being named", "Этот голос ещё называется"), Toast.LENGTH_SHORT)
+      UI.showToast("This voice is still being named", Toast.LENGTH_SHORT)
       return null
     }
     android.util.Log.i("Suslik", "naming: start ${e.id} $kind ${asked.row()} \"$shownName\" (was \"$oldLabel\")")
@@ -137,11 +134,11 @@ object SusNaming {
 
   /** It ended: the screens reload what the server has now (done, or lost: it may or may not have been made). */
   private fun finished(e: VoiceNaming.Entry) {
-    android.util.Log.i("Suslik", "naming: ${e.id} ${e.status} · " + VoiceNaming.Words.title(e, false) + " · " + VoiceNaming.Words.detail(e, false))
+    android.util.Log.i("Suslik", "naming: ${e.id} ${e.status} · " + VoiceNaming.Words.title(e) + " · " + VoiceNaming.Words.detail(e))
     if (e.done() || e.lost()) VoiceTaskEvents.changed()
     UI.post({
       if (isShown(e.id)) store().report(e.id)
-      else if (store().report(e.id)) UI.showToast(VoiceNaming.Words.toast(e, ru()), if (e.done()) Toast.LENGTH_SHORT else Toast.LENGTH_LONG)
+      else if (store().report(e.id)) UI.showToast(VoiceNaming.Words.toast(e), if (e.done()) Toast.LENGTH_SHORT else Toast.LENGTH_LONG)
     }, 400)
   }
 

@@ -30,8 +30,6 @@ public final class DemoLive implements LiveSession.Connector {
 
   /** A join finds the Mac on a call (smoke page live-companion). */
   public volatile boolean macCall;
-  /** Russian sample lines. */
-  public volatile boolean russian;
   /** Answers wait this long (ms) before they stream. */
   public volatile long answerDelayMs = 400;
 
@@ -161,14 +159,13 @@ public final class DemoLive implements LiveSession.Connector {
   }
 
   private String answer (JSONObject quoted) {
-    if (quoted == null) return russian ? "Пока об этом ничего не сказали." : "Nothing about that has been said yet.";
+    if (quoted == null) return "Nothing about that has been said yet.";
     String at = LiveText.clock(quoted.optDouble("t0"));
     String t = quoted.optString("text").toLowerCase();
     if (t.contains("million") || t.contains("миллион")) {
-      return russian ? "Всего два миллиона; маркетинг просит из них шестьсот тысяч [" + at + "]."
-        : "Two million in total; marketing asks for six hundred thousand of it [" + at + "].";
+      return "Two million in total; marketing asks for six hundred thousand of it [" + at + "].";
     }
-    return russian ? "Об этом сказали здесь [" + at + "]." : "That came up here [" + at + "].";
+    return "That came up here [" + at + "].";
   }
 
   /** " [mm:ss]" of the i-th stored line (from the end when negative), or "" when there is none. */
@@ -179,8 +176,7 @@ public final class DemoLive implements LiveSession.Connector {
 
   /** A quick action's answer as the gateway's would read: "• " lines citing the moments. */
   private String quickAnswer (LiveQuick q) {
-    boolean ru = russian;
-    if (stored.isEmpty()) return ru ? "Пока ничего не сказано." : "Nothing has been said yet.";
+    if (stored.isEmpty()) return "Nothing has been said yet.";
     boolean pilot = "call".equals(mode);
     switch (q) {
       case CATCHUP: {
@@ -193,33 +189,21 @@ public final class DemoLive implements LiveSession.Connector {
           JSONObject x = stored.get(i);
           if (x.optDouble("t1", x.optDouble("t0")) <= end - 60) continue;
           if (b.length() > 0) b.append('\n');
-          String who = LiveText.speaker(x.optString("speaker"), ru);
+          String who = LiveText.speaker(x.optString("speaker"));
           b.append("• ").append(who.isEmpty() ? "" : who + ": ").append(x.optString("text")).append(cite(i));
         }
         return b.toString();
       }
       case QUESTIONS:
-        if (pilot) return ru
-          ? "• Что именно входит в настройку за сорок тысяч?" + cite(2) + "\n• Можно ли платить половину вперёд, половину после пилота?" + cite(3) + "\n• Какие результаты были у Globex к концу пилота?\n• Фиксирована ли цена двенадцать тысяч в месяц после года?" + cite(5)
-          : "• What exactly does the $40k setup cover?" + cite(2) + "\n• Could we pay half upfront and half after the pilot?" + cite(3) + "\n• What results did similar clients see by the end of the pilot?\n• Is the $12k a month fixed after the first year?" + cite(5);
-        return ru
-          ? "• Что именно покрывают шестьсот тысяч на маркетинг?" + cite(1) + "\n• Какие результаты откроют вторые двести?" + cite(4) + "\n• Кто принимает решение к пятнице и что, если не успеем?" + cite(5) + "\n• Сколько стоил запуск региона в прошлом году?" + cite(3)
-          : "• What exactly does the six hundred thousand for marketing cover?" + cite(1) + "\n• Which results would release the second two hundred?" + cite(4) + "\n• Who decides by Friday, and what if it slips?" + cite(5) + "\n• What did the last regional launch cost?" + cite(3);
+        if (pilot) return "• What exactly does the $40k setup cover?" + cite(2) + "\n• Could we pay half upfront and half after the pilot?" + cite(3) + "\n• What results did similar clients see by the end of the pilot?\n• Is the $12k a month fixed after the first year?" + cite(5);
+        return "• What exactly does the six hundred thousand for marketing cover?" + cite(1) + "\n• Which results would release the second two hundred?" + cite(4) + "\n• Who decides by Friday, and what if it slips?" + cite(5) + "\n• What did the last regional launch cost?" + cite(3);
       case SUMMARY:
-        if (pilot) return ru
-          ? "• Обсуждаем пилот на три месяца: настройка и обучение двадцати человек" + cite(2) + "\n• Цена сорок тысяч долларов, оплата вперёд" + cite(3) + "\n• После пилота двенадцать тысяч в месяц, договор на год" + cite(5) + "\nРешения: пока нет."
-          : "• A three-month pilot: setup and training for twenty people" + cite(2) + "\n• $40k, paid upfront" + cite(3) + "\n• After the pilot $12k a month on a one-year contract" + cite(5) + "\nDecisions: none yet.";
-        return ru
-          ? "• Бюджет на квартал: всего два миллиона" + cite(1) + "\n• Маркетинг просит шестьсот тысяч, в основном на запуск в марте" + cite(3) + "\n• Предложено разделить: четыреста сейчас, двести после первых результатов" + cite(4) + "\nРешения: разделение подходит, если решение будет к пятнице" + cite(5) + "."
-          : "• Next quarter's budget: two million in total" + cite(1) + "\n• Marketing asks for six hundred thousand, mostly for the March launch" + cite(3) + "\n• Proposed split: four hundred now, two hundred after the first results" + cite(4) + "\nDecisions: the split works if it is decided by Friday" + cite(5) + ".";
+        if (pilot) return "• A three-month pilot: setup and training for twenty people" + cite(2) + "\n• $40k, paid upfront" + cite(3) + "\n• After the pilot $12k a month on a one-year contract" + cite(5) + "\nDecisions: none yet.";
+        return "• Next quarter's budget: two million in total" + cite(1) + "\n• Marketing asks for six hundred thousand, mostly for the March launch" + cite(3) + "\n• Proposed split: four hundred now, two hundred after the first results" + cite(4) + "\nDecisions: the split works if it is decided by Friday" + cite(5) + ".";
       case ACTIONS:
       default:
-        if (pilot) return ru
-          ? "• Собеседник — прислать, что входит в пилот" + cite(2) + "\n• Вы — решить про оплату вперёд" + cite(3)
-          : "• Them — send what the pilot includes" + cite(2) + "\n• You — decide on paying upfront" + cite(3);
-        return ru
-          ? "• Все — решить про разделение бюджета — к пятнице" + cite(5) + "\n• Анна — прислать план — к среде" + cite(6)
-          : "• Everyone — decide on the budget split — by Friday" + cite(5) + "\n• Anna — send the plan — by Wednesday" + cite(6);
+        if (pilot) return "• Them — send what the pilot includes" + cite(2) + "\n• You — decide on paying upfront" + cite(3);
+        return "• Everyone — decide on the budget split — by Friday" + cite(5) + "\n• Anna — send the plan — by Wednesday" + cite(6);
     }
   }
 
@@ -239,22 +223,15 @@ public final class DemoLive implements LiveSession.Connector {
   }
 
   private JSONObject session (String state, String meeting) throws JSONException {
-    JSONObject s = o("id", sessionId, "startedAt", new java.util.Date().toInstant().toString(), "state", state, "lang", russian ? "ru" : "en",
+    JSONObject s = o("id", sessionId, "startedAt", new java.util.Date().toInstant().toString(), "state", state, "lang", "en",
       "mode", mode, "app", "room".equals(mode) ? "Android (in person)" : "zoom", "event", JSONObject.NULL, "people", new JSONArray(), "lastSeq", stored.size());
-    s.put("meeting", meeting == null ? JSONObject.NULL : o("id", meeting, "title", russian ? "Бюджет на квартал" : "Quarter budget", "link", "suslik://meeting/" + meeting));
+    s.put("meeting", meeting == null ? JSONObject.NULL : o("id", meeting, "title", "Quarter budget", "link", "suslik://meeting/" + meeting));
     return s;
   }
 
   /** The sample Mac call (a vendor pilot), with one question asked on the Mac. */
   private JSONObject macJoined (String id) throws JSONException {
-    String[][] lines = russian ? new String[][] {
-      {"them", "Добрый день. Давайте начнём с пилота."},
-      {"me", "Да, расскажите, что в него входит."},
-      {"them", "Пилот на три месяца, настройка и обучение двадцати человек."},
-      {"them", "Стоимость сорок тысяч долларов, оплата вперёд."},
-      {"me", "А если продлевать после пилота?"},
-      {"them", "Тогда двенадцать тысяч в месяц, договор на год."},
-    } : new String[][] {
+    String[][] lines = new String[][] {
       {"them", "Good afternoon. Let's start with the pilot."},
       {"me", "Sure, what does it include?"},
       {"them", "Three months, setup and training for twenty people."},
@@ -268,15 +245,15 @@ public final class DemoLive implements LiveSession.Connector {
       segs.put(o("seq", i + 1, "speaker", lines[i][0], "t0", t, "t1", t + 4, "text", lines[i][1]));
       t += 9;
     }
-    JSONArray answers = new JSONArray().put(o("id", "mac-q1", "question", russian ? "Сколько стоит пилот?" : "How much is the pilot?", "via", "typed", "state", "done",
-      "text", russian ? "Сорок тысяч долларов вперёд за три месяца [00:31]; дальше двенадцать тысяч в месяц [00:49]." : "$40k upfront for three months [00:31]; then $12k a month [00:49].",
+    JSONArray answers = new JSONArray().put(o("id", "mac-q1", "question", "How much is the pilot?", "via", "typed", "state", "done",
+      "text", "$40k upfront for three months [00:31]; then $12k a month [00:49].",
       "quotes", new JSONArray()
         .put(o("t", 31, "speaker", "them", "text", lines[3][1]))
         .put(o("t", 49, "speaker", "them", "text", lines[5][1])), "at", System.currentTimeMillis()));
     stored.clear();
     for (int i = 0; i < segs.length(); i++) stored.add(o("t0", segs.getJSONObject(i).getDouble("t0"), "t1", segs.getJSONObject(i).getDouble("t1"), "speaker", segs.getJSONObject(i).getString("speaker"), "text", segs.getJSONObject(i).getString("text")));
     JSONObject s = session("open", null);
-    s.put("event", o("title", russian ? "Пилот с Northwind" : "Pilot with Northwind"));
+    s.put("event", o("title", "Pilot with Northwind"));
     s.put("people", new JSONArray().put(o("name", "Ann Lee")));
     return o("type", "live.joined", "id", id, "session", s, "segments", segs, "answers", answers);
   }

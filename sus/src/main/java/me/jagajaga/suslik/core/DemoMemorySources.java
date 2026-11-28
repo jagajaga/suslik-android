@@ -290,7 +290,7 @@ public final class DemoMemorySources {
     }
     if (spec.optJSONObject("behind") != null) return spec.getJSONObject("behind");
     if (b != null) {
-      String newest = GraphText.date(s.optString("newest"), DemoGraphs.day(0), false);
+      String newest = GraphText.date(s.optString("newest"), DemoGraphs.day(0));
       return new JSONObject().put("reason", "nothing-new").put("text", "The " + word + " found nothing newer than " + (newest == null ? "what memory has" : newest) + ".")
         .put("fix", new JSONObject().put("action", "backup-now").put("label", "sync".equals(word) ? "Sync now" : "Back up now"));
     }

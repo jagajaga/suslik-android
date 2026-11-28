@@ -31,14 +31,14 @@ import static org.junit.Assert.assertTrue;
  * Keys are called by what they are ("WhatsApp backup key"), never by their variable name (WHATSAPP_DECRYPTION_KEY),
  * anywhere a person reads Settings ▸ Connections or the Secrets key pages: the variable name is only for links and the
  * API (suslik docs/API.md: `needsKeys[].label`, `Secret.label`). Two halves: everything the screens show from the
- * demo's answers, driven through every state, and every sentence the app itself writes there (its tr(…) texts).
+ * demo's answers, driven through every state, and every sentence the app itself writes there (its string literals).
  */
 public class ConnectKeyNamesGuardTest {
   /** A variable name: upper case words joined by underscores. */
   static final Pattern VARIABLE = Pattern.compile("\\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\\b");
   private static final Path APP = Paths.get("../app/src/main/java/me/jagajaga/suslik");
-  /** tr("English", "Russian"): both texts, with Kotlin's escapes. */
-  private static final Pattern TR = Pattern.compile("\\btr\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*,\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\s*\\)");
+  /** A string literal, with Kotlin's escapes; the app's texts are those with words and a space (a bare KEY_NAME is code). */
+  private static final Pattern LITERAL = Pattern.compile("\"((?:[^\"\\\\\\n]|\\\\.)*)\"");
 
   private final AtomicLong now = new AtomicLong(1_770_000_000_000L);
 
@@ -64,18 +64,17 @@ public class ConnectKeyNamesGuardTest {
     return out;
   }
 
-  /** What a tr(…) text shows: without its ${…} and $name parts (code, filled in at run time). */
+  /** What a text shows: without its ${…} and $name parts (code, filled in at run time). */
   static String shownPart (String literal) {
     return literal.replaceAll("\\$\\{[^}]*\\}", " ").replaceAll("\\$[A-Za-z_][A-Za-z0-9_]*", " ");
   }
 
-  static List<String> trTexts (String source) {
+  static List<String> texts (String source) {
     List<String> out = new ArrayList<>();
-    Matcher m = TR.matcher(source);
-    while (m.find()) {
-      out.add(shownPart(m.group(1)));
-      out.add(shownPart(m.group(2)));
-    }
+    // Comments are not shown: block comments and whole-line ones (a "//" inside a line may be a URL's).
+    String code = source.replaceAll("(?s)/\\*.*?\\*/", " ").replaceAll("(?m)^\\s*//.*$", "");
+    Matcher m = LITERAL.matcher(code);
+    while (m.find()) if (m.group(1).contains(" ")) out.add(shownPart(m.group(1)));
     return out;
   }
 
@@ -85,8 +84,8 @@ public class ConnectKeyNamesGuardTest {
     assertEquals(java.util.Arrays.asList("TEST_DUMMY_"), variables("Slack keys and TEST_DUMMY_* restart nothing."));
     assertTrue(variables("Set the WhatsApp backup key… · API keys · OAuth · 64-digit key").isEmpty());
     List<String> planted = new ArrayList<>();
-    for (String t : trTexts("add(note(tr(\"Remove OPENAI_API_KEY now?\", \"Удалить ${key} сейчас?\")))")) planted.addAll(variables(t));
-    assertEquals("in a tr text; ${key} is code, not text", java.util.Arrays.asList("OPENAI_API_KEY"), planted);
+    for (String t : texts("add(note(\"Remove OPENAI_API_KEY now?\")); add(note(\"Remove ${key} now?\")); put(\"ANTHROPIC_API_KEY\")")) planted.addAll(variables(t));
+    assertEquals("in a text; ${key} and a bare name are code, not text", java.util.Arrays.asList("OPENAI_API_KEY"), planted);
   }
 
   private static SecretsClient connector () {
@@ -261,12 +260,12 @@ public class ConnectKeyNamesGuardTest {
     int texts = 0;
     for (Path p : sources()) {
       String src = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
-      for (String t : trTexts(src)) {
+      for (String t : texts(src)) {
         texts++;
         for (String v : variables(t)) bad.add(p.getFileName() + ": " + v + " in \"" + t.trim() + "\"");
       }
     }
     assertTrue("read the pages' texts (" + texts + ")", texts > 100);
-    assertEquals("tr(…) texts naming a variable", new ArrayList<String>(), bad);
+    assertEquals("texts naming a variable", new ArrayList<String>(), bad);
   }
 }

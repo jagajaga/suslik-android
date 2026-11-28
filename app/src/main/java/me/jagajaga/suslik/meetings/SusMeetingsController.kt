@@ -22,7 +22,6 @@ import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.UploadRowView
 import me.jagajaga.suslik.settings.rowTime
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.data.AvatarPlaceholder
 import org.thunderdog.challegram.navigation.HeaderView
@@ -52,7 +51,7 @@ import org.thunderdog.challegram.v.CustomRecyclerView
 // feature: meetings
 class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu, SelectDelegate, View.OnLongClickListener {
   override fun getId(): Int = R.id.controller_suslikMeetings
-  override fun getName(): CharSequence = tr("Meetings", "Встречи")
+  override fun getName(): CharSequence = "Meetings"
   override fun getMenuId(): Int = R.id.menu_suslikMeetings
   override fun getSearchHint(): Int = R.string.Search
 
@@ -91,8 +90,8 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, when {
         error != null -> error!!
-        query.isNotEmpty() -> tr("Nothing found", "Ничего не найдено")
-        else -> tr("No recordings yet", "Записей пока нет")
+        query.isNotEmpty() -> "Nothing found"
+        else -> "No recordings yet"
       }, false))
     }
     rows.forEachIndexed { i, r ->
@@ -119,18 +118,18 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         row.layoutParams.height = Screen.dp(72f)
         row.setSubtitleLines(1)
         val mac = !live.listening && !live.saving
-        row.setTitle(if (mac) tr("Your Mac is listening to a call", "Ваш Mac слушает звонок") else tr("Live meeting", "Встреча вживую"))
+        row.setTitle(if (mac) "Your Mac is listening to a call" else "Live meeting")
         row.setSubtitle(when {
-          live.saving -> tr("Saving the meeting…", "Сохраняю встречу…")
-          mac -> tr("Follow it and ask from this phone", "Следите и спрашивайте с телефона")
-          else -> tr("Listening · %s", "Слушаю · %s").format(me.jagajaga.suslik.core.LiveText.clock(live.elapsed()))
+          live.saving -> "Saving the meeting…"
+          mac -> "Follow it and ask from this phone"
+          else -> "Listening · %s".format(me.jagajaga.suslik.core.LiveText.clock(live.elapsed()))
         })
-        row.setTime(tr("Live", "Вживую"))
+        row.setTime("Live")
         row.setSideText(null)
         row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER), R.drawable.baseline_mic_24))
         row.progress = null
         row.setIsChecked(false, false)
-        row.contentDescription = tr("Live meeting", "Встреча вживую")
+        row.contentDescription = "Live meeting"
         row.id = R.id.btn_suslikMeetingLive
       }
       is FileUpload -> {
@@ -139,13 +138,13 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         row.setTitle(d.name.substringBeforeLast('.'))
         val size = d.uploadSize ?: d.size
         row.setSubtitle(buildList {
-          add(tr("%s of %s MB", "%s из %s МБ").format(uploadMb(d.sent), uploadMb(size)))
-          d.speed?.takeIf { it > 0 && d.state == FileUpload.State.Uploading }?.let { add(uploadSpeed(it)) }
+          add("%s of %s MB".format(UploadBook.mb(d.sent), UploadBook.mb(size)))
+          d.speed?.takeIf { it > 0 && d.state == FileUpload.State.Uploading }?.let { add(UploadBook.speed(it)) }
         }.joinToString(" · "))
         row.setTime(when (d.state) {
-          FileUpload.State.WaitingNetwork -> tr("Waiting for network", "Ждёт сеть")
-          FileUpload.State.Retrying -> tr("Retrying", "Повтор")
-          else -> tr("Uploading", "Загрузка")
+          FileUpload.State.WaitingNetwork -> "Waiting for network"
+          FileUpload.State.Retrying -> "Retrying"
+          else -> "Uploading"
         })
         row.setSideText(null)
         row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER), R.drawable.baseline_file_upload_24))
@@ -244,7 +243,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         sync.failed(err) { load() }
       } else {
         all = emptyList()
-        error = me.jagajaga.suslik.cache.SusNet.words(err, tr("Can't load the meetings", "Не удалось загрузить встречи"))
+        error = me.jagajaga.suslik.cache.SusNet.words(err, "Can't load the meetings")
         rebuild()
       }
     }
@@ -272,7 +271,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
 
   private fun select(r: MeetingData.Recording, longPress: Boolean) {
     if (!r.done) {
-      UI.showToast(tr("This recording is still being processed", "Эта запись ещё обрабатывается"), android.widget.Toast.LENGTH_SHORT)
+      UI.showToast("This recording is still being processed", android.widget.Toast.LENGTH_SHORT)
       return
     }
     onSelectionChanged(if (longPress) selection.longPress(r.id) else selection.tap(r.id))
@@ -287,7 +286,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       MeetingSelection.Change.CLOSED -> {
         closeSelectMode()
       }
-      MeetingSelection.Change.FULL -> UI.showToast(tr("Up to %d meetings in one chat", "Не больше %d встреч в одном чате").format(MeetingSelection.MAX), android.widget.Toast.LENGTH_SHORT)
+      MeetingSelection.Change.FULL -> UI.showToast("Up to %d meetings in one chat".format(MeetingSelection.MAX), android.widget.Toast.LENGTH_SHORT)
       MeetingSelection.Change.NONE -> return
     }
     updateChecks()
@@ -353,14 +352,14 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     if (id == R.id.menu_suslikMeetingsSelect) {
       // feature: meetings.export
       header.addButton(menu, R.id.menu_btn_suslikShareMeetings, R.drawable.baseline_share_24, getSelectHeaderIconColorId(), this, Screen.dp(52f))
-        .contentDescription = tr("Share the selected meetings as files", "Поделиться выбранными встречами в файлах")
+        .contentDescription = "Share the selected meetings as files"
       header.addButton(menu, R.id.menu_btn_suslikAskMeetings, R.drawable.baseline_chat_bubble_24, getSelectHeaderIconColorId(), this, Screen.dp(52f))
-        .contentDescription = tr("Ask Суслик about the selected meetings", "Спросить Суслика о выбранных встречах")
+        .contentDescription = "Ask Суслик about the selected meetings"
       return
     }
     if (id == R.id.menu_suslikMeetings) {
       header.addButton(menu, R.id.menu_btn_suslikLive, R.drawable.baseline_mic_24, getHeaderIconColorId(), this, Screen.dp(49f))
-        .contentDescription = tr("Live meeting", "Встреча вживую")
+        .contentDescription = "Live meeting"
       header.addButton(menu, R.id.menu_btn_suslikMap, R.drawable.baseline_map_24, getHeaderIconColorId(), this, Screen.dp(49f))
       header.addSearchButton(menu, this)
     }
@@ -390,13 +389,3 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     }
   }
 }
-
-/** meeting-sync's [UploadBook.mb] in the phone's language: "4,2" in Russian, as "из … МБ" around it. */
-internal fun uploadMb(bytes: Long): String = UploadBook.mb(bytes).let { if (isRu()) it.replace('.', ',') else it }
-
-/** meeting-sync's [UploadBook.speed] in the phone's language ("5,1 МБ/с" next to "24 из 38 МБ", not "5.1 MB/s"). */
-internal fun uploadSpeed(bytesPerSec: Long): String = UploadBook.speed(bytesPerSec).let {
-  if (!isRu()) it else it.replace('.', ',').replace(" MB/s", " МБ/с").replace(" KB/s", " КБ/с")
-}
-
-private fun isRu() = java.util.Locale.getDefault().language == "ru"

@@ -170,10 +170,10 @@ public final class SusConnectionService extends Service {
     // Kept for instant uploads only (Google push carries the replies): say that, not the connection state.
     boolean uploadsOnly = SusPush.isActive(this) || !SusNotifier.isKeepConnected(this);
     String title = uploadsOnly
-      ? String.format(me.jagajaga.suslik.settings.SusListKt.tr("%s uploads new recordings instantly", "%s сразу отправляет новые записи"), appName)
+      ? String.format("%s uploads new recordings instantly", appName)
       : String.format(SusStrings.get(connected ? SusStrings.NOTIFY_CONNECTED : SusStrings.NOTIFY_RECONNECTING), appName);
     String text = uploadsOnly
-      ? me.jagajaga.suslik.settings.SusListKt.tr("Turn off in Settings → Meetings", "Выключить: Настройки → Встречи")
+      ? "Turn off in Settings → Meetings"
       : SusStrings.get(SusStrings.NOTIFY_CONNECTION_HINT);
     Intent open = new Intent(this, MainActivity.class)
       .setAction(Intent.ACTION_MAIN)

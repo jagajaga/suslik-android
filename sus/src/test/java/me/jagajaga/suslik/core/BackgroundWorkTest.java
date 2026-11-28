@@ -58,10 +58,9 @@ public class BackgroundWorkTest {
     assertEquals(7, it.chatId);
     assertTrue(it.running());
     assertTrue(it.canCancel);
-    assertEquals("Reading “2026-11-12 Orchard”…", BackgroundWork.currentText(it, false));
+    assertEquals("Reading “2026-11-12 Orchard”…", BackgroundWork.currentText(it));
     assertEquals("November meetings", it.stepHelper);
-    assertEquals("Fable 5.2 · high · 12 steps", BackgroundWork.meta(it, false));
-    assertEquals("Fable 5.2 · high · 12 шагов", BackgroundWork.meta(it, true));
+    assertEquals("Fable 5.2 · high · 12 steps", BackgroundWork.meta(it));
     assertEquals(2, it.steps.size());
     assertEquals("November meetings", it.helperOf.get("s2"));
     assertNull(it.helperOf.get("s1"));
@@ -75,18 +74,16 @@ public class BackgroundWorkTest {
   @Test
   public void chatCountsListAndHeaderLines () throws Exception {
     assertFalse(BackgroundWork.working(7));
-    assertNull(BackgroundWork.headerLine(7, 0, false));
+    assertNull(BackgroundWork.headerLine(7, 0));
     // The chat row says it before any task arrived (Chat.backgroundRunning).
     assertTrue(BackgroundWork.setChatCount(7, 1));
     assertFalse(BackgroundWork.setChatCount(7, 1));
     assertTrue(BackgroundWork.working(7));
-    assertEquals("working…", BackgroundWork.headerLine(7, 0, false));
-    assertEquals("working in background…", BackgroundWork.listLine(false));
-    assertEquals("работает в фоне…", BackgroundWork.listLine(true));
+    assertEquals("working…", BackgroundWork.headerLine(7, 0));
+    assertEquals("working in background…", BackgroundWork.listLine());
     assertFalse("the line stays: a task runs", BackgroundWork.update(item("a", 7, "running", 1_000_000, 0)));
-    assertEquals("working · 6 min", BackgroundWork.headerLine(7, 1_000_000 + 6 * 60_000 + 20_000, false));
-    assertEquals("работает · 1 мин", BackgroundWork.headerLine(7, 1_000_000 + 5_000, true));
-    assertEquals("working · 1 h 5 min", BackgroundWork.headerLine(7, 1_000_000 + 65 * 60_000, false));
+    assertEquals("working · 6 min", BackgroundWork.headerLine(7, 1_000_000 + 6 * 60_000 + 20_000));
+    assertEquals("working · 1 h 5 min", BackgroundWork.headerLine(7, 1_000_000 + 65 * 60_000));
     BackgroundWork.setChatCount(7, 0);
     assertTrue("a task still runs", BackgroundWork.working(7));
     assertTrue(BackgroundWork.update(item("a", 7, "done", 1_000_000, 1_000_000 + 18 * 60_000)));
@@ -99,17 +96,16 @@ public class BackgroundWorkTest {
   @Test
   public void finishedLines () throws Exception {
     BackgroundWork.Item done = item("d", 7, "done", 1_000_000, 1_000_000 + 18 * 60_000 + 10_000);
-    assertEquals("Done · 18 min", BackgroundWork.finishedLine(done, false));
-    assertEquals("Готово · 18 мин", BackgroundWork.finishedLine(done, true));
+    assertEquals("Done · 18 min", BackgroundWork.finishedLine(done));
     BackgroundWork.Item failed = BackgroundWork.parse(new JSONObject().put("id", "f").put("chatId", 7).put("status", "failed")
       .put("error", "LLM request rejected (400)").put("startedAt", 1).put("endedAt", 2).put("result", new JSONObject().put("summary", "x")));
-    assertEquals("Failed: LLM request rejected (400)", BackgroundWork.finishedLine(failed, false));
+    assertEquals("Failed: LLM request rejected (400)", BackgroundWork.finishedLine(failed));
     assertEquals("", failed.resultSummary);
     BackgroundWork.Item stopped = item("s", 7, "cancelled", 1_000_000, 1_000_000 + 45_000);
-    assertEquals("Stopped · 45 s", BackgroundWork.finishedLine(stopped, false));
+    assertEquals("Stopped · 45 s", BackgroundWork.finishedLine(stopped));
     assertFalse("finished: no Stop", stopped.canCancel);
     assertEquals("Background task", BackgroundWork.parse(new JSONObject().put("id", "n").put("chatId", 7)).title);
-    assertEquals("1 h", BackgroundWork.duration(3_600_000, false));
+    assertEquals("1 h", BackgroundWork.duration(3_600_000));
   }
 
   @Test
@@ -148,7 +144,7 @@ public class BackgroundWorkTest {
     assertFalse(BackgroundWork.replaceChat(7, BackgroundWork.parseList("{\"items\":[{\"id\":\"a\",\"chatId\":7,\"status\":\"failed\",\"error\":\"boom\",\"startedAt\":1000,\"endedAt\":5000}," +
       "{\"id\":\"h\",\"chatId\":7,\"parentId\":\"a\",\"status\":\"running\"},{\"id\":\"z\",\"chatId\":8,\"status\":\"running\"}]}")));
     assertEquals(1, BackgroundWork.finished(7).size());
-    assertEquals("Failed: boom", BackgroundWork.finishedLine(BackgroundWork.finished(7).get(0), false));
+    assertEquals("Failed: boom", BackgroundWork.finishedLine(BackgroundWork.finished(7).get(0)));
     assertNull("another chat's item in the list is not taken", BackgroundWork.get("z"));
     assertTrue(BackgroundWork.parseList("not json").isEmpty());
     BackgroundWork.forgetChat(8);
@@ -178,19 +174,19 @@ public class BackgroundWorkTest {
 
   @Test
   public void demoHasARunningTaskWithAHelperAndFinishedRows () {
-    List<BackgroundWork.Item> d = BackgroundWork.demo(7, 10_000_000, 6 * 60_000, true, false);
+    List<BackgroundWork.Item> d = BackgroundWork.demo(7, 10_000_000, 6 * 60_000, true);
     assertEquals(3, d.size());
     BackgroundWork.Item run = d.get(0);
     assertTrue(run.running());
     assertEquals("working · 6 min", headerAfter(d, 10_000_000));
-    assertEquals("Reading “2026-11-12 Orchard follow-up”…", BackgroundWork.currentText(run, false));
-    assertEquals("Done · 18 min", BackgroundWork.finishedLine(d.get(1), false));
-    assertTrue(BackgroundWork.finishedLine(d.get(2), false).startsWith("Failed: "));
+    assertEquals("Reading “2026-11-12 Orchard follow-up”…", BackgroundWork.currentText(run));
+    assertEquals("Done · 18 min", BackgroundWork.finishedLine(d.get(1)));
+    assertTrue(BackgroundWork.finishedLine(d.get(2)).startsWith("Failed: "));
   }
 
   private static String headerAfter (List<BackgroundWork.Item> list, long now) {
     for (BackgroundWork.Item it : list) BackgroundWork.update(it);
-    return BackgroundWork.headerLine(7, now, false);
+    return BackgroundWork.headerLine(7, now);
   }
 
   private static List<Long> sorted (List<Long> l) {

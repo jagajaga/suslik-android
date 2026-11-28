@@ -7,7 +7,6 @@ package me.jagajaga.suslik.meetings
 import me.jagajaga.suslik.core.LocalChats
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.TdFactory
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.tool.UI
@@ -34,7 +33,7 @@ object SusTranscript {
   fun unnamed(s: MeetingData.Speaker): Boolean = !s.owner && !s.named
 
   fun speakerName(s: MeetingData.Speaker): String =
-    if (unnamed(s)) "${s.label} · " + tr("Who is this?", "Кто это?") else s.label
+    if (unnamed(s)) "${s.label} · " + "Who is this?" else s.label
 
   /** Builds (or refreshes) the transcript chat; [then] gets it on the main thread. */
   fun put(tdlib: Tdlib, d: MeetingData.Detail, then: (TdApi.Chat?) -> Unit) {

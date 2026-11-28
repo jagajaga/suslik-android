@@ -59,15 +59,11 @@ public final class FolderReview {
   }
 
   /**
-   * The chat list's pill: "3 folder suggestions" / "Папки: 3 предложения". The Russian is counted (1 предложение,
-   * 2 предложения, 5 предложений) and short: with the star and the close button it must fit 260 dp beside the compose
-   * button on a 360 dp screen ("Предложений по папкам: 1" did not, and squeezed the close button).
+   * The chat list's pill: "3 folder suggestions". Short: with the star and the close button it must fit 260 dp beside
+   * the compose button on a 360 dp screen.
    */
-  public static String pillLabel (int n, boolean ru) {
-    if (!ru) return n == 1 ? "1 folder suggestion" : n + " folder suggestions";
-    int d = n % 10, h = n % 100;
-    String word = d == 1 && h != 11 ? "предложение" : d >= 2 && d <= 4 && (h < 12 || h > 14) ? "предложения" : "предложений";
-    return "Папки: " + n + " " + word;
+  public static String pillLabel (int n) {
+    return n == 1 ? "1 folder suggestion" : n + " folder suggestions";
   }
 
   public static boolean isSimilar (SusFolders.Suggestion s) {

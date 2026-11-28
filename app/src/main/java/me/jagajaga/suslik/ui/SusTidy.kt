@@ -13,7 +13,6 @@ import me.jagajaga.suslik.cache.SusSync
 import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.Tidy
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.MainActivity
 import org.thunderdog.challegram.R
@@ -38,8 +37,6 @@ object SusTidy {
   private var installed = false
   private var refreshedAt = 0L
   private val listeners = LinkedHashSet<() -> Unit>()
-
-  private fun ru() = java.util.Locale.getDefault().language == "ru"
 
   /** Once, from the chat list: the live event and the chats' hints reach the app from here on. */
   @JvmStatic
@@ -117,7 +114,7 @@ object SusTidy {
   /** A failure that never reached the server: the action's offline words; else the server's message, plainly. */
   private fun failure(e: TdApi.Error, action: Tidy.Action): String {
     val r = Tidy.refusal(e.code, e.message)
-    return if (e.code == 0 || !SusNet.online()) Tidy.offline(action, ru()) else r.error.ifEmpty { e.message }
+    return if (e.code == 0 || !SusNet.online()) Tidy.offline(action) else r.error.ifEmpty { e.message }
   }
 
   private fun post(c: ViewController<*>, path: String, body: String, key: String?, done: (TdApi.Object) -> Unit) {
@@ -133,11 +130,11 @@ object SusTidy {
   fun combine(c: ViewController<*>, folderId: Int, g: Tidy.Group, checked: Set<Long>, sent: () -> Unit) {
     val chosen = Tidy.chosen(g, checked)
     if (chosen.size < 2) {
-      UI.showToast(tr("Check two or more chats to combine", "Отметьте два чата или больше"), Toast.LENGTH_SHORT)
+      UI.showToast("Check two or more chats to combine", Toast.LENGTH_SHORT)
       return
     }
     if (!SusNet.online()) {
-      UI.showToast(Tidy.offline(Tidy.Action.COMBINE, ru()), Toast.LENGTH_LONG)
+      UI.showToast(Tidy.offline(Tidy.Action.COMBINE), Toast.LENGTH_LONG)
       return
     }
     val asks = Tidy.toConfirm(g, checked)
@@ -147,8 +144,8 @@ object SusTidy {
 
   /** "Before combining": what will happen to the chats that ask first; Combine or Cancel. */
   fun confirm(c: ViewController<*>, lines: List<String>, then: () -> Unit) {
-    val info = tr("Before combining", "Перед объединением") + "\n\n" + lines.joinToString("\n") { "• $it" }
-    c.showOptions(info, intArrayOf(R.id.btn_suslikTidyConfirm, R.id.btn_cancel), arrayOf(tr("Combine", "Объединить"), Lang.getString(R.string.Cancel)),
+    val info = "Before combining\n\n" + lines.joinToString("\n") { "• $it" }
+    c.showOptions(info, intArrayOf(R.id.btn_suslikTidyConfirm, R.id.btn_cancel), arrayOf("Combine", Lang.getString(R.string.Cancel)),
       intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL), intArrayOf(R.drawable.baseline_forum_24, R.drawable.baseline_cancel_24)) { _, id ->
       if (id == R.id.btn_suslikTidyConfirm) then()
       true
@@ -158,8 +155,8 @@ object SusTidy {
   private fun send(c: ViewController<*>, folderId: Int, g: Tidy.Group, chosen: List<Long>, confirm: List<String>, sent: () -> Unit) {
     val key = java.util.UUID.randomUUID().toString()
     android.util.Log.i("Suslik", "tidy: combine group ${g.id} (${chosen.size} chats, ${confirm.size} confirmed)")
-    UI.showToast(tr("Combining…", "Объединяю…"), Toast.LENGTH_SHORT)
-    post(c, Tidy.combinePath(g.id), Tidy.combineBody(chosen, folderId, confirm, ru(), key), key) { r ->
+    UI.showToast("Combining…", Toast.LENGTH_SHORT)
+    post(c, Tidy.combinePath(g.id), Tidy.combineBody(chosen, folderId, confirm, key), key) { r ->
       if (r is TdApi.Error) {
         val refusal = Tidy.refusal(r.code, r.message)
         android.util.Log.i("Suslik", "tidy: combine refused ${r.code} ${refusal.error}")
@@ -191,7 +188,7 @@ object SusTidy {
   /** "Not these": the group leaves at once; remembered by the server (refused: it comes back, and says why). */
   fun dismiss(c: ViewController<*>, g: Tidy.Group) {
     if (!SusNet.online()) {
-      UI.showToast(Tidy.offline(Tidy.Action.DISMISS, ru()), Toast.LENGTH_LONG)
+      UI.showToast(Tidy.offline(Tidy.Action.DISMISS), Toast.LENGTH_LONG)
       return
     }
     val before = view()
@@ -214,7 +211,7 @@ object SusTidy {
     val u = combine.undo
     val info = listOf(u.question, u.text).filter { it.isNotEmpty() }.joinToString("\n\n")
     c.showOptions(info, intArrayOf(R.id.btn_suslikTidyUndoRemove, R.id.btn_suslikTidyUndoKeep, R.id.btn_cancel),
-      arrayOf(u.removeLabel.ifEmpty { tr("Remove the new chat", "Удалить новый чат") }, u.keepLabel.ifEmpty { tr("Keep it too", "Оставить и его") }, Lang.getString(R.string.Cancel)),
+      arrayOf(u.removeLabel.ifEmpty { "Remove the new chat" }, u.keepLabel.ifEmpty { "Keep it too" }, Lang.getString(R.string.Cancel)),
       intArrayOf(ViewController.OptionColor.RED, ViewController.OptionColor.NORMAL, ViewController.OptionColor.NORMAL),
       intArrayOf(R.drawable.baseline_delete_24, R.drawable.baseline_undo_24, R.drawable.baseline_cancel_24)) { _, id ->
       if (id == R.id.btn_suslikTidyUndoRemove || id == R.id.btn_suslikTidyUndoKeep) undo(c, combine, id == R.id.btn_suslikTidyUndoKeep, after)
@@ -224,7 +221,7 @@ object SusTidy {
 
   private fun undo(c: ViewController<*>, combine: Tidy.Combine, keepNew: Boolean, after: () -> Unit) {
     if (!SusNet.online()) {
-      UI.showToast(Tidy.offline(Tidy.Action.UNDO, ru()), Toast.LENGTH_LONG)
+      UI.showToast(Tidy.offline(Tidy.Action.UNDO), Toast.LENGTH_LONG)
       return
     }
     android.util.Log.i("Suslik", "tidy: undo ${combine.id} keepNew=$keepNew")
@@ -233,7 +230,7 @@ object SusTidy {
         is TdApi.Text -> {
           notices.remove(combine.chatId)
           accept(r.text, true)
-          UI.showToast(tr("Undone: the chats are back", "Отменено: чаты вернулись"), Toast.LENGTH_SHORT)
+          UI.showToast("Undone: the chats are back", Toast.LENGTH_SHORT)
           after()
         }
         is TdApi.Error -> UI.showToast(failure(r, Tidy.Action.UNDO), Toast.LENGTH_LONG)
@@ -280,8 +277,8 @@ object SusTidy {
       notice != null -> {
         shown[c] = chatId
         SusFolderReview.fillBar(c, notice.text, 2,
-          TopBarView.Item(R.id.btn_suslikTidyUndo, tr("Undo", "Отменить")) { askUndo(c, notice) { if (!c.isDestroyed) c.navigateBack() } }.setNoDismiss(),
-          TopBarView.Item(R.id.btn_suslikTidyNoticeOk, tr("OK", "ОК")) { notices.remove(chatId); show(c, chatId) }.setNoDismiss())
+          TopBarView.Item(R.id.btn_suslikTidyUndo, "Undo") { askUndo(c, notice) { if (!c.isDestroyed) c.navigateBack() } }.setNoDismiss(),
+          TopBarView.Item(R.id.btn_suslikTidyNoticeOk, "OK") { notices.remove(chatId); show(c, chatId) }.setNoDismiss())
         c.suslikShowReviewBar(true)
         android.util.Log.i("Suslik", "tidy bar: notice ${notice.id} in chat $chatId")
       }
@@ -289,8 +286,8 @@ object SusTidy {
         shown[c] = chatId
         // feature: chats.tidy.hint
         SusFolderReview.fillBar(c, hint.text, 2,
-          TopBarView.Item(R.id.btn_suslikTidyContinue, hint.continueLabel.ifEmpty { tr("Continue there", "Продолжить там") }) { answerHint(c, chatId, true) }.setNoDismiss(),
-          TopBarView.Item(R.id.btn_suslikTidyNotNow, hint.dismissLabel.ifEmpty { tr("Not now", "Не сейчас") }) { answerHint(c, chatId, false) }.setNoDismiss())
+          TopBarView.Item(R.id.btn_suslikTidyContinue, hint.continueLabel.ifEmpty { "Continue there" }) { answerHint(c, chatId, true) }.setNoDismiss(),
+          TopBarView.Item(R.id.btn_suslikTidyNotNow, hint.dismissLabel.ifEmpty { "Not now" }) { answerHint(c, chatId, false) }.setNoDismiss())
         c.suslikShowReviewBar(true)
         android.util.Log.i("Suslik", "tidy bar: hint in chat $chatId -> ${hint.chatId}")
       }
@@ -305,7 +302,7 @@ object SusTidy {
   // feature: chats.tidy.hint
   private fun answerHint(c: MessagesController, chatId: Long, cont: Boolean) {
     if (!SusNet.online()) {
-      UI.showToast(Tidy.offline(Tidy.Action.CONTINUE, ru()), Toast.LENGTH_LONG)
+      UI.showToast(Tidy.offline(Tidy.Action.CONTINUE), Toast.LENGTH_LONG)
       return
     }
     post(c, Tidy.hintPath(chatId, cont), "{}", null) { r ->

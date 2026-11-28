@@ -11,7 +11,6 @@ import me.jagajaga.meetingsync.ServerApi
 import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.core.SusLink
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.MainActivity
 import org.thunderdog.challegram.tool.UI
@@ -45,7 +44,7 @@ object SusMeetingBar {
         return
       }
       // One source: a chat continued from it ("Continued in new chat", feature chats.new_thread), named in the bar.
-      val head = if (sources.size == 1) tr("Continued from", "Продолжение чата") else sourcesTitle(sources.size)
+      val head = if (sources.size == 1) "Continued from" else sourcesTitle(sources.size)
       val one = if (sources.size == 1) c.tdlib().chatTitle(sources[0]) else null
       c.suslikShowMeetingBar(sourcesMessage(chatId, one), head, org.thunderdog.challegram.R.drawable.baseline_forum_24)
       if (SusDemo.isActive) android.util.Log.i("Suslik", "sources bar: $head (${sources.joinToString(",")})")
@@ -78,14 +77,14 @@ object SusMeetingBar {
   /** "Meeting · Oct 29 · 25:18", or "3 meetings" (their days differ; the first message lists them). */
   fun title(r: RemoteRecording?, count: Int): String {
     val day = if (count > 1) null else r?.meetingStart?.let { iso ->
-      runCatching { SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd"), Locale.getDefault()).format(SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso.take(10))!!) }.getOrNull()
+      runCatching { SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd"), me.jagajaga.suslik.settings.uiLocale()).format(SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso.take(10))!!) }.getOrNull()
     }
-    val head = if (count > 1) (if (Locale.getDefault().language == "ru") "Встреч: $count" else "$count meetings") else tr("Meeting", "Встреча")
+    val head = if (count > 1) "$count meetings" else "Meeting"
     return listOfNotNull(head, day, if (count == 1) r?.durationS?.let { Display.duration(it) }?.ifEmpty { null } else null).joinToString(" · ")
   }
 
-  /** "From 3 chats" / «Из 3 чатов». */
-  fun sourcesTitle(count: Int): String = if (count == 1) tr("From 1 chat", "Из 1 чата") else tr("From $count chats", "Из $count чатов")
+  /** "From 3 chats". */
+  fun sourcesTitle(count: Int): String = if (count == 1) "From 1 chat" else "From $count chats"
 
   private fun sourcesMessage(chatId: Long, oneTitle: String?) = TdApi.Message().apply {
     id = MESSAGE_ID
@@ -93,7 +92,7 @@ object SusMeetingBar {
     senderId = TdApi.MessageSenderUser(chatId)
     date = (System.currentTimeMillis() / 1000).toInt()
     canBeSaved = true
-    content = TdApi.MessageText(TdApi.FormattedText(oneTitle?.takeIf { it.isNotEmpty() } ?: tr("Tap to open one of them", "Нажмите, чтобы открыть один из них"), arrayOf()), null, null)
+    content = TdApi.MessageText(TdApi.FormattedText(oneTitle?.takeIf { it.isNotEmpty() } ?: "Tap to open one of them", arrayOf()), null, null)
   }
 
   private fun message(chatId: Long) = TdApi.Message().apply {
@@ -102,8 +101,8 @@ object SusMeetingBar {
     senderId = TdApi.MessageSenderUser(chatId) // the bot of this chat
     date = (System.currentTimeMillis() / 1000).toInt()
     canBeSaved = true // not protected content: screenshots stay allowed
-    content = TdApi.MessageText(TdApi.FormattedText(if (SusEngine.chatMeetings(chatId).size > 1) tr("Tap to open one of the recordings", "Нажмите, чтобы открыть одну из записей")
-      else tr("Tap to open the recording, transcript and notes", "Нажмите, чтобы открыть запись, расшифровку и заметки"), arrayOf()), null, null)
+    content = TdApi.MessageText(TdApi.FormattedText(if (SusEngine.chatMeetings(chatId).size > 1) "Tap to open one of the recordings"
+      else "Tap to open the recording, transcript and notes", arrayOf()), null, null)
   }
 
   /** The bar was tapped: true when it was ours (the recording opens). */
@@ -134,7 +133,7 @@ object SusMeetingBar {
         if (c.isDestroyed) return@get
         val titles = o?.let { me.jagajaga.suslik.meetings.MeetingData.parseList(it) }.orEmpty().associate { it.id to (it.title ?: it.filename) }
         val options = IntArray(ids.size) { it + 1 }
-        c.showOptions(tr("Open a recording", "Открыть запись"), options, ids.map { titles[it] ?: it }.toTypedArray(), null, null) { _, picked ->
+        c.showOptions("Open a recording", options, ids.map { titles[it] ?: it }.toTypedArray(), null, null) { _, picked ->
           ids.getOrNull(picked - 1)?.let(open)
           true
         }

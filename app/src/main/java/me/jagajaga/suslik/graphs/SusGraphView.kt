@@ -70,7 +70,6 @@ class SusGraphView(context: Context) : View(context) {
   enum class Shape { CIRCLES, PERSON, INTRO, MEETINGS }
 
   var listener: Listener? = null
-  var ru = false
   var today: String? = null
 
   private var graph: Graphs.Graph? = null
@@ -325,13 +324,13 @@ class SusGraphView(context: Context) : View(context) {
   private val clip = android.graphics.RectF()
 
   private fun labelOf(g: Graphs.Graph, n: Graphs.Node): String = when {
-    "meeting" == n.kind -> GraphText.date(n.date ?: n.subtitle, n.date ?: n.subtitle, ru) ?: n.label
-    "you" == n.kind -> if (ru) "Вы" else "You"
+    "meeting" == n.kind -> GraphText.date(n.date ?: n.subtitle, n.date ?: n.subtitle) ?: n.label
+    "you" == n.kind -> "You"
     "place" == n.kind && n.place != null -> when (n.place.kind) {
-      "chat" -> if (ru) "чат" else "chat"
-      "email" -> if (ru) "почта" else "email"
-      "meetings" -> if (ru) "встречи" else "meetings"
-      "assistant" -> if (ru) "ассистент" else "assistant"
+      "chat" -> "chat"
+      "email" -> "email"
+      "meetings" -> "meetings"
+      "assistant" -> "assistant"
       else -> n.label
     }
     else -> n.label

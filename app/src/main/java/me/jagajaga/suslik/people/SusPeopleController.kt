@@ -16,7 +16,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.jagajaga.suslik.settings.SusList
-import me.jagajaga.suslik.settings.tr
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.data.AvatarPlaceholder
 import org.thunderdog.challegram.navigation.HeaderView
@@ -35,15 +34,15 @@ import org.thunderdog.challegram.widget.BetterChatView
 
 /** Plurals and dates shared by the People screens. */
 internal object PeopleText {
-  fun meetings(n: Int) = tr(People.en(n, "meeting", "meetings"), People.ru(n, "встреча", "встречи", "встреч"))
+  fun meetings(n: Int) = People.en(n, "meeting", "meetings")
   fun date(context: Context, iso: String): String {
     val ms = People.millis(iso) ?: return ""
     val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
     val sameYear = People.date(iso)?.first == year
-    return android.text.format.DateFormat.format(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(),
-      if (sameYear) "MMMd" else "MMMdyyyy"), ms).toString()
+    return java.text.SimpleDateFormat(me.jagajaga.suslik.settings.datePattern(if (sameYear) "MMMd" else "MMMdyyyy"),
+      me.jagajaga.suslik.settings.uiLocale()).format(java.util.Date(ms))
   }
-  fun personSubtitle(context: Context, p: PersonEntry) = People.subtitle(p, { date(context, it) }, ::meetings, tr("last", "последняя"))
+  fun personSubtitle(context: Context, p: PersonEntry) = People.subtitle(p, { date(context, it) }, ::meetings, "last")
   /** A section header on the list's filling, in the neutral accent. */
   fun filledHeader(view: android.widget.TextView, theme: org.thunderdog.challegram.navigation.ViewController<*>) {
     if (view.background == null) {
@@ -67,7 +66,7 @@ internal object PeopleText {
 // feature: people
 class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdlib), Menu {
   override fun getId(): Int = R.id.controller_suslikPeople
-  override fun getName(): CharSequence = tr("People", "Люди")
+  override fun getName(): CharSequence = "People"
   override fun getMenuId(): Int = R.id.menu_search
   override fun getSearchHint(): Int = R.string.Search
 
@@ -97,8 +96,7 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         add(ListItem(ListItem.TYPE_SHADOW_TOP))
       }
       if (d.people.isEmpty()) {
-        add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, tr("Nobody named yet. Name a voice in any recording and they appear here.",
-          "Пока никого. Назовите голос в любой записи, и человек появится здесь."), false))
+        add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, "Nobody named yet. Name a voice in any recording and they appear here.", false))
       }
       for ((letter, people) in People.sections(d.people)) {
         add(ListItem(ListItem.TYPE_HEADER, 0, 0, letter, false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
@@ -113,7 +111,7 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     val more = everyone.filter { e -> local.none { it.name.equals(e.name, true) } }
     if (local.isEmpty() && more.isEmpty()) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, tr("Nobody found", "Никого не нашлось"), false))
+      add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, "Nobody found", false))
     }
     fun rows(list: List<PersonEntry>) = list.forEachIndexed { i, p ->
       if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
@@ -121,7 +119,7 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     }
     rows(local)
     if (more.isNotEmpty()) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Everyone", "Все"), false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Everyone", false).setTextColorId(org.thunderdog.challegram.theme.ColorId.textNeutral))
       rows(more)
     }
   }
@@ -143,12 +141,12 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         row.setTitleColorSet(TextColorSets.Regular.NEUTRAL)
         row.setAvatar(null, AvatarPlaceholder.Metadata(TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER), null,
           R.drawable.baseline_graphic_eq_24, 0, org.thunderdog.challegram.theme.ColorId.textNeutral))
-        row.setTitle(tr("Voices to name", "Голоса без имени"))
+        row.setTitle("Voices to name")
         // While voices are being named anywhere: that, instead of the count line.
-        val naming = me.jagajaga.suslik.core.VoiceNaming.Words.peopleLine(SusNaming.store().running(), SusNaming.ru())
+        val naming = me.jagajaga.suslik.core.VoiceNaming.Words.peopleLine(SusNaming.store().running())
         row.setSubtitle(naming ?: People.voicesSummary(d.unknown,
-          { tr(People.en(it, "unknown voice", "unknown voices"), People.ru(it, "неизвестный голос", "неизвестных голоса", "неизвестных голосов")) },
-          { tr("$it suggested", "$it с подсказкой") }))
+          { People.en(it, "unknown voice", "unknown voices") },
+          { "$it suggested" }))
         row.setSuslikProgress(naming != null)
         row.setUnreadCount(d.unknown.size, false, false)
       }

@@ -89,8 +89,8 @@ public class SecretsRequiredKeysTest {
             while (m.find()) {
               String before = lines[i].substring(0, m.start());
               if (read.matcher(lines[i].substring(Math.max(0, m.start() - 11))).lookingAt()) reads++;
-              // tr("required", …) is the word shown on the state line, not a mark.
-              else if (!before.endsWith("tr(")) bad.add(p.getFileName() + ":" + (i + 1) + ": " + lines[i].trim());
+              // parts.add("required") is the word shown on the state line, not a mark.
+              else if (!before.endsWith("parts.add(")) bad.add(p.getFileName() + ":" + (i + 1) + ": " + lines[i].trim());
             }
           }
         }

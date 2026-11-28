@@ -139,7 +139,7 @@ object SusMeetings {
       UI.post { finished?.invoke() }
     }
     val client = TdlibManager.instance().current().client()
-    val body = JSONObject().put("recordingIds", JSONArray(ids)).put("lang", if (java.util.Locale.getDefault().language == "ru") "ru" else "en")
+    val body = JSONObject().put("recordingIds", JSONArray(ids)).put("lang", "en")
       .put("clientKey", clientKey).toString()
     UI.showToast(SusStrings.get(SusStrings.DISCUSS_OPENING), Toast.LENGTH_SHORT)
     client.send(SusFunctions.Api("POST", "/api/v1/discussions", body)) { r ->

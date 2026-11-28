@@ -44,12 +44,6 @@ class PeopleModelTest {
   }
 
   @Test
-  fun russianPlurals() {
-    assertEquals(listOf("1 встреча", "3 встречи", "5 встреч", "11 встреч", "22 встречи"),
-      listOf(1, 3, 5, 11, 22).map { People.ru(it, "встреча", "встречи", "встреч") })
-  }
-
-  @Test
   fun searchNamesAndMatching() {
     assertEquals(listOf("Blake Ito", "blake"), People.searchNames("Blake Ito", listOf("BK", "blake", "Blake", "?")))
     assertTrue(People.matches(PersonEntry("1", "Blake Ito", 1, null, aliases = listOf("Блейк")), "блей"))

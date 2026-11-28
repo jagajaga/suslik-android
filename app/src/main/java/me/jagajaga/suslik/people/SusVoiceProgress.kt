@@ -14,7 +14,6 @@ import androidx.recyclerview.widget.RecyclerView
 import me.jagajaga.suslik.meetings.MeetingData
 import me.jagajaga.suslik.meetings.SusTranscript
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusApi
 import me.vkryl.android.widget.FrameLayoutFix
 import org.json.JSONObject
@@ -72,7 +71,7 @@ object SusVoiceProgress {
    */
   fun follow(owner: ViewController<*>, id: String) {
     val e = SusNaming.store().get(id) ?: return
-    val who = e.rowName()?.let { if (it == "me") tr("you", "вы") else it } ?: ""
+    val who = e.rowName()?.let { if (it == "me") "you" else it } ?: ""
     val run = Run(owner, who, e.kind, e.path ?: "", JSONObject().put("name", e.asked.name ?: ""), {})
     run.follow = id
     run.syncFollow()
@@ -259,11 +258,11 @@ object SusVoiceProgress {
       val icons = ArrayList<Int>()
       fun add(id: Int, title: String, icon: Int, color: Int = ViewController.OptionColor.NORMAL) { ids.add(id); titles.add(title); icons.add(icon); colors.add(color) }
       if (!m.merged && m.answer != VoiceTask.Answer.SAME && m.answer != VoiceTask.Answer.NOT) {
-        add(R.id.btn_suslikProgressSame, tr("Same person as %s", "Тот же человек, что %s").format(task.resultName ?: who), R.drawable.baseline_check_24)
-        add(R.id.btn_suslikProgressNot, tr("Not %s", "Это не %s").format(task.resultName ?: who), R.drawable.baseline_remove_circle_24, ViewController.OptionColor.RED)
+        add(R.id.btn_suslikProgressSame, "Same person as %s".format(task.resultName ?: who), R.drawable.baseline_check_24)
+        add(R.id.btn_suslikProgressNot, "Not %s".format(task.resultName ?: who), R.drawable.baseline_remove_circle_24, ViewController.OptionColor.RED)
       }
-      if (!m.merged) add(R.id.btn_suslikProgressOpen, tr("Open %s", "Открыть: %s").format(m.label), R.drawable.baseline_person_24)
-      m.recordings.firstOrNull()?.let { add(R.id.btn_suslikProgressMeeting, tr("Open “%s”", "Открыть «%s»").format(it.title ?: tr("the meeting", "встречу")), R.drawable.baseline_graphic_eq_24) }
+      if (!m.merged) add(R.id.btn_suslikProgressOpen, "Open %s".format(m.label), R.drawable.baseline_person_24)
+      m.recordings.firstOrNull()?.let { add(R.id.btn_suslikProgressMeeting, "Open “%s”".format(it.title ?: "the meeting"), R.drawable.baseline_graphic_eq_24) }
       if (ids.isEmpty()) return
       owner.showOptions(m.label, ids.toIntArray(), titles.toTypedArray(), colors.toIntArray(), icons.toIntArray()) { _, id ->
         when (id) {
@@ -285,8 +284,8 @@ object SusVoiceProgress {
       val t = task
       add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikProgressTitle, 0, VoiceTasks.title(t, who), false).setTextColorId(ColorId.text))
       val note = when (t.status) {
-        VoiceTask.Status.RUNNING -> tr("You can close this: it keeps going and tells you when it's done.", "Можно закрыть: работа продолжится, а по готовности придёт уведомление.")
-        VoiceTask.Status.DONE -> tr("Transcripts, People and this person's page now show it.", "Расшифровки, «Люди» и страница человека уже обновлены.")
+        VoiceTask.Status.RUNNING -> "You can close this: it keeps going and tells you when it's done."
+        VoiceTask.Status.DONE -> "Transcripts, People and this person's page now show it."
         VoiceTask.Status.FAILED -> t.error ?: "?"
         VoiceTask.Status.LOST -> VoiceTasks.summary(t, who)
       }
@@ -295,8 +294,8 @@ object SusVoiceProgress {
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       if (t.status == VoiceTask.Status.DONE && !expanded) {
         // Over: one summary row (tap shows the steps again).
-        val learned = t.step("learning")?.takeIf { it.state == VoiceTask.State.DONE && it.total > 0 }?.let { tr("learned from %s", "изучен по %s").format(VoiceTasks.samples(it.total)) }
-        val compared = t.step("searching")?.takeIf { it.state == VoiceTask.State.DONE && it.total > 0 }?.let { tr("%d voices compared", "сравнено голосов: %d").format(it.total) }
+        val learned = t.step("learning")?.takeIf { it.state == VoiceTask.State.DONE && it.total > 0 }?.let { "learned from %s".format(VoiceTasks.samples(it.total)) }
+        val compared = t.step("searching")?.takeIf { it.state == VoiceTask.State.DONE && it.total > 0 }?.let { "%d voices compared".format(it.total) }
         val detail = listOfNotNull(learned, compared).joinToString(" · ").replaceFirstChar { it.uppercase() }.ifBlank { null }
         add(ListItem(rowType(detail), R.id.btn_suslikProgressSummary, R.drawable.baseline_check_circle_24, VoiceTasks.summaryRow(t), false)
           .setData(VoiceTasks.Line("summary", VoiceTask.State.DONE, VoiceTasks.summaryRow(t),
@@ -310,7 +309,7 @@ object SusVoiceProgress {
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
       if (t.matches.isNotEmpty()) {
         add(ListItem(ListItem.TYPE_SHADOW_TOP))
-        add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Similar voices in other recordings", "Похожие голоса в других записях"), false).setTextColorId(ColorId.textNeutral))
+        add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Similar voices in other recordings", false).setTextColorId(ColorId.textNeutral))
         t.matches.take(4).forEachIndexed { i, m ->
           if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
           add(ListItem(ListItem.TYPE_CUSTOM - TYPE_MATCH, R.id.btn_suslikProgressMatch).setData(m))
@@ -320,12 +319,12 @@ object SusVoiceProgress {
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       when (t.status) {
         VoiceTask.Status.FAILED, VoiceTask.Status.LOST -> {
-          if (follow == null || SusNaming.store().get(follow!!)?.path != null) add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikProgressRetry, R.drawable.baseline_refresh_24, tr("Try again", "Попробовать снова"), false).setTextColorId(ColorId.textNeutral))
+          if (follow == null || SusNaming.store().get(follow!!)?.path != null) add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikProgressRetry, R.drawable.baseline_refresh_24, "Try again", false).setTextColorId(ColorId.textNeutral))
           add(ListItem(ListItem.TYPE_SEPARATOR))
-          add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikProgressClose, R.drawable.baseline_close_24, tr("Close", "Закрыть"), false))
+          add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikProgressClose, R.drawable.baseline_close_24, "Close", false))
         }
-        VoiceTask.Status.DONE -> add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikProgressClose, R.drawable.baseline_check_24, tr("Done", "Готово"), false).setTextColorId(ColorId.textNeutral))
-        VoiceTask.Status.RUNNING -> add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikProgressClose, R.drawable.baseline_close_24, tr("Hide — keep working", "Скрыть — продолжить в фоне"), false))
+        VoiceTask.Status.DONE -> add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikProgressClose, R.drawable.baseline_check_24, "Done", false).setTextColorId(ColorId.textNeutral))
+        VoiceTask.Status.RUNNING -> add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikProgressClose, R.drawable.baseline_close_24, "Hide — keep working", false))
       }
     }
 

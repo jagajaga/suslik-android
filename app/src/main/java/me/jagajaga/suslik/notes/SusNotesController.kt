@@ -8,7 +8,6 @@ import android.content.Context
 import android.view.View
 import android.widget.LinearLayout
 import me.jagajaga.suslik.settings.SusList
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusApi
 import me.jagajaga.suslik.ui.SusSection
 import me.jagajaga.suslik.ui.SusStrings
@@ -127,15 +126,7 @@ abstract class NotesList(context: Context, tdlib: Tdlib) : SusList(context, tdli
   companion object {
     fun countLabel(n: Int): String {
       val num = NumberFormat.getIntegerInstance().format(n)
-      return if (Locale.getDefault().language == "ru") {
-        val m10 = n % 10
-        val m100 = n % 100
-        "$num " + when {
-          m10 == 1 && m100 != 11 -> "заметка"
-          m10 in 2..4 && m100 !in 12..14 -> "заметки"
-          else -> "заметок"
-        }
-      } else "$num " + if (n == 1) "note" else "notes"
+      return "$num " + if (n == 1) "note" else "notes"
     }
 
     /** "Oct 29", with the year when it is not this year's. */
@@ -143,7 +134,7 @@ abstract class NotesList(context: Context, tdlib: Tdlib) : SusList(context, tdli
       if (unixSeconds <= 0) return ""
       val then = Calendar.getInstance().apply { timeInMillis = unixSeconds * 1000 }
       val sameYear = then.get(Calendar.YEAR) == Calendar.getInstance().get(Calendar.YEAR)
-      return SimpleDateFormat(me.jagajaga.suslik.settings.datePattern(if (sameYear) "MMMd" else "yMMMd"), Locale.getDefault()).format(Date(unixSeconds * 1000))
+      return SimpleDateFormat(me.jagajaga.suslik.settings.datePattern(if (sameYear) "MMMd" else "yMMMd"), me.jagajaga.suslik.settings.uiLocale()).format(Date(unixSeconds * 1000))
     }
   }
 }
@@ -162,12 +153,12 @@ class SusNotesController(context: Context, tdlib: Tdlib) : NotesList(context, td
 
   override fun pageItems(): List<ListItem> = buildList {
     val now = Date()
-    add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikNoteToday, R.drawable.baseline_today_24, tr("Today", "Сегодня"), false)
-      .setStringValue(listOfNotNull(SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd"), Locale.getDefault()).format(now),
+    add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikNoteToday, R.drawable.baseline_today_24, "Today", false)
+      .setStringValue(listOfNotNull(SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd"), me.jagajaga.suslik.settings.uiLocale()).format(now),
         when {
           today == null -> null
-          todayEntries == 1 -> tr("1 entry", "1 запись")
-          todayEntries >= 0 -> tr("$todayEntries entries", "записей: $todayEntries")
+          todayEntries == 1 -> "1 entry"
+          todayEntries >= 0 -> "$todayEntries entries"
           else -> null
         }).joinToString(" · ")))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
@@ -176,7 +167,7 @@ class SusNotesController(context: Context, tdlib: Tdlib) : NotesList(context, td
       add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, error!!, false))
     }
     if (!list.isNullOrEmpty()) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Folders", "Папки"), false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Folders", false).setTextColorId(ColorId.textNeutral))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       list.forEachIndexed { i, f ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
@@ -186,7 +177,7 @@ class SusNotesController(context: Context, tdlib: Tdlib) : NotesList(context, td
     }
     val recent = SusNotes.recent()
     if (recent.isNotEmpty() && list != null) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Recent", "Недавние"), false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Recent", false).setTextColorId(ColorId.textNeutral))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       recent.forEachIndexed { i, r ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
@@ -248,7 +239,7 @@ class SusNotesController(context: Context, tdlib: Tdlib) : NotesList(context, td
 
   override fun onClick(v: View) {
     if (v.id == R.id.btn_suslikNoteToday) {
-      today?.let { SusNotes.openFrom(this, it.path, it.mtime) } ?: UI.showToast(tr("No daily note for today", "Сегодняшней заметки нет"), android.widget.Toast.LENGTH_SHORT)
+      today?.let { SusNotes.openFrom(this, it.path, it.mtime) } ?: UI.showToast("No daily note for today", android.widget.Toast.LENGTH_SHORT)
       return
     }
     super.onClick(v)

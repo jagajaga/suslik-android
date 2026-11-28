@@ -114,12 +114,12 @@ public final class MemoryPage {
   }
 
   /** What needs him, in the page's order: the import, then keys, then stale sources. Empty: no badge. */
-  public static List<Attention> attention (MemoryImport m, Connect.Overview o, Graphs.Health h, boolean ru) {
+  public static List<Attention> attention (MemoryImport m, Connect.Overview o, Graphs.Health h) {
     List<Attention> out = new ArrayList<>();
     if (m != null && m.state == MemoryImport.State.PAUSED) out.add(new Attention(Reason.PAUSED, null, null));
     if (o != null) {
       for (Connect.Connection c : o.connections) {
-        if (isOn(c) && !c.needs.isEmpty()) out.add(new Attention(Reason.MISSING_KEY, c.id, MemoryImportText.sourceLabel(c.id, ru)));
+        if (isOn(c) && !c.needs.isEmpty()) out.add(new Attention(Reason.MISSING_KEY, c.id, MemoryImportText.sourceLabel(c.id)));
       }
     }
     if (h != null) {
@@ -130,11 +130,11 @@ public final class MemoryPage {
         if (!"stale".equals(c.status) || !isTurnedOn(c.id, o)) continue;
         long days = -1;
         for (Graphs.Source s : h.sources) if (c.graphSources.contains(s.id) && "stale".equals(s.status)) days = Math.max(days, Math.round(s.dataAgeDays));
-        out.add(new Attention(Reason.STALE_SOURCE, c.id, GraphText.catalogLabel(c, ru), days));
+        out.add(new Attention(Reason.STALE_SOURCE, c.id, GraphText.catalogLabel(c), days));
       }
       for (Graphs.Source s : h.sources) {
         if ("stale".equals(s.status) && !covered.contains(s.id) && isTurnedOn(s.id, o)) {
-          out.add(new Attention(Reason.STALE_SOURCE, s.id, GraphText.sourceLabel(s, ru), Math.round(s.dataAgeDays)));
+          out.add(new Attention(Reason.STALE_SOURCE, s.id, GraphText.sourceLabel(s), Math.round(s.dataAgeDays)));
         }
       }
     }
@@ -143,24 +143,23 @@ public final class MemoryPage {
 
   /** The drawer's badge. */
   public static boolean needsAttention (MemoryImport m, Connect.Overview o, Graphs.Health h) {
-    return !attention(m, o, h, false).isEmpty();
+    return !attention(m, o, h).isEmpty();
   }
 
   /**
    * "Needs your attention: the import is paused · WhatsApp needs a key · Telegram backup is 8 days behind". A stale
    * source is its backup (the chat mirror's freshness), never the import into memory: two things, two names.
    */
-  public static String attentionText (List<Attention> list, boolean ru) {
-    StringBuilder b = new StringBuilder(ru ? "Требует внимания: " : "Needs your attention: ");
+  public static String attentionText (List<Attention> list) {
+    StringBuilder b = new StringBuilder("Needs your attention: ");
     for (int i = 0; i < list.size(); i++) {
       Attention a = list.get(i);
       if (i > 0) b.append(" · ");
       switch (a.reason) {
-        case PAUSED: b.append(ru ? "импорт на паузе" : "the import is paused"); break;
-        case MISSING_KEY: b.append(ru ? a.label + ": нужен ключ" : a.label + " needs a key"); break;
+        case PAUSED: b.append("the import is paused"); break;
+        case MISSING_KEY: b.append(a.label + " needs a key"); break;
         case STALE_SOURCE:
-          if (ru) b.append("резервная копия ").append(a.label).append(a.days > 0 ? " отстаёт на " + GraphText.count(a.days, "", "", "день", "дня", "дней", true) : " отстаёт");
-          else b.append(a.label).append(" backup is ").append(a.days > 0 ? GraphText.count(a.days, "day", "days", "", "", "", false) + " behind" : "behind");
+          b.append(a.label).append(" backup is ").append(a.days > 0 ? GraphText.count(a.days, "day", "days") + " behind" : "behind");
           break;
       }
     }
@@ -217,7 +216,7 @@ public final class MemoryPage {
    * "Paused · 412 days in memory" after it; "Memory off" when there is nothing yet. The switch is the action: on
    * pauses it, off imports (or resumes).
    */
-  public static String connectorValue (Connect.Connector c, MemoryImport.Source progress, boolean ru) {
+  public static String connectorValue (Connect.Connector c, MemoryImport.Source progress) {
     Connect.MemoryState m = c.memory;
     if (m == null) return "";
     long done = Math.max(0, m.episodes), total = Math.max(m.ready, done);
@@ -226,14 +225,13 @@ public final class MemoryPage {
       total = progress.total;
     }
     if (m.on) {
-      if (total <= 0) return ru ? "Включено: новые дни идут в память" : "On: new days go into memory";
-      if (done >= total) return ru ? "Импортированы все дни: " + GraphText.num(total, true) : "All " + GraphText.num(total, false) + " days imported";
-      return ru ? "Дней импортировано: " + GraphText.num(done, true) + " из " + GraphText.num(total, true)
-        : GraphText.num(done, false) + " of " + GraphText.num(total, false) + " days imported";
+      if (total <= 0) return "On: new days go into memory";
+      if (done >= total) return "All " + GraphText.num(total) + " days imported";
+      return GraphText.num(done) + " of " + GraphText.num(total) + " days imported";
     }
-    if (m.episodes > 0) return ru ? "Пауза · в памяти дней: " + GraphText.num(m.episodes, true) : "Paused · " + GraphText.num(m.episodes, false) + " days in memory";
-    if (m.ready > 0) return ru ? "Готово к импорту дней: " + GraphText.num(m.ready, true) : GraphText.num(m.ready, false) + " days ready";
-    return ru ? "Память выключена" : "Memory off";
+    if (m.episodes > 0) return "Paused · " + GraphText.num(m.episodes) + " days in memory";
+    if (m.ready > 0) return GraphText.num(m.ready) + " days ready";
+    return "Memory off";
   }
 
   /** A history source's progress in the import, shown on its opt-in row once it is on; null when there is none. */
@@ -251,7 +249,7 @@ public final class MemoryPage {
   /** The page's sections for these answers; [connections]: the server has Settings ▸ Connections. */
   public static List<Section> sections (MemoryImport m, Connect.Overview o, Graphs.Health h, boolean connections) {
     List<Section> out = new ArrayList<>();
-    if (!attention(m, o, h, false).isEmpty()) out.add(Section.ATTENTION);
+    if (!attention(m, o, h).isEmpty()) out.add(Section.ATTENTION);
     if (m != null && m.isShown()) out.add(Section.IMPORT);
     if (!historyRows(o).isEmpty() || !connectorRows(o).isEmpty() || !progressRows(m, o).isEmpty()) out.add(Section.SOURCES);
     if (connections || o != null) out.add(Section.CONNECTIONS);
@@ -260,29 +258,27 @@ public final class MemoryPage {
     return out;
   }
 
-  public static String title (boolean ru) {
-    return ru ? "Память" : "Memory";
+  public static String title () {
+    return "Memory";
   }
 
   /** The import waits for its first source (none on yet). */
-  public static String waiting (boolean ru) {
-    return ru ? "Пока нечего импортировать: включите источник ниже." : "Nothing to import yet: turn on a source below.";
+  public static String waiting () {
+    return "Nothing to import yet: turn on a source below.";
   }
 
   /** Under the sources: what an opt-in means, and where the sign-ins are. */
-  public static String sourcesNote (boolean optIns, boolean ru) {
-    String where = connectionsNote(ru);
+  public static String sourcesNote (boolean optIns) {
+    String where = connectionsNote();
     if (!optIns) return where;
-    return (ru ? "Из источника ничего не попадает в память, пока вы его не включите; лимит учитывает источник, только когда он включён. "
-      : "Nothing from a source goes into your memory until you turn it on, and your cap counts a source only once it is on. ") + where;
+    return "Nothing from a source goes into your memory until you turn it on, and your cap counts a source only once it is on. " + where;
   }
 
-  public static String healthHeader (boolean ru) {
-    return ru ? "Состояние данных" : "Data health";
+  public static String healthHeader () {
+    return "Data health";
   }
 
-  public static String connectionsNote (boolean ru) {
-    return ru ? "Входы в аккаунты и ключи источников — в Настройках ▸ Подключения."
-      : "Sign-ins and the sources' keys are in Settings ▸ Connections.";
+  public static String connectionsNote () {
+    return "Sign-ins and the sources' keys are in Settings ▸ Connections.";
   }
 }

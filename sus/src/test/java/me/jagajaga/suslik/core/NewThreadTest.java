@@ -42,11 +42,11 @@ public class NewThreadTest {
   public void requests () throws Exception {
     assertEquals("/api/v1/chats/12/continue", NewThread.path(12));
     assertEquals("/api/v1/chats/12/continue/automations", NewThread.automationsPath(12));
-    JSONObject b = new JSONObject(NewThread.body(15, true, "k-1"));
+    JSONObject b = new JSONObject(NewThread.body(15, "k-1"));
     assertEquals(15, b.getLong("fromMessageId"));
-    assertEquals("ru", b.getString("lang"));
+    assertEquals("en", b.getString("lang"));
     assertEquals("k-1", b.getString("clientKey"));
-    assertEquals("en", new JSONObject(NewThread.body(15, false, null)).getString("lang"));
+    assertEquals("en", new JSONObject(NewThread.body(15, null)).getString("lang"));
     JSONObject m = new JSONObject(NewThread.moveBody(321, Arrays.asList("j1", "j4")));
     assertEquals(321, m.getLong("chatId"));
     assertEquals("[\"j1\",\"j4\"]", m.getJSONArray("jobIds").toString());
@@ -74,35 +74,32 @@ public class NewThreadTest {
 
   @Test
   public void asksOnlyAboutMovableOnesAndNotesTheRestOnce () {
-    NewThread.Plan p = NewThread.plan(NewThread.parse(ANSWER).automations, false);
+    NewThread.Plan p = NewThread.plan(NewThread.parse(ANSWER).automations);
     assertEquals(2, p.ask.size());
     assertEquals("j1", p.ask.get(0).id);
     assertEquals("j4", p.ask.get(1).id);
     assertEquals("Automations “Varmond flight prices” and “Hotel deals” stay with the old chat.", p.note);
-    assertEquals("Automation “Flight check-in reminder” reports to the old chat. Move it to the new chat?", NewThread.question(p.ask.get(0), false));
+    assertEquals("Automation “Flight check-in reminder” reports to the old chat. Move it to the new chat?", NewThread.question(p.ask.get(0)));
     // The note goes with the first question only.
-    assertTrue(NewThread.dialogText(p, 0, false).endsWith("\n\n" + p.note));
-    assertEquals(NewThread.question(p.ask.get(1), false), NewThread.dialogText(p, 1, false));
+    assertTrue(NewThread.dialogText(p, 0).endsWith("\n\n" + p.note));
+    assertEquals(NewThread.question(p.ask.get(1)), NewThread.dialogText(p, 1));
 
-    NewThread.Plan ru = NewThread.plan(NewThread.parse(ANSWER).automations, true);
-    assertEquals("Автоматизация «Flight check-in reminder» присылает отчёты в старый чат. Перенести её в новый чат?", NewThread.question(ru.ask.get(0), true));
-    assertEquals("Автоматизации «Varmond flight prices» и «Hotel deals» остаются в старом чате.", ru.note);
+    NewThread.Plan ru = NewThread.plan(NewThread.parse(ANSWER).automations);
 
-    NewThread.Plan onlyStay = NewThread.plan(Collections.singletonList(new NewThread.Automation("j2", "Varmond flight prices", false)), false);
+    NewThread.Plan onlyStay = NewThread.plan(Collections.singletonList(new NewThread.Automation("j2", "Varmond flight prices", false)));
     assertTrue("nothing to ask", onlyStay.ask.isEmpty());
     assertEquals("Automation “Varmond flight prices” stays with the old chat.", onlyStay.note);
 
-    NewThread.Plan onlyMove = NewThread.plan(Collections.singletonList(new NewThread.Automation("j1", "Check-in", true)), false);
+    NewThread.Plan onlyMove = NewThread.plan(Collections.singletonList(new NewThread.Automation("j1", "Check-in", true)));
     assertEquals("", onlyMove.note);
-    assertEquals(NewThread.question(onlyMove.ask.get(0), false), NewThread.dialogText(onlyMove, 0, false));
-    assertTrue(NewThread.plan(Collections.emptyList(), false).isEmpty());
+    assertEquals(NewThread.question(onlyMove.ask.get(0)), NewThread.dialogText(onlyMove, 0));
+    assertTrue(NewThread.plan(Collections.emptyList()).isEmpty());
   }
 
   @Test
   public void offlineSaysItNeedsTheServerElseTheServersWords () {
-    String off = NewThread.offline(false);
+    String off = NewThread.offline();
     assertEquals("Continuing in a new chat needs a connection to the server.", off);
-    assertEquals("Для продолжения в новом чате нужна связь с сервером.", NewThread.offline(true));
     assertEquals("never reached the server", off, NewThread.failure(0, "Network error: Unable to resolve host", true, off));
     assertEquals("the phone is offline", off, NewThread.failure(503, "{\"error\":\"x\"}", false, off));
     assertEquals("There is nothing in this chat to continue yet.", NewThread.failure(409, "{\"error\":\"There is nothing in this chat to continue yet.\"}", true, off));
@@ -154,7 +151,7 @@ public class NewThreadTest {
     long varmond = chatByTitle(client, "Trip to Varmond");
     assertTrue(varmond > 0);
     String key = "nt-" + System.nanoTime();
-    TdApi.Object r = call(client, new SusFunctions.ContinueChat(varmond, TdFactory.toTdMessageId(13), false, key));
+    TdApi.Object r = call(client, new SusFunctions.ContinueChat(varmond, TdFactory.toTdMessageId(13), key));
     assertTrue(r.toString(), r instanceof TdApi.Text);
     NewThread.Result res = NewThread.parse(((TdApi.Text) r).text);
     assertNotNull(res);
@@ -171,13 +168,13 @@ public class NewThreadTest {
     assertEquals("→ Continued in [Varmond: before Tuesday](suslik://chat/" + res.chatId + ")", FakeBackend.serverChat(varmond).lastMessage.text);
 
     // Automations: one to ask about, one that stays.
-    NewThread.Plan plan = NewThread.plan(res.automations, false);
+    NewThread.Plan plan = NewThread.plan(res.automations);
     assertEquals(1, plan.ask.size());
     assertEquals("demo-job-checkin", plan.ask.get(0).id);
     assertEquals("Automation “Varmond flight prices” stays with the old chat.", plan.note);
 
     // The same key again: the same chat, nothing new.
-    NewThread.Result again = NewThread.parse(((TdApi.Text) call(client, new SusFunctions.ContinueChat(varmond, TdFactory.toTdMessageId(13), false, key))).text);
+    NewThread.Result again = NewThread.parse(((TdApi.Text) call(client, new SusFunctions.ContinueChat(varmond, TdFactory.toTdMessageId(13), key))).text);
     assertEquals(res.chatId, again.chatId);
 
     // The one that cannot move is refused with the server's words.
@@ -185,7 +182,7 @@ public class NewThreadTest {
     assertTrue(no instanceof TdApi.Error);
     assertEquals(409, ((TdApi.Error) no).code);
     assertEquals("Automation “Varmond flight prices” reports to this chat in a way that can’t be moved.",
-      NewThread.failure(((TdApi.Error) no).code, ((TdApi.Error) no).message, true, NewThread.offlineMove(false)));
+      NewThread.failure(((TdApi.Error) no).code, ((TdApi.Error) no).message, true, NewThread.offlineMove()));
 
     // Yes to the movable one: moved, and no longer listed.
     TdApi.Object yes = call(client, new SusFunctions.Api("POST", NewThread.automationsPath(varmond), NewThread.moveBody(res.chatId, Collections.singletonList("demo-job-checkin")), true));
@@ -194,13 +191,13 @@ public class NewThreadTest {
     assertEquals(Collections.singletonList("Flight check-in reminder"), moved);
     TdApi.Object twice = call(client, new SusFunctions.Api("POST", NewThread.automationsPath(varmond), NewThread.moveBody(res.chatId, Collections.singletonList("demo-job-checkin")), true));
     assertEquals("moved: no longer the old chat's", "That automation is not bound to this chat (any more).",
-      NewThread.failure(((TdApi.Error) twice).code, ((TdApi.Error) twice).message, true, NewThread.offlineMove(false)));
+      NewThread.failure(((TdApi.Error) twice).code, ((TdApi.Error) twice).message, true, NewThread.offlineMove()));
 
     // An unknown message: the server's 404.
-    TdApi.Object gone = call(client, new SusFunctions.ContinueChat(varmond, TdFactory.toTdMessageId(9999), false, "nt-gone-" + System.nanoTime()));
+    TdApi.Object gone = call(client, new SusFunctions.ContinueChat(varmond, TdFactory.toTdMessageId(9999), "nt-gone-" + System.nanoTime()));
     assertTrue(gone instanceof TdApi.Error);
     assertEquals(404, ((TdApi.Error) gone).code);
-    assertEquals("Message not found", NewThread.failure(404, ((TdApi.Error) gone).message, true, NewThread.offline(false)));
+    assertEquals("Message not found", NewThread.failure(404, ((TdApi.Error) gone).message, true, NewThread.offline()));
   }
 
   @Test
@@ -210,9 +207,9 @@ public class NewThreadTest {
     assertTrue(week > 0);
     int before = ((TdApi.Chats) call(client, new TdApi.GetChats(new TdApi.ChatListMain(), 200))).chatIds.length;
     FakeBackend.setNetwork("offline");
-    TdApi.Object r = call(client, new SusFunctions.ContinueChat(week, TdFactory.toTdMessageId(1), false, "nt-off-" + System.nanoTime()));
+    TdApi.Object r = call(client, new SusFunctions.ContinueChat(week, TdFactory.toTdMessageId(1), "nt-off-" + System.nanoTime()));
     assertTrue(r instanceof TdApi.Error);
-    assertEquals(NewThread.offline(false), NewThread.failure(((TdApi.Error) r).code, ((TdApi.Error) r).message, true, NewThread.offline(false)));
+    assertEquals(NewThread.offline(), NewThread.failure(((TdApi.Error) r).code, ((TdApi.Error) r).message, true, NewThread.offline()));
     FakeBackend.setNetwork("normal");
     Thread.sleep(1500); // a queued change would go out on reconnect
     assertEquals("no chat made later", before, ((TdApi.Chats) call(client, new TdApi.GetChats(new TdApi.ChatListMain(), 200))).chatIds.length);

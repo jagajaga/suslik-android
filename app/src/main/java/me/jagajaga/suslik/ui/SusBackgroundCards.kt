@@ -19,7 +19,6 @@ import androidx.recyclerview.widget.RecyclerView
 import me.jagajaga.suslik.core.BackgroundWork
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.ThinkingSteps
-import me.jagajaga.suslik.settings.tr
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.chat.MessageView
@@ -99,8 +98,6 @@ internal class SusBackgroundCards(
   private val smallPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
   private val line = Paint(Paint.ANTI_ALIAS_FLAG)
   private val tmp = RectF()
-
-  private fun ru() = java.util.Locale.getDefault().language == "ru"
 
   fun setChat(id: Long) {
     last = java.lang.ref.WeakReference(this)
@@ -266,7 +263,7 @@ internal class SusBackgroundCards(
   private fun drawRow(canvas: Canvas, item: BackgroundWork.Item, width: Int, top: Float, bg: Int, fg: Int) {
     smallPaint.typeface = Fonts.getRobotoMedium()
     smallPaint.textSize = dp(12.5f)
-    val status = BackgroundWork.finishedLine(item, ru())
+    val status = BackgroundWork.finishedLine(item)
     val maxText = min(width - dp(64f), dp(420f))
     val full = "$status · ${item.title}"
     val text = TextUtils.ellipsize(full, smallPaint, maxText, TextUtils.TruncateAt.END).toString()
@@ -291,7 +288,6 @@ internal class SusBackgroundCards(
     val item = card.item
     val alpha = (card.presence / 0.8f).coerceIn(0f, 1f)
     if (alpha <= 0f) return
-    val ru = ru()
     val icon = dp(18f)
     val width = min(parentWidth - left - dp(48f), dp(440f))
     val height = cardHeight(card) * (0.85f + 0.15f * card.presence)
@@ -331,13 +327,13 @@ internal class SusBackgroundCards(
     textPaint.typeface = Fonts.getRobotoRegular()
     textPaint.textSize = dp(14f)
     val tx = x + icon + dp(8f)
-    val stepText = TextUtils.ellipsize(BackgroundWork.currentText(item, ru), textPaint, right - tx, TextUtils.TruncateAt.END).toString()
+    val stepText = TextUtils.ellipsize(BackgroundWork.currentText(item), textPaint, right - tx, TextUtils.TruncateAt.END).toString()
     shimmer.draw(canvas, stepText, tx, y2 - (textPaint.descent() + textPaint.ascent()) / 2, textPaint, light, fg, alpha, now)
     // Line 3: model, thinking level, steps; the helper doing the current step.
     val y3 = y2 + dp(11f) + dp(2f) + dp(9f)
     smallPaint.textSize = dp(12.5f)
     smallPaint.color = withAlpha(light, alpha)
-    val meta = listOf(BackgroundWork.meta(item, ru), item.stepHelper.takeIf { it.isNotEmpty() }?.let { tr("helper: ", "помощник: ") + it })
+    val meta = listOf(BackgroundWork.meta(item), item.stepHelper.takeIf { it.isNotEmpty() }?.let { "helper: " + it })
       .filter { !it.isNullOrEmpty() }.joinToString(" · ")
     canvas.drawText(TextUtils.ellipsize(meta, smallPaint, right - x, TextUtils.TruncateAt.END).toString(), x,
       y3 - (smallPaint.descent() + smallPaint.ascent()) / 2, smallPaint)
@@ -354,7 +350,7 @@ internal class SusBackgroundCards(
       for (s in rows(item)) {
         val ry = y + rowH / 2
         drawIcon(canvas, SusThinking.icon(s.kind), x, ry - icon / 2, withAlpha(light, rowsAlpha), icon)
-        val t = TextUtils.ellipsize(SusThinking.rowText(s, ru), textPaint, labelW, TextUtils.TruncateAt.END).toString()
+        val t = TextUtils.ellipsize(SusThinking.rowText(s), textPaint, labelW, TextUtils.TruncateAt.END).toString()
         val rb = ry - (textPaint.descent() + textPaint.ascent()) / 2
         if (s.running()) shimmer.draw(canvas, t, tx, rb, textPaint, light, fg, rowsAlpha, now)
         else { textPaint.color = withAlpha(fg, rowsAlpha); textPaint.shader = null; canvas.drawText(t, tx, rb, textPaint) }
@@ -376,7 +372,7 @@ internal class SusBackgroundCards(
         textPaint.color = withAlpha(red, rowsAlpha)
         textPaint.shader = null
         textPaint.typeface = Fonts.getRobotoMedium()
-        canvas.drawText(tr("Stop", "Остановить"), tx, sy - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
+        canvas.drawText("Stop", tx, sy - (textPaint.descent() + textPaint.ascent()) / 2, textPaint)
         textPaint.typeface = Fonts.getRobotoRegular()
         if (card.expand >= 1f) stopRects.add(RectF(left, y, left + width, y + stopH) to card)
       }
@@ -419,8 +415,8 @@ internal class SusBackgroundCards(
   }
 
   private fun confirmStop(item: BackgroundWork.Item) {
-    c.showOptions(tr("Stop “${item.title}”? What it found so far is not sent.", "Остановить «${item.title}»? Найденное до сих пор не придёт."),
-      intArrayOf(R.id.btn_suslikBackgroundStop, R.id.btn_cancel), arrayOf(tr("Stop", "Остановить"), org.thunderdog.challegram.core.Lang.getString(R.string.Cancel)),
+    c.showOptions("Stop “${item.title}”? What it found so far is not sent.",
+      intArrayOf(R.id.btn_suslikBackgroundStop, R.id.btn_cancel), arrayOf("Stop", org.thunderdog.challegram.core.Lang.getString(R.string.Cancel)),
       intArrayOf(ViewController.OptionColor.RED, ViewController.OptionColor.NORMAL), intArrayOf(R.drawable.baseline_stop_24, R.drawable.baseline_cancel_24)) { _, id ->
       if (id == R.id.btn_suslikBackgroundStop) stop(item)
       true
@@ -429,13 +425,12 @@ internal class SusBackgroundCards(
 
   private fun stop(item: BackgroundWork.Item) {
     c.tdlib().client().send(SusFunctions.Api("POST", "/api/v1/background/${item.id}/cancel", "{}")) { r ->
-      if (r is TdApi.Error) UI.post { UI.showToast(tr("Couldn't stop it: ", "Не удалось остановить: ") + r.message, Toast.LENGTH_SHORT) }
+      if (r is TdApi.Error) UI.post { UI.showToast("Couldn't stop it: " + r.message, Toast.LENGTH_SHORT) }
     }
   }
 
   /** A finished task: its steps in the steps sheet, under "Done · 18 min" with its title and what it reported. */
   private fun showSheet(item: BackgroundWork.Item) {
-    val ru = ru()
     val run = ThinkingSteps.Run()
     run.chatId = item.chatId
     run.runId = item.id
@@ -443,13 +438,13 @@ internal class SusBackgroundCards(
     run.startedAt = item.startedAt
     run.endedAt = item.endedAt
     run.steps.addAll(item.steps)
-    val files = if (item.files.isEmpty()) null else tr("Files: ", "Файлы: ") + item.files.joinToString(", ")
+    val files = if (item.files.isEmpty()) null else "Files: " + item.files.joinToString(", ")
     val note = listOfNotNull(
       item.title,
-      BackgroundWork.meta(item, ru).takeIf { it.isNotEmpty() },
+      BackgroundWork.meta(item).takeIf { it.isNotEmpty() },
       item.resultSummary.takeIf { it.isNotEmpty() },
       files,
     ).joinToString("\n")
-    SusThinkingSheet.show(c, run, BackgroundWork.finishedLine(item, ru), note)
+    SusThinkingSheet.show(c, run, BackgroundWork.finishedLine(item), note)
   }
 }

@@ -10,7 +10,6 @@ import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.core.Secrets
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.tr
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.Tdlib
@@ -25,7 +24,7 @@ import org.thunderdog.challegram.ui.ListItem
 // feature: secrets.google
 class SusGoogleController(context: Context, tdlib: Tdlib) : SusSecretsPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikSecretGoogle
-  override fun getName(): CharSequence = tr("Google accounts", "Аккаунты Google")
+  override fun getName(): CharSequence = "Google accounts"
 
   override fun reload() = SusSecrets.loadOverview(this) { o ->
     if (SusDemo.isActive && o != null) android.util.Log.i("Suslik", "secrets google: " + o.optJSONObject("google")?.optJSONArray("accounts").objects()
@@ -37,50 +36,47 @@ class SusGoogleController(context: Context, tdlib: Tdlib) : SusSecretsPage(conte
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    if (SusSecrets.overview == null) { add(note(tr("Loading…", "Загрузка…"))); return@buildList }
+    if (SusSecrets.overview == null) { add(note("Loading…")); return@buildList }
     val g = google()
     val scopes = g.optJSONArray("scopes")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
-    add(note(tr("The assistant reads and writes ", "Ассистент читает и пишет ") + scopes.filter { it in listOf("calendar", "gmail", "tasks", "contacts") }.joinToString(" · ") +
-      scopes.filter { it !in listOf("calendar", "gmail", "tasks", "contacts") }.takeIf { it.isNotEmpty() }?.let { tr(", and uses ", ", а также ") + it.joinToString(" · ") }.orEmpty() +
-      tr(" of each linked account.", " каждого привязанного аккаунта.")))
+    add(note("The assistant reads and writes " + scopes.filter { it in listOf("calendar", "gmail", "tasks", "contacts") }.joinToString(" · ") +
+      scopes.filter { it !in listOf("calendar", "gmail", "tasks", "contacts") }.takeIf { it.isNotEmpty() }?.let { ", and uses " + it.joinToString(" · ") }.orEmpty() +
+      " of each linked account."))
     g.optJSONObject("lastResult")?.let { r ->
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(multi(0, if (r.optBoolean("ok")) R.drawable.baseline_check_circle_24 else R.drawable.baseline_error_24,
-        tr("Last sign-in", "Последний вход") + " · " + moment(context(), r.optLong("at")), r.optString("message"), red = !r.optBoolean("ok")))
+        "Last sign-in · " + moment(context(), r.optLong("at")), r.optString("message"), red = !r.optBoolean("ok")))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
-    add(header(tr("Accounts", "Аккаунты")))
+    add(header("Accounts"))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     val accounts = g.optJSONArray("accounts").objects()
-    if (accounts.isEmpty()) add(ListItem(ListItem.TYPE_SETTING, 0, R.drawable.baseline_account_circle_24, tr("No Google accounts linked yet.", "Аккаунты Google ещё не привязаны."), false))
+    if (accounts.isEmpty()) add(ListItem(ListItem.TYPE_SETTING, 0, R.drawable.baseline_account_circle_24, "No Google accounts linked yet.", false))
     accounts.forEachIndexed { i, a ->
       if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-      val state = if (a.optBoolean("linked")) tr("linked", "привязан") else tr("token missing: sign in again", "нет токена: войдите заново")
+      val state = if (a.optBoolean("linked")) "linked" else "token missing: sign in again"
       add(valued(if (i == 0) R.id.btn_suslikSecureFirst else R.id.btn_suslikSecureGoogle, R.drawable.baseline_account_circle_24,
         a.optString("email").ifEmpty { a.optString("label") },
-        listOf(state, tr("label ", "метка ") + a.optString("label"), a.optLong("linkedAt").takeIf { it > 0 }?.let { tr("linked ", "привязан ") + day(it) }.orEmpty())
+        listOf(state, "label " + a.optString("label"), a.optLong("linkedAt").takeIf { it > 0 }?.let { "linked " + day(it) }.orEmpty())
           .filter { it.isNotEmpty() }.joinToString(" · ")).setData(a).apply { if (!a.optBoolean("linked")) setTextColorId(org.thunderdog.challegram.theme.ColorId.textNegative) })
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-    add(note(tr("Re-login asks Google for a fresh token with the same label: it fixes an expired one (tokens of an app in Testing mode expire every 7 days).",
-      "«Войти заново» получает у Google новый токен с той же меткой: это чинит истёкший (у приложения в режиме Testing токены истекают каждые 7 дней).")))
+    add(note("Re-login asks Google for a fresh token with the same label: it fixes an expired one (tokens of an app in Testing mode expire every 7 days)."))
 
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     if (g.optBoolean("configured")) {
-      add(action(R.id.btn_suslikSecretConnect, R.drawable.baseline_add_24, tr("Connect a Google account", "Привязать аккаунт Google")))
+      add(action(R.id.btn_suslikSecretConnect, R.drawable.baseline_add_24, "Connect a Google account"))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-      add(note(tr("You give it a short nickname (not the email): you pick the account on Google's screen, and the email is found by itself.",
-        "Вы даёте короткое имя (не почту): аккаунт выбираете на экране Google, почта определится сама.")))
+      add(note("You give it a short nickname (not the email): you pick the account on Google's screen, and the email is found by itself."))
     } else {
       val needs = g.optJSONArray("needs")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
         .ifEmpty { listOf("GOOGLE_OAUTH_CLIENT_ID", "GOOGLE_OAUTH_CLIENT_SECRET") }
       needs.forEachIndexed { i, k ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-        add(valued(R.id.btn_suslikSecretKeyRow, R.drawable.baseline_vpn_key_24, keyName(k), Secrets.secret(SusSecrets.overview, k)?.let { stateLine(it) } ?: tr("Not set", "Не задан")).setData(k))
+        add(valued(R.id.btn_suslikSecretKeyRow, R.drawable.baseline_vpn_key_24, keyName(k), Secrets.secret(SusSecrets.overview, k)?.let { stateLine(it) } ?: "Not set").setData(k))
       }
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-      add(note(tr("To enable linking, set your Google OAuth client ID and secret first.",
-        "Чтобы привязывать аккаунты, сначала задайте ID и секрет вашего клиента Google OAuth.")))
+      add(note("To enable linking, set your Google OAuth client ID and secret first."))
     }
   }
 
@@ -94,13 +90,12 @@ class SusGoogleController(context: Context, tdlib: Tdlib) : SusSecretsPage(conte
         val email = a.optString("email").ifEmpty { a.optString("label") }
         val relogin = a.optString("reloginUrl").takeIf { Secrets.openable(it) }
         val titles = mutableListOf<String>()
-        if (relogin != null) titles.add(tr("Re-login with Google", "Войти в Google заново"))
-        titles.add(tr("Unlink", "Отвязать"))
+        if (relogin != null) titles.add("Re-login with Google")
+        titles.add("Unlink")
         choose(titles) { i ->
           if (relogin != null && i == 0) openBrowser(relogin)
-          else confirm(tr("Revoke this token at Google and remove $email? The assistant loses its calendar, mail and contacts.",
-            "Отозвать токен в Google и убрать $email? Ассистент потеряет его календарь, почту и контакты."), tr("Unlink", "Отвязать"), R.drawable.baseline_link_off_24) {
-            SusSecrets.send(this, "google.unlink", JSONObject().put("label", a.optString("label")), tr("Unlink $email", "Отвязать $email")) { reload() }
+          else confirm("Revoke this token at Google and remove $email? The assistant loses its calendar, mail and contacts.", "Unlink", R.drawable.baseline_link_off_24) {
+            SusSecrets.send(this, "google.unlink", JSONObject().put("label", a.optString("label")), "Unlink $email") { reload() }
           }
         }
       }
@@ -109,11 +104,11 @@ class SusGoogleController(context: Context, tdlib: Tdlib) : SusSecretsPage(conte
 
   private fun connect() {
     val g = google()
-    val group = openInputAlert(tr("Connect a Google account", "Привязать аккаунт Google"),
-      tr("Nickname: personal, work", "Имя: personal, work"), R.string.Done, R.string.Cancel, "", { _, result ->
+    val group = openInputAlert("Connect a Google account",
+      "Nickname: personal, work", R.string.Done, R.string.Cancel, "", { _, result ->
         val label = Secrets.label(result)
         if (!Secrets.labelOk(label, g.optString("labelPattern"))) {
-          UI.showToast(tr("Bad nickname: ", "Неверное имя: ") + g.optString("labelHint").ifEmpty { "a-z, 0-9, _ (max 16)" }, Toast.LENGTH_LONG)
+          UI.showToast("Bad nickname: " + g.optString("labelHint").ifEmpty { "a-z, 0-9, _ (max 16)" }, Toast.LENGTH_LONG)
           return@openInputAlert false
         }
         openBrowser(Secrets.connectUrl(g.optString("connectUrl"), label))
@@ -130,7 +125,7 @@ class SusGoogleController(context: Context, tdlib: Tdlib) : SusSecretsPage(conte
 // feature: secrets.slack
 class SusSlackController(context: Context, tdlib: Tdlib) : SusSecretsPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikSecretSlack
-  override fun getName(): CharSequence = tr("Slack workspaces", "Пространства Slack")
+  override fun getName(): CharSequence = "Slack workspaces"
 
   override fun reload() = SusSecrets.loadOverview(this) { o ->
     if (SusDemo.isActive && o != null) android.util.Log.i("Suslik", "secrets slack: " + o.optJSONObject("slack")?.optJSONArray("workspaces").objects()
@@ -142,10 +137,9 @@ class SusSlackController(context: Context, tdlib: Tdlib) : SusSecretsPage(contex
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    if (SusSecrets.overview == null) { add(note(tr("Loading…", "Загрузка…"))); return@buildList }
+    if (SusSecrets.overview == null) { add(note("Loading…")); return@buildList }
     val s = slack()
-    add(note(tr("The assistant reads and writes Slack through Slack's own MCP server (read · write). Anything others would see asks you first in the chat.",
-      "Ассистент читает и пишет в Slack через MCP-сервер самого Slack (чтение · запись). Всё, что увидят другие, он сначала показывает вам в чате.")))
+    add(note("The assistant reads and writes Slack through Slack's own MCP server (read · write). Anything others would see asks you first in the chat."))
     val workspaces = s.optJSONArray("workspaces").objects()
     val listed = workspaces.map { it.optString("label") }.toSet()
     SusSecrets.newWorkspaces.removeAll(listed)
@@ -153,16 +147,16 @@ class SusSlackController(context: Context, tdlib: Tdlib) : SusSecretsPage(contex
     SusSecrets.newWorkspaces.forEach { workspace(it, null) }
 
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    add(action(R.id.btn_suslikSecretWorkspaceAdd, R.drawable.baseline_add_24, tr("Add a workspace", "Добавить пространство")))
+    add(action(R.id.btn_suslikSecretWorkspaceAdd, R.drawable.baseline_add_24, "Add a workspace"))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
 
-    add(header(tr("How to link one", "Как привязать")))
+    add(header("How to link one"))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     val steps = s.optJSONArray("steps")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
-    add(multi(0, R.drawable.baseline_info_24, tr("Steps", "Шаги"), steps.mapIndexed { i, t -> "${i + 1}. $t" }.joinToString("\n")))
+    add(multi(0, R.drawable.baseline_info_24, "Steps", steps.mapIndexed { i, t -> "${i + 1}. $t" }.joinToString("\n")))
     if (Secrets.openable(s.optString("createAppUrl"))) {
       add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(action(R.id.btn_suslikSecretCreateApp, R.drawable.baseline_open_in_browser_24, tr("Create the Slack app", "Создать приложение Slack")))
+      add(action(R.id.btn_suslikSecretCreateApp, R.drawable.baseline_open_in_browser_24, "Create the Slack app"))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     s.optString("notNeeded").takeIf { it.isNotEmpty() }?.let { add(note(it)) }
@@ -177,30 +171,30 @@ class SusSlackController(context: Context, tdlib: Tdlib) : SusSecretsPage(contex
     add(header("«$label»"))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     val linked = w?.optBoolean("linked") == true
-    val state = if (linked) listOf("${w!!.optString("team")}/${w.optString("user")}", w.optLong("linkedAt").takeIf { it > 0 }?.let { tr("linked ", "привязано ") + day(it) }.orEmpty(),
-        tr("${w.optInt("scopes")} scopes", "разрешений: ${w.optInt("scopes")}"), tr("write: ", "запись: ") + if (w.optBoolean("canWrite")) tr("yes", "да") else tr("no", "нет"))
+    val state = if (linked) listOf("${w!!.optString("team")}/${w.optString("user")}", w.optLong("linkedAt").takeIf { it > 0 }?.let { "linked " + day(it) }.orEmpty(),
+        "${w.optInt("scopes")} scopes", "write: " + if (w.optBoolean("canWrite")) "yes" else "no")
         .filter { it.isNotEmpty() && it != "/" }.joinToString(" · ")
-      else tr("Not linked yet: paste the User OAuth Token in $userKey.", "Ещё не привязано: вставьте User OAuth Token в $userKey.")
-    add(multi(0, if (linked) R.drawable.baseline_check_circle_24 else R.drawable.baseline_link_off_24, if (linked) tr("Linked", "Привязано") else tr("Not linked", "Не привязано"), state))
+      else "Not linked yet: paste the User OAuth Token in $userKey."
+    add(multi(0, if (linked) R.drawable.baseline_check_circle_24 else R.drawable.baseline_link_off_24, if (linked) "Linked" else "Not linked", state))
     w?.optJSONObject("lastResult")?.let { r ->
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(multi(0, if (r.optBoolean("ok")) R.drawable.baseline_history_24 else R.drawable.baseline_error_24,
-        tr("Last try", "Последняя попытка") + " · " + moment(context(), r.optLong("at")), r.optString("message"), red = !r.optBoolean("ok")))
+        "Last try · " + moment(context(), r.optLong("at")), r.optString("message"), red = !r.optBoolean("ok")))
     }
-    for ((k, title) in listOf(userKey to tr("User OAuth Token", "User OAuth Token"), idKey to tr("Client ID (for Slack sign-in)", "Client ID (вход через Slack)"),
-      secretKey to tr("Client Secret (for Slack sign-in)", "Client Secret (вход через Slack)"))) {
+    for ((k, title) in listOf(userKey to "User OAuth Token", idKey to "Client ID (for Slack sign-in)",
+      secretKey to "Client Secret (for Slack sign-in)")) {
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(valued(R.id.btn_suslikSecretSlackKey, R.drawable.baseline_vpn_key_24, title,
-        Secrets.secret(SusSecrets.overview, k)?.let { stateLine(it) } ?: tr("Not set", "Не задан")).setData(k))
+        Secrets.secret(SusSecrets.overview, k)?.let { stateLine(it) } ?: "Not set").setData(k))
     }
     w?.optString("connectUrl")?.takeIf { Secrets.openable(it) }?.let { url ->
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(action(R.id.btn_suslikSecretSlackConnect, R.drawable.baseline_open_in_browser_24,
-        if (linked) tr("Re-link through Slack sign-in", "Привязать заново через вход в Slack") else tr("Connect through Slack sign-in", "Привязать через вход в Slack")).setData(url))
+        if (linked) "Re-link through Slack sign-in" else "Connect through Slack sign-in").setData(url))
     }
     if (linked) {
       add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(action(R.id.btn_suslikSecretSlackUnlink, R.drawable.baseline_link_off_24, tr("Unlink", "Отвязать"), red = true).setData(label))
+      add(action(R.id.btn_suslikSecretSlackUnlink, R.drawable.baseline_link_off_24, "Unlink", red = true).setData(label))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
   }
@@ -213,18 +207,18 @@ class SusSlackController(context: Context, tdlib: Tdlib) : SusSecretsPage(contex
       R.id.btn_suslikSecretCreateApp -> openBrowser(slack().optString("createAppUrl"))
       R.id.btn_suslikSecretSlackUnlink -> {
         val label = item?.data as? String ?: return
-        confirm(tr("Unlink Slack «$label»? The token is dropped; the assistant loses this workspace.", "Отвязать Slack «$label»? Токен удаляется; ассистент теряет это пространство."),
-          tr("Unlink", "Отвязать"), R.drawable.baseline_link_off_24) {
-          SusSecrets.send(this, "slack.unlink", JSONObject().put("label", label), tr("Unlink Slack «$label»", "Отвязать Slack «$label»")) { reload() }
+        confirm("Unlink Slack «$label»? The token is dropped; the assistant loses this workspace.",
+          "Unlink", R.drawable.baseline_link_off_24) {
+          SusSecrets.send(this, "slack.unlink", JSONObject().put("label", label), "Unlink Slack «$label»") { reload() }
         }
       }
       R.id.btn_suslikSecretWorkspaceAdd -> {
         val s = slack()
-        val group = openInputAlert(tr("Add a Slack workspace", "Добавить пространство Slack"), tr("Name: work, lakeside", "Имя: work, lakeside"),
+        val group = openInputAlert("Add a Slack workspace", "Name: work, lakeside",
           R.string.Done, R.string.Cancel, "", { _, result ->
             val label = Secrets.label(result)
             if (!Secrets.labelOk(label, s.optString("labelPattern"))) {
-              UI.showToast(tr("Bad name: ", "Неверное имя: ") + s.optString("labelHint").ifEmpty { "a-z, 0-9, _ (max 16)" }, Toast.LENGTH_LONG)
+              UI.showToast("Bad name: " + s.optString("labelHint").ifEmpty { "a-z, 0-9, _ (max 16)" }, Toast.LENGTH_LONG)
               return@openInputAlert false
             }
             SusSecrets.newWorkspaces.add(label)

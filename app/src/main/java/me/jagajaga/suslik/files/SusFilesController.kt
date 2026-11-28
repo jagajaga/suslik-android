@@ -13,7 +13,6 @@ import me.jagajaga.suslik.core.Find
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.rowTime
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusChipsView
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
@@ -64,7 +63,7 @@ import java.util.TimeZone
 class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Long = 0L, private val chatTitle: String = "") :
   SusList(context, tdlib), Menu, MoreDelegate, SelectDelegate, View.OnLongClickListener {
   override fun getId(): Int = R.id.controller_suslikFiles
-  override fun getName(): CharSequence = if (chatId == 0L) tr("Files", "Файлы") else chatTitle.ifEmpty { tr("Files", "Файлы") }
+  override fun getName(): CharSequence = if (chatId == 0L) "Files" else chatTitle.ifEmpty { "Files" }
   override fun getMenuId(): Int = R.id.menu_suslikFiles
   override fun getSearchHint(): Int = R.string.Search
 
@@ -92,20 +91,19 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
   private var inChatButton: View? = null
   /** Demo/CI: whole-list rebuilds since the screen opened (thumbnails must not add to it). */
   private var rebuilds = 0
-  private val ru: Boolean get() = java.util.Locale.getDefault().language == "ru"
   private var chips: List<FileQuery.Chip> = emptyList()
 
   override fun items(): List<ListItem> = buildList {
-    if (chatId != 0L) add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("Files in this chat", "Файлы этого чата"), false).setTextColorId(ColorId.textNeutral))
+    if (chatId != 0L) add(ListItem(ListItem.TYPE_HEADER, 0, 0, "Files in this chat", false).setTextColorId(ColorId.textNeutral))
     add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikFilesChips))
     val list = rows ?: return@buildList
     if (list.isEmpty()) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, if (query.isNotEmpty() || !filters.isEmpty) tr("Nothing found", "Ничего не найдено")
-        else tr("No files yet. Photos, documents and voice notes from your chats show up here.", "Файлов пока нет. Здесь появятся фото, документы и голосовые из чатов."), false))
+      add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, if (query.isNotEmpty() || !filters.isEmpty) "Nothing found"
+        else "No files yet. Photos, documents and voice notes from your chats show up here.", false))
       return@buildList
     }
-    val groups = FileQuery.groups(list, sort, System.currentTimeMillis(), TimeZone.getDefault(), ru)
+    val groups = FileQuery.groups(list, sort, System.currentTimeMillis(), TimeZone.getDefault())
     for (g in groups) {
       if (g.title != null) add(ListItem(ListItem.TYPE_HEADER, 0, 0, g.title, false).setTextColorId(ColorId.textNeutral))
       else add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -124,7 +122,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
 
   override fun bindRow(item: ListItem, view: View) {
     val v = view as SusChipsView
-    chips = FileQuery.chips(filters, sort, chatId != 0L, ru, TimeZone.getDefault())
+    chips = FileQuery.chips(filters, sort, chatId != 0L, TimeZone.getDefault())
     v.chips = chips.map { c -> SusChipsView.Chip(if (c.set) R.drawable.baseline_close_18 else R.drawable.baseline_keyboard_arrow_down_20, c.label) }
     v.marked = chips.indices.filter { chips[it].set }.toSet()
     v.onChip = { i -> chips.getOrNull(i)?.let { onChip(it) } }
@@ -164,7 +162,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
 
   private fun pickSort() {
     val all = FileQuery.Sort.values()
-    radio(tr("Sort by", "Сортировка"), all.map { it.option(ru) }, all.indexOf(sort)) { i ->
+    radio("Sort by", all.map { it.option() }, all.indexOf(sort)) { i ->
       sort = all[i]
       prefs.edit().putString("sort", sort.key).apply()
       android.util.Log.i("Suslik", "files sort " + sort.key)
@@ -174,7 +172,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
 
   private fun pickType() {
     val types = listOf<String?>(null) + FileQuery.TYPES.toList() + if (chatId == 0L) listOf(FileList.TRANSCRIPT) else emptyList()
-    radio(tr("Kind", "Тип"), types.map { FileQuery.typeLabel(it, ru) }, types.indexOf(filters.type)) { i ->
+    radio("Kind", types.map { FileQuery.typeLabel(it) }, types.indexOf(filters.type)) { i ->
       filters.type = types[i]
       show()
     }
@@ -182,8 +180,8 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
 
   private fun pickChat() {
     val chats = FileQuery.chats(files.orEmpty())
-    val labels = listOf(tr("Any chat", "Любой чат")) + chats.map { "${it[1]} · ${it[2]}" }
-    radio(tr("Chat", "Чат"), labels, chats.indexOfFirst { it[0] as Long == filters.chatId } + 1) { i ->
+    val labels = listOf("Any chat") + chats.map { "${it[1]} · ${it[2]}" }
+    radio("Chat", labels, chats.indexOfFirst { it[0] as Long == filters.chatId } + 1) { i ->
       if (i == 0) {
         filters.chatId = 0
         filters.chatTitle = ""
@@ -197,7 +195,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
 
   private fun pickSender() {
     val senders = listOf(null, FileQuery.FROM_ME, FileQuery.FROM_BOT)
-    radio(tr("From", "От кого"), senders.map { FileQuery.senderLabel(it, ru) }, senders.indexOf(filters.sender)) { i ->
+    radio("From", senders.map { FileQuery.senderLabel(it) }, senders.indexOf(filters.sender)) { i ->
       filters.sender = senders[i]
       show()
     }
@@ -206,9 +204,9 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
   private fun pickDate() {
     val ranges = FileQuery.Range.values().toList()
     val labels = ranges.map { r ->
-      if (r == FileQuery.Range.CUSTOM) tr("Custom range…", "Выбрать даты…") else FileQuery.rangeLabel(FileQuery.Filters().also { it.range = r }, ru, TimeZone.getDefault())
+      if (r == FileQuery.Range.CUSTOM) "Custom range…" else FileQuery.rangeLabel(FileQuery.Filters().also { it.range = r }, TimeZone.getDefault())
     }
-    radio(tr("Date added", "Дата добавления"), labels, ranges.indexOf(filters.range)) { i ->
+    radio("Date added", labels, ranges.indexOf(filters.range)) { i ->
       if (ranges[i] == FileQuery.Range.CUSTOM) {
         pickDays()
       } else {
@@ -229,8 +227,8 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
       ViewSupport.showDatePicker(dialog)
     }
     val now = System.currentTimeMillis() / 1000
-    ask(tr("From", "С"), if (filters.range == FileQuery.Range.CUSTOM) filters.fromDay else now - 7 * 86400) { from ->
-      ask(tr("To", "По"), maxOf(from, if (filters.range == FileQuery.Range.CUSTOM) filters.toDay else now)) { to ->
+    ask("From", if (filters.range == FileQuery.Range.CUSTOM) filters.fromDay else now - 7 * 86400) { from ->
+      ask("To", maxOf(from, if (filters.range == FileQuery.Range.CUSTOM) filters.toDay else now)) { to ->
         filters.range = FileQuery.Range.CUSTOM
         filters.fromDay = from
         filters.toDay = to
@@ -262,13 +260,13 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
     val thumb = (thumbs[f.fileId]?.content as? TdApi.MessagePhoto)?.photo?.sizes?.minByOrNull { it.width }?.photo
     view.setAvatar(if (thumb != null) ImageFile(tdlib, thumb) else null, AvatarPlaceholder.Metadata(tdlib.accentColor(accent(f)), icon(f)))
     view.setTitle(f.name, Highlight.ofRanges(r.nameRanges, 0))
-    val by = if (f.fromBot) tr("from the bot", "от бота") else tr("sent by you", "от вас")
+    val by = if (f.fromBot) "from the bot" else "sent by you"
     when {
       // Found by what is inside it: the matching text, cut to show the match.
       r.snippet != null -> view.setSubtitle(r.snippet, Highlight.ofRanges(r.snippetRanges, 0))
       f.isTranscript() -> {
         val len = lengths[f.meetingId()]?.let { duration(it) } ?: ""
-        view.setSubtitle(listOf(tr("Meeting transcript", "Расшифровка встречи"), len).filter { it.isNotEmpty() }.joinToString(" · "))
+        view.setSubtitle(listOf("Meeting transcript", len).filter { it.isNotEmpty() }.joinToString(" · "))
       }
       else -> {
         val size = Strings.buildSize(f.size)
@@ -416,7 +414,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
       " || sort=" + sort.key + (if (filters.sender != null) " from=" + filters.sender else "") + (if (filters.range != FileQuery.Range.ANY) " date=" + filters.range.name.lowercase() else "") +
       (if (query.isNotEmpty()) " q=" + query + (if (hits == null) " here" else " server=" + hits!!.size) else ""))
     val oldChips = chips
-    val newChips = FileQuery.chips(filters, sort, chatId != 0L, ru, TimeZone.getDefault())
+    val newChips = FileQuery.chips(filters, sort, chatId != 0L, TimeZone.getDefault())
     val chipsSame = oldChips.size == newChips.size && oldChips.indices.all { oldChips[it].label == newChips[it].label && oldChips[it].set == newChips[it].set }
     if (FileQuery.sameRows(rows, fresh) && chipsSame) return // back from a file or a chat with nothing new: the screen stays still
     rows = fresh // the selection stays: files picked under another filter go out with the rest
@@ -463,7 +461,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
       UI.post {
         if (isDestroyed) return@post
         if (r !is TdApi.Message) {
-          UI.showToast((r as? TdApi.Error)?.message ?: tr("The file is not available", "Файл недоступен"), android.widget.Toast.LENGTH_SHORT)
+          UI.showToast((r as? TdApi.Error)?.message ?: "The file is not available", android.widget.Toast.LENGTH_SHORT)
           return@post
         }
         val media = r.content is TdApi.MessagePhoto || r.content is TdApi.MessageVideo
@@ -485,7 +483,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
       return true
     }
     showOptions(f.name, intArrayOf(R.id.btn_suslikFileShowInChat, R.id.btn_suslikFileOpen),
-      arrayOf(tr("Show in chat", "Показать в чате"), tr("Open", "Открыть")), null,
+      arrayOf("Show in chat", "Open"), null,
       intArrayOf(R.drawable.baseline_chat_bubble_24, R.drawable.baseline_launch_24)) { _, id ->
       when (id) {
         R.id.btn_suslikFileShowInChat -> showInChat(f)
@@ -556,7 +554,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
     fun done() {
       if (--waiting > 0 || isDestroyed) return
       val got = texts.indices.filter { texts[it] != null }
-      if (got.size < meetings.size) UI.showToast(tr("Some transcripts are not available", "Часть расшифровок недоступна"), android.widget.Toast.LENGTH_SHORT)
+      if (got.size < meetings.size) UI.showToast("Some transcripts are not available", android.widget.Toast.LENGTH_SHORT)
       if (messages.isNotEmpty() || got.isNotEmpty()) then(messages, got.map { texts[it]!! }, got.map { names[it] })
     }
     meetings.forEachIndexed { i, m ->
@@ -589,7 +587,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
           if (r is TdApi.Message) out[i] = r
           if (--left == 0 && !isDestroyed) {
             val got = out.filterNotNull().toTypedArray()
-            if (got.size < picked.size) UI.showToast(tr("Some files are not available", "Часть файлов недоступна"), android.widget.Toast.LENGTH_SHORT)
+            if (got.size < picked.size) UI.showToast("Some files are not available", android.widget.Toast.LENGTH_SHORT)
             then(got)
           }
         }
@@ -620,10 +618,10 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
       val c = getSelectHeaderIconColorId()
       val w = org.thunderdog.challegram.tool.Screen.dp(52f)
       inChatButton = header.addButton(menu, R.id.menu_btn_suslikFilesInChat, R.drawable.baseline_chat_bubble_24, c, this, w)
-        .also { it.contentDescription = tr("Show in chat", "Показать в чате") }
-      header.addButton(menu, R.id.menu_btn_suslikFilesAll, R.drawable.baseline_done_all_24, c, this, w).contentDescription = tr("Select all", "Выбрать все")
-      header.addButton(menu, R.id.menu_btn_suslikFilesZip, R.drawable.baseline_archive_24, c, this, w).contentDescription = tr("Zip", "В архив")
-      header.addButton(menu, R.id.menu_btn_suslikFilesShare, R.drawable.baseline_share_24, c, this, w).contentDescription = tr("Share", "Поделиться")
+        .also { it.contentDescription = "Show in chat" }
+      header.addButton(menu, R.id.menu_btn_suslikFilesAll, R.drawable.baseline_done_all_24, c, this, w).contentDescription = "Select all"
+      header.addButton(menu, R.id.menu_btn_suslikFilesZip, R.drawable.baseline_archive_24, c, this, w).contentDescription = "Zip"
+      header.addButton(menu, R.id.menu_btn_suslikFilesShare, R.drawable.baseline_share_24, c, this, w).contentDescription = "Share"
       updateChecks()
       return
     }
@@ -639,7 +637,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
       R.id.menu_btn_more -> {
         val clear = !filters.isEmpty
         showMore(if (clear) intArrayOf(R.id.btn_suslikFilesSort, R.id.btn_suslikFilesClear) else intArrayOf(R.id.btn_suslikFilesSort),
-          if (clear) arrayOf(tr("Sort by…", "Сортировка…"), tr("Clear filters", "Сбросить фильтры")) else arrayOf(tr("Sort by…", "Сортировка…")),
+          if (clear) arrayOf("Sort by…", "Clear filters") else arrayOf("Sort by…"),
           if (clear) intArrayOf(R.drawable.baseline_import_export_24, R.drawable.baseline_filter_variant_remove_24) else intArrayOf(R.drawable.baseline_import_export_24))
       }
       R.id.menu_btn_suslikFilesShare -> selectedExport { m, t, n -> me.jagajaga.suslik.ui.SusShare.shareFilesOf(this, m, t, n); leaveSelection() }
@@ -653,7 +651,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
       R.id.menu_btn_suslikFilesInChat -> {
         val one = selection.of(entries)
         if (one.size != 1) {
-          UI.showToast(tr("Select one file to show it in its chat", "Выберите один файл, чтобы показать его в чате"), android.widget.Toast.LENGTH_SHORT)
+          UI.showToast("Select one file to show it in its chat", android.widget.Toast.LENGTH_SHORT)
         } else {
           leaveSelection()
           showInChat(one[0])

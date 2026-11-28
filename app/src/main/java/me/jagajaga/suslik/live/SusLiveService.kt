@@ -17,7 +17,6 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import me.jagajaga.suslik.core.SusLink
-import me.jagajaga.suslik.settings.tr
 import me.jagajaga.suslik.ui.SusLinks
 import org.thunderdog.challegram.R
 
@@ -94,19 +93,19 @@ class SusLiveService : Service() {
       .setCategory(Notification.CATEGORY_SERVICE)
       .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
     if (SusLive.saving && SusLive.reconnecting) {
-      b.setContentTitle(tr("Saving…", "Сохраняю…"))
-        .setContentText(tr("Kept on this phone until the server is back", "Хранится на телефоне, пока сервер не вернётся"))
+      b.setContentTitle("Saving…")
+        .setContentText("Kept on this phone until the server is back")
     } else if (SusLive.saving) {
-      b.setContentTitle(tr("Saving the meeting…", "Сохраняю встречу…"))
-        .setContentText(tr("Summary, decisions and action items are being written", "Пишется итог, решения и задачи"))
+      b.setContentTitle("Saving the meeting…")
+        .setContentText("Summary, decisions and action items are being written")
     } else {
-      b.setContentTitle(if (SusLive.reconnecting) tr("Listening · reconnecting…", "Слушаю · переподключаюсь…") else tr("Listening to the meeting", "Слушаю встречу"))
-        .setContentText(if (SusLive.reconnecting) tr("No connection to your server: the words are kept on this phone meanwhile.", "Нет связи с сервером: слова пока хранятся на телефоне.")
-          else tr("Tell the others you are transcribing. Only text is kept.", "Скажите остальным, что ведёте расшифровку. Сохраняется только текст."))
+      b.setContentTitle(if (SusLive.reconnecting) "Listening · reconnecting…" else "Listening to the meeting")
+        .setContentText(if (SusLive.reconnecting) "No connection to your server: the words are kept on this phone meanwhile."
+          else "Tell the others you are transcribing. Only text is kept.")
         .setUsesChronometer(true)
         .setWhen(System.currentTimeMillis() - (SystemClock.elapsedRealtime() - SusLive.roomStartedAt).coerceAtLeast(0))
         .setShowWhen(true)
-        .addAction(Notification.Action.Builder(null, tr("Stop and save", "Стоп и сохранить"),
+        .addAction(Notification.Action.Builder(null, "Stop and save",
           PendingIntent.getService(this, 1, Intent(this, SusLiveService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)).build())
     }
     return b.build()
@@ -131,7 +130,7 @@ class SusLiveService : Service() {
 
     fun channel(ctx: Context) {
       ctx.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
-        NotificationChannel(CHANNEL, tr("Live meeting", "Встреча вживую"), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+        NotificationChannel(CHANNEL, "Live meeting", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
     }
 
     fun start(ctx: Context) {

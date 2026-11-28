@@ -41,24 +41,14 @@ object MapPlaces {
   }
 
   /** The header line: "36 meetings in 9 places". */
-  fun summary(places: List<MapPlace>, en: Boolean): String {
+  fun summary(places: List<MapPlace>): String {
     val m = places.sumOf { it.meetings.size }
     val p = places.size
-    return if (en) "$m ${if (m == 1) "meeting" else "meetings"} in $p ${if (p == 1) "place" else "places"}"
-    else "${ru(m, "встреча", "встречи", "встреч")} в ${ru(p, "месте", "местах", "местах")}"
+    return "$m ${if (m == 1) "meeting" else "meetings"} in $p ${if (p == 1) "place" else "places"}"
   }
 
-  fun meetingsLabel(n: Int, en: Boolean): String = if (en) "$n ${if (n == 1) "meeting" else "meetings"}" else ru(n, "встреча", "встречи", "встреч")
+  fun meetingsLabel(n: Int): String = "$n ${if (n == 1) "meeting" else "meetings"}"
 
-  private fun ru(n: Int, one: String, few: String, many: String): String {
-    val m10 = n % 10
-    val m100 = n % 100
-    return "$n " + when {
-      m10 == 1 && m100 != 11 -> one
-      m10 in 2..4 && m100 !in 12..14 -> few
-      else -> many
-    }
-  }
 
   /** The place to show first: the one with [focus] (a meeting id), else the newest meeting's. */
   fun initial(places: List<MapPlace>, focus: String?): MapPlace? =

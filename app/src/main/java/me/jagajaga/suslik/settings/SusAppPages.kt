@@ -233,20 +233,19 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikUpdateVersion, R.drawable.baseline_info_24, str(SusStrings.VERSION), false))
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateCheck, R.drawable.baseline_system_update_24,
-      if (state == SusUpdater.CHECKING) tr("Checking for updates…", "Проверяю обновления…") else str(SusStrings.CHECK_UPDATES), false))
+      if (state == SusUpdater.CHECKING) "Checking for updates…" else str(SusStrings.CHECK_UPDATES), false))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     val update = if (hasRow(state)) updateRow() else null
     if (update != null) {
-      add(ListItem(ListItem.TYPE_HEADER, 0, 0, tr("New version", "Новая версия"), false).setTextColorId(ColorId.textNeutral))
+      add(ListItem(ListItem.TYPE_HEADER, 0, 0, "New version", false).setTextColorId(ColorId.textNeutral))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       add(ListItem(ListItem.TYPE_CUSTOM_INLINE, R.id.btn_suslikUpdateRow).setData(update))
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
       add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, when (state) {
-        SusUpdater.DOWNLOADING -> tr("You can leave this screen: the download goes on, with its progress in the notifications. The file is checked before it is installed.",
-          "Можно уйти с этого экрана: загрузка продолжится, её ход виден в уведомлениях. Перед установкой файл проверяется.")
-        SusUpdater.FAILED -> tr("Retrying continues from where the download stopped.", "Повтор продолжит загрузку с того места, где она остановилась.")
-        SusUpdater.READY -> tr("The file's size and checksum match the published version.", "Размер и контрольная сумма файла совпадают с опубликованной версией.")
-        else -> tr("Tap to download. You can leave this screen while it downloads.", "Нажмите, чтобы скачать. Во время загрузки можно уйти с этого экрана.")
+        SusUpdater.DOWNLOADING -> "You can leave this screen: the download goes on, with its progress in the notifications. The file is checked before it is installed."
+        SusUpdater.FAILED -> "Retrying continues from where the download stopped."
+        SusUpdater.READY -> "The file's size and checksum match the published version."
+        else -> "Tap to download. You can leave this screen while it downloads."
       }, false))
     }
     add(ListItem(ListItem.TYPE_HEADER, 0, 0, str(SusStrings.UPDATE_MODE), false).setTextColorId(ColorId.textNeutral))

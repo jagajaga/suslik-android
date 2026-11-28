@@ -60,7 +60,7 @@ public class TimeoutsTest {
       assertTrue(e.network && e.timeout);
       assertEquals(0, e.code);
       assertEquals(Freshness.Failure.TIMEOUT, Freshness.of(e.code, e.getMessage()));
-      assertEquals("The server didn't answer in 15 s.", Freshness.nothingSaved(Freshness.of(e.code, e.getMessage()), "", false));
+      assertEquals("The server didn't answer in 15 s.", Freshness.nothingSaved(Freshness.of(e.code, e.getMessage()), ""));
       b.close();
     } finally {
       for (Socket s : held) s.close();

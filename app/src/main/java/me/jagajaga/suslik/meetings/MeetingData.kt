@@ -9,7 +9,6 @@ import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.ui.SusApi
 import org.json.JSONArray
 import me.jagajaga.suslik.cache.SusCache
-import me.jagajaga.suslik.settings.tr
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Locale

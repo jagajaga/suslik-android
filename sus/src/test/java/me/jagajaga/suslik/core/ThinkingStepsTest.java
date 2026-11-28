@@ -49,7 +49,7 @@ public class ThinkingStepsTest {
     assertEquals(0, run.messageId);
     assertEquals(2, run.steps.size());
     assertEquals("memory", run.current().kind);
-    assertEquals("Search memory for Victor…", ThinkingSteps.currentText(run, false));
+    assertEquals("Search memory for Victor…", ThinkingSteps.currentText(run));
     assertEquals("You want the dinner notes", run.steps.get(0).summary);
   }
 
@@ -71,7 +71,7 @@ public class ThinkingStepsTest {
     JSONObject done = new JSONObject(SNAP).getJSONObject("activity").put("phase", "done").put("messageId", 42).put("thoughtMs", 23_000).put("endedAt", 30_000);
     ThinkingSteps.update(ThinkingSteps.parse(done));
     assertNull(ThinkingSteps.live(7));
-    assertEquals("Thought for 23 s", ThinkingSteps.thoughtFor(ThinkingSteps.forMessage(7, 42), false));
+    assertEquals("Thought for 23 s", ThinkingSteps.thoughtFor(ThinkingSteps.forMessage(7, 42)));
     // A late "working" snapshot of the finished run does not bring it back.
     ThinkingSteps.update(working);
     assertNull(ThinkingSteps.live(7));
@@ -91,7 +91,7 @@ public class ThinkingStepsTest {
   @Test
   public void storeKeepsTheNewest () {
     for (int i = 1; i <= ThinkingSteps.KEEP + 5; i++) {
-      ThinkingSteps.update(ThinkingSteps.demo(1, "r" + i, 0, 20_000, i, false));
+      ThinkingSteps.update(ThinkingSteps.demo(1, "r" + i, 0, 20_000, i));
     }
     assertNull(ThinkingSteps.forMessage(1, 5));
     assertNotNull(ThinkingSteps.forMessage(1, 6));
@@ -100,45 +100,41 @@ public class ThinkingStepsTest {
 
   @Test
   public void wording () {
-    assertEquals("23 s", ThinkingSteps.duration(23_400, false));
-    assertEquals("1 s", ThinkingSteps.duration(80, false));
-    assertEquals("1 min 5 s", ThinkingSteps.duration(65_000, false));
-    assertEquals("2 min", ThinkingSteps.duration(120_000, false));
-    assertEquals("12 min", ThinkingSteps.duration(725_000, false));
-    assertEquals("23 с", ThinkingSteps.duration(23_000, true));
-    assertEquals("0:07", ThinkingSteps.elapsed(ThinkingSteps.demo(1, "r", 1_000, 0, 0, false), 8_000));
-    assertEquals("1 step", ThinkingSteps.stepsCount(1, false));
-    assertEquals("5 steps", ThinkingSteps.stepsCount(5, false));
-    assertEquals("2 шага", ThinkingSteps.stepsCount(2, true));
-    assertEquals("11 шагов", ThinkingSteps.stepsCount(11, true));
-    assertEquals("21 шаг", ThinkingSteps.stepsCount(21, true));
+    assertEquals("23 s", ThinkingSteps.duration(23_400));
+    assertEquals("1 s", ThinkingSteps.duration(80));
+    assertEquals("1 min 5 s", ThinkingSteps.duration(65_000));
+    assertEquals("2 min", ThinkingSteps.duration(120_000));
+    assertEquals("12 min", ThinkingSteps.duration(725_000));
+    assertEquals("0:07", ThinkingSteps.elapsed(ThinkingSteps.demo(1, "r", 1_000, 0, 0), 8_000));
+    assertEquals("1 step", ThinkingSteps.stepsCount(1));
+    assertEquals("5 steps", ThinkingSteps.stepsCount(5));
   }
 
   @Test
   public void currentTextPrefersALiveThinkingSummary () {
-    ThinkingSteps.Run r = ThinkingSteps.demo(1, "r", 0, 0, 0, false);
-    assertEquals("Thinking…", ThinkingSteps.currentText(r, false));
-    r = ThinkingSteps.demo(1, "r", 0, 700, 0, false);
-    assertEquals("Thinking…", ThinkingSteps.currentText(r, false)); // summary not there yet
-    r = ThinkingSteps.demo(1, "r", 0, 1_200, 0, false);
-    assertEquals("You want to know what came out of the dinner with Victor…", ThinkingSteps.currentText(r, false));
-    r = ThinkingSteps.demo(1, "r", 0, 3_000, 0, false);
-    assertEquals("Searching your meetings for “Victor Lindqvist”…", ThinkingSteps.currentText(r, false));
+    ThinkingSteps.Run r = ThinkingSteps.demo(1, "r", 0, 0, 0);
+    assertEquals("Thinking…", ThinkingSteps.currentText(r));
+    r = ThinkingSteps.demo(1, "r", 0, 700, 0);
+    assertEquals("Thinking…", ThinkingSteps.currentText(r)); // summary not there yet
+    r = ThinkingSteps.demo(1, "r", 0, 1_200, 0);
+    assertEquals("You want to know what came out of the dinner with Victor…", ThinkingSteps.currentText(r));
+    r = ThinkingSteps.demo(1, "r", 0, 3_000, 0);
+    assertEquals("Searching your meetings for “Victor Lindqvist”…", ThinkingSteps.currentText(r));
   }
 
   @Test
   public void demoTurn () {
-    ThinkingSteps.Run mid = ThinkingSteps.demo(1, "r", 0, 6_000, 0, false);
+    ThinkingSteps.Run mid = ThinkingSteps.demo(1, "r", 0, 6_000, 0);
     assertTrue(mid.working());
     assertEquals(3, mid.steps.size());
     assertEquals("done", mid.steps.get(1).status);
     assertTrue(mid.steps.get(2).running());
-    ThinkingSteps.Run answering = ThinkingSteps.demo(1, "r", 0, ThinkingSteps.DEMO_ANSWER_MS, 0, false);
+    ThinkingSteps.Run answering = ThinkingSteps.demo(1, "r", 0, ThinkingSteps.DEMO_ANSWER_MS, 0);
     assertEquals(ThinkingSteps.ANSWERING, answering.phase);
     for (ThinkingSteps.Step s : answering.steps) assertFalse(s.running());
-    ThinkingSteps.Run done = ThinkingSteps.demo(1, "r", 0, 14_000, 9, false);
+    ThinkingSteps.Run done = ThinkingSteps.demo(1, "r", 0, 14_000, 9);
     assertTrue(done.done());
-    assertEquals("Thought for 11 s", ThinkingSteps.thoughtFor(done, false));
+    assertEquals("Thought for 11 s", ThinkingSteps.thoughtFor(done));
     assertEquals(5, ThinkingSteps.visibleSteps(done, 8).size());
     assertEquals("d5", ThinkingSteps.visibleSteps(done, 2).get(1).id);
   }
