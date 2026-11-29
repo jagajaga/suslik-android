@@ -776,8 +776,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
     if (SusDemo.isActive) android.util.Log.i("Suslik", "connect whatsapp paste: digits=${Connect.digitCount(text)} ok=${digits.isNotEmpty()}")
     if (digits.isEmpty()) return UI.showToast(if (Connect.digitCount(text) == 0) "Copy the key in WhatsApp first, then paste it here."
       else "The clipboard has ${Connect.digitCount(text)} digits; the key has 64. Copy it again in WhatsApp.", Toast.LENGTH_LONG)
-    // Off the clipboard once taken (Android 9+): the key is not left for other apps.
-    if (android.os.Build.VERSION.SDK_INT >= 28) runCatching { clip.clearPrimaryClip() }
+    // It stays on the clipboard: that may be his only copy, and the server has not confirmed it yet.
     val name = keyName(WHATSAPP_KEY)
     me.jagajaga.suslik.secure.SusSecrets.send(this, "secret.set", JSONObject().put("key", WHATSAPP_KEY).put("value", digits),
       "Save the $name") { change ->

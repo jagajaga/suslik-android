@@ -7,6 +7,7 @@ package me.jagajaga.suslik.secure
 import android.os.Build
 import android.widget.Toast
 import me.jagajaga.suslik.core.DemoSecrets
+import me.jagajaga.suslik.core.PhoneForget
 import me.jagajaga.suslik.core.SecretsClient
 import me.jagajaga.suslik.core.Secrets
 import me.jagajaga.suslik.core.SusEngine
@@ -53,6 +54,13 @@ object SusSecrets {
     val server = SusEngine.sessionServer() ?: return null
     val token = SusEngine.sessionToken() ?: return null
     return SecretsClient(SecretsClient.http(server, token), offline)
+  }
+
+  /** The sign-in the app has now, for comparing only; null when signed out. */
+  fun account(): String? {
+    val server = SusEngine.sessionServer() ?: return null
+    val token = SusEngine.sessionToken() ?: return null
+    return "$server\n$token"
   }
 
   /** One call off the main thread; [then] runs on it with the outcome. */
@@ -110,12 +118,17 @@ object SusSecrets {
   /**
    * Sends one change. [what] is the line the prompt shows ("Set OPENAI_API_KEY"). [done] gets the host's answer (or
    * null when nothing was sent or it was refused before reaching the host); its message was shown already.
+   * [forget]: this change is "Forget this phone"; its answers decide about the phone's key ([answerForget]).
    */
-  fun send(page: SusSecretsPage, op: String, args: JSONObject, what: String, secret: String? = null, done: (Secrets.Change?) -> Unit = {}) {
+  fun send(page: SusSecretsPage, op: String, args: JSONObject, what: String, secret: String? = null, forget: PhoneForget? = null, done: (Secrets.Change?) -> Unit = {}) {
     val o = overview
     if (o == null || thisDevice(o) < 0) {
-      loadOverview(page) { j -> if (j != null && thisDevice(j) >= 0) send(page, op, args, what, secret, done) else done(null) }
+      loadOverview(page) { j -> if (j != null && thisDevice(j) >= 0) send(page, op, args, what, secret, forget, done) else done(null) }
       return
+    }
+    if (Secrets.needsSignature(op) && SusPhoneKey.isUnreadable()) {
+      UI.showToast(SusPhoneKey.cannotRead() + if (Secrets.carriesTyped(op, args)) "\nType it again to save it." else "", Toast.LENGTH_LONG)
+      return done(null)
     }
     if (Secrets.needsSignature(op) && op != "device.enroll" && !enrolled(o)) {
       offerSetUp(page, "This phone is not set up for changes yet.")
@@ -125,12 +138,24 @@ object SusSecrets {
       UI.showToast(SusPhoneKey.cannotSign(), Toast.LENGTH_LONG)
       return done(null)
     }
-    val key = SusPhoneKey.ensure() ?: return done(null)
+    val key = when {
+      !Secrets.needsSignature(op) -> SusPhoneKey.forUnsigned()
+      op == "device.enroll" -> SusPhoneKey.ensure()
+      else -> SusPhoneKey.publicKey()
+    }
+    if (key == null) {
+      if (SusPhoneKey.isUnreadable()) UI.showToast(SusPhoneKey.cannotRead(), Toast.LENGTH_LONG)
+      return done(null)
+    }
     // Built and signed right before sending: the gateway and the host take it for 5 minutes, once.
     val payload = Secrets.payload(Secrets.newId(random), op, args, System.currentTimeMillis(), Secrets.newNonce(random), thisDevice(o))
     if (SusDemo.isActive) android.util.Log.i("Suslik", "secrets op $op signed=${Secrets.needsSignature(op)}")
     val post = { sig: String? ->
-      call("POST", "${Secrets.BASE}/changes", Secrets.body(payload, key, sig, secret)) { r -> answered(page, op, args, what, r, done) }
+      if (forget != null) {
+        forget.sent(JSONObject(payload).getString("id"))
+        forgetting = forget
+      }
+      call("POST", "${Secrets.BASE}/changes", Secrets.body(payload, key, sig, secret)) { r -> answered(page, op, args, what, r, forget, done) }
     }
     if (!Secrets.needsSignature(op)) return post(null)
     val title = if (op == "device.enroll") "Set up this phone" else "Confirm the change"
@@ -142,14 +167,21 @@ object SusSecrets {
     }
   }
 
-  private fun answered(page: SusSecretsPage, op: String, args: JSONObject, what: String, r: SecretsClient.Result, done: (Secrets.Change?) -> Unit) {
+  private fun answered(page: SusSecretsPage, op: String, args: JSONObject, what: String, r: SecretsClient.Result, forget: PhoneForget?, done: (Secrets.Change?) -> Unit) {
     if (!r.ok()) {
       val p = r.problem
       if (SusDemo.isActive) android.util.Log.i("Suslik", "secrets refused $op ${p.code} ${p.action}")
       problem(page, op, args, what, p)
+      if (forget != null) {
+        if (!PhoneForget.neverTaken(p.status)) answerForget(forget, null) else if (forgetting === forget) forgetting = null
+      }
       return done(null)
     }
-    val j = r.json() ?: return done(null)
+    val j = r.json()
+    if (j == null) {
+      forget?.let { answerForget(it, null) }
+      return done(null)
+    }
     val change = Secrets.change(j)
     if (SusDemo.isActive) android.util.Log.i("Suslik", "secrets answer $op ok=${change.ok()} ${change.phase} ${change.message}")
     val said = change.message.ifEmpty { if (change.phase == Secrets.Phase.WAITING) "Sent. Your server is still working on it." else "" }
@@ -160,8 +192,23 @@ object SusSecrets {
         else -> "Not applied. Approve again to sign it again."
       } + if (said.isNotEmpty()) "\n$said" else "", Toast.LENGTH_LONG)
     } else if (said.isNotEmpty()) UI.showToast(said, if (change.ok()) Toast.LENGTH_SHORT else Toast.LENGTH_LONG)
+    forget?.let { answerForget(it, change) }
     if (!change.settled()) follow(change, op)
     done(change)
+  }
+
+  /** "Forget this phone" went out and has no final answer yet: which change the status checks may finish. */
+  private var forgetting: PhoneForget? = null
+
+  /** Only the final yes to [forget] removes the key here; any other [answer] (null: an unclear one) does not. */
+  private fun answerForget(forget: PhoneForget, answer: Secrets.Change?) {
+    if (forgetting !== forget) return
+    val remove = forget.removesKey(answer, account(), SusPhoneKey.publicKey())
+    if (answer != null && answer.settled()) forgetting = null
+    if (remove) SusPhoneKey.forget()
+    else if (answer == null || answer.phase != Secrets.Phase.DONE) {
+      UI.showToast("Forgetting this phone wasn't confirmed, so it didn't remove the key.", Toast.LENGTH_LONG)
+    }
   }
 
   /** What the screen does about a refusal: the server's sentence, then the way on (docs/API.md "Errors"). */
@@ -255,6 +302,8 @@ object SusSecrets {
       call("GET", "${Secrets.BASE}/changes/${f.id}", null) { r ->
         if (followed !== f) return@call
         val c = r.json()?.let { Secrets.change(it) }
+        val forget = forgetting
+        if (c != null && c.settled() && forget != null && forget.id() == f.id) answerForget(forget, c)
         if (c != null && c.phase != f.change.phase) {
           val was = f.change
           f.change = c

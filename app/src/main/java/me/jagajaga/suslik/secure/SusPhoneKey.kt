@@ -15,6 +15,7 @@ import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import me.jagajaga.suslik.core.PhoneKeyEntry
 import me.jagajaga.suslik.settings.SusDemo
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.ViewController
@@ -47,17 +48,37 @@ object SusPhoneKey {
   /** The public key (SubjectPublicKeyInfo DER, standard base64), or null before one is made. */
   fun publicKey(): String? {
     if (SusDemo.isActive) return demoKey?.public?.encoded?.let { Base64.getEncoder().encodeToString(it) }
-    val cert = runCatching { store().getCertificate(ALIAS) }.getOrNull() ?: return null
-    return Base64.getEncoder().encodeToString(cert.publicKey.encoded)
+    return PhoneKeyEntry.publicKey(entry)
   }
 
-  /** The public key, made first when there is none; null when the phone cannot make one (no screen lock). */
+  private val entry = object : PhoneKeyEntry.Store {
+    override fun publicKey(): String? = store().getCertificate(ALIAS)?.let { Base64.getEncoder().encodeToString(it.publicKey.encoded) }
+    override fun hasKey(): Boolean = store().getKey(ALIAS, null) != null
+    override fun listed(): Boolean = store().containsAlias(ALIAS)
+    override fun make(): Boolean = makeKey()
+  }
+
+  /** The keystore did not give the key and did not say there is none: it stays as it is, and he can try again. */
+  fun isUnreadable(): Boolean = !SusDemo.isActive && PhoneKeyEntry.state(entry) == PhoneKeyEntry.State.UNREADABLE
+
+  fun cannotRead(): String = "Suslik couldn't read this phone's key. Nothing was changed. Try again."
+
+  /** The public key that goes with a change sent without a signature; never makes or changes the phone's key. */
+  fun forUnsigned(): String? = if (SusDemo.isActive) ensure() else PhoneKeyEntry.forUnsigned(entry)
+
+  /**
+   * For setting this phone up: the public key, made first only when there is none; null when the phone cannot make
+   * one (no screen lock) or cannot read the one it has.
+   */
   fun ensure(): String? {
-    publicKey()?.let { return it }
-    if (SusDemo.isActive) {
+    if (!SusDemo.isActive) return PhoneKeyEntry.ensure(entry)
+    if (demoKey == null) {
       demoKey = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-      return publicKey()
     }
+    return publicKey()
+  }
+
+  private fun makeKey(): Boolean {
     fun make(strongBox: Boolean) {
       val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
         .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
@@ -78,9 +99,9 @@ object SusPhoneKey {
       }
     } catch (e: Exception) { // no secure screen lock: the keystore refuses a key that needs one
       UI.showToast("Set a screen lock on this phone first (Android settings → Security).", Toast.LENGTH_LONG)
-      return null
+      return false
     }
-    return publicKey()
+    return true
   }
 
   /** Drops the key (the host is told separately: device.forget). */

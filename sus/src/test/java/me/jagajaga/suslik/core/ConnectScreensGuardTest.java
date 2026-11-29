@@ -218,4 +218,28 @@ public class ConnectScreensGuardTest {
       if (!p.getFileName().toString().equals("SusGoogleWebSignIn.kt")) assertFalse(p.getFileName() + ": no web view here", s.contains("WebView("));
     }
   }
+
+  @Test public void theWhatsappKeyIsReadOnlyOnPasteAndStaysOnTheClipboard () throws IOException {
+    String src = read(CONNECT.resolve("SusConnections.kt"));
+    String paste = function(src, "pasteKey");
+    assertTrue("Paste the key reads the clipboard", paste.contains("clip.primaryClip"));
+    assertTrue("checks it, then sends it", paste.indexOf("Connect.whatsappKey(text)") > 0
+      && paste.indexOf("Connect.whatsappKey(text)") < paste.indexOf("SusSecrets.send(this, \"secret.set\""));
+    assertEquals("only the button starts it", 1, count(src, "-> pasteKey()"));
+    assertEquals("nothing else calls it", 2, count(src, "pasteKey()"));
+    int reads = 0;
+    for (Path p : files()) {
+      String file = read(p);
+      reads += count(file, ".primaryClip");
+      assertFalse(p.getFileName() + " never clears the clipboard", file.contains("clearPrimaryClip"));
+      assertFalse(p.getFileName() + " does not listen to the clipboard", file.contains("OnPrimaryClipChanged"));
+    }
+    assertEquals("the clipboard is read in one place", 1, reads);
+  }
+
+  private static int count (String src, String what) {
+    int n = 0;
+    for (int at = src.indexOf(what); at >= 0; at = src.indexOf(what, at + what.length())) n++;
+    return n;
+  }
 }

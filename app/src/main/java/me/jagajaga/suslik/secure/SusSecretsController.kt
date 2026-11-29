@@ -6,13 +6,16 @@ package me.jagajaga.suslik.secure
 
 import android.content.Context
 import android.view.View
+import android.widget.Toast
 import me.jagajaga.suslik.core.CardCheck
+import me.jagajaga.suslik.core.PhoneForget
 import me.jagajaga.suslik.core.Secrets
 import me.jagajaga.suslik.settings.SusDemo
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.base.SettingView
 import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
 
 /** "€200" or "no limit". */
@@ -187,10 +190,12 @@ class SusSecretsController(context: Context, tdlib: Tdlib) : SusSecretsPage(cont
 
   private fun forgetThis() = confirm("This phone will no longer be able to change secrets, the card or limits, or approve requests. Set it up again with your code.",
     "Forget this phone", R.drawable.baseline_delete_24) {
-    val key = SusPhoneKey.publicKey() ?: return@confirm
-    SusSecrets.send(this, "device.forget", JSONObject().put("device", Secrets.keyId(key)), "Forget this phone") { c ->
-      if (c?.ok() == true) SusPhoneKey.forget()
-      reload()
+    val key = SusPhoneKey.publicKey()
+    if (key == null) {
+      if (SusPhoneKey.isUnreadable()) UI.showToast(SusPhoneKey.cannotRead(), Toast.LENGTH_LONG)
+      return@confirm
     }
+    SusSecrets.send(this, "device.forget", JSONObject().put("device", Secrets.keyId(key)), "Forget this phone",
+      forget = PhoneForget(SusSecrets.account(), key)) { reload() }
   }
 }

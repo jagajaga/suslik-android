@@ -164,4 +164,28 @@ public class SecretsScreensGuardTest {
     assertTrue("signed after the payload is built", send.indexOf("SusPhoneKey.sign(") > m.start());
     assertTrue("unsigned only for the three", send.contains("if (!Secrets.needsSignature(op)) return post(null)"));
   }
+
+  @Test public void thePhonesKeyIsMadeOnlyBySetUpAndRemovedOnlyWhenAllowed () throws IOException {
+    String secrets = read(SECURE.resolve("SusSecrets.kt")), phone = read(SECURE.resolve("SusPhoneKey.kt"));
+    int forgets = 0, makes = 0, deletes = 0;
+    for (Path p : pages()) {
+      String src = read(p);
+      forgets += src.split("SusPhoneKey\\.forget\\(\\)", -1).length - 1;
+      makes += src.split("SusPhoneKey\\.ensure\\(\\)", -1).length - 1;
+      deletes += src.split("deleteEntry\\(", -1).length - 1;
+    }
+    assertEquals("one caller removes the key", 1, forgets);
+    assertEquals("one caller makes the key", 1, makes);
+    assertEquals("one place deletes it", 1, deletes);
+    assertTrue("only for set-up", function(secrets, "send").contains("op == \"device.enroll\" -> SusPhoneKey.ensure()"));
+    String answer = function(secrets, "answerForget");
+    assertTrue("the account and key are read again", answer.contains("val remove = forget.removesKey(answer, account(), SusPhoneKey.publicKey())"));
+    assertTrue("only on that decision", answer.contains("if (remove) SusPhoneKey.forget()"));
+    assertTrue("only the status of that change", function(secrets, "poll").contains("c.settled() && forget != null && forget.id() == f.id) answerForget(forget, c)"));
+    String sign = function(phone, "sign");
+    int invalid = sign.indexOf("catch (e: KeyPermanentlyInvalidatedException)"), other = sign.indexOf("catch (e: Exception)");
+    assertTrue("a permanently invalid key is cleaned up straight away", invalid > 0 && other > invalid && !sign.contains("SusSecrets.")
+      && sign.substring(invalid, other).contains("\n      forget()\n"));
+    assertEquals("no other error removes it", 1, sign.split("forget\\(\\)", -1).length - 1);
+  }
 }
