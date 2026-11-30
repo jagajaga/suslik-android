@@ -56,7 +56,8 @@ public final class SusStrings {
     SIGNED_IN = 149, THEMES_AND_CHATS = 150, COUNT_PASSKEYS = 151, ONE_PASSKEY = 152, COUNT_DEVICES = 153, NOTIFY_SUMMARY_PUSH = 154, NOTIFY_SUMMARY_CONN = 155, NOTIFY_SUMMARY_OFF = 156, MEET_SUMMARY_OFF = 157, MEET_SUMMARY_ON = 158, NET_SHORT_WIFI = 159, NET_SHORT_MOBILE = 160, NET_SHORT_ANY = 161, STORAGE_USED_VALUE = 162, VERSION_UP_TO_DATE = 163, VERSION_UPDATE = 164, VERSION_PLAIN = 165, MEET_UPLOAD_SUB = 166, MEET_SHRINK_SUB = 167, MEET_SPEED_TEST = 168, MEET_SENT_COUNT = 169, UP_NOW = 170, UP_UPLOADING = 171, UP_WAITING = 172, UP_NETWORK = 173, UP_RETRY = 174, UP_PROCESSED = 175, UP_PROCESSING = 176, UP_THERE = 177, UP_DONE = 178, UP_FAILED = 179, NO_PASSKEYS_SHORT = 180, DEVICES_SHORT = 181, UP_LEFT_S = 182, UP_LEFT_MIN = 183, NOTIFY_CHANNEL_BLOCKED = 184, NOTIFY_NO_DELIVERY = 185, MEET_SPEED_OPENING = 186, MEET_SPEED_FAILED = 187,
     FAV_ADD = 188, FAV_REMOVE = 189, FAVOURITES = 190, FAV_EMPTY = 191, FAV_ADDED = 192, FAV_REMOVED = 193,
     EXPORT_MESSAGE = 194, EXPORT_AS_TEXT = 195, EXPORT_AS_PICTURE = 196, EXPORT_NOTHING = 197, EXPORT_SCROLL = 198,
-    PAIR_CONFIRM = 199, PAIR_CONNECT = 200, PAIR_INVALID = 201, PAIR_RATE_LIMITED = 202, PAIR_OFFLINE = 203, PAIR_UNSUPPORTED = 204, PAIR_SERVER = 205, PAIR_SIGNED_IN = 206, BAD_SETUP_LINK = 207;
+    PAIR_CONFIRM = 199, PAIR_CONNECT = 200, PAIR_INVALID = 201, PAIR_RATE_LIMITED = 202, PAIR_OFFLINE = 203, PAIR_UNSUPPORTED = 204, PAIR_SERVER = 205, PAIR_SIGNED_IN = 206, BAD_SETUP_LINK = 207,
+    REPLY_NOT_SENT = 208, REPLY_OTHER_SIGN_IN = 209, REPLY_KEPT_IN_DRAFT = 210, REPLY_FAILED = 211;
 
   private static final String[] STRINGS = {
     "Sign in",
@@ -267,6 +268,10 @@ public final class SusStrings {
     "%s couldn't finish connecting (error %d). Try again, or sign in with your password.",
     "This phone is already signed in to %s. Sign out in Settings first to connect it to another server.",
     "This isn't a complete Suslik setup link. Open the code on the setup page again.",
+    "Reply not sent",
+    "This notification is from an earlier sign-in, so the reply wasn't sent.",
+    "It's saved as a draft in the chat. Open the chat to send it.",
+    "It couldn't be sent. Copy the text and try again.",
   };
 
   public static String get (int id) {

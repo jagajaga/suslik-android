@@ -13,12 +13,22 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.util.Log
+import me.jagajaga.suslik.core.NotifyReply
+import me.jagajaga.suslik.core.SusEngine
+import me.jagajaga.suslik.core.SusFunctions
+import me.jagajaga.suslik.core.SusLink
+import me.jagajaga.suslik.ui.SusLinks
 import me.jagajaga.suslik.ui.SusStrings
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.TdlibManager
 
-/** Reply and Mark as read on a chat notification, handled without opening the app. */
+/**
+ * Reply and Mark as read on a chat notification, handled without opening the app. Each button remembers the sign-in
+ * its notification was shown for and does nothing for another one (NotifyReply). A typed reply that isn't sent is
+ * never dropped: the notification is replaced by "Reply not sent" with the text, and on the same sign-in the text is
+ * also kept in the chat's draft.
+ */
 // feature: notify.actions
 class SusNotificationActions : BroadcastReceiver() {
   companion object {
@@ -27,10 +37,17 @@ class SusNotificationActions : BroadcastReceiver() {
     private const val ACTION_INBOX_REPLY = "me.jagajaga.suslik.action.INBOX_REPLY"
     private const val ACTION_INBOX_ACTION = "me.jagajaga.suslik.action.INBOX_ACTION"
     private const val KEY_TEXT = "text"
+    private const val KEY_SIGN_IN = "sign_in"
+    /** "Reply not sent": its own tag, so that signing out doesn't take the only copy of the text with it. */
+    const val UNSENT_TAG = "suslik.unsent"
+
+    /** The current sign-in, as a notification's buttons carry it (null while signed out). */
+    private fun signIn(): String? = NotifyReply.signIn(SusEngine.sessionServer(), SusEngine.sessionToken())
 
     private fun broadcast(context: Context, action: String, chatId: Long, messageId: Long, notificationId: Int, mutable: Boolean): PendingIntent {
       val i = Intent(context, SusNotificationActions::class.java).setAction(action)
         .putExtra("chat_id", chatId).putExtra("message_id", messageId).putExtra("notification_id", notificationId)
+        .putExtra(KEY_SIGN_IN, signIn())
       val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE)
       return PendingIntent.getBroadcast(context, (action.hashCode() * 31) xor notificationId, i, flags)
     }
@@ -52,6 +69,7 @@ class SusNotificationActions : BroadcastReceiver() {
     private fun inboxBroadcast(context: Context, action: String, inboxId: String, actionId: String?, notificationId: Int, mutable: Boolean): PendingIntent {
       val i = Intent(context, SusNotificationActions::class.java).setAction(action)
         .putExtra("inbox_id", inboxId).putExtra("action_id", actionId).putExtra("notification_id", notificationId)
+        .putExtra(KEY_SIGN_IN, signIn())
       val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE)
       return PendingIntent.getBroadcast(context, (action + (actionId ?: "")).hashCode() * 31 xor notificationId, i, flags)
     }
@@ -73,36 +91,20 @@ class SusNotificationActions : BroadcastReceiver() {
   }
 
   override fun onReceive(context: Context, intent: Intent) {
-    if (intent.action == ACTION_INBOX_REPLY || intent.action == ACTION_INBOX_ACTION) {
-      onInbox(context, intent)
-      return
-    }
-    val chatId = intent.getLongExtra("chat_id", 0)
-    val notificationId = intent.getIntExtra("notification_id", 0)
-    if (chatId == 0L) return
     val app = context.applicationContext
     val done = goAsync()
-    val finish = {
-      app.getSystemService(NotificationManager::class.java)?.cancel(SusNotifier.NOTIFICATION_TAG, notificationId)
-      done.finish()
-    }
     try {
       val client = TdlibManager.instance().current().client() // starts the engine if the app was closed
-      when (intent.action) {
-        ACTION_REPLY -> {
-          val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_TEXT)?.toString()?.trim().orEmpty()
-          if (text.isEmpty()) { done.finish(); return }
-          val content = TdApi.InputMessageText(TdApi.FormattedText(text, emptyArray()), null, false)
-          client.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { r ->
-            if (r is TdApi.Error) Log.w("Suslik", "notification reply failed: ${r.message}")
-            finish()
-          }
+      // Answered once the saved session is loaded (a cold start), so the current sign-in is known by then.
+      client.send(SusFunctions.GetServerUrl()) {
+        try {
+          val decision = NotifyReply.decide(intent.getStringExtra(KEY_SIGN_IN), SusEngine.sessionServer(), SusEngine.sessionToken())
+          if (intent.action == ACTION_INBOX_REPLY || intent.action == ACTION_INBOX_ACTION) onInbox(app, intent, decision, done)
+          else onChat(app, client, intent, decision, done)
+        } catch (t: Throwable) {
+          Log.w("Suslik", "notification action failed: $t")
+          done.finish()
         }
-        ACTION_READ -> {
-          val messageId = intent.getLongExtra("message_id", 0)
-          client.send(TdApi.ViewMessages(chatId, longArrayOf(messageId), TdApi.MessageSourceNotification(), true)) { finish() }
-        }
-        else -> done.finish()
       }
     } catch (t: Throwable) {
       Log.w("Suslik", "notification action failed: $t")
@@ -110,22 +112,124 @@ class SusNotificationActions : BroadcastReceiver() {
     }
   }
 
-  private fun onInbox(context: Context, intent: Intent) {
-    val id = intent.getStringExtra("inbox_id") ?: return
-    val app = context.applicationContext
-    val done = goAsync()
-    val (path, body) = if (intent.action == ACTION_INBOX_REPLY) {
-      val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_TEXT)?.toString()?.trim().orEmpty()
-      if (text.isEmpty()) { done.finish(); return }
+  private fun typed(intent: Intent): String =
+    RemoteInput.getResultsFromIntent(intent)?.getCharSequence(KEY_TEXT)?.toString()?.trim().orEmpty()
+
+  private fun onChat(app: Context, client: org.drinkless.tdlib.Client?, intent: Intent, decision: NotifyReply.Decision, done: BroadcastReceiver.PendingResult) {
+    val chatId = intent.getLongExtra("chat_id", 0)
+    val notificationId = intent.getIntExtra("notification_id", 0)
+    val nm = app.getSystemService(NotificationManager::class.java)
+    val finish = {
+      nm?.cancel(SusNotifier.NOTIFICATION_TAG, notificationId)
+      done.finish()
+    }
+    if (chatId == 0L || client == null) { done.finish(); return }
+    when (intent.action) {
+      ACTION_REPLY -> {
+        val text = typed(intent)
+        if (text.isEmpty()) { done.finish(); return }
+        if (decision != NotifyReply.Decision.SEND) {
+          notSent(app, SusNotifier.NOTIFICATION_TAG, notificationId, text, SusStrings.REPLY_OTHER_SIGN_IN, SusLink.chats())
+          done.finish()
+          return
+        }
+        val content = TdApi.InputMessageText(TdApi.FormattedText(text, emptyArray()), null, false)
+        client.send(TdApi.SendMessage(chatId, null, null, null, null, content)) { r ->
+          if (r !is TdApi.Error) { finish(); return@send }
+          Log.w("Suslik", "notification reply failed: ${r.code}")
+          keepInDraft(client, chatId, text) { kept ->
+            notSent(app, SusNotifier.NOTIFICATION_TAG, notificationId, text,
+              if (kept) SusStrings.REPLY_KEPT_IN_DRAFT else SusStrings.REPLY_FAILED, SusLink.chat(chatId, 0))
+            done.finish()
+          }
+        }
+      }
+      ACTION_READ -> {
+        if (decision != NotifyReply.Decision.SEND) { finish(); return } // another sign-in's chat: not ours to mark
+        val messageId = intent.getLongExtra("message_id", 0)
+        client.send(TdApi.ViewMessages(chatId, longArrayOf(messageId), TdApi.MessageSourceNotification(), true)) { finish() }
+      }
+      else -> done.finish()
+    }
+  }
+
+  /** Adds [text] to the chat's draft, after what the draft already says; [done] gets whether it was kept. */
+  private fun keepInDraft(client: org.drinkless.tdlib.Client, chatId: Long, text: String, done: (Boolean) -> Unit) {
+    client.send(TdApi.GetChat(chatId)) { r ->
+      val chat = r as? TdApi.Chat
+      val old = chat?.draftMessage
+      if (chat == null || (old != null && old.content !is TdApi.DraftMessageContentText)) { done(false); return@send }
+      val oldText = (old?.content as? TdApi.DraftMessageContentText)?.text
+      val merged = NotifyReply.draftWith(oldText?.text, text)
+      // The draft's own text comes first and is unchanged, so its formatting still fits.
+      val formatted = TdApi.FormattedText(merged, if (oldText != null && merged.startsWith(oldText.text)) oldText.entities else emptyArray())
+      val draft = TdApi.DraftMessage(old?.replyTo, (System.currentTimeMillis() / 1000).toInt(), TdApi.DraftMessageContentText(formatted, null), 0, null)
+      client.send(TdApi.SetChatDraftMessage(chatId, null, draft)) { s -> done(s is TdApi.Ok) }
+    }
+  }
+
+  private fun onInbox(app: Context, intent: Intent, decision: NotifyReply.Decision, done: BroadcastReceiver.PendingResult) {
+    val id = intent.getStringExtra("inbox_id") ?: run { done.finish(); return }
+    val notificationId = intent.getIntExtra("notification_id", 0)
+    val reply = intent.action == ACTION_INBOX_REPLY
+    val text = if (reply) typed(intent) else ""
+    if (reply && text.isEmpty()) { done.finish(); return }
+    if (decision != NotifyReply.Decision.SEND) {
+      if (reply) notSent(app, me.jagajaga.suslik.inbox.SusInbox.NOTIFICATION_TAG, notificationId, text, SusStrings.REPLY_OTHER_SIGN_IN, SusLink.chats())
+      else me.jagajaga.suslik.inbox.SusInbox.cancel(app, id) // another sign-in's item: nothing is sent
+      done.finish()
+      return
+    }
+    val (path, body) = if (reply) {
       "reply" to org.json.JSONObject().put("text", text).toString()
     } else {
       "action" to org.json.JSONObject().put("actionId", intent.getStringExtra("action_id")).toString()
     }
     me.jagajaga.suslik.inbox.SusInbox.call("POST", "/api/v1/inbox/" + android.net.Uri.encode(id) + "/" + path, body) { _, err ->
-      if (err != null) Log.w("Suslik", "inbox $path failed: $err")
-      me.jagajaga.suslik.inbox.SusInbox.cancel(app, id)
+      if (err != null) {
+        Log.w("Suslik", "inbox $path failed")
+        // A reply's text comes back to the user; a button's notification stays, so it can be tapped again.
+        if (reply) notSent(app, me.jagajaga.suslik.inbox.SusInbox.NOTIFICATION_TAG, notificationId, text, SusStrings.REPLY_FAILED, SusLink.inbox(id))
+      } else {
+        me.jagajaga.suslik.inbox.SusInbox.cancel(app, id)
+      }
       me.jagajaga.suslik.inbox.SusInbox.bump()
       done.finish()
+    }
+  }
+
+  /**
+   * Replaces the notification a reply was typed on with "Reply not sent": the text and why, private on the lock
+   * screen. Kept under its own tag, so that signing out doesn't remove it; tapping opens [open].
+   */
+  private fun notSent(context: Context, tag: String, notificationId: Int, text: String, why: Int, open: SusLink) {
+    val nm = context.getSystemService(NotificationManager::class.java) ?: return
+    nm.cancel(tag, notificationId)
+    val title = SusStrings.get(SusStrings.REPLY_NOT_SENT)
+    val tap = PendingIntent.getActivity(context, ("unsent".hashCode() * 31) xor notificationId, SusLinks.intent(context, open),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val hidden = Notification.Builder(context, SusNotifier.CHANNEL_MESSAGES)
+      .setSmallIcon(R.drawable.suslik_notification)
+      .setContentTitle(title)
+      .build()
+    val n = Notification.Builder(context, SusNotifier.CHANNEL_MESSAGES)
+      .setSmallIcon(R.drawable.suslik_notification)
+      .setContentTitle(title)
+      .setContentText(text)
+      .setStyle(Notification.BigTextStyle().bigText(text + "\n\n" + SusStrings.get(why)))
+      .setCategory(Notification.CATEGORY_ERROR)
+      .setVisibility(Notification.VISIBILITY_PRIVATE)
+      .setPublicVersion(hidden)
+      .setOnlyAlertOnce(true)
+      .setWhen(System.currentTimeMillis())
+      .setShowWhen(true)
+      .setAutoCancel(true)
+      .setContentIntent(tap)
+      .build()
+    try {
+      nm.notify(UNSENT_TAG, notificationId, n)
+    } catch (e: RuntimeException) {
+      Log.w("Suslik", "cannot notify: $e")
     }
   }
 }

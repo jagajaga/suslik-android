@@ -394,7 +394,8 @@ public final class SusNotifier implements SusEngine.Notifier {
     if (nm == null) return;
     try {
       for (StatusBarNotification s : nm.getActiveNotifications()) {
-        if (NOTIFICATION_TAG.equals(s.getTag())) nm.cancel(NOTIFICATION_TAG, s.getId());
+        // Chats and the inbox: their buttons were this sign-in's. "Reply not sent" stays: it holds the user's text.
+        if (NOTIFICATION_TAG.equals(s.getTag()) || me.jagajaga.suslik.inbox.SusInbox.NOTIFICATION_TAG.equals(s.getTag())) nm.cancel(s.getTag(), s.getId());
       }
     } catch (RuntimeException ignored) { }
   }
