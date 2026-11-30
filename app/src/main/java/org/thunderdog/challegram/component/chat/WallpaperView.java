@@ -369,7 +369,7 @@ public class WallpaperView extends View implements ThemeChangeListener, ChatStyl
     // Suslik: Deep glass; the picture unless the user chose a chat background of their own.
     if (wallpaper == null && previewWallpaper == null && me.jagajaga.suslik.ui.glass.DeepGlass.on()) {
       suslikBounds.set(0, 0, getMeasuredWidth(), Math.max(getMeasuredHeight(), 1));
-      if (me.jagajaga.suslik.ui.glass.GlassWallpaper.draw(c, suslikBounds)) return;
+      if (me.jagajaga.suslik.ui.glass.GlassWallpaper.draw(c, suslikBounds, this)) return;
     }
     if (manager.useBubbles()) {
       layoutReceivers();

@@ -31,14 +31,29 @@ class GlassLiveBlur(private val header: View, private val source: View) {
 
   /** Records the content under the top [height] px of the header, blurred. Call from the header's draw. */
   fun record(c: Canvas, height: Int): Boolean {
+    val ok = recordBlur(c, height)
+    if (!ok) noBar()
+    return ok
+  }
+
+  init {
+    // The pages leave the wallpaper out under the bar only while the bar is really on screen: a header hidden, faded
+    // or moved without drawing again gives every page all of its wallpaper back before the frame is drawn.
+    header.viewTreeObserver.addOnPreDrawListener {
+      if (stripped && (!header.isShown || header.alpha < 1f || header.translationY != 0f)) noBar()
+      true
+    }
+  }
+
+  private fun recordBlur(c: Canvas, height: Int): Boolean {
     if (!LIVE || !c.isHardwareAccelerated || !Glass.liveBarOn()) return false
     val w = header.width
     if (w <= 0 || height <= 0) return false
     val r = Glass.dp(BLUR_DP)
     if (r != radius) {
       radius = r
-      // Blur, then the mockups' saturate(1.6) and an ordered ±½-level dither in the same pass (no grain overlay).
-      // Plain blur only. 0.29.1.47480 showed a grid of solid blue dots over a chat on a real phone (SDK 37,
+      // Plain blur only: the wallpaper is not in what it blurs (see strip), so its undithered output has no gradient to
+      // fall through in steps. 0.29.1.47480 showed a grid of solid blue dots over a chat on a real phone (SDK 37,
       // 1440 px) while it had a runtime shader after the blur (saturate + dither); not reproducible on the CI emulator's
       // software GPU, so no runtime shader is used at all until it is understood.
       node.setRenderEffect(RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP))
@@ -72,6 +87,7 @@ class GlassLiveBlur(private val header: View, private val source: View) {
     val s = c.save()
     c.clipPath(path)
     c.translate((hl[0] - vl[0]).toFloat(), (hl[1] - vl[1]).toFloat())
+    if (stripped) GlassWallpaper.drawWindow(c, header, source, header.width, recordedHeight)
     c.drawRenderNode(node)
     c.restoreToCount(s)
   }
@@ -155,6 +171,7 @@ class GlassLiveBlur(private val header: View, private val source: View) {
       drawTopFrost(c, width, height, color)
       return
     }
+    strip(GlassWallpaper.drawWindow(c, header, source, width, height), height)
     draw(c)
     drawTint(c, width, height, androidx.core.graphics.ColorUtils.setAlphaComponent(Glass.barTint(color), (android.graphics.Color.alpha(color) * alpha * Glass.barAlpha(color)).toInt()))
     val line = Math.max(1f, Glass.dp(.5f))
@@ -212,6 +229,9 @@ class GlassLiveBlur(private val header: View, private val source: View) {
    * the header's last 3 dp, so nothing scrolls sharp under the status icons, between or beside the pills.
    */
   private fun drawTopFrost(c: Canvas, width: Int, height: Int, color: Int) {
+    // The wallpaper under the full-strength frost is the bar's own; in the fading last 3 dp the page keeps its own.
+    val full = (height - Glass.dp(3f)).toInt()
+    strip(GlassWallpaper.drawWindow(c, header, source, width, full), full)
     val s = c.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
     draw(c)
     drawTint(c, width, height, androidx.core.graphics.ColorUtils.setAlphaComponent(Glass.barTint(color), (android.graphics.Color.alpha(color) * Glass.barAlpha(color)).toInt()))
@@ -225,6 +245,22 @@ class GlassLiveBlur(private val header: View, private val source: View) {
     }
     c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fadePaint)
     c.restoreToCount(s)
+  }
+
+  /**
+   * Whether the bar drew the wallpaper's own pixels under its top [height] px ([drew]): then the pages leave it out
+   * there, so the blur has only the content to blur and its undithered 8-bit output has no soft gradient to fall
+   * through in steps (GlassWallpaper.Host). Otherwise the pages keep all of theirs.
+   */
+  private fun strip(drew: Boolean, height: Int) {
+    stripped = drew
+    GlassWallpaper.clipUnder(source, if (drew) height else 0)
+  }
+  private var stripped = false
+
+  /** The header draws no frosted bar this frame (hidden, a solid bar, another screen): every page draws all its wallpaper. */
+  fun noBar() {
+    if (stripped) strip(false, 0)
   }
 
   /** A [GlassBackdrop] of this blur for a [GlassDrawable] drawn by [view] (a header button or pill). */

@@ -40,14 +40,14 @@ object GlassPages {
     val page = colorId == ColorId.background || colorId == ColorId.chatBackground
     if (wallpaper) {
       if (!Glass.on() && !page) return false
-      return GlassWallpaper.draw(c, bounds)
+      return GlassWallpaper.draw(c, bounds, host as? View)
     }
     if (!page) return false
     val view = host as? View
     if (view != null && view.parent is RecyclerView) return true // a gap in a list: the page behind it shows
     // A whole page; a strip of colour elsewhere (a bar, a panel) keeps its solid colour rather than a slice of the picture.
     val tall = bounds.height() >= org.thunderdog.challegram.tool.Screen.currentHeight() * 2 / 5
-    return tall && GlassWallpaper.draw(c, bounds)
+    return tall && GlassWallpaper.draw(c, bounds, view)
   }
 
   /** Marks a list row's background (directly or under its ripple) as clear inside a card. */

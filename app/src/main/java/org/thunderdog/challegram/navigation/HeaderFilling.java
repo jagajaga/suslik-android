@@ -392,6 +392,10 @@ public class HeaderFilling extends Drawable implements TGLegacyAudioManager.Play
     }
     me.jagajaga.suslik.ui.glass.GlassLiveBlur glassBlur = headerView != null && headerView.isSuslikGlassBar() ? headerView.getSuslikGlassBlur() : null;
     boolean suslikClear = false;
+    if (glassBlur == null || fillFactor != 1f || hideFactor != 0f) {
+      // No frosted bar this frame: the pages draw all of their wallpaper again (see GlassLiveBlur.strip).
+      if (headerView != null && headerView.getSuslikGlassBlur() != null) headerView.getSuslikGlassBlur().noBar();
+    }
     if (glassBlur != null && fillFactor == 1f && hideFactor == 0f && glassBlur.record(c, (int) fillingBottom)) {
       // Suslik (design/mockups/liquid): a frosted glass bar over the content scrolling under it; no drop shadow.
       ViewController<?> current = navigationController != null ? navigationController.getCurrentStackItem() : null;

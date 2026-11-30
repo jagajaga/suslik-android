@@ -8,6 +8,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RenderNode
+import android.view.View
 import android.util.Log
 import org.thunderdog.challegram.tool.Screen
 import java.util.concurrent.FutureTask
@@ -70,6 +72,116 @@ object GlassWallpaper {
   private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
   private val src = Rect()
   private val dst = Rect()
+
+  /**
+   * Under the frosted bar (GlassLiveBlur), the bar draws this exact bitmap itself and blurs only what lies on it: the
+   * blur's 8-bit output has no dither, so a blurred soft gradient falls through its levels in flat steps that show as
+   * contours (the 2026-11-30 header-stretch). So each page that draws the wallpaper ([draw] with a host view) draws it
+   * through its own RenderNode, and the bar clips that node out of the strip it covers ([clipUnder]): a property of the
+   * node, applied in the same frame to both the page and the blur's recording of it, no re-recording. Only pages whose
+   * wallpaper starts at the window's top are clipped, and the bar draws the wallpaper as such a page does ([drawWindow]).
+   *
+   * In the strip the page also clears what lies under its wallpaper ([Host.clear]): an opaque wallpaper hides whatever its
+   * parents painted before it (the chat list sits on a solid filling), and with the wallpaper left out that showed in the
+   * blur instead of the bar's wallpaper (a flat grey with the filling's row dither, 2026-11-30). In the window the bar
+   * covers the strip, so the cleared pixels are never seen there.
+   */
+  private class Host {
+    val node = RenderNode("SusWallpaperHost")
+    val picture = RenderNode("SusWallpaper") // the wallpaper, clipped below the strip
+    val clear = RenderNode("SusWallpaperClear") // a cleared rectangle, the strip only (alpha 0: off)
+    var top = 0      // the wallpaper's top-left in its host
+    var width = 0
+    var height = 0
+    var clip = -1    // the strip's rows, as last set
+  }
+  private val clearPaint = Paint().also { it.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }
+  private val hosts = java.util.WeakHashMap<View, Host>()
+  private val strips = java.util.WeakHashMap<View, Int>() // a window's blurred content → its bar's strip
+  private val hl = IntArray(2)
+  private val clipRect = Rect()
+  private val local = Rect()
+
+  /** Draws the wallpaper over [bounds] of [host] (a page, a chat): clipped out of the frosted bar's strip, see [Host]. */
+  @JvmStatic fun draw(c: Canvas, bounds: Rect, host: View?): Boolean {
+    if (host == null || !c.isHardwareAccelerated) return draw(c, bounds)
+    if (bounds.isEmpty || DeepGlass.wallpaperSpec() == null) return false
+    val h = hosts.getOrPut(host) { Host() }
+    h.top = bounds.top; h.width = bounds.width(); h.height = bounds.height()
+    h.picture.setPosition(0, 0, h.width, h.height)
+    val pc = h.picture.beginRecording(h.width, h.height)
+    val drew = try { draw(pc, local.apply { set(0, 0, h.width, h.height) }) } finally { h.picture.endRecording() }
+    if (!drew) return false
+    h.clear.setPosition(0, 0, h.width, h.height)
+    val cc = h.clear.beginRecording(h.width, h.height)
+    try { cc.drawRect(0f, 0f, h.width.toFloat(), h.height.toFloat(), clearPaint) } finally { h.clear.endRecording() }
+    h.node.setPosition(bounds)
+    val rc = h.node.beginRecording(h.width, h.height)
+    try { rc.drawRenderNode(h.clear); rc.drawRenderNode(h.picture) } finally { h.node.endRecording() }
+    h.clip = -1
+    clip(host, h)
+    c.drawRenderNode(h.node)
+    return true
+  }
+
+  /**
+   * The frosted bar of [root]'s window covers its top [height] px and draws the wallpaper there itself (0: it does not,
+   * every page draws all of its wallpaper). Called by the bar on each of its draws.
+   */
+  @JvmStatic fun clipUnder(root: View, height: Int) {
+    if (height > 0) strips[root] = height else strips.remove(root)
+    for ((v, h) in hosts) clip(v, h)
+  }
+
+  private fun clip(v: View, h: Host) {
+    var rows = 0
+    if (v.isAttachedToWindow) for ((root, height) in strips) {
+      if (!descends(v, root)) continue
+      v.getLocationInWindow(hl)
+      // Starts at the window's top: the bar's pixels are its pixels. Anywhere else, the page keeps its wallpaper.
+      if (hl[1] + h.top == 0) rows = height
+      break
+    }
+    if (rows == h.clip) return
+    h.clip = rows
+    if (rows <= 0) {
+      h.picture.setClipRect(null)
+      h.clear.alpha = 0f
+    } else {
+      val r = rows.coerceAtMost(h.height)
+      clipRect.set(0, r, h.width, h.height); h.picture.setClipRect(clipRect)
+      clipRect.set(0, 0, h.width, r); h.clear.setClipRect(clipRect)
+      h.clear.alpha = 1f
+    }
+  }
+
+  private fun descends(v: View, root: View): Boolean {
+    var p: android.view.ViewParent? = v.parent
+    while (p != null) { if (p === root) return true; p = p.parent }
+    return false
+  }
+
+  /**
+   * The bar's own wallpaper behind [view]'s top [height] px: drawn exactly as the page of [root] at the window's top-left
+   * draws its own (the same size, so the same pixels, 1:1 or stretched). False when no such page draws the wallpaper
+   * (a screen of another colour, a page sliding in): the pages keep theirs and the bar blurs it as before.
+   */
+  @JvmStatic fun drawWindow(c: Canvas, view: View, root: View, width: Int, height: Int): Boolean {
+    var page: Host? = null
+    for ((v, h) in hosts) {
+      if (!v.isAttachedToWindow || !descends(v, root)) continue
+      v.getLocationInWindow(hl)
+      if (hl[0] == 0 && hl[1] + h.top == 0 && h.width == width) { page = h; break }
+    }
+    if (page == null) return false
+    view.getLocationInWindow(hl)
+    val s = c.save()
+    c.clipRect(0, 0, width, height)
+    c.translate(-hl[0].toFloat(), -hl[1].toFloat())
+    val drew = draw(c, local.apply { set(0, 0, page.width, page.height) })
+    c.restoreToCount(s)
+    return drew
+  }
 
   /**
    * Draws the wallpaper over [bounds]. Exact pixels from the picture's top-left whenever the page is as wide as the
