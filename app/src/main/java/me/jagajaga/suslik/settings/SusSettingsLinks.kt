@@ -82,15 +82,22 @@ object SusSettingsLinks {
         me.jagajaga.suslik.secure.SusSecretKeyController(activity, tdlib, page!!.removePrefix("secrets-key-"))
       "connections" -> me.jagajaga.suslik.connect.SusConnectionsController(activity, tdlib)
       "import-history" -> me.jagajaga.suslik.connect.SusImportController(activity, tdlib)
-      // The first run's optional step, the catalog (Add a service), one connector (e.g. suslik://settings/connector-oura), his own MCP server.
+      // The first run's optional step, the catalog (Add a service), one connector (e.g. suslik://settings/ext-oura), his own MCP server.
       "setup-connections" -> me.jagajaga.suslik.connect.SusSetupController(activity, tdlib)
       "connectors" -> me.jagajaga.suslik.connect.SusConnectorsController(activity, tdlib)
       "connector-custom" -> me.jagajaga.suslik.connect.SusCustomMcpController(activity, tdlib)
       // A proposed connector's approval sheet (suslik://connector-proposal/<id> comes here, e.g. from its Inbox item).
       in Regex("connector-proposal-[A-Za-z0-9_-]{1,64}").let { r -> listOfNotNull(page?.takeIf { it.matches(r) }) } ->
         me.jagajaga.suslik.connect.SusConnectorApprovalController(activity, tdlib, page!!.removePrefix("connector-proposal-"))
-      in Regex("connector-[a-z0-9_-]{1,40}").let { r -> listOfNotNull(page?.takeIf { it.matches(r) }) } ->
-        me.jagajaga.suslik.connect.SusConnectorController(activity, tdlib, page!!.removePrefix("connector-"))
+      // feature: connect.extensions
+      // One extension's sheet, e.g. suslik://settings/ext-oura; the old connector-<id> links come to it too. A server
+      // that sends no extensions (an older one) and his own connectors (connector-my-…) keep the old connector sheet;
+      // a service neither of its lists has goes to the new one, which says so (ExtensionSheet.opensSheet).
+      in Regex("(?:ext|connector)-[a-z0-9_-]{1,40}").let { r -> listOfNotNull(page?.takeIf { it.matches(r) }) } -> {
+        val id = page!!.substringAfter('-')
+        if (!me.jagajaga.suslik.core.ExtensionSheet.opensSheet(me.jagajaga.suslik.connect.SusConnect.known(activity), id)) me.jagajaga.suslik.connect.SusConnectorController(activity, tdlib, id)
+        else me.jagajaga.suslik.connect.SusExtensionRouter.sheet(activity, tdlib, id)
+      }
       // One connection's page, e.g. suslik://settings/connections-telegram.
       "connections-google", "connections-whatsapp", "connections-telegram", "connections-bot", "connections-tailnet" ->
         me.jagajaga.suslik.connect.SusConnectionController(activity, tdlib, page!!.removePrefix("connections-"))

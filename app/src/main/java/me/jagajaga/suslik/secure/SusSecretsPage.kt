@@ -40,6 +40,30 @@ internal fun header(text: String) = ListItem(ListItem.TYPE_HEADER, 0, 0, text, f
 internal fun note(text: String) = ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, text, false)
 internal fun valued(id: Int, icon: Int, title: String, value: String = "") =
   ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, id, icon, title, false).setStringValue(value)
+/**
+ * A field's check row ("Format" and, under it, what the field takes or whether it looks right): one style on every page
+ * with a field. The line under the title wraps in full, so a long hint is never cut short; draw it with [bindCheckRow].
+ */
+internal fun checkRow(id: Int, value: String = "") =
+  ListItem(ListItem.TYPE_INFO_MULTILINE, id, org.thunderdog.challegram.R.drawable.baseline_info_24, CHECK_TITLE, false).setStringValue(value)
+
+internal const val CHECK_TITLE = "Format"
+
+/** A [checkRow]'s look: its title, and [line] under it in [colorId] (0: the regular light grey), on as many lines as it takes. */
+internal fun bindCheckRow(view: SettingView, line: String, colorId: Int) {
+  view.setSuslikIconTile(0)
+  view.setSuslikProgress(-1f)
+  view.setText(TextWrapper(CHECK_TITLE, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
+  view.setAllowMultiLineName(true)
+  view.setDataColorId(colorId)
+  view.setName(null) // laid out again for its new words
+  view.setName(line)
+  view.contentDescription = "$CHECK_TITLE, $line"
+  view.requestLayout()
+}
+
+/** A one-line row that only says something (no value line): centred on its icon, as [action] is, in the regular colour. */
+internal fun plain(id: Int, icon: Int, title: String) = ListItem(ListItem.TYPE_SETTING, id, icon, title, false)
 internal fun action(id: Int, icon: Int, title: String, red: Boolean = false) =
   ListItem(ListItem.TYPE_SETTING, id, icon, title, false).setTextColorId(if (red) ColorId.textNegative else ColorId.textNeutral)
 

@@ -67,6 +67,12 @@ object SusGoogleSetup {
   fun reset(c: Context) = prefs(c).edit().clear().apply()
 }
 
+/**
+ * A guided setup's step row, "Step 2 of 5" over what to do: the Google setup's steps and an extension's owner-client
+ * guided block (SusExtensions.kt) draw their steps with it.
+ */
+internal fun setupStep(id: Int, icon: Int, n: Int, total: Int, title: String): ListItem = multi(id, icon, "Step ${n + 1} of $total", title)
+
 /** The step pages. One page shows the current step; Back and Next move between them. */
 class SusGoogleSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikGoogleSetup
@@ -246,8 +252,8 @@ class SusGoogleSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(
     offline?.let { add(note(it + " This is what your server said last; steps that need it wait until it answers.")) }
     val all = steps()
     val n = all.indexOf(id)
-    card(multi(R.id.btn_suslikGoogleStep, icon(id),
-      if (id == GoogleSetup.CHOOSE) "Before you start" else "Step ${n + 1} of ${all.size}", title(id)))
+    card(if (id == GoogleSetup.CHOOSE) multi(R.id.btn_suslikGoogleStep, icon(id), "Before you start", title(id))
+      else setupStep(R.id.btn_suslikGoogleStep, icon(id), n, all.size, title(id)))
     add(note(text(id)))
     when (id) {
       GoogleSetup.CHOOSE -> addChoose()

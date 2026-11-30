@@ -91,6 +91,12 @@ object SusConnect {
 
   private val bundled: Connect.More? by lazy { Connect.bundledMore() }
 
+  /** The extensions catalogue the app ships (connect/catalog.json: every one off, nothing confirmed). */
+  private val bundledExtensions: me.jagajaga.suslik.core.Extensions? by lazy { me.jagajaga.suslik.core.Extensions.bundled() }
+
+  /** The extension [id] as last known: the server's answer this run, else the one the app ships; null when neither has it. */
+  fun extension(id: String): me.jagajaga.suslik.core.Extensions.Extension? = overview?.extension(id) ?: bundledExtensions?.get(id)
+
   // ---------------------------------------------------------------- the setup step's local "skipped"
 
   fun skipped(c: Context, id: String): Boolean = prefs(c).getBoolean("skipped:${server()}:$id", false)
@@ -108,9 +114,11 @@ object SusConnect {
    * GET /api/v1/connect. [then] gets the overview, or null with the problem; a server without the connector (501
    * not_enabled) or another account (403 owner_only) hides the row from then on. With a page's [sync] (feature
    * cache.offline): the phone's copy first ([then] at once), the server's after it; a failure keeps the copy and tells
-   * [sync]; with nothing saved, a network failure says the contract's words.
+   * [sync]; with nothing saved, a network failure says the contract's words. [reply] hears the server's own outcome
+   * only, once per request, also the failure that keeps the copy (never the copy itself).
    */
-  fun load(c: Context, sync: me.jagajaga.suslik.cache.SusSync? = null, then: (Connect.Overview?, Secrets.Problem?) -> Unit) {
+  fun load(c: Context, sync: me.jagajaga.suslik.cache.SusSync? = null, reply: ((Connect.Overview?, Secrets.Problem?) -> Unit)? = null,
+           then: (Connect.Overview?, Secrets.Problem?) -> Unit) {
     me.jagajaga.suslik.cache.SusCache.init(c)
     dropRawCopy(c)
     val saved = if (sync != null) me.jagajaga.suslik.cache.SusCache.read(Connect.PHONE_COPY) else null
@@ -138,9 +146,10 @@ object SusConnect {
         prefs(c).edit().putBoolean("available", false).remove("copy:$key").remove("copyAt:$key").apply()
         me.jagajaga.suslik.cache.SusCache.forget(Connect.PHONE_COPY)
       }
+      reply?.invoke(o, r.problem)
       if (o == null && shown != null && r.problem?.action != Secrets.Action.HIDE) {
         val p = r.problem
-        sync?.failed(Connect.BASE, me.jagajaga.suslik.cache.SusNet.failure(p?.status ?: 0, if ((p?.status ?: 0) == 0) "network error" else p?.message), saved?.savedAt ?: 0L) { load(c, sync, then) }
+        sync?.failed(Connect.BASE, me.jagajaga.suslik.cache.SusNet.failure(p?.status ?: 0, if ((p?.status ?: 0) == 0) "network error" else p?.message), saved?.savedAt ?: 0L) { load(c, sync, reply, then) }
         return@call
       }
       val problem = if (o != null) null else r.problem?.let { p ->

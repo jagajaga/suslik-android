@@ -276,10 +276,10 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
     "contacts" -> R.drawable.baseline_contact_phone_24
     "notes" -> R.drawable.baseline_description_24
     "location" -> R.drawable.baseline_location_on_24
-    "garmin" -> R.drawable.baseline_favorite_24
-    "slack", "assistant" -> R.drawable.baseline_forum_24
-    // a connector's source (cx-oura, its namespace cx_oura): its connector's icon, as Connections draws it
-    else -> me.jagajaga.suslik.core.MemoryPage.connectorOf(id)?.let { me.jagajaga.suslik.connect.connectorIcon(it) } ?: R.drawable.baseline_storage_24
+    "assistant" -> R.drawable.baseline_forum_24
+    // an extension's source (garmin; a connector's cx-oura, its namespace cx_oura): its description's icon, as Connections draws it
+    else -> me.jagajaga.suslik.connect.describedIcon(id)
+      ?: me.jagajaga.suslik.core.MemoryPage.connectorOf(id)?.let { me.jagajaga.suslik.connect.extensionIcon(it) } ?: R.drawable.baseline_storage_24
   }
 
   private fun rowIcon(data: Any): Int = when (data) {

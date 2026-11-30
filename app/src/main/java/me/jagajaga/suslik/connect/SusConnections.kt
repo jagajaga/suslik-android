@@ -18,11 +18,14 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.Toast
 import me.jagajaga.suslik.core.Connect
+import me.jagajaga.suslik.core.ExtensionSheet
 import me.jagajaga.suslik.core.SecretsClient
 import me.jagajaga.suslik.graphs.askInNewChat
 import me.jagajaga.suslik.secure.SusSecretKeyController
 import me.jagajaga.suslik.secure.SusSecretsPage
 import me.jagajaga.suslik.secure.action
+import me.jagajaga.suslik.secure.bindCheckRow
+import me.jagajaga.suslik.secure.checkRow
 import me.jagajaga.suslik.secure.header
 import me.jagajaga.suslik.secure.keyName
 import me.jagajaga.suslik.secure.moment
@@ -127,6 +130,32 @@ private fun rowLine(c: Connect.Connection): String {
       "failed" -> "Failed"
       else -> "Off"
     }
+  }
+}
+
+/** The QR code's row (a TYPE_CUSTOM_SINGLE row): the code centred in the card, drawn by [bindQrRow]. */
+internal fun qrRowView(context: Context, described: String): View = FrameLayout(context).apply {
+  layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+  setPadding(0, Screen.dp(20f), 0, Screen.dp(20f))
+  addView(ImageView(context).apply {
+    scaleType = ImageView.ScaleType.CENTER // the bitmap is drawn at its own pixels: whole modules, no smoothing
+    contentDescription = described
+  }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+}
+
+/** Draws [modules] into a [qrRowView]: most of the card's width ([listWidth]), at most 300 dp, whole pixels per module. */
+internal fun bindQrRow(view: View, modules: Array<BooleanArray>, listWidth: Int) {
+  val image = (view as ViewGroup).getChildAt(0) as ImageView
+  val width = listWidth.takeIf { it > 0 } ?: Screen.currentWidth()
+  val room = minOf(width - Screen.dp(96f), Screen.dp(300f))
+  val scale = Connect.qrScale(modules.size, room)
+  val side = Connect.qrSide(modules.size, scale)
+  val bitmap = Bitmap.createBitmap(Connect.qrPixels(modules, scale), side, side, Bitmap.Config.ARGB_8888)
+  bitmap.density = view.resources.displayMetrics.densityDpi // drawn 1:1, never rescaled for the density
+  image.setImageBitmap(bitmap)
+  if (SusDemo.isActive) image.post {
+    android.util.Log.i("Suslik", "connect qr: modules=${modules.size} scale=$scale side=$side view=${image.width}x${image.height} " +
+      if (image.width == side && image.height == side) "exact" else "scaled")
   }
 }
 
@@ -280,7 +309,7 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
     unreachable = if (p != null && p.action == me.jagajaga.suslik.core.Secrets.Action.LATER) p.message else null
   }
 
-  /** The one line a page says when the server is out of reach: what happened, and that nothing waits for it. */
+  /** What a page that lists services says when the server is out of reach ([reachRows]); a page about one says ROW_OFFLINE. */
   protected fun offlineLine(): String = "You're offline or your server is out of reach. You can connect these later in Settings ▸ Connections."
 
   /** "As of 14:02": when the copy on screen came from the server. */
@@ -315,8 +344,9 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
    */
   protected fun openMore(item: ListItem): Boolean {
     when (val d = item.data) {
-      is Connect.Connector -> navigateTo(SusConnectorController(context(), tdlib, d.id))
-      is InUse -> navigateTo(SusConnectorController(context(), tdlib, d.c.id))
+      is Connect.Connector -> openConnector(d.id)
+      is InUse -> openConnector(d.c.id)
+      is ExtensionItem -> SusExtensionRouter.open(this, d.e.id)
       is Connect.Proposal -> navigateTo(SusConnectorApprovalController(context(), tdlib, d.id))
       is Connect.Custom -> customSheet(d)
       is OwnServer -> navigateTo(SusCustomMcpController(context(), tdlib))
@@ -327,6 +357,12 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
       else -> return false
     }
     return true
+  }
+
+  /** A connector's sheet: the extension's (SusExtensionSheetController) when the server has it, else the old one. */
+  // feature: connect.extensions
+  protected fun openConnector(id: String) {
+    if (SusExtensionRouter.has(id)) SusExtensionRouter.open(this, id) else navigateTo(SusConnectorController(context(), tdlib, id))
   }
 
   /** His own server: what it is, and Remove (the sheet is the confirmation). */
@@ -344,8 +380,8 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
     }
   }
 
-  /** A tap on Connect while the server is out of reach: say so, nothing else. */
-  protected fun explainOffline() = UI.showToast("You're offline: connect this once your server is back.", Toast.LENGTH_LONG)
+  /** A tap that needs the server while it is out of reach: say so, nothing else. */
+  protected fun explainOffline() = UI.showToast(ROW_OFFLINE, Toast.LENGTH_LONG)
 
   /** A t.me link: the Telegram app takes it when it is there (https only, as everything this page opens). */
   protected fun openTelegram(url: String) {
@@ -378,7 +414,18 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
 
   override fun onSwitching() = render(signature())
 
-  override fun reload() = SusConnect.load(context(), sync) { o, p ->
+  /** What the server confirmed of the read-only rows on this visit. */
+  private val rowVisit = ExtensionSheet.RowVisit()
+
+  override fun reload() = reload(rowVisit.visit())
+
+  /** [visit]: the rows' visit as the request starts. A failure redraws them; an answer is drawn with [overview], below. */
+  private fun reload(visit: Int): Unit = SusConnect.load(context(), sync, reply = { o, p ->
+    if (!isDestroyed) {
+      rowVisit.answered(visit, o, p)
+      if (o == null && ExtensionRow.visited(overview?.extensions, rowVisit).isNotEmpty()) render(signature())
+    }
+  }) { o, p ->
     if (isDestroyed) return@load
     if (o != null) {
       overview = o
@@ -393,9 +440,34 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
     schedule(o?.isMoving() == true || going.isNotEmpty())
   }
 
+  override fun onFocus() {
+    rowVisit.back() // before the base asks again
+    super.onFocus()
+  }
+
+  override fun onBlur() {
+    super.onBlur()
+    leaveRows()
+  }
+
+  override fun onActivityPause() {
+    super.onActivityPause()
+    leaveRows()
+  }
+
+  override fun onActivityResume() {
+    if (isFocused) rowVisit.back() // before the base asks again
+    super.onActivityResume()
+  }
+
+  private fun leaveRows() {
+    rowVisit.leave()
+    if (ExtensionRow.visited(overview?.extensions, rowVisit).isNotEmpty()) render(signature())
+  }
+
   private fun signature(): String = (problem ?: "") + "|" + going + "|" + (overview?.let { o ->
     o.busyId + o.cachedAt + o.connections.joinToString { c -> c.id + c.state + c.detail + c.moduleOn + c.needs + (c.runningLogin()?.state ?: "") + c.accounts.size } +
-      moreSignature(o.more)
+      moreSignature(o.more) + ExtensionRow.signature(o.extensions) + ExtensionRow.visited(o.extensions, rowVisit)
   } ?: "-")
 
   override fun items(): List<ListItem> = buildList {
@@ -428,9 +500,16 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
     // feature: connect.list
     // Your connectors: the catalog's and his own in use (state, memory), the ones waiting for his approval, his own MCP
     // servers; the last row adds a service from the catalog. An older server (no `more`): no section.
-    o.more?.let { m ->
+    // feature: connect.extensions
+    // One row per service: while the server sends extensions, the catalogue's are ExtensionRow, as Add a service draws
+    // them; his own connectors (and every one on an older server) keep the old row and sheet.
+    if (o.more != null || o.extensions != null) {
+      val m = o.more
+      val catalogue = o.extensions?.let { x -> ExtensionRow.items(ExtensionSheet.inUse(x, o.connections.map { it.id }.toSet()), rowVisit, withMemory = true) }
+      // every other one in use keeps its old row (his own, one the server does not list): none is ever dropped
+      val old = ExtensionSheet.oldInUse(o).map { inUseRow(it) }
       add(header("Your connectors"))
-      addCard(m.connectors.filter { it.isInUse() }.map { inUseRow(it) } + m.proposals.map { proposalRow(it) } + m.custom.map { customRow(it) } + addServiceRow())
+      addCard(catalogue.orEmpty() + old + m?.proposals.orEmpty().map { proposalRow(it) } + m?.custom.orEmpty().map { customRow(it) } + addServiceRow())
       add(note("Services you connected, your own connectors and MCP servers. Tap one to see it, approve it or disconnect it."))
     }
   }
@@ -492,7 +571,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   private val numbers = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikConnectNumbers, 0, "Your WhatsApp number")
     .setStringValue("").setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(200)))
   private val token = secretRow(R.id.edit_suslikConnectToken, "Token from @BotFather", 200)
-  private val tokenCheck = valued(R.id.btn_suslikConnectCheck, R.drawable.baseline_info_24, "Format")
+  private val tokenCheck = checkRow(R.id.btn_suslikConnectCheck)
   private val password = secretRow(R.id.edit_suslikConnectPassword, "Cloud password", 256)
   /** Telegram: open the login link in Telegram as soon as it comes (he tapped Open in Telegram, or Import). */
   private var openWhenLink = false
@@ -618,7 +697,8 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
       return@buildList
     }
     if (c.needs.isNotEmpty()) {
-      add(header("Set these keys first"))
+      // It offers no sign-in until every one is set.
+      add(header(if (c.needs.size == 1) "Set this key first" else "Set these keys first"))
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       c.needs.forEachIndexed { i, k ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
@@ -627,7 +707,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
           .setTextColorId(ColorId.textNegative))
       }
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-      add(note("Keys live in Settings ▸ Secrets. Once they are set, come back here to connect."))
+      add(note("Keys live in Settings ▸ Secrets. Once ${if (c.needs.size == 1) "it is" else "they are"} set, come back here to connect."))
       return@buildList
     }
     if (l != null) addLogin(c, l) else addForm(c)
@@ -855,7 +935,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
     view.setSuslikIconTile(if (item.id == R.id.btn_suslikConnectStatus) connectTile(cid) else 0)
     if (item.id == tokenCheck.id) {
-      view.setData(item.stringValue)
+      bindCheckRow(view, item.stringValue.orEmpty(), if (item.getTextColorId(ColorId.NONE) == ColorId.textNegative) ColorId.textNegative else 0)
       return
     }
     super.bind(item, view, isUpdate)
@@ -864,31 +944,11 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   // ---------------------------------------------------------------- the QR code
 
   // feature: connect.telegram
-  override fun createRow(): View = FrameLayout(context()).apply {
-    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-    setPadding(0, Screen.dp(20f), 0, Screen.dp(20f))
-    addView(ImageView(context).apply {
-      scaleType = ImageView.ScaleType.CENTER // the bitmap is drawn at its own pixels: whole modules, no smoothing
-      contentDescription = "QR code to link your Telegram account"
-    }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-  }
+  override fun createRow(): View = qrRowView(context(), "QR code to link your Telegram account")
 
   override fun bindRow(item: ListItem, view: View) {
     val m = item.data as? Array<*> ?: return
-    @Suppress("UNCHECKED_CAST") val modules = m as Array<BooleanArray>
-    val image = (view as ViewGroup).getChildAt(0) as ImageView
-    val width = getRecyclerView().measuredWidth.takeIf { it > 0 } ?: Screen.currentWidth()
-    // Most of the card's width, at most 300 dp: whole pixels per module.
-    val room = minOf(width - Screen.dp(96f), Screen.dp(300f))
-    val scale = Connect.qrScale(modules.size, room)
-    val side = Connect.qrSide(modules.size, scale)
-    val bitmap = Bitmap.createBitmap(Connect.qrPixels(modules, scale), side, side, Bitmap.Config.ARGB_8888)
-    bitmap.density = view.resources.displayMetrics.densityDpi // drawn 1:1, never rescaled for the density
-    image.setImageBitmap(bitmap)
-    if (SusDemo.isActive) image.post {
-      android.util.Log.i("Suslik", "connect qr: modules=${modules.size} scale=$scale side=$side view=${image.width}x${image.height} " +
-        if (image.width == side && image.height == side) "exact" else "scaled")
-    }
+    @Suppress("UNCHECKED_CAST") bindQrRow(view, m as Array<BooleanArray>, getRecyclerView().measuredWidth)
   }
 
   // ---------------------------------------------------------------- actions
@@ -1024,7 +1084,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
       }
       return
     }
-    if (cid == "whatsapp") { navigateTo(SusGoogleWebSignIn(context(), tdlib).apply { setArguments(SusGoogleWebSignIn.Args(url) { t -> sendToken(t) }) }); return }
+    if (cid == "whatsapp") { navigateTo(SusGoogleWebSignIn(context(), tdlib).apply { setArguments(SusGoogleWebSignIn.Args.google(url) { t -> sendToken(t) }) }); return }
     openBrowser(url)
   }
 

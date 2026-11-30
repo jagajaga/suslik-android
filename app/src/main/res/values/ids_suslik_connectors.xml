@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Suslik: the first run's optional "Connect your sources" step, Your connectors, Add a service and the connector approval (connect/SusSetup.kt, SusConnectors.kt, SusConnectorApproval.kt). -->
+<!-- Suslik: the first run's optional "Connect your sources" step, Your connectors, Add a service, the connector approval and one extension's sheet (connect/SusSetup.kt, SusConnectors.kt, SusConnectorApproval.kt, SusExtensions.kt). -->
 <resources>
   <item name="controller_suslikSetup" type="id"/>
   <item name="controller_suslikConnectors" type="id"/>
@@ -64,4 +64,28 @@
   <item name="btn_suslikApprovalApprove" type="id"/>
   <item name="btn_suslikApprovalReject" type="id"/>
   <item name="edit_suslikApprovalToken" type="id"/>
+  <!-- one extension's row and sheet (connect/SusExtensions.kt): its sign-in blocks per kind, runs, backup, settings; the connector ids above are shared with it -->
+  <item name="controller_suslikExtension" type="id"/>
+  <item name="btn_suslikExtension" type="id"/>
+  <item name="btn_suslikExtStart" type="id"/>
+  <item name="btn_suslikExtCancel" type="id"/>
+  <item name="btn_suslikExtReopen" type="id"/>
+  <item name="btn_suslikExtWeb" type="id"/>
+  <item name="btn_suslikExtQr" type="id"/>
+  <item name="btn_suslikExtLinkText" type="id"/>
+  <item name="btn_suslikExtInputSend" type="id"/>
+  <item name="edit_suslikExtInput" type="id"/>
+  <item name="btn_suslikExtLoginSend" type="id"/>
+  <item name="btn_suslikExtStep" type="id"/>
+  <item name="btn_suslikExtSetupCheck" type="id"/>
+  <item name="btn_suslikExtGuidedSignIn" type="id"/>
+  <item name="btn_suslikExtNotBuilt" type="id"/>
+  <item name="btn_suslikExtRunNow" type="id"/>
+  <item name="btn_suslikExtBackup" type="id"/>
+  <item name="btn_suslikExtSettingSwitch" type="id"/>
+  <item name="btn_suslikExtSettingsSave" type="id"/>
+  <item name="edit_suslikExtSetting0" type="id"/>
+  <item name="edit_suslikExtSetting1" type="id"/>
+  <item name="edit_suslikExtSetting2" type="id"/>
+  <item name="edit_suslikExtSetting3" type="id"/>
 </resources>

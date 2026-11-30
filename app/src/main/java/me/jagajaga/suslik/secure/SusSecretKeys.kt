@@ -116,7 +116,7 @@ class SusSecretKeyController(context: Context, tdlib: Tdlib, private val key: St
   override fun getName(): CharSequence = keyName(key)
 
   private val value = secretRow(R.id.edit_suslikSecretValue, "New value", Secrets.MAX_VALUE)
-  private val check = valued(R.id.btn_suslikSecretCheck, R.drawable.baseline_info_24, "Format")
+  private val check = checkRow(R.id.btn_suslikSecretCheck)
 
   override fun reload() = SusSecrets.loadOverview(this) { if (it != null) rebuild() }
 
@@ -206,7 +206,7 @@ class SusSecretKeyController(context: Context, tdlib: Tdlib, private val key: St
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
     if (item.id == check.id) {
-      view.setData(item.stringValue)
+      bindCheckRow(view, item.stringValue.orEmpty(), if (item.getTextColorId(ColorId.NONE) == ColorId.textNegative) ColorId.textNegative else 0)
       return
     }
     super.bind(item, view, isUpdate)

@@ -1,0 +1,84 @@
+{
+  "about": "The connectors the app knows before its server answers (docs/API.md \"More connectors\", \"Connector framework\"): what each adds, its steps, fields and ways to sign in, no states. Read by Connect.bundledMore; the server's own list replaces it as soon as it comes.",
+  "connectors": [
+    {
+      "id": "slack",
+      "title": "Slack",
+      "blurb": "Search and read your Slack; writes only after you approve the text.",
+      "reads": "Reads the channels and messages your Slack account can see.",
+      "kind": "form",
+      "multiple": true,
+      "fields": [
+        {"name": "label", "label": "Workspace nickname", "secret": false, "placeholder": "work", "pattern": "^[a-z][a-z0-9_]{0,15}$", "hint": "a-z, 0-9, _; starts with a letter"},
+        {"name": "token", "label": "User OAuth Token", "secret": true, "placeholder": "xoxp-…", "pattern": "^xoxp-[A-Za-z0-9-]{20,250}$", "hint": "starts with xoxp-"}
+      ],
+      "steps": [
+        "Open the link: Slack creates a small app for your workspace from Suslik's manifest.",
+        "Install it to your workspace.",
+        "In OAuth & Permissions, copy the User OAuth Token (xoxp-…) and paste it here."
+      ],
+      "link": {"title": "Create the Slack app", "url": "https://api.slack.com/apps?new_app=1"},
+      "needsKeys": []
+    },
+    {
+      "id": "garmin",
+      "title": "Garmin",
+      "blurb": "Your sleep, HRV, workouts and daily health report.",
+      "reads": "Reads your Garmin Connect health data; changes nothing there.",
+      "kind": "form",
+      "multiple": false,
+      "fields": [
+        {"name": "email", "label": "Garmin email", "secret": false, "placeholder": "you@example.com", "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", "hint": "the email you sign in to Garmin Connect with"},
+        {"name": "password", "label": "Garmin password", "secret": true, "placeholder": "", "pattern": "", "hint": ""}
+      ],
+      "steps": [
+        "Sign in with your Garmin Connect email and password.",
+        "If Garmin emails you a code, enter it on the next screen."
+      ],
+      "link": null,
+      "needsKeys": []
+    },
+    {
+      "id": "fireflies",
+      "title": "Fireflies",
+      "blurb": "Meetings Fireflies recorded become notes.",
+      "reads": "Reads your Fireflies transcripts.",
+      "kind": "keys",
+      "multiple": false,
+      "fields": [],
+      "steps": [],
+      "link": null,
+      "needsKeys": [{"key": "FIREFLIES_API_KEY", "label": "Fireflies API key"}]
+    },
+    {
+      "id": "flights",
+      "title": "Flight prices",
+      "blurb": "Live flight prices and the cheapest days to fly.",
+      "reads": "Searches flights; books nothing.",
+      "kind": "keys",
+      "multiple": false,
+      "fields": [],
+      "steps": [],
+      "link": null,
+      "needsKeys": []
+    },
+    {
+      "id": "oura",
+      "title": "Oura",
+      "blurb": "Your sleep, readiness and activity, and how they trend.",
+      "reads": "Reads your daily sleep, readiness and activity from Oura; changes nothing there.",
+      "kind": "form",
+      "source": "catalog",
+      "multiple": false,
+      "fields": [],
+      "steps": [],
+      "link": null,
+      "needsKeys": [],
+      "auth": [
+        {"kind": "oauth2", "label": "Sign in with Oura", "steps": ["Your browser opens Oura's sign-in page.", "Allow Suslik to read your daily data; you come back here by yourself."]},
+        {"kind": "token", "label": "Use a personal token", "steps": ["On cloud.ouraring.com, open Personal Access Tokens and create one.", "Paste it here: it goes to your server once and is never shown again."],
+         "field": {"name": "token", "label": "Personal access token", "placeholder": "", "pattern": "^[A-Za-z0-9_-]{20,200}$", "hint": "20 or more letters, digits, - and _"}}
+      ]
+    }
+  ]
+}

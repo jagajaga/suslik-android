@@ -138,6 +138,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # ExtensionStandardGuardTest compares connect/'s controllers with the base (shrink-only)
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -149,6 +151,7 @@ jobs:
           JARS: ${{ runner.temp }}/jars
           OUT: ${{ runner.temp }}/engine-tests
           SHARDS: '6'
+          SHRINK_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: scripts/engine-tests.sh
 
   build:

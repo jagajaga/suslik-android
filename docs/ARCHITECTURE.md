@@ -233,11 +233,30 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   warning; "Checking the server…" up to ~2 min), and More Connectors in Connections with Disconnect / Remove. Secret
   fields are taken from the draft and blanked before the request, never kept. Fast and offline: the last answer (no
   sign-ins in it) is kept per server and drawn at once, the app ships the contract's catalog
-  (`sus/src/main/resources/connect/catalog.json`, states unknown) for a first open, every wait is bounded (20 s to read,
+  (`sus/src/main/resources/connect/more-legacy.json`, states unknown) for a first open, every wait is bounded (20 s to read,
   130 s for a connector's or own server's check, a timeout says so), and out of reach one line says it while Skip and
   Continue keep working. Demo: `settings/setup-connections`, `settings/connectors`, `settings/connector-<id>`,
   `settings/connector-custom`, `settings/demo-connect-offline|online`; smoke page `setup-connect`. Tests: `ConnectTest`,
-  `ConnectScreensGuardTest`, `ConnectKeyNamesGuardTest`.
+  `ConnectScreensGuardTest`, `ConnectKeyNamesGuardTest`. The one extension standard (sus `Extensions`): GET
+  /api/v1/connect's `extensions`, `accounts`, `destinations` and `backup` (absent on older servers: the fields above),
+  read into the schema's kinds (`connect/enums.json`); the bundled catalogue `connect/catalog.json`; both copied from
+  the server by `scripts/sync-catalog.sh`. A catalogue row's state is used only before any saved or server answer; its
+  icon and name may be used later too. When a server leaves a service out, its sheet says it isn't available as a
+  separate service. A read-only row (no way to sign in, no action, not his own) shows its state's word and the server's
+  whole text, and only while this visit's last reply has them (`ExtensionSheet.RowVisit`); else "Not confirmed yet". Demo: `DemoExtensions` serves them from the bundled catalogue with one
+  state machine per sign-in kind (`DemoConnect.everyKind` lists one `demo-<kind>` extension each,
+  `DemoConnect.allBuilt` builds the kinds the server answers 501 for; a catalogue extension the old demo lists starts
+  where the old one stands). The screens (`app/src/main/java/me/jagajaga/suslik/connect/SusExtensions.kt`), while the
+  server sends `extensions`: Add a service's Services rows are `ExtensionRow` (icon from `iconMaterial`, tile by the
+  state's tone, the line from sus `ExtensionSheet.line`), and a connector's sheet (also `settings/connector-<id>`, now
+  `settings/ext-<id>`, and from its Memory source) is `SusExtensionSheetController`, whose sections and their order come from
+  `ExtensionSheet.sections` (header, sign-in, accounts, what Suslik keeps, runs, memory, backup read-only, settings,
+  Turn off / Disconnect / Delete); `SusExtensionRouter` picks one sign-in block per kind (browser, the owner client's
+  guided block with `SusLoopback`, device link's QR, the in-app page `SusGoogleWebSignIn` given an address and a cookie,
+  token and form fields, keys into Secrets). A 501 `not_enabled` on a sign-in is that block's "not available yet"; the
+  page stays. The six built-in connections keep their own pages until their migrations. Demo:
+  `settings/demo-every-kind` (`-built`, `-off`). Tests: `ExtensionsTest`, `DemoConnectTest`, `ExtensionSheetModelTest`,
+  `ConnectScreensGuardTest`.
 - Navigation (`ui/SusNavigation.kt`): a section opened by `SusDrawer.openSection` (drawer rows, section links, Settings)
   is *top-level* (`ViewController.setSuslikTopLevel`): menu button, side menu, and Back opens the side menu instead of
   returning to Chats. Pages below it have a back arrow. A horizontal swipe goes back only in a conversation

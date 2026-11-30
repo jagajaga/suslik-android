@@ -196,7 +196,8 @@ WV_RE='\bWebView\b|\bWebViewClient\b|\bWebChromeClient\b|\bWebSettings\b|android
 # The second exception: the WhatsApp backup's Google sign-in (docs/API.md "Connections", whatsapp). Google offers no
 # consent screen to other apps for it, only the sign-in an Android phone itself does (accounts.google.com/EmbeddedSetup),
 # so it is Google's page in a web view: one small class, pinned below (empty cookie store before and after, Google's
-# https pages only, no JavaScript bridge, files or content, no screenshots).
+# https pages only, no JavaScript bridge, files or content, no screenshots). The same class is the embedded-web sign-in
+# kind of an extension (docs/API.md "Extensions"): its start page's https host only, the cookie its sign-in names.
 GW=app/src/main/java/me/jagajaga/suslik/connect/SusGoogleWebSignIn.kt
 if hits=$(grep -rnE "$WV_RE" app/src/main/java/me sus/src/main/java 2>/dev/null | grep -v "^$WV:" | grep -v "^$GW:") && [ -n "$hits" ]; then
   err "a WebView in Suslik code outside ui/widgets/SusWidgetWebView.kt and connect/SusGoogleWebSignIn.kt (the two exceptions; screens are native):"; echo "$hits"
@@ -207,7 +208,10 @@ if grep -nE 'addJavascriptInterface|@JavascriptInterface|evaluateJavascript|addD
 fi
 [ "$(grep -c 'removeAllCookies(null)' "$GW")" = 1 ] && [ "$(grep -c 'wipe()' "$GW")" -ge 4 ] || err "the Google sign-in must wipe the cookie store in one wipe(), called before loading, once the token is found and on destroy ($GW)"
 for needle in 'WebStorage.getInstance().deleteAllData()' 'allowFileAccess = false' 'allowContentAccess = false' 'javaScriptCanOpenWindowsAutomatically = false' \
-  'setSupportMultipleWindows(false)' 'Connect.googlePage(request.url.toString())' 'if (Connect.googlePage(url)) w.loadUrl(url)' 'Connect.oauthToken(CookieManager.getInstance().getCookie("https://accounts.google.com"))' \
+  'setSupportMultipleWindows(false)' '!argumentsStrict.allows(request.url.toString())' 'if (argumentsStrict.allows(url) && argumentsStrict.cookieUrl.isNotEmpty()) w.loadUrl(url)' \
+  'ExtensionSheet.cookie(CookieManager.getInstance().getCookie(args.cookieUrl), args.cookie)' \
+  'Args(url, "Google sign-in", "oauth_token", "https://accounts.google.com", { Connect.googlePage(it) }, onToken)' \
+  'Args(url, title, cookie, ExtensionSheet.origin(url).orEmpty(), { ExtensionSheet.webPage(it, url) }, onToken)' \
   'setAcceptThirdPartyCookies(w, false)' 'FLAG_SECURE' 'it.destroy()'; do
   grep -qF "$needle" "$GW" || err "the Google sign-in web view lost '$needle' ($GW)"
 done

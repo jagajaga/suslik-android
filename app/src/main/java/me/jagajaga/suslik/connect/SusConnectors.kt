@@ -14,6 +14,8 @@ import me.jagajaga.suslik.core.SecretsClient
 import me.jagajaga.suslik.secure.SusSecretKeyController
 import me.jagajaga.suslik.secure.SusSecrets
 import me.jagajaga.suslik.secure.action
+import me.jagajaga.suslik.secure.bindCheckRow
+import me.jagajaga.suslik.secure.checkRow
 import me.jagajaga.suslik.secure.header
 import me.jagajaga.suslik.secure.moment
 import me.jagajaga.suslik.secure.multi
@@ -36,24 +38,8 @@ import org.thunderdog.challegram.widget.MaterialEditTextGroup
 
 // ---------------------------------------------------------------- the rows (catalog, Connections, setup)
 
-/** Coloured tiles of the connectors, as the connections' (connectTile). Unknown ids (his own connectors too) get the neutral one. */
-internal fun connectorTile(id: String): Int = when (id) {
-  "slack" -> 0xFFC2417F.toInt()
-  "garmin" -> 0xFF1A9BD7.toInt()
-  "fireflies" -> 0xFFE0703D.toInt()
-  "flights" -> 0xFF2E9E6B.toInt()
-  "oura" -> 0xFFB8862F.toInt()
-  else -> 0xFF7A8699.toInt()
-}
-
-internal fun connectorIcon(id: String): Int = when (id) {
-  "slack" -> R.drawable.baseline_forum_24
-  "garmin" -> R.drawable.baseline_favorite_24
-  "fireflies" -> R.drawable.baseline_mic_24
-  "flights" -> R.drawable.baseline_flight_24
-  "oura" -> R.drawable.baseline_brightness_2_24
-  else -> R.drawable.baseline_extension_24
-}
+// A connector's icon and tile come from its extension (SusExtensions.kt: extensionIcon, the description's icon;
+// extensionTile and toneTile, its state's tone), never from a table of ids.
 
 /** The tile of his own MCP servers, his own connectors' proposals and Ask Suslik. */
 internal val OWN_TILE: Int = 0xFF5B6B82.toInt()
@@ -68,7 +54,9 @@ internal object AskSuslik
 internal fun connectorState(c: Connect.Connector): String {
   if (!c.isKnown()) return ""
   if (c.needsSignin) return "Sign in again"
-  if (!c.on) return "Off"
+  // off: "Off", or the server's own sentence for a catalogue row that sends one (a module he installed on the server
+  // himself: "Off · installed by you"), so it never reads as one of Suslik's services
+  if (!c.on) return if (!c.isCustom() && c.detail.isNotEmpty()) c.detail else "Off"
   return c.detail.ifEmpty {
     when (c.state) {
       "connected" -> "Connected"
@@ -94,13 +82,13 @@ internal fun toolsText(n: Int): String = if (n == 1) "1 tool" else "$n tools"
 internal fun countText(n: Long): String = java.text.NumberFormat.getIntegerInstance().format(n)
 
 internal fun connectorRow(c: Connect.Connector): ListItem =
-  ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikMoreConnector, connectorIcon(c.id), "", false).setData(c)
+  ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikMoreConnector, extensionIcon(c.id), "", false).setData(c)
 
 /** Your connectors' row of a connector in use: what it adds, its state and whether it feeds memory. */
 internal class InUse(val c: Connect.Connector)
 
 internal fun inUseRow(c: Connect.Connector): ListItem =
-  ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikMoreConnector, connectorIcon(c.id), "", false).setData(InUse(c))
+  ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikMoreConnector, extensionIcon(c.id), "", false).setData(InUse(c))
 
 internal fun customRow(c: Connect.Custom): ListItem =
   ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikMoreCustom, R.drawable.baseline_code_24, "", false).setData(c)
@@ -155,13 +143,15 @@ internal fun bindTitledRow(view: SettingView, title: String, lines: String, tile
 
 private fun bindConnector(view: SettingView, c: Connect.Connector, withMemory: Boolean) {
   val state = connectorLine(c, withMemory)
-  bindTitledRow(view, c.title, listOf(c.blurb, state).filter { it.isNotEmpty() }.joinToString("\n"), if (c.isCustom()) OWN_TILE else connectorTile(c.id),
+  bindTitledRow(view, c.title, listOf(c.blurb, state).filter { it.isNotEmpty() }.joinToString("\n"),
+    connectorTile(c),
     if (c.isKnown()) Connect.tone(c) else null, c.title + ", " + state.ifEmpty { c.blurb })
 }
 
 /** Binds a connector, own server, proposal, "Your own MCP server" or "Ask Suslik" row; false for any other row. */
 internal fun bindMoreRow(item: ListItem, view: SettingView): Boolean {
   when (val d = item.data) {
+    is ExtensionItem -> ExtensionRow.bind(view, d)
     is Connect.Connector -> bindConnector(view, d, withMemory = false)
     is InUse -> bindConnector(view, d.c, withMemory = true)
     is Connect.Custom -> {
@@ -214,8 +204,15 @@ class SusConnectorsController(context: Context, tdlib: Tdlib) : SusConnectPage(c
 
   override fun onSwitching() = render(signature())
 
-  override fun reload() = SusConnect.load(context()) { o, p ->
+  /** What the server confirmed of the read-only rows on this visit. */
+  private val rowVisit = me.jagajaga.suslik.core.ExtensionSheet.RowVisit()
+
+  override fun reload() = reload(rowVisit.visit())
+
+  /** [visit]: the rows' visit as the request starts. */
+  private fun reload(visit: Int): Unit = SusConnect.load(context()) { o, p ->
     if (isDestroyed) return@load
+    rowVisit.answered(visit, o, p)
     if (o != null) {
       overview = o
       settleGoing(o)
@@ -223,16 +220,51 @@ class SusConnectorsController(context: Context, tdlib: Tdlib) : SusConnectPage(c
     }
     noteReach(if (o == null) p else null)
     if (o == null && unreachable == null) answered = true // refused (not the owner, no connector): nothing better to wait for
-    if (SusDemo.isActive) android.util.Log.i("Suslik", "connect catalog: " + (SusConnect.catalog(overview)?.connectors?.joinToString(" ") { it.id + "=" + it.state } ?: "none") +
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "connect catalog: " + (services(overview)?.joinToString(" ") { it.id + "=" + it.state.wire }
+      ?: SusConnect.catalog(overview)?.connectors?.joinToString(" ") { it.id + "=" + it.state } ?: "none") +
       " own=" + (overview?.more?.customAvailable ?: false) + " cached=" + (overview?.isCached() ?: true) + " offline=" + (unreachable != null))
     render(signature())
     // Out of reach: no polling, the line says so (Try again, or coming back to the page, asks again).
     if (unreachable == null) schedule(o?.isMoving() == true || going.isNotEmpty())
   }
 
+  override fun onFocus() {
+    rowVisit.back() // before the base asks again
+    super.onFocus()
+  }
+
+  override fun onBlur() {
+    super.onBlur()
+    leaveRows()
+  }
+
+  override fun onActivityPause() {
+    super.onActivityPause()
+    leaveRows()
+  }
+
+  override fun onActivityResume() {
+    if (isFocused) rowVisit.back() // before the base asks again
+    super.onActivityResume()
+  }
+
+  private fun leaveRows() {
+    rowVisit.leave()
+    if (ExtensionRow.visited(overview?.extensions, rowVisit).isNotEmpty()) render(signature())
+  }
+
   private fun signature(): String = listOf(answered, unreachable, going, overview?.cachedAt,
     Connect.catalogBuiltIns(overview).joinToString { it.id + it.state + it.detail + it.moduleOn + it.needs },
-    moreSignature(SusConnect.catalog(overview))).joinToString("|")
+    moreSignature(SusConnect.catalog(overview)), ExtensionRow.signature(overview?.extensions)).joinToString("|") + ExtensionRow.visited(overview?.extensions, rowVisit)
+
+  /**
+   * The catalogue's services as extensions (ExtensionRow), when the server sends extensions[]: the catalog's own ones,
+   * in the server's order; his own stay under Your own, and a built-in connection keeps its own row above (until its
+   * migration makes it an extension too). null from an older server: the old rows.
+   */
+  // feature: connect.extensions
+  private fun services(o: Connect.Overview?): List<me.jagajaga.suslik.core.Extensions.Extension>? =
+    o?.extensions?.filter { !it.isCustom() && o.get(it.id) == null }
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -245,8 +277,16 @@ class SusConnectorsController(context: Context, tdlib: Tdlib) : SusConnectPage(c
       add(header("Built in"))
       addCard(builtIns.map { connectionRow(it) })
     }
+    val extensions = services(o)
     val services = more?.catalog().orEmpty()
-    if (services.isNotEmpty()) {
+    if (extensions != null) {
+      // and every catalogue connector the server lists only the old way: none is dropped
+      val rows = ExtensionRow.items(extensions, rowVisit) + me.jagajaga.suslik.core.ExtensionSheet.oldOnly(o, services).map { connectorRow(it) }
+      if (rows.isNotEmpty()) {
+        add(header("Services"))
+        addCard(rows)
+      }
+    } else if (services.isNotEmpty()) {
       add(header("Services"))
       addCard(services.map { connectorRow(it) })
     }
@@ -284,6 +324,10 @@ class SusConnectorsController(context: Context, tdlib: Tdlib) : SusConnectPage(c
       is Connect.Connection -> if (confirmed) openConnection(d) else notYet()
       is OwnServer -> if (!confirmed || overview?.more?.customAvailable != true) notYet() else openMore(item)
       is AskSuslik -> openMore(item) // a chat: works offline too (it waits to be sent like any message)
+      // a read-only row has nothing to connect once the server is back
+      is ExtensionItem -> if (confirmed) openMore(item)
+        else if (unreachable != null && me.jagajaga.suslik.core.ExtensionSheet.readOnly(d.e)) UI.showToast(ROW_OFFLINE, Toast.LENGTH_LONG)
+        else notYet()
       else -> if (d is Connect.Connector && !confirmed) notYet() else openMore(item)
     }
   }
@@ -378,13 +422,13 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
         else ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, textIds[t++], 0, f.label).setStringValue("")
           .setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(512)))
       if (f.pattern.isNotEmpty() || f.hint.isNotEmpty() || f.placeholder.isNotEmpty()) {
-        checks[f.name] = valued(checkIds[checks.size], R.drawable.baseline_info_24, "Format", checkText(f, "")).setData(f)
+        checks[f.name] = checkRow(checkIds[checks.size], checkText(f, "")).setData(f)
       }
       f to row
     }
     token = tokenField?.let { it to secretRow(R.id.edit_suslikConnectorToken, it.label, 512) }
     tokenCheck = tokenField?.takeIf { it.pattern.isNotEmpty() || it.hint.isNotEmpty() }?.let {
-      valued(R.id.btn_suslikConnectorTokenCheck, R.drawable.baseline_info_24, "Format", checkText(it, "")).setData(it)
+      checkRow(R.id.btn_suslikConnectorTokenCheck, checkText(it, "")).setData(it)
     }
   }
 
@@ -409,7 +453,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val c = connector
     if (c == null) {
-      add(note(if (unreachable != null) offlineLine() else "Loading…"))
+      add(note(if (unreachable != null) ROW_OFFLINE else "Loading…"))
       if (unreachable != null) addCard(listOf(action(R.id.btn_suslikConnectRetry, R.drawable.baseline_refresh_24, "Try again")))
       return@buildList
     }
@@ -427,7 +471,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
       Connect.Tone.CONNECTED -> R.drawable.baseline_check_circle_24
       Connect.Tone.FAILED -> R.drawable.baseline_error_24
       Connect.Tone.MOVING -> R.drawable.baseline_sync_24
-      else -> connectorIcon(c.id)
+      else -> extensionIcon(c.id)
     }, "Status", state, red = tone == Connect.Tone.FAILED)
     c.lastRun?.let { r ->
       rows += multi(R.id.btn_suslikConnectorRun, if (r.ok) R.drawable.baseline_history_24 else R.drawable.baseline_error_24, "Last run",
@@ -438,17 +482,17 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
       rows += action(R.id.btn_suslikConnectorDisconnect, R.drawable.baseline_link_off_24, "Disconnect", red = true).setData(a)
     }
     addCard(rows)
-    if (unreachable != null) add(note(offlineLine()))
+    if (unreachable != null) add(note(ROW_OFFLINE))
     if (c.reads.isNotEmpty()) add(note(c.reads))
     // Kind keys: what is missing, set in Settings ▸ Secrets (the Connections rows' own way).
     if (c.isKeys()) {
       if (c.needsKeys.isNotEmpty()) {
-        add(header("Set this key first"))
+        add(header("Set a key"))
         addCard(c.needsKeys.map { (key, label) ->
           valued(R.id.btn_suslikConnectorKey, R.drawable.baseline_vpn_key_24, "Set the ${label.ifEmpty { "key" }}…",
             "Not set yet").setData(key).setTextColorId(ColorId.textNegative)
         })
-        add(note("Keys live in Settings ▸ Secrets. Once it is set, this connects by itself."))
+        add(note(KEYS_NOTE))
       }
       addSteps(c)
       addMemory(c)
@@ -544,7 +588,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
     view.setDrawModifier(null)
     view.setSuslikIconTile(when (item.id) {
-      R.id.btn_suslikConnectorStatus -> connector?.let { if (it.isCustom()) OWN_TILE else connectorTile(it.id) } ?: 0
+      R.id.btn_suslikConnectorStatus -> connector?.let { connectorTile(it) } ?: 0
       R.id.btn_suslikConnectorMemory -> MEMORY_TILE
       else -> 0
     })
@@ -560,8 +604,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     if (f != null) {
       val row = if (item.id == R.id.btn_suslikConnectorTokenCheck) token?.second else form.firstOrNull { it.first.name == f.name }?.second
       val typed = row?.let { typed(f, it) }.orEmpty()
-      view.setData(checkText(f, typed))
-      view.setDataColorId(when {
+      bindCheckRow(view, checkText(f, typed), when {
         typed.isEmpty() -> 0
         f.accepts(typed) -> ColorId.textSecure
         else -> ColorId.textNegative
@@ -800,7 +843,7 @@ class SusCustomMcpController(context: Context, tdlib: Tdlib) : SusConnectPage(co
     .setStringValue("").setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(40)))
   private val url = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikCustomUrl, 0, "Server URL: https://…/mcp")
     .setStringValue("").setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(500)))
-  private val urlCheck = valued(R.id.btn_suslikCustomUrlCheck, R.drawable.baseline_info_24, "Format")
+  private val urlCheck = checkRow(R.id.btn_suslikCustomUrlCheck)
   private val headerName = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikCustomHeader, 0, "Header")
     .setStringValue("Authorization").setInputFilters(arrayOf<android.text.InputFilter>(android.text.InputFilter.LengthFilter(64)))
   private val value = secretRow(R.id.edit_suslikCustomValue, "Value: Bearer … (optional)", 4096)
@@ -835,7 +878,7 @@ class SusCustomMcpController(context: Context, tdlib: Tdlib) : SusConnectPage(co
         "Checking the server… Your server connects to it and lists its tools; this can take up to two minutes.")
         else multi(R.id.btn_suslikCustomStatus, R.drawable.baseline_error_24, "It was not added", failure!!, red = true)))
     }
-    if (unreachable != null) add(note(offlineLine()))
+    if (unreachable != null) add(note(ROW_OFFLINE))
     add(header("Server"))
     urlCheck.setStringValue(urlText())
     addCard(listOf(name, url, urlCheck))
@@ -850,9 +893,8 @@ class SusCustomMcpController(context: Context, tdlib: Tdlib) : SusConnectPage(co
     view.setDrawModifier(null)
     view.setSuslikIconTile(0)
     if (item.id == urlCheck.id) {
-      view.setData(urlText())
       val t = url.stringValue.orEmpty().trim()
-      view.setDataColorId(if (t.isNotEmpty() && !Connect.mcpUrlOk(t)) ColorId.textNegative else 0)
+      bindCheckRow(view, urlText(), if (t.isNotEmpty() && !Connect.mcpUrlOk(t)) ColorId.textNegative else 0)
       return
     }
     view.setDataColorId(0)

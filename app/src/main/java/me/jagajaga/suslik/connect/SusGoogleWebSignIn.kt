@@ -19,6 +19,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import me.jagajaga.suslik.core.Connect
+import me.jagajaga.suslik.core.ExtensionSheet
 import me.jagajaga.suslik.settings.SusDemo
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.BackHeaderButton
@@ -28,19 +29,33 @@ import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.theme.ColorId
 
 /**
- * The WhatsApp backup's Google sign-in (docs/API.md "Connections", whatsapp): Google offers no consent screen to other
- * apps for it, only the sign-in an Android phone itself does (accounts.google.com/EmbeddedSetup), so this one page is a
- * web view, the second exception to native screens (scripts/check-native.sh pins it). It starts and ends with an empty
- * cookie store and web storage (both wiped), goes only to Google's own https pages, has no JavaScript bridge, files or
- * content access, and nothing on it can be captured. Once Google sets the `oauth_token` cookie on accounts.google.com
- * the value goes to [Args.onToken] (to the server, once), the store is wiped and the page closes. Never logged.
+ * A service's own sign-in page in a non-persistent web view, the second exception to native screens
+ * (scripts/check-native.sh pins it): the WhatsApp backup's Google sign-in (docs/API.md "Connections", whatsapp; Google
+ * offers no consent screen to other apps for it, only the sign-in an Android phone itself does,
+ * accounts.google.com/EmbeddedSetup), and the `embedded-web` sign-in kind of an extension (docs/API.md "Extensions"),
+ * whose address and cookie name come from its sign-in. It starts and ends with an empty cookie store and web storage
+ * (both wiped), goes only to the pages [Args.allows] (Google's own https pages; an extension's start host), has no
+ * JavaScript bridge, files or content access, and nothing on it can be captured. Once the named cookie is set on
+ * [Args.cookieUrl] its value goes to [Args.onToken] (to the server, once), the store is wiped and the page closes.
+ * Never logged.
  */
 // feature: connect.whatsapp
+// feature: connect.extensions
 class SusGoogleWebSignIn(context: Context, tdlib: Tdlib) : ViewController<SusGoogleWebSignIn.Args>(context, tdlib) {
-  class Args(val url: String, val onToken: (String) -> Unit)
+  class Args(val url: String, val title: String, val cookie: String, val cookieUrl: String, val allows: (String) -> Boolean, val onToken: (String) -> Unit) {
+    companion object {
+      /** The WhatsApp backup's Google sign-in: Google's own pages, its oauth_token cookie on accounts.google.com. */
+      fun google(url: String, onToken: (String) -> Unit) =
+        Args(url, "Google sign-in", "oauth_token", "https://accounts.google.com", { Connect.googlePage(it) }, onToken)
+
+      /** An embedded-web extension's: the https pages of its start page's host only, the cookie its sign-in waits for. */
+      fun extension(url: String, title: String, cookie: String, onToken: (String) -> Unit) =
+        Args(url, title, cookie, ExtensionSheet.origin(url).orEmpty(), { ExtensionSheet.webPage(it, url) }, onToken)
+    }
+  }
 
   override fun getId(): Int = R.id.controller_suslikConnectWeb
-  override fun getName(): CharSequence = "Google sign-in"
+  override fun getName(): CharSequence = argumentsStrict.title
   override fun getBackButton(): Int = BackHeaderButton.TYPE_BACK
 
   private var web: WebView? = null
@@ -76,14 +91,14 @@ class SusGoogleWebSignIn(context: Context, tdlib: Tdlib) : ViewController<SusGoo
     CookieManager.getInstance().setAcceptCookie(true)
     CookieManager.getInstance().setAcceptThirdPartyCookies(w, false)
     w.webViewClient = object : WebViewClient() {
-      override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = !Connect.googlePage(request.url.toString())
+      override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = !argumentsStrict.allows(request.url.toString())
       override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) = check()
       override fun onPageFinished(view: WebView, url: String?) = check()
     }
     frame.addView(w)
     web = w
     val url = argumentsStrict.url
-    if (Connect.googlePage(url)) w.loadUrl(url)
+    if (argumentsStrict.allows(url) && argumentsStrict.cookieUrl.isNotEmpty()) w.loadUrl(url)
     main.postDelayed(look, 500)
     return frame
   }
@@ -91,7 +106,8 @@ class SusGoogleWebSignIn(context: Context, tdlib: Tdlib) : ViewController<SusGoo
   /** The cookie is there: hand it over once, wipe, close. */
   private fun check() {
     if (sent || isDestroyed) return
-    val token = Connect.oauthToken(CookieManager.getInstance().getCookie("https://accounts.google.com")) ?: return
+    val args = argumentsStrict
+    val token = ExtensionSheet.cookie(CookieManager.getInstance().getCookie(args.cookieUrl), args.cookie) ?: return
     sent = true
     main.removeCallbacks(look)
     web?.stopLoading()

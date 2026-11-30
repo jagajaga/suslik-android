@@ -97,7 +97,7 @@ object SusMemoryImport {
     "maps" -> R.drawable.baseline_map_24
     "meetings" -> R.drawable.baseline_graphic_eq_24
     // a connector's source (cx-oura): its connector's icon, as Connections draws it
-    else -> me.jagajaga.suslik.core.MemoryPage.connectorOf(id)?.let { me.jagajaga.suslik.connect.connectorIcon(it) } ?: R.drawable.baseline_forum_24
+    else -> me.jagajaga.suslik.core.MemoryPage.connectorOf(id)?.let { me.jagajaga.suslik.connect.extensionIcon(it) } ?: R.drawable.baseline_forum_24
   }
 
   /** A value shown at the row's end, and the row's icon tile (the liquid look's coloured square). */
@@ -110,7 +110,7 @@ object SusMemoryImport {
     ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, id, icon, title, false).setData(Valued(value, tile))
 
   /** A source's coloured tile, as its connection has on Connections (Gmail is Google's). */
-  fun sourceTile(id: String): Int = me.jagajaga.suslik.core.MemoryPage.connectorOf(id)?.let { me.jagajaga.suslik.connect.connectorTile(it) }
+  fun sourceTile(id: String): Int = me.jagajaga.suslik.core.MemoryPage.connectorOf(id)?.let { me.jagajaga.suslik.connect.extensionTile(it) }
     ?: me.jagajaga.suslik.connect.connectTile(if (id == "gmail") "google" else id).takeIf { it != 0 } ?: 0xFF8E99A4.toInt()
 
   /** A source the import counts without an opt-in row (Gmail, Maps, Meetings): its count. */
@@ -119,13 +119,13 @@ object SusMemoryImport {
 
   /** A connector's row among the sources: the history opt-ins' kind of row, its switch pausing or resuming the import. */
   fun connectorRow(c: Connect.Connector): ListItem =
-    ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikMemoryConnector, me.jagajaga.suslik.connect.connectorIcon(c.id), c.title, false).setData(c)
+    ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikMemoryConnector, me.jagajaga.suslik.connect.extensionIcon(c.id), c.title, false).setData(c)
 
   /** Binds [connectorRow]: its tile, the count (blue while it runs, green once done) and the switch ([going]: where a tap sent it). */
   fun bindConnector(view: SettingView, c: Connect.Connector, progress: MemoryImport.Source?, going: Boolean?, isUpdate: Boolean) {
     val m = c.memory ?: return
     val on = going ?: m.on
-    view.setSuslikIconTile(if (c.isCustom()) me.jagajaga.suslik.connect.OWN_TILE else me.jagajaga.suslik.connect.connectorTile(c.id))
+    view.setSuslikIconTile(me.jagajaga.suslik.connect.connectorTile(c))
     val line = if (going != null && going != m.on) (if (going) "Turning on…" else "Pausing…")
       else MemoryPage.connectorValue(c, progress)
     view.setData(line)

@@ -689,7 +689,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         # The demo's server keeps namings as a real one does (a confirmed Speaker 3 stays named): pages that name
         # Speaker 3 start from the sample data.
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
-        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|live|selection|chipwrap|attach-plus) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *) front_link "$page" ;; esac
+        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         case "$page" in tidy/*) name="tidy-$name" ;; esac
@@ -3924,6 +3924,89 @@ PY
             case "$(xwait "memory source page cx-oura: " "$M")" in *MEMORY*CONNECTION*) echo "connectors: Oura's source page" ;; *) fail "connectors ($X): Oura's source page '$(xwait "memory source page cx-oura: " "$M")'" ;; esac
             xscroll memory-source
             front_link settings/demo-connect-reset; front_link settings/demo-memory-reset
+            front_link chats; sleep 2
+            ;;
+          extensions)
+            # The extension standard's screens (connect/SusExtensions.kt; docs/API.md "Extensions"), for looking at:
+            # the catalogue's sheets by their links (ext-<id>: oura, garmin, slack, flights, fireflies), Add a service
+            # with the demo's one extension per sign-in kind, and each demo-<kind> sheet as the server has them (device
+            # link and embedded web unbuilt: a tap answers 501, "not available yet" on that block) and with every kind
+            # built (-built: the QR, the web sign-in, the guided checks). Then Memory's and Data health's source rows
+            # and pages for Garmin and Slack (their catalogue icons). Shots: <width>-<theme>-ext-<what>[-n].png.
+            E="capture-${1%%x*}-$theme-ext"
+            read -r EW EH <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
+            elog() { adb logcat -d -s Suslik:I | grep "$1" | tail -n +$(( $2 + 1 )); }
+            emark() { adb logcat -d -s Suslik:I | grep -c "$1" || true; }
+            ewait() { local i r; for i in $(seq 1 "${3:-10}"); do r=$(elog "$1" "$2" | tail -1); [ -n "$r" ] && break; sleep 1; done; echo "${r#*$1}"; }
+            eup() { adb shell input swipe $((EW / 12)) $((EH * 80 / 100)) $((EW / 12)) $((EH * 30 / 100)) 900; sleep 2; }
+            etop() { local i; for i in 1 2 3 4; do adb shell input swipe $((EW / 12)) $((EH * 30 / 100)) $((EW / 12)) $((EH * 80 / 100)) 400; done; sleep 1; }
+            escroll() { # escroll <name>: shots top to bottom until the page stops moving (<name>, <name>-2, …)
+              local k prev="" cur n
+              for k in 1 2 3 4 5 6 7; do
+                n="$E-$1"; [ "$k" -gt 1 ] && n="$E-$1-$k"
+                shot "$n"
+                # with the rows' bounds: a short scroll keeps the same rows laid out, only moved
+                cur=$(grep -o 'content-desc="[^"]*"\|text="[^"]*"\|bounds="[^"]*"' "$OUT/$n.xml" | md5sum)
+                [ "$cur" = "$prev" ] && { rm -f "$OUT/$n.png" "$OUT/$n.xml"; break; }
+                prev=$cur; eup
+              done
+            }
+            erid() { # erid <resid>: a real tap on that row, scrolling down to it when needed
+              local i xy
+              for i in 1 2 3 4 5 6; do
+                dump "$OUT/.ext.xml"
+                xy=$(ui "$OUT/.ext.xml" resid "$1") && [ "${xy#* }" -gt $((EH * 14 / 100)) ] && [ "${xy#* }" -lt $((EH * 90 / 100)) ] && { adb shell input tap $xy; return 0; }
+                adb shell input swipe $((EW / 12)) $((EH * 70 / 100)) $((EW / 12)) $((EH * 40 / 100)) 500; sleep 1
+              done
+              return 1
+            }
+            esheet() { # esheet <id>: its sheet by its link, once the sheet has drawn the server's answer
+              local M; M=$(emark "connect connector $1: ")
+              front_link chats; sleep 2; front_link "settings/ext-$1"
+              [ -n "$(ewait "connect connector $1: " "$M" 12)" ] || fail "extensions ($E): no sheet for $1"
+              sleep 2
+            }
+            front_link settings/demo-connect-online; front_link settings/demo-connect-reset; front_link settings/demo-secrets-reset; front_link settings/demo-memory-reset; front_link settings/demo-every-kind-off; sleep 1
+            for id in oura garmin slack flights fireflies; do
+              esheet "$id"; echo "extensions: $id $(ewait "connect connector $id: " 0 1 | cut -c1-160)"; escroll "$id"
+            done
+            front_link chats; sleep 2; front_link settings/connections; sleep 5; escroll connections
+            for b in off built; do
+              [ "$b" = built ] && front_link settings/demo-every-kind-built || front_link settings/demo-every-kind; sleep 1
+              front_link chats; sleep 2; front_link settings/connectors; sleep 5; escroll "catalog-$b"
+              for k in none keys token form oauth2 device-link embedded-web oauth2-owner; do
+                esheet "demo-$k"; escroll "demo-$k-$b"
+              done
+              # Each start a real tap: unbuilt, its block says so (501); built, the block goes on (the QR, waiting, connected).
+              for k in device-link embedded-web; do
+                esheet "demo-$k"; A=$(emark "connect connector answer demo-$k")
+                if erid btn_suslikExtStart; then
+                  r=$(ewait "connect connector answer demo-$k " "$A" 8)
+                  # at once (no UI dump, which waits for a calm screen): the demo's next step comes 3 s after the answer
+                  sleep 0.6; adb exec-out screencap -p > "$OUT/$E-demo-$k-$b-started.png"; echo "shot $E-demo-$k-$b-started"
+                  case "$b:$r" in off:not_enabled|built:*) echo "extensions: $k $b started: $r" ;; *) fail "extensions ($E): $k ($b) answered '$r'" ;; esac
+                  sleep 1; shot "$E-demo-$k-$b-next"; etop; escroll "demo-$k-$b-after"
+                else fail "extensions ($E): no start row on demo-$k"; fi
+              done
+              esheet demo-oauth2-owner; A=$(emark "connect ext check demo-oauth2-owner")
+              if erid btn_suslikExtSetupCheck; then
+                sleep 3; echo "extensions: owner-client check $b: $(ewait "connect ext check demo-oauth2-owner " "$A" 6)"
+                shot "$E-demo-oauth2-owner-$b-checked"
+              else fail "extensions ($E): no setup check on demo-oauth2-owner"; fi
+            done
+            front_link settings/demo-every-kind-off; front_link settings/demo-connect-reset; sleep 1
+            # Memory's sources and Data health with the catalogue's icons: Garmin's and Slack's rows, and their pages.
+            front_link chats; sleep 2; front_link memory; sleep 6
+            for k in $(seq 1 14); do
+              dump "$OUT/.ext.xml"
+              grep -q 'Garmin\|Slack' "$OUT/.ext.xml" && shot "$E-memory-$k"
+              grep -q 'btn_suslikDataHealthCount' "$OUT/.ext.xml" && break
+              eup
+            done
+            for id in garmin slack; do
+              front_link chats; sleep 2; front_link "settings/demo-memory-source-$id"; sleep 5; escroll "memory-source-$id"
+            done
+            front_link settings/demo-connect-reset; front_link settings/demo-memory-reset; front_link settings/demo-secrets-reset
             front_link chats; sleep 2
             ;;
           setup-connect)

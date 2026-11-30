@@ -93,11 +93,11 @@ Where this app stands (generated from `features.yml` by `scripts/docs_check.py -
 | Status on this app | Features |
 |---|---|
 | done | 118 |
-| partial | 4 |
+| partial | 5 |
 | missing | 2 |
 | n/a | 8 |
 
-132 features in the registry. Missing here, present on the Mac app: `chats.auto_rename`, `offline.cache`.
+133 features in the registry. Missing here, present on the Mac app: `chats.auto_rename`, `offline.cache`.
 <!-- /generated:features -->
 
 ### Safety checks

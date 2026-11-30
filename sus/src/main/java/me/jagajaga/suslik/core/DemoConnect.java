@@ -102,6 +102,7 @@ public final class DemoConnect implements SecretsClient.Transport {
     googleAsk = null;
     googleNotes.clear();
     calendarOff = false;
+    extensions.reset();
   }
 
   private void seed () throws JSONException {
@@ -551,6 +552,32 @@ public final class DemoConnect implements SecretsClient.Transport {
   /** The demo's server out of reach (suslik://settings/demo-connect-offline): every call fails as with no network. */
   public static volatile boolean offline = false;
 
+  /**
+   * One demo extension per sign-in kind is listed (DemoExtensions: "demo-<kind>", and the owner-client oauth2), so each
+   * kind's block can be seen. Off: only the catalogue's, as the real server lists them.
+   */
+  public static volatile boolean everyKind = false;
+  /** The sign-in kinds the server has not built yet (501 not_enabled there) sign in too. Off: 501, as the server. */
+  public static volatile boolean allBuilt = false;
+  /**
+   * extensions[] and /api/v1/connect/ext/…: one state machine per sign-in kind. A catalogue extension the old demo also
+   * lists (more.connectors, the same service) starts where the old one stands, so both of the demo's answers agree.
+   */
+  private final DemoExtensions extensions = new DemoExtensions(new DemoExtensions.Legacy() {
+    @Override public JSONArray connectors () throws JSONException {
+      return more().getJSONArray("connectors");
+    }
+
+    @Override public void signedIn (String id) {
+      // the old demo's browser sign-in, finished (its only one that the new sheet can finish too)
+      if (OURA.equals(id)) {
+        ouraState = "connected";
+        ouraSignInUntil = 0;
+        ouraRun = now() / 1000;
+      }
+    }
+  });
+
   @Override
   public SecretsClient.Reply send (String method, String path, String body) {
     // Unchecked: SecretsClient reads any failure of the transport as no network.
@@ -623,6 +650,10 @@ public final class DemoConnect implements SecretsClient.Transport {
       seed();
       settle();
       if ("GET".equals(method) && Connect.BASE.equals(path)) return SecretsClient.Reply.json(200, overview().toString());
+      if (path != null && path.startsWith(DemoExtensions.PATH)) {
+        SecretsClient.Reply x = extensions.answer(method, path, new JSONObject(body == null || body.isEmpty() ? "{}" : body));
+        if (x != null) return x;
+      }
       Matcher tm = TOKEN.matcher(path);
       if (tm.matches() && "POST".equals(method)) return token(tm.group(1), new JSONObject(body == null ? "{}" : body));
       Matcher om = OAUTH.matcher(path);
@@ -703,8 +734,10 @@ public final class DemoConnect implements SecretsClient.Transport {
       a.put(json(c));
       if (c.switchUntil > 0) busy = c;
     }
-    return new JSONObject().put("connections", a).put("busy", busy == null ? JSONObject.NULL
+    JSONObject o = new JSONObject().put("connections", a).put("busy", busy == null ? JSONObject.NULL
       : new JSONObject().put("id", busy.id).put("message", busy.detail).put("at", now() / 1000)).put("more", more());
+    extensions.overview(o);
+    return o;
   }
 
   private SecretsClient.Reply module (String id, JSONObject b) throws JSONException {
@@ -842,7 +875,7 @@ public final class DemoConnect implements SecretsClient.Transport {
     }
   }
 
-  private static SecretsClient.Reply error (int status, String code, String message) {
+  static SecretsClient.Reply error (int status, String code, String message) {
     try {
       JSONObject j = new JSONObject().put("error", message).put("code", code);
       return new SecretsClient.Reply(status, "application/json", j.toString().getBytes(StandardCharsets.UTF_8), null);
@@ -934,7 +967,7 @@ public final class DemoConnect implements SecretsClient.Transport {
     JSONArray list = new JSONArray().put(slack()).put(garmin()).put(fireflies())
       .put(connector("flights", "Flight prices", "Live flight prices and the cheapest days to fly.", "Searches flights; books nothing.", "keys")
         .put("state", "connected").put("detail", "Connected"))
-      .put(oura());
+      .put(oura()).put(ownerModule()).put(ownerModuleOff());
     if (weatherOn != null) list.put(weather());
     JSONArray waiting = new JSONArray();
     for (JSONObject p : proposals.values()) {
@@ -943,8 +976,31 @@ public final class DemoConnect implements SecretsClient.Transport {
     return new JSONObject().put("connectors", list).put("custom", own).put("customAvailable", true).put("customWhy", "").put("proposals", waiting);
   }
 
+  /**
+   * A module he installed on his server himself (suslik docs/modules/owner-modules.md), as the server lists it in
+   * more.connectors: kind form with no way in, fields or memory, read-only, its state the server's sentence. The
+   * gateway passes its source on as catalog. Invented data; its reads names no setting (ConnectKeyNamesGuardTest).
+   */
+  private JSONObject ownerModule () throws JSONException {
+    return connector(OWNER_MODULE, "LinkedIn", "The assistant reads and acts on your LinkedIn through an MCP server, signed in as you.",
+      "You installed this module on your server yourself: Suslik neither ships nor updates it. You turn it on or off on the server.", "form")
+      .put("source", "catalog").put("on", true).put("state", "connected").put("detail", "Running · installed by you")
+      .put("auth", new JSONArray()).put("memory", JSONObject.NULL).put("needsSignin", false)
+      .put("lastRun", new JSONObject().put("at", now() / 1000 - 25 * 60).put("ok", true).put("message", "keepalive job ok"));
+  }
+
+  /** A second module of his, switched off on the server: Add a service lists it with the server's sentence. */
+  private JSONObject ownerModuleOff () throws JSONException {
+    return connector(OWNER_MODULE_OFF, "Paperless", "Your scanned letters and bills, searchable by the assistant.",
+      "You installed this module on your server yourself: Suslik neither ships nor updates it. You turn it on or off on the server.", "form")
+      .put("source", "catalog").put("on", false).put("state", "off").put("detail", "Off · installed by you")
+      .put("auth", new JSONArray()).put("memory", JSONObject.NULL).put("needsSignin", false).put("lastRun", JSONObject.NULL);
+  }
+
+  static final String OWNER_MODULE = "linkedin", OWNER_MODULE_OFF = "paperless";
+
   private SecretsClient.Reply moreAnswer (String id) throws JSONException {
-    JSONObject c = "slack".equals(id) ? slack() : "garmin".equals(id) ? garmin() : OURA.equals(id) ? oura() : WEATHER.equals(id) && weatherOn != null ? weather() : null;
+    JSONObject c = "slack".equals(id) ? slack() : "garmin".equals(id) ? garmin() : OURA.equals(id) ? oura() : OWNER_MODULE.equals(id) ? ownerModule() : OWNER_MODULE_OFF.equals(id) ? ownerModuleOff() : WEATHER.equals(id) && weatherOn != null ? weather() : null;
     return SecretsClient.Reply.json(200, c == null ? "{}" : c.toString());
   }
 
@@ -1080,6 +1136,7 @@ public final class DemoConnect implements SecretsClient.Transport {
   public synchronized void ouraSignedOut () {
     ouraState = "off";
     ouraSignInUntil = 0;
+    extensions.follow(OURA);
   }
 
   private static JSONObject auth (String kind, String label, String... steps) throws JSONException {
@@ -1347,7 +1404,7 @@ public final class DemoConnect implements SecretsClient.Transport {
     return rows;
   }
 
-  private static JSONObject qrJson () throws JSONException {
+  static JSONObject qrJson () throws JSONException {
     JSONArray rows = new JSONArray();
     for (String r : qrRows()) rows.put(r);
     return new JSONObject().put("size", 25).put("rows", rows);

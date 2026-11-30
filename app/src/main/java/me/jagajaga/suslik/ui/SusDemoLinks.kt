@@ -103,6 +103,7 @@ object SusDemoLinks {
       // server that does not answer with -down), the server out of reach and back, the step's "skipped" forgotten.
       "demo-connector-fill", "demo-connector-fill-down" -> when (val c = activity.navigation().currentStackItem) {
         is me.jagajaga.suslik.connect.SusConnectorController -> if (!c.fillDemo()) return false
+        is me.jagajaga.suslik.connect.SusExtensionSheetController -> if (!c.fillDemo()) return false
         is me.jagajaga.suslik.connect.SusCustomMcpController -> c.fillDemo(page.endsWith("-down"))
         else -> return false
       }
@@ -112,6 +113,15 @@ object SusDemoLinks {
         me.jagajaga.suslik.connect.SusConnect.reset()
       }
       "demo-connect-online" -> me.jagajaga.suslik.core.DemoConnect.offline = false
+      // feature: connect.extensions
+      // One demo extension per sign-in kind in Add a service (ids demo-<kind>, and demo-oauth2-owner), so every kind's
+      // block can be seen: as the server has them (the kinds it has not built answer 501: "not available yet" on that
+      // block), with -built every kind signing in, and -off back to the catalogue's alone.
+      "demo-every-kind", "demo-every-kind-built", "demo-every-kind-off" -> {
+        me.jagajaga.suslik.core.DemoConnect.everyKind = page != "demo-every-kind-off"
+        me.jagajaga.suslik.core.DemoConnect.allBuilt = page == "demo-every-kind-built"
+        me.jagajaga.suslik.connect.SusConnect.reset()
+      }
       // Oura signed out: its sheet shows the ways to sign in (the browser, a personal token).
       "demo-connector-oura-off" -> me.jagajaga.suslik.core.DemoConnect.INSTANCE.ouraSignedOut()
       "demo-setup-reset" -> {

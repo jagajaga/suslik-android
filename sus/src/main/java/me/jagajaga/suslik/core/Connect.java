@@ -159,13 +159,32 @@ public final class Connect {
     public final More more;
     /** When this answer came, in ms, if it is the one kept on the phone (not confirmed by the server yet); 0: just now. */
     public final long cachedAt;
+    /**
+     * The one extension standard's fields (Extensions), in the server's order; each null from an older server, which
+     * sends none of them (then the old [connections] and [more] are what there is).
+     */
+    public final List<Extensions.Extension> extensions;
+    public final List<Extensions.Account> accounts;
+    public final List<Extensions.Destination> destinations;
+    /** null from an older server, or when it sent no backup summary. */
+    public final Extensions.BackupSummary backup;
 
-    Overview (List<Connection> connections, String busyId, String busyMessage, More more, long cachedAt) {
+    Overview (List<Connection> connections, String busyId, String busyMessage, More more, long cachedAt, Extensions ext) {
       this.connections = connections;
       this.busyId = busyId;
       this.busyMessage = busyMessage;
       this.more = more;
       this.cachedAt = cachedAt;
+      this.extensions = ext == null ? null : ext.extensions;
+      this.accounts = ext == null ? null : ext.accounts;
+      this.destinations = ext == null ? null : ext.destinations;
+      this.backup = ext == null ? null : ext.backup;
+    }
+
+    /** The extension [id]; null when there is none (or the server is an older one). */
+    public Extensions.Extension extension (String id) {
+      if (extensions != null) for (Extensions.Extension e : extensions) if (e.id.equals(id)) return e;
+      return null;
     }
 
     /** Read from the phone's copy, not from the server just now: its states may be old. */
@@ -186,6 +205,7 @@ public final class Connect {
     public boolean isMoving () {
       if (isBusy()) return true;
       for (Connection c : connections) if ("switching".equals(c.state) || c.runningLogin() != null) return true;
+      if (extensions != null) for (Extensions.Extension e : extensions) if (e.state == Extensions.State.CONNECTING || e.login != null) return true;
       return false;
     }
   }
@@ -282,6 +302,8 @@ public final class Connect {
    * not read are scrubbed too.
    */
   public static String cacheable (JSONObject answer) {
+    // TODO(extensions): a server that sends only extensions[] (once the old connections/more aliases are gone) is not
+    // kept here; keep its answer too when that server exists.
     if (answer == null || answer.optJSONArray("connections") == null) return null;
     try {
       JSONObject copy = new JSONObject(answer.toString());
@@ -290,13 +312,14 @@ public final class Connect {
         JSONObject c = a.optJSONObject(i);
         if (c != null) c.put("login", JSONObject.NULL);
       }
-      copy.put("busy", JSONObject.NULL);
-      JSONArray ext = copy.optJSONArray("extensions");
-      if (ext != null) for (int i = 0; i < ext.length(); i++) {
-        JSONObject e = ext.optJSONObject(i);
-        JSONObject signin = e == null ? null : e.optJSONObject("signin");
-        if (signin != null) signin.remove("login");
+      // an extension's sign-in too: its address carries the sign-in's state, its link a device link (secrets); kept as
+      // null, the shape's "no sign-in running"
+      JSONArray x = copy.optJSONArray("extensions");
+      if (x != null) for (int i = 0; i < x.length(); i++) {
+        JSONObject s = x.optJSONObject(i) == null ? null : x.optJSONObject(i).optJSONObject("signin");
+        if (s != null) s.put("login", JSONObject.NULL);
       }
+      copy.put("busy", JSONObject.NULL);
       JSONObject more = copy.optJSONObject("more");
       JSONArray custom = more == null ? null : more.optJSONArray("custom");
       if (custom != null) for (int i = 0; i < custom.length(); i++) {
@@ -314,6 +337,8 @@ public final class Connect {
   static Overview overview (JSONObject j, long cachedAt) {
     if (j == null) return null;
     JSONArray a = j.optJSONArray("connections");
+    // TODO(extensions): an answer with extensions[] and no connections (a server past the aliases, spec section 6)
+    // reads as no answer here; read it as an extensions-only Overview when such a server exists.
     if (a == null) return null;
     List<Connection> list = new ArrayList<>();
     for (int i = 0; i < a.length(); i++) {
@@ -322,7 +347,8 @@ public final class Connect {
     }
     list.sort((x, y) -> Integer.compare(order(x.id), order(y.id)));
     JSONObject b = j.optJSONObject("busy");
-    return new Overview(list, b == null ? null : str(b, "id"), b == null ? null : str(b, "message"), more(j.optJSONObject("more")), cachedAt);
+    return new Overview(list, b == null ? null : str(b, "id"), b == null ? null : str(b, "message"), more(j.optJSONObject("more")), cachedAt,
+      Extensions.parse(j));
   }
 
   private static int order (String id) {
@@ -679,12 +705,13 @@ public final class Connect {
   public static final String UNKNOWN = "unknown";
 
   /**
-   * The catalog the app ships (resources connect/catalog.json: the contract's connectors, what each adds, its steps
+   * The old-shape catalog the app ships for the old path (resources connect/more-legacy.json; the one extension
+   * standard's catalogue is connect/catalog.json, read by Extensions.bundled): the contract's connectors, what each adds, its steps
    * and fields, no states), so the very first "Add a service" draws at once, also offline. Every state is
    * [UNKNOWN] until the server answers; null if the file is missing or broken.
    */
   public static More bundledMore () {
-    try (java.io.InputStream in = Connect.class.getResourceAsStream("/connect/catalog.json")) {
+    try (java.io.InputStream in = Connect.class.getResourceAsStream("/connect/more-legacy.json")) {
       if (in == null) return null;
       java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
       byte[] buf = new byte[8192];
@@ -1181,15 +1208,7 @@ public final class Connect {
 
   /** The `oauth_token` cookie's value in a Cookie header ("a=1; oauth_token=…"); null when it is not there yet. */
   public static String oauthToken (String cookies) {
-    if (cookies == null) return null;
-    for (String c : cookies.split(";")) {
-      String t = c.trim();
-      if (t.startsWith("oauth_token=")) {
-        String v = t.substring("oauth_token=".length());
-        return v.isEmpty() ? null : v;
-      }
-    }
-    return null;
+    return ExtensionSheet.cookie(cookies, "oauth_token");
   }
 
   /** Where the WhatsApp sign-in may go in the in-app view: Google's own https pages only. */

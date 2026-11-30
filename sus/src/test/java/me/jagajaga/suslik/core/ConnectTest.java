@@ -571,7 +571,7 @@ public class ConnectTest {
     assertNotNull(m);
     List<String> ids = new ArrayList<>();
     for (Connect.Connector c : m.connectors) ids.add(c.id + "=" + c.state);
-    assertEquals(java.util.Arrays.asList("slack=connected", "garmin=off", "fireflies=off", "flights=connected", "oura=connected", "my-weather=connected"), ids);
+    assertEquals(java.util.Arrays.asList("slack=connected", "garmin=off", "fireflies=off", "flights=connected", "oura=connected", "linkedin=connected", "paperless=off", "my-weather=connected"), ids);
     assertEquals("Search and read your Slack; writes only after you approve the text.", m.get("slack").blurb);
     assertEquals(2, m.get("slack").fields.size());
     assertEquals(3, m.get("slack").steps.size());
@@ -672,12 +672,57 @@ public class ConnectTest {
     assertNull(Connect.cacheable(new JSONObject("{\"error\":\"x\"}")));
   }
 
+  // ---------------------------------------------------------------- the one extension standard's fields (Extensions)
+
+  @Test public void theOverviewCarriesTheExtensionsWhenTheServerSendsThem () {
+    JSONObject a = ExtensionsTest.answer();
+    a.put("connections", new JSONObject(SAMPLE).getJSONArray("connections"));
+    Connect.Overview o = Connect.overview(a);
+    assertEquals("the old fields are still read", Connect.IDS.size(), o.connections.size());
+    assertEquals(4, o.extensions.size());
+    assertEquals("example-chat", o.extensions.get(0).id);
+    assertEquals("example-mail", o.extension("example-mail").id);
+    assertNull(o.extension("nothing-like-it"));
+    assertEquals(1, o.accounts.size());
+    assertEquals(1, o.destinations.size());
+    assertTrue(o.backup.keyExported);
+    assertTrue("a sign-in waits (example-mail's browser): poll", o.isMoving());
+
+    Connect.Overview old = Connect.overview(new JSONObject(SAMPLE));
+    assertNull("an older server: no extensions", old.extensions);
+    assertNull(old.accounts);
+    assertNull(old.destinations);
+    assertNull(old.backup);
+    assertNull(old.extension("example-mail"));
+  }
+
+  @Test public void aConnectingExtensionIsMoving () {
+    JSONObject a = ExtensionsTest.answer();
+    a.getJSONArray("extensions").getJSONObject(1).getJSONObject("signin").put("login", JSONObject.NULL);
+    assertFalse(Connect.overview(a).isMoving());
+    a.getJSONArray("extensions").getJSONObject(2).put("state", "connecting");
+    assertTrue(Connect.overview(a).isMoving());
+  }
+
+  @Test public void thePhonesCopyKeepsNoExtensionSignIn () {
+    JSONObject a = ExtensionsTest.answer();
+    String kept = Connect.cacheable(a);
+    assertFalse("no sign-in address on the phone", kept.contains("auth.example.com"));
+    Connect.Overview o = Connect.cached(kept, 1_769_999_000_000L);
+    assertNull(o.extension("example-mail").login);
+    assertEquals("the rest is kept", Extensions.State.NEEDS_SIGNIN, o.extension("example-mail").state);
+    assertEquals(4, o.extensions.size());
+  }
+
   @Test public void theBundledCatalogIsTheContractsWithoutStates () {
     Connect.More b = Connect.bundledMore();
     assertNotNull("connect/catalog.json ships with the app", b);
     Connect.More demo = overview().more;
-    assertEquals("every catalog connector is bundled (his own never are)", demo.catalog().size(), b.connectors.size());
-    for (Connect.Connector d : demo.catalog()) {
+    // a module he installed on his server himself is his alone: never bundled
+    List<Connect.Connector> shipped = new ArrayList<>(demo.catalog());
+    shipped.removeIf(c -> DemoConnect.OWNER_MODULE.equals(c.id) || DemoConnect.OWNER_MODULE_OFF.equals(c.id));
+    assertEquals("every catalog connector is bundled (his own never are)", shipped.size(), b.connectors.size());
+    for (Connect.Connector d : shipped) {
       Connect.Connector x = b.get(d.id);
       assertNotNull(d.id + " is bundled", x);
       assertFalse(d.id + ": the bundle claims no state", x.isKnown());

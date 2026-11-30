@@ -75,13 +75,13 @@ class SusConnectorApprovalController(context: Context, tdlib: Tdlib, private val
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val p = proposal
     if (p == null) {
-      add(note(problem ?: unreachable?.let { offlineLine() } ?: "Loading…").apply { if (problem != null) setTextColorId(ColorId.textNegative) })
+      add(note(problem ?: unreachable?.let { ROW_OFFLINE } ?: "Loading…").apply { if (problem != null) setTextColorId(ColorId.textNegative) })
       if (unreachable != null) addCard(listOf(action(R.id.btn_suslikConnectRetry, R.drawable.baseline_refresh_24, "Try again")))
       return@buildList
     }
     add(note(if (p.isUpdate()) "The assistant proposes an update to ${p.title}. What runs now stays as it is until you approve."
       else "The assistant proposes a new connector. Your server wrote this summary from its definition: read it before you approve."))
-    if (unreachable != null) add(note(offlineLine()).setTextColorId(ColorId.textNegative))
+    if (unreachable != null) add(note(ROW_OFFLINE).setTextColorId(ColorId.textNegative))
     // The server's summary, one row per part, in its order (a part it does not send is left out).
     val s = p.summary
     val rows = listOfNotNull(
