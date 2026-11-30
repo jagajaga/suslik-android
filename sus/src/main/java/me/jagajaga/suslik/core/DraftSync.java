@@ -44,7 +44,6 @@ final class DraftSync {
 
   private final File file;
   private final LinkedHashMap<Long, State> byChat = new LinkedHashMap<>();
-
   DraftSync (File databaseDirectory) {
     this.file = databaseDirectory != null ? new File(databaseDirectory, FILE_NAME) : null;
   }
@@ -226,10 +225,6 @@ final class DraftSync {
 
   void remove (long chatId) {
     if (byChat.remove(chatId) != null) save();
-  }
-
-  void retainOnly (java.util.Set<Long> known) {
-    if (byChat.keySet().retainAll(known)) save();
   }
 
   void clear () {

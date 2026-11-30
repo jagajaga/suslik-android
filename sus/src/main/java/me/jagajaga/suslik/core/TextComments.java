@@ -18,15 +18,12 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.Date;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.TimeZone;
 import java.util.UUID;
 
@@ -247,16 +244,6 @@ public final class TextComments {
     if (byChat.remove(chatId) == null) return false;
     save();
     return true;
-  }
-
-  /** Drops comments of chats not in [known] (deleted elsewhere). */
-  public synchronized List<Long> retainOnly (Collection<Long> known) {
-    Set<Long> keep = new HashSet<>(known);
-    List<Long> gone = new ArrayList<>();
-    for (Long id : byChat.keySet()) if (!keep.contains(id)) gone.add(id);
-    for (Long id : gone) byChat.remove(id);
-    if (!gone.isEmpty()) save();
-    return gone;
   }
 
   /** Signed out: nothing is kept. */

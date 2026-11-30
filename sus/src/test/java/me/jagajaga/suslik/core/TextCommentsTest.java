@@ -383,8 +383,7 @@ public class TextCommentsTest {
     s.add(99, MSG, 0, 4, "Take", "y", 1, true);
     assertTrue(s.removeChat(CHAT));
     assertFalse(s.removeChat(CHAT));
-    assertEquals(Collections.singletonList(99L), s.retainOnly(Collections.singletonList(1L)));
-    assertEquals(0, s.total());
+    assertEquals("the other chat's stay", 1, s.total());
     add(s, MSG, "tram 12", "x");
     s.clear();
     assertFalse(new File(dir, TextComments.FILE_NAME).exists());

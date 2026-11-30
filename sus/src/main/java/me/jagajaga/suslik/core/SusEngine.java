@@ -345,6 +345,10 @@ public final class SusEngine implements Client.Engine {
   private DraftSync draftSync = new DraftSync(null);
   /** Chats whose draft is on its way to the gateway now, and those changed again meanwhile. */
   private final java.util.Set<Long> draftsInFlight = new java.util.HashSet<>(), draftsAgain = new java.util.HashSet<>();
+  /** Chats the server left out of its list or says are deleted, still here for what is unsent in them. */
+  private final java.util.Set<Long> unlisted = new java.util.HashSet<>();
+  /** Chats he deleted here: a draft event or answer still on its way does not bring their text back. */
+  private final java.util.Set<Long> deletedHere = new java.util.HashSet<>();
 
   public SusEngine (Client.ResultHandler updateHandler, Client.ExceptionHandler updateExceptionHandler, Client.ExceptionHandler defaultExceptionHandler) {
     this.updateHandler = updateHandler;
@@ -1524,12 +1528,12 @@ public final class SusEngine implements Client.Engine {
     b.startEvents(new SusBackend.EventListener() {
       @Override
       public void onChatUpdated (SusModel.ChatInfo chat) {
-        post(() -> { if (backend == b) applyChat(chat); });
+        post(() -> { if (backend == b) applyListed(chat); });
       }
 
       @Override
       public void onChatDeleted (long chatId) {
-        post(() -> { if (backend == b) removeChat(chatId); });
+        post(() -> { if (backend == b) chatMissing(chatId); });
       }
 
       @Override
@@ -2025,7 +2029,9 @@ public final class SusEngine implements Client.Engine {
     List<Long> ids = new ArrayList<>();
     Map<Long, java.util.Collection<SusModel.MessageInfo>> held = new HashMap<>();
     for (ChatState c : recent) {
-      if (c.info.lastMessage == null && c.messages.isEmpty()) continue; // a new chat with nothing in it yet is the server's to list
+      // A new chat with nothing in it yet is the server's to list, which it does from the first message on: one with
+      // something unsent is kept here.
+      if (c.info.lastMessage == null && c.messages.isEmpty() && !hasUnsent(c.info.id)) continue;
       infos.add(c.info);
       ids.add(c.info.id);
       if (!c.messages.isEmpty()) held.put(c.info.id, c.messages.values());
@@ -2074,7 +2080,7 @@ public final class SusEngine implements Client.Engine {
             // Shown from the phone's copy: what arrived since is as old as it would be on a start without one.
             held.notifiedUpTo = Math.max(held.notifiedUpTo, chat.lastMessage.id);
           }
-          applyChat(chat);
+          applyListed(chat);
         }
         fromStore.clear();
         saveChatsSoon();
@@ -2085,15 +2091,12 @@ public final class SusEngine implements Client.Engine {
         for (Long id : new ArrayList<>(chats.keySet())) {
           ChatState c = chats.get(id);
           // Drafts (new chats without messages) exist only here until their first message.
-          if (!seen.contains(id) && !(c != null && c.info.lastMessage == null && c.messages.isEmpty())) {
-            removeChat(id);
+          if (!seen.contains(id) && (unlisted.contains(id) || !(c != null && c.info.lastMessage == null && c.messages.isEmpty()))) {
+            chatMissing(id);
           }
         }
         moveLocalMutesToServer();
         refreshFolders();
-        drafts.retainOnly(chats.keySet()); // chats deleted elsewhere take their drafts with them
-        comments.retainOnly(chats.keySet());
-        draftSync.retainOnly(chats.keySet());
         emitUnreadCounts();
       }
       chatsLoaded = true;
@@ -2348,16 +2351,54 @@ public final class SusEngine implements Client.Engine {
     emitLastMessage(c);
   }
 
+  /** Something typed here and not sent: a draft, comments, or a message still in the outbox. */
+  private boolean hasUnsent (long chatId) {
+    if (drafts.get(chatId) != null || comments.count(chatId) > 0) return true;
+    for (Outbox.Item item : outbox.values()) if (item.chatId == chatId) return true;
+    return false;
+  }
+
+  /** Whether the chat is here and, as far as the phone knows, on the server. */
+  private boolean onServer (long chatId) {
+    return chats.containsKey(chatId) && !unlisted.contains(chatId);
+  }
+
+  /** The server listed or announced the chat: a draft that waited for it goes now. */
+  private void applyListed (SusModel.ChatInfo info) {
+    boolean back = !onServer(info.id);
+    unlisted.remove(info.id);
+    deletedHere.remove(info.id); // it really is back
+    applyChat(info);
+    if (back) pushDraft(info.id);
+  }
+
+  /**
+   * The server left the chat out of its list, or says it is deleted: neither deletes what is unsent in it. With
+   * something unsent the chat stays in the list, so that can be found and used; it goes with a later list once
+   * nothing is unsent, or when he deletes it here. An open one stays too: the composer saves its text on leaving.
+   */
+  private void chatMissing (long chatId) {
+    ChatState c = chats.get(chatId);
+    if (c != null && (c.opened || hasUnsent(chatId))) unlisted.add(chatId);
+    else removeChat(chatId);
+  }
+
+  /** He deleted the chat here: what was typed in it and not sent goes with it. */
+  private void forgetUnsent (long chatId) {
+    drafts.remove(chatId);
+    comments.removeChat(chatId);
+    draftSync.remove(chatId);
+  }
+
+  /** Takes the chat off the lists. What was typed in it and not sent is not touched ({@link #forgetUnsent}). */
   private void removeChat (long chatId) {
+    unlisted.remove(chatId);
     ChatState c = chats.remove(chatId);
     if (c == null) {
       return;
     }
     ThinkingSteps.forgetChat(chatId);
     BackgroundWork.forgetChat(chatId);
-    drafts.remove(chatId);
-    comments.removeChat(chatId);
-    draftSync.remove(chatId);
     emit(new TdApi.UpdateChatPosition(chatId, new TdApi.ChatPosition(TdFactory.chatList(c.info), 0, false, null)));
     emit(new TdApi.UpdateChatRemovedFromList(chatId, TdFactory.chatList(c.info)));
     for (SusFolders.Folder fo : folderView.of(chatId)) {
@@ -2593,7 +2634,7 @@ public final class SusEngine implements Client.Engine {
   /** Sends the chat's draft as it is now (one request per chat at a time; a change meanwhile goes right after). */
   private void pushDraft (long chatId) {
     SusBackend b = backend;
-    if (b == null || !draftSync.dirty(chatId)) return;
+    if (b == null || deletedHere.contains(chatId) || !draftSync.dirty(chatId) || !onServer(chatId)) return; // applyListed sends it once the chat is listed
     if (draftsInFlight.contains(chatId)) {
       draftsAgain.add(chatId);
       return;
@@ -2617,7 +2658,8 @@ public final class SusEngine implements Client.Engine {
       }
       if (error != null) {
         log("drafts: chat %d refused (%d %s)", chatId, error.code, error.getMessage());
-        if (draftSync.at(chatId) == at) draftSync.drop(chatId);
+        // 404: the server does not have the chat (now); the change is not on it and keeps waiting.
+        if (error.code != 404 && draftSync.at(chatId) == at) draftSync.drop(chatId);
       } else {
         try {
           JSONObject answer = new JSONObject(json);
@@ -2660,7 +2702,7 @@ public final class SusEngine implements Client.Engine {
    */
   private void mergeDraft (JSONObject json, boolean snapshot) {
     DraftSync.Remote r = DraftSync.parse(json);
-    if (r.chatId == 0) return;
+    if (r.chatId == 0 || deletedHere.contains(r.chatId)) return; // deleted here: a late event says nothing
     long local = draftSync.at(r.chatId);
     String sig = DraftSync.signature(json);
     if (r.updatedAt > local || draftSync.tieFromElsewhere(r.chatId, r.updatedAt, sig)) {
@@ -3366,11 +3408,13 @@ public final class SusEngine implements Client.Engine {
       return;
     }
     backend.deleteChat(chatId, onThread((ignored, error) -> {
-      if (error != null) {
+      if (error != null && error.code != 404) { // 404: already gone there, and he wants it gone here
         reply(p, toError(error));
         return;
       }
+      deletedHere.add(chatId);
       removeChat(chatId);
+      forgetUnsent(chatId);
       reply(p, new TdApi.Ok());
     }));
   }

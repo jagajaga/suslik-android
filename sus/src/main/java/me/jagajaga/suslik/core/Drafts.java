@@ -35,7 +35,6 @@ final class Drafts {
 
   private final File file;
   private final LinkedHashMap<Long, TdApi.DraftMessage> byChat = new LinkedHashMap<>();
-
   Drafts (File databaseDirectory) {
     this.file = databaseDirectory != null ? new File(databaseDirectory, FILE_NAME) : null;
   }
@@ -88,15 +87,6 @@ final class Drafts {
 
   boolean remove (long chatId) {
     return set(chatId, null);
-  }
-
-  /** Drops drafts of chats not in [known] (deleted elsewhere). */
-  List<Long> retainOnly (java.util.Set<Long> known) {
-    List<Long> gone = new ArrayList<>();
-    for (Long id : byChat.keySet()) if (!known.contains(id)) gone.add(id);
-    for (Long id : gone) byChat.remove(id);
-    if (!gone.isEmpty()) save();
-    return gone;
   }
 
   /** Signed out: nothing is kept. */
