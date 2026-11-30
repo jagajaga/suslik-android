@@ -79,7 +79,7 @@ object GlassWallpaper {
    * contours (the 2026-11-30 header-stretch). So each page that draws the wallpaper ([draw] with a host view) draws it
    * through its own RenderNode, and the bar clips that node out of the strip it covers ([clipUnder]): a property of the
    * node, applied in the same frame to both the page and the blur's recording of it, no re-recording. Only pages whose
-   * wallpaper starts at the window's top are clipped, and the bar draws the wallpaper as such a page does ([drawWindow]).
+   * wallpaper covers the bar from its top are clipped, and the bar draws the wallpaper as such a page does ([drawWindow]).
    *
    * In the strip the page also clears what lies under its wallpaper ([Host.clear]): an opaque wallpaper hides whatever its
    * parents painted before it (the chat list sits on a solid filling), and with the wallpaper left out that showed in the
@@ -97,8 +97,10 @@ object GlassWallpaper {
   }
   private val clearPaint = Paint().also { it.xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }
   private val hosts = java.util.WeakHashMap<View, Host>()
-  private val strips = java.util.WeakHashMap<View, Int>() // a window's blurred content → its bar's strip
+  private class Strip(val top: Int, val height: Int) // the bar's top in the window, and its height
+  private val strips = java.util.WeakHashMap<View, Strip>() // a window's blurred content → its bar's strip
   private val hl = IntArray(2)
+  private val vl = IntArray(2)
   private val clipRect = Rect()
   private val local = Rect()
 
@@ -125,21 +127,26 @@ object GlassWallpaper {
   }
 
   /**
-   * The frosted bar of [root]'s window covers its top [height] px and draws the wallpaper there itself (0: it does not,
-   * every page draws all of its wallpaper). Called by the bar on each of its draws.
+   * The frosted bar [bar] of [root]'s window covers its top [height] px and draws the wallpaper there itself (0: it does
+   * not, every page draws all of its wallpaper). Called by the bar on each of its draws.
    */
-  @JvmStatic fun clipUnder(root: View, height: Int) {
-    if (height > 0) strips[root] = height else strips.remove(root)
+  @JvmStatic fun clipUnder(root: View, bar: View, height: Int) {
+    if (height > 0) {
+      bar.getLocationInWindow(hl)
+      strips[root] = Strip(hl[1], height)
+    } else strips.remove(root)
     for ((v, h) in hosts) clip(v, h)
   }
 
   private fun clip(v: View, h: Host) {
     var rows = 0
-    if (v.isAttachedToWindow) for ((root, height) in strips) {
+    if (v.isAttachedToWindow) for ((root, strip) in strips) {
       if (!descends(v, root)) continue
       v.getLocationInWindow(hl)
-      // Starts at the window's top: the bar's pixels are its pixels. Anywhere else, the page keeps its wallpaper.
-      if (hl[1] + h.top == 0) rows = height
+      // Starts at or above the bar's top and reaches below it: the rows down to the bar's bottom are the bar's.
+      // Anywhere else (a page below the bar), the page keeps its wallpaper.
+      val top = hl[1] + h.top
+      if (top <= strip.top && top + h.height > strip.top) rows = strip.top + strip.height - top
       break
     }
     if (rows == h.clip) return
@@ -162,25 +169,41 @@ object GlassWallpaper {
   }
 
   /**
-   * The bar's own wallpaper behind [view]'s top [height] px: drawn exactly as the page of [root] at the window's top-left
-   * draws its own (the same size, so the same pixels, 1:1 or stretched). False when no such page draws the wallpaper
-   * (a screen of another colour, a page sliding in): the pages keep theirs and the bar blurs it as before.
+   * The bar's own wallpaper behind [view]'s top [height] px: drawn exactly as the page of [root] under it draws its own
+   * (the same size and offset, so the same pixels, 1:1 or stretched). The page lines up with the bar on the left and
+   * covers it, wherever both sit in the window: in landscape the window runs under the display cutout and both start
+   * past its inset (2026-12-01). Of nested pages (the chat list on its screen) the innermost is the one on top. False when
+   * no page draws the wallpaper there (a screen of another colour, a page sliding in): the pages keep theirs and the bar
+   * blurs it as before.
    */
   @JvmStatic fun drawWindow(c: Canvas, view: View, root: View, width: Int, height: Int): Boolean {
+    view.getLocationInWindow(vl)
     var page: Host? = null
+    var pageTop = 0
+    var depth = -1
     for ((v, h) in hosts) {
-      if (!v.isAttachedToWindow || !descends(v, root)) continue
+      if (!v.isAttachedToWindow || h.width != width) continue
+      val d = depthIn(v, root)
+      if (d <= depth) continue
       v.getLocationInWindow(hl)
-      if (hl[0] == 0 && hl[1] + h.top == 0 && h.width == width) { page = h; break }
+      val top = hl[1] + h.top
+      if (hl[0] == vl[0] && top <= vl[1] && top + h.height >= vl[1] + height) { page = h; pageTop = top; depth = d }
     }
     if (page == null) return false
-    view.getLocationInWindow(hl)
     val s = c.save()
     c.clipRect(0, 0, width, height)
-    c.translate(-hl[0].toFloat(), -hl[1].toFloat())
+    c.translate(0f, (pageTop - vl[1]).toFloat())
     val drew = draw(c, local.apply { set(0, 0, page.width, page.height) })
     c.restoreToCount(s)
     return drew
+  }
+
+  /** How deep [v] lies under [root] (1: a child), or -1 when it is not under it. */
+  private fun depthIn(v: View, root: View): Int {
+    var d = 1
+    var p: android.view.ViewParent? = v.parent
+    while (p != null) { if (p === root) return d; d++; p = p.parent }
+    return -1
   }
 
   /**

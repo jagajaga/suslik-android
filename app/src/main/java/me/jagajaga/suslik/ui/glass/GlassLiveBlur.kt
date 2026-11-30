@@ -254,7 +254,7 @@ class GlassLiveBlur(private val header: View, private val source: View) {
    */
   private fun strip(drew: Boolean, height: Int) {
     stripped = drew
-    GlassWallpaper.clipUnder(source, if (drew) height else 0)
+    GlassWallpaper.clipUnder(source, header, if (drew) height else 0)
   }
   private var stripped = false
 
