@@ -26,9 +26,6 @@ set(THIRDPARTY_DIR "${PROJECT_SOURCE_DIR}/third_party")
 set(TDLIB_DIR "${TGX_ROOT_DIR}/tdlib")
 set(UTILS_DIR "${THIRDPARTY_DIR}/jni-utils")
 
-# Suslik: calls are not part of the app.
-set(ENABLE_TGVOIP no)
-
 # Using webp only if building for 32-bit platform
 #if (${ANDROID_ABI} STREQUAL "armeabi-v7a" OR ${ANDROID_ABI} STREQUAL "x86")
 #  set(USE_WEBP yes)
@@ -151,13 +148,6 @@ foreach(FFMPEG_LIB IN LISTS FFMPEG_LIBS)
     message(WARNING "Missing dependency: ${FFMPEG_LIB}. Run :app:buildFfmpeg or Refresh Linked C++ Projects.")
   endif()
 endforeach()
-
-# tgcalls
-if (${ENABLE_TGVOIP})
-  add_subdirectory(
-    "${PROJECT_SOURCE_DIR}/tgvoip"
-  )
-endif()
 
 # == Target ==
 
