@@ -96,8 +96,8 @@ class SusLiveService : Service() {
       b.setContentTitle("Saving…")
         .setContentText("Kept on this phone until the server is back")
     } else if (SusLive.saving) {
-      b.setContentTitle("Saving the meeting…")
-        .setContentText("Summary, decisions and action items are being written")
+      b.setContentTitle("Finishing meeting…")
+        .setContentText("Open Suslik to check if it was saved")
     } else {
       b.setContentTitle(if (SusLive.reconnecting) "Listening · reconnecting…" else "Listening to the meeting")
         .setContentText(if (SusLive.reconnecting) "No connection to your server: the words are kept on this phone meanwhile."

@@ -120,7 +120,7 @@ class SusMeetingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         val mac = !live.listening && !live.saving
         row.setTitle(if (mac) "Your Mac is listening to a call" else "Live meeting")
         row.setSubtitle(when {
-          live.saving -> "Saving the meeting…"
+          live.saving -> "Finishing…"
           mac -> "Follow it and ask from this phone"
           else -> "Listening · %s".format(me.jagajaga.suslik.core.LiveText.clock(live.elapsed()))
         })

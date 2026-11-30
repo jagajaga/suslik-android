@@ -103,9 +103,9 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
       when (st) {
         LiveSession.Phase.SAVING -> {
           if (room.connected()) multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, "Stopped",
-            "Saving the meeting: the summary, decisions and action items are being written…")
+            "Suslik is finishing this meeting. If enough was written down, it tries to make a Meetings entry. If very few words are written down, they may not be saved.")
           else multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, "Saving… (kept on this phone until the server is back)",
-            "No connection to your server right now. Every word is kept on this phone and goes to the server as soon as it answers; the meeting is made then.")
+            "No connection to your server right now. Suslik will try to send what was written down when the server answers. If enough was written down, it then tries to make a Meetings entry. If very few words are written down, they may not be saved.")
         }
         LiveSession.Phase.FAILED -> if (room.serverHasAll()) {
           multi("status", R.id.btn_suslikLiveSaving, R.drawable.baseline_sync_24, "Saving on your server",
@@ -132,7 +132,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
         }
         LiveSession.Phase.DISCARDED, LiveSession.Phase.CLOSED -> {
           val why = when {
-            st == LiveSession.Phase.DISCARDED -> "Almost nothing was said, so no meeting was made."
+            st == LiveSession.Phase.DISCARDED -> "No new meeting was made. If very few words are written down, they may not be saved. If this meeting was interrupted, check Meetings for an earlier part."
             room.error() == "owner only" -> "Only the owner's account can use the live assistant."
             room.error() == "not set up" -> "Your server has no live assistant yet."
             else -> "The meeting could not be saved" + (room.error()?.let { ": $it" } ?: ".")
@@ -151,7 +151,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
       }
       plain(ListItem.TYPE_SHADOW_BOTTOM)
       if (room.phase() == LiveSession.Phase.OPEN || room.phase() == LiveSession.Phase.CONNECTING || (room.phase() == LiveSession.Phase.IDLE && SusLive.listening)) {
-        note("consent", consent() + gaps())
+        note("consent", consent() + " If very few words are written down, they may not be saved." + gaps())
         earsProblem()?.let { (title, text) ->
           plain(ListItem.TYPE_SHADOW_TOP)
           multi("problem", R.id.btn_suslikLiveProblem, R.drawable.baseline_error_24, title, text, TONE_RED)
@@ -188,7 +188,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
       plain(ListItem.TYPE_SEPARATOR)
       valued("lang", R.id.btn_suslikLiveLang, R.drawable.baseline_translate_24, "Language", languageValue())
       plain(ListItem.TYPE_SHADOW_BOTTOM)
-      note("how", "Put the phone on the table. Android's speech recognizer writes down what is said, on this phone; only the words go to your server. No sound is recorded or sent. The phone can't tell voices apart, so everyone is in one transcript. Ask by typing or by holding the mic row. Stop makes a Meetings entry with the summary, decisions and action items.")
+      note("how", "Put the phone on the table. Android's speech recognizer writes down what is said, on this phone; only the words go to your server. No sound is recorded or sent. The phone can't tell voices apart, so everyone is in one transcript. Ask by typing or by holding the mic row. When you stop, Suslik tries to make a Meetings entry with the summary, decisions and action items if enough was written down. If very few words are written down, they may not be saved.")
       header("packs", "Speech recognition on this phone")
       plain(ListItem.TYPE_SHADOW_TOP)
       valued("packEn", R.id.btn_suslikLivePackEn, R.drawable.baseline_language_24, "English", packValue("en-US"))
@@ -471,7 +471,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
     }
     when {
       SusLive.callActive(a) -> confirm("You're on a call: Android keeps the microphone from other apps until it ends. Listen anyway?", "Listen", R.drawable.baseline_mic_24) { go() }
-      SusLive.macLive -> confirm("Your Mac is listening to a call. Starting here ends and saves that one.", "Start here", R.drawable.baseline_mic_24) { go() }
+      SusLive.macLive -> confirm("Your Mac is listening to a call. Starting here ends that one. If very few words were written down there, they may not be saved.", "Start here", R.drawable.baseline_mic_24) { go() }
       else -> go()
     }
   }
