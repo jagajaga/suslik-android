@@ -44,3 +44,5 @@ bubbleOut_pressed: #FFFFFF18
 bubble_buttonRipple_noWallpaper: #085A3830
 tooltip: #0A1F16E6
 statusBar, statusBarLegacy: #0000
+textNegative, iconNegative: #891518
+textSecure: #064A1E

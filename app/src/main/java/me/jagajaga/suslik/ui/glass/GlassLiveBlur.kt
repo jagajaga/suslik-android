@@ -77,6 +77,7 @@ class GlassLiveBlur(private val header: View, private val source: View) {
   }
 
   companion object {
+
     /** How opaque the bar's colour is over the blurred content (mockups: `--glass` .55 – `--glass2` .74). */
     const val BAR_ALPHA = .68f
     const val BLUR_DP = 26f
@@ -147,7 +148,7 @@ class GlassLiveBlur(private val header: View, private val source: View) {
 
   /**
    * The frosted bar itself: the blurred content, the bar's colour over it ([alpha] of it: 0 = no bar, the header's pills
-   * float on the content), grain, and a faint line at the bottom. In the header's coordinates, [height] px tall.
+   * float on the content), dithered, and a faint line at the bottom. In the header's coordinates, [height] px tall.
    */
   fun drawBar(c: Canvas, width: Int, height: Int, color: Int, alpha: Float) {
     if (alpha <= 0f) {
@@ -155,8 +156,7 @@ class GlassLiveBlur(private val header: View, private val source: View) {
       return
     }
     draw(c)
-    barPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(Glass.barTint(color), (android.graphics.Color.alpha(color) * alpha * Glass.barAlpha(color)).toInt())
-    c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), barPaint)
+    drawTint(c, width, height, androidx.core.graphics.ColorUtils.setAlphaComponent(Glass.barTint(color), (android.graphics.Color.alpha(color) * alpha * Glass.barAlpha(color)).toInt()))
     val line = Math.max(1f, Glass.dp(.5f))
     val deep = DeepGlass.family()
     barPaint.color = deep?.let { Glass.palette(Glass.STYLE_BAR).rim and 0xFFFFFF or (0x38 shl 24) } ?: Glass.palette(Glass.STYLE_BAR).rim2
@@ -165,6 +165,33 @@ class GlassLiveBlur(private val header: View, private val source: View) {
   }
 
   private val barPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+  /**
+   * The bar's tint, dithered. Under the bar the soft wallpaper (or its blur, which is 8-bit and undithered) is squeezed to
+   * a third of its range, below its own dither, so a flat tint leaves the gradient falling through its few levels in flat
+   * steps that show as bands. The tint is a 64 px tile of [color] with each channel moved by -k, 0 or +k (triangular, its
+   * own phase per channel; k so that the move is one level after blending at the tint's alpha), so the blend is dithered before it is rounded to 8 bits: one level of noise, no steps.
+   */
+  private fun drawTint(c: Canvas, width: Int, height: Int, color: Int) {
+    if (tintColor != color || tintPaint.shader == null) {
+      tintColor = color
+      val n = 64
+      val rnd = java.util.Random(0x5A5L)
+      val a = android.graphics.Color.alpha(color)
+      // One level after the blend: a faint tint (a dark bar is mostly its blurred content) moves its colour further.
+      val k = if (a <= 0) 0 else Math.round(255f / a).coerceIn(1, 8)
+      fun tri() = (rnd.nextInt(2) + rnd.nextInt(2) - 1) * k
+      fun ch(v: Int) = (v + tri()).coerceIn(0, 255)
+      val r = android.graphics.Color.red(color)
+      val g = android.graphics.Color.green(color); val b = android.graphics.Color.blue(color)
+      val px = IntArray(n * n) { android.graphics.Color.argb(a, ch(r), ch(g), ch(b)) }
+      tintPaint.shader = android.graphics.BitmapShader(android.graphics.Bitmap.createBitmap(px, n, n, android.graphics.Bitmap.Config.ARGB_8888),
+        Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    }
+    c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), tintPaint)
+  }
+  private val tintPaint = android.graphics.Paint()
+  private var tintColor = 0
   private val liftPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
   private val liftRect = RectF()
 
@@ -187,8 +214,7 @@ class GlassLiveBlur(private val header: View, private val source: View) {
   private fun drawTopFrost(c: Canvas, width: Int, height: Int, color: Int) {
     val s = c.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
     draw(c)
-    barPaint.color = androidx.core.graphics.ColorUtils.setAlphaComponent(Glass.barTint(color), (android.graphics.Color.alpha(color) * Glass.barAlpha(color)).toInt())
-    c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), barPaint)
+    drawTint(c, width, height, androidx.core.graphics.ColorUtils.setAlphaComponent(Glass.barTint(color), (android.graphics.Color.alpha(color) * Glass.barAlpha(color)).toInt()))
     if (fadeHeight != height || fadePaint.shader == null) {
       fadeHeight = height
       // Full strength down past the pills' bottom edge (they end 6 dp above the header's bottom), fading only in the

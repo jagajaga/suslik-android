@@ -199,6 +199,9 @@ abstract class SusSecretsPage(context: Context, tdlib: Tdlib) : SusList(context,
     if (m != null && item.viewType == ListItem.TYPE_INFO_MULTILINE) {
       val w = m.wrapper ?: wrap(m).also { m.wrapper = it }
       view.setText(w)
+      // The small line ("Last apply · Nov 26, 11:40 AM · from the app on …") wraps in full: never cut to "…".
+      view.setAllowMultiLineName(true)
+      view.requestLayout()
       view.contentDescription = m.text // the row draws its text; the dump and screen readers get it here
       return
     }

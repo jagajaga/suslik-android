@@ -1856,7 +1856,7 @@ public class SettingsAdapter extends RecyclerView.Adapter<SettingHolder> impleme
         textView.setTextColor(Theme.getColor(item.getTextColorId(viewType == ListItem.TYPE_DESCRIPTION_CENTERED ? ColorId.textLight : ColorId.background_textLight)));
         int paddingLeft = Screen.dp(16f) + item.getTextPaddingLeft();
         int paddingRight = Screen.dp(16f) + item.getTextPaddingRight();
-        textView.setText(item.getString());
+        textView.setText(me.jagajaga.suslik.ui.SusNoteText.of(item.getString()));
         if (holder.itemView.getPaddingLeft() != paddingLeft || holder.itemView.getPaddingRight() != paddingRight) {
           holder.itemView.setPadding(paddingLeft, holder.itemView.getPaddingTop(), paddingRight, holder.itemView.getPaddingBottom());
         }

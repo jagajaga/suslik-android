@@ -25,7 +25,7 @@ bubble_buttonRipple_noWallpaper, iv_textReferenceOutlinePressed: #FFFFFF20
 bubble_chatSeparator, bubbleIn_outline, bubbleIn_separator, bubbleOut_outline, chatSeparator, inputInactive, iv_separator, separator, shareSeparator: #FFFFFF21
 bubble_messageSelection, bubbleIn_pressed: #00000020
 bubble_messageSelectionNoWallpaper: #0000002A
-bubbleIn_progress, controlActive, inputActive, profileSectionActive, profileSectionActiveContent, progress, promo, textNeutral, textSearchQueryHighlight, togglerActive, togglerPositive, playerButtonActive: #5AB0FF
+bubbleIn_progress, controlActive, inputActive, profileSectionActive, profileSectionActiveContent, progress, promo, textSearchQueryHighlight, togglerActive, togglerPositive, playerButtonActive: #5AB0FF
 bubbleIn_text: #F1F4F8
 bubbleOut_text, drawerText, headerButtonIcon, headerLightIcon, headerLightText, introSectionActive, iv_blockQuoteLine, iv_header, iv_pageTitle, iv_text, iv_textCode, iv_textMarked, iv_textReference, playerButton, text, themeBlackWhite, fillingActiveContent, bubbleIn_fillingActiveContent, bubbleOut_fillingActiveContent, badgeText, circleButtonRegularIcon, circleButtonThemeIcon, circleButtonActiveIcon, headerText, headerTabActive, headerTabActiveText, statusBarContent: #FFF
 bubbleIn_textLink, iv_textLink, iv_textMarkedLink, messageAuthor, notificationLink, textLink: #9AD0FF
@@ -54,7 +54,6 @@ iv_textReferenceOutline: #FFF4
 messageSelection: #9AD0FF10
 messageVerticalLine: #4F98E0
 nameInactive, lineInactive, themeNightBlack: #6A6A6A
-notificationSecure, textSecure: #78E27E
 placeholder: #FFFFFF0C
 playerCoverIcon: #7C93B0
 previewBackground: #00000070
@@ -71,3 +70,6 @@ blockQuoteText, blockQuoteLine: #BFD2E6
 bubbleIn_blockQuoteText, bubbleIn_blockQuoteLine: #A3B8D0
 bubbleOut_blockQuoteText, bubbleOut_blockQuoteLine: #A6C8E3
 headerIcon: #E4EEF8
+textNegative, iconNegative: #FFC2BD
+textSecure, notificationSecure: #8EE894
+textNeutral: #9AD0FF
