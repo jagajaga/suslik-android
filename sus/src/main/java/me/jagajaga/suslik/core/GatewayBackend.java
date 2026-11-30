@@ -44,6 +44,7 @@ public final class GatewayBackend implements SusBackend {
     .connectTimeout(CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
     .readTimeout(60, TimeUnit.SECONDS)
     .pingInterval(20, TimeUnit.SECONDS)
+    .addNetworkInterceptor(new RedirectBodies()) // the clients made from this one have it too
     .build();
   static final OkHttpClient READS = SHARED.newBuilder().callTimeout(Freshness.READ_TIMEOUT_S, TimeUnit.SECONDS).build();
   static final OkHttpClient WRITES = SHARED.newBuilder().callTimeout(WRITE_TIMEOUT_S, TimeUnit.SECONDS).build();
@@ -524,8 +525,10 @@ public final class GatewayBackend implements SusBackend {
     return t;
   });
 
+  /** A file upload's requests: only their own host's answer says what arrived. */
   private JSONObject execJson (Request request) throws IOException, SusException {
     try (Response response = http.newCall(request).execute(); ResponseBody body = response.body()) {
+      if (!RedirectBodies.sameHost(request, response.request())) throw new RedirectBodies.Refused();
       String text = body != null ? body.string() : "";
       JSONObject json;
       try {
@@ -579,6 +582,8 @@ public final class GatewayBackend implements SusBackend {
               } else {
                 throw e;
               }
+            } catch (RedirectBodies.Refused e) {
+              throw e; // the same answer would come again: the message is kept and tried later
             } catch (IOException e) {
               if (++failures >= 8) throw e;
               Thread.sleep(Math.min(30_000, 1000L << failures));

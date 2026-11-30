@@ -39,7 +39,9 @@ final class SessionStore {
     if (url.isEmpty() || token.isEmpty()) {
       return null;
     }
-    return new SusModel.Session(url, token, props.getProperty("ownerName", "Me"), props.getProperty("botName", ""));
+    SusModel.Session s = new SusModel.Session(url, token, props.getProperty("ownerName", "Me"), props.getProperty("botName", ""));
+    s.account = props.getProperty("account", "");
+    return s;
   }
 
   void save (SusModel.Session s) {
@@ -52,6 +54,7 @@ final class SessionStore {
     props.setProperty("token", s.token);
     props.setProperty("ownerName", s.ownerName == null ? "" : s.ownerName);
     props.setProperty("botName", s.botName == null ? "" : s.botName);
+    if (s.account != null && !s.account.isEmpty()) props.setProperty("account", s.account);
     File tmp = new File(file.getPath() + ".tmp");
     try (OutputStream out = new FileOutputStream(tmp)) {
       props.store(out, "Suslik session");

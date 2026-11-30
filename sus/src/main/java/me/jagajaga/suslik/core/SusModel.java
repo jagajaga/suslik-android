@@ -171,6 +171,8 @@ public final class SusModel {
     public String token = "";
     public String ownerName = "";
     public String botName = "";
+    /** `/me`'s account (who signed in on this server); empty until it has been read. */
+    public String account = "";
 
     public Session () { }
 

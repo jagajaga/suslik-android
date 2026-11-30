@@ -477,6 +477,7 @@ class ServerApi(baseUrl: String, private val token: String, private val client: 
             .connectTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(10, TimeUnit.MINUTES) // per write; a slow uplink stalls, it doesn't time out the whole upload
             .readTimeout(5, TimeUnit.MINUTES)
+            .addNetworkInterceptor(RedirectBodies()) // the clients made from this one have it too
             .build()
 
         /** A screen's reads (People, a person, the map): 15 s in all, connect 10 s (the offline-first contract). */

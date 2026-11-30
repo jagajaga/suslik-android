@@ -118,6 +118,7 @@ public final class SecretsClient {
     .connectTimeout(GatewayBackend.CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
     .readTimeout(40, TimeUnit.SECONDS)   // a change waits up to 15 s for the host on the server
     .callTimeout(GatewayBackend.WRITE_TIMEOUT_S, TimeUnit.SECONDS)
+    .addNetworkInterceptor(new RedirectBodies()) // the clients made from this one have it too
     .build();
   /** A page's read: 15 s in all (the offline-first contract), as the gateway's other screens. */
   private static final OkHttpClient READ = HTTP.newBuilder().callTimeout(Freshness.READ_TIMEOUT_S, TimeUnit.SECONDS).build();

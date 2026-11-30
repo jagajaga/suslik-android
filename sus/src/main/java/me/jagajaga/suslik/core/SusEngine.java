@@ -1282,18 +1282,7 @@ public final class SusEngine implements Client.Engine {
       long t0 = System.currentTimeMillis();
       savedChats = chatStore.load(ChatStore.account(session.serverUrl, session.token));
       if (savedChats != null) log("chats: %d restored from the phone (%d windows) in %d ms", savedChats.chats.size(), savedChats.windows.size(), System.currentTimeMillis() - t0);
-      drafts.load();
-      if (!drafts.all().isEmpty()) log("drafts: %d restored", drafts.all().size());
-      comments.load();
-      if (comments.total() > 0) log("comments: %d restored", comments.total());
-      draftSync.load(drafts, comments);
-      pendingChanges.load();
-      if (!pendingChanges.isEmpty()) log("pins/stars: %d change(s) waiting for the server", pendingChanges.all().size());
-      for (Outbox.Item item : outboxStore.load()) {
-        outbox.put(item.clientId, item);
-        sendingCounter = Math.max(sendingCounter, item.sendingId + Math.max(0, item.parts.size() - 1));
-      }
-      if (!outbox.isEmpty()) log("outbox: %d unsent message(s) restored", outbox.size());
+      loadSavedWork();
     } else {
       outboxStore.clear();
       pendingChanges.clear();
@@ -1307,12 +1296,67 @@ public final class SusEngine implements Client.Engine {
     reply(p, new TdApi.Ok());
     if (session != null) {
       becomeReady();
+      SusModel.Session started = session;
+      if (backend != null) readAccount(backend, started, null); // a session saved before accounts were kept
     } else {
       setAuthState(new TdApi.AuthorizationStateWaitPhoneNumber());
     }
     List<Pending> woke = new ArrayList<>(waitingForSession);
     waitingForSession.clear();
     for (Pending w : woke) handle(w);
+  }
+
+  /** Reads the unsent work files of the signed-in account (at start, or after held work came back). */
+  private void loadSavedWork () {
+    drafts.load();
+    if (!drafts.all().isEmpty()) log("drafts: %d restored", drafts.all().size());
+    comments.load();
+    if (comments.total() > 0) log("comments: %d restored", comments.total());
+    draftSync.load(drafts, comments);
+    pendingChanges.load();
+    if (!pendingChanges.isEmpty()) log("pins/stars: %d change(s) waiting for the server", pendingChanges.all().size());
+    for (Outbox.Item item : outboxStore.load()) {
+      outbox.put(item.clientId, item);
+      sendingCounter = Math.max(sendingCounter, item.sendingId + Math.max(0, item.parts.size() - 1));
+    }
+    if (!outbox.isEmpty()) log("outbox: %d unsent message(s) restored", outbox.size());
+  }
+
+  /**
+   * Reads `/me`'s account for [s] once, saves it with the session, then runs [then] (also when it can't be read):
+   * held work (HeldWork) is matched by it.
+   */
+  private void readAccount (SusBackend b, SusModel.Session s, Runnable then) {
+    if (s.account != null && !s.account.isEmpty()) {
+      if (then != null) then.run();
+      return;
+    }
+    b.request("GET", "/api/v1/me", null, onThread((text, error) -> {
+      if (error == null && text != null) {
+        try {
+          String account = new org.json.JSONObject(text).optString("account", "");
+          if (!account.isEmpty()) {
+            s.account = account;
+            if (session == s && sessionStore != null) sessionStore.save(s);
+          }
+        } catch (org.json.JSONException e) {
+          log("cannot read the account: %s", e.getMessage());
+        }
+      }
+      if (then != null) then.run();
+    }));
+  }
+
+  /**
+   * The server ended this sign-in (401): unsent work is kept aside for the same account (HeldWork), not deleted, and
+   * the app goes back to sign-in.
+   */
+  private void signInExpired () {
+    if (session != null && sessionDir != null) {
+      int held = HeldWork.hold(sessionDir, HeldWork.key(session.serverUrl, session.account));
+      if (held > 0) log("sign-in ended: %d file(s) of unsent work kept for this account", held);
+    }
+    logOut(null, true);
   }
 
   private void setAuthState (TdApi.AuthorizationState state) {
@@ -1361,8 +1405,20 @@ public final class SusEngine implements Client.Engine {
       sessionStore.save(s);
     }
     backend = candidate;
-    reply(p, new TdApi.Ok());
-    becomeReady();
+    // Whose sign-in this is, before anything is sent: the same account's held work comes back with it.
+    readAccount(candidate, s, () -> {
+      if (backend != candidate || session != s) {
+        reply(p, new TdApi.Error(400, "Login no longer expected"));
+        return;
+      }
+      int back = HeldWork.restore(sessionDir, HeldWork.key(s.serverUrl, s.account));
+      if (back > 0) {
+        log("signed in again: %d file(s) of unsent work back", back);
+        loadSavedWork();
+      }
+      reply(p, new TdApi.Ok());
+      becomeReady();
+    });
   }
 
   // feature: auth.pair
@@ -1667,7 +1723,7 @@ public final class SusEngine implements Client.Engine {
 
       @Override
       public void onLoggedOut () {
-        post(() -> { if (backend == b) logOut(null, true); });
+        post(() -> { if (backend == b) signInExpired(); });
       }
     });
   }
@@ -2065,7 +2121,7 @@ public final class SusEngine implements Client.Engine {
         log("listChats failed: %s", error.getMessage());
         chatsLoadError = error;
         if (error.code == 401) {
-          logOut(null, true);
+          signInExpired();
           return;
         }
       } else {
