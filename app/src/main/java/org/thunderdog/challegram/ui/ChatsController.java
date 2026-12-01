@@ -655,10 +655,10 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
           public void onScrollStateChanged (@NonNull RecyclerView recyclerView, int newState) {
             if (hideArchive && archiveCollapsed && chatScrollState == RecyclerView.SCROLL_STATE_IDLE && newState != RecyclerView.SCROLL_STATE_IDLE) {
               LinearLayoutManager manager = (LinearLayoutManager) recyclerView.getLayoutManager();
-              int firstVisiblePosition = manager.findFirstVisibleItemPosition();
+              int firstVisiblePosition = me.jagajaga.suslik.ui.ListTop.firstShowing(recyclerView);
               if (firstVisiblePosition == 1) {
                 View view = manager.findViewByPosition(1);
-                if (view != null && manager.getDecoratedTop(view) == 0) {
+                if (view != null && manager.getDecoratedTop(view) == recyclerView.getPaddingTop()) {
                   setArchiveCollapsed(false);
                 }
               }
@@ -667,11 +667,11 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
             if (hideArchive) {
               if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                 LinearLayoutManager manager = (LinearLayoutManager) recyclerView.getLayoutManager();
-                int firstVisiblePosition = manager.findFirstVisibleItemPosition();
+                int firstVisiblePosition = me.jagajaga.suslik.ui.ListTop.firstShowing(recyclerView);
                 if (firstVisiblePosition == 0) {
                   setArchiveCollapsed(false);
                   View view = manager.findViewByPosition(firstVisiblePosition);
-                  int top = view != null ? -manager.getDecoratedTop(view) : 0;
+                  int top = view != null ? recyclerView.getPaddingTop() - manager.getDecoratedTop(view) : 0;
                   int itemHeight = ChatsViewHolder.measureHeightForType(ChatsAdapter.VIEW_TYPE_CHAT);
                   if (top < itemHeight / 2) {
                     chatsView.smoothScrollBy(0, -top);
@@ -680,7 +680,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
                   }
                 } else if (firstVisiblePosition == 1) {
                   View view = manager.findViewByPosition(firstVisiblePosition);
-                  setArchiveCollapsed(view == null || manager.getDecoratedTop(view) < 0);
+                  setArchiveCollapsed(view == null || manager.getDecoratedTop(view) < recyclerView.getPaddingTop());
                 } else {
                   setArchiveCollapsed(true);
                 }
@@ -690,7 +690,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
           @Override
           public void onScrolled (@NonNull RecyclerView recyclerView, int dx, int dy) {
-            if (hideArchive && !archiveCollapsed && chatScrollState == RecyclerView.SCROLL_STATE_SETTLING && dy > 0 && ((LinearLayoutManager) recyclerView.getLayoutManager()).findFirstVisibleItemPosition() > 0) {
+            if (hideArchive && !archiveCollapsed && chatScrollState == RecyclerView.SCROLL_STATE_SETTLING && dy > 0 && me.jagajaga.suslik.ui.ListTop.firstShowing(recyclerView) > 0) {
               setArchiveCollapsed(true);
             }
           }
