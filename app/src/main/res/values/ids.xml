@@ -1442,6 +1442,7 @@
   <item type="id" name="edit_suslikPassword" />
   <item type="id" name="edit_suslikCode" />
   <item type="id" name="btn_suslikPasskey" />
+  <item type="id" name="btn_suslikTryDemo" />
   <item type="id" name="btn_suslikNewChat" />
   <item type="id" name="btn_suslikArchived" />
   <item type="id" name="btn_suslikMeetings" />

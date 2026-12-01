@@ -57,7 +57,8 @@ public final class SusStrings {
     FAV_ADD = 188, FAV_REMOVE = 189, FAVOURITES = 190, FAV_EMPTY = 191, FAV_ADDED = 192, FAV_REMOVED = 193,
     EXPORT_MESSAGE = 194, EXPORT_AS_TEXT = 195, EXPORT_AS_PICTURE = 196, EXPORT_NOTHING = 197, EXPORT_SCROLL = 198,
     PAIR_CONFIRM = 199, PAIR_CONNECT = 200, PAIR_INVALID = 201, PAIR_RATE_LIMITED = 202, PAIR_OFFLINE = 203, PAIR_UNSUPPORTED = 204, PAIR_SERVER = 205, PAIR_SIGNED_IN = 206, BAD_SETUP_LINK = 207,
-    REPLY_NOT_SENT = 208, REPLY_OTHER_SIGN_IN = 209, REPLY_KEPT_IN_DRAFT = 210, REPLY_FAILED = 211;
+    REPLY_NOT_SENT = 208, REPLY_OTHER_SIGN_IN = 209, REPLY_KEPT_IN_DRAFT = 210, REPLY_FAILED = 211,
+    TRY_DEMO = 212, LEAVE_DEMO = 213;
 
   private static final String[] STRINGS = {
     "Sign in",
@@ -65,7 +66,7 @@ public final class SusStrings {
     "Server",
     "Password",
     "Code",
-    "The same username, password and 6-digit authenticator code as on your server's sign-in page. Type \"demo\" as the server and password to try the app offline.",
+    "The same username, password and 6-digit authenticator code as on your server's sign-in page.",
     "New chat",
     "Chat name",
     "Rename chat",
@@ -272,6 +273,9 @@ public final class SusStrings {
     "This notification is from an earlier sign-in, so the reply wasn't sent.",
     "It's saved as a draft in the chat. Open the chat to send it.",
     "It couldn't be sent. Copy the text and try again.",
+    // The same words as the Mac's and iPhone's "Try the Demo" and "Leave the Demo".
+    "Try the demo",
+    "Leave the demo",
   };
 
   public static String get (int id) {

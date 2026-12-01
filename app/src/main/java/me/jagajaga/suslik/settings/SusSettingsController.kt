@@ -92,7 +92,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(row(R.id.btn_suslikUpdates, R.drawable.baseline_file_download_24, str(SusStrings.UPDATES)))
     add(ListItem(ListItem.TYPE_SEPARATOR))
-    add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikLogout, R.drawable.baseline_logout_24, str(SusStrings.SIGN_OUT), false).setTextColorId(ColorId.textNegative))
+    add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikLogout, R.drawable.baseline_logout_24, signOutLabel(), false).setTextColorId(ColorId.textNegative))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
   }
 
@@ -264,7 +264,15 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     return true
   }
 
-  private fun signOut() = confirm(str(SusStrings.SIGN_OUT_CONFIRM), str(SusStrings.SIGN_OUT), R.drawable.baseline_logout_24) { tdlib.signOut() }
+  // feature: auth.sign_in
+  /** "Leave the demo" in the offline demo (as on the Mac and iPhone), "Sign out" otherwise. */
+  private fun signOutLabel() = str(if (SusDemo.isActive) SusStrings.LEAVE_DEMO else SusStrings.SIGN_OUT)
+
+  /** The demo has no account to sign out of: straight back to the sign-in, nothing to confirm. */
+  private fun signOut() {
+    if (SusDemo.isActive) { tdlib.signOut(); return }
+    confirm(str(SusStrings.SIGN_OUT_CONFIRM), str(SusStrings.SIGN_OUT), R.drawable.baseline_logout_24) { tdlib.signOut() }
+  }
 
   override fun fillMenuItems(id: Int, header: HeaderView, menu: LinearLayout) {
     if (id == R.id.menu_more) header.addMoreButton(menu, this)
@@ -272,7 +280,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
 
   override fun onMenuItemPressed(id: Int, view: View) {
     if (id == R.id.menu_btn_more) {
-      showMore(intArrayOf(R.id.btn_suslikUpdates, R.id.btn_suslikLogout), arrayOf(str(SusStrings.CHECK_UPDATES), str(SusStrings.SIGN_OUT)), 0)
+      showMore(intArrayOf(R.id.btn_suslikUpdates, R.id.btn_suslikLogout), arrayOf(str(SusStrings.CHECK_UPDATES), signOutLabel()), 0)
     }
   }
 

@@ -134,6 +134,10 @@ public class SusLoginController extends EditBaseController<Void> implements Sett
     items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, SusStrings.get(SusStrings.LOGIN_FOOTER), false));
     items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
     items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikPasskey, R.drawable.baseline_vpn_key_24, SusStrings.get(SusStrings.PASSKEY), false));
+    items.add(new ListItem(ListItem.TYPE_SEPARATOR));
+    // "Try the demo": the built-in offline demo, no account needed (as the Mac's and iPhone's sign-in). Settings'
+    // "Leave the demo" comes back here.
+    items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikTryDemo, R.drawable.baseline_explore_24, SusStrings.get(SusStrings.TRY_DEMO), false));
     items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
     adapter.setItems(items, false);
     recyclerView.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -147,9 +151,10 @@ public class SusLoginController extends EditBaseController<Void> implements Sett
   }
 
   /**
-   * suslik://demo-sign-in (the CI emulator captures): signs in to the built-in offline demo without typing, since adb
-   * text input on the emulator drops and reorders characters. Only acts on this screen; the demo has no data or
-   * network access, so nothing is reachable through it that typing "demo" would not reach.
+   * "Try the demo" and suslik://demo-sign-in (the CI emulator captures, since adb text input on the emulator drops and
+   * reorders characters): signs in to the built-in offline demo without typing, straight to the chat list. Only acts on
+   * this screen; the demo has no data or network access, so nothing is reachable through it that typing "demo" would
+   * not reach.
    */
   public void signInDemo () {
     if (isDestroyed() || isDoneInProgress()) return;
@@ -298,6 +303,11 @@ public class SusLoginController extends EditBaseController<Void> implements Sett
 
   @Override
   public void onClick (View v) {
+    if (v.getId() == R.id.btn_suslikTryDemo) {
+      hideSoftwareKeyboard();
+      signInDemo();
+      return;
+    }
     if (v.getId() == R.id.btn_suslikPasskey && !isDoneInProgress()) {
       String url = server.getStringValue().trim();
       if (url.isEmpty()) return;
