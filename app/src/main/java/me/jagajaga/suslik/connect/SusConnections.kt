@@ -19,6 +19,8 @@ import android.widget.ImageView
 import android.widget.Toast
 import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.core.ExtensionSheet
+import me.jagajaga.suslik.core.Extensions
+import me.jagajaga.suslik.core.GoogleSetup
 import me.jagajaga.suslik.core.SecretsClient
 import me.jagajaga.suslik.graphs.askInNewChat
 import me.jagajaga.suslik.secure.SusSecretKeyController
@@ -36,6 +38,7 @@ import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.addCard
 import org.json.JSONObject
 import org.thunderdog.challegram.R
+import org.thunderdog.challegram.core.Lang
 import org.thunderdog.challegram.component.base.SettingView
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.theme.ColorId
@@ -581,6 +584,12 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   private var prefilled = false
   /** WhatsApp: the key was sent; followed quickly until the server has it (the form comes then). */
   private var keySaving = false
+  /** Google: each linked account's accesses (the guided setup's answer; its last one at once). */
+  private var setup: GoogleSetup.State? = if (cid == "google") GoogleSetup.state(SusGoogleSetup.cached(context)) else null
+  /** Google: its accounts' accesses were asked for once (the page waits for them: rows added later would scroll it). */
+  private var setupAsked = cid != "google" || setup != null
+  /** Google: an access being added or removed ("label/key"), until the server answers. */
+  private var changing: String? = null
 
   // ---------------------------------------------------------------- loading and following
 
@@ -591,6 +600,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
 
   private fun loadAll() = SusConnect.load(context(), sync) { o, p ->
     if (isDestroyed) return@load
+    if (cid == "google") loadSetup()
     val c = o?.get(cid)
     if (c != null) {
       conn = c
@@ -603,6 +613,17 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
     } else if (o == null) {
       problem = p?.message
     }
+    show()
+  }
+
+  // feature: connect.google_setup
+  private fun loadSetup() = SusConnect.call("GET", GoogleSetup.PATH, null) { r ->
+    if (isDestroyed) return@call
+    r.json()?.takeIf { r.ok() }?.let { j ->
+      SusGoogleSetup.remember(context(), j)
+      setup = GoogleSetup.state(j)
+    }
+    setupAsked = true
     show()
   }
 
@@ -636,12 +657,14 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   }
 
   private fun show() {
+    if (!setupAsked) return
     val c = conn
     val l = login
     if (SusDemo.isActive) android.util.Log.i("Suslik", "connect $cid: state=${c?.state} login=${l?.state ?: "none"} accounts=${c?.accounts?.size ?: 0}" +
       (l?.qr?.let { " qr=${it.size}" } ?: ""))
     if (SusDemo.isActive && c?.history != null) android.util.Log.i("Suslik", "connect $cid history: ${c.history.state}")
-    render(listOf(problem, showQr, keySaving, c?.history?.state, c?.history?.message, c?.state, c?.detail, c?.needs, c?.moduleOn, c?.accounts?.joinToString { it.label + it.email }, l?.state, l?.message, l?.url, l?.hint,
+    render(listOf(problem, showQr, keySaving, c?.history?.state, c?.history?.message, c?.state, c?.detail, c?.needs, c?.moduleOn, c?.accounts?.joinToString { it.label + it.email },
+      setup?.accounts?.joinToString { it.label + it.parts + it.actions + it.drive }, changing, l?.state, l?.message, l?.url, l?.hint,
       l?.qr?.joinToString("") { r -> r.joinToString("") { if (it) "1" else "0" } }.hashCode()).joinToString("|"))
     if (c != null && c.needs.isEmpty()) keySaving = false
     schedule(l?.isRunning == true || c?.state == "switching" || keySaving || c?.history?.state.let { it == "connecting" || it == "importing" })
@@ -667,7 +690,9 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
       Connect.Tone.MOVING -> R.drawable.baseline_sync_24
       else -> connectIcon(cid)
     }, "Status", l?.let { loginLine(cid, it, short = true) } ?: rowLine(c), red = tone == Connect.Tone.NEEDS_KEYS || tone == Connect.Tone.FAILED))
-    c.accounts.forEach { a ->
+    // Google: each account under its own header with its accesses (below), not here
+    val accesses = cid == "google" && !setup?.accounts.isNullOrEmpty()
+    if (!accesses) c.accounts.forEach { a ->
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(valued(0, R.drawable.baseline_account_circle_24, a.email.ifEmpty { a.label }, when (cid) {
         "google" -> "nickname " + a.label
@@ -683,6 +708,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
       add(valued(R.id.btn_suslikConnectHistory, R.drawable.baseline_history_24, "History", historyLine(h)))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+    if (accesses && l == null) addAccesses(setup!!)
     // A sign-in that failed: the reason as the server (Telegram) gives it, first and in red, with Start again.
     if (c.needs.isEmpty()) Connect.failure(login)?.let { why ->
       add(header("The sign-in did not work"))
@@ -731,6 +757,118 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
       add(r)
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+  }
+
+  // ---------------------------------------------------------------- Google: each account's accesses
+
+  /** One access row's tap: which account, which access, and what it is now. */
+  private class AccessTap(val account: GoogleSetup.Account, val access: GoogleSetup.Access)
+
+  private fun accessIcon(key: String) = when (key) {
+    GoogleSetup.CALENDAR -> R.drawable.baseline_today_24
+    GoogleSetup.CONTACTS -> R.drawable.baseline_perm_contact_calendar_24
+    GoogleSetup.GMAIL -> R.drawable.baseline_email_24
+    GoogleSetup.ACTIONS -> R.drawable.baseline_edit_24
+    GoogleSetup.DRIVE -> R.drawable.baseline_insert_drive_file_24
+    else -> R.drawable.baseline_link_24
+  }
+
+  private fun accessLine(x: GoogleSetup.Access): String = when {
+    changing != null -> "A moment…"
+    x.on == null -> "Not known · link again to see"
+    x.readOnly -> "Read only · tap for full access"
+    x.on == true && x.key == GoogleSetup.DRIVE -> "Full access · tap to remove"
+    x.on == true && x.keep != null -> "On · the only one of Gmail, Calendar and Contacts"
+    x.on == true -> "On · tap to remove"
+    else -> "Off · tap to add"
+  }
+
+  // feature: connect.google_setup
+  private fun MutableList<ListItem>.addAccesses(s: GoogleSetup.State) {
+    s.accounts.forEach { a ->
+      add(header(a.name()))
+      card(*GoogleSetup.accesses(a).map { x ->
+        val tap = AccessTap(a, x)
+        if (x.on == null) valued(R.id.btn_suslikConnectAccess, accessIcon(x.key), GoogleSetup.accessName(x.key), accessLine(x)).setData(tap)
+        else ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikConnectAccess, accessIcon(x.key),
+          GoogleSetup.accessName(x.key), false).setStringValue(accessLine(x)).setData(tap)
+      }.toTypedArray())
+      if (a.unknown()) {
+        card(action(R.id.btn_suslikConnectAccessAgain, R.drawable.baseline_link_24, "Link again to see").setData(a))
+        add(note("Linked before Suslik kept what Google allowed. Linking again shows it here."))
+      } else add(note("Changing Gmail, Calendar, Contacts or drafts opens Google's page to link this account again."))
+    }
+  }
+
+  private fun tapAccess(t: AccessTap) {
+    if (changing != null || login?.isRunning == true) return
+    val x = t.access
+    val name = GoogleSetup.accessName(x.key)
+    when {
+      x.on == null -> relink(t.account, "again", true)
+      x.readOnly -> showOptions(name, intArrayOf(R.id.btn_done, R.id.btn_delete, R.id.btn_cancel),
+        arrayOf("Allow full access", "Remove", Lang.getString(R.string.Cancel)),
+        intArrayOf(OptionColor.NORMAL, OptionColor.RED, OptionColor.NORMAL),
+        intArrayOf(R.drawable.baseline_check_24, R.drawable.baseline_delete_24, R.drawable.baseline_cancel_24)) { _, id ->
+        when (id) {
+          R.id.btn_done -> addDrive()
+          R.id.btn_delete -> removeDrive(t.account)
+        }
+        true
+      }
+      x.on == false -> if (x.key == GoogleSetup.DRIVE) addDrive() else relink(t.account, x.key, true)
+      x.keep != null -> UI.showToast(x.keep, Toast.LENGTH_LONG)
+      x.key == GoogleSetup.DRIVE -> confirm("Remove Google Drive from ${t.account.name()}? The assistant stops reading and editing your Docs, Sheets and Slides.",
+        "Remove", R.drawable.baseline_delete_24) { removeDrive(t.account) }
+      else -> confirm("Remove $name from ${t.account.name()}? Google's page opens to link the account again without it.",
+        "Remove", R.drawable.baseline_delete_24) { relink(t.account, x.key, false) }
+    }
+  }
+
+  /** Links [a] again with [key] added or removed: Google is asked for exactly the new set. */
+  private fun relink(a: GoogleSetup.Account, key: String, add: Boolean) {
+    val s = setup ?: return
+    val lb = if (s.via == "server") null else runCatching { SusLoopback { r -> onRedirect(r) } }.getOrElse {
+      return UI.showToast("The phone did not let Suslik listen for Google's answer.", Toast.LENGTH_LONG)
+    }
+    val body = GoogleSetup.relinkBody(a, key, add, s.via, lb?.redirectUri.orEmpty()) ?: run { lb?.close(); return }
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "connect google access ${a.label} $key ${if (add) "add" else "remove"}")
+    loopback?.close()
+    loopback = lb
+    post(GoogleSetup.LOGIN, body) { l ->
+      if (l.state != "open_url" || l.url.isEmpty()) return@post
+      lb?.expect(Connect.query(l.url, "state"))
+      opened = l.url
+      openLink(l.url)
+    }
+  }
+
+  /** Google Drive's own sign-in, in the browser as the extension's sheet opens it. */
+  private fun addDrive() {
+    changing = GoogleSetup.DRIVE
+    show()
+    SusConnect.call("POST", GoogleSetup.DRIVE_SIGNIN, JSONObject().put("way", "oauth2")) { r ->
+      changing = null
+      if (isDestroyed) return@call
+      val url = if (r.ok()) Extensions.extension(r.json())?.login?.url.orEmpty() else ""
+      if (SusDemo.isActive) android.util.Log.i("Suslik", if (url.isEmpty()) "connect google access drive add failed" else "connect google access drive add ok")
+      if (url.isEmpty()) failed(r)
+      // The demo has no network: its server gave Drive at once.
+      else if (!SusDemo.isActive) openBrowser(url)
+      loadSetup()
+    }
+  }
+
+  private fun removeDrive(a: GoogleSetup.Account) {
+    changing = GoogleSetup.DRIVE
+    show()
+    SusConnect.call("DELETE", GoogleSetup.driveAccount(a.label), null) { r ->
+      changing = null
+      if (isDestroyed) return@call
+      if (SusDemo.isActive) android.util.Log.i("Suslik", if (r.ok()) "connect google access drive remove ok" else "connect google access drive remove failed")
+      if (!r.ok()) failed(r)
+      loadSetup()
+    }
   }
 
   private fun cancelRow() = action(R.id.btn_suslikConnectCancel, R.drawable.baseline_cancel_24, "Cancel the sign-in", red = true)
@@ -933,12 +1071,15 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   }
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
-    view.setSuslikIconTile(if (item.id == R.id.btn_suslikConnectStatus) connectTile(cid) else 0)
+    view.setSuslikIconTile(if (item.id == R.id.btn_suslikConnectStatus) conn?.let { c -> toneTile(if (login?.isRunning == true) Connect.Tone.MOVING else Connect.tone(c)) } ?: 0 else 0)
     if (item.id == tokenCheck.id) {
       bindCheckRow(view, item.stringValue.orEmpty(), if (item.getTextColorId(ColorId.NONE) == ColorId.textNegative) ColorId.textNegative else 0)
       return
     }
     super.bind(item, view, isUpdate)
+    (item.data as? AccessTap)?.let { t ->
+      if (item.viewType == ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER) view.toggler.setRadioEnabled(t.access.on == true, isUpdate)
+    }
   }
 
   // ---------------------------------------------------------------- the QR code
@@ -966,6 +1107,8 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
       R.id.btn_suslikConnectPasteKey -> pasteKey()
       R.id.btn_suslikConnectBotFather -> openTelegram("https://t.me/BotFather")
       R.id.btn_suslikConnectGuide -> SusGoogleSetup.open(this) { loadAll() }
+      R.id.btn_suslikConnectAccess -> ((v.tag as? ListItem)?.data as? AccessTap)?.let { tapAccess(it) }
+      R.id.btn_suslikConnectAccessAgain -> ((v.tag as? ListItem)?.data as? GoogleSetup.Account)?.let { if (login?.isRunning != true) relink(it, "again", true) }
     }
   }
 

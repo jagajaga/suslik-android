@@ -59,6 +59,8 @@ public final class GoogleSetup {
     public final List<String> parts;
     public final boolean actions, triage;
     public final long linkedAt, expiresAt;
+    /** Google Drive: {@link #DRIVE_FULL}, {@link #DRIVE_READ} (an older read-only grant) or "" (none, or an older server). */
+    public final String drive;
 
     Account (JSONObject j) {
       label = j.optString("label");
@@ -69,10 +71,17 @@ public final class GoogleSetup {
       triage = j.optBoolean("triage");
       linkedAt = j.optLong("linkedAt");
       expiresAt = j.optLong("expiresAt");
+      String d = j.isNull("drive") ? "" : j.optString("drive");
+      drive = DRIVE_FULL.equals(d) || DRIVE_READ.equals(d) ? d : "";
     }
 
     public String name () {
       return email.isEmpty() ? label : email;
+    }
+
+    /** What Google was asked for is not known (linked before the server kept it): "Link again to see". */
+    public boolean unknown () {
+      return parts == null;
     }
   }
 
@@ -309,6 +318,93 @@ public final class GoogleSetup {
     if (!taken.contains("personal")) return "personal";
     if (!taken.contains("work")) return "work";
     for (int i = 2; ; i++) if (!taken.contains("account" + i)) return "account" + i;
+  }
+
+  // ---------------------------------------------------------------- one account's accesses (add and remove)
+
+  public static final String DRIVE_FULL = "full", DRIVE_READ = "read";
+  /** Google Drive is its own extension: its sign-in and its accounts. */
+  public static final String DRIVE_SIGNIN = Connect.BASE + "/ext/google-drive/signin";
+
+  public static String driveAccount (String label) {
+    return Connect.BASE + "/ext/google-drive/accounts/" + label;
+  }
+
+  /** The accesses one account shows, in this order. */
+  public static final String CALENDAR = "calendar", CONTACTS = "contacts", GMAIL = "gmail", ACTIONS = "actions", DRIVE = "drive";
+  public static final List<String> ACCESSES = Collections.unmodifiableList(java.util.Arrays.asList(CALENDAR, CONTACTS, GMAIL, ACTIONS, DRIVE));
+
+  /** One access of one account: on, off or unknown, and whether it may be removed (and why not). */
+  public static final class Access {
+    public final String key;
+    /** null: not known (the account was linked before the server kept what it asked for). */
+    public final Boolean on;
+    /** Drive with the older read-only grant: "Allow full access" adds the rest. */
+    public final boolean readOnly;
+    /** Why Remove is refused, or null when it may be removed. */
+    public final String keep;
+
+    Access (String key, Boolean on, boolean readOnly, String keep) {
+      this.key = key;
+      this.on = on;
+      this.readOnly = readOnly;
+      this.keep = keep;
+    }
+  }
+
+  /** The words for an access (the bug where every unknown part read "Contacts" is gone: an unknown key is itself). */
+  public static String accessName (String key) {
+    switch (key) {
+      case CALENDAR: return "Calendar";
+      case CONTACTS: return "Contacts";
+      case GMAIL: return "Gmail read";
+      case ACTIONS: return "Gmail drafts and events";
+      case DRIVE: return "Google Drive";
+      default: return key;
+    }
+  }
+
+  public static List<Access> accesses (Account a) {
+    List<Access> out = new ArrayList<>();
+    for (String key : ACCESSES) {
+      if (DRIVE.equals(key)) {
+        // Drive is known on its own (its extension's accounts), even for an account linked before parts were kept
+        out.add(new Access(key, !a.drive.isEmpty(), DRIVE_READ.equals(a.drive), null));
+      } else if (a.unknown()) {
+        out.add(new Access(key, null, false, null));
+      } else if (ACTIONS.equals(key)) {
+        out.add(new Access(key, a.actions, false, null));
+      } else {
+        boolean on = a.parts.contains(key);
+        int left = 0;
+        for (String p : PARTS) if (a.parts.contains(p)) left++;
+        out.add(new Access(key, on, false, on && left <= 1
+          ? "Google links an account for at least one of Gmail, Calendar and Contacts. To stop using this account, unlink it." : null));
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The link body that asks Google again for [a] with [key] added or removed: linking again asks exactly what is sent,
+   * so removing is linking again without it. Drive is not in it (the server keeps full Drive unless told otherwise).
+   * Null for Drive (its own sign-in and removal) or a removal that is refused.
+   */
+  public static JSONObject relinkBody (Account a, String key, boolean add, String via, String redirectUri) throws JSONException {
+    if (DRIVE.equals(key)) return null;
+    List<String> parts = new ArrayList<>(a.unknown() ? PARTS : a.parts);
+    boolean actions = a.actions, triage = a.triage;
+    if (ACTIONS.equals(key)) actions = add;
+    else if (PARTS.contains(key)) {
+      if (add) { if (!parts.contains(key)) parts.add(key); }
+      else {
+        parts.remove(key);
+        boolean any = false;
+        for (String p : PARTS) any |= parts.contains(p);
+        if (!any) return null;
+      }
+    } else if (!"again".equals(key)) return null;
+    return linkBody(a.label, via, redirectUri, parts, actions, triage);
   }
 
   // ---------------------------------------------------------------- small helpers

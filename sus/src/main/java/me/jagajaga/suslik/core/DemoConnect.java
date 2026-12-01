@@ -112,6 +112,9 @@ public final class DemoConnect implements SecretsClient.Transport {
     g.state = "connected";
     g.accounts.put(account("personal", "adrian@example.com"));
     g.detail = "Connected: adrian@example.com";
+    // What Google was asked for: Gmail and Calendar with drafts and events, and the older read-only Drive grant
+    googleNotes.put("personal", new JSONObject().put("parts", new JSONArray().put("gmail").put("calendar")).put("actions", true)
+      .put("triage", false).put("linkedAt", 0).put("expiresAt", 0).put("drive", GoogleSetup.DRIVE_READ));
 
     // The two history sources: the owner's opt-in sentences, as the gateway says them.
     Conn w = add(new Conn("whatsapp", "WhatsApp", "Import your WhatsApp chats from your Google Drive backup into Suslik's memory. Needs your backup's 64-digit key and a Google sign-in; nothing is sent to WhatsApp.", "signin", "whatsapp-backup"));
@@ -242,11 +245,16 @@ public final class DemoConnect implements SecretsClient.Transport {
     switch (c.id) {
       case "google": {
         String email = googleLabel + "@example.com";
-        c.accounts.put(account(googleLabel, email));
+        // linking a nickname again replaces what Google was asked for (an access added or removed); Drive stays
+        JSONObject was = googleNotes.get(googleLabel);
+        int at = accountIndex(c, googleLabel);
+        if (at >= 0) email = c.accounts.getJSONObject(at).optString("email");
+        else c.accounts.put(account(googleLabel, email));
         c.on = true;
         JSONObject ask = googleAsk != null ? googleAsk : new JSONObject().put("parts", new JSONArray().put("gmail").put("calendar").put("contacts"));
         googleNotes.put(googleLabel, new JSONObject().put("parts", ask.optJSONArray("parts")).put("actions", ask.optBoolean("actions"))
-          .put("triage", ask.optBoolean("triage")).put("linkedAt", now() / 1000).put("expiresAt", 0));
+          .put("triage", ask.optBoolean("triage")).put("linkedAt", now() / 1000).put("expiresAt", 0)
+          .put("drive", was == null || ask.has("drive") && !ask.optBoolean("drive") ? JSONObject.NULL : was.opt("drive")));
         googleAsk = null;
         c.state = "connected";
         c.detail = "Connected: " + emails(c.accounts);
@@ -396,6 +404,40 @@ public final class DemoConnect implements SecretsClient.Transport {
     return new JSONObject().put("at", now() / 1000).put("ok", ok).put("accounts", out);
   }
 
+  private static int accountIndex (Conn c, String label) {
+    for (int i = 0; i < c.accounts.length(); i++) if (label.equals(c.accounts.optJSONObject(i).optString("label"))) return i;
+    return -1;
+  }
+
+  /** Google Drive's sign-in: the demo plays Google's page, so the first account without full Drive has it at once. */
+  private SecretsClient.Reply driveSignIn () throws JSONException {
+    Conn g = conns.get("google");
+    for (int i = 0; i < g.accounts.length(); i++) {
+      JSONObject n = googleNotes.get(g.accounts.getJSONObject(i).optString("label"));
+      if (n != null && !GoogleSetup.DRIVE_FULL.equals(n.optString("drive"))) { n.put("drive", GoogleSetup.DRIVE_FULL); break; }
+    }
+    return SecretsClient.Reply.json(200, driveExtension(new JSONObject().put("kind", "oauth2").put("state", "open_url")
+      .put("url", "https://accounts.google.com/o/oauth2/v2/auth?client_id=demo.apps.googleusercontent.com&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive")).toString());
+  }
+
+  private SecretsClient.Reply driveRemove (String label) throws JSONException {
+    JSONObject n = googleNotes.get(label);
+    if (n == null || n.isNull("drive")) return error(404, "unknown", "Google Drive is not linked for «" + label + "»");
+    n.put("drive", JSONObject.NULL);
+    return SecretsClient.Reply.json(200, driveExtension(null).toString());
+  }
+
+  private JSONObject driveExtension (JSONObject login) throws JSONException {
+    JSONArray accounts = new JSONArray();
+    for (Map.Entry<String, JSONObject> e : googleNotes.entrySet()) {
+      if (!e.getValue().isNull("drive")) accounts.put(new JSONObject().put("label", e.getKey()).put("name", e.getKey()));
+    }
+    JSONObject signin = new JSONObject().put("ways", new JSONArray().put(new JSONObject().put("kind", "oauth2").put("label", "Sign in with Google")));
+    if (login != null) signin.put("login", login);
+    return new JSONObject().put("id", "google-drive").put("title", "Google Drive").put("state", accounts.length() > 0 ? "connected" : "off")
+      .put("signin", signin).put("accounts", accounts);
+  }
+
   private JSONObject googleSetup () throws JSONException {
     Conn g = conns.get("google");
     boolean set = clientSet();
@@ -408,7 +450,8 @@ public final class DemoConnect implements SecretsClient.Transport {
       JSONObject n = googleNotes.get(a.optString("label"));
       JSONObject out = new JSONObject().put("label", a.optString("label")).put("email", a.optString("email"))
         .put("parts", n == null ? JSONObject.NULL : n.optJSONArray("parts")).put("actions", n != null && n.optBoolean("actions"))
-        .put("triage", n != null && n.optBoolean("triage")).put("linkedAt", n == null ? 0 : n.optLong("linkedAt")).put("expiresAt", 0);
+        .put("triage", n != null && n.optBoolean("triage")).put("linkedAt", n == null ? 0 : n.optLong("linkedAt")).put("expiresAt", 0)
+        .put("drive", n == null || n.isNull("drive") ? JSONObject.NULL : n.opt("drive"));
       linkedAt = Math.max(linkedAt, out.optLong("linkedAt"));
       accounts.put(out);
     }
@@ -650,6 +693,9 @@ public final class DemoConnect implements SecretsClient.Transport {
       seed();
       settle();
       if ("GET".equals(method) && Connect.BASE.equals(path)) return SecretsClient.Reply.json(200, overview().toString());
+      // Google Drive (an account's access on the Google page) before the catalogue's extensions
+      if ("POST".equals(method) && GoogleSetup.DRIVE_SIGNIN.equals(path)) return driveSignIn();
+      if ("DELETE".equals(method) && path != null && path.startsWith(GoogleSetup.driveAccount(""))) return driveRemove(path.substring(GoogleSetup.driveAccount("").length()));
       if (path != null && path.startsWith(DemoExtensions.PATH)) {
         SecretsClient.Reply x = extensions.answer(method, path, new JSONObject(body == null || body.isEmpty() ? "{}" : body));
         if (x != null) return x;
@@ -785,9 +831,8 @@ public final class DemoConnect implements SecretsClient.Transport {
         if (parts != null && parts.length() == 0) return error(400, "bad_request", "parts are gmail, calendar and contacts");
         googleAsk = new JSONObject().put("parts", parts != null ? parts : new JSONArray().put("gmail").put("calendar").put("contacts"))
           .put("actions", b.optBoolean("actions")).put("triage", b.optBoolean("triage"));
-        for (int i = 0; i < c.accounts.length(); i++) {
-          if (label.equals(c.accounts.getJSONObject(i).optString("label"))) return error(400, "bad_request", "«" + label + "» is linked already");
-        }
+        if (b.has("drive")) googleAsk.put("drive", b.optBoolean("drive"));
+        // a nickname linked already is linked again: Google is asked for exactly what is sent
         googleState = "st" + Long.toHexString(now()) + "a9";
         googleLabel = label;
         String url = "https://accounts.google.com/o/oauth2/v2/auth?client_id=demo.apps.googleusercontent.com&response_type=code" +

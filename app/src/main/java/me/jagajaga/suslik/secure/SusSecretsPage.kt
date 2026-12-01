@@ -137,6 +137,9 @@ abstract class SusSecretsPage(context: Context, tdlib: Tdlib) : SusList(context,
 
   override fun onReady() {
     getRecyclerView().itemAnimator = null // forms and rows rebuilt in place: no row drawn twice while one animates
+    // The list holds the first focus, not a form's field: a focused field pulls the page down under the header on open.
+    getRecyclerView().descendantFocusability = android.view.ViewGroup.FOCUS_BEFORE_DESCENDANTS
+    getRecyclerView().isFocusableInTouchMode = true
     SusSecrets.listen(onFollowed)
     reload()
   }

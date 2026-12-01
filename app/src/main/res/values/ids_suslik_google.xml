@@ -2,6 +2,8 @@
 <!-- Suslik: the guided Google setup (connect/SusGoogleSetup.kt). -->
 <resources>
   <item name="btn_suslikConnectGuide" type="id"/>
+  <item name="btn_suslikConnectAccess" type="id"/>
+  <item name="btn_suslikConnectAccessAgain" type="id"/>
   <item name="btn_suslikGoogleActions" type="id"/>
   <item name="btn_suslikGoogleBack" type="id"/>
   <item name="btn_suslikGoogleCalendar" type="id"/>
