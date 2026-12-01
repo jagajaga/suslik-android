@@ -392,8 +392,7 @@ public class InstantViewController extends ViewController<InstantViewController.
               PageBlock.ListItemInfo itemInfo = info[i];
               if (itemInfo.firstBlock != null && itemInfo.firstBlock != pageBlock)
                 break;
-              int x = left - itemInfo.label.getWidth();
-              itemInfo.label.draw(c, x, x, 0, top, null, alpha);
+              itemInfo.drawLabel(c, left, top, alpha);
               left -= Math.max(Screen.dp(16f), itemInfo.list.maxLabelWidth + Screen.dp(4f));
             }
           }

@@ -104,4 +104,63 @@ class NotePageTest {
     assertEquals(0L, n.mtime)
     assertEquals("a", n.backlinks[0].dir)
   }
+
+  @Test
+  fun tableIsAnInstantViewTable() {
+    val md = "| Who | Amount |\n|:--|--:|\n| [[Blake Ito\\|Blake]] | **12** |\n| B |"
+    val b = NotePage.build(note(md, mapOf("Blake Ito" to "People/Blake Ito.md")), null).blocks
+    val table = b.filterIsInstance<TdApi.PageBlockTable>().single()
+    assertTrue(table.isBordered)
+    assertEquals(3, table.cells.size)
+    val head = table.cells[0]
+    assertTrue(head.all { it.isHeader })
+    assertTrue(head[0].text is TdApi.RichTextBold)
+    assertTrue(head[0].align is TdApi.PageBlockHorizontalAlignmentLeft)
+    assertTrue(head[1].align is TdApi.PageBlockHorizontalAlignmentRight)
+    assertEquals(1, urls(table.cells[1][0].text!!).size)
+    assertEquals("Blake", text(table.cells[1][0].text!!))
+    assertTrue(table.cells[1][1].text is TdApi.RichTextBold)
+    assertEquals("", text(table.cells[2][1].text!!))
+    assertTrue(table.cells[2].none { it.isHeader })
+    // Short cells keep to one line (the table scrolls instead); long ones wrap.
+    val long = "words that go on long enough to wrap"
+    val t2 = NotePage.build(note("| A | B |\n|-|-|\n| Jan 12 | $long |"), null).blocks.filterIsInstance<TdApi.PageBlockTable>().single()
+    assertEquals("Jan\u00A012", text(t2.cells[1][0].text!!))
+    assertEquals(long, text(t2.cells[1][1].text!!))
+  }
+
+  @Test
+  fun openInNameAndMarkdown() {
+    val n = Note.parse(JSONObject().put("path", "Projects/Plan: Q1?.md").put("title", "Plan").put("markdown", "# Plan\n| a |"))
+    assertEquals("# Plan\n| a |", n.markdown)
+    assertEquals("Plan_ Q1_.md", Note.openInName(n))
+  }
+
+  private fun source(path: String): String =
+    listOf("src/main/java/", "app/src/main/java/").map { java.io.File(it + path) }.first { it.exists() }.readText()
+
+  /** Guard: an open and a done task are the same component (the app's checkbox), never a glyph or an emoji. */
+  @Test
+  fun tasksInBothStatesUseTheAppCheckbox() {
+    val b = NoteMarkdown.parse("- [ ] a\n- [x] b\n  - [X] c")
+    assertEquals(listOf(NoteMarkdown.TASK_OPEN, NoteMarkdown.TASK_DONE, NoteMarkdown.TASK_DONE),
+      b.map { (it as NoteMarkdown.Block.Bullet).marker })
+    val labels = (NotePage.build(note("- [ ] a\n- [x] b"), null).blocks.filterIsInstance<TdApi.PageBlockList>().single()).items.map { it.label }
+    assertEquals(listOf(NoteMarkdown.TASK_OPEN, NoteMarkdown.TASK_DONE), labels)
+    val block = source("org/thunderdog/challegram/data/PageBlock.java")
+    assertTrue(block.contains("NoteMarkdown.TASK_DONE.equals(label) ? TASK_DONE"))
+    assertTrue(block.contains("NoteMarkdown.TASK_OPEN.equals(label) ? TASK_OPEN"))
+    // Both states go through the one checkbox call; only the tick factor differs.
+    assertEquals(1, Regex("CheckBoxView\\.drawStatic\\(").findAll(block).count())
+    assertTrue(block.contains("task == TASK_DONE ? 1f : 0f"))
+    val iv = source("org/thunderdog/challegram/ui/InstantViewController.java")
+    assertTrue(iv.contains("itemInfo.drawLabel("))
+    assertTrue(!iv.contains("itemInfo.label.draw("))
+  }
+
+  @Test
+  fun shortInlineCodeIsOneWord() {
+    val p = NotePage.build(note("x `a | b` y"), null).blocks.filterIsInstance<TdApi.PageBlockParagraph>().single()
+    assertEquals("x a | b y", text(p.text!!))
+  }
 }

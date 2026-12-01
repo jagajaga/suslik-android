@@ -12,6 +12,7 @@
   <item type="id" name="btn_suslikNoteRow" />
   <item type="id" name="btn_suslikNoteChips" />
   <item type="id" name="btn_suslikNoteCopyLink" />
+  <item type="id" name="btn_suslikNoteOpenIn" />
   <item type="id" name="btn_suslikNoteShare" />
   <item type="id" name="btn_suslikMapPlace" />
   <item type="id" name="btn_suslikMapMeeting" />

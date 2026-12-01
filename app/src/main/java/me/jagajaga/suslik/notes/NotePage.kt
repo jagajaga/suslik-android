@@ -34,7 +34,9 @@ data class Note(
   val path: String, val title: String, val blocks: List<NoteMarkdown.Block>, val links: Map<String, String?>,
   val backlinks: List<NoteRow>, val personId: String?, val meetingId: String?, val mtime: Long,
   val source: String = VAULT, val kind: String = MARKDOWN, val name: String = "", val size: Long = 0,
-  val contentType: String = ""
+  val contentType: String = "",
+  /** The markdown as the server sent it (front matter left out): what "Open in…" hands to another app. */
+  val markdown: String = "",
 ) {
   val folder: String get() = path.substringBeforeLast('/', "")
 
@@ -63,7 +65,7 @@ data class Note(
       val name = opt("name") ?: path.substringAfterLast('/')
       return Note(path, o.optString("title").ifEmpty { NoteRow.titleOf(path) }, NoteMarkdown.parse(o.optString("markdown")), links,
         NoteRow.list(o.optJSONArray("backlinks")), opt("personId"), opt("meetingId"), o.optLong("mtime"),
-        source, opt("kind") ?: MARKDOWN, name, o.optLong("size"), opt("contentType").orEmpty())
+        source, opt("kind") ?: MARKDOWN, name, o.optLong("size"), opt("contentType").orEmpty(), o.optString("markdown"))
     }
 
     /** The "File not found" page of a workspace file the server no longer has ([path] as the link named it). */
@@ -74,6 +76,13 @@ data class Note(
     /** "<name> is no longer in the assistant's workspace. Ask Suslik to send it again." */
     fun goneText(path: String): String = fileName(path).let { name ->
       "$name is no longer in the assistant's workspace. Ask Suslik to send it again."
+    }
+
+    /** The name of the read-only copy "Open in…" hands to another app: the note's file name, always ".md". */
+    fun openInName(note: Note): String {
+      val base = note.path.trimEnd('/').substringAfterLast('/').removeSuffix(".md").ifEmpty { note.title }
+        .replace(Regex("[\\\\/:*?\"<>|\\x00-\\x1f]"), "_").take(120).ifBlank { "Note" }
+      return "$base.md"
     }
 
     private fun fileName(path: String) = path.trimEnd('/').substringAfterLast('/').ifEmpty { path }
@@ -140,6 +149,7 @@ object NotePage {
         is NoteMarkdown.Block.Code -> out.add(TdApi.PageBlockPreformatted(TdApi.RichTextPlain(b.text), ""))
         is NoteMarkdown.Block.Embed -> out.add(TdApi.PageBlockParagraph(TdApi.RichTextItalic(TdApi.RichTextPlain("📎 " + b.target))))
         NoteMarkdown.Block.Rule -> out.add(TdApi.PageBlockDivider())
+        is NoteMarkdown.Block.Table -> out.add(table(b, note.links))
       }
       i++
     }
@@ -186,6 +196,43 @@ object NotePage {
     return TdApi.PageBlockList(out.toTypedArray())
   }
 
+  /**
+   * A markdown table as Instant View's: bordered, the header row bold on the theme's background, each column aligned as
+   * its delimiter says. Instant View wraps cells at word breaks and scrolls the table sideways when it is still wider
+   * than the screen.
+   */
+  /** Inline code up to this many characters does not wrap. */
+  const val SHORT_CODE = 32
+
+  /** Cells up to this many characters do not wrap. */
+  const val SHORT_CELL = 24
+
+  fun table(t: NoteMarkdown.Block.Table, links: Map<String, String?>): TdApi.PageBlockTable {
+    fun align(a: NoteMarkdown.Align): TdApi.PageBlockHorizontalAlignment = when (a) {
+      NoteMarkdown.Align.CENTER -> TdApi.PageBlockHorizontalAlignmentCenter()
+      NoteMarkdown.Align.RIGHT -> TdApi.PageBlockHorizontalAlignmentRight()
+      else -> TdApi.PageBlockHorizontalAlignmentLeft()
+    }
+    fun cell(cellSpans: List<NoteMarkdown.Span>, col: Int, header: Boolean): TdApi.PageBlockTableCell {
+      // A short cell ("Item 1", "Jan 12", a name) stays on one line: the table grows and scrolls sideways rather than
+      // breaking every cell into a column of single words. Longer text still wraps.
+      val spans = if (plain(cellSpans).length > SHORT_CELL) cellSpans else cellSpans.map { sp ->
+        when (sp) {
+          is NoteMarkdown.Span.Text -> sp.copy(text = sp.text.replace(' ', '\u00A0'))
+          is NoteMarkdown.Span.Wiki -> sp.copy(label = sp.label.replace(' ', '\u00A0'))
+          is NoteMarkdown.Span.Url -> sp.copy(label = sp.label.replace(' ', '\u00A0'))
+        }
+      }
+      val text = if (spans.isEmpty()) TdApi.RichTextPlain("") else rich(spans, links)
+      return TdApi.PageBlockTableCell(if (header) TdApi.RichTextBold(text) else text, header, 1, 1,
+        align(t.align.getOrElse(col) { NoteMarkdown.Align.NONE }), TdApi.PageBlockVerticalAlignmentTop())
+    }
+    val cells = ArrayList<Array<TdApi.PageBlockTableCell>>()
+    cells.add(t.header.mapIndexed { k, c -> cell(c, k, true) }.toTypedArray())
+    t.rows.forEach { r -> cells.add(r.mapIndexed { k, c -> cell(c, k, false) }.toTypedArray()) }
+    return TdApi.PageBlockTable(TdApi.RichTextPlain(""), cells.toTypedArray(), true, false, false)
+  }
+
   fun plain(spans: List<NoteMarkdown.Span>): String = spans.joinToString("") {
     when (it) {
       is NoteMarkdown.Span.Text -> it.text
@@ -198,14 +245,18 @@ object NotePage {
     val parts = spans.map { s ->
       when (s) {
         is NoteMarkdown.Span.Text -> {
-          var r: TdApi.RichText = TdApi.RichTextPlain(s.text)
+          // Inline code is one word: its background is drawn once, not per word with gaps (short spans; long ones wrap).
+          var r: TdApi.RichText = TdApi.RichTextPlain(if (s.code && s.text.length <= SHORT_CODE) s.text.replace(' ', '\u00A0') else s.text)
           if (s.code) r = TdApi.RichTextFixed(r)
           if (s.bold) r = TdApi.RichTextBold(r)
           if (s.italic) r = TdApi.RichTextItalic(r)
           if (s.strike) r = TdApi.RichTextStrikethrough(r)
+          if (s.mark) r = TdApi.RichTextMarked(r)
+          if (s.sup) r = TdApi.RichTextSuperscript(r)
           r
         }
-        is NoteMarkdown.Span.Wiki -> links[s.target]?.let { TdApi.RichTextUrl(TdApi.RichTextPlain(s.label), uri(it), false) }
+        // In a table Obsidian writes [[target\|label]]; a server may keep that backslash in the link map's key.
+        is NoteMarkdown.Span.Wiki -> (links[s.target] ?: links[s.target + "\\"])?.let { TdApi.RichTextUrl(TdApi.RichTextPlain(s.label), uri(it), false) }
           ?: TdApi.RichTextPlain(s.label)
         is NoteMarkdown.Span.Url -> TdApi.RichTextUrl(TdApi.RichTextPlain(s.label), s.url, false)
       }

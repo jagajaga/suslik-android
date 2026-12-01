@@ -331,12 +331,48 @@ public abstract class PageBlock {
     public final ListInfo list;
     public final int itemIndex;
     public final Text label;
+    /**
+     * Suslik: a task item of a note (label {@link me.jagajaga.suslik.notes.NoteMarkdown#TASK_OPEN} or TASK_DONE) is drawn
+     * as the app's checkbox ({@link org.thunderdog.challegram.widget.CheckBoxView#drawStatic}), the same component in
+     * both states, instead of its label (the ticked glyph is an emoji, the empty one a small text glyph).
+     */
+    public final int task;
     public PageBlock firstBlock;
+
+    public static final int TASK_NONE = 0, TASK_OPEN = 1, TASK_DONE = 2;
 
     public ListItemInfo (ListInfo list, int itemIndex, String label, TextStyleProvider provider) {
       this.list = list;
       this.itemIndex = itemIndex;
-      this.label = new Text.Builder(label, Screen.dp(100f), provider, TextColorSets.InstantView.NORMAL).build();
+      this.task = me.jagajaga.suslik.notes.NoteMarkdown.TASK_DONE.equals(label) ? TASK_DONE
+        : me.jagajaga.suslik.notes.NoteMarkdown.TASK_OPEN.equals(label) ? TASK_OPEN : TASK_NONE;
+      this.label = new Text.Builder(task != TASK_NONE ? me.jagajaga.suslik.notes.NoteMarkdown.TASK_OPEN : label, Screen.dp(100f), provider, TextColorSets.InstantView.NORMAL).build();
+    }
+
+    /** The checkbox's side for a task item. */
+    public static int taskSize () {
+      return Screen.dp(18f);
+    }
+
+    /** Width the label takes (the checkbox for a task). */
+    public int labelWidth () {
+      return task != TASK_NONE ? taskSize() : label.getWidth();
+    }
+
+    /**
+     * Draws the label, or the checkbox of a task centred on the label's line (a text glyph in the list's style, measured
+     * and never drawn), its right edge at [right].
+     */
+    public void drawLabel (android.graphics.Canvas c, int right, int top, float alpha) {
+      int lineHeight = label.getHeight();
+      if (task != TASK_NONE) {
+        int size = taskSize();
+        org.thunderdog.challegram.widget.CheckBoxView.drawStatic(c, right - size, top + (lineHeight - size) / 2f, size,
+          task == TASK_DONE ? 1f : 0f, alpha, false);
+      } else {
+        int x = right - label.getWidth();
+        label.draw(c, x, x, 0, top, null, alpha);
+      }
     }
   }
 
@@ -598,7 +634,7 @@ public abstract class PageBlock {
         ListInfo listInfo = new ListInfo(listRaw);
         for (TdApi.PageBlockListItem item : listRaw.items) {
           ListItemInfo itemInfo = new ListItemInfo(listInfo, itemIndex, item.label, PageBlockRichText.getListTextProvider());
-          listInfo.maxLabelWidth = Math.max(listInfo.maxLabelWidth, itemInfo.label.getWidth());
+          listInfo.maxLabelWidth = Math.max(listInfo.maxLabelWidth, itemInfo.labelWidth());
           ListItemInfo[] lastListItemInfo = context.openedList;
           if (lastListItemInfo == null) {
             context.openedList = new ListItemInfo[] {itemInfo};

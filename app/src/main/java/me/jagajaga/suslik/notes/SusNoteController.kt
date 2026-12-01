@@ -109,6 +109,24 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
     }
   }
 
+  /** A markdown note or workspace document (not a file to download, nor a page that is gone) can go to another app. */
+  private fun canOpenIn(): Boolean = !note.isFile && !note.isGone && note.markdown.isNotEmpty()
+
+  /**
+   * "Open in…": the note as a read-only .md copy (only read permission is granted) through the app's FileProvider, to
+   * an app that opens markdown (Obsidian, an editor), or any text viewer when none does. Edits there stay in that app.
+   */
+  // feature: notes
+  private fun openIn() {
+    val dir = java.io.File(context().cacheDir, "notes-open").apply { mkdirs() }
+    val file = java.io.File(dir, Note.openInName(note))
+    runCatching { file.writeText(note.markdown) }.onFailure {
+      UI.showToast(it.message ?: "?", android.widget.Toast.LENGTH_LONG)
+      return
+    }
+    me.jagajaga.suslik.ui.SusShare.openWith(this, file, file.name, "text/markdown", "text/plain")
+  }
+
   /** The person's meetings (Meeting Sync, through the gateway): the count and the "Last meeting" chip. */
   private fun loadMeetings(personId: String) {
     if (SusDemo.isActive) {
@@ -167,8 +185,12 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
         c.addOneShotFocusListener { c.startSearch() }
         navigateTo(c)
       }
-      R.id.menu_btn_more -> showMore(intArrayOf(R.id.btn_suslikNoteShare, R.id.btn_suslikNoteCopyLink),
-        arrayOf("Share", "Copy link"), 0)
+      R.id.menu_btn_more -> if (canOpenIn()) {
+        showMore(intArrayOf(R.id.btn_suslikNoteOpenIn, R.id.btn_suslikNoteShare, R.id.btn_suslikNoteCopyLink),
+          arrayOf("Open in…", "Share", "Copy link"), 0)
+      } else {
+        showMore(intArrayOf(R.id.btn_suslikNoteShare, R.id.btn_suslikNoteCopyLink), arrayOf("Share", "Copy link"), 0)
+      }
       else -> super.onMenuItemPressed(id, view)
     }
   }
@@ -177,6 +199,7 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
     val link = note.link.toUri()
     when (id) {
       R.id.btn_suslikNoteCopyLink -> UI.copyText(link, R.string.CopiedLink)
+      R.id.btn_suslikNoteOpenIn -> openIn()
       R.id.btn_suslikNoteShare -> runCatching {
         context().startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
           .putExtra(Intent.EXTRA_SUBJECT, note.title).putExtra(Intent.EXTRA_TEXT, note.title + "\n" + link), note.title))

@@ -64,7 +64,26 @@ object NotesDemo {
       """.trimIndent()),
       Demo("People/Celeste Jarvis.md", day("2026-10-20 10:00"), "# Celeste Jarvis\nPerson A.", personId = "p_celeste"),
       Demo("Projects/Event 1.md", day("2026-10-12 10:00"), "# Event 1\n- Met Blake Ito\n- Item 1"),
-      Demo("Projects/Note 3.md", day("2026-10-15 10:00"), "# Note 3\n| Name | Value |\n|---|---|\n| A | 1 |"),
+      Demo("Projects/Note 3.md", day("2026-10-15 10:00"), """
+        # Note 3
+        Plan for **Q1**, kept as a table.[^1]
+
+        | Item | Owner | Status | Due | Budget | Notes |
+        |:-----|:-----:|:------:|----:|-------:|:------|
+        | Item 1 | [[Blake Ito]] | ✅ Done | Jan 12 | 1,200 | Signed, see [site](https://example.com) |
+        | Item 2 | [[Celeste Jarvis\|Celeste]] | 🟡 Open | Feb 3 | 950 | Waiting for **feedback** on draft 2 |
+        | Item 3 | Team | 🔴 Late | Mar 30 | 12,400 | Uses `a \| b` split; ~~old plan~~ |
+        | Item 4 | | | | | |
+
+        Prices are in \*thousands\*, not *units*.
+
+        - [x] Draft the plan
+        - [ ] Review with the team
+          - [ ] Item 2 first
+          continued under it
+
+        [^1]: Made-up data for the demo.
+      """.trimIndent()),
       Demo("Projects/Note 4.md", day("2026-10-25 10:00"), "# Note 4\nText."),
     )
   }
@@ -91,7 +110,7 @@ object NotesDemo {
 
   private fun links(d: Demo): JSONObject {
     val o = JSONObject()
-    Regex("\\[\\[([^\\]|#]+)").findAll(d.markdown).forEach { m ->
+    Regex("\\[\\[([^\\]|#\\\\]+)").findAll(d.markdown).forEach { m ->
       val t = m.groupValues[1].trim()
       o.put(t, all().firstOrNull { title(it).equals(t, true) }?.path ?: JSONObject.NULL)
     }

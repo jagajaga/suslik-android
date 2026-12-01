@@ -382,6 +382,35 @@ public final class SusShare {
     openWith(c, files, items);
   }
 
+  /**
+   * "Open with…" offering the apps that open [mime] and those that open [fallbackMime] (a note: markdown editors such as
+   * Obsidian, and any text viewer), read-only. The system chooser merges the two lists (EXTRA_ALTERNATE_INTENTS, Android
+   * 10+), so the app needs no package visibility; before Android 10 only [fallbackMime].
+   */
+  // feature: notes
+  public static void openWith (ViewController<?> c, File file, String name, String mime, String fallbackMime) {
+    List<File> files = new ArrayList<>();
+    files.add(file);
+    List<Item> items = new ArrayList<>();
+    items.add(new Item(null, mime, name));
+    List<Uri> uris = shareableCopies(c, files, items);
+    if (uris == null || uris.isEmpty()) return;
+    boolean both = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
+    Intent view = new Intent(Intent.ACTION_VIEW).setDataAndType(uris.get(0), both ? mime : fallbackMime)
+      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+    Intent chooser = Intent.createChooser(view, SusStrings.get(SusStrings.OPEN_WITH));
+    if (both) {
+      Intent plain = new Intent(Intent.ACTION_VIEW).setDataAndType(uris.get(0), fallbackMime)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      chooser.putExtra(Intent.EXTRA_ALTERNATE_INTENTS, new Intent[] {plain});
+    }
+    try {
+      c.context().startActivity(chooser);
+    } catch (ActivityNotFoundException e) {
+      UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+    }
+  }
+
   private static void openWith (ViewController<?> c, List<File> files, List<Item> items) {
     List<Uri> uris = shareableCopies(c, files, items);
     if (uris == null || uris.isEmpty()) return;
