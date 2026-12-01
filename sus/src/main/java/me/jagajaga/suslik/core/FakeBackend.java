@@ -1149,6 +1149,12 @@ public final class FakeBackend implements SusBackend {
       later(() -> callback.onResult(list, null));
       return;
     }
+    // feature: updates
+    if ("GET".equals(method) && Updates.PATH.equals(path)) {
+      String answer = DemoUpdates.answer(System.currentTimeMillis());
+      later(() -> callback.onResult(answer, null));
+      return;
+    }
     if (path != null && path.startsWith(Secrets.BASE)) { // the Secrets screens call DemoSecrets directly (SecretsClient)
       SecretsClient.Reply r = DemoSecrets.INSTANCE.send(method, path, json);
       later(() -> callback.onResult(r.ok() ? r.text() : null, r.ok() ? null : new SusException(r.status, r.text())));

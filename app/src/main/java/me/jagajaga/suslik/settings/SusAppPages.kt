@@ -24,6 +24,10 @@ import org.thunderdog.challegram.ui.ListItem
 import org.thunderdog.challegram.data.InlineResultCommon
 import org.thunderdog.challegram.widget.FileProgressComponent
 import org.drinkless.tdlib.TdApi
+import me.jagajaga.suslik.core.Updates
+import org.thunderdog.challegram.tool.Paints
+import org.thunderdog.challegram.util.text.TextColorSets
+import org.thunderdog.challegram.util.text.TextWrapper
 
 /** Replies are notified by SusNotifier, not Telegram X's pipeline; Android owns sound, vibration and style. */
 // feature: settings.notifications
@@ -183,7 +187,8 @@ class SusStorageController(context: Context, tdlib: Tdlib) : SusList(context, td
 }
 
 /**
- * Version, check now, the new version's download (Telegram X's file row: arrow, progress arc with a cross, retry,
+ * The server's release (GET /api/v1/updates: running, latest, what's new; owner only, so a 403 leaves the section out),
+ * then this app: version, check now, the new version's download (Telegram X's file row: arrow, progress arc with a cross, retry,
  * install; "12.3 of 29.2 MB · 1.2 MB/s · 15 s left"), and what happens by itself.
  */
 // feature: updates
@@ -195,6 +200,87 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
   private var row: InlineResultCommon? = null
   private var rowCode = 0L
   private val onChange = Runnable { onUpdateChanged() }
+  /** The server's answer: null until it comes (or a 403: not his to see); [Updates.unsupported] for an older server. */
+  private var server: Updates? = null
+  private var serverError: String? = null
+
+  private fun appVersion(): String {
+    val c = context()
+    return runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName.orEmpty() }.getOrDefault("")
+  }
+
+  private fun appBuild(): Long {
+    val c = context()
+    return runCatching { c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode }.getOrDefault(0L)
+  }
+
+  private fun loadServer() {
+    me.jagajaga.suslik.ui.SusApi.callCoded("GET", Updates.PATH, null) { text, err ->
+      UI.post {
+        if (isDestroyed) return@post
+        when {
+          text != null -> runCatching { Updates.parse(text) }
+            .onSuccess { server = it; serverError = null }
+            .onFailure { serverError = "Couldn't read the server's answer" }
+          err?.status == 404 -> { server = Updates.unsupported(); serverError = null }
+          err?.status == 403 || err?.status == 401 -> { server = null; serverError = null }
+          else -> serverError = err?.message?.ifEmpty { null } ?: "Couldn't reach the server"
+        }
+        rebuild()
+      }
+    }
+  }
+
+  private fun MutableList<ListItem>.addServer() {
+    val s = server
+    val error = serverError
+    if (s == null && error == null) return
+    addHeader("Server")
+    if (s == null) {
+      addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateServerState, R.drawable.baseline_error_24, error!!, false)))
+      return
+    }
+    val state = s.state()
+    if (state == Updates.State.UNSUPPORTED) {
+      addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateServerState, R.drawable.baseline_info_24, s.statusTitle(), false)))
+      return
+    }
+    addCard(listOf(
+      ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikUpdateServer, R.drawable.baseline_storage_24, s.runningLine(), false)
+        .setStringValue(s.latestLine(System.currentTimeMillis())),
+      ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateServerState, stateIcon(state), s.statusTitle(), false)
+        .setIntValue(state.ordinal)
+    ))
+    if (!s.updateNowAvailable && s.updateNowDetail.isNotEmpty()) addNote(s.updateNowDetail)
+    for (r in s.shownReleases()) {
+      addHeader(s.releaseHeader(r))
+      val rows = mutableListOf<ListItem>()
+      if (r.added.isNotEmpty()) rows += notes(R.drawable.baseline_star_24, "New", r.added, NEW_TILE)
+      if (r.fixed.isNotEmpty()) rows += notes(R.drawable.baseline_build_24, "Fixed", r.fixed, FIXED_TILE)
+      if (r.security.isNotEmpty()) rows += notes(R.drawable.baseline_security_24, "Security", r.security, SECURITY_TILE)
+      if (rows.isEmpty()) rows += ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateNotes, R.drawable.baseline_info_24, "Behind-the-scenes improvements", false)
+      addCard(rows)
+    }
+  }
+
+  private fun notes(icon: Int, title: String, lines: List<String>, tile: Int) =
+    ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikUpdateNotes, icon, "", false).setData(Notes(title, Updates.bullets(lines), tile))
+
+  private class Notes(val title: String, val lines: String, val tile: Int)
+
+  private fun stateIcon(state: Updates.State) = when (state) {
+    Updates.State.UP_TO_DATE -> R.drawable.baseline_check_circle_24
+    Updates.State.UPDATE_AVAILABLE -> R.drawable.baseline_update_24
+    Updates.State.CHECK_FAILED -> R.drawable.baseline_error_24
+    else -> R.drawable.baseline_info_24
+  }
+
+  private fun stateTile(state: Updates.State) = when (state) {
+    Updates.State.UP_TO_DATE -> 0xFF4CAF50.toInt()
+    Updates.State.UPDATE_AVAILABLE -> 0xFF3390EC.toInt()
+    Updates.State.CHECK_FAILED -> 0xFFE5484D.toInt()
+    else -> GREY_TILE
+  }
 
   private fun hasRow(state: Int) = SusUpdater.release() != null && state != SusUpdater.IDLE && state != SusUpdater.CHECKING
 
@@ -229,8 +315,10 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     val state = SusUpdater.state()
     shownState = state
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addServer()
+    if (server != null || serverError != null) addHeader("This app")
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
-    add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikUpdateVersion, R.drawable.baseline_info_24, str(SusStrings.VERSION), false))
+    add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikUpdateVersion, R.drawable.baseline_info_24, Updates.appVersionLine(appVersion()), false))
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateCheck, R.drawable.baseline_system_update_24,
       if (state == SusUpdater.CHECKING) "Checking for updates…" else str(SusStrings.CHECK_UPDATES), false))
@@ -267,6 +355,8 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
 
   override fun onReady() {
     SusUpdater.addListener(onChange)
+    if (me.jagajaga.suslik.settings.SusDemo.isActive) me.jagajaga.suslik.core.DemoUpdates.appVersion = appVersion()
+    loadServer()
     if (SusUpdater.state() != shownState) rebuild()
   }
 
@@ -276,15 +366,49 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
   }
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
-    if (item.id == R.id.btn_suslikUpdateVersion) {
-      val c = context()
-      view.setData(runCatching { c.packageManager.getPackageInfo(c.packageName, 0).let { "${it.versionName} (${it.longVersionCode})" } }.getOrDefault(""))
+    when (item.id) {
+      R.id.btn_suslikUpdateVersion -> {
+        view.setSuslikIconTile(GREY_TILE)
+        val offered = server?.takeIf { it.appUpdate(appVersion()) }?.androidVersion
+        view.setData(if (offered != null) Updates.appUpdateLine(Updates.plain(offered)) else "Build ${appBuild()}")
+        view.setDataColorId(if (offered != null) ColorId.textNeutral else 0)
+      }
+      R.id.btn_suslikUpdateCheck -> view.setSuslikIconTile(0xFF3390EC.toInt())
+      R.id.btn_suslikUpdateServer -> {
+        view.setSuslikIconTile(GREY_TILE)
+        view.setData(item.stringValue)
+      }
+      R.id.btn_suslikUpdateServerState -> {
+        val state = server?.state()
+        view.setSuslikIconTile(if (state == null) 0xFFE5484D.toInt() else stateTile(state))
+      }
+      R.id.btn_suslikUpdateNotes -> {
+        val n = item.data as? Notes
+        if (n == null) { view.setSuslikIconTile(GREY_TILE); return }
+        view.setSuslikIconTile(n.tile)
+        view.setSuslikProgress(-1f)
+        view.setText(TextWrapper(n.title, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
+        view.setAllowMultiLineName(true)
+        view.setName(null) // laid out again for its new words
+        view.setName(n.lines)
+        view.contentDescription = n.title + ". " + n.lines.replace('\n', ' ')
+        view.requestLayout()
+      }
     }
+  }
+
+  private companion object {
+    val GREY_TILE = 0xFF8E99A4.toInt()
+    val NEW_TILE = 0xFF3390EC.toInt()
+    val FIXED_TILE = 0xFF4CAF50.toInt()
+    val SECURITY_TILE = 0xFF5B6CD8.toInt()
   }
 
   override fun onClick(v: View) {
     when (v.id) {
       R.id.btn_suslikUpdateCheck -> SusUpdater.check(this, true)
+      // the server offers a newer build: the in-app update finds and downloads it
+      R.id.btn_suslikUpdateVersion -> if (server?.appUpdate(appVersion()) == true) SusUpdater.check(this, true)
       R.id.btn_suslikUpdateRow -> SusUpdater.act(context())
       R.id.btn_suslikOption0, R.id.btn_suslikOption1, R.id.btn_suslikOption2 -> {
         adapter.processToggle(v)

@@ -24,6 +24,13 @@ object SusDemoLinks {
       SusUpdater.demoServer = page.substringAfter('=')
       return true
     }
+    // feature: updates
+    // Settings ▸ Updates with the server behind (v1.2.0, v1.3.0 out) or already on the newest release.
+    if (page == "demo-updates" || page == "demo-updates-current") {
+      me.jagajaga.suslik.core.DemoUpdates.upToDate = page == "demo-updates-current"
+      activity.navigation().navigateTo(me.jagajaga.suslik.settings.SusUpdatesController(activity, activity.currentTdlib()))
+      return true
+    }
     // The Memory page with the memory import in one of the demo server's states (core DemoMemoryImport: importing,
     // paused, subscription, done, monthly, waiting, off); later visits keep that state.
     if (page.startsWith("demo-memory-import-")) {
