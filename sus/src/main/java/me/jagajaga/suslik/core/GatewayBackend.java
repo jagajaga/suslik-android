@@ -896,6 +896,8 @@ public final class GatewayBackend implements SusBackend {
         l.onChatDeleted(event.getLong("chatId"));
         break;
       case "hello":
+        l.onLiveHello();
+        // fall through: it carries the bot's state too
       case "status":
         // feature: connection.status
         if (event.has("connected")) l.onBotStatus(event.optBoolean("connected", true));

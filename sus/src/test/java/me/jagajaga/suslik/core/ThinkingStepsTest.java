@@ -26,7 +26,7 @@ public class ThinkingStepsTest {
     "{\"id\":\"t1\",\"kind\":\"thinking\",\"label\":\"Thinking\",\"summary\":\"You want the dinner notes\",\"startedAt\":1000,\"endedAt\":1400,\"status\":\"done\"}," +
     "{\"id\":\"s2\",\"kind\":\"memory\",\"label\":\"Search memory for Victor\",\"startedAt\":1400,\"endedAt\":null,\"status\":\"running\"}]}}";
 
-  private static final class Recorder implements SusBackend.EventListener {
+  private static class Recorder implements SusBackend.EventListener {
     final List<ThinkingSteps.Run> runs = new ArrayList<>();
     @Override public void onChatUpdated (SusModel.ChatInfo chat) { }
     @Override public void onChatDeleted (long chatId) { }
@@ -51,6 +51,28 @@ public class ThinkingStepsTest {
     assertEquals("memory", run.current().kind);
     assertEquals("Search memory for Victor…", ThinkingSteps.currentText(run));
     assertEquals("You want the dinner notes", run.steps.get(0).summary);
+  }
+
+  /** A reconnect: a turn held from before is not at work any more; a finished one stays; the replay brings one back. */
+  @Test
+  public void helloDropsTurnsHeldFromBefore () throws Exception {
+    final boolean[] hello = {false};
+    Recorder r = new Recorder() {
+      @Override public void onLiveHello () { hello[0] = true; }
+    };
+    GatewayBackend.dispatch(new JSONObject(SNAP), r);
+    ThinkingSteps.update(r.runs.get(0));
+    ThinkingSteps.Run finished = ThinkingSteps.parse(new JSONObject("{\"chatId\":8,\"runId\":\"r2\",\"phase\":\"done\",\"active\":false,\"startedAt\":1000,\"thoughtMs\":500,\"messageId\":3,\"steps\":[]}"));
+    ThinkingSteps.update(finished);
+    assertTrue(ThinkingSteps.isThinking(7));
+    GatewayBackend.dispatch(new JSONObject("{\"type\":\"hello\",\"connected\":true}"), r);
+    assertTrue(hello[0]);
+    assertEquals(List.of(7L), ThinkingSteps.dropLive());
+    assertFalse(ThinkingSteps.isThinking(7));
+    assertNull(ThinkingSteps.live(7));
+    assertNotNull(ThinkingSteps.latest(8));
+    ThinkingSteps.update(r.runs.get(0));
+    assertTrue(ThinkingSteps.isThinking(7));
   }
 
   @Test

@@ -1722,6 +1722,11 @@ public final class SusEngine implements Client.Engine {
       }
 
       @Override
+      public void onLiveHello () {
+        post(() -> { if (backend == b) dropStaleTurns(); });
+      }
+
+      @Override
       public void onLoggedOut () {
         post(() -> { if (backend == b) signInExpired(); });
       }
@@ -3576,6 +3581,15 @@ public final class SusEngine implements Client.Engine {
       if (backend != b || error != null || json == null) return;
       if (BackgroundWork.replaceChat(chatId, BackgroundWork.parseList(json))) emitListLine(chatId);
     }));
+  }
+
+  /**
+   * The live stream (re)connected: no chat stays "thinking…" or "typing…" from before (its end may never come); the
+   * gateway's replay right after brings back the turns really at work.
+   */
+  private void dropStaleTurns () {
+    ThinkingSteps.dropLive();
+    for (Map.Entry<Long, ChatState> e : chats.entrySet()) if (e.getValue().typing) setTyping(e.getKey(), false);
   }
 
   /** A thinking-steps snapshot: kept by [ThinkingSteps] for the UI; the chat's status says "thinking…" meanwhile. */

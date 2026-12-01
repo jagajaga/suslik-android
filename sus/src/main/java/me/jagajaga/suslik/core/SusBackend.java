@@ -64,6 +64,12 @@ public interface SusBackend {
 
     /** Whether the gateway's bot (OpenClaw) is connected: the live stream's "hello" and "status" events. */
     default void onBotStatus (boolean connected) { }
+
+    /**
+     * The live stream (re)connected ("hello"). The gateway sends the turns at work right after it, so a turn held from
+     * before (a gateway restart forgets it and its end never comes) is not at work any more.
+     */
+    default void onLiveHello () { }
   }
 
   void login (String username, String password, String totp, String deviceName, Callback<SusModel.Session> callback);

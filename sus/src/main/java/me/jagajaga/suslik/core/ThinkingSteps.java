@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -225,6 +226,23 @@ public final class ThinkingSteps {
   public static synchronized Run forMessage (long chatId, long messageId) {
     load();
     return messageId != 0 ? byMessage.get(key(chatId, messageId)) : null;
+  }
+
+  /**
+   * The live stream reconnected: runs still at work are forgotten (the gateway replays the ones really at work right
+   * after its hello), finished ones stay. Returns the chats that had one (owner, 2026-12-01: chats last active days ago
+   * said "thinking…" after the server restarted).
+   */
+  public static synchronized List<Long> dropLive () {
+    List<Long> dropped = new ArrayList<>();
+    for (Iterator<Map.Entry<Long, Run>> it = latest.entrySet().iterator(); it.hasNext(); ) {
+      Map.Entry<Long, Run> e = it.next();
+      if (!e.getValue().done()) {
+        dropped.add(e.getKey());
+        it.remove();
+      }
+    }
+    return dropped;
   }
 
   /** A chat was deleted: forget its runs. */
