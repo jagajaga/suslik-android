@@ -1,6 +1,7 @@
 package me.jagajaga.suslik.core;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -55,5 +56,13 @@ public class FreshnessTest {
     assertEquals(Freshness.Failure.TIMEOUT, Freshness.of(0, "Network error: failed to connect to gw.example/1.2.3.4 (port 443) after 10000ms"));
     assertEquals(Freshness.Failure.OFFLINE, Freshness.of(0, "Network error: Unable to resolve host \"gw.example\""));
     assertEquals(Freshness.Failure.OFFLINE, Freshness.of(0, null));
+  }
+
+  /** feature offline.cache: the Memory page draws at once offline only if every answer it shows is kept. */
+  @Test public void theMemoryPagesAnswersAreKept () {
+    for (String path : new String[] {MemoryImport.PATH, MemoryCap.PATH, MemorySources.PATH}) {
+      assertTrue(path + " must be kept on the phone", Freshness.keepable(path));
+      assertTrue(path + " without no-store is kept", Freshness.keepable(path, "private, max-age=0"));
+    }
   }
 }

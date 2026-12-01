@@ -33,7 +33,7 @@ import java.util.Map;
  * outbox's ({@code suslik-outbox.json}), not here. The file names the server and a hash of the session, so another
  * account never reads it; signing out deletes it.
  */
-// feature: cache.offline
+// feature: cache.offline, offline.cache
 final class ChatStore {
   static final String FILE_NAME = "suslik-chats.json";
   static final int VERSION = 1;

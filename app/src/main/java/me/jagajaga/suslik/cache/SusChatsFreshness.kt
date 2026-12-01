@@ -19,7 +19,7 @@ import org.thunderdog.challegram.tool.UI
  * 5 min ago" (the server's last list) whenever the phone has no network. Telegram X's header keeps its own "Connecting…"; the capsule adds what it cannot say: how old
  * the chats on screen are. Sits above the folder suggestions pill when that shows (both bottom left).
  */
-// feature: cache.offline
+// feature: cache.offline, offline.cache
 class SusChatsFreshness(private val owner: ViewController<*>, root: FrameLayout, private val banner: View?) {
   private val sync = SusSync(owner, "chats")
   private var key = ""

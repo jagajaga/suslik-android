@@ -20,7 +20,7 @@ import org.thunderdog.challegram.tool.UI
  * a [Problem] whose words are the contract's ("You're offline. This page hasn't been saved…", "The server didn't
  * answer in 15 s."). A server without ETags answers in full every time.
  */
-// feature: cache.offline
+// feature: cache.offline, offline.cache
 object SusGet {
   /** A load that failed with nothing saved: [text] is what the page says. */
   class Problem(val failure: Freshness.Failure, val code: Int, val serverMessage: String) {
