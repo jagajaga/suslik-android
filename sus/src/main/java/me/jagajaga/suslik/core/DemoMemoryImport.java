@@ -16,15 +16,16 @@ import org.json.JSONObject;
 
 /**
  * The demo's GET /api/v1/memory-import (FakeBackend), one answer per state the captures show (suslik://settings/
- * demo-memory-import-<state>): an API key importing, paused by its cap, a subscription before its first hour (time left
- * not known yet), done; also a monthly limit and a server still counting. Invented numbers, the same sources as the
+ * demo-memory-import-<state>): an API key importing (live: a feeder sending now), paused by its cap, a subscription
+ * before its first hour (time left not known yet), a subscription's weekly limit used up, between runs, stalled, done;
+ * also a monthly limit and a server still counting. Invented numbers, the same sources as the
  * demo's data.
  */
 // feature: settings
 public final class DemoMemoryImport {
   private DemoMemoryImport () { }
 
-  public static final String[] STATES = {"importing", "paused", "subscription", "subscription-week", "done", "monthly", "waiting", "off"};
+  public static final String[] STATES = {"importing", "paused", "subscription", "subscription-week", "subscription-paused", "between-runs", "stalled", "done", "monthly", "waiting", "off"};
 
   private static volatile String state = "importing";
 
@@ -107,9 +108,22 @@ public final class DemoMemoryImport {
     }
   }
 
+  /**
+   * The live part while a feeder sends (jagajaga/suslik #11): an episode every 17 s or so, so the page's "last added"
+   * and counts move while he watches; [sending] false: between runs, the last one [lastAgo] seconds back.
+   */
+  static String live (long nowSeconds, boolean sending, long lastAgo) {
+    long last = sending ? nowSeconds - nowSeconds % 17 : nowSeconds - lastAgo;
+    String now = sending ? "[{\"source\":\"telegram\",\"passes\":3,\"episodes\":" + (20 + nowSeconds / 17 % 60) + ",\"day\":\"2024-03-14\"}]" : "[]";
+    return ",\"last_episode_at\":" + last + ",\"live\":{\"sending\":" + now + ",\"last_episode_at\":" + last
+      + ",\"per_hour\":{\"last_hour\":" + (sending ? 212 : 0) + ",\"last_day\":" + (sending ? "96.4" : "41.5") + "},\"updated\":" + nowSeconds + "}";
+  }
+
   /** The answer for [s] at [nowSeconds]; a pause ends on the hour, two to three hours later in [zone]. */
   public static String json (String s, long nowSeconds, ZoneId zone) {
     long until = ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowSeconds), zone).truncatedTo(ChronoUnit.HOURS).plusHours(3).toEpochSecond();
+    // the feeders' next run: the next hour
+    String next = ",\"next_run\":" + ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowSeconds), zone).truncatedTo(ChronoUnit.HOURS).plusHours(1).toEpochSecond();
     String sources = "[{\"id\":\"telegram\",\"total\":8000,\"done\":2100},{\"id\":\"whatsapp\",\"total\":3000,\"done\":900},{\"id\":\"gmail\",\"total\":1000,\"done\":400},{\"id\":\"cx-oura\",\"label\":\"Oura\",\"total\":1240,\"done\":412}]";
     String episodes = "{\"total\":12000,\"done\":3400,\"left\":8600}";
     String apiKey = "\"ai\":\"api-key\",\"cap\":{\"usd\":5,\"period\":\"day\"},";
@@ -117,7 +131,29 @@ public final class DemoMemoryImport {
       case "paused":
         return "{\"state\":\"paused\"," + apiKey + "\"sources\":" + sources + ",\"episodes\":" + episodes
           + ",\"estimate\":{\"seconds\":5184000,\"usd\":172.4},\"spent\":{\"usd\":5,\"period\":\"day\"}"
-          + ",\"paused_until\":" + until + ",\"paused_reason\":\"cap\",\"updated\":" + nowSeconds + "}";
+          + ",\"paused_until\":" + until + ",\"paused_reason\":\"cap\"" + live(nowSeconds, false, 1500) + ",\"next_run\":" + until + ",\"updated\":" + nowSeconds + "}";
+      case "subscription-paused": {
+        // the subscription's weekly limit used up: until the run after its reset, days away
+        long reset = ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowSeconds), zone).truncatedTo(ChronoUnit.HOURS).plusDays(2).withHour(21).toEpochSecond();
+        return "{\"state\":\"paused\",\"ai\":\"subscription\",\"cap\":{\"share\":0.2},\"sources\":" + sources
+          + ",\"episodes\":" + episodes + ",\"estimate\":{\"seconds\":5184000,\"usd\":null},\"spent\":{\"share\":0.2}"
+          + ",\"paused_until\":" + reset + ",\"paused_reason\":\"subscription\"" + live(nowSeconds, false, 7 * 3600) + ",\"next_run\":" + reset
+          + ",\"updated\":" + nowSeconds + "}";
+      }
+      case "between-runs":
+        // importing, but nothing went in for over an hour: the next run, never a time left
+        return "{\"state\":\"importing\"," + apiKey + "\"sources\":" + sources + ",\"episodes\":" + episodes
+          + ",\"estimate\":{\"seconds\":5184000,\"usd\":172.4},\"spent\":{\"usd\":1.24,\"period\":\"day\"}"
+          + ",\"paused_until\":null,\"paused_reason\":null" + live(nowSeconds, false, 2 * 3600 + 600) + next + ",\"updated\":" + nowSeconds + "}";
+      case "stalled": {
+        // work left, no pause, nothing in for six days (the 26 Nov to 2 Dec stall)
+        long since = ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowSeconds), zone).minusDays(6).withHour(9).withMinute(14).toEpochSecond();
+        return "{\"state\":\"stalled\"," + apiKey + "\"sources\":" + sources + ",\"episodes\":" + episodes
+          + ",\"estimate\":{\"seconds\":null,\"usd\":172.4},\"spent\":{\"usd\":0,\"period\":\"day\"}"
+          + ",\"paused_until\":null,\"paused_reason\":null,\"stalled_since\":" + since + ",\"last_episode_at\":" + since
+          + ",\"live\":{\"sending\":[],\"last_episode_at\":" + since + ",\"per_hour\":{\"last_hour\":0,\"last_day\":0},\"updated\":" + nowSeconds + "}"
+          + next + ",\"updated\":" + nowSeconds + "}";
+      }
       case "monthly": {
         // the 1st of next month, 00:00 in the zone
         long first = ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowSeconds), zone).toLocalDate().withDayOfMonth(1).plusMonths(1)
@@ -153,7 +189,7 @@ public final class DemoMemoryImport {
       default:
         return String.format(Locale.ROOT, "{\"state\":\"importing\",%s\"sources\":%s,\"episodes\":%s"
           + ",\"estimate\":{\"seconds\":5184000,\"usd\":172.4},\"spent\":{\"usd\":1.24,\"period\":\"day\"}"
-          + ",\"paused_until\":null,\"paused_reason\":null,\"updated\":%d}", apiKey, sources, episodes, nowSeconds);
+          + ",\"paused_until\":null,\"paused_reason\":null%s%s,\"updated\":%d}", apiKey, sources, episodes, live(nowSeconds, true, 0), next, nowSeconds);
     }
   }
 }

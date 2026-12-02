@@ -55,6 +55,9 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   /** Your cap, changed here ([SusMemoryCap]); saving reloads the import, whose estimate follows the cap. */
   private val capEditor by lazy { SusMemoryCap(this, { loadImport() }, sync) }
   private val tick = Runnable { reload(); schedule() }
+  /** While the page is on screen: the import asked again every few seconds (the live rows), the "ago" every second. */
+  private val livePoll = Runnable { pollImport(); scheduleLive() }
+  private val liveClock = Runnable { refresh(R.id.btn_suslikMemoryLiveLast); scheduleClock() }
 
   private val memoryImport: MemoryImport? get() = (importAnswer as? SusMemoryImport.Answer.Loaded)?.m
 
@@ -106,7 +109,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         a.m.state == MemoryImport.State.OFF -> list.addNote(MemoryImportText.off())
         !a.m.isShown -> list.addNote(MemoryPage.waiting())
         else -> {
-          list.addCard(listOf(SusMemoryImport.statusRow(a.m)))
+          list.addCard(listOf(SusMemoryImport.statusRow(a.m)) + (if (MemoryImportText.hasLive(a.m)) SusMemoryImport.liveRows(a.m) else emptyList()))
           list.addNote(MemoryImportText.explain(a.m))
         }
       }
@@ -220,6 +223,41 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   private fun schedule() {
     UI.removePendingRunnable(tick)
     if (!isDestroyed && isFocused) UI.post(tick, SusMemoryImport.REFRESH_MS)
+    scheduleLive()
+    scheduleClock()
+  }
+
+  private fun scheduleLive() {
+    UI.removePendingRunnable(livePoll)
+    if (!isDestroyed && isFocused) UI.post(livePoll, SusMemoryImport.LIVE_MS)
+  }
+
+  private fun scheduleClock() {
+    UI.removePendingRunnable(liveClock)
+    if (!isDestroyed && isFocused) UI.post(liveClock, 1000L)
+  }
+
+  private fun stopTimers() {
+    UI.removePendingRunnable(tick)
+    UI.removePendingRunnable(livePoll)
+    UI.removePendingRunnable(liveClock)
+  }
+
+  /**
+   * The import alone, from the server (not the phone's copy, which would draw the older answer first). A failure keeps
+   * what is on screen; the minute's reload shows it.
+   */
+  private fun pollImport() {
+    if (importLoading || isDestroyed) return
+    importLoading = true
+    SusMemoryImport.load(tdlib) { a ->
+      importLoading = false
+      if (isDestroyed || a !is SusMemoryImport.Answer.Loaded) return@load
+      importAnswer = a
+      SusMemoryBadge.update(m = a.m)
+      // the same rows re-bound where they are (no item animator, the first row on screen kept): values move in place
+      rebuild()
+    }
   }
 
   private var focusedOnce = false
@@ -233,7 +271,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   override fun onBlur() {
     super.onBlur()
-    UI.removePendingRunnable(tick)
+    stopTimers()
   }
 
   override fun onActivityResume() {
@@ -243,12 +281,12 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   override fun onActivityPause() {
     super.onActivityPause()
-    UI.removePendingRunnable(tick)
+    stopTimers()
   }
 
   override fun destroy() {
     super.destroy()
-    UI.removePendingRunnable(tick)
+    stopTimers()
   }
 
   companion object {

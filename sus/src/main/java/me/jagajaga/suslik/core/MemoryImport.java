@@ -28,6 +28,8 @@ public final class MemoryImport {
     WAITING,
     IMPORTING,
     PAUSED,
+    /** Work is left, nothing pauses it, and nothing went in for a day ({@link #stalledSince}): never a time left. */
+    STALLED,
     DONE;
 
     static State of (String s) {
@@ -38,6 +40,7 @@ public final class MemoryImport {
         case "off": return OFF;
         case "importing": return IMPORTING;
         case "paused": return PAUSED;
+        case "stalled": return STALLED;
         case "done": return DONE;
         default: return WAITING;
       }
@@ -108,6 +111,69 @@ public final class MemoryImport {
     }
   }
 
+  /** One source a feeder is sending right now: its passes, the episodes this pass started, the day it is on. */
+  public static final class Sending {
+    public final String source;
+    public final long passes, episodes;
+    /** "2026-11-26"; null: not known. */
+    public final String day;
+
+    Sending (String source, long passes, long episodes, String day) {
+      this.source = source;
+      this.passes = passes;
+      this.episodes = episodes;
+      this.day = day;
+    }
+  }
+
+  /** What the feeders send right now (the server rewrites it every minute); null on a server that does not say. */
+  public static final class Live {
+    public final List<Sending> sending = new ArrayList<>();
+    /** Unix seconds; 0: none. */
+    public long lastEpisodeAt;
+    /** Episodes in the last hour, and per hour averaged over the last day. */
+    public long lastHour;
+    public double lastDay;
+    public long updated;
+
+    static Live parse (JSONObject o) {
+      if (o == null) {
+        return null;
+      }
+      Live l = new Live();
+      JSONArray a = o.optJSONArray("sending");
+      if (a != null) {
+        for (int i = 0; i < a.length(); i++) {
+          JSONObject e = a.optJSONObject(i);
+          String src = e == null ? "" : e.optString("source", "");
+          if (!src.matches("[a-z][a-z0-9-]{0,40}")) {
+            continue;
+          }
+          String day = e.isNull("day") ? null : e.optString("day", null);
+          l.sending.add(new Sending(src, Math.max(0, e.optLong("passes")), Math.max(0, e.optLong("episodes")),
+            day != null && day.matches("\\d{4}-\\d{2}-\\d{2}") ? day : null));
+        }
+      }
+      l.lastEpisodeAt = unix(o, "last_episode_at");
+      JSONObject ph = o.optJSONObject("per_hour");
+      if (ph != null) {
+        l.lastHour = Math.max(0, ph.optLong("last_hour"));
+        double d = ph.optDouble("last_day", 0);
+        l.lastDay = Double.isNaN(d) || d < 0 ? 0 : d;
+      }
+      l.updated = unix(o, "updated");
+      return l;
+    }
+  }
+
+  /** A unix time field; 0 when missing, null or not a positive number. */
+  static long unix (JSONObject o, String key) {
+    return o.isNull(key) ? 0 : Math.max(0, o.optLong(key));
+  }
+
+  /** "Moving": something went in within this long, or a feeder is sending now. */
+  public static final long MOVING_S = 3600;
+
   public State state = State.WAITING;
   /** null: not known (yet). */
   public Ai ai;
@@ -121,7 +187,41 @@ public final class MemoryImport {
   /** Unix seconds; 0: none. */
   public long pausedUntil;
   public PauseReason pausedReason;
+  /** STALLED: the last episode before it stopped (unix seconds); 0 otherwise. */
+  public long stalledSince;
+  /** The last episode any source sent, and the next scheduled import run (unix seconds); 0: not known. */
+  public long lastEpisodeAt, nextRun;
+  /** null: the server does not say (older, or its live job is not running). */
+  public Live live;
   public long updated;
+
+  /** When the last episode went in, from the live view or the ledger; 0: not known. */
+  public long lastAddedAt () {
+    return Math.max(lastEpisodeAt, live != null ? live.lastEpisodeAt : 0);
+  }
+
+  /** Whether the server says anything about what is going in now (a server before jagajaga/suslik #11 does not). */
+  public boolean knowsLive () {
+    return live != null || lastEpisodeAt > 0;
+  }
+
+  /**
+   * Whether the import is actually going: importing and a feeder sending now, or something went in within the hour.
+   * A server that does not say counts as going (as it always did), never a stalled one.
+   */
+  public boolean isMoving (long nowSeconds) {
+    if (state != State.IMPORTING) {
+      return false;
+    }
+    if (!knowsLive()) {
+      return true;
+    }
+    if (live != null && !live.sending.isEmpty()) {
+      return true;
+    }
+    long last = lastAddedAt();
+    return last > 0 && nowSeconds - last <= MOVING_S;
+  }
 
   /** Whether the apps show it at all: never when off, and not while waiting with no source connected. */
   public boolean isShown () {
@@ -196,6 +296,13 @@ public final class MemoryImport {
     String why = o.optString("paused_reason", "");
     m.pausedReason = "cap".equals(why) ? PauseReason.CAP : "monthly-limit".equals(why) ? PauseReason.MONTHLY_LIMIT
       : "subscription".equals(why) ? PauseReason.SUBSCRIPTION : null;
+    m.stalledSince = m.state == State.STALLED ? unix(o, "stalled_since") : 0;
+    m.lastEpisodeAt = unix(o, "last_episode_at");
+    m.nextRun = unix(o, "next_run");
+    m.live = Live.parse(o.optJSONObject("live"));
+    if (m.state == State.STALLED) {
+      m.estimateSeconds = null; // nothing moves: no time left, whatever an older file said
+    }
     m.updated = o.optLong("updated");
     return m;
   }

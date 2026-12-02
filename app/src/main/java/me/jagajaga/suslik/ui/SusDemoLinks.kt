@@ -37,7 +37,7 @@ object SusDemoLinks {
       return true
     }
     // The Memory page with the memory import in one of the demo server's states (core DemoMemoryImport: importing,
-    // paused, subscription, done, monthly, waiting, off); later visits keep that state.
+    // paused, subscription, subscription-paused, between-runs, stalled, done, monthly, waiting, off); later visits keep it.
     if (page.startsWith("demo-memory-import-")) {
       if (!me.jagajaga.suslik.core.DemoMemoryImport.setState(page.removePrefix("demo-memory-import-"))) return false
       me.jagajaga.suslik.memory.SusMemoryBadge.forget()

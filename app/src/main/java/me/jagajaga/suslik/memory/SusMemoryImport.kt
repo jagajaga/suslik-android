@@ -42,6 +42,8 @@ object SusMemoryImport {
   }
 
   const val REFRESH_MS = 60_000L
+  /** The import alone while the page is open (the server rewrites its live part every minute, its feeders' counts sooner). */
+  const val LIVE_MS = 5_000L
 
   /** Fetches the import; [done] runs on the UI thread. Failures are quiet: the callers show them in place. */
   fun load(tdlib: Tdlib, done: (Answer) -> Unit) {
@@ -65,6 +67,7 @@ object SusMemoryImport {
 
   fun icon(m: MemoryImport): Int = when (m.state) {
     MemoryImport.State.PAUSED -> R.drawable.baseline_cloud_pause_24
+    MemoryImport.State.STALLED -> R.drawable.baseline_sync_problem_24
     MemoryImport.State.DONE -> R.drawable.baseline_cloud_done_24
     else -> R.drawable.baseline_cloud_download_24
   }
@@ -81,8 +84,11 @@ object SusMemoryImport {
   fun bindStatus(view: SettingView, m: MemoryImport) {
     val now = System.currentTimeMillis() / 1000
     val headline = MemoryImportText.headline(m, now, zone(), h24(view.context))
-    val detail = MemoryImportText.detail(m)
+    val detail = MemoryImportText.detail(m, now, zone(), h24(view.context))
+    // stalled: in red, nothing moves (never a time left)
     view.setText(TextWrapper(headline, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
+    // the row draws its text in its own colour (SettingView is the text's colour set): red there
+    view.setTextColorId(if (m.state == MemoryImport.State.STALLED) ColorId.textNegative else ColorId.text)
     view.setAllowMultiLineName(true)
     view.setName(detail ?: "")
     view.setSuslikProgress(if (MemoryImportText.hasBar(m)) m.fraction().coerceAtLeast(0f) else -1f)
@@ -98,6 +104,31 @@ object SusMemoryImport {
     "meetings" -> R.drawable.baseline_graphic_eq_24
     // a connector's source (cx-oura): its connector's icon, as Connections draws it
     else -> me.jagajaga.suslik.core.MemoryPage.connectorOf(id)?.let { me.jagajaga.suslik.connect.extensionIcon(it) } ?: R.drawable.baseline_forum_24
+  }
+
+  /** A live row (what goes in now, when the last went in, the speed, the next run), its value worked out when bound. */
+  class LiveRow(val m: MemoryImport, val kind: Int)
+
+  /** The live rows' ids, in order: the page re-binds them in place as the answer (every few seconds) and time move. */
+  val LIVE_IDS = intArrayOf(R.id.btn_suslikMemoryLiveNow, R.id.btn_suslikMemoryLiveLast, R.id.btn_suslikMemoryLiveRate, R.id.btn_suslikMemoryLiveNext)
+
+  /** Under the status row, always the same four (values change in place, no row comes or goes while he watches). */
+  fun liveRows(m: MemoryImport): List<ListItem> {
+    val icons = intArrayOf(R.drawable.baseline_cloud_download_24, R.drawable.baseline_history_24, R.drawable.baseline_data_usage_24, R.drawable.baseline_schedule_24)
+    val titles = listOf(MemoryImportText.nowTitle(), MemoryImportText.lastAddedTitle(), MemoryImportText.rateTitle(), MemoryImportText.nextRunTitle())
+    return LIVE_IDS.indices.map { i ->
+      ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, LIVE_IDS[i], icons[i], titles[i], false).setData(LiveRow(m, i))
+    }
+  }
+
+  fun liveValue(r: LiveRow, context: Context): String {
+    val now = System.currentTimeMillis() / 1000
+    return when (r.kind) {
+      0 -> MemoryImportText.now(r.m, now)
+      1 -> MemoryImportText.lastAdded(r.m, now)
+      2 -> MemoryImportText.rate(r.m)
+      else -> MemoryImportText.nextRun(r.m, now, zone(), h24(context))
+    }
   }
 
   /** A value shown at the row's end, and the row's icon tile (the liquid look's coloured square). */
@@ -161,6 +192,11 @@ object SusMemoryImport {
       is Valued -> {
         view.setSuslikIconTile(d.tile)
         view.setData(d.value)
+      }
+      is LiveRow -> {
+        view.setSuslikIconTile(SPENDING_TILE)
+        view.setData(liveValue(d, view.context))
+        view.setDataColorId(if (d.kind == 0 && d.m.live?.sending?.isNotEmpty() == true) ColorId.textNeutral else 0)
       }
       else -> return false
     }

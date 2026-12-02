@@ -191,11 +191,9 @@ public final class MemoryImportText {
       case MONTHLY_LIMIT:
         return "Paused: your monthly AI limit is reached" + to;
       case SUBSCRIPTION:
-      default: {
-        String part = m.cap != null && m.cap.share != null ? "its " + share(m.cap.share)
-          : "its share";
-        return "Paused: the import used " + part + " of this week" + to;
-      }
+      default:
+        // owner, 2026-12-02: the plain reason, the time first
+        return (until == null ? "Paused" : "Paused until " + until) + ": your Claude subscription's weekly limit is used up";
     }
   }
 
@@ -220,11 +218,17 @@ public final class MemoryImportText {
         return off();
       case PAUSED:
         return pause(m, nowSeconds, zone, h24);
+      case STALLED:
+        return stalled(m, nowSeconds, zone);
       case DONE:
         return "Your history is in memory";
       case IMPORTING:
         if (m.total > 0) {
-          return "Importing your history";
+          if (!m.isMoving(nowSeconds)) {
+            // between runs: what comes next, never a time left while nothing goes in
+            return m.nextRun > nowSeconds ? "Waiting for the next run at " + when(m.nextRun, nowSeconds, zone, h24) : "Waiting for the next run";
+          }
+          return m.estimateSeconds != null && m.estimateSeconds > 0 ? "Importing · " + duration(m.estimateSeconds) + " left" : "Importing your history";
         }
         // fall through: nothing counted yet
       case WAITING:
@@ -233,23 +237,50 @@ public final class MemoryImportText {
     }
   }
 
-  /** Whether the status row shows a determinate bar: once something is counted, while importing or paused. */
+  /** "Stalled since 26 Nov" (the day the last episode went in); "Stalled" when the server gives no date. */
+  public static String stalled (MemoryImport m, long nowSeconds, ZoneId zone) {
+    return m.stalledSince > 0 ? "Stalled since " + date(m.stalledSince, nowSeconds, zone) : "Stalled";
+  }
+
+  /** Why it is stalled, in one line: nothing went in for days, and when the server tries again. */
+  public static String stalledWhy (MemoryImport m, long nowSeconds, ZoneId zone, boolean h24) {
+    long days = m.stalledSince > 0 ? Math.max(1, (nowSeconds - m.stalledSince) / 86400) : 0;
+    String why = days > 0 ? "Nothing has gone into memory for " + GraphText.count(days, "day", "days") : "Nothing has gone into memory for over a day";
+    return why + (m.nextRun > nowSeconds ? "; next try at " + when(m.nextRun, nowSeconds, zone, h24) : "");
+  }
+
+  /** "26 Nov", "26 Nov 2025" in another year. */
+  static String date (long unixSeconds, long nowSeconds, ZoneId zone) {
+    ZonedDateTime t = ZonedDateTime.ofInstant(Instant.ofEpochSecond(unixSeconds), zone);
+    int year = ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowSeconds), zone).getYear();
+    return t.getDayOfMonth() + " " + EN_MONTHS[t.getMonthValue() - 1] + (t.getYear() != year ? " " + t.getYear() : "");
+  }
+
+  /** Whether the status row shows a determinate bar: once something is counted, while importing, paused or stalled. */
   public static boolean hasBar (MemoryImport m) {
-    return m.total > 0 && (m.state == MemoryImport.State.IMPORTING || m.state == MemoryImport.State.PAUSED);
+    return m.total > 0 && (m.state == MemoryImport.State.IMPORTING || m.state == MemoryImport.State.PAUSED
+      || m.state == MemoryImport.State.STALLED);
   }
 
   /**
-   * The status row's line under the bar: "3,400 of 12,000 conversation-days · about 2 months left · about $172 more";
-   * the sources while counting.
+   * The status row's line under the bar: "3,400 of 12,000 conversation-days · about $172 more" (the time left is in
+   * the headline while it moves); stalled, why on a line of its own; the sources while counting.
    */
-  public static String detail (MemoryImport m) {
+  public static String detail (MemoryImport m, long nowSeconds, ZoneId zone, boolean h24) {
     switch (m.state) {
       case OFF:
         return null;
       case DONE:
         return imported(m.total, m.isMailOnly());
-      case PAUSED:
+      case STALLED:
+        return (m.total > 0 ? join(progress(m.done, m.total, m.isMailOnly()), costLeft(m)) + "\n" : "") + stalledWhy(m, nowSeconds, zone, h24);
       case IMPORTING:
+        if (m.total > 0) {
+          boolean known = m.isMoving(nowSeconds) && m.estimateSeconds != null; // a known time left is the headline's
+          return join(progress(m.done, m.total, m.isMailOnly()), known ? null : m.isMoving(nowSeconds) ? timeLeft(m) : null, costLeft(m));
+        }
+        return sourcesLine(m);
+      case PAUSED:
         if (m.total > 0) {
           return join(progress(m.done, m.total, m.isMailOnly()), timeLeft(m), costLeft(m));
         }
@@ -285,9 +316,11 @@ public final class MemoryImportText {
         String until = m.pausedUntil > nowSeconds ? when(m.pausedUntil, nowSeconds, zone, h24) : null;
         return "Paused" + (until == null ? "" : " until " + until);
       }
+      case STALLED:
+        return stalled(m, nowSeconds, zone);
       case IMPORTING:
         if (m.total > 0) {
-          return percent(m) + (m.estimateSeconds != null && m.estimateSeconds > 0
+          return percent(m) + (m.isMoving(nowSeconds) && m.estimateSeconds != null && m.estimateSeconds > 0
             ? " · " + (duration(m.estimateSeconds) + " left") : "");
         }
         // fall through
@@ -303,6 +336,74 @@ public final class MemoryImportText {
       return "Your server reads your history into Suslik's memory with your AI subscription. It takes no more than the share of the weekly limit you chose, and waits when that is used up.";
     }
     return "Your server reads your history into Suslik's memory with your AI provider, paid with your API key. It never spends more than the cap you chose, and waits when the cap is reached.";
+  }
+
+  // ---------------------------------------------------------------- live (the page polls every few seconds)
+
+  /** Whether the page shows the live rows: the server says what goes in, and there is something left to go. */
+  public static boolean hasLive (MemoryImport m) {
+    return m.knowsLive() && m.total > 0 && (m.state == MemoryImport.State.IMPORTING || m.state == MemoryImport.State.PAUSED
+      || m.state == MemoryImport.State.STALLED);
+  }
+
+  public static String nowTitle () {
+    return "Going in now";
+  }
+
+  /** "Telegram · 26 Nov" (the day of history it is on), "Telegram, WhatsApp", "Nothing right now". */
+  public static String now (MemoryImport m, long nowSeconds) {
+    if (m.live == null || m.live.sending.isEmpty()) {
+      return "Nothing right now";
+    }
+    List<String> names = new ArrayList<>();
+    for (MemoryImport.Sending e : m.live.sending) {
+      names.add(sourceLabel(e.source));
+    }
+    MemoryImport.Sending one = m.live.sending.get(0);
+    if (names.size() == 1 && one.day != null) {
+      long t = Graphs.epochDay(one.day) * 86400;
+      return names.get(0) + " · " + date(t, nowSeconds, ZoneId.of("UTC"));
+    }
+    return String.join(", ", names);
+  }
+
+  public static String lastAddedTitle () {
+    return "Last added";
+  }
+
+  /** "12 s ago", "4 min ago", "3 h ago", "6 days ago"; "—" when nothing is known. */
+  public static String lastAdded (MemoryImport m, long nowSeconds) {
+    long at = m.lastAddedAt();
+    if (at <= 0) {
+      return "—";
+    }
+    long s = Math.max(0, nowSeconds - at);
+    if (s < 60) return s + " s ago";
+    if (s < 3600) return s / 60 + " min ago";
+    if (s < 48 * 3600) return s / 3600 + " h ago";
+    return GraphText.count(s / 86400, "day", "days") + " ago";
+  }
+
+  public static String rateTitle () {
+    return "Speed";
+  }
+
+  /** "52 an hour · 13 over the day" (conversation-days per hour: the last hour, then the day's average); "—" unknown. */
+  public static String rate (MemoryImport m) {
+    if (m.live == null) {
+      return "—";
+    }
+    long day = Math.round(m.live.lastDay);
+    return GraphText.num(m.live.lastHour) + " an hour · " + (day == 0 && m.live.lastDay > 0 ? "<1" : GraphText.num(day)) + " over the day";
+  }
+
+  public static String nextRunTitle () {
+    return "Next run";
+  }
+
+  /** "19:00", "Mon 19:00"; "—" when the server gives none. */
+  public static String nextRun (MemoryImport m, long nowSeconds, ZoneId zone, boolean h24) {
+    return m.nextRun > 0 ? when(m.nextRun, nowSeconds, zone, h24) : "—";
   }
 
   // ---------------------------------------------------------------- sources and spending rows

@@ -111,8 +111,9 @@ public class MemoryImportTest {
   @Test
   public void progressLineAsSpecified () throws Exception {
     MemoryImport m = demo("importing");
-    assertEquals("Importing your history", MemoryImportText.headline(m, NOW, BERLIN, true));
-    assertEquals("3,400 of 12,000 conversation-days · about 2 months left · about $172 more", MemoryImportText.detail(m));
+    // a feeder sends now: the time left is the headline's
+    assertEquals("Importing · about 2 months left", MemoryImportText.headline(m, NOW, BERLIN, true));
+    assertEquals("3,400 of 12,000 conversation-days · about $172 more", MemoryImportText.detail(m, NOW, BERLIN, true));
     assertTrue(MemoryImportText.hasBar(m));
     assertEquals("28% · about 2 months left", MemoryImportText.summary(m, NOW, BERLIN, true));
   }
@@ -159,7 +160,7 @@ public class MemoryImportTest {
   @Test
   public void subscriptionSaysTimeLeftIsNotKnownYet () throws Exception {
     MemoryImport m = demo("subscription");
-    assertEquals("120 of 12,000 conversation-days · time left is known after the first hour of importing", MemoryImportText.detail(m));
+    assertEquals("120 of 12,000 conversation-days · time left is known after the first hour of importing", MemoryImportText.detail(m, NOW, BERLIN, true));
     assertNull(MemoryImportText.costLeft(m));
     // a subscription never shows a price, even if a server sent one
     m.estimateUsd = 50.0;
@@ -195,7 +196,9 @@ public class MemoryImportTest {
     sub.state = MemoryImport.State.PAUSED;
     sub.pausedReason = MemoryImport.PauseReason.SUBSCRIPTION;
     sub.pausedUntil = at(11, 30, 19, 0);
-    assertEquals("Paused: the import used its 20% of this week until Mon 19:00", MemoryImportText.headline(sub, NOW, BERLIN, true));
+    assertEquals("Paused until Mon 19:00: your Claude subscription's weekly limit is used up", MemoryImportText.headline(sub, NOW, BERLIN, true));
+    sub.pausedUntil = 0;
+    assertEquals("Paused: your Claude subscription's weekly limit is used up", MemoryImportText.headline(sub, NOW, BERLIN, true));
 
     // a pause whose end has passed (the next refresh will say more) shows no stale time
     cap.pausedUntil = NOW - 60;
@@ -215,14 +218,14 @@ public class MemoryImportTest {
   public void doneAndWaiting () throws Exception {
     MemoryImport done = demo("done");
     assertEquals("Your history is in memory", MemoryImportText.headline(done, NOW, BERLIN, true));
-    assertEquals("12,000 conversation-days imported", MemoryImportText.detail(done));
+    assertEquals("12,000 conversation-days imported", MemoryImportText.detail(done, NOW, BERLIN, true));
     assertFalse(MemoryImportText.hasBar(done));
     assertEquals("Done", MemoryImportText.summary(done, NOW, BERLIN, true));
     assertNull(MemoryImportText.costLeft(done));
 
     MemoryImport waiting = demo("waiting");
     assertEquals("Counting what to import…", MemoryImportText.headline(waiting, NOW, BERLIN, true));
-    assertEquals("From Telegram, WhatsApp and Gmail", MemoryImportText.detail(waiting));
+    assertEquals("From Telegram, WhatsApp and Gmail", MemoryImportText.detail(waiting, NOW, BERLIN, true));
     assertFalse(MemoryImportText.hasBar(waiting));
   }
 
@@ -255,6 +258,95 @@ public class MemoryImportTest {
     assertEquals("a built-in source keeps the app's own name", "Telegram", MemoryImportText.sourceLabel(m.sources.get(0)));
     assertEquals("Oura", MemoryImportText.sourceLabel(m.sources.get(1)));
     assertEquals("no label: its connector's id", "Withings", MemoryImportText.sourceLabel(m.sources.get(2)));
-    assertEquals("From Telegram, Oura and Withings", MemoryImportText.detail(m));
+    assertEquals("From Telegram, Oura and Withings", MemoryImportText.detail(m, NOW, BERLIN, true));
+  }
+
+  // ---------------------------------------------------------------- live, stalled (jagajaga/suslik #11)
+
+  private static final String BASE = "\"ai\":\"api-key\",\"sources\":[{\"id\":\"telegram\",\"total\":12000,\"done\":3400}],"
+    + "\"episodes\":{\"total\":12000,\"done\":3400,\"left\":8600},\"estimate\":{\"seconds\":5184000,\"usd\":null}";
+
+  @Test
+  public void parsesTheLivePart () throws Exception {
+    MemoryImport m = MemoryImport.parse("{\"state\":\"importing\"," + BASE + ",\"stalled_since\":123,\"last_episode_at\":" + (NOW - 40)
+      + ",\"next_run\":" + at(11, 25, 15, 0) + ",\"live\":{\"sending\":[{\"source\":\"telegram\",\"passes\":3,\"episodes\":41,\"day\":\"2026-11-26\"},"
+      + "{\"source\":\"../x\"},{\"source\":\"gmail\",\"passes\":-2,\"episodes\":\"x\",\"day\":\"Somebody\",\"chat\":\"y\"}],"
+      + "\"last_episode_at\":" + (NOW - 12) + ",\"per_hour\":{\"last_hour\":52,\"last_day\":12.5},\"updated\":" + NOW + "}}");
+    assertEquals("stalled_since only counts when stalled", 0, m.stalledSince);
+    assertEquals(at(11, 25, 15, 0), m.nextRun);
+    assertEquals(2, m.live.sending.size());
+    assertEquals("2026-11-26", m.live.sending.get(0).day);
+    assertEquals(41, m.live.sending.get(0).episodes);
+    assertNull("not a day: dropped", m.live.sending.get(1).day);
+    assertEquals(0, m.live.sending.get(1).passes);
+    assertEquals(52, m.live.lastHour);
+    assertEquals(12.5, m.live.lastDay, 0);
+    assertEquals("the newer of the two", NOW - 12, m.lastAddedAt());
+    assertTrue(m.isMoving(NOW));
+    assertEquals("Telegram, Gmail", MemoryImportText.now(m, NOW));
+    assertEquals("12 s ago", MemoryImportText.lastAdded(m, NOW));
+    assertEquals("52 an hour · 13 over the day", MemoryImportText.rate(m));
+    assertEquals("15:00", MemoryImportText.nextRun(m, NOW, BERLIN, true));
+    assertTrue(MemoryImportText.hasLive(m));
+  }
+
+  @Test
+  public void anOlderServerKeepsItsTimeLeftAndShowsNoLiveRows () throws Exception {
+    MemoryImport m = MemoryImport.parse("{\"state\":\"importing\"," + BASE + "}");
+    assertNull(m.live);
+    assertFalse(m.knowsLive());
+    assertTrue(m.isMoving(NOW));
+    assertFalse(MemoryImportText.hasLive(m));
+    assertEquals("Importing · about 2 months left", MemoryImportText.headline(m, NOW, BERLIN, true));
+    assertEquals("—", MemoryImportText.lastAdded(m, NOW));
+    assertEquals("—", MemoryImportText.rate(m));
+    assertEquals("—", MemoryImportText.nextRun(m, NOW, BERLIN, true));
+    assertEquals("Nothing right now", MemoryImportText.now(m, NOW));
+  }
+
+  @Test
+  public void importingWithNothingGoingInShowsTheNextRunNotATimeLeft () throws Exception {
+    MemoryImport m = demo("between-runs");
+    assertEquals(MemoryImport.State.IMPORTING, m.state);
+    assertFalse(m.isMoving(NOW));
+    assertEquals("Waiting for the next run at 15:00", MemoryImportText.headline(m, NOW, BERLIN, true));
+    String detail = MemoryImportText.detail(m, NOW, BERLIN, true);
+    assertFalse(detail, detail.contains("left"));
+    assertEquals("28%", MemoryImportText.summary(m, NOW, BERLIN, true));
+    assertEquals("2 h ago", MemoryImportText.lastAdded(m, NOW));
+    assertEquals("Nothing right now", MemoryImportText.now(m, NOW));
+    // something went in within the hour: moving again, the time left comes back
+    m.lastEpisodeAt = NOW - 300;
+    assertEquals("Importing · about 2 months left", MemoryImportText.headline(m, NOW, BERLIN, true));
+  }
+
+  @Test
+  public void stalledSaysSinceWhenAndWhyNeverATimeLeft () throws Exception {
+    MemoryImport m = demo("stalled");
+    assertEquals(MemoryImport.State.STALLED, m.state);
+    assertNull(m.estimateSeconds);
+    assertFalse(m.isMoving(NOW));
+    assertEquals("Stalled since 19 Nov", MemoryImportText.headline(m, NOW, BERLIN, true));
+    assertEquals("Stalled since 19 Nov", MemoryImportText.summary(m, NOW, BERLIN, true));
+    assertEquals("3,400 of 12,000 conversation-days · about $172 more\nNothing has gone into memory for 6 days; next try at 15:00",
+      MemoryImportText.detail(m, NOW, BERLIN, true));
+    assertTrue(MemoryImportText.hasBar(m));
+    assertEquals("6 days ago", MemoryImportText.lastAdded(m, NOW));
+    // an older file's estimate is never shown as a countdown
+    MemoryImport old = MemoryImport.parse("{\"state\":\"stalled\"," + BASE + "}");
+    assertNull(old.estimateSeconds);
+    assertEquals("Stalled", MemoryImportText.headline(old, NOW, BERLIN, true));
+    assertFalse(MemoryImportText.detail(old, NOW, BERLIN, true).contains("left"));
+  }
+
+  @Test
+  public void theDemosLiveImportMovesWhileHeWatches () throws Exception {
+    MemoryImport a = demo("importing");
+    MemoryImport b = MemoryImport.parse(DemoMemoryImport.json("importing", NOW + 20, BERLIN));
+    assertEquals("Telegram · 14 Mar 2024", MemoryImportText.now(a, NOW));
+    assertTrue(a.isMoving(NOW));
+    assertTrue(b.live.sending.get(0).episodes != a.live.sending.get(0).episodes || b.lastAddedAt() != a.lastAddedAt());
+    assertEquals("Paused until Fri 21:00: your Claude subscription's weekly limit is used up",
+      MemoryImportText.headline(demo("subscription-paused"), NOW, BERLIN, true));
   }
 }

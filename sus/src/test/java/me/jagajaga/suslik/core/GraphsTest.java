@@ -134,7 +134,7 @@ public class GraphsTest {
     assertEquals(Long.valueOf(9), h.registry.get("pendingQuestions"));
     assertEquals(3, h.warnings.size());
     String en = GraphText.warning(h.warnings.get(0), h, "2026-11-19");
-    assertTrue(en, en.startsWith("Telegram chats: 8 days behind (newest 11 Nov"));
+    assertTrue(en, en.startsWith("Telegram chats: memory is 8 days behind (newest 11 Nov"));
   }
 
   @Test

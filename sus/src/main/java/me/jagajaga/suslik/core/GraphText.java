@@ -532,7 +532,8 @@ public final class GraphText {
       if (s.id.equals(w.source) && "stale".equals(s.status) && s.newest != null) {
         long days = Math.round(s.dataAgeDays);
         // "Telegram chats: 8 days behind (newest 18 Nov, last import 26 Nov)", as the server words it (jagajaga/suslik #29)
-        return sourceLabel(s) + ": " + count(days, "day", "days") + " behind (newest " + date(s.newest, today)
+        // the graph's freshness: new data not in memory yet ("memory is N days behind"), not the backup's
+        return sourceLabel(s) + ": memory is " + count(days, "day", "days") + " behind (newest " + date(s.newest, today)
           + (s.lastWrite != null ? ", last import " + date(s.lastWrite, today) : "") + ")";
       }
     }

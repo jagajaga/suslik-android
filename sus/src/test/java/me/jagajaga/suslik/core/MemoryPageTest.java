@@ -111,8 +111,16 @@ public class MemoryPageTest {
     Connect.Overview o = overview(conn("whatsapp", true, "importing", "WHATSAPP_DECRYPTION_KEY"));
     List<MemoryPage.Attention> all = MemoryPage.attention(importIn("paused"), o, health(false));
     assertEquals(Arrays.asList("paused", "missing_key:whatsapp", "stale_source:telegram"), reasons(importIn("paused"), o, health(false)));
-    // the backup (the chat mirror's freshness) is named as such, never as the import into memory
-    assertEquals("Needs your attention: the import is paused · WhatsApp needs a key · Telegram backup is 8 days behind", MemoryPage.attentionText(all));
+    // the backup is fresh (written today): its new data is not in memory yet, so memory is behind, not the backup
+    assertEquals("Needs your attention: the import is paused · WhatsApp needs a key · Telegram memory is 8 days behind", MemoryPage.attentionText(all));
+    // the backup itself is old: then it is the backup that is behind, by its own age
+    Graphs.Health oldBackup = health(false);
+    for (Graphs.CatalogEntry c : oldBackup.catalog) if ("telegram".equals(c.id)) c.exportLastWrite = java.time.LocalDate.parse(oldBackup.generatedAt.substring(0, 10)).minusDays(5).toString();
+    assertEquals("Needs your attention: the import is paused · WhatsApp needs a key · Telegram backup is 5 days behind",
+      MemoryPage.attentionText(MemoryPage.attention(importIn("paused"), o, oldBackup)));
+    // a stalled import needs him too
+    assertEquals("Needs your attention: the import is stalled",
+      MemoryPage.attentionText(MemoryPage.attention(MemoryImport.parse(DemoMemoryImport.json("stalled", 1795620000L, java.time.ZoneId.of("UTC"))), null, null)));
   }
 
   @Test public void aSourceTurnedOffIsNeverBehind () throws Exception {

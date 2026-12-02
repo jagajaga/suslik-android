@@ -43,24 +43,27 @@ public final class MemoryPage {
     HEALTH
   }
 
-  public enum Reason { PAUSED, MISSING_KEY, STALE_SOURCE }
+  public enum Reason { PAUSED, STALLED, MISSING_KEY, STALE_SOURCE }
 
   /** One thing that needs him: why, and which source (null for the import itself). */
   public static final class Attention {
     public final Reason reason;
     public final String id, label;
-    /** STALE_SOURCE: how many days its backup is behind; -1 when not known. */
+    /** STALE_SOURCE: how many days behind; -1 when not known. */
     public final long days;
+    /** STALE_SOURCE: the backup itself is old (else its new data is not in memory yet). */
+    public final boolean backup;
 
     Attention (Reason reason, String id, String label) {
-      this(reason, id, label, -1);
+      this(reason, id, label, -1, false);
     }
 
-    Attention (Reason reason, String id, String label, long days) {
+    Attention (Reason reason, String id, String label, long days, boolean backup) {
       this.reason = reason;
       this.id = id;
       this.label = label;
       this.days = days;
+      this.backup = backup;
     }
 
     @Override
@@ -113,10 +116,14 @@ public final class MemoryPage {
     return c.history != null ? c.history.isOn() : isOn(c);
   }
 
+  /** A backup written longer ago than this is itself behind (the chat mirror runs daily; a day's slack). */
+  static final long BACKUP_LATE_DAYS = 2;
+
   /** What needs him, in the page's order: the import, then keys, then stale sources. Empty: no badge. */
   public static List<Attention> attention (MemoryImport m, Connect.Overview o, Graphs.Health h) {
     List<Attention> out = new ArrayList<>();
     if (m != null && m.state == MemoryImport.State.PAUSED) out.add(new Attention(Reason.PAUSED, null, null));
+    if (m != null && m.state == MemoryImport.State.STALLED) out.add(new Attention(Reason.STALLED, null, null));
     if (o != null) {
       for (Connect.Connection c : o.connections) {
         if (isOn(c) && !c.needs.isEmpty()) out.add(new Attention(Reason.MISSING_KEY, c.id, MemoryImportText.sourceLabel(c.id)));
@@ -130,11 +137,14 @@ public final class MemoryPage {
         if (!"stale".equals(c.status) || !isTurnedOn(c.id, o)) continue;
         long days = -1;
         for (Graphs.Source s : h.sources) if (c.graphSources.contains(s.id) && "stale".equals(s.status)) days = Math.max(days, Math.round(s.dataAgeDays));
-        out.add(new Attention(Reason.STALE_SOURCE, c.id, GraphText.catalogLabel(c), days));
+        // Stale in the graph is memory behind; the backup's own date says whether the backup is the one behind.
+        long backupDays = c.exportLastWrite != null && h.generatedAt != null ? Graphs.days(c.exportLastWrite, h.generatedAt) : -1;
+        boolean backupLate = backupDays > BACKUP_LATE_DAYS;
+        out.add(new Attention(Reason.STALE_SOURCE, c.id, GraphText.catalogLabel(c), backupLate ? backupDays : days, backupLate));
       }
       for (Graphs.Source s : h.sources) {
         if ("stale".equals(s.status) && !covered.contains(s.id) && isTurnedOn(s.id, o)) {
-          out.add(new Attention(Reason.STALE_SOURCE, s.id, GraphText.sourceLabel(s), Math.round(s.dataAgeDays)));
+          out.add(new Attention(Reason.STALE_SOURCE, s.id, GraphText.sourceLabel(s), Math.round(s.dataAgeDays), false));
         }
       }
     }
@@ -147,8 +157,9 @@ public final class MemoryPage {
   }
 
   /**
-   * "Needs your attention: the import is paused · WhatsApp needs a key · Telegram backup is 8 days behind". A stale
-   * source is its backup (the chat mirror's freshness), never the import into memory: two things, two names.
+   * "Needs your attention: the import is paused · WhatsApp needs a key · Telegram memory is 8 days behind". A stale
+   * source's new data is not in memory yet ("memory is N days behind"); only when its backup (the chat mirror) is old
+   * itself is it "backup is N days behind": two things, two names.
    */
   public static String attentionText (List<Attention> list) {
     StringBuilder b = new StringBuilder("Needs your attention: ");
@@ -157,9 +168,10 @@ public final class MemoryPage {
       if (i > 0) b.append(" · ");
       switch (a.reason) {
         case PAUSED: b.append("the import is paused"); break;
+        case STALLED: b.append("the import is stalled"); break;
         case MISSING_KEY: b.append(a.label + " needs a key"); break;
         case STALE_SOURCE:
-          b.append(a.label).append(" backup is ").append(a.days > 0 ? GraphText.count(a.days, "day", "days") + " behind" : "behind");
+          b.append(a.label).append(a.backup ? " backup is " : " memory is ").append(a.days > 0 ? GraphText.count(a.days, "day", "days") + " behind" : "behind");
           break;
       }
     }
