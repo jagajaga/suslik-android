@@ -1031,7 +1031,7 @@ public final class DemoConnect implements SecretsClient.Transport {
    */
   private JSONObject ownerModule () throws JSONException {
     return connector(OWNER_MODULE, "LinkedIn", "The assistant reads and acts on your LinkedIn through an MCP server, signed in as you.",
-      "You installed this module on your server yourself: Suslik neither ships nor updates it. You turn it on or off on the server.", "form")
+      "You installed this module yourself; Suslik doesn't ship it. You can restart it here, or ask the assistant to check it, update it or turn it off.", "form")
       .put("source", "catalog").put("on", true).put("state", "connected").put("detail", "Running · installed by you")
       .put("auth", new JSONArray()).put("memory", JSONObject.NULL).put("needsSignin", false)
       .put("lastRun", new JSONObject().put("at", now() / 1000 - 25 * 60).put("ok", true).put("message", "keepalive job ok"))
@@ -1041,7 +1041,7 @@ public final class DemoConnect implements SecretsClient.Transport {
   /** A second module of his, switched off on the server: Add a service lists it with the server's sentence. */
   private JSONObject ownerModuleOff () throws JSONException {
     return connector(OWNER_MODULE_OFF, "Paperless", "Your scanned letters and bills, searchable by the assistant.",
-      "You installed this module on your server yourself: Suslik neither ships nor updates it. You turn it on or off on the server.", "form")
+      "You installed this module yourself; Suslik doesn't ship it. You can restart it here, or ask the assistant to check it, update it or turn it off.", "form")
       .put("source", "catalog").put("on", false).put("state", "off").put("detail", "Off · installed by you")
       .put("auth", new JSONArray()).put("memory", JSONObject.NULL).put("needsSignin", false).put("lastRun", JSONObject.NULL);
   }
@@ -1053,12 +1053,31 @@ public final class DemoConnect implements SecretsClient.Transport {
   private JSONObject ownerModuleHung () throws JSONException {
     boolean back = hungRestartedAt > 0 && now() - hungRestartedAt >= RESTART_MS;
     return connector(OWNER_MODULE_HUNG, "Home lab", "The sensors and switches of your home server, for the assistant.",
-      "You installed this module on your server yourself: Suslik neither ships nor updates it. You turn it on or off on the server.", "form")
+      "You installed this module yourself; Suslik doesn't ship it. You can restart it here, or ask the assistant to check it, update it or turn it off.", "form")
       .put("source", "catalog").put("on", true).put("state", back ? "connected" : "failed")
       .put("detail", back ? "Running · installed by you"
-        : "It stopped answering, and restarting it by itself did not help. Tap Restart, or ask the assistant to restart it")
+        : "It stopped answering, and restarting it by itself did not help. Tap Restart, or ask the assistant to restart it.")
       .put("auth", new JSONArray()).put("memory", JSONObject.NULL).put("needsSignin", false).put("lastRun", JSONObject.NULL)
-      .put("restartable", true);
+      .put("restartable", true).put("care", hungCare(back));
+  }
+
+  /**
+   * The hung module's care (module doctor): it leaks processes (498 of its 512, 12 at start) and is near its memory
+   * limit; the liveness job restarted it, a settings change he approved before; the assistant asks to rebuild it.
+   * After Restart it starts small again and the log says so.
+   */
+  private JSONObject hungCare (boolean back) throws JSONException {
+    long s = now() / 1000, started = back ? hungRestartedAt / 1000 : s - 6 * 3600;
+    JSONArray history = new JSONArray();
+    if (back) history.put(new JSONObject().put("at", hungRestartedAt / 1000).put("container", "homelab-mcp").put("event", "Restarted").put("why", "").put("by", "you"));
+    history.put(new JSONObject().put("at", s - 40 * 60).put("container", "homelab-mcp").put("event", "Restarted automatically: it stopped answering").put("why", "").put("by", ""))
+      .put(new JSONObject().put("at", s - 2 * 86400).put("container", "homelab-mcp").put("event", "Settings changed").put("why", "Memory limit: 512 MB → 1024 MB").put("by", "assistant, approved by you"));
+    return new JSONObject()
+      .put("usage", new JSONArray().put(new JSONObject().put("container", "homelab-mcp").put("pids", back ? 14 : 498).put("pidsLimit", 512).put("pidsAtStart", 12)
+        .put("memMb", back ? 186 : 900).put("memLimitMb", 1024).put("memMbAtStart", 180).put("cpuPct", back ? 1.5 : 37.2).put("startedAt", started).put("at", s - 30)))
+      .put("history", history)
+      .put("pending", new JSONArray().put(new JSONObject().put("id", DemoSecrets.MODULE_FIX).put("sentence", "rebuild homelab-mcp from its source")
+        .put("tier", "low").put("expires", s + 40 * 60)));
   }
 
   /** POST …/:id/restart: one of his modules that is on; the demo's container is back RESTART_MS later. */

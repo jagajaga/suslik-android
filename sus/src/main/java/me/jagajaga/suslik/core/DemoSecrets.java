@@ -201,6 +201,11 @@ public final class DemoSecrets implements SecretsClient.Transport {
           .put("sentence", "restart the service graph-tools").put("args", new JSONObject().put("service", "graph-tools"))
           .put("reason", "The knowledge graph stopped answering 10 minutes ago.")
           .put("expires", s + 18 * 60).put("digest", "d3rst").put("canAlways", true).put("error", JSONObject.NULL)
+          .put("summary", JSONObject.NULL).put("hasDiff", false).put("purchase", JSONObject.NULL).put("diffUrl", JSONObject.NULL).put("shotUrl", JSONObject.NULL))
+        .put(new JSONObject().put("id", MODULE_FIX).put("verb", "module.build").put("module", DemoConnect.OWNER_MODULE_HUNG).put("tier", "low").put("risk", "low risk")
+          .put("sentence", "rebuild homelab-mcp from its source").put("args", new JSONObject().put("name", DemoConnect.OWNER_MODULE_HUNG))
+          .put("reason", "Home lab keeps starting processes it never ends; a fresh build from its source may fix it.")
+          .put("expires", s + 40 * 60).put("digest", "d4mod").put("canAlways", false).put("error", JSONObject.NULL)
           .put("summary", JSONObject.NULL).put("hasDiff", false).put("purchase", JSONObject.NULL).put("diffUrl", JSONObject.NULL).put("shotUrl", JSONObject.NULL)))
       .put("grants", new JSONArray()
         .put(new JSONObject().put("id", "a1b2c3d4e5f60718").put("kind", "job.run:health-summary").put("uses", 9).put("created", s - 12 * 86400))
@@ -210,6 +215,9 @@ public final class DemoSecrets implements SecretsClient.Transport {
         .put("2026-11-18 09:12 deny code.apply 3c1a… by owner:web")
         .put("2026-11-17 18:03 always job.run:health-summary by owner:web"));
   }
+
+  /** The demo's waiting module fix (DemoConnect's hung module lists it in its care). */
+  static final String MODULE_FIX = "40d0c0000000000000000004";
 
   static final String DIFF = "diff --git a/openclaw/workspace/AGENTS.md b/openclaw/workspace/AGENTS.md\n"
     + "--- a/openclaw/workspace/AGENTS.md\n+++ b/openclaw/workspace/AGENTS.md\n@@ -12,7 +12,12 @@ ## Language\n"

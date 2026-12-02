@@ -514,7 +514,7 @@ public class SecretsTest {
     DemoSecrets.clock = () -> t;
     change("device.enroll", new JSONObject().put("code", DemoSecrets.CODE), true);
     JSONArray pending = call("GET", "/api/v1/secrets/selfadmin", null).getJSONArray("pending");
-    assertEquals(3, pending.length());
+    assertEquals(4, pending.length());
     JSONObject code = pending.getJSONObject(0), pay = pending.getJSONObject(1), restart = pending.getJSONObject(2);
     SecretsClient demo = new SecretsClient(DemoSecrets.INSTANCE, "");
     assertTrue(demo.get(code.getString("diffUrl")).reply.text().contains("+Answer in the language of his last message:"));
@@ -531,7 +531,8 @@ public class SecretsTest {
     assertTrue(change("approval.always", new JSONObject().put("id", restart.getString("id")).put("digest", restart.getString("digest")), true).getBoolean("ok"));
     assertTrue(change("approval.deny", new JSONObject().put("id", pay.getString("id")).put("digest", pay.getString("digest")), false).getBoolean("ok"));
     JSONObject sa = call("GET", "/api/v1/secrets/selfadmin", null);
-    assertEquals(0, sa.getJSONArray("pending").length());
+    assertEquals("the module fix still waits", 1, sa.getJSONArray("pending").length());
+    assertEquals(DemoConnect.OWNER_MODULE_HUNG, sa.getJSONArray("pending").getJSONObject(0).getString("module"));
     assertEquals(3, sa.getJSONArray("grants").length());
     assertTrue(change("grant.revoke", new JSONObject().put("grant", sa.getJSONArray("grants").getJSONObject(0).getString("id")), true).getBoolean("ok"));
 

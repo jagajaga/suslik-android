@@ -55,6 +55,7 @@
   <item name="btn_suslikConnectorTurnOn" type="id"/>
   <item name="btn_suslikConnectorTurnOff" type="id"/>
   <item name="btn_suslikConnectorRestart" type="id"/>
+  <item name="btn_suslikConnectorFix" type="id"/>
   <item name="btn_suslikConnectorDelete" type="id"/>
   <item name="btn_suslikConnectorKeep" type="id"/>
   <item name="btn_suslikConnectorForget" type="id"/>

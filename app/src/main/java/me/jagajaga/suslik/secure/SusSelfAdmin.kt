@@ -34,6 +34,20 @@ internal fun grantText(kind: String): String {
   }
 }
 
+/**
+ * A waiting self-admin request as one row (its risk and time left, "The assistant asks to …"): the one look of a request
+ * wherever it is listed (Self-administration, a module's page). Tapping it opens [SusRequestController], the signed card.
+ */
+internal fun requestRow(id: Int, p: JSONObject): ListItem {
+  val icon = when {
+    p.optJSONObject("purchase") != null -> R.drawable.baseline_credit_card_24
+    p.optBoolean("hasDiff") -> R.drawable.baseline_code_24
+    else -> R.drawable.baseline_gavel_24
+  }
+  return multi(id, icon, riskLine(p) + " · " + leftText(p.optLong("expires")),
+    "The assistant asks to " + p.optString("sentence").ifEmpty { p.optString("verb") }, payload = p)
+}
+
 internal fun riskLine(p: JSONObject): String = p.optString("risk").ifEmpty {
   if (p.optString("tier") == "high") "HIGH risk: read it twice" else "low risk"
 }
@@ -75,13 +89,7 @@ class SusSelfAdminController(context: Context, tdlib: Tdlib) : SusSecretsPage(co
     if (pending.isEmpty()) add(ListItem(ListItem.TYPE_SETTING, 0, R.drawable.baseline_check_circle_24, "Nothing is waiting for you.", false))
     pending.forEachIndexed { i, p ->
       if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-      val icon = when {
-        p.optJSONObject("purchase") != null -> R.drawable.baseline_credit_card_24
-        p.optBoolean("hasDiff") -> R.drawable.baseline_code_24
-        else -> R.drawable.baseline_gavel_24
-      }
-      add(multi(if (i == 0) R.id.btn_suslikSecureFirst else R.id.btn_suslikSecretRequestRow, icon, riskLine(p) + " · " + leftText(p.optLong("expires")),
-        "The assistant asks to " + p.optString("sentence").ifEmpty { p.optString("verb") }, payload = p))
+      add(requestRow(if (i == 0) R.id.btn_suslikSecureFirst else R.id.btn_suslikSecretRequestRow, p))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
 

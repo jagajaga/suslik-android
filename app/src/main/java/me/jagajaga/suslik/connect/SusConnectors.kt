@@ -10,9 +10,15 @@ import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.core.MemorySources
+import me.jagajaga.suslik.core.Updates
 import me.jagajaga.suslik.core.SecretsClient
+import me.jagajaga.suslik.secure.SusRequestController
 import me.jagajaga.suslik.secure.SusSecretKeyController
 import me.jagajaga.suslik.secure.SusSecrets
+import me.jagajaga.suslik.secure.SusSelfAdminController
+import me.jagajaga.suslik.secure.objects
+import me.jagajaga.suslik.secure.payload
+import me.jagajaga.suslik.secure.requestRow
 import me.jagajaga.suslik.secure.action
 import me.jagajaga.suslik.secure.bindCheckRow
 import me.jagajaga.suslik.secure.checkRow
@@ -393,6 +399,8 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     }
     noteReach(if (o == null) p else null)
     show()
+    // A module with fixes waiting: self-admin's own requests, so each opens its signed card (no other way to approve).
+    if (connector?.care?.pending?.isNotEmpty() == true && !SusSecrets.hidden) SusSecrets.loadSelfadmin(null) { if (!isDestroyed) show() }
   }
 
   private fun show() {
@@ -405,7 +413,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
       "accounts=${c?.accounts?.size ?: 0} sending=$sending browser=${browsing()} failed=${failure != null} offline=${unreachable != null}")
     syncForm(c)
     render(listOf(answered, unreachable, sending, failure, browsing(), memoryGoing, restarting, waitingRestart(), c?.state, c?.detail, c?.on, c?.needsSignin, c?.memory?.on, c?.memory?.episodes,
-      c?.lastRun?.at, c?.accounts?.joinToString { it.label + it.name }, formKey, c?.needsKeys?.keys).joinToString("|"))
+      c?.lastRun?.at, c?.accounts?.joinToString { it.label + it.name }, formKey, c?.needsKeys?.keys, careKey(c)).joinToString("|"))
     if (unreachable == null) schedule(sending || browsing() || c?.state == "waiting" || memoryGoing != null || restarting || waitingRestart())
   }
 
@@ -499,6 +507,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     addCard(rows)
     if (unreachable != null) add(note(ROW_OFFLINE))
     if (c.reads.isNotEmpty()) add(note(c.reads))
+    c.care?.let { addCare(c, it) }
     // Kind keys: what is missing, set in Settings ▸ Secrets (the Connections rows' own way).
     if (c.isKeys()) {
       if (c.needsKeys.isNotEmpty()) {
@@ -520,6 +529,80 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     }
     addMemory(c)
     addOwn(c)
+  }
+
+  /** What the module-care sections show: a rebuild when any of it changes. */
+  private fun careKey(c: Connect.Connector?): String {
+    val care = c?.care ?: return ""
+    return care.usage.joinToString { "${it.container}:${it.pids}:${it.memMb}:${it.cpuPct}" } + "/" + care.history.firstOrNull()?.at + "/" +
+      fixes(c).joinToString { it.optString("id") + it.optLong("expires") }
+  }
+
+  /**
+   * The fixes waiting for him on this module: each of care.pending as self-admin lists it (so it opens the signed card),
+   * then self-admin's other requests that name this module; one the secure view does not have yet is drawn from care.
+   */
+  private fun fixes(c: Connect.Connector): List<JSONObject> {
+    val waiting = SusSecrets.selfadmin?.optJSONArray("pending").objects()
+    val out = mutableListOf<JSONObject>()
+    c.care?.pending.orEmpty().forEach { f ->
+      out += waiting.firstOrNull { it.optString("id") == f.id }
+        ?: JSONObject().put("id", f.id).put("sentence", f.sentence).put("tier", f.tier).put("expires", f.expires)
+    }
+    waiting.filter { it.optString("module") == c.id && out.none { o -> o.optString("id") == it.optString("id") } }.forEach { out += it }
+    return out
+  }
+
+  /**
+   * One of his own modules (the gateway's care object): Resources (per container, now vs at start vs the limit, in the
+   * warning colour when it nears the limit or keeps growing), History (newest first), and Waiting for you: the
+   * assistant's fixes, each the self-admin request it is, approved on its signed card as anywhere else.
+   */
+  private fun MutableList<ListItem>.addCare(c: Connect.Connector, care: Connect.Care) {
+    if (care.usage.isNotEmpty()) {
+      add(header("Resources"))
+      val named = care.usage.size > 1
+      care.usage.forEach { u ->
+        val of = if (named && u.container.isNotEmpty()) " · " + u.container else ""
+        val rows = mutableListOf<ListItem>()
+        Connect.pidsLine(u).takeIf { it.isNotEmpty() }?.let {
+          rows += multi(0, if (u.pidsHigh()) R.drawable.baseline_warning_24 else R.drawable.baseline_layers_24, "Processes$of", it, red = u.pidsHigh())
+        }
+        Connect.memLine(u).takeIf { it.isNotEmpty() }?.let {
+          rows += multi(0, if (u.memHigh()) R.drawable.baseline_warning_24 else R.drawable.baseline_storage_24, "Memory$of", it, red = u.memHigh())
+        }
+        Connect.cpuLine(u).takeIf { it.isNotEmpty() }?.let { rows += multi(0, R.drawable.baseline_data_usage_24, "CPU$of", it) }
+        addCard(rows)
+      }
+      val hot = care.usage.any { it.pidsHigh() || it.memHigh() }
+      val at = care.usage.maxOf { it.at }
+      add(note(listOfNotNull(
+        if (hot) "Red: near its limit, or far more processes than it started with. It may be leaking; ask the assistant to look at it." else null,
+        if (at > 0) "Measured " + Updates.ago(System.currentTimeMillis() - at * 1000L) + "." else null).joinToString(" ").ifEmpty { "Now, at start and its limit." }))
+    }
+    if (care.history.isNotEmpty()) {
+      add(header("History"))
+      val now = System.currentTimeMillis()
+      // The container only when the module has several: one name on every line says nothing.
+      val several = (care.usage.map { it.container } + care.history.map { it.container }).filter { it.isNotEmpty() }.toSet().size > 1
+      addCard(care.history.map { e ->
+        multi(0, R.drawable.baseline_history_24, listOf(if (e.at > 0) Updates.ago(now - e.at * 1000L) else "", if (e.by.isNotEmpty()) "by " + e.by else "",
+          if (several) e.container else "").filter { it.isNotEmpty() }.joinToString(" · "), Connect.eventLine(e))
+      })
+    }
+    val fixes = fixes(c)
+    if (fixes.isNotEmpty()) {
+      add(header("Waiting for you (${fixes.size})"))
+      addCard(fixes.map { requestRow(R.id.btn_suslikConnectorFix, it) })
+      add(note("Tap one to read it, then approve or deny it. Approving asks for your fingerprint, face or passcode, and the server checks it."))
+    }
+  }
+
+  /** A waiting fix: its signed card when self-admin lists it, else the list of everything waiting for him. */
+  private fun openFix(p: JSONObject) {
+    val id = p.optString("id")
+    val listed = SusSecrets.selfadmin?.optJSONArray("pending").objects().any { it.optString("id") == id }
+    navigateTo(if (listed) SusRequestController(context(), tdlib, id) else SusSelfAdminController(context(), tdlib))
   }
 
   /**
@@ -658,6 +741,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
       R.id.btn_suslikConnectorToken -> sendToken()
       R.id.btn_suslikConnectorMemory -> setMemory()
       R.id.btn_suslikConnectorRestart -> restart()
+      R.id.btn_suslikConnectorFix -> ((v.tag as? ListItem)?.payload as? JSONObject)?.let { openFix(it) }
       R.id.btn_suslikConnectorTurnOff -> turnOff()
       R.id.btn_suslikConnectorTurnOn -> turnOn()
       R.id.btn_suslikConnectorDelete -> delete()

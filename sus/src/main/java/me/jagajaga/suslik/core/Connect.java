@@ -538,11 +538,14 @@ public final class Connect {
     public final String digest;
     /** A module he installed on his server that is on: Restart is offered (POST [restartPath]). An older server: false. */
     public final boolean restartable;
+    /** One of his own modules: what it uses, what happened to it, and the fixes waiting for him; null when the server sends none. */
+    public final Care care;
 
     Connector (String id, String title, String blurb, String reads, String kind, String state, String detail, List<MoreAccount> accounts,
                boolean multiple, List<Field> fields, List<String> steps, Link link, java.util.Map<String, String> needsKeys,
                String source, List<Auth> auth, boolean on, MemoryState memory, Run lastRun, boolean needsSignin, Summary summary, String digest,
-               boolean restartable) {
+               boolean restartable, Care care) {
+      this.care = care;
       this.id = id;
       this.title = title;
       this.blurb = blurb;
@@ -772,7 +775,7 @@ public final class Connect {
       str(j, "detail"), accounts, j.optBoolean("multiple", false), fields(j.optJSONArray("fields")), strings(j.optJSONArray("steps")), link,
       needLabels(j.optJSONArray("needsKeys")), Connector.CUSTOM.equals(str(j, "source")) ? Connector.CUSTOM : Connector.CATALOG,
       auths(j.optJSONArray("auth")), j.optBoolean("on", true), memory, run(j.opt("lastRun")), j.optBoolean("needsSignin", false), summary(j.optJSONObject("summary")),
-      str(j, "digest"), j.optBoolean("restartable", false));
+      str(j, "digest"), j.optBoolean("restartable", false), care(j.opt("care")));
   }
 
   private static List<Auth> auths (JSONArray a) {
@@ -870,6 +873,170 @@ public final class Connect {
       at = m.end();
     }
     return out.append(text, at, text.length()).toString();
+  }
+
+  // ---------------------------------------------------------------- module care (module doctor)
+
+  /**
+   * One of his own modules, as the gateway's care object says (suslik sdd module-doctor): per container what it uses now,
+   * at start and its limit; the care log, newest first; and the assistant's fixes waiting for his approval (each one a
+   * self-admin request, approved on the existing signed card). Every part may be missing or empty.
+   */
+  public static final class Care {
+    public static final int HISTORY_MAX = 20;
+    public final List<Usage> usage;
+    public final List<Event> history;
+    public final List<Fix> pending;
+
+    Care (List<Usage> usage, List<Event> history, List<Fix> pending) {
+      this.usage = usage;
+      this.history = history;
+      this.pending = pending;
+    }
+
+    public boolean isEmpty () {
+      return usage.isEmpty() && history.isEmpty() && pending.isEmpty();
+    }
+  }
+
+  /** A container's processes, memory (MB) and CPU now, at start and its limits; -1 for what the server did not say. */
+  public static final class Usage {
+    public final String container;
+    public final long pids, pidsLimit, pidsAtStart, memMb, memLimitMb, memMbAtStart, startedAt, at;
+    public final double cpuPct;
+
+    Usage (String container, long pids, long pidsLimit, long pidsAtStart, long memMb, long memLimitMb, long memMbAtStart, double cpuPct, long startedAt, long at) {
+      this.container = container;
+      this.pids = pids;
+      this.pidsLimit = pidsLimit;
+      this.pidsAtStart = pidsAtStart;
+      this.memMb = memMb;
+      this.memLimitMb = memLimitMb;
+      this.memMbAtStart = memMbAtStart;
+      this.cpuPct = cpuPct;
+      this.startedAt = startedAt;
+      this.at = at;
+    }
+
+    /** Processes over 80% of the limit, or more than 3x what it started with: a leak. */
+    public boolean pidsHigh () {
+      return (pids >= 0 && pidsLimit > 0 && pids * 5 > pidsLimit * 4) || (pids >= 0 && pidsAtStart > 0 && pids > pidsAtStart * 3);
+    }
+
+    /** Memory over 80% of the limit. */
+    public boolean memHigh () {
+      return memMb >= 0 && memLimitMb > 0 && memMb * 5 > memLimitMb * 4;
+    }
+  }
+
+  /** A line of the care log: when (unix seconds), which container, what happened ("restarted"), why ("liveness"), by whom. */
+  public static final class Event {
+    public final long at;
+    public final String container, event, why, by;
+
+    Event (long at, String container, String event, String why, String by) {
+      this.at = at;
+      this.container = container;
+      this.event = event;
+      this.why = why;
+      this.by = by;
+    }
+  }
+
+  /** A fix waiting for him: the self-admin request's id, its sentence, its tier (low/high) and when it expires (unix seconds). */
+  public static final class Fix {
+    public final String id, sentence, tier;
+    public final long expires;
+
+    Fix (String id, String sentence, String tier, long expires) {
+      this.id = id;
+      this.sentence = sentence;
+      this.tier = tier;
+      this.expires = expires;
+    }
+
+    public boolean isHigh () {
+      return "high".equals(tier);
+    }
+  }
+
+  /** A row's care, leniently: null unless it is an object with something in it; malformed entries are skipped. */
+  static Care care (Object o) {
+    if (!(o instanceof JSONObject)) return null;
+    JSONObject j = (JSONObject) o;
+    List<Usage> usage = new ArrayList<>();
+    JSONArray u = j.optJSONArray("usage");
+    if (u != null) for (int i = 0; i < u.length(); i++) {
+      JSONObject x = u.optJSONObject(i);
+      if (x == null) continue;
+      Usage one = new Usage(str(x, "container"), count(x, "pids"), count(x, "pidsLimit"), count(x, "pidsAtStart"), count(x, "memMb"),
+        count(x, "memLimitMb"), count(x, "memMbAtStart"), percent(x, "cpuPct"), count(x, "startedAt"), count(x, "at"));
+      if (one.pids >= 0 || one.memMb >= 0 || one.cpuPct >= 0) usage.add(one);
+    }
+    List<Event> history = new ArrayList<>();
+    JSONArray h = j.optJSONArray("history");
+    if (h != null) for (int i = 0; i < h.length() && history.size() < Care.HISTORY_MAX; i++) {
+      JSONObject x = h.optJSONObject(i);
+      if (x == null || str(x, "event").isEmpty()) continue;
+      history.add(new Event(Math.max(0, count(x, "at")), str(x, "container"), str(x, "event"), str(x, "why"), str(x, "by")));
+    }
+    List<Fix> pending = new ArrayList<>();
+    JSONArray p = j.optJSONArray("pending");
+    if (p != null) for (int i = 0; i < p.length(); i++) {
+      JSONObject x = p.optJSONObject(i);
+      if (x == null || str(x, "id").isEmpty() || str(x, "sentence").isEmpty()) continue;
+      pending.add(new Fix(str(x, "id"), str(x, "sentence"), "high".equals(str(x, "tier")) ? "high" : "low", Math.max(0, count(x, "expires"))));
+    }
+    Care c = new Care(Collections.unmodifiableList(usage), Collections.unmodifiableList(history), Collections.unmodifiableList(pending));
+    return c.isEmpty() ? null : c;
+  }
+
+  /** A whole non-negative number (a number or a numeric string); -1 when missing or not one. */
+  private static long count (JSONObject j, String key) {
+    Object v = j.opt(key);
+    double d;
+    if (v instanceof Number) d = ((Number) v).doubleValue();
+    else if (v instanceof String) {
+      try { d = Double.parseDouble(((String) v).trim()); } catch (NumberFormatException e) { return -1; }
+    } else return -1;
+    return Double.isNaN(d) || Double.isInfinite(d) || d < 0 ? -1 : Math.round(d);
+  }
+
+  private static double percent (JSONObject j, String key) {
+    Object v = j.opt(key);
+    double d = v instanceof Number ? ((Number) v).doubleValue() : -1;
+    if (v instanceof String) try { d = Double.parseDouble(((String) v).trim()); } catch (NumberFormatException e) { d = -1; }
+    return Double.isNaN(d) || Double.isInfinite(d) || d < 0 ? -1 : d;
+  }
+
+  /** "498 of 512 · was 12 at start"; "" when it has no count. */
+  public static String pidsLine (Usage u) {
+    if (u.pids < 0) return "";
+    StringBuilder b = new StringBuilder().append(u.pids);
+    if (u.pidsLimit > 0) b.append(" of ").append(u.pidsLimit);
+    if (u.pidsAtStart >= 0) b.append(" · was ").append(u.pidsAtStart).append(" at start");
+    return b.toString();
+  }
+
+  /** "900 of 1024 MB · was 180 MB at start"; "" when it has no figure. */
+  public static String memLine (Usage u) {
+    if (u.memMb < 0) return "";
+    StringBuilder b = new StringBuilder().append(u.memMb);
+    if (u.memLimitMb > 0) b.append(" of ").append(u.memLimitMb);
+    b.append(" MB");
+    if (u.memMbAtStart >= 0) b.append(" · was ").append(u.memMbAtStart).append(" MB at start");
+    return b.toString();
+  }
+
+  /** "37%" (one decimal under 10%); "" when unknown. */
+  public static String cpuLine (Usage u) {
+    if (u.cpuPct < 0) return "";
+    return u.cpuPct < 10 && u.cpuPct != Math.floor(u.cpuPct) ? String.format(Locale.US, "%.1f%%", u.cpuPct) : Math.round(u.cpuPct) + "%";
+  }
+
+  /** The event as the server wrote it, and its why (when it sent one) on the next line: no case change, nothing added. */
+  public static String eventLine (Event e) {
+    return e.why.isEmpty() ? e.event : e.event + "\n" + e.why;
   }
 
   /** POST: restart one of his own modules (or an extension's service) that stopped answering: {ok, restarted}. */
