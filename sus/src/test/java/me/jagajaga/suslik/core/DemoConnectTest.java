@@ -112,6 +112,33 @@ public class DemoConnectTest {
     assertEquals("the server's sentence, not a bare Off", "Off · installed by you", off.detail);
   }
 
+  /**
+   * A module of his that stopped answering (server: scripts/liveness.py gave up): failed, its sentence says to tap
+   * Restart, restartable; POST …/:id/restart answers {ok, restarted} and it is running again a moment later. A module
+   * that is off offers no Restart, and an id nothing runs under is 404.
+   */
+  @Test public void aHungModuleOffersRestartAndRunsAgainAfterIt () {
+    Connect.Connector m = Connect.overview(overview()).more.get(DemoConnect.OWNER_MODULE_HUNG);
+    assertNotNull(m);
+    assertEquals("failed", m.state);
+    assertTrue(m.restartable);
+    assertTrue(m.detail.contains("Tap Restart"));
+    assertTrue("Your connectors lists it (failed)", m.isInUse());
+    assertFalse("off: no Restart", Connect.overview(overview()).more.get(DemoConnect.OWNER_MODULE_OFF).restartable);
+    assertEquals("/api/v1/connect/homelab/restart", Connect.restartPath(m.id));
+    SecretsClient.Result r = c.post(Connect.restartPath(m.id), "{}");
+    assertTrue(r.ok());
+    assertEquals("homelab-mcp", r.json().getJSONArray("restarted").getString(0));
+    assertEquals("not back at once", "failed", Connect.overview(overview()).more.get(m.id).state);
+    now.addAndGet(DemoConnect.RESTART_MS);
+    Connect.Connector back = Connect.overview(overview()).more.get(m.id);
+    assertTrue(back.isConnected());
+    assertEquals("Running · installed by you", back.detail);
+    SecretsClient.Result none = c.post(Connect.restartPath("nothing-here"), "{}");
+    assertFalse(none.ok());
+    assertEquals("unknown", none.problem.code);
+  }
+
   @Test public void theExtensionsAreTheBundledCataloguesInItsOrder () {
     JSONObject a = overview();
     assertNotNull("the old fields stay", a.optJSONArray("connections"));

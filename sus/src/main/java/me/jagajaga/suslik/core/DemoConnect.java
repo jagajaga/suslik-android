@@ -87,6 +87,7 @@ public final class DemoConnect implements SecretsClient.Transport {
 
   public synchronized void reset () {
     conns.clear();
+    hungRestartedAt = 0;
     googleState = null;
     googleLabel = null;
     whatsappEmail = null;
@@ -702,6 +703,8 @@ public final class DemoConnect implements SecretsClient.Transport {
       }
       Matcher tm = TOKEN.matcher(path);
       if (tm.matches() && "POST".equals(method)) return token(tm.group(1), new JSONObject(body == null ? "{}" : body));
+      Matcher rm = RESTART.matcher(path);
+      if (rm.matches() && "POST".equals(method)) return restart(rm.group(1));
       Matcher om = OAUTH.matcher(path);
       if (om.matches() && "POST".equals(method)) return oauth(om.group(1));
       if (PROPOSALS.equals(path) && "POST".equals(method)) return error(400, "bad_request", "The demo takes no new proposals: ask the assistant on a real server");
@@ -1012,7 +1015,7 @@ public final class DemoConnect implements SecretsClient.Transport {
     JSONArray list = new JSONArray().put(slack()).put(garmin()).put(fireflies())
       .put(connector("flights", "Flight prices", "Live flight prices and the cheapest days to fly.", "Searches flights; books nothing.", "keys")
         .put("state", "connected").put("detail", "Connected"))
-      .put(oura()).put(ownerModule()).put(ownerModuleOff());
+      .put(oura()).put(ownerModule()).put(ownerModuleOff()).put(ownerModuleHung());
     if (weatherOn != null) list.put(weather());
     JSONArray waiting = new JSONArray();
     for (JSONObject p : proposals.values()) {
@@ -1031,7 +1034,8 @@ public final class DemoConnect implements SecretsClient.Transport {
       "You installed this module on your server yourself: Suslik neither ships nor updates it. You turn it on or off on the server.", "form")
       .put("source", "catalog").put("on", true).put("state", "connected").put("detail", "Running · installed by you")
       .put("auth", new JSONArray()).put("memory", JSONObject.NULL).put("needsSignin", false)
-      .put("lastRun", new JSONObject().put("at", now() / 1000 - 25 * 60).put("ok", true).put("message", "keepalive job ok"));
+      .put("lastRun", new JSONObject().put("at", now() / 1000 - 25 * 60).put("ok", true).put("message", "keepalive job ok"))
+      .put("restartable", true);
   }
 
   /** A second module of his, switched off on the server: Add a service lists it with the server's sentence. */
@@ -1042,10 +1046,36 @@ public final class DemoConnect implements SecretsClient.Transport {
       .put("auth", new JSONArray()).put("memory", JSONObject.NULL).put("needsSignin", false).put("lastRun", JSONObject.NULL);
   }
 
-  static final String OWNER_MODULE = "linkedin", OWNER_MODULE_OFF = "paperless";
+  /**
+   * A third module of his that stopped answering: the server's liveness job restarted it three times in an hour and
+   * gave up, so the row is failed and says to tap Restart (restartable). Restart brings it back after a moment.
+   */
+  private JSONObject ownerModuleHung () throws JSONException {
+    boolean back = hungRestartedAt > 0 && now() - hungRestartedAt >= RESTART_MS;
+    return connector(OWNER_MODULE_HUNG, "Home lab", "The sensors and switches of your home server, for the assistant.",
+      "You installed this module on your server yourself: Suslik neither ships nor updates it. You turn it on or off on the server.", "form")
+      .put("source", "catalog").put("on", true).put("state", back ? "connected" : "failed")
+      .put("detail", back ? "Running · installed by you"
+        : "It stopped answering, and restarting it by itself did not help. Tap Restart, or ask the assistant to restart it")
+      .put("auth", new JSONArray()).put("memory", JSONObject.NULL).put("needsSignin", false).put("lastRun", JSONObject.NULL)
+      .put("restartable", true);
+  }
+
+  /** POST …/:id/restart: one of his modules that is on; the demo's container is back RESTART_MS later. */
+  private SecretsClient.Reply restart (String id) throws JSONException {
+    if (OWNER_MODULE_HUNG.equals(id)) hungRestartedAt = now();
+    else if (!OWNER_MODULE.equals(id)) return error(404, "unknown", "Nothing of that name runs on this server");
+    String service = (OWNER_MODULE_HUNG.equals(id) ? "homelab" : id) + "-mcp";
+    return SecretsClient.Reply.json(200, new JSONObject().put("ok", true).put("restarted", new JSONArray().put(service)).toString());
+  }
+
+  static final String OWNER_MODULE = "linkedin", OWNER_MODULE_OFF = "paperless", OWNER_MODULE_HUNG = "homelab";
+  static final long RESTART_MS = 3000;
+  private long hungRestartedAt = 0;
+  private static final Pattern RESTART = Pattern.compile("^/api/v1/connect/([a-z0-9_-]+)/restart$");
 
   private SecretsClient.Reply moreAnswer (String id) throws JSONException {
-    JSONObject c = "slack".equals(id) ? slack() : "garmin".equals(id) ? garmin() : OURA.equals(id) ? oura() : OWNER_MODULE.equals(id) ? ownerModule() : OWNER_MODULE_OFF.equals(id) ? ownerModuleOff() : WEATHER.equals(id) && weatherOn != null ? weather() : null;
+    JSONObject c = "slack".equals(id) ? slack() : "garmin".equals(id) ? garmin() : OURA.equals(id) ? oura() : OWNER_MODULE.equals(id) ? ownerModule() : OWNER_MODULE_OFF.equals(id) ? ownerModuleOff() : OWNER_MODULE_HUNG.equals(id) ? ownerModuleHung() : WEATHER.equals(id) && weatherOn != null ? weather() : null;
     return SecretsClient.Reply.json(200, c == null ? "{}" : c.toString());
   }
 

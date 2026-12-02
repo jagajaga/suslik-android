@@ -536,10 +536,13 @@ public final class Connect {
     public final Summary summary;
     /** His own connector: the digest of what is installed (connector.on signs it); "" when the server sends none. */
     public final String digest;
+    /** A module he installed on his server that is on: Restart is offered (POST [restartPath]). An older server: false. */
+    public final boolean restartable;
 
     Connector (String id, String title, String blurb, String reads, String kind, String state, String detail, List<MoreAccount> accounts,
                boolean multiple, List<Field> fields, List<String> steps, Link link, java.util.Map<String, String> needsKeys,
-               String source, List<Auth> auth, boolean on, MemoryState memory, Run lastRun, boolean needsSignin, Summary summary, String digest) {
+               String source, List<Auth> auth, boolean on, MemoryState memory, Run lastRun, boolean needsSignin, Summary summary, String digest,
+               boolean restartable) {
       this.id = id;
       this.title = title;
       this.blurb = blurb;
@@ -561,6 +564,7 @@ public final class Connect {
       this.needsSignin = needsSignin;
       this.summary = summary;
       this.digest = digest;
+      this.restartable = restartable;
     }
 
     public boolean isKeys () {
@@ -768,7 +772,7 @@ public final class Connect {
       str(j, "detail"), accounts, j.optBoolean("multiple", false), fields(j.optJSONArray("fields")), strings(j.optJSONArray("steps")), link,
       needLabels(j.optJSONArray("needsKeys")), Connector.CUSTOM.equals(str(j, "source")) ? Connector.CUSTOM : Connector.CATALOG,
       auths(j.optJSONArray("auth")), j.optBoolean("on", true), memory, run(j.opt("lastRun")), j.optBoolean("needsSignin", false), summary(j.optJSONObject("summary")),
-      str(j, "digest"));
+      str(j, "digest"), j.optBoolean("restartable", false));
   }
 
   private static List<Auth> auths (JSONArray a) {
@@ -866,6 +870,11 @@ public final class Connect {
       at = m.end();
     }
     return out.append(text, at, text.length()).toString();
+  }
+
+  /** POST: restart one of his own modules (or an extension's service) that stopped answering: {ok, restarted}. */
+  public static String restartPath (String id) {
+    return BASE + "/" + id + "/restart";
   }
 
   /** POST {token}: a token-auth connector's sign-in (checked against its field's pattern, sealed by the server). */

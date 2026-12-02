@@ -361,6 +361,12 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
   private var browserUntil = 0L
   /** "Add to memory" flipped: where it goes, until the server says it got there. */
   private var memoryGoing: Boolean? = null
+  /** Restart (one of his own modules): the request is out. */
+  private var restarting = false
+  /** Restarted: until when the page waits for it to answer again (ms; 0 none). */
+  private var restartedUntil = 0L
+  /** The status row's tone as drawn: its tile follows it (blue while something is under way, not the old red). */
+  private var statusTone: Connect.Tone? = null
 
   /** The form's rows, by field name: kept while the fields stay the same (what he types survives a poll). */
   private var form: List<Pair<Connect.Field, ListItem>> = emptyList()
@@ -393,16 +399,19 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     val c = connector
     if (c != null && (c.isConnected() || c.state == "failed")) browserUntil = 0L
     if (memoryGoing != null && c?.memory?.on == memoryGoing) memoryGoing = null
+    if (c != null && c.isConnected()) restartedUntil = 0L
     if (SusDemo.isActive) android.util.Log.i("Suslik", "connect connector $cid: state=${c?.state} fields=${c?.fields?.joinToString(",") { it.name }} " +
       "ways=${c?.ways()?.joinToString(",") { it.kind }} memory=${c?.memory?.on} on=${c?.on} " +
       "accounts=${c?.accounts?.size ?: 0} sending=$sending browser=${browsing()} failed=${failure != null} offline=${unreachable != null}")
     syncForm(c)
-    render(listOf(answered, unreachable, sending, failure, browsing(), memoryGoing, c?.state, c?.detail, c?.on, c?.needsSignin, c?.memory?.on, c?.memory?.episodes,
+    render(listOf(answered, unreachable, sending, failure, browsing(), memoryGoing, restarting, waitingRestart(), c?.state, c?.detail, c?.on, c?.needsSignin, c?.memory?.on, c?.memory?.episodes,
       c?.lastRun?.at, c?.accounts?.joinToString { it.label + it.name }, formKey, c?.needsKeys?.keys).joinToString("|"))
-    if (unreachable == null) schedule(sending || browsing() || c?.state == "waiting" || memoryGoing != null)
+    if (unreachable == null) schedule(sending || browsing() || c?.state == "waiting" || memoryGoing != null || restarting || waitingRestart())
   }
 
   private fun browsing(): Boolean = browserUntil > System.currentTimeMillis()
+
+  private fun waitingRestart(): Boolean = restartedUntil > System.currentTimeMillis()
 
   /** New fields (another form, as Garmin's code after the password): new rows, and nothing typed carries over. */
   private fun syncForm(c: Connect.Connector?) {
@@ -462,17 +471,23 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     val rows = mutableListOf<ListItem>()
     val state = when {
       sending -> "Connecting… The server checks with ${c.title}; this can take up to two minutes."
+      restarting -> "Restarting ${c.title}… It is back within a minute; nothing is lost."
       failure != null -> failure!!
+      waitingRestart() && !c.isConnected() -> "Restarted. Waiting for ${c.title} to answer…"
       browsing() && !c.isConnected() -> "Waiting for you to sign in to ${c.title} in the browser…"
       else -> connectorState(c).ifEmpty { "Not confirmed yet" }
     }
-    val tone = if (sending || (browsing() && !c.isConnected())) Connect.Tone.MOVING else if (failure != null) Connect.Tone.FAILED else Connect.tone(c)
+    val tone = if (sending || restarting || ((browsing() || waitingRestart()) && !c.isConnected())) Connect.Tone.MOVING else if (failure != null) Connect.Tone.FAILED else Connect.tone(c)
+    statusTone = tone
     rows += multi(R.id.btn_suslikConnectorStatus, when (tone) {
       Connect.Tone.CONNECTED -> R.drawable.baseline_check_circle_24
       Connect.Tone.FAILED -> R.drawable.baseline_error_24
       Connect.Tone.MOVING -> R.drawable.baseline_sync_24
       else -> extensionIcon(c.id)
     }, "Status", state, red = tone == Connect.Tone.FAILED)
+    // One of his own modules that is on: Restart, right under the state that may ask for it ("… Tap Restart").
+    if (c.restartable) rows += action(R.id.btn_suslikConnectorRestart, R.drawable.baseline_refresh_24,
+      if (restarting) "Restarting…" else "Restart", red = tone == Connect.Tone.FAILED && !restarting)
     c.lastRun?.let { r ->
       rows += multi(R.id.btn_suslikConnectorRun, if (r.ok) R.drawable.baseline_history_24 else R.drawable.baseline_error_24, "Last run",
         listOf(moment(context(), r.at), r.message).filter { it.isNotEmpty() }.joinToString(" · "), red = !r.ok)
@@ -588,7 +603,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
     view.setDrawModifier(null)
     view.setSuslikIconTile(when (item.id) {
-      R.id.btn_suslikConnectorStatus -> connector?.let { connectorTile(it) } ?: 0
+      R.id.btn_suslikConnectorStatus -> connector?.let { if (statusTone == Connect.Tone.MOVING && !it.isCustom()) toneTile(Connect.Tone.MOVING) else connectorTile(it) } ?: 0
       R.id.btn_suslikConnectorMemory -> MEMORY_TILE
       else -> 0
     })
@@ -642,6 +657,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
       R.id.btn_suslikConnectorOauth -> signInInBrowser()
       R.id.btn_suslikConnectorToken -> sendToken()
       R.id.btn_suslikConnectorMemory -> setMemory()
+      R.id.btn_suslikConnectorRestart -> restart()
       R.id.btn_suslikConnectorTurnOff -> turnOff()
       R.id.btn_suslikConnectorTurnOn -> turnOn()
       R.id.btn_suslikConnectorDelete -> delete()
@@ -746,6 +762,35 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
         failed(r)
       }
       reload()
+    }
+  }
+
+  /**
+   * Restart: one of his own modules that stopped answering (POST /api/v1/connect/:id/restart), behind a question; the
+   * page then follows it fast until it answers again (up to 90 s), or shows why it was not restarted.
+   */
+  private fun restart() {
+    val c = connector ?: return
+    if (restarting) return
+    if (unreachable != null) return explainOffline()
+    confirm("Restart ${c.title}? It stops for a moment and is back within a minute; nothing is lost.",
+      "Restart", R.drawable.baseline_refresh_24) {
+      restarting = true
+      failure = null
+      show()
+      SusConnect.call("POST", Connect.restartPath(c.id), JSONObject(), SusConnect.SLOW_SECONDS) { r ->
+        restarting = false
+        if (isDestroyed) return@call
+        if (SusDemo.isActive) android.util.Log.i("Suslik", "connect connector restart $cid ok=${r.ok()} ${r.problem?.code ?: ""}")
+        if (r.ok()) {
+          restartedUntil = System.currentTimeMillis() + 90_000L
+          UI.showToast("${c.title} restarted", Toast.LENGTH_SHORT)
+          reload()
+        } else {
+          failure = r.problem?.message?.ifEmpty { null } ?: "${c.title} was not restarted."
+          show()
+        }
+      }
     }
   }
 

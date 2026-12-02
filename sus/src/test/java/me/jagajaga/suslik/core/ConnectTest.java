@@ -571,7 +571,7 @@ public class ConnectTest {
     assertNotNull(m);
     List<String> ids = new ArrayList<>();
     for (Connect.Connector c : m.connectors) ids.add(c.id + "=" + c.state);
-    assertEquals(java.util.Arrays.asList("slack=connected", "garmin=off", "fireflies=off", "flights=connected", "oura=connected", "linkedin=connected", "paperless=off", "my-weather=connected"), ids);
+    assertEquals(java.util.Arrays.asList("slack=connected", "garmin=off", "fireflies=off", "flights=connected", "oura=connected", "linkedin=connected", "paperless=off", "homelab=failed", "my-weather=connected"), ids);
     assertEquals("Search and read your Slack; writes only after you approve the text.", m.get("slack").blurb);
     assertEquals(2, m.get("slack").fields.size());
     assertEquals(3, m.get("slack").steps.size());
@@ -720,7 +720,8 @@ public class ConnectTest {
     Connect.More demo = overview().more;
     // a module he installed on his server himself is his alone: never bundled
     List<Connect.Connector> shipped = new ArrayList<>(demo.catalog());
-    shipped.removeIf(c -> DemoConnect.OWNER_MODULE.equals(c.id) || DemoConnect.OWNER_MODULE_OFF.equals(c.id));
+    shipped.removeIf(c -> DemoConnect.OWNER_MODULE.equals(c.id) || DemoConnect.OWNER_MODULE_OFF.equals(c.id)
+      || DemoConnect.OWNER_MODULE_HUNG.equals(c.id));
     assertEquals("every catalog connector is bundled (his own never are)", shipped.size(), b.connectors.size());
     for (Connect.Connector d : shipped) {
       Connect.Connector x = b.get(d.id);
@@ -778,7 +779,7 @@ public class ConnectTest {
 
   @Test public void readsTheFrameworksFieldsAndProposals () {
     Connect.More m = Connect.more(new JSONObject("{\"connectors\":["
-      + "{\"id\":\"oura\",\"title\":\"Oura\",\"source\":\"catalog\",\"state\":\"connected\",\"on\":true,\"needsSignin\":true,"
+      + "{\"id\":\"oura\",\"title\":\"Oura\",\"source\":\"catalog\",\"state\":\"connected\",\"on\":true,\"needsSignin\":true,\"restartable\":true,"
       + "\"auth\":[{\"kind\":\"oauth2\",\"label\":\"Sign in with Oura\",\"steps\":[\"one\"]},{\"kind\":\"token\",\"label\":\"Use a personal token\","
       + "\"field\":{\"label\":\"Personal access token\",\"pattern\":\"^[A-Za-z0-9_-]{20,200}$\"}},{\"kind\":\"telepathy\",\"label\":\"?\"},{\"label\":\"no kind\"}],"
       + "\"memory\":{\"on\":true,\"episodes\":1180,\"ready\":60},\"lastRun\":{\"at\":1770000000,\"ok\":false,\"message\":\"Oura answered 401\"},"
@@ -790,6 +791,8 @@ public class ConnectTest {
       + "\"proposals\":[{\"id\":\"p1\",\"title\":\"Withings\",\"state\":\"update\",\"at\":5},{\"id\":\"p2\",\"state\":\"weird\"},{\"title\":\"no id\"}]}"));
     Connect.Connector o = m.get("oura");
     assertFalse(o.isCustom());
+    assertTrue("restartable: Restart is offered", o.restartable);
+    assertFalse("an older server says nothing: no Restart", m.get("my-weather").restartable);
     assertEquals("an unknown kind and a kindless entry are not drawn", java.util.Arrays.asList("oauth2", "token"), kinds(o));
     assertEquals(3, o.auth.size());
     Connect.Auth t = o.ways().get(1);
