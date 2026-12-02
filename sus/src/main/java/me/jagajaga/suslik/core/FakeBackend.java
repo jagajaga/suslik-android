@@ -86,7 +86,7 @@ public final class FakeBackend implements SusBackend {
     // The hotel's terrace as a photo (a generated picture, served by download()): the media viewer in the captures.
     SusModel.AttachmentInfo photo = new SusModel.AttachmentInfo();
     photo.fileId = DEMO_PHOTO_ID;
-    photo.name = "casa-exemplo-terrace.png";
+    photo.name = "rooftop-terrace.png";
     photo.mimeType = "image/png";
     photo.width = DEMO_PHOTO_W;
     photo.height = DEMO_PHOTO_H;

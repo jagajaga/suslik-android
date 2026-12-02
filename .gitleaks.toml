@@ -3,8 +3,10 @@
 useDefault = true
 
 [[allowlists]]
-description = "Telegram X's own public Firebase and Huawei (HMS) app configs, inherited from upstream unchanged (client ids, not secrets)"
-paths = ['''^app/google-services\.json$''', '''^app/agconnect-services\.json$''']
+description = "Telegram X's own public Firebase and Huawei (HMS) app configs, inherited from upstream unchanged (client ids, not secrets); (^|/) so `gitleaks dir` on an absolute path matches too"
+condition = "AND"
+paths = ['''(^|/)app/google-services\.json$''', '''(^|/)app/agconnect-services\.json$''']
+targetRules = ["gcp-api-key", "generic-api-key"]
 
 [[allowlists]]
 description = "A JNI class path, not a key: TDLIB_TDAPI_CLASS_PATH=\"org/drinkless/tdlib/TdApi\""
@@ -17,3 +19,26 @@ description = "Made-up Slack-shaped values that the Secrets screen's format chec
 paths = ['''^sus/src/test/java/me/jagajaga/suslik/core/SecretsTest\.java$''', '''^app/src/main/java/me/jagajaga/suslik/ui/SusDemoLinks\.kt$''']
 regexes = ['''xapp-1-A0-1-abc''', '''xapp-1-A0DEMO-0000-demo''', '''0123456789abcdef0123456789abcdef''', '''0123456789ABCDEF0123456789ABCDEF''']
 regexTarget = "line"
+
+# The four known hits in the history, each allowed by its own fingerprint (commit AND file AND rule),
+# so the same rule still fires on any other commit or file. None is a secret.
+[[allowlists]]
+description = "Telegram X's public Huawei (HMS) app config, as upstream committed it (client id and key of the public app)"
+condition = "AND"
+commits = ["c801a5db68cf5e26d23eb3afff121c1baabf687a"]
+paths = ['''^extension/hms/agconnect-services\.json$''']
+targetRules = ["generic-api-key"]
+
+[[allowlists]]
+description = "Telegram X's public Google Maps key in its manifest, as upstream committed it"
+condition = "AND"
+commits = ["c801a5db68cf5e26d23eb3afff121c1baabf687a"]
+paths = ['''^app/src/main/AndroidManifest\.xml$''']
+targetRules = ["gcp-api-key"]
+
+[[allowlists]]
+description = "A TDLib commit hash in TdApi.java's header, not a token"
+condition = "AND"
+commits = ["7eb6caf6c15463099eb8ba4ec519a391145ccf89"]
+paths = ['''^tdlib/src/main/java/org/drinkless/tdlib/TdApi\.java$''']
+targetRules = ["sourcegraph-access-token"]
