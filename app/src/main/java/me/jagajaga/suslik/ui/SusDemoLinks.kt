@@ -25,9 +25,14 @@ object SusDemoLinks {
       return true
     }
     // feature: updates
-    // Settings ▸ Updates with the server behind (v1.2.0, v1.3.0 out) or already on the newest release.
-    if (page == "demo-updates" || page == "demo-updates-current") {
-      me.jagajaga.suslik.core.DemoUpdates.upToDate = page == "demo-updates-current"
+    // Settings ▸ Updates with the server behind (v1.2.0, v1.3.0 out), already on the newest release, or on a
+    // development build with its changes by day.
+    if (page == "demo-updates" || page == "demo-updates-current" || page == "demo-updates-dev") {
+      me.jagajaga.suslik.core.DemoUpdates.variant = when (page) {
+        "demo-updates-current" -> me.jagajaga.suslik.core.DemoUpdates.Variant.CURRENT
+        "demo-updates-dev" -> me.jagajaga.suslik.core.DemoUpdates.Variant.DEV
+        else -> me.jagajaga.suslik.core.DemoUpdates.Variant.BEHIND
+      }
       activity.navigation().navigateTo(me.jagajaga.suslik.settings.SusUpdatesController(activity, activity.currentTdlib()))
       return true
     }

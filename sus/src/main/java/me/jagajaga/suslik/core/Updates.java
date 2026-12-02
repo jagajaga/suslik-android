@@ -45,6 +45,35 @@ public final class Updates {
     }
   }
 
+  /** One day of a development build's changes (server.whatsNew.days): the Changelog lines merged that day. */
+  public static final class Day {
+    /** "YYYY-MM-DD". */
+    public final String date;
+    public final List<String> items;
+
+    public Day (String date, List<String> items) {
+      this.date = date;
+      this.items = items;
+    }
+  }
+
+  /** A published app build and its notes (apps.android.releases). */
+  public static final class AppRelease {
+    public final String version;
+    /** The build number; 0 when not given. */
+    public final long build;
+    /** "YYYY-MM-DD" or null. */
+    public final String date;
+    public final List<String> notes;
+
+    public AppRelease (String version, long build, String date, List<String> notes) {
+      this.version = version;
+      this.build = build;
+      this.date = date;
+      this.notes = notes;
+    }
+  }
+
   /** "v1.2.0" or "untagged". */
   public final String running;
   public final String commit;
@@ -61,13 +90,20 @@ public final class Updates {
   public final Release current;
   /** The newest Android build the server offers; null when none. */
   public final String androidVersion;
+  /** Published Android builds with their notes, newest first; empty from an older server. */
+  public final List<AppRelease> androidReleases;
+  /** What changed in the running build since [whatsNewSince] (a development build), newest day first; empty: none. */
+  public final List<Day> whatsNew;
+  /** The release tag the changes count from ("v1.2.0"), or null. */
+  public final String whatsNewSince;
   public final boolean updateNowAvailable;
   public final String updateNowDetail;
   private final boolean unsupported;
 
   private Updates (String running, String commit, String latest, boolean newer, long checkedAt, String problem,
-                   List<Release> changes, Release current, String androidVersion, boolean updateNowAvailable,
-                   String updateNowDetail, boolean unsupported) {
+                   List<Release> changes, Release current, String androidVersion, List<AppRelease> androidReleases,
+                   List<Day> whatsNew, String whatsNewSince, boolean updateNowAvailable, String updateNowDetail,
+                   boolean unsupported) {
     this.running = running;
     this.commit = commit;
     this.latest = latest;
@@ -77,6 +113,9 @@ public final class Updates {
     this.changes = changes;
     this.current = current;
     this.androidVersion = androidVersion;
+    this.androidReleases = androidReleases;
+    this.whatsNew = whatsNew;
+    this.whatsNewSince = whatsNewSince;
     this.updateNowAvailable = updateNowAvailable;
     this.updateNowDetail = updateNowDetail;
     this.unsupported = unsupported;
@@ -84,11 +123,12 @@ public final class Updates {
 
   /** An older server (404): nothing to say about it. */
   public static Updates unsupported () {
-    return unsupported(null);
+    return unsupported(null, Collections.emptyList());
   }
 
-  private static Updates unsupported (String androidVersion) {
-    return new Updates("", "", null, false, 0, null, Collections.emptyList(), null, androidVersion, false, "", true);
+  private static Updates unsupported (String androidVersion, List<AppRelease> androidReleases) {
+    return new Updates("", "", null, false, 0, null, Collections.emptyList(), null, androidVersion, androidReleases,
+      Collections.emptyList(), null, false, "", true);
   }
 
   /** The gateway's answer. Throws on a body that is not the contract's JSON object. */
@@ -98,8 +138,9 @@ public final class Updates {
     JSONObject apps = o.optJSONObject("apps");
     JSONObject android = apps == null ? null : apps.optJSONObject("android");
     String androidVersion = android == null ? null : nullIfEmpty(str(android, "version"));
+    List<AppRelease> androidReleases = appReleases(android);
     // a gateway whose connector does not report updates (or has none) sends server: null, like an older one's 404
-    if (s == null) return unsupported(androidVersion);
+    if (s == null) return unsupported(androidVersion, androidReleases);
     List<Release> changes = new ArrayList<>();
     JSONArray a = s.optJSONArray("changes");
     if (a != null) {
@@ -112,17 +153,47 @@ public final class Updates {
     JSONObject now = s.optJSONObject("updateNow");
     if (now == null) now = o.optJSONObject("updateNow");
     String problem = str(s, "problem");
+    JSONObject wn = s.optJSONObject("whatsNew");
     return new Updates(
       str(s, "running"), str(s, "commit"), nullIfEmpty(str(s, "latest")), s.optBoolean("newer", false),
       s.isNull("checkedAt") ? 0 : s.optLong("checkedAt", 0), problem.isEmpty() ? null : problem,
       changes, cur == null || str(cur, "version").isEmpty() ? null : release(cur),
-      androidVersion,
+      androidVersion, androidReleases, days(wn), wn == null ? null : nullIfEmpty(str(wn, "since")),
       now != null && now.optBoolean("available", false), now == null ? "" : str(now, "detail"), false);
   }
 
   private static Release release (JSONObject r) {
     String date = str(r, "date");
     return new Release(str(r, "version"), date.isEmpty() ? null : date, lines(r, "new"), lines(r, "fixed"), lines(r, "security"));
+  }
+
+  /** server.whatsNew.days: days with no items or no date are left out. */
+  private static List<Day> days (JSONObject wn) {
+    JSONArray a = wn == null ? null : wn.optJSONArray("days");
+    if (a == null) return Collections.emptyList();
+    List<Day> out = new ArrayList<>();
+    for (int i = 0; i < a.length(); i++) {
+      JSONObject d = a.optJSONObject(i);
+      if (d == null) continue;
+      List<String> items = lines(d, "items");
+      String date = str(d, "date");
+      if (!items.isEmpty() && !date.isEmpty()) out.add(new Day(date, items));
+    }
+    return out;
+  }
+
+  /** apps.android.releases (or apps.mac.releases): entries with no version are left out. */
+  private static List<AppRelease> appReleases (JSONObject app) {
+    JSONArray a = app == null ? null : app.optJSONArray("releases");
+    if (a == null) return Collections.emptyList();
+    List<AppRelease> out = new ArrayList<>();
+    for (int i = 0; i < a.length(); i++) {
+      JSONObject r = a.optJSONObject(i);
+      if (r == null || str(r, "version").isEmpty()) continue;
+      out.add(new AppRelease(str(r, "version"), r.isNull("build") ? 0 : Math.max(0, r.optLong("build", 0)),
+        nullIfEmpty(str(r, "date")), lines(r, "notes")));
+    }
+    return out;
   }
 
   private static List<String> lines (JSONObject r, String key) {
@@ -154,12 +225,42 @@ public final class Updates {
     return State.UP_TO_DATE;
   }
 
-  /** The release whose notes the page shows: the ones still to come, or (up to date) what the running one brought. */
+  /**
+   * The releases whose notes the page shows: the ones still to come, or what the running one brought. A development
+   * build's own changes ([whatsNew]) take the running release's place.
+   */
   public List<Release> shownReleases () {
     State st = state();
     if (st == State.UPDATE_AVAILABLE) return changes;
-    if (st == State.UNSUPPORTED || current == null) return Collections.emptyList();
+    if (st == State.UNSUPPORTED || current == null || current.isEmpty() || !whatsNew.isEmpty()) return Collections.emptyList();
     return Collections.singletonList(current);
+  }
+
+  /** The days of the running build's changes the page shows; empty for an older server or none. */
+  public List<Day> shownDays () {
+    return state() == State.UNSUPPORTED ? Collections.<Day>emptyList() : whatsNew;
+  }
+
+  /**
+   * Whether the status row ("Suslik is up to date") says anything: not when the server knows of no release to compare
+   * with (a private or unpublished repository, a development build), where "up to date" would be a guess.
+   */
+  public boolean showsStatus () {
+    return !(state() == State.UP_TO_DATE && latest == null);
+  }
+
+  /** The notes of the published Android build [version] (this app's versionName); null when there are none. */
+  public AppRelease appNotes (String version) {
+    if (version == null || plain(version).isEmpty()) return null;
+    for (AppRelease r : androidReleases) {
+      if (plain(r.version).equals(plain(version))) return r.notes.isEmpty() ? null : r;
+    }
+    return null;
+  }
+
+  /** The notes of the newer Android build the server offers over [appVersion]; null when none or no notes. */
+  public AppRelease offeredAppNotes (String appVersion) {
+    return appUpdate(appVersion) ? appNotes(androidVersion) : null;
   }
 
   /** Whether the server offers an Android build newer than [appVersion] (this app's versionName). */
@@ -200,22 +301,24 @@ public final class Updates {
     return date == null ? head : head + " · " + date;
   }
 
+  /** The line under the server card about updating from the app; null (no line at all) when it is empty or possible. */
+  public String updateNowNote () {
+    return updateNowAvailable || updateNowDetail.trim().isEmpty() ? null : updateNowDetail.trim();
+  }
+
+  public static final String WHATS_NEW_IN_BUILD = "What's new in this build";
+  public static final String IN_THIS_VERSION = "In this version";
+
+  public static String whatsNewInApp (String version) {
+    return "What's new in " + plain(version);
+  }
+
   public static String appUpdateLine (String version) {
     return "Version " + version + " is available";
   }
 
   public static String appVersionLine (String appVersion) {
     return "Version " + plain(appVersion);
-  }
-
-  /** A section's lines as bullets, one per line. */
-  public static String bullets (List<String> lines) {
-    StringBuilder b = new StringBuilder();
-    for (String l : lines) {
-      if (b.length() > 0) b.append('\n');
-      b.append("• ").append(l);
-    }
-    return b.toString();
   }
 
   /** "just now", "12 min ago", "3 h ago", "2 d ago". */

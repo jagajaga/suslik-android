@@ -25,9 +25,6 @@ import org.thunderdog.challegram.data.InlineResultCommon
 import org.thunderdog.challegram.widget.FileProgressComponent
 import org.drinkless.tdlib.TdApi
 import me.jagajaga.suslik.core.Updates
-import org.thunderdog.challegram.tool.Paints
-import org.thunderdog.challegram.util.text.TextColorSets
-import org.thunderdog.challegram.util.text.TextWrapper
 
 /** Replies are notified by SusNotifier, not Telegram X's pipeline; Android owns sound, vibration and style. */
 // feature: settings.notifications
@@ -245,28 +242,88 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
       addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateServerState, R.drawable.baseline_info_24, s.statusTitle(), false)))
       return
     }
-    addCard(listOf(
-      ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikUpdateServer, R.drawable.baseline_storage_24, s.runningLine(), false)
-        .setStringValue(s.latestLine(System.currentTimeMillis())),
-      ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateServerState, stateIcon(state), s.statusTitle(), false)
-        .setIntValue(state.ordinal)
-    ))
-    if (!s.updateNowAvailable && s.updateNowDetail.isNotEmpty()) addNote(s.updateNowDetail)
+    addCard(buildList {
+      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikUpdateServer, R.drawable.baseline_storage_24, s.runningLine(), false)
+        .setStringValue(s.latestLine(System.currentTimeMillis())))
+      if (s.showsStatus()) {
+        add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateServerState, stateIcon(state), s.statusTitle(), false)
+          .setIntValue(state.ordinal))
+      }
+    })
+    s.updateNowNote()?.let { addNote(it) }
+    // a development build: what changed in it, by day (newest first)
+    val days = s.shownDays()
+    if (days.isNotEmpty()) {
+      addHeader(Updates.WHATS_NEW_IN_BUILD)
+      addNotes(days.map { Notes(R.drawable.baseline_today_24, NEW_TILE, dayTitle(it.date), it.items) })
+    }
+    // a release: what the coming ones bring, or what the running one brought
     for (r in s.shownReleases()) {
+      val blocks = mutableListOf<Notes>()
+      if (r.added.isNotEmpty()) blocks += Notes(R.drawable.baseline_star_24, NEW_TILE, "New", r.added)
+      if (r.fixed.isNotEmpty()) blocks += Notes(R.drawable.baseline_build_24, FIXED_TILE, "Fixed", r.fixed)
+      if (r.security.isNotEmpty()) blocks += Notes(R.drawable.baseline_security_24, SECURITY_TILE, "Security", r.security)
+      if (blocks.isEmpty()) continue // nothing to say: no section
       addHeader(s.releaseHeader(r))
-      val rows = mutableListOf<ListItem>()
-      if (r.added.isNotEmpty()) rows += notes(R.drawable.baseline_star_24, "New", r.added, NEW_TILE)
-      if (r.fixed.isNotEmpty()) rows += notes(R.drawable.baseline_build_24, "Fixed", r.fixed, FIXED_TILE)
-      if (r.security.isNotEmpty()) rows += notes(R.drawable.baseline_security_24, "Security", r.security, SECURITY_TILE)
-      if (rows.isEmpty()) rows += ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateNotes, R.drawable.baseline_info_24, "Behind-the-scenes improvements", false)
-      addCard(rows)
+      addNotes(blocks)
     }
   }
 
-  private fun notes(icon: Int, title: String, lines: List<String>, tile: Int) =
-    ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikUpdateNotes, icon, "", false).setData(Notes(title, Updates.bullets(lines), tile))
+  /** This app's notes: what the installed version brought, and what a newer one the server offers brings. */
+  private fun MutableList<ListItem>.addAppNotes() {
+    val s = server ?: return
+    val version = appVersion()
+    s.offeredAppNotes(version)?.let { r ->
+      addHeader(Updates.whatsNewInApp(r.version))
+      addNotes(listOf(Notes(R.drawable.baseline_today_24, NEW_TILE, appTitle(r), r.notes)))
+    }
+    s.appNotes(version)?.let { r ->
+      addHeader(Updates.IN_THIS_VERSION)
+      addNotes(listOf(Notes(R.drawable.baseline_today_24, GREY_TILE, appTitle(r), r.notes)))
+    }
+  }
 
-  private class Notes(val title: String, val lines: String, val tile: Int)
+  /** "2 December" (this year) or "28 November 2025", in the app's language. */
+  private fun dayTitle(ymd: String): String {
+    val d = runCatching {
+      java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).apply { isLenient = false }.parse(ymd)
+    }.getOrNull() ?: return ymd
+    val cal = java.util.Calendar.getInstance()
+    val year = cal.get(java.util.Calendar.YEAR)
+    cal.time = d
+    val skeleton = if (cal.get(java.util.Calendar.YEAR) == year) "dMMMM" else "dMMMMy"
+    return java.text.SimpleDateFormat(datePattern(skeleton), uiLocale()).format(d)
+  }
+
+  /** An app build's card title: its date, else its version. */
+  private fun appTitle(r: Updates.AppRelease): String =
+    r.date?.let { dayTitle(it) } ?: Updates.appVersionLine(r.version)
+
+  /** A block of notes: its title row (icon on its tile, "New" or a date) and the bullets under it. */
+  private class Notes(val icon: Int, val tile: Int, val title: String, val items: List<String>)
+
+  /** [blocks] on one card: each title row with its bullets right under it, a separator between blocks. */
+  private fun MutableList<ListItem>.addNotes(blocks: List<Notes>) {
+    if (blocks.isEmpty()) return
+    add(ListItem(ListItem.TYPE_SHADOW_TOP))
+    blocks.forEachIndexed { i, b ->
+      if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
+      add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateNotes, b.icon, b.title, false).setIntValue(b.tile))
+      add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikUpdateNoteLines).setData(b.items))
+    }
+    add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+  }
+
+  override fun createRow(): View = SusNotesView(context()).apply {
+    id = R.id.btn_suslikUpdateNoteLines
+    layoutParams = androidx.recyclerview.widget.RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+    org.thunderdog.challegram.support.ViewSupport.setThemedBackground(this, ColorId.filling, this@SusUpdatesController)
+  }
+
+  @Suppress("UNCHECKED_CAST")
+  override fun bindRow(item: ListItem, view: View) {
+    (item.data as? List<String>)?.let { (view as SusNotesView).setItems(it) }
+  }
 
   private fun stateIcon(state: Updates.State) = when (state) {
     Updates.State.UP_TO_DATE -> R.drawable.baseline_check_circle_24
@@ -323,6 +380,7 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateCheck, R.drawable.baseline_system_update_24,
       if (state == SusUpdater.CHECKING) "Checking for updates…" else str(SusStrings.CHECK_UPDATES), false))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
+    addAppNotes()
     val update = if (hasRow(state)) updateRow() else null
     if (update != null) {
       add(ListItem(ListItem.TYPE_HEADER, 0, 0, "New version", false).setTextColorId(ColorId.textNeutral))
@@ -367,6 +425,7 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
     when (item.id) {
+      R.id.btn_suslikUpdateNotes -> view.setSuslikIconTile(item.intValue)
       R.id.btn_suslikUpdateVersion -> {
         view.setSuslikIconTile(GREY_TILE)
         val offered = server?.takeIf { it.appUpdate(appVersion()) }?.androidVersion
@@ -381,18 +440,6 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
       R.id.btn_suslikUpdateServerState -> {
         val state = server?.state()
         view.setSuslikIconTile(if (state == null) 0xFFE5484D.toInt() else stateTile(state))
-      }
-      R.id.btn_suslikUpdateNotes -> {
-        val n = item.data as? Notes
-        if (n == null) { view.setSuslikIconTile(GREY_TILE); return }
-        view.setSuslikIconTile(n.tile)
-        view.setSuslikProgress(-1f)
-        view.setText(TextWrapper(n.title, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
-        view.setAllowMultiLineName(true)
-        view.setName(null) // laid out again for its new words
-        view.setName(n.lines)
-        view.contentDescription = n.title + ". " + n.lines.replace('\n', ' ')
-        view.requestLayout()
       }
     }
   }

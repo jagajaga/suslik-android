@@ -82,6 +82,8 @@ jobs:
         run: python3 scripts/test_ci_changes.py
       - name: The release job publishes the gated APK, signed with the release key
         run: python3 scripts/test_release_job.py
+      - name: App builds are published with the Changelog lines since the previous tag (scripts/release-notes.py)
+        run: python3 scripts/test_release_notes.py
       - name: Setup-link intent filters stay unverified and on the three hosts
         run: python3 scripts/test_pair_intent_filters.py
       - name: The manifest plugs into no system account or sync, and names each permission once
@@ -367,10 +369,12 @@ jobs:
           SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # the author's gateway (never committed)
         run: |
           [ -n "$SUSLIK_SERVER" ] || { echo "::error::no SUSLIK_SERVER secret: nowhere to publish"; exit 1; }
+          # the Changelog lines since the previous app tag (fetch-depth: 0 above), shown on the Updates screen
+          notes=$(python3 scripts/release-notes.py --query)
           curl --fail-with-body -sS -X POST \
             -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/vnd.android.package-archive' \
             --data-binary @suslik.apk \
-            "${SUSLIK_SERVER%/}/api/v1/app/publish?versionCode=${{ steps.meta.outputs.version_code }}&versionName=${{ steps.meta.outputs.version_name }}"
+            "${SUSLIK_SERVER%/}/api/v1/app/publish?versionCode=${{ steps.meta.outputs.version_code }}&versionName=${{ steps.meta.outputs.version_name }}${notes:+&$notes}"
           echo
           echo "published after $(( $(date +%s) - $(date -d "${{ github.event.head_commit.timestamp }}" +%s) ))s from commit time"
 
@@ -503,6 +507,10 @@ jobs:
     if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !cancelled() && github.event_name == 'push' && needs.gate.result == 'success'
     runs-on: [self-hosted, suslik-linux]
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the Changelog lines since the previous app tag (scripts/release-notes.py)
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -525,8 +533,11 @@ jobs:
           if "$AAPT2" dump badging "$apk" | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
           code=$(echo "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
           name=$(echo "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          # the Changelog lines since the previous app tag, shown on the Updates screen ("notes=<URL-encoded JSON>" or nothing)
+          notes=$(python3 scripts/release-notes.py --query)
+          echo "notes: $(python3 scripts/release-notes.py)"
           curl --fail-with-body -sS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/vnd.android.package-archive' \
-            --data-binary @"$apk" "${SUSLIK_SERVER%/}/api/v1/app/publish?versionCode=$code&versionName=$name"
+            --data-binary @"$apk" "${SUSLIK_SERVER%/}/api/v1/app/publish?versionCode=$code&versionName=$name${notes:+&$notes}"
           echo
           pushed=$(date -d "${{ github.event.head_commit.timestamp || github.event.repository.pushed_at }}" +%s 2>/dev/null || echo 0)
           echo "### $name ($code) published $(( $(date +%s) - pushed ))s after the commit, after the launch gate" >> "$GITHUB_STEP_SUMMARY"

@@ -1626,6 +1626,7 @@
   <item type="id" name="btn_suslikUpdateServer" />
   <item type="id" name="btn_suslikUpdateServerState" />
   <item type="id" name="btn_suslikUpdateNotes" />
+  <item type="id" name="btn_suslikUpdateNoteLines" />
   <item type="id" name="btn_suslikUpdateCheck" />
   <item type="id" name="btn_suslikUpdateMode" />
   <item type="id" name="btn_suslikMeetUpload" />
