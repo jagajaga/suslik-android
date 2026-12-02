@@ -39,6 +39,6 @@ targetRules = ["gcp-api-key"]
 [[allowlists]]
 description = "A TDLib commit hash in TdApi.java's header, not a token"
 condition = "AND"
-commits = ["7eb6caf6c15463099eb8ba4ec519a391145ccf89"]
+commits = ["33ff97392e011d729b95dbd19970705ce16b0d26"]
 paths = ['''^tdlib/src/main/java/org/drinkless/tdlib/TdApi\.java$''']
 targetRules = ["sourcegraph-access-token"]
