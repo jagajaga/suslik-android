@@ -79,4 +79,25 @@ public class UpdatesWordsTest {
       f.delete();
     }
   }
+
+  /**
+   * The owner's order: the server's status, this app (version, check now, the download), automatic updates, then
+   * what's new (the server's, then this app's) at the very end of the page.
+   */
+  @Test public void whatsNewComesLast () throws IOException {
+    String text = new String(Files.readAllBytes(new File(root(), SOURCES[2]).toPath()), StandardCharsets.UTF_8);
+    int start = text.indexOf("override fun items(): List<ListItem> = buildList {", text.indexOf("class SusUpdatesController"));
+    assertTrue("SusUpdatesController.items() not found", start >= 0);
+    int end = text.indexOf("\n  }\n", start);
+    String page = text.substring(start, end);
+    String[] order = {"addServer()", "addHeader(\"This app\")", "btn_suslikUpdateCheck", "btn_suslikUpdateRow",
+      "SusStrings.UPDATE_MODE)", "SusStrings.UPDATE_MODE_HINT", "addServerNotes()", "addAppNotes()"};
+    int last = -1;
+    for (String piece : order) {
+      int at = page.indexOf(piece);
+      assertTrue(piece + " is not on the page", at >= 0);
+      assertTrue(piece + " is out of order: Settings ▸ Updates must read " + String.join(" → ", order), at > last);
+      last = at;
+    }
+  }
 }

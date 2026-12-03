@@ -184,9 +184,10 @@ class SusStorageController(context: Context, tdlib: Tdlib) : SusList(context, td
 }
 
 /**
- * The server's release (GET /api/v1/updates: running, latest, what's new; owner only, so a 403 leaves the section out),
+ * The server's release (GET /api/v1/updates: running, latest; owner only, so a 403 leaves the section out),
  * then this app: version, check now, the new version's download (Telegram X's file row: arrow, progress arc with a cross, retry,
- * install; "12.3 of 29.2 MB · 1.2 MB/s · 15 s left"), and what happens by itself.
+ * install; "12.3 of 29.2 MB · 1.2 MB/s · 15 s left"), and what happens by itself; what's new (the server's, then this app's)
+ * comes last.
  */
 // feature: updates
 class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
@@ -251,6 +252,12 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
       }
     })
     s.updateNowNote()?.let { addNote(it) }
+  }
+
+  /** The server's notes, near the end of the page (after this app's controls): what's new in its build or releases. */
+  private fun MutableList<ListItem>.addServerNotes() {
+    val s = server ?: return
+    if (s.state() == Updates.State.UNSUPPORTED) return
     // a development build: what changed in it, by day (newest first)
     val days = s.shownDays()
     if (days.isNotEmpty()) {
@@ -380,7 +387,6 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateCheck, R.drawable.baseline_system_update_24,
       if (state == SusUpdater.CHECKING) "Checking for updates…" else str(SusStrings.CHECK_UPDATES), false))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
-    addAppNotes()
     val update = if (hasRow(state)) updateRow() else null
     if (update != null) {
       add(ListItem(ListItem.TYPE_HEADER, 0, 0, "New version", false).setTextColorId(ColorId.textNeutral))
@@ -403,6 +409,11 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     add(ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_suslikOption2, 0, str(SusStrings.UPDATE_MODE_OFF), R.id.btn_suslikUpdateMode, mode == SusUpdater.MODE_OFF))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, str(SusStrings.UPDATE_MODE_HINT), false))
+    // What's new comes last, after the status and the controls: the server's, then this app's.
+    addServerNotes()
+    addAppNotes()
+    // room under the last card, as the page's top has
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
   }
 
   /** A new state rebuilds the rows (header, hint); progress only redraws the file row. */
