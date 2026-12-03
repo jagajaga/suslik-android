@@ -123,7 +123,7 @@ public final class MemoryImportText {
 
   // ---------------------------------------------------------------- lines
 
-  /** "about 2 months left" / "осталось примерно 2 месяца"; what a missing estimate means. Null when nothing is left. */
+  /** "about 2 months left" / "осталось примерно 2 месяца". Null when nothing is left or the time is not known. */
   public static String timeLeft (MemoryImport m) {
     if (m.estimateSeconds != null) {
       if (m.estimateSeconds <= 0) {
@@ -131,10 +131,7 @@ public final class MemoryImportText {
       }
       return duration(m.estimateSeconds) + " left";
     }
-    if (m.ai == MemoryImport.Ai.SUBSCRIPTION) {
-      return "time left is known after the first hour of importing";
-    }
-    return "time left isn't known yet";
+    return null; // no rate yet: no time left at all, never a sentence about not knowing it
   }
 
   /** "about $172 more" / "ещё примерно $172": API keys only. */
@@ -224,7 +221,7 @@ public final class MemoryImportText {
         return "Your history is in memory";
       case IMPORTING:
         if (m.total > 0) {
-          if (!m.isMoving(nowSeconds)) {
+          if (!m.isMoving(nowSeconds) && !m.continuous) {
             // between runs: what comes next, never a time left while nothing goes in
             return m.nextRun > nowSeconds ? "Waiting for the next run at " + when(m.nextRun, nowSeconds, zone, h24) : "Waiting for the next run";
           }
@@ -401,8 +398,11 @@ public final class MemoryImportText {
     return "Next run";
   }
 
-  /** "19:00", "Mon 19:00"; "—" when the server gives none. */
+  /** "continuous" while a feeder goes on round after round; "19:00", "Mon 19:00"; "—" when the server gives none. */
   public static String nextRun (MemoryImport m, long nowSeconds, ZoneId zone, boolean h24) {
+    if (m.continuous) {
+      return "continuous";
+    }
     return m.nextRun > 0 ? when(m.nextRun, nowSeconds, zone, h24) : "—";
   }
 

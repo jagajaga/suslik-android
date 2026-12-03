@@ -158,9 +158,10 @@ public class MemoryImportTest {
   }
 
   @Test
-  public void subscriptionSaysTimeLeftIsNotKnownYet () throws Exception {
+  public void subscriptionShowsNoTimeLeftUntilItHasARate () throws Exception {
     MemoryImport m = demo("subscription");
-    assertEquals("120 of 12,000 conversation-days · time left is known after the first hour of importing", MemoryImportText.detail(m, NOW, BERLIN, true));
+    // no placeholder sentence about a time it does not know (the owner, 2026-12-02)
+    assertEquals("120 of 12,000 conversation-days", MemoryImportText.detail(m, NOW, BERLIN, true));
     assertNull(MemoryImportText.costLeft(m));
     // a subscription never shows a price, even if a server sent one
     m.estimateUsd = 50.0;
@@ -288,6 +289,16 @@ public class MemoryImportTest {
     assertEquals("52 an hour · 13 over the day", MemoryImportText.rate(m));
     assertEquals("15:00", MemoryImportText.nextRun(m, NOW, BERLIN, true));
     assertTrue(MemoryImportText.hasLive(m));
+  }
+
+  @Test
+  public void aFeederGoingOnRoundAfterRoundSaysContinuous () throws Exception {
+    MemoryImport m = MemoryImport.parse("{\"state\":\"importing\"," + BASE + ",\"next_run\":null,\"continuous\":true}");
+    assertTrue(m.continuous);
+    assertEquals("continuous", MemoryImportText.nextRun(m, NOW, BERLIN, true));
+    MemoryImport done = MemoryImport.parse("{\"state\":\"done\"," + BASE + ",\"continuous\":true}");
+    assertFalse(done.continuous);
+    assertEquals("—", MemoryImportText.nextRun(MemoryImport.parse("{\"state\":\"importing\"," + BASE + "}"), NOW, BERLIN, true));
   }
 
   @Test

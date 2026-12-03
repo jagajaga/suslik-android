@@ -180,7 +180,7 @@ public final class MemoryImport {
   public Budget cap, spent;
   public final List<Source> sources = new ArrayList<>();
   public long total, done, left;
-  /** Time left at the chosen cap; null: not known yet (a subscription before its first hour of importing). */
+  /** Time left at the chosen cap; null: not known (a subscription before it has measured its rate). Then none is shown. */
   public Long estimateSeconds;
   /** What the rest costs (API keys only); null on a subscription or not known yet. */
   public Double estimateUsd;
@@ -191,6 +191,8 @@ public final class MemoryImport {
   public long stalledSince;
   /** The last episode any source sent, and the next scheduled import run (unix seconds); 0: not known. */
   public long lastEpisodeAt, nextRun;
+  /** A feeder goes on round after round while it has history left: there is no next run to wait for. */
+  public boolean continuous;
   /** null: the server does not say (older, or its live job is not running). */
   public Live live;
   public long updated;
@@ -299,6 +301,7 @@ public final class MemoryImport {
     m.stalledSince = m.state == State.STALLED ? unix(o, "stalled_since") : 0;
     m.lastEpisodeAt = unix(o, "last_episode_at");
     m.nextRun = unix(o, "next_run");
+    m.continuous = o.optBoolean("continuous", false) && m.state != State.DONE && m.state != State.OFF;
     m.live = Live.parse(o.optJSONObject("live"));
     if (m.state == State.STALLED) {
       m.estimateSeconds = null; // nothing moves: no time left, whatever an older file said
