@@ -68,6 +68,13 @@ public final class DemoConnect implements SecretsClient.Transport {
   private String googleState;
   private String googleLabel;
   private String whatsappEmail;
+  /**
+   * WhatsApp's phones (docs/API.md "WhatsApp phones"), by number in WHATSAPP_NUMBERS's order: each one's own account
+   * ("" = the first phone's), Business switch and sign-in. The first is the main phone.
+   */
+  private final Map<String, JSONObject> phones = new LinkedHashMap<>();
+  /** The phone (not the first) whose sign-in runs now; null: the main one's. */
+  private String whatsappPhone;
   // The guided Google setup (GoogleSetup): how the client was set up, whether its redirect URI is on it, what each
   // account was linked for, and the last live check.
   /** The demo server's public callback (as the gateway computes it from its public name). */
@@ -91,6 +98,8 @@ public final class DemoConnect implements SecretsClient.Transport {
     googleState = null;
     googleLabel = null;
     whatsappEmail = null;
+    phones.clear();
+    whatsappPhone = null;
     slackAccounts = null;
     garminState = "off";
     garminEmail = null;
@@ -263,6 +272,14 @@ public final class DemoConnect implements SecretsClient.Transport {
         break;
       }
       case "whatsapp":
+        if (whatsappPhone != null) {
+          JSONObject p = phones.get(whatsappPhone);
+          String last4 = whatsappPhone.substring(whatsappPhone.length() - 4);
+          whatsappPhone = null;
+          if (p != null) p.put("signedIn", true);
+          l.put("message", "Phone ending in " + last4 + " signed in");
+          break;
+        }
         c.on = true;
         c.accounts = new JSONArray().put(account("backup", whatsappEmail));
         c.state = "connected";
@@ -333,7 +350,73 @@ public final class DemoConnect implements SecretsClient.Transport {
       .put("detail", c.detail == null ? "" : c.detail).put("needs", needs).put("needsKeys", needsKeys)
       .put("module", c.moduleName == null ? JSONObject.NULL : new JSONObject().put("name", c.moduleName).put("on", c.on))
       .put("accounts", new JSONArray(c.accounts.toString())).put("login", c.login == null ? JSONObject.NULL : new JSONObject(c.login.toString()))
-      .put("history", history(c) == null ? JSONObject.NULL : history(c));
+      .put("history", history(c) == null ? JSONObject.NULL : history(c))
+      .put("phones", "whatsapp".equals(c.id) ? phonesJson() : null);
+  }
+
+  /** The phones as GET /connect lists them: the account each backs up to, its sign-in, Business and backup key. */
+  private JSONArray phonesJson () throws JSONException {
+    JSONArray a = new JSONArray();
+    boolean first = true;
+    boolean connected = "connected".equals(conns.get("whatsapp").state);
+    boolean shared = DemoSecrets.INSTANCE.isSet("WHATSAPP_DECRYPTION_KEY");
+    for (Map.Entry<String, JSONObject> e : phones.entrySet()) {
+      String n = e.getKey();
+      JSONObject p = e.getValue();
+      String own = first ? "" : p.optString("email");
+      String key = first ? "WHATSAPP_DECRYPTION_KEY" : "WHATSAPP_DECRYPTION_KEY_" + n;
+      boolean ownKey = DemoSecrets.INSTANCE.isSet(key);
+      a.put(new JSONObject().put("number", n).put("last4", n.substring(n.length() - 4)).put("first", first)
+        .put("email", own.isEmpty() ? (whatsappEmail == null ? "" : whatsappEmail) : own).put("ownEmail", !own.isEmpty())
+        .put("signedIn", first ? connected : connected && (own.isEmpty() || p.optBoolean("signedIn")))
+        .put("business", p.optBoolean("business")).put("key", key).put("keySet", ownKey || shared).put("ownKey", ownKey));
+      first = false;
+    }
+    return a;
+  }
+
+  /** POST …/whatsapp/phone { number, email?, business? }: one phone's own account and Business switch. */
+  private SecretsClient.Reply phone (JSONObject b) throws JSONException {
+    String n = b.optString("number").replaceFirst("^\\+", "");
+    if (!n.matches("^[0-9]{7,15}$")) return error(400, "bad_request", "number is the phone's digits");
+    JSONObject p = phones.get(n);
+    if (p == null) return error(404, "no_phone", "That phone is not one of your WhatsApp numbers");
+    if (b.has("email")) {
+      String email = b.optString("email").trim();
+      if (!email.isEmpty() && !Connect.emailOk(email)) return error(400, "bad_request", "That is not an email address");
+      if (!email.equals(p.optString("email"))) p.put("signedIn", false);
+      p.put("email", email);
+    }
+    if (b.has("business")) p.put("business", b.optBoolean("business"));
+    return SecretsClient.Reply.json(200, new JSONObject().put("phones", phonesJson()).toString());
+  }
+
+  private void numbers (String numbers) throws JSONException {
+    for (String n : numbers.split(" ")) if (!n.isEmpty() && !phones.containsKey(n)) phones.put(n, new JSONObject().put("email", ""));
+  }
+
+  /**
+   * WhatsApp connected with two phones (suslik://settings/demo-connect-whatsapp-phones): the main one, and a WhatsApp
+   * Business phone backing up to its own account, not signed in yet, with no key of its own.
+   */
+  public synchronized void demoPhones () {
+    try {
+      seed();
+      DemoSecrets.INSTANCE.markSet("WHATSAPP_DECRYPTION_KEY", "9e1f");
+      whatsappEmail = "adrian.backup@example.com";
+      phones.clear();
+      numbers("447700900123 447700900042");
+      phones.get("447700900042").put("email", "adrian.shop@example.com").put("business", true);
+      Conn w = conns.get("whatsapp");
+      w.on = true;
+      w.state = "connected";
+      w.needs = new String[0];
+      w.login = null;
+      w.accounts = new JSONArray().put(account("backup", whatsappEmail));
+      w.detail = "Connected: " + whatsappEmail;
+    } catch (JSONException e) {
+      // the seed is constant: nothing to report
+    }
   }
 
   // ---------------------------------------------------------------- the guided Google setup
@@ -768,6 +851,7 @@ public final class DemoConnect implements SecretsClient.Transport {
         return SecretsClient.Reply.json(200, googleSetup().toString());
       }
       if ("POST".equals(method) && "/api/v1/connect/google/code".equals(path)) return googleCode(new JSONObject(body));
+      if ("POST".equals(method) && Connect.WHATSAPP_PHONE.equals(path)) return phone(new JSONObject(body));
       if ("POST".equals(method) && "/api/v1/connect/whatsapp/token".equals(path)) return waiting("whatsapp", "token", new JSONObject(body), "open_url");
       if ("POST".equals(method) && "/api/v1/connect/telegram/password".equals(path)) return waiting("telegram", "password", new JSONObject(body), "password");
       return error(404, "unknown", "not found");
@@ -852,10 +936,26 @@ public final class DemoConnect implements SecretsClient.Transport {
         break;
       }
       case "whatsapp": {
+        // Another phone: its own account (the one given is saved first), the same web view, Login.phone its last digits.
+        String number = b.optString("number").replaceFirst("^\\+", "");
+        if (!number.isEmpty() && !number.equals(phones.isEmpty() ? "" : phones.keySet().iterator().next())) {
+          JSONObject p = phones.get(number);
+          if (p == null) return error(404, "no_phone", "That phone is not one of your WhatsApp numbers");
+          String own = b.optString("email").trim();
+          if (!own.isEmpty() && !Connect.emailOk(own)) return error(400, "bad_request", "That is not an email address");
+          if (!own.isEmpty()) p.put("email", own);
+          String to = p.optString("email").isEmpty() ? whatsappEmail : p.optString("email");
+          whatsappPhone = number;
+          newLogin(c, "open_url", "Sign in to " + to + " in the window that opens").put("url", "https://accounts.google.com/EmbeddedSetup")
+            .put("phone", number.substring(number.length() - 4));
+          break;
+        }
+        whatsappPhone = null;
         String email = b.optString("email").trim(), numbers = b.optString("numbers");
         if (!Connect.emailOk(email)) return error(400, "bad_request", "That is not an email address");
         if (!Connect.numbersOk(numbers)) return error(400, "bad_request", "Numbers are digits with the country code, separated by spaces");
         whatsappEmail = email;
+        numbers(numbers);
         newLogin(c, "open_url", "Sign in to " + email + " in the window that opens").put("url", "https://accounts.google.com/EmbeddedSetup");
         break;
       }

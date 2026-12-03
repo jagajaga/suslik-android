@@ -131,6 +131,8 @@ public final class DemoSecrets implements SecretsClient.Transport {
       .put(secret("SLACK_CLIENT_ID_LAKESIDE", "Slack «lakeside»: the app's Client ID, for Slack sign-in.", false, null, "1234567890.1234567890", "^\\d+\\.\\d+$", false).put("kind", "slack_client_id"))
       .put(secret("SLACK_CLIENT_SECRET_LAKESIDE", "Slack «lakeside»: the app's Client Secret.", false, null, "32 characters 0-9 a-f", "^[0-9a-f]{32}$", false).put("kind", "slack_client_secret"))
       .put(secret("WHATSAPP_DECRYPTION_KEY", "The key of your WhatsApp backup (64 hex characters): WhatsApp ▸ Chats ▸ Chat backup ▸ End-to-end encrypted backup.", false, null, "64 characters 0-9 a-f", "^[0-9a-f]{64}$", false))
+      // the demo's second WhatsApp phone (DemoConnect.demoPhones): its own backup key, as server PR #18 lists it
+      .put(secret("WHATSAPP_DECRYPTION_KEY_447700900042", "The key of the WhatsApp backup of your phone ending in 0042 (64 digits). Without it, the main phone's key is tried.", false, null, "64 digits", "^[0-9]{64}$", false))
       .put(secret("FIREFLIES_API_KEY", "Fireflies: meetings it recorded become notes (Settings ▸ Connections ▸ Add a service).", false, null, "", "", false))
       .put(secret("TEST_DUMMY_KEY", "Restarts nothing: for trying a change.", false, null, "", "", false));
     JSONObject google = new JSONObject().put("configured", true)
@@ -242,6 +244,7 @@ public final class DemoSecrets implements SecretsClient.Transport {
     LABELS.put("GOOGLE_OAUTH_CLIENT_SECRET", "Google OAuth client secret");
     LABELS.put("WHATSAPP_DECRYPTION_KEY", "WhatsApp backup key");
     LABELS.put("FIREFLIES_API_KEY", "Fireflies API key");
+    LABELS.put("WHATSAPP_DECRYPTION_KEY_447700900042", "WhatsApp backup key (+0042)");
   }
 
   private static JSONObject secret (String key, String desc, boolean required, String last4, String hint, String pattern, boolean restarts) throws JSONException {

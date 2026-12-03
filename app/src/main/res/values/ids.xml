@@ -1533,6 +1533,17 @@
   <item type="id" name="btn_suslikConnectFailure" />
   <item type="id" name="btn_suslikConnectHistory" />
   <item type="id" name="btn_suslikConnectPasteKey" />
+  <item type="id" name="btn_suslikConnectChangeAccount" />
+  <item type="id" name="btn_suslikWaPhone" />
+  <item type="id" name="btn_suslikWaPhoneSame" />
+  <item type="id" name="edit_suslikWaPhoneEmail" />
+  <item type="id" name="btn_suslikWaPhoneSave" />
+  <item type="id" name="btn_suslikWaPhoneSignIn" />
+  <item type="id" name="btn_suslikWaPhoneOpen" />
+  <item type="id" name="btn_suslikWaPhoneCancel" />
+  <item type="id" name="btn_suslikWaPhoneBusiness" />
+  <item type="id" name="btn_suslikWaPhoneKey" />
+  <item type="id" name="btn_suslikWaPhoneStatus" />
   <item type="id" name="controller_suslikImport" />
   <item type="id" name="btn_suslikImportHistory" />
   <item type="id" name="btn_suslikImportTelegram" />

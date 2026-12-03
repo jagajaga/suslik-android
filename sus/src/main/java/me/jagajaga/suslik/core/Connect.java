@@ -39,6 +39,8 @@ public final class Connect {
     public final long at, expires;
     /** state qr: the modules, row by row ("1" dark); null otherwise or when malformed. */
     public final boolean[][] qr;
+    /** whatsapp: the last four digits of the phone that signs in, when it is not the first one; "" otherwise. */
+    public String phone = "";
 
     Login (String id, String state, String message, long at, String url, boolean[][] qr, long expires, String hint, String link) {
       this.link = link;
@@ -119,6 +121,8 @@ public final class Connect {
     public final boolean moduleOn;
     public final List<Account> accounts;
     public final Login login;
+    /** whatsapp: each phone, the first (main) one first; null from an older server, which does not send them. */
+    public List<Phone> phones;
 
     Connection (String id, String title, String blurb, String kind, String state, String detail, List<String> needs,
                 java.util.Map<String, String> needLabels, String module, boolean moduleOn, List<Account> accounts, Login login, History history) {
@@ -210,6 +214,79 @@ public final class Connect {
     }
   }
 
+  // ---------------------------------------------------------------- WhatsApp's phones
+
+  /** POST: one WhatsApp phone's own Google account and Business switch; answers { phones }. */
+  public static final String WHATSAPP_PHONE = BASE + "/whatsapp/phone";
+  private static final Pattern PHONE_NUMBER = Pattern.compile("^[0-9]{7,15}$");
+  private static final Pattern PHONE_KEY = Pattern.compile("^WHATSAPP_DECRYPTION_KEY(_[0-9]{7,15})?$");
+
+  /**
+   * One WhatsApp phone (docs/API.md "WhatsApp phones"): the Google account it backs up to and whether that is signed in,
+   * whether it is a WhatsApp Business number, and its backup key's name in Settings ▸ Secrets. The number is only for
+   * requests: the pages show its last four digits.
+   */
+  public static final class Phone {
+    public final String number, last4, email, key;
+    /** first: the main phone (the shared key and account); ownEmail: an account of its own, not the first phone's. */
+    public final boolean first, ownEmail, signedIn, business, keySet, ownKey;
+
+    Phone (String number, String email, String key, boolean first, boolean ownEmail, boolean signedIn, boolean business, boolean keySet, boolean ownKey) {
+      this.number = number;
+      this.last4 = number.substring(number.length() - 4);
+      this.email = email;
+      this.key = key;
+      this.first = first;
+      this.ownEmail = ownEmail;
+      this.signedIn = signedIn;
+      this.business = business;
+      this.keySet = keySet;
+      this.ownKey = ownKey;
+    }
+
+    /** "Phone ending in 0042". */
+    public String title () {
+      return "Phone ending in " + last4;
+    }
+  }
+
+  /** The phones of an answer, malformed ones left out; null when there is no list (an older server). */
+  public static List<Phone> phones (JSONArray a) {
+    if (a == null) return null;
+    List<Phone> out = new ArrayList<>();
+    for (int i = 0; i < a.length(); i++) {
+      JSONObject p = a.optJSONObject(i);
+      String number = str(p, "number");
+      if (p == null || !PHONE_NUMBER.matcher(number).matches()) continue;
+      String key = str(p, "key");
+      out.add(new Phone(number, str(p, "email").trim(), PHONE_KEY.matcher(key).matches() ? key : "", p.optBoolean("first", false),
+        p.optBoolean("ownEmail", false), p.optBoolean("signedIn", false), p.optBoolean("business", false),
+        p.optBoolean("keySet", false), p.optBoolean("ownKey", false)));
+    }
+    return out;
+  }
+
+  /** The phone whose number ends in [last4] (or is [last4]); null when none. */
+  public static Phone phone (List<Phone> phones, String last4) {
+    if (phones != null && last4 != null) for (Phone p : phones) if (p.number.equals(last4) || p.last4.equals(last4)) return p;
+    return null;
+  }
+
+  /** POST …/whatsapp/phone: its own account ([email]: "" = the first phone's; null: unchanged), Business ([business]: null: unchanged). */
+  public static JSONObject phoneBody (String number, String email, Boolean business) throws org.json.JSONException {
+    JSONObject b = new JSONObject().put("number", number);
+    if (email != null) b.put("email", email.trim());
+    if (business != null) b.put("business", business.booleanValue());
+    return b;
+  }
+
+  /** POST …/whatsapp/login for one phone (not the first): signs in to its account ([email]: saved as its own first; null: the one it has). */
+  public static JSONObject phoneLoginBody (String number, String email) throws org.json.JSONException {
+    JSONObject b = new JSONObject().put("number", number);
+    if (email != null && !email.trim().isEmpty()) b.put("email", email.trim());
+    return b;
+  }
+
   private static String str (JSONObject j, String key) {
     if (j == null || j.isNull(key)) return "";
     return j.optString(key, "");
@@ -233,8 +310,10 @@ public final class Connect {
     JSONObject q = j.optJSONObject("qr");
     boolean[][] qr = q == null ? null : qr(q.optInt("size", 0), q.optJSONArray("rows"));
     String link = str(j, "link");
-    return new Login(str(j, "id"), state, str(j, "message"), j.optLong("at", 0), str(j, "url"), qr, j.optLong("expires", 0), str(j, "hint"),
+    Login l = new Login(str(j, "id"), state, str(j, "message"), j.optLong("at", 0), str(j, "url"), qr, j.optLong("expires", 0), str(j, "hint"),
       telegramLoginLink(link) ? link : "");
+    if (str(j, "phone").matches("^[0-9]{4}$")) l.phone = str(j, "phone");
+    return l;
   }
 
   /** A Connection answer (also what PUT …/module returns); null without an id. */
@@ -249,9 +328,11 @@ public final class Connect {
       JSONObject o = a.optJSONObject(i);
       if (o != null) accounts.add(new Account(str(o, "label"), str(o, "email")));
     }
-    return new Connection(id, str(j, "title"), str(j, "blurb"), str(j, "kind"), str(j, "state"), str(j, "detail"),
+    Connection c = new Connection(id, str(j, "title"), str(j, "blurb"), str(j, "kind"), str(j, "state"), str(j, "detail"),
       strings(j.optJSONArray("needs")), needLabels(j.optJSONArray("needsKeys")), m == null ? null : str(m, "name"), m != null && m.optBoolean("on", false), accounts,
       login(j.optJSONObject("login")), history(j.optJSONObject("history")));
+    if ("whatsapp".equals(id)) c.phones = phones(j.optJSONArray("phones"));
+    return c;
   }
 
   private static java.util.Map<String, String> needLabels (JSONArray a) {

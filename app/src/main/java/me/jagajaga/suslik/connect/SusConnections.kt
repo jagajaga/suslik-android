@@ -554,10 +554,22 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
 // feature: connect.google
 // feature: connect.telegram
 // feature: connect.bot
-class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: String, private val start: Boolean = false) : SusConnectPage(context, tdlib) {
+class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: String, private val start: Boolean = false,
+                              phone: String? = null) : SusConnectPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikConnection
-  override fun getName(): CharSequence = SusConnect.title(cid, cid)
-  override fun screenName(): String = "connection-$cid"
+  override fun getName(): CharSequence = part?.title() ?: SusConnect.title(cid, cid)
+  override fun screenName(): String = if (part != null) "whatsapp-phone" else "connection-$cid"
+
+  /** WhatsApp: one phone's page (by its number or last four digits) instead of the connection's (SusWhatsappPhone.kt). */
+  // feature: connect.whatsapp
+  private val part: WhatsappPhonePart? = phone?.takeIf { cid == "whatsapp" }?.let { WhatsappPhonePart(this, it) }
+  internal fun partRender(signature: String) = render(signature)
+  internal fun partSchedule(fast: Boolean) = schedule(fast)
+  internal fun partFailed(r: SecretsClient.Result) = failed(r)
+  internal fun partRefresh(id: Int) = refresh(id)
+  internal fun partSetField(item: ListItem, value: String) = setField(item, value)
+  /** The phone's page loads as this page does: its answer goes to [part]. */
+  internal fun partLoad() = loadAll()
 
   private var conn: Connect.Connection? = SusConnect.overview?.get(cid)
   private var login: Connect.Login? = conn?.login
@@ -582,6 +594,8 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   private var showQr = false
   /** WhatsApp: the email filled in from a linked Google account once (he may change it). */
   private var prefilled = false
+  /** WhatsApp connected: the sign-in form only once he asks to change the main phone's Google account. */
+  private var changeAccount = false
   /** WhatsApp: the key was sent; followed quickly until the server has it (the form comes then). */
   private var keySaving = false
   /** Google: each linked account's accesses (the guided setup's answer; its last one at once). */
@@ -594,12 +608,14 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   // ---------------------------------------------------------------- loading and following
 
   override fun reload() {
+    part?.let { return it.reload() }
     val l = login
     if (conn != null && l != null && l.isRunning) followLogin() else loadAll()
   }
 
   private fun loadAll() = SusConnect.load(context(), sync) { o, p ->
     if (isDestroyed) return@load
+    part?.let { return@load it.loaded(o) }
     if (cid == "google") loadSetup()
     val c = o?.get(cid)
     if (c != null) {
@@ -641,6 +657,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
       loopback = null
       // Done: a toast. A failure stays on the page instead, in red with Start again.
       if (was != l.state && l.state == "done") UI.showToast(l.message.ifEmpty { "Connected." }, Toast.LENGTH_SHORT)
+      if (l.state == "done") changeAccount = false
       loadAll() // the connection's state and accounts after it
       return
     }
@@ -663,7 +680,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
     if (SusDemo.isActive) android.util.Log.i("Suslik", "connect $cid: state=${c?.state} login=${l?.state ?: "none"} accounts=${c?.accounts?.size ?: 0}" +
       (l?.qr?.let { " qr=${it.size}" } ?: ""))
     if (SusDemo.isActive && c?.history != null) android.util.Log.i("Suslik", "connect $cid history: ${c.history.state}")
-    render(listOf(problem, showQr, keySaving, c?.history?.state, c?.history?.message, c?.state, c?.detail, c?.needs, c?.moduleOn, c?.accounts?.joinToString { it.label + it.email },
+    render(listOf(problem, showQr, keySaving, changeAccount, c?.history?.state, c?.history?.message, c?.state, c?.detail, c?.needs, c?.moduleOn, c?.accounts?.joinToString { it.label + it.email }, c?.phones?.joinToString { phoneLine(it) },
       setup?.accounts?.joinToString { it.label + it.parts + it.actions + it.drive }, changing, l?.state, l?.message, l?.url, l?.hint,
       l?.qr?.joinToString("") { r -> r.joinToString("") { if (it) "1" else "0" } }.hashCode()).joinToString("|"))
     if (c != null && c.needs.isEmpty()) keySaving = false
@@ -672,7 +689,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
 
   // ---------------------------------------------------------------- rows
 
-  override fun items(): List<ListItem> = buildList {
+  override fun items(): List<ListItem> = part?.items() ?: buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val c = conn
     if (c == null) {
@@ -709,6 +726,8 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     if (accesses && l == null) addAccesses(setup!!)
+    // feature: connect.whatsapp
+    if (cid == "whatsapp" && c.needs.isEmpty()) addPhones(c)
     // A sign-in that failed: the reason as the server (Telegram) gives it, first and in red, with Start again.
     if (c.needs.isEmpty()) Connect.failure(login)?.let { why ->
       add(header("The sign-in did not work"))
@@ -737,6 +756,20 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
       return@buildList
     }
     if (l != null) addLogin(c, l) else addForm(c)
+  }
+
+  /**
+   * WhatsApp's phones, one row each by its last four digits: the account it backs up to and whether that is signed
+   * in. A row opens the phone's page (SusWhatsappPhoneController). None from an older server (no `phones`).
+   */
+  // feature: connect.whatsapp
+  private fun MutableList<ListItem>.addPhones(c: Connect.Connection) {
+    val phones = c.phones?.takeIf { it.isNotEmpty() } ?: return
+    add(header("Phones"))
+    card(*phones.map { p ->
+      valued(R.id.btn_suslikWaPhone, R.drawable.baseline_phone_24, p.title(), phoneLine(p)).setData(p)
+    }.toTypedArray())
+    if (phones.size > 1) add(note("Each phone backs up to Google Drive on its own. Tap one to choose its Google account, sign in to it, and set its key."))
   }
 
   private fun blurb(c: Connect.Connection): String = when (cid) {
@@ -934,7 +967,10 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
         card(action(R.id.btn_suslikConnectGuide, R.drawable.baseline_playlist_add_check_24, "Guided setup and check"))
         add(note("Step by step: your Google app, what Suslik may read, more accounts, and a check that Gmail, Calendar and Contacts answer."))
       }
-      "whatsapp" -> {
+      // Connected: no first-time form (it read as setting up again); one row brings it back to change the account.
+      "whatsapp" -> if (c.state == "connected" && !changeAccount) {
+        card(action(R.id.btn_suslikConnectChangeAccount, R.drawable.baseline_account_circle_24, "Change the main Google account…"))
+      } else {
         if (!prefilled && email.stringValue.isEmpty()) {
           prefilled = true
           knownGoogleEmail()?.let { email.setStringValue(it) }
@@ -1062,6 +1098,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
 
   override fun editRow(item: ListItem, edit: MaterialEditTextGroup) {
     super.editRow(item, edit)
+    part?.let { return it.editRow(item, edit) }
     when (item.id) {
       // No suggestions or capitals, in the page's own font (a visible-password field would be monospace).
       R.id.edit_suslikConnectLabel -> edit.editText.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -1071,6 +1108,11 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   }
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
+    part?.let { p ->
+      view.setSuslikIconTile(0)
+      super.bind(item, view, isUpdate)
+      return p.bind(item, view, isUpdate)
+    }
     view.setSuslikIconTile(if (item.id == R.id.btn_suslikConnectStatus) conn?.let { c -> toneTile(if (login?.isRunning == true) Connect.Tone.MOVING else Connect.tone(c)) } ?: 0 else 0)
     if (item.id == tokenCheck.id) {
       bindCheckRow(view, item.stringValue.orEmpty(), if (item.getTextColorId(ColorId.NONE) == ColorId.textNegative) ColorId.textNegative else 0)
@@ -1095,9 +1137,12 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
   // ---------------------------------------------------------------- actions
 
   override fun onClick(v: View) {
+    part?.let { return it.onClick(v) }
     when (v.id) {
       R.id.btn_suslikConnectKey -> ((v.tag as? ListItem)?.data as? String)?.let { navigateTo(SusSecretKeyController(context(), tdlib, it)) }
+      R.id.btn_suslikWaPhone -> ((v.tag as? ListItem)?.data as? Connect.Phone)?.let { navigateTo(SusConnectionController(context(), tdlib, "whatsapp", phone = it.number)) }
       R.id.btn_suslikConnectStart -> begin()
+      R.id.btn_suslikConnectChangeAccount -> { changeAccount = true; show() }
       R.id.btn_suslikConnectCancel -> cancel()
       R.id.btn_suslikConnectSend -> sendPassword()
       R.id.btn_suslikConnectOpen -> if (cid == "telegram") login?.link?.takeIf { it.isNotEmpty() }?.let { showQr = false; show(); openLoginLink(it) }
@@ -1248,6 +1293,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
 
   /** suslik://settings/demo-connect-fill: test values in the open form (adb typing drops characters). */
   fun fillDemo(): Boolean {
+    part?.let { return it.fillDemo() }
     when (cid) {
       "google" -> setField(label, "work")
       "whatsapp" -> { if (email.stringValue.isEmpty()) setField(email, "adrian.backup@example.com"); setField(numbers, "+44 7700 900123") }

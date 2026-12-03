@@ -145,6 +145,12 @@ object SusDemoLinks {
       "demo-connect-telegram-password" -> if (!me.jagajaga.suslik.core.DemoConnect.INSTANCE.askTelegramPassword()) return false
       "demo-connect-bot-message" -> if (!me.jagajaga.suslik.core.DemoConnect.INSTANCE.botMessaged()) return false
       "demo-connect-fill" -> if ((activity.navigation().currentStackItem as? me.jagajaga.suslik.connect.SusConnectionController)?.fillDemo() != true) return false
+      // feature: connect.whatsapp
+      // WhatsApp connected with two phones (the second a Business phone with its own account, not signed in yet).
+      "demo-connect-whatsapp-phones" -> {
+        me.jagajaga.suslik.core.DemoConnect.INSTANCE.demoPhones()
+        me.jagajaga.suslik.connect.SusConnect.reset()
+      }
       // feature: connect.google_setup
       // The guided Google setup from a server where Google was never set up; a client in the open form (right, or with
       // a secret Google refuses); a step shown directly; the Calendar API found off by the next check.

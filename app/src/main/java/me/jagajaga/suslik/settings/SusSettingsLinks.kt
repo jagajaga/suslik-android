@@ -101,6 +101,10 @@ object SusSettingsLinks {
       // One connection's page, e.g. suslik://settings/connections-telegram.
       "connections-google", "connections-whatsapp", "connections-telegram", "connections-bot", "connections-tailnet" ->
         me.jagajaga.suslik.connect.SusConnectionController(activity, tdlib, page!!.removePrefix("connections-"))
+      // feature: connect.whatsapp
+      // One WhatsApp phone's page by its last four digits, e.g. suslik://settings/connections-whatsapp-phone-0042.
+      in listOfNotNull(page?.takeIf { it.matches(Regex("connections-whatsapp-phone-[0-9]{4}")) }) ->
+        me.jagajaga.suslik.connect.SusConnectionController(activity, tdlib, "whatsapp", phone = page!!.takeLast(4))
       "secrets-google" -> me.jagajaga.suslik.secure.SusGoogleController(activity, tdlib)
       "secrets-slack" -> me.jagajaga.suslik.secure.SusSlackController(activity, tdlib)
       "secrets-selfadmin" -> me.jagajaga.suslik.secure.SusSelfAdminController(activity, tdlib)

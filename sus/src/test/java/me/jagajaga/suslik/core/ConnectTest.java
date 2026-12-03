@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.json.JSONArray;
@@ -1013,5 +1014,94 @@ public class ConnectTest {
     } finally {
       DemoMemorySources.reset();
     }
+  }
+
+  // ---------------------------------------------------------------- WhatsApp's phones
+
+  static final String PHONES = "{\"id\":\"whatsapp\",\"title\":\"WhatsApp\",\"kind\":\"signin\",\"state\":\"connected\",\"needs\":[],\"accounts\":[],"
+    + "\"login\":{\"id\":\"whatsapp\",\"state\":\"open_url\",\"message\":\"m\",\"at\":1,\"url\":\"https://accounts.google.com/EmbeddedSetup\",\"phone\":\"0143\"},"
+    + "\"phones\":["
+    + "{\"number\":\"15550100199\",\"last4\":\"0199\",\"first\":true,\"email\":\"ann@example.com\",\"ownEmail\":false,\"signedIn\":true,\"business\":false,"
+    + "\"key\":\"WHATSAPP_DECRYPTION_KEY\",\"keySet\":true,\"ownKey\":true},"
+    + "{\"number\":\"15550100143\",\"last4\":\"0143\",\"first\":false,\"email\":\"other@example.org\",\"ownEmail\":true,\"signedIn\":false,\"business\":true,"
+    + "\"key\":\"WHATSAPP_DECRYPTION_KEY_15550100143\",\"keySet\":true,\"ownKey\":false},"
+    + "{\"number\":\"nope\"},{\"number\":\"15550100111\",\"key\":\"OPENAI_API_KEY\"}]}";
+
+  @Test public void readsWhatsappsPhones () {
+    Connect.Connection c = Connect.connection(new JSONObject(PHONES));
+    assertEquals(3, c.phones.size()); // the malformed number left out
+    Connect.Phone main = c.phones.get(0), other = c.phones.get(1);
+    assertTrue(main.first);
+    assertEquals("0199", main.last4);
+    assertEquals("Phone ending in 0199", main.title());
+    assertEquals("ann@example.com", main.email);
+    assertEquals("WHATSAPP_DECRYPTION_KEY", main.key);
+    assertFalse(other.first);
+    assertTrue(other.ownEmail);
+    assertFalse(other.signedIn);
+    assertTrue(other.business);
+    assertTrue(other.keySet);
+    assertFalse(other.ownKey);
+    assertEquals("WHATSAPP_DECRYPTION_KEY_15550100143", other.key);
+    assertEquals("a key that is not a WhatsApp key is not linked to", "", c.phones.get(2).key);
+    assertSame(other, Connect.phone(c.phones, "0143"));
+    assertSame(other, Connect.phone(c.phones, "15550100143"));
+    assertNull(Connect.phone(c.phones, "9999"));
+    assertEquals("0143", c.login.phone);
+    // An older server sends no phones: the section is hidden. Only WhatsApp has them.
+    JSONObject old = new JSONObject(PHONES);
+    old.remove("phones");
+    assertNull(Connect.connection(old).phones);
+    assertNull(Connect.connection(new JSONObject(PHONES).put("id", "telegram")).phones);
+  }
+
+  @Test public void buildsThePhoneRequests () throws Exception {
+    assertTrue(new JSONObject("{\"number\":\"15550100143\",\"business\":true}").similar(Connect.phoneBody("15550100143", null, true)));
+    JSONObject same = Connect.phoneBody("15550100143", "", null);
+    assertEquals("", same.getString("email")); // "" = the main phone's account
+    assertFalse(same.has("business"));
+    assertEquals("x@example.org", Connect.phoneBody("15550100143", " x@example.org ", false).getString("email"));
+    assertFalse(Connect.phoneBody("15550100143", " x@example.org ", false).getBoolean("business"));
+    assertEquals("{\"number\":\"15550100143\"}", Connect.phoneLoginBody("15550100143", null).toString());
+    assertEquals("{\"number\":\"15550100143\"}", Connect.phoneLoginBody("15550100143", " ").toString());
+    assertEquals("x@example.org", Connect.phoneLoginBody("15550100143", "x@example.org").getString("email"));
+  }
+
+  @Test public void demoPhonesTakeTheirAccountBusinessAndSignIn () {
+    DemoConnect.INSTANCE.demoPhones();
+    List<Connect.Phone> ps = overview().get("whatsapp").phones;
+    assertEquals(2, ps.size());
+    assertTrue(ps.get(0).first);
+    assertTrue(ps.get(0).signedIn);
+    Connect.Phone shop = ps.get(1);
+    assertEquals("0042", shop.last4);
+    assertTrue(shop.ownEmail);
+    assertTrue(shop.business);
+    assertFalse(shop.signedIn);
+    assertTrue("the main phone's key is shared", shop.keySet);
+    assertFalse(shop.ownKey);
+    SecretsClient c = client();
+    // Back to the main phone's account: signed in with it.
+    SecretsClient.Result r = c.post(Connect.WHATSAPP_PHONE, Connect.phoneBody(shop.number, "", false).toString());
+    assertTrue(String.valueOf(r.problem), r.ok());
+    Connect.Phone after = Connect.phones(r.json().getJSONArray("phones")).get(1);
+    assertFalse(after.ownEmail);
+    assertFalse(after.business);
+    assertTrue(after.signedIn);
+    assertEquals(ps.get(0).email, after.email);
+    // Its own account again, and the sign-in for this number: Login.phone is its last four digits.
+    assertTrue(c.post(Connect.WHATSAPP_PHONE, Connect.phoneBody(shop.number, "shop@example.org", null).toString()).ok());
+    assertFalse(overview().get("whatsapp").phones.get(1).signedIn);
+    Connect.Login l = login(c.post("/api/v1/connect/whatsapp/login", Connect.phoneLoginBody(shop.number, null).toString()));
+    assertEquals("open_url", l.state);
+    assertEquals("0042", l.phone);
+    login(c.post("/api/v1/connect/whatsapp/token", "{\"token\":\"t\"}"));
+    now.addAndGet(2_000);
+    overview();
+    now.addAndGet(2_000);
+    Connect.Overview o = overview();
+    assertTrue(o.get("whatsapp").phones.get(1).signedIn);
+    assertEquals("the main phone's account stays", "connected", o.get("whatsapp").state);
+    assertEquals("no_phone", c.post(Connect.WHATSAPP_PHONE, Connect.phoneBody("15550100100", null, true).toString()).problem.code);
   }
 }
