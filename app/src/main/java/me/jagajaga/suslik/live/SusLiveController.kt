@@ -33,7 +33,7 @@ import org.thunderdog.challegram.util.text.TextWrapper
 import org.thunderdog.challegram.widget.MaterialEditTextGroup
 
 /**
- * The live meeting screen (the design notes; Telegram X list rows on the shared glass cards, as every page):
+ * The live meeting screen (Telegram X list rows on the shared glass cards, as every page):
  *
  *  - before: Listen to a meeting in the room (the phone on the table), the language, how it works and the consent line,
  *    the speech packs on the phone; on a phone call, why the phone cannot hear it and what to do instead;

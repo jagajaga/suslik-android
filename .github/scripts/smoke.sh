@@ -3243,7 +3243,7 @@ PY
             ;;
           *naming-done|*naming-done-people) sleep 3; shot "capture-${1%%x*}-$theme-$name"; front_link settings/demo-naming-reset; sleep 1 ;;
           graphs)
-            # Graphs (owner, 2026-11-19: "a new tab on the left with graphs … help me to debug the db"; the design notes):
+            # Graphs (owner, 2026-11-19: "a new tab on the left with graphs … help me to debug the db"):
             # each view by link (demo data, DemoGraphs), its first screen and the one under it. The second screen is reached
             # by a real drag that starts ON the graph at its fitted size: the page must scroll (the graph keeps only sideways
             # drags and drags once zoomed), measured by where the graph's box is before and after (demo-graph-where).
@@ -3525,7 +3525,7 @@ PY
             front_link settings/demo-memory-reset; front_link chats; sleep 2
             ;;
           live)
-            # The live meeting assistant (owner, 2026-11-20: "Can we do the same with android?"; the design notes):
+            # The live meeting assistant (owner, 2026-11-20: "Can we do the same with android?"):
             # nothing live (start, language, speech packs), a phone call on (why the phone can't hear it), the room with a
             # fed transcript and an answered question with its quote, the transcript under it, a real hold on "Hold to
             # ask aloud" (the demo hears a question and asks it), the notification with Stop, Stop → Saving → the meeting
@@ -3590,7 +3590,7 @@ PY
             ;;
           graphs-zoom)
             # Circles with semantic zoom (owner, 2026-11-19: "show lines, make it more interactive and if I zoom in show
-            # more people"; the design notes §5): the fitted picture, then zoom 2.2 and 4 (more people and names,
+            # more people"): the fitted picture, then zoom 2.2 and 4 (more people and names,
             # never fewer; nobody moves), a circle focused (all its people named, its rows and Rename under the graph), a
             # person tapped (their ties lit), and a rename through the input alert (en only: it taps English labels).
             GZ="capture-${1%%x*}-$theme-graphs-zoom"

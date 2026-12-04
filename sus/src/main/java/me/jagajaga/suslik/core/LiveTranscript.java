@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The live meeting's transcript on the phone (the design notes, "Segmenting"): what the speech recognizer
+ * The live meeting's transcript on the phone: what the speech recognizer
  * hears becomes the segments sent to the gateway's live session. Text only, never sound.
  *
  * <p>Rules (the Mac's SuslikKit LiveTranscript, for one speaker label): only final results are sent; finals of the same

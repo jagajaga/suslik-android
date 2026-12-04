@@ -21,8 +21,8 @@ import java.util.Set;
 
 /**
  * The Graphs section (owner, 2026-11-19: "a new tab on the left with graphs … that would also help me to debug the db"):
- * the gateway's answers (GET /api/v1/graphs/network|person/:id|path|meetings|pulse|health|issues, the design notes
- * §5) parsed for the app. Graph answers share one shape (nodes, edges, groups); pulse, health and issues are lists.
+ * the gateway's answers (GET /api/v1/graphs/network|person/:id|path|meetings|pulse|health|issues; the
+ * gateway's docs/API.md "Graphs") parsed for the app. Graph answers share one shape (nodes, edges, groups); pulse, health and issues are lists.
  * Unknown fields are ignored, missing ones get defaults, and an edge whose end is not among the nodes is dropped, so a
  * newer server never breaks the drawing.
  */
@@ -35,7 +35,7 @@ public final class Graphs {
   public static final int MAX_NODES = 80, MAX_EDGES = 240;
   /**
    * Circles only: every member of his circles (the app reveals them by rank as he zooms in), and the strong ties among
-   * them (at most 3 per person; the design notes §5 "Circles: worlds, ranks, ties and names").
+   * them (at most 3 per person).
    */
   public static final int MAX_NETWORK_NODES = 250, MAX_NETWORK_EDGES = 750;
 

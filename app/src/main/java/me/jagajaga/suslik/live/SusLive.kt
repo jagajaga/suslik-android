@@ -18,7 +18,7 @@ import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.settings.SusDemo
 
 /**
- * The live meeting assistant on the phone (the design notes; gateway docs/API.md "Live meeting assistant").
+ * The live meeting assistant on the phone (gateway docs/API.md "Live meeting assistant").
  *
  *  - **In the room** (in-person meeting, the phone on the table): [startRoom] hears the room through the microphone in a
  *    foreground service ([SusLiveService]), Android's on-device recognizer writes it down ([SusLiveEars]), and the words

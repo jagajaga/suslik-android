@@ -18,7 +18,7 @@ import java.util.HashSet;
 import java.util.List;
 
 /**
- * The Graphs section's answers (the design notes §5, the live examples as fixtures): parsing, what the issue list
+ * The Graphs section's answers (example answers in the gateway's shapes as fixtures): parsing, what the issue list
  * shows after a fix, which actions may run, the Telegram lag banner, and the localised lines (Russian plurals, dates,
  * ties from evidence).
  */

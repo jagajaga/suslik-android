@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * Where each dot of a Graphs answer goes: deterministic (the same answer always lands the same way, nothing random, so
- * the picture does not jump on a refresh) and laid out per view, as the spec asks (the design notes §4):
+ * the picture does not jump on a refresh) and laid out per view, as follows:
  * <ul>
  *   <li>circles (network): each circle a cluster (heavier people in its middle), clusters around the centre in proportion
  *   to their size, then a force pass settles ties and clusters;</li>

@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.TimeZone;
 
 /**
- * GET /api/v1/graphs/* in the offline demo, in the gateway's shapes (the design notes §5): eight circles of made-up
+ * GET /api/v1/graphs/* in the offline demo, in the gateway's shapes: eight circles of made-up
  * people (the demo's People among them, with their ids, so "Open" lands on their page), the demo's meetings, a pulse, a
  * health report with a stalled Telegram import, and one issue of each kind with the people routes as fixes. Nothing
  * random: the captures look the same on every run. Dates count back from today.
@@ -182,8 +182,8 @@ public final class DemoGraphs {
   }
 
   /**
-   * Circles as the server sends them since 2026-11-19 late (the design notes §5 "Circles: worlds, ranks, ties and
-   * names"): every member of eight worlds (the demo's people and more made-up ones), ranked for the app's semantic zoom,
+   * Circles as the server sends them since 2026-11-19 late (worlds of people, ranked, with
+   * their ties and names): every member of eight worlds (the demo's people and more made-up ones), ranked for the app's semantic zoom,
    * the strong ties among them (each person's two strongest to people ranked above them, bridges between circles marked),
    * and each circle's key, generated name, place title, what it is made of and its meetings. His renames stick.
    */

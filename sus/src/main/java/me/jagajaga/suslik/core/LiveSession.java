@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 
 /**
  * The phone's side of the gateway's live meeting socket (`/api/v1/live`, suslik-gateway docs/API.md "Live meeting
- * assistant"; spec the design notes). Two roles:
+ * assistant"). Two roles:
  *
  * <ul>
  * <li>{@link Role#ROOM}: the phone on the table at an in-person meeting. It starts a session (mode room), sends the

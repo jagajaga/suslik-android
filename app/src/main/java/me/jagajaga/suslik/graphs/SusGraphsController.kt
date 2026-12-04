@@ -44,7 +44,7 @@ import kotlin.math.min
 
 /**
  * Graphs (owner, 2026-11-19: "a new tab on the left with graphs … by knowing me and what i need and want … that would
- * also help me to debug the db"; spec the design notes): a side-menu section with five views as chips on top,
+ * also help me to debug the db"): a side-menu section with five views as chips on top,
  * most useful first — Circles (his worlds and who bridges them), Person (one person's ties), Intro (who can introduce
  * him to someone: shared places, mutual contacts ranked, else the chain), Pulse (who is new, who is fading, who lately)
  * and Meetings (recent meetings with the people and topics named in two or more). Data health (each source's
