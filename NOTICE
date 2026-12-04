@@ -24,5 +24,17 @@ watcher) came from the meeting-sync project (now the meetings service of
 https://github.com/jagajaga/suslik), where it was AGPL-3.0-only. Its copyright holder, the sole author of those files,
 relicensed them here under GPL-3.0-or-later; see meetingsync/README.md.
 
+The picture of Suslik: assets/suslik-avatar.jpg and the resized copies made from it
+(app/src/main/res/drawable-nodpi/suslik_avatar.png, and app_launcher.png,
+app_launcher_round.png and suslik_icon_photo.png in app/src/main/res/mipmap-*/) are not
+covered by the GPL or any other licence in this repository: (C) Arseniy Seroka, all
+rights reserved; used with permission. The person shown in the photograph is the owner
+himself, Arseniy Seroka, the author who publishes this repository. He is its subject as
+well as its rights holder, and he publishes it here himself. He allows it to be used in
+Suslik's own pages and apps as distributed from this repository. No other permission is
+granted: to use the picture anywhere else, or in a changed or forked product under its
+own name, ask the owner first, or replace it. The same record is kept in
+https://github.com/jagajaga/suslik (REUSE.toml, LICENSES/LicenseRef-Suslik-photo.txt).
+
 The full licence text is in LICENSE. Third-party components and their licences are
 listed in docs/THIRDPARTY.md.
