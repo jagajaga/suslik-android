@@ -6,7 +6,7 @@ name: Android (build server)
 # across jobs, build/configuration caches and ccache live on local disk under ~/suslik-android-build.
 # Non-minified arm64 release, handed to the emulator workflows as the draft release emulator-apk-<branch>.
 #
-# - spike and main: ci.yml calls this (workflow_call), then gates and publishes the APK, behind "CI verdict".
+# - spike and main: ci.yml calls this (workflow_call), then gates the APK and releases it on GitHub, behind "CI verdict".
 # - Any other branch's push: builds when the branch changes what goes into the APK (scripts/ci-changes.py against
 #   spike); a pull request's "CI verdict" waits for this run of its head commit (pull requests never run here).
 # - By hand (workflow_dispatch): always builds, also while USE_BUILDER is off, to prove the machine.
@@ -27,8 +27,6 @@ on:
       KEYSTORE_PASSWORD:
         required: false
       GOOGLE_SERVICES_JSON_BASE64:
-        required: false
-      SUSLIK_SERVER:
         required: false
   workflow_dispatch:
 
@@ -221,7 +219,7 @@ jobs:
           CMAKE_BUILD_PARALLEL_LEVEL: '8'
           SUSLIK_CCACHE: '1'
           RUNNER_TRACKING_ID: ''   # let the Gradle daemon survive the end of the job
-          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # where the published version is read (never committed)
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # scripts/next-version.sh reads the latest release
         run: |
           start=$(date +%s)
           export TMPDIR="$SUSLIK_BUILD_ROOT/tmp"

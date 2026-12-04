@@ -17,10 +17,10 @@ on:
         description: Deep-link pages to capture (empty = every page)
         default: chats settings
       gate:
-        description: Set to 1 to run the publish gate's checks instead of capturing
+        description: Set to 1 to run the release gate's checks instead of capturing
         default: ''
       mode:
-        description: demo (offline, no network) or gateway (test account)
+        description: demo (offline, no network) or gateway (test account on the SUSLIK_TEST_SERVER secret, a disposable test server)
         default: demo
       minutes:
         description: Give up on the emulator step after this many minutes
@@ -28,6 +28,9 @@ on:
       pcap:
         description: Set to 1 to record the emulator's network to shots/net.pcap (the widget sandbox proof)
         default: ''
+      sizes:
+        description: Screen sizes to capture, "WxH density" pairs separated by commas (a tablet - 1600x2560 320)
+        default: '1080x2400 420,720x1600 320'
       tag:
         description: Suffix of the captures release (captures-<branch>-<tag>), so two runs of a branch do not replace each other
         default: ''
@@ -78,8 +81,11 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           CAPTURE_PAGES: ${{ inputs.pages }}
+          CAPTURE_SIZES: ${{ inputs.sizes }}
           SUSLIK_GATE: ${{ inputs.gate }}
-          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # the app has no built-in server: gateway sign-in and the update demo
+          # The app has no built-in server. Gateway sign-in and the update demo use SUSLIK_TEST_SERVER: a disposable
+          # test server's address (unset by default; never a server people use).
+          SUSLIK_TEST_SERVER: ${{ secrets.SUSLIK_TEST_SERVER }}
           SUSLIK_TEST_USERNAME: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_USERNAME || '' }}
           SUSLIK_TEST_PASSWORD: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_PASSWORD || '' }}
           SUSLIK_TEST_TOTP: ${{ inputs.mode == 'gateway' && secrets.SUSLIK_TEST_TOTP || '' }}

@@ -333,6 +333,15 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
         buildLayout(MeasureSpec.getSize(widthMeasureSpec), getCurrentHeight());
       }
       super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(getCurrentHeight(), MeasureSpec.EXACTLY));
+    } else if (wrapsName() && MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+      // Suslik: a one-line row whose name may wrap (setAllowMultiLineName) grows by the extra lines instead of
+      // ellipsizing; its icon stays at the top, a radio or toggle stays centred.
+      int width = MeasureSpec.getSize(widthMeasureSpec);
+      int base = MeasureSpec.getSize(heightMeasureSpec);
+      buildLayout(width, base);
+      int extra = displayItemNameText != null ? Math.max(0, displayItemNameText.getHeight() - displayItemNameText.getLineHeight()) : 0;
+      super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(base + extra, MeasureSpec.EXACTLY));
+      lastMeasuredHeight = getMeasuredHeight(); // drawn at this height: no rebuild on every frame
     } else {
       super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
@@ -385,6 +394,7 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
       if (rebuild) {
         buildLayout();
         invalidate();
+        if (wrapsName()) requestLayout();
       }
     }
   }
@@ -588,11 +598,17 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
 
   private boolean allowMultiLineName;
 
+  /** Suslik: a one-line setting row allowed to wrap its name (it measures itself taller instead of ellipsizing). */
+  private boolean wrapsName () {
+    return allowMultiLineName && type == TYPE_SETTING;
+  }
+
   public void setAllowMultiLineName (boolean allowMultiLineName) {
     if (this.allowMultiLineName != allowMultiLineName) {
       this.allowMultiLineName = allowMultiLineName;
       buildLayout();
       invalidate();
+      if (type == TYPE_SETTING) requestLayout();
     }
   }
 

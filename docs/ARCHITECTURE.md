@@ -534,11 +534,12 @@ run by the safety guards).
   emulator each (a job matrix; `SUSLIK_GATE_PARTS`: the launch checks, the four sent-photo passes, the offline screens
   in two halves), each booted from its runner slot's boot snapshot (`emulator-slot.sh`, made once by
   `emulator-snapshot.sh`, never saved over). Only a gated APK
-  goes out: the publish job posts it to the gateway (`POST /api/v1/app/publish`, which updates `/app/version.json`
-  for the in-app updater), and the release job checks it is signed with the release key (`.github/release-cert.sha256`)
-  and makes the GitHub release `v<version>` with `suslik.apk` and `SHA256SUMS`, marked latest: the setup page's
+  goes out, and only as a GitHub release: the release job checks it is signed with the release key
+  (`.github/release-cert.sha256`) and makes the GitHub release `v<version>` with `suslik.apk`, `SHA256SUMS` and
+  `update.json` (version, SHA-256, size and Changelog notes), marked latest. Every Suslik server fetches the latest
+  release and serves it as `/app/version.json` and `/app/suslik.apk` for the in-app updater. The setup page's
   download is `releases/latest/download/suslik.apk`. The server's `/.well-known/assetlinks.json` names the same
-  release certificate (link handling and passkeys). A hung app fails the gate, so it is neither published nor released.
+  release certificate (link handling and passkeys). A hung app fails the gate, so it is never released.
 - `emulator.yml`: manual captures on the same self-hosted emulator, jobs in parallel; the screenshots go to the draft
   release `captures-<branch>`. `.github/scripts/captures.sh <branch> "<pages>" [outdir]` starts it from `spike` for a
   branch's newest APK and unpacks the screenshots.

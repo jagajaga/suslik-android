@@ -98,12 +98,14 @@ public final class Updates {
   public final String whatsNewSince;
   public final boolean updateNowAvailable;
   public final String updateNowDetail;
+  /** The install's local changes (server.local); null from an older server. */
+  public final LocalChanges local;
   private final boolean unsupported;
 
   private Updates (String running, String commit, String latest, boolean newer, long checkedAt, String problem,
                    List<Release> changes, Release current, String androidVersion, List<AppRelease> androidReleases,
                    List<Day> whatsNew, String whatsNewSince, boolean updateNowAvailable, String updateNowDetail,
-                   boolean unsupported) {
+                   LocalChanges local, boolean unsupported) {
     this.running = running;
     this.commit = commit;
     this.latest = latest;
@@ -118,6 +120,7 @@ public final class Updates {
     this.whatsNewSince = whatsNewSince;
     this.updateNowAvailable = updateNowAvailable;
     this.updateNowDetail = updateNowDetail;
+    this.local = local;
     this.unsupported = unsupported;
   }
 
@@ -128,7 +131,7 @@ public final class Updates {
 
   private static Updates unsupported (String androidVersion, List<AppRelease> androidReleases) {
     return new Updates("", "", null, false, 0, null, Collections.emptyList(), null, androidVersion, androidReleases,
-      Collections.emptyList(), null, false, "", true);
+      Collections.emptyList(), null, false, "", null, true);
   }
 
   /** The gateway's answer. Throws on a body that is not the contract's JSON object. */
@@ -159,7 +162,7 @@ public final class Updates {
       s.isNull("checkedAt") ? 0 : s.optLong("checkedAt", 0), problem.isEmpty() ? null : problem,
       changes, cur == null || str(cur, "version").isEmpty() ? null : release(cur),
       androidVersion, androidReleases, days(wn), wn == null ? null : nullIfEmpty(str(wn, "since")),
-      now != null && now.optBoolean("available", false), now == null ? "" : str(now, "detail"), false);
+      now != null && now.optBoolean("available", false), now == null ? "" : str(now, "detail"), LocalChanges.from(s), false);
   }
 
   private static Release release (JSONObject r) {
@@ -284,9 +287,15 @@ public final class Updates {
     return checked == null ? "Not checked yet" : "Checked " + checked;
   }
 
+  /** An update is out but a local change conflicts with it: it waits ([LocalChanges#waiting]). */
+  public boolean updateBlocked () {
+    return state() == State.UPDATE_AVAILABLE && local != null && local.waiting != null;
+  }
+
   public String statusTitle () {
     switch (state()) {
-      case UPDATE_AVAILABLE: return "Update available";
+      case UPDATE_AVAILABLE:
+        return updateBlocked() ? local.waiting.release + " waiting: a local change conflicts" : "Update available";
       case UP_TO_DATE: return "Suslik is up to date";
       case NEVER_CHECKED: return "Not checked for updates yet";
       case CHECK_FAILED: return "Couldn't check for updates";

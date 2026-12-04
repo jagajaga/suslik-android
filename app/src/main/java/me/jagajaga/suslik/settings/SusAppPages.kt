@@ -24,6 +24,7 @@ import org.thunderdog.challegram.ui.ListItem
 import org.thunderdog.challegram.data.InlineResultCommon
 import org.thunderdog.challegram.widget.FileProgressComponent
 import org.drinkless.tdlib.TdApi
+import me.jagajaga.suslik.core.LocalChanges
 import me.jagajaga.suslik.core.Updates
 
 /** Replies are notified by SusNotifier, not Telegram X's pipeline; Android owns sound, vibration and style. */
@@ -246,11 +247,21 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     addCard(buildList {
       add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikUpdateServer, R.drawable.baseline_storage_24, s.runningLine(), false)
         .setStringValue(s.latestLine(System.currentTimeMillis())))
+      // the install's own code changes, kept on top of each release; "Update waiting" when one holds an update back
+      s.local?.takeIf { it.changes.isNotEmpty() }?.let { local ->
+        add(if (local.waiting != null) {
+          ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikUpdateLocal, R.drawable.baseline_code_24, local.countLine(), false)
+            .setStringValue(LocalChanges.UPDATE_WAITING)
+        } else {
+          ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateLocal, R.drawable.baseline_code_24, local.countLine(), false)
+        })
+      }
       if (s.showsStatus()) {
         add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateServerState, stateIcon(state), s.statusTitle(), false)
           .setIntValue(state.ordinal))
       }
     })
+    if (s.local?.drift == true) addNote(LocalChanges.DRIFT, ColorId.textNegative)
     s.updateNowNote()?.let { addNote(it) }
   }
 
@@ -429,12 +440,23 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     if (SusUpdater.state() != shownState) rebuild()
   }
 
+  override fun onFocus() {
+    super.onFocus()
+    // back from Local changes after acting on one: the server's answer changed
+    if (ready && SusLocalChangesController.acted) {
+      SusLocalChangesController.acted = false
+      loadServer()
+    }
+  }
+
   override fun destroy() {
     super.destroy()
     SusUpdater.removeListener(onChange)
   }
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
+    // one-line rows and options wrap rather than cut a label short (a 720-wide phone)
+    if (item.viewType == ListItem.TYPE_SETTING || item.viewType == ListItem.TYPE_RADIO_OPTION) view.setAllowMultiLineName(true)
     when (item.id) {
       R.id.btn_suslikUpdateNotes -> view.setSuslikIconTile(item.intValue)
       R.id.btn_suslikUpdateVersion -> {
@@ -450,7 +472,20 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
       }
       R.id.btn_suslikUpdateServerState -> {
         val state = server?.state()
-        view.setSuslikIconTile(if (state == null) 0xFFE5484D.toInt() else stateTile(state))
+        view.setSuslikIconTile(when {
+          state == null -> 0xFFE5484D.toInt()
+          server?.updateBlocked() == true -> LocalChangeTiles.WAITING
+          else -> stateTile(state)
+        })
+      }
+      // amber while an update waits on one of them
+      R.id.btn_suslikUpdateLocal -> {
+        val waiting = server?.local?.waiting != null
+        view.setSuslikIconTile(if (waiting) LocalChangeTiles.WAITING else GREY_TILE)
+        if (waiting) {
+          view.setData(item.stringValue)
+          view.setDataColorId(ColorId.textNegative)
+        }
       }
     }
   }
@@ -468,6 +503,7 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
       // the server offers a newer build: the in-app update finds and downloads it
       R.id.btn_suslikUpdateVersion -> if (server?.appUpdate(appVersion()) == true) SusUpdater.check(this, true)
       R.id.btn_suslikUpdateRow -> SusUpdater.act(context())
+      R.id.btn_suslikUpdateLocal -> navigateTo(SusLocalChangesController(context(), tdlib))
       R.id.btn_suslikOption0, R.id.btn_suslikOption1, R.id.btn_suslikOption2 -> {
         adapter.processToggle(v)
         SusUpdater.setMode(context(), when (v.id) {

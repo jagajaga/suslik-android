@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""scripts/release-notes.py: the Changelog paragraphs an app build is published with.
+"""scripts/release-notes.py: the Changelog paragraphs of an app release, and its update.json.
   python3 scripts/test_release_notes.py"""
 import importlib.util
+import hashlib
 import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
-import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "release-notes.py")
@@ -89,17 +89,38 @@ class FromGit(unittest.TestCase):
         self.commit("feat: recent\n\nChangelog: Recent")
         self.assertEqual(json.loads(self.run_script()), ["Recent"])
 
-    def test_query_is_url_encoded_json_and_empty_without_notes(self):
+    def update_json(self, apk=b"apk bytes", code="123", name="1.2.3"):
+        path = os.path.join(self.repo, "suslik.apk")
+        with open(path, "wb") as f:
+            f.write(apk)
+        return self.run_script("--update-json", path, "--version-code", code, "--version-name", name)
+
+    def test_update_json_has_exactly_the_shape_servers_read(self):
         self.commit("feat: a\n\nChangelog: Ответы & «тест»")
-        q = self.run_script("--query")
-        self.assertTrue(q.startswith("notes="))
-        self.assertNotIn("&", q[len("notes="):])
-        self.assertEqual(json.loads(urllib.parse.unquote(q[len("notes="):])), ["Ответы & «тест»"])
+        out = self.update_json()
+        self.assertNotIn("\n", out)
+        self.assertEqual(json.loads(out), {"versionCode": 123, "versionName": "1.2.3",
+                                           "sha256": hashlib.sha256(b"apk bytes").hexdigest(), "size": 9,
+                                           "notes": ["Ответы & «тест»"]})
+        self.assertEqual(list(json.loads(out)), ["versionCode", "versionName", "sha256", "size", "notes"])
+
+    def test_update_json_without_notes_has_an_empty_list(self):
         self.commit("ci: b\n\nChangelog: none")
         self.git("tag", "v1.0.0")
         self.commit("ci: c\n\nChangelog: none")
-        self.assertEqual(self.run_script("--query"), "")
+        self.assertEqual(json.loads(self.update_json())["notes"], [])
         self.assertEqual(self.run_script(), "[]")
+
+    def test_update_json_refuses_a_bad_version(self):
+        self.commit("ci: c")
+        path = os.path.join(self.repo, "suslik.apk")
+        open(path, "wb").close()
+        for args in (["--version-code", "1"], ["--version-name", "1.2.3"],
+                     ["--version-code", "x", "--version-name", "1.2.3"], ["--version-code", "1", "--version-name", "1.2"]):
+            r = subprocess.run([sys.executable, SCRIPT, "--repo", self.repo, "--update-json", path, *args],
+                               capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0, args)
+            self.assertEqual(r.stdout, "", args)
 
     def test_at_most_40(self):
         for i in range(45):

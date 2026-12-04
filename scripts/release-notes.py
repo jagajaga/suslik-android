@@ -5,21 +5,24 @@
 Every PR description ends with `Changelog: <plain words>` (or `Changelog: none` for internal work); the squash merge
 keeps it in the commit body. A paragraph starts at a line `Changelog: ...` and continues onto the following lines until
 a blank line; its lines are joined with spaces. `none` is skipped, as are repeats. Newest first, at most 40 notes of
-at most 300 characters (the server's limits for POST /api/v1/app/publish?notes=).
+at most 300 characters (what a Suslik server accepts as an update's notes).
 
 The range: from the newest `v*` tag before HEAD (`git describe` from HEAD's parent, so a re-run of an already tagged
 commit still counts from the tag before it), or the last 14 days when there is none. Plain `git log`: the checkout
 needs its history and tags (fetch-depth: 0).
 
-  release-notes.py [--repo DIR] [--rev REV] [--query]
-    prints the JSON array; with --query, `notes=<URL-encoded JSON>` (nothing when there are no notes)
+  release-notes.py [--repo DIR] [--rev REV]
+    prints the JSON array
+  release-notes.py [--repo DIR] [--rev REV] --update-json APK --version-code N --version-name X.Y.Z
+    prints the release's update.json, which every Suslik server reads to serve /app/version.json:
+    {"versionCode":N,"versionName":"X.Y.Z","sha256":"<hex of APK>","size":<bytes>,"notes":[...]}
 """
 import argparse
+import hashlib
 import json
 import re
 import subprocess
 import sys
-import urllib.parse
 
 MAX_NOTES = 40
 MAX_CHARS = 300
@@ -88,19 +91,35 @@ def notes(repo=".", rev="HEAD"):
     return out[:MAX_NOTES]
 
 
+def update_json(apk, version_code, version_name, found):
+    """The release's update.json (one line, no spaces) for the APK file `apk`."""
+    h = hashlib.sha256()
+    size = 0
+    with open(apk, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+            size += len(chunk)
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version_name):
+        sys.exit(f"release-notes: version name must be like 2.1.4, got {version_name!r}")
+    return json.dumps({"versionCode": int(version_code), "versionName": version_name, "sha256": h.hexdigest(),
+                       "size": size, "notes": found}, ensure_ascii=False, separators=(",", ":"))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default=".")
     ap.add_argument("--rev", default="HEAD")
-    ap.add_argument("--query", action="store_true")
+    ap.add_argument("--update-json", metavar="APK")
+    ap.add_argument("--version-code", type=int)
+    ap.add_argument("--version-name")
     a = ap.parse_args()
+    if a.update_json and (a.version_code is None or not a.version_name):
+        ap.error("--update-json needs --version-code and --version-name")
     found = notes(a.repo, a.rev)
-    text = json.dumps(found, ensure_ascii=False)
-    if a.query:
-        if found:
-            print("notes=" + urllib.parse.quote(text, safe=""))
-    else:
-        print(text)
+    if a.update_json:
+        print(update_json(a.update_json, a.version_code, a.version_name, found))
+        return
+    print(json.dumps(found, ensure_ascii=False))
 
 
 if __name__ == "__main__":

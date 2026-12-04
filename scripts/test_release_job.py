@@ -69,18 +69,19 @@ class ReleaseJob(unittest.TestCase):
         self.assertIn("runs-on: [self-hosted, suslik-linux]", job)
         self.assertIn("!cancelled()", job)
 
-    def test_release_and_publish_run_past_skipped_ancestors(self):
+    def test_release_runs_past_skipped_ancestors(self):
         # Without a status function GitHub adds an implicit success() over every ancestor, and the gate runs after
         # skipped ones (branch-build), so the job would be skipped even when the gate passed.
-        for name in ("release", "publish"):
-            self.assertIn("!cancelled() && github.event_name == 'push'", block(name))
+        self.assertIn("!cancelled() && github.event_name == 'push'", block("release"))
 
     def test_rerun_completes_missing_assets(self):
-        self.assertIn("--clobber", block("release"))
+        job = block("release")
+        self.assertIn('[ "$have" = "SHA256SUMS,suslik.apk,update.json" ]', job)
+        self.assertIn('gh release upload "$tag" suslik.apk SHA256SUMS update.json --clobber', job)
 
     def test_stable_asset_name_and_latest(self):
         job = block("release")
-        self.assertIn("suslik.apk SHA256SUMS", job)
+        self.assertIn('gh release create "$tag" suslik.apk SHA256SUMS update.json ', job)
         self.assertIn("--latest", job)
         self.assertIn("release-cert.sha256", job)
 
@@ -179,10 +180,26 @@ class ReleaseJob(unittest.TestCase):
             self.assertNotEqual(r.returncode, 0, out)
             self.assertEqual(r.stdout, "", out)
 
-    def test_notes_carry_only_version_and_commit(self):
+    def test_update_json_is_made_from_the_verified_apk_with_the_full_history(self):
         job = block("release")
-        self.assertNotIn("SUSLIK_SERVER", job)
-        self.assertNotIn("SUSLIK_PUBLISH_TOKEN", job)
+        self.assertIn('scripts/release-notes.py --update-json suslik.apk --version-code "$code" --version-name "$name" > update.json', job)
+        self.assertLess(job.index("is not signed with the release key"), job.index("--update-json"))
+        self.assertIn("fetch-depth: 0", job)
+
+    def test_ci_publishes_only_to_github_releases(self):
+        # Every Suslik server fetches the latest release itself: no workflow posts the APK to a server, and none
+        # names the old publish secrets.
+        wf = os.path.join(HERE, "..", ".github", "workflows")
+        for name in sorted(os.listdir(wf)):
+            with open(os.path.join(wf, name), encoding="utf-8") as f:
+                text = f.read()
+            for word in ("SUSLIK_SERVER", "SUSLIK_PUBLISH_TOKEN", "/api/v1/app/publish"):
+                self.assertIsNone(re.search(re.escape(word) + r"\b", text), f"{name} names {word}")
+        with open(CI, encoding="utf-8") as f:
+            self.assertNotRegex(f.read(), r"(?m)^  publish:$")
+
+    def test_verdict_does_not_wait_for_a_publish_job(self):
+        self.assertNotIn("publish", block("verdict"))
 
     def test_certificate_digest_is_one_lowercase_hex_line(self):
         with open(CERT, encoding="utf-8") as f:

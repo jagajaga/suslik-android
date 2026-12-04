@@ -8,7 +8,8 @@ name: CI
 # source guards, the APK, the minified (R8) build (R8 rules, versions; also nightly and by hand), the launch smoke.
 #
 # The APK: pushes to spike and main build on the CI build server (android-builder.yml, called here), then run the
-# launch smoke on the emulator as the publish gate, then publish. Pull requests never run on the build server
+# launch smoke on the emulator as the gate, then release it on GitHub (the only place CI publishes to; every Suslik
+# server fetches the latest release for its apps). Pull requests never run on the build server
 # (scripts/check_workflows.py); a pull request's own branch push builds there (android-builder.yml), and its
 # verdict waits for that run of its head commit. With USE_BUILDER off, the CI runners build instead.
 #
@@ -82,7 +83,7 @@ jobs:
         run: python3 scripts/test_ci_changes.py
       - name: The release job publishes the gated APK, signed with the release key
         run: python3 scripts/test_release_job.py
-      - name: App builds are published with the Changelog lines since the previous tag (scripts/release-notes.py)
+      - name: Releases carry the Changelog lines since the previous tag in update.json (scripts/release-notes.py)
         run: python3 scripts/test_release_notes.py
       - name: Setup-link intent filters stay unverified and on the three hosts
         run: python3 scripts/test_pair_intent_filters.py
@@ -171,7 +172,6 @@ jobs:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
-      SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}
 
   branch-build:
     name: APK (the branch's build-server run)
@@ -332,7 +332,7 @@ jobs:
       - name: Build APK (arm64, not minified)
         env:
           SUSLIK_CCACHE: '1'
-          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # where the published version is read (never committed)
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # scripts/next-version.sh reads the latest release
         run: |
           start=$(date +%s)
           # The machine's peak memory use during the build (gradle.properties sizes the build for 16 GB machines).
@@ -362,31 +362,15 @@ jobs:
           path: suslik.apk
           retention-days: 14
 
-      - name: Publish for in-app update
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/spike')
-        env:
-          TOKEN: ${{ secrets.SUSLIK_PUBLISH_TOKEN }}
-          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # the author's gateway (never committed)
-        run: |
-          [ -n "$SUSLIK_SERVER" ] || { echo "::error::no SUSLIK_SERVER secret: nowhere to publish"; exit 1; }
-          # the Changelog lines since the previous app tag (fetch-depth: 0 above), shown on the Updates screen
-          notes=$(python3 scripts/release-notes.py --query)
-          curl --fail-with-body -sS -X POST \
-            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/vnd.android.package-archive' \
-            --data-binary @suslik.apk \
-            "${SUSLIK_SERVER%/}/api/v1/app/publish?versionCode=${{ steps.meta.outputs.version_code }}&versionName=${{ steps.meta.outputs.version_name }}${notes:+&$notes}"
-          echo
-          echo "published after $(( $(date +%s) - $(date -d "${{ github.event.head_commit.timestamp }}" +%s) ))s from commit time"
-
   gate:
     name: Launch smoke (gate, ${{ matrix.parts }})
-    # Publish gate: the exact APK of this commit must start, reach the chat list and open a chat on the CI emulator
-    # before version.json changes or a GitHub release is made (a build that hung on start once went out). On an x86_64
+    # Release gate: the exact APK of this commit must start, reach the chat list and open a chat on the CI emulator
+    # before a GitHub release is made (a build that hung on start once went out). On an x86_64
     # emulator (KVM, the arm64 APK under ARM translation) on the CI build server's runners. A pull request runs it only when it changes the
     # smoke itself (.github/scripts/).
     # Its parts run side by side, one emulator each (smoke.sh's SUSLIK_GATE_PARTS; each signs in on its own): the
     # launch checks, the four sent-photo passes, the offline screens in two halves. One after the other on one
-    # emulator they took 20 minutes; side by side about 5. The gate passes when every part did (publish, release).
+    # emulator they took 20 minutes; side by side about 5. The gate passes when every part did (release).
     needs: [changes, build, branch-build]
     if: >-
       github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (!cancelled() && (
@@ -499,56 +483,13 @@ jobs:
           path: suslik.apk
           retention-days: 3
 
-  publish:
-    name: Publish for in-app update
+  release:
+    name: GitHub Release (setup page download)
+    # The gated APK at a stable URL: .../releases/latest/download/suslik.apk (and SHA256SUMS, update.json). The drafts
+    # (emulator-apk-*, captures-*) never count as "latest". Title and notes carry only the version and the commit.
     needs: gate
     # !cancelled(): without a status function the condition also asks success() of every job upstream, and the gate's
     # own needs include jobs a push skips (branch-build), so a green gate still left this skipped.
-    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !cancelled() && github.event_name == 'push' && needs.gate.result == 'success'
-    runs-on: [self-hosted, suslik-linux]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0  # the Changelog lines since the previous app tag (scripts/release-notes.py)
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: 'build-tools;37.0.0'   # aapt2 (version.properties' build tools)
-      - uses: actions/download-artifact@v4
-        with:
-          name: gated-apk
-      - name: Publish
-        env:
-          TOKEN: ${{ secrets.SUSLIK_PUBLISH_TOKEN }}
-          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}   # the author's gateway (never committed)
-        run: |
-          [ -n "$SUSLIK_SERVER" ] || { echo "::error::no SUSLIK_SERVER secret: nowhere to publish"; exit 1; }
-          apk=suslik.apk
-          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          badging=$("$AAPT2" dump badging "$apk" | head -1)
-          if "$AAPT2" dump badging "$apk" | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
-          code=$(echo "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
-          name=$(echo "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
-          # the Changelog lines since the previous app tag, shown on the Updates screen ("notes=<URL-encoded JSON>" or nothing)
-          notes=$(python3 scripts/release-notes.py --query)
-          echo "notes: $(python3 scripts/release-notes.py)"
-          curl --fail-with-body -sS -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/vnd.android.package-archive' \
-            --data-binary @"$apk" "${SUSLIK_SERVER%/}/api/v1/app/publish?versionCode=$code&versionName=$name${notes:+&$notes}"
-          echo
-          pushed=$(date -d "${{ github.event.head_commit.timestamp || github.event.repository.pushed_at }}" +%s 2>/dev/null || echo 0)
-          echo "### $name ($code) published $(( $(date +%s) - pushed ))s after the commit, after the launch gate" >> "$GITHUB_STEP_SUMMARY"
-          echo "published $name ($code) $(( $(date +%s) - pushed ))s after the commit"
-
-  release:
-    name: GitHub Release (setup page download)
-    # The gated APK at a stable URL: .../releases/latest/download/suslik.apk (and SHA256SUMS). The draft releases
-    # (emulator-apk-*, captures-*) never count as "latest". Title and notes carry only the version and the commit.
-    needs: gate
-    # !cancelled(): see publish.
     if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !cancelled() && github.event_name == 'push' && needs.gate.result == 'success'
     # One release at a time across spike and main (their runs are in different concurrency groups): the second sees the
     # first's release, so the same version from another commit fails loudly instead of racing it.
@@ -563,6 +504,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0  # the Changelog lines since the previous app tag (scripts/release-notes.py)
           persist-credentials: false
       - uses: actions/setup-java@v4
         with:
@@ -593,6 +535,10 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "code=$code" >> "$GITHUB_OUTPUT"
           sha256sum suslik.apk > SHA256SUMS
+          # What every Suslik server reads to serve /app/version.json: the version, the APK's SHA-256 and size, and
+          # the Changelog lines since the previous app tag (shown on the Updates screen).
+          python3 scripts/release-notes.py --update-json suslik.apk --version-code "$code" --version-name "$name" > update.json
+          cat update.json
       - name: Create the release
         env:
           NAME: ${{ steps.apk.outputs.name }}
@@ -603,11 +549,11 @@ jobs:
           if [ "$state" = rerun ]; then
             echo "$tag is already released from this commit (a re-run)"
             have=$(gh release view "$tag" --json assets --jq '[.assets[].name] | sort | join(",")')
-            [ "$have" = "SHA256SUMS,suslik.apk" ] || gh release upload "$tag" suslik.apk SHA256SUMS --clobber
+            [ "$have" = "SHA256SUMS,suslik.apk,update.json" ] || gh release upload "$tag" suslik.apk SHA256SUMS update.json --clobber
             exit 0
           fi
           [ "$state" = new ] || { echo "::error::release-tag-check.sh said '$state'"; exit 1; }
-          gh release create "$tag" suslik.apk SHA256SUMS --target "$GITHUB_SHA" --title "Suslik $NAME" \
+          gh release create "$tag" suslik.apk SHA256SUMS update.json --target "$GITHUB_SHA" --title "Suslik $NAME" \
             --notes "Built from $GITHUB_SHA after the launch gate. SHA-256: $(cut -d' ' -f1 SHA256SUMS)" --latest
       - name: The latest release is this one
         env:
@@ -674,7 +620,7 @@ jobs:
 
       - name: Build minified APK (arm64)
         env:
-          SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # scripts/next-version.sh reads the latest release
         run: ./gradlew --no-daemon -Pabi=arm64 -PsuslikVersion="$(sh scripts/next-version.sh android)" :app:assembleLatestRelease
       - run: cp "$(ls app/build/outputs/apk/latest/release/*.apk | head -1)" suslik-minified.apk
       - uses: actions/upload-artifact@v4
@@ -688,7 +634,7 @@ jobs:
     # The one check to require on spike: every job that ran passed, and none that had to run is missing. A job
     # skipped by the plan (scripts/ci-changes.py) or by design (the build server on a pull request) is fine.
     if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && always()
-    needs: [changes, safety, checks, unit, build, branch-build, apk-hosted, gate, publish, release, minified]
+    needs: [changes, safety, checks, unit, build, branch-build, apk-hosted, gate, release, minified]
     runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 5
     steps:
@@ -714,7 +660,7 @@ jobs:
               elif event == "pull_request":
                   if own: must.add("branch-build")
               else:
-                  must |= {"build", "gate", "publish", "release"} if event == "push" else {"build"}
+                  must |= {"build", "gate", "release"} if event == "push" else {"build"}
           if on("smoke") and event == "pull_request" and own and builder: must.add("gate")
           if on("minified") and own: must.add("minified")
           for k in sorted(res):

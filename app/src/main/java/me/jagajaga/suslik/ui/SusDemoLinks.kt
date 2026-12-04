@@ -33,7 +33,15 @@ object SusDemoLinks {
         "demo-updates-dev" -> me.jagajaga.suslik.core.DemoUpdates.Variant.DEV
         else -> me.jagajaga.suslik.core.DemoUpdates.Variant.BEHIND
       }
+      me.jagajaga.suslik.core.DemoUpdates.reset()
       activity.navigation().navigateTo(me.jagajaga.suslik.settings.SusUpdatesController(activity, activity.currentTdlib()))
+      return true
+    }
+    // Settings ▸ Updates ▸ Local changes, with the server behind: v1.3.0 waits on a blocked change.
+    if (page == "demo-local-changes") {
+      me.jagajaga.suslik.core.DemoUpdates.variant = me.jagajaga.suslik.core.DemoUpdates.Variant.BEHIND
+      me.jagajaga.suslik.core.DemoUpdates.reset()
+      activity.navigation().navigateTo(me.jagajaga.suslik.settings.SusLocalChangesController(activity, activity.currentTdlib()))
       return true
     }
     // The Memory page with the memory import in one of the demo server's states (core DemoMemoryImport: importing,

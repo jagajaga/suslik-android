@@ -1607,6 +1607,7 @@
   <item type="id" name="controller_suslikNotificationsPage" />
   <item type="id" name="controller_suslikStoragePage" />
   <item type="id" name="controller_suslikUpdates" />
+  <item type="id" name="controller_suslikLocalChanges" />
   <item type="id" name="controller_suslikMeetingSettings" />
   <item type="id" name="controller_suslikUploads" />
   <item type="id" name="btn_suslikProfile" />
@@ -1640,6 +1641,11 @@
   <item type="id" name="btn_suslikUpdateNoteLines" />
   <item type="id" name="btn_suslikUpdateCheck" />
   <item type="id" name="btn_suslikUpdateMode" />
+  <item type="id" name="btn_suslikUpdateLocal" />
+  <item type="id" name="btn_suslikLocalChange" />
+  <item type="id" name="btn_suslikLocalWaiting" />
+  <item type="id" name="btn_suslikLocalDrop" />
+  <item type="id" name="btn_suslikLocalRework" />
   <item type="id" name="btn_suslikMeetUpload" />
   <item type="id" name="btn_suslikMeetAllowAudio" />
   <item type="id" name="btn_suslikMeetFolder" />

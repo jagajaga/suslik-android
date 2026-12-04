@@ -111,23 +111,30 @@ docs match the code, every relative link and `#anchor` resolves, and every repos
 (`python3 scripts/docs_check.py --write` regenerates the tables). Demo data and test fixtures use `example.com` /
 `.example` addresses only.
 
-## The author's own deployment
+## Releases and updates
 
 CI runs only on self-hosted runners on the project's Linux CI build server (no GitHub-hosted runners while the
 repository is private). The APK is built there by `android-builder.yml` from persistent build slots when the
 repository variable `USE_BUILDER` is `true`, otherwise by a job of `ci.yml` on the same runners. A push to `spike`
-or `main` whose APK passes the launch smoke on the emulator is then
+or `main` whose APK passes the launch smoke on the emulator is released on GitHub, and only there: CI sends the app
+to no server. After checking the APK is signed with the release key (`.github/release-cert.sha256`), the release
+job makes the release `v<version>`, marked latest, with three files:
 
-- published for in-app update to the author's gateway (`POST /api/v1/app/publish`), whose address is the
-  repository secret `SUSLIK_SERVER` (never committed; `scripts/next-version.sh` reads the published version from
-  it, and without it uses `VERSION` as is); the app updates itself from the server's `/app/version.json`;
-- released on GitHub as `v<version>` with `suslik.apk` and `SHA256SUMS`, after checking it is signed with the
-  release key (`.github/release-cert.sha256`). The setup page links to
-  `releases/latest/download/suslik.apk`.
+- `suslik.apk`, the app (the setup page links to `releases/latest/download/suslik.apk`);
+- `SHA256SUMS`, its checksum;
+- `update.json`, what the in-app updater needs:
+  `{"versionCode":123,"versionName":"1.2.3","sha256":"<hex>","size":<bytes>,"notes":["..."]}`, where `notes` are
+  the `Changelog:` lines since the previous release (`scripts/release-notes.py`).
+
+Each Suslik server fetches the latest release itself and serves it to its apps as `/app/version.json` and
+`/app/suslik.apk`; the app updates itself from the server it is signed in to. The version number is one above the
+latest release (`scripts/next-version.sh`, reading it with the run's own GitHub token; a local build uses
+`VERSION` as is).
 
 Branch builds go to draft releases (`emulator-apk-<branch>`, emulator screenshots in `captures-<branch>`), which
 never count as the latest release. Every job is limited to this repository, so in a fork no CI job runs; the
-engine tests and the guard scripts run locally.
+engine tests and the guard scripts run locally. The manual emulator workflow's gateway mode signs in to the server
+in the `SUSLIK_TEST_SERVER` secret, meant to be a disposable test server (unset by default).
 
 ## Licence
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the APK on the running emulator and drives it end to end, recording screenshots,
 # UI dumps and logcat into <outdir>. Usage: smoke.sh <apk> <outdir>
-#   With SUSLIK_SERVER + SUSLIK_TEST_PASSWORD + SUSLIK_TEST_TOTP: signs in to that gateway (the app has no
+#   With SUSLIK_TEST_SERVER + SUSLIK_TEST_PASSWORD + SUSLIK_TEST_TOTP: signs in to that disposable test server (the app has no
 #   built-in server) with the TEST account, creates a chat, sends "ping" and waits for the bot's reply.
 #   Without them: signs in to the built-in offline demo ("demo" server).
 set -u
@@ -112,9 +112,9 @@ fill() {
 }
 if [ -n "${SUSLIK_TEST_PASSWORD:-}" ]; then
   MODE=gateway
-  [ -n "${SUSLIK_SERVER:-}" ] || { echo "::error::gateway mode needs SUSLIK_SERVER (the app has no built-in server)"; exit 1; }
+  [ -n "${SUSLIK_TEST_SERVER:-}" ] || { echo "::error::gateway mode needs SUSLIK_TEST_SERVER (the app has no built-in server)"; exit 1; }
   case " ${CAPTURE_PAGES:-} " in *" pair "*) echo "::warning::the pair page runs against the demo server only: skipped in gateway mode" ;; esac
-  fill 0 "$SUSLIK_SERVER" 01-login
+  fill 0 "$SUSLIK_TEST_SERVER" 01-login
   fill 1 "${SUSLIK_TEST_USERNAME:-}" 01-login
   fill 2 "$SUSLIK_TEST_PASSWORD" 01-login
   fill 3 "000000" 01-login
@@ -678,7 +678,9 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
   # "pair" ran at sign-in (the setup links, above), not as a page.
   case "$PAGES" in *" pair "*) PAGES=$(echo " $PAGES " | sed 's/ pair / /g') ;; esac
   lang=en   # the app is English only
-  [ -n "${PAGES// /}" ] && for size in "1080x2400 420" "720x1600 320"; do
+  # CAPTURE_SIZES: "WxH density" pairs, comma-separated (emulator.yml's sizes; e.g. a tablet's "1600x2560 320").
+  IFS=, read -r -a SIZES <<< "${CAPTURE_SIZES:-1080x2400 420,720x1600 320}"
+  [ -n "${PAGES// /}" ] && for size in "${SIZES[@]}"; do
     set -- $size
     adb shell wm size "$1"; adb shell wm density "$2"; sleep 3
     for theme in light night; do
@@ -689,7 +691,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         # The demo's server keeps namings as a real one does (a confirmed Speaker 3 stays named): pages that name
         # Speaker 3 start from the sample data.
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
-        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *) front_link "$page" ;; esac
+        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         case "$page" in tidy/*) name="tidy-$name" ;; esac

@@ -75,8 +75,7 @@ class Mutants(unittest.TestCase):
     # Secrets: named only, and only for this repository's own runs (never a fork's pull request).
     NAMED = ("    secrets:\n      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}\n"
              "      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}\n"
-             "      GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}\n"
-             "      SUSLIK_SERVER: ${{ secrets.SUSLIK_SERVER }}\n")
+             "      GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}\n")
     BUILD_GUARD = "if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request' && github.event_name != 'schedule'"
 
     def test_secrets_inherit_fails(self):
@@ -86,7 +85,7 @@ class Mutants(unittest.TestCase):
 
     def test_the_whole_secrets_context_fails(self):
         for expr in ("${{ toJSON(secrets) }}", "${{ secrets[matrix.name] }}", "${{ secrets[format('K{0}', 1)] }}"):
-            r = self.run_on(lambda s: s.replace("${{ secrets.SUSLIK_SERVER }}", expr, 1), "ci.yml")
+            r = self.run_on(lambda s: s.replace("${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}", expr, 1), "ci.yml")
             self.assertEqual(r.returncode, 1, expr + r.stdout)
 
     def test_a_reusable_call_without_the_guard_fails(self):

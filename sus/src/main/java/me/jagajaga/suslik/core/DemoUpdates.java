@@ -17,6 +17,8 @@ import java.util.TimeZone;
  * The offline demo's GET /api/v1/updates, in one of three [Variant]s: a server on v1.2.0 with v1.3.0 out (two releases
  * of notes; suslik://settings/demo-updates), the same server already on v1.3.0 (demo-updates-current), or a development
  * build with its changes since v1.3.0 by day (demo-updates-dev). The app's published builds carry their notes.
+ * Every variant keeps three local changes (applied, retired, blocked); while v1.3.0 is out, the blocked one holds it
+ * back. Leaving it out ([act] "drop") marks it dropped and lets the update go; "rework" is taken and changes nothing.
  */
 // feature: updates
 public final class DemoUpdates {
@@ -26,7 +28,34 @@ public final class DemoUpdates {
   /** This app's versionName (the app sets it): the demo offers the next minor build while an update is out. */
   public static volatile String appVersion = "1.0.0";
 
+  /** Local changes left out at the next update (POST .../local/<id> {"action":"drop"}). */
+  private static final java.util.Set<String> dropped = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+  static final String BLOCKED_ID = "02-calendar-quiet-hours";
+
   private DemoUpdates () { }
+
+  /** Back to the demo's first state (a new demo sign-in). */
+  public static void reset () {
+    dropped.clear();
+  }
+
+  /**
+   * POST /api/v1/updates/local/&lt;id&gt; with [body] {"action":"drop"|"rework"}: the answer's JSON, or a
+   * [SusException] as the server's (404 unknown id, 409 the action does not fit the change's state).
+   */
+  public static Object act (String id, String body) {
+    String action;
+    try {
+      action = new JSONObject(body == null ? "{}" : body).optString("action", "");
+    } catch (JSONException e) {
+      return new SusException(400, "Bad request");
+    }
+    if (!LocalChanges.DROP.equals(action) && !LocalChanges.REWORK.equals(action)) return new SusException(400, "Unknown action");
+    if (!"01-gmail-retry".equals(id) && !"03-voice-wake".equals(id) && !BLOCKED_ID.equals(id)) return new SusException(404, "Unknown local change");
+    if (!BLOCKED_ID.equals(id) || dropped.contains(id) || variant != Variant.BEHIND) return new SusException(409, "Only a blocked change");
+    if (LocalChanges.DROP.equals(action)) dropped.add(id);
+    return "{\"ok\":true}";
+  }
 
   public static String answer (long nowMillis) {
     try {
@@ -86,6 +115,7 @@ public final class DemoUpdates {
         .put("whatsNew", new JSONObject().put("since", JSONObject.NULL).put("days", new JSONArray()));
     }
     server.put("updateNow", new JSONObject().put("available", false).put("detail", ""));   // as a real server: no placeholder
+    server.put("local", local(behind));
     JSONArray releases = new JSONArray();
     if (behind) {
       releases.put(appRelease(nextApp, 0, ymd(nowMillis, 1),
@@ -102,6 +132,30 @@ public final class DemoUpdates {
         .put("android", new JSONObject().put("version", behind ? nextApp : plain).put("publishedAt", nowMillis / 1000L - 86400)
           .put("releases", releases))
         .put("mac", JSONObject.NULL));
+  }
+
+  /** server.local: an applied change, one v1.3.0 now has itself, and one that conflicts with v1.3.0 (while it is out). */
+  static JSONObject local (boolean behind) throws JSONException {
+    boolean blocking = behind && !dropped.contains(BLOCKED_ID);
+    String blockedState = dropped.contains(BLOCKED_ID) ? "dropped" : behind ? "blocked" : "applied";
+    return new JSONObject()
+      .put("changes", new JSONArray()
+        .put(change("01-gmail-retry", "Retry Gmail sync after a timeout",
+          "Gmail timed out on the slow office connection and stopped syncing until the next morning", "applied", null, "2026-11-12"))
+        .put(change(BLOCKED_ID, "Quiet hours for calendar reminders",
+          "No reminders between 22:00 and 07:00, asked for after a 6 a.m. ping", blockedState,
+          blocking ? "v1.3.0 rewrote the reminder scheduler this change patches" : null, "2026-11-20"))
+        .put(change("03-voice-wake", "Longer voice note limit",
+          "Voice notes over 5 minutes were cut off; v1.3.0 raised the limit itself", "retired", null, "2026-11-25")))
+      .put("waiting", blocking
+        ? new JSONObject().put("release", "v1.3.0").put("patch", BLOCKED_ID).put("detail", "The reminder scheduler changed in v1.3.0")
+        : JSONObject.NULL)
+      .put("drift", false);
+  }
+
+  private static JSONObject change (String id, String title, String reason, String state, String detail, String date) throws JSONException {
+    return new JSONObject().put("id", id).put("title", title).put("reason", reason).put("state", state)
+      .put("detail", detail == null ? JSONObject.NULL : detail).put("date", date == null ? JSONObject.NULL : date);
   }
 
   private static int safeInt (String s) {
