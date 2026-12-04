@@ -19,7 +19,9 @@ import java.util.List;
  * {@code sk:<cardId>:o:<optionId>} (the engine answers it in GetCallbackQueryAnswer), a link option a URL button. When
  * answered, the chosen one reads "✓ Yes" in the primary style and every button's data is {@code sk:<cardId>:x:<id>}:
  * a tap only says "Already answered"; Telegram X dims those that are not the chosen one. A draft card's Edit has
- * {@code sk:<cardId>:e:<optionId>}: the app opens the draft for editing instead of answering (SusCardEdit).</li>
+ * {@code sk:<cardId>:e:<optionId>}: the app opens the draft for editing instead of answering (SusCardEdit). A card the
+ * gateway closed (done or replaced, no option chosen) is no keyboard: it goes to the glass card below, which shows it
+ * as any answered card, its title and the inert line "✓ Sent · 11:52" / "✕ Replaced by a newer card · 11:52".</li>
  * <li>Other kinds: one callback button whose data is {@link #MARKER} + the card JSON. Telegram X's message draws the
  * glass card for it (SusCardBlock) instead of a keyboard.</li>
  * </ul>
@@ -32,13 +34,13 @@ public final class CardMarkup {
 
   public static TdApi.ReplyMarkup markup (Card card) {
     if (card == null) return null;
-    if (!Card.BUTTONS.equals(card.kind)) {
-      TdApi.InlineKeyboardButton b = new TdApi.InlineKeyboardButton(card.title, 0, new TdApi.ButtonStyleDefault(),
-        new TdApi.InlineKeyboardButtonTypeCallback((MARKER + card.json).getBytes(StandardCharsets.UTF_8)));
-      return new TdApi.ReplyMarkupInlineKeyboard(new TdApi.InlineKeyboardButton[][] {{b}}, false);
-    }
+    if (!Card.BUTTONS.equals(card.kind)) return cardMarkup(card);
     boolean answered = card.answered();
     String chosen = answered && card.answer != null ? card.answer.option : "";
+    // Closed by the gateway (done another way, or replaced by a newer card): no option was chosen. Not a keyboard, whose
+    // buttons look pressable whatever they say: the glass card draws it as every answered card, its title and one inert
+    // line, "✓ Sent · 11:52" or "✕ Replaced by a newer card · 11:52" (SusCardBlock's ResultRow), as the Mac does.
+    if (closed(card)) return cardMarkup(card);
     List<TdApi.InlineKeyboardButton> buttons = new ArrayList<>();
     for (Card.Option o : card.options) {
       TdApi.InlineKeyboardButtonType type;
@@ -54,6 +56,18 @@ public final class CardMarkup {
       buttons.add(new TdApi.InlineKeyboardButton(label, 0, style, type));
     }
     return new TdApi.ReplyMarkupInlineKeyboard(rows(buttons), false);
+  }
+
+  /** The marker markup: SusCardBlock draws the card itself instead of a keyboard. */
+  private static TdApi.ReplyMarkup cardMarkup (Card card) {
+    TdApi.InlineKeyboardButton b = new TdApi.InlineKeyboardButton(card.title, 0, new TdApi.ButtonStyleDefault(),
+      new TdApi.InlineKeyboardButtonTypeCallback((MARKER + card.json).getBytes(StandardCharsets.UTF_8)));
+    return new TdApi.ReplyMarkupInlineKeyboard(new TdApi.InlineKeyboardButton[][] {{b}}, false);
+  }
+
+  /** A buttons card the gateway closed: frozen with an answer that chose no option (state done or replaced). */
+  public static boolean closed (Card card) {
+    return Card.BUTTONS.equals(card.kind) && card.answered() && card.answer != null && card.option(card.answer.option) == null;
   }
 
   /**

@@ -229,4 +229,46 @@ public class CardTest {
     assertFalse(CatchUp.sameBody(m, answered));
     assertTrue(CatchUp.sameBody(m, m.copy()));
   }
+
+  // A card closed by the gateway (suslik#27): its question no longer stands (done another way, or replaced by a newer
+  // card). The gateway gives it an answer-shaped `answer`, so this app shows it frozen without knowing the new states:
+  // no buttons, no editor, the line "✓ Sent" or "✕ Replaced by a newer card". JSON as the gateway's cardView makes it.
+  private static final String SEND = "\"kind\":\"buttons\",\"title\":\"Email to Rowan\",\"text\":\"Hi Rowan,\\n\\nThursday at 10:00 works.\","
+    + "\"danger\":false,\"options\":[{\"id\":\"send:d_0a1b2c3d4e\",\"label\":\"Send\",\"style\":\"primary\"},{\"id\":\"edit:d_0a1b2c3d4e\",\"label\":\"Edit\",\"style\":\"default\"}]";
+  static final String CLOSED_DONE = "{\"id\":\"c_0a0b0c0d0e0f\"," + SEND + ",\"state\":\"done\",\"answer\":{\"action\":\"closed\","
+    + "\"closed\":\"done\",\"summary\":\"Sent\",\"at\":1796363461,\"via\":\"bot\"}}";
+  static final String CLOSED_REPLACED = "{\"id\":\"c_1a1b1c1d1e1f\"," + SEND + ",\"state\":\"replaced\",\"answer\":{\"action\":\"cancel\","
+    + "\"closed\":\"replaced\",\"summary\":\"Replaced by a newer card\",\"at\":1796363461,\"via\":\"bot\",\"replacedBy\":\"c_2a2b2c2d2e2f\"}}";
+
+  @Test
+  public void aCardTheGatewayClosedIsFrozenWithItsLine () {
+    assertNotNull("open, the same card offers Send", card("{\"id\":\"c_3a3b3c3d3e3f\"," + SEND + ",\"state\":\"open\"}").draftSend());
+    Card done = card(CLOSED_DONE);
+    Card replaced = card(CLOSED_REPLACED);
+    for (Card c : new Card[] {done, replaced}) {
+      assertTrue(c.state, c.answered());
+      assertTrue(c.state, CardDraft.of(c).frozen());
+      assertNull("no Send to tap, no editor", c.draftSend());
+    }
+    assertFalse(CardFold.cancelled(done));
+    assertEquals("Sent", CardFold.answerText(done));
+    assertTrue("replaced reads as a cancel: ✕", CardFold.cancelled(replaced));
+    assertEquals("Replaced by a newer card", CardFold.answerText(replaced));
+    // Not a keyboard (its buttons look pressable whatever they say): both states go to the glass card, the same way.
+    for (Card c : new Card[] {done, replaced}) {
+      assertTrue(c.state, CardMarkup.closed(c));
+      TdApi.ReplyMarkup m = CardMarkup.markup(c);
+      assertTrue(c.state + ": drawn by SusCardBlock, not as keyboard buttons", CardMarkup.isCard(m));
+      assertEquals(c.json, CardMarkup.card(m).json);
+    }
+    assertTrue("an answered card still marks its choice", rows(CLOSED_DONE.replace("\"state\":\"done\"", "\"state\":\"answered\"").replace("\"action\":\"closed\"",
+      "\"option\":\"send:d_0a1b2c3d4e\",\"action\":\"option\"")).contains("✓ Send"));
+  }
+
+  private static String rows (String json) {
+    StringBuilder b = new StringBuilder();
+    for (TdApi.InlineKeyboardButton[] row : ((TdApi.ReplyMarkupInlineKeyboard) CardMarkup.markup(card(json))).rows)
+      for (TdApi.InlineKeyboardButton x : row) b.append(x.text).append('|');
+    return b.toString();
+  }
 }
