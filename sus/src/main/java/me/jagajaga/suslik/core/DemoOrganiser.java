@@ -18,8 +18,10 @@ import java.util.regex.Pattern;
 
 /**
  * The demo server's chat organiser (gateway GET /api/v1/organiser, core/SusOrganiser): after demo-reset, a preview of
- * four demo chats he has not needed, each with its reason. Approve archives them (minus the unticked ones, which become Keep visible) and
- * leaves the note; Undo brings a run or one chat back; Keep visible turns on and off. Sends the "organiser" event on
+ * four demo chats he has not needed, each with its reason. Approve answers at once, as the gateway (202): the preview
+ * gives way to "Archiving 4 chats…" and the chats are archived one by one in the background (minus the unticked ones,
+ * which become Keep visible), then the note. demo-hold keeps the archiving under way after its first chat (the
+ * captures of the line); Undo brings a run or one chat back; Keep visible turns on and off. Sends the "organiser" event on
  * every change, as the gateway. Invented data only.
  */
 // feature: chats.organiser
@@ -60,6 +62,16 @@ final class DemoOrganiser {
    */
   private volatile Set<Long> held = new LinkedHashSet<>();
   private int archivedToday;
+  /** Approved and being archived (gateway view.archiving): the chats still to archive; null when none. */
+  private List<Long> left;
+  private int jobCount, jobDone;
+  private Run jobRun;
+  /** demo-hold: the archiving stops after its first chat and stays "Archiving…" until the next reset. */
+  private boolean hold;
+  /** Bumped by reset: a background archiving of an earlier demo stops. */
+  private int generation;
+  /** Between two chats of the background archiving. */
+  static final long STEP_MS = 400;
 
   DemoOrganiser (FakeBackend fb) {
     this.fb = fb;
@@ -93,7 +105,13 @@ final class DemoOrganiser {
         o.put("preview", new JSONObject().put("count", n).put("items", items)
           .put("text", "Suslik can archive " + n + (n == 1 ? " chat" : " chats") + " you haven't needed"));
       }
-      if (last != null && !last.chats.isEmpty()) {
+      if (left != null) {
+        o.put("archiving", new JSONObject().put("count", jobCount).put("done", jobDone).put("archived", jobRun.chats.size())
+          .put("failed", false).put("reason", "").put("text", SusOrganiser.archivingText(jobCount)));
+      } else {
+        o.put("archiving", JSONObject.NULL);
+      }
+      if (left == null && last != null && !last.chats.isEmpty()) {
         o.put("note", new JSONObject().put("run", last.id).put("at", last.at).put("count", last.chats.size()).put("text", noteText(last)));
       } else {
         o.put("note", JSONObject.NULL);
@@ -134,6 +152,10 @@ final class DemoOrganiser {
       if ("POST".equals(method) && path.equals(SusOrganiser.APPROVE)) return approve(body.optJSONArray("exclude"));
       if ("POST".equals(method) && path.equals(SusOrganiser.UNDO)) return undo(body);
       if ("POST".equals(method) && path.equals(SusOrganiser.PATH + "/demo-reset")) return reset();
+      if ("POST".equals(method) && path.equals(SusOrganiser.PATH + "/demo-hold")) {
+        hold = true;
+        return view();
+      }
       Matcher m = KEEP.matcher(path);
       if (m.matches()) {
         long id = Long.parseLong(m.group(1));
@@ -155,26 +177,60 @@ final class DemoOrganiser {
   }
 
   private String approve (JSONArray exclude) throws Exception {
+    if (left != null) return view(); // pressed again while it runs: nothing new
+    if (preview.isEmpty()) return view();
     Set<Long> out = new LinkedHashSet<>();
     if (exclude != null) for (int i = 0; i < exclude.length(); i++) out.add(exclude.getLong(i));
     approved = true;
-    Run run = new Run(nextRun++, System.currentTimeMillis() / 1000L);
-    for (Map.Entry<Long, String> e : preview.entrySet()) {
-      long id = e.getKey();
-      if (out.contains(id)) {
-        keep.add(id);
-        continue;
-      }
-      fb.setArchived(id, true);
-      reasons.put(id, e.getValue());
-      run.chats.add(id);
+    left = new ArrayList<>();
+    for (long id : preview.keySet()) {
+      if (out.contains(id)) keep.add(id);
+      else left.add(id);
     }
+    pending.clear();
+    pending.putAll(preview);
     preview.clear();
-    if (!run.chats.isEmpty()) {
-      last = run;
-      archivedToday += run.chats.size();
-    }
+    jobCount = left.size();
+    jobDone = 0;
+    jobRun = new Run(nextRun++, System.currentTimeMillis() / 1000L);
+    final int gen = generation;
+    Thread t = new Thread(() -> archiveInBackground(gen), "demo-organiser");
+    t.setDaemon(true);
+    t.start();
     return changed();
+  }
+
+  /** The reasons of the approved chats until each is archived. */
+  private final Map<Long, String> pending = new LinkedHashMap<>();
+
+  /** One chat every STEP_MS, each leaving the list as it goes; the note when all are done. */
+  private void archiveInBackground (int gen) {
+    for (;;) {
+      try {
+        Thread.sleep(STEP_MS);
+      } catch (InterruptedException e) {
+        return;
+      }
+      synchronized (this) {
+        if (gen != generation || left == null) return;
+        if (hold && jobDone >= 1) return;
+        if (left.isEmpty()) {
+          left = null;
+          if (!jobRun.chats.isEmpty()) {
+            last = jobRun;
+            archivedToday += jobRun.chats.size();
+          }
+          changed();
+          return;
+        }
+        long id = left.remove(0);
+        fb.setArchived(id, true);
+        reasons.put(id, pending.remove(id));
+        jobRun.chats.add(id);
+        jobDone++;
+        changed();
+      }
+    }
   }
 
   private String undo (JSONObject body) {
@@ -211,6 +267,10 @@ final class DemoOrganiser {
     last = null;
     approved = false;
     archivedToday = 0;
+    left = null;
+    pending.clear();
+    hold = false;
+    generation++;
     seed();
     return changed();
   }
@@ -222,6 +282,7 @@ final class DemoOrganiser {
 
   private String changed () {
     Set<Long> now = new LinkedHashSet<>(preview.keySet());
+    if (left != null) now.addAll(left);
     now.addAll(reasons.keySet());
     held = now;
     String v = view();

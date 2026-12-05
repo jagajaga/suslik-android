@@ -80,20 +80,52 @@ public final class SusOrganiser {
     }
   }
 
+  /**
+   * His approval being carried out in the background (gateway view.archiving): "Archiving 39 chats…" while it runs; after
+   * a failure "Archived 2 of 39 chats: <why>" (failed), and pressing Archive again carries on (Try again).
+   */
+  public static final class Archiving {
+    public final int count, done, archived;
+    public final boolean failed;
+    public final String reason, text;
+
+    public Archiving (int count, int done, int archived, boolean failed, String reason, String text) {
+      this.count = count;
+      this.done = done;
+      this.archived = archived;
+      this.failed = failed;
+      this.reason = reason;
+      this.text = text;
+    }
+
+    /** What the pill's ✕ hides: this line in this state (a later failure, or a new run, shows again). */
+    public String key () {
+      return (failed ? "failed:" + archived + "/" + count + ":" + reason : "running:" + count);
+    }
+  }
+
   public static final class View {
     public final boolean enabled, approved;
     public final Preview preview;
     public final Note note;
+    /** Null when nothing is being archived. */
+    public final Archiving archiving;
     public final int archivedToday, filedToday, suggestsToday;
     public final Map<Long, String> reasons;
     public final Set<Long> keepVisible;
 
     public View (boolean enabled, boolean approved, Preview preview, Note note, int archivedToday, int filedToday, int suggestsToday,
                  Map<Long, String> reasons, Set<Long> keepVisible) {
+      this(enabled, approved, preview, note, null, archivedToday, filedToday, suggestsToday, reasons, keepVisible);
+    }
+
+    public View (boolean enabled, boolean approved, Preview preview, Note note, Archiving archiving, int archivedToday, int filedToday,
+                 int suggestsToday, Map<Long, String> reasons, Set<Long> keepVisible) {
       this.enabled = enabled;
       this.approved = approved;
       this.preview = preview;
       this.note = note;
+      this.archiving = archiving;
       this.archivedToday = archivedToday;
       this.filedToday = filedToday;
       this.suggestsToday = suggestsToday;
@@ -140,6 +172,12 @@ public final class SusOrganiser {
       Note note = null;
       JSONObject n = o.optJSONObject("note");
       if (n != null && n.has("run")) note = new Note(n.optLong("run"), n.optLong("at"), n.optInt("count"), n.optString("text", ""));
+      Archiving archiving = null;
+      JSONObject g = o.optJSONObject("archiving");
+      if (g != null && g.optInt("count", 0) > 0) {
+        archiving = new Archiving(g.optInt("count"), g.optInt("done"), g.optInt("archived"), g.optBoolean("failed", false),
+          g.optString("reason", "").trim(), g.optString("text", "").trim());
+      }
       JSONObject t = o.optJSONObject("today");
       Map<Long, String> reasons = new LinkedHashMap<>();
       JSONObject r = o.optJSONObject("reasons");
@@ -152,7 +190,7 @@ public final class SusOrganiser {
       Set<Long> keep = new LinkedHashSet<>();
       JSONArray kv = o.optJSONArray("keepVisible");
       if (kv != null) for (int i = 0; i < kv.length(); i++) keep.add(kv.getLong(i));
-      return new View(o.optBoolean("enabled", false), o.optBoolean("approved", false), preview, note,
+      return new View(o.optBoolean("enabled", false), o.optBoolean("approved", false), preview, note, archiving,
         t != null ? t.optInt("archived") : 0, t != null ? t.optInt("filed") : 0, t != null ? t.optInt("suggests") : 0, reasons, keep);
     } catch (Exception e) {
       return null;
@@ -198,7 +236,38 @@ public final class SusOrganiser {
     return out;
   }
 
+  /** "Archiving 3 chats…", as the gateway words the line while his approval is carried out. */
+  public static String archivingText (int n) {
+    return n == 1 ? "Archiving 1 chat…" : "Archiving " + n + " chats…";
+  }
+
+  /**
+   * What the chat list shows the moment he presses Archive, before the server answers: the preview gone and the
+   * "Archiving n chats…" line (the server's answer and events then replace it). The rest of [v] stays.
+   */
+  public static View approving (View v, int n) {
+    View b = v != null ? v : EMPTY;
+    return new View(b.enabled, true, null, null, new Archiving(n, 0, 0, false, "", archivingText(n)),
+      b.archivedToday, b.filedToday, b.suggestsToday, b.reasons, b.keepVisible);
+  }
+
   // ------------------------------------------------------------------ what the screens say
+
+  /**
+   * The pill's words while his approval is carried out, longest first: "Archiving 39 chats…", "Archiving 39…"; after a
+   * failure the server's "Archived 2 of 39 chats: <why> · Try again", then "Archived 2 of 39 · Try again".
+   */
+  public static List<String> archivingLabels (Archiving a) {
+    List<String> out = new ArrayList<>();
+    if (a.failed) {
+      if (!a.text.isEmpty()) out.add(a.text + " · Try again");
+      out.add("Archived " + a.archived + " of " + a.count + " · Try again");
+    } else {
+      out.add(a.text.isEmpty() ? archivingText(a.count) : a.text);
+      out.add("Archiving " + a.count + "…");
+    }
+    return out;
+  }
 
   /**
    * The preview as a key: the chat list's pill, once "Not now" is pressed, stays hidden until this changes (as the

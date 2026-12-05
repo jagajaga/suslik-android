@@ -1769,6 +1769,11 @@ public final class SusEngine implements Client.Engine {
   public static void applyOrganiser (String json) {
     SusOrganiser.View v = SusOrganiser.parse(json);
     if (v == null) return;
+    setOrganiser(v);
+  }
+
+  /** The view shown now, without the server (the moment he presses Archive; put back when the call fails). */
+  public static void setOrganiser (SusOrganiser.View v) {
     organiserView = v;
     log("organiser: enabled=%s approved=%s preview=%d note=%s reasons=%d keep=%d", v.enabled, v.approved,
       v.preview != null ? v.preview.items.size() : 0, v.note != null ? v.note.run : 0, v.reasons.size(), v.keepVisible.size());

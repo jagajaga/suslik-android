@@ -133,6 +133,50 @@ public class SusOrganiserTest {
     return (String) got[0];
   }
 
+  /** The demo server's view once its background archiving is over (it archives a chat every STEP_MS). */
+  private static SusOrganiser.View waitDone (FakeBackend b) throws InterruptedException {
+    for (int i = 0; i < 100; i++) {
+      SusOrganiser.View v = SusOrganiser.parse(call(b, "GET", SusOrganiser.PATH, null));
+      if (v.archiving == null) return v;
+      Thread.sleep(100);
+    }
+    throw new AssertionError("the demo's archiving never ended");
+  }
+
+  /** Pressing Archive: the chat list says "Archiving n chats…" at once, the preview gone, the rest of the view kept. */
+  @Test
+  public void approvingShowsTheLineAtOnce () {
+    SusOrganiser.View v = SusOrganiser.parse(VIEW);
+    SusOrganiser.View a = SusOrganiser.approving(v, 3);
+    assertNull(a.offer());
+    assertNull("no note of an older run over the line", a.note);
+    assertTrue(a.approved);
+    assertEquals(3, a.archiving.count);
+    assertFalse(a.archiving.failed);
+    assertEquals("Archiving 3 chats…", a.archiving.text);
+    assertEquals(v.reasons, a.reasons);
+    assertEquals(v.keepVisible, a.keepVisible);
+    assertEquals("Archiving 1 chat…", SusOrganiser.approving(null, 1).archiving.text);
+    assertEquals(Arrays.asList("Archiving 3 chats…", "Archiving 3…"), SusOrganiser.archivingLabels(a.archiving));
+  }
+
+  /** The server's line while it archives and after a failure (Try again), and none when it is not there. */
+  @Test
+  public void parsesTheArchivingLine () {
+    SusOrganiser.View run = SusOrganiser.parse(VIEW.replace("\"today\":", "\"archiving\":{\"count\":39,\"done\":5,\"archived\":5,\"failed\":false,\"reason\":\"\",\"text\":\"Archiving 39 chats…\"},\"today\":"));
+    assertEquals(39, run.archiving.count);
+    assertEquals(5, run.archiving.done);
+    assertFalse(run.archiving.failed);
+    assertEquals(Arrays.asList("Archiving 39 chats…", "Archiving 39…"), SusOrganiser.archivingLabels(run.archiving));
+    SusOrganiser.View failed = SusOrganiser.parse(VIEW.replace("\"today\":", "\"archiving\":{\"count\":39,\"done\":2,\"archived\":2,\"failed\":true,\"reason\":\"OpenClaw did not answer\",\"text\":\"Archived 2 of 39 chats: OpenClaw did not answer\"},\"today\":"));
+    assertTrue(failed.archiving.failed);
+    assertEquals("OpenClaw did not answer", failed.archiving.reason);
+    assertEquals(Arrays.asList("Archived 2 of 39 chats: OpenClaw did not answer · Try again", "Archived 2 of 39 · Try again"), SusOrganiser.archivingLabels(failed.archiving));
+    assertFalse("hiding the running line does not hide a failure", run.archiving.key().equals(failed.archiving.key()));
+    assertNull(SusOrganiser.parse(VIEW).archiving);
+    assertNull(SusOrganiser.parse(VIEW.replace("\"today\":", "\"archiving\":null,\"today\":")).archiving);
+  }
+
   @Test
   public void demoPreviewApproveWithExcludeNoteUndo () throws Exception {
     FakeBackend b = new FakeBackend(1);
@@ -160,10 +204,18 @@ public class SusOrganiserTest {
     long out = p.items.get(1).chatId;
     Set<Long> ticked = new LinkedHashSet<>();
     for (SusOrganiser.Item it : p.items) if (it.chatId != out) ticked.add(it.chatId);
-    SusOrganiser.View done = SusOrganiser.parse(call(b, "POST", SusOrganiser.APPROVE, SusOrganiser.approveBody(SusOrganiser.excluded(p, ticked))));
-    assertNotNull(done);
-    assertTrue(done.approved);
-    assertNull("the preview is used up", done.offer());
+    SusOrganiser.View answer = SusOrganiser.parse(call(b, "POST", SusOrganiser.APPROVE, SusOrganiser.approveBody(SusOrganiser.excluded(p, ticked))));
+    assertNotNull(answer);
+    assertTrue(answer.approved);
+    assertNull("the preview is used up", answer.offer());
+    // As the gateway: answered at once, the chats archived after it.
+    assertNotNull("answered while archiving", answer.archiving);
+    assertEquals(ticked.size(), answer.archiving.count);
+    assertEquals("Archiving " + ticked.size() + " chats…", answer.archiving.text);
+    assertNull("no note before it is done", answer.note);
+    for (long id : ticked) assertFalse("not archived yet when it answers", FakeBackend.serverChat(id).archived);
+    assertEquals("pressed again: nothing new", ticked.size(), SusOrganiser.parse(call(b, "POST", SusOrganiser.APPROVE, "{}")).archiving.count);
+    SusOrganiser.View done = waitDone(b);
     for (long id : ticked) {
       assertTrue(FakeBackend.serverChat(id).archived);
       assertNotNull("an archived chat keeps its reason", done.reason(id));
@@ -254,6 +306,9 @@ public class SusOrganiserTest {
     Set<Long> ticked = new LinkedHashSet<>(preview);
     ticked.remove(kept);
     call(b, "POST", SusOrganiser.APPROVE, SusOrganiser.approveBody(SusOrganiser.excluded(p, ticked)));
+    String during = call(b, "GET", "/api/v1/folders", null);
+    for (long id : ticked) assertFalse("approved, still to archive: held " + id, offered(during).contains(id));
+    waitDone(b);
     String after = call(b, "GET", "/api/v1/folders", null);
     assertTrue("kept: offered again", offered(after).contains(kept));
     for (long id : ticked) assertFalse("archived by Suslik: still held " + id, offered(after).contains(id));

@@ -54,6 +54,36 @@ object SusChatOrganiser {
     }
   }
 
+  /** An approve call on its way (a second press, here or on the pill, starts nothing). */
+  private var approving = false
+
+  /**
+   * He pressed Archive (the review) or Try again (the pill after a failure): the chat list shows "Archiving n chats…" at
+   * once, and the call goes in the background; the server answers at once (202) and its events follow the archiving.
+   * When the call fails, the view from before is put back (unless the server has said something newer) with a toast.
+   */
+  @JvmStatic
+  fun approve(c: ViewController<*>, exclude: List<Long>, n: Int) {
+    if (approving) return
+    approving = true
+    val before = view()
+    val shown = SusOrganiser.approving(before, n)
+    SusEngine.setOrganiser(shown)
+    android.util.Log.i("Suslik", "organiser: approve $n, exclude ${exclude.size}")
+    call(c, "POST", SusOrganiser.APPROVE, SusOrganiser.approveBody(exclude)) { v ->
+      approving = false
+      if (v == null && view() === shown) SusEngine.setOrganiser(before)
+    }
+  }
+
+  /** The pill's Try again after the archiving stopped: the server carries on with the chats still to archive. */
+  @JvmStatic
+  fun retry(c: ViewController<*>) {
+    val a = view().archiving ?: return
+    android.util.Log.i("Suslik", "organiser: try again (${a.archived} of ${a.count})")
+    approve(c, emptyList(), a.count)
+  }
+
   @JvmStatic
   fun openReview(c: ViewController<*>) {
     if (view().offer() == null) {

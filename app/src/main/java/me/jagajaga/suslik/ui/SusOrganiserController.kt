@@ -26,8 +26,8 @@ import org.thunderdog.challegram.widget.BetterChatView
 /**
  * The organiser's preview to approve, as Tidy up's screen: the server's words on top, then one row per chat (its
  * avatar, its title, and why with when he last opened it), all ticked; a tap unticks one. "Archive 3 chats" sends the
- * unticked ones as exclude (they become Keep visible) and closes; "Not now" hides the chat list's pill until the
- * preview changes.
+ * unticked ones as exclude (they become Keep visible) and closes at once (the chat list's pill follows the archiving);
+ * "Not now" hides the chat list's pill until the preview changes.
  */
 // feature: chats.organiser
 class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
@@ -138,6 +138,10 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
     }
   }
 
+  /**
+   * Archive: the screen closes at once and the chat list says "Archiving 3 chats…" while the server archives them in
+   * the background (its events take the chats away, then the note with Undo); nothing waits for the network here.
+   */
   private fun archive() {
     val p = preview() ?: return
     if (ticked.isEmpty()) {
@@ -147,14 +151,9 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
     if (sending) return
     sending = true
     val exclude = SusOrganiser.excluded(p, ticked)
-    val n = ticked.size
-    android.util.Log.i("Suslik", "organiser review: archive $n, exclude ${exclude.size}")
-    SusChatOrganiser.call(this, "POST", SusOrganiser.APPROVE, SusOrganiser.approveBody(exclude)) { v ->
-      sending = false
-      if (v == null) return@call
-      UI.showToast(if (n == 1) "Archived 1 chat" else "Archived $n chats", Toast.LENGTH_SHORT)
-      if (!isDestroyed) navigateBack()
-    }
+    android.util.Log.i("Suslik", "organiser review: archive ${ticked.size}, exclude ${exclude.size}")
+    SusChatOrganiser.approve(this, exclude, ticked.size)
+    navigateBack()
   }
 
   /** Demo checks: each row's place and tick (the captures tap by it). */

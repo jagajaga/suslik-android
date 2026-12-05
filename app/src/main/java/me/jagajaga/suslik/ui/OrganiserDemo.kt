@@ -14,8 +14,9 @@ import org.thunderdog.challegram.tool.UI
 
 /**
  * The chat organiser's demo pages for the emulator captures (suslik://settings/demo-organiser-…; the demo server's
- * side is sus DemoOrganiser): All chats with the preview's pill, the review screen, and All chats after approving with
- * the note's pill. Each starts from the demo's start (nothing archived, nothing hidden). Only in the offline demo.
+ * side is sus DemoOrganiser): All chats with the preview's pill, the review screen, All chats the moment Archive is
+ * pressed ("Archiving 4 chats…"), and All chats once it is done with the note's pill. Each starts from the demo's start
+ * (nothing archived, nothing hidden). Only in the offline demo.
  */
 // feature: chats.organiser
 object OrganiserDemo {
@@ -31,13 +32,15 @@ object OrganiserDemo {
         allChats(activity, 0)
         UI.post({ activity.navigation()?.currentStackItem?.let { SusChatOrganiser.openReview(it) } }, 1200)
       }
-      // Approved with every chat: All chats with "Archived Golvik weather, … + 2 · Undo".
-      "demo-organiser-note" -> reset(activity) {
-        activity.currentTdlib().client().send(SusFunctions.Api("POST", SusOrganiser.APPROVE, SusOrganiser.approveBody(emptyList()))) { r ->
-          (r as? TdApi.Text)?.let { SusEngine.applyOrganiser(it.text) }
-          UI.post { allChats(activity, 0) }
+      // Archive pressed with every chat ticked, as the review does: All chats with "Archiving 4 chats…" and the
+      // progress circle; the demo server holds it there after the first chat.
+      "demo-organiser-archiving" -> reset(activity) {
+        activity.currentTdlib().client().send(SusFunctions.Api("POST", SusOrganiser.PATH + "/demo-hold", "{}")) {
+          UI.post { allChats(activity, 0) { main -> approveAll(main) } }
         }
       }
+      // Approved with every chat, the archiving done: All chats with "Archived Golvik weather, … + 2 · Undo".
+      "demo-organiser-note" -> reset(activity) { allChats(activity, 0) { main -> approveAll(main) } }
       else -> return false
     }
     return true
@@ -52,15 +55,22 @@ object OrganiserDemo {
     }
   }
 
-  /** The chat list on its first tab (All chats). */
-  private fun allChats(activity: MainActivity, attempt: Int) {
+  /** Archive pressed on the preview with every chat ticked (the review's own way: SusChatOrganiser.approve). */
+  private fun approveAll(main: org.thunderdog.challegram.ui.MainController) {
+    val n = SusEngine.organiser().offer()?.items?.size ?: return
+    SusChatOrganiser.approve(main, emptyList(), n)
+  }
+
+  /** The chat list on its first tab (All chats), then [then] with it. */
+  private fun allChats(activity: MainActivity, attempt: Int, then: (org.thunderdog.challegram.ui.MainController) -> Unit = { }) {
     SusDrawer.openChats(activity)
     val main = activity.navigation()?.currentStackItem as? org.thunderdog.challegram.ui.MainController
     if (main == null || activity.navigation().isAnimating) {
-      if (attempt < 10) UI.post({ allChats(activity, attempt + 1) }, 150)
+      if (attempt < 10) UI.post({ allChats(activity, attempt + 1, then) }, 150)
       return
     }
     main.viewPager?.setCurrentItem(0, false)
     SusFolderSuggestionsBanner.refreshLive()
+    then(main)
   }
 }
