@@ -23,7 +23,7 @@ echo "run $run: https://github.com/$REPO/actions/runs/$run"
 while [ "$(gh run view "$run" -R $REPO --json status -q .status 2>/dev/null || echo unknown)" != completed ]; do sleep 30; done
 code=0; [ "$(gh run view "$run" -R $REPO --json conclusion -q .conclusion)" = success ] || code=1
 name="captures-$(echo "$branch" | tr -c 'a-zA-Z0-9\n' '-')"
-aid=$(gh api "repos/$REPO/releases?per_page=60" --jq ".[]|select(.name==\"$name\")|.assets[0].id" | head -1)
+aid=$(gh api --paginate "repos/$REPO/releases?per_page=100" --jq ".[]|select(.name==\"$name\")|.assets[0].id" | head -1)
 mkdir -p "$out"
 if [ -n "$aid" ]; then
   gh api -H 'Accept: application/octet-stream' "repos/$REPO/releases/assets/$aid" > "$out/.shots.zip"

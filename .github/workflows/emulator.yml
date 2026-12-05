@@ -3,7 +3,8 @@ run-name: Emulator ${{ inputs.branch || github.ref_name }}
 
 # Runs the arm64 APK of a branch's newest build-server run (draft release "emulator-apk-<branch>") on an x86_64 emulator
 # with ARM translation (KVM, on the CI build server's runners), in the offline demo with sample data, and captures the given screens in light
-# and dark at two widths. The screenshots go to a draft release "captures-<branch>". From any machine:
+# and dark at two widths. The screenshots go to a draft release "captures-<branch>" (drafts.yml deletes it after a day,
+# or when the branch is deleted). From any machine:
 #   .github/scripts/captures.sh feat/deep-glass "chats settings surface-chat"
 # or: gh workflow run emulator.yml --ref spike -f branch=feat/deep-glass -f pages="chats settings"
 # The scripts come from --ref, the APK from the branch input. Manual only: publishing never waits for it.
@@ -62,12 +63,9 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           name="emulator-apk-$(echo "$BRANCH" | tr -c 'a-zA-Z0-9\n' '-')"
-          api=https://api.github.com/repos/${{ github.repository }}/releases
-          rel=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$api?per_page=60" | NAME="$name" python3 -c 'import json,os,sys; print(json.dumps(next(r for r in json.load(sys.stdin) if r["name"]==os.environ["NAME"])))') \
-            || { echo "::error::no draft release $name: has $BRANCH built on the build server?"; exit 1; }
-          echo "APK of commit $(echo "$rel" | python3 -c 'import json,sys; print(json.load(sys.stdin)["body"])')" | tee -a "$GITHUB_STEP_SUMMARY"
-          aid=$(echo "$rel" | python3 -c 'import json,sys; print(json.load(sys.stdin)["assets"][0]["id"])')
-          curl -fsSL -H "Authorization: Bearer $TOKEN" -H 'Accept: application/octet-stream' "$api/assets/$aid" -o suslik-emulator.apk
+          aid=$(python3 -I .github/scripts/drafts.py asset "$name")
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -H "Authorization: Bearer $TOKEN" -H 'Accept: application/octet-stream' \
+            "https://api.github.com/repos/${{ github.repository }}/releases/assets/$aid" -o suslik-emulator.apk
           ls -l suslik-emulator.apk
       - uses: actions/setup-java@v6
         with:
@@ -117,10 +115,6 @@ jobs:
           cp "$RUNNER_TEMP/net.pcap" shots/ 2>/dev/null || true
           python3 -c 'import shutil; shutil.make_archive("shots", "zip", ".", "shots")'
           name="captures-$(echo "$BRANCH${{ inputs.tag && format('-{0}', inputs.tag) || '' }}" | tr -c 'a-zA-Z0-9\n' '-')"
-          api=https://api.github.com/repos/${{ github.repository }}/releases
-          auth="Authorization: Bearer $TOKEN"
-          for old in $(curl -fsS -H "$auth" "$api?per_page=60" | NAME="$name" python3 -c 'import json,os,sys; [print(r["id"]) for r in json.load(sys.stdin) if r["name"]==os.environ["NAME"]]'); do curl -fsS -H "$auth" -X DELETE "$api/$old"; done
-          id=$(curl -fsS -H "$auth" -X POST "$api" -d "{\"tag_name\":\"$name\",\"name\":\"$name\",\"draft\":true,\"body\":\"run ${{ github.run_id }}\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-          curl -fsS -H "$auth" -H 'Content-Type: application/zip' --retry 6 --retry-all-errors --retry-delay 20 --data-binary @shots.zip "https://uploads.github.com/repos/${{ github.repository }}/releases/$id/assets?name=shots.zip" -o /dev/null
+          python3 -I .github/scripts/drafts.py put "$name" shots.zip shots.zip "run ${{ github.run_id }}"
           du -sh shots.zip
           echo "screenshots: draft release $name" >> "$GITHUB_STEP_SUMMARY"

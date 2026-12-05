@@ -1,0 +1,51 @@
+name: Draft cleanup
+
+# Deletes CI's temporary draft releases (emulator-apk-<branch>, captures-<branch>[-<tag>]) so they do not pile up: a
+# branch's drafts as soon as the branch is deleted, the rest once they are a day old (every three hours). Never a
+# published release, never spike's or main's APK draft, never the drafts of a branch with a run queued or in progress
+# (.github/scripts/drafts.py). By hand: gh workflow run drafts.yml -f max_age_hours=24 -f dry_run=1
+on:
+  schedule:
+    - cron: '41 */3 * * *'
+  delete:
+  workflow_dispatch:
+    inputs:
+      max_age_hours:
+        description: Delete CI drafts at least this many hours old
+        default: '24'
+      dry_run:
+        description: Set to 1 to only list what would go
+        default: ''
+
+permissions:
+  contents: write   # drafts are listed to, and deleted by, writers only
+  actions: read     # which branches have a run queued or in progress
+
+concurrency:
+  group: draft-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Delete old CI drafts
+    # Self-hosted (no GitHub-hosted runners while the repository is private); the owner's repository only
+    # (scripts/check_workflows.py). A deleted tag is not a branch.
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (github.event_name != 'delete' || github.event.ref_type == 'branch')
+    runs-on: [self-hosted, suslik-linux]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Delete
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DELETED: ${{ github.event_name == 'delete' && github.event.ref || '' }}
+          MAX_AGE: ${{ inputs.max_age_hours || '24' }}
+          DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          if [ -n "$DELETED" ]; then
+            python3 -I .github/scripts/drafts.py cleanup --branch "$DELETED" $DRY
+          else
+            python3 -I .github/scripts/drafts.py cleanup --max-age-hours "$MAX_AGE" $DRY
+          fi

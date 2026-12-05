@@ -525,7 +525,13 @@ run by the safety guards).
 - `android-builder.yml`: builds a branch's push (when it changes the APK) and, called by `ci.yml`, `spike`/`main`, on
   the CI build server (toolchain set up by `.github/builder/setup-builder-linux.sh`; persistent checkouts in build
   slots, a build takes the slot that last built its branch (`.github/builder/workspace.sh`); warm Gradle daemon, local
-  build cache, configuration cache and ccache). Each build goes to the draft release `emulator-apk-<branch>`.
+  build cache, configuration cache and ccache). Each build goes to the draft release `emulator-apk-<branch>`
+  (`.github/scripts/drafts.py`: the upload is retried and checked, a draft left without its APK is deleted); a build
+  for `spike`/`main` also hands its APK to the gate as the run's artifact `built-apk`, so the gate always runs the APK
+  its own run built.
+- `drafts.yml`: deletes CI's draft releases (`emulator-apk-*`, `captures-*`) once they are a day old, and a branch's
+  as soon as the branch is deleted; never a published release, `spike`'s or `main`'s APK draft, or the drafts of a
+  branch with a run in progress.
 - On `spike` and `main` the launch gate (in `ci.yml`) then runs the APK of that commit on the build server's x86_64
   KVM emulator (`smoke.sh` with `SUSLIK_GATE=1`: the chat list must appear and a chat must open; then
   `offline.sh`: every main screen, opened once online, is cold-started with the demo's network down, failing at once
@@ -555,6 +561,7 @@ is out of date):
 | `android-builder.yml` | push, workflow_call, workflow_dispatch | Fast dev build on the project's Linux CI build server (the repository's runners there, label suslik-linux; toolchain set up by .github/builder/setup-builder-linux.sh): the checkouts are kept between … |
 | `ci.yml` | pull_request, push, workflow_dispatch, schedule | Every pull request and every push to spike or main: one run, one verdict (the job "CI verdict", the only check a merge into spike needs to wait for). |
 | `dependency-submission.yml` | push, workflow_dispatch, schedule | Submits the Gradle dependency graph of spike to GitHub, so Dependabot alerts (and Dependabot's security updates) cover the libraries the app builds with. |
+| `drafts.yml` | schedule, delete, workflow_dispatch | Deletes CI's temporary draft releases (emulator-apk-&lt;branch>, captures-&lt;branch>[-&lt;tag>]) so they do not pile up: a branch's drafts as soon as the branch is deleted, the rest once they are a day old … |
 | `emulator.yml` | workflow_dispatch | Runs the arm64 APK of a branch's newest build-server run (draft release "emulator-apk-&lt;branch>") on an x86_64 emulator with ARM translation (KVM, on the CI build server's runners), in the offline … |
 <!-- /generated:workflows -->
 

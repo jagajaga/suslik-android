@@ -65,7 +65,8 @@ jobs:
     # toolchain, caches and keystore live there too (setup-builder-linux.sh). Nothing here needs sudo. The runners
     # share one user and its memory-capped slice with the launch gate's emulators and suslik's jobs.
     steps:
-      # No marketplace actions here: plain git, and the toolchain is the one installed on the machine.
+      # No marketplace actions here: plain git, and the toolchain is the one installed on the machine (and GitHub's own
+      # upload-artifact, which hands ci.yml's gate the APK).
       - name: Toolchain of this machine
         run: |
           root="$HOME/suslik-android-build"
@@ -266,20 +267,36 @@ jobs:
         working-directory: ${{ env.SUSLIK_WS }}
         run: scripts/check-native.sh "$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)"
 
-      # For the publish gate (ci.yml) and a manual run of emulator.yml: the newest APK of each branch.
+      # ci.yml's gate on spike and main reads the APK of its own run from here, never a draft another build may have
+      # replaced or left empty (2026-12-05: the draft's upload got HTTP 500, the step went on, the gate found no APK).
+      # A re-run of the gate finds it too: artifacts outlive the run's attempts.
+      # The slot keeps older builds' APKs: the newest is this build's (as in the steps above).
+      - name: This build's APK as suslik.apk
+        if: inputs.called
+        working-directory: ${{ env.SUSLIK_WS }}
+        run: |
+          rm -rf "$RUNNER_TEMP/built-apk" && mkdir -p "$RUNNER_TEMP/built-apk"
+          cp "$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)" "$RUNNER_TEMP/built-apk/suslik.apk"
+      - name: The APK for ci.yml's gate (this run's artifact)
+        if: inputs.called
+        uses: actions/upload-artifact@v7
+        with:
+          name: built-apk
+          path: ${{ runner.temp }}/built-apk/suslik.apk
+          if-no-files-found: error
+          retention-days: 3
+
+      # For a pull request's gate (its branch's build) and a manual run of emulator.yml: the newest APK of each branch.
+      # drafts.py retries the upload, checks the asset is there, and deletes a draft it could not fill.
       - name: Hand the APK to the emulator workflow
         working-directory: ${{ env.SUSLIK_WS }}
-        continue-on-error: true
+        continue-on-error: ${{ inputs.called }}
         env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           apk=$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)
-          api=https://api.github.com/repos/${{ github.repository }}/releases
-          auth="Authorization: Bearer $TOKEN"
           name="emulator-apk-$(echo '${{ github.ref_name }}' | tr -c 'a-zA-Z0-9\n' '-')"
-          for old in $(curl -fsS -H "$auth" "$api?per_page=30" | NAME="$name" python3 -c 'import json,os,sys; [print(r["id"]) for r in json.load(sys.stdin) if r["name"]==os.environ["NAME"]]'); do curl -fsS -H "$auth" -X DELETE "$api/$old"; done
-          id=$(curl -fsS -H "$auth" -X POST "$api" -d "{\"tag_name\":\"$name\",\"name\":\"$name\",\"draft\":true,\"body\":\"${{ github.sha }}\"}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-          curl -fsS -H "$auth" -H 'Content-Type: application/octet-stream' --data-binary @"$apk" "https://uploads.github.com/repos/${{ github.repository }}/releases/$id/assets?name=suslik-emulator.apk" -o /dev/null
+          python3 -I .github/scripts/drafts.py put "$name" "$apk" suslik-emulator.apk "${{ github.sha }}"
 
       - name: Free the build slot
         if: always()
