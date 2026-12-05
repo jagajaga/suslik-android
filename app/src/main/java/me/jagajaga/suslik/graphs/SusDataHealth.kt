@@ -413,19 +413,20 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
   }
 
   private fun issueSheet(issue: Graphs.Issue) {
-    val actions = issue.actions.filter { it.runnable() || !it.available }
-    val unavailable = actions.filter { !it.available }
+    // Only what can be done now is a button; a fix the server says is not possible yet is a plain line, never a dead one.
+    val actions = GraphText.offered(issue)
     val info = buildString {
       append(GraphText.issueTitle(issue, today))
       GraphText.issueDetail(issue, today).takeIf { it.isNotEmpty() }?.let { append("\n").append(it) }
-      for (a in unavailable) append("\n").append(GraphText.action(issue, a)).append(" — not possible yet: ").append(GraphText.why(a))
+      for (why in GraphText.notOffered(issue)) append("\n").append(why)
     }
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs issue sheet ${issue.id}: " + actions.joinToString(",") { it.kind } + " | " + info.replace('\n', ' '))
     if (actions.isEmpty()) {
       host.optionsSheet(info, emptyList(), emptyList(), emptyList(), emptyList())
       return
     }
     val ids = IntArray(actions.size) { OPTION_IDS[it.coerceAtMost(OPTION_IDS.size - 1)] }
-    val colors = IntArray(actions.size) { if (actions[it].available) ViewController.OptionColor.NORMAL else ViewController.OptionColor.INACTIVE }
+    val colors = IntArray(actions.size) { ViewController.OptionColor.NORMAL }
     val icons = IntArray(actions.size) {
       when (actions[it].kind) {
         "open" -> R.drawable.baseline_person_24; "rename" -> R.drawable.baseline_edit_24; "merge" -> R.drawable.baseline_group_24
@@ -433,13 +434,8 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
         "ask" -> R.drawable.baseline_chat_bubble_24; else -> R.drawable.baseline_info_24
       }
     }
-    if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs issue sheet ${issue.id}: " + actions.joinToString(",") { it.kind + if (it.available) "" else "(off)" } + " | " + info.replace('\n', ' '))
     host.showOptions(info, ids, actions.map { GraphText.action(issue, it) }.toTypedArray(), colors, icons) { _, id ->
       val a = actions.getOrNull(ids.indexOf(id)) ?: return@showOptions true
-      if (!a.available) {
-        UI.showToast(GraphText.why(a), android.widget.Toast.LENGTH_LONG)
-        return@showOptions true
-      }
       run(issue, a)
       true
     }

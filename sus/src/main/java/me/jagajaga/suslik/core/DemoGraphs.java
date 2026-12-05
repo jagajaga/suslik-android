@@ -757,9 +757,9 @@ public final class DemoGraphs {
         .put(act("different", "Different people").put("method", "POST").put("path", people + "p_sam/different").put("body", new JSONObject().put("other", "p_samp"))))
       .put("score", 1.5));
     items.put(new JSONObject().put("id", "unnamed_group:tgchat_1000000001").put("kind", "unnamed_group").put("severity", "medium")
-      .put("title", "Group 1000000001 has no name in the roster").put("detail", "41 entries, last " + day(108) + "; no title found in the Telegram notes either")
+      .put("title", "A Telegram group has no name").put("detail", "41 items in memory; its title is not in your Telegram notes either")
       .put("subject", new JSONObject().put("type", "group").put("ns", "tgchat_1000000001").put("name", JSONObject.NULL).put("suggestedName", JSONObject.NULL))
-      .put("actions", new JSONArray().put(new JSONObject().put("kind", "name").put("label", "Name it").put("available", false).put("why", "only the web People panel (graph-ui) can name a group today"))
+      .put("actions", new JSONArray().put(new JSONObject().put("kind", "name").put("label", "Name it").put("available", false).put("why", "only the web People page can name a group for now"))
         .put(act("ask", "Ask Suslik").put("prompt", "The Telegram group tgchat_1000000001 has no name in my roster. What is it?")))
       .put("score", 41));
     items.put(new JSONObject().put("id", "stray_namespace:main").put("kind", "stray_namespace").put("severity", "medium")

@@ -632,9 +632,29 @@ public final class GraphText {
     }
   }
 
-  /** Why an action cannot run yet (the server's reason). */
-  public static String why (Graphs.Action a) {
-    return a.why != null ? a.why : "not possible yet";
+  /**
+   * The fixes an issue's sheet offers: only those this app can carry out now. One the server marks unavailable is never
+   * a button, greyed or not (the dead "Name it" beside "Naming a group is not in the apps yet", 5 Dec 2026): its reason
+   * is a plain line instead ({@link #notOffered}).
+   */
+  public static java.util.List<Graphs.Action> offered (Graphs.Issue issue) {
+    java.util.List<Graphs.Action> out = new java.util.ArrayList<>();
+    for (Graphs.Action a : issue.actions) if (a.available && a.runnable()) out.add(a);
+    return out;
+  }
+
+  /** The reasons of the fixes the server says cannot be done yet, each a sentence ("Only the web People page can …."). */
+  public static java.util.List<String> notOffered (Graphs.Issue issue) {
+    java.util.List<String> out = new java.util.ArrayList<>();
+    for (Graphs.Action a : issue.actions) {
+      if (a.available || a.why == null || a.why.trim().isEmpty()) continue;
+      String w = a.why.trim();
+      w = Character.toUpperCase(w.charAt(0)) + w.substring(1);
+      char end = w.charAt(w.length() - 1);
+      if (end != '.' && end != '!' && end != '?') w += ".";
+      if (!out.contains(w)) out.add(w);
+    }
+    return out;
   }
 
   /** The confirmation before a merge / different. */

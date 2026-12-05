@@ -956,8 +956,14 @@ public final class MemorySources {
     return "What goes first under the AI cap? A source waits while one above it still has history to feed.";
   }
 
-  public static String lastRunTitle () {
-    return "Last run";
+  /**
+   * The title of a source's last-run row: "Last fed" for feeding memory, "Last backup" / "Last sync" for its backup,
+   * the words of the buttons beside them ("Feed now", "Back up now", "Sync now") and the Mac's and iPhone's words for
+   * the same rows (Android said "Last run" where the Mac said "Last fed", 5 Dec 2026).
+   */
+  public static String lastRunTitle (Backup b) {
+    if (b == null) return "Last fed";
+    return b.isSync() ? "Last sync" : "Last backup";
   }
 
   /** "Running now", "25 Nov, 13:00", "Failed 25 Nov, 13:00: no network". */

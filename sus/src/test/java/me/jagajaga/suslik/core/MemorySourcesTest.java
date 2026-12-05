@@ -501,4 +501,21 @@ public class MemorySourcesTest {
     assertFalse(MemorySources.repeats("", "Anything."));
     assertFalse(MemorySources.repeats("Backed up daily.", "Backed up daily and added to memory five times a day."));
   }
+
+  /**
+   * The last-run rows are named after what ran, as on the Mac and the iPhone (Android said "Last run" where the Mac said
+   * "Last fed", 5 Dec 2026): "Last fed" beside Feed now, "Last backup" / "Last sync" beside Back up now / Sync now.
+   */
+  @Test public void lastRunRowsSayWhatRan () throws Exception {
+    MemorySources.Source s = MemorySources.parseSource(TELEGRAM);
+    assertEquals("Last fed", MemorySources.lastRunTitle(null));
+    assertEquals("Last backup", MemorySources.lastRunTitle(s.backup));
+    MemorySources.Backup sync = new MemorySources.Backup();
+    sync.word = "sync";
+    assertEquals("Last sync", MemorySources.lastRunTitle(sync));
+    // each beside its own button's word
+    assertEquals("Feed now", MemorySources.feedNow());
+    assertEquals("Back up now", MemorySources.runNow(s.backup));
+    assertEquals("Sync now", MemorySources.runNow(sync));
+  }
 }

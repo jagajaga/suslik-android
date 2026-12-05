@@ -355,4 +355,30 @@ public class GraphsTest {
     wa.status = "waiting";
     assertEquals("backed up 18 Nov 2025", GraphText.catalogLine(wa, "2026-11-19"));
   }
+
+  /**
+   * A fix the server says cannot be done yet is never a button, greyed or not (the dead "Name it" beside "Naming a
+   * group is not in the apps yet" in the demo, 5 Dec 2026): the sheet offers what can run, and says the reason as a
+   * plain sentence.
+   */
+  @Test
+  public void anUnavailableFixIsAPlainLineNeverAButton () throws Exception {
+    Graphs.Issues demo = Graphs.parseIssues(DemoGraphs.answer("GET", Graphs.ISSUES_PATH));
+    Graphs.Issue group = null;
+    for (Graphs.Issue i : demo.items) if ("unnamed_group".equals(i.kind)) group = i;
+    assertNotNull("the demo has an unnamed group", group);
+    List<Graphs.Action> offered = GraphText.offered(group);
+    assertEquals(1, offered.size());
+    assertEquals("ask", offered.get(0).kind);
+    assertEquals(Collections.singletonList("Only the web People page can name a group for now."), GraphText.notOffered(group));
+    // The server's words as they come: an unavailable action of a kind the app knows, with and without its reason.
+    Graphs.Issues x = Graphs.parseIssues("{\"items\":[{\"id\":\"i\",\"kind\":\"junk_person\",\"actions\":["
+      + "{\"kind\":\"rename\",\"label\":\"Rename\",\"available\":false,\"why\":\"the registry is read-only. \",\"method\":\"POST\",\"path\":\"/api/v1/meetings/v1/people/p_1/rename\"},"
+      + "{\"kind\":\"open\",\"label\":\"Open\",\"available\":false,\"link\":\"suslik://person/p_1\"},"
+      + "{\"kind\":\"ask\",\"label\":\"Ask Suslik\",\"available\":true,\"prompt\":\"What is it?\"}]}]}");
+    Graphs.Issue i = x.items.get(0);
+    assertEquals(1, GraphText.offered(i).size());
+    assertEquals("ask", GraphText.offered(i).get(0).kind);
+    assertEquals(Collections.singletonList("The registry is read-only."), GraphText.notOffered(i));
+  }
 }

@@ -202,7 +202,7 @@ class SusSourceController(
           marked(MemorySources.sinceValue(m.since), waiting, "since"), MEMORY, if ("since" in waiting) ColorId.textNeutral else 0)
         MemoryRow.PRIORITY -> valued(R.id.btn_suslikSourcePriority, R.drawable.baseline_signal_cellular_alt_24, MemorySources.priorityTitle(),
           marked(MemorySources.priority(m.priority), waiting, "priority"), MEMORY, if ("priority" in waiting) ColorId.textNeutral else 0)
-        MemoryRow.LAST_RUN -> lastRunRow(MemorySources.memoryLastRun(s)!!, MEMORY)
+        MemoryRow.LAST_RUN -> lastRunRow(MemorySources.memoryLastRun(s)!!, MEMORY, MemorySources.lastRunTitle(null))
         // its own line under the card (a sentence: a text view wraps it whole)
         MemoryRow.WAITS -> null
         MemoryRow.FEED_NOW -> action(R.id.btn_suslikSourceFeedNow, R.drawable.baseline_update_24, MemorySources.feedNow(), MEMORY)
@@ -219,7 +219,7 @@ class SusSourceController(
         BackupRow.SWITCH -> toggle(R.id.btn_suslikSourceBackup, if (b.isSync) R.drawable.baseline_sync_24 else R.drawable.baseline_cloud_done_24, MemorySources.backupSwitch(b),
           if ("backup" in waiting) MemorySourcesQueue.pending(MemorySourcesQueue.onOff(b.on)) else MemorySources.backupSwitchLine(b, b.on),
           tile, b.on, "backup" in waiting)
-        BackupRow.LAST_RUN -> lastRunRow(b.lastRun!!, tile)
+        BackupRow.LAST_RUN -> lastRunRow(b.lastRun!!, tile, MemorySources.lastRunTitle(b))
         BackupRow.NEWEST -> valued(R.id.btn_suslikSourceInfo, R.drawable.baseline_today_24, MemorySources.newestTitle(b), me.jagajaga.suslik.core.GraphText.date(b.newest, today) ?: b.newest, tile)
         BackupRow.PHONE -> {
           val p = b.phones[phone++]
@@ -231,8 +231,8 @@ class SusSourceController(
     }
   }
 
-  private fun lastRunRow(r: MemorySources.Run, tile: Int) =
-    valued(R.id.btn_suslikSourceInfo, R.drawable.baseline_history_24, MemorySources.lastRunTitle(), MemorySources.lastRun(r, now, ZoneId.systemDefault(), h24), tile,
+  private fun lastRunRow(r: MemorySources.Run, tile: Int, title: String) =
+    valued(R.id.btn_suslikSourceInfo, R.drawable.baseline_history_24, title, MemorySources.lastRun(r, now, ZoneId.systemDefault(), h24), tile,
       if (!r.ok && !r.running) ColorId.textNegative else 0)
 
   /** A view-only scope row: its title and value, its rule and items (a long list folded until tapped). */

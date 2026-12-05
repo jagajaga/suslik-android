@@ -3808,7 +3808,7 @@ PY
             # fixes a duplicate.
             front_link memory; sleep 6
             shot "$GF-6-health"
-            for s in $(seq 1 16); do dump "$OUT/.gh.xml"; ui "$OUT/.gh.xml" text "is listed as a person" >/dev/null 2>&1 && break; adb shell input swipe $((GW / 12)) $((GH * 85 / 100)) $((GW / 12)) $((GH * 45 / 100)) 1500; sleep 2; done
+            for s in $(seq 1 40); do dump "$OUT/.gh.xml"; ui "$OUT/.gh.xml" text "is listed as a person" >/dev/null 2>&1 && break; adb shell input swipe $((GW / 12)) $((GH * 85 / 100)) $((GW / 12)) $((GH * 45 / 100)) 1500; sleep 2; done
             o0=$(glog "menus options end")
             if tap "$OUT/.gh.xml" text "is listed as a person"; then
               sleep 3; shot "$GF-7-junk"
@@ -3822,7 +3822,18 @@ PY
                 adb shell input keyevent 4; sleep 2; front_link memory; sleep 4
               else fail "graphs-flow ($GF): no Ask Suslik in the junk person's sheet"; fi
             else fail "graphs-flow ($GF): no junk person in Data health"; fi
-            for s in $(seq 1 16); do dump "$OUT/.gh.xml"; ui "$OUT/.gh.xml" text "Tennis Club Bot" >/dev/null 2>&1 && break; adb shell input swipe $((GW / 12)) $((GH * 85 / 100)) $((GW / 12)) $((GH * 45 / 100)) 1500; sleep 2; done
+            # A fix the server says is not possible yet (naming a group: only the web People page can) is never a button,
+            # greyed or not: the unnamed group's sheet offers Ask Suslik only and says the reason as a plain line.
+            for s in $(seq 1 40); do dump "$OUT/.gh.xml"; ui "$OUT/.gh.xml" text "A Telegram group has no name" >/dev/null 2>&1 && break; adb shell input swipe $((GW / 12)) $((GH * 85 / 100)) $((GW / 12)) $((GH * 45 / 100)) 1500; sleep 2; done
+            if tap "$OUT/.gh.xml" text "A Telegram group has no name"; then
+              sleep 3; shot "$GF-7b-unnamed-group"
+              adb logcat -d -s Suslik:I | grep "graphs issue sheet unnamed_group:tgchat_1000000001" | tail -1 | grep -E ": ask \|" | grep -q "Only the web People page can name a group for now\." \
+                && echo "graphs-flow: the unnamed group's sheet offers Ask Suslik and says why it cannot be named here" \
+                || fail "graphs-flow ($GF): the unnamed group's sheet offers a fix it cannot do, or says no reason"
+              adb shell input keyevent 4; sleep 2
+            else fail "graphs-flow ($GF): no unnamed group in Data health"; fi
+            front_link memory; sleep 4
+            for s in $(seq 1 40); do dump "$OUT/.gh.xml"; ui "$OUT/.gh.xml" text "Tennis Club Bot" >/dev/null 2>&1 && break; adb shell input swipe $((GW / 12)) $((GH * 85 / 100)) $((GW / 12)) $((GH * 45 / 100)) 1500; sleep 2; done
             # Offline (owner: "all apps must be fast and work offline with cache"): the tap is taken at once, the bot
             # leaves the list, the fix waits on the phone ("waiting to sync", no spinner) and is sent once back online.
             # The loop stops as the row comes up from the bottom edge: a little further, so it and its state are in view.
@@ -3848,7 +3859,7 @@ PY
                 grep -q "is listed as a person\|may be one person" "$OUT/$GF-7d-synced.xml" && echo "graphs-flow: the page stayed at the problems (no jump to the top)" || fail "graphs-flow ($GF): the page jumped away from the problems"
               else fail "graphs-flow ($GF): no Not a person in the bot's sheet"; front_link settings/demo-people-online; fi
             else fail "graphs-flow ($GF): no Tennis Club Bot in Data health"; fi
-            for s in $(seq 1 16); do dump "$OUT/.gh.xml"; ui "$OUT/.gh.xml" text "Samuel Patel" >/dev/null 2>&1 && break; adb shell input swipe $((GW / 12)) $((GH * 85 / 100)) $((GW / 12)) $((GH * 45 / 100)) 1500; sleep 2; done
+            for s in $(seq 1 40); do dump "$OUT/.gh.xml"; ui "$OUT/.gh.xml" text "Samuel Patel" >/dev/null 2>&1 && break; adb shell input swipe $((GW / 12)) $((GH * 85 / 100)) $((GW / 12)) $((GH * 45 / 100)) 1500; sleep 2; done
             o0=$(glog "menus options end")
             if tap "$OUT/.gh.xml" text "Samuel Patel"; then
               sleep 3; shot "$GF-9-duplicate"
