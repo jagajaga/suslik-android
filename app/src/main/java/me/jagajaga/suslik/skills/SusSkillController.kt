@@ -17,10 +17,6 @@ import org.thunderdog.challegram.telegram.TdlibUi
 import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.tool.Screen
 import org.thunderdog.challegram.ui.InstantViewController
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 /** A learned skill, drawn by Telegram X's Instant View (see [SkillPage]): what changed first, then the whole skill. */
 // feature: skills
@@ -62,11 +58,8 @@ class SusSkillController(context: Context, tdlib: Tdlib, private val skill: Skil
   }
 
   companion object {
-    /** "Nov 15, 01:59" (with the year when it isn't this one). */
-    fun whenText(ms: Long): String {
-      val then = Calendar.getInstance().apply { timeInMillis = ms }
-      val sameYear = then.get(Calendar.YEAR) == Calendar.getInstance().get(Calendar.YEAR)
-      return SimpleDateFormat(me.jagajaga.suslik.settings.datePattern(if (sameYear) "MMMd" else "yMMMd") + ", HH:mm", me.jagajaga.suslik.settings.uiLocale()).format(Date(ms))
-    }
+    /** "15 Nov, 1:59" (today the time alone; another year the day with its year): [me.jagajaga.suslik.core.When]. */
+    fun whenText(ms: Long): String = me.jagajaga.suslik.core.When.`when`(ms / 1000L)
+
   }
 }

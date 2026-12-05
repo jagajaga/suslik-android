@@ -34,7 +34,8 @@ public class UpdatesTest {
     assertEquals(2, u.shownReleases().size());
     Updates.Release first = u.shownReleases().get(0);
     assertEquals(Arrays.asList("Search in PDFs"), first.added); // blank lines dropped
-    assertEquals("What's new in v1.3.0 · Nov 28, 2026", u.releaseHeader(first));
+    // the day as every other day in the app (When: the phone's locale, the year only when it is not this one)
+    assertEquals("What's new in v1.3.0 · " + When.day("2026-11-28"), u.releaseHeader(first));
     assertEquals("What's new in v1.2.5", u.releaseHeader(u.shownReleases().get(1)));
     assertFalse(u.updateNowAvailable);
     assertEquals("Update the server where it is installed", u.updateNowDetail);
@@ -48,7 +49,7 @@ public class UpdatesTest {
     assertEquals(Updates.State.UP_TO_DATE, u.state());
     assertEquals("Suslik is up to date", u.statusTitle());
     assertEquals(1, u.shownReleases().size());
-    assertEquals("In v1.2.0 · Nov 10, 2026", u.releaseHeader(u.shownReleases().get(0)));
+    assertEquals("In v1.2.0 · " + When.day("2026-11-10"), u.releaseHeader(u.shownReleases().get(0)));
   }
 
   @Test public void neverChecked () throws Exception {
@@ -67,7 +68,7 @@ public class UpdatesTest {
     assertEquals(Updates.State.CHECK_FAILED, u.state());
     assertEquals("Couldn't check for updates", u.statusTitle());
     assertEquals("Running a development build (6e67cf4)", u.runningLine());
-    assertEquals("Checked 3 d ago", u.latestLine(NOW));
+    assertEquals("Checked 3 days ago", u.latestLine(NOW));
   }
 
   @Test public void olderServerAndServerNull () throws Exception {
@@ -100,8 +101,10 @@ public class UpdatesTest {
   @Test public void words () {
     assertEquals("just now", Updates.ago(30_000));
     assertEquals("12 min ago", Updates.ago(12 * 60_000));
-    assertEquals("47 h ago", Updates.ago(47 * 3_600_000L));
-    assertEquals("2 d ago", Updates.ago(48 * 3_600_000L));
+    assertEquals("23 h ago", Updates.ago(23 * 3_600_000L));
+    // one wording for "ago" in the whole app (When): days in full
+    assertEquals("1 day ago", Updates.ago(47 * 3_600_000L));
+    assertEquals("2 days ago", Updates.ago(48 * 3_600_000L));
     assertNull(Updates.date("2026-13-01"));
     assertNull(Updates.date(null));
     assertEquals(1, Updates.compareVersions("v2.10.0", "2.9.9"));
@@ -117,7 +120,7 @@ public class UpdatesTest {
     assertNull(behind.updateNowNote()); // the demo sends no detail: no line
     Updates current = Updates.parse(DemoUpdates.json(DemoUpdates.Variant.CURRENT, "2.1.4-debug", NOW).toString());
     assertEquals(Updates.State.UP_TO_DATE, current.state());
-    assertEquals("In v1.3.0 · Nov 28, 2026", current.releaseHeader(current.shownReleases().get(0)));
+    assertEquals("In v1.3.0 · " + When.day("2026-11-28"), current.releaseHeader(current.shownReleases().get(0)));
     assertFalse(current.appUpdate("2.1.4-debug"));
     assertTrue(new JSONObject(DemoUpdates.answer(NOW)).has("server"));
   }

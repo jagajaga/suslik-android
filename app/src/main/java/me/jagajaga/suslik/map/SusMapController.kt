@@ -63,8 +63,6 @@ import org.thunderdog.challegram.util.text.Letters
 import org.thunderdog.challegram.v.CustomRecyclerView
 import org.thunderdog.challegram.widget.BetterChatView
 import org.thunderdog.challegram.widget.ShadowView
-import java.text.SimpleDateFormat
-import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
@@ -250,9 +248,8 @@ class SusMapController(context: Context, tdlib: Tdlib, private val person: Strin
     row.setTime(day(m.start))
   }
 
-  private fun day(iso: String?): String = runCatching {
-    SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd"), me.jagajaga.suslik.settings.uiLocale()).format(SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso!!.take(10))!!)
-  }.getOrDefault("")
+  /** The phone's day of a place's visit (its own day, not the UTC one). */
+  private fun day(iso: String?): String = me.jagajaga.suslik.core.When.day(iso) ?: ""
 
   override fun onClick(v: View) {
     val m = (v.tag as? ListItem)?.data as? MapPoint ?: return

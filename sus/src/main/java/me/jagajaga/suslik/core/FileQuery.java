@@ -309,7 +309,6 @@ public final class FileQuery {
   }
 
   private static final String[] MONTHS_EN = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
-  private static final String[] SHORT_EN = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
   public static String rangeLabel (Filters f, TimeZone tz) {
     switch (f.range) {
@@ -326,9 +325,7 @@ public final class FileQuery {
   }
 
   private static String day (long sec, TimeZone tz) {
-    Calendar c = Calendar.getInstance(tz, Locale.ROOT);
-    c.setTimeInMillis(sec * 1000);
-    return c.get(Calendar.DAY_OF_MONTH) + " " + SHORT_EN[c.get(Calendar.MONTH)];
+    return When.day(sec, When.nowSeconds(), When.local().with(tz.toZoneId()));
   }
 
   // ------------------------------------------------------------------ search

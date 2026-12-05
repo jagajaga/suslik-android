@@ -1,0 +1,32 @@
+# Contributing
+
+How to build, test and release is in the [README](README.md); how the app is put together is in
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); formatting and naming are in [docs/CODE_STYLE.md](docs/CODE_STYLE.md).
+This page holds the rules for what the app tells its user.
+
+## UI truth
+
+Everything a screen says must be true, the same wherever it is said, and in words the owner uses.
+
+- **One source of truth.** A fact (is a source on, how much of it is in memory, is it current, is an update out)
+  is read from one field of one answer, by one model function, and every screen that shows it shows that. No
+  screen works a fact out again from other fields or keeps its own rule ("behind after 3 days").
+- **The status lifecycle.** An action the user starts ("Feed now", "Run now", "Check for updates") goes
+  queued → running since a local time → done with what it did ("12 new days", "nothing new"), or failed with a
+  plain reason. It is never "done" before it finished, never "done" without a result, and the app keeps
+  following it until it has an outcome. An unknown state is never shown as its raw value.
+- **Plain words.** No internal names (namespace, episode, the graph, container, HTTP codes, exception text, ids)
+  and no hard line breaks inside a sentence: the text view wraps. An empty or zero value says why it is empty.
+- **Local time.** Every time, day and "ago" goes through `When` (`sus/src/main/java/me/jagajaga/suslik/core/When.java`):
+  the phone's time zone, the app's date locale and the phone's 12/24-hour setting. The server's times arrive as
+  epoch seconds or ISO strings with their offset; an ISO time is never cut to its first ten characters (that is
+  the day in UTC, not the user's day), and the server's clock text ("daily at 12:00") is shown only when the
+  server sends nothing better.
+
+### The guards
+
+These tests fail when a rule above is broken; each prints what to do instead.
+
+| Rule | Guard | Allowlist |
+|---|---|---|
+| Local time | `sus/src/test/java/me/jagajaga/suslik/core/LocalTimeGuardTest.java`: no date formatter, hard "HH:mm" or cut ISO time outside `When` | `sus/src/test/resources/guards/local-time-allowlist.txt` (file names, protocol stamps, demo data, each with why) |

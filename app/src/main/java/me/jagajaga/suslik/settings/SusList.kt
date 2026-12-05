@@ -38,8 +38,8 @@ internal fun rowTime(context: Context, millis: Long): String =
 
 internal fun rowTime(context: Context, millis: Long, kind: MeetingTime.Kind): String = when (kind) {
   MeetingTime.Kind.NOW -> str(SusStrings.UP_NOW)
-  MeetingTime.Kind.TIME -> android.text.format.DateFormat.getTimeFormat(context).format(millis)
-  MeetingTime.Kind.DATE -> java.text.SimpleDateFormat(datePattern("MMMd"), uiLocale()).format(java.util.Date(millis))
+  MeetingTime.Kind.TIME -> me.jagajaga.suslik.core.When.time(millis / 1000L)
+  MeetingTime.Kind.DATE -> me.jagajaga.suslik.core.When.day(millis / 1000L)
 }
 
 /**
@@ -48,7 +48,7 @@ internal fun rowTime(context: Context, millis: Long, kind: MeetingTime.Kind): St
  */
 internal fun uiLocale(): java.util.Locale = org.thunderdog.challegram.core.Lang.dateFormatLocale()
 
-/** A date pattern for [skeleton] ("MMMd", "yMMMd") in [uiLocale]. */
+/** A date pattern for [skeleton] ("MMMd", "yMMMd") in [uiLocale]: only for [me.jagajaga.suslik.ui.SusTime], which hands it to core When. */
 internal fun datePattern(skeleton: String): String = android.text.format.DateFormat.getBestDateTimePattern(uiLocale(), skeleton)
 
 /** [rows] on one card (Telegram X's shadows; the liquid look's inset card), separated. Nothing for no rows. */

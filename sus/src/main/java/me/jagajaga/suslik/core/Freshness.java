@@ -67,16 +67,9 @@ public final class Freshness {
     return head + " · updated " + age(savedAt, now);
   }
 
-  /** "just now", "5 min ago", "3 h ago", "1 day ago", "12 days ago". */
+  /** "just now", "5 min ago", "3 h ago", "1 day ago", "12 days ago" ([When#ago]); [then], [now] in milliseconds. */
   public static String age (long then, long now) {
-    long s = Math.max(0, (now - then) / 1000);
-    if (s < 60) return "just now";
-    long m = s / 60;
-    if (m < 60) return m + " min ago";
-    long h = m / 60;
-    if (h < 24) return h + " h ago";
-    long d = h / 24;
-    return d + (d == 1 ? " day ago" : " days ago");
+    return When.ago(then / 1000L, now / 1000L);
   }
 
 

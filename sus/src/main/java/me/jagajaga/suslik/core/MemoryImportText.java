@@ -4,11 +4,7 @@
  */
 package me.jagajaga.suslik.core;
 
-import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -22,8 +18,6 @@ import java.util.Locale;
 public final class MemoryImportText {
   private MemoryImportText () { }
 
-  private static final String[] EN_DAYS = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
-  private static final String[] EN_MONTHS = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
 
   public static String title () {
     return "Memory import";
@@ -151,28 +145,7 @@ public final class MemoryImportText {
    * (a monthly limit's 1st, 00:00) as the date alone: "1 Dec".
    */
   public static String when (long unixSeconds, long nowSeconds, ZoneId zone, boolean h24) {
-    ZonedDateTime t = ZonedDateTime.ofInstant(Instant.ofEpochSecond(unixSeconds), zone);
-    LocalDate today = ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowSeconds), zone).toLocalDate();
-    String time;
-    if (h24) {
-      time = String.format(Locale.ROOT, "%d:%02d", t.getHour(), t.getMinute());
-    } else {
-      int h = t.getHour() % 12 == 0 ? 12 : t.getHour() % 12;
-      time = String.format(Locale.ROOT, "%d:%02d %s", h, t.getMinute(), t.getHour() < 12 ? "AM" : "PM");
-    }
-    long days = ChronoUnit.DAYS.between(today, t.toLocalDate());
-    if (days == 0) {
-      return time;
-    }
-    boolean midnight = t.getHour() == 0 && t.getMinute() == 0;
-    if (days > 0 && days < 7 && !midnight) {
-      return EN_DAYS[t.getDayOfWeek().getValue() - 1] + " " + time;
-    }
-    String date = t.getDayOfMonth() + " " + EN_MONTHS[t.getMonthValue() - 1];
-    if (t.getYear() != today.getYear()) {
-      date += " " + t.getYear();
-    }
-    return midnight ? date : date + ", " + time;
+    return When.when(unixSeconds, nowSeconds, When.local().with(zone, h24));
   }
 
   /** "Paused by your cap until 19:00", and the other reasons; without a time when the server gives none. */
@@ -248,10 +221,9 @@ public final class MemoryImportText {
 
   /** "26 Nov", "26 Nov 2025" in another year. */
   static String date (long unixSeconds, long nowSeconds, ZoneId zone) {
-    ZonedDateTime t = ZonedDateTime.ofInstant(Instant.ofEpochSecond(unixSeconds), zone);
-    int year = ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowSeconds), zone).getYear();
-    return t.getDayOfMonth() + " " + EN_MONTHS[t.getMonthValue() - 1] + (t.getYear() != year ? " " + t.getYear() : "");
+    return When.day(unixSeconds, nowSeconds, When.local().with(zone));
   }
+
 
   /** Whether the status row shows a determinate bar: once something is counted, while importing, paused or stalled. */
   public static boolean hasBar (MemoryImport m) {
@@ -374,11 +346,7 @@ public final class MemoryImportText {
     if (at <= 0) {
       return "—";
     }
-    long s = Math.max(0, nowSeconds - at);
-    if (s < 60) return s + " s ago";
-    if (s < 3600) return s / 60 + " min ago";
-    if (s < 48 * 3600) return s / 3600 + " h ago";
-    return GraphText.count(s / 86400, "day", "days") + " ago";
+    return When.agoTicking(at, nowSeconds);
   }
 
   public static String rateTitle () {

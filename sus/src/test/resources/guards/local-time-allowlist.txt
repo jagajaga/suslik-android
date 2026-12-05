@@ -1,0 +1,25 @@
+# Places that may format or cut a time outside core/When.java (LocalTimeGuardTest).
+# One line each: <path under app/src/main/java or sus/src/main/java> | <term> | why it is not a time shown to the user
+# Keep it short: a time anyone reads goes through When.
+
+me/jagajaga/suslik/ui/SusTime.kt | DateFormat. | hands the phone's 12/24-hour setting to When
+me/jagajaga/suslik/settings/SusList.kt | DateFormat. | datePattern: the locale's day order, handed to When by SusTime
+me/jagajaga/suslik/meetings/MeetingsDemo.kt | SimpleDateFormat | demo data: writes the server's own ISO stamps
+me/jagajaga/suslik/meetings/MeetingsDemo.kt | "...HH:mm..." | demo data: writes the server's own ISO stamps
+me/jagajaga/suslik/notes/NotesDemo.kt | SimpleDateFormat | demo data: reads its own fixed stamps
+me/jagajaga/suslik/notes/NotesDemo.kt | "...HH:mm..." | demo data: reads its own fixed stamps
+me/jagajaga/suslik/ui/SusShare.java | SimpleDateFormat | a shared file's name ("2026-12-05 18.26"), not a label
+me/jagajaga/suslik/core/ExportName.java | SimpleDateFormat | an exported file's name, not a label
+me/jagajaga/suslik/core/DemoUpdates.java | SimpleDateFormat | demo data: the server's "2026-12-05" days
+me/jagajaga/suslik/core/LiveJournal.java | SimpleDateFormat | the journal's UTC protocol stamp, never shown
+me/jagajaga/suslik/core/FileList.java | SimpleDateFormat | the "2026-12-05" key files are grouped by, in the phone's zone
+me/jagajaga/suslik/core/MeetingExport.java | SimpleDateFormat | parses meeting-sync's stamps (protocol), shows nothing
+me/jagajaga/suslik/core/TextComments.java | SimpleDateFormat | the prompt sent to the assistant, with its UTC offset written out
+me/jagajaga/suslik/core/SusPair.java | DateTimeFormatter | reads the server's HTTP Date header (clock check)
+me/jagajaga/suslik/graphs/SusGraphsController.kt | .take(10) | ten nodes of a list, not a time
+me/jagajaga/suslik/core/LiveJournal.java | "...HH:mm..." | the journal's UTC protocol stamp, never shown
+me/jagajaga/suslik/core/MeetingExport.java | "...HH:mm..." | parses meeting-sync's stamps (protocol), shows nothing
+me/jagajaga/suslik/core/TextComments.java | "...HH:mm..." | the prompt sent to the assistant, with its UTC offset written out
+me/jagajaga/suslik/core/DemoLive.java | Instant.toString() | demo data: the server's own ISO stamp
+me/jagajaga/suslik/core/CardCheck.java | substring(0, 10) | a card number's 19 digits, not a time
+me/jagajaga/suslik/cache/SusCache.kt | .take(10) | 16 characters of a hash, not a time

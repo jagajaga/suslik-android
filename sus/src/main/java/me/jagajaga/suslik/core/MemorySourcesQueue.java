@@ -196,13 +196,7 @@ public final class MemorySourcesQueue {
 
   /** "just now", "5 min ago", "3 h ago", "2 days ago". */
   public static String ago (long ms) {
-    long min = ms / 60_000;
-    if (min < 1) return "just now";
-    if (min < 60) return min + " min ago";
-    long h = min / 60;
-    if (h < 24) return h + " h ago";
-    long d = h / 24;
-    return GraphText.count(d, "day", "days") + " ago";
+    return When.ago(0, Math.max(0, ms) / 1000L);
   }
 
   /** A control's value while its change waits: "Paused · waiting to send" (short: a switch's line is one line). */

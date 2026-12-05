@@ -5,7 +5,6 @@
 package me.jagajaga.suslik.people
 
 import java.text.Collator
-import java.util.Calendar
 import java.util.Locale
 
 /** One person in the People list (a named voice, or a registry person found by search). */
@@ -86,25 +85,14 @@ object People {
       .map { (k, v) -> k to v.sortedWith { a, b -> collator.compare(a.name, b.name) } }
   }
 
-  /** Local date parts of an ISO time, or null. */
+  /** The phone's day of an ISO time (its offset honoured, never the UTC day) as (year, month, day), or null. */
   fun date(iso: String?): Triple<Int, Int, Int>? {
-    if (iso == null || iso.length < 10) return null
-    val y = iso.substring(0, 4).toIntOrNull() ?: return null
-    val m = iso.substring(5, 7).toIntOrNull() ?: return null
-    val d = iso.substring(8, 10).toIntOrNull() ?: return null
-    if (m !in 1..12 || d !in 1..31) return null
-    return Triple(y, m, d)
+    val d = me.jagajaga.suslik.core.When.localDay(iso, me.jagajaga.suslik.core.When.local().zone) ?: return null
+    return Triple(d.year, d.monthValue, d.dayOfMonth)
   }
 
-  /** Milliseconds of an ISO local time (midnight when only the date is known), or null. */
-  fun millis(iso: String?): Long? {
-    val (y, m, d) = date(iso) ?: return null
-    val cal = Calendar.getInstance()
-    cal.clear()
-    val time = iso!!.drop(11)
-    cal.set(y, m - 1, d, time.take(2).toIntOrNull() ?: 0, time.drop(3).take(2).toIntOrNull() ?: 0)
-    return cal.timeInMillis
-  }
+  /** Milliseconds of an ISO time (its offset honoured; midnight here when only the date is known), or null. */
+  fun millis(iso: String?): Long? = me.jagajaga.suslik.core.When.parse(iso).takeIf { it >= 0 }?.let { it * 1000L }
 
   /**
    * The row under a name: "4 meetings · last Oct 22 · Mapwise"; with one meeting just its date

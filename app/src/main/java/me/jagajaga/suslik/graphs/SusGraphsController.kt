@@ -148,7 +148,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     else -> false
   }
 
-  private val today: String get() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+  private val today: String get() = me.jagajaga.suslik.core.When.today()
 
   // ---------------------------------------------------------------- rows
 

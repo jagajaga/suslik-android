@@ -18,7 +18,6 @@ import me.jagajaga.suslik.core.SecretDraft
 import me.jagajaga.suslik.core.Secrets
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
-import me.jagajaga.suslik.settings.datePattern
 import org.drinkless.tdlib.TdApi
 import org.json.JSONArray
 import org.json.JSONObject
@@ -31,8 +30,6 @@ import org.thunderdog.challegram.ui.ListItem
 import org.thunderdog.challegram.util.text.TextColorSets
 import org.thunderdog.challegram.util.text.TextWrapper
 import org.thunderdog.challegram.widget.MaterialEditTextGroup
-import java.text.DateFormat
-import java.util.Date
 
 internal fun JSONArray?.objects(): List<JSONObject> = (0 until (this?.length() ?: 0)).mapNotNull { this!!.optJSONObject(it) }
 
@@ -81,22 +78,12 @@ internal fun multi(id: Int, icon: Int, under: String, text: String, code: Int = 
 /** The row's payload: a Multi row's, or the item's own data. */
 internal val ListItem.payload: Any? get() = (data as? Multi)?.payload ?: data
 
-/** "Nov 13" this year, "Nov 13, 2025" before; "" for 0. Unix seconds. */
-internal fun day(unixSeconds: Long): String {
-  if (unixSeconds <= 0) return ""
-  val at = java.util.Calendar.getInstance().apply { timeInMillis = unixSeconds * 1000L }
-  val thisYear = at.get(java.util.Calendar.YEAR) == java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-  return if (thisYear) android.text.format.DateFormat.format(datePattern("MMMd"), at).toString()
-  else DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(unixSeconds * 1000L))
-}
+/** "13 Nov" this year, "13 Nov 2025" before; "" for 0. Unix seconds ([me.jagajaga.suslik.core.When]). */
+internal fun day(unixSeconds: Long): String = if (unixSeconds <= 0) "" else me.jagajaga.suslik.core.When.day(unixSeconds)
 
-/** "Nov 13, 18:03" (today: "18:03"). */
-internal fun moment(context: Context, unixSeconds: Long): String {
-  if (unixSeconds <= 0) return ""
-  val ms = unixSeconds * 1000L
-  val time = android.text.format.DateFormat.getTimeFormat(context).format(Date(ms))
-  return if (android.text.format.DateUtils.isToday(ms)) time else day(unixSeconds) + ", " + time
-}
+/** "13 Nov, 18:03" (today: "18:03"). */
+@Suppress("UNUSED_PARAMETER")
+internal fun moment(context: Context, unixSeconds: Long): String = if (unixSeconds <= 0) "" else me.jagajaga.suslik.core.When.`when`(unixSeconds)
 
 /** "in 25 min" until a request expires. */
 internal fun leftText(expires: Long): String {

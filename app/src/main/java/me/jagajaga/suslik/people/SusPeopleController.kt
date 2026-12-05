@@ -35,13 +35,10 @@ import org.thunderdog.challegram.widget.BetterChatView
 /** Plurals and dates shared by the People screens. */
 internal object PeopleText {
   fun meetings(n: Int) = People.en(n, "meeting", "meetings")
-  fun date(context: Context, iso: String): String {
-    val ms = People.millis(iso) ?: return ""
-    val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-    val sameYear = People.date(iso)?.first == year
-    return java.text.SimpleDateFormat(me.jagajaga.suslik.settings.datePattern(if (sameYear) "MMMd" else "MMMdyyyy"),
-      me.jagajaga.suslik.settings.uiLocale()).format(java.util.Date(ms))
-  }
+  /** "29 Oct" / "29 Oct 2025": the phone's day of [iso] ([me.jagajaga.suslik.core.When]). */
+  @Suppress("UNUSED_PARAMETER")
+  fun date(context: Context, iso: String): String = me.jagajaga.suslik.core.When.day(iso) ?: ""
+
   fun personSubtitle(context: Context, p: PersonEntry) = People.subtitle(p, { date(context, it) }, ::meetings, "last")
   /** A section header on the list's filling, in the neutral accent. */
   fun filledHeader(view: android.widget.TextView, theme: org.thunderdog.challegram.navigation.ViewController<*>) {

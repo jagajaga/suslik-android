@@ -74,9 +74,9 @@ class SusSourceController(
 ) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikMemorySource
   override fun getName(): CharSequence = MemorySources.title(source)
-  private val today: String get() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+  private val today: String get() = me.jagajaga.suslik.core.When.today()
   private val now: Long get() = System.currentTimeMillis() / 1000
-  private val h24: Boolean get() = android.text.format.DateFormat.is24HourFormat(context())
+  private val h24: Boolean get() = me.jagajaga.suslik.core.When.local().h24
   /** Characters a line of a row's grey lines or a note holds at this width (lines are broken here, whole). */
   private val rowLine: Int get() = MemorySources.lineWidth(textWidthDp(), false)
   private val sheetLine: Int get() = MemorySources.lineWidth(textWidthDp(), true)

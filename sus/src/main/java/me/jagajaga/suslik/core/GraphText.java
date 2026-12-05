@@ -40,23 +40,12 @@ public final class GraphText {
   private static final String[] EN_MONTHS = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
   private static final String[] EN_MONTHS_NOM = EN_MONTHS;
 
-  /** "11 Nov" from "2026-11-11" or an ISO time; with the year when it is not [today]'s. Null for nothing. */
+  /**
+   * "11 Nov" from "2026-11-11", or the phone's day of an ISO time (never its UTC day); with the year when it is not
+   * [today]'s ([When#day]). Null for nothing or a malformed one.
+   */
   public static String date (String day, String today) {
-    if (day == null || day.length() < 10) return null;
-    int y, m, d;
-    try {
-      y = Integer.parseInt(day.substring(0, 4));
-      m = Integer.parseInt(day.substring(5, 7));
-      d = Integer.parseInt(day.substring(8, 10));
-    } catch (NumberFormatException e) {
-      return day;
-    }
-    if (m < 1 || m > 12) return day;
-    String s = d + " " + EN_MONTHS[m - 1];
-    // No [today]: this year by the clock.
-    String year = today != null && today.length() >= 4 ? today.substring(0, 4) : Integer.toString(java.util.Calendar.getInstance().get(java.util.Calendar.YEAR));
-    boolean sameYear = year.equals(day.substring(0, 4));
-    return sameYear ? s : s + " " + y;
+    return When.day(day, today, When.local());
   }
 
   /** A month label under a sparkline: "Nov" / "ноя" from "2026-11". */

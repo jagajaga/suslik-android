@@ -301,17 +301,8 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     }
   }
 
-  /** "2 December" (this year) or "28 November 2025", in the app's language. */
-  private fun dayTitle(ymd: String): String {
-    val d = runCatching {
-      java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).apply { isLenient = false }.parse(ymd)
-    }.getOrNull() ?: return ymd
-    val cal = java.util.Calendar.getInstance()
-    val year = cal.get(java.util.Calendar.YEAR)
-    cal.time = d
-    val skeleton = if (cal.get(java.util.Calendar.YEAR) == year) "dMMMM" else "dMMMMy"
-    return java.text.SimpleDateFormat(datePattern(skeleton), uiLocale()).format(d)
-  }
+  /** "2 December" (this year) or "28 November 2025", in the app's language ([me.jagajaga.suslik.core.When]). */
+  private fun dayTitle(ymd: String): String = me.jagajaga.suslik.core.When.longDay(ymd, me.jagajaga.suslik.core.When.local()) ?: ymd
 
   /** An app build's card title: its date, else its version. */
   private fun appTitle(r: Updates.AppRelease): String =

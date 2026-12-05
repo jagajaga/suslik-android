@@ -11,7 +11,6 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Settings ▸ Updates: the gateway's GET /api/v1/updates (owner only) — which release the server runs, the newest one,
@@ -330,24 +329,15 @@ public final class Updates {
     return "Version " + plain(appVersion);
   }
 
-  /** "just now", "12 min ago", "3 h ago", "2 d ago". */
+  /** How long ago, [millis] back: "just now", "12 min ago", "3 h ago", "2 days ago" ([When#ago]). */
   public static String ago (long millis) {
-    long min = Math.max(0, millis) / 60_000L;
-    if (min < 1) return "just now";
-    if (min < 60) return min + " min ago";
-    if (min < 48 * 60) return (min / 60) + " h ago";
-    return (min / (24 * 60)) + " d ago";
+    return When.ago(0, Math.max(0, millis) / 1000L);
   }
 
-  private static final String[] MONTHS = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-
-  /** "2026-11-28" → "Nov 28, 2026" (the app's English, like its other rows); null for none or a malformed one. */
+  /** "2026-11-28" → "28 Nov" (this year) / "28 Nov 2025", as every other day in the app ([When]); null for none. */
   public static String date (String ymd) {
     if (ymd == null || !ymd.matches("\\d{4}-\\d{2}-\\d{2}")) return null;
-    int m = Integer.parseInt(ymd.substring(5, 7));
-    int d = Integer.parseInt(ymd.substring(8, 10));
-    if (m < 1 || m > 12 || d < 1 || d > 31) return null;
-    return String.format(Locale.ROOT, "%s %d, %s", MONTHS[m - 1], d, ymd.substring(0, 4));
+    return When.day(ymd);
   }
 
   /** "v2.1.4-debug" → "2.1.4". */

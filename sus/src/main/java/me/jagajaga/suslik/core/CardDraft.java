@@ -305,7 +305,8 @@ public final class CardDraft {
   static String when (String type, String value, Locale locale) {
     int[] d = parseWhen(value);
     if (d == null) return value;
-    String time = d[3] >= 0 ? String.format(Locale.ROOT, "%02d:%02d", d[3], d[4]) : "";
+    // the clock as the phone shows it (12 or 24 hours)
+    String time = d[3] >= 0 && d[3] < 24 && d[4] >= 0 && d[4] < 60 ? When.clock(d[3], d[4], When.local()) : "";
     if (Card.TIME.equals(type)) return time.isEmpty() ? value : time;
     if (d[0] < 0) return value;
     Calendar c = Calendar.getInstance();

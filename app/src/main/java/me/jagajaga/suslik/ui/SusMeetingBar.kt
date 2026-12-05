@@ -15,8 +15,6 @@ import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.MainActivity
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.MessagesController
-import java.text.SimpleDateFormat
-import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
@@ -77,7 +75,7 @@ object SusMeetingBar {
   /** "Meeting · Oct 29 · 25:18", or "3 meetings" (their days differ; the first message lists them). */
   fun title(r: RemoteRecording?, count: Int): String {
     val day = if (count > 1) null else r?.meetingStart?.let { iso ->
-      runCatching { SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd"), me.jagajaga.suslik.settings.uiLocale()).format(SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso.take(10))!!) }.getOrNull()
+      me.jagajaga.suslik.core.When.day(iso)
     }
     val head = if (count > 1) "$count meetings" else "Meeting"
     return listOfNotNull(head, day, if (count == 1) r?.durationS?.let { Display.duration(it) }?.ifEmpty { null } else null).joinToString(" · ")

@@ -84,7 +84,7 @@ object Glass {
   @JvmStatic fun liveBarNote(): String? {
     if (!liveBarPaused()) return null
     val at = prefs().getLong("live_failed_at", 0L)
-    val day = if (at > 0) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(at)) else "?"
+    val day = if (at > 0) me.jagajaga.suslik.core.When.`when`(at / 1000L) else "?"
     return "Frosted bar paused: the app stopped responding on $day. It comes back by itself after the next normal start."
   }
 

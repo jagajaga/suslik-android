@@ -481,7 +481,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     // Where it comes from: what each source holds (meetings open the Meetings tab).
     d?.let { sourcesLine(it) }?.takeIf { it.isNotEmpty() }?.let { line ->
       card(listOf(info(R.id.btn_suslikDossierSources, R.drawable.baseline_layers_24, "From", DossierRow("sources", value = line))))
-      if (d.updatedAt > 0) add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "Updated " + PeopleText.date(context(), java.time.Instant.ofEpochSecond(d.updatedAt).toString()) +
+      if (d.updatedAt > 0) add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, "Updated " + me.jagajaga.suslik.core.When.day(d.updatedAt) +
         " · from ${d.sourceCount} sources. Long-press a line that is wrong.", false))
     }
 

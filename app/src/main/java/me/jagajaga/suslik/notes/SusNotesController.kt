@@ -22,10 +22,7 @@ import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
 import org.thunderdog.challegram.v.CustomRecyclerView
 import java.text.NumberFormat
-import java.text.SimpleDateFormat
-import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 
 /** A vault folder with its size. */
 data class NoteFolder(val name: String, val path: String, val count: Int)
@@ -129,13 +126,9 @@ abstract class NotesList(context: Context, tdlib: Tdlib) : SusList(context, tdli
       return "$num " + if (n == 1) "note" else "notes"
     }
 
-    /** "Oct 29", with the year when it is not this year's. */
-    fun day(unixSeconds: Long): String {
-      if (unixSeconds <= 0) return ""
-      val then = Calendar.getInstance().apply { timeInMillis = unixSeconds * 1000 }
-      val sameYear = then.get(Calendar.YEAR) == Calendar.getInstance().get(Calendar.YEAR)
-      return SimpleDateFormat(me.jagajaga.suslik.settings.datePattern(if (sameYear) "MMMd" else "yMMMd"), me.jagajaga.suslik.settings.uiLocale()).format(Date(unixSeconds * 1000))
-    }
+    /** "29 Oct", with the year when it is not this year's ([me.jagajaga.suslik.core.When]). */
+    fun day(unixSeconds: Long): String = if (unixSeconds <= 0) "" else me.jagajaga.suslik.core.When.day(unixSeconds)
+
   }
 }
 
@@ -154,7 +147,7 @@ class SusNotesController(context: Context, tdlib: Tdlib) : NotesList(context, td
   override fun pageItems(): List<ListItem> = buildList {
     val now = Date()
     add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikNoteToday, R.drawable.baseline_today_24, "Today", false)
-      .setStringValue(listOfNotNull(SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd"), me.jagajaga.suslik.settings.uiLocale()).format(now),
+      .setStringValue(listOfNotNull(me.jagajaga.suslik.core.When.day(now.time / 1000L),
         when {
           today == null -> null
           todayEntries == 1 -> "1 entry"
@@ -217,7 +210,7 @@ class SusNotesController(context: Context, tdlib: Tdlib) : NotesList(context, td
         rebuild()
       }
     }
-    val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    val date = me.jagajaga.suslik.core.When.today()   // the phone's day, as the server's notes are named
     cachedGet("/api/v1/notes/daily?date=$date") { json, _ ->
       val row = json?.let { runCatching { JSONObject(it).optJSONObject("note")?.let(NoteRow::parse) }.getOrNull() } ?: return@cachedGet
       UI.post {

@@ -106,14 +106,18 @@ public class CardFoldTest {
 
   @Test
   public void datesTodayThisYearAndBefore () {
-    assertEquals("09:05", CardFold.when(1795010700L, NOW, NEW_YORK));       // 2026-11-18 09:05
+    assertEquals("9:05", CardFold.when(1795010700L, NOW, NEW_YORK));       // 2026-11-18 09:05
     assertEquals("17 Nov, 23:59", CardFold.when(1794977940L, NOW, NEW_YORK));
     assertEquals("3 Jan 2025", CardFold.when(1735923600L, NOW, NEW_YORK));
-    // the app's own clock (12 hours on this phone) for the time part; a past year has none
-    CardFold.Clock twelve = at -> "9:05 AM";
-    assertEquals("9:05 AM", CardFold.when(1795010700L, NOW, NEW_YORK, twelve));
-    assertEquals("17 Nov, 9:05 AM", CardFold.when(1794977940L, NOW, NEW_YORK, twelve));
-    assertEquals("3 Jan 2025", CardFold.when(1735923600L, NOW, NEW_YORK, twelve));
+    // the phone's 12-hour setting (When's style) for the time part; a past year has none
+    When.use(() -> new When.Style(java.time.ZoneId.of("UTC"), java.util.Locale.ENGLISH, false, "d MMM", "d MMM y"));
+    try {
+      assertEquals("9:05 AM", CardFold.when(1795010700L, NOW, NEW_YORK));
+      assertEquals("17 Nov, 11:59 PM", CardFold.when(1794977940L, NOW, NEW_YORK));
+      assertEquals("3 Jan 2025", CardFold.when(1735923600L, NOW, NEW_YORK));
+    } finally {
+      When.use(null);
+    }
   }
 
   @Test

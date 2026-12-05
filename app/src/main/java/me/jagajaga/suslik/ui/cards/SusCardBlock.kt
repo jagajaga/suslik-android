@@ -519,9 +519,7 @@ class SusCardBlock(private val msg: TGMessage) {
   /** Answered: ✓ (✕ for a cancel) the answer in the text colour, then " · in Telegram · 11:52" lighter (as the Mac). */
   private inner class ResultRow(val card: Card, w: Int) : Row(8) {
     private val answer = CardFold.answerText(card)
-    private val tail = CardFold.answerTail(card, System.currentTimeMillis() / 1000L, TimeZone.getDefault()) { at ->
-      org.thunderdog.challegram.core.Lang.time(at, java.util.concurrent.TimeUnit.SECONDS)
-    }
+    private val tail = CardFold.answerTail(card, System.currentTimeMillis() / 1000L, TimeZone.getDefault())
     init { h = dp(24f) + dp(12f) }
 
     override fun draw(c: Canvas, d: CardDraft) {

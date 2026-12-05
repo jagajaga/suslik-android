@@ -562,7 +562,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
         val d = o?.let { runCatching { me.jagajaga.suslik.meetings.MeetingData.parseDetail(it) }.getOrNull() }
         if (d != null) {
           val who = d.speakers.associate { it.speaker to it.label }
-          val start = d.start?.let { android.text.format.DateFormat.format("d MMM yyyy, HH:mm", it).toString() }
+          val start = d.start?.let { me.jagajaga.suslik.core.When.full(it / 1000L) }
           val sub = listOfNotNull(start, if (d.length > 0) duration(d.length) else null).joinToString(" · ")
           val text = FileList.transcriptText(d.title.ifBlank { m.name }, sub, d.turns.map { FileList.Line(it.start, who[it.speaker], it.text) })
           texts[i] = java.io.File(dir, names[i]).apply { writeText(text) }

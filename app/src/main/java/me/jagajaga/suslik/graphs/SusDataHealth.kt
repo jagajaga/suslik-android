@@ -85,7 +85,7 @@ internal fun ViewController<*>.openSusLink(link: String) {
 // feature: graphs.debug
 // feature: memory.sources
 class SusDataHealth(private val host: ViewController<*>, private val changed: () -> Unit, private val sync: me.jagajaga.suslik.cache.SusSync? = null) {
-  private val today: String get() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+  private val today: String get() = me.jagajaga.suslik.core.When.today()
 
   /** Answers by path; failures as (HTTP status, message). */
   private val answers = HashMap<String, Any>()

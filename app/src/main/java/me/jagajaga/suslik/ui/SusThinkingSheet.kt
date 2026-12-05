@@ -22,8 +22,6 @@ import org.thunderdog.challegram.ui.SettingsAdapter
 import org.thunderdog.challegram.v.CustomRecyclerView
 import org.thunderdog.challegram.widget.PopupLayout
 import org.thunderdog.challegram.widget.ShadowView
-import java.text.DateFormat
-import java.util.Date
 
 /**
  * The steps of a finished reply ("Thought for 23 s" pill, or "Show steps" on the reply): a Telegram X bottom sheet
@@ -40,7 +38,7 @@ object SusThinkingSheet {
     pop.setNeedRootInsets()
     val items = ArrayList<ListItem>()
     items.add(ListItem(ListItem.TYPE_HEADER_PADDED, R.id.btn_suslikStepsTitle, 0, title ?: ThinkingSteps.thoughtFor(run), false).setTextColorId(ColorId.text))
-    val whenText = if (run.startedAt > 0) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(run.startedAt)) else null
+    val whenText = if (run.startedAt > 0) me.jagajaga.suslik.core.When.`when`(run.startedAt / 1000L) else null
     items.add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikStepsNote, 0,
       note ?: listOfNotNull(ThinkingSteps.stepsCount(run.steps.size), whenText).joinToString(" · "), false).setTextColorId(ColorId.textLight))
     items.add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))

@@ -10,7 +10,6 @@ import me.jagajaga.suslik.ui.SusApi
 import org.json.JSONArray
 import me.jagajaga.suslik.cache.SusCache
 import org.json.JSONObject
-import java.text.SimpleDateFormat
 import java.util.Locale
 
 /** Meeting Sync's API through the gateway proxy (`/api/v1/meetings` + meeting-sync's own path), parsed for the native screens. */
@@ -59,13 +58,8 @@ object MeetingData {
 
   /** meeting-sync's start: with its offset ("2026-11-24T12:05:00-08:00", servers since 2026-11-24), or a bare wall-clock
    *  time ("2026-10-29T15:15:00") read in this phone's zone. */
-  fun parseTime(s: String?): Long? {
-    if (s.isNullOrBlank()) return null
-    for (p in listOf("yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm:ss")) {
-      runCatching { return SimpleDateFormat(p, Locale.US).parse(s)!!.time }
-    }
-    return null
-  }
+  fun parseTime(s: String?): Long? = me.jagajaga.suslik.core.When.parse(s).takeIf { it >= 0 }?.let { it * 1000L }
+
 
   fun parseList(o: JSONObject): List<Recording> {
     val a = o.optJSONArray("recordings") ?: return emptyList()

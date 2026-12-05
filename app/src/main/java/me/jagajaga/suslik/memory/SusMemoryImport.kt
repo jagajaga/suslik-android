@@ -78,7 +78,7 @@ object SusMemoryImport {
 
   private fun zone(): ZoneId = ZoneId.systemDefault()
 
-  private fun h24(context: Context): Boolean = android.text.format.DateFormat.is24HourFormat(context)
+  private fun h24(context: Context): Boolean = me.jagajaga.suslik.core.When.local().h24
 
   /** The status row's text, bar and line under it. */
   fun bindStatus(view: SettingView, m: MemoryImport) {

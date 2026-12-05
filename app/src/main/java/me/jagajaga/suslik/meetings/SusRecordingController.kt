@@ -39,8 +39,6 @@ import org.thunderdog.challegram.ui.MessagesController
 import org.thunderdog.challegram.util.text.Letters
 import org.thunderdog.challegram.widget.BetterChatView
 import me.vkryl.android.widget.FrameLayoutFix
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 /**
  * A recording (design 04, 05, 07) on Suslik's one profile page (SusProfilePager, shared with the person page): the
@@ -155,7 +153,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
   private fun subtitle(withPlace: Boolean): String {
     val d = detail
     return listOfNotNull(
-      (d?.start ?: known?.start)?.let { SimpleDateFormat(me.jagajaga.suslik.settings.datePattern("MMMd") + ", HH:mm", me.jagajaga.suslik.settings.uiLocale()).format(it) },
+      (d?.start ?: known?.start)?.let { me.jagajaga.suslik.core.When.`when`(it / 1000L) },
       (d?.length ?: known?.duration)?.let { MeetingData.length(it) },
       if (withPlace) (d?.place ?: d?.event?.location?.ifBlank { null } ?: known?.place) else null,
     ).joinToString(" · ")

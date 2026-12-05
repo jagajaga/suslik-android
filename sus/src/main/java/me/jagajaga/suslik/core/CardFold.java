@@ -4,7 +4,6 @@
  */
 package me.jagajaga.suslik.core;
 
-import java.util.Calendar;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.TimeZone;
@@ -100,40 +99,17 @@ public final class CardFold {
     return s;
   }
 
-  /** What follows the answer, lighter: " · 11:52", " · 18 Nov, 11:52", " · in Telegram · 3 Jan 2025". */
+  /** What follows the answer, lighter: " · 11:52", " · 18 Nov, 11:52", " · in Telegram · 3 Jan 2025" ([When]). */
   public static String answerTail (Card card, long nowSeconds, TimeZone tz) {
-    return answerTail(card, nowSeconds, tz, null);
-  }
-
-  /** The clock time as the app shows it elsewhere (12 or 24 hours); null for "HH:mm". */
-  public interface Clock {
-    String time (long atSeconds);
-  }
-
-  public static String answerTail (Card card, long nowSeconds, TimeZone tz, Clock clock) {
     if (card.answer == null) return "";
     StringBuilder b = new StringBuilder();
     if ("telegram".equals(card.answer.via)) b.append(" · ").append("in Telegram");
-    if (card.answer.at > 0) b.append(" · ").append(when(card.answer.at, nowSeconds, tz, clock));
+    if (card.answer.at > 0) b.append(" · ").append(when(card.answer.at, nowSeconds, tz));
     return b.toString();
   }
 
-  private static final String[] MONTHS_EN = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-
-  /** "11:52" today, "18 Nov, 11:52" this year, "3 Jan 2025" before. */
+  /** "11:52" today, "18 Nov, 11:52" this year, "3 Jan 2025" before: [When#when] in [tz], the phone's 12/24 hours. */
   public static String when (long atSeconds, long nowSeconds, TimeZone tz) {
-    return when(atSeconds, nowSeconds, tz, null);
-  }
-
-  public static String when (long atSeconds, long nowSeconds, TimeZone tz, Clock clock) {
-    Calendar at = Calendar.getInstance(tz);
-    at.setTimeInMillis(atSeconds * 1000L);
-    Calendar now = Calendar.getInstance(tz);
-    now.setTimeInMillis(nowSeconds * 1000L);
-    String time = clock != null ? clock.time(atSeconds) : String.format(java.util.Locale.ROOT, "%02d:%02d", at.get(Calendar.HOUR_OF_DAY), at.get(Calendar.MINUTE));
-    if (at.get(Calendar.YEAR) == now.get(Calendar.YEAR) && at.get(Calendar.DAY_OF_YEAR) == now.get(Calendar.DAY_OF_YEAR)) return time;
-    String day = at.get(Calendar.DAY_OF_MONTH) + " " + MONTHS_EN[at.get(Calendar.MONTH)];
-    if (at.get(Calendar.YEAR) == now.get(Calendar.YEAR)) return day + ", " + time;
-    return day + " " + at.get(Calendar.YEAR);
+    return When.when(atSeconds, nowSeconds, When.local().with(tz.toZoneId()));
   }
 }
