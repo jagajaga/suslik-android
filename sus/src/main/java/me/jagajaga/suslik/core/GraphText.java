@@ -548,7 +548,7 @@ public final class GraphText {
       case "totals.entities": return "People, places and things";
       case "totals.linkedEntities": return "Linked to a person";
       case "totals.entitiesWithoutFacts": return "Known by name only";
-      case "totals.namespaces": return "Sources";
+      case "totals.namespaces": return "Groups in memory";
       case "dates.future": return "Dated in the future";
       case "dates.before1990": return "Dated before 1990";
       case "dates.invalidBeforeValid": return "End before start";

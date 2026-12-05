@@ -113,9 +113,9 @@ public class MemoryImportTest {
     MemoryImport m = demo("importing");
     // a feeder sends now: the time left is the headline's
     assertEquals("Importing · about 2 months left", MemoryImportText.headline(m, NOW, BERLIN, true));
-    assertEquals("3,400 of 12,000 conversation-days · about $172\u00a0more", MemoryImportText.detail(m, NOW, BERLIN, true));
+    assertEquals("42,127 of 106,240 conversation-days · about $172\u00a0more", MemoryImportText.detail(m, NOW, BERLIN, true));
     assertTrue(MemoryImportText.hasBar(m));
-    assertEquals("28% · about 2 months left", MemoryImportText.summary(m, NOW, BERLIN, true));
+    assertEquals("39% · about 2 months left", MemoryImportText.summary(m, NOW, BERLIN, true));
   }
 
   @Test
@@ -324,7 +324,7 @@ public class MemoryImportTest {
     assertEquals("Waiting for the next run at 15:00", MemoryImportText.headline(m, NOW, BERLIN, true));
     String detail = MemoryImportText.detail(m, NOW, BERLIN, true);
     assertFalse(detail, detail.contains("left"));
-    assertEquals("28%", MemoryImportText.summary(m, NOW, BERLIN, true));
+    assertEquals("39%", MemoryImportText.summary(m, NOW, BERLIN, true));
     assertEquals("2 h ago", MemoryImportText.lastAdded(m, NOW));
     assertEquals("Nothing until the next run", MemoryImportText.now(m, NOW));
     // something went in within the hour: moving again, the time left comes back
@@ -340,7 +340,7 @@ public class MemoryImportTest {
     assertFalse(m.isMoving(NOW));
     assertEquals("Stalled since 19 Nov", MemoryImportText.headline(m, NOW, BERLIN, true));
     assertEquals("Stalled since 19 Nov", MemoryImportText.summary(m, NOW, BERLIN, true));
-    assertEquals("3,400 of 12,000 conversation-days · about $172\u00a0more\nNothing has gone into memory for 6 days; next try at 15:00",
+    assertEquals("42,127 of 106,240 conversation-days · about $172\u00a0more\nNothing has gone into memory for 6 days; next try at 15:00",
       MemoryImportText.detail(m, NOW, BERLIN, true));
     assertTrue(MemoryImportText.hasBar(m));
     assertEquals("6 days ago", MemoryImportText.lastAdded(m, NOW));

@@ -3327,7 +3327,7 @@ PY
             # 2. Attention: the badge, and why.
             B=$(mcount "memory badge: "); front_link settings/demo-memory-attention; sleep 1
             if mdrawer; then
-              r=$(mbadge "$B" "on paused,stale_source:telegram") && echo "memory: the badge is on ($r)" || fail "memory ($MP): attention demo, the badge says '$r'"
+              r=$(mbadge "$B" "on paused,stale_source:telegram*") && echo "memory: the badge is on ($r)" || fail "memory ($MP): attention demo, the badge says '$r'"
               sleep 2; shot "$MP-2-drawer-badge"
               case "$(mdesc "$OUT/$MP-2-drawer-badge.xml")" in *"$M_NEEDS"*) echo "memory: the row says '$(mdesc "$OUT/$MP-2-drawer-badge.xml")'" ;;
                 *) fail "memory ($MP): the row does not say why it has a badge ('$(mdesc "$OUT/$MP-2-drawer-badge.xml")')" ;; esac
@@ -3486,7 +3486,7 @@ PY
             if tap "$OUT/.src.xml" resid btn_suslikSourceRemove; then
               sleep 2; shot "$SP-telegram-confirm"
               r=$(slast "memory source confirm telegram: " "$C")
-              case "$r" in "Remove "*" entries of Telegram from memory? Feeding stops. The backup is kept"*) echo "memory-sources: $r" ;; *) fail "memory-sources ($SP): the confirmation says '$r'" ;; esac
+              case "$r" in "Remove "*" conversations of Telegram from memory? Feeding stops. The backup is kept"*) echo "memory-sources: $r" ;; *) fail "memory-sources ($SP): the confirmation says '$r'" ;; esac
               sback
             else fail "memory-sources ($SP): no Remove from memory at the bottom"; fi
             sback
@@ -3912,9 +3912,10 @@ PY
             # The sources card: Oura (its count, switch on) and the approved Weather (what is ready, switch off) in the
             # same row as every source, scrolled until both are on screen with the card's header above them.
             xsmall() { adb shell input swipe $((XW / 12)) $((XH * 70 / 100)) $((XW / 12)) $((XH * 50 / 100)) 700; sleep 2; }
-            for _ in $(seq 1 24); do dump "$OUT/.cx.xml"; grep -q 'days ready' "$OUT/.cx.xml" && break; xsmall; done
-            if grep -q 'days imported' "$OUT/.cx.xml" && grep -q 'days ready' "$OUT/.cx.xml"; then
-              xsmall; dump "$OUT/.cx.xml"; shot "$X-memory"; echo "connectors: Oura (importing) and Weather (ready) are sources on Memory"
+            # (each row leads with its state: Oura "Feeding now · 412 of 1,240 days in memory", Weather "Off: nothing goes into memory")
+            for _ in $(seq 1 24); do dump "$OUT/.cx.xml"; grep -q 'Weather, Off: nothing goes into memory' "$OUT/.cx.xml" && break; xsmall; done
+            if grep -q 'Oura, Feeding now · 412 of ' "$OUT/.cx.xml" && grep -q 'Weather, Off: nothing goes into memory' "$OUT/.cx.xml"; then
+              xsmall; dump "$OUT/.cx.xml"; shot "$X-memory"; echo "connectors: Oura (importing) and Weather (off) are sources on Memory"
             else fail "connectors ($X): no Oura and Weather rows among the sources on Memory"; shot "$X-memory-debug"; adb logcat -d -s Suslik:I | grep "memory page" | tail -3; fi
             # A real tap on Weather's switch: it is imported (memory on), as the sources' own switch does.
             A=$(xmark "memory connector my-weather on=true")

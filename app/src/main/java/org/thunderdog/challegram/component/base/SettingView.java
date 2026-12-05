@@ -473,6 +473,8 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
       if (rebuild) {
         buildLayout();
         invalidate();
+        // Suslik: a wrapping subtitle may take more lines now: the row grows (a row bound again kept its old height)
+        if (wrapsName()) requestLayout();
       }
     }
   }

@@ -169,7 +169,7 @@ public class MemoryPageTest {
     for (MemoryImport.Source s : MemoryPage.progressRows(m, o)) progress.add(s.id);
     assertEquals("a connector the phone has no row for yet is a progress row", Arrays.asList("gmail", "cx-oura"), progress);
     // Telegram is on: its row carries its progress in the import; WhatsApp is off: its opt-in, no progress
-    assertEquals(2100, MemoryPage.progressOf(m, o.get("telegram")).done);
+    assertEquals(24680, MemoryPage.progressOf(m, o.get("telegram")).done);
     assertNull(MemoryPage.progressOf(m, o.get("whatsapp")));
     // without Connections every source is a progress row
     assertEquals(4, MemoryPage.progressRows(m, null).size());
@@ -183,7 +183,7 @@ public class MemoryPageTest {
       // Oura (memory on) and Weather (his own, memory off): a row each, with the import's count for Oura, not a second progress row
       assertEquals(Arrays.asList("oura", "my-weather"), ids(MemoryPage.connectorRows(o)));
       // its state's words (what is in memory), then the history read in so far while it is not all read
-      assertEquals("Importing · 412 of 1,240 days", MemoryPage.connectorValue(o.more.get("oura"), MemoryPage.progressOf(m, o.more.get("oura"))));
+      assertEquals("Importing · 412 of 1,240 days in memory", MemoryPage.connectorValue(o.more.get("oura"), MemoryPage.progressOf(m, o.more.get("oura"))));
       for (MemoryImport.Source s : MemoryPage.progressRows(m, o)) assertFalse(s.id, s.id.startsWith("cx-"));
       Connect.Connector w = o.more.get("my-weather");
       assertFalse(w.memory.on);

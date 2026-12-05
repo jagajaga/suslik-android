@@ -370,6 +370,13 @@ public final class DemoMemorySources {
       out.put("runningSince", fed.optLong("since", fed.optLong("at")));
     } else if (count == 0) feed = "waiting";
     else if ("stale".equals(status)) feed = "behind";
+    // history still being read in (the import's backlog): not current; feeding while it imports, behind while it waits
+    else if (count < DemoMemoryImport.backlogTotal(id)) {
+      boolean moving = "importing".equals(DemoMemoryImport.state());
+      feed = moving ? "running" : "behind";
+      if (moving) out.put("runningSince", System.currentTimeMillis() / 1000 - 1800);
+      else out.put("why", "The import is paused, so the rest of its history is not in memory yet.");
+    }
     else feed = "current";
     out.put("feed", feed);
     if (("waiting".equals(feed) || "behind".equals(feed)) && behind != null) {

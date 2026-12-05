@@ -29,6 +29,19 @@ public final class DemoMemoryImport {
 
   private static volatile String state = "importing";
 
+  /** The history still to read in for [id] in the demo's import (its total), 0 when it has none or nothing is left. */
+  public static long backlogTotal (String id) {
+    String s = state;
+    if (!"importing".equals(s) && !"paused".equals(s) && !"stalled".equals(s)) return 0;
+    switch (id) {
+      case "telegram": return 80000;
+      case "whatsapp": return 5000;
+      case "gmail": return 20000;
+      case "cx-oura": return 1240;
+      default: return 0;
+    }
+  }
+
   public static String state () {
     return state;
   }
@@ -124,8 +137,9 @@ public final class DemoMemoryImport {
     long until = ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowSeconds), zone).truncatedTo(ChronoUnit.HOURS).plusHours(3).toEpochSecond();
     // the feeders' next run: the next hour
     String next = ",\"next_run\":" + ZonedDateTime.ofInstant(Instant.ofEpochSecond(nowSeconds), zone).truncatedTo(ChronoUnit.HOURS).plusHours(1).toEpochSecond();
-    String sources = "[{\"id\":\"telegram\",\"total\":8000,\"done\":2100},{\"id\":\"whatsapp\",\"total\":3000,\"done\":900},{\"id\":\"gmail\",\"total\":1000,\"done\":400},{\"id\":\"cx-oura\",\"label\":\"Oura\",\"total\":1240,\"done\":412}]";
-    String episodes = "{\"total\":12000,\"done\":3400,\"left\":8600}";
+    // what is read in so far is what memory has (the sources list's counts, demo/memory-sources.json): one fact, one number
+    String sources = "[{\"id\":\"telegram\",\"total\":80000,\"done\":24680},{\"id\":\"whatsapp\",\"total\":5000,\"done\":3456},{\"id\":\"gmail\",\"total\":20000,\"done\":13579},{\"id\":\"cx-oura\",\"label\":\"Oura\",\"total\":1240,\"done\":412}]";
+    String episodes = "{\"total\":106240,\"done\":42127,\"left\":64113}";
     String apiKey = "\"ai\":\"api-key\",\"cap\":{\"usd\":5,\"period\":\"day\"},";
     switch (s) {
       case "paused":

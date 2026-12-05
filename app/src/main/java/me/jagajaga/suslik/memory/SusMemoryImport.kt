@@ -144,9 +144,26 @@ object SusMemoryImport {
   fun sourceTile(id: String): Int = me.jagajaga.suslik.core.MemoryPage.connectorOf(id)?.let { me.jagajaga.suslik.connect.extensionTile(it) }
     ?: me.jagajaga.suslik.connect.connectTile(if (id == "gmail") "google" else id).takeIf { it != 0 } ?: 0xFF8E99A4.toInt()
 
-  /** A source the import counts without an opt-in row (Gmail, Maps, Meetings): its count. */
-  fun progressRow(s: MemoryImport.Source): ListItem =
-    valued(R.id.btn_suslikMemoryImportSource, sourceIcon(s.id), MemoryImportText.sourceLabel(s), MemoryImportText.sourceValue(s), sourceTile(s.id))
+  /**
+   * A source the import counts without an opt-in row (Gmail, Maps, Meetings), led by its state like every other row;
+   * with its memory switch when it has one ([bindProgress]); without one its state's word says why (read directly,
+   * imported once, added as you chat).
+   */
+  fun progressRow(s: MemoryImport.Source, state: me.jagajaga.suslik.core.MemorySources.State?): ListItem =
+    if (state?.on != null) ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikMemoryImportSource, sourceIcon(s.id), MemoryImportText.sourceLabel(s), false).setData(s)
+    else valued(R.id.btn_suslikMemoryImportSource, sourceIcon(s.id), MemoryImportText.sourceLabel(s), MemoryPage.progressValue(s, state), sourceTile(s.id))
+
+  /** Binds a switchable [progressRow]: its state's line and its switch ([going]: where a tap sent it). */
+  fun bindProgress(view: SettingView, s: MemoryImport.Source, state: me.jagajaga.suslik.core.MemorySources.State, going: Boolean?, isUpdate: Boolean) {
+    val current = state.on == true
+    val on = going ?: current
+    view.setSuslikIconTile(sourceTile(s.id))
+    val line = if (going != null && going != current) (if (going) "Turning on…" else "Pausing…") else MemoryPage.progressValue(s, state)
+    view.setData(line)
+    view.contentDescription = MemoryImportText.sourceLabel(s) + ", " + line + ", " + if (on) "on" else "off"
+    view.setDataColorId(if (!on) 0 else if (state.needsAttention()) ColorId.textNegative else ColorId.textNeutral)
+    view.toggler.setRadioEnabled(on, isUpdate)
+  }
 
   /** A connector's row among the sources: the history opt-ins' kind of row, its switch pausing or resuming the import. */
   fun connectorRow(c: Connect.Connector): ListItem =

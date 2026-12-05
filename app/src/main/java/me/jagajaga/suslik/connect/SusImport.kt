@@ -73,7 +73,7 @@ class SusImportController(context: Context, tdlib: Tdlib) : SusConnectPage(conte
       view.setData(when {
         h == null -> "Not available on this server"
         !h.isOn() && c.needs.isNotEmpty() -> "Off · needs your backup's key first"
-        progress != null -> me.jagajaga.suslik.core.MemoryImportText.sourceValue(progress)
+        progress != null -> me.jagajaga.suslik.core.MemoryPage.progressValue(progress, null)
         else -> historyLine(h)
       })
       view.setDataColorId(when {

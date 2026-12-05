@@ -260,12 +260,27 @@ public final class MemoryPage {
     if (Boolean.FALSE.equals(st.on) || "off".equals(st.feed)) {
       return st.count > 0 ? "Paused · " + MemorySources.units(st.count, st.unit) + " in memory" : "Off: nothing goes into memory";
     }
-    // what is in memory, from its state; the import's progress is history read in so far, said as that
-    // its history still being read in: that, short (one line beside its switch); else what is in memory
-    if (progress != null && progress.total > 0 && progress.done < progress.total) {
-      return "Importing · " + GraphText.num(progress.done) + " of " + MemorySources.units(progress.total, st.unit);
+    // its state's word first, as on its own page and Data health; while its history is still being read in, what is in
+    // memory out of all of it ("Up to date · 13,579 of 20,000 mail threads in memory"): the count is the state's
+    if (progress != null && progress.total > 0 && progress.done < progress.total && st.count > 0 && !"direct".equals(st.feed)) {
+      // never "Up to date" while history is left to read in: a server that says current with a backlog is wrong there,
+      // and the row says what is true (it is importing)
+      String word = "current".equals(st.feed) ? "Importing" : MemorySources.feedWord(st.feed);
+      return word + " · " + GraphText.num(st.count) + " of " + MemorySources.units(Math.max(progress.total, st.count), st.unit) + " in memory";
     }
     return MemorySources.stateLine(st);
+  }
+
+  /**
+   * The row of a source the import counts without an opt-in row (Gmail, Maps, Meetings), led by its state like every
+   * other row: "Importing · 400 of 1,000 mail threads", "Up to date · 1,000 mail threads in memory"; a server without
+   * the sources list: the import's own words, led by what they mean ("Importing ·", "Done ·").
+   */
+  public static String progressValue (MemoryImport.Source s, MemorySources.State st) {
+    // its state's word first, the same as Data health's row; the import's total beside the state's count
+    if (st != null) return connectorValue(st, s);
+    String v = MemoryImportText.sourceValue(s);
+    return s.total > 0 && s.done < s.total ? "Importing · " + v : v;
   }
 
   /** [connectorValue] for a server without the sources list: Connections' copy in the state's shape. */

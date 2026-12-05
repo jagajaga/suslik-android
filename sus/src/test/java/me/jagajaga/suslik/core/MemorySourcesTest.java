@@ -209,7 +209,7 @@ public class MemorySourcesTest {
     assertFalse(old.state.given);
     assertEquals("behind", old.state.feed);
     assertEquals("Behind · 64,000 conversations in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(old, "2026-11-26"));
-    assertEquals(Arrays.asList("1 day", "2 conversations", "3 threads", "1 meeting", "5 notes", "7 items"),
+    assertEquals(Arrays.asList("1 day", "2 conversations", "3 mail threads", "1 meeting", "5 notes", "7 items"),
       Arrays.asList(MemorySources.units(1, "day"), MemorySources.units(2, "conversation"), MemorySources.units(3, "thread"),
         MemorySources.units(1, "meeting"), MemorySources.units(5, "note"), MemorySources.units(7, "whatever")));
     for (String f : new String[] {"off", "waiting", "running", "current", "behind", "failed", "upload", "on_save", "direct"}) {

@@ -835,7 +835,7 @@ public final class MemorySources {
   public static String units (long n, String unit) {
     switch (unit == null ? "" : unit) {
       case "conversation": return GraphText.count(n, "conversation", "conversations");
-      case "thread": return GraphText.count(n, "thread", "threads");
+      case "thread": return GraphText.count(n, "mail thread", "mail threads");
       case "meeting": return GraphText.count(n, "meeting", "meetings");
       case "day": return GraphText.count(n, "day", "days");
       case "note": return GraphText.count(n, "note", "notes");
