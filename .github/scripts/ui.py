@@ -59,8 +59,10 @@ def main():
         _, x1, y1, x2, y2 = [t for t in ns if t[0].get('content-desc') == 'Send'][-1]
         print((x1 + x2) // 2, (y1 + y2) // 2)
     elif what in ('done', 'send', 'fab'):
+        # The app's own views only (the dump's first node's package): a tablet's taskbar is clickable at the bottom right too.
+        pkg = ns[0][0].get('package', '') if ns else ''
         cands = [t for t in ns if t[0].get('clickable') == 'true' and t[0].get('class') != 'android.widget.EditText'
-                 and t[3] - t[1] < w // 3 and t[1] > w // 2 and t[2] > h // 2]
+                 and t[3] - t[1] < w // 3 and t[1] > w // 2 and t[2] > h // 2 and (not pkg or t[0].get('package', '') == pkg)]
         if not cands:
             sys.exit(1)
         _, x1, y1, x2, y2 = max(cands, key=lambda t: (t[4], t[3]))

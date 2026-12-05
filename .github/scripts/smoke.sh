@@ -1456,9 +1456,12 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
               adb shell input tap $exy; sleep 1; adb shell input keyevent KEYCODE_MOVE_END
               for _ in $(seq 1 12); do adb shell input keyevent KEYCODE_DEL; done
               adb shell input text "Projects"; sleep 1
-              # Keyboard down, then Telegram X's round done button (bottom right, 16 dp margin over the navigation bar).
+              # Keyboard down, then Telegram X's round done button where the screen has it (ui.py done): on a tablet a
+              # taskbar takes the screen's bottom, so a place worked out from the screen's size (16 dp over a phone's
+              # navigation bar) fell below the button and the rename was never saved. That place only if none is found.
               adb shell input keyevent 111; sleep 1; dump "$OUT/.fo.xml"; shot "$Fo-7b-typed"
-              sxy="$((FW - DP * 44 / 160)) $((FH - DP * 67 / 160))"
+              sxy=$(python3 "$HERE/ui.py" "$OUT/.fo.xml" done 2>/dev/null) || sxy=""
+              [ -n "$sxy" ] && echo "folders: the editor's done button is at $sxy" || { sxy="$((FW - DP * 44 / 160)) $((FH - DP * 67 / 160))"; echo "folders: no done button in the dump, tapping $sxy"; }
               [ -n "$sxy" ] && adb shell input tap $sxy; sleep 4
               t=$(tabs); case "${t% at=*}" in *"💻 Project"*) echo "folders: renamed: ${t% at=*}" ;; *) fail "folders ($Fo): after renaming, tabs are '${t% at=*}'" ;; esac
             else fail "folders ($Fo): no name field in the folder editor"; adb shell input keyevent 4; fi

@@ -91,6 +91,8 @@ jobs:
         run: python3 scripts/manifest_check.py source && python3 scripts/test_manifest_check.py
       - name: The docs match the code (generated tables, links, named paths)
         run: python3 scripts/docs_check.py && python3 scripts/test_docs_check.py
+      - name: The emulator harness taps what the screen shows (.github/scripts/ui.py)
+        run: python3 .github/scripts/test_ui.py
       - name: gitleaks (pinned, checksum-verified)
         run: |
           cd "$RUNNER_TEMP"
