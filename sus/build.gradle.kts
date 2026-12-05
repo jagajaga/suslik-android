@@ -11,7 +11,7 @@ dependencies {
   implementation(libs.androidx.annotation)
   implementation(libs.okhttp.latest)
   testImplementation(libs.junit)
-  testImplementation("org.json:json:20250517")
+  testImplementation("org.json:json:20260814")
   // Unicode transliteration for the demo search's tests (the app uses android.icu, the same ICU).
   testImplementation("com.ibm.icu:icu4j:79.1")
 }
