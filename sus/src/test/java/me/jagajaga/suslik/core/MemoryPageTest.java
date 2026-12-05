@@ -107,16 +107,31 @@ public class MemoryPageTest {
     assertFalse(MemoryPage.needsAttention(null, null, calm));
   }
 
+  /** Paused with its backlog behind: the import named, the sources counted; without a pause, two named, three counted. */
+  @Test public void aPausedImportCountsTheSourcesItLeavesBehind () {
+    MemoryPage.Attention p = new MemoryPage.Attention(MemoryPage.Reason.PAUSED, null, null);
+    java.util.function.Function<String, MemoryPage.Attention> behind = l -> new MemoryPage.Attention(MemoryPage.Reason.STALE_SOURCE, l.toLowerCase(), l);
+    MemoryPage.Attention key = new MemoryPage.Attention(MemoryPage.Reason.MISSING_KEY, "whatsapp", "WhatsApp");
+    MemoryPage.Attention failed = new MemoryPage.Attention(MemoryPage.Reason.FAILED_SOURCE, "garmin", "Garmin");
+    assertEquals("Needs your attention: the import is paused · 4\u00a0sources behind · Garmin's last run failed",
+      MemoryPage.attentionText(Arrays.asList(p, behind.apply("Telegram"), behind.apply("WhatsApp"), behind.apply("Gmail"), behind.apply("Oura"), failed)));
+    assertEquals("Needs your attention: the import is paused · Telegram memory is behind", MemoryPage.attentionText(Arrays.asList(p, behind.apply("Telegram"))));
+    assertEquals("Needs your attention: Telegram memory is behind · Gmail memory is behind",
+      MemoryPage.attentionText(Arrays.asList(behind.apply("Telegram"), behind.apply("Gmail"))));
+    assertEquals("Needs your attention: 3\u00a0sources behind · WhatsApp needs a key",
+      MemoryPage.attentionText(Arrays.asList(behind.apply("Telegram"), behind.apply("Gmail"), behind.apply("Oura"), key)));
+  }
+
   @Test public void allReasonsInThePagesOrderAndTheirWords () throws Exception {
     Connect.Overview o = overview(conn("whatsapp", true, "importing", "WHATSAPP_DECRYPTION_KEY"));
     List<MemoryPage.Attention> all = MemoryPage.attention(importIn("paused"), o, health(false));
     assertEquals(Arrays.asList("paused", "missing_key:whatsapp", "stale_source:telegram"), reasons(importIn("paused"), o, health(false)));
     // the backup is fresh (written today): its new data is not in memory yet, so memory is behind, not the backup
-    assertEquals("Needs your attention: the import is paused · WhatsApp needs a key · Telegram memory is 8 days behind", MemoryPage.attentionText(all));
+    assertEquals("Needs your attention: the import is paused · Telegram memory is 8 days behind · WhatsApp needs a key", MemoryPage.attentionText(all));
     // the backup itself is old: then it is the backup that is behind, by its own age
     Graphs.Health oldBackup = health(false);
     for (Graphs.CatalogEntry c : oldBackup.catalog) if ("telegram".equals(c.id)) c.exportLastWrite = java.time.LocalDate.parse(oldBackup.generatedAt.substring(0, 10)).minusDays(5).toString();
-    assertEquals("Needs your attention: the import is paused · WhatsApp needs a key · Telegram backup is 5 days behind",
+    assertEquals("Needs your attention: the import is paused · Telegram backup is 5 days behind · WhatsApp needs a key",
       MemoryPage.attentionText(MemoryPage.attention(importIn("paused"), o, oldBackup)));
     // a stalled import needs him too
     assertEquals("Needs your attention: the import is stalled",

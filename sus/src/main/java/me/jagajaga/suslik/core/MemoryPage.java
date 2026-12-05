@@ -185,27 +185,44 @@ public final class MemoryPage {
   }
 
   /**
-   * "Needs your attention: the import is paused · WhatsApp needs a key · Telegram memory is 8 days behind". A stale
+   * "Needs your attention: the import is paused · 3 sources behind · WhatsApp needs a key": while the import is paused
+   * or stalled it comes first and the sources it leaves behind are counted (one is named); otherwise up to two behind
+   * are named ("Telegram memory is 8 days behind") and three or more counted; failed runs and missing keys are always
+   * named (each needs him). A stale
    * source's new data is not in memory yet ("memory is N days behind"); only when its backup (the chat mirror) is old
    * itself is it "backup is N days behind": two things, two names.
    */
   public static String attentionText (List<Attention> list) {
-    StringBuilder b = new StringBuilder("Needs your attention: ");
-    for (int i = 0; i < list.size(); i++) {
-      Attention a = list.get(i);
-      if (i > 0) b.append(" · ");
+    boolean paused = false, stalled = false;
+    List<Attention> behind = new ArrayList<>(), named = new ArrayList<>();
+    for (Attention a : list) {
       switch (a.reason) {
-        case PAUSED: b.append("the import is paused"); break;
-        case STALLED: b.append("the import is stalled"); break;
-        case MISSING_KEY: b.append(a.label + " needs a key"); break;
-        case STALE_SOURCE:
-          b.append(a.label).append(a.backup ? " backup is " : " memory is ").append(a.days > 0 ? GraphText.count(a.days, "day", "days") + " behind" : "behind");
-          break;
-        case FAILED_SOURCE: b.append(a.label).append("'s last run failed"); break;
+        case PAUSED: paused = true; break;
+        case STALLED: stalled = true; break;
+        case STALE_SOURCE: behind.add(a); break;
+        // a failed run and a missing key each need his own action: always named
+        default: named.add(a);
       }
     }
-    return b.toString();
+    List<String> parts = new ArrayList<>();
+    if (paused || stalled) {
+      // the import first; the sources it leaves behind counted, not listed (they are behind because of it)
+      String head = paused ? "the import is paused" : "the import is stalled";
+      parts.add(behind.isEmpty() ? head : behind.size() == 1 ? head + " · " + behindText(behind.get(0)) : head + " · " + behind.size() + "\u00a0sources behind");
+    } else if (behind.size() >= 3) {
+      parts.add(behind.size() + "\u00a0sources behind");
+    } else {
+      for (Attention a : behind) parts.add(behindText(a));
+    }
+    for (Attention a : named) parts.add(a.reason == Reason.MISSING_KEY ? a.label + " needs a key" : a.label + "'s last run failed");
+    return "Needs your attention: " + String.join(" · ", parts);
   }
+
+  /** "Telegram memory is 8 days behind", "Telegram backup is 5 days behind", "Gmail memory is behind". */
+  private static String behindText (Attention a) {
+    return a.label + (a.backup ? " backup is " : " memory is ") + (a.days > 0 ? GraphText.count(a.days, "day", "days") + " behind" : "behind");
+  }
+
 
   /** The history sources the server offers (each an opt-in row), in order. */
   public static List<String> historyRows (Connect.Overview o) {
