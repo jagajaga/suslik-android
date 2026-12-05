@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The chat organiser: the preview to approve, the note with Undo, Keep visible (ui/SusOrganiser, SusOrganiserController). -->
+<resources>
+  <item name="controller_suslikOrganiser" type="id"/>
+  <item name="btn_suslikOrganiserRow" type="id"/>
+  <item name="btn_suslikOrganiserArchive" type="id"/>
+  <item name="btn_suslikOrganiserNotNow" type="id"/>
+  <item name="btn_suslikKeepVisible" type="id"/>
+</resources>

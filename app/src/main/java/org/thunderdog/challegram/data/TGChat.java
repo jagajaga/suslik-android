@@ -1342,6 +1342,14 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
       return;
     }
 
+    String suslikReason = chatList instanceof TdApi.ChatListArchive ? me.jagajaga.suslik.core.SusEngine.organiserReason(chat.id) : null;
+    if (suslikReason != null) {
+      // Suslik: in the Archive, why the organiser put the chat there (its "reasons"), in place of the last message.
+      // feature: chats.organiser
+      setTextValue(suslikReason, new TdApi.TextEntity[0], false);
+      setPrefix();
+      return;
+    }
     String suslikCombining = me.jagajaga.suslik.core.SusEngine.chatCombiningText(chat.id);
     if (suslikCombining != null) {
       // Suslik: "summarising…" while a Tidy up job is still making this chat (Chat.combining, the server's words), in

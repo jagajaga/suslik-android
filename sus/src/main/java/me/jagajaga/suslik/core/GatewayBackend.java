@@ -914,6 +914,10 @@ public final class GatewayBackend implements SusBackend {
       case "folders":
         l.onFolders(event.toString());
         break;
+      // feature: chats.organiser
+      case "organiser":
+        l.onOrganiser(event.toString());
+        break;
       // feature: chats.folders.tidy
       case "tidy":
         l.onTidy(event.toString());

@@ -42,6 +42,10 @@ public interface SusBackend {
     /** The folders changed (gateway "folders" event: the whole view, see SusFolders.parse). */
     default void onFolders (String json) { }
 
+    /** The chat organiser changed (gateway "organiser" event: the whole view, see SusOrganiser.parse). */
+    // feature: chats.organiser
+    default void onOrganiser (String json) { }
+
     /** Tidy up changed (gateway "tidy" event: the whole view, see Tidy.parse). */
     // feature: chats.folders.tidy
     default void onTidy (String json) { }

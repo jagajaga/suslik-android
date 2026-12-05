@@ -125,9 +125,12 @@ public final class FolderReview {
     }
   }
 
-  /** The reason shown under an item, whatever its kind: the server's one line (empty from older servers). */
+  /**
+   * The reason shown under an item, whatever its kind: the server's one line (empty from older servers), after
+   * "Suslik would file this" when the organiser would file the chat by itself.
+   */
   public static String reason (Item item) {
-    return item.suggestion.why;
+    return SusOrganiser.suggestionReason(item.isAdd() && item.suggestion.wouldFile, item.suggestion.why);
   }
 
   /** The body of POST /api/v1/folders (a new folder with these chats). */

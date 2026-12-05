@@ -2331,6 +2331,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
       reportChat(null, null);
     } else if (id == R.id.btn_suslikChatFolders) {
       if (chat != null) me.jagajaga.suslik.ui.SusChatFolders.show(this, chat.id);
+    } else if (id == R.id.btn_suslikKeepVisible) {
+      if (chat != null) me.jagajaga.suslik.ui.SusChatOrganiser.toggleKeep(this, chat.id);
     } else if (id == R.id.btn_suslikEditLast) {
       suslikEditLast();
     } else if (id == R.id.btn_search) {
@@ -4560,6 +4562,13 @@ public class MessagesController extends ViewController<MessagesController.Argume
       // Suslik: which folders this chat is in, ticked and editable (core/SusFolders, ui/SusChatFolders).
       ids.append(R.id.btn_suslikChatFolders);
       strings.append("Folders…");
+    }
+
+    String suslikKeep = tdlib.isSelfChat(chat.id) ? null : me.jagajaga.suslik.ui.SusChatOrganiser.keepLabel(chat.id);
+    if (suslikKeep != null) {
+      // Suslik: the organiser never archives a chat kept visible (feature chats.organiser).
+      ids.append(R.id.btn_suslikKeepVisible);
+      strings.append(suslikKeep);
     }
 
     if (tdlib.canReportChatSpam(chat.id)) {

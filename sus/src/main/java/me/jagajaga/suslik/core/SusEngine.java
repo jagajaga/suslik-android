@@ -1598,6 +1598,12 @@ public final class SusEngine implements Client.Engine {
         if (v != null) post(() -> { if (backend == b) { foldersJson = json; applyFolders(v); } });
       }
 
+      // feature: chats.organiser
+      @Override
+      public void onOrganiser (String json) {
+        post(() -> { if (backend == b) applyOrganiser(json); });
+      }
+
       // feature: chats.folders.tidy
       @Override
       public void onTidy (String json) {
@@ -1731,6 +1737,62 @@ public final class SusEngine implements Client.Engine {
         post(() -> { if (backend == b) signInExpired(); });
       }
     });
+  }
+
+  // The chat organiser (core/SusOrganiser): the server's view on start and refresh, then its "organiser" event; the
+  // chat list's pill, the review screen, the Archive's reasons and the chat menu's Keep visible read it from here.
+  // feature: chats.organiser
+
+  private static volatile SusOrganiser.View organiserView = SusOrganiser.EMPTY;
+  private static final Set<Runnable> organiserListeners = new java.util.concurrent.CopyOnWriteArraySet<>();
+
+  /** The organiser as the server last said it (EMPTY before it answers, or from a server without it). */
+  public static SusOrganiser.View organiser () {
+    return organiserView;
+  }
+
+  /** The archived chat's one-line reason from the organiser, or null. */
+  public static String organiserReason (long chatId) {
+    return organiserView.reason(chatId);
+  }
+
+  /** Called on the thread that brought the view (post to the UI). */
+  public static void addOrganiserListener (Runnable l) {
+    organiserListeners.add(l);
+  }
+
+  public static void removeOrganiserListener (Runnable l) {
+    organiserListeners.remove(l);
+  }
+
+  /** A view from the event, a GET, or an approve, undo or keep answer (they return the view). */
+  public static void applyOrganiser (String json) {
+    SusOrganiser.View v = SusOrganiser.parse(json);
+    if (v == null) return;
+    organiserView = v;
+    log("organiser: enabled=%s approved=%s preview=%d note=%s reasons=%d keep=%d", v.enabled, v.approved,
+      v.preview != null ? v.preview.items.size() : 0, v.note != null ? v.note.run : 0, v.reasons.size(), v.keepVisible.size());
+    for (Runnable l : organiserListeners) {
+      try {
+        l.run();
+      } catch (Throwable t) {
+        log("organiser listener failed: %s", t);
+      }
+    }
+  }
+
+  private void refreshOrganiser () {
+    SusBackend b = backend;
+    if (b == null) return;
+    b.request("GET", SusOrganiser.PATH, null, onThread((json, error) -> {
+      if (backend != b) return;
+      // An older server has no organiser (404): nothing shows.
+      if (error != null) {
+        log("organiser failed: %s", error.getMessage());
+        return;
+      }
+      applyOrganiser(json);
+    }));
   }
 
   // Tidy up (core/Tidy): the server's view arrives as the "tidy" event; the app keeps it (its cache) and shows it.
@@ -2158,6 +2220,7 @@ public final class SusEngine implements Client.Engine {
         }
         moveLocalMutesToServer();
         refreshFolders();
+        refreshOrganiser();
         emitUnreadCounts();
       }
       chatsLoaded = true;

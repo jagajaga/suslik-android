@@ -43,6 +43,8 @@ final class DemoFolders {
     String kind = "add";
     /** Why it is suggested (the gateway's review), shown under the row. */
     String why = "";
+    /** The organiser would file this chat by itself ("wouldFile", feature chats.organiser). */
+    boolean wouldFile;
     /** "create": the new folder's name. */
     String title = "", emoji = "";
     /** "merge": the folder that goes, and the one that takes its chats. */
@@ -87,6 +89,8 @@ final class DemoFolders {
       Suggestion s = new Suggestion(nextSuggestion++, ((Folder) t[1]).id, "");
       s.chats.add(id);
       s.why = (String) t[2];
+      // The organiser's demo: the trip is one it would file in Trips by itself.
+      s.wouldFile = "Trip to Varmond".equals(t[0]);
       suggestions.add(s);
     }
     if (money.chats.isEmpty() && mail.chats.isEmpty()) folders.clear();
@@ -177,6 +181,7 @@ final class DemoFolders {
     JSONObject o = new JSONObject().put("id", s.id).put("kind", "add").put("folderId", s.folderId).put("chatIds", ids).put("chatTitles", titles)
       .put("text", "Add " + s.chats.size() + " to \"" + (target != null ? target.emoji + " " + target.title : "") + "\"");
     if (!s.source.isEmpty()) o.put("source", s.source);
+    if (s.wouldFile) o.put("wouldFile", true);
     // As the gateway: every suggestion says why; a Find Similar pick is like the chats in its folder.
     o.put("why", !s.why.isEmpty() ? s.why : "Like the chats in " + (target != null ? target.title : "this folder"));
     return o;

@@ -149,6 +149,7 @@ controller SusGraphsController glass list page (SusList → RecyclerViewControll
 controller SusInboxController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusFolderSuggestionsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusTidyController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusOrganiserController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusList glass base of the list pages (RecyclerViewController)
 controller SusLoginController glass sign-in: the fields as an inset card, glass Done button (CircleButton)
 controller SusLocalChangesController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons

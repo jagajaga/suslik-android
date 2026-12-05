@@ -50,6 +50,8 @@ public final class SusFolders {
     public String source = "";
     /** Why the server suggests it, one short line in plain words ("add"; empty from older servers). */
     public String why = "";
+    /** "add": the organiser would file this chat by itself once approved (feature chats.organiser). */
+    public boolean wouldFile;
     /** The chats' titles as the gateway knows them, parallel to chatIds (may be shorter). */
     public String[] chatTitles = new String[0];
 
@@ -114,6 +116,7 @@ public final class SusFolders {
         sg.emoji = s.optString("emoji", "");
         sg.source = s.optString("source", "");
         sg.why = s.optString("why", "").trim();
+        sg.wouldFile = s.optBoolean("wouldFile", false);
         JSONArray t = s.optJSONArray("chatTitles");
         if (t != null) {
           sg.chatTitles = new String[t.length()];

@@ -1186,6 +1186,12 @@ public final class FakeBackend implements SusBackend {
       });
       return;
     }
+    // feature: chats.organiser
+    String organised = organiser().route(method, path, json);
+    if (organised != null) {
+      later(() -> callback.onResult(organised.isEmpty() ? null : organised, organised.isEmpty() ? new SusException(404, "Not found") : null));
+      return;
+    }
     String folder = folders().route(method, path, json);
     if (folder != null) {
       later(() -> callback.onResult(folder.isEmpty() ? null : folder, folder.isEmpty() ? new SusException(404, "Folder not found") : null));
@@ -1564,6 +1570,21 @@ public final class FakeBackend implements SusBackend {
 
   synchronized java.util.List<Long> chatIds () {
     return new java.util.ArrayList<>(chats.keySet());
+  }
+
+  private DemoOrganiser demoOrganiser;
+
+  /** The demo's chat organiser (made once the chats exist). */
+  // feature: chats.organiser
+  synchronized DemoOrganiser organiser () {
+    if (demoOrganiser == null) demoOrganiser = new DemoOrganiser(this);
+    return demoOrganiser;
+  }
+
+  /** Sends the organiser event to the app, like the gateway's live stream. */
+  void emitOrganiser (String json) {
+    EventListener l = listener;
+    if (l != null) later(() -> l.onOrganiser(json));
   }
 
   /** Sends the folders event to the app, like the gateway's live stream. */

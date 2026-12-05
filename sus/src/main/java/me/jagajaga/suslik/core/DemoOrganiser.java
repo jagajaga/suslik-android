@@ -1,0 +1,217 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * The demo server's chat organiser (gateway GET /api/v1/organiser, core/SusOrganiser): after demo-reset, a preview of
+ * four demo chats he has not needed, each with its reason. Approve archives them (minus the unticked ones, which become Keep visible) and
+ * leaves the note; Undo brings a run or one chat back; Keep visible turns on and off. Sends the "organiser" event on
+ * every change, as the gateway. Invented data only.
+ */
+// feature: chats.organiser
+final class DemoOrganiser {
+  /** The preview's chats and why, as the gateway's review words them; how long ago he last opened each (days). */
+  private static final Object[][] PICKS = {
+    {"Golvik weather", "Weather for a trip · Trip is over", 33},
+    {"Was the Acme fee taken twice?", "Acme fee question · Answered; nothing open", 41},
+    {"Acme invoice #2291", "Invoice #2291 · Paid; nothing open", 47},
+    {"Reading demo", "A long read · Read once, not opened since", 58},
+  };
+
+  /** One daily run: the chats it archived, in order. */
+  private static final class Run {
+    final long id, at;
+    final List<Long> chats = new ArrayList<>();
+
+    Run (long id, long at) {
+      this.id = id;
+      this.at = at;
+    }
+  }
+
+  private final FakeBackend fb;
+  private boolean enabled = true, approved;
+  /** The preview's chats (chatId → reason), empty once approved. */
+  private final Map<Long, String> preview = new LinkedHashMap<>();
+  private final Map<Long, Long> lastOpened = new LinkedHashMap<>();
+  /** Archived by the organiser: chatId → reason (the Archive's rows show it). */
+  private final Map<Long, String> reasons = new LinkedHashMap<>();
+  private final Set<Long> keep = new LinkedHashSet<>();
+  private Run last;
+  private long nextRun = 1;
+  private int archivedToday;
+
+  DemoOrganiser (FakeBackend fb) {
+    this.fb = fb;
+    // No preview until a demo page asks (demo-reset): the folder suggestions' pill, which the captures tap, stays
+    // the chat list's pill at the demo's start.
+  }
+
+  private void seed () {
+    preview.clear();
+    long now = System.currentTimeMillis() / 1000L;
+    for (Object[] p : PICKS) {
+      long id = fb.chatIdByTitle((String) p[0]);
+      if (id == 0 || keep.contains(id)) continue;
+      preview.put(id, (String) p[1]);
+      lastOpened.put(id, now - (Integer) p[2] * 86400L);
+    }
+  }
+
+  synchronized String view () {
+    try {
+      JSONObject o = new JSONObject().put("enabled", enabled).put("approved", approved);
+      if (preview.isEmpty()) {
+        o.put("preview", JSONObject.NULL);
+      } else {
+        JSONArray items = new JSONArray();
+        for (Map.Entry<Long, String> e : preview.entrySet()) {
+          items.put(new JSONObject().put("chatId", e.getKey()).put("title", fb.chatTitle(e.getKey())).put("reason", e.getValue())
+            .put("kind", "archive").put("lastOpened", lastOpened.containsKey(e.getKey()) ? lastOpened.get(e.getKey()) : 0L));
+        }
+        int n = preview.size();
+        o.put("preview", new JSONObject().put("count", n).put("items", items)
+          .put("text", "Suslik can archive " + n + (n == 1 ? " chat" : " chats") + " you haven't needed"));
+      }
+      if (last != null && !last.chats.isEmpty()) {
+        o.put("note", new JSONObject().put("run", last.id).put("at", last.at).put("count", last.chats.size()).put("text", noteText(last)));
+      } else {
+        o.put("note", JSONObject.NULL);
+      }
+      o.put("today", new JSONObject().put("archived", archivedToday).put("filed", 0).put("suggests", 0));
+      JSONObject rs = new JSONObject();
+      for (Map.Entry<Long, String> e : reasons.entrySet()) rs.put(String.valueOf(e.getKey()), e.getValue());
+      o.put("reasons", rs);
+      JSONArray kv = new JSONArray();
+      for (long id : keep) kv.put(id);
+      o.put("keepVisible", kv);
+      return o.toString();
+    } catch (Exception e) {
+      return "{\"enabled\":false}";
+    }
+  }
+
+  /** "Archived Golvik weather, Acme invoice #2291 + 2", as the gateway words it. */
+  private String noteText (Run r) {
+    StringBuilder b = new StringBuilder("Archived ");
+    int shown = Math.min(2, r.chats.size());
+    for (int i = 0; i < shown; i++) {
+      if (i > 0) b.append(", ");
+      b.append(fb.chatTitle(r.chats.get(i)));
+    }
+    if (r.chats.size() > shown) b.append(" + ").append(r.chats.size() - shown);
+    return b.toString();
+  }
+
+  private static final Pattern KEEP = Pattern.compile("^" + Pattern.quote(SusOrganiser.PATH) + "/keep/(-?\\d+)$");
+
+  /** The answer for an organiser API call, or null when the path is not one ("" is a 404). */
+  synchronized String route (String method, String path, String json) {
+    if (path == null || !path.startsWith(SusOrganiser.PATH)) return null;
+    try {
+      JSONObject body = json != null && !json.isEmpty() ? new JSONObject(json) : new JSONObject();
+      if ("GET".equals(method) && path.equals(SusOrganiser.PATH)) return view();
+      if ("POST".equals(method) && path.equals(SusOrganiser.APPROVE)) return approve(body.optJSONArray("exclude"));
+      if ("POST".equals(method) && path.equals(SusOrganiser.UNDO)) return undo(body);
+      if ("POST".equals(method) && path.equals(SusOrganiser.PATH + "/demo-reset")) return reset();
+      Matcher m = KEEP.matcher(path);
+      if (m.matches()) {
+        long id = Long.parseLong(m.group(1));
+        if (!fb.hasChat(id)) return "";
+        if ("PUT".equals(method)) {
+          keep.add(id);
+          preview.remove(id);
+        } else if ("DELETE".equals(method)) {
+          keep.remove(id);
+        } else {
+          return null;
+        }
+        return changed();
+      }
+    } catch (Exception e) {
+      return "";
+    }
+    return null;
+  }
+
+  private String approve (JSONArray exclude) throws Exception {
+    Set<Long> out = new LinkedHashSet<>();
+    if (exclude != null) for (int i = 0; i < exclude.length(); i++) out.add(exclude.getLong(i));
+    approved = true;
+    Run run = new Run(nextRun++, System.currentTimeMillis() / 1000L);
+    for (Map.Entry<Long, String> e : preview.entrySet()) {
+      long id = e.getKey();
+      if (out.contains(id)) {
+        keep.add(id);
+        continue;
+      }
+      fb.setArchived(id, true);
+      reasons.put(id, e.getValue());
+      run.chats.add(id);
+    }
+    preview.clear();
+    if (!run.chats.isEmpty()) {
+      last = run;
+      archivedToday += run.chats.size();
+    }
+    return changed();
+  }
+
+  private String undo (JSONObject body) {
+    if (body.has("run")) {
+      if (last == null || last.id != body.optLong("run")) return "";
+      for (long id : last.chats) back(id);
+      last = null;
+    } else if (body.has("chatId")) {
+      long id = body.optLong("chatId");
+      if (!reasons.containsKey(id)) return "";
+      back(id);
+      if (last != null) {
+        last.chats.remove(id);
+        if (last.chats.isEmpty()) last = null;
+      }
+    } else if (!body.has("filed")) {
+      return "";
+    }
+    return changed();
+  }
+
+  /** A chat out of the archive. */
+  private void back (long id) {
+    fb.setArchived(id, false);
+    reasons.remove(id);
+    archivedToday = Math.max(0, archivedToday - 1);
+  }
+
+  /** The demo's start: what the organiser archived comes back, nothing kept, the preview again. */
+  private String reset () {
+    for (long id : new ArrayList<>(reasons.keySet())) fb.setArchived(id, false);
+    reasons.clear();
+    keep.clear();
+    last = null;
+    approved = false;
+    archivedToday = 0;
+    seed();
+    return changed();
+  }
+
+  private String changed () {
+    String v = view();
+    fb.emitOrganiser(v);
+    return v;
+  }
+}

@@ -1,0 +1,193 @@
+package me.jagajaga.suslik.core;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+import org.json.JSONObject;
+import org.junit.Test;
+
+public class SusOrganiserTest {
+  private static final When.Style UTC = When.DEFAULT.with(java.time.ZoneOffset.UTC);
+  // 3 Nov 2026 12:00 UTC.
+  private static final long NOV3 = 1793707200L;
+
+  private static final String VIEW = "{\"type\":\"organiser\",\"enabled\":true,\"approved\":false,"
+    + "\"preview\":{\"count\":54,\"text\":\"Suslik can archive 54 chats you haven't needed\",\"items\":["
+    + "{\"chatId\":11,\"title\":\"Old trip\",\"reason\":\"Hotel check-in time · Trip is over\",\"kind\":\"archive\",\"lastOpened\":" + NOV3 + "},"
+    + "{\"chatId\":12,\"title\":\"Tax 2024\",\"reason\":\" \",\"kind\":\"archive\",\"lastOpened\":0},"
+    + "{\"chatId\":0,\"title\":\"broken\"}]},"
+    + "\"note\":{\"run\":7,\"at\":1000,\"count\":8,\"text\":\"Archived Old trip, Tax 2024 + 6\"},"
+    + "\"today\":{\"archived\":8,\"filed\":2,\"suggests\":3},"
+    + "\"reasons\":{\"21\":\"Was the Acme fee taken twice? · Answered; nothing open\",\"22\":\"\",\"x\":\"bad key\"},"
+    + "\"keepVisible\":[31,32]}";
+
+  @Test
+  public void parsesTheViewAndTheEvent () {
+    SusOrganiser.View v = SusOrganiser.parse(VIEW);
+    assertNotNull(v);
+    assertTrue(v.enabled);
+    assertFalse(v.approved);
+    assertEquals(54, v.preview.count);
+    assertEquals("Suslik can archive 54 chats you haven't needed", v.preview.text);
+    assertEquals("a chat without an id is dropped", 2, v.preview.items.size());
+    SusOrganiser.Item first = v.preview.items.get(0);
+    assertEquals(11, first.chatId);
+    assertEquals("Old trip", first.title);
+    assertEquals("Hotel check-in time · Trip is over", first.reason);
+    assertEquals("archive", first.kind);
+    assertEquals(NOV3, first.lastOpened);
+    assertEquals("", v.preview.items.get(1).reason);
+    assertEquals(7, v.note.run);
+    assertEquals(8, v.note.count);
+    assertEquals("Archived Old trip, Tax 2024 + 6", v.note.text);
+    assertEquals(8, v.archivedToday);
+    assertEquals(2, v.filedToday);
+    assertEquals(3, v.suggestsToday);
+    assertEquals("Was the Acme fee taken twice? · Answered; nothing open", v.reason(21));
+    assertNull("an empty reason is none", v.reason(22));
+    assertNull(v.reason(99));
+    assertTrue(v.keeps(31));
+    assertFalse(v.keeps(21));
+    assertNotNull(v.offer());
+  }
+
+  @Test
+  public void nullsAndOtherAnswers () {
+    SusOrganiser.View v = SusOrganiser.parse("{\"enabled\":false,\"approved\":false,\"preview\":null,\"note\":null,\"today\":{\"archived\":0,\"filed\":0,\"suggests\":0},\"reasons\":{},\"keepVisible\":[]}");
+    assertNotNull(v);
+    assertNull(v.preview);
+    assertNull(v.note);
+    assertNull(v.offer());
+    assertNull("not the organiser's view", SusOrganiser.parse("{\"folders\":[]}"));
+    assertNull(SusOrganiser.parse("not json"));
+    SusOrganiser.View off = SusOrganiser.parse(VIEW.replace("\"enabled\":true", "\"enabled\":false"));
+    assertNull("switched off: no offer even with a preview", off.offer());
+  }
+
+  @Test
+  public void bodies () {
+    assertEquals(Arrays.asList(12L), new JSONObject(SusOrganiser.approveBody(Collections.singletonList(12L))).getJSONArray("exclude").toList().stream().map(o -> ((Number) o).longValue()).collect(java.util.stream.Collectors.toList()));
+    assertEquals(0, new JSONObject(SusOrganiser.approveBody(Collections.emptyList())).getJSONArray("exclude").length());
+    assertEquals(7, new JSONObject(SusOrganiser.undoRunBody(7)).getLong("run"));
+    assertEquals(11, new JSONObject(SusOrganiser.undoChatBody(11)).getLong("chatId"));
+    assertEquals(5, new JSONObject(SusOrganiser.undoFiledBody(5)).getLong("filed"));
+    assertEquals("/api/v1/organiser/keep/-1001", SusOrganiser.keepPath(-1001));
+    SusOrganiser.Preview p = SusOrganiser.parse(VIEW).preview;
+    assertEquals(Arrays.asList(12L), SusOrganiser.excluded(p, Collections.singleton(11L)));
+    assertEquals(Arrays.asList(11L, 12L), SusOrganiser.excluded(p, Collections.emptySet()));
+  }
+
+  @Test
+  public void words () {
+    SusOrganiser.View v = SusOrganiser.parse(VIEW);
+    assertEquals("Hotel check-in time · Trip is over · last opened 3 Nov", SusOrganiser.rowLine(v.preview.items.get(0), NOV3, UTC));
+    assertEquals("", SusOrganiser.rowLine(v.preview.items.get(1), NOV3, UTC));
+    assertEquals("Last opened 3 Nov", SusOrganiser.rowLine(new SusOrganiser.Item(1, "t", "", "archive", NOV3), NOV3, UTC));
+    assertEquals("Archive 1 chat", SusOrganiser.archiveLabel(1));
+    assertEquals("Archive 3 chats", SusOrganiser.archiveLabel(3));
+    List<String> pill = SusOrganiser.previewLabels(v.preview);
+    assertEquals("Suslik can archive 54 chats you haven't needed", pill.get(0));
+    assertEquals("54 chats to archive", pill.get(pill.size() - 1));
+    List<String> note = SusOrganiser.noteLabels(v.note);
+    assertEquals("Archived Old trip, Tax 2024 + 6 · Undo", note.get(0));
+    for (String s : note) assertTrue(s, s.endsWith(" · Undo"));
+    for (String s : pill) assertTrue("short enough for the pill at 360 dp: " + s, s.length() <= 48);
+    assertEquals("11,12,", SusOrganiser.previewKey(v.preview));
+    assertNotNull("the note shows for a day", SusOrganiser.freshNote(v, 1000 + 3600));
+    assertNull("and then goes", SusOrganiser.freshNote(v, 1000 + SusOrganiser.NOTE_SECONDS + 1));
+    assertEquals("Suslik would file this · A trip", SusOrganiser.suggestionReason(true, "A trip"));
+    assertEquals("Suslik would file this", SusOrganiser.suggestionReason(true, ""));
+    assertEquals("A trip", SusOrganiser.suggestionReason(false, "A trip"));
+  }
+
+  @Test
+  public void wouldFileOnAddSuggestions () {
+    SusFolders.View v = SusFolders.parse("{\"folders\":[{\"id\":1,\"title\":\"Trips\",\"chatIds\":[]}],\"suggestions\":["
+      + "{\"id\":1,\"kind\":\"add\",\"folderId\":1,\"chatIds\":[5],\"why\":\"A trip\",\"wouldFile\":true},"
+      + "{\"id\":2,\"kind\":\"add\",\"folderId\":1,\"chatIds\":[6],\"why\":\"Also\"}]}");
+    List<FolderReview.Item> items = FolderReview.items(v.suggestions);
+    assertEquals("Suslik would file this · A trip", FolderReview.reason(items.get(0)));
+    assertEquals("Also", FolderReview.reason(items.get(1)));
+  }
+
+  // ------------------------------------------------------------------ the demo server
+
+  private static String call (FakeBackend b, String method, String path, String body) throws InterruptedException {
+    BlockingQueue<Object[]> q = new ArrayBlockingQueue<>(1);
+    b.request(method, path, body, null, (r, e) -> q.add(new Object[] {r, e}));
+    Object[] got = q.poll(5, TimeUnit.SECONDS);
+    assertNotNull("answered", got);
+    if (got[1] != null) return "ERR " + ((SusException) got[1]).code;
+    return (String) got[0];
+  }
+
+  @Test
+  public void demoPreviewApproveWithExcludeNoteUndo () throws Exception {
+    FakeBackend b = new FakeBackend(1);
+    SusOrganiser.View start = SusOrganiser.parse(call(b, "GET", SusOrganiser.PATH, null));
+    assertNotNull(start);
+    assertNull("nothing offered until a demo page asks", start.offer());
+    SusOrganiser.View v = SusOrganiser.parse(call(b, "POST", SusOrganiser.PATH + "/demo-reset", "{}"));
+    assertNotNull(v);
+    assertTrue(v.enabled);
+    assertFalse(v.approved);
+    SusOrganiser.Preview p = v.offer();
+    assertNotNull(p);
+    assertTrue("3 or 4 demo chats", p.items.size() >= 3 && p.items.size() <= 4);
+    assertEquals("Suslik can archive " + p.items.size() + " chats you haven't needed", p.text);
+    for (SusOrganiser.Item it : p.items) {
+      assertFalse(it.title.isEmpty());
+      assertFalse(it.reason.isEmpty());
+      assertTrue(it.lastOpened > 0);
+      assertFalse(FakeBackend.serverChat(it.chatId).archived);
+    }
+    // He unticks the second one.
+    long out = p.items.get(1).chatId;
+    Set<Long> ticked = new LinkedHashSet<>();
+    for (SusOrganiser.Item it : p.items) if (it.chatId != out) ticked.add(it.chatId);
+    SusOrganiser.View done = SusOrganiser.parse(call(b, "POST", SusOrganiser.APPROVE, SusOrganiser.approveBody(SusOrganiser.excluded(p, ticked))));
+    assertNotNull(done);
+    assertTrue(done.approved);
+    assertNull("the preview is used up", done.offer());
+    for (long id : ticked) {
+      assertTrue(FakeBackend.serverChat(id).archived);
+      assertNotNull("an archived chat keeps its reason", done.reason(id));
+    }
+    assertFalse("the unticked one stays", FakeBackend.serverChat(out).archived);
+    assertTrue("and is kept visible", done.keeps(out));
+    assertNotNull(done.note);
+    assertEquals(ticked.size(), done.note.count);
+    assertTrue(done.note.text, done.note.text.startsWith("Archived " + p.items.get(0).title + ", "));
+    assertNotNull(SusOrganiser.freshNote(done, System.currentTimeMillis() / 1000L));
+    assertEquals(ticked.size(), done.archivedToday);
+
+    // Undo of one chat, then the whole run.
+    long first = ticked.iterator().next();
+    SusOrganiser.View one = SusOrganiser.parse(call(b, "POST", SusOrganiser.UNDO, SusOrganiser.undoChatBody(first)));
+    assertFalse(FakeBackend.serverChat(first).archived);
+    assertNull(one.reason(first));
+    assertEquals(ticked.size() - 1, one.note.count);
+    SusOrganiser.View back = SusOrganiser.parse(call(b, "POST", SusOrganiser.UNDO, SusOrganiser.undoRunBody(one.note.run)));
+    for (long id : ticked) assertFalse(FakeBackend.serverChat(id).archived);
+    assertTrue(back.reasons.isEmpty());
+    assertNull("the note goes with the run", back.note);
+    assertEquals("ERR 404", call(b, "POST", SusOrganiser.UNDO, SusOrganiser.undoRunBody(one.note.run)));
+
+    // Keep visible on and off.
+    assertFalse(SusOrganiser.parse(call(b, "DELETE", SusOrganiser.keepPath(out), null)).keeps(out));
+    assertTrue(SusOrganiser.parse(call(b, "PUT", SusOrganiser.keepPath(out), null)).keeps(out));
+    assertEquals("ERR 404", call(b, "PUT", SusOrganiser.keepPath(999999), null));
+  }
+}

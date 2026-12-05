@@ -124,6 +124,7 @@ public class MenuFunctionsTest {
     item("fn:GetChatFolder,EditChatFolder", "btn_removeChatFromFolder", "more_btn_removeFromFolder");
     // The chat header's ⋮ "Folders…": a tick adds (AddChatToList), an untick edits the folder.
     item("fn:AddChatToList,GetChatFolder,EditChatFolder", "btn_suslikChatFolders");
+    item("fn:Api", "btn_suslikKeepVisible"); // Keep visible: PUT/DELETE /api/v1/organiser/keep/:chatId
 
     // Chat header and its message selection bar
     item("local: header buttons of the chat (gallery picker, search arrows, ⋮)", "menu_btn_gallery", "menu_btn_up", "menu_btn_down", "menu_btn_stopwatch");

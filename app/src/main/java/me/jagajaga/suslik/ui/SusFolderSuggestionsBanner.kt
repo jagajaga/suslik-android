@@ -52,6 +52,15 @@ import org.thunderdog.challegram.tool.Screen
  * suggestions wait (on a new server none do: they come from the history). ✕ hides the offer for good; turning a
  * source on ends it by itself.
  */
+/*
+ * The chat organiser's two modes (feature chats.organiser, ui/SusChatOrganiser): after a daily run, what it archived
+ * from the last day ("Archived Old trip, Tax 2024 + 6 · Undo"; a tap undoes the run, ✕ hides that note); before he
+ * has approved, its preview ("Suslik can archive 54 chats you haven't needed"; a tap opens the review, ✕ or the
+ * review's Not now hides it until the preview changes). Both have shorter words when the long ones are cut at 360 dp
+ * (core/SusOrganiser.previewLabels, noteLabels). Order: Tidy up's jobs, Tidy up, the note, the import offer, the
+ * preview, the folder suggestions.
+ */
+// feature: chats.organiser
 object SusFolderSuggestionsBanner {
   private const val PREFS = "suslik_folders"
   private const val KEY_DISMISSED = "suggestions_dismissed"
@@ -78,6 +87,7 @@ object SusFolderSuggestionsBanner {
     val ctx = owner.context()
     SusTidy.install(ctx)
     SusTidy.host(owner)
+    SusChatOrganiser.install()
     folderOf = (owner as? org.thunderdog.challegram.ui.MainController)?.let { main -> { main.suslikCurrentFolderId() } }
     val pill = LinearLayout(ctx)
     pill.orientation = LinearLayout.HORIZONTAL
@@ -143,7 +153,12 @@ object SusFolderSuggestionsBanner {
     owner.addThemeFilterListener(close, ColorId.icon)
     close.contentDescription = "Hide"
     close.setOnClickListener {
-      if (pill.tag == MODE_ACTIVITY) {
+      if (pill.tag == MODE_NOTE) {
+        prefs(ctx).edit().putLong(KEY_NOTE_DISMISSED, SusChatOrganiser.view().note?.run ?: 0L).apply()
+        android.util.Log.i("Suslik", "organiser note: dismissed")
+      } else if (pill.tag == MODE_ORGANISER) {
+        dismissOrganiser(ctx, me.jagajaga.suslik.core.SusOrganiser.previewKey(SusChatOrganiser.view().offer()))
+      } else if (pill.tag == MODE_ACTIVITY) {
         prefs(ctx).edit().putString(KEY_ACTIVITY_DISMISSED, SusTidy.activity()?.text ?: "").apply()
         android.util.Log.i("Suslik", "tidy activity: hidden")
       } else if (pill.tag == MODE_TIDY) {
@@ -162,7 +177,12 @@ object SusFolderSuggestionsBanner {
     pill.addView(close, LinearLayout.LayoutParams(Screen.dp(36f), Screen.dp(36f)))
 
     pill.setOnClickListener {
-      if (pill.tag == MODE_ACTIVITY) {
+      if (pill.tag == MODE_NOTE) {
+        SusChatOrganiser.view().note?.let { SusChatOrganiser.undoRun(owner, it) }
+      } else if (pill.tag == MODE_ORGANISER) {
+        android.util.Log.i("Suslik", "organiser pill: opened")
+        SusChatOrganiser.openReview(owner)
+      } else if (pill.tag == MODE_ACTIVITY) {
         val folder = SusTidy.activityFolder(folderOf?.invoke() ?: 0)
         android.util.Log.i("Suslik", "tidy activity: opened in folder $folder")
         if (folder > 0) SusTidy.open(owner, folder)
@@ -184,6 +204,23 @@ object SusFolderSuggestionsBanner {
   }
 
   private const val MODE_FOLDERS = "folders"
+  private const val MODE_NOTE = "organiser-note"
+  private const val MODE_ORGANISER = "organiser"
+  private const val KEY_NOTE_DISMISSED = "organiser_note_dismissed"
+  private const val KEY_ORGANISER_DISMISSED = "organiser_dismissed"
+
+  /** The demo's start (OrganiserDemo): the note and the preview shown again. */
+  fun demoForgetOrganiser(ctx: Context) {
+    prefs(ctx).edit().remove(KEY_NOTE_DISMISSED).remove(KEY_ORGANISER_DISMISSED).apply()
+  }
+
+  /** The organiser's preview hidden until it changes (✕ on the pill, Not now on the review). */
+  @JvmStatic
+  fun dismissOrganiser(ctx: Context, key: String) {
+    prefs(ctx).edit().putString(KEY_ORGANISER_DISMISSED, key).apply()
+    android.util.Log.i("Suslik", "organiser pill: dismissed")
+    refreshLive()
+  }
   private const val MODE_IMPORT = "import"
   private const val MODE_TIDY = "tidy"
   /** The pill's label on one 15 sp line (as every pill), or on two 13 sp lines (Tidy up's shortest words, still cut). */
@@ -217,23 +254,38 @@ object SusFolderSuggestionsBanner {
     val tidy = tidyGroups.isNotEmpty() && prefs(ctx).getString(KEY_TIDY_DISMISSED + folder, null) != me.jagajaga.suslik.core.Tidy.key(tidyGroups)
     // Tidy up's jobs while its screen is closed: before everything else, in any tab.
     val activity = SusTidy.activity()?.takeIf { it.text != prefs(ctx).getString(KEY_ACTIVITY_DISMISSED, null) }
+    // The organiser: its note from the last day until hidden, its preview until hidden for this preview.
+    val organiser = SusChatOrganiser.view()
+    val note = me.jagajaga.suslik.core.SusOrganiser.freshNote(organiser, System.currentTimeMillis() / 1000L)
+      ?.takeIf { it.run != prefs(ctx).getLong(KEY_NOTE_DISMISSED, 0L) }
+    val preview = organiser.offer()?.takeIf { me.jagajaga.suslik.core.SusOrganiser.previewKey(it) != prefs(ctx).getString(KEY_ORGANISER_DISMISSED, null) }
     val mode = when {
       activity != null -> MODE_ACTIVITY
       tidy -> MODE_TIDY
+      note != null -> MODE_NOTE
       offer && (!folders || demoPreferImport) -> MODE_IMPORT
+      preview != null -> MODE_ORGANISER
       folders -> MODE_FOLDERS
+      else -> null
+    }
+    // Words that have shorter ones for a narrow screen, longest first.
+    val labels: List<String>? = when (mode) {
+      MODE_ACTIVITY -> activity!!.labels()
+      MODE_NOTE -> me.jagajaga.suslik.core.SusOrganiser.noteLabels(note!!)
+      MODE_ORGANISER -> me.jagajaga.suslik.core.SusOrganiser.previewLabels(preview!!)
       else -> null
     }
     val label = when (mode) {
       MODE_ACTIVITY -> activity!!.text
       MODE_TIDY -> me.jagajaga.suslik.core.Tidy.pillLabel(tidyGroups.size)
       MODE_IMPORT -> me.jagajaga.suslik.connect.SusImportController.title()
+      MODE_NOTE, MODE_ORGANISER -> labels!![0]
       else -> me.jagajaga.suslik.core.FolderReview.pillLabel(n)
     }
     (pill.findViewById<TextView>(R.id.btn_suslikFolderSuggestionsBanner))?.let {
-      it.setTag(R.id.btn_suslikTidyActivity, if (mode == MODE_ACTIVITY) activity!!.labels() else null)
+      it.setTag(R.id.btn_suslikTidyActivity, labels)
       // The whole words again whenever they change (a shorter one may have been shown for the earlier words).
-      if (it.text.toString() != label && (mode != MODE_ACTIVITY || activity!!.labels().indexOf(it.text.toString()) < 0)) {
+      if (it.text.toString() != label && (labels == null || labels.indexOf(it.text.toString()) < 0)) {
         twoLines(it, false)
         it.text = label
       }
@@ -242,6 +294,8 @@ object SusFolderSuggestionsBanner {
     (pill.findViewById<ImageView>(R.id.btn_suslikImportBanner))?.let {
       it.setImageResource(when {
         mode == MODE_IMPORT -> R.drawable.baseline_history_24
+        mode == MODE_NOTE -> R.drawable.baseline_undo_24
+        mode == MODE_ORGANISER -> R.drawable.baseline_archive_24
         mode == MODE_ACTIVITY && activity!!.failed > 0 -> R.drawable.baseline_error_24
         mode == MODE_ACTIVITY -> R.drawable.baseline_check_circle_24
         else -> R.drawable.baseline_star_24
@@ -256,7 +310,9 @@ object SusFolderSuggestionsBanner {
     val was = pill.visibility == View.VISIBLE
     val show = mode != null
     pill.visibility = if (show) View.VISIBLE else View.GONE
-    if (was != show || wasMode != mode || (mode == MODE_ACTIVITY && wasLabel != label)) android.util.Log.i("Suslik", when (mode) {
+    if (was != show || wasMode != mode || (labels != null && wasLabel != label)) android.util.Log.i("Suslik", when (mode) {
+      MODE_NOTE -> "organiser note: shown \"$label\""
+      MODE_ORGANISER -> "organiser pill: shown \"$label\""
       MODE_ACTIVITY -> "tidy activity: shown \"$label\""
       MODE_TIDY -> "tidy entry: shown in folder $folder (${tidyGroups.size})"
       MODE_IMPORT -> "import offer: shown"

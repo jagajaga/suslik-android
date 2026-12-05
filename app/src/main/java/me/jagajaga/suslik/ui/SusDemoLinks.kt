@@ -19,6 +19,7 @@ object SusDemoLinks {
     if (!me.jagajaga.suslik.settings.SusDemo.isActive) return false
     if (TidyDemo.open(activity, page)) return true // feature: chats.folders.tidy
     if (NewThreadDemo.open(activity, page)) return true // feature: chats.new_thread
+    if (OrganiserDemo.open(activity, page)) return true // feature: chats.organiser
     // The server the update demo downloads from (the captures pass their own; nothing is built in).
     if (page.startsWith("demo-update-server=")) {
       SusUpdater.demoServer = page.substringAfter('=')
