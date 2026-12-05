@@ -79,7 +79,17 @@ object SusSourcesStore {
    * [fallback], the connector's or module's own copy built into the same shape ([me.jagajaga.suslik.core.MemorySources.State.of]).
    */
   fun stateOf(context: Context, id: String?, fallback: () -> me.jagajaga.suslik.core.MemorySources.State): me.jagajaga.suslik.core.MemorySources.State =
-    id?.takeIf { it.isNotEmpty() }?.let { kept(context)?.all?.get(it)?.state } ?: fallback()
+    id?.takeIf { it.isNotEmpty() }?.let { kept(context)?.all?.get(it)?.let { s -> marked(s).state } } ?: fallback()
+
+  /**
+   * [s] as every screen says it: while its connection is off in Settings ▸ Connections (as last loaded), "Not connected",
+   * never the server's "Up to date" ([MemorySources.markConnection]).
+   */
+  fun marked(s: MemorySources.Source): MemorySources.Source = s.also { src ->
+    MemorySources.markConnection(src, src.connection?.let { me.jagajaga.suslik.connect.SusConnect.overview?.isOff(it.id) } == true)
+  }
+
+  fun marked(all: MemorySources.All?): MemorySources.All? = all?.also { a -> a.sources.forEach { marked(it) } }
 
   /** The same where no screen is at hand (a list row): the app's context, once a screen opened the cache. */
   fun stateOf(id: String?, fallback: () -> me.jagajaga.suslik.core.MemorySources.State): me.jagajaga.suslik.core.MemorySources.State =

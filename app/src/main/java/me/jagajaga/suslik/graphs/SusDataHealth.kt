@@ -117,7 +117,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
    * (501), where a row opens the read-only sheet as before.
    */
   // feature: memory.sources
-  val sources: MemorySources.All? get() = answers[MemorySources.PATH] as? MemorySources.All
+  val sources: MemorySources.All? get() = me.jagajaga.suslik.memory.SusSourcesStore.marked(answers[MemorySources.PATH] as? MemorySources.All)
   /** When [sources] was answered (ms; a kept answer's own time), and whether the last ask could not reach the server. */
   private var sourcesSavedAt = 0L
   private var sourcesOffline = false
@@ -134,6 +134,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
   private fun sourceShown(id: String): MemorySources.Source? {
     val s = sources?.get(id) ?: return null
     return me.jagajaga.suslik.memory.SusSourcesStore.queue(host.context()).apply(MemorySources.parseSource(s.json))
+      ?.let { me.jagajaga.suslik.memory.SusSourcesStore.marked(it) }
   }
 
   fun load(force: Boolean = false) {

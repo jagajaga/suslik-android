@@ -201,6 +201,27 @@ public final class Connect {
       return null;
     }
 
+    /**
+     * A source's connection ("google", "meetings", "more:garmin") is known here and not connected: its source gets nothing
+     * new. False when it is connected, on its way, or not on this page.
+     */
+    public boolean isOff (String id) {
+      String x = moreId(id);
+      if (x == null) {
+        Connection c = get(id);
+        return c != null && c.runningLogin() == null && !"switching".equals(c.state) && tone(c) != Tone.CONNECTED;
+      }
+      Extensions.Extension e = extension(x);
+      if (e != null) {
+        switch (e.state) {
+          case OFF: case NEEDS_KEYS: case NEEDS_SIGNIN: case FAILED: case UNAVAILABLE: return true;
+          default: return false;
+        }
+      }
+      Connector c = more == null ? null : more.get(x);
+      return c != null && !"waiting".equals(c.state) && tone(c) != Tone.CONNECTED;
+    }
+
     public boolean isBusy () {
       return busyId != null;
     }

@@ -17,7 +17,7 @@ import java.util.List;
  */
 public class SourceRowLeadGuardTest {
   private static final long NOW = 1796495160L;
-  static final String[] FEEDS = {"off", "waiting", "running", "current", "behind", "failed", "upload", "on_save", "direct"};
+  static final String[] FEEDS = {"off", "waiting", "running", "current", "behind", "failed", "upload", "on_save", "direct", MemorySources.NOT_CONNECTED};
 
   /** The words a row may lead with: a state's word, or what the import is doing. */
   static List<String> leads () {

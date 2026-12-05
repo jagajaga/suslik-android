@@ -176,6 +176,8 @@ public final class MemorySources {
     /** Its schedule: every [every] seconds, or daily at [daily] (unix seconds of its next runs over a day). */
     public long every;
     public long[] daily = new long[0];
+    /** The server's own feed and why, kept while [markConnection] says its connection is off (null: not marked). */
+    String givenFeed, givenWhy;
 
     /** Behind or failed: what the badge and the list's summary count, nothing else. */
     public boolean needsAttention () {
@@ -786,6 +788,7 @@ public final class MemorySources {
       case "waiting": return "Why it's not in memory yet";
       case "failed": return "Why the last run failed";
       case "upload": return "What it waits for";
+      case NOT_CONNECTED: return "Why nothing new comes in";
       default: return behindHeader();
     }
   }
@@ -794,9 +797,34 @@ public final class MemorySources {
   public static boolean whyShown (Source s) {
     if (s.state.why == null) return false;
     switch (s.state.feed) {
-      case "waiting": case "behind": case "failed": case "upload": return true;
+      case "waiting": case "behind": case "failed": case "upload": case NOT_CONNECTED: return true;
       default: return false;
     }
+  }
+
+  /** A source whose connection is off: nothing new comes in, whatever the server last counted. */
+  public static final String NOT_CONNECTED = "not_connected";
+
+  /**
+   * Says what is true of [s] while its connection (Settings ▸ Connections) is [off]: a source the server calls up to
+   * date or waiting reads "Not connected" with a sentence why, never "Up to date". Called again with off false it is the
+   * server's state again. Off, paused, failed, behind and the others keep their own words.
+   */
+  public static void markConnection (Source s, boolean off) {
+    State st = s.state;
+    if (st.givenFeed != null) {
+      st.feed = st.givenFeed;
+      st.why = st.givenWhy;
+      st.givenFeed = null;
+      st.givenWhy = null;
+    }
+    if (!off || s.connection == null || Boolean.FALSE.equals(st.on)) return;
+    if (!"current".equals(st.feed) && !"waiting".equals(st.feed)) return;
+    st.givenFeed = st.feed;
+    st.givenWhy = st.why;
+    st.feed = NOT_CONNECTED;
+    String t = s.connection.title.isEmpty() ? "Its connection" : s.connection.title;
+    st.why = t + " is not connected, so nothing new goes into memory. Connect it again in Settings ▸ Connections.";
   }
 
   /** A state's word, the same on Data health and on the source's page. */
@@ -811,6 +839,7 @@ public final class MemorySources {
       case "upload": return "Imported once · not updated automatically";
       case "on_save": return "Added as you chat · always up to date";
       case "direct": return "Read directly";
+      case NOT_CONNECTED: return "Not connected";
       // a state this app does not know yet: never its raw value
       default: return "Not known yet";
     }

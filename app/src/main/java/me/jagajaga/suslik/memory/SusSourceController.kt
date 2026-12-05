@@ -87,7 +87,7 @@ class SusSourceController(
   private val retry = Runnable { if (!isDestroyed) flush() }
   private val queue get() = SusSourcesStore.queue(context())
   /** The source as drawn: the server's answer with what still waits to be sent. */
-  private val source: MemorySources.Source get() = queue.apply(MemorySources.parseSource(server.json))
+  private val source: MemorySources.Source get() = SusSourcesStore.marked(queue.apply(MemorySources.parseSource(server.json)))
 
   /** A row's words and look: its title, its value or lines, its tile, a colour for the value (0: the theme's). */
   private class Cell(val title: String, val value: String? = null, val tile: Int = 0, val color: Int = 0, val lines: String? = null, val key: Any? = null)
