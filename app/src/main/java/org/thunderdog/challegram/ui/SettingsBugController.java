@@ -360,7 +360,7 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
         return Lang.getString(R.string.LaunchSubtitleDiskFull);
       case Crash.Type.TDLIB:
       case Crash.Type.TDLIB_INITIALIZATION_FAILURE:
-        return Lang.getString(R.string.LaunchSubtitleTdlibIssue, getTdlibVersionSignature(true));
+        return Lang.getString(R.string.LaunchSubtitleTdlibIssue);
       case Crash.Type.TDLIB_DATABASE_BROKEN:
         return Lang.getString(R.string.LaunchSubtitleDatabaseBroken);
       case Crash.Type.UNCAUGHT_EXCEPTION:
@@ -471,6 +471,9 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
             colorId = ColorId.NONE;
           }
           view.setIconColorId(colorId);
+        }
+        if (itemId == R.id.btn_supportDetails) {
+          view.setData(Lang.getString(supportDetailsOpen ? R.string.LaunchSupportDetailsHide : R.string.LaunchSupportDetailsShow));
         }
         if (itemId == R.id.btn_log_verbosity) {
           final boolean isCapturing = Log.isCapturing();
@@ -643,10 +646,6 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
         }
       }
 
-      if (crash.getType() == Crash.Type.TDLIB && !StringUtils.isEmpty(crash.message)) {
-        items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, crash.message, false));
-      }
-
       if (!items.isEmpty())
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
       items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_launchApp, R.drawable.baseline_warning_24, R.string.LaunchApp).setTextColorId(ColorId.textNeutral));
@@ -654,13 +653,11 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
         items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
         items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_update, R.drawable.baseline_system_update_24, R.string.LaunchAppCheckUpdate));
       }
-      if (section != Section.TDLIB) {
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        if (crash.getType() == Crash.Type.DISK_FULL) {
-          items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_showError, R.drawable.baseline_info_24, R.string.LaunchAppViewError)/*.setTextColorId(ColorId.textNegative)*/);
-        } else {
-          items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_shareError, R.drawable.baseline_share_24, R.string.LaunchAppShareError)/*.setTextColorId(ColorId.textNegative)*/);
-        }
+      items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+      if (crash.getType() == Crash.Type.DISK_FULL) {
+        items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_showError, R.drawable.baseline_info_24, R.string.LaunchAppViewError));
+      } else {
+        items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_shareError, R.drawable.baseline_share_24, R.string.LaunchAppShareError));
       }
       switch (crash.getType()) {
         case Crash.Type.TDLIB_INITIALIZATION_FAILURE:
@@ -673,19 +670,13 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
       }
       items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
       items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, getCrashGuide(), false));
+      // Suslik: the log tools stay out of sight, under one collapsed row in plain words (toggleSupportDetails)
+      items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
+      items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_supportDetails, R.drawable.baseline_help_outline_24, R.string.LaunchSupportDetails));
+      items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
     }
 
-    switch (section) {
-      case Section.ERROR: {
-        items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-        items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_tdlib, 0, R.string.TdlibLogs, false));
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_appLogs, 0, R.string.AppLogs, false));
-        items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-        items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_testingUtils, 0, R.string.TestMode, false));
-        items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-        break;
-      }
+    if (!isMainCrash) switch (section) {
       case Section.MAIN: {
         if (items.isEmpty())
           items.add(new ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL));
@@ -929,12 +920,6 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
         if (items.isEmpty())
           items.add(new ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL));
 
-        if (isMainCrash) {
-          items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-          items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_shareError, R.drawable.baseline_share_24, R.string.LaunchAppShareError).setTextColorId(ColorId.textNegative));
-          items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
-        }
-
         items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, /*section == SECTION_TON ? R.string.TonLogs :*/ R.string.TdlibLogs, false));
         items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
         items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_tdlib_verbosity, 0, R.string.DebugVerbosity, false));
@@ -969,14 +954,6 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
           }
           items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
           items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Lang.getMarkdownStringSecure(this, R.string.DebugModulesInfo), false));
-        }
-
-        if (isMainCrash) {
-          items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
-          items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_testingUtils, 0, R.string.TestMode, false));
-          items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
-          items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_appLogs, 0, R.string.AppLogs, false));
-          items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
         }
 
         break;
@@ -1105,11 +1082,39 @@ public class SettingsBugController extends RecyclerViewController<SettingsBugCon
 
   private boolean isErasingData;
 
+  // Suslik: "Details for support" opens and closes the log tools under it, in plain words; they open the same pages.
+  private boolean supportDetailsOpen;
+
+  private void toggleSupportDetails () {
+    int i = adapter.indexOfViewById(R.id.btn_supportDetails);
+    if (i == -1)
+      return;
+    supportDetailsOpen = !supportDetailsOpen;
+    if (supportDetailsOpen) {
+      List<ListItem> rows = Arrays.asList(
+        new ListItem(ListItem.TYPE_SEPARATOR_FULL),
+        new ListItem(ListItem.TYPE_SETTING, R.id.btn_tdlib, R.drawable.baseline_storage_24, R.string.LaunchSupportEngineLog),
+        new ListItem(ListItem.TYPE_SEPARATOR_FULL),
+        new ListItem(ListItem.TYPE_SETTING, R.id.btn_appLogs, R.drawable.baseline_description_24, R.string.LaunchSupportAppLog),
+        new ListItem(ListItem.TYPE_SEPARATOR_FULL),
+        new ListItem(ListItem.TYPE_SETTING, R.id.btn_testingUtils, R.drawable.baseline_build_24, R.string.LaunchSupportDeveloperTools)
+      );
+      adapter.getItems().addAll(i + 1, rows);
+      adapter.notifyItemRangeInserted(i + 1, rows.size());
+    } else {
+      adapter.getItems().subList(i + 1, i + 7).clear();
+      adapter.notifyItemRangeRemoved(i + 1, 6);
+    }
+    adapter.updateValuedSettingById(R.id.btn_supportDetails);
+  }
+
   @Override
   public void onClick (View v) {
     final int viewId = v.getId();
     if (viewId == R.id.btn_launchApp) {
       ((MainActivity) context).proceedFromRecovery();
+    } else if (viewId == R.id.btn_supportDetails) {
+      toggleSupportDetails();
     } else if (viewId == R.id.btn_update) {
       Intents.openSelfGooglePlay();
     } else if (viewId == R.id.btn_shareError) {

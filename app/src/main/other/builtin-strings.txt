@@ -49,18 +49,13 @@ ProxyPasswordHint
 ProxyCredentials
 ProxySecretHint
 
-LaunchTitle
 LaunchApp
 LaunchAppShareError
 LaunchAppViewError
 LaunchSubtitleDiskFull
 LaunchAppGuideDiskFull
 LaunchSubtitleDatabaseBroken
-LaunchAppGuideDatabaseBroken
 LaunchSubtitleExternalError
-LaunchAppGuideExternalError
-LaunchSubtitleTdlibIssue
-LaunchAppGuideTdlibIssue
 
 ExperimentalBuildTitle
 ExperimentalBuildInfo

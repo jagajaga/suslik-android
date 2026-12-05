@@ -1026,6 +1026,7 @@
   <item type="id" name="btn_test_crash4" />
 
   <item type="id" name="btn_launchApp" />
+  <item type="id" name="btn_supportDetails" />
   <item type="id" name="btn_update" />
   <item type="id" name="btn_showError" />
   <item type="id" name="btn_eraseDatabase" />
