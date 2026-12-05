@@ -61,12 +61,14 @@ jobs:
 
       - uses: actions/checkout@v4
 
-      # The Gradle projects that live in submodules (settings.gradle.kts); the native ones are not needed to resolve.
+      # The Gradle projects that live in submodules (settings.gradle.kts), and the two native ones app/build.gradle.kts
+      # reads the commit of while it configures (FFMPEG_COMMIT, WEBP_COMMIT). The other native ones are not needed.
       - name: Gradle submodules
         run: |
           git submodule sync -q
           git -c protocol.version=2 submodule update --init --depth 1 --jobs 4 \
-            vkryl/annotation vkryl/leveldb vkryl/core vkryl/td vkryl/android app/thirdparty/androidx-media/latest
+            vkryl/annotation vkryl/leveldb vkryl/core vkryl/td vkryl/android app/thirdparty/androidx-media/latest \
+            app/jni/third_party/ffmpeg app/jni/third_party/webp
 
       - name: local.properties (no keystore, nothing is built or signed)
         run: |
