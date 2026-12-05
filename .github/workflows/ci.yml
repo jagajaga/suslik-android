@@ -513,7 +513,7 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: 'build-tools;37.0.0'   # aapt2 and apksigner (version.properties' build tools)
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: gated-apk
       - name: Verify the APK
