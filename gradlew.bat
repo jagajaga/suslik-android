@@ -99,8 +99,7 @@ goto exitWithErrorLevel
 :execute
 @rem Setup the command line
 
-@rem Match the console code page to Gradle's UTF-8 output.
-chcp 65001 >NUL 2>&1
+
 
 @rem Execute gradlew
 @rem endlocal doesn't take effect until after the line is parsed and variables are expanded

@@ -294,7 +294,7 @@ val buildNativeTasks = mutableMapOf<String, TaskProvider<*>>()
 // Suslik: the version people see ("2.1.4"). A release build gets its number from CI (-PsuslikVersion, scripts/next-version.sh:
 // one above the published release); any other build shows the VERSION file. The version code keeps growing on its own.
 val suslikVersion: String = providers.gradleProperty("suslikVersion").orNull?.takeIf { it.isNotBlank() }
-  ?: rootProject.file("VERSION").readText().trim()
+  ?: project.isolated.rootProject.projectDirectory.file("VERSION").asFile.readText().trim()
 
 android {
   namespace = "org.thunderdog.challegram"

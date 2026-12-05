@@ -129,6 +129,7 @@ open class ModulePlugin : Plugin<Project> {
               Config.MIN_SDK_VERSION,
               ndkVersion.ndkVersionToMinSdk()
             )
+            @Suppress("DEPRECATION") // legacy multidex for minSdk 16 (the legacy flavor); AGP 11 drops it
             multiDexEnabled = true
             if (!enableSplitAbi) {
               ndk.abiFilters += globalAbiFilters
@@ -199,6 +200,7 @@ open class ModulePlugin : Plugin<Project> {
               ndkVersion.ndkVersionToMinSdk()
             )
             targetSdk = build.targetSdkVersion
+            @Suppress("DEPRECATION") // legacy multidex for minSdk 16 (the legacy flavor); AGP 11 drops it
             multiDexEnabled = true
             if (!enableSplitAbi) {
               ndk.abiFilters += globalAbiFilters
@@ -239,6 +241,8 @@ open class ModulePlugin : Plugin<Project> {
               isJniDebuggable = true
               isMinifyEnabled = false
 
+              @Suppress("DEPRECATION") // legacy multidex for minSdk 16 (the legacy flavor); AGP 11 drops it
+
               multiDexKeepProguard = requireFile(project.layout.projectDirectory.file("multidex-rules.pro").asFile)
 
               ndk.debugSymbolLevel = "full"
@@ -266,6 +270,8 @@ open class ModulePlugin : Plugin<Project> {
 
               isMinifyEnabled = !doNotObfuscate
               isShrinkResources = !doNotObfuscate
+
+              @Suppress("DEPRECATION") // legacy multidex for minSdk 16 (the legacy flavor); AGP 11 drops it
 
               multiDexKeepProguard = requireFile(project.layout.projectDirectory.file("multidex-rules.pro").asFile)
 
@@ -299,6 +305,7 @@ open class ModulePlugin : Plugin<Project> {
               Config.MIN_SDK_VERSION,
               ndkVersion.ndkVersionToMinSdk()
             )
+            @Suppress("DEPRECATION") // legacy multidex for minSdk 16 (the legacy flavor); AGP 11 drops it
             multiDexEnabled = true
           }
 
