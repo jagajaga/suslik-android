@@ -41,6 +41,8 @@ final class DemoFolders {
     final List<Long> chats = new ArrayList<>();
     final String source;
     String kind = "add";
+    /** Why it is suggested (the gateway's review), shown under the row. */
+    String why = "";
     /** "create": the new folder's name. */
     String title = "", emoji = "";
     /** "merge": the folder that goes, and the one that takes its chats. */
@@ -56,7 +58,7 @@ final class DemoFolders {
   private final FakeBackend fb;
   private final List<Folder> folders = new ArrayList<>();
   private int nextId = 1;
-  /** Pending suggestions: at first, add "Chat A" and "Trip to Varmond" to Work. */
+  /** Pending suggestions: at first, Week plan for Folder 1 and Trip to Varmond for Trips, each with its reason. */
   private final List<Suggestion> suggestions = new ArrayList<>();
   /** Chats dismissed for a folder ("folderId:chatId"): never suggested for it again. */
   private final Set<String> declined = new LinkedHashSet<>();
@@ -67,17 +69,26 @@ final class DemoFolders {
     Folder money = add("Folder 1", "📁", "Meeting 1", "Chat A", "Follow-up with Blake");
     Folder mail = add("Mail", "📧", "Mail triage", "Promotions cleanup", "Inbox since Friday");
     add("Plans", "🗓️", "Trip to Varmond", "Week plan", "Dinner on Thursday");
-    Folder work = add("Work", "💻", "Code review", "Week plan");
+    add("Work", "💻", "Code review", "Week plan");
     // Tidy up's demo (DemoTidy, the same as the Mac's): the Golvik trip in Trips, the Acme invoice in Finance.
-    add("Trips", "🧳", "Flights to Golvik", "Golvik hotel", "Dinner in Golvik", "Golvik weather", "Hotel check-in time",
+    Folder trips = add("Trips", "🧳", "Flights to Golvik", "Golvik hotel", "Dinner in Golvik", "Golvik weather", "Hotel check-in time",
       "Cabin booking for the weekend", "Packing list for the cabin");
     add("Finance", "💶", "Acme invoice #2291", "Was the Acme fee taken twice?", "Car insurance renewal");
-    Suggestion first = new Suggestion(nextSuggestion++, work.id, "");
-    for (String t : new String[] {"Chat A", "Trip to Varmond"}) {
-      long id = fb.chatIdByTitle(t);
-      if (id != 0) first.chats.add(id);
+    // What the gateway's review makes of these chats: one folder per chat, the one he keeps such chats in, with its
+    // reason. Week plan's promises to Blake go with the other Blake chats (Folder 1); the Varmond trip goes to Trips,
+    // where the Golvik trip is (never Work, never a new "Travel" next to Trips).
+    Object[][] firstOnes = {
+      {"Week plan", money, "Items for Blake, like Follow-up with Blake"},
+      {"Trip to Varmond", trips, "A trip, like your Golvik chats"},
+    };
+    for (Object[] t : firstOnes) {
+      long id = fb.chatIdByTitle((String) t[0]);
+      if (id == 0) continue;
+      Suggestion s = new Suggestion(nextSuggestion++, ((Folder) t[1]).id, "");
+      s.chats.add(id);
+      s.why = (String) t[2];
+      suggestions.add(s);
     }
-    if (!first.chats.isEmpty()) suggestions.add(first);
     if (money.chats.isEmpty() && mail.chats.isEmpty()) folders.clear();
   }
 
@@ -128,7 +139,9 @@ final class DemoFolders {
       JSONArray ss = new JSONArray();
       // As the gateway: a suggestion about a folder that is gone is stale.
       for (Suggestion s : new ArrayList<>(suggestions)) {
-        boolean stale = "add".equals(s.kind) ? folder(s.folderId) == null : "merge".equals(s.kind) && (folder(s.fromId) == null || folder(s.intoId) == null);
+        // As the gateway: a merge whose folders do not share most of their chats (MERGE_OVERLAP) is stale too.
+        boolean stale = "add".equals(s.kind) ? folder(s.folderId) == null
+          : "merge".equals(s.kind) && (folder(s.fromId) == null || folder(s.intoId) == null || !mergeFits(folder(s.fromId), folder(s.intoId)));
         if (stale) suggestions.remove(s); else ss.put(json(s));
       }
       return new JSONObject().put("folders", fs).put("suggestions", ss).put("building", false).put("builtAt", 1).toString();
@@ -152,17 +165,37 @@ final class DemoFolders {
     }
     if ("create".equals(s.kind)) {
       return new JSONObject().put("id", s.id).put("kind", "create").put("title", s.title).put("emoji", s.emoji).put("chatIds", ids).put("chatTitles", titles)
+        .put("why", s.chats.size() + " chat" + (s.chats.size() == 1 ? "" : "s") + " on this, and no folder covers it")
         .put("text", "New folder \"" + s.emoji + " " + s.title + "\" with " + s.chats.size() + " chat" + (s.chats.size() == 1 ? "" : "s"));
     }
     if ("merge".equals(s.kind)) {
       Folder a = folder(s.fromId), b = folder(s.intoId);
       return new JSONObject().put("id", s.id).put("kind", "merge").put("fromId", s.fromId).put("intoId", s.intoId).put("chatIds", ids).put("chatTitles", titles)
+        .put("why", mergeWhy(a, b))
         .put("text", "Merge \"" + (a != null ? a.emoji + " " + a.title : "") + "\" into \"" + (b != null ? b.emoji + " " + b.title : "") + "\"");
     }
     JSONObject o = new JSONObject().put("id", s.id).put("kind", "add").put("folderId", s.folderId).put("chatIds", ids).put("chatTitles", titles)
       .put("text", "Add " + s.chats.size() + " to \"" + (target != null ? target.emoji + " " + target.title : "") + "\"");
     if (!s.source.isEmpty()) o.put("source", s.source);
+    // As the gateway: every suggestion says why; a Find Similar pick is like the chats in its folder.
+    o.put("why", !s.why.isEmpty() ? s.why : "Like the chats in " + (target != null ? target.title : "this folder"));
     return o;
+  }
+
+  /** The gateway's rule (src/folders.js MERGE_OVERLAP): 60% of the folder that goes is in the other already. */
+  static boolean mergeFits (Folder a, Folder b) {
+    int shared = 0;
+    for (long c : a.chats) if (b.chats.contains(c)) shared++;
+    return shared > 0 && shared >= 0.6 * a.chats.size();
+  }
+
+  /** A merge's reason as the gateway words it: how much of the folder that goes is already in the other. */
+  private static String mergeWhy (Folder a, Folder b) {
+    if (a == null || b == null) return "";
+    int shared = 0;
+    for (long c : a.chats) if (b.chats.contains(c)) shared++;
+    if (shared == a.chats.size()) return a.chats.size() == 1 ? "Its only chat is already in " + b.title : "All " + shared + " of its chats are already in " + b.title;
+    return shared + " of " + a.title + "'s " + a.chats.size() + " chats are already in " + b.title;
   }
 
   /** Tests: a pending "add" suggestion (these chats for that folder), as the gateway's organiser makes. */

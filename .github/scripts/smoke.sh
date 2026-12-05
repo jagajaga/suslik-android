@@ -1311,7 +1311,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             DP=$(( $(adb shell wm density | tr -d '\r' | tail -1 | sed 's/.*: //') ))
             front_link settings/demo-menus-reset; sleep 12; front_link chats; sleep 5
             t=$(tabs); TABS_AT=${t##* at=}; echo "folders: tabs ${t% at=*}"
-            case "$t" in "ALL|📁 Folder 1|📧 Mail|🗓️ Plans|💻 Work "*) ;; *) fail "folders ($Fo): tabs are '$t'" ;; esac
+            case "$t" in "ALL|📁 Folder 1|📧 Mail|🗓️ Plans|💻 Work"[" |"]*) ;; *) fail "folders ($Fo): tabs are '$t'" ;; esac
             rows; shot "$Fo-1-all"; all=$(titles)
             # The first tap right after the list opens is sometimes lost on the emulator: once more if All is still showing.
             tab 1; rows; case "$(titles)" in *"Mail triage,"*) echo "folders: the first tab tap was lost, tapping again"; tab 1; rows ;; esac
@@ -1355,12 +1355,13 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             adb shell input keyevent 4; sleep 2
             tab 4; rows; shot "$Fo-5-added"; w=$(titles)
             case "$w" in *"Trip to Varmond,"*) echo "folders: Add to folder put Varmond in Work" ;; *) fail "folders ($Fo): Work after adding shows '$w'" ;; esac
-            # The suggestions (Chat A and Trip to Varmond for Work), from the glass pill at the bottom of the chat
+            # The suggestions (Week plan for Folder 1, Trip to Varmond for Trips, each with its reason), from the glass pill at the bottom of the chat
             # list (a real tap on it): their list opens, one row per chat. Several at once (owner, 2026-11-16: "multi
             # select suggestions and do batch actions"): a long press on a row selects it, Select all in the header takes
             # the other, Accept adds both; the pill goes once none wait. The rows say where they are in the log.
             tab 0; sleep 1; dump "$OUT/.fo.xml"; shot "$Fo-6-banner"
-            bxy=$(python3 "$HERE/ui.py" "$OUT/.fo.xml" text "1 folder suggestion" 2>/dev/null)
+            # The pill counts the rows the list will show (one per chat), not the server's suggestion objects.
+            bxy=$(python3 "$HERE/ui.py" "$OUT/.fo.xml" text "2 folder suggestions" 2>/dev/null)
             sg_n() { adb logcat -d -s Suslik:I | grep -c "folder suggestions rows end" || true; }
             sg_wait() { local n; for n in 1 2 3 4 5 6; do sleep 1; [ "$(sg_n)" -gt "$1" ] && return 0; done; return 1; }
             sg_rows() { adb logcat -d -s Suslik:I | grep -E "folder suggestions row\||folder suggestions rows end" | sed 's/^.*folder suggestions row/row/' | tac | awk 'NR == 1 { print; next } /rows end/ { exit } { print }' | tac > "$OUT/.sg"; }
@@ -1368,13 +1369,15 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             sg_hb() { grep -o "content-desc=\"$1\"[^>]*bounds=\"\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]\"" "$OUT/.fo.xml" | head -1 | sed 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]"/\1 \2 \3 \4/' | awk '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }'; }
             b=$(sg_n)
             if [ -n "$bxy" ]; then adb shell input tap $bxy; sg_wait "$b" && echo "folders: the banner opened the suggestions" || fail "folders ($Fo): a tap on the banner opened no suggestions list"
-            else fail "folders ($Fo): no '1 folder suggestion' banner on the chat list"; fi
-            sg_rows; shot "$Fo-6a-suggestions"
+            else fail "folders ($Fo): no '2 folder suggestions' banner on the chat list"; fi
+            sg_rows; dump "$OUT/.fo.xml"; shot "$Fo-6a-suggestions"
+            # Each row says why, in the server's words, under where the chat goes.
+            grep -qE 'content-desc="Week plan, → [^"]*Folder 1, Items for Blake, like Follow-up with Blake"' "$OUT/.fo.xml" && grep -qE 'content-desc="Trip to Varmond, → [^"]*Trips, A trip, like your Golvik chats"' "$OUT/.fo.xml" && echo "folders: each row shows its reason" || fail "folders ($Fo): a row has no reason line"
             [ "$(grep -c '^row|' "$OUT/.sg")" = 2 ] && echo "folders: one row per suggested chat (2)" || fail "folders ($Fo): the suggestions list has $(grep -c '^row|' "$OUT/.sg") rows, not 2"
-            xy=$(grep -F "row|Chat A|" "$OUT/.sg" | head -1 | awk -F'|' '{ print $3, $4 }')
+            xy=$(grep -F "row|Week plan|" "$OUT/.sg" | head -1 | awk -F'|' '{ print $3, $4 }')
             if [ -n "$xy" ]; then
               b=$(sg_n); adb shell input swipe $xy $xy 900; sg_wait "$b"; sleep 1; sg_rows
-              [ "$(sg_sel)" = 1 ] && grep -qF "row|Chat A|" "$OUT/.sg" && grep -F "row|Chat A|" "$OUT/.sg" | grep -q '|on$' && echo "folders: a long press selected the suggestion" || fail "folders ($Fo): after a long press the selection is '$(sg_sel)'"
+              [ "$(sg_sel)" = 1 ] && grep -qF "row|Week plan|" "$OUT/.sg" && grep -F "row|Week plan|" "$OUT/.sg" | grep -q '|on$' && echo "folders: a long press selected the suggestion" || fail "folders ($Fo): after a long press the selection is '$(sg_sel)'"
               dump "$OUT/.fo.xml"; shot "$Fo-6b-suggestions-selected"
               for d in "Select all" "Accept" "Move to folder…" "New folder…" "Dismiss"; do [ -n "$(sg_hb "$d")" ] || fail "folders ($Fo): the selection bar has no \"$d\""; done
               b=$(sg_n); xy=$(sg_hb "Select all"); [ -n "$xy" ] && adb shell input tap $xy; sg_wait "$b"; sleep 1; sg_rows
@@ -1386,11 +1389,11 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
               [ "$l" = "batch of 2, refused 0" ] && echo "folders: Accept sent both, none refused" || fail "folders ($Fo): Accept of the selection: '${l:-nothing sent}'"
               dump "$OUT/.fo.xml"; shot "$Fo-6d-suggestions-accepted"
               grep -q 'content-desc="Accept"' "$OUT/.fo.xml" && fail "folders ($Fo): the selection bar stayed after Accept" || echo "folders: the selection closed after Accept"
-            else fail "folders ($Fo): no Chat A row in the suggestions"; fi
+            else fail "folders ($Fo): no Week plan row in the suggestions"; fi
             adb shell input keyevent 4; sleep 2
             dump "$OUT/.fo.xml"; python3 "$HERE/ui.py" "$OUT/.fo.xml" text "folder suggestion" >/dev/null 2>&1 && fail "folders ($Fo): the banner stayed after accepting the last suggestion" || echo "folders: the banner went with the last suggestion"
-            tab 4; rows; w=$(titles)
-            case "$w" in *"Chat A,"*) echo "folders: the accepted suggestion added Chat A to Work" ;; *) fail "folders ($Fo): after accepting, Work shows '$w'" ;; esac
+            tab 1; rows; w=$(titles)
+            case "$w" in *"Week plan,"*) echo "folders: the accepted suggestion added Week plan to Folder 1" ;; *) fail "folders ($Fo): after accepting, Folder 1 shows '$w'" ;; esac
             # A chat's ⋮ → "Folders…" (owner, 2026-11-11): Code review is in Work only; untick Work by a real tap; the
             # Work tab stops listing it.
             front_link settings/demo-chat; sleep 6

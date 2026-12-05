@@ -223,13 +223,14 @@ public class SuggestionSelectionTest {
     FakeBackend fb = new FakeBackend(0);
     DemoFolders demo = fb.folders();
     SusFolders.View v = view(demo);
-    int work = folderId(v, "Work"), plans = folderId(v, "Plans"), mail = folderId(v, "Mail");
+    int plans = folderId(v, "Plans"), mail = folderId(v, "Mail");
     long review = fb.chatIdByTitle("Code review"), dinner = fb.chatIdByTitle("Dinner on Thursday");
     demo.suggestCreate("Evenings", "🌙", dinner, review);
+    for (long c : v.folder(mail).chatIds) demo.addChat(plans, c, false); // a merge needs the same chats (as the gateway)
     demo.suggestMerge(mail, plans);
     v = view(demo);
     List<FolderReview.Item> list = FolderReview.items(v.suggestions);
-    assertEquals(4, list.size()); // two chats for Work, the new folder, the merge
+    assertEquals(4, list.size()); // the two chats' suggestions, the new folder, the merge
     SuggestionSelection s = new SuggestionSelection();
     s.selectAll(list);
     List<FolderReview.Item> picked = s.items(list);
@@ -239,8 +240,8 @@ public class SuggestionSelectionTest {
     assertEquals(Collections.emptySet(), run(demo, SuggestionSelection.decide(picked, true)));
     SusFolders.View after = view(demo);
     assertEquals(0, after.suggestions.size());
-    assertTrue(after.folder(work).chatIds.contains(list.get(0).chatId));
-    assertTrue(after.folder(work).chatIds.contains(list.get(1).chatId));
+    assertTrue(after.folder(list.get(0).suggestion.folderId).chatIds.contains(list.get(0).chatId));
+    assertTrue(after.folder(list.get(1).suggestion.folderId).chatIds.contains(list.get(1).chatId));
     assertEquals(new LinkedHashSet<>(Arrays.asList(dinner, review)), after.folder(folderId(after, "Evenings")).chatIds);
     assertNull("the merged folder is gone", after.folder(mail));
     assertTrue(after.folder(plans).chatIds.containsAll(mailChats));
@@ -251,26 +252,31 @@ public class SuggestionSelectionTest {
     FakeBackend fb = new FakeBackend(0);
     DemoFolders demo = fb.folders();
     SusFolders.View v = view(demo);
-    int work = folderId(v, "Work"), plans = folderId(v, "Plans"), mail = folderId(v, "Mail");
+    int plans = folderId(v, "Plans"), mail = folderId(v, "Mail");
+    for (long c : v.folder(mail).chatIds) demo.addChat(plans, c, false);
     demo.suggestMerge(mail, plans);
     v = view(demo);
     List<FolderReview.Item> list = FolderReview.items(v.suggestions);
     assertEquals(3, list.size());
     long a = list.get(0).chatId, b = list.get(1).chatId;
+    int fa = list.get(0).suggestion.folderId, fb2 = list.get(1).suggestion.folderId;
 
     List<SuggestionSelection.Step> steps = SuggestionSelection.move(v, mail, list);
     assertEquals(2, steps.size());
     assertEquals(Collections.emptySet(), run(demo, steps));
     SusFolders.View after = view(demo);
     assertTrue(after.folder(mail).chatIds.contains(a) && after.folder(mail).chatIds.contains(b));
-    assertFalse(after.folder(work).chatIds.contains(a) || after.folder(work).chatIds.contains(b));
-    // The owner's decision: neither chat is offered for Work again (Find Similar skips them); the merge still waits.
-    assertTrue(demo.declined(work, a) && demo.declined(work, b));
+    assertFalse(after.folder(fa).chatIds.contains(a) || after.folder(fb2).chatIds.contains(b));
+    // The owner's decision: neither chat is offered for its folder again (Find Similar skips them); the merge still waits.
+    assertTrue(demo.declined(fa, a) && demo.declined(fb2, b));
     List<FolderReview.Item> left = FolderReview.items(after.suggestions);
     assertEquals(1, left.size());
     assertEquals("merge", left.get(0).kind());
-    for (SusFolders.Suggestion found : FolderReview.parseSimilar(demo.route("POST", "/api/v1/folders/" + work + "/similar", "{}"))) {
-      assertTrue(found.chatIds[0] != a && found.chatIds[0] != b);
+    for (SusFolders.Suggestion found : FolderReview.parseSimilar(demo.route("POST", "/api/v1/folders/" + fa + "/similar", "{}"))) {
+      assertTrue(found.chatIds[0] != a);
+    }
+    for (SusFolders.Suggestion found : FolderReview.parseSimilar(demo.route("POST", "/api/v1/folders/" + fb2 + "/similar", "{}"))) {
+      assertTrue(found.chatIds[0] != b);
     }
   }
 
@@ -278,7 +284,8 @@ public class SuggestionSelectionTest {
     FakeBackend fb = new FakeBackend(0);
     DemoFolders demo = fb.folders();
     SusFolders.View v = view(demo);
-    int work = folderId(v, "Work"), plans = folderId(v, "Plans"), mail = folderId(v, "Mail");
+    int plans = folderId(v, "Plans"), mail = folderId(v, "Mail");
+    for (long c : v.folder(mail).chatIds) demo.addChat(plans, c, false);
     long gone = demo.suggestMerge(mail, plans);
     v = view(demo);
     List<FolderReview.Item> list = FolderReview.items(v.suggestions);
@@ -292,7 +299,7 @@ public class SuggestionSelectionTest {
     assertEquals(Collections.singletonList(gone + ":0"), keys(SuggestionSelection.rollback(list, list, refused)));
     // The other two went through.
     SusFolders.View after = view(demo);
-    assertTrue(after.folder(work).chatIds.contains(list.get(0).chatId) && after.folder(work).chatIds.contains(list.get(1).chatId));
+    assertTrue(after.folder(list.get(0).suggestion.folderId).chatIds.contains(list.get(0).chatId) && after.folder(list.get(1).suggestion.folderId).chatIds.contains(list.get(1).chatId));
     assertEquals(0, after.suggestions.size());
   }
 
@@ -300,9 +307,9 @@ public class SuggestionSelectionTest {
     FakeBackend fb = new FakeBackend(0);
     DemoFolders demo = fb.folders();
     SusFolders.View v = view(demo);
-    int work = folderId(v, "Work");
     List<FolderReview.Item> list = FolderReview.items(v.suggestions);
     long a = list.get(0).chatId, b = list.get(1).chatId;
+    int fa = list.get(0).suggestion.folderId, fb2 = list.get(1).suggestion.folderId;
     SuggestionSelection.Call make = SuggestionSelection.newFolder("Taxes", "🧮", list);
     String made = demo.route(make.method, make.path, make.body);
     int id = new JSONObject(made).getInt("id");
@@ -310,7 +317,7 @@ public class SuggestionSelectionTest {
     SusFolders.View after = view(demo);
     assertEquals(new LinkedHashSet<>(Arrays.asList(a, b)), after.folder(id).chatIds);
     assertEquals(0, after.suggestions.size());
-    assertTrue(demo.declined(work, a) && demo.declined(work, b));
+    assertTrue(demo.declined(fa, a) && demo.declined(fb2, b));
     // Find Similar for the new folder, as the one-by-one flow: its picks lead the reloaded list.
     List<SusFolders.Suggestion> found = FolderReview.parseSimilar(demo.route("POST", "/api/v1/folders/" + id + "/similar", "{}"));
     assertFalse(found.isEmpty());

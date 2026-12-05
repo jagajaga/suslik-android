@@ -2535,7 +2535,7 @@ public final class SusEngine implements Client.Engine {
   private void applyFolders (SusFolders.View v) {
     SusFolders.View before = folderView;
     folderView = v;
-    folderSuggestions = v.suggestions.size();
+    folderSuggestions = FolderReview.items(v.suggestions).size(); // as many as the rows the list shows
     StringBuilder key = new StringBuilder();
     for (SusFolders.Suggestion sg : v.suggestions) key.append(sg.id).append(',');
     folderSuggestionKey = key.toString();

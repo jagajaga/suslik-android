@@ -125,6 +125,11 @@ public final class FolderReview {
     }
   }
 
+  /** The reason shown under an item, whatever its kind: the server's one line (empty from older servers). */
+  public static String reason (Item item) {
+    return item.suggestion.why;
+  }
+
   /** The body of POST /api/v1/folders (a new folder with these chats). */
   public static String newFolderBody (String title, String emoji, long[] chatIds) {
     try {

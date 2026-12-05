@@ -48,6 +48,8 @@ public final class SusFolders {
     public String title = "", emoji = "";
     /** "similar" for Find Similar's picks ("add" only), else empty. */
     public String source = "";
+    /** Why the server suggests it, one short line in plain words ("add"; empty from older servers). */
+    public String why = "";
     /** The chats' titles as the gateway knows them, parallel to chatIds (may be shorter). */
     public String[] chatTitles = new String[0];
 
@@ -111,6 +113,7 @@ public final class SusFolders {
         sg.title = s.optString("title", "");
         sg.emoji = s.optString("emoji", "");
         sg.source = s.optString("source", "");
+        sg.why = s.optString("why", "").trim();
         JSONArray t = s.optJSONArray("chatTitles");
         if (t != null) {
           sg.chatTitles = new String[t.length()];

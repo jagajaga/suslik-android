@@ -120,9 +120,16 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
       row.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(5), R.drawable.baseline_folder_24))
     }
     row.setTitle(title(entry))
-    row.setSubtitle(subtitle(entry))
+    // The server's reason on its own line under where the chat goes, so he can judge it at a glance; the row grows
+    // as Tidy up's two-line rows do.
+    val why = FolderReview.reason(entry)
+    val h = Screen.dp(if (why.isNotEmpty()) 80f else 72f)
+    if (row.layoutParams.height != h) row.layoutParams = row.layoutParams.apply { height = h }
+    row.setSubtitleLines(if (why.isNotEmpty()) 2 else 1)
+    row.setSubtitleKeepsNewLines(why.isNotEmpty())
+    row.setSubtitle(if (why.isNotEmpty()) subtitle(entry) + "\n" + why else subtitle(entry))
     row.setIsChecked(selection.contains(entry), false)
-    row.contentDescription = title(entry) + ", " + subtitle(entry)
+    row.contentDescription = listOf(title(entry), subtitle(entry), why).filter { it.isNotEmpty() }.joinToString(", ")
   }
 
   override fun onReady() {

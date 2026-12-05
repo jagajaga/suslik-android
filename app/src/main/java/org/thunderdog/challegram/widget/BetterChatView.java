@@ -208,6 +208,16 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     }
   }
 
+  private boolean subtitleKeepsNewLines;
+
+  /** Suslik: a line break in the subtitle starts its second line (a folder suggestion's reason under its folder). */
+  public void setSubtitleKeepsNewLines (boolean keep) {
+    if (this.subtitleKeepsNewLines != keep) {
+      this.subtitleKeepsNewLines = keep;
+      setTrimmedSubtitle();
+    }
+  }
+
   private TextColorSet titleColorSet = TextColorSets.Regular.NORMAL;
 
   /** A title in another theme colour (e.g. TextColorSets.Regular.NEUTRAL for an entry row). */
@@ -480,7 +490,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
      .highlight(subtitleHighlight)
      .textFlags(Text.FLAG_ELLIPSIZE_NEWLINE)
      .ignoreContinuousNewLines()
-     .ignoreNewLines()
+     .ignoreNewLines(!subtitleKeepsNewLines) // Suslik
      .viewProvider(new SingleViewProvider(this))
      .noClickable()
      .build();

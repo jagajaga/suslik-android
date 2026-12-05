@@ -40,6 +40,60 @@ public class FolderReviewTest {
     assertEquals(1, items.get(3).chats().length);
   }
 
+  /** The server's reason is shown under every row, whatever its kind; an older server's row has none. */
+  @Test
+  public void reasonUnderAChatSuggestion () {
+    String v = "{\"folders\":[{\"id\":1,\"title\":\"Work\",\"emoji\":\"💻\",\"chatIds\":[]}],\"suggestions\":["
+      + "{\"id\":1,\"kind\":\"add\",\"folderId\":1,\"chatIds\":[7],\"why\":\" Invoices, like your other Work chats \",\"text\":\"Add 1\"},"
+      + "{\"id\":2,\"kind\":\"add\",\"folderId\":1,\"chatIds\":[8],\"text\":\"Add 1\"},"
+      + "{\"id\":3,\"kind\":\"create\",\"title\":\"Trips\",\"why\":\"x\",\"chatIds\":[9],\"text\":\"New\"}]}";
+    List<FolderReview.Item> items = FolderReview.items(SusFolders.parse(v).suggestions);
+    assertEquals("Invoices, like your other Work chats", FolderReview.reason(items.get(0)));
+    assertEquals("", FolderReview.reason(items.get(1)));
+    assertEquals("x", FolderReview.reason(items.get(2)));
+  }
+
+  /** The demo server suggests as the gateway does: one suggestion per chat, each with its reason. */
+  @Test
+  public void demoSuggestsOnePerChatWithAReason () {
+    FakeBackend fb = new FakeBackend(0);
+    List<FolderReview.Item> items = FolderReview.items(SusFolders.parse(fb.folders().route("GET", "/api/v1/folders", null)).suggestions);
+    assertEquals(2, items.size());
+    java.util.Set<Long> chats = new java.util.HashSet<>();
+    for (FolderReview.Item i : items) {
+      assertEquals(1, i.suggestion.chatIds.length);
+      assertTrue(chats.add(i.chatId));
+      assertTrue(!FolderReview.reason(i).isEmpty());
+    }
+  }
+
+  /**
+   * The demo suggests what the gateway would: every row has a reason, a chat goes to a folder it is not in, and a
+   * merge of folders that do not share their chats is not offered (src/folders.js MERGE_OVERLAP).
+   */
+  @Test
+  public void demoFollowsTheGatewaysRules () {
+    FakeBackend fb = new FakeBackend(0);
+    DemoFolders demo = fb.folders();
+    SusFolders.View v = SusFolders.parse(demo.route("GET", "/api/v1/folders", null));
+    for (FolderReview.Item i : FolderReview.items(v.suggestions)) {
+      assertTrue(i.key() + " has a reason", !FolderReview.reason(i).isEmpty());
+      assertTrue(i.key() + " is for a folder the chat is not in", !v.folder(i.suggestion.folderId).chatIds.contains(i.chatId));
+    }
+    int mail = -1, plans = -1;
+    for (SusFolders.Folder f : v.folders) { if (f.title.equals("Mail")) mail = f.id; if (f.title.equals("Plans")) plans = f.id; }
+    demo.suggestMerge(mail, plans);
+    v = SusFolders.parse(demo.route("GET", "/api/v1/folders", null));
+    for (SusFolders.Suggestion s : v.suggestions) assertTrue("no merge of folders with nothing in common", !"merge".equals(s.kind));
+    for (long c : v.folder(mail).chatIds) demo.addChat(plans, c, false);
+    demo.suggestMerge(mail, plans);
+    v = SusFolders.parse(demo.route("GET", "/api/v1/folders", null));
+    SusFolders.Suggestion merge = null;
+    for (SusFolders.Suggestion s : v.suggestions) if ("merge".equals(s.kind)) merge = s;
+    assertTrue(merge != null);
+    assertEquals("All 3 of its chats are already in Plans", merge.why);
+  }
+
   @Test
   public void decidesOneChatOfSeveral () throws Exception {
     SusFolders.View v = SusFolders.parse(VIEW);
@@ -91,9 +145,10 @@ public class FolderReviewTest {
     assertEquals(items.get(1).key(), FolderReview.next(items, first, left).key());
     after = SusFolders.parse(demo.route("POST", "/api/v1/folders/suggestions/" + left.get(0).suggestion.id + "/dismiss", FolderReview.decideBody(left.get(0))));
     assertEquals(0, after.suggestions.size());
-    assertTrue(!after.folder(first.suggestion.folderId).chatIds.contains(left.get(0).chatId));
+    int dismissedFor = left.get(0).suggestion.folderId;
+    assertTrue(!after.folder(dismissedFor).chatIds.contains(left.get(0).chatId));
 
-    List<SusFolders.Suggestion> found = FolderReview.parseSimilar(demo.route("POST", "/api/v1/folders/" + first.suggestion.folderId + "/similar", "{}"));
+    List<SusFolders.Suggestion> found = FolderReview.parseSimilar(demo.route("POST", "/api/v1/folders/" + dismissedFor + "/similar", "{}"));
     assertTrue(!found.isEmpty());
     for (SusFolders.Suggestion s : found) {
       assertTrue(FolderReview.isSimilar(s));
