@@ -168,7 +168,7 @@ class SusSourceController(
         }
         Section.NOTES -> {
           addHeader(MemorySources.notesHeader())
-          s.notes.forEach { note(it) }
+          MemorySources.notesShown(s).forEach { note(it) }
         }
         Section.DANGER -> {
           // set apart: more space above it than between the other parts
@@ -238,7 +238,7 @@ class SusSourceController(
   /** A view-only scope row: its title and value, its rule and items (a long list folded until tapped). */
   private fun scopeRow(sc: MemorySources.Scope): ListItem {
     val open = expanded.contains(sc.id)
-    val lines = MemorySources.scopeLines(sc, open)
+    val lines = MemorySources.scopeLines(source, sc, open)
     // a count alone: one line, no empty line under it
     if (lines.isEmpty()) return ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikSourceInfo, 0, MemorySources.scopeTitle(sc, today), false).setData(Cell(MemorySources.scopeTitle(sc, today)))
     return ListItem(ListItem.TYPE_INFO_MULTILINE, if (MemorySources.foldable(sc)) R.id.btn_suslikSourceScope else R.id.btn_suslikSourceInfo, 0, "", false)

@@ -109,4 +109,72 @@ public class OneStateGuardTest {
     assertTrue(!findings("x.kt", "val s = d.status").isEmpty());
     assertTrue(findings("x.kt", "android.util.Log.i(\"x\", \"${c.memory?.on}\")").isEmpty());
   }
+
+  // ---------------------------------------------------------------- one name
+
+  /** The memory sources, by id: each has one name, MemorySources.title, on every surface that shows it. */
+  static final String IDS = "telegram|whatsapp|gmail|meetings|calendar|contacts|location|notes|garmin|slack|maps|other";
+  /** A source's name written as its own literal ("case \"notes\": return \"Notes\"", "\"notes\" -> \"Notes\""). */
+  static final Pattern OWN_NAME = Pattern.compile("(case \"(" + IDS + ")\":(\\s*case \"[a-z]+\":)*\\s*return \"[A-Z]"
+    + "|\"(" + IDS + ")\"(\\s*,\\s*\"[a-z]+\")*\\s*->\\s*\"[A-Z])");
+  /** The memory surfaces: its page, Data health, the import, the graph's parts. */
+  static final String[] SURFACES = {"me/jagajaga/suslik/memory/", "me/jagajaga/suslik/graphs/", "core/GraphText.java", "core/MemoryImportText.java",
+    "core/MemoryPage.java", "core/MemorySourcesQueue.java"};
+  /** path | id -> why a literal there is not a source's name. */
+  static final Map<String, String> NOT_A_NAME = new LinkedHashMap<>();
+  static {
+    NOT_A_NAME.put("me/jagajaga/suslik/core/GraphText.java | meetings", "a place's kind (where, place): the recorded meetings a tie was seen in");
+    NOT_A_NAME.put("me/jagajaga/suslik/core/GraphText.java | telegram", "the graph's chats part, beside its groups part (sourceLabel)");
+    NOT_A_NAME.put("me/jagajaga/suslik/core/GraphText.java | whatsapp", "the graph's chats part, beside its groups part (sourceLabel)");
+  }
+
+  static List<String> ownNames (String rel, String src) {
+    List<String> out = new ArrayList<>();
+    String code = src.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)^[ \\t]*//.*$", "");
+    java.util.regex.Matcher m = OWN_NAME.matcher(code);
+    while (m.find()) {
+      String hit = rel + " | " + (m.group(2) != null ? m.group(2) : m.group(4));
+      if (!out.contains(hit)) out.add(hit);
+    }
+    return out;
+  }
+
+  /** No memory surface names a source itself: Data health said "Notes" where its page said "Notes and diary" (5 Dec 2026). */
+  @Test public void eachSourceHasOneName () throws Exception {
+    List<String> found = new ArrayList<>();
+    for (Path p : sources()) {
+      String r = (p.startsWith(APP) ? APP : CORE).relativize(p).toString().replace('\\', '/');
+      boolean surface = false;
+      for (String s : SURFACES) surface |= r.contains(s);
+      if (!surface) continue;
+      for (String hit : ownNames(r, new String(Files.readAllBytes(p), StandardCharsets.UTF_8))) if (!NOT_A_NAME.containsKey(hit)) found.add(hit);
+    }
+    assertTrue("a memory surface names a source itself (call MemorySources.title, the one name): " + found, found.isEmpty());
+    // and the surfaces say the same for every source the demo server has
+    for (MemorySources.Source s : MemorySources.parseAll((String) DemoMemorySources.answer("GET", MemorySources.PATH, null)).sources) {
+      Graphs.CatalogEntry c = new Graphs.CatalogEntry();
+      c.id = s.id; c.label = "the server's own label";
+      org.junit.Assert.assertEquals("Data health's name for " + s.id, MemorySources.title(s.id, "the server's own label"), GraphText.catalogLabel(c));
+    }
+    for (String id : new String[] {"meetings", "location", "notes"}) {
+      org.junit.Assert.assertEquals("the graph's part " + id, MemorySources.title(id, null), GraphText.sourceLabel(id, null));
+    }
+    for (String id : new String[] {"telegram", "whatsapp", "gmail", "meetings"}) {
+      org.junit.Assert.assertEquals("the import's " + id, MemorySources.title(id, null), MemoryImportText.sourceLabel(id));
+    }
+    org.junit.Assert.assertEquals("the import's maps", MemorySources.title("location", null), MemoryImportText.sourceLabel("maps"));
+    org.junit.Assert.assertEquals("Notes and diary", GraphText.catalogLabel(entry("notes")));
+  }
+
+  static Graphs.CatalogEntry entry (String id) {
+    Graphs.CatalogEntry c = new Graphs.CatalogEntry();
+    c.id = id;
+    return c;
+  }
+
+  @Test public void theNameScanSeesWhatItBans () {
+    assertTrue(!ownNames("x.java", "case \"notes\": return \"Notes\";").isEmpty());
+    assertTrue(!ownNames("x.kt", "\"notes\" -> \"Notes\"").isEmpty());
+    assertTrue(ownNames("x.java", "case \"notes\": return \"note\";").isEmpty());
+  }
 }

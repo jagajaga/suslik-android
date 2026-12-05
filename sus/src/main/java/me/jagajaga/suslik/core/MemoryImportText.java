@@ -412,13 +412,11 @@ public final class MemoryImportText {
   }
 
   /** The app's own name of a built-in source; null for any other. */
+  /** A built-in source's one name (MemorySources.title); the import calls the Maps timeline "maps". */
   private static String builtInLabel (String id) {
     switch (id) {
-      case "telegram": return "Telegram";
-      case "whatsapp": return "WhatsApp";
-      case "gmail": return "Gmail";
-      case "maps": return "Google Maps";
-      case "meetings": return "Meetings";
+      case "telegram": case "whatsapp": case "gmail": case "meetings": return MemorySources.title(id, null);
+      case "maps": return MemorySources.title("location", null);
       default: return null;
     }
   }

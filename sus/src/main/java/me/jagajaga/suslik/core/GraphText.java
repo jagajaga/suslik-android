@@ -452,10 +452,9 @@ public final class GraphText {
       case "whatsapp": return "WhatsApp chats";
       case "wagroups": return "WhatsApp groups";
       case "email": return "Email";
-      case "meetings": return "Meetings";
       case "assistant": return "The assistant's chat";
-      case "location": return "Locations";
-      case "notes": return "Notes";
+      // a memory source's own part of the graph: its one name (MemorySources.title)
+      case "meetings": case "location": case "notes": return MemorySources.title(id, label);
       default: return label != null ? label : id;
     }
   }
@@ -484,21 +483,9 @@ public final class GraphText {
     }
   }
 
-  /** A catalog source's name: the known ones in the app's language, others as the server labels them. */
+  /** A catalog source's name: the source's one name, as its own page and every other surface say it. */
   public static String catalogLabel (Graphs.CatalogEntry c) {
-    switch (c.id) {
-      case "telegram": return "Telegram";
-      case "whatsapp": return "WhatsApp";
-      case "gmail": return "Gmail";
-      case "meetings": return "Meetings";
-      case "calendar": return "Google Calendar";
-      case "contacts": return "Google Contacts";
-      case "location": return "Locations";
-      case "notes": return "Notes";
-      case "garmin": return "Garmin";
-      case "slack": return "Slack";
-      default: return c.label != null ? c.label : c.id;
-    }
+    return MemorySources.title(c.id, c.label);
   }
 
   /** A catalog card's line: in the graph (how much, how far back) or not, and when its backup last wrote. */

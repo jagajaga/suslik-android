@@ -110,6 +110,14 @@ public final class MemorySources {
     public boolean isParagraph () {
       return value.isEmpty() && rule != null;
     }
+
+    /** The same row without its rule: its items alone. */
+    Scope copyWithoutRule () {
+      Scope c = new Scope();
+      c.id = id; c.label = label; c.value = value;
+      c.items.addAll(items); c.counts.addAll(counts);
+      return c;
+    }
   }
 
   public static final class Fix {
@@ -576,7 +584,7 @@ public final class MemorySources {
     if (s.isOther() && !s.namespaces.isEmpty()) out.add(Section.NAMESPACES);
     if (s.connection != null) out.add(Section.CONNECTION);
     if (s.upload != null) out.add(Section.UPLOAD);
-    if (!s.notes.isEmpty()) out.add(Section.NOTES);
+    if (!notesShown(s).isEmpty()) out.add(Section.NOTES);
     // "other" removes namespace by namespace (its own Remove on each)
     if (s.memory != null && s.memory.canRemove && !s.isOther()) out.add(Section.DANGER);
     return out;
@@ -722,6 +730,7 @@ public final class MemorySources {
 
   // ---------------------------------------------------------------- words
 
+  /** A source's one name, on every surface (its page, Data health, the import, the graph's parts): this table only. */
   public static String title (Source s) {
     return title(s.id, s.label);
   }
@@ -1017,6 +1026,45 @@ public final class MemorySources {
   /** A list longer than [SCOPE_ITEMS]: folded to its first three, a tap shows them all. */
   public static boolean foldable (Scope s) {
     return s.counts.isEmpty() && s.items.size() > SCOPE_ITEMS;
+  }
+
+  /** Its words, said once on its page: a note that says again what its header line or a scope rule said goes. */
+  public static List<String> notesShown (Source s) {
+    List<String> said = new ArrayList<>();
+    said.add(s.how);
+    for (Scope x : s.scope) if (x.rule != null) said.add(x.rule);
+    List<String> out = new ArrayList<>();
+    for (String n : s.notes) {
+      boolean again = false;
+      for (String w : said) again |= repeats(w, n);
+      if (!again) out.add(n);
+    }
+    return out;
+  }
+
+  /**
+   * Whether [line] says [said] again: the same words (case and punctuation aside), or them as its first clause with a
+   * tail after a comma ("…every few hours, from these folders." after "…every few hours."), never a longer sentence
+   * that only starts the same ("Backed up daily and fed weekly."). The server's how, scope rule and note may each
+   * repeat the source's one sentence (Notes, 5 Dec 2026); the page says it once.
+   */
+  public static boolean repeats (String said, String line) {
+    String a = words(said);
+    if (a.isEmpty() || line == null) return false;
+    return words(line).equals(a) || words(line.split("[,;:.]", 2)[0]).equals(a);
+  }
+
+  private static String words (String t) {
+    return t == null ? "" : t.toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+  }
+
+  /** A scope row's lines on [src]'s page: its rule only when the header line has not said it already. */
+  public static String scopeLines (Source src, Scope s, boolean expanded) {
+    if (s.rule != null && !s.isParagraph() && repeats(src.how, s.rule)) {
+      Scope bare = s.copyWithoutRule();
+      return scopeLines(bare, expanded);
+    }
+    return scopeLines(s, expanded);
   }
 
   /**

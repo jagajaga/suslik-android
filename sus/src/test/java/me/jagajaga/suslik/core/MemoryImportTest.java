@@ -173,7 +173,7 @@ public class MemoryImportTest {
   @Test
   public void pauseTimesInThePhonesZone () {
     assertEquals("19:00", MemoryImportText.when(at(11, 25, 19, 0), NOW, BERLIN, true));
-    assertEquals("7:00 PM", MemoryImportText.when(at(11, 25, 19, 0), NOW, BERLIN, false));
+    assertEquals("7:00\u00a0PM", MemoryImportText.when(at(11, 25, 19, 0), NOW, BERLIN, false));
     assertEquals("Mon 19:00", MemoryImportText.when(at(11, 30, 19, 0), NOW, BERLIN, true));
     // midnight is a day's start: the date alone, even within the week
     assertEquals("1 Dec", MemoryImportText.when(at(12, 1, 0, 0), NOW, BERLIN, true));

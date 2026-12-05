@@ -112,8 +112,8 @@ public class CardFoldTest {
     // the phone's 12-hour setting (When's style) for the time part; a past year has none
     When.use(() -> new When.Style(java.time.ZoneId.of("UTC"), java.util.Locale.ENGLISH, false, "d MMM", "d MMM y"));
     try {
-      assertEquals("9:05 AM", CardFold.when(1795010700L, NOW, NEW_YORK));
-      assertEquals("17 Nov, 11:59 PM", CardFold.when(1794977940L, NOW, NEW_YORK));
+      assertEquals("9:05\u00a0AM", CardFold.when(1795010700L, NOW, NEW_YORK));
+      assertEquals("17 Nov, 11:59\u00a0PM", CardFold.when(1794977940L, NOW, NEW_YORK));
       assertEquals("3 Jan 2025", CardFold.when(1735923600L, NOW, NEW_YORK));
     } finally {
       When.use(null);

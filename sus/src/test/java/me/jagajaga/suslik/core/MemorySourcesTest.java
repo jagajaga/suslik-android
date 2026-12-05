@@ -117,14 +117,32 @@ public class MemorySourcesTest {
     assertEquals(Arrays.asList(Section.HEADER, Section.BACKUP, Section.CONNECTION, Section.NOTES), MemorySources.sections(all.get("calendar")));
     assertEquals(Arrays.asList(Section.HEADER, Section.NOTES), MemorySources.sections(all.get("slack")));
     assertEquals(Arrays.asList(Section.HEADER, Section.MEMORY, Section.SCOPE, Section.UPLOAD, Section.NOTES, Section.DANGER), MemorySources.sections(all.get("location")));
-    // fed by hand: no switch, no schedule, nothing to run; it can still be removed
-    assertEquals(Arrays.asList(Section.HEADER, Section.SCOPE, Section.NOTES, Section.DANGER), MemorySources.sections(all.get("notes")));
+    // fed every few hours by its job (notes-incremental): the switch, the folders it feeds, no backup of its own; its
+    // note says again what its header line says, so there is no About part
+    assertEquals(Arrays.asList(Section.HEADER, Section.MEMORY, Section.SCOPE, Section.DANGER), MemorySources.sections(all.get("notes")));
     // other: each namespace its own Remove, no danger zone for all of it
     assertEquals(Arrays.asList(Section.HEADER, Section.NAMESPACES, Section.NOTES), MemorySources.sections(all.get("other")));
 
     assertEquals(Arrays.asList(MemoryRow.SWITCH, MemoryRow.SINCE, MemoryRow.PRIORITY, MemoryRow.LAST_RUN, MemoryRow.FEED_NOW), MemorySources.memoryRows(all.get("telegram")));
     assertEquals(Arrays.asList(MemoryRow.SWITCH, MemoryRow.PRIORITY, MemoryRow.LAST_RUN, MemoryRow.FEED_NOW), MemorySources.memoryRows(all.get("gmail")));
     assertEquals(Arrays.asList(MemoryRow.SWITCH, MemoryRow.LAST_RUN, MemoryRow.FEED_NOW), MemorySources.memoryRows(all.get("meetings")));
+    MemorySources.Source notes = all.get("notes");
+    assertEquals(Arrays.asList(MemoryRow.SWITCH, MemoryRow.LAST_RUN, MemoryRow.FEED_NOW), MemorySources.memoryRows(notes));
+    // the catalog's "manual" (no cadence of its own) never reaches the page: a job feeds it, so it is up to date
+    assertEquals("current", notes.state.feed);
+    // its seven runs a day, as the server sends them (the server's words are only "on a schedule")
+    assertEquals(7, notes.state.daily.length);
+    // its last run is its latest planned one, within the hours between two runs (at most 6), never a run long gone
+    long nowS = System.currentTimeMillis() / 1000;
+    assertTrue("last run " + notes.state.lastRunAt, notes.state.lastRunAt <= nowS + 60 && nowS - notes.state.lastRunAt <= 6 * 3600);
+    assertEquals(Arrays.asList("Diary", "Daily"), notes.scope.get(0).items);
+    // its one sentence said once: the header line; the Folders card lists the folders, and no note repeats it
+    assertEquals("Your diary and notes are added to memory every few hours.", notes.how);
+    assertEquals("Diary\nDaily", MemorySources.scopeLines(notes, notes.scope.get(0), false));
+    assertEquals(Collections.emptyList(), MemorySources.notesShown(notes));
+    // another source's rule and notes that say something new stay
+    MemorySources.Source telegram = all.get("telegram");
+    assertEquals(telegram.notes, MemorySources.notesShown(telegram));
     assertEquals(Collections.emptyList(), MemorySources.memoryRows(all.get("calendar")));
     assertEquals(Arrays.asList(BackupRow.SWITCH, BackupRow.LAST_RUN, BackupRow.NEWEST, BackupRow.PHONE, BackupRow.PHONE, BackupRow.PHONE, BackupRow.RUN_NOW),
       MemorySources.backupRows(all.get("whatsapp")));
@@ -175,8 +193,13 @@ public class MemorySourcesTest {
     // no backup: nothing said to be kept
     assertEquals("Remove 321 meetings of Recorded meetings from memory? Feeding stops. Turning feeding back on feeds it all again, which takes time and AI budget.",
       MemorySources.removeQuestion(all.get("meetings")));
+    // fed by a job with no backup of its own: feeding stops, nothing said to be kept
+    assertEquals("Remove 1,234 notes of Notes and diary from memory? Feeding stops. Turning feeding back on feeds it all again, which takes time and AI budget.",
+      MemorySources.removeQuestion(all.get("notes")));
     // fed by hand: no feeding to stop
-    assertEquals("Remove 1,234 notes of Notes and diary from memory? They come back only when fed again by hand.", MemorySources.removeQuestion(all.get("notes")));
+    MemorySources.Source byHand = MemorySources.parseSource("{\"id\":\"notes\",\"label\":\"Notes and diary\",\"kind\":\"graph\",\"episodes\":5,"
+      + "\"memory\":{\"on\":null,\"sinceOffered\":false,\"priority\":null,\"canRemove\":true},\"actions\":{}}");
+    assertEquals("Remove 5 notes of Notes and diary from memory? They come back only when fed again by hand.", MemorySources.removeQuestion(byHand));
     assertEquals("Remove 19 entries filed as «scratch» from memory? They are deleted for good: there is no backup of them.",
       MemorySources.removeNamespaceQuestion(all.get("other").namespaces.get(0)));
   }
@@ -468,5 +491,14 @@ public class MemorySourcesTest {
       DemoConnect.INSTANCE.reset();
       DemoMemorySources.reset();
     }
+  }
+
+  /** A line says again what was said: the same words, or them with a tail; never a different sentence. */
+  @Test public void aSentenceIsSaidOnce () {
+    assertTrue(MemorySources.repeats("Your diary and notes are added to memory every few hours.", "Your diary and notes are added to memory every few hours."));
+    assertTrue(MemorySources.repeats("Your diary and notes are added to memory every few hours.", "your diary and notes are added to memory every few hours, from these folders."));
+    assertFalse(MemorySources.repeats("Your diary and notes are added to memory every few hours.", "Your diary is private."));
+    assertFalse(MemorySources.repeats("", "Anything."));
+    assertFalse(MemorySources.repeats("Backed up daily.", "Backed up daily and added to memory five times a day."));
   }
 }

@@ -508,19 +508,35 @@
    "label": "Notes and diary",
    "kind": "graph",
    "status": "manual",
-   "how": "Fed into the graph by hand (notes-feeder); no daily job.",
+   "how": "Your diary and notes are added to memory every few hours.",
    "episodes": 1234,
    "oldest": "2019-01-01",
-   "newest": "2019-01-02",
+   "newest": "2026-11-22",
    "memory": {
-    "on": null,
+    "on": true,
     "since": null,
     "sinceOffered": false,
     "priority": null,
     "waitsFor": null,
-    "schedule": "",
-    "lastRun": null,
-    "canFeedNow": false,
+    "schedule": "on a schedule",
+    "plan": {
+     "daily": [
+      "00:45",
+      "06:45",
+      "09:45",
+      "12:45",
+      "15:45",
+      "18:45",
+      "21:45"
+     ]
+    },
+    "lastRun": {
+     "at": 1795653960,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "canFeedNow": true,
     "canRemove": true
    },
    "backup": null,
@@ -528,18 +544,19 @@
     {
      "id": "folders",
      "items": [
-      "Diary"
+      "Diary",
+      "Daily"
      ],
      "label": "Folders fed into memory",
-     "rule": "Notes go into memory by hand (notes-feeder), from these vault folders.",
-     "value": "1"
+     "rule": "Your diary and notes are added to memory every few hours, from these folders.",
+     "value": "2"
     }
    ],
    "behind": null,
    "connection": null,
    "upload": null,
    "notes": [
-    "Notes go into memory by hand (notes-feeder): there is no daily job to switch."
+    "Your diary and notes are added to memory every few hours."
    ],
    "namespaces": [],
    "actions": {

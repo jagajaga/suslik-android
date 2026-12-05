@@ -130,16 +130,31 @@ public final class When {
 
   // ---- showing them
 
-  /** The clock time: "18:26", or "6:26 PM" with the 12-hour setting. */
+  /** The clock time: "18:26", or "6:26 PM" with the 12-hour setting, one unbreakable unit ([unbreakable]). */
   public static String time (long epochSeconds, Style s) {
     ZonedDateTime t = Instant.ofEpochSecond(epochSeconds).atZone(s.zone);
-    return DateTimeFormatter.ofPattern(s.h24 ? "H:mm" : "h:mm a", s.locale).format(t);
+    return unbreakable(DateTimeFormatter.ofPattern(s.h24 ? "H:mm" : "h:mm a", s.locale).format(t));
   }
 
-  /** A wall-clock time with no day (a card's "20:30" field): "20:30" or "8:30 PM". */
+  /** A wall-clock time with no day (a card's "20:30" field): "20:30" or "8:30 PM", one unbreakable unit. */
   public static String clock (int hour, int minute, Style s) {
-    return DateTimeFormatter.ofPattern(s.h24 ? "H:mm" : "h:mm a", s.locale).format(java.time.LocalTime.of(hour, minute));
+    return unbreakable(DateTimeFormatter.ofPattern(s.h24 ? "H:mm" : "h:mm a", s.locale).format(java.time.LocalTime.of(hour, minute)));
   }
+
+  /** No-break space: "6:26 PM" never wraps between its number and its AM/PM. */
+  public static final char NBSP = '\u00a0';
+
+  /**
+   * A time as one unit a line never breaks inside: every space in it (a plain one, or the narrow no-break space some
+   * locales put before AM/PM) becomes a no-break space. Every time this class shows goes through it ("1:45 / PM" split
+   * across two lines on a phone, Notes' schedule, 5 Dec 2026).
+   */
+  public static String unbreakable (String time) {
+    return time.replace(' ', NBSP).replace('\u202f', NBSP);
+  }
+
+  /** From this many run times a day a schedule says how many and the next one, not all of them (a wall of times). */
+  static final int LISTED_TIMES = 2;
 
   public static String time (long epochSeconds) {
     return time(epochSeconds, local());
@@ -243,7 +258,8 @@ public final class When {
 
   /**
    * A schedule from the server's own fields (epoch seconds, never its clock text): "every 30 minutes", "every hour",
-   * "daily at 13:00, 17:00 and 21:00" (its next runs over the coming day, as clock times here). Null for none.
+   * "daily at 13:00 and 17:00" (its next runs over the coming day, as clock times here); more than [LISTED_TIMES] times
+   * a day as how many and the next one: "7 times a day · next at 16:45". Null for none.
    */
   public static String schedule (long everySeconds, long[] dailyEpochs, Style s) {
     if (everySeconds > 0) {
@@ -270,10 +286,9 @@ public final class When {
       if (!minutes.contains(m)) minutes.add(m);
     }
     java.util.Collections.sort(minutes);
-    for (int m : minutes) {
-      ZonedDateTime t = LocalDate.of(2000, 1, 1).atTime(m / 60, m % 60).atZone(s.zone);
-      times.add(DateTimeFormatter.ofPattern(s.h24 ? "H:mm" : "h:mm a", s.locale).format(t));
-    }
+    // the next run is the earliest of the next runs the server sent
+    if (minutes.size() > LISTED_TIMES) return minutes.size() + " times a day · next at " + time(at[0], s);
+    for (int m : minutes) times.add(clock(m / 60, m % 60, s));
     if (times.size() == 1) return "daily at " + times.get(0);
     return "daily at " + String.join(", ", times.subList(0, times.size() - 1)) + " and " + times.get(times.size() - 1);
   }

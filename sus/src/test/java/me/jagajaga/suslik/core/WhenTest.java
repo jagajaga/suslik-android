@@ -1,6 +1,7 @@
 package me.jagajaga.suslik.core;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 
 import org.junit.After;
@@ -25,8 +26,8 @@ public class WhenTest {
 
   @Test public void clockTimeFollowsTheZoneAndTheHourSetting () {
     assertEquals("19:26", When.time(AT, H24));
-    assertEquals("10:26 AM", When.time(AT, H12));
-    assertEquals("8:30 PM", When.clock(20, 30, H12));
+    assertEquals("10:26\u00a0AM", When.time(AT, H12));
+    assertEquals("8:30\u00a0PM", When.clock(20, 30, H12));
     assertEquals("20:30", When.clock(20, 30, H24));
   }
 
@@ -35,7 +36,7 @@ public class WhenTest {
     assertEquals("Mon 19:26", When.when(AT + 2 * 86400, AT, H24));           // within the coming week
     assertEquals("3 Dec, 19:26", When.when(AT - 2 * 86400, AT, H24));        // this year
     assertEquals("5 Dec 2025", When.when(AT - 365 * 86400, AT, H24));         // another year: the day alone
-    assertEquals("Dec 3, 10:26 AM", When.when(AT - 2 * 86400, AT, US));      // the locale's own order
+    assertEquals("Dec 3, 10:26\u00a0AM", When.when(AT - 2 * 86400, AT, US));      // the locale's own order
   }
 
   @Test public void anIsoTimeIsTheUsersDayNotTheUtcDay () {
@@ -82,19 +83,42 @@ public class WhenTest {
     // the server's next runs at 12:00 and 16:00 UTC: 13:00 and 17:00 in Berlin, 4:00 AM and 8:00 AM in Los Angeles
     long noon = 1796472000L, four = noon + 4 * 3600;
     assertEquals("daily at 13:00 and 17:00", When.schedule(0, new long[] {four, noon}, H24));
-    assertEquals("daily at 4:00 AM and 8:00 AM", When.schedule(0, new long[] {noon, four}, H12));
+    assertEquals("daily at 4:00\u00a0AM and 8:00\u00a0AM", When.schedule(0, new long[] {noon, four}, H12));
     assertNull(When.schedule(0, null, H24));
+  }
+
+  /**
+   * Seven runs a day (Notes: 00:45, 06:45, … 21:45 UTC) are how many and the next one, never a wall of seven times; the
+   * next is the earliest of the next runs, in this zone.
+   */
+  @Test public void manyRunsADayAreCountedWithTheNext () {
+    long base = 1796472000L - 12 * 3600 + 45 * 60; // 2026-12-14 00:45 UTC
+    long[] runs = new long[7];
+    int[] hours = {0, 6, 9, 12, 15, 18, 21};
+    for (int i = 0; i < 7; i++) runs[i] = base + hours[i] * 3600L + (hours[i] < 12 ? 86400 : 0); // as sent at 11:00 UTC
+    assertEquals("7 times a day · next at 13:45", When.schedule(0, runs, H24));                 // 12:45 UTC in Berlin
+    assertEquals("7 times a day · next at 4:45\u00a0AM", When.schedule(0, runs, H12));          // and in Los Angeles
+    // two are still both said
+    assertEquals("daily at 13:00 and 17:00", When.schedule(0, new long[] {1796472000L, 1796472000L + 4 * 3600}, H24));
+  }
+
+  /** Every time shown is one unit: no space a line may break at ("1:45 / PM" on a phone). */
+  @Test public void timesNeverBreak () {
+    for (String t : new String[] {When.time(AT, H12), When.clock(20, 30, H12), When.when(AT - 86400, AT, H12),
+        When.schedule(0, new long[] {1796472000L, 1796472000L + 4 * 3600}, H12)}) {
+      assertFalse("a breakable space before AM/PM: " + t, t.matches(".*\\d[ \u202f](AM|PM).*"));
+    }
   }
 
   @Test public void theAppsStyleIsUsedEverywhere () {
     When.use(() -> H12);
-    assertEquals("10:26 AM", When.time(AT));
+    assertEquals("10:26\u00a0AM", When.time(AT));
     // Data health's dates: a stamp late on 5 Dec UTC is 5 Dec in Los Angeles ...
     assertEquals("5 Dec", GraphText.date("2026-12-05T23:30:00Z", "2026-12-05"));
     When.use(() -> H24);
     // ... and 6 Dec in Berlin (cutting the stamp to its first ten characters said 5 Dec)
     assertEquals("6 Dec", GraphText.date("2026-12-05T23:30:00Z", "2026-12-06"));
     When.use(() -> H12);
-    assertEquals("10:26 AM", CardFold.when(AT, AT + 60, java.util.TimeZone.getTimeZone(LA)));
+    assertEquals("10:26\u00a0AM", CardFold.when(AT, AT + 60, java.util.TimeZone.getTimeZone(LA)));
   }
 }

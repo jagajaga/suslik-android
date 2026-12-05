@@ -316,9 +316,32 @@ public final class DemoMemorySources {
     JSONObject last = m == null ? null : m.optJSONObject("lastRun");
     st.put("lastRun", last == null ? JSONObject.NULL : new JSONObject().put("at", last.optLong("at")).put("ok", last.optBoolean("ok", true)).put("reason", JSONObject.NULL));
     String text = m == null ? "" : m.optString("schedule");
+    // the host's plan of a job whose cron the server words only as "on a schedule" (Notes: seven runs a day): its clock
+    // times in the server's zone (here UTC), sent as their next runs over the coming day, as the server sends them
+    JSONObject plan = m == null ? null : (JSONObject) m.remove("plan");
+    JSONArray clock = plan == null ? null : plan.optJSONArray("daily");
     Matcher every = Pattern.compile("every (\\d+) (minutes|hours)").matcher(text);
     Matcher daily = Pattern.compile("daily at (\\d{1,2}):(\\d{2})").matcher(text);
-    if (every.find()) {
+    if (clock != null && clock.length() > 0) {
+      JSONArray at = new JSONArray();
+      long next = Long.MAX_VALUE, latest = 0;
+      for (int i = 0; i < clock.length(); i++) {
+        String[] hm = clock.getString(i).split(":");
+        long t = now - now % 86400 + Integer.parseInt(hm[0]) * 3600L + Integer.parseInt(hm[1]) * 60L;
+        if (t <= now) t += 86400;
+        at.put(t);
+        next = Math.min(next, t);
+        latest = Math.max(latest, t - 86400);
+      }
+      st.put("schedule", new JSONObject().put("daily", at)).put("nextRun", next);
+      // its last run is its latest planned one (a minute after it starts), or a later Feed now: never a run long gone
+      // beside "7 times a day"
+      if (last != null) {
+        long ran = Math.max(last.optLong("at"), latest + 60);
+        last.put("at", ran);
+        st.getJSONObject("lastRun").put("at", ran);
+      }
+    } else if (every.find()) {
       long secs = Long.parseLong(every.group(1)) * ("hours".equals(every.group(2)) ? 3600 : 60);
       st.put("schedule", new JSONObject().put("every", secs)).put("nextRun", (last == null ? now : Math.max(now, last.optLong("at") + secs)));
     } else if (daily.find()) {
@@ -360,9 +383,10 @@ public final class DemoMemorySources {
       .put("runningSince", JSONObject.NULL);
     JSONObject behind = s.optJSONObject("behind");
     String feed;
-    // the catalog's manual (Notes, Locations): imported by hand once; memory from no source is added as it is written
+    // the catalog's manual with no job feeding it: imported by hand once; memory from no source is added as it is written.
+    // A source a job feeds (Notes, every few hours) is never "manual" to the page, whatever the catalog says (src/sources.js).
     if ("other".equals(id)) feed = "on_save";
-    else if ("manual".equals(status)) feed = "upload";
+    else if ("manual".equals(status) && !switchable) feed = "upload";
     else if (m == null) feed = "direct";
     else if (switchable && !m.optBoolean("on")) feed = "off";
     else if ("running".equals(fedState)) {

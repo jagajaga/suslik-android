@@ -655,7 +655,7 @@ public final class DemoGraphs {
       .put(source("meetings", "Meetings", 1, 321, 2, 2, 7, 0, 9, "ok"))
       .put(source("assistant", "Assistant", 3, 345, 0, 0, null, 6, 40, "manual"))
       .put(source("location", "Locations", 1, 246, 10, 10, null, 0, 1, "ok"))
-      .put(source("notes", "Notes", 1, 1234, 4, 4, null, 0, 2, "manual"))
+      .put(source("notes", "Notes and diary", 2, 1234, 1, 0, null, 3, 25, "manual"))
       // feature: memory.sources
       // namespaces of no known source (the setup page of "Other memory" removes them one by one)
       .put(source("other", "Other memory", 2, 25, 55, 55, null, 0, 0, "manual"))
@@ -677,7 +677,8 @@ public final class DemoGraphs {
       .put(cat("calendar", "Google Calendar", false, 0, -1, null, "outside", "Suslik reads it directly", -1))
       .put(cat("contacts", "Google Contacts", false, 0, -1, null, "outside", "Suslik reads it directly", -1))
       .put(cat("location", "Google Maps timeline", true, 246, 10, "2017-01-01", "ok", "Each Timeline export you send", -1, "location"))
-      .put(cat("notes", "Notes", true, 1234, 4, "2019-01-01", "manual", "The Obsidian vault, read-only", -1, "notes"))
+      // fed every few hours by its job (notes-incremental); the catalog still says manual (it has no cadence of its own)
+      .put(cat("notes", "Notes and diary", true, 1234, 1, "2019-01-01", "manual", "Your diary and notes are added to memory every few hours", -1, "notes"))
       // Garmin's connector with its feeding on and nothing in memory yet (its page says why)
       .put(cat("garmin", "Garmin", false, 0, -1, null, "waiting", "Its data goes into memory only while Feed into memory is on", -1, "cx_garmin"))
       .put(cat("slack", "Slack", false, 0, -1, null, "outside", "Read and written through Slack's own tools", -1))
