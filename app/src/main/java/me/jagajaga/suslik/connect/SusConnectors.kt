@@ -523,8 +523,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     if (c.restartable) rows += action(R.id.btn_suslikConnectorRestart, R.drawable.baseline_refresh_24,
       if (restarting) "Restarting…" else "Restart", red = tone == Connect.Tone.FAILED && !restarting)
     c.lastRun?.let { r ->
-      rows += multi(R.id.btn_suslikConnectorRun, if (r.ok) R.drawable.baseline_history_24 else R.drawable.baseline_error_24, "Last run",
-        listOf(moment(context(), r.at), r.message).filter { it.isNotEmpty() }.joinToString(" · "), red = !r.ok)
+      rows += multi(R.id.btn_suslikConnectorRun, runIcon(r.end), "Last run", r.line(moment(context(), r.at)), red = r.end.failed())
     }
     c.accounts.forEach { a ->
       rows += valued(0, R.drawable.baseline_account_circle_24, a.name.ifEmpty { a.label }, if (a.name.isNotEmpty() && a.label.isNotEmpty() && a.label != c.id) "nickname " + a.label else "")

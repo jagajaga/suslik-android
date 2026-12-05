@@ -560,11 +560,25 @@ public final class Connect {
     public final long at;
     public final boolean ok;
     public final String message;
+    /** How it ended: done, partial, skipped or failed (from ok alone on an older server). */
+    public final RunEnd end;
 
-    Run (long at, boolean ok, String message) {
+    Run (long at, boolean ok, String message, RunEnd end) {
       this.at = at;
       this.ok = ok;
       this.message = message;
+      this.end = end;
+    }
+
+    /**
+     * The "Last run" line: "Done 18:26 · 12 items", "Skipped 18:26: why". An older server's done run keeps its
+     * sentence ("18:26 · 3 requests to api.ouraring.com"), as before.
+     */
+    public String line (String at) {
+      boolean said = end.state == RunEnd.State.DONE ? end.what().isEmpty() : end.state == RunEnd.State.FAILED && end.reason.isEmpty();
+      if (!said) return end.line(at);
+      String m = at == null ? "" : at;
+      return message.isEmpty() ? m : m.isEmpty() ? message : m + " · " + message;
     }
   }
 
@@ -899,11 +913,12 @@ public final class Connect {
 
   /** A last run: {at, ok, message}, or a bare time (unix seconds); null without a time. */
   static Run run (Object o) {
-    if (o instanceof Number) return ((Number) o).longValue() > 0 ? new Run(((Number) o).longValue(), true, "") : null;
+    if (o instanceof Number) return ((Number) o).longValue() > 0 ? new Run(((Number) o).longValue(), true, "", RunEnd.of(null, true)) : null;
     if (!(o instanceof JSONObject)) return null;
     JSONObject j = (JSONObject) o;
     long at = j.optLong("at", 0);
-    return at > 0 ? new Run(at, j.optBoolean("ok", true), str(j, "message")) : null;
+    boolean ok = j.optBoolean("ok", true);
+    return at > 0 ? new Run(at, ok, str(j, "message"), RunEnd.of(j, ok)) : null;
   }
 
   /** The server's summary of a definition; an empty one when absent. A need is {kind, label} or plain words (no kind). */

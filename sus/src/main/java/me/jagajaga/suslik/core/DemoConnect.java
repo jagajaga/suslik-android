@@ -684,6 +684,12 @@ public final class DemoConnect implements SecretsClient.Transport {
    * kind's block can be seen. Off: only the catalogue's, as the real server lists them.
    */
   public static volatile boolean everyKind = false;
+  /**
+   * Captures of how runs end (suslik://settings/demo-run-ends): the no-sign-in demo extension lists four runs, done
+   * with a count, partly done, skipped and failed, each with the server's why; his own LinkedIn module's last run is
+   * partly done. Off: the runs as before.
+   */
+  public static volatile boolean runEnds = false;
   /** The sign-in kinds the server has not built yet (501 not_enabled there) sign in too. Off: 501, as the server. */
   public static volatile boolean allBuilt = false;
   /**
@@ -1134,7 +1140,10 @@ public final class DemoConnect implements SecretsClient.Transport {
       "You installed this module yourself; Suslik doesn't ship it. You can restart it here, or ask the assistant to check it, update it or turn it off.", "form")
       .put("source", "catalog").put("on", true).put("state", "connected").put("detail", "Running · installed by you")
       .put("auth", new JSONArray()).put("memory", JSONObject.NULL).put("needsSignin", false)
-      .put("lastRun", new JSONObject().put("at", now() / 1000 - 25 * 60).put("ok", true).put("message", "keepalive job ok"))
+      .put("lastRun", runEnds
+        ? DemoExtensions.end(now() / 1000 - 25 * 60, true, "partial", "LinkedIn sent only the first page of messages; the rest comes with the next run.", 12, "message")
+          .put("message", "did only part of its work")
+        : new JSONObject().put("at", now() / 1000 - 25 * 60).put("ok", true).put("message", "keepalive job ok"))
       .put("restartable", true);
   }
 

@@ -81,6 +81,24 @@ final class DemoExtensions {
     }
   }
 
+  /** A RunEnd (docs/API.md "Action outcomes"); count -1: no result. */
+  static JSONObject end (long at, boolean ok, String state, String reason, long count, String unit) throws JSONException {
+    return new JSONObject().put("at", at).put("ok", ok).put("state", state).put("reason", reason == null ? JSONObject.NULL : reason)
+      .put("result", count < 0 ? JSONObject.NULL : new JSONObject().put("count", count).put("unit", unit));
+  }
+
+  private static JSONArray runEndsDemo () throws JSONException {
+    long t = now() / 1000;
+    return new JSONArray()
+      .put(new JSONObject().put("id", "sync").put("role", "sync").put("lastRun", end(t - 20 * 60, true, "done", null, 12, "message")).put("next", t + 40 * 60))
+      .put(new JSONObject().put("id", "import").put("role", "import")
+        .put("lastRun", end(t - 3 * 3600, false, "partial", "One of the two calendars didn't answer; the other one is in.", 5, "meeting")).put("next", t + 3600))
+      .put(new JSONObject().put("id", "copy").put("role", "copy")
+        .put("lastRun", end(t - 9 * 3600, true, "skipped", "The backup is paused: resume it first.", -1, null)).put("next", JSONObject.NULL))
+      .put(new JSONObject().put("id", "check").put("role", "check")
+        .put("lastRun", end(t - 26 * 3600, false, "failed", "The demo service refused the saved sign-in. Sign in again.", -1, null)).put("next", JSONObject.NULL));
+  }
+
   /** The catalogue the app ships, read once (each extension's entry is copied from it). */
   private static final JSONObject CATALOG = Extensions.read("/connect/catalog.json");
 
@@ -293,6 +311,7 @@ final class DemoExtensions {
       JSONObject r = runs.getJSONObject(i);
       if (s.lastRuns.containsKey(r.optString("id"))) r.put("lastRun", s.lastRuns.get(r.optString("id")));
     }
+    if (DemoConnect.runEnds && "demo-none".equals(s.base.optString("id"))) v.put("runs", runEndsDemo());
     JSONArray actions = new JSONArray();
     JSONArray ways = v.getJSONObject("signin").optJSONArray("ways");
     // a keys way never offers a sign-in: its keys are set in Secrets

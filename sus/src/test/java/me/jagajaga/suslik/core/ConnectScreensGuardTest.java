@@ -169,8 +169,8 @@ public class ConnectScreensGuardTest {
     if (!fields.contains("ExtensionSheet.signinBody(w, values)") || fields.contains("\"values\"")) out.add("the typed fields are not sent as the server reads them");
     if (!part(src, "internal object KeysBlock ", "\n}").contains("if (b.way.steps.isNotEmpty()) rows.add(note(numbered(b.way.steps)))")) out.add("the keys block has no steps");
     String head = part(src, "MutableList<ListItem>.addHeaderSection(", "\n  }");
-    if (!(head.contains("lastRun(e)?.let { r ->") && head.contains("\"Last run\"") && head.contains("moment(context(), r.at), r.message")
-      && head.contains("red = !r.ok") && head.contains("addCard(rows)"))) out.add("the last run is not drawn");
+    if (!(head.contains("lastRun(e)?.let { r ->") && head.contains("\"Last run\"") && head.contains("r.line(moment(context(), r.at))")
+      && head.contains("red = r.end.failed()") && head.contains("addCard(rows)"))) out.add("the last run is not drawn");
     String show = function(src, "show");
     if (!show.contains("run?.at, run?.ok, run?.message")) out.add("a new last run does not redraw the sheet");
     if (!show.contains("if (e != null && ExtensionSheet.endsBrowser(e)) browserUntil = 0L")) out.add("a poll ends the browser sign-in");

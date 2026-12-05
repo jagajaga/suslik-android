@@ -18,7 +18,8 @@ import java.util.TimeZone;
  * of notes; suslik://settings/demo-updates), the same server already on v1.3.0 (demo-updates-current), or a development
  * build with its changes since v1.3.0 by day (demo-updates-dev). The app's published builds carry their notes.
  * Every variant keeps three local changes (applied, retired, blocked); while v1.3.0 is out, the blocked one holds it
- * back. Leaving it out ([act] "drop") marks it dropped and lets the update go; "rework" is taken and changes nothing.
+ * back. Leaving it out ([act] "drop") marks it dropped and lets the update go; "rework" marks it asked (waiting.rework,
+ * as the server keeps it), and [reworked] shows its result kept.
  */
 // feature: updates
 public final class DemoUpdates {
@@ -31,12 +32,17 @@ public final class DemoUpdates {
   /** Local changes left out at the next update (POST .../local/<id> {"action":"drop"}). */
   private static final java.util.Set<String> dropped = java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
   static final String BLOCKED_ID = "02-calendar-quiet-hours";
+  /** The rework asked for the blocked change: when (unix seconds; 0: none asked), and whether its result is kept. */
+  public static volatile long reworkAt;
+  public static volatile boolean reworked;
 
   private DemoUpdates () { }
 
   /** Back to the demo's first state (a new demo sign-in). */
   public static void reset () {
     dropped.clear();
+    reworkAt = 0;
+    reworked = false;
   }
 
   /**
@@ -52,9 +58,17 @@ public final class DemoUpdates {
     }
     if (!LocalChanges.DROP.equals(action) && !LocalChanges.REWORK.equals(action)) return new SusException(400, "Unknown action");
     if (!"01-gmail-retry".equals(id) && !"03-voice-wake".equals(id) && !BLOCKED_ID.equals(id)) return new SusException(404, "Unknown local change");
-    if (!BLOCKED_ID.equals(id) || dropped.contains(id) || variant != Variant.BEHIND) return new SusException(409, "Only a blocked change");
-    if (LocalChanges.DROP.equals(action)) dropped.add(id);
-    return "{\"ok\":true}";
+    if (!BLOCKED_ID.equals(id) || dropped.contains(id) || reworked || variant != Variant.BEHIND) return new SusException(409, "Only a blocked change");
+    if (LocalChanges.DROP.equals(action)) {
+      dropped.add(id);
+      return "{\"ok\":true}";
+    }
+    if (reworkAt == 0) reworkAt = System.currentTimeMillis() / 1000L;
+    try {
+      return new JSONObject().put("ok", true).put("rework", rework()).toString();
+    } catch (JSONException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   public static String answer (long nowMillis) {
@@ -137,7 +151,7 @@ public final class DemoUpdates {
   /** server.local: an applied change, one v1.3.0 now has itself, and one that conflicts with v1.3.0 (while it is out). */
   static JSONObject local (boolean behind) throws JSONException {
     boolean blocking = behind && !dropped.contains(BLOCKED_ID);
-    String blockedState = dropped.contains(BLOCKED_ID) ? "dropped" : behind ? "blocked" : "applied";
+    String blockedState = dropped.contains(BLOCKED_ID) ? "dropped" : behind ? (reworked ? "reworked" : "blocked") : "applied";
     return new JSONObject()
       .put("changes", new JSONArray()
         .put(change("01-gmail-retry", "Retry Gmail sync after a timeout",
@@ -149,8 +163,13 @@ public final class DemoUpdates {
           "Voice notes over 5 minutes were cut off; v1.3.0 raised the limit itself", "retired", null, "2026-11-25")))
       .put("waiting", blocking
         ? new JSONObject().put("release", "v1.3.0").put("patch", BLOCKED_ID).put("detail", "The reminder scheduler changed in v1.3.0")
+          .put("rework", reworkAt > 0 ? rework() : JSONObject.NULL)
         : JSONObject.NULL)
       .put("drift", false);
+  }
+
+  private static JSONObject rework () throws JSONException {
+    return new JSONObject().put("state", reworked ? "ready" : "asked").put("at", reworkAt);
   }
 
   private static JSONObject change (String id, String title, String reason, String state, String detail, String date) throws JSONException {

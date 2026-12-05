@@ -83,10 +83,10 @@ class SusLocalChangesController(context: Context, tdlib: Tdlib) : SusList(contex
     l!!
     l.waitingLine()?.let { line ->
       val w = l.waiting!!
-      val blocking = l.find(w.patch)
-      val title = "Update to " + w.release + " is waiting"
-      val lines = listOfNotNull((blocking?.title ?: "One of your local changes") + " conflicts with it", w.detail.takeIf { it.isNotBlank() }).joinToString("\n")
-      addCard(listOf(row(R.id.btn_suslikLocalWaiting, R.drawable.baseline_update_24, WaitingRow(title, lines, line))))
+      // once its blocker is reworked the update can go ahead: the conflict's detail is no longer the news
+      val why = l.waitingWhy()!!.replaceFirstChar { it.uppercase() }
+      val lines = listOfNotNull(why, w.detail.takeIf { it.isNotBlank() && l.blocking() }).joinToString("\n")
+      addCard(listOf(row(R.id.btn_suslikLocalWaiting, R.drawable.baseline_update_24, WaitingRow(l.waitingTitle()!!, lines, line))))
     }
     if (l.drift) addNote(LocalChanges.DRIFT, ColorId.textNegative)
     if (l.changes.isEmpty()) {
@@ -95,10 +95,12 @@ class SusLocalChangesController(context: Context, tdlib: Tdlib) : SusList(contex
     }
     addHeader(l.countLine())
     addCard(buildList {
-      for (c in l.changes) {
-        add(row(R.id.btn_suslikLocalChange, stateIcon(c.state), c))
-        // the change that holds the update back offers the two ways out, right under it
-        if (c.actionable() && l.waiting?.patch == c.id) {
+      // one row per change: a rework asked or ready reads in its own row's state
+      for (r in l.rows()) {
+        val c = r.change
+        add(row(R.id.btn_suslikLocalChange, if (r.reworking) R.drawable.baseline_edit_24 else stateIcon(c.state), r))
+        // the change that holds the update back offers the two ways out, right under it, until a rework is asked
+        if (l.offersActions(c)) {
           // a plain action: its confirmation carries the warning
           add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikLocalDrop, R.drawable.baseline_fast_forward_24, LocalChanges.UPDATE_WITHOUT, false).setData(c))
           add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikLocalRework, R.drawable.baseline_edit_24, LocalChanges.REWORK_IT, false).setData(c))
@@ -113,12 +115,13 @@ class SusLocalChangesController(context: Context, tdlib: Tdlib) : SusList(contex
     LocalChanges.State.APPLIED -> R.drawable.baseline_check_circle_24
     LocalChanges.State.RETIRED -> R.drawable.templarian_baseline_source_merge_24 // merged into the release
     LocalChanges.State.BLOCKED -> R.drawable.baseline_block_24
+    LocalChanges.State.REWORKED -> R.drawable.baseline_check_circle_24
     LocalChanges.State.DROPPED -> R.drawable.baseline_remove_circle_24
     LocalChanges.State.UNKNOWN -> R.drawable.baseline_code_24
   }
 
   private fun stateTile(s: LocalChanges.State) = when (s) {
-    LocalChanges.State.APPLIED -> LocalChangeTiles.GREEN
+    LocalChanges.State.APPLIED, LocalChanges.State.REWORKED -> LocalChangeTiles.GREEN
     LocalChanges.State.BLOCKED -> LocalChangeTiles.RED
     else -> LocalChangeTiles.GREY
   }
@@ -139,14 +142,15 @@ class SusLocalChangesController(context: Context, tdlib: Tdlib) : SusList(contex
     if (item.viewType == ListItem.TYPE_SETTING) view.setAllowMultiLineName(true) // wrap, never cut short
     when (item.id) {
       R.id.btn_suslikLocalChange -> {
-        val c = item.data as? LocalChanges.Change ?: return
-        val label = LocalChanges.stateLabel(c.state)
-        val lines = listOf(label, c.reason).filter { it.isNotBlank() }.joinToString("\n")
-        multiline(view, stateTile(c.state), c.title, lines, listOf(c.title, label, c.reason).filter { it.isNotBlank() }.joinToString(", "))
+        val r = item.data as? LocalChanges.Row ?: return
+        val c = r.change
+        // being reworked: blue, as the rework's button was
+        val tile = if (r.reworking) LocalChangeTiles.BLUE else stateTile(c.state)
+        multiline(view, tile, c.title, r.lines.joinToString("\n"), (listOf(c.title) + r.lines).joinToString(", "))
       }
       R.id.btn_suslikLocalWaiting -> {
         val w = item.data as? WaitingRow ?: return
-        multiline(view, LocalChangeTiles.WAITING, w.title, w.lines, w.described)
+        multiline(view, if (local?.blocking() == false) LocalChangeTiles.GREEN else LocalChangeTiles.WAITING, w.title, w.lines, w.described)
       }
       R.id.btn_suslikLocalDrop -> view.setSuslikIconTile(LocalChangeTiles.GREY)
       R.id.btn_suslikLocalRework -> view.setSuslikIconTile(LocalChangeTiles.BLUE)
@@ -172,7 +176,8 @@ class SusLocalChangesController(context: Context, tdlib: Tdlib) : SusList(contex
   }
 
   override fun onClick(v: View) {
-    val c = (v.tag as? ListItem)?.data as? LocalChanges.Change
+    val data = (v.tag as? ListItem)?.data
+    val c = data as? LocalChanges.Change ?: (data as? LocalChanges.Row)?.change
     when (v.id) {
       R.id.btn_suslikLocalDrop -> if (c != null) {
         confirm(LocalChanges.dropQuestion(c, local?.waiting), LocalChanges.UPDATE_WITHOUT, R.drawable.baseline_fast_forward_24) { send(c, LocalChanges.DROP) }

@@ -105,6 +105,7 @@ data class RemoteRecording(
     val title: String?,
     val meetingStart: String?,
     val durationS: Double?,
+    /** The raw error, for the server's log: never shown (see [reason]). */
     val error: String?,
     val place: PlaceInfo? = null,
     val event: String? = null,
@@ -112,6 +113,8 @@ data class RemoteRecording(
     val sha256: String? = null,
     /** The original's checksum when the phone sent a shrunk copy. */
     val sourceSha256: String? = null,
+    /** Why it failed ("failed") or waits to be tried again ("retry"), in plain words to show as they are; null else. */
+    val reason: String? = null,
 ) {
     val done: Boolean get() = status == "done"
     /** Everyone except the owner, named people first. */
@@ -136,8 +139,8 @@ object Display {
         val prefix = if (head.isEmpty()) "" else "$head  "
         return when (r.status) {
             "done" -> "✅ $prefix${r.title ?: r.filename}"
-            "failed" -> "⚠️ ${r.filename} — failed: ${r.error ?: "unknown error"}"
-            "retry" -> "🔁 ${r.filename} — retrying (${r.error ?: "temporary error"})"
+            "failed" -> "⚠️ ${r.filename} — ${UploadBook.failedLine(r)}"
+            "retry" -> "🔁 ${r.filename} — ${UploadBook.retryLine(r)}"
             else -> "⏳ ${r.filename} — ${when (r.stage) {
                 "transcribing" -> "transcribing"
                 "summarizing" -> "summarizing"

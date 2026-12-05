@@ -115,6 +115,9 @@ object MeetingsDemo {
       .put(row("day-supplier", "Ответ поставщику и сравнение с другими пекарнями", at(57, here), 3328,
         "Адриан (сейчас в командировке) и Глеб обсуждали, как ответить поставщику.", "phone", 4))
       .put(row("day-queued", null, null, null, null, "phone", 2, status = "processing", filename = "Call with Глеб (2).m4a"))
+      // one the server could not process: its plain reason is shown, its raw error never
+      .put(row("day-failed", null, null, null, null, "phone", 30, status = "failed", filename = "Pocket recording.m4a")
+        .put("reason", "No speech was heard in this recording.").put("error", "TranscriptionError: empty transcript (exit 3)"))
       .put(row("day-nina", "Дружеский созвон с Ниной после долгого перерыва", at(245, here), 2594,
         "Личный разговор Адриана с подругой Ниной (Speaker 1), с которой они давно не виделись.", "phone", 200))
       .put(row("day-kitchen", "Ремонт кухни: смета, сроки и выбор плитки", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(yesterday.time),

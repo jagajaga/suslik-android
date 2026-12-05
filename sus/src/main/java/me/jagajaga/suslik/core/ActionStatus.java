@@ -33,6 +33,10 @@ public final class ActionStatus {
     DONE,
     /** Failed at [at]; [reason] why. */
     FAILED,
+    /** Did only part of it at [at]; [result] what it did (may be empty), [reason] why (RunEnd partial). */
+    PARTIAL,
+    /** Did nothing this time, on purpose, at [at]; [reason] why (RunEnd skipped). */
+    SKIPPED,
     /** Followed for a long time without an outcome: still not known. */
     NO_ANSWER,
   }
@@ -58,11 +62,20 @@ public final class ActionStatus {
   public static ActionStatus started (long at) { return new ActionStatus(Phase.STARTED, at, null, null); }
   public static ActionStatus done (long at, String result) { return new ActionStatus(Phase.DONE, at, result, null); }
   public static ActionStatus failed (long at, String reason) { return new ActionStatus(Phase.FAILED, at, null, reason); }
+  /** A run's end ([RunEnd]) at [at]: done with what it did, partly done or skipped with why, or failed. */
+  public static ActionStatus of (RunEnd end, long at) {
+    switch (end.state) {
+      case PARTIAL: return new ActionStatus(Phase.PARTIAL, at, end.what(), end.reason);
+      case SKIPPED: return new ActionStatus(Phase.SKIPPED, at, null, end.reason);
+      case FAILED: return failed(at, end.reason);
+      default: return done(at, end.what());
+    }
+  }
   public static ActionStatus noAnswer (long askedAt) { return new ActionStatus(Phase.NO_ANSWER, askedAt, null, null); }
 
   /** Whether it has its outcome (done or failed): nothing more to follow. */
   public boolean isOver () {
-    return phase == Phase.DONE || phase == Phase.FAILED || phase == Phase.NO_ANSWER;
+    return phase == Phase.DONE || phase == Phase.FAILED || phase == Phase.NO_ANSWER || phase == Phase.PARTIAL || phase == Phase.SKIPPED;
   }
 
   public boolean isFailure () {
@@ -113,6 +126,9 @@ public final class ActionStatus {
       // the same words in every app: "Done 18:26" (not counted), "Done 18:26 · nothing new", "Done 18:26 · added 3 days"
       case DONE: return "Done" + at + (s.result.isEmpty() ? "" : " · " + s.result);
       case FAILED: return "Failed" + at + ": " + (s.reason.isEmpty() ? "your server didn't say why" : PlainReason.isRaw(s.reason) ? PlainReason.FAILED : s.reason);
+      // a run that did only part of its work or skipped itself: never "Done", never failure red
+      case PARTIAL: return "Partly done" + at + (s.result.isEmpty() ? "" : " · " + s.result) + ": " + RunEnd.why(s.reason, false);
+      case SKIPPED: return "Skipped" + at + ": " + RunEnd.why(s.reason, false);
       case NO_ANSWER: return "No outcome yet" + (s.at > 0 ? " (asked" + at + ")" : "") + ": your server hasn't reported one. Look again later.";
       default: return "Asking your server…";
     }

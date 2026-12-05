@@ -22,9 +22,10 @@ object MeetingLook {
 
   fun of(r: MeetingData.Recording): Pair<String, Int> = of(r.emoji, r.id)
 
-  /** What a row says while the server still works on the recording. */
+  /** What a row says while the server still works on the recording; a failed one says why, as the server puts it. */
   fun status(r: MeetingData.Recording): String = when {
-    r.status == "failed" || r.status == "error" -> "Processing failed"
+    r.status == "failed" || r.status == "error" -> r.reason?.let { "Processing failed: $it" } ?: "Processing failed"
+    r.status == "retry" && r.reason != null -> "Will be tried again: ${r.reason}"
     !r.done -> when (r.stage) {
       "transcribing" -> "Transcribing…"
       "voices", "speakers" -> "Recognising voices…"

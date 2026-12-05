@@ -24,7 +24,7 @@ public final class LocalChanges {
   public static final String DROP = "drop";
   public static final String REWORK = "rework";
 
-  public enum State { APPLIED, RETIRED, BLOCKED, DROPPED, UNKNOWN }
+  public enum State { APPLIED, RETIRED, BLOCKED, REWORKED, DROPPED, UNKNOWN }
 
   public static final class Change {
     public final String id;
@@ -51,6 +51,22 @@ public final class LocalChanges {
     }
   }
 
+  /**
+   * A rework he asked for (waiting.rework), kept by the server so every device shows the same: asked (the assistant
+   * works on it in its chat "Rework: &lt;title&gt;" and he approves what it proposes) or ready (the reworked version
+   * is kept; the update can go ahead).
+   */
+  public static final class Rework {
+    public final boolean finished;
+    /** When he asked (unix seconds); 0: not known (asked before the server kept the time). */
+    public final long at;
+
+    public Rework (boolean finished, long at) {
+      this.finished = finished;
+      this.at = at;
+    }
+  }
+
   /** An update held back by a conflicting change. */
   public static final class Waiting {
     /** "v1.4.0". */
@@ -58,11 +74,18 @@ public final class LocalChanges {
     /** The id of the change that conflicts with it. */
     public final String patch;
     public final String detail;
+    /** null: no rework asked (or an older server, which does not keep one). */
+    public final Rework rework;
 
     public Waiting (String release, String patch, String detail) {
+      this(release, patch, detail, null);
+    }
+
+    public Waiting (String release, String patch, String detail, Rework rework) {
       this.release = release;
       this.patch = patch;
       this.detail = detail;
+      this.rework = rework;
     }
   }
 
@@ -95,8 +118,34 @@ public final class LocalChanges {
       }
     }
     JSONObject w = local.optJSONObject("waiting");
-    Waiting waiting = w == null || str(w, "release").isEmpty() ? null : new Waiting(str(w, "release"), str(w, "patch"), str(w, "detail"));
+    Waiting waiting = w == null || str(w, "release").isEmpty() ? null : new Waiting(str(w, "release"), str(w, "patch"), str(w, "detail"),
+      rework(w.optJSONObject("rework")));
+    // a server before the "reworked" state keeps the change blocked once its rework is ready: it is reworked all the same
+    if (waiting != null && waiting.rework != null && waiting.rework.finished) {
+      for (int i = 0; i < changes.size(); i++) {
+        Change c = changes.get(i);
+        if (c.id.equals(waiting.patch) && c.state == State.BLOCKED) changes.set(i, new Change(c.id, c.title, c.reason, State.REWORKED, c.detail, c.date));
+      }
+    }
     return new LocalChanges(Collections.unmodifiableList(changes), waiting, local.optBoolean("drift", false));
+  }
+
+  /** waiting.rework, or null when none is asked (or its state is one this app does not know). */
+  static Rework rework (JSONObject r) {
+    if (r == null) return null;
+    String s = str(r, "state");
+    if (!"asked".equals(s) && !"ready".equals(s)) return null;
+    return new Rework("ready".equals(s), r.isNull("at") ? 0 : Math.max(0, r.optLong("at", 0)));
+  }
+
+  /** Whether the waiting update is still held back: one waits and its blocking change is not reworked yet. */
+  public boolean blocking () {
+    return waiting != null && (waiting.rework == null || !waiting.rework.finished);
+  }
+
+  /** Whether [c] offers its ways out now: the change that holds the update back, while no rework is asked. */
+  public boolean offersActions (Change c) {
+    return c.actionable() && waiting != null && waiting.patch.equals(c.id) && waiting.rework == null;
   }
 
   private static State state (String s) {
@@ -104,6 +153,7 @@ public final class LocalChanges {
       case "applied": return State.APPLIED;
       case "retired": return State.RETIRED;
       case "blocked": return State.BLOCKED;
+      case "reworked": return State.REWORKED;
       case "dropped": return State.DROPPED;
       default: return State.UNKNOWN;
     }
@@ -141,17 +191,78 @@ public final class LocalChanges {
       case APPLIED: return "Applied";
       case RETIRED: return "In the release now";
       case BLOCKED: return "Blocks the update";
+      case REWORKED: return "Reworked · the update can go ahead";
       case DROPPED: return "Left out at the next update";
       default: return "";
     }
   }
 
-  /** "Update to v1.4.0 is waiting: Gmail retries conflicts with it"; null when nothing waits. */
+  /**
+   * "Update to v1.4.0 is waiting: Gmail retries conflicts with it"; once that change is reworked, "Update to v1.4.0 can
+   * go ahead: it uses the reworked Gmail retries"; null when nothing waits.
+   */
   public String waitingLine () {
+    if (waiting == null) return null;
+    return waitingTitle() + ": " + waitingWhy();
+  }
+
+  /** The waiting card's title: "Update to v1.4.0 is waiting", or "… can go ahead" once its blocker is reworked. */
+  public String waitingTitle () {
+    if (waiting == null) return null;
+    return "Update to " + waiting.release + (blocking() ? " is waiting" : " can go ahead");
+  }
+
+  /** Why, under the title: what conflicts with it, or that it uses the reworked change when it runs. */
+  public String waitingWhy () {
     if (waiting == null) return null;
     Change c = find(waiting.patch);
     String what = c != null ? c.title : waiting.patch.isEmpty() ? "a local change" : waiting.patch;
-    return "Update to " + waiting.release + " is waiting: " + what + " conflicts with it";
+    return blocking() ? what + " conflicts with it" : "it uses the reworked “" + what + "” when it runs";
+  }
+
+  /** One row per change, in order: its title, its state (a rework asked or ready reads here), and why it was made. */
+  public static final class Row {
+    public final Change change;
+    public final String label;
+    /** The state's line, then the rework's chat sentence while it is asked, then why it was made; blanks left out. */
+    public final List<String> lines;
+    /** A rework is asked for it and not ready yet. */
+    public final boolean reworking;
+
+    Row (Change change, String label, List<String> lines, boolean reworking) {
+      this.change = change;
+      this.label = label;
+      this.lines = lines;
+      this.reworking = reworking;
+    }
+  }
+
+  public List<Row> rows () {
+    List<Row> out = new ArrayList<>();
+    for (Change c : changes) {
+      boolean asked = c.state == State.BLOCKED && waiting != null && waiting.patch.equals(c.id) && waiting.rework != null && !waiting.rework.finished;
+      String label = asked ? reworkTitle() : stateLabel(c.state);
+      List<String> lines = new ArrayList<>();
+      for (String l : new String[] {label, asked ? reworkLine() : null, c.reason}) if (l != null && !l.trim().isEmpty()) lines.add(l);
+      out.add(new Row(c, label, Collections.unmodifiableList(lines), asked));
+    }
+    return Collections.unmodifiableList(out);
+  }
+
+  /** A rework asked and not ready yet: "Being reworked since 18:26" (local time); null else (ready reads as the state). */
+  public String reworkTitle () {
+    Rework r = waiting == null ? null : waiting.rework;
+    if (r == null || r.finished) return null;
+    return "Being reworked" + (r.at > 0 ? " since " + When.when(r.at) : "");
+  }
+
+  /** Where the asked rework happens and what he does; null when none is asked (or it is ready). */
+  public String reworkLine () {
+    Rework r = waiting == null ? null : waiting.rework;
+    if (r == null || r.finished) return null;
+    Change c = find(waiting.patch);
+    String title = c != null ? c.title : waiting.patch;
+    return "Suslik works on it in the chat “Rework: " + title + "”. You approve what it proposes there.";
   }
 
   /** The confirmation's question and its warning (the Apple apps' words). */

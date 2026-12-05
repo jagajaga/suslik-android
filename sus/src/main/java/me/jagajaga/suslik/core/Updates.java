@@ -288,7 +288,7 @@ public final class Updates {
 
   /** An update is out but a local change conflicts with it: it waits ([LocalChanges#waiting]). */
   public boolean updateBlocked () {
-    return state() == State.UPDATE_AVAILABLE && local != null && local.waiting != null;
+    return state() == State.UPDATE_AVAILABLE && local != null && local.blocking();
   }
 
   public String statusTitle () {

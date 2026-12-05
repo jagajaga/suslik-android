@@ -109,6 +109,7 @@ class ServerApi(baseUrl: String, private val token: String, private val client: 
             id = o.optString("id"), filename = o.optString("filename"), status = o.optString("status"),
             stage = str("stage"), title = str("title"), meetingStart = str("meeting_start"),
             durationS = if (o.isNull("duration_s")) null else o.optDouble("duration_s"), error = str("error"),
+            reason = str("reason")?.trim()?.ifEmpty { null },
             place = place(o.optJSONObject("place")), event = str("event"),
             participants = o.optJSONArray("participants")?.let { a ->
                 (0 until a.length()).map { j ->

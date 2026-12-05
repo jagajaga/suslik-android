@@ -5,8 +5,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Test;
+
+import java.util.List;
 
 /** Settings ▸ Updates ▸ Local changes: server.local read as the contract has it, the page's words, the demo's actions. */
 public class LocalChangesTest {
@@ -113,12 +116,102 @@ public class LocalChangesTest {
     DemoUpdates.variant = DemoUpdates.Variant.BEHIND;
     assertEquals(404, ((SusException) DemoUpdates.act("nope", LocalChanges.actionBody(LocalChanges.DROP))).code);
     assertEquals(409, ((SusException) DemoUpdates.act("01-gmail-retry", LocalChanges.actionBody(LocalChanges.DROP))).code);
-    assertEquals("{\"ok\":true}", DemoUpdates.act(DemoUpdates.BLOCKED_ID, LocalChanges.actionBody(LocalChanges.REWORK)));
-    assertEquals(LocalChanges.State.BLOCKED, Updates.parse(DemoUpdates.answer(1L)).local.find(DemoUpdates.BLOCKED_ID).state);
+    // 202 {ok, rework}: asked now, and the next answer keeps it (the server's memory, on every device)
+    JSONObject asked = new JSONObject((String) DemoUpdates.act(DemoUpdates.BLOCKED_ID, LocalChanges.actionBody(LocalChanges.REWORK)));
+    assertTrue(asked.getBoolean("ok"));
+    assertEquals("asked", asked.getJSONObject("rework").getString("state"));
+    LocalChanges reworking = Updates.parse(DemoUpdates.answer(1L)).local;
+    assertEquals(LocalChanges.State.BLOCKED, reworking.find(DemoUpdates.BLOCKED_ID).state);
+    assertFalse(reworking.waiting.rework.finished);
+    assertTrue(reworking.waiting.rework.at > 0);
+    assertFalse("no buttons while it is reworked", reworking.offersActions(reworking.find(DemoUpdates.BLOCKED_ID)));
     assertEquals("{\"ok\":true}", DemoUpdates.act(DemoUpdates.BLOCKED_ID, LocalChanges.actionBody(LocalChanges.DROP)));
     LocalChanges after = Updates.parse(DemoUpdates.answer(1L)).local;
     assertEquals(LocalChanges.State.DROPPED, after.find(DemoUpdates.BLOCKED_ID).state);
     assertNull(after.waiting);
+    assertEquals(409, ((SusException) DemoUpdates.act(DemoUpdates.BLOCKED_ID, LocalChanges.actionBody(LocalChanges.DROP))).code);
+  }
+
+  /** waiting.rework as the server keeps it: none, asked (since when, in local time) or ready; an older server sends none. */
+  private static final String REWORK = "{\"changes\":["
+    + "{\"id\":\"01-a\",\"title\":\"Sample retries\",\"reason\":\"r\",\"state\":\"applied\"},"
+    + "{\"id\":\"02-x\",\"title\":\"Quiet hours\",\"reason\":\"r\",\"state\":\"%s\"}],"
+    + "\"waiting\":{\"release\":\"v1.4.0\",\"patch\":\"02-x\",\"detail\":\"conflict\"%s},\"drift\":false}";
+
+  private static LocalChanges withRework (String rework) throws Exception {
+    return withRework("blocked", rework);
+  }
+
+  private static LocalChanges withRework (String state, String rework) throws Exception {
+    return parse(String.format(REWORK, state, rework == null ? "" : ",\"rework\":" + rework)).local;
+  }
+
+  @Test public void aReworkAskedReadsInItsChangesRow () throws Exception {
+    When.use(() -> new When.Style(java.time.ZoneId.of("Europe/Berlin"), java.util.Locale.ENGLISH, true, "d MMM", "d MMM y"));
+    try {
+      // an older server (no rework) and none asked: the two ways out, the change blocks
+      for (String none : new String[] {null, "null", "{\"state\":\"someday\",\"at\":1}"}) {
+        LocalChanges l = withRework(none);
+        assertNull(l.waiting.rework);
+        assertTrue(l.offersActions(l.find("02-x")));
+        assertTrue(l.blocking());
+        assertEquals("Blocks the update", l.rows().get(1).label);
+        assertEquals("Update to v1.4.0 is waiting: Quiet hours conflicts with it", l.waitingLine());
+      }
+      // asked: its row says since when, in the phone's time (18:26 UTC is 19:26 in Berlin), and where; no buttons
+      long fixed = 1796495160L;
+      LocalChanges asked = withRework("{\"state\":\"asked\",\"at\":" + fixed + "}");
+      assertFalse(asked.offersActions(asked.find("02-x")));
+      assertTrue(asked.blocking());
+      LocalChanges.Row row = asked.rows().get(1);
+      assertTrue(row.reworking);
+      assertEquals("Being reworked since " + When.when(fixed), row.label);
+      assertTrue(row.label.contains("19:26"));
+      assertEquals("Suslik works on it in the chat “Rework: Quiet hours”. You approve what it proposes there.", row.lines.get(1));
+      // asked before the server kept the time
+      assertEquals("Being reworked", withRework("{\"state\":\"asked\",\"at\":null}").rows().get(1).label);
+    } finally {
+      When.use(null);
+    }
+  }
+
+  /**
+   * Once its rework is ready (state "reworked"; an older server still says "blocked"), nothing on the page says it
+   * blocks: its row reads reworked, the header says the update can go ahead, and the page has one row per change.
+   */
+  @Test public void aReadyReworkNeverReadsAsBlocking () throws Exception {
+    for (String state : new String[] {"reworked", "blocked"}) {
+      LocalChanges l = withRework(state, "{\"state\":\"ready\",\"at\":1796495160}");
+      assertEquals(state, LocalChanges.State.REWORKED, l.find("02-x").state);
+      assertFalse(l.blocking());
+      assertFalse(l.offersActions(l.find("02-x")));
+      assertEquals("Update to v1.4.0 can go ahead: it uses the reworked “Quiet hours” when it runs", l.waitingLine());
+      List<LocalChanges.Row> rows = l.rows();
+      assertEquals("one row per change, as the count says", l.countLine(), rows.size() + " local changes");
+      for (LocalChanges.Row r : rows) {
+        for (String line : r.lines) assertFalse(state + ": " + line, line.toLowerCase().contains("block"));
+        assertFalse(r.reworking);
+      }
+      assertEquals("Reworked · the update can go ahead", rows.get(1).label);
+      assertFalse(l.waitingLine().contains("conflict"));
+    }
+    // the Updates page agrees: no update held back
+    Updates u = parse(String.format(REWORK, "reworked", ",\"rework\":{\"state\":\"ready\",\"at\":1}"));
+    assertFalse(u.updateBlocked());
+    assertEquals("Update available", u.statusTitle());
+    // the count matches the rows on the full list too
+    LocalChanges full = parse(LOCAL).local;
+    assertEquals(full.countLine(), full.rows().size() + " local changes");
+  }
+
+  @Test public void theDemoReworkGoesFromAskedToReady () throws Exception {
+    DemoUpdates.variant = DemoUpdates.Variant.BEHIND;
+    DemoUpdates.reset();
+    DemoUpdates.reworkAt = 1796495160L;
+    DemoUpdates.reworked = true;
+    LocalChanges ready = Updates.parse(DemoUpdates.answer(1L)).local;
+    assertEquals(LocalChanges.State.REWORKED, ready.find(DemoUpdates.BLOCKED_ID).state);
+    assertFalse(ready.blocking());
     assertEquals(409, ((SusException) DemoUpdates.act(DemoUpdates.BLOCKED_ID, LocalChanges.actionBody(LocalChanges.DROP))).code);
   }
 }

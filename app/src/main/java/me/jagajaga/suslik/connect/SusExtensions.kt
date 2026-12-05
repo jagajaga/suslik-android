@@ -83,6 +83,14 @@ internal fun extensionIcon(id: String): Int = materialIcon(SusConnect.extension(
 /** [id]'s icon when it is an extension's (a Memory source named as its extension), else null: decided by its description. */
 internal fun describedIcon(id: String): Int? = SusConnect.extension(id)?.let { materialIcon(it.iconMaterial) }
 
+/** A run's icon by how it ended: done, partly done (a warning, not the failure's), skipped, failed; none yet: done's. */
+internal fun runIcon(end: me.jagajaga.suslik.core.RunEnd?): Int = when (end?.state) {
+  me.jagajaga.suslik.core.RunEnd.State.PARTIAL -> R.drawable.baseline_warning_24
+  me.jagajaga.suslik.core.RunEnd.State.SKIPPED -> R.drawable.baseline_fast_forward_24
+  me.jagajaga.suslik.core.RunEnd.State.FAILED -> R.drawable.baseline_error_24
+  else -> R.drawable.baseline_history_24
+}
+
 /** A connector's tile: his own ones' tile, else its own state's tone (on every server: the connector's state, old or new). */
 internal fun connectorTile(c: Connect.Connector): Int = if (c.isCustom()) OWN_TILE else toneTile(if (c.isKnown()) Connect.tone(c) else Connect.Tone.OFF)
 
@@ -469,6 +477,8 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
       "ways=${e?.ways?.joinToString(",") { it.wire }} memory=${e?.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on }} on=${e?.on} accounts=${e?.accounts?.size ?: 0} " +
       "sending=${sending != null} browser=${browsing()} failed=${failure != null} offline=${unreachable != null} notbuilt=${notBuilt.joinToString(",")}")
     syncRows(e)
+    // the page can open before anything names the id (a demo or a link): its title once the server's answer has it
+    if (e != null) headerView?.updateTextTitle(id, getName())
     val run = e?.let { lastRun(it) }
     render(listOf(answered, older, unreachable, sending, failure, browsing(), memoryGoing, checking, checked, notBuilt, formKey, e?.state, e?.detail, e?.on,
       e?.login?.state, e?.login?.detail, e?.login?.qr?.size, e?.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on }, e?.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).count }, e?.accounts?.joinToString { it.label + it.name },
@@ -644,8 +654,7 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
       else -> materialIcon(e.iconMaterial)
     }, "Status", line, red = tone == Connect.Tone.FAILED))
     lastRun(e)?.let { r ->
-      rows += multi(R.id.btn_suslikConnectorRun, if (r.ok) R.drawable.baseline_history_24 else R.drawable.baseline_error_24, "Last run",
-        listOf(moment(context(), r.at), r.message).filter { it.isNotEmpty() }.joinToString(" · "), red = !r.ok)
+      rows += multi(R.id.btn_suslikConnectorRun, runIcon(r.end), "Last run", r.line(moment(context(), r.at)), red = r.end.failed())
     }
     addCard(rows)
     // a page that helps set it up (https only: the model keeps no other), opened as every page here is
@@ -695,13 +704,26 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
     val rows = mutableListOf<ListItem>()
     for (r in ExtensionSheet.runs(e)) {
       val last = r.last
-      val line = listOfNotNull(if (last == null) (if (r.next > 0) "Not run yet" else "Not run yet; no run scheduled") else "Last " + moment(context(), last.at) + if (last.ok) "" else ", failed",
-        r.next.takeIf { it > 0 }?.let { "next " + moment(context(), it) }).joinToString(" · ")
-      rows += valued(R.id.btn_suslikConnectorRun, if (last != null && !last.ok) R.drawable.baseline_error_24 else R.drawable.baseline_history_24,
-        ExtensionSheet.runTitle(r), line)
+      // how it ended (done with what it did, partly done or skipped with why, failed with why), then the next start;
+      // the line wraps in full, never cut short
+      val ended = if (last == null) (if (r.next > 0) "Not run yet" else "Not run yet; no run scheduled") else last.end.line(moment(context(), last.at))
+      // after the server's sentence ("…resume it first."), the next start is a sentence of its own
+      val next = r.next.takeIf { it > 0 }?.let { moment(context(), it) }
+      val line = when {
+        next == null -> ended
+        ended.endsWith(".") -> "$ended Next run $next."
+        else -> "$ended · next $next"
+      }
+      rows += multi(R.id.btn_suslikConnectorRun, runIcon(last?.end), line, ExtensionSheet.runTitle(r))
       // a run he started here: where it stands, until its outcome (and a while after)
       SusFollow.status(followKey(r))?.let { s ->
-        rows += multi(0, if (s.isFailure()) R.drawable.baseline_error_24 else if (s.isOver()) R.drawable.baseline_check_circle_24 else R.drawable.baseline_sync_24,
+        rows += multi(0, when {
+          s.isFailure() -> R.drawable.baseline_error_24
+          s.phase == ActionStatus.Phase.PARTIAL -> R.drawable.baseline_warning_24
+          s.phase == ActionStatus.Phase.SKIPPED -> R.drawable.baseline_fast_forward_24
+          s.isOver() -> R.drawable.baseline_check_circle_24
+          else -> R.drawable.baseline_sync_24
+        },
           ExtensionSheet.nowLabel(r), SusFollow.line(context(), s), red = s.isFailure())
       }
     }
@@ -1111,7 +1133,7 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
         SusFollow.follow(key, ActionStatus.running(asked), 5_000L, 30 * 60_000L) { done ->
           SusConnect.load(ctx) { o, _ ->
             val last = o?.extension(id)?.runs?.firstOrNull { it.id == run.id }?.last
-            done(if (last != null && last.at > before) (if (last.ok) ActionStatus.done(last.at, null) else ActionStatus.failed(last.at, last.reason)) else null)
+            done(if (last != null && last.at > before) ActionStatus.of(last.end, last.at) else null)
           }
         }
       } else {

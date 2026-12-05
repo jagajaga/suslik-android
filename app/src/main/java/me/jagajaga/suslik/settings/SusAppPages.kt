@@ -250,7 +250,7 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
         .setStringValue(s.latestLine(System.currentTimeMillis())))
       // the install's own code changes, kept on top of each release; "Update waiting" when one holds an update back
       s.local?.takeIf { it.changes.isNotEmpty() }?.let { local ->
-        add(if (local.waiting != null) {
+        add(if (local.blocking()) {
           ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikUpdateLocal, R.drawable.baseline_code_24, local.countLine(), false)
             .setStringValue(LocalChanges.UPDATE_WAITING)
         } else {
@@ -472,7 +472,7 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
       }
       // amber while an update waits on one of them
       R.id.btn_suslikUpdateLocal -> {
-        val waiting = server?.local?.waiting != null
+        val waiting = server?.local?.blocking() == true
         view.setSuslikIconTile(if (waiting) LocalChangeTiles.WAITING else GREY_TILE)
         if (waiting) {
           view.setData(item.stringValue)

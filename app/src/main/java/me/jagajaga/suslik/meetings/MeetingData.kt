@@ -24,6 +24,9 @@ object MeetingData {
     val received: Long? = null,
     /** The picture the server's summary chose for it (meeting-sync's `emoji`); null until then, see [MeetingLook]. */
     val emoji: String? = null,
+    /** Why it failed or waits to be tried again, in the server's plain words (meeting-sync's `reason`); its raw
+     *  `error` is never read. Null on an older server. */
+    val reason: String? = null,
   ) {
     val done: Boolean get() = status == "done"
     val sortKey: Long get() = MeetingTime.sortKey(start, received)
@@ -72,6 +75,7 @@ object MeetingData {
         x.str("summary") ?: x.str("description") ?: Previews.cached(x.optString("id")),
         MeetingTime.receivedMillis(if (x.isNull("received_at")) null else x.optDouble("received_at")),
         x.str("emoji"),
+        x.str("reason")?.trim(),
       )
     }
   }

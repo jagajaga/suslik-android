@@ -38,10 +38,13 @@ object SusDemoLinks {
       activity.navigation().navigateTo(me.jagajaga.suslik.settings.SusUpdatesController(activity, activity.currentTdlib()))
       return true
     }
-    // Settings ▸ Updates ▸ Local changes, with the server behind: v1.3.0 waits on a blocked change.
-    if (page == "demo-local-changes") {
+    // Settings ▸ Updates ▸ Local changes, with the server behind: v1.3.0 waits on a blocked change; -asked with its
+    // rework asked 40 minutes ago, -ready with the reworked version kept.
+    if (page == "demo-local-changes" || page == "demo-local-changes-asked" || page == "demo-local-changes-ready") {
       me.jagajaga.suslik.core.DemoUpdates.variant = me.jagajaga.suslik.core.DemoUpdates.Variant.BEHIND
       me.jagajaga.suslik.core.DemoUpdates.reset()
+      if (page != "demo-local-changes") me.jagajaga.suslik.core.DemoUpdates.reworkAt = System.currentTimeMillis() / 1000L - 40 * 60
+      me.jagajaga.suslik.core.DemoUpdates.reworked = page == "demo-local-changes-ready"
       activity.navigation().navigateTo(me.jagajaga.suslik.settings.SusLocalChangesController(activity, activity.currentTdlib()))
       return true
     }
@@ -141,6 +144,13 @@ object SusDemoLinks {
       "demo-every-kind", "demo-every-kind-built", "demo-every-kind-off" -> {
         me.jagajaga.suslik.core.DemoConnect.everyKind = page != "demo-every-kind-off"
         me.jagajaga.suslik.core.DemoConnect.allBuilt = page == "demo-every-kind-built"
+        me.jagajaga.suslik.connect.SusConnect.reset()
+      }
+      // How runs end (core DemoExtensions.runEnds): the no-sign-in demo extension's runs (suslik://settings/ext-demo-none)
+      // done with a count, partly done, skipped and failed; his own LinkedIn module's last run partly done. -off: as before.
+      "demo-run-ends", "demo-run-ends-off" -> {
+        me.jagajaga.suslik.core.DemoConnect.runEnds = page == "demo-run-ends"
+        me.jagajaga.suslik.core.DemoConnect.everyKind = page == "demo-run-ends"
         me.jagajaga.suslik.connect.SusConnect.reset()
       }
       // Oura signed out: its sheet shows the ways to sign in (the browser, a personal token).

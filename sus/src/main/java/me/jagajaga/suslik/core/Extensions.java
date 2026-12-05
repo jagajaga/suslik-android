@@ -311,15 +311,22 @@ public final class Extensions {
     public final boolean ok;
     /** Why it failed, in the server's words; "" when it does not say (servers before lastRun.reason). */
     public final String reason;
+    /** How it ended: done, partial, skipped or failed (from ok alone on an older server). */
+    public final RunEnd end;
 
     AtOk (long at, boolean ok) {
       this(at, ok, "");
     }
 
     AtOk (long at, boolean ok, String reason) {
+      this(at, ok, reason, null);
+    }
+
+    AtOk (long at, boolean ok, String reason, RunEnd end) {
       this.at = at;
       this.ok = ok;
       this.reason = reason == null ? "" : reason;
+      this.end = end != null ? end : new RunEnd(ok ? RunEnd.State.DONE : RunEnd.State.FAILED, this.reason, -1, "");
     }
   }
 
@@ -726,7 +733,9 @@ public final class Extensions {
   }
 
   private static AtOk atOk (JSONObject j) {
-    return j == null || !j.has("at") ? null : new AtOk(j.optLong("at", 0), j.optBoolean("ok", false), j.isNull("reason") ? "" : j.optString("reason", ""));
+    if (j == null || !j.has("at")) return null;
+    boolean ok = j.optBoolean("ok", false);
+    return new AtOk(j.optLong("at", 0), ok, j.isNull("reason") ? "" : j.optString("reason", ""), RunEnd.of(j, ok));
   }
 
   private static List<String> strings (JSONArray a) {

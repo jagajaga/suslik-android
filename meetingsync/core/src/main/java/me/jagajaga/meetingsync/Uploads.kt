@@ -97,6 +97,15 @@ object UploadBook {
                 history = oldestFirst.map { FileUpload.Attempt(it.first, it.third.replaceFirstChar { c -> c.uppercase() }) }.takeLast(MAX_HISTORY))
         }.toMap()
 
+    /**
+     * A recording the server failed to process: its plain reason as the server says it ("No speech was heard in this
+     * recording."), never its raw error; an older server sends no reason.
+     */
+    fun failedLine(r: RemoteRecording): String = r.reason?.let { "Failed on the server: $it" } ?: "Failed on the server"
+
+    /** One the server will try again: why, when it says. */
+    fun retryLine(r: RemoteRecording): String = r.reason?.let { "Will be tried again: $it" } ?: "Will be tried again"
+
     /** "14.2 KB/s", "1.3 MB/s". */
     fun speed(bytesPerSec: Long): String =
         if (bytesPerSec >= 1_000_000) "%.1f MB/s".format(java.util.Locale.US, bytesPerSec / 1_000_000.0)
@@ -158,7 +167,7 @@ object UploadBook {
         val savedFrac = Progress.fraction(f.sent, total)?.takeIf { f.sent > 0 }
         return when {
             r != null && r.done -> mk("Processed · ${r.title ?: "untitled"}", UploadRow.Tone.Done, id = r.id)
-            r != null && r.status == "failed" -> mk("Failed on the server · ${r.error ?: "unknown error"}", UploadRow.Tone.Problem)
+            r != null && r.status == "failed" -> mk(failedLine(r), UploadRow.Tone.Problem)
             r != null -> mk("Processing · ${Progress.stageLabel(r.status, r.stage)}", UploadRow.Tone.Working)
             f.state == FileUpload.State.Uploaded -> mk("Uploaded", UploadRow.Tone.Neutral, id = f.recordingId)
             f.state == FileUpload.State.AlreadyThere -> mk("Already on the server", UploadRow.Tone.Neutral, id = f.recordingId)
