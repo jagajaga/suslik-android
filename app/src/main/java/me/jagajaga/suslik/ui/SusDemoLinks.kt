@@ -213,6 +213,17 @@ object SusDemoLinks {
         me.jagajaga.suslik.meetings.SusUploads.setEnabled(ctx, true)
         me.jagajaga.suslik.meetings.SusUploads.setInstant(ctx, page.endsWith("-instant"))
       }
+      // Recordings kept for their own account (meetingsync UploadOwner): Sent from this phone with two held rows, the
+      // Don't send sheet of the first, and the question after another account signed in (three invented recordings).
+      "demo-upload-held", "demo-upload-held-sheet", "demo-upload-switched" -> {
+        me.jagajaga.suslik.settings.SusDemo.seedHeld(activity.applicationContext)
+        val c = me.jagajaga.suslik.settings.SusUploadsController(activity, activity.currentTdlib())
+        activity.navigation().navigateTo(c)
+        when (page) {
+          "demo-upload-held-sheet" -> org.thunderdog.challegram.tool.UI.post({ c.demoHeldSheet() }, 1500)
+          "demo-upload-switched" -> org.thunderdog.challegram.tool.UI.post({ c.demoSwitched(3) }, 1500)
+        }
+      }
       "demo-upload-instant-off" -> me.jagajaga.suslik.meetings.SusUploads.setInstant(activity.applicationContext, false)
       "demo-upload-timeline" -> android.util.Log.i("Suslik", "upload timeline: " + me.jagajaga.suslik.meetings.SusUploads.diagnostics(activity))
       // The cache captures and the offline gate: reads slow, failing at once (no network) or timing out (feature cache.offline).

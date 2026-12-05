@@ -96,6 +96,43 @@ object SusUploads {
     if (isEnabled(context)) runCatching { Monitor.onForeground(context.applicationContext) }
   }
 
+  /**
+   * A sign-in's account became known (a new sign-in, a start, or `/me` answering late): its held recordings go out,
+   * and the folder is looked at under it (meetingsync-core `UploadOwner`).
+   */
+  @JvmStatic
+  fun onOwnerKnown(context: Context) {
+    if (isEnabled(context)) runCatching { Monitor.onForeground(context.applicationContext, Wake.SIGN_IN) }
+  }
+
+  private const val SWITCHED_ID = 43
+
+  /**
+   * Recordings already in the folder when another account signed in were kept back: one quiet notification that
+   * opens Sent from this phone, where the user chooses (SusUploadsController.offerSwitched).
+   */
+  fun notifySwitched(context: Context, count: Int) {
+    val nm = context.getSystemService(NotificationManager::class.java) ?: return
+    val open = android.app.PendingIntent.getActivity(context, SWITCHED_ID,
+      me.jagajaga.suslik.ui.SusLinks.intent(context, me.jagajaga.suslik.core.SusLink.settings("uploads")),
+      android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+    val n = androidx.core.app.NotificationCompat.Builder(context, CHANNEL)
+      .setSmallIcon(org.thunderdog.challegram.R.drawable.suslik_notification)
+      .setContentTitle(String.format(java.util.Locale.ROOT, SusStrings.get(SusStrings.MEET_SWITCHED_TITLE), count))
+      .setContentText(SusStrings.get(SusStrings.MEET_SWITCHED_TEXT))
+      .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(SusStrings.get(SusStrings.MEET_SWITCHED_TEXT)))
+      .setContentIntent(open)
+      .setAutoCancel(true)
+      .setOnlyAlertOnce(true)
+      .build()
+    runCatching { nm.notify(SWITCHED_ID, n) }
+  }
+
+  /** The user answered the switch question: the notification about it goes. */
+  fun cancelSwitched(context: Context) {
+    runCatching { context.getSystemService(NotificationManager::class.java)?.cancel(SWITCHED_ID) }
+  }
+
   // Battery
 
   fun battery(context: Context): UploadPower.Battery {

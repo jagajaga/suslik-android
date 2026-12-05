@@ -68,6 +68,9 @@ public final class SusEngine implements Client.Engine {
     /** Signed in, also on every start with a saved session. */
     default void onSignedIn () { }
 
+    /** `/me` named whose account the signed-in session is ({@link SignIn#owner}): work waiting for it may go now. */
+    default void onOwnerKnown () { }
+
     /** Signed out (the session is forgotten). */
     default void onSignedOut () { }
 
@@ -1323,21 +1326,37 @@ public final class SusEngine implements Client.Engine {
   }
 
   /**
-   * Reads `/me`'s account for [s] once, saves it with the session, then runs [then] (also when it can't be read):
-   * held work (HeldWork) is matched by it.
+   * Reads `/me` for [s] once it is needed: the account name (held work is matched by it) and whose account it is
+   * ({@link SignIn#owner}: the server's id and user id; queued recordings are matched by it). Saves them with the
+   * session, publishes the sign-in again, then runs [then] (also when it can't be read).
    */
   private void readAccount (SusBackend b, SusModel.Session s, Runnable then) {
-    if (s.account != null && !s.account.isEmpty()) {
+    if (s.account != null && !s.account.isEmpty() && s.owner != null && !s.owner.isEmpty()) {
       if (then != null) then.run();
       return;
     }
+    ownerAskedAt = System.currentTimeMillis();
     b.request("GET", "/api/v1/me", null, onThread((text, error) -> {
       if (error == null && text != null) {
         try {
-          String account = new org.json.JSONObject(text).optString("account", "");
-          if (!account.isEmpty()) {
-            s.account = account;
-            if (session == s && sessionStore != null) sessionStore.save(s);
+          org.json.JSONObject me = new org.json.JSONObject(text);
+          String account = me.optString("account", "");
+          if (!account.isEmpty()) s.account = account;
+          org.json.JSONObject user = me.optJSONObject("user");
+          org.json.JSONObject server = me.optJSONObject("server");
+          org.json.JSONObject owner = me.optJSONObject("owner");
+          String userId = user != null && user.has("id") && !user.isNull("id") ? String.valueOf(user.opt("id")) : "";
+          String who = SignIn.owner(server != null ? server.optString("id", "") : "", s.serverUrl, userId);
+          if (who != null) {
+            s.owner = who;
+            s.ownerLabel = SignIn.ownerLabel(s.serverUrl, owner != null ? owner.optString("name", "") : "");
+          }
+          if (session == s) {
+            if (sessionStore != null && (!account.isEmpty() || who != null)) sessionStore.save(s);
+            if (who != null && isReady()) {
+              publishSignIn();
+              ownerKnown();
+            }
           }
         } catch (org.json.JSONException e) {
           log("cannot read the account: %s", e.getMessage());
@@ -1345,6 +1364,38 @@ public final class SusEngine implements Client.Engine {
       }
       if (then != null) then.run();
     }));
+  }
+
+  /** When `/me` was last asked for this engine's session (0: never). */
+  private long ownerAskedAt;
+  /** How often a session with no known account may ask `/me` again (tests shorten it). */
+  static volatile long ownerRecheckMs = 60_000L;
+
+  /**
+   * The app came to the front or the network is back: a session whose account isn't known yet asks `/me` again, at
+   * most once a minute. Until then nothing that waits for its account (queued recordings) can go out.
+   */
+  public static void recheckOwner () {
+    for (SusEngine e : liveEngines()) e.post(e::recheckOwnerNow);
+  }
+
+  private void recheckOwnerNow () {
+    SusModel.Session s = session;
+    SusBackend b = backend;
+    if (s == null || b == null || !isReady() || (s.owner != null && !s.owner.isEmpty())) return;
+    if (System.currentTimeMillis() - ownerAskedAt < ownerRecheckMs) return;
+    readAccount(b, s, null);
+  }
+
+  private void ownerKnown () {
+    Notifier n = notifier;
+    if (n != null) {
+      try {
+        n.onOwnerKnown();
+      } catch (Throwable t) {
+        log("notifier failed: %s", t);
+      }
+    }
   }
 
   /**
@@ -1530,20 +1581,37 @@ public final class SusEngine implements Client.Engine {
     return u;
   }
 
-  private static volatile String currentServer, currentToken;
+  private static volatile SignIn current;
 
-  /** The signed-in gateway and this device's token (for Meetings' shared code), or null when signed out. */
-  public static String sessionServer () {
-    return currentServer;
+  /**
+   * The sign-in as one whole (server, login, its id and whose account), or null when signed out. Read it once where
+   * the server and the login are both needed: {@link #sessionServer} and {@link #sessionToken}, one after the other,
+   * can be of two sign-ins.
+   */
+  public static SignIn signIn () {
+    return current;
   }
 
+  /** The signed-in gateway, or null when signed out. With the login too, read {@link #signIn} once. */
+  public static String sessionServer () {
+    SignIn s = current;
+    return s != null ? s.server : null;
+  }
+
+  /** This device's login, or null when signed out. With the server too, read {@link #signIn} once. */
   public static String sessionToken () {
-    return currentToken;
+    SignIn s = current;
+    return s != null ? s.token : null;
+  }
+
+  /** Makes this engine's session the published sign-in (at ready, and when `/me` named its account). */
+  private void publishSignIn () {
+    SusModel.Session s = session;
+    if (s != null) current = new SignIn(s.serverUrl, s.token, s.owner, s.ownerLabel);
   }
 
   private void becomeReady () {
-    currentServer = session.serverUrl;
-    currentToken = session.token;
+    publishSignIn();
     if (backend == null) {
       backend = backendFactory.create(session.serverUrl, session.token);
     }
@@ -1924,8 +1992,7 @@ public final class SusEngine implements Client.Engine {
 
   private void logOut (Pending p, boolean forgetSession) {
     if (forgetSession) {
-      currentServer = null;
-      currentToken = null;
+      current = null;
       BackgroundWork.clear();
     }
     if (authState instanceof TdApi.AuthorizationStateClosed) {

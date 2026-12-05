@@ -42,7 +42,7 @@ class SusNotificationActions : BroadcastReceiver() {
     const val UNSENT_TAG = "suslik.unsent"
 
     /** The current sign-in, as a notification's buttons carry it (null while signed out). */
-    private fun signIn(): String? = NotifyReply.signIn(SusEngine.sessionServer(), SusEngine.sessionToken())
+    private fun signIn(): String? = SusEngine.signIn()?.id
 
     private fun broadcast(context: Context, action: String, chatId: Long, messageId: Long, notificationId: Int, mutable: Boolean): PendingIntent {
       val i = Intent(context, SusNotificationActions::class.java).setAction(action)
@@ -98,7 +98,8 @@ class SusNotificationActions : BroadcastReceiver() {
       // Answered once the saved session is loaded (a cold start), so the current sign-in is known by then.
       client.send(SusFunctions.GetServerUrl()) {
         try {
-          val decision = NotifyReply.decide(intent.getStringExtra(KEY_SIGN_IN), SusEngine.sessionServer(), SusEngine.sessionToken())
+          val now = SusEngine.signIn() // one read: server and login of one sign-in
+          val decision = NotifyReply.decide(intent.getStringExtra(KEY_SIGN_IN), now?.server, now?.token)
           if (intent.action == ACTION_INBOX_REPLY || intent.action == ACTION_INBOX_ACTION) onInbox(app, intent, decision, done)
           else onChat(app, client, intent, decision, done)
         } catch (t: Throwable) {

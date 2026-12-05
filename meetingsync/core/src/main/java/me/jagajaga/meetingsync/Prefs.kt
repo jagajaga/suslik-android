@@ -11,13 +11,20 @@ import org.json.JSONObject
 class Prefs(context: Context) {
     private val sp: SharedPreferences = context.getSharedPreferences("meeting-sync", Context.MODE_PRIVATE)
 
-    var server: String
-        get() = MeetingSync.host.fixedServer ?: sp.getString("server", null)?.takeIf { it.isNotBlank() } ?: MeetingSync.host.defaultServer
-        set(v) = sp.edit().putString("server", v.trim()).apply()
+    /**
+     * The server and its token from one read: the host's sign-in when it has one, else the settings with the build's
+     * defaults for what is not set. Never one value of the host's with one of the settings. Read it once per request.
+     */
+    val access: Access
+        get() = MeetingSync.host.let { host ->
+            host.fixedAccess ?: Access(
+                sp.getString("server", null)?.takeIf { it.isNotBlank() } ?: host.defaultServer,
+                sp.getString("token", null)?.takeIf { it.isNotBlank() } ?: host.defaultToken,
+            )
+        }
 
-    var token: String
-        get() = MeetingSync.host.fixedToken ?: sp.getString("token", null)?.takeIf { it.isNotBlank() } ?: MeetingSync.host.defaultToken
-        set(v) = sp.edit().putString("token", v.trim()).apply()
+    /** A request's client, from one read of [access]. */
+    fun api(client: okhttp3.OkHttpClient = ServerApi.defaultClient): ServerApi = access.let { ServerApi(it.server, it.token, client) }
 
     var treeUri: String?
         get() = sp.getString("tree", null)
@@ -53,7 +60,7 @@ class Prefs(context: Context) {
         get() = sp.getLong("last_update_check", 0)
         set(v) = sp.edit().putLong("last_update_check", v).apply()
 
-    val configured: Boolean get() = token.isNotBlank() && server.isNotBlank()
+    val configured: Boolean get() = access.configured
 
     @Synchronized
     fun seen(): Set<String> = sp.getStringSet("seen", emptySet())!!.toSet()
@@ -75,14 +82,48 @@ class Prefs(context: Context) {
         }
     }
 
+    /**
+     * Writes (or with a null [e], removes) a pending upload. A new entry is stamped with [access]'s account and
+     * sign-in; an entry already there keeps whose it is ([UploadOwner.stamp]).
+     */
     @Synchronized
-    fun setPending(uniqueName: String, e: FileEntry?, seenKey: String? = null) {
+    fun setPending(uniqueName: String, e: FileEntry?, seenKey: String? = null, access: Access? = null) {
         val o = JSONObject(sp.getString("pending", "{}"))
-        if (e == null) o.remove(uniqueName) else o.put(uniqueName, JSONObject()
+        if (e == null) o.remove(uniqueName) else o.put(uniqueName, UploadOwner.stamp(JSONObject()
             .put("id", e.id).put("name", e.name).put("mime", e.mime ?: "").put("size", e.size)
-            .put("modified", e.lastModified).put("uri", e.uri).put("key", seenKey ?: ""))
+            .put("modified", e.lastModified).put("uri", e.uri).put("key", seenKey ?: ""),
+            o.optJSONObject(uniqueName), access?.takeIf { it.accounts }?.owner, access?.takeIf { it.accounts }?.signIn,
+            access?.takeIf { it.accounts }?.ownerLabel))
         sp.edit().putString("pending", o.toString()).commit()
     }
+
+    /** The pending entry of [uniqueName] as stored (owner, sign-in, hold), or null. */
+    @Synchronized
+    fun pendingEntry(uniqueName: String): JSONObject? = JSONObject(sp.getString("pending", "{}")).optJSONObject(uniqueName)
+
+    /** Changes the stored pending entry of [uniqueName] (adopt an owner, hold or release it); no-op when it is gone. */
+    @Synchronized
+    fun changePending(uniqueName: String, change: (JSONObject) -> Unit) {
+        val o = JSONObject(sp.getString("pending", "{}"))
+        val e = o.optJSONObject(uniqueName) ?: return
+        change(e)
+        sp.edit().putString("pending", o.toString()).commit()
+    }
+
+    /** The account of the last scan that ran with a known one ([UploadOwner.afterScan]); "" before the first. */
+    var scanOwner: String
+        get() = sp.getString("scan_owner", "") ?: ""
+        set(v) = sp.edit().putString("scan_owner", v).commit().let { }
+
+    /** The switch ([switchedAt]) the user was last told about, so a dismissed notice doesn't come back at each scan. */
+    var switchNotified: Long
+        get() = sp.getLong("switch_notified", 0)
+        set(v) = sp.edit().putLong("switch_notified", v).commit().let { }
+
+    /** When a scan first ran under another account (0: no switch waiting for the user's answer). */
+    var switchedAt: Long
+        get() = sp.getLong("switched_at", 0)
+        set(v) = sp.edit().putLong("switched_at", v).commit().let { }
 
     @Synchronized
     fun pendingKey(uniqueName: String): String? =
@@ -104,6 +145,26 @@ class Prefs(context: Context) {
             sp.edit().putString("uploads", UploadBook.toJson(book)).commit()
         }
         changes.value++
+    }
+
+    /** Drops one file's entry from the list (a held recording the user chose not to send). */
+    fun removeUpload(key: String) {
+        synchronized(LOCK) {
+            val book = uploads().toMutableMap()
+            if (book.remove(key) == null) return
+            sp.edit().putString("uploads", UploadBook.toJson(book)).commit()
+        }
+        changes.value++
+    }
+
+    /**
+     * The user chose not to send a held recording ([UploadOwner]): it leaves the queue and the list and is marked
+     * seen, so no scan queues it again. The file stays on the phone.
+     */
+    fun dontSend(uniqueName: String) {
+        pendingKey(uniqueName)?.let { markSeen(listOf(it)) }
+        setPending(uniqueName, null)
+        removeUpload(uniqueName)
     }
 
     private fun oldHistory(): List<Triple<Long, String, String>> {

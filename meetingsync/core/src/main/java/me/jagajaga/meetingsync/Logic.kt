@@ -536,7 +536,7 @@ data class UploadRow(
     val history: List<FileUpload.Attempt> = emptyList(),
     val key: String = name,
 ) {
-    enum class Tone { Done, Working, Problem, Neutral }
+    enum class Tone { Done, Working, Problem, Neutral, Held }
 }
 
 /** Pure helpers for showing what is in flight: downloads, server work, recordings being processed (unit-tested). */

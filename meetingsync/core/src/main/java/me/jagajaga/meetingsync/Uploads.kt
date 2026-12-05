@@ -26,7 +26,8 @@ data class FileUpload(
     /** Recent upload rate in bytes/s, while uploading. */
     val speed: Long? = null,
 ) {
-    enum class State { Queued, Uploading, WaitingNetwork, Retrying, Uploaded, AlreadyThere, Failed }
+    /** [Held]: kept for its own account, nothing sent ([UploadOwner]); [error] says why. */
+    enum class State { Queued, Uploading, WaitingNetwork, Retrying, Uploaded, AlreadyThere, Failed, Held }
     data class Attempt(val t: Long, val text: String)
 
     val finished: Boolean get() = state == State.Uploaded || state == State.AlreadyThere
@@ -151,7 +152,7 @@ object UploadBook {
     /** How far along a state is: when the same file has several entries, the furthest one speaks for it. */
     private fun rank(s: FileUpload.State) = when (s) {
         FileUpload.State.Failed -> 0
-        FileUpload.State.Queued -> 1
+        FileUpload.State.Queued, FileUpload.State.Held -> 1
         FileUpload.State.WaitingNetwork, FileUpload.State.Retrying -> 2
         FileUpload.State.Uploading -> 3
         FileUpload.State.AlreadyThere, FileUpload.State.Uploaded -> 4
@@ -182,6 +183,7 @@ object UploadBook {
             f.state == FileUpload.State.Retrying -> mk("Slow connection — retrying$saved", UploadRow.Tone.Working, savedFrac)
             f.state == FileUpload.State.WaitingNetwork -> mk("Waiting for network$saved", UploadRow.Tone.Working, savedFrac)
             f.state == FileUpload.State.Queued -> mk("Waiting to upload$saved", UploadRow.Tone.Working, savedFrac)
+            f.state == FileUpload.State.Held -> mk(f.error ?: "Waiting for its account to sign in", UploadRow.Tone.Held)
             else -> mk((f.error ?: "Failed").replaceFirstChar { it.uppercase() }, UploadRow.Tone.Problem)
         }
     }

@@ -58,7 +58,8 @@ public final class SusStrings {
     EXPORT_MESSAGE = 194, EXPORT_AS_TEXT = 195, EXPORT_AS_PICTURE = 196, EXPORT_NOTHING = 197, EXPORT_SCROLL = 198,
     PAIR_CONFIRM = 199, PAIR_CONNECT = 200, PAIR_INVALID = 201, PAIR_RATE_LIMITED = 202, PAIR_OFFLINE = 203, PAIR_UNSUPPORTED = 204, PAIR_SERVER = 205, PAIR_SIGNED_IN = 206, BAD_SETUP_LINK = 207,
     REPLY_NOT_SENT = 208, REPLY_OTHER_SIGN_IN = 209, REPLY_KEPT_IN_DRAFT = 210, REPLY_FAILED = 211,
-    TRY_DEMO = 212, LEAVE_DEMO = 213;
+    TRY_DEMO = 212, LEAVE_DEMO = 213,
+    MEET_SWITCHED_TITLE = 214, MEET_SWITCHED_TEXT = 215, UP_DONT_SEND = 216, UP_DONT_SEND_TEXT = 217;
 
   private static final String[] STRINGS = {
     "Sign in",
@@ -276,6 +277,11 @@ public final class SusStrings {
     // The same words as the Mac's and iPhone's "Try the Demo" and "Leave the Demo".
     "Try the demo",
     "Leave the demo",
+    // A recording kept for the account it was queued under (meetingsync UploadOwner), and an account switch.
+    "%1$d recordings were already in the folder when you signed in to this account",
+    "They may be from the account signed in before. Upload them to this account too, or only new recordings from now on?",
+    "Don't send",
+    "It won't be uploaded. The recording stays on this phone.",
   };
 
   public static String get (int id) {

@@ -130,9 +130,8 @@ object SusLive {
 
   private fun connector(): LiveSession.Connector? {
     if (SusDemo.isActive) return DemoLive.INSTANCE
-    val server = SusEngine.sessionServer() ?: return null
-    val token = SusEngine.sessionToken() ?: return null
-    return SusLiveSocket(server, token)
+    val s = SusEngine.signIn() ?: return null // one read: server and login of one sign-in
+    return SusLiveSocket(s.server, s.token)
   }
 
   private val scheduler = LiveSession.Scheduler { ms, r -> main.postDelayed(r, ms) }

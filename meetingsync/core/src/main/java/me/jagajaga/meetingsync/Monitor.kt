@@ -116,7 +116,8 @@ object Monitor {
             try {
                 WatchLog.update(app) { it.wake(source, System.currentTimeMillis()) }
                 Log.i(TAG, "wake: ${source.key}")
-                runCatching { requeueWaiting(app) }.onFailure { Log.w(TAG, "requeue failed", it) }
+                // Held recordings of the signed-in account too: only here and when an account becomes known.
+                runCatching { requeueWaiting(app, includeHeld = true) }.onFailure { Log.w(TAG, "requeue failed", it) }
                 val settling = scan(app, source)
                 if (!settling.isNullOrEmpty()) kick(app, Wake.SETTLE)
             } catch (e: Exception) {
@@ -142,8 +143,15 @@ object Monitor {
     fun scan(context: Context, source: Wake = Wake.MANUAL): List<FileEntry>? {
         val prefs = Prefs(context)
         val started = System.currentTimeMillis()
-        if (!prefs.configured || !prefs.existingAsked) {
-            WatchLog.update(context) { it.scanSkipped(started, if (!prefs.configured) "not-configured" else "not-asked") }
+        val access = prefs.access
+        if (!access.configured || !prefs.existingAsked) {
+            WatchLog.update(context) { it.scanSkipped(started, if (!access.configured) "not-configured" else "not-asked") }
+            return null
+        }
+        if (access.accounts && access.owner == null) {
+            // Whose account this is isn't known yet: a file queued now could be the previous account's. The scan
+            // runs again when it is known (Wake.SIGN_IN).
+            WatchLog.update(context) { it.scanSkipped(started, "account-unknown") }
             return null
         }
         val entries = try {
@@ -161,8 +169,29 @@ object Monitor {
             return null
         }
         val now = System.currentTimeMillis()
+        if (access.accounts) {
+            val (owner, at) = UploadOwner.afterScan(prefs.scanOwner, prefs.switchedAt, access.owner, now)
+            if (owner != prefs.scanOwner) prefs.scanOwner = owner
+            if (at.toLong() != prefs.switchedAt) prefs.switchedAt = at.toLong()
+        }
         val result = Selection.classify(entries, prefs.seen(), now)
-        result.ready.forEach { enqueueUpload(context, it, Selection.key(it)) }
+        val switchedAt = if (access.accounts) prefs.switchedAt else 0L
+        var keptBack = 0
+        result.ready.forEach {
+            val uniqueName = "upload:${Selection.key(it)}"
+            val entry = prefs.pendingEntry(uniqueName)
+            when {
+                // Held for another account: never queued under this one.
+                !UploadOwner.scanMayQueue(entry, access.owner) -> Unit
+                // Already in the folder when another account signed in: waits for the user's answer.
+                entry == null && UploadOwner.keptBack(it.lastModified, switchedAt) -> keptBack++
+                else -> enqueueUpload(context, it, Selection.key(it))
+            }
+        }
+        if (keptBack > 0 && prefs.switchNotified != switchedAt) { // once per switch, not at every sweep
+            prefs.switchNotified = switchedAt
+            MeetingSync.host.switchedRecordings(context, keptBack)
+        }
         WatchLog.update(context) {
             it.scan(source, now, entries.size, result.ready.size, result.settling.size, System.currentTimeMillis() - started)
         }
@@ -191,10 +220,10 @@ object Monitor {
                 )
             )
             .build()
-        prefs.setPending(uniqueName, e, seenKey)
+        prefs.setPending(uniqueName, e, seenKey, prefs.access)
         synchronized(this) { // two scans at once (sweep + wake) note a new file once
             val known = prefs.uploads()[uniqueName]
-            if (known == null || known.state == FileUpload.State.Failed) {
+            if (known == null || known.state == FileUpload.State.Failed || known.state == FileUpload.State.Held) {
                 // A new file in the list (or a failed one queued again); scans of a file already on its way change nothing.
                 prefs.updateUpload(uniqueName, e.name, e.size, if (seenKey == null) "Picked to upload" else "Found in the folder") {
                     it.copy(state = FileUpload.State.Queued, retryAt = null, error = null)
@@ -207,15 +236,20 @@ object Monitor {
     }
 
     /** Network setting changed, or an upload ended: re-queue uploads that are still waiting (maybe in WorkManager's
-     *  backoff) so they start now, under the current network rule. */
-    fun requeueWaiting(context: Context, except: String? = null) {
+     *  backoff) so they start now, under the current network rule. Held recordings ([UploadOwner]) are never dropped
+     *  here, and are queued again only with [includeHeld] (the app came to the front, or an account became known) and
+     *  only for their own account, so a held one never loops. */
+    fun requeueWaiting(context: Context, except: String? = null, includeHeld: Boolean = false) {
         val prefs = Prefs(context)
         val wm = WorkManager.getInstance(context)
+        val owner = prefs.access.owner
         for ((name, entry) in prefs.pending()) {
             if (name == except) continue
+            val raw = prefs.pendingEntry(name)
+            if (!UploadOwner.mayRequeue(raw, owner, includeHeld)) continue
             val infos = wm.getWorkInfosForUniqueWork(name).get()
             if (infos.any { it.state == WorkInfo.State.RUNNING }) continue
-            if (infos.isNotEmpty() && infos.all { it.state.isFinished }) {
+            if (UploadOwner.held(raw).isEmpty() && infos.isNotEmpty() && infos.all { it.state.isFinished }) {
                 prefs.setPending(name, null)
                 continue
             }

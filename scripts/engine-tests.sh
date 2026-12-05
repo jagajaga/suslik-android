@@ -42,7 +42,8 @@ if [ "$(cat "$OUT/tdapi/.stamp" 2>/dev/null)" != "$stamp" ]; then
   echo "$stamp" > "$OUT/tdapi/.stamp"
 fi
 rm -rf "$OUT/main" "$OUT/test" && mkdir -p "$OUT/main" "$OUT/test"
-"${bin}javac" -nowarn -d "$OUT/main" -cp "$OUT/tdapi:$CP" $(find "$ROOT/sus/src/main/java" -name '*.java')
+# meetingsync-core's plain Java (pure rules, e.g. UploadOwner) is compiled with the engine so its tests run here too.
+"${bin}javac" -nowarn -d "$OUT/main" -cp "$OUT/tdapi:$CP" $(find "$ROOT/sus/src/main/java" "$ROOT/meetingsync/core/src/main/java" -name '*.java')
 "${bin}javac" -nowarn -d "$OUT/test" -cp "$OUT/main:$OUT/tdapi:$CP" $(find "$ROOT/sus/src/test/java" -name '*.java')
 "${bin}javac" -nowarn -d "$OUT/runner" -cp "$CP" "$ROOT/scripts/EngineTestShard.java"
 echo "compiled in $(( $(date +%s) - start ))s"

@@ -379,6 +379,12 @@ public final class SusNotifier implements SusEngine.Notifier {
   public void onSignedIn () {
     prefs(context).edit().putBoolean(KEY_SIGNED_IN, true).apply();
     main.post(() -> transport.start(context));
+    me.jagajaga.suslik.meetings.SusUploads.onOwnerKnown(context); // this account's held recordings go out
+  }
+
+  @Override
+  public void onOwnerKnown () {
+    me.jagajaga.suslik.meetings.SusUploads.onOwnerKnown(context);
   }
 
   @Override
@@ -403,6 +409,7 @@ public final class SusNotifier implements SusEngine.Notifier {
   @Override
   public void onConnectionState (boolean connected) {
     SusConnectionService.setConnected(context, connected);
+    if (connected) SusEngine.recheckOwner(); // a session whose account isn't known yet asks again
     if (connected) SusDiagnostics.report(context); // each connect: version and push state
   }
 
@@ -413,6 +420,7 @@ public final class SusNotifier implements SusEngine.Notifier {
     public void onActivityStarted (Activity activity) {
       if (++startedActivities == 1) {
         SusEngine.setAppInBackground(false);
+        SusEngine.recheckOwner();
         me.jagajaga.suslik.meetings.SusUploads.onForeground(context); // a recording made meanwhile goes out now
         SusDiagnostics.report(context); // only when it changed: with the background connection, connects are rare
       }

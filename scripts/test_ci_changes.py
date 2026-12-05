@@ -26,6 +26,8 @@ class Plan(unittest.TestCase):
     def test_the_engine_runs_the_same(self):
         self.assertEqual(runs(["sus/src/main/java/me/jagajaga/suslik/core/SusEngine.java"]), {"unit", "checks", "build"})
         self.assertEqual(runs(["tdlib/src/main/java/org/drinkless/tdlib/TdApi.java"]), {"unit", "checks", "build"})
+        # The engine tests compile meetingsync's plain Java (UploadOwner), so a change there runs them.
+        self.assertEqual(runs(["meetingsync/core/src/main/java/me/jagajaga/meetingsync/UploadOwner.java"]), {"unit", "checks", "build"})
 
     def test_native_code_builds_without_the_engine_tests(self):
         self.assertEqual(runs(["app/jni/video.cpp"]), {"checks", "build"})

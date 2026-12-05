@@ -4,10 +4,6 @@
  */
 package me.jagajaga.suslik.core;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-
 /**
  * What a Reply typed on a notification may do (feature notify.actions). A notification remembers the sign-in it was
  * shown for; its reply is sent only while that same sign-in is the current one. Otherwise nothing is sent, and the
@@ -29,15 +25,7 @@ public final class NotifyReply {
    * sign-in without carrying its token. Null when signed out.
    */
   public static String signIn (String server, String token) {
-    if (server == null || server.isEmpty() || token == null || token.isEmpty()) return null;
-    try {
-      byte[] d = MessageDigest.getInstance("SHA-256").digest((server + "\n" + token).getBytes(StandardCharsets.UTF_8));
-      StringBuilder s = new StringBuilder();
-      for (int i = 0; i < 16; i++) s.append(String.format("%02x", d[i] & 0xff));
-      return s.toString();
-    } catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException(e);
-    }
+    return SignIn.id(server, token);
   }
 
   /** [shownFor] is the notification's {@link #signIn}; [server] and [token] are the current ones (null: signed out). */

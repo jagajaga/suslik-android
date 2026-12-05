@@ -42,8 +42,9 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         var outcome = "stopped"
         try {
             val result = upload()
-            outcome = if (willRetry) "retry" else if (result == Result.success()) "success" else "failure"
-            if (!willRetry) inputData.getString(UNIQUE)?.let { Prefs(applicationContext).setPending(it, null) }
+            outcome = if (willRetry) "retry" else if (held) "held" else if (result == Result.success()) "success" else "failure"
+            // A held recording stays pending: it goes out when its own account is signed in ([UploadOwner]).
+            if (!willRetry && !held) inputData.getString(UNIQUE)?.let { Prefs(applicationContext).setPending(it, null) }
             result
         } finally {
             WatchLog.update(applicationContext) { it.workerFinish(System.currentTimeMillis(), outcome) }
@@ -61,6 +62,22 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         return Result.retry()
     }
 
+    /** Set when this run held the recording ([hold]): it stays pending, nothing was sent. */
+    private var held = false
+
+    /**
+     * Keeps the recording pending without sending it ([why]: [UploadOwner.HELD_OTHER] or [UploadOwner.HELD_REFUSED]),
+     * with no WorkManager backoff: a re-queue starts it again only for its own account (Monitor.requeueWaiting).
+     */
+    private fun hold(prefs: Prefs, file: String, name: String, size: Long, why: String): Result {
+        held = true
+        prefs.changePending(file) { it.put(UploadOwner.HELD, why) }
+        val label = prefs.pendingEntry(file)?.optString(UploadOwner.LABEL).orEmpty()
+        val text = if (why == UploadOwner.HELD_REFUSED) HELD_REFUSED_TEXT else heldOtherText(label)
+        prefs.updateUpload(file, name, size, text) { it.copy(state = FileUpload.State.Held, error = text, retryAt = null, speed = null) }
+        return Result.success()
+    }
+
     private suspend fun upload(): Result {
         val prefs = Prefs(applicationContext)
         val uri = Uri.parse(inputData.getString(URI) ?: return Result.failure())
@@ -70,10 +87,26 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         val key = inputData.getString(KEY)
         val file = inputData.getString(UNIQUE) ?: "upload:$uri"
         fun mark(note: String? = null, change: (FileUpload) -> FileUpload) = prefs.updateUpload(file, name, size, note, change)
-        if (!prefs.configured) return retry()
+        // One read of the sign-in for the whole run: its server, login and account belong together.
+        val access = prefs.access
+        if (!access.configured) return retry()
+        val entry = prefs.pendingEntry(file)
+        when (UploadOwner.decide(entry?.optString(UploadOwner.OWNER), entry?.optString(UploadOwner.SIGN_IN), access.owner, access.signIn, access.accounts)) {
+            UploadOwner.Decision.WAIT -> {
+                MeetingSync.host.accountUnknown()
+                mark(WAIT_ACCOUNT_TEXT) { it.copy(state = FileUpload.State.Queued, error = null, retryAt = null) }
+                return retry()
+            }
+            UploadOwner.Decision.HOLD -> return hold(prefs, file, name, size, UploadOwner.HELD_OTHER)
+            UploadOwner.Decision.ADOPT -> prefs.changePending(file) {
+                it.put(UploadOwner.OWNER, access.owner).put(UploadOwner.SIGN_IN, access.signIn.orEmpty()).put(UploadOwner.LABEL, access.ownerLabel)
+            }
+            UploadOwner.Decision.UPLOAD -> Unit
+        }
+        if (UploadOwner.held(entry).isNotEmpty()) prefs.changePending(file) { it.remove(UploadOwner.HELD) }
 
         val resolver = applicationContext.contentResolver
-        val api = ServerApi(prefs.server, prefs.token)
+        val api = ServerApi(access.server, access.token)
         fun open(): InputStream = resolver.openInputStream(uri) ?: throw FileNotFoundException("cannot open $uri")
         val line = UploadLine.shared
         var hadTurn = false
@@ -138,9 +171,10 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             willRetry = true
             throw e
         } catch (e: AuthException) {
-            failed(prefs, file, name, size, "Token rejected - check settings")
-            notifyProblem("Upload token rejected", "Open Meeting Sync and check the server token.")
-            Result.failure()
+            // The server refused this login. Not a failure: the recording stays queued for its account and goes out
+            // when the app is opened or the account signs in again (review S1: it was dropped from the queue).
+            notifyProblem("A recording is waiting", HELD_REFUSED_TEXT)
+            hold(prefs, file, name, size, UploadOwner.HELD_REFUSED)
         } catch (e: RejectedException) {
             failed(prefs, file, name, size, "Rejected: ${e.message}")
             Result.failure()
@@ -311,5 +345,13 @@ class UploadWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         private const val TAG = "MeetingSync"
         private const val NOTIF_ID = 41
         private const val PROBLEM_ID = 42
+        /** The row of a recording the server refused (a 401): kept, and tried again when the app is opened. */
+        const val HELD_REFUSED_TEXT = "Your server refused the upload. Suslik tries again when you open the app."
+        /** The row while the sign-in's account isn't known yet. */
+        const val WAIT_ACCOUNT_TEXT = "Waiting for sign-in"
+        /** The row of a recording queued under another account ([label]: that account in words). */
+        fun heldOtherText(label: String): String =
+            if (label.isBlank()) "Recorded under another sign-in. It waits until that account signs in again."
+            else "Waiting for $label to sign in"
     }
 }

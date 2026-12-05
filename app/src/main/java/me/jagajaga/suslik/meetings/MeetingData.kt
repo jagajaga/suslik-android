@@ -181,9 +181,8 @@ object MeetingData {
   /** Streaming URL + auth for MediaPlayer (the gateway proxy with this device's session); null in the demo. */
   fun media(path: String): Pair<String, Map<String, String>>? {
     if (SusDemo.isActive || path.isBlank()) return null
-    val server = SusEngine.sessionServer()?.trimEnd('/') ?: return null
-    val token = SusEngine.sessionToken() ?: return null
-    return "$server$PREFIX$path" to mapOf("Authorization" to "Bearer $token")
+    val s = SusEngine.signIn() ?: return null // one read: server and login of one sign-in
+    return "${s.server.trimEnd('/')}$PREFIX$path" to mapOf("Authorization" to "Bearer ${s.token}")
   }
 
   /** "25:18", "1:42:10". */

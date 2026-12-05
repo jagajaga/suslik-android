@@ -66,7 +66,7 @@ object SusMeetingBar {
     if (known != null || SusDemo.isActive) return
     val app = c.context().applicationContext
     thread(name = "suslik-meeting-bar", isDaemon = true) {
-      val r = runCatching { Prefs(app).let { ServerApi(it.server, it.token, ServerApi.screenReads) }.job(id) }.getOrNull() ?: return@thread
+      val r = runCatching { Prefs(app).api(ServerApi.screenReads).job(id) }.getOrNull() ?: return@thread
       cache[id] = r
       UI.post { show(r) }
     }

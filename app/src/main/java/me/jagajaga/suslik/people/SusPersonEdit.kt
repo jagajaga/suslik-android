@@ -44,7 +44,7 @@ object SusPersonEdit {
     }
     val app = c.context().applicationContext
     thread(name = "suslik-person-edit", isDaemon = true) {
-      val r = runCatching { call(Prefs(app).let { ServerApi(it.server, it.token, ServerApi.screenChanges) }) }
+      val r = runCatching { call(Prefs(app).api(ServerApi.screenChanges)) }
       UI.post {
         r.onSuccess { me.jagajaga.suslik.cache.SusCache.invalidate(); if (!c.isDestroyed) after() }.onFailure { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(it), Toast.LENGTH_LONG) }
       }

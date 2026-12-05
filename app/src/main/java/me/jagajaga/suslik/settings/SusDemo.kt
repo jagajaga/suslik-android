@@ -147,6 +147,24 @@ object SusDemo {
     context.getSharedPreferences("meeting-sync", Context.MODE_PRIVATE).edit().putString("uploads", UploadBook.toJson(files)).commit()
   }
 
+  /**
+   * Sent from this phone with two recordings held (meetingsync UploadOwner): one queued under another account, one the
+   * server refused; then the usual sample rows. Invented names and sizes.
+   */
+  fun seedHeld(context: Context) {
+    val now = System.currentTimeMillis()
+    val day = 86_400_000L
+    val files = listOf(
+      FileUpload("demo:h1", "Voice 261204_093015.m4a", 21 * MB, state = FileUpload.State.Held, updated = now - 20 * 60_000L,
+        error = me.jagajaga.meetingsync.UploadWorker.heldOtherText("Ada on suslik.example.org")),
+      FileUpload("demo:h2", "Voice 261203_161040.m4a", 9 * MB, state = FileUpload.State.Held, updated = now - 3 * 3_600_000L,
+        error = me.jagajaga.meetingsync.UploadWorker.HELD_REFUSED_TEXT),
+      FileUpload("demo:3", "Voice 261027_150000.m4a", 16 * MB, sha = "s3", state = FileUpload.State.Uploaded, updated = now - 5 * day),
+      FileUpload("demo:4", "Voice 261027_110000.m4a", 8 * MB + 400 * 1024, sha = "s4", state = FileUpload.State.Uploaded, updated = now - 5 * day - 3_600_000L),
+    ).associateBy { it.key }
+    context.getSharedPreferences("meeting-sync", Context.MODE_PRIVATE).edit().putString("uploads", UploadBook.toJson(files)).commit()
+  }
+
   fun recordings(): List<RemoteRecording> = listOf(
     RemoteRecording("r3", "Voice 261027_150000.m4a", "done", "done", "Meeting 2", "2026-10-27T15:00:00", 3000.0, null, sha256 = "s3"),
     RemoteRecording("r4", "Voice 261027_110000.m4a", "done", "done", "Meeting 3", "2026-10-27T11:00:00", 1500.0, null, sha256 = "s4"),

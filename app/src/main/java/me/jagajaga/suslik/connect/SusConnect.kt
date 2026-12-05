@@ -43,9 +43,8 @@ object SusConnect {
   private fun client(seconds: Int): SecretsClient? {
     val late = "Your server did not answer in time. Try again in a moment."
     if (SusDemo.isActive) return SecretsClient(SecretsClient.timeouts(demoNet() ?: DemoConnect.INSTANCE, late), offlineText())
-    val server = SusEngine.sessionServer() ?: return null
-    val token = SusEngine.sessionToken() ?: return null
-    return SecretsClient(SecretsClient.timeouts(SecretsClient.http(server, token, seconds), late), offlineText())
+    val s = SusEngine.signIn() ?: return null // one read: server and login of one sign-in
+    return SecretsClient(SecretsClient.timeouts(SecretsClient.http(s.server, s.token, seconds), late), offlineText())
   }
 
   /** The demo's network down (feature cache.offline): no answer at once, or after the read timeout; null when up. */

@@ -51,16 +51,14 @@ object SusSecrets {
       DemoSecrets.INSTANCE.setDeviceName(Build.MODEL)
       return SecretsClient(DemoSecrets.INSTANCE, offline)
     }
-    val server = SusEngine.sessionServer() ?: return null
-    val token = SusEngine.sessionToken() ?: return null
-    return SecretsClient(SecretsClient.http(server, token), offline)
+    val s = SusEngine.signIn() ?: return null // one read: server and login of one sign-in
+    return SecretsClient(SecretsClient.http(s.server, s.token), offline)
   }
 
   /** The sign-in the app has now, for comparing only; null when signed out. */
   fun account(): String? {
-    val server = SusEngine.sessionServer() ?: return null
-    val token = SusEngine.sessionToken() ?: return null
-    return "$server\n$token"
+    val s = SusEngine.signIn() ?: return null
+    return "${s.server}\n${s.token}"
   }
 
   /** One call off the main thread; [then] runs on it with the outcome. */

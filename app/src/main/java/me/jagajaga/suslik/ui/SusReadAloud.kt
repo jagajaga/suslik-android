@@ -101,8 +101,9 @@ object SusReadAloud {
 
   /** ExoPlayer POSTing [body] to the gateway's [path] with this device's session; mp3 streamed as it comes. */
   private fun gatewayPlayer(ctx: Context, path: String, body: ByteArray): ExoPlayer? {
-    val server = SusEngine.sessionServer()?.trimEnd('/') ?: return null
-    val token = SusEngine.sessionToken() ?: return null
+    val s = SusEngine.signIn() ?: return null // one read: server and login of one sign-in
+    val server = s.server.trimEnd('/')
+    val token = s.token
     val http = DefaultHttpDataSource.Factory()
       .setDefaultRequestProperties(mapOf("Authorization" to "Bearer $token"))
       .setConnectTimeoutMs(10_000).setReadTimeoutMs(30_000)

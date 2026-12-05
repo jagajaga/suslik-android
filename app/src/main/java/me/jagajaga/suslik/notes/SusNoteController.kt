@@ -135,7 +135,7 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
     }
     val app = context.applicationContext
     thread(name = "suslik-note-meetings", isDaemon = true) {
-      val list = runCatching { Prefs(app).let { ServerApi(it.server, it.token, ServerApi.screenReads) }.recent(limit = 500, person = personId).filter { it.done } }.getOrNull()
+      val list = runCatching { Prefs(app).api(ServerApi.screenReads).recent(limit = 500, person = personId).filter { it.done } }.getOrNull()
         ?: return@thread
       UI.post {
         if (isDestroyed || list.isEmpty()) return@post

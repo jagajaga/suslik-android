@@ -26,12 +26,12 @@ import org.thunderdog.challegram.telegram.Tdlib
  * and the chats (gateway). In the offline demo, [PeopleDemo]'s sample data instead.
  */
 object PeopleData {
-  private fun api(context: Context): ServerApi = Prefs(context).let { ServerApi(it.server, it.token, ServerApi.screenReads) }
+  private fun api(context: Context): ServerApi = Prefs(context).api(ServerApi.screenReads)
 
   /** Base URL and headers for a voice sample (played by MediaPlayer); null in the demo. */
   fun sample(context: Context, voiceId: String): Pair<String, Map<String, String>>? {
     if (SusDemo.isActive) return null
-    val p = Prefs(context)
+    val p = Prefs(context).access // one read: server and login of one sign-in
     return p.server.trimEnd('/') + "/v1/voices/" + SusApi.q(voiceId) + "/sample" to mapOf("Authorization" to "Bearer " + p.token)
   }
 
@@ -148,7 +148,7 @@ object PeopleData {
   fun sampleClip(context: Context, s: VoiceSample): Pair<String, Map<String, String>>? {
     if (SusDemo.isActive) return null
     val path = VoiceSamples.audioPath(s) ?: return null
-    val p = Prefs(context)
+    val p = Prefs(context).access // one read: server and login of one sign-in
     return p.server.trimEnd('/') + path to mapOf("Authorization" to "Bearer " + p.token)
   }
 

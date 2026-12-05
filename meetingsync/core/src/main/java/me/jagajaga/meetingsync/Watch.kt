@@ -21,7 +21,9 @@ enum class Wake(val key: String) {
     /** "Check now", or watching was just turned on. */
     MANUAL("manual"),
     /** A recording was still settling: looked again later. */
-    SETTLE("settle");
+    SETTLE("settle"),
+    /** A sign-in's account became known: its held recordings and the folder are looked at again. */
+    SIGN_IN("sign-in");
 
     companion object {
         fun fromKey(key: String?): Wake = entries.firstOrNull { it.key == key } ?: MANUAL

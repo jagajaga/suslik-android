@@ -56,7 +56,7 @@ object SusVoiceActions {
     val app = c.context().applicationContext
     UI.showToast("Saving…", Toast.LENGTH_SHORT)
     thread(name = "suslik-voice", isDaemon = true) {
-      val r = runCatching { call(Prefs(app).let { ServerApi(it.server, it.token, ServerApi.screenChanges) }) }
+      val r = runCatching { call(Prefs(app).api(ServerApi.screenChanges)) }
       UI.post {
         r.onSuccess { me.jagajaga.suslik.cache.SusCache.invalidate(); if (!c.isDestroyed) after(it) }.onFailure { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(it), Toast.LENGTH_LONG) }
       }

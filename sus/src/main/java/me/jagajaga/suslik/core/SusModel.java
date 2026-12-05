@@ -173,6 +173,10 @@ public final class SusModel {
     public String botName = "";
     /** `/me`'s account (who signed in on this server); empty until it has been read. */
     public String account = "";
+    /** Whose account ({@link SignIn#owner}: the server's id and `/me`'s user id); empty until it has been read. */
+    public String owner = "";
+    /** The account in words ({@link SignIn#ownerLabel}); empty until `/me` has answered. */
+    public String ownerLabel = "";
 
     public Session () { }
 

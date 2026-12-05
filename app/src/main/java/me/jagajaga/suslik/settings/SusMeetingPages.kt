@@ -40,6 +40,7 @@ import me.jagajaga.meetingsync.Selection
 import me.jagajaga.meetingsync.ServerApi
 import me.jagajaga.meetingsync.UploadBook
 import me.jagajaga.meetingsync.UploadRow
+import me.jagajaga.meetingsync.UploadOwner
 import me.jagajaga.suslik.meetings.SusMeetings
 import me.jagajaga.suslik.meetings.SusUploads
 import me.jagajaga.suslik.core.UploadPower
@@ -176,6 +177,7 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
 
   override fun onFocus() {
     super.onFocus()
+    if (SusUploads.isEnabled(context())) offerSwitched(scope) { refresh(R.id.btn_suslikMeetSent) }
     refresh(R.id.btn_suslikMeetSent)
     refresh(R.id.btn_suslikMeetBattery) // back from the system's battery screen
   }
@@ -338,12 +340,56 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
       R.id.btn_suslikMeetSent -> navigateTo(SusUploadsController(ctx, tdlib))
       R.id.btn_suslikMeetSpeed -> scope.launch {
         UI.showToast(str(SusStrings.MEET_SPEED_OPENING), Toast.LENGTH_SHORT)
-        val link = withContext(Dispatchers.IO) { runCatching { ServerApi(p.server, p.token, ServerApi.screenReads).speedTestLink() } }
+        val link = withContext(Dispatchers.IO) { runCatching { p.api(ServerApi.screenReads).speedTestLink() } }
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.getOrThrow()))) }
           .onFailure { UI.showToast(String.format(str(SusStrings.MEET_SPEED_FAILED), me.jagajaga.suslik.core.PlainReason.of(it)), Toast.LENGTH_LONG) }
       }
       R.id.btn_suslikMeetScan -> checkFolder()
     }
+  }
+}
+
+/**
+ * After another account signed in (meetingsync-core `UploadOwner`): recordings that were already in the folder are not
+ * uploaded until the user chooses, here, whether they go to this account too or only new ones do. Asked when Sent
+ * from this phone or the Meetings settings open, and from the notification that a scan kept some back.
+ */
+internal fun ViewController<*>.offerSwitched(scope: CoroutineScope, done: () -> Unit = {}) {
+  val ctx = context()
+  val p = Prefs(ctx)
+  val at = p.switchedAt
+  if (at <= 0L) return
+  scope.launch {
+    val listed = withContext(Dispatchers.IO) { runCatching { Folder.listWatched(ctx, p) }.getOrNull() } ?: return@launch // no access
+    val seen = p.seen()
+    val pending = p.pending().keys
+    val kept = listed.filter {
+      Selection.isAudio(it) && it.size >= Selection.MIN_BYTES && Selection.key(it) !in seen &&
+        "upload:${Selection.key(it)}" !in pending && UploadOwner.keptBack(it.lastModified, at)
+    }
+    if (isDestroyed) return@launch
+    if (kept.isEmpty()) {
+      p.switchedAt = 0
+      return@launch
+    }
+    askSwitched(kept.size) { upload ->
+      if (!upload) p.markSeen(kept.map { Selection.key(it) })
+      p.switchedAt = 0
+      SusUploads.cancelSwitched(ctx)
+      if (upload) Monitor.onForeground(ctx.applicationContext, Wake.MANUAL) // queued now, under this account
+      done()
+    }
+  }
+}
+
+/** The switch question itself ([offerSwitched]; the demo shows the same one): [answer] gets true for "Upload them too". */
+internal fun ViewController<*>.askSwitched(count: Int, answer: (Boolean) -> Unit) {
+  showOptions(String.format(Locale.ROOT, SusStrings.get(SusStrings.MEET_SWITCHED_TITLE), count) + "\n\n" + SusStrings.get(SusStrings.MEET_SWITCHED_TEXT),
+    intArrayOf(R.id.btn_done, R.id.btn_cancel), arrayOf(SusStrings.get(SusStrings.MEET_EXISTING_ALL), SusStrings.get(SusStrings.MEET_EXISTING_NEW)),
+    intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
+    intArrayOf(R.drawable.baseline_file_upload_24, R.drawable.baseline_mic_24)) { _, id ->
+    if (id == R.id.btn_done || id == R.id.btn_cancel) answer(id == R.id.btn_done)
+    true
   }
 }
 
@@ -438,21 +484,29 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
       UploadRow.Tone.Done -> tdlib.accentColor(5) to R.drawable.baseline_check_24
       UploadRow.Tone.Problem -> tdlib.accentColor(0) to R.drawable.baseline_error_24
       UploadRow.Tone.Neutral -> TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER) to R.drawable.baseline_check_24
+      // Kept for its own account (or after the server refused it): nothing sent, tap for Don't send.
+      UploadRow.Tone.Held -> TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER) to R.drawable.baseline_person_24
       UploadRow.Tone.Working ->
         (if (f?.state == FileUpload.State.Uploading) TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER) to R.drawable.baseline_file_upload_24
         else TdlibAccentColor(TdlibAccentColor.InternalId.PLACEHOLDER) to R.drawable.baseline_mic_24)
     }
     view.setAvatar(null, AvatarPlaceholder.Metadata(accent, icon))
     view.progress = if (f?.state == FileUpload.State.Uploading) row.progress else null
+    // A held row's reason is a sentence: it wraps when it must (never cut) and the row grows only then, like a
+    // folder suggestion's reason (BetterChatView.setSubtitleGrows).
+    val held = row.tone == UploadRow.Tone.Held
+    view.setSubtitleLines(if (held) 3 else 1)
+    view.setSubtitleGrows(held)
   }
 
   override fun onCreateView(context: Context, recyclerView: org.thunderdog.challegram.v.CustomRecyclerView) {
     super.onCreateView(context, recyclerView)
     scope.launch { Prefs.changes.collect { if (ready) rebuild() } }
+    offerSwitched(scope)
     scope.launch {
       val p = Prefs(context)
       server = withContext(Dispatchers.IO) {
-        if (SusDemo.isActive) SusDemo.recordings() else runCatching { ServerApi(p.server, p.token, ServerApi.screenReads).recent(limit = 300) }.getOrNull()
+        if (SusDemo.isActive) SusDemo.recordings() else runCatching { p.api(ServerApi.screenReads).recent(limit = 300) }.getOrNull()
       }
       rebuild()
     }
@@ -463,8 +517,34 @@ class SusUploadsController(context: Context, tdlib: Tdlib) : SusList(context, td
     scope.cancel()
   }
 
+  /** The demo (captures): the switch question as it is asked, with [count] invented recordings; nothing is changed. */
+  fun demoSwitched(count: Int) = askSwitched(count) { }
+
+  /** The demo (captures): the first held row's Don't send sheet. */
+  fun demoHeldSheet(): Boolean {
+    val r = rows().firstOrNull { it.row.tone == UploadRow.Tone.Held } ?: return false
+    heldSheet(r)
+    return true
+  }
+
+  private fun heldSheet(r: Row) {
+    showOptions(r.row.text + "\n\n" + str(SusStrings.UP_DONT_SEND_TEXT), intArrayOf(R.id.btn_delete), arrayOf(str(SusStrings.UP_DONT_SEND)),
+      intArrayOf(ViewController.OptionColor.RED), intArrayOf(R.drawable.baseline_delete_24)) { _, id ->
+      if (id == R.id.btn_delete) {
+        val ctx = context().applicationContext
+        scope.launch(Dispatchers.IO) { Prefs(ctx).dontSend(r.row.key) }
+      }
+      true
+    }
+  }
+
   override fun onClick(v: View) {
     val r = (v.tag as? ListItem)?.data as? Row ?: return
+    if (r.row.tone == UploadRow.Tone.Held) {
+      heldSheet(r)
+      return
+    }
     r.row.recordingId?.let { SusMeetings.open(context(), SusMeetings.SECTION_MEETINGS, "recording/$it") }
   }
+
 }

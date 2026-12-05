@@ -29,7 +29,8 @@ A changed file counts as (first match):
     tests      scripts/engine-tests.sh, scripts/EngineTestShard.java: the unit tests
     safety     the safety guards' own files: nothing more
     guards     the rest of scripts/, features.yml: the guards
-    engine     sus/, tdlib/, app/src/ (engine tests also read the app's sources): unit tests, guards, build
+    engine     sus/, tdlib/, app/src/, meetingsync/ (engine tests also read the app's sources and compile meetingsync's
+               plain Java): unit tests, guards, build
     native     app/jni/, tgcalls/, vkryl/, the build scripts and everything else: guards and build
 
 R8 rules (*.pro) and the version catalog / wrapper (gradle/) also run the minified build. Stdlib only.
@@ -54,7 +55,7 @@ RULES = [  # (area, patterns), first match wins
     ("tests", ["scripts/engine-tests.sh", "scripts/EngineTestShard.java"]),
     ("safety", ["scripts/check_workflows.py", "scripts/test_check_workflows.py", ".gitleaks.toml"]),
     ("guards", ["scripts/*", "features.yml"]),
-    ("engine", ["sus/*", "tdlib/*", "app/src/*"]),
+    ("engine", ["sus/*", "tdlib/*", "app/src/*", "meetingsync/*"]),
 ]
 RUNS = {
     "docs": set(),

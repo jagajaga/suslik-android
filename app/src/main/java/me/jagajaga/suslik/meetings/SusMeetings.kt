@@ -8,6 +8,7 @@ import android.content.Context
 import android.widget.Toast
 import me.jagajaga.meetingsync.MeetingSync
 import me.jagajaga.meetingsync.MeetingSyncHost
+import me.jagajaga.meetingsync.Access
 import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.SusLink
@@ -31,11 +32,16 @@ object SusMeetings {
     MeetingSync.host = object : MeetingSyncHost {
       override val defaultServer = ""
       override val defaultToken = ""
-      override val fixedServer: String? get() = awaitSession().let { SusEngine.sessionServer() }?.let { server ->
-        if (server == me.jagajaga.suslik.core.FakeBackend.DEMO_URL && me.jagajaga.suslik.settings.SusDemo.watcher(app)) me.jagajaga.suslik.settings.SusDemo.WATCH_SERVER
-        else server.trimEnd('/') + "/api/v1/meetings"
+      // One read of the sign-in: its server, login and account belong together (never one of each of two sign-ins).
+      override val fixedAccess: Access? get() = awaitSession().let { SusEngine.signIn() }?.let { s ->
+        val demo = s.server == me.jagajaga.suslik.core.FakeBackend.DEMO_URL
+        val server = if (demo && me.jagajaga.suslik.settings.SusDemo.watcher(app)) me.jagajaga.suslik.settings.SusDemo.WATCH_SERVER
+          else s.server.trimEnd('/') + "/api/v1/meetings"
+        // The demo has no accounts to keep apart: its recordings carry no owner (a real one's are held from it).
+        if (demo) Access(server, s.token) else Access(server, s.token, s.owner, s.id, s.ownerLabel, accounts = true)
       }
-      override val fixedToken: String? get() = awaitSession().let { SusEngine.sessionToken() }
+      override fun accountUnknown() = SusEngine.recheckOwner()
+      override fun switchedRecordings(context: Context, count: Int) = SusUploads.notifySwitched(context, count)
       override val uploadChannelId: String get() = SusUploads.CHANNEL
       override val uploadSmallIcon: Int get() = org.thunderdog.challegram.R.drawable.suslik_notification
     }

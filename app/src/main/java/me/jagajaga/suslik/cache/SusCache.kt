@@ -48,9 +48,8 @@ object SusCache {
   /** The account entries belong to: the demo, or the signed-in gateway and session (another sign-in, another cache). */
   internal fun account(): String? {
     if (me.jagajaga.suslik.settings.SusDemo.isActive) return "demo"
-    val server = me.jagajaga.suslik.core.SusEngine.sessionServer() ?: return null
-    val token = me.jagajaga.suslik.core.SusEngine.sessionToken() ?: return null
-    return hash("$server|$token").take(16)
+    val s = me.jagajaga.suslik.core.SusEngine.signIn() ?: return null // one read: one sign-in's server and login
+    return hash("${s.server}|${s.token}").take(16)
   }
 
   private fun dir(account: String): File? = app?.let { File(File(it.filesDir, "sus-cache"), account) }
