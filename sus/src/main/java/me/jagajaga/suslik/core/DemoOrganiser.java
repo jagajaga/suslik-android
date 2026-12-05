@@ -29,7 +29,7 @@ final class DemoOrganiser {
     {"Golvik weather", "Weather for a trip · Trip is over", 33},
     {"Was the Acme fee taken twice?", "Acme fee question · Answered; nothing open", 41},
     {"Acme invoice #2291", "Invoice #2291 · Paid; nothing open", 47},
-    {"Reading demo", "A long read · Read once, not opened since", 58},
+    {"Reading demo", "A long read · Read once, never reopened", 58},
   };
 
   /** One daily run: the chats it archived, in order. */

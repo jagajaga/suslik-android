@@ -150,6 +150,9 @@ public class SusOrganiserTest {
     for (SusOrganiser.Item it : p.items) {
       assertFalse(it.title.isEmpty());
       assertFalse(it.reason.isEmpty());
+      // A whole thought: the row adds " · last opened …" after it, so a reason ending on "since" reads as cut off.
+      String last = it.reason.substring(it.reason.lastIndexOf(' ') + 1);
+      assertFalse(it.reason + " ends mid-sentence", java.util.Arrays.asList("since", "for", "to", "until", "of", "with", "on", "at").contains(last));
       assertTrue(it.lastOpened > 0);
       assertFalse(FakeBackend.serverChat(it.chatId).archived);
     }
