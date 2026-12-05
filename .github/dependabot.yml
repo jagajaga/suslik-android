@@ -1,0 +1,25 @@
+# Dependabot: version updates for the Gradle build and the workflow actions, against spike (the default branch).
+# Security alerts for the Gradle libraries come from the dependency graph .github/workflows/dependency-submission.yml
+# submits; GitHub cannot read the Gradle build by itself. The vendored native code (tdlib, tgcalls,
+# app/jni/third_party) and the git submodules are not Gradle dependencies and are updated by hand.
+version: 2
+
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    commit-message: { prefix: "chore(deps)" }
+    open-pull-requests-limit: 10
+    groups:
+      gradle:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    commit-message: { prefix: "ci" }
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: [minor, patch]

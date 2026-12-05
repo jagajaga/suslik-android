@@ -1,0 +1,89 @@
+name: Dependency graph
+
+# Submits the Gradle dependency graph of spike to GitHub, so Dependabot alerts (and Dependabot's security updates)
+# cover the libraries the app builds with. GitHub cannot read Gradle builds by itself: without this, the dependency
+# graph held only the workflow actions.
+#
+# Covered: every resolvable configuration of every Gradle project (the app, tdlib's Java side, vkryl, extension,
+# meetingsync, tests), plugins and buildSrc included. Not covered, because they are not Gradle dependencies: the
+# vendored native code built from source (tdlib's C++, tgcalls, app/jni/third_party: ffmpeg, libvpx, opus, webp, ...,
+# pinned as submodules or copied in) and the prebuilt jars under thirdparty/. Their updates stay manual.
+#
+# Runs on the CI build server (label suslik-linux), with the toolchain installed there for android-builder.yml
+# (.github/builder/setup-builder-linux.sh), but its own GRADLE_USER_HOME: the action adds an init script to the Gradle
+# home, which must not reach the builder's warm daemons. Pushes to spike and manual runs only, never a pull request.
+on:
+  push:
+    branches: [spike]
+    paths:
+      - '**/*.gradle.kts'
+      - '**/*.gradle'
+      - 'gradle/**'
+      - 'buildSrc/**'
+      - 'version.properties'
+      - 'gradle.properties'
+      - '.gitmodules'
+      - '.github/workflows/dependency-submission.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'
+
+permissions:
+  contents: write   # the dependency submission API
+
+concurrency:
+  group: dependency-submission-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  submit:
+    name: Gradle dependency graph
+    if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request'
+    runs-on: [self-hosted, suslik-linux]
+    timeout-minutes: 40
+    steps:
+      - name: Toolchain of this machine
+        run: |
+          root="$HOME/suslik-android-build"
+          {
+            echo "JAVA_HOME=$root/jdk"
+            echo "ANDROID_HOME=$root/sdk"
+            echo "ANDROID_SDK_ROOT=$root/sdk"
+            echo "GRADLE_USER_HOME=$root/gradle-dependency-graph"
+          } >> "$GITHUB_ENV"
+          echo "$root/jdk/bin" >> "$GITHUB_PATH"
+          mkdir -p "$root/gradle-dependency-graph"
+          # Sized for the runners' shared, memory-capped slice: one short-lived JVM, no daemon left behind.
+          printf '%s\n' 'org.gradle.daemon=false' 'org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8' \
+            'org.gradle.workers.max=4' 'kotlin.compiler.execution.strategy=in-process' \
+            "org.gradle.java.installations.paths=$root/jdk" 'org.gradle.java.installations.auto-download=false' \
+            > "$root/gradle-dependency-graph/gradle.properties"
+
+      - uses: actions/checkout@v4
+
+      # The Gradle projects that live in submodules (settings.gradle.kts); the native ones are not needed to resolve.
+      - name: Gradle submodules
+        run: |
+          git submodule sync -q
+          git -c protocol.version=2 submodule update --init --depth 1 --jobs 4 \
+            vkryl/annotation vkryl/leveldb vkryl/core vkryl/td vkryl/android app/thirdparty/androidx-media/latest
+
+      - name: local.properties (no keystore, nothing is built or signed)
+        run: |
+          {
+            echo "sdk.dir=$ANDROID_HOME"
+            echo "app.id=me.jagajaga.suslik"
+            echo "app.name=Suslik"
+            echo "app.download_url=https://github.com/jagajaga/suslik-android"
+            echo "app.sources_url=https://github.com/jagajaga/suslik-android"
+            echo "app.experimental=true"
+            echo "app.dontobfuscate=true"
+            echo "app.version=1"
+            echo "tgx.extension=none"
+          } > local.properties
+
+      - uses: gradle/actions/dependency-submission@v6
+        with:
+          cache-disabled: true
+          # The graph plugin cannot run with the configuration cache or isolated projects (gradle.properties).
+          additional-arguments: --no-configuration-cache -Dorg.gradle.unsafe.isolated-projects=false -Dorg.gradle.isolated-projects=false

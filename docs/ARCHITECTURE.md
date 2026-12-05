@@ -554,6 +554,7 @@ is out of date):
 |---|---|---|
 | `android-builder.yml` | push, workflow_call, workflow_dispatch | Fast dev build on the project's Linux CI build server (the repository's runners there, label suslik-linux; toolchain set up by .github/builder/setup-builder-linux.sh): the checkouts are kept between … |
 | `ci.yml` | pull_request, push, workflow_dispatch, schedule | Every pull request and every push to spike or main: one run, one verdict (the job "CI verdict", the only check a merge into spike needs to wait for). |
+| `dependency-submission.yml` | push, workflow_dispatch, schedule | Submits the Gradle dependency graph of spike to GitHub, so Dependabot alerts (and Dependabot's security updates) cover the libraries the app builds with. |
 | `emulator.yml` | workflow_dispatch | Runs the arm64 APK of a branch's newest build-server run (draft release "emulator-apk-&lt;branch>") on an x86_64 emulator with ARM translation (KVM, on the CI build server's runners), in the offline … |
 <!-- /generated:workflows -->
 
