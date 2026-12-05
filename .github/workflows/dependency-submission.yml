@@ -59,7 +59,7 @@ jobs:
             "org.gradle.java.installations.paths=$root/jdk" 'org.gradle.java.installations.auto-download=false' \
             > "$root/gradle-dependency-graph/gradle.properties"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The Gradle projects that live in submodules (settings.gradle.kts), and the two native ones app/build.gradle.kts
       # reads the commit of while it configures (FFMPEG_COMMIT, WEBP_COMMIT). The other native ones are not needed.
