@@ -34,6 +34,12 @@ on:
       tag:
         description: Suffix of the captures release (captures-<branch>-<tag>), so two runs of a branch do not replace each other
         default: ''
+      gpu:
+        description: Emulator GPU mode (-gpu). swangle_indirect is GLES through ANGLE; swiftshader_indirect also offers Vulkan
+        default: swangle_indirect
+      features:
+        description: Extra emulator features, e.g. "-feature Vulkan" or "-feature -Vulkan" (the map's renderer check)
+        default: ''
 
 permissions:
   contents: write
@@ -100,7 +106,7 @@ jobs:
           cores: 2
           ram-size: 3072M
           disable-animations: true
-          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot ${{ inputs.pcap && format('-tcpdump {0}/net.pcap', runner.temp) || '' }}
+          emulator-options: -no-window -gpu ${{ inputs.gpu || 'swangle_indirect' }} ${{ inputs.features }} -noaudio -no-boot-anim -camera-back none -no-snapshot ${{ inputs.pcap && format('-tcpdump {0}/net.pcap', runner.temp) || '' }}
           script: bash .github/scripts/smoke.sh suslik-emulator.apk shots
       - name: Screenshots to the draft release captures-<branch>
         if: always()

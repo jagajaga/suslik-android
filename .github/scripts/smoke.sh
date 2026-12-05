@@ -832,7 +832,34 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             front_link settings/demo-menus-off; sleep 12; front_link chats; sleep 2
             continue ;;
           settings/demo-notify*) adb shell cmd statusbar expand-notifications; sleep 3; shot "capture-${1%%x*}-$theme-$name"; adb shell cmd statusbar collapse; sleep 1; continue ;; # no Back: the chat list is under it
-          map) sleep 8; shot "capture-${1%%x*}-$theme-$name" ;;
+          # The map draws its tiles (map-check.py): MapLibre 13 renders with Vulkan, and a renderer that fails leaves a
+          # flat colour under the pins. Then a pan and a double-tap zoom must keep tiles on screen. The renderer the
+          # device offers goes beside the shots (map-gpu.txt).
+          map)
+            M="capture-${1%%x*}-$theme-$name"
+            { adb shell getprop ro.hardware.vulkan; adb shell getprop ro.hardware.egl; adb shell cmd gpu vkjson 2>/dev/null | head -c 600; echo; } > "$OUT/$M-gpu.txt" 2>&1
+            map_ok() {
+              local res i
+              for i in 1 2 3 4 5 6 7 8 9 10; do
+                # The Map page itself must be on screen: a renderer that throws kills the app, and the launcher (or a
+                # crash dialog) has colours too. Its header says "Map" and MapLibre labels its view.
+                dump "$OUT/.map.xml"
+                { grep -q 'text="Map"' "$OUT/.map.xml" && grep -q 'Showing a Map created with MapLibre' "$OUT/.map.xml"; } \
+                  || { res="the Map page is not on screen (crashed? see crash.txt)"; sleep 3; continue; }
+                adb exec-out screencap > "$OUT/.map.raw"
+                res=$(python3 "$HERE/map-check.py" "$OUT/.map.raw") && { echo "$2: $res"; return 0; }
+                sleep 3
+              done
+              fail "map ($2): $res"; adb exec-out screencap -p > "$OUT/$M-$2-blank.png"; return 1
+            }
+            map_ok "$M" open; shot "$M"
+            read -r SW SH <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
+            adb shell input swipe $((SW / 2)) $((SH * 3 / 10)) $((SW / 4)) $((SH * 2 / 10)) 400; sleep 2
+            map_ok "$M" pan; shot "$M-pan"
+            adb shell input tap $((SW / 2)) $((SH * 3 / 10)); sleep 0.1; adb shell input tap $((SW / 2)) $((SH * 3 / 10)); sleep 3
+            map_ok "$M" zoom; shot "$M-zoom"
+            adb logcat -d 2>/dev/null | grep -iE "maplibre|mbgl|vulkan" | tail -40 > "$OUT/$M-log.txt" || true
+            ;;
           # Interactive cards (design/mockups/interactive): the sheet opens 3.5 s after the chat; Back closes it first.
           # The owner's draft reply card (2026-11-21): its title and draft over Send / Edit / Skip at the end of the chat,
           # then a real tap on Edit (Telegram X's keyboard, drawn on the canvas: the middle button, 29 dp over the list's
