@@ -279,11 +279,27 @@ public final class Updates {
     return "Running " + running;
   }
 
-  /** "Latest v1.3.0 · checked 3 h ago"; [nowMillis] the phone's clock. */
+  /**
+   * The server's check for releases of itself, said as what it is: "Server update check: daily, last 08:44", "Latest
+   * v1.3.0 · checked daily, last yesterday 08:44". Never a bare "Checked 9 h ago": on the same page the app's own
+   * versions are looked for every few minutes, and the two read as a contradiction. [nowMillis] the phone's clock.
+   */
   public String latestLine (long nowMillis) {
-    String checked = checkedAt == 0 ? null : ago(nowMillis - checkedAt * 1000L);
-    if (latest != null) return checked == null ? "Latest " + latest : "Latest " + latest + " · checked " + checked;
-    return checked == null ? "Not checked yet" : "Checked " + checked;
+    return latestLine(nowMillis, When.local());
+  }
+
+  public String latestLine (long nowMillis, When.Style style) {
+    String check = checkedAt == 0 ? "daily, not run yet" : "daily, last " + lastCheck(checkedAt, nowMillis / 1000L, style);
+    if (latest != null) return "Latest " + latest + " · checked " + check;
+    return "Server update check: " + check;
+  }
+
+  /** "08:44" today, "yesterday 08:44", "3 Dec, 08:44" this year, "3 Jan 2025" before (as [When#when]). */
+  static String lastCheck (long atSeconds, long nowSeconds, When.Style style) {
+    java.time.LocalDate day = java.time.Instant.ofEpochSecond(atSeconds).atZone(style.zone).toLocalDate();
+    java.time.LocalDate today = java.time.Instant.ofEpochSecond(nowSeconds).atZone(style.zone).toLocalDate();
+    if (day.equals(today.minusDays(1))) return "yesterday " + When.time(atSeconds, style);
+    return When.when(Math.min(atSeconds, nowSeconds), nowSeconds, style);
   }
 
   /** An update is out but a local change conflicts with it: it waits ([LocalChanges#waiting]). */

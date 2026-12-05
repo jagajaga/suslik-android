@@ -12,7 +12,9 @@ import java.util.Arrays;
 
 /** Settings ▸ Updates: GET /api/v1/updates read as the contract has it, and what the page says for each state. */
 public class UpdatesTest {
-  private static final long NOW = 1_795_000_000_000L;
+  private static final long NOW = 1_795_000_000_000L; // 18 Nov 2026, 11:06 UTC
+  /** The page's lines in UTC with the 24-hour clock, so the clock times below do not hang on the machine's zone. */
+  private static final When.Style UTC = new When.Style(java.time.ZoneId.of("UTC"), java.util.Locale.ENGLISH, true, "d MMM", "d MMM y");
 
   private static String body (String server) {
     return "{\"server\":" + server + ",\"apps\":{\"android\":{\"version\":\"2.2.0\",\"publishedAt\":1794900000},\"mac\":null}}";
@@ -29,7 +31,7 @@ public class UpdatesTest {
     Updates u = Updates.parse(body(BEHIND));
     assertEquals(Updates.State.UPDATE_AVAILABLE, u.state());
     assertEquals("Running v1.2.0", u.runningLine());
-    assertEquals("Latest v1.3.0 · checked 3 h ago", u.latestLine(NOW));
+    assertEquals("Latest v1.3.0 · checked daily, last 8:06", u.latestLine(NOW, UTC));
     assertEquals("Update available", u.statusTitle());
     assertEquals(2, u.shownReleases().size());
     Updates.Release first = u.shownReleases().get(0);
@@ -56,7 +58,7 @@ public class UpdatesTest {
     Updates u = Updates.parse(body("{\"running\":\"v1.2.0\",\"commit\":\"6e67cf4\",\"latest\":null,\"newer\":false,"
       + "\"checkedAt\":null,\"problem\":\"never_checked\",\"changes\":[],\"current\":null}"));
     assertEquals(Updates.State.NEVER_CHECKED, u.state());
-    assertEquals("Not checked yet", u.latestLine(NOW));
+    assertEquals("Server update check: daily, not run yet", u.latestLine(NOW, UTC));
     assertTrue(u.shownReleases().isEmpty());
     assertEquals("", u.updateNowDetail);
     assertNull(u.updateNowNote()); // no updateNow: no line
@@ -68,7 +70,16 @@ public class UpdatesTest {
     assertEquals(Updates.State.CHECK_FAILED, u.state());
     assertEquals("Couldn't check for updates", u.statusTitle());
     assertEquals("Running a development build (6e67cf4)", u.runningLine());
-    assertEquals("Checked 3 days ago", u.latestLine(NOW));
+    assertEquals("Server update check: daily, last 15 Nov, 11:06", u.latestLine(NOW, UTC));
+  }
+
+  @Test public void lastCheckSaysTheDay () {
+    long now = NOW / 1000;
+    assertEquals("11:06", Updates.lastCheck(now, now, UTC));
+    assertEquals("yesterday 5:06", Updates.lastCheck(now - 30 * 3600, now, UTC));
+    assertEquals("15 Nov, 11:06", Updates.lastCheck(now - 3 * 86400, now, UTC));
+    assertEquals("18 Nov 2025", Updates.lastCheck(now - 365L * 86400, now, UTC));
+    assertEquals("11:06", Updates.lastCheck(now + 120, now, UTC)); // a server clock a little ahead: not "in the future"
   }
 
   @Test public void olderServerAndServerNull () throws Exception {
@@ -146,7 +157,8 @@ public class UpdatesTest {
     assertEquals(Updates.State.UP_TO_DATE, u.state());
     assertFalse(u.showsStatus()); // no release to compare with: no "up to date" guess, no "Couldn't check"
     assertEquals("Running a development build (fc726d72)", u.runningLine());
-    assertEquals("Checked 9 h ago", u.latestLine(NOW));
+    // the server's own daily check, said as such: never a bare "Checked 9 h ago" over the app's every-few-minutes
+    assertEquals("Server update check: daily, last 2:06", u.latestLine(NOW, UTC));
     assertEquals("v1.2.0", u.whatsNewSince);
     assertEquals(2, u.shownDays().size()); // the empty day and the one with no date are left out
     assertEquals("2026-12-02", u.shownDays().get(0).date);

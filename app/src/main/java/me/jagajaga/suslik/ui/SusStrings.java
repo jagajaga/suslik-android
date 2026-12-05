@@ -183,7 +183,7 @@ public final class SusStrings {
     "Chats appearance",
     "Updates",
     "Automatic updates",
-    "New versions are published on GitHub. Your server checks for them and passes them to this app. Android asks you to confirm every install.",
+    "New versions are published on GitHub. Your server looks for them every few minutes and passes them to this app. Android asks you to confirm every install.",
     "Ask before downloading",
     "Download on Wi-Fi, then offer to install",
     "Only when I check",
