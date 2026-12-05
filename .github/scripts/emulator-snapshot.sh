@@ -10,6 +10,12 @@ for _ in $(seq 1 60); do
   [ "${up:-0}" -ge 60 ] 2>/dev/null && break
   sleep 2
 done
+# The same check as smoke.sh's own_emulator, right before this script's first change; without a name to expect it fails.
+got=$(adb emu avd name 2>/dev/null | head -1 | tr -d '\r')
+if [ -z "${SUSLIK_AVD:-}" ] || [ "$got" != "$SUSLIK_AVD" ]; then
+  echo "::error::before the boot snapshot: adb (${ANDROID_SERIAL:-no serial}, server ${ANDROID_ADB_SERVER_PORT:-5037}) does not reach this job's ${SUSLIK_AVD:-AVD (SUSLIK_AVD is not set)}: another emulator, or none. This script changed nothing."
+  exit 1
+fi
 adb shell settings put global window_animation_scale 0 2>/dev/null
 adb shell settings put secure anr_show_background 0 2>/dev/null
 adb shell settings put global hide_error_dialogs 1 2>/dev/null
