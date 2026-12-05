@@ -57,24 +57,19 @@
       "Group 2 (31)",
       "Group 3 (32)",
       "Group 4 (33)",
-      "Group 5 (34)",
-      "Group 6 (35)"
+      "Group 5 (34)"
      ],
      "label": "Groups over 25 people, left out",
-     "value": "6"
+     "value": "5"
     },
     {
      "id": "groups-kept",
      "items": [
       "Group 1 (30)",
-      "Group 2 (31)",
-      "Group 3 (32)",
-      "Group 4 (33)",
-      "Group 5 (34)",
-      "Group 6 (35)"
+      "Group 2 (31)"
      ],
      "label": "Big groups kept anyway",
-     "value": "6"
+     "value": "2"
     },
     {
      "id": "channels",
@@ -169,13 +164,11 @@
       "Group 1 (30)",
       "Group 2 (31)",
       "Group 3 (32)",
-      "Group 4 (33)",
-      "Group 5 (34)",
-      "Group 6 (35)"
+      "Group 4 (33)"
      ],
      "label": "Groups over 25 people, kept out of memory",
      "rule": "Groups with more than 25 people stay out of memory (your rule).",
-     "value": "6"
+     "value": "4"
     }
    ],
    "behind": {
@@ -207,7 +200,7 @@
    "how": "Imported and fed into the graph daily.",
    "episodes": 13579,
    "oldest": "2010-01-01",
-   "newest": "2026-11-22",
+   "newest": "2026-11-20",
    "memory": {
     "on": true,
     "since": null,

@@ -341,8 +341,8 @@ public class MemorySourcesTest {
     // a long list folds to three and how many more; a tap shows them all
     MemorySources.Scope out = demo().get("telegram").scope.get(2);
     assertTrue(MemorySources.foldable(out));
-    assertEquals("Group 1 (30)\nGroup 2 (31)\nGroup 3 (32)\nand 3 more · tap to show", MemorySources.scopeLines(out, false));
-    assertEquals(6, MemorySources.scopeLines(out, true).split("\n").length);
+    assertEquals("Group 1 (30)\nGroup 2 (31)\nGroup 3 (32)\nand 2 more · tap to show", MemorySources.scopeLines(out, false));
+    assertEquals(5, MemorySources.scopeLines(out, true).split("\n").length);
     // a rule over its items
     MemorySources.Scope groups = demo().get("telegram").scope.get(1);
     assertEquals("Groups of up to 25 people · 40", MemorySources.scopeTitle(groups));
