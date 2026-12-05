@@ -77,15 +77,14 @@ public final class GraphText {
   /** What a failed answer means for him (the gateway's own sentence when it has nothing better). */
   public static String error (int status, String message) {
     switch (status) {
-      case 501: return "Graphs are not set up on this server";
-      case 403: return "Graphs are only for the server's owner";
-      case 503: return "The graph is restarting — try again in a few minutes";
+      case 501: return "Memory isn't set up on your server";
+      case 403: return "Only the server's owner can see this";
+      case 503: return "Memory is starting up. Try again in a few minutes.";
       case 404: return "Not in your people";
-      case 409: return "Several people have this name — pick one";
-      case 502: return "The graph query failed" + (message != null && !message.isEmpty() ? ": " + message : "");
-      default:
-        if (message != null && !message.isEmpty()) return message;
-        return "Could not load";
+      case 409: return "Several people have this name. Pick one.";
+      // the memory store's own error text is not his: what happened, in plain words
+      case 502: return "Memory didn't answer. Try again in a minute.";
+      default: return PlainReason.of(status, message);
     }
   }
 
@@ -467,7 +466,7 @@ public final class GraphText {
    *   <li>ok "Up to date", stale "Behind";</li>
    *   <li>off "Off": its feeding is switched off; what is in memory stays, nothing is behind (jagajaga/suslik #29);</li>
    *   <li>waiting "Not in memory yet": feeding is on and nothing has gone in yet (the page says why);</li>
-   *   <li>manual "No schedule": nothing imports it on a schedule, so it is never behind (notes, the assistant's chat,
+   *   <li>manual "Imported once · not updated automatically" (the Mac's words too): nothing imports it on a schedule, so it is never behind (notes, the assistant's chat,
    *   Timeline exports you send, memory from no source);</li>
    *   <li>outside "Read directly": not kept in memory, Suslik reads it when asked.</li>
    * </ul>
@@ -478,7 +477,8 @@ public final class GraphText {
       case "stale": return "Behind";
       case "off": return "Off";
       case "waiting": return "Not in memory yet";
-      case "manual": return "No schedule";
+      case "manual": return "Imported once · not updated automatically";
+      case "on_save": return "Added as you chat · always up to date";
       case "outside": return "Read directly";
       default: return status == null ? "" : status;
     }
@@ -505,7 +505,7 @@ public final class GraphText {
   public static String catalogLine (Graphs.CatalogEntry c, String today) {
     List<String> parts = new ArrayList<>();
     if (c.inGraph) {
-      parts.add("in memory: " + count(c.episodes, "episode", "episodes"));
+      parts.add("in memory: " + count(c.episodes, "entry", "entries"));
       String from = date(c.oldest, today), to = date(c.newest, today);
       if (from != null && to != null) parts.add(from + " – " + to);
       else if (to != null) parts.add("newest " + to);
@@ -523,7 +523,7 @@ public final class GraphText {
     List<String> parts = new ArrayList<>();
     if (s.newest != null) parts.add("newest " + date(s.newest, today));
     if (s.lastWrite != null) parts.add("imported " + date(s.lastWrite, today));
-    parts.add(count(s.episodes, "episode", "episodes"));
+    parts.add(count(s.episodes, "entry", "entries"));
     return join(parts);
   }
 
@@ -543,12 +543,12 @@ public final class GraphText {
   /** Row titles of the counts (totals, dates, registry, network); null for keys not shown. */
   public static String countLabel (String group, String key) {
     switch (group + "." + key) {
-      case "totals.episodes": return "Episodes";
+      case "totals.episodes": return "Entries";
       case "totals.facts": return "Facts";
-      case "totals.entities": return "Entities";
-      case "totals.linkedEntities": return "Entities linked to people";
-      case "totals.entitiesWithoutFacts": return "Entities without facts";
-      case "totals.namespaces": return "Namespaces";
+      case "totals.entities": return "People, places and things";
+      case "totals.linkedEntities": return "Linked to a person";
+      case "totals.entitiesWithoutFacts": return "Known by name only";
+      case "totals.namespaces": return "Sources";
       case "dates.future": return "Dated in the future";
       case "dates.before1990": return "Dated before 1990";
       case "dates.invalidBeforeValid": return "End before start";
@@ -565,11 +565,11 @@ public final class GraphText {
 
   public static String countsHeader (String group) {
     switch (group) {
-      case "totals": return "The graph";
+      case "totals": return "What's in memory";
       case "dates": return "Fact dates";
-      case "registry": return "People registry";
-      case "network": return "Network";
-      default: return group;
+      case "registry": return "People";
+      case "network": return "Who knows whom";
+      default: return "Other";
     }
   }
 
@@ -577,13 +577,14 @@ public final class GraphText {
 
   public static String issueKind (String kind) {
     switch (kind) {
-      case "stale_source": return "Stale sources";
+      case "stale_source": return "Sources behind";
       case "junk_person": return "Junk “people”";
       case "duplicate": return "Likely duplicates";
       case "unnamed_group": return "Groups without a name";
-      case "stray_namespace": return "Stray namespaces";
+      case "stray_namespace": return "Memory from no source";
       case "bad_date": return "Wrong dates";
-      default: return kind;
+      // a kind this app does not know yet: never its raw name
+      default: return "Other problems";
     }
   }
 

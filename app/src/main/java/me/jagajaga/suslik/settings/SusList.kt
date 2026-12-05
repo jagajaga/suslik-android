@@ -213,8 +213,8 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
       UI.post {
         if (isDestroyed) return@post
         when (r) {
-          is TdApi.Text -> runCatching { onJson(JSONObject(r.text)) }.onFailure { UI.showToast(it.message, Toast.LENGTH_SHORT) }
-          is TdApi.Error -> UI.showToast(r.message, Toast.LENGTH_LONG)
+          is TdApi.Text -> runCatching { onJson(JSONObject(r.text)) }.onFailure { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(it), Toast.LENGTH_SHORT) }
+          is TdApi.Error -> UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_LONG)
         }
       }
     }

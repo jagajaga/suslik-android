@@ -39,7 +39,7 @@ object SusFolderSuggestions {
   fun rebuild(c: ViewController<*>) {
     c.tdlib().client().send(SusFunctions.Api("POST", "/api/v1/folders/rebuild", "{}")) { r ->
       UI.post {
-        UI.showToast(if (r is TdApi.Error) r.message else "Sorting your chats into folders; they update in a minute", Toast.LENGTH_LONG)
+        UI.showToast(if (r is TdApi.Error) me.jagajaga.suslik.core.PlainReason.of(r, null) else "Sorting your chats into folders; they update in a minute", Toast.LENGTH_LONG)
       }
     }
   }

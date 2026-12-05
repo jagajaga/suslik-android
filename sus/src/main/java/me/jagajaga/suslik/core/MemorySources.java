@@ -636,7 +636,8 @@ public final class MemorySources {
   }
 
   public static String episodes (long n) {
-    return GraphText.count(n, "episode", "episodes");
+    // one thing remembered (a chat's day, a mail thread, a note): never the store's word "episode"
+    return GraphText.count(n, "entry", "entries");
   }
 
   /** A day with its year: "1 Jan 2015" / "1 янв. 2015" (never "today's year" left out: a start date is a date). */
@@ -693,10 +694,22 @@ public final class MemorySources {
       case "waiting": return "Not in memory yet";
       case "running": return "Feeding now";
       case "failed": return "Last run failed";
-      case "upload": return "Waits for an export";
-      case "on_save": return "No schedule";
+      case "upload": return "Imported once · not updated automatically";
+      case "on_save": return "Added as you chat · always up to date";
       case "direct": return "Read directly";
       default: return feed == null ? "" : feed;
+    }
+  }
+
+  /**
+   * What a state that is never behind means, in a sentence under the source's header (the same words as Mac and iPhone);
+   * null for the others, whose why part says it.
+   */
+  public static String feedExplanation (String feed) {
+    switch (feed == null ? "" : feed) {
+      case "upload": return "Imported by hand once; nothing updates it on its own, so it is never behind.";
+      case "on_save": return "Each message goes into memory as it is saved, so it is never behind.";
+      default: return null;
     }
   }
 
@@ -708,7 +721,8 @@ public final class MemorySources {
       case "meeting": return GraphText.count(n, "meeting", "meetings");
       case "day": return GraphText.count(n, "day", "days");
       case "note": return GraphText.count(n, "note", "notes");
-      case "episode": return GraphText.count(n, "episode", "episodes");
+      // an older server counts in the store's episodes: said as entries, never its word
+      case "episode": return GraphText.count(n, "entry", "entries");
       default: return GraphText.count(n, "item", "items");
     }
   }
@@ -775,9 +789,9 @@ public final class MemorySources {
     }
   }
 
-  /** The priority sheet's question: what a priority does, on lines of whole words at 720 px. */
+  /** The priority sheet's question: what a priority does, whole sentences (the sheet's text view wraps them). */
   public static String priorityQuestion () {
-    return lines("What goes first under the AI cap?\nA source waits while one above it still has history to feed.", SHEET_LINE);
+    return "What goes first under the AI cap? A source waits while one above it still has history to feed.";
   }
 
   public static String lastRunTitle () {
@@ -854,13 +868,9 @@ public final class MemorySources {
    * long list folded unless [expanded]: "Group 1 (30)", …, "and 15 more · tap to show".
    */
   public static String scopeLines (Scope s, boolean expanded) {
-    return scopeLines(s, expanded, ROW_LINE);
-  }
-
-  /** The same, its rule kept whole in lines of at most [width] characters (the phone's width, [lineWidth]). */
-  public static String scopeLines (Scope s, boolean expanded, int width) {
     StringBuilder b = new StringBuilder();
-    if (s.rule != null && !s.isParagraph()) b.append(lines(s.rule, width));
+    // the rule whole: its row's text view wraps it at the screen's width
+    if (s.rule != null && !s.isParagraph()) b.append(s.rule);
     List<String> items = new ArrayList<>();
     if (!s.counts.isEmpty()) {
       for (Count c : s.counts) items.add(c.reason + ": " + GraphText.num(c.threads));
@@ -875,7 +885,7 @@ public final class MemorySources {
       if (b.length() > 0) b.append('\n');
       b.append(i);
     }
-    if (s.isParagraph()) return lines(s.rule, width) + (b.length() > 0 ? "\n" + b : "");
+    if (s.isParagraph()) return s.rule + (b.length() > 0 ? "\n" + b : "");
     return b.toString();
   }
 
@@ -888,21 +898,6 @@ public final class MemorySources {
   public static String scopeTitle (Scope s, String today) {
     String v = s.value.matches("\\d{4}-\\d{2}-\\d{2}") ? GraphText.date(s.value, today) : s.value;
     return v.isEmpty() ? s.label : s.label + " · " + v;
-  }
-
-  /** The widest line of a row's grey lines (and a note's) that fits a 360 dp phone: kept whole by [lines]. */
-  public static final int ROW_LINE = 44;
-
-  /**
-   * How many characters a row's grey lines (or a note) hold on a screen [dp] wide, a little under what fits (measured
-   * on the emulator: 46 at 360 dp, 52 at 411 dp), so [lines] never leaves a line to be broken again: 43 at 360 dp, 50 at
-   * 411 dp. [sheet]: an options sheet's text, which has more padding (39 and 46).
-   */
-  public static int lineWidth (int dp, boolean sheet) {
-    int w = sheet ? (int) ((dp - 70) / 7.4) : (int) ((dp - 48) / 7.2);
-    // a sheet is never wider than a phone's; a row is as wide as the screen, so its lines are too (no cap: a cap broke
-    // sentences mid-way on a tablet or a phone with a small font)
-    return Math.max(32, sheet ? Math.min(64, w) : w);
   }
 
   /**
@@ -973,43 +968,6 @@ public final class MemorySources {
     return "Each group is named as it is stored. Tap one to remove it from memory.";
   }
 
-  /**
-   * A sheet's text broken into lines of at most [max] characters, never leaving one word alone on the last line of a
-   * paragraph. Telegram X's sheets break even at no-break spaces, so lines are kept whole by their length: [SHEET_LINE]
-   * fits the narrowest phone (360 dp), and a line that fits is never broken again.
-   */
-  public static String lines (String text, int max) {
-    StringBuilder out = new StringBuilder();
-    for (String para : text.split("\n")) {
-      if (out.length() > 0) out.append('\n');
-      List<StringBuilder> ls = new ArrayList<>();
-      for (String w : para.trim().split(" +")) {
-        if (w.isEmpty()) continue;
-        StringBuilder cur = ls.isEmpty() ? null : ls.get(ls.size() - 1);
-        if (cur == null || cur.length() + 1 + w.length() > max) ls.add(new StringBuilder(w));
-        else cur.append(' ').append(w);
-      }
-      int n = ls.size();
-      if (n >= 2 && ls.get(n - 1).indexOf(" ") < 0) {
-        // one word alone: the line above gives it its last word
-        StringBuilder prev = ls.get(n - 2);
-        int cut = prev.lastIndexOf(" ");
-        if (cut > 0) {
-          ls.get(n - 1).insert(0, prev.substring(cut + 1) + " ");
-          prev.setLength(cut);
-        }
-      }
-      for (int i = 0; i < n; i++) {
-        if (i > 0) out.append('\n');
-        out.append(ls.get(i));
-      }
-    }
-    return out.toString();
-  }
-
-  /** The widest line of a sheet's text that fits a 360 dp phone in Telegram X's sheet font. */
-  public static final int SHEET_LINE = 38;
-
   public static String dangerHeader () {
     return "Danger zone";
   }
@@ -1051,7 +1009,7 @@ public final class MemorySources {
   }
 
   public static String removeNamespaceQuestion (Namespace n) {
-    return "Remove " + episodes(n.episodes) + " in " + n.ns + " from memory? They are deleted from the graph for good: there is no backup of them.";
+    return "Remove " + episodes(n.episodes) + " filed as «" + n.ns + "» from memory? They are deleted for good: there is no backup of them.";
   }
 
   public static String actionName (String action, Backup b) {

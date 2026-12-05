@@ -316,7 +316,9 @@ public final class DemoMemorySources {
       .put("runningSince", JSONObject.NULL);
     JSONObject behind = s.optJSONObject("behind");
     String feed;
-    if ("other".equals(id) || "manual".equals(status)) feed = "on_save";
+    // the catalog's manual (Notes, Locations): imported by hand once; memory from no source is added as it is written
+    if ("other".equals(id)) feed = "on_save";
+    else if ("manual".equals(status)) feed = "upload";
     else if (m == null) feed = "direct";
     else if (switchable && !m.optBoolean("on")) feed = "off";
     else if ("running".equals(fedState)) {
@@ -469,11 +471,11 @@ public final class DemoMemorySources {
         if ("queued".equals(state) || "running".equals(state)) return new SusException(409, "A removal is already under way");
         if ("other".equals(id)) {
           JSONArray ns = b.optJSONArray("namespaces");
-          if (ns == null || ns.length() == 0) return new SusException(400, "namespaces: the namespaces to remove");
+          if (ns == null || ns.length() == 0) return new SusException(400, "Say which memory to remove");
           Set<String> known = new HashSet<>();
           JSONArray specNs = spec.optJSONArray("namespaces");
           if (specNs != null) for (int i = 0; i < specNs.length(); i++) if (!removedNamespaces.contains(specNs.getJSONObject(i).optString("ns"))) known.add(specNs.getJSONObject(i).optString("ns"));
-          for (int i = 0; i < ns.length(); i++) if (!known.contains(ns.optString(i))) return new SusException(400, "Only namespaces outside the named sources can be removed here");
+          for (int i = 0; i < ns.length(); i++) if (!known.contains(ns.optString(i))) return new SusException(400, "Only memory from none of your sources can be removed here");
           req.put("namespaces", ns);
         } else if (feeds(spec)) {
           set.put("memory", false); // off at once, as the server does

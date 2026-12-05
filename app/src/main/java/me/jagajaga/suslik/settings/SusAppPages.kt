@@ -222,8 +222,9 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
             .onSuccess { server = it; serverError = null }
             .onFailure { serverError = "Couldn't read the server's answer" }
           err?.status == 404 -> { server = Updates.unsupported(); serverError = null }
-          err?.status == 403 || err?.status == 401 -> { server = null; serverError = null }
-          else -> serverError = err?.message?.ifEmpty { null } ?: "Couldn't reach the server"
+          // say why the server's section is missing, never just leave it out
+          err?.status == 403 || err?.status == 401 -> { server = null; serverError = "Only the server's owner sees its updates" }
+          else -> serverError = "Couldn't check your server for updates. " + me.jagajaga.suslik.core.PlainReason.of(err?.status ?: 0, err?.message)
         }
         rebuild()
       }

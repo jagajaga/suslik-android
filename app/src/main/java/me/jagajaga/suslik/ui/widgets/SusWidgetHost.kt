@@ -577,7 +577,7 @@ object SusWidgetHost {
 
   private fun sendResult(msg: TGMessage, widget: Widget, text: String) {
     msg.tdlib().client().send(SusFunctions.SendWidgetResult(msg.chatId, widget.id, text, "wr-" + UUID.randomUUID())) { r ->
-      if (r is TdApi.Error) UI.post { UI.showToast("Could not send: " + r.message, Toast.LENGTH_SHORT) }
+      if (r is TdApi.Error) UI.post { UI.showToast("Couldn't send. " + me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_SHORT) }
     }
   }
 

@@ -465,9 +465,9 @@ public final class ExtensionSheet {
     return "Or " + t.substring(0, 1).toLowerCase(Locale.ROOT) + t.substring(1);
   }
 
-  /** A run's name by its role ("Copy", "Sync"); its id when it has no role this app knows. */
+  /** A run's name by its role ("Copy", "Sync"); "Run" when it has no role this app knows (never its id). */
   public static String runTitle (Extensions.Run r) {
-    if (r.role == null) return r.id;
+    if (r.role == null) return "Run";
     switch (r.role) {
       case COPY: return "Copy";
       case SYNC: return "Sync";
@@ -493,10 +493,11 @@ public final class ExtensionSheet {
 
   /** The memory block's line: what is in memory, or what is fetched and ready. */
   public static String memoryLine (Extensions.Memory m) {
-    if (m.on && m.episodes > 0) return count(m.episodes, "episode") + " in memory";
-    if (m.on) return "On: new items go into memory";
-    if (m.ready > 0) return count(m.ready, "episode") + " ready to add";
-    return "Off";
+    if (m.on && m.episodes > 0) return count(m.episodes, "item") + " in memory";
+    // on and nothing in yet: say so, and when it changes
+    if (m.on) return "On: nothing in memory yet; new items go in after its next run";
+    if (m.ready > 0) return "Off: " + count(m.ready, "item") + " fetched, ready to go into memory";
+    return "Off: nothing goes into memory";
   }
 
   private static String count (long n, String what) {
@@ -526,7 +527,7 @@ public final class ExtensionSheet {
   }
 
   public static BackupView backup (Extensions.Backup b, Extensions.BackupSummary summary, List<Extensions.Destination> all) {
-    if (!b.on) return new BackupView("Not backed up", null, null, Collections.<String>emptyList());
+    if (!b.on) return new BackupView("Not backed up: its backup is off", null, null, Collections.<String>emptyList());
     List<String> places = new ArrayList<>();
     if (all != null) for (String id : b.destinations) {
       for (Extensions.Destination d : all) if (d.id.equals(id) && setUp(d.state)) places.add(d.title.isEmpty() ? d.id : d.title);

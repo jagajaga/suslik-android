@@ -204,7 +204,7 @@ public final class UpdateDownload {
       int code = conn.getResponseCode();
       report.httpCode = code;
       long start = offset > 0 ? acceptedOffset(code, conn.getHeaderField("Content-Range"), offset, expectedSize) : (code == 200 ? 0 : -1);
-      if (start < 0) throw new IOException("HTTP " + code);
+      if (start < 0) throw new IOException(PlainReason.of(code, null));
       if (start == 0 && offset > 0) { // whole file after all: start over
         digest.reset();
         offset = 0;

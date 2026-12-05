@@ -116,7 +116,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
           val why = when (room.error()) {
             "owner only" -> "Only the owner's account can use the live assistant."
             "not set up" -> "Your server has no live assistant yet."
-            else -> "The meeting could not be saved" + (room.error()?.let { ": $it" } ?: ".")
+            else -> "The meeting could not be saved" + (room.error()?.takeIf { !me.jagajaga.suslik.core.PlainReason.isRaw(it) }?.let { ": $it" } ?: ".")
           } + (if (room.journalId() != null && room.lines().isNotEmpty()) " The transcript is kept on this phone and is sent once that is fixed." else "")
           multi("status", R.id.btn_suslikLiveProblem, R.drawable.baseline_error_24, "Not saved", why, TONE_RED)
           plain(ListItem.TYPE_SEPARATOR)
@@ -135,7 +135,7 @@ class SusLiveController(context: Context, tdlib: Tdlib) : SusList(context, tdlib
             st == LiveSession.Phase.DISCARDED -> "No new meeting was made. If very few words are written down, they may not be saved. If this meeting was interrupted, check Meetings for an earlier part."
             room.error() == "owner only" -> "Only the owner's account can use the live assistant."
             room.error() == "not set up" -> "Your server has no live assistant yet."
-            else -> "The meeting could not be saved" + (room.error()?.let { ": $it" } ?: ".")
+            else -> "The meeting could not be saved" + (room.error()?.takeIf { !me.jagajaga.suslik.core.PlainReason.isRaw(it) }?.let { ": $it" } ?: ".")
           }
           multi("status", R.id.btn_suslikLiveProblem, R.drawable.baseline_error_24, "Not saved", why, TONE_RED)
           plain(ListItem.TYPE_SEPARATOR)

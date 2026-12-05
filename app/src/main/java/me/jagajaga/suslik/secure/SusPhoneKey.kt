@@ -156,7 +156,7 @@ object SusPhoneKey {
       UI.showToast("Your fingerprints or screen lock changed: set this phone up again with your code.", Toast.LENGTH_LONG)
       return done(null)
     } catch (e: Exception) {
-      UI.showToast("This phone's key cannot sign: " + e.javaClass.simpleName, Toast.LENGTH_LONG)
+      UI.showToast("This phone can't sign with its key. Set this phone up again with your code.", Toast.LENGTH_LONG)
       return done(null)
     }
     val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {

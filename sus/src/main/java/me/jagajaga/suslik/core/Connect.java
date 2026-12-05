@@ -1115,6 +1115,17 @@ public final class Connect {
     return u.cpuPct < 10 && u.cpuPct != Math.floor(u.cpuPct) ? String.format(Locale.US, "%.1f%%", u.cpuPct) : Math.round(u.cpuPct) + "%";
   }
 
+  /**
+   * A part of a module that runs in several pieces, by name, without the module's own id or the runtime's punctuation:
+   * "homelab-mcp-worker" of "homelab-mcp" → "worker"; the main piece (its name is the module's) → "main part".
+   */
+  public static String partName (String container, String moduleId) {
+    String n = container == null ? "" : container;
+    if (moduleId != null && !moduleId.isEmpty() && n.startsWith(moduleId)) n = n.substring(moduleId.length());
+    n = n.replaceAll("[-_.]+", " ").trim();
+    return n.isEmpty() ? "main part" : n;
+  }
+
   /** The event as the server wrote it, and its why (when it sent one) on the next line: no case change, nothing added. */
   public static String eventLine (Event e) {
     return e.why.isEmpty() ? e.event : e.event + "\n" + e.why;

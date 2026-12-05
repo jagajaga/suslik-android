@@ -67,7 +67,7 @@ class SusMeetingPlayer(private val context: Context, private val path: String, l
       p.setDataSource(context, Uri.parse(src.first), src.second)
     } catch (t: Throwable) {
       p.release()
-      UI.showToast(t.message ?: "?", Toast.LENGTH_SHORT)
+      UI.showToast(me.jagajaga.suslik.core.PlainReason.of(t), Toast.LENGTH_SHORT)
       return null
     }
     p.setOnPreparedListener {

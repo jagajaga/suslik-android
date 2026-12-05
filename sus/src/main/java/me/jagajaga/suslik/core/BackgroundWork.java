@@ -438,7 +438,7 @@ public final class BackgroundWork {
   /** A finished task's one line: "Done · 18 min", "Failed: why", "Stopped · 3 min". */
   public static String finishedLine (Item it) {
     long ms = elapsedMs(it, System.currentTimeMillis());
-    if (it.failed()) return "Failed: " + (it.error.isEmpty() ? "an error" : it.error);
+    if (it.failed()) return "Failed: " + (PlainReason.isRaw(it.error) ? "it stopped without saying why" : it.error);
     if (it.cancelled()) return "Stopped · " + duration(ms);
     return "Done · " + duration(ms);
   }

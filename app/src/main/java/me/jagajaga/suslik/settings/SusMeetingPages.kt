@@ -253,7 +253,7 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
     val intent = if (UploadPower.askExemption(state)) SusUploads.exemptionRequest(ctx) else SusUploads.appSettings(ctx)
     runCatching { ctx.startActivity(intent) }
       .recoverCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
-      .onFailure { UI.showToast(it.message, Toast.LENGTH_LONG) }
+      .onFailure { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(it), Toast.LENGTH_LONG) }
   }
 
   private fun requeue() {
@@ -282,7 +282,7 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
       }
       R.id.btn_suslikMeetFolder -> runCatching {
         pickFolder?.launch(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Recordings/Voice Recorder"))
-      }.onFailure { UI.showToast(it.message, Toast.LENGTH_LONG) }
+      }.onFailure { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(it), Toast.LENGTH_LONG) }
       R.id.btn_suslikMeetFolderDefault -> {
         p.treeUri = null
         rebuild()
@@ -306,7 +306,7 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
         UI.showToast(str(SusStrings.MEET_SPEED_OPENING), Toast.LENGTH_SHORT)
         val link = withContext(Dispatchers.IO) { runCatching { ServerApi(p.server, p.token, ServerApi.screenReads).speedTestLink() } }
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.getOrThrow()))) }
-          .onFailure { UI.showToast(String.format(str(SusStrings.MEET_SPEED_FAILED), it.message ?: it.toString()), Toast.LENGTH_LONG) }
+          .onFailure { UI.showToast(String.format(str(SusStrings.MEET_SPEED_FAILED), me.jagajaga.suslik.core.PlainReason.of(it)), Toast.LENGTH_LONG) }
       }
       R.id.btn_suslikMeetScan -> {
         Monitor.scanNow(ctx)

@@ -85,7 +85,7 @@ class SusLocalChangesController(context: Context, tdlib: Tdlib) : SusList(contex
       val w = l.waiting!!
       val blocking = l.find(w.patch)
       val title = "Update to " + w.release + " is waiting"
-      val lines = listOfNotNull((blocking?.title ?: w.patch) + " conflicts with it", w.detail.takeIf { it.isNotBlank() }).joinToString("\n")
+      val lines = listOfNotNull((blocking?.title ?: "One of your local changes") + " conflicts with it", w.detail.takeIf { it.isNotBlank() }).joinToString("\n")
       addCard(listOf(row(R.id.btn_suslikLocalWaiting, R.drawable.baseline_update_24, WaitingRow(title, lines, line))))
     }
     if (l.drift) addNote(LocalChanges.DRIFT, ColorId.textNegative)

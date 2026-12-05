@@ -121,7 +121,7 @@ public final class GatewayBackend implements SusBackend {
         try (ResponseBody body = response.body()) {
           String text = body != null ? body.string() : "";
           if (!response.isSuccessful()) {
-            String message = "HTTP " + response.code();
+            String message = PlainReason.of(response.code(), null);
             try {
               JSONObject err = new JSONObject(text);
               message = err.optString("error", err.optString("detail", message));
@@ -344,7 +344,7 @@ public final class GatewayBackend implements SusBackend {
           }
           String text = body != null ? body.string() : "";
           if (!response.isSuccessful()) {
-            String message = "HTTP " + response.code();
+            String message = PlainReason.of(response.code(), null);
             try {
               JSONObject err = new JSONObject(text);
               message = err.optString("error", err.optString("detail", message));
@@ -537,7 +537,7 @@ public final class GatewayBackend implements SusBackend {
         json = new JSONObject();
       }
       if (!response.isSuccessful()) {
-        SusException e = new SusException(response.code(), json.optString("error", "HTTP " + response.code()));
+        SusException e = new SusException(response.code(), json.optString("error", PlainReason.of(response.code(), null)));
         e.offset = json.optLong("offset", -1);
         throw e;
       }
@@ -639,7 +639,7 @@ public final class GatewayBackend implements SusBackend {
           if (response.code() != 200 && response.code() != 206) {
             if (errorBody) {
               String text = body != null ? body.string() : "";
-              String message = "HTTP " + response.code();
+              String message = PlainReason.of(response.code(), null);
               try {
                 message = new JSONObject(text).optString("error", message);
               } catch (JSONException ignored) { }
@@ -647,7 +647,7 @@ public final class GatewayBackend implements SusBackend {
               e.body = text;
               throw e;
             }
-            throw new SusException(response.code(), response.code() == 404 ? "File is no longer available" : "HTTP " + response.code());
+            throw new SusException(response.code(), response.code() == 404 ? "File is no longer available" : PlainReason.of(response.code(), null));
           }
           boolean append = response.code() == 206;
           if (!append) have = 0;

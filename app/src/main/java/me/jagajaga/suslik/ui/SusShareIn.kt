@@ -38,7 +38,7 @@ object SusShareIn {
           if (!text.isNullOrBlank()) params.fillDraft(TdApi.FormattedText(text, emptyArray()))
           tdlib.ui().openChat(context, result.id, params)
         }
-        is TdApi.Error -> UI.post { UI.showToast(result.message, Toast.LENGTH_LONG) }
+        is TdApi.Error -> UI.post { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(result, null), Toast.LENGTH_LONG) }
         else -> {}
       }
     }

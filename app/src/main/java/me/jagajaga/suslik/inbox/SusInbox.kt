@@ -163,7 +163,7 @@ object SusInbox {
     call("POST", path(id, "/open"), "{}") { json, err ->
       bump()
       if (json == null) {
-        UI.post { UI.showToast(err ?: "?", Toast.LENGTH_LONG) }
+        UI.post { UI.showToast(err ?: me.jagajaga.suslik.core.PlainReason.FAILED, Toast.LENGTH_LONG) }
         return@call
       }
       val o = JSONObject(json)

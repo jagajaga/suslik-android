@@ -38,7 +38,7 @@ object SusTelegramMirror {
       UI.post {
         when (r) {
           is TdApi.Text -> runCatching { store(c, JSONObject(r.text)) }
-          is TdApi.Error -> if (method != "GET") UI.showToast(r.message, Toast.LENGTH_LONG)
+          is TdApi.Error -> if (method != "GET") UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_LONG)
         }
         then?.run()
       }

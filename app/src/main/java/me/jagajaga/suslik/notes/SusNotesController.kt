@@ -103,7 +103,7 @@ abstract class NotesList(context: Context, tdlib: Tdlib) : SusList(context, tdli
         UI.post {
           if (seq != searchSeq || isDestroyed) return@post
           results = json?.let { runCatching { NoteRow.list(JSONObject(it).optJSONArray("notes")) }.getOrNull() } ?: emptyList()
-          if (json == null) UI.showToast(err ?: "?", android.widget.Toast.LENGTH_SHORT)
+          if (json == null) UI.showToast(err ?: me.jagajaga.suslik.core.PlainReason.FAILED, android.widget.Toast.LENGTH_SHORT)
           rebuild()
         }
       }

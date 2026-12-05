@@ -171,7 +171,7 @@ public final class LocalChanges {
       case 403: return "Only the server's owner can do this";
       case 404: return "This change is no longer on the server";
       case 409: return "Only a change that blocks the update can be changed";
-      default: return message == null || message.trim().isEmpty() ? "Couldn't reach the server" : message.trim();
+      default: return PlainReason.of(status, message);
     }
   }
 

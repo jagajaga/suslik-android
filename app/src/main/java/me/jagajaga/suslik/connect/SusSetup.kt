@@ -172,7 +172,7 @@ class SusSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(contex
       item.id == R.id.btn_suslikSetupAdd -> {
         val more = overview?.more
         bindTitledRow(view, "Add a service",
-          if (more != null) "Slack, Garmin, Oura, your own MCP server and more."
+          if (more != null) "Slack, Garmin, Oura, a service of your own and more."
           else "Telegram bot, meeting notes and Tailscale.", 0, null, "Add a service")
       }
       c != null && item.viewType == ListItem.TYPE_VALUED_SETTING_COMPACT -> {

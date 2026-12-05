@@ -160,7 +160,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         secureWaiting > 0 -> String.format(Locale.ROOT, "%d waiting", secureWaiting)
         // a server set up from the setup page keeps only API keys there
         !me.jagajaga.suslik.core.Secrets.shows(me.jagajaga.suslik.secure.SusSecrets.overview, "google") -> "API keys"
-        else -> "API keys, Google, Slack, card"
+        else -> "API keys and sign-ins"
       })
       R.id.btn_suslikConnections -> view.setData(me.jagajaga.suslik.connect.SusConnect.summary(me.jagajaga.suslik.connect.SusConnect.overview))
       R.id.btn_suslikStoragePage -> view.setData(if (cacheBytes < 0) str(SusStrings.LOADING) else String.format(str(SusStrings.STORAGE_USED_VALUE), formatSize(cacheBytes)))

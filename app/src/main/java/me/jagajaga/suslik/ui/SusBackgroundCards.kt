@@ -425,7 +425,7 @@ internal class SusBackgroundCards(
 
   private fun stop(item: BackgroundWork.Item) {
     c.tdlib().client().send(SusFunctions.Api("POST", "/api/v1/background/${item.id}/cancel", "{}")) { r ->
-      if (r is TdApi.Error) UI.post { UI.showToast("Couldn't stop it: " + r.message, Toast.LENGTH_SHORT) }
+      if (r is TdApi.Error) UI.post { UI.showToast("Couldn't stop it. " + me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_SHORT) }
     }
   }
 

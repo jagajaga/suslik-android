@@ -78,10 +78,7 @@ class SusSourceController(
   private val now: Long get() = System.currentTimeMillis() / 1000
   private val h24: Boolean get() = me.jagajaga.suslik.core.When.local().h24
   /** Characters a line of a row's grey lines or a note holds at this width (lines are broken here, whole). */
-  private val rowLine: Int get() = MemorySources.lineWidth(textWidthDp(), false)
-  private val sheetLine: Int get() = MemorySources.lineWidth(textWidthDp(), true)
   /** The screen's width in text units: a larger system font holds fewer characters a line. */
-  private fun textWidthDp(): Int = context().resources.configuration.let { (it.screenWidthDp / it.fontScale.coerceAtLeast(0.5f)).toInt() }
 
   /** Scope rows whose long list he opened. */
   private val expanded = HashSet<String>()
@@ -111,6 +108,8 @@ class SusSourceController(
           addCard(listOf(info(R.id.btn_suslikSourceHeader, MemorySources.title(s), MemorySources.headerLines(s, today), sourceIcon(s.id), statusTile(s.state.feed))))
           MemorySourcesQueue.freshness(savedAt, System.currentTimeMillis(), offline)?.let { note(it, if (offline) ColorId.textNegative else 0) }
           if (s.how.isNotEmpty()) note(MemorySources.keepDatesWhole(s.how))
+          // never behind: what that means, in the words every app uses (neutral, not a warning)
+          if (!MemorySources.whyShown(s)) MemorySources.feedExplanation(s.state.feed)?.let { note(it) }
         }
         Section.BEHIND -> {
           // the server's sentence in a text view (its dates kept whole), its one fix under it
@@ -239,7 +238,7 @@ class SusSourceController(
   /** A view-only scope row: its title and value, its rule and items (a long list folded until tapped). */
   private fun scopeRow(sc: MemorySources.Scope): ListItem {
     val open = expanded.contains(sc.id)
-    val lines = MemorySources.scopeLines(sc, open, rowLine)
+    val lines = MemorySources.scopeLines(sc, open)
     // a count alone: one line, no empty line under it
     if (lines.isEmpty()) return ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikSourceInfo, 0, MemorySources.scopeTitle(sc, today), false).setData(Cell(MemorySources.scopeTitle(sc, today)))
     return ListItem(ListItem.TYPE_INFO_MULTILINE, if (MemorySources.foldable(sc)) R.id.btn_suslikSourceScope else R.id.btn_suslikSourceInfo, 0, "", false)
@@ -329,7 +328,7 @@ class SusSourceController(
           return
         }
         if (SusDemo.isActive) android.util.Log.i("Suslik", "memory source confirm ${s.id}: " + MemorySources.removeQuestion(s))
-        confirm(MemorySources.lines(MemorySources.removeQuestion(s), sheetLine), MemorySources.removeAction(), R.drawable.baseline_delete_forever_24) { send(MemorySources.remove(s)) }
+        confirm(MemorySources.removeQuestion(s), MemorySources.removeAction(), R.drawable.baseline_delete_forever_24) { send(MemorySources.remove(s)) }
       }
       R.id.btn_suslikSourceNamespace -> ((item?.data as? Cell)?.key as? MemorySources.Namespace)?.let { n ->
         if (offline) {
@@ -337,7 +336,7 @@ class SusSourceController(
           return
         }
         if (SusDemo.isActive) android.util.Log.i("Suslik", "memory source confirm ${s.id}/${n.ns}: " + MemorySources.removeNamespaceQuestion(n))
-        confirm(MemorySources.lines(MemorySources.removeNamespaceQuestion(n), sheetLine), MemorySources.removeAction(), R.drawable.baseline_delete_forever_24) { send(MemorySources.remove(s, n)) }
+        confirm(MemorySources.removeNamespaceQuestion(n), MemorySources.removeAction(), R.drawable.baseline_delete_forever_24) { send(MemorySources.remove(s, n)) }
       }
     }
   }
@@ -427,7 +426,7 @@ class SusSourceController(
         if (s == null) {
           val e = answer as? TdApi.Error
           if (e != null && MemorySourcesQueue.unreachable(e.code)) offline = true
-          UI.showToast(if (offline) MemorySourcesQueue.removeNeedsServer() else e?.message ?: "That did not work", Toast.LENGTH_LONG)
+          UI.showToast(if (offline) MemorySourcesQueue.removeNeedsServer() else me.jagajaga.suslik.core.PlainReason.of(answer, me.jagajaga.suslik.core.PlainReason.UNREADABLE), Toast.LENGTH_LONG)
           rebuild()
           return@post
         }

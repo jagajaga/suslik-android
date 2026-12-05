@@ -559,13 +559,13 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
   }
 
   private void setDisplayItemName (CharSequence str, float availWidth, TextPaint paint, float textSize) {
-    if (allowMultiLineName) {
+    if (allowMultiLineName || wrapsSubtitle()) {
       displayItemName = str;
       displayItemNameLayout = null;
       displayItemNameWidth = 0;
       displayItemNameText = new Text.Builder(tdlib, str, null, (int) availWidth, Paints.robotoStyleProvider(textSize), this, null)
         .textFlags(Text.FLAG_CUSTOM_LONG_PRESS)
-        .singleLine(!allowMultiLineName)
+        .singleLine(false)
         .view(this)
         .build();
     } else {
@@ -600,7 +600,15 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
 
   /** Suslik: a one-line setting row allowed to wrap its name (it measures itself taller instead of ellipsizing). */
   private boolean wrapsName () {
-    return allowMultiLineName && type == TYPE_SETTING;
+    return allowMultiLineName && type == TYPE_SETTING || wrapsSubtitle();
+  }
+
+  /**
+   * Suslik: an info row's grey line (its subtitle: "212 an hour now · 96 an hour on average") wraps and the row grows
+   * by its extra lines; it is never cut with "…" (the guard SubtitleWrapGuardTest pins this).
+   */
+  private boolean wrapsSubtitle () {
+    return type == TYPE_INFO || type == TYPE_INFO_COMPACT || type == TYPE_INFO_SUPERCOMPACT;
   }
 
   public void setAllowMultiLineName (boolean allowMultiLineName) {

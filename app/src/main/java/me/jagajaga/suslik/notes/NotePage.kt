@@ -104,7 +104,7 @@ sealed class NoteFailure {
       e.message.contains("workspace is not set up", ignoreCase = true) || (workspace && e.status == 404 && e.code.isEmpty()) ->
         Message("This server can't open assistant files yet.")
       e.code == "bad_path" -> Message("Can't open this link: it points outside your notes and the assistant's workspace.")
-      else -> Message(e.message.ifEmpty { "?" })
+      else -> Message(me.jagajaga.suslik.core.PlainReason.of(e.status, e.message))
     }
   }
 }

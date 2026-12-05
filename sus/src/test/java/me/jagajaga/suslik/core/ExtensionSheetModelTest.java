@@ -602,7 +602,7 @@ public class ExtensionSheetModelTest {
     Extensions.Backup off = Extensions.extension(new JSONObject(full().toString()).put("backup", new JSONObject().put("on", false).put("schedule", "daily")
       .put("last", JSONObject.NULL).put("destinations", new JSONArray().put("x-disk")))).backup;
     ExtensionSheet.BackupView o = ExtensionSheet.backup(off, s, destinations("connected"));
-    assertEquals("Not backed up", o.state);
+    assertEquals("Not backed up: its backup is off", o.state);
     assertNull(o.schedule);
     assertNull(o.last);
     assertTrue(o.places.isEmpty());
@@ -622,7 +622,7 @@ public class ExtensionSheetModelTest {
     assertEquals(1, ExtensionSheet.runs(e).size());
     assertEquals("Sync", ExtensionSheet.runTitle(e.runs.get(0)));
     assertEquals("Sync now", ExtensionSheet.nowLabel(e.runs.get(0)));
-    assertEquals("12 episodes ready to add", ExtensionSheet.memoryLine(e.memory));
+    assertEquals("Off: 12 items fetched, ready to go into memory", ExtensionSheet.memoryLine(e.memory));
   }
 
   /**

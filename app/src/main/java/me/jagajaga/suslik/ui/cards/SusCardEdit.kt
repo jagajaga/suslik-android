@@ -46,7 +46,7 @@ object SusCardEdit {
           Log.i("Suslik", "card edit: ${card.id} ${send.id}, ${if (body.has("text")) "edited" else "as drafted"}")
           c.tdlib().client().send(SusFunctions.AnswerCard(chatId, messageId, card.id, body.toString())) { r ->
             if (r is TdApi.Error) UI.post {
-              UI.showToast(if (r.code == 409) r.message else "Could not send: " + r.message, Toast.LENGTH_SHORT)
+              UI.showToast(if (r.code == 409) me.jagajaga.suslik.core.PlainReason.of(r, null) else "Couldn't send. " + me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_SHORT)
             }
           }
           true

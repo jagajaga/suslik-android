@@ -58,7 +58,7 @@ object SusVoiceActions {
     thread(name = "suslik-voice", isDaemon = true) {
       val r = runCatching { call(Prefs(app).let { ServerApi(it.server, it.token, ServerApi.screenChanges) }) }
       UI.post {
-        r.onSuccess { me.jagajaga.suslik.cache.SusCache.invalidate(); if (!c.isDestroyed) after(it) }.onFailure { UI.showToast(it.message ?: it.toString(), Toast.LENGTH_LONG) }
+        r.onSuccess { me.jagajaga.suslik.cache.SusCache.invalidate(); if (!c.isDestroyed) after(it) }.onFailure { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(it), Toast.LENGTH_LONG) }
       }
     }
   }
@@ -250,7 +250,7 @@ class SusVoicePickerController(context: Context, tdlib: Tdlib) : SusList(context
     scope.launch {
       runCatching { PeopleData.choices(context(), p) }
         .onSuccess { choices = it; error = null }
-        .onFailure { error = it.message ?: it.javaClass.simpleName }
+        .onFailure { error = me.jagajaga.suslik.core.PlainReason.of(it) }
       rebuild()
     }
   }

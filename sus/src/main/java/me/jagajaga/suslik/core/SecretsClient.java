@@ -108,7 +108,7 @@ public final class SecretsClient {
     }
     if (r.ok()) return new Result(r, null);
     String text = r.type.contains("json") || (r.bytes.length > 0 && r.bytes[0] == '{') ? r.text() : null;
-    return new Result(r, Secrets.problem(r.status, text, r.retryAfter, "HTTP " + r.status));
+    return new Result(r, Secrets.problem(r.status, text, r.retryAfter, PlainReason.of(r.status, null)));
   }
 
   // ---------------------------------------------------------------- over HTTPS

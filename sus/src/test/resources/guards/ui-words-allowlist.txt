@@ -1,0 +1,9 @@
+# Places where a banned UI word is right (UiWordsGuardTest).
+# One line each: <path under app/src/main/java or sus/src/main/java, a trailing * for a prefix> | <term> | why
+me/jagajaga/suslik/connect/SusConnectors.kt | MCP | a connector of your own is an MCP server: the name its maker documents, and he types its address
+me/jagajaga/suslik/graphs/SusGraphsController.kt | the graph | People's graph is a drawing of who knows whom on screen; "the graph" names that picture
+me/jagajaga/suslik/core/DemoConnect.java | episode | a demo connector's module.json: "episodes" is a JSON key in it, not text
+me/jagajaga/suslik/core/DemoWorkspace.java | the graph | a demo chat message about a chart in a PDF, written as the assistant would
+me/jagajaga/suslik/core/FakeBackend.java | file name | a demo chat message about a code file
+me/jagajaga/suslik/core/FakeBackend.java | entities | a demo chat message: the assistant's own restore report
+me/jagajaga/suslik/core/PlainReason.java | * | the mapper itself: it names the raw texts (exceptions, systemctl) it turns into words

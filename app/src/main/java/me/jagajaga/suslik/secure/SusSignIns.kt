@@ -139,7 +139,7 @@ class SusSlackController(context: Context, tdlib: Tdlib) : SusSecretsPage(contex
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     if (SusSecrets.overview == null) { add(note("Loading…")); return@buildList }
     val s = slack()
-    add(note("The assistant reads and writes Slack through Slack's own MCP server (read · write). Anything others would see asks you first in the chat."))
+    add(note("The assistant reads and writes Slack through Slack's own connection (read · write). Anything others would see asks you first in the chat."))
     val workspaces = s.optJSONArray("workspaces").objects()
     val listed = workspaces.map { it.optString("label") }.toSet()
     SusSecrets.newWorkspaces.removeAll(listed)

@@ -129,7 +129,7 @@ public final class SusShare {
         out.add(new File(((TdApi.File) r).local.path));
         downloadNext(c, items, i + 1, out, ready, true);
       } else if (r instanceof TdApi.Error) {
-        UI.showToast(((TdApi.Error) r).message, Toast.LENGTH_LONG);
+        UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_LONG);
       }
     }));
   }
@@ -192,7 +192,7 @@ public final class SusShare {
     try {
       c.context().startActivity(Intent.createChooser(intent, SusStrings.get(SusStrings.SHARE)));
     } catch (ActivityNotFoundException e) {
-      UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+      UI.showToast(me.jagajaga.suslik.core.PlainReason.of(e), Toast.LENGTH_LONG);
     }
   }
 
@@ -210,7 +210,7 @@ public final class SusShare {
       try {
         java.nio.file.Files.copy(file.toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
       } catch (Exception e) {
-        UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+        UI.showToast(me.jagajaga.suslik.core.PlainReason.of(e), Toast.LENGTH_LONG);
         return null;
       }
       Uri uri = U.contentUriFromFile(copy);
@@ -356,7 +356,7 @@ public final class SusShare {
             save(c.context(), zip, zip.getName(), "application/zip");
             UI.showToast(SusStrings.get(SusStrings.SAVED_ONE).replace("%d", "1"), Toast.LENGTH_SHORT);
           } catch (Exception e) {
-            UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+            UI.showToast(me.jagajaga.suslik.core.PlainReason.of(e), Toast.LENGTH_LONG);
           }
         }
         return true;
@@ -407,7 +407,7 @@ public final class SusShare {
     try {
       c.context().startActivity(chooser);
     } catch (ActivityNotFoundException e) {
-      UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+      UI.showToast(me.jagajaga.suslik.core.PlainReason.of(e), Toast.LENGTH_LONG);
     }
   }
 
@@ -420,7 +420,7 @@ public final class SusShare {
     try {
       c.context().startActivity(Intent.createChooser(view, SusStrings.get(SusStrings.OPEN_WITH)));
     } catch (ActivityNotFoundException e) {
-      UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+      UI.showToast(me.jagajaga.suslik.core.PlainReason.of(e), Toast.LENGTH_LONG);
     }
   }
 
@@ -519,7 +519,7 @@ public final class SusShare {
         java.nio.file.Files.write(out.toPath(), md.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         shareOne(c, out, "text/markdown");
       } catch (Exception e) {
-        UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+        UI.showToast(me.jagajaga.suslik.core.PlainReason.of(e), Toast.LENGTH_LONG);
       }
     });
   }
@@ -553,7 +553,7 @@ public final class SusShare {
       android.util.Log.i("Suslik", "export: message picture " + w + "x" + h);
       shareOne(c, out, "image/png");
     } catch (Throwable t) {
-      UI.showToast(t.getMessage(), Toast.LENGTH_LONG);
+      UI.showToast(me.jagajaga.suslik.core.PlainReason.of(t), Toast.LENGTH_LONG);
     }
   }
 
@@ -581,7 +581,7 @@ public final class SusShare {
     UI.showToast(SusStrings.get(SusStrings.DOWNLOADING), Toast.LENGTH_SHORT);
     c.tdlib().client().send(new me.jagajaga.suslik.core.SusFunctions.Api("GET", "/api/v1/chats/" + chatId + "/export", null), r -> UI.post(() -> {
       if (r instanceof TdApi.Error) {
-        UI.showToast(((TdApi.Error) r).message, Toast.LENGTH_LONG);
+        UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_LONG);
         return;
       }
       if (!(r instanceof TdApi.Text) || c.isDestroyed()) return;
@@ -599,7 +599,7 @@ public final class SusShare {
         shareFiles(c, fs, its, null);
         out.delete(); // a shareable copy was made
       } catch (Exception e) {
-        UI.showToast(e.getMessage(), Toast.LENGTH_LONG);
+        UI.showToast(me.jagajaga.suslik.core.PlainReason.of(e), Toast.LENGTH_LONG);
       }
     }));
   }

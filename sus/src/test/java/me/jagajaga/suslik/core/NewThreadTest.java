@@ -104,7 +104,7 @@ public class NewThreadTest {
     assertEquals("the phone is offline", off, NewThread.failure(503, "{\"error\":\"x\"}", false, off));
     assertEquals("There is nothing in this chat to continue yet.", NewThread.failure(409, "{\"error\":\"There is nothing in this chat to continue yet.\"}", true, off));
     assertEquals("The bot is not reachable right now", NewThread.failure(503, "The bot is not reachable right now", true, off));
-    assertEquals("Error 500", NewThread.failure(500, "{}", true, off));
+    assertEquals(PlainReason.SERVER_DOWN, NewThread.failure(500, "{}", true, off));
   }
 
   // ---- the engine against the demo server

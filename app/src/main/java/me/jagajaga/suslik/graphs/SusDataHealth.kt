@@ -55,7 +55,7 @@ internal fun ViewController<*>.askInNewChat(prompt: String) {
   val tdlib = tdlib()
   tdlib.client().send(SusFunctions.CreateChat("")) { r ->
     if (r !is TdApi.Chat) {
-      UI.post { UI.showToast((r as? TdApi.Error)?.message ?: "?", android.widget.Toast.LENGTH_LONG) }
+      UI.post { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), android.widget.Toast.LENGTH_LONG) }
       return@send
     }
     val draft = TdApi.DraftMessage(null, (System.currentTimeMillis() / 1000).toInt(), TdApi.DraftMessageContentText(TdApi.FormattedText(prompt, arrayOf()), null), 0, null)
@@ -233,7 +233,9 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
       issues != null -> {
         val groups = Graphs.group(issues, actedNow())
         val open = Graphs.openCount(issues, actedNow())
-        list.addNote(if (open == 0) "No data problems found"
+        // some hidden here (fixed on this phone, not confirmed yet) is not "none found"
+        list.addNote(if (open == 0 && Graphs.openCount(issues, emptySet()) > 0) "No open data problems: the ones you fixed are waiting for your server"
+          else if (open == 0) "No data problems found"
           else GraphText.count(open.toLong(), "data problem", "data problems") + ". Tap one to fix it")
         waitingNote(list)
         for (g in groups) {
@@ -497,7 +499,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
             else -> {
               fixes.remove(f.issueId)
               waiting.remove(f.issueId)
-              if (!host.isDestroyed) UI.showToast(e.message, android.widget.Toast.LENGTH_LONG)
+              if (!host.isDestroyed) UI.showToast(me.jagajaga.suslik.core.PlainReason.of(e, null), android.widget.Toast.LENGTH_LONG)
             }
           }
           if (!host.isDestroyed) changed()

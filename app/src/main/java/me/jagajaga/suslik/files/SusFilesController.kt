@@ -461,7 +461,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
       UI.post {
         if (isDestroyed) return@post
         if (r !is TdApi.Message) {
-          UI.showToast((r as? TdApi.Error)?.message ?: "The file is not available", android.widget.Toast.LENGTH_SHORT)
+          UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, "The file is not available"), android.widget.Toast.LENGTH_SHORT)
           return@post
         }
         val media = r.content is TdApi.MessagePhoto || r.content is TdApi.MessageVideo

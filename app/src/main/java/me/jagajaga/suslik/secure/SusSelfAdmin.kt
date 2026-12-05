@@ -23,14 +23,15 @@ import org.thunderdog.challegram.ui.ListItem
 
 /** What "always allow" lets the assistant do without asking, in words. */
 internal fun grantText(kind: String): String {
-  val what = kind.substringAfter(':')
+  // the thing's name as words ("daily-backup" → "daily backup"), never an id with its punctuation
+  val what = kind.substringAfter(':').replace('-', ' ').replace('_', ' ').trim()
   return when (kind.substringBefore(':')) {
-    "job.run" -> "Run the job $what"
+    "job.run" -> "Start “$what” now"
     "restart" -> "Restart $what"
     "login" -> "Log in to $what"
-    "module.set" -> "Switch the module $what"
-    "skill.set" -> "Switch the skill $what"
-    else -> kind
+    "module.set" -> "Turn the service “$what” on or off"
+    "skill.set" -> "Turn the skill “$what” on or off"
+    else -> "Another kind of change"
   }
 }
 
@@ -49,7 +50,7 @@ internal fun requestRow(id: Int, p: JSONObject): ListItem {
 }
 
 internal fun riskLine(p: JSONObject): String = p.optString("risk").ifEmpty {
-  if (p.optString("tier") == "high") "HIGH risk: read it twice" else "low risk"
+  if (p.optString("tier") == "high") "High risk: read it twice" else "Low risk"
 }
 
 /**
@@ -76,7 +77,7 @@ class SusSelfAdminController(context: Context, tdlib: Tdlib) : SusSecretsPage(co
     }
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(valued(0, R.drawable.baseline_gavel_24, "Self-administration",
-      if (sa.optBoolean("enabled")) "on" else "OFF: the host ignores every request and decision"))
+      if (sa.optBoolean("enabled")) "On" else "Off: your server ignores every request and decision"))
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_suslikSecretLock, R.drawable.baseline_lock_24, "Locked", false))
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
@@ -170,7 +171,7 @@ class SusRequestController(context: Context, tdlib: Tdlib, private val id: Strin
     val exactly = p.optString("verb") + " " + (p.opt("args")?.takeIf { it != JSONObject.NULL }?.let { Secrets.json(it) } ?: "{}")
     add(multi(0, R.drawable.baseline_code_24, "Exactly", exactly, code = exactly.length))
     add(ListItem(ListItem.TYPE_SEPARATOR))
-    add(valued(0, R.drawable.baseline_schedule_24, leftText(p.optLong("expires")).replaceFirstChar { it.uppercase() }, "id " + p.optString("id")))
+    add(valued(0, R.drawable.baseline_schedule_24, leftText(p.optLong("expires")).replaceFirstChar { it.uppercase() }, "Unanswered, it lapses then"))
     p.optString("error").takeIf { it.isNotEmpty() && it != "null" }?.let {
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(multi(0, R.drawable.baseline_error_24, "Last attempt", it, red = true))

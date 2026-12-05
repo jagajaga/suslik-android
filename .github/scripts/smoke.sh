@@ -3480,13 +3480,13 @@ PY
               case "$(slast "memory source shown telegram " "$S")" in *"memory=true"*) echo "memory-sources: and on again" ;; *) fail "memory-sources ($SP): the switch did not turn feeding back on" ;; esac
             else fail "memory-sources ($SP): no Feed into memory switch"; fi
             sleep 1; sscroll telegram
-            # the danger zone: its confirmation names the episodes, red; cancelled
+            # the danger zone: its confirmation names what goes (entries, never "episodes"), red; cancelled
             C=$(scount "memory source confirm telegram: ")
             dump "$OUT/.src.xml"
             if tap "$OUT/.src.xml" resid btn_suslikSourceRemove; then
               sleep 2; shot "$SP-telegram-confirm"
               r=$(slast "memory source confirm telegram: " "$C")
-              case "$r" in "Remove "*" episodes of Telegram from memory? Feeding stops. The backup is kept"*) echo "memory-sources: $r" ;; *) fail "memory-sources ($SP): the confirmation says '$r'" ;; esac
+              case "$r" in "Remove "*" entries of Telegram from memory? Feeding stops. The backup is kept"*) echo "memory-sources: $r" ;; *) fail "memory-sources ($SP): the confirmation says '$r'" ;; esac
               sback
             else fail "memory-sources ($SP): no Remove from memory at the bottom"; fi
             sback

@@ -93,7 +93,7 @@ public class LiveShortWarningGuardTest {
         + "            st == LiveSession.Phase.DISCARDED -> \"" + DISCARDED + WARNING + EARLIER + "\"\n"
         + "            room.error() == \"owner only\" -> \"Only the owner's account can use the live assistant.\"\n"
         + "            room.error() == \"not set up\" -> \"Your server has no live assistant yet.\"\n"
-        + "            else -> \"The meeting could not be saved\" + (room.error()?.let { \": $it\" } ?: \".\")\n"
+        + "            else -> \"The meeting could not be saved\" + (room.error()?.takeIf { !me.jagajaga.suslik.core.PlainReason.isRaw(it) }?.let { \": $it\" } ?: \".\")\n"
         + "          }\n"
         + "          multi(\"status\", R.id.btn_suslikLiveProblem, R.drawable.baseline_error_24, \"Not saved\", why, TONE_RED)\n");
     has(out, "Mac confirm", s.screen,

@@ -31,7 +31,7 @@ public final class SusActions {
           }
         });
       } else if (result.getConstructor() == TdApi.Error.CONSTRUCTOR) {
-        UI.showToast(((TdApi.Error) result).message, android.widget.Toast.LENGTH_LONG);
+        UI.showToast(me.jagajaga.suslik.core.PlainReason.of(result, null), android.widget.Toast.LENGTH_LONG);
       }
     });
   }
@@ -45,7 +45,7 @@ public final class SusActions {
         if (title.isEmpty()) return false;
         context.tdlib().client().send(new TdApi.SetChatTitle(chatId, title), r -> {
           if (r.getConstructor() == TdApi.Error.CONSTRUCTOR) {
-            UI.showToast(((TdApi.Error) r).message, android.widget.Toast.LENGTH_LONG);
+            UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), android.widget.Toast.LENGTH_LONG);
           }
         });
         return true;
@@ -57,7 +57,7 @@ public final class SusActions {
   public static void avatar (ViewController<?> context, long chatId, boolean regenerate) {
     context.tdlib().client().send(new SusFunctions.ChatAvatar(chatId, regenerate), r -> {
       if (r.getConstructor() == TdApi.Error.CONSTRUCTOR) {
-        UI.showToast(((TdApi.Error) r).message, android.widget.Toast.LENGTH_LONG);
+        UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), android.widget.Toast.LENGTH_LONG);
       } else if (regenerate) {
         UI.showToast(SusStrings.get(SusStrings.AVATAR_QUEUED), android.widget.Toast.LENGTH_SHORT);
       }

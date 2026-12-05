@@ -657,7 +657,7 @@ public final class FakeBackend implements SusBackend {
         case "net": return new SusException(0, "Network error: Failed to connect");
         case "lost": return new SusException(0, "lost");
         case "503": return new SusException(503, "The bot is not reachable right now");
-        case "502": return new SusException(502, "HTTP 502");
+        case "502": return new SusException(502, PlainReason.of(502, null));
         default:
           int code;
           try {

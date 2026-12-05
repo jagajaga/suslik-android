@@ -197,7 +197,7 @@ public final class SusUpdater {
     HttpURLConnection conn = (HttpURLConnection) new URL(base + "/app/version.json").openConnection();
     conn.setConnectTimeout(15000);
     conn.setReadTimeout(30000);
-    if (conn.getResponseCode() != 200) throw new IOException("HTTP " + conn.getResponseCode());
+    if (conn.getResponseCode() != 200) throw new IOException(me.jagajaga.suslik.core.PlainReason.of(conn.getResponseCode(), null));
     String body;
     try (InputStream in = conn.getInputStream()) {
       body = new String(readAll(in), "UTF-8");
@@ -219,7 +219,7 @@ public final class SusUpdater {
       offer(c, r, userInitiated);
     } catch (Throwable t) {
       if (state == CHECKING) setState(release != null ? AVAILABLE : IDLE);
-      if (userInitiated) UI.showToast(SusStrings.get(SusStrings.UPDATE_FAILED) + t.getMessage(), Toast.LENGTH_LONG);
+      if (userInitiated) UI.showToast(SusStrings.get(SusStrings.UPDATE_FAILED) + me.jagajaga.suslik.core.PlainReason.of(t), Toast.LENGTH_LONG);
     }
   }
 
@@ -360,7 +360,7 @@ public final class SusUpdater {
       setState(AVAILABLE);
     } catch (Throwable t) {
       Log.w(TAG, "download failed at " + done + " of " + total + ": " + t);
-      error = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
+      error = me.jagajaga.suslik.core.PlainReason.of(t);
       speed = 0;
       setState(FAILED);
     }

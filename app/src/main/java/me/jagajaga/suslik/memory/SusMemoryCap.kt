@@ -106,7 +106,7 @@ class SusMemoryCap(private val host: ViewController<*>, private val saved: () ->
       UI.post {
         if (host.isDestroyed) return@post
         if (c == null) {
-          UI.showToast((r as? TdApi.Error)?.message ?: "Could not save", android.widget.Toast.LENGTH_LONG)
+          UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, "Could not save"), android.widget.Toast.LENGTH_LONG)
           return@post
         }
         cap = c

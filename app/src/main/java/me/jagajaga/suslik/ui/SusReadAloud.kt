@@ -276,7 +276,7 @@ object SusReadAloud {
       while (c != null) {
         if (c is HttpDataSource.InvalidResponseCodeException) {
           val j = runCatching { JSONObject(String(c.responseBody)) }.getOrNull()
-          return j?.optString("error")?.takeIf { it.isNotEmpty() } ?: "HTTP ${c.responseCode}"
+          return j?.optString("error")?.takeIf { it.isNotEmpty() } ?: me.jagajaga.suslik.core.PlainReason.of(c.responseCode, null)
         }
         if (c is HttpDataSource.HttpDataSourceException) return "no connection to the server"
         c = c.cause

@@ -631,7 +631,7 @@ class SusCardBlock(private val msg: TGMessage) {
     msg.tdlib().client().send(SusFunctions.AnswerCard(msg.chatId, messageId, card.id, body)) { r ->
       UI.post {
         d.sending = false
-        if (r is TdApi.Error) UI.showToast(if (r.code == 409) r.message else "Could not send: " + r.message, Toast.LENGTH_SHORT)
+        if (r is TdApi.Error) UI.showToast(if (r.code == 409) me.jagajaga.suslik.core.PlainReason.of(r, null) else "Couldn't send. " + me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_SHORT)
         msg.invalidate()
       }
     }

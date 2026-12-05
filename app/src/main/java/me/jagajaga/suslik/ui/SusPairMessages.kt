@@ -19,7 +19,7 @@ fun pairErrorText(error: TdApi.Error, host: String): String {
     }
     SusPair.Failure.OFFLINE -> String.format(SusStrings.get(SusStrings.PAIR_OFFLINE), host)
     SusPair.Failure.UNSUPPORTED -> String.format(SusStrings.get(SusStrings.PAIR_UNSUPPORTED), host)
-    SusPair.Failure.SERVER -> String.format(Locale.getDefault(), SusStrings.get(SusStrings.PAIR_SERVER), host, error.code)
+    SusPair.Failure.SERVER -> String.format(Locale.getDefault(), SusStrings.get(SusStrings.PAIR_SERVER), host)
     SusPair.Failure.SIGNED_IN -> String.format(SusStrings.get(SusStrings.PAIR_SIGNED_IN), host)
   }
 }

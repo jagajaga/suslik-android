@@ -183,7 +183,7 @@ class SusFavouritesController(context: Context, tdlib: Tdlib) : SusList(context,
     tdlib.client().send(SusFunctions.SetFavourite(f.chatId, TdFactory.toTdMessageId(f.messageId), false)) { r ->
       UI.post {
         if (r is TdApi.Error) {
-          UI.showToast(r.message, Toast.LENGTH_SHORT)
+          UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_SHORT)
           load()
         } else {
           UI.showToast(SusStrings.get(SusStrings.FAV_REMOVED), Toast.LENGTH_SHORT)

@@ -30,3 +30,7 @@ These tests fail when a rule above is broken; each prints what to do instead.
 | Rule | Guard | Allowlist |
 |---|---|---|
 | Local time | `sus/src/test/java/me/jagajaga/suslik/core/LocalTimeGuardTest.java`: no date formatter, hard "HH:mm" or cut ISO time outside `When` | `sus/src/test/resources/guards/local-time-allowlist.txt` (file names, protocol stamps, demo data, each with why) |
+| Plain words | `sus/src/test/java/me/jagajaga/suslik/core/UiWordsGuardTest.java`: no internal name (namespace, episode, "in the graph", HTTP codes, exception names, file names, MCP…) in a UI string | `sus/src/test/resources/guards/ui-words-allowlist.txt` |
+| Plain words | `sus/src/test/java/me/jagajaga/suslik/core/UiLineBreaksGuardTest.java`: no line break inside a sentence, no prose cut by a character count | |
+| Plain words | `sus/src/test/java/me/jagajaga/suslik/core/PlainReasonGuardTest.java`: a failure reaches a toast only through `PlainReason` | |
+| Plain words | `sus/src/test/java/me/jagajaga/suslik/core/SubtitleWrapGuardTest.java`: a row's grey line wraps, never "…" | |

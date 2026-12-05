@@ -1130,7 +1130,7 @@ public final class DemoConnect implements SecretsClient.Transport {
    * gateway passes its source on as catalog. Invented data; its reads names no setting (ConnectKeyNamesGuardTest).
    */
   private JSONObject ownerModule () throws JSONException {
-    return connector(OWNER_MODULE, "LinkedIn", "The assistant reads and acts on your LinkedIn through an MCP server, signed in as you.",
+    return connector(OWNER_MODULE, "LinkedIn", "The assistant reads and acts on your LinkedIn through its own connector, signed in as you.",
       "You installed this module yourself; Suslik doesn't ship it. You can restart it here, or ask the assistant to check it, update it or turn it off.", "form")
       .put("source", "catalog").put("on", true).put("state", "connected").put("detail", "Running · installed by you")
       .put("auth", new JSONArray()).put("memory", JSONObject.NULL).put("needsSignin", false)
@@ -1278,7 +1278,7 @@ public final class DemoConnect implements SecretsClient.Transport {
     if (!Connect.headerNameOk(header)) return error(400, "bad_value", "Header: letters, digits and dashes");
     if (header.isEmpty() && !b.optString("value").isEmpty()) return error(400, "bad_value", "Header: name the header the value goes in");
     String host = Connect.hostOf(url);
-    if (host.endsWith(".invalid")) return error(422, "unreachable", "No MCP server answered at " + host + ": the connection was refused.");
+    if (host.endsWith(".invalid")) return error(422, "unreachable", "Nothing answered at " + host + ": the connection was refused.");
     for (JSONObject c : custom.values()) if (url.equals(c.optString("url"))) return error(400, "bad_value", "Server URL: this server is added already");
     String id = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
     if (id.isEmpty() || custom.containsKey(id)) id = "mcp-" + Long.toHexString(now() % 0xFFFFF);
@@ -1370,7 +1370,7 @@ public final class DemoConnect implements SecretsClient.Transport {
       .put("needsSignin", false)
       .put("lastRun", connected ? new JSONObject().put("at", ouraRun > 0 ? ouraRun : t - 42 * 60).put("ok", true).put("message", "3 requests to api.ouraring.com") : JSONObject.NULL)
       .put("summary", new JSONObject().put("fetches", lines("Reads from api.ouraring.com")).put("domains", lines("api.ouraring.com"))
-        .put("every", "Every 6 hours").put("stores", lines("Each day becomes a memory episode", "A weekly summary of sleep, readiness and steps"))
+        .put("every", "Every 6 hours").put("stores", lines("Each day goes into memory as one entry", "A weekly summary of sleep, readiness and steps"))
         .put("needs", new JSONArray().put(new JSONObject().put("kind", "oauth2").put("label", "Your Oura sign-in"))).put("script", JSONObject.NULL));
     if (connected) o.put("accounts", new JSONArray().put(new JSONObject().put("label", "oura").put("name", "alex@example.org")));
     return o;
@@ -1379,7 +1379,7 @@ public final class DemoConnect implements SecretsClient.Transport {
   private JSONObject airQualitySummary () throws JSONException {
     return new JSONObject().put("fetches", lines("Reads from air-quality-api.open-meteo.com"))
       .put("domains", lines("air-quality-api.open-meteo.com")).put("every", "Every 6 hours")
-      .put("stores", lines("Each day's air quality becomes a memory episode", "A weekly summary of fine particles and pollen"))
+      .put("stores", lines("Each day's air quality goes into memory as one entry", "A weekly summary of fine particles and pollen"))
       .put("needs", new JSONArray().put(new JSONObject().put("kind", "none").put("label", "Nothing: Open-Meteo needs no key or sign-in")))
       .put("script", JSONObject.NULL);
   }
@@ -1398,7 +1398,7 @@ public final class DemoConnect implements SecretsClient.Transport {
   private JSONObject weatherSummary () throws JSONException {
     return new JSONObject().put("fetches", lines("Reads from api.open-meteo.com"))
       .put("domains", lines("api.open-meteo.com")).put("every", "Every 6 hours")
-      .put("stores", lines("Each day's weather becomes a memory episode", "A weekly summary of temperature and rain"))
+      .put("stores", lines("Each day's weather goes into memory as one entry", "A weekly summary of temperature and rain"))
       .put("needs", new JSONArray().put(new JSONObject().put("kind", "none").put("label", "Nothing: Open-Meteo needs no key or sign-in")))
       .put("script", JSONObject.NULL);
   }
@@ -1417,7 +1417,7 @@ public final class DemoConnect implements SecretsClient.Transport {
   private JSONObject withingsSummary () throws JSONException {
     return new JSONObject().put("fetches", lines("Reads from wbsapi.withings.net"))
       .put("domains", lines("wbsapi.withings.net")).put("every", "Every 6 hours")
-      .put("stores", lines("Each weigh-in becomes a memory episode", "A weekly summary of weight"))
+      .put("stores", lines("Each weigh-in goes into memory as one entry", "A weekly summary of weight"))
       .put("needs", new JSONArray().put(new JSONObject().put("kind", "token").put("label", "Your Withings token")))
       .put("script", JSONObject.NULL);
   }

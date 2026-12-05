@@ -86,9 +86,11 @@ internal fun historyLine(h: Connect.History): String = h.message.ifEmpty {
   when (h.state) {
     "connecting" -> "Connecting"
     "importing" -> "Importing"
-    "done" -> "Imported; new messages daily"
-    "failed" -> "Stopped; tries again daily"
-    else -> "Not imported"
+    // the history import is a backup of the chats; what is in memory is the Memory page's (a source's state)
+    "done" -> "Backed up; new messages are added as they come"
+    "failed" -> "Backup stopped; it tries again tomorrow"
+    "off" -> "Not backed up: its history import is off"
+    else -> "Not backed up yet"
   }
 }
 
@@ -513,7 +515,7 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
       val old = ExtensionSheet.oldInUse(o).map { inUseRow(it) }
       add(header("Your connectors"))
       addCard(catalogue.orEmpty() + old + m?.proposals.orEmpty().map { proposalRow(it) } + m?.custom.orEmpty().map { customRow(it) } + addServiceRow())
-      add(note("Services you connected, your own connectors and MCP servers. Tap one to see it, approve it or disconnect it."))
+      add(note("Services you connected and connectors you added yourself. Tap one to see it, approve it or disconnect it."))
     }
   }
 

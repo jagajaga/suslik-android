@@ -692,7 +692,7 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
     val rows = mutableListOf<ListItem>()
     for (r in ExtensionSheet.runs(e)) {
       val last = r.last
-      val line = listOfNotNull(if (last == null) "Not run yet" else "Last " + moment(context(), last.at) + if (last.ok) "" else ", failed",
+      val line = listOfNotNull(if (last == null) (if (r.next > 0) "Not run yet" else "Not run yet; no run scheduled") else "Last " + moment(context(), last.at) + if (last.ok) "" else ", failed",
         r.next.takeIf { it > 0 }?.let { "next " + moment(context(), it) }).joinToString(" · ")
       rows += valued(R.id.btn_suslikConnectorRun, if (last != null && !last.ok) R.drawable.baseline_error_24 else R.drawable.baseline_history_24,
         ExtensionSheet.runTitle(r), line)

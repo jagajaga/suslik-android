@@ -103,7 +103,7 @@ public class MemoryImportTest {
     // 26 Nov: Telegram and Gmail, counted and caught up, read "Counting…" for hours (the server sent total 0).
     MemoryImport m = MemoryImport.parse("{\"state\":\"importing\",\"sources\":[{\"id\":\"telegram\",\"total\":0,\"done\":0},"
       + "{\"id\":\"whatsapp\",\"total\":12345,\"done\":12000},{\"id\":\"gmail\",\"total\":5000,\"done\":5000}]}");
-    assertEquals("Nothing to import", MemoryImportText.sourceValue(m.sources.get(0)));
+    assertEquals("No history found to import", MemoryImportText.sourceValue(m.sources.get(0)));
     assertEquals("12,000 of 12,345", MemoryImportText.sourceValue(m.sources.get(1)));
     assertEquals("Done · 5,000", MemoryImportText.sourceValue(m.sources.get(2)));
   }
@@ -113,7 +113,7 @@ public class MemoryImportTest {
     MemoryImport m = demo("importing");
     // a feeder sends now: the time left is the headline's
     assertEquals("Importing · about 2 months left", MemoryImportText.headline(m, NOW, BERLIN, true));
-    assertEquals("3,400 of 12,000 conversation-days · about $172 more", MemoryImportText.detail(m, NOW, BERLIN, true));
+    assertEquals("3,400 of 12,000 conversation-days · about $172\u00a0more", MemoryImportText.detail(m, NOW, BERLIN, true));
     assertTrue(MemoryImportText.hasBar(m));
     assertEquals("28% · about 2 months left", MemoryImportText.summary(m, NOW, BERLIN, true));
   }
@@ -286,7 +286,7 @@ public class MemoryImportTest {
     assertTrue(m.isMoving(NOW));
     assertEquals("Telegram, Gmail", MemoryImportText.now(m, NOW));
     assertEquals("12 s ago", MemoryImportText.lastAdded(m, NOW));
-    assertEquals("52 an hour · 13 over the day", MemoryImportText.rate(m));
+    assertEquals("52 in the last hour · 13 an hour on average", MemoryImportText.rate(m));
     assertEquals("15:00", MemoryImportText.nextRun(m, NOW, BERLIN, true));
     assertTrue(MemoryImportText.hasLive(m));
   }
@@ -298,7 +298,7 @@ public class MemoryImportTest {
     assertEquals("continuous", MemoryImportText.nextRun(m, NOW, BERLIN, true));
     MemoryImport done = MemoryImport.parse("{\"state\":\"done\"," + BASE + ",\"continuous\":true}");
     assertFalse(done.continuous);
-    assertEquals("—", MemoryImportText.nextRun(MemoryImport.parse("{\"state\":\"importing\"," + BASE + "}"), NOW, BERLIN, true));
+    assertEquals("Not scheduled", MemoryImportText.nextRun(MemoryImport.parse("{\"state\":\"importing\"," + BASE + "}"), NOW, BERLIN, true));
   }
 
   @Test
@@ -309,10 +309,11 @@ public class MemoryImportTest {
     assertTrue(m.isMoving(NOW));
     assertFalse(MemoryImportText.hasLive(m));
     assertEquals("Importing · about 2 months left", MemoryImportText.headline(m, NOW, BERLIN, true));
-    assertEquals("—", MemoryImportText.lastAdded(m, NOW));
-    assertEquals("—", MemoryImportText.rate(m));
-    assertEquals("—", MemoryImportText.nextRun(m, NOW, BERLIN, true));
-    assertEquals("Nothing right now", MemoryImportText.now(m, NOW));
+    // nothing known is said so, never a bare dash
+    assertEquals("Not known yet", MemoryImportText.lastAdded(m, NOW));
+    assertEquals("Not measured yet", MemoryImportText.rate(m));
+    assertEquals("Not scheduled", MemoryImportText.nextRun(m, NOW, BERLIN, true));
+    assertEquals("Nothing right now: between runs", MemoryImportText.now(m, NOW));
   }
 
   @Test
@@ -325,7 +326,7 @@ public class MemoryImportTest {
     assertFalse(detail, detail.contains("left"));
     assertEquals("28%", MemoryImportText.summary(m, NOW, BERLIN, true));
     assertEquals("2 h ago", MemoryImportText.lastAdded(m, NOW));
-    assertEquals("Nothing right now", MemoryImportText.now(m, NOW));
+    assertEquals("Nothing until the next run", MemoryImportText.now(m, NOW));
     // something went in within the hour: moving again, the time left comes back
     m.lastEpisodeAt = NOW - 300;
     assertEquals("Importing · about 2 months left", MemoryImportText.headline(m, NOW, BERLIN, true));
@@ -339,7 +340,7 @@ public class MemoryImportTest {
     assertFalse(m.isMoving(NOW));
     assertEquals("Stalled since 19 Nov", MemoryImportText.headline(m, NOW, BERLIN, true));
     assertEquals("Stalled since 19 Nov", MemoryImportText.summary(m, NOW, BERLIN, true));
-    assertEquals("3,400 of 12,000 conversation-days · about $172 more\nNothing has gone into memory for 6 days; next try at 15:00",
+    assertEquals("3,400 of 12,000 conversation-days · about $172\u00a0more\nNothing has gone into memory for 6 days; next try at 15:00",
       MemoryImportText.detail(m, NOW, BERLIN, true));
     assertTrue(MemoryImportText.hasBar(m));
     assertEquals("6 days ago", MemoryImportText.lastAdded(m, NOW));

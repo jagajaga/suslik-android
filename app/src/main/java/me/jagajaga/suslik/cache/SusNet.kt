@@ -49,7 +49,7 @@ object SusNet {
   @JvmStatic
   fun words(message: String?, fallback: String): String {
     val f = failure(0, message)
-    return if (f == Freshness.Failure.SERVER) message?.takeIf { it.isNotEmpty() } ?: fallback else Freshness.nothingSaved(f, "")
+    return if (f == Freshness.Failure.SERVER) message?.takeIf { it.isNotEmpty() && !me.jagajaga.suslik.core.PlainReason.isRaw(it) } ?: fallback else Freshness.nothingSaved(f, "")
   }
 
   /** Messages of a request that never got an answer (the engine's "Network error: …", OkHttp's, the demo's). */

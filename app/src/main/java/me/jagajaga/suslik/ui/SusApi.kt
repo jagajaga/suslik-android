@@ -17,10 +17,10 @@ object SusApi {
   fun call(method: String, path: String, body: String?, done: (String?, String?) -> Unit) {
     try {
       TdlibManager.instance().current().client().send(SusFunctions.Api(method, path, body)) { r ->
-        if (r is TdApi.Text) done(r.text, null) else done(null, (r as? TdApi.Error)?.message ?: "?")
+        if (r is TdApi.Text) done(r.text, null) else done(null, me.jagajaga.suslik.core.PlainReason.of(r, null))
       }
     } catch (t: Throwable) {
-      done(null, t.toString())
+      done(null, me.jagajaga.suslik.core.PlainReason.of(t))
     }
   }
 
@@ -56,7 +56,7 @@ object SusApi {
   /** GET as a coroutine; throws [Failure] with the server's message. */
   suspend fun get(path: String): JSONObject = suspendCancellableCoroutine { cont ->
     call("GET", path, null) { json, err ->
-      cont.resumeWith(if (json != null) runCatching { JSONObject(json) } else Result.failure(Failure(err ?: "?")))
+      cont.resumeWith(if (json != null) runCatching { JSONObject(json) } else Result.failure(Failure(err ?: me.jagajaga.suslik.core.PlainReason.FAILED)))
     }
   }
 

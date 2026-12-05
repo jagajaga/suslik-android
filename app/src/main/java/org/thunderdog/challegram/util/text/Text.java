@@ -1053,6 +1053,14 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     }
   }
 
+  /**
+   * Suslik: a no-break space (U+00A0, the narrow U+202F, the figure space U+2007) joins the words around it: a line
+   * never breaks there ("$172 more", "25 Nov", a sentence's last two words), as Android's own text views do.
+   */
+  public static boolean isNoBreakSpace (int codePoint) {
+    return codePoint == 0x00A0 || codePoint == 0x202F || codePoint == 0x2007;
+  }
+
   private static int findMoreSpaces (String in, int start) {
     final int length = in.length();
     int c = 0;
@@ -1100,7 +1108,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       if (codePoint == '\n') {
         return -1;
       }
-      if (size == 1 && Character.getType(codePoint) == Character.SPACE_SEPARATOR) {
+      if (size == 1 && Character.getType(codePoint) == Character.SPACE_SEPARATOR && !isNoBreakSpace(codePoint)) {
         return i;
       }
       i += size;
@@ -1128,7 +1136,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       // The only ASCII character of SPACE_SEPARATOR type is space
       boolean isSpace = codePoint < 0x80 ?
         codePoint == ' ' || codePoint == '\n' :
-        size == 1 && Character.getType(codePoint) == Character.SPACE_SEPARATOR;
+        size == 1 && Character.getType(codePoint) == Character.SPACE_SEPARATOR && !isNoBreakSpace(codePoint);
       if (first) {
         first = false;
         lastIsSpace = isSpace;

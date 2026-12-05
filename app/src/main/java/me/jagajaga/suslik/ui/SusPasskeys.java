@@ -64,7 +64,7 @@ public final class SusPasskeys {
     Activity activity = c.context();
     c.tdlib().client().send(new SusFunctions.Passkey(SusFunctions.Passkey.REGISTER_OPTIONS, null, null, null, null), result -> {
       if (!(result instanceof TdApi.Text)) {
-        fail(result instanceof TdApi.Error ? ((TdApi.Error) result).message : "no options");
+        fail(result instanceof TdApi.Error ? me.jagajaga.suslik.core.PlainReason.of(result, null) : me.jagajaga.suslik.core.PlainReason.REFUSED);
         return;
       }
       try {
@@ -84,7 +84,7 @@ public final class SusPasskeys {
                 if (r instanceof TdApi.Ok) {
                   UI.showToast(SusStrings.get(SusStrings.PASSKEY_ADDED), Toast.LENGTH_LONG);
                   if (onAdded != null) UI.post(onAdded);
-                } else fail(r instanceof TdApi.Error ? ((TdApi.Error) r).message : "rejected");
+                } else fail(r instanceof TdApi.Error ? me.jagajaga.suslik.core.PlainReason.of(r, null) : me.jagajaga.suslik.core.PlainReason.REFUSED);
               });
             }
 
@@ -104,7 +104,7 @@ public final class SusPasskeys {
     Activity activity = c.context();
     c.tdlib().client().send(new SusFunctions.Passkey(SusFunctions.Passkey.LOGIN_OPTIONS, serverUrl, null, null, null), result -> {
       if (!(result instanceof TdApi.Text)) {
-        fail(result instanceof TdApi.Error ? ((TdApi.Error) result).message : "no options");
+        fail(result instanceof TdApi.Error ? me.jagajaga.suslik.core.PlainReason.of(result, null) : me.jagajaga.suslik.core.PlainReason.REFUSED);
         UI.post(() -> done.onDone(false));
         return;
       }
@@ -126,7 +126,7 @@ public final class SusPasskeys {
               }
               String json = ((PublicKeyCredential) response.getCredential()).getAuthenticationResponseJson();
               c.tdlib().client().send(new SusFunctions.Passkey(SusFunctions.Passkey.LOGIN_VERIFY, serverUrl, requestId, json, deviceName()), r -> UI.post(() -> {
-                if (!(r instanceof TdApi.Ok)) fail(r instanceof TdApi.Error ? ((TdApi.Error) r).message : "rejected");
+                if (!(r instanceof TdApi.Ok)) fail(r instanceof TdApi.Error ? me.jagajaga.suslik.core.PlainReason.of(r, null) : me.jagajaga.suslik.core.PlainReason.REFUSED);
                 done.onDone(r instanceof TdApi.Ok);
               }));
             }

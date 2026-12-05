@@ -36,7 +36,7 @@ object SusSkills {
     SusApi.call("GET", path, null) { json, err ->
       UI.post {
         val skill = json?.let { runCatching { Skill.parse(JSONObject(it)) }.getOrNull() }
-        if (skill == null) UI.showToast(err ?: "?", Toast.LENGTH_LONG) else then(skill)
+        if (skill == null) UI.showToast(err ?: me.jagajaga.suslik.core.PlainReason.FAILED, Toast.LENGTH_LONG) else then(skill)
       }
     }
   }

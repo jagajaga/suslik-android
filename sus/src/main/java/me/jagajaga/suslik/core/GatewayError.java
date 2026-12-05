@@ -33,7 +33,7 @@ public final class GatewayError {
       } catch (JSONException ignored) { }
     }
     try {
-      return new JSONObject().put("error", e.getMessage() != null ? e.getMessage() : "Error").toString();
+      return new JSONObject().put("error", e.getMessage() != null ? e.getMessage() : PlainReason.FAILED).toString();
     } catch (JSONException x) {
       throw new IllegalStateException(x);
     }

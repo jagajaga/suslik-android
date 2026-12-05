@@ -102,7 +102,7 @@ object SusNotes {
           when (val f = err?.let { NoteFailure.of(path, workspace, it) }) {
             is NoteFailure.Gone -> show(Note.gone(f.path), then)
             is NoteFailure.Message -> UI.showToast(f.text, Toast.LENGTH_LONG)
-            null -> UI.showToast("?", Toast.LENGTH_LONG)
+            null -> UI.showToast(me.jagajaga.suslik.core.PlainReason.FAILED, Toast.LENGTH_LONG)
           }
           return@post
         }

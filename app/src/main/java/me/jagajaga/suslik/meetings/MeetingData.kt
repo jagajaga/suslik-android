@@ -166,7 +166,7 @@ object MeetingData {
     SusApi.call(method, PREFIX + path, body) { json, err ->
       val parsed = json?.let { runCatching { JSONObject(it) }.getOrNull() }
       if (parsed != null && json != null && cache) settled(method, path, json)
-      org.thunderdog.challegram.tool.UI.post { done(parsed, if (parsed == null) err ?: "?" else null) }
+      org.thunderdog.challegram.tool.UI.post { done(parsed, if (parsed == null) err ?: me.jagajaga.suslik.core.PlainReason.UNREADABLE else null) }
     }
   }
 

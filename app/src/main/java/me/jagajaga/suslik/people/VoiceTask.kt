@@ -193,7 +193,7 @@ object VoiceTasks {
    * "Named Person A — relabelled 12 recordings · 2 similar voices to check".
    */
   fun summary(task: VoiceTask, who: String): String = when (task.status) {
-    VoiceTask.Status.FAILED -> "Didn't finish: %s".format(task.error ?: "?")
+    VoiceTask.Status.FAILED -> "Didn't finish: %s".format(task.error?.takeIf { !me.jagajaga.suslik.core.PlainReason.isRaw(it) } ?: "your server stopped without saying why. Try again.")
     VoiceTask.Status.LOST -> "The server restarted while saving. Check the person's page."
     VoiceTask.Status.RUNNING -> title(task, who)
     VoiceTask.Status.DONE -> buildString {

@@ -222,7 +222,7 @@ public class SusLoginController extends EditBaseController<Void> implements Sett
         if (result.getConstructor() == TdApi.Error.CONSTRUCTOR) {
           TdApi.Error error = (TdApi.Error) result;
           me.jagajaga.suslik.connect.SusSetup.setQuietSignIn(false);
-          UI.showToast(error.message, android.widget.Toast.LENGTH_LONG);
+          UI.showToast(me.jagajaga.suslik.core.PlainReason.of(error, null), android.widget.Toast.LENGTH_LONG);
         } else {
           hideSoftwareKeyboard();
           me.jagajaga.suslik.connect.SusSetup.signedIn(context()); // the optional "Connect your sources" step comes next

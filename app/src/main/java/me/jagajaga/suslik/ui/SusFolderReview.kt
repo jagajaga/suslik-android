@@ -208,7 +208,7 @@ object SusFolderReview {
   private suspend fun api(c: ViewController<*>, method: String, path: String, body: String?): String? {
     val r = call(c, SusFunctions.Api(method, path, body))
     if (r is TdApi.Error) {
-      UI.showToast(r.message, Toast.LENGTH_SHORT)
+      UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_SHORT)
       return null
     }
     return (r as? TdApi.Text)?.text ?: ""

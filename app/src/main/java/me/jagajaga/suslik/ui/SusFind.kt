@@ -166,7 +166,7 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
         val base = result
         if (owner.isDestroyed || q != query || base == null) return@post
         if (json == null) {
-          UI.showToast(err ?: "?", Toast.LENGTH_SHORT)
+          UI.showToast(err ?: me.jagajaga.suslik.core.PlainReason.FAILED, Toast.LENGTH_SHORT)
           rebuild()
           return@post
         }
@@ -394,7 +394,7 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
         UI.post {
           if (owner.isDestroyed) return@post
           if (r !is TdApi.Message) {
-            UI.showToast((r as? TdApi.Error)?.message ?: "The file is not available", Toast.LENGTH_SHORT)
+            UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, "The file is not available"), Toast.LENGTH_SHORT)
             return@post
           }
           if (r.content is TdApi.MessagePhoto || r.content is TdApi.MessageVideo) {

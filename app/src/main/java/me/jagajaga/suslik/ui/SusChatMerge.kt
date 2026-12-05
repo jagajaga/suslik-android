@@ -36,7 +36,7 @@ object SusChatMerge {
     client.send(SusFunctions.Api("POST", "/api/v1/chats/merge", body)) { r ->
       if (r !is TdApi.Text) {
         request.finish(key)
-        UI.post { UI.showToast((r as? TdApi.Error)?.message ?: "?", Toast.LENGTH_LONG) }
+        UI.post { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_LONG) }
         return@send
       }
       val chatId = JSONObject(r.text).optLong("id")

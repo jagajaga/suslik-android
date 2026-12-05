@@ -169,7 +169,7 @@ public class MemorySourcesTest {
 
   @Test public void theConfirmationNamesTheEpisodes () throws Exception {
     MemorySources.Source tg = MemorySources.parseSource(TELEGRAM);
-    assertEquals("Remove 64,000 episodes of Telegram from memory? Feeding stops. The backup is kept: turning feeding back on feeds it all again, which takes time and AI budget.",
+    assertEquals("Remove 64,000 entries of Telegram from memory? Feeding stops. The backup is kept: turning feeding back on feeds it all again, which takes time and AI budget.",
       MemorySources.removeQuestion(tg));
     MemorySources.All all = demo();
     // no backup: nothing said to be kept
@@ -177,22 +177,15 @@ public class MemorySourcesTest {
       MemorySources.removeQuestion(all.get("meetings")));
     // fed by hand: no feeding to stop
     assertEquals("Remove 1,234 notes of Notes and diary from memory? They come back only when fed again by hand.", MemorySources.removeQuestion(all.get("notes")));
-    assertEquals("Remove 19 episodes in scratch from memory? They are deleted from the graph for good: there is no backup of them.",
+    assertEquals("Remove 19 entries filed as «scratch» from memory? They are deleted for good: there is no backup of them.",
       MemorySources.removeNamespaceQuestion(all.get("other").namespaces.get(0)));
   }
 
-  @Test public void sheetLinesNeverLeaveAWordAlone () throws Exception {
-    String q = MemorySources.lines(MemorySources.removeQuestion(MemorySources.parseSource(TELEGRAM)), MemorySources.SHEET_LINE);
-    for (String line : q.split("\n")) {
-      assertTrue(line, line.length() <= MemorySources.SHEET_LINE);
-      assertTrue(line, line.trim().contains(" "));
+  /** A sheet's question is whole sentences: its text view wraps them at the sheet's width (no line cut by count). */
+  @Test public void sheetTextIsNeverCutIntoLines () throws Exception {
+    for (String q : new String[] {MemorySources.removeQuestion(MemorySources.parseSource(TELEGRAM)), MemorySources.priorityQuestion()}) {
+      assertFalse(q, q.contains("\n"));
     }
-    assertEquals(MemorySources.removeQuestion(MemorySources.parseSource(TELEGRAM)), q.replace('\n', ' '));
-    // "budget." was alone at 1080 px: it takes "AI" with it
-    assertEquals("aaaa bbbb\ncccc dd", MemorySources.lines("aaaa bbbb cccc dd", 14));
-    assertEquals("one\ntwo three", MemorySources.lines("one\ntwo three", 20));
-    for (String line : MemorySources.priorityQuestion().split("\n")) assertTrue(line, line.length() <= MemorySources.SHEET_LINE && line.contains(" "));
-    for (String line : MemorySources.priorityQuestion().split("\n")) assertTrue(line, line.length() <= MemorySources.SHEET_LINE && line.contains(" "));
   }
 
   /** The server's `state` is what the page and Data health say; an older server's fields make the same state. */
@@ -215,7 +208,7 @@ public class MemorySourcesTest {
     MemorySources.Source old = MemorySources.parseSource(TELEGRAM);
     assertFalse(old.state.given);
     assertEquals("behind", old.state.feed);
-    assertEquals("Behind · 64,000 episodes in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(old, "2026-11-26"));
+    assertEquals("Behind · 64,000 entries in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(old, "2026-11-26"));
     assertEquals(Arrays.asList("1 day", "2 conversations", "3 threads", "1 meeting", "5 notes", "7 items"),
       Arrays.asList(MemorySources.units(1, "day"), MemorySources.units(2, "conversation"), MemorySources.units(3, "thread"),
         MemorySources.units(1, "meeting"), MemorySources.units(5, "note"), MemorySources.units(7, "whatever")));
@@ -269,26 +262,14 @@ public class MemorySourcesTest {
     }
   }
 
-  @Test public void linesFollowTheScreen () {
-    assertEquals(43, MemorySources.lineWidth(360, false));
-    assertEquals(50, MemorySources.lineWidth(411, false));
-    assertEquals(39, MemorySources.lineWidth(360, true));
-    assertEquals(46, MemorySources.lineWidth(411, true));
-    // a row is as wide as the screen: no cap, or a sentence breaks mid-way on a tablet (Garmin's page, 5 Dec 2026)
-    assertEquals(171, MemorySources.lineWidth(1280, false));
-    assertEquals(64, MemorySources.lineWidth(1280, true));
-    // the sheet's fixed width fits the narrowest phone
-    assertTrue(MemorySources.SHEET_LINE <= MemorySources.lineWidth(360, true));
-  }
-
   @Test public void words () throws Exception {
     // one word for one state, here and on Data health; no jargon ("As written", "Manual", "Import off")
-    assertEquals(Arrays.asList("Up to date", "Behind", "Off", "Read directly", "No schedule", "Not in memory yet"),
+    assertEquals(Arrays.asList("Up to date", "Behind", "Off", "Read directly", "Imported once · not updated automatically", "Not in memory yet"),
       Arrays.asList(MemorySources.status("ok"), MemorySources.status("stale"), MemorySources.status("off"),
         MemorySources.status("outside"), MemorySources.status("manual"), MemorySources.status("waiting")));
     for (String st : new String[] {"ok", "stale", "off", "outside", "manual", "waiting"}) assertEquals(GraphText.status(st), MemorySources.status(st));
     MemorySources.Source tg = MemorySources.parseSource(TELEGRAM);
-    assertEquals("Behind · 64,000 episodes in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(tg, "2026-11-26"));
+    assertEquals("Behind · 64,000 entries in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(tg, "2026-11-26"));
     // read directly: no count, no range
     assertEquals("Read directly", MemorySources.headerLines(demo().get("calendar"), "2026-11-26"));
     assertEquals("Back up now", MemorySources.runNow(tg.backup));
@@ -329,14 +310,15 @@ public class MemorySourcesTest {
     // a rule over its items
     MemorySources.Scope groups = demo().get("telegram").scope.get(1);
     assertEquals("Groups of up to 25 people · 40", MemorySources.scopeTitle(groups));
-    assertEquals("Groups with more than 25 people are not\nbacked up (your rule).", MemorySources.scopeLines(groups, false));
+    // the rule whole: its row wraps it
+    assertEquals("Groups with more than 25 people are not backed up (your rule).", MemorySources.scopeLines(groups, false));
     // a day as a value reads as one
     MemorySources.Scope last = demo().get("location").scope.get(1);
     assertEquals("Last export · " + GraphText.date(last.value, null), MemorySources.scopeTitle(last, null));
     assertFalse(MemorySources.scopeTitle(last, null).contains("-"));
     // the demo's days move with today (DemoMemorySources.moved): its 2026-10-02 is that many days on
     String written = DemoMemorySources.moved("2026-10-02", LocalDate.now(java.time.ZoneOffset.UTC));
-    assertEquals("19 episodes · last written " + written + "\n«A test note», «Another»", MemorySources.namespaceLines(demo().get("other").namespaces.get(0)));
+    assertEquals("19 entries · last written " + written + "\n«A test note», «Another»", MemorySources.namespaceLines(demo().get("other").namespaces.get(0)));
   }
 
   @Test public void theLastActionsLine () throws Exception {

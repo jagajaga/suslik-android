@@ -237,13 +237,14 @@ public final class MemoryPage {
       total = progress.total;
     }
     if (m.on) {
-      if (total <= 0) return "On: new days go into memory";
+      // on with nothing counted yet: say so, never "new days go in" over an empty memory
+      if (total <= 0) return "On: nothing in memory yet; new days go in after the next run";
       if (done >= total) return "All " + GraphText.num(total) + " days imported";
       return GraphText.num(done) + " of " + GraphText.num(total) + " days imported";
     }
     if (m.episodes > 0) return "Paused · " + GraphText.num(m.episodes) + " days in memory";
     if (m.ready > 0) return GraphText.num(m.ready) + " days ready";
-    return "Memory off";
+    return "Off: nothing goes into memory";
   }
 
   /** A history source's progress in the import, shown on its opt-in row once it is on; null when there is none. */

@@ -217,7 +217,7 @@ object SusMentions {
         UI.post {
           if (owner.isDestroyed) return@post
           if (r !is TdApi.Message) {
-            UI.showToast((r as? TdApi.Error)?.message ?: "The file is not available", Toast.LENGTH_SHORT)
+            UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, "The file is not available"), Toast.LENGTH_SHORT)
             return@post
           }
           android.util.Log.i("Suslik", "mention open file $fileId")

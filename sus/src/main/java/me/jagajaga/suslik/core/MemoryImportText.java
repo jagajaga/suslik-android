@@ -135,9 +135,10 @@ public final class MemoryImportText {
     }
     String amount = aboutUsd(m.estimateUsd);
     if (m.estimateUsd < 1) {
-      return amount + " more";
+      return amount + "\u00a0more";
     }
-    return "about " + amount + " more";
+    // "$172 more" stays together: never "more" alone on the next line
+    return "about " + amount + "\u00a0more";
   }
 
   /**
@@ -304,7 +305,11 @@ public final class MemoryImportText {
     if (m.ai == MemoryImport.Ai.SUBSCRIPTION) {
       return "Your server reads your history into Suslik's memory with your AI subscription. It takes no more than the share of the weekly limit you chose, and waits when that is used up.";
     }
-    return "Your server reads your history into Suslik's memory with your AI provider, paid with your API key. It never spends more than the cap you chose, and waits when the cap is reached.";
+    if (m.ai == MemoryImport.Ai.API_KEY) {
+      return "Your server reads your history into Suslik's memory with your AI provider, paid with your API key. It never spends more than the cap you chose, and waits when the cap is reached.";
+    }
+    // a server that does not say how it pays: nothing about keys or subscriptions it may not have
+    return "Your server reads your history into Suslik's memory with your AI. It never spends more than the cap you chose, and waits when the cap is reached.";
   }
 
   // ---------------------------------------------------------------- live (the page polls every few seconds)
@@ -322,7 +327,13 @@ public final class MemoryImportText {
   /** "Telegram · 26 Nov" (the day of history it is on), "Telegram, WhatsApp", "Nothing right now". */
   public static String now (MemoryImport m, long nowSeconds) {
     if (m.live == null || m.live.sending.isEmpty()) {
-      return "Nothing right now";
+      // why nothing goes in, never a bare "nothing"
+      if (m.state == MemoryImport.State.PAUSED) return "Nothing while it is paused";
+      if (m.state == MemoryImport.State.STALLED) return "Nothing: it has stalled";
+      if (m.state == MemoryImport.State.DONE) return "Nothing: your history is in";
+      if (m.state == MemoryImport.State.OFF) return "Nothing: the import is off";
+      // the next run's time is the row below
+      return m.nextRun > nowSeconds ? "Nothing until the next run" : "Nothing right now: between runs";
     }
     List<String> names = new ArrayList<>();
     for (MemoryImport.Sending e : m.live.sending) {
@@ -340,11 +351,11 @@ public final class MemoryImportText {
     return "Last added";
   }
 
-  /** "12 s ago", "4 min ago", "3 h ago", "6 days ago"; "—" when nothing is known. */
+  /** "12 s ago", "4 min ago", "3 h ago", "6 days ago"; "Not known yet" when the server does not say. */
   public static String lastAdded (MemoryImport m, long nowSeconds) {
     long at = m.lastAddedAt();
     if (at <= 0) {
-      return "—";
+      return "Not known yet";
     }
     return When.agoTicking(at, nowSeconds);
   }
@@ -353,13 +364,16 @@ public final class MemoryImportText {
     return "Speed";
   }
 
-  /** "52 an hour · 13 over the day" (conversation-days per hour: the last hour, then the day's average); "—" unknown. */
+  /**
+   * "52 in the last hour · 13 an hour on average" (conversation-days: the last hour's, then the last day's hourly
+   * average); "Not measured yet" before the server has measured it.
+   */
   public static String rate (MemoryImport m) {
     if (m.live == null) {
-      return "—";
+      return "Not measured yet";
     }
     long day = Math.round(m.live.lastDay);
-    return GraphText.num(m.live.lastHour) + " an hour · " + (day == 0 && m.live.lastDay > 0 ? "<1" : GraphText.num(day)) + " over the day";
+    return GraphText.num(m.live.lastHour) + " in the last hour · " + (day == 0 && m.live.lastDay > 0 ? "<1" : GraphText.num(day)) + " an hour on average";
   }
 
   public static String nextRunTitle () {
@@ -371,7 +385,7 @@ public final class MemoryImportText {
     if (m.continuous) {
       return "continuous";
     }
-    return m.nextRun > 0 ? when(m.nextRun, nowSeconds, zone, h24) : "—";
+    return m.nextRun > 0 ? when(m.nextRun, nowSeconds, zone, h24) : "Not scheduled";
   }
 
   // ---------------------------------------------------------------- sources and spending rows
@@ -415,7 +429,7 @@ public final class MemoryImportText {
    */
   public static String sourceValue (MemoryImport.Source s) {
     if (s.total <= 0) {
-      return "Nothing to import";
+      return "No history found to import";
     }
     if (s.done >= s.total) {
       return "Done · " + GraphText.num(s.total);

@@ -56,7 +56,7 @@ object SusMemoryImport {
     me.jagajaga.suslik.cache.SusGet.send(owner, sync, MemoryImport.PATH) { r -> done(answer(r)) }
 
   private fun answer(r: TdApi.Object): Answer = when (r) {
-    is TdApi.Text -> runCatching { Answer.Loaded(MemoryImport.parse(r.text)) }.getOrElse { Answer.Failed(it.message ?: it.toString()) }
+    is TdApi.Text -> runCatching { Answer.Loaded(MemoryImport.parse(r.text)) }.getOrElse { Answer.Failed(me.jagajaga.suslik.core.PlainReason.UNREADABLE) }
     is TdApi.Error -> when (r.code) {
       404 -> Answer.Missing
       403 -> Answer.Forbidden

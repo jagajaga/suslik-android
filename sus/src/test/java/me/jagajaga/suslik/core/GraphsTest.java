@@ -232,10 +232,13 @@ public class GraphsTest {
 
   @Test
   public void errorsSayWhatToDo () {
-    assertEquals("Graphs are not set up on this server", GraphText.error(501, "x"));
-    assertEquals("The graph is restarting — try again in a few minutes", GraphText.error(503, null));
+    assertEquals("Memory isn't set up on your server", GraphText.error(501, "x"));
+    assertEquals("Memory is starting up. Try again in a few minutes.", GraphText.error(503, null));
     assertEquals("Not in your people", GraphText.error(404, "whatever"));
-    assertEquals("Network error", GraphText.error(0, "Network error"));
+    // the memory store's error text and the engine's network text never reach him raw
+    assertEquals("Memory didn't answer. Try again in a minute.", GraphText.error(502, "neo4j: Connection refused"));
+    assertEquals(PlainReason.OFFLINE, GraphText.error(0, "Network error: Unable to resolve host"));
+    assertEquals("A plain sentence from the server.", GraphText.error(400, "A plain sentence from the server."));
   }
 
   @Test
@@ -342,12 +345,12 @@ public class GraphsTest {
     assertEquals(Arrays.asList("whatsapp", "wagroups"), wa.graphSources);
     assertEquals("vault/WhatsApp", wa.exportWhere);
     assertEquals("nothing in memory yet · backed up 18 Nov 2025", GraphText.catalogLine(wa, "2026-11-19"));
-    assertEquals("in memory: 18,680 episodes · 1 Apr 2016 – 11 Nov 2025", GraphText.catalogLine(tg, "2026-11-19"));
+    assertEquals("in memory: 18,680 entries · 1 Apr 2016 – 11 Nov 2025", GraphText.catalogLine(tg, "2026-11-19"));
     // the source page's words (MemorySources.status): no "Manual", "Import off", "Not in graph"
     assertEquals("Read directly", GraphText.status("outside"));
     assertEquals("Behind", GraphText.status("stale"));
     assertEquals("Off", GraphText.status("off"));
-    assertEquals("No schedule", GraphText.status("manual"));
+    assertEquals("Imported once · not updated automatically", GraphText.status("manual"));
     assertEquals("Not in memory yet", GraphText.status("waiting"));
     wa.status = "waiting";
     assertEquals("backed up 18 Nov 2025", GraphText.catalogLine(wa, "2026-11-19"));

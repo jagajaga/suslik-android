@@ -300,8 +300,8 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
         .onFailure {
           if (it is kotlinx.coroutines.CancellationException) return@onFailure // the screen closed
           android.util.Log.w("Suslik", "people: person $personId", it)
-          val message = it.message ?: it.javaClass.simpleName
-          if (page == null) { error = me.jagajaga.suslik.cache.SusNet.words(message, message); showHeader(); fill() } else sync?.failed(message) { load() }
+          val message = it.message ?: me.jagajaga.suslik.core.PlainReason.of(it)
+          if (page == null) { error = me.jagajaga.suslik.cache.SusNet.words(message, me.jagajaga.suslik.core.PlainReason.of(it)); showHeader(); fill() } else sync?.failed(message) { load() }
         }
     }
   }
@@ -338,7 +338,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
         first = false
         r.onSuccess { dossier = it; dossierError = null }.onFailure {
           android.util.Log.w("Suslik", "people: dossier", it)
-          dossierError = it.message ?: it.javaClass.simpleName
+          dossierError = me.jagajaga.suslik.core.PlainReason.of(it)
         }
         fill()
         android.util.Log.i("Suslik", "dossier: ${dossier?.status} facts=${dossier?.facts?.size} threads=${dossier?.threads?.size}")
@@ -643,7 +643,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   }
 
   private fun openIntent(i: Intent) {
-    runCatching { context().startActivity(i) }.onFailure { UI.showToast(it.message, Toast.LENGTH_SHORT) }
+    runCatching { context().startActivity(i) }.onFailure { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(it), Toast.LENGTH_SHORT) }
   }
 
   /** The chat button: the chat about this person (made once: bound to their recordings when there are any). */
@@ -678,7 +678,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
       val r = call(SusFunctions.Api("POST", "/api/v1/discussions", body))
       val chatId = (r as? TdApi.Text)?.let { runCatching { JSONObject(it.text).optLong("id") }.getOrNull() } ?: 0L
       if (chatId == 0L) {
-        UI.showToast((r as? TdApi.Error)?.message ?: "?", Toast.LENGTH_LONG)
+        UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_LONG)
         return 0L
       }
       for (i in 0 until 15) {
@@ -690,7 +690,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     }
     val r = call(SusFunctions.CreateChat(p.name))
     if (r !is TdApi.Chat) {
-      UI.showToast((r as? TdApi.Error)?.message ?: "?", Toast.LENGTH_LONG)
+      UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_LONG)
       return 0L
     }
     return r.id

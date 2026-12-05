@@ -226,7 +226,7 @@ class SusPersonPicker(context: Context, tdlib: Tdlib) : SusList(context, tdlib),
       runCatching { PeopleData.lastSeenByVoice(context()) }.onSuccess { lastSeen = it }
       runCatching { PeopleData.pickable(context(), "", lastSeen) }
         .onSuccess { everyone = it; error = null }
-        .onFailure { everyone = emptyList(); error = it.message ?: it.javaClass.simpleName }
+        .onFailure { everyone = emptyList(); error = me.jagajaga.suslik.core.PlainReason.of(it) }
       rebuild()
     }
   }

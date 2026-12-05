@@ -297,7 +297,7 @@ class SusConnectorsController(context: Context, tdlib: Tdlib) : SusConnectPage(c
       addCard(services.map { connectorRow(it) })
     }
     if (o != null && o.more == null && answered && unreachable == null) {
-      add(note("Your server offers no other services yet: Slack, Garmin, Oura and your own connectors come with a newer version of it."))
+      add(note("Your server offers no other services yet. Updating Suslik on your server adds them."))
       return@buildList
     }
     add(header("Your own"))
@@ -563,7 +563,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
       add(header("Resources"))
       val named = care.usage.size > 1
       care.usage.forEach { u ->
-        val of = if (named && u.container.isNotEmpty()) " · " + u.container else ""
+        val of = if (named && u.container.isNotEmpty()) " · " + Connect.partName(u.container, c.id) else ""
         val rows = mutableListOf<ListItem>()
         Connect.pidsLine(u).takeIf { it.isNotEmpty() }?.let {
           rows += multi(0, if (u.pidsHigh()) R.drawable.baseline_warning_24 else R.drawable.baseline_layers_24, "Processes$of", it, red = u.pidsHigh())
@@ -587,7 +587,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
       val several = (care.usage.map { it.container } + care.history.map { it.container }).filter { it.isNotEmpty() }.toSet().size > 1
       addCard(care.history.map { e ->
         multi(0, R.drawable.baseline_history_24, listOf(if (e.at > 0) Updates.ago(now - e.at * 1000L) else "", if (e.by.isNotEmpty()) "by " + e.by else "",
-          if (several) e.container else "").filter { it.isNotEmpty() }.joinToString(" · "), Connect.eventLine(e))
+          if (several) Connect.partName(e.container, c.id) else "").filter { it.isNotEmpty() }.joinToString(" · "), Connect.eventLine(e))
       })
     }
     val fixes = fixes(c)
@@ -664,12 +664,15 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
       else "Off: nothing goes into memory. Fetching costs nothing; importing counts toward your cap once you turn it on."))
   }
 
+  private fun daysText(n: Long): String = countText(n) + if (n == 1L) " day" else " days"
+
   private fun memoryLine(m: Connect.MemoryState, on: Boolean): String = when {
     memoryGoing != null -> if (on) "Turning on…" else "Turning off…"
-    on && m.episodes > 0 -> "${countText(m.episodes)} episodes in memory"
-    on -> "On: new days go into memory"
-    m.ready > 0 -> "${countText(m.ready)} episodes ready to import"
-    else -> "Off"
+    on && m.episodes > 0 -> daysText(m.episodes) + " in memory"
+    // on and nothing in yet: say so, and when it changes (not "new days go in" over an empty memory)
+    on -> "On: nothing in memory yet; new days go in after its next run"
+    m.ready > 0 -> "Off: " + daysText(m.ready) + " fetched, ready to go into memory"
+    else -> "Off: nothing goes into memory"
   }
 
   /** His own connector: Turn off (unsigned) or Turn on (signed), and Delete (signed). */

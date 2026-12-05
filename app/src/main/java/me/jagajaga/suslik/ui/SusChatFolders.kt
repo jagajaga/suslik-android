@@ -102,7 +102,7 @@ object SusChatFolders {
       item.setSelected(add)
       if (add) {
         tdlib.send(TdApi.AddChatToList(chatId, TdApi.ChatListFolder(folderId))) { _, error ->
-          if (error != null) UI.post { UI.showToast(error.message, Toast.LENGTH_SHORT) }
+          if (error != null) UI.post { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(error, null), Toast.LENGTH_SHORT) }
         }
       } else {
         tdlib.ui().removeChatFromChatFolder(folderId, chatId)

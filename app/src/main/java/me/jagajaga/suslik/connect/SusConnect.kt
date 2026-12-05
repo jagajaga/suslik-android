@@ -174,7 +174,8 @@ object SusConnect {
 
   /** "2 connected · 1 needs you", the Settings row's line. */
   fun summary(o: Connect.Overview?): String {
-    if (o == null) return "Google, WhatsApp, Telegram, Tailscale"
+    // before the server answered: say so, never a list of names that reads like a state
+    if (o == null) return "Loading…"
     val (ok, needs, _) = Connect.counts(o).let { Triple(it[0], it[1], it[2]) }
     val moving = o.connections.count { Connect.tone(it) == Connect.Tone.MOVING }
     return listOfNotNull(
@@ -186,7 +187,7 @@ object SusConnect {
 
   /** The row's title in the phone's language (the server's title is English). */
   fun title(id: String, fallback: String): String = when (id) {
-    "google" -> "Gmail and Calendar"
+    "google" -> "Google"
     "whatsapp" -> "WhatsApp"
     "telegram" -> "Telegram account"
     "bot" -> "Telegram bot"

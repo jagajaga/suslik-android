@@ -107,7 +107,7 @@ object SusSourcesStore {
           keepSource(context, s)
           answered(s)
         } else {
-          refused(error?.message ?: "?")
+          refused(me.jagajaga.suslik.core.PlainReason.of(error, me.jagajaga.suslik.core.PlainReason.UNREADABLE))
         }
         flush(context, tdlib, answered, refused, finished)
       }

@@ -59,6 +59,12 @@ import me.vkryl.core.StringUtils;
 public class OptionsLayout extends LinearLayout implements Animated, RootFrameLayout.MarginModifier {
   private final CustomTextView textView;
   private final CustomTextView headerView;
+  /**
+   * Suslik: a Suslik sheet's text (a question, a rule, a warning) in Android's own text view, wrapped at the sheet's
+   * width with no-break spaces honoured, so no screen width or font size can break a sentence mid-way; Telegram X's
+   * [CustomTextView] broke even at no-break spaces, which had the text pre-cut into lines by character count.
+   */
+  private @Nullable TextView suslikProse;
   private final ViewController<?> parent;
   private final @Nullable ThemeDelegate forcedTheme;
 
@@ -341,7 +347,54 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
     }
   }
 
+  /**
+   * Suslik: each paragraph's last two words joined by a no-break space (Android's text view honours it), so no short
+   * word is left alone on the last line at any width.
+   */
+  private static String suslikKeepLastWords (String text) {
+    String[] paras = text.split("\n", -1);
+    StringBuilder out = new StringBuilder(text.length());
+    for (int i = 0; i < paras.length; i++) {
+      if (i > 0) out.append('\n');
+      String p = paras[i];
+      int cut = p.lastIndexOf(' ');
+      if (cut > 0 && p.length() - cut - 1 <= 12 && p.substring(0, cut).trim().indexOf(' ') > 0) p = p.substring(0, cut) + '\u00a0' + p.substring(cut + 1);
+      out.append(p);
+    }
+    return out.toString();
+  }
+
+  /** Suslik: whether this sheet belongs to a Suslik screen (its prose goes in [suslikProse]). */
+  private boolean isSuslikSheet () {
+    return parent.getClass().getName().startsWith("me.jagajaga.suslik.");
+  }
+
+  private TextView suslikProse () {
+    if (suslikProse == null) {
+      suslikProse = new TextView(getContext());
+      suslikProse.setTypeface(Fonts.getRobotoRegular());
+      suslikProse.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f);
+      suslikProse.setLineSpacing(Screen.dp(2f), 1f);
+      suslikProse.setPadding(Screen.dp(16f), Screen.dp(14f), Screen.dp(16f), Screen.dp(6f));
+      suslikProse.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY);
+      suslikProse.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+      suslikProse.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+      addView(suslikProse, indexOfChild(textView) + 1);
+    }
+    return suslikProse;
+  }
+
   public void setInfo (String text, TextEntity[] entities, boolean isTitle, int maxLineCount) {
+    if (suslikProse != null) suslikProse.setVisibility(View.GONE);
+    if (!StringUtils.isEmpty(text) && !isTitle && isSuslikSheet()) {
+      textView.setVisibility(View.GONE);
+      TextView prose = suslikProse();
+      prose.setVisibility(View.VISIBLE);
+      prose.setText(suslikKeepLastWords(text));
+      prose.setTextColor(forcedTheme != null ? forcedTheme.getColor(ColorId.textLight) : Theme.getColor(ColorId.textLight));
+      prose.setMaxLines(maxLineCount > 0 ? maxLineCount : Integer.MAX_VALUE);
+      return;
+    }
     if (!StringUtils.isEmpty(text)) {
       textView.setVisibility(View.VISIBLE);
       textView.setMaxLineCount(maxLineCount);
@@ -361,10 +414,23 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
 
   /** Suslik (demo checks only): the info text's lines as laid out ([CustomTextView#suslikLines]). */
   public java.util.List<String> suslikInfoLines () {
+    if (suslikProse != null && suslikProse.getVisibility() == View.VISIBLE) {
+      java.util.List<String> out = new java.util.ArrayList<>();
+      android.text.Layout layout = suslikProse.getLayout();
+      CharSequence t = suslikProse.getText();
+      if (layout != null) for (int i = 0; i < layout.getLineCount(); i++) out.add(t.subSequence(layout.getLineStart(i), layout.getLineEnd(i)).toString().replace('\u00a0', ' ').trim());
+      return out;
+    }
     return textView.getVisibility() == View.VISIBLE ? textView.suslikLines() : java.util.Collections.emptyList();
   }
 
   public int getTextHeight () {
+    if (suslikProse != null && suslikProse.getVisibility() == View.VISIBLE) {
+      int width = UI.getContext(getContext()).getControllerWidth(this);
+      if (getMeasuredWidth() == 0 && suslikGlass) width -= 2 * Screen.dp(me.jagajaga.suslik.ui.glass.Glass.SHEET_MARGIN_DP);
+      suslikProse.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+      return suslikProse.getMeasuredHeight();
+    }
     if (textView.getVisibility() == View.VISIBLE) {
       return textView.getCurrentHeight(UI.getContext(getContext()).getControllerWidth(textView));
     } else {

@@ -164,7 +164,7 @@ object SusVoiceProgress {
       MeetingData.post("$path?async=true", body) { o, err ->
         if (gen != generation) return@post
         when {
-          o == null -> show(task.copy(status = VoiceTask.Status.FAILED, error = err ?: "?",
+          o == null -> show(task.copy(status = VoiceTask.Status.FAILED, error = err ?: me.jagajaga.suslik.core.PlainReason.FAILED,
             steps = task.steps.map { if (it.state == VoiceTask.State.RUNNING) it.copy(state = VoiceTask.State.FAILED) else it }))
           o.has("steps") -> { show(VoiceTasks.parse(o)); schedule(gen) }
           // A server without tasks answers the change itself (it is already done): show that.
@@ -244,7 +244,7 @@ object SusVoiceProgress {
       val (p, b) = if (same) "/v1/voices/${SusApi.q(m.id)}/merge" to JSONObject().put("into", voice)
         else "/v1/voices/${SusApi.q(voice)}/not" to JSONObject().put("person", m.id)
       MeetingData.post(p, b) { o, err ->
-        if (o == null) UI.showToast(err ?: "?", Toast.LENGTH_SHORT)
+        if (o == null) UI.showToast(err ?: me.jagajaga.suslik.core.PlainReason.FAILED, Toast.LENGTH_SHORT)
         settle(o != null)
       }
     }
@@ -286,7 +286,7 @@ object SusVoiceProgress {
       val note = when (t.status) {
         VoiceTask.Status.RUNNING -> "You can close this: it keeps going and tells you when it's done."
         VoiceTask.Status.DONE -> "Transcripts, People and this person's page now show it."
-        VoiceTask.Status.FAILED -> t.error ?: "?"
+        VoiceTask.Status.FAILED -> t.error?.takeIf { !me.jagajaga.suslik.core.PlainReason.isRaw(it) } ?: me.jagajaga.suslik.core.PlainReason.FAILED
         VoiceTask.Status.LOST -> VoiceTasks.summary(t, who)
       }
       add(ListItem(ListItem.TYPE_HEADER_MULTILINE, R.id.btn_suslikProgressNote, 0, note, false).setTextColorId(ColorId.textLight))

@@ -121,7 +121,7 @@ class SusNoteController(context: Context, tdlib: Tdlib, private val note: Note) 
     val dir = java.io.File(context().cacheDir, "notes-open").apply { mkdirs() }
     val file = java.io.File(dir, Note.openInName(note))
     runCatching { file.writeText(note.markdown) }.onFailure {
-      UI.showToast(it.message ?: "?", android.widget.Toast.LENGTH_LONG)
+      UI.showToast(me.jagajaga.suslik.core.PlainReason.of(it), android.widget.Toast.LENGTH_LONG)
       return
     }
     me.jagajaga.suslik.ui.SusShare.openWith(this, file, file.name, "text/markdown", "text/plain")

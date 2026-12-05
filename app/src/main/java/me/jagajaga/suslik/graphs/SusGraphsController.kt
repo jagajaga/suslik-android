@@ -556,7 +556,7 @@ class SusGraphsController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         UI.post {
           if (isDestroyed) return@post
           if (r is TdApi.Error) {
-            UI.showToast(r.message, android.widget.Toast.LENGTH_LONG)
+            UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), android.widget.Toast.LENGTH_LONG)
             return@post
           }
           val label = (r as? TdApi.Text)?.text?.let { runCatching { org.json.JSONObject(it).optString("label", "") }.getOrNull() }.orEmpty()

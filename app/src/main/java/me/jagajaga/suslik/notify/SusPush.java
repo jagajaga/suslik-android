@@ -187,7 +187,7 @@ public final class SusPush {
         p.edit().putString(KEY_TOKEN, token).putLong(KEY_REGISTERED_AT, now).apply();
         setError(context, "");
       } else {
-        setError(context, "gateway did not take the token: " + (r instanceof TdApi.Error ? ((TdApi.Error) r).code + " " + ((TdApi.Error) r).message : String.valueOf(r)));
+        setError(context, "gateway did not take the token: " + (r instanceof TdApi.Error ? ((TdApi.Error) r).code + " " + me.jagajaga.suslik.core.PlainReason.of(r, null) : String.valueOf(r)));
       }
       result.onResult(ok);
     });

@@ -217,8 +217,8 @@ class SusPeopleController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         .onFailure {
           if (it is kotlinx.coroutines.CancellationException) return@onFailure // the screen closed
           android.util.Log.w("Suslik", "people: list", it)
-          val message = it.message ?: it.javaClass.simpleName
-          if (data == null) { error = me.jagajaga.suslik.cache.SusNet.words(message, message); rebuild() } else sync.failed(message) { load() }
+          val message = it.message ?: me.jagajaga.suslik.core.PlainReason.of(it)
+          if (data == null) { error = me.jagajaga.suslik.cache.SusNet.words(message, me.jagajaga.suslik.core.PlainReason.of(it)); rebuild() } else sync.failed(message) { load() }
         }
     }
   }

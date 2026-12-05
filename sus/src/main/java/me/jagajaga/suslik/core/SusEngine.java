@@ -456,7 +456,7 @@ public final class SusEngine implements Client.Engine {
   }
 
   private static TdApi.Error toError (SusException e) {
-    return new TdApi.Error(e.code, e.getMessage() != null ? e.getMessage() : "Error");
+    return new TdApi.Error(e.code, e.getMessage() != null ? e.getMessage() : PlainReason.FAILED);
   }
 
   private boolean isReady () {

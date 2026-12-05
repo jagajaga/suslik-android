@@ -667,8 +667,8 @@ public final class DemoGraphs {
       warnings.put(new JSONObject().put("level", "warn").put("source", "telegram").put("text", "Telegram chats: 8 days behind (newest " + day(8) + ", last import " + day(0) + ")"))
         .put(new JSONObject().put("level", "warn").put("source", "groups").put("text", "Telegram groups: 8 days behind (newest " + day(8) + ", last import " + day(0) + ")"));
     }
-    warnings.put(new JSONObject().put("level", "info").put("source", "other").put("text", "25 episodes in memory come from none of the sources above"));
-    warnings.put(new JSONObject().put("level", "warn").put("source", "catalog").put("text", "Not in the graph: Google Calendar, Google Contacts, Slack. Suslik reads them directly."));
+    warnings.put(new JSONObject().put("level", "info").put("source", "other").put("text", "25 entries in memory come from none of your sources"));
+    warnings.put(new JSONObject().put("level", "warn").put("source", "catalog").put("text", "Not kept in memory: Google Calendar, Google Contacts, Slack. Suslik reads them directly."));
     JSONArray catalog = new JSONArray()
       .put(cat("telegram", "Telegram", true, 24680, tgAge, "2016-04-01", tgStatus, "Backed up daily to the vault", 0, "telegram", "groups"))
       .put(cat("whatsapp", "WhatsApp", true, 3456, 1, "2021-06-01", "ok", "Backed up daily to the vault", 1, "whatsapp", "wagroups"))
@@ -696,8 +696,8 @@ public final class DemoGraphs {
   private static JSONObject cat (String id, String label, boolean inGraph, int episodes, int newestAgo, String oldest, String status, String how, int exportAgo, String... sources) throws JSONException {
     JSONArray gs = new JSONArray();
     for (String x : sources) gs.put(x);
-    String note = inGraph ? "In the graph: " + episodes + " episodes, " + oldest + " to " + day(newestAgo) + ". " + how + "."
-      : (sources.length == 0 ? "Not in the graph. " + how + "." : "Not in the graph yet. " + how + ".");
+    String note = inGraph ? "In memory: " + episodes + " entries, " + oldest + " to " + day(newestAgo) + ". " + how + "."
+      : (sources.length == 0 ? "Not kept in memory. " + how + "." : "Nothing in memory yet. " + how + ".");
     JSONObject o = new JSONObject().put("id", id).put("label", label).put("inGraph", inGraph).put("graphSources", gs).put("episodes", episodes)
       .put("status", status).put("how", how).put("note", note);
     if (newestAgo >= 0) o.put("newest", day(newestAgo));
@@ -722,7 +722,7 @@ public final class DemoGraphs {
     if (stale) items.put(new JSONObject().put("id", "stale_source:telegram").put("kind", "stale_source").put("severity", "high")
       .put("title", "Telegram chats: nothing newer than " + day(8) + " (8 days)").put("detail", "last write " + day(0) + ", newest data " + day(8) + "; expected every 2 days")
       .put("subject", new JSONObject().put("type", "source").put("id", "telegram").put("label", "Telegram chats").put("lastWrite", day(0) + "T05:13:49Z").put("newest", day(8) + "T07:50:00Z"))
-      .put("actions", new JSONArray().put(act("ask", "Ask Suslik").put("prompt", "The graph has nothing from Telegram chats newer than " + day(8) + " (last import " + day(0) + "). Why is the import not bringing new data?")))
+      .put("actions", new JSONArray().put(act("ask", "Ask Suslik").put("prompt", "Memory has nothing from Telegram chats newer than " + day(8) + " (last import " + day(0) + "). Why is the import not bringing new data?")))
       .put("score", 8));
     items.put(new JSONObject().put("id", "junk_person:p_nv").put("kind", "junk_person").put("severity", "high")
       .put("title", "«Н.В.?» is listed as a person").put("detail", "named like a question; linked to 34 people in your network")
@@ -756,15 +756,15 @@ public final class DemoGraphs {
         .put(act("different", "Different people").put("method", "POST").put("path", people + "p_sam/different").put("body", new JSONObject().put("other", "p_samp"))))
       .put("score", 1.5));
     items.put(new JSONObject().put("id", "unnamed_group:tgchat_1000000001").put("kind", "unnamed_group").put("severity", "medium")
-      .put("title", "Group 1000000001 has no name in the roster").put("detail", "41 episodes, last " + day(108) + "; no title found in the Telegram notes either")
+      .put("title", "Group 1000000001 has no name in the roster").put("detail", "41 entries, last " + day(108) + "; no title found in the Telegram notes either")
       .put("subject", new JSONObject().put("type", "group").put("ns", "tgchat_1000000001").put("name", JSONObject.NULL).put("suggestedName", JSONObject.NULL))
       .put("actions", new JSONArray().put(new JSONObject().put("kind", "name").put("label", "Name it").put("available", false).put("why", "only the web People panel (graph-ui) can name a group today"))
         .put(act("ask", "Ask Suslik").put("prompt", "The Telegram group tgchat_1000000001 has no name in my roster. What is it?")))
       .put("score", 41));
     items.put(new JSONObject().put("id", "stray_namespace:main").put("kind", "stray_namespace").put("severity", "medium")
-      .put("title", "19 episodes in the namespace «main»").put("detail", "last written " + day(73) + ": Weekly plan, Call notes, Corrections")
+      .put("title", "19 entries from no source, filed as «main»").put("detail", "last written " + day(73) + ": Weekly plan, Call notes, Corrections")
       .put("subject", new JSONObject().put("type", "namespace").put("ns", "main").put("episodes", 19).put("examples", new JSONArray().put("Weekly plan").put("Call notes")))
-      .put("actions", new JSONArray().put(act("ask", "Ask Suslik").put("prompt", "The graph has 19 episodes in the namespace «main» (e.g. Weekly plan). Where should they live?")))
+      .put("actions", new JSONArray().put(act("ask", "Ask Suslik").put("prompt", "Memory has 19 entries from no source, filed as «main» (e.g. Weekly plan). Where should they live?")))
       .put("score", 19));
     items.put(new JSONObject().put("id", "bad_date:demo-1").put("kind", "bad_date").put("severity", "low")
       .put("title", "The boat rental ends before it starts").put("detail", "valid 2026-12-01, invalid 2026-03-01; in Trip to Varmond")

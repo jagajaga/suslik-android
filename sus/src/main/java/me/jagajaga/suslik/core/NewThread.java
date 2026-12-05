@@ -215,6 +215,6 @@ public final class NewThread {
   public static String failure (int status, String body, boolean online, String offlineText) {
     if (status == 0 || !online) return offlineText;
     String message = GatewayError.of(status, body).message;
-    return message.isEmpty() || message.startsWith("{") ? "Error " + status : message;
+    return PlainReason.of(status, message);
   }
 }

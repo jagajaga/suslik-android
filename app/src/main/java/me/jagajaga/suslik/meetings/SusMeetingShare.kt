@@ -119,7 +119,7 @@ object SusMeetingShare {
       UI.post {
         val files = written.getOrNull()
         if (files == null) {
-          UI.showToast(written.exceptionOrNull()?.message ?: "?", Toast.LENGTH_LONG)
+          UI.showToast(written.exceptionOrNull().let { me.jagajaga.suslik.core.PlainReason.of(it) }, Toast.LENGTH_LONG)
           return@post
         }
         if (c.isDestroyed) return@post

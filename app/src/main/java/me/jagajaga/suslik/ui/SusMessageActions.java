@@ -78,7 +78,7 @@ public final class SusMessageActions {
   private static void toggleFavourite (MessagesController c, TdApi.Message m) {
     boolean on = !me.jagajaga.suslik.core.SusEngine.isFavourite(m.chatId, m.id);
     c.tdlib().client().send(new me.jagajaga.suslik.core.SusFunctions.SetFavourite(m.chatId, m.id, on), r -> UI.post(() -> {
-      if (r instanceof TdApi.Error) UI.showToast(((TdApi.Error) r).message, Toast.LENGTH_SHORT);
+      if (r instanceof TdApi.Error) UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_SHORT);
       else UI.showToast(SusStrings.get(on ? SusStrings.FAV_ADDED : SusStrings.FAV_REMOVED), Toast.LENGTH_SHORT);
     }));
   }
@@ -203,7 +203,7 @@ public final class SusMessageActions {
           if (chat instanceof TdApi.Chat) {
             sendForward(c, fromChatId, messageIds, ((TdApi.Chat) chat).id, true);
           } else if (chat instanceof TdApi.Error) {
-            UI.post(() -> UI.showToast(((TdApi.Error) chat).message, Toast.LENGTH_LONG));
+            UI.post(() -> UI.showToast(me.jagajaga.suslik.core.PlainReason.of(chat, null), Toast.LENGTH_LONG));
           }
         });
       }
@@ -214,7 +214,7 @@ public final class SusMessageActions {
   private static void sendForward (MessagesController c, long fromChatId, long[] messageIds, long toChatId, boolean open) {
     c.tdlib().client().send(new SusFunctions.Forward(fromChatId, messageIds, toChatId), res -> UI.post(() -> {
       if (res instanceof TdApi.Error) {
-        UI.showToast(((TdApi.Error) res).message, Toast.LENGTH_LONG);
+        UI.showToast(me.jagajaga.suslik.core.PlainReason.of(res, null), Toast.LENGTH_LONG);
       } else {
         android.util.Log.i("Suslik", "forward done to=" + toChatId);
         UI.showToast(SusStrings.get(SusStrings.FORWARDED), Toast.LENGTH_SHORT);

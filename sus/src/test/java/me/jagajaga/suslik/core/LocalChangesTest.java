@@ -91,7 +91,7 @@ public class LocalChangesTest {
     assertEquals("Only the server's owner can do this", LocalChanges.refused(403, "owner_only"));
     assertEquals("This change is no longer on the server", LocalChanges.refused(404, ""));
     assertEquals("Only a change that blocks the update can be changed", LocalChanges.refused(409, ""));
-    assertEquals("Couldn't reach the server", LocalChanges.refused(0, " "));
+    assertEquals(PlainReason.OFFLINE, LocalChanges.refused(0, " "));
   }
 
   @Test public void demoShowsAppliedRetiredAndBlockedWithWaiting () throws Exception {
