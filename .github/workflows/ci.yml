@@ -356,7 +356,7 @@ jobs:
           echo "version_name=$(echo "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")" >> "$GITHUB_OUTPUT"
           echo "### Suslik APK: $(du -h suslik.apk | cut -f1), gradle ${BUILD_SECONDS}s, peak memory in use ${PEAK_MB} MB" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: suslik-apk
           path: suslik.apk
@@ -470,13 +470,13 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
           script: bash .github/scripts/smoke.sh suslik.apk shots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: gate-screenshots-${{ strategy.job-index }}
           path: shots
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name == 'push' && strategy.job-index == 0
         with:
           name: gated-apk
@@ -623,7 +623,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # scripts/next-version.sh reads the latest release
         run: ./gradlew --no-daemon -Pabi=arm64 -PsuslikVersion="$(sh scripts/next-version.sh android)" :app:assembleLatestRelease
       - run: cp "$(ls app/build/outputs/apk/latest/release/*.apk | head -1)" suslik-minified.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: suslik-minified-apk
           path: suslik-minified.apk
