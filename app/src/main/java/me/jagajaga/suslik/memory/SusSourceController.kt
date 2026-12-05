@@ -510,12 +510,40 @@ class SusSourceController(
     super.onBlur()
     UI.removePendingRunnable(poll)
     UI.removePendingRunnable(retry)
+    followAway()
   }
 
   override fun destroy() {
     super.destroy()
     UI.removePendingRunnable(poll)
     UI.removePendingRunnable(retry)
+    followAway()
+  }
+
+  /**
+   * An action still queued or running when this page goes (another page over it, or closed): followed on until its
+   * outcome ([SusFollow]), the source kept on the phone each time, so this page, Data health and the Memory page show
+   * how it ended when they open.
+   */
+  private fun followAway() {
+    val s = source
+    if (!MemorySources.busy(s)) return
+    val app = context().applicationContext
+    val id = s.id
+    val client = tdlib.client()
+    me.jagajaga.suslik.ui.SusFollow.follow("source:$id", me.jagajaga.suslik.core.ActionStatus.running(System.currentTimeMillis() / 1000),
+      MemorySources.POLL_MS, 30 * 60_000L) { done ->
+      client.send(SusFunctions.Api("GET", MemorySources.path(id), null)) { answer ->
+        val next = (answer as? TdApi.Text)?.let { runCatching { MemorySources.parseSource(it.text) }.getOrNull() }
+        UI.post {
+          if (next != null) SusSourcesStore.keepSource(app, next)
+          val now = System.currentTimeMillis() / 1000
+          done(if (next == null || MemorySources.busy(next)) null
+            else MemorySources.lastAction(next, now)?.let { k -> next.actions[k]?.let { MemorySources.actionStatus(k, it) } }
+              ?: me.jagajaga.suslik.core.ActionStatus.done(now, null))
+        }
+      }
+    }
   }
 
   companion object {

@@ -95,6 +95,9 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
   private val fetched = HashSet<String>()
   /** Problems fixed here in the last 5 minutes (the gateway caches issues that long): id → when. */
   private val acted = HashMap<String, Long>()
+  /** Problems fixed from here: their title as the row said it, then the outcome line once the server took the fix. */
+  private val titles = HashMap<String, String>()
+  private val done = LinkedHashMap<String, me.jagajaga.suslik.core.ActionStatus>()
   /** Fixes taken here the server has not confirmed (offline, unreachable): kept on disk, sent again (IssueFixes). */
   private val fixes = me.jagajaga.suslik.core.IssueFixes(host.context().filesDir)
   private val sending = HashSet<String>()
@@ -470,6 +473,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
   private fun post(issue: Graphs.Issue, a: Graphs.Action, body: String) {
     val path = a.path ?: return
     if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs fix ${a.kind} $path")
+    titles[issue.id] = issue.title
     fixes.add(me.jagajaga.suslik.core.IssueFixes.Fix(issue.id, a.kind, path, body, System.currentTimeMillis()))
     changed()
     flush()
@@ -488,6 +492,9 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
               fixes.remove(f.issueId)
               waiting.remove(f.issueId)
               acted[f.issueId] = System.currentTimeMillis()
+              // its outcome, said: the row leaves the list, and this line says what was done
+              done[f.issueId] = me.jagajaga.suslik.core.ActionStatus.done(System.currentTimeMillis() / 1000,
+                listOfNotNull(titles[f.issueId], GraphText.fixLabel(f.kind).lowercase()).joinToString(": "))
               if (SusDemo.isActive) android.util.Log.i("Suslik", "graphs fix synced ${f.kind} ${f.path}")
               if (!host.isDestroyed) load(Graphs.ISSUES_PATH, true)
             }
@@ -519,6 +526,10 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
 
   /** "2 fixes waiting to sync": what was fixed offline, sent once the server can be reached. A note, not a spinner. */
   private fun waitingNote(list: MutableList<ListItem>) {
+    // the fixes the server took lately, each with its outcome (as long as its problem stays hidden)
+    val now = System.currentTimeMillis() / 1000
+    done.entries.removeAll { now - it.value.at > 5 * 60 }
+    for (s in done.values) list.addNote(me.jagajaga.suslik.ui.SusFollow.line(host.context(), s))
     val n = waiting.count { it in fixes.ids() }
     if (n == 0) return
     list.addNote(GraphText.count(n.toLong(), "fix", "fixes") + " waiting to sync. Sent when the server can be reached")

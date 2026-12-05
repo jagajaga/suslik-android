@@ -8,7 +8,9 @@ import android.content.Context
 import android.text.InputType
 import android.view.View
 import android.widget.Toast
+import me.jagajaga.suslik.core.ActionStatus
 import me.jagajaga.suslik.core.Connect
+import me.jagajaga.suslik.ui.SusFollow
 import me.jagajaga.suslik.core.MemorySources
 import me.jagajaga.suslik.core.Updates
 import me.jagajaga.suslik.core.SecretsClient
@@ -412,7 +414,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
       "ways=${c?.ways()?.joinToString(",") { it.kind }} memory=${c?.memory?.on} on=${c?.on} " +
       "accounts=${c?.accounts?.size ?: 0} sending=$sending browser=${browsing()} failed=${failure != null} offline=${unreachable != null}")
     syncForm(c)
-    render(listOf(answered, unreachable, sending, failure, browsing(), memoryGoing, restarting, waitingRestart(), c?.state, c?.detail, c?.on, c?.needsSignin, c?.memory?.on, c?.memory?.episodes,
+    render(listOf(answered, unreachable, sending, failure, browsing(), memoryGoing, restarting, waitingRestart(), SusFollow.status(restartKey())?.phase, c?.state, c?.detail, c?.on, c?.needsSignin, c?.memory?.on, c?.memory?.episodes,
       c?.lastRun?.at, c?.accounts?.joinToString { it.label + it.name }, formKey, c?.needsKeys?.keys, careKey(c)).joinToString("|"))
     if (unreachable == null) schedule(sending || browsing() || c?.state == "waiting" || memoryGoing != null || restarting || waitingRestart())
   }
@@ -420,6 +422,23 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
   private fun browsing(): Boolean = browserUntil > System.currentTimeMillis()
 
   private fun waitingRestart(): Boolean = restartedUntil > System.currentTimeMillis()
+
+  private fun restartKey() = "restart:$cid"
+
+  /**
+   * A restart followed from here moved on (also after this page was closed and opened again); with its outcome the page
+   * asks again, so its state, resources and history say the same as the line.
+   */
+  private val followed: () -> Unit = { if (!isDestroyed) { if (SusFollow.status(restartKey())?.isOver() == true) reload() else show() } }
+
+  init {
+    SusFollow.listen(followed)
+  }
+
+  override fun destroy() {
+    SusFollow.unlisten(followed)
+    super.destroy()
+  }
 
   /** New fields (another form, as Garmin's code after the password): new rows, and nothing typed carries over. */
   private fun syncForm(c: Connect.Connector?) {
@@ -479,9 +498,15 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     val rows = mutableListOf<ListItem>()
     val state = when {
       sending -> "Connecting… The server checks with ${c.title}; this can take up to two minutes."
-      restarting -> "Restarting ${c.title}… It is back within a minute; nothing is lost."
+      restarting -> "Restarting ${c.title}…"
       failure != null -> failure!!
-      waitingRestart() && !c.isConnected() -> "Restarted. Waiting for ${c.title} to answer…"
+      // a restart is over when it answers again: its line until then, and its outcome after
+      // its outcome for two minutes, unless it has failed again since (then its own state)
+      SusFollow.status(restartKey())?.let { !it.isOver() || System.currentTimeMillis() / 1000 - it.at < 120 && Connect.tone(c) != Connect.Tone.FAILED } == true ->
+        SusFollow.status(restartKey())!!.let { st ->
+          // under way: what it is doing, since when; then its outcome
+          if (st.phase == ActionStatus.Phase.RUNNING && st.at > 0) "Restarting since " + me.jagajaga.suslik.core.When.time(st.at) else SusFollow.line(context(), st)
+        }
       browsing() && !c.isConnected() -> "Waiting for you to sign in to ${c.title} in the browser…"
       else -> connectorState(c).ifEmpty { "Not confirmed yet" }
     }
@@ -860,7 +885,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     val c = connector ?: return
     if (restarting) return
     if (unreachable != null) return explainOffline()
-    confirm("Restart ${c.title}? It stops for a moment and is back within a minute; nothing is lost.",
+    confirm("Restart ${c.title}? It stops for a moment and starts again; this page shows when it answers.",
       "Restart", R.drawable.baseline_refresh_24) {
       restarting = true
       failure = null
@@ -870,8 +895,18 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
         if (isDestroyed) return@call
         if (SusDemo.isActive) android.util.Log.i("Suslik", "connect connector restart $cid ok=${r.ok()} ${r.problem?.code ?: ""}")
         if (r.ok()) {
-          restartedUntil = System.currentTimeMillis() + 90_000L
-          UI.showToast("${c.title} restarted", Toast.LENGTH_SHORT)
+          // asked, not done: running until it answers again (followed even when this page closes), else no outcome
+          val asked = System.currentTimeMillis() / 1000
+          val ctx = context().applicationContext
+          val id = cid
+          restartedUntil = System.currentTimeMillis() + 5 * 60_000L
+          SusFollow.follow(restartKey(), ActionStatus.running(asked), 3_000L, 5 * 60_000L) { done ->
+            SusConnect.load(ctx) { o, _ ->
+              val now = SusConnect.catalog(o)?.get(id)
+              // back when the server says it answers again (connected and fine, not only "up")
+              done(if (now != null && now.isConnected() && Connect.tone(now) == Connect.Tone.CONNECTED) ActionStatus.done(System.currentTimeMillis() / 1000, "it answers again") else null)
+            }
+          }
           reload()
         } else {
           failure = r.problem?.message?.ifEmpty { null } ?: "${c.title} was not restarted."

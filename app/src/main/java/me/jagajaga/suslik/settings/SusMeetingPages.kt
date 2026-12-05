@@ -27,6 +27,12 @@ import me.jagajaga.meetingsync.FileEntry
 import me.jagajaga.meetingsync.FileUpload
 import me.jagajaga.meetingsync.Folder
 import me.jagajaga.meetingsync.Monitor
+import me.jagajaga.meetingsync.Wake
+import me.jagajaga.meetingsync.WatchLog
+import me.jagajaga.suslik.core.ActionStatus
+import me.jagajaga.suslik.core.MeetingScan
+import me.jagajaga.suslik.core.PlainReason
+import me.jagajaga.suslik.ui.SusFollow
 import me.jagajaga.meetingsync.NetworkMode
 import me.jagajaga.meetingsync.Prefs
 import me.jagajaga.meetingsync.RemoteRecording
@@ -55,6 +61,9 @@ import org.thunderdog.challegram.support.RippleSupport
 import org.thunderdog.challegram.ui.ListItem
 import org.thunderdog.challegram.widget.BetterChatView
 import java.util.Locale
+
+/** The folder check's follow ([SusFollow]): its line on the "Check the folder now" row. */
+private const val SCAN_KEY = "meetings:check-folder"
 
 /** Settings → Meetings (design 15): this phone's recordings, through meetingsync-core's watcher and uploader. */
 class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
@@ -114,7 +123,7 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
     add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikMeetSpeed, R.drawable.baseline_graphic_eq_24, str(SusStrings.MEET_SPEED_TEST), false))
     if (SusUploads.isEnabled(ctx)) {
       add(ListItem(ListItem.TYPE_SEPARATOR))
-      add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikMeetScan, R.drawable.baseline_autorenew_24, str(SusStrings.MEET_CHECK_NOW), false))
+      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikMeetScan, R.drawable.baseline_autorenew_24, str(SusStrings.MEET_CHECK_NOW), false))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
   }
@@ -123,6 +132,8 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
     val ctx = context()
     val p = prefs()
     when (item.id) {
+      // where the last check stands: running, what it found, or why it could not look
+      R.id.btn_suslikMeetScan -> view.setData(SusFollow.line(ctx, SCAN_KEY) ?: "Looks for new recordings at once")
       R.id.btn_suslikMeetUpload -> {
         view.setData(str(SusStrings.MEET_UPLOAD_SUB))
         view.toggler.setRadioEnabled(SusUploads.isEnabled(ctx), isUpdate)
@@ -226,6 +237,29 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
   /** Set when uploads are turned on: once watching starts, ask to be let off battery optimisation. */
   private var askBattery = false
 
+  /**
+   * Check the folder now: the scan itself, here and at once (not a wake-up queued for later), then what it found
+   * ("3 new recordings to send", "nothing new") or why it could not look, on the row.
+   */
+  private fun checkFolder() {
+    val ctx = context().applicationContext
+    if (SusFollow.status(SCAN_KEY)?.isOver() == false) return
+    val asked = System.currentTimeMillis() / 1000
+    SusFollow.set(SCAN_KEY, ActionStatus.running(asked))
+    refresh(R.id.btn_suslikMeetScan)
+    scope.launch {
+      val outcome = withContext(Dispatchers.IO) {
+        runCatching {
+          val looked = Monitor.scan(ctx, Wake.MANUAL) != null
+          MeetingScan.outcome(looked, WatchLog.read(ctx).toString(), System.currentTimeMillis() / 1000)
+        }.getOrElse { ActionStatus.failed(System.currentTimeMillis() / 1000, PlainReason.of(it)) }
+      }
+      SusFollow.set(SCAN_KEY, outcome)
+      requeue()
+      if (!isDestroyed) refresh(R.id.btn_suslikMeetScan)
+    }
+  }
+
   private fun startWatching() {
     val ctx = context()
     Monitor.start(ctx)
@@ -308,11 +342,7 @@ class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(con
         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.getOrThrow()))) }
           .onFailure { UI.showToast(String.format(str(SusStrings.MEET_SPEED_FAILED), me.jagajaga.suslik.core.PlainReason.of(it)), Toast.LENGTH_LONG) }
       }
-      R.id.btn_suslikMeetScan -> {
-        Monitor.scanNow(ctx)
-        requeue()
-        UI.showToast(str(SusStrings.MEET_CHECKING), Toast.LENGTH_SHORT)
-      }
+      R.id.btn_suslikMeetScan -> checkFolder()
     }
   }
 }

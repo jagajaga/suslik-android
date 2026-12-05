@@ -407,12 +407,18 @@ public final class Secrets {
     return new Change(id, phase, message, a.optString("message"), keys);
   }
 
-  /** How long the screens follow a change: about 3 minutes (a restart of the assistant takes about one). */
+  /** How long the screens follow a change closely: about 3 minutes (a restart of the assistant takes about one). */
   public static final long FOLLOW_MS = 180_000;
+  /** How long they keep following it after that, slowly, until it has an outcome: it is never left "applying". */
+  public static final long FOLLOW_MAX_MS = 30 * 60_000;
 
-  /** The wait before the next GET /changes/:id, or -1 to stop: every second for 30 s, then every 2 s, up to FOLLOW_MS. */
+  /**
+   * The wait before the next GET /changes/:id, or -1 to stop: every second for 30 s, every 2 s up to FOLLOW_MS, then
+   * every 15 s up to FOLLOW_MAX_MS.
+   */
   public static long nextPollMs (long followedMs) {
-    if (followedMs >= FOLLOW_MS) return -1;
+    if (followedMs >= FOLLOW_MAX_MS) return -1;
+    if (followedMs >= FOLLOW_MS) return 15_000;
     return followedMs < 30_000 ? 1000 : 2000;
   }
 

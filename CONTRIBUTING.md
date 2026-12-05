@@ -34,3 +34,4 @@ These tests fail when a rule above is broken; each prints what to do instead.
 | Plain words | `sus/src/test/java/me/jagajaga/suslik/core/UiLineBreaksGuardTest.java`: no line break inside a sentence, no prose cut by a character count | |
 | Plain words | `sus/src/test/java/me/jagajaga/suslik/core/PlainReasonGuardTest.java`: a failure reaches a toast only through `PlainReason` | |
 | Plain words | `sus/src/test/java/me/jagajaga/suslik/core/SubtitleWrapGuardTest.java`: a row's grey line wraps, never "…" | |
+| The status lifecycle | `sus/src/test/java/me/jagajaga/suslik/core/ActionStatusTest.java`: every action line ("Feed now", "Run now", "Restart", "Check the folder now") from `ActionStatus`: "Done" never without what it did, the asking never shown as done, an unknown state never raw, a failure always with a plain reason | |

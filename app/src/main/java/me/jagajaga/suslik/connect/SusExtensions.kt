@@ -10,7 +10,9 @@ import android.net.Uri
 import android.text.InputType
 import android.view.View
 import android.widget.Toast
+import me.jagajaga.suslik.core.ActionStatus
 import me.jagajaga.suslik.core.Connect
+import me.jagajaga.suslik.ui.SusFollow
 import me.jagajaga.suslik.core.ExtensionSheet
 import me.jagajaga.suslik.core.Extensions
 import me.jagajaga.suslik.core.SecretsClient
@@ -696,6 +698,11 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
         r.next.takeIf { it > 0 }?.let { "next " + moment(context(), it) }).joinToString(" · ")
       rows += valued(R.id.btn_suslikConnectorRun, if (last != null && !last.ok) R.drawable.baseline_error_24 else R.drawable.baseline_history_24,
         ExtensionSheet.runTitle(r), line)
+      // a run he started here: where it stands, until its outcome (and a while after)
+      SusFollow.status(followKey(r))?.let { s ->
+        rows += multi(0, if (s.isFailure()) R.drawable.baseline_error_24 else if (s.isOver()) R.drawable.baseline_check_circle_24 else R.drawable.baseline_sync_24,
+          ExtensionSheet.nowLabel(r), SusFollow.line(context(), s), red = s.isFailure())
+      }
     }
     for (r in e.runsNow()) rows += action(R.id.btn_suslikExtRunNow, R.drawable.baseline_sync_24, ExtensionSheet.nowLabel(r)).setData(r)
     addCard(rows)
@@ -1075,13 +1082,36 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
     }
   }
 
+  private fun followKey(run: Extensions.Run) = "ext-run:$eid:${run.id}"
+
+  /**
+   * Run now: asked, then running since it was asked (the server starts it at once), followed until its last run is a
+   * newer one than before: "Done 18:26" or "Failed 18:26: why" (the server says only {at, ok}, and lastRun.reason once
+   * it has one). The follow goes on when this page closes ([SusFollow]); the page shows it when it is open.
+   */
   private fun runNow(run: Extensions.Run) {
     if (!canSend()) return
+    val key = followKey(run)
+    if (SusFollow.status(key)?.isOver() == false) return
+    val asked = System.currentTimeMillis() / 1000
+    val before = run.last?.at ?: 0L
+    val ctx = context().applicationContext
+    val id = eid
+    SusFollow.set(key, ActionStatus.asking(asked))
     SusConnect.call("POST", path("/run/" + Uri.encode(run.id)), JSONObject()) { r ->
-      if (isDestroyed) return@call
-      if (SusDemo.isActive) android.util.Log.i("Suslik", "connect ext run $eid ${run.id} ok=${r.ok()} ${r.problem?.code ?: ""}")
-      if (r.ok()) UI.showToast(ExtensionSheet.runTitle(run) + ": started.", Toast.LENGTH_SHORT) else failed(r)
-      reload()
+      if (SusDemo.isActive) android.util.Log.i("Suslik", "connect ext run $id ${run.id} ok=${r.ok()} ${r.problem?.code ?: ""}")
+      if (r.ok()) {
+        SusFollow.follow(key, ActionStatus.running(asked), 5_000L, 30 * 60_000L) { done ->
+          SusConnect.load(ctx) { o, _ ->
+            val last = o?.extension(id)?.runs?.firstOrNull { it.id == run.id }?.last
+            done(if (last != null && last.at > before) (if (last.ok) ActionStatus.done(last.at, null) else ActionStatus.failed(last.at, last.reason)) else null)
+          }
+        }
+      } else {
+        SusFollow.set(key, ActionStatus.failed(asked, r.problem?.message))
+        if (!isDestroyed) failed(r)
+      }
+      if (!isDestroyed) reload()
     }
   }
 
@@ -1154,7 +1184,15 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
     return true
   }
 
+  /** A run followed from here moved on: its line changes (also when it was started from this page before). */
+  private val followed: () -> Unit = { if (!isDestroyed) show() }
+
+  init {
+    SusFollow.listen(followed)
+  }
+
   override fun destroy() {
+    SusFollow.unlisten(followed)
     closeLoopback()
     super.destroy()
   }

@@ -1027,28 +1027,40 @@ public final class MemorySources {
    * "started" as soon as the job was asked to start, shown as what it is ("Started 18:26").
    */
   public static String actionLine (String action, Action a, Backup b, long nowSeconds, ZoneId zone, boolean h24) {
-    String at = a.at > 0 ? " " + MemoryImportText.when(a.at, nowSeconds, zone, h24) : "";
-    switch (a.state) {
-      case "queued": return REMOVE.equals(action) ? "Removal queued, starts within a minute" : "Queued, starts within a minute";
-      case "running": {
-        long since = a.started > 0 ? a.started : a.at;
-        if (REMOVE.equals(action)) return "Removing" + (a.message.isEmpty() ? "…" : ": " + a.message);
-        return since > 0 ? "Running since " + MemoryImportText.when(since, nowSeconds, zone, h24) : "Running now";
-      }
-      case "done": {
-        if ("started".equals(a.message) && a.added < 0 && a.started == 0) return "Started" + at;
-        String what = a.added == 0 && a.reason.isEmpty() && a.message.startsWith("nothing added") ? a.message
-          : a.added == 0 ? "nothing new" + (a.reason.isEmpty() ? "" : ". " + a.reason)
-          : a.added > 0 ? "added " + (a.unit.isEmpty() ? GraphText.num(a.added) : units(a.added, a.unit)) : a.message;
-        return "Done" + at + (what.isEmpty() ? "" : " · " + what);
-      }
-      case "failed": {
-        String why = !a.reason.isEmpty() ? a.reason : a.message;
-        return "Failed" + at + (why.isEmpty() ? "" : ": " + why);
-      }
-      default: return a.state;
+    return ActionStatus.line(actionStatus(action, a), nowSeconds, zone, h24);
+  }
+
+  /**
+   * Where an action stands, as every "do it now" says it ([ActionStatus]): queued, running since, done with what it did
+   * (the server's result count, "nothing new", or its sentence), or failed with its plain reason. A server that says
+   * "done" with "started" as soon as it asked the job to start is "Started", never "done".
+   */
+  public static ActionStatus actionStatus (String action, Action a) {
+    long count = a.added;
+    String unit = a.unit.isEmpty() ? "item" : a.unit;
+    if ("failed".equals(a.state)) return ActionStatus.failed(a.at, a.reason.isEmpty() ? a.message : a.reason);
+    if ("done".equals(a.state) && REMOVE.equals(action) && count >= 0) return ActionStatus.done(a.at, "removed " + GraphText.num(count) + " " + unitWord(unit, count));
+    // nothing added, and the server says why: both, in its words
+    if ("done".equals(a.state) && count == 0 && !a.reason.isEmpty() && !PlainReason.isRaw(a.reason)) return ActionStatus.done(a.at, "nothing new. " + a.reason);
+    // a message that only repeats the state ("done", "ok") or is raw says nothing of what it did
+    String m = a.message.trim().toLowerCase(java.util.Locale.ROOT);
+    String message = m.equals("done") || m.equals("ok") || m.equals("finished") || PlainReason.isRaw(a.message) && !m.equals("started") ? "" : a.message;
+    return ActionStatus.of(a.state, a.at, a.started, message, count, unitWord(unit, 1), unitWord(unit, 2));
+  }
+
+  /** "day"/"days", "conversation"/"conversations": the server's unit for [n] things. */
+  static String unitWord (String unit, long n) {
+    boolean one = n == 1;
+    switch (unit == null ? "" : unit) {
+      case "conversation": return one ? "conversation" : "conversations";
+      case "thread": return one ? "mail thread" : "mail threads";
+      case "meeting": return one ? "meeting" : "meetings";
+      case "day": return one ? "day" : "days";
+      case "note": return one ? "note" : "notes";
+      default: return one ? "item" : "items";
     }
   }
+
 
   public static boolean actionFailed (Action a) {
     return "failed".equals(a.state);

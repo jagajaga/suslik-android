@@ -247,7 +247,9 @@ public class SecretsTest {
     assertEquals(1000, Secrets.nextPollMs(29_999));
     assertEquals(2000, Secrets.nextPollMs(30_000));
     assertEquals(2000, Secrets.nextPollMs(179_999));
-    assertEquals(-1, Secrets.nextPollMs(180_000));
+    // past the close follow it goes on slowly until an outcome, for up to half an hour
+    assertEquals(15_000, Secrets.nextPollMs(180_000));
+    assertEquals(-1, Secrets.nextPollMs(30 * 60_000));
   }
 
   // ---- what he types

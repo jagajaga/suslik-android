@@ -309,10 +309,17 @@ public final class Extensions {
   public static final class AtOk {
     public final long at;
     public final boolean ok;
+    /** Why it failed, in the server's words; "" when it does not say (servers before lastRun.reason). */
+    public final String reason;
 
     AtOk (long at, boolean ok) {
+      this(at, ok, "");
+    }
+
+    AtOk (long at, boolean ok, String reason) {
       this.at = at;
       this.ok = ok;
+      this.reason = reason == null ? "" : reason;
     }
   }
 
@@ -719,7 +726,7 @@ public final class Extensions {
   }
 
   private static AtOk atOk (JSONObject j) {
-    return j == null || !j.has("at") ? null : new AtOk(j.optLong("at", 0), j.optBoolean("ok", false));
+    return j == null || !j.has("at") ? null : new AtOk(j.optLong("at", 0), j.optBoolean("ok", false), j.isNull("reason") ? "" : j.optString("reason", ""));
   }
 
   private static List<String> strings (JSONArray a) {

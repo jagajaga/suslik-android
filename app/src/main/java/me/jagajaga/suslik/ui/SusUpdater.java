@@ -159,6 +159,8 @@ public final class SusUpdater {
       String base = result instanceof TdApi.Text ? ((TdApi.Text) result).text : null;
       if (base == null || !base.startsWith("http")) {
         if (state == CHECKING) setState(release != null ? AVAILABLE : IDLE);
+        // asked by him: never a check that silently does nothing
+        if (userInitiated) UI.showToast("Can't check for updates: this phone isn't signed in to a server.", Toast.LENGTH_LONG);
         return;
       }
       new Thread(() -> fetchManifest(c, base.replaceAll("/+$", ""), userInitiated), "Suslik updater").start();

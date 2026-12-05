@@ -218,6 +218,18 @@ public class MemorySourcesTest {
   }
 
   /** A request in the server's words: since, result {count, unit}, reason. */
+  /** suslik#11: a done always has a result; its count null is "not counted" (finished, no count), 0 is "nothing new". */
+  @Test public void aResultsCountNullIsNotNothingNew () throws Exception {
+    MemorySources.Source tg = MemorySources.parseSource(TELEGRAM);
+    String counted = TELEGRAM.replace("\"state\":\"running\",\"message\":\"\",\"at\":1795686540",
+      "\"state\":\"done\",\"message\":\"\",\"at\":1795686540,\"result\":{\"count\":%s,\"unit\":\"day\"}");
+    MemorySources.Source unknown = MemorySources.parseSource(String.format(counted, "null"));
+    MemorySources.Source zero = MemorySources.parseSource(String.format(counted, "0"));
+    String end = MemoryImportText.when(1795686540, NOW, ZONE, true);
+    assertEquals("Done " + end, MemorySources.actionLine("backup-now", unknown.actions.get("backup-now"), tg.backup, NOW, ZONE, true));
+    assertEquals("Done " + end + " · nothing new", MemorySources.actionLine("backup-now", zero.actions.get("backup-now"), tg.backup, NOW, ZONE, true));
+  }
+
   @Test public void aRequestsResultInItsUnit () throws Exception {
     MemorySources.Source tg = MemorySources.parseSource(TELEGRAM);
     MemorySources.Source s = MemorySources.parseSource("{\"id\":\"garmin\",\"kind\":\"graph\",\"actions\":{\"feed-now\":"
@@ -227,7 +239,7 @@ public class MemorySourcesTest {
     assertEquals(NOW - 120, a.started);
     String end = MemoryImportText.when(NOW - 60, NOW, ZONE, true);
     assertEquals("Done " + end + " · added 3 days", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
-    // a run that did not say how much: plain "Done", whatever the old-app message says; "nothing new" only for a known 0
+    // a run that did not say how much: plain "Done", never the message "done" or a count; "nothing new" only for a known 0
     for (String result : new String[] {"null", "{\"count\":null,\"unit\":\"day\"}"}) {
       MemorySources.Action u = MemorySources.parseSource("{\"id\":\"garmin\",\"kind\":\"graph\",\"actions\":{\"feed-now\":"
         + "{\"id\":\"b\",\"state\":\"done\",\"message\":\"done\",\"at\":" + (NOW - 60) + ",\"since\":" + (NOW - 120)
@@ -351,7 +363,8 @@ public class MemorySourcesTest {
     assertEquals("Done " + end + " · nothing added: the subscription pauses the feeders", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
     a.state = "failed";
     a.message = "ended with exit-code (status 1)";
-    assertEquals("Failed " + end + ": ended with exit-code (status 1)", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
+    // a raw exit code is no reason for him
+    assertEquals("Failed " + end + ": " + PlainReason.FAILED, MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
     // a server from before it followed the job: "done · started" only meant asked
     MemorySources.Action asked = new MemorySources.Action();
     asked.state = "done";

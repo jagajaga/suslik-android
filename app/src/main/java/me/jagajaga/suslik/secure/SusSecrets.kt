@@ -296,7 +296,8 @@ object SusSecrets {
 
   private fun poll(f: Followed) {
     val wait = Secrets.nextPollMs(System.currentTimeMillis() - f.since)
-    if (wait < 0 || followed !== f) return
+    if (followed !== f) return
+    if (wait < 0) return changed() // its line now says there is no outcome
     UI.post({
       if (followed !== f) return@post
       call("GET", "${Secrets.BASE}/changes/${f.id}", null) { r ->
@@ -323,11 +324,15 @@ object SusSecrets {
     val c = f.change
     val keys = c.keys.joinToString(", ") { keyName(it) }.ifEmpty { f.op }
     val restarts = c.keys.any { k -> Secrets.secret(overview, k)?.optBoolean("restartsAssistant", false) == true }
+    val waited = System.currentTimeMillis() - f.since
+    // never left "applying" for ever: past the close follow it says so, and past the last poll that it has no answer
+    if (!c.settled() && waited >= Secrets.FOLLOW_MAX_MS) return "$keys: no outcome after ${waited / 60_000} min. Your server never confirmed it; open Secrets later to check." to true
+    val slow = if (!c.settled() && waited >= Secrets.FOLLOW_MS) " (still waiting after ${waited / 60_000} min)" else ""
     return when (c.phase) {
-      Secrets.Phase.WAITING -> "Sent: waiting for your server" to false
-      Secrets.Phase.STAGED -> "$keys: waiting for the host to apply it" to false
-      Secrets.Phase.APPLYING -> (if (restarts) "$keys: applying, the assistant restarts (about a minute)"
-        else "$keys: applying") to false
+      Secrets.Phase.WAITING -> "Sent: waiting for your server$slow" to false
+      Secrets.Phase.STAGED -> "$keys: waiting for your server to apply it$slow" to false
+      Secrets.Phase.APPLYING -> (if (restarts) "$keys: applying, the assistant restarts$slow"
+        else "$keys: applying$slow") to false
       Secrets.Phase.APPLIED -> "$keys: " + c.applyMessage.ifEmpty { "applied" } to false
       Secrets.Phase.FAILED -> "$keys: not applied" + c.applyMessage.takeIf { it.isNotEmpty() }?.let { " · $it" }.orEmpty() to true
       Secrets.Phase.REFUSED -> c.message to true
