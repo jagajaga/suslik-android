@@ -135,14 +135,41 @@ public final class MemorySources {
   public static final class Action {
     public String id = "", state = "", message = "";
     public long at;
+    /** When its job really began (unix seconds, 0: not said); added: what a feed put into memory, in [unit]s (-1: not
+     * said); reason: why it failed or added nothing, in a plain sentence ("" when not said). */
+    public long started;
+    public long added = -1;
+    public String unit = "", reason = "";
 
     public boolean isPending () {
       return "queued".equals(state) || "running".equals(state);
     }
   }
 
+  /**
+   * A source's memory state, the one place every screen reads it (server docs/API.md "Memory sources", `state`):
+   * the server's own, or for a server from before it, built from the older fields by [fallbackState].
+   */
+  public static final class State {
+    /** Its memory switch; null: nothing to switch. */
+    public Boolean on;
+    /** off, waiting, running, current, behind, failed, upload, on_save, direct. */
+    public String feed = "current";
+    /** One plain sentence for why it is not current; null for none. */
+    public String why;
+    public Fix fix;
+    /** What is in memory, in [unit]s (the graph's own count). */
+    public long count;
+    public String unit = "item";
+    public long runningSince;
+    /** The server said it (false: built here from an older server's fields). */
+    public boolean given;
+  }
+
   public static final class Source {
     public String id = "", label = "", kind = "graph", status = "", how = "", oldest = "", newest = "";
+    /** Never null once parsed. */
+    public State state = new State();
     public long episodes;
     public Memory memory;
     public Backup backup;
@@ -339,10 +366,72 @@ public final class MemorySources {
         ac.state = text(x, "state");
         ac.message = text(x, "message");
         ac.at = x.optLong("at");
+        // since (the server's word) or started (its first draft)
+        ac.started = x.has("since") ? x.optLong("since") : x.optLong("started");
+        JSONObject res = x.optJSONObject("result");
+        if (x.has("result")) {
+          // the server says what a run did here: a count (0: nothing new), or null when the run did not say how much,
+          // which is a plain "Done" (its `message` is only for apps from before `result`)
+          ac.added = res != null && res.has("count") && !res.isNull("count") ? res.optLong("count", -1) : -1;
+          ac.unit = res == null ? "" : text(res, "unit");
+          if (ac.added < 0) ac.message = "";
+        } else {
+          ac.added = x.has("added") && !x.isNull("added") ? x.optLong("added", -1) : -1;
+        }
+        ac.reason = text(x, "reason");
       }
       s.actions.put(a, ac);
     }
+    JSONObject st = o.optJSONObject("state");
+    s.state = st != null ? parseState(st) : fallbackState(s);
     return s;
+  }
+
+  private static State parseState (JSONObject o) {
+    State st = new State();
+    st.given = true;
+    st.on = o.has("on") && !o.isNull("on") ? o.optBoolean("on") : null;
+    st.feed = text(o, "feed");
+    st.why = o.isNull("why") ? null : str(o, "why");
+    if (st.why != null && st.why.isEmpty()) st.why = null;
+    JSONObject f = o.optJSONObject("fix");
+    if (f != null && !text(f, "action").isEmpty()) {
+      st.fix = new Fix();
+      st.fix.action = text(f, "action");
+      st.fix.label = text(f, "label");
+    }
+    st.count = o.optLong("count");
+    st.unit = text(o, "unit").isEmpty() ? "item" : text(o, "unit");
+    st.runningSince = o.optLong("runningSince");
+    return st;
+  }
+
+  /**
+   * The state of a source from a server from before `state`: the only place the older fields (`status`, `episodes`,
+   * `behind`, `memory.on`) are read for what a source's memory is. Its count is in episodes.
+   */
+  public static State fallbackState (Source s) {
+    State st = new State();
+    st.on = s.memory == null ? null : s.memory.on;
+    st.count = s.episodes;
+    st.unit = "episode";
+    switch (s.status == null ? "" : s.status) {
+      case "stale": st.feed = "behind"; break;
+      case "off": st.feed = "off"; break;
+      case "waiting": st.feed = "waiting"; break;
+      case "manual": st.feed = s.upload != null ? "upload" : "on_save"; break;
+      case "outside": st.feed = "direct"; break;
+      default: st.feed = "current";
+    }
+    if (s.memory != null && s.memory.lastRun != null && s.memory.lastRun.running) {
+      st.feed = "running";
+      st.runningSince = s.memory.lastRun.at;
+    }
+    if (s.behind != null) {
+      st.why = s.behind.text.isEmpty() ? null : s.behind.text;
+      st.fix = s.behind.fix;
+    }
+    return st;
   }
 
   // ---------------------------------------------------------------- what the page shows
@@ -361,7 +450,7 @@ public final class MemorySources {
   public static List<Section> sections (Source s) {
     List<Section> out = new ArrayList<>();
     out.add(Section.HEADER);
-    if (s.behind != null) out.add(Section.BEHIND);
+    if (whyShown(s)) out.add(Section.BEHIND);
     if (!memoryRows(s).isEmpty()) out.add(Section.MEMORY);
     if (s.backup != null) out.add(Section.BACKUP);
     boolean scope = false, filter = false;
@@ -489,7 +578,7 @@ public final class MemorySources {
 
   /** The fix of why [s] is behind, as a request; null when there is none (or one this app does not know). */
   public static Request fix (Source s) {
-    Fix f = s.behind == null ? null : s.behind.fix;
+    Fix f = whyShown(s) ? s.state.fix : null;
     if (f == null) return null;
     switch (f.action) {
       case "memory-on": return setMemory(s.id, true);
@@ -536,21 +625,14 @@ public final class MemorySources {
       case "notes": return "Notes and diary";
       case "garmin": return "Garmin";
       case "slack": return "Slack";
-      case "other": return "Other namespaces";
+      case "other": return "Other memory";
       default: return label != null && !label.isEmpty() ? label : id;
     }
   }
 
-  /** The page's status word: "Up to date", "Behind", "Off", "Read directly", "As written". */
+  /** The page's status word, the same as Data health's ([GraphText#status]): one word for one state everywhere. */
   public static String status (String status) {
-    switch (status == null ? "" : status) {
-      case "ok": return "Up to date";
-      case "stale": return "Behind";
-      case "off": return "Off";
-      case "outside": return "Read directly";
-      case "manual": return "As written";
-      default: return status == null ? "" : status;
-    }
+    return GraphText.status(status);
   }
 
   public static String episodes (long n) {
@@ -567,10 +649,12 @@ public final class MemorySources {
    * source read directly has no episodes and no range (the dates the server has for it are not its own).
    */
   public static String headerLines (Source s, String today) {
-    String first = status(s.status);
-    if (s.isDirect() && s.episodes == 0) return first;
-    first += " · " + episodes(s.episodes) + " in memory";
-    if (s.episodes == 0) return first;
+    State st = s.state;
+    String first = feedWord(st.feed);
+    // read directly: nothing in memory to count; "Not in memory yet" already says there is nothing
+    if ("direct".equals(st.feed) || st.count == 0 && ("waiting".equals(st.feed) || "off".equals(st.feed) || "running".equals(st.feed))) return first;
+    first += " · " + units(st.count, st.unit) + " in memory";
+    if (st.count == 0) return first;
     String from = GraphText.date(s.oldest, today), to = GraphText.date(s.newest, today);
     if (from != null && to != null) return first + "\n" + from + " – " + to;
     if (to != null) return first + "\nnewest " + to;
@@ -581,9 +665,57 @@ public final class MemorySources {
     return "Why it's behind";
   }
 
+  /** Its header, by its state: why it is behind, why not in memory yet, why the last run failed. */
+  public static String behindHeader (Source s) {
+    switch (s.state.feed) {
+      case "waiting": return "Why it's not in memory yet";
+      case "failed": return "Why the last run failed";
+      case "upload": return "What it waits for";
+      default: return behindHeader();
+    }
+  }
+
+  /** The why part is shown: a sentence, for a state that is not fine (off is said by its switch, running by its line). */
+  public static boolean whyShown (Source s) {
+    if (s.state.why == null) return false;
+    switch (s.state.feed) {
+      case "waiting": case "behind": case "failed": case "upload": return true;
+      default: return false;
+    }
+  }
+
+  /** A state's word, the same on Data health and on the source's page. */
+  public static String feedWord (String feed) {
+    switch (feed == null ? "" : feed) {
+      case "current": return "Up to date";
+      case "behind": return "Behind";
+      case "off": return "Off";
+      case "waiting": return "Not in memory yet";
+      case "running": return "Feeding now";
+      case "failed": return "Last run failed";
+      case "upload": return "Waits for an export";
+      case "on_save": return "No schedule";
+      case "direct": return "Read directly";
+      default: return feed == null ? "" : feed;
+    }
+  }
+
+  /** "3 days", "1 conversation", "12,000 episodes": a count in its unit's words. */
+  public static String units (long n, String unit) {
+    switch (unit == null ? "" : unit) {
+      case "conversation": return GraphText.count(n, "conversation", "conversations");
+      case "thread": return GraphText.count(n, "thread", "threads");
+      case "meeting": return GraphText.count(n, "meeting", "meetings");
+      case "day": return GraphText.count(n, "day", "days");
+      case "note": return GraphText.count(n, "note", "notes");
+      case "episode": return GraphText.count(n, "episode", "episodes");
+      default: return GraphText.count(n, "item", "items");
+    }
+  }
+
   /** The fix's button: the server's label. */
   public static String fixLabel (Source s) {
-    Fix f = s.behind == null ? null : s.behind.fix;
+    Fix f = s.state.fix;
     if (f == null) return "";
     if (!f.label.isEmpty()) return f.label;
     boolean sync = s.backup != null && s.backup.isSync();
@@ -768,11 +900,36 @@ public final class MemorySources {
    */
   public static int lineWidth (int dp, boolean sheet) {
     int w = sheet ? (int) ((dp - 70) / 7.4) : (int) ((dp - 48) / 7.2);
-    return Math.max(32, Math.min(sheet ? 64 : 72, w));
+    // a sheet is never wider than a phone's; a row is as wide as the screen, so its lines are too (no cap: a cap broke
+    // sentences mid-way on a tablet or a phone with a small font)
+    return Math.max(32, sheet ? Math.min(64, w) : w);
   }
 
+  /**
+   * A note's text as the page shows it: the server's sentence whole, for its text view to wrap at the screen's own
+   * width. Never broken into lines here: only its dates ([keepDatesWhole]) and its last two words (no word alone on the
+   * last line) are joined by no-break spaces. The text's own line breaks stay; none is added.
+   */
+  public static String note (String text) {
+    String t = keepDatesWhole(text);
+    StringBuilder out = new StringBuilder(t.length());
+    String[] paras = t.split("\n", -1);
+    for (int i = 0; i < paras.length; i++) {
+      if (i > 0) out.append('\n');
+      String p = paras[i];
+      int cut = p.lastIndexOf(' ');
+      // the last word joins the one before it when it is short (a long one would push a whole line down)
+      if (cut > 0 && p.length() - cut - 1 <= LAST_WORD && p.substring(0, cut).trim().indexOf(' ') > 0) p = p.substring(0, cut) + '\u00a0' + p.substring(cut + 1);
+      out.append(p);
+    }
+    return out.toString();
+  }
+
+  /** The longest last word [note] keeps on the line of the word before it. */
+  static final int LAST_WORD = 12;
+
   public static String namespacesHeader () {
-    return "Namespaces outside your sources";
+    return "Memory from none of your sources";
   }
 
   /** "19 episodes · last written 2026-10-02" / "«A test note», «Another»". */
@@ -813,7 +970,7 @@ public final class MemorySources {
   }
 
   public static String namespacesNote () {
-    return "Tap a namespace to remove it from memory.";
+    return "Each group is named as it is stored. Tap one to remove it from memory.";
   }
 
   /**
@@ -867,8 +1024,8 @@ public final class MemorySources {
 
   /** What removing does, under the danger zone's row. */
   public static String removeNote (Source s) {
-    String n = episodes(s.episodes);
-    if (s.backup != null) return "Takes its " + n + " out of memory. The backup stays.";
+    String n = units(s.state.count, s.state.unit);
+    if (s.backup != null) return "Takes its " + n + " out of memory. " + (s.backup.isSync() ? "What was synced stays." : "The backup stays.");
     return "Takes its " + n + " out of memory.";
   }
 
@@ -879,11 +1036,12 @@ public final class MemorySources {
    */
   public static String removeQuestion (Source s) {
     String name = title(s);
-    StringBuilder b = new StringBuilder("Remove " + episodes(s.episodes) + " of " + name + " from memory?");
+    StringBuilder b = new StringBuilder("Remove " + units(s.state.count, s.state.unit) + " of " + name + " from memory?");
     boolean fed = s.memory != null && s.memory.on != null;
     if (fed) b.append(" Feeding stops.");
     if (s.backup != null) {
-      b.append(" The backup is kept: turning feeding back on feeds it all again, which takes time and AI budget.");
+      b.append(s.backup.isSync() ? " What was synced is kept: turning feeding back on feeds it all again, which takes time and AI budget."
+        : " The backup is kept: turning feeding back on feeds it all again, which takes time and AI budget.");
     } else if (fed) {
       b.append(" Turning feeding back on feeds it all again, which takes time and AI budget.");
     } else {
@@ -904,16 +1062,33 @@ public final class MemorySources {
     }
   }
 
-  /** "Back up now: queued, starts within a minute" / "…: running" / "…: done at 10:04" / "…: failed: <why>". */
+  /**
+   * An action's line under its button, in the phone's time zone, through its whole life: "Queued, starts within a
+   * minute", "Running since 18:25", then "Done 18:26 · added 12" / "Done 18:26 · nothing new" / "Done 18:26", or
+   * "Failed 18:26: <why>". The asking is not the doing: a server from before it followed its job says "done" with
+   * "started" as soon as the job was asked to start, shown as what it is ("Started 18:26").
+   */
   public static String actionLine (String action, Action a, Backup b, long nowSeconds, ZoneId zone, boolean h24) {
-    String name = actionName(action, b) + ": ";
+    String at = a.at > 0 ? " " + MemoryImportText.when(a.at, nowSeconds, zone, h24) : "";
     switch (a.state) {
-      case "queued": return name + "queued, starts within a minute";
-      case "running": return name + "running…";
-      case "done": return name + "done " + MemoryImportText.when(a.at, nowSeconds, zone, h24)
-        + (a.message.isEmpty() ? "" : " · " + a.message);
-      case "failed": return name + "failed" + (a.message.isEmpty() ? "" : ": " + a.message);
-      default: return name + a.state;
+      case "queued": return REMOVE.equals(action) ? "Removal queued, starts within a minute" : "Queued, starts within a minute";
+      case "running": {
+        long since = a.started > 0 ? a.started : a.at;
+        if (REMOVE.equals(action)) return "Removing" + (a.message.isEmpty() ? "…" : ": " + a.message);
+        return since > 0 ? "Running since " + MemoryImportText.when(since, nowSeconds, zone, h24) : "Running now";
+      }
+      case "done": {
+        if ("started".equals(a.message) && a.added < 0 && a.started == 0) return "Started" + at;
+        String what = a.added == 0 && a.reason.isEmpty() && a.message.startsWith("nothing added") ? a.message
+          : a.added == 0 ? "nothing new" + (a.reason.isEmpty() ? "" : ". " + a.reason)
+          : a.added > 0 ? "added " + (a.unit.isEmpty() ? GraphText.num(a.added) : units(a.added, a.unit)) : a.message;
+        return "Done" + at + (what.isEmpty() ? "" : " · " + what);
+      }
+      case "failed": {
+        String why = !a.reason.isEmpty() ? a.reason : a.message;
+        return "Failed" + at + (why.isEmpty() ? "" : ": " + why);
+      }
+      default: return a.state;
     }
   }
 

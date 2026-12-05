@@ -2,6 +2,7 @@ package me.jagajaga.suslik.core;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -12,6 +13,7 @@ import org.junit.Test;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -171,10 +173,10 @@ public class MemorySourcesTest {
       MemorySources.removeQuestion(tg));
     MemorySources.All all = demo();
     // no backup: nothing said to be kept
-    assertEquals("Remove 321 episodes of Recorded meetings from memory? Feeding stops. Turning feeding back on feeds it all again, which takes time and AI budget.",
+    assertEquals("Remove 321 meetings of Recorded meetings from memory? Feeding stops. Turning feeding back on feeds it all again, which takes time and AI budget.",
       MemorySources.removeQuestion(all.get("meetings")));
     // fed by hand: no feeding to stop
-    assertEquals("Remove 1,234 episodes of Notes and diary from memory? They come back only when fed again by hand.", MemorySources.removeQuestion(all.get("notes")));
+    assertEquals("Remove 1,234 notes of Notes and diary from memory? They come back only when fed again by hand.", MemorySources.removeQuestion(all.get("notes")));
     assertEquals("Remove 19 episodes in scratch from memory? They are deleted from the graph for good: there is no backup of them.",
       MemorySources.removeNamespaceQuestion(all.get("other").namespaces.get(0)));
   }
@@ -193,20 +195,98 @@ public class MemorySourcesTest {
     for (String line : MemorySources.priorityQuestion().split("\n")) assertTrue(line, line.length() <= MemorySources.SHEET_LINE && line.contains(" "));
   }
 
+  /** The server's `state` is what the page and Data health say; an older server's fields make the same state. */
+  @Test public void oneStatePerSource () throws Exception {
+    MemorySources.Source g = MemorySources.parseSource("{\"id\":\"garmin\",\"label\":\"Garmin\",\"kind\":\"graph\",\"status\":\"manual\",\"episodes\":0,"
+      + "\"memory\":{\"on\":true,\"canFeedNow\":true,\"schedule\":\"every 30 minutes\"},\"actions\":{},"
+      + "\"state\":{\"on\":true,\"feed\":\"waiting\",\"why\":\"Nothing is in memory yet: its first run has not happened.\","
+      + "\"fix\":{\"action\":\"feed-now\",\"label\":\"Feed now\"},\"count\":0,\"unit\":\"day\",\"runningSince\":null}}");
+    assertTrue(g.state.given);
+    assertEquals("waiting", g.state.feed);               // the catalog's "manual" never reaches the page
+    assertEquals("Not in memory yet", MemorySources.headerLines(g, "2026-12-05"));
+    assertTrue(MemorySources.sections(g).contains(Section.BEHIND));
+    assertEquals("Why it's not in memory yet", MemorySources.behindHeader(g));
+    assertEquals("POST /api/v1/memory/sources/garmin/feed-now {}", MemorySources.fix(g).toString());
+    MemorySources.Source fed = MemorySources.parseSource("{\"id\":\"garmin\",\"kind\":\"graph\",\"status\":\"ok\",\"episodes\":3,"
+      + "\"oldest\":\"2026-12-02\",\"newest\":\"2026-12-04\",\"actions\":{},\"state\":{\"on\":true,\"feed\":\"current\",\"count\":3,\"unit\":\"day\"}}");
+    assertEquals("Up to date · 3 days in memory\n2 Dec – 4 Dec", MemorySources.headerLines(fed, "2026-12-05"));
+    assertFalse(MemorySources.sections(fed).contains(Section.BEHIND));
+    // an older server: the same state from status, episodes and behind
+    MemorySources.Source old = MemorySources.parseSource(TELEGRAM);
+    assertFalse(old.state.given);
+    assertEquals("behind", old.state.feed);
+    assertEquals("Behind · 64,000 episodes in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(old, "2026-11-26"));
+    assertEquals(Arrays.asList("1 day", "2 conversations", "3 threads", "1 meeting", "5 notes", "7 items"),
+      Arrays.asList(MemorySources.units(1, "day"), MemorySources.units(2, "conversation"), MemorySources.units(3, "thread"),
+        MemorySources.units(1, "meeting"), MemorySources.units(5, "note"), MemorySources.units(7, "whatever")));
+    for (String f : new String[] {"off", "waiting", "running", "current", "behind", "failed", "upload", "on_save", "direct"}) {
+      assertFalse(f, MemorySources.feedWord(f).equals(f));
+    }
+  }
+
+  /** A request in the server's words: since, result {count, unit}, reason. */
+  @Test public void aRequestsResultInItsUnit () throws Exception {
+    MemorySources.Source tg = MemorySources.parseSource(TELEGRAM);
+    MemorySources.Source s = MemorySources.parseSource("{\"id\":\"garmin\",\"kind\":\"graph\",\"actions\":{\"feed-now\":"
+      + "{\"id\":\"a\",\"state\":\"done\",\"message\":\"added 3 days\",\"at\":" + (NOW - 60) + ",\"since\":" + (NOW - 120)
+      + ",\"result\":{\"count\":3,\"unit\":\"day\"}}}}");
+    MemorySources.Action a = s.actions.get("feed-now");
+    assertEquals(NOW - 120, a.started);
+    String end = MemoryImportText.when(NOW - 60, NOW, ZONE, true);
+    assertEquals("Done " + end + " · added 3 days", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
+    // a run that did not say how much: plain "Done", whatever the old-app message says; "nothing new" only for a known 0
+    for (String result : new String[] {"null", "{\"count\":null,\"unit\":\"day\"}"}) {
+      MemorySources.Action u = MemorySources.parseSource("{\"id\":\"garmin\",\"kind\":\"graph\",\"actions\":{\"feed-now\":"
+        + "{\"id\":\"b\",\"state\":\"done\",\"message\":\"done\",\"at\":" + (NOW - 60) + ",\"since\":" + (NOW - 120)
+        + ",\"result\":" + result + "}}}").actions.get("feed-now");
+      assertEquals(result, "Done " + end, MemorySources.actionLine("feed-now", u, tg.backup, NOW, ZONE, true));
+    }
+    MemorySources.Action zero = MemorySources.parseSource("{\"id\":\"garmin\",\"kind\":\"graph\",\"actions\":{\"feed-now\":"
+      + "{\"id\":\"c\",\"state\":\"done\",\"message\":\"nothing new\",\"at\":" + (NOW - 60) + ",\"result\":{\"count\":0,\"unit\":\"day\"}}}}").actions.get("feed-now");
+    assertEquals("Done " + end + " · nothing new", MemorySources.actionLine("feed-now", zero, tg.backup, NOW, ZONE, true));
+    a.added = 0;
+    a.reason = "The memory-import cap is reached.";
+    assertEquals("Done " + end + " · nothing new. The memory-import cap is reached.", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
+    a.state = "failed";
+    a.reason = "Garmin asked for a new sign-in.";
+    assertEquals("Failed " + end + ": Garmin asked for a new sign-in.", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
+  }
+
+  /** Guard: a note is the server's sentence whole; the text view wraps it. Nothing here may break it into lines. */
+  @Test public void aNoteNeverGetsALineBreak () throws Exception {
+    String how = "Fetched by its connector; its episodes go into the graph only while its memory switch is on.";
+    String note = MemorySources.note(how);
+    assertFalse(note, note.contains("\n"));
+    assertEquals(how, note.replace('\u00a0', ' '));
+    assertTrue("its last two words stay together", note.endsWith("is\u00a0on."));
+    assertEquals("one\ntwo three\u00a0four", MemorySources.note("one\ntwo three four"));   // its own breaks stay, none is added
+    // every sentence the demo's pages show, Garmin's first
+    for (MemorySources.Source s : demo().sources) {
+      List<String> texts = new ArrayList<>(s.notes);
+      texts.add(s.how);
+      if (s.behind != null) texts.add(s.behind.text);
+      for (String x : texts) assertFalse(s.id + ": " + x, MemorySources.note(x).contains("\n"));
+    }
+  }
+
   @Test public void linesFollowTheScreen () {
     assertEquals(43, MemorySources.lineWidth(360, false));
     assertEquals(50, MemorySources.lineWidth(411, false));
     assertEquals(39, MemorySources.lineWidth(360, true));
     assertEquals(46, MemorySources.lineWidth(411, true));
-    assertEquals(72, MemorySources.lineWidth(1280, false));
+    // a row is as wide as the screen: no cap, or a sentence breaks mid-way on a tablet (Garmin's page, 5 Dec 2026)
+    assertEquals(171, MemorySources.lineWidth(1280, false));
+    assertEquals(64, MemorySources.lineWidth(1280, true));
     // the sheet's fixed width fits the narrowest phone
     assertTrue(MemorySources.SHEET_LINE <= MemorySources.lineWidth(360, true));
   }
 
   @Test public void words () throws Exception {
-    assertEquals(Arrays.asList("Up to date", "Behind", "Off", "Read directly", "As written"),
+    // one word for one state, here and on Data health; no jargon ("As written", "Manual", "Import off")
+    assertEquals(Arrays.asList("Up to date", "Behind", "Off", "Read directly", "No schedule", "Not in memory yet"),
       Arrays.asList(MemorySources.status("ok"), MemorySources.status("stale"), MemorySources.status("off"),
-        MemorySources.status("outside"), MemorySources.status("manual")));
+        MemorySources.status("outside"), MemorySources.status("manual"), MemorySources.status("waiting")));
+    for (String st : new String[] {"ok", "stale", "off", "outside", "manual", "waiting"}) assertEquals(GraphText.status(st), MemorySources.status(st));
     MemorySources.Source tg = MemorySources.parseSource(TELEGRAM);
     assertEquals("Behind · 64,000 episodes in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(tg, "2026-11-26"));
     // read directly: no count, no range
@@ -265,13 +345,40 @@ public class MemorySourcesTest {
     assertEquals(Section.BACKUP, MemorySources.actionSection("backup-now"));
     assertEquals(Section.MEMORY, MemorySources.actionSection("feed-now"));
     assertEquals(Section.DANGER, MemorySources.actionSection("remove"));
-    assertEquals("Back up now: running…", MemorySources.actionLine("backup-now", tg.actions.get("backup-now"), tg.backup, NOW, ZONE, true));
+    MemorySources.Action run = tg.actions.get("backup-now");
+    assertEquals("Running since " + MemoryImportText.when(run.at, NOW, ZONE, true), MemorySources.actionLine("backup-now", run, tg.backup, NOW, ZONE, true));
+    // a run's whole life under its button, in the phone's own time zone (not the server's)
+    long askedAt = NOW - 600, began = NOW - 540, ended = NOW - 480;
     MemorySources.Action a = new MemorySources.Action();
     a.state = "queued";
-    assertEquals("Feed now: queued, starts within a minute", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
+    a.at = askedAt;
+    assertEquals("Queued, starts within a minute", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
+    a.state = "running";
+    a.started = began;
+    assertEquals("Running since " + MemoryImportText.when(began, NOW, ZONE, true), MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
+    a.state = "done";
+    a.at = ended;
+    a.added = 12;
+    a.message = "added 12";
+    String end = MemoryImportText.when(ended, NOW, ZONE, true);
+    assertEquals("Done " + end + " · added 12", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
+    a.added = 0;
+    a.message = "nothing new";
+    assertEquals("Done " + end + " · nothing new", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
+    a.message = "nothing added: the subscription pauses the feeders";
+    assertEquals("Done " + end + " · nothing added: the subscription pauses the feeders", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
     a.state = "failed";
-    a.message = "the feeder is busy";
-    assertEquals("Feed now: failed: the feeder is busy", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
+    a.message = "ended with exit-code (status 1)";
+    assertEquals("Failed " + end + ": ended with exit-code (status 1)", MemorySources.actionLine("feed-now", a, tg.backup, NOW, ZONE, true));
+    // a server from before it followed the job: "done · started" only meant asked
+    MemorySources.Action asked = new MemorySources.Action();
+    asked.state = "done";
+    asked.message = "started";
+    asked.at = ended;
+    assertEquals("Started " + end, MemorySources.actionLine("feed-now", asked, tg.backup, NOW, ZONE, true));
+    // the same instant in another zone shows that zone's clock
+    java.time.ZoneId la = java.time.ZoneId.of("America/Los_Angeles"), tokyo = java.time.ZoneId.of("Asia/Tokyo");
+    assertNotEquals(MemorySources.actionLine("feed-now", a, tg.backup, NOW, la, true), MemorySources.actionLine("feed-now", a, tg.backup, NOW, tokyo, true));
     // a finished one older than a day is old news
     MemorySources.Source old = MemorySources.parseSource(TELEGRAM.replace("\"state\":\"running\",\"message\":\"\",\"at\":1795686540", "\"state\":\"done\",\"message\":\"\",\"at\":1795000000"));
     assertNull(MemorySources.lastAction(old, NOW));

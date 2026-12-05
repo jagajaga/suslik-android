@@ -223,7 +223,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
     if (h.catalog.isNotEmpty()) {
       val loose = h.sources.filter { s -> h.catalog.none { it.graphSources.contains(s.id) } }
       if (loose.isNotEmpty()) {
-        list.addHeader("Also in the graph")
+        list.addHeader("Also in memory")
         list.addCard(loose.map { row(it) })
       }
     }
@@ -258,10 +258,8 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
 
   // ---------------------------------------------------------------- rows
 
-  /** A status's tile: behind red, fine green, outside the graph violet, the rest (off, manual) grey. */
-  private fun statusTile(status: String): Int = when (status) {
-    "stale" -> 0xFFE5484D.toInt(); "ok" -> 0xFF4CAF50.toInt(); "outside" -> 0xFF8B6CE0.toInt(); else -> 0xFF8E99A4.toInt()
-  }
+  /** A status's tile, the same as the source's own page (SusSourceController.statusTile). */
+  private fun statusTile(status: String): Int = me.jagajaga.suslik.memory.SusSourceController.statusTile(status)
 
   /** A problem's tile by severity: high red, medium amber, the rest blue. */
   private fun severityTile(severity: String?): Int = when (severity) { "high" -> 0xFFE5484D.toInt(); "medium" -> 0xFFF5A33A.toInt(); else -> 0xFF3390EC.toInt() }
@@ -296,7 +294,8 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
    * no status before it.
    */
   private fun statusLines(status: String, line: String): String {
-    val parts = line.split(" · ").filter { it.isNotEmpty() }.toMutableList()
+    // "Not in memory yet" says what "nothing in memory yet" would say again
+    val parts = line.split(" · ").filter { it.isNotEmpty() && !(status == "waiting" && it == "nothing in memory yet") }.toMutableList()
     if (status != "outside") parts.add(0, GraphText.status(status))
     if (parts.isEmpty()) return ""
     parts[0] = parts[0].replaceFirstChar { it.titlecase(java.util.Locale.getDefault()) }
@@ -317,10 +316,16 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
         described = title + ", " + GraphText.status(d.status)
       }
       is Graphs.CatalogEntry -> {
-        // its setup's status when the server has it (feeding paused there: "off"), else the catalog's
-        val status = sourceShown(d.id)?.status?.takeIf { it.isNotEmpty() } ?: d.status
-        title = GraphText.catalogLabel(d); lines = statusLines(status, GraphText.catalogLine(d, today)); tile = statusTile(status)
-        described = title + ", " + GraphText.status(status)
+        // a source the sources list has: its one state, as its own page says it (word, count, dates); the catalog only
+        // for what that list does not have
+        val s = sourceShown(d.id)
+        if (s != null) {
+          title = GraphText.catalogLabel(d); lines = MemorySources.headerLines(s, today); tile = statusTile(s.state.feed)
+          described = title + ", " + MemorySources.feedWord(s.state.feed)
+        } else {
+          title = GraphText.catalogLabel(d); lines = statusLines(d.status, GraphText.catalogLine(d, today)); tile = statusTile(d.status)
+          described = title + ", " + GraphText.status(d.status)
+        }
       }
       is Graphs.Issue -> {
         val pending = pendingLine(d.id)

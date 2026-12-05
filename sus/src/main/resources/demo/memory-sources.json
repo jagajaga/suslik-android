@@ -551,13 +551,28 @@
   {
    "id": "garmin",
    "label": "Garmin",
-   "kind": "direct",
-   "status": "outside",
-   "how": "Synced every 30 minutes for Suslik to read; not fed into the graph.",
+   "kind": "graph",
+   "status": "waiting",
+   "how": "Its data goes into memory only while Feed into memory is on.",
    "episodes": 0,
-   "oldest": "2026-06-01",
-   "newest": "2026-11-17",
-   "memory": null,
+   "oldest": "",
+   "newest": "",
+   "memory": {
+    "on": true,
+    "since": null,
+    "sinceOffered": false,
+    "priority": null,
+    "waitsFor": null,
+    "schedule": "every 30 minutes",
+    "lastRun": {
+     "at": 1795685400,
+     "message": "",
+     "ok": true,
+     "running": false
+    },
+    "canFeedNow": true,
+    "canRemove": false
+   },
    "backup": {
     "word": "sync",
     "on": true,
@@ -572,11 +587,21 @@
     "canRunNow": true
    },
    "scope": [],
-   "behind": null,
-   "connection": null,
+   "behind": {
+    "reason": "waiting",
+    "text": "Nothing is in memory yet: the runs so far found nothing to add.",
+    "fix": {
+     "action": "feed-now",
+     "label": "Feed now"
+    }
+   },
+   "connection": {
+    "id": "more:garmin",
+    "title": "Garmin"
+   },
    "upload": null,
    "notes": [
-    "Not fed into memory: Suslik reads health numbers directly, and a graph of facts does not suit them."
+    "Suslik reads your health numbers directly; memory gets one short daily summary, and only once you turn this on."
    ],
    "namespaces": [],
    "actions": {
@@ -694,7 +719,7 @@
   },
   {
    "id": "other",
-   "label": "Other namespaces",
+   "label": "Other memory",
    "kind": "other",
    "status": "manual",
    "how": "",

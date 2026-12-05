@@ -657,8 +657,8 @@ public final class DemoGraphs {
       .put(source("location", "Locations", 1, 246, 10, 10, null, 0, 1, "ok"))
       .put(source("notes", "Notes", 1, 1234, 4, 4, null, 0, 2, "manual"))
       // feature: memory.sources
-      // namespaces of no known source (the setup page of "Other namespaces" removes them one by one)
-      .put(source("other", "Other", 2, 25, 55, 55, null, 0, 0, "manual"))
+      // namespaces of no known source (the setup page of "Other memory" removes them one by one)
+      .put(source("other", "Other memory", 2, 25, 55, 55, null, 0, 0, "manual"))
       // feature: connect.list
       // a catalog connector's memory (Oura, memory on: its own namespace cx_oura)
       .put(source("cx_oura", "Oura", 1, 412, 0, 0, 1, 4, 28, "ok"));
@@ -667,8 +667,8 @@ public final class DemoGraphs {
       warnings.put(new JSONObject().put("level", "warn").put("source", "telegram").put("text", "Telegram chats: 8 days behind (newest " + day(8) + ", last import " + day(0) + ")"))
         .put(new JSONObject().put("level", "warn").put("source", "groups").put("text", "Telegram groups: 8 days behind (newest " + day(8) + ", last import " + day(0) + ")"));
     }
-    warnings.put(new JSONObject().put("level", "info").put("source", "other").put("text", "25 episodes in namespaces outside the known sources"));
-    warnings.put(new JSONObject().put("level", "warn").put("source", "catalog").put("text", "Not in the graph: Google Calendar, Google Contacts, Garmin, Slack. Suslik reads them directly."));
+    warnings.put(new JSONObject().put("level", "info").put("source", "other").put("text", "25 episodes in memory come from none of the sources above"));
+    warnings.put(new JSONObject().put("level", "warn").put("source", "catalog").put("text", "Not in the graph: Google Calendar, Google Contacts, Slack. Suslik reads them directly."));
     JSONArray catalog = new JSONArray()
       .put(cat("telegram", "Telegram", true, 24680, tgAge, "2016-04-01", tgStatus, "Backed up daily to the vault", 0, "telegram", "groups"))
       .put(cat("whatsapp", "WhatsApp", true, 3456, 1, "2021-06-01", "ok", "Backed up daily to the vault", 1, "whatsapp", "wagroups"))
@@ -678,11 +678,12 @@ public final class DemoGraphs {
       .put(cat("contacts", "Google Contacts", false, 0, -1, null, "outside", "Suslik reads it directly", -1))
       .put(cat("location", "Google Maps timeline", true, 246, 10, "2017-01-01", "ok", "Each Timeline export you send", -1, "location"))
       .put(cat("notes", "Notes", true, 1234, 4, "2019-01-01", "manual", "The Obsidian vault, read-only", -1, "notes"))
-      .put(cat("garmin", "Garmin", false, 0, -1, null, "outside", "Suslik reads it directly", -1))
+      // Garmin's connector with its feeding on and nothing in memory yet (its page says why)
+      .put(cat("garmin", "Garmin", false, 0, -1, null, "waiting", "Its data goes into memory only while Feed into memory is on", -1, "cx_garmin"))
       .put(cat("slack", "Slack", false, 0, -1, null, "outside", "Read and written through Slack's own tools", -1))
       // the connectors' sources, after the built-in ones in the server's order (no fixed list on the phone)
       .put(cat("cx-oura", "Oura", true, 412, 0, "2025-11-27", "ok", "Fetched every 6 hours by its connector", -1, "cx_oura"));
-    if (DemoConnect.installed("my-weather")) catalog.put(cat("cx-my-weather", "Weather", false, 0, -1, null, "off", "Your own connector; memory is off until you turn it on", -1));
+    if (DemoConnect.installed("my-weather")) catalog.put(cat("cx-my-weather", "Weather", false, 0, -1, null, "off", "Your own connector; memory is off until you turn it on", -1, "cx_my_weather"));
     return new JSONObject().put("view", "health").put("generatedAt", isoNow()).put("catalog", catalog)
       .put("totals", new JSONObject().put("namespaces", 5000).put("episodes", 80000).put("entities", 170000).put("linkedEntities", 4000).put("facts", 250000).put("entitiesWithoutFacts", 40000))
       .put("sources", sources)

@@ -108,16 +108,21 @@ class SusSourceController(
     for (section in sections) {
       when (section) {
         Section.HEADER -> {
-          addCard(listOf(info(R.id.btn_suslikSourceHeader, MemorySources.title(s), MemorySources.headerLines(s, today), sourceIcon(s.id), statusTile(s.status))))
+          addCard(listOf(info(R.id.btn_suslikSourceHeader, MemorySources.title(s), MemorySources.headerLines(s, today), sourceIcon(s.id), statusTile(s.state.feed))))
           MemorySourcesQueue.freshness(savedAt, System.currentTimeMillis(), offline)?.let { note(it, if (offline) ColorId.textNegative else 0) }
           if (s.how.isNotEmpty()) note(MemorySources.keepDatesWhole(s.how))
         }
         Section.BEHIND -> {
           // the server's sentence in a text view (its dates kept whole), its one fix under it
-          val b = s.behind!!
-          addHeader(MemorySources.behindHeader())
-          note(MemorySources.keepDatesWhole(b.text))
-          if (MemorySources.fix(s) != null) addCard(listOf(action(R.id.btn_suslikSourceFix, fixIcon(b.fix!!.action), MemorySources.fixLabel(s), RED)))
+          // its state's sentence (server `state.why`, or an older server's `behind`) and its one fix
+          val st = s.state
+          addHeader(MemorySources.behindHeader(s))
+          note(st.why!!)
+          // not in memory yet is not a fault: its fix in the memory card's colour, not red, and not a second Feed now
+          // when the memory card right under it has one
+          val waiting = st.feed == "waiting"
+          val again = waiting && st.fix?.action == MemorySources.FEED_NOW && s.memory?.canFeedNow == true
+          if (MemorySources.fix(s) != null && !again) addCard(listOf(action(R.id.btn_suslikSourceFix, fixIcon(st.fix!!.action), MemorySources.fixLabel(s), if (waiting) MEMORY else RED)))
         }
         Section.MEMORY -> {
           addHeader(MemorySources.memoryHeader())
@@ -241,8 +246,12 @@ class SusSourceController(
       .setData(Cell(MemorySources.scopeTitle(sc, today), lines = lines, key = sc.id))
   }
 
-  /** A line of text between cards: its dates and last words kept whole (no word alone on its last line). */
-  private fun MutableList<ListItem>.note(text: String, color: Int = 0) = addNote(MemorySources.lines(MemorySources.keepDatesWhole(text), rowLine), color)
+  /**
+   * A line of text between cards, wrapped by its own text view to whatever width the screen has: never broken by a
+   * count of characters (a sentence broken mid-way on wider screens, Garmin's page 5 Dec 2026). Its dates and its last
+   * two words are kept whole ([MemorySources.note]).
+   */
+  private fun MutableList<ListItem>.note(text: String, color: Int = 0) = addNote(MemorySources.note(text), color)
 
   /** An action asked while offline: its line until it is sent. */
   private fun MutableList<ListItem>.pendingNote(s: MemorySources.Source, waiting: Set<String>, action: String) {
@@ -513,14 +522,20 @@ class SusSourceController(
   companion object {
     private val RED = 0xFFE5484D.toInt()
     private val GREY = 0xFF8E99A4.toInt()
+    private val AMBER = 0xFFF5A33A.toInt()
     private val MEMORY = 0xFF8B6CE0.toInt()
     private val BACKUP = 0xFF3390EC.toInt()
     private val SYNC = 0xFF22B3A0.toInt()
     private val UPLOAD = 0xFFFF8A3D.toInt()
 
-    /** A status's tile, as Data health's rows: behind red, fine green, read directly violet, the rest grey. */
-    fun statusTile(status: String): Int = when (status) {
-      "stale" -> RED; "ok" -> 0xFF4CAF50.toInt(); "outside" -> 0xFF8B6CE0.toInt(); else -> GREY
+    /**
+     * A state's tile (`state.feed`, or a catalog status for what the sources list does not have), here and on Data
+     * health's rows: behind or failed red, current green, read directly violet, not in memory yet or running amber,
+     * the rest grey.
+     */
+    fun statusTile(feed: String): Int = when (feed) {
+      "behind", "failed", "stale" -> RED; "current", "ok" -> 0xFF4CAF50.toInt(); "direct", "outside" -> 0xFF8B6CE0.toInt()
+      "waiting", "running" -> AMBER; else -> GREY
     }
 
     fun sourceIcon(id: String) = when (id) {

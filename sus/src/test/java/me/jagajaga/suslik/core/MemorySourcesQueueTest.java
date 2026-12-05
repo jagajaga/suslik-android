@@ -85,12 +85,16 @@ public class MemorySourcesQueueTest {
     assertEquals("high", tg.memory.priority);
     assertFalse(tg.backup.on);
     assertFalse(tg.backup.canRunNow);
-    // stale with feeding off: behind because it is off, as the server will say, and the fix turns it on
+    // stale with feeding off: its state is off at once, as the server will say; its switch is what turns it back on
+    // (no second "Turn on" under a why)
     DemoConnect.INSTANCE.demoImported("telegram");
     try {
       MemorySources.Source behind = q.apply(demo("telegram"));
-      assertEquals("memory-off", behind.behind.reason);
-      assertEquals("PUT /api/v1/memory/sources/telegram {\"memory\":true}", MemorySources.fix(behind).toString());
+      assertEquals("off", behind.state.feed);
+      assertEquals(Boolean.FALSE, behind.state.on);
+      assertEquals("Off · 24,680 conversations in memory", MemorySources.headerLines(behind, null).split("\n")[0]);
+      assertFalse(MemorySources.sections(behind).contains(MemorySources.Section.BEHIND));
+      assertNull(MemorySources.fix(behind));
     } finally {
       DemoConnect.INSTANCE.reset();
     }

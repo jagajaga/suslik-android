@@ -134,6 +134,10 @@ public final class MemorySourcesQueue {
         s.memory.canFeedNow = s.memory.on && s.memory.canFeedNow;
         if (!s.memory.on) {
           s.status = "off";
+          s.state.on = false;
+          s.state.feed = "off";
+          s.state.why = "Switched off: nothing new goes into memory.";
+          s.state.fix = null;
           // as the server says it once it has it: behind because feeding is off, and the fix turns it on
           if (s.behind != null) {
             s.behind.reason = "memory-off";

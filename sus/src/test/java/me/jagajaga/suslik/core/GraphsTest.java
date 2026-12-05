@@ -341,10 +341,15 @@ public class GraphsTest {
     Graphs.CatalogEntry wa = h.catalog.get(0), cal = h.catalog.get(1), tg = h.catalog.get(2);
     assertEquals(Arrays.asList("whatsapp", "wagroups"), wa.graphSources);
     assertEquals("vault/WhatsApp", wa.exportWhere);
-    assertEquals("not in the graph yet · backed up 18 Nov 2025", GraphText.catalogLine(wa, "2026-11-19"));
-    assertEquals("in the graph: 18,680 episodes · 1 Apr 2016 – 11 Nov 2025", GraphText.catalogLine(tg, "2026-11-19"));
-    assertEquals("Not in graph", GraphText.status("outside"));
+    assertEquals("nothing in memory yet · backed up 18 Nov 2025", GraphText.catalogLine(wa, "2026-11-19"));
+    assertEquals("in memory: 18,680 episodes · 1 Apr 2016 – 11 Nov 2025", GraphText.catalogLine(tg, "2026-11-19"));
+    // the source page's words (MemorySources.status): no "Manual", "Import off", "Not in graph"
+    assertEquals("Read directly", GraphText.status("outside"));
     assertEquals("Behind", GraphText.status("stale"));
-    assertEquals("Import off", GraphText.status("off"));
+    assertEquals("Off", GraphText.status("off"));
+    assertEquals("No schedule", GraphText.status("manual"));
+    assertEquals("Not in memory yet", GraphText.status("waiting"));
+    wa.status = "waiting";
+    assertEquals("backed up 18 Nov 2025", GraphText.catalogLine(wa, "2026-11-19"));
   }
 }

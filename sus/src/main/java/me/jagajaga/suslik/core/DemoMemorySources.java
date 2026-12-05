@@ -48,6 +48,10 @@ public final class DemoMemorySources {
   private static final Map<String, Map<String, JSONObject>> results = new HashMap<>();
   private static final Set<String> removed = new HashSet<>();
   private static final Set<String> removedNamespaces = new HashSet<>();
+  /** Per source: episodes a demo Feed now put into memory (Garmin's first daily summaries). */
+  private static final Map<String, Long> fedNow = new HashMap<>();
+  /** What a demo Feed now of each source adds; the others find nothing new. */
+  private static final Map<String, Long> FEED_ADDS = java.util.Collections.singletonMap("garmin", 3L);
   private static int nextId = 1;
   /** The server out of reach (the captures of the page offline): every request fails as a lost network does. */
   private static volatile boolean offline;
@@ -63,6 +67,7 @@ public final class DemoMemorySources {
     results.clear();
     removed.clear();
     removedNamespaces.clear();
+    fedNow.clear();
   }
 
   /** GET / PUT / POST under {@link MemorySources#PATH}: a String answer, a {@link SusException}, or null for another path. */
@@ -227,7 +232,9 @@ public final class DemoMemorySources {
     long episodes = "other".equals(id) ? (other == null ? spec.optLong("episodes") : other.optLong("episodes")) : cat != null ? cat.optLong("episodes") : spec.optLong("episodes");
     if (cat != null) {
       out.put("label", cat.optString("label", spec.optString("label")));
-      out.put("how", cat.optString("how", spec.optString("how")));
+      // the server's how is a sentence (graphs_api.py); the demo's health writes it without its full stop
+      String how = cat.optString("how", spec.optString("how"));
+      out.put("how", how.isEmpty() || how.endsWith(".") ? how : how + ".");
       out.put("oldest", cat.optString("oldest", ""));
       out.put("newest", cat.optString("newest", ""));
     }
@@ -239,6 +246,11 @@ public final class DemoMemorySources {
       else ns.put(n);
     }
     out.put("namespaces", ns);
+    Long added = fedNow.get(id);
+    if (added != null && !removed.contains(id)) {
+      episodes += added;
+      if (out.optString("newest").isEmpty()) out.put("oldest", DemoGraphs.day(added.intValue())).put("newest", DemoGraphs.day(1));
+    }
     if (removed.contains(id)) {
       episodes = 0;
       out.put("oldest", "").put("newest", "");
@@ -256,9 +268,12 @@ public final class DemoMemorySources {
       m.put("canFeedNow", feed && on && !removing);
       m.put("canRemove", "other".equals(id) ? ns.length() > 0 : episodes > 0 && !removing);
       JSONObject fed = res.optJSONObject(MemorySources.FEED_NOW);
-      if (fed != null && "done".equals(fed.optString("state"))) m.put("lastRun", new JSONObject().put("at", fed.optLong("at") + DONE_AFTER).put("ok", true).put("running", false).put("message", ""));
+      if (fed != null && "done".equals(fed.optString("state"))) m.put("lastRun", new JSONObject().put("at", fed.optLong("at")).put("ok", true).put("running", false).put("message", ""));
       if (fed != null && "running".equals(fed.optString("state")) && m.optJSONObject("lastRun") != null) m.optJSONObject("lastRun").put("running", true);
       if (feed && !on) status = "off";
+      // on, and nothing in memory yet: "Not in memory yet" and why (src/sources.js), never a silent 0
+      else if (feed && episodes == 0 && !"other".equals(id)) status = "waiting";
+      else if ("waiting".equals(status)) status = "ok";
     }
     JSONObject b = out.optJSONObject("backup");
     if (b != null) {
@@ -266,12 +281,56 @@ public final class DemoMemorySources {
       b.put("on", on).put("canRunNow", on);
       JSONObject ran = res.optJSONObject(MemorySources.BACKUP_NOW);
       if (ran != null && "done".equals(ran.optString("state"))) {
-        b.put("lastRun", new JSONObject().put("at", ran.optLong("at") + DONE_AFTER).put("ok", true).put("running", false).put("message", ""));
+        b.put("lastRun", new JSONObject().put("at", ran.optLong("at")).put("ok", true).put("running", false).put("message", ""));
       }
       if (ran != null && "running".equals(ran.optString("state")) && b.optJSONObject("lastRun") != null) b.optJSONObject("lastRun").put("running", true);
     }
     out.put("status", status);
-    out.put("behind", "stale".equals(status) ? behind(out, spec) : JSONObject.NULL);
+    out.put("behind", "stale".equals(status) ? behind(out, spec) : "waiting".equals(status) ? notYet(out, spec) : JSONObject.NULL);
+    out.put("state", state(id, out, status));
+    return out;
+  }
+
+  /** What one counted thing of a source is (src/sources.js unitOf). */
+  static String unit (String id) {
+    switch (id) {
+      case "telegram": case "whatsapp": return "conversation";
+      case "gmail": return "thread";
+      case "meetings": return "meeting";
+      case "location": case "garmin": return "day";
+      case "notes": return "note";
+      default: return id.startsWith("cx-") ? "day" : "item";
+    }
+  }
+
+  /** Its one state (src/sources.js stateOf), from the shaped source: what every screen reads. */
+  private static JSONObject state (String id, JSONObject s, String status) throws JSONException {
+    JSONObject m = s.optJSONObject("memory");
+    JSONObject acts = s.optJSONObject("actions");
+    JSONObject fed = acts == null ? null : acts.optJSONObject(MemorySources.FEED_NOW);
+    String fedState = fed == null ? "" : fed.optString("state");
+    boolean switchable = m != null && !m.isNull("on");
+    long count = s.optLong("episodes");
+    JSONObject out = new JSONObject().put("on", switchable ? (Object) m.optBoolean("on") : JSONObject.NULL)
+      .put("count", count).put("unit", unit(id)).put("why", JSONObject.NULL).put("fix", JSONObject.NULL)
+      .put("runningSince", JSONObject.NULL);
+    JSONObject behind = s.optJSONObject("behind");
+    String feed;
+    if ("other".equals(id) || "manual".equals(status)) feed = "on_save";
+    else if (m == null) feed = "direct";
+    else if (switchable && !m.optBoolean("on")) feed = "off";
+    else if ("running".equals(fedState)) {
+      feed = "running";
+      out.put("runningSince", fed.optLong("since", fed.optLong("at")));
+    } else if (count == 0) feed = "waiting";
+    else if ("stale".equals(status)) feed = "behind";
+    else feed = "current";
+    out.put("feed", feed);
+    if (("waiting".equals(feed) || "behind".equals(feed)) && behind != null) {
+      out.put("why", behind.optString("text")).put("fix", behind.opt("fix") == null ? JSONObject.NULL : behind.get("fix"));
+    } else if ("waiting".equals(feed)) {
+      out.put("why", "queued".equals(fedState) ? "Nothing is in memory yet: the feed you asked for starts within a minute." : "Nothing is in memory yet: its first run has not happened.");
+    }
     return out;
   }
 
@@ -298,6 +357,17 @@ public final class DemoMemorySources {
       .put("fix", m != null && m.optBoolean("canFeedNow") ? new JSONObject().put("action", "feed-now").put("label", "Feed now") : JSONObject.NULL);
   }
 
+  /** Why a source fed but empty has nothing in memory yet (src/sources.js notYet): the feed under way, else the copy's reason. */
+  private static Object notYet (JSONObject s, JSONObject spec) throws JSONException {
+    JSONObject fed = s.optJSONObject("actions") == null ? null : s.getJSONObject("actions").optJSONObject(MemorySources.FEED_NOW);
+    String st = fed == null ? "" : fed.optString("state");
+    if ("queued".equals(st) || "running".equals(st)) {
+      return new JSONObject().put("reason", "waiting").put("text", "Nothing is in memory yet: the feed you asked for is under way.").put("fix", JSONObject.NULL);
+    }
+    if (spec.optJSONObject("behind") != null) return spec.getJSONObject("behind");
+    return new JSONObject().put("reason", "waiting").put("text", "Feeding is on; nothing is in memory yet.").put("fix", JSONObject.NULL);
+  }
+
   /** An action's state now: queued, running 2 s later, done 6 s after it was asked (its effect then). */
   private static Object result (String id, String action, long now) throws JSONException {
     Map<String, JSONObject> per = results.get(id);
@@ -312,8 +382,22 @@ public final class DemoMemorySources {
         if (ns != null) for (int i = 0; i < ns.length(); i++) removedNamespaces.add(ns.getString(i));
         else removed.add(id);
       }
+      if (MemorySources.FEED_NOW.equals(action) && FEED_ADDS.containsKey(id)) {
+        fedNow.put(id, (fedNow.containsKey(id) ? fedNow.get(id) : 0L) + FEED_ADDS.get(id));
+        removed.remove(id);
+      }
     }
-    JSONObject out = new JSONObject().put("id", r.getString("id")).put("state", state).put("message", "").put("at", r.optLong("at"));
+    // as the host says it (scripts/sources.py follow): asked at `at`, its job began RUNS_AFTER later, ended DONE_AFTER
+    // after the asking, with what a feed added
+    long asked = r.optLong("at");
+    JSONObject out = new JSONObject().put("id", r.getString("id")).put("state", state).put("message", "").put("at", "done".equals(state) ? asked + DONE_AFTER : asked);
+    if (!"queued".equals(state)) out.put("since", asked + RUNS_AFTER);
+    if ("done".equals(state) && MemorySources.FEED_NOW.equals(action)) {
+      long n = FEED_ADDS.containsKey(id) ? FEED_ADDS.get(id) : 0;
+      String u = unit(id);
+      out.put("result", new JSONObject().put("count", n).put("unit", u))
+        .put("message", n > 0 ? "added " + n + " " + u + (n == 1 ? "" : "s") : "nothing new");
+    }
     if (r.has("namespaces")) out.put("namespaces", r.get("namespaces"));
     return out;
   }

@@ -461,15 +461,26 @@ public final class GraphText {
     }
   }
 
+  /**
+   * A source's state in one word, the same on Data health and on the source's own page (Memory ▸ a source):
+   * <ul>
+   *   <li>ok "Up to date", stale "Behind";</li>
+   *   <li>off "Off": its feeding is switched off; what is in memory stays, nothing is behind (jagajaga/suslik #29);</li>
+   *   <li>waiting "Not in memory yet": feeding is on and nothing has gone in yet (the page says why);</li>
+   *   <li>manual "No schedule": nothing imports it on a schedule, so it is never behind (notes, the assistant's chat,
+   *   Timeline exports you send, memory from no source);</li>
+   *   <li>outside "Read directly": not kept in memory, Suslik reads it when asked.</li>
+   * </ul>
+   */
   public static String status (String status) {
-    switch (status) {
-      case "ok": return "OK";
+    switch (status == null ? "" : status) {
+      case "ok": return "Up to date";
       case "stale": return "Behind";
-      // its import is off (jagajaga/suslik #29): the data already in the graph stays, nothing is behind
-      case "off": return "Import off";
-      case "manual": return "Manual";
-      case "outside": return "Not in graph";
-      default: return status;
+      case "off": return "Off";
+      case "waiting": return "Not in memory yet";
+      case "manual": return "No schedule";
+      case "outside": return "Read directly";
+      default: return status == null ? "" : status;
     }
   }
 
@@ -494,14 +505,14 @@ public final class GraphText {
   public static String catalogLine (Graphs.CatalogEntry c, String today) {
     List<String> parts = new ArrayList<>();
     if (c.inGraph) {
-      parts.add("in the graph: " + count(c.episodes, "episode", "episodes"));
+      parts.add("in memory: " + count(c.episodes, "episode", "episodes"));
       String from = date(c.oldest, today), to = date(c.newest, today);
       if (from != null && to != null) parts.add(from + " – " + to);
       else if (to != null) parts.add("newest " + to);
     } else if (c.graphSources.isEmpty()) {
-      parts.add("not in the graph: Suslik reads it directly");
-    } else {
-      parts.add("not in the graph yet");
+      parts.add("not kept in memory: Suslik reads it directly");
+    } else if (!"waiting".equals(c.status)) {
+      parts.add("nothing in memory yet");      // "waiting" says it already
     }
     if (c.exportLastWrite != null) parts.add("backed up " + date(c.exportLastWrite, today));
     return join(parts);
