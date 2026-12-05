@@ -314,8 +314,11 @@ jobs:
           key: ccache-arm64-${{ steps.sdk.outputs.ndk }}
           max-size: 500M
 
-      - uses: gradle/actions/setup-gradle@v4
+      # Enhanced caching (gradle-actions-caching, proprietary): the owner accepted the Gradle Technologies Terms of Use
+      # (https://gradle.com/legal/terms-of-use/, DISTRIBUTION.md of gradle/actions v6), which this provider is used under.
+      - uses: gradle/actions/setup-gradle@v6
         with:
+          cache-provider: enhanced
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Firebase client config (Google push; never committed)
@@ -604,8 +607,11 @@ jobs:
           printf 'keystore.file=%s\nkeystore.password=%s\nkey.alias=suslik\nkey.password=%s\n' \
             "$RUNNER_TEMP/suslik.jks" "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > "$RUNNER_TEMP/keystore.properties"
           echo "keystore.file=$RUNNER_TEMP/keystore.properties" >> local.properties
-      - uses: gradle/actions/setup-gradle@v4
+      # Enhanced caching (gradle-actions-caching, proprietary): the owner accepted the Gradle Technologies Terms of Use
+      # (https://gradle.com/legal/terms-of-use/, DISTRIBUTION.md of gradle/actions v6), which this provider is used under.
+      - uses: gradle/actions/setup-gradle@v6
         with:
+          cache-provider: enhanced
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
       - name: Firebase client config (Google push; never committed)
         env:
