@@ -82,6 +82,9 @@ public final class MemorySources {
     public String word = "backup";
     public boolean on;
     public String schedule = "", newest = "";
+    /** Its schedule as the server's epochs (backup.plan: every [every] seconds, or daily at [daily]); none: 0 / empty. */
+    public long every;
+    public long[] daily = new long[0];
     public Run lastRun;
     public boolean canRunNow;
     public final List<Phone> phones = new ArrayList<>();
@@ -164,6 +167,20 @@ public final class MemorySources {
     public long runningSince;
     /** The server said it (false: built here from an older server's fields). */
     public boolean given;
+    /** The newest and oldest data in memory, its next run, when the graph was counted: unix seconds, 0 none. */
+    public long newest, oldest, nextRun, checkedAt;
+    /** Its last run: at (0: never), ok, and why it failed in plain words ("" not said). */
+    public long lastRunAt;
+    public boolean lastRunOk = true;
+    public String lastRunReason = "";
+    /** Its schedule: every [every] seconds, or daily at [daily] (unix seconds of its next runs over a day). */
+    public long every;
+    public long[] daily = new long[0];
+
+    /** Behind or failed: what the badge and the list's summary count, nothing else. */
+    public boolean needsAttention () {
+      return "behind".equals(feed) || "failed".equals(feed);
+    }
   }
 
   public static final class Source {
@@ -280,7 +297,19 @@ public final class MemorySources {
       Backup bk = new Backup();
       bk.word = "sync".equals(b.optString("word")) ? "sync" : "backup";
       bk.on = b.optBoolean("on");
-      bk.schedule = text(b, "schedule");
+      // its schedule as text, and as epochs when the server sends them (plan, or schedule as an object)
+      JSONObject plan = b.optJSONObject("plan") != null ? b.optJSONObject("plan") : b.optJSONObject("schedule");
+      bk.schedule = plan != null && b.optJSONObject("schedule") == plan ? "" : text(b, "schedule");
+      if (plan != null) {
+        bk.every = Math.max(0, plan.optLong("every"));
+        JSONArray d = plan.optJSONArray("daily");
+        if (d != null) {
+          List<Long> at = new ArrayList<>();
+          for (int i = 0; i < d.length(); i++) if (d.optLong(i) > 0) at.add(d.optLong(i));
+          bk.daily = new long[at.size()];
+          for (int i = 0; i < at.size(); i++) bk.daily[i] = at.get(i);
+        }
+      }
       bk.lastRun = run(b.optJSONObject("lastRun"));
       bk.newest = text(b, "newest");
       bk.canRunNow = b.optBoolean("canRunNow");
@@ -403,6 +432,27 @@ public final class MemorySources {
     st.count = o.optLong("count");
     st.unit = text(o, "unit").isEmpty() ? "item" : text(o, "unit");
     st.runningSince = o.optLong("runningSince");
+    st.newest = Math.max(0, o.optLong("newest"));
+    st.oldest = Math.max(0, o.optLong("oldest"));
+    st.nextRun = Math.max(0, o.optLong("nextRun"));
+    st.checkedAt = Math.max(0, o.optLong("checkedAt"));
+    JSONObject r = o.optJSONObject("lastRun");
+    if (r != null) {
+      st.lastRunAt = Math.max(0, r.optLong("at"));
+      st.lastRunOk = r.optBoolean("ok", true);
+      st.lastRunReason = text(r, "reason");
+    }
+    JSONObject sc = o.optJSONObject("schedule");
+    if (sc != null) {
+      st.every = Math.max(0, sc.optLong("every"));
+      JSONArray d = sc.optJSONArray("daily");
+      if (d != null) {
+        List<Long> at = new ArrayList<>();
+        for (int i = 0; i < d.length(); i++) if (d.optLong(i) > 0) at.add(d.optLong(i));
+        st.daily = new long[at.size()];
+        for (int i = 0; i < at.size(); i++) st.daily[i] = at.get(i);
+      }
+    }
     return st;
   }
 
@@ -414,10 +464,19 @@ public final class MemorySources {
     State st = new State();
     st.on = s.memory == null ? null : s.memory.on;
     st.count = s.episodes;
-    st.unit = "episode";
+    // what one counted thing is, by the source (never the store's word "episode")
+    st.unit = unitOf(s.id);
+    st.newest = day(s.newest);
+    st.oldest = day(s.oldest);
+    if (s.memory != null && s.memory.lastRun != null) {
+      st.lastRunAt = s.memory.lastRun.at;
+      st.lastRunOk = s.memory.lastRun.ok;
+      st.lastRunReason = s.memory.lastRun.ok ? "" : s.memory.lastRun.message;
+    }
     switch (s.status == null ? "" : s.status) {
       case "stale": st.feed = "behind"; break;
-      case "off": st.feed = "off"; break;
+      // the switch decides off: an older server's "off" beside a switch that is on is not believed
+      case "off": st.feed = Boolean.TRUE.equals(st.on) ? (s.episodes > 0 ? "current" : "waiting") : "off"; break;
       case "waiting": st.feed = "waiting"; break;
       case "manual": st.feed = s.upload != null ? "upload" : "on_save"; break;
       case "outside": st.feed = "direct"; break;
@@ -427,11 +486,63 @@ public final class MemorySources {
       st.feed = "running";
       st.runningSince = s.memory.lastRun.at;
     }
+    if (Boolean.FALSE.equals(st.on)) st.feed = "off";
     if (s.behind != null) {
       st.why = s.behind.text.isEmpty() ? null : s.behind.text;
       st.fix = s.behind.fix;
     }
     return st;
+  }
+
+  /** A connector's state from Connections' own copy (more.connectors[].memory), for a server without the sources list. */
+  public static State stateOf (Connect.MemoryState m) {
+    State st = new State();
+    st.on = m.on;
+    st.count = Math.max(0, m.episodes);
+    st.unit = "day";
+    st.feed = !m.on ? "off" : st.count > 0 ? "current" : "waiting";
+    return st;
+  }
+
+  /** The same from a module's copy (extensions[].memory). */
+  public static State stateOf (Extensions.Memory m) {
+    State st = new State();
+    st.on = m.on;
+    st.count = Math.max(0, m.episodes);
+    st.unit = "item";
+    st.feed = !m.on ? "off" : st.count > 0 ? "current" : "waiting";
+    return st;
+  }
+
+  /** What one counted thing of source [id] is, for a server that does not say. */
+  static String unitOf (String id) {
+    switch (id == null ? "" : id) {
+      case "telegram": case "whatsapp": return "conversation";
+      case "gmail": return "thread";
+      case "meetings": return "meeting";
+      case "notes": return "note";
+      default: return id != null && (id.startsWith("cx-") || "garmin".equals(id)) ? "day" : "item";
+    }
+  }
+
+  private static long day (String ymd) {
+    return ymd == null || ymd.isEmpty() ? 0 : Math.max(0, When.parse(ymd));
+  }
+
+  /** Its state in a line: "Up to date · 24,680 conversations in memory"; with nothing in memory its word alone. */
+  public static String stateLine (State st) {
+    String w = feedWord(st.feed);
+    if ("direct".equals(st.feed) || st.count == 0) return w;
+    return w + " · " + units(st.count, st.unit) + " in memory";
+  }
+
+  /** The dates it covers, in the phone's zone: "1 Jan 2015 – 25 Nov", "newest 25 Nov"; null with none. */
+  public static String stateRange (State st, long nowSeconds, When.Style style) {
+    if (st.count == 0 || "direct".equals(st.feed)) return null;
+    String to = st.newest > 0 ? When.day(st.newest, nowSeconds, style) : null;
+    String from = st.oldest > 0 ? When.day(st.oldest, nowSeconds, style) : null;
+    if (from != null && to != null) return from + " – " + to;
+    return to != null ? "newest " + to : null;
   }
 
   // ---------------------------------------------------------------- what the page shows
@@ -481,7 +592,7 @@ public final class MemorySources {
     else if (!m.schedule.isEmpty()) out.add(MemoryRow.SCHEDULE);
     if (m.sinceOffered) out.add(MemoryRow.SINCE);
     if (m.priority != null) out.add(MemoryRow.PRIORITY);
-    if (m.lastRun != null) out.add(MemoryRow.LAST_RUN);
+    if (memoryLastRun(s) != null) out.add(MemoryRow.LAST_RUN);
     if (m.waitsFor != null) out.add(MemoryRow.WAITS);
     if (m.canFeedNow) out.add(MemoryRow.FEED_NOW);
     return out;
@@ -656,6 +767,9 @@ public final class MemorySources {
     if ("direct".equals(st.feed) || st.count == 0 && ("waiting".equals(st.feed) || "off".equals(st.feed) || "running".equals(st.feed))) return first;
     first += " · " + units(st.count, st.unit) + " in memory";
     if (st.count == 0) return first;
+    // its dates from its state (epochs, the phone's days) when the server sends them
+    String range = stateRange(st, When.nowSeconds(), When.local());
+    if (range != null) return first + "\n" + range;
     String from = GraphText.date(s.oldest, today), to = GraphText.date(s.newest, today);
     if (from != null && to != null) return first + "\n" + from + " – " + to;
     if (to != null) return first + "\nnewest " + to;
@@ -697,7 +811,8 @@ public final class MemorySources {
       case "upload": return "Imported once · not updated automatically";
       case "on_save": return "Added as you chat · always up to date";
       case "direct": return "Read directly";
-      default: return feed == null ? "" : feed;
+      // a state this app does not know yet: never its raw value
+      default: return "Not known yet";
     }
   }
 
@@ -714,6 +829,9 @@ public final class MemorySources {
   }
 
   /** "3 days", "1 conversation", "12,000 episodes": a count in its unit's words. */
+  /** Every unit the server sends (docs/API.md: state.unit, result.unit), each with its own words. */
+  public static final String[] UNITS = {"conversation", "thread", "meeting", "day", "note", "trip", "chat", "message", "changed day", "contact", "item"};
+
   public static String units (long n, String unit) {
     switch (unit == null ? "" : unit) {
       case "conversation": return GraphText.count(n, "conversation", "conversations");
@@ -721,6 +839,11 @@ public final class MemorySources {
       case "meeting": return GraphText.count(n, "meeting", "meetings");
       case "day": return GraphText.count(n, "day", "days");
       case "note": return GraphText.count(n, "note", "notes");
+      case "trip": return GraphText.count(n, "trip", "trips");
+      case "chat": return GraphText.count(n, "chat", "chats");
+      case "message": return GraphText.count(n, "message", "messages");
+      case "changed day": return GraphText.count(n, "changed day", "changed days");
+      case "contact": return GraphText.count(n, "contact", "contacts");
       // an older server counts in the store's episodes: said as entries, never its word
       case "episode": return GraphText.count(n, "entry", "entries");
       default: return GraphText.count(n, "item", "items");
@@ -750,10 +873,11 @@ public final class MemorySources {
     return "Feed into memory";
   }
 
-  /** The switch's line: when it runs, or what off means. */
-  public static String memorySwitchLine (Memory m, boolean on) {
+  /** The switch's line: when it runs (its state's schedule, in local time), or what off means. */
+  public static String memorySwitchLine (Source s, boolean on) {
     if (!on) return "Paused: what is in memory stays";
-    return m.schedule.isEmpty() ? "On" : schedule(m.schedule);
+    String when = schedule(s);
+    return when.isEmpty() ? "On" : when;
   }
 
   public static String scheduleTitle () {
@@ -825,7 +949,10 @@ public final class MemorySources {
 
   public static String backupSwitchLine (Backup b, boolean on) {
     if (!on) return "Paused: what was saved stays";
-    return b.schedule.isEmpty() ? "On" : schedule(b.schedule);
+    // the backup has no state of its own: the server's text, without its clock times (they are the server's zone)
+    String plan = When.schedule(b.every, b.daily, When.local());
+    String when = plan != null ? plan : withoutClock(b.schedule);
+    return when.isEmpty() ? "On" : when;
   }
 
   public static String runNow (Backup b) {
@@ -1048,18 +1175,12 @@ public final class MemorySources {
     return ActionStatus.of(a.state, a.at, a.started, message, count, unitWord(unit, 1), unitWord(unit, 2));
   }
 
-  /** "day"/"days", "conversation"/"conversations": the server's unit for [n] things. */
+  /** The word for [n] things of the server's [unit] ("day"/"days"): the same list as [units], one for every screen. */
   static String unitWord (String unit, long n) {
-    boolean one = n == 1;
-    switch (unit == null ? "" : unit) {
-      case "conversation": return one ? "conversation" : "conversations";
-      case "thread": return one ? "mail thread" : "mail threads";
-      case "meeting": return one ? "meeting" : "meetings";
-      case "day": return one ? "day" : "days";
-      case "note": return one ? "note" : "notes";
-      default: return one ? "item" : "items";
-    }
+    String w = units(n, unit);
+    return w.substring(w.indexOf(' ') + 1);
   }
+
 
 
   public static boolean actionFailed (Action a) {
@@ -1067,9 +1188,37 @@ public final class MemorySources {
   }
 
 
-  /** The server's schedule as it says it "daily at 13:00". */
-  public static String schedule (String s) {
-    return s == null ? "" : s;
+  /**
+   * When it feeds, from its state's schedule in the phone's zone ("daily at 13:00 and 17:00", "every 30 minutes"); a
+   * server without it: its own text without its clock times, which are in the server's zone.
+   */
+  public static String schedule (Source s) {
+    String t = When.schedule(s.state.every, s.state.daily, When.local());
+    return t != null ? t : withoutClock(s.memory == null ? "" : s.memory.schedule);
+  }
+
+  private static final Pattern CLOCK = Pattern.compile("\\s+at\\s+\\d{1,2}:\\d{2}(\\s*(,|and)\\s*\\d{1,2}:\\d{2})*");
+
+  /**
+   * The server's schedule text without its clock times ("daily at 12:00" → "daily"): they are in the server's zone, which
+   * a phone elsewhere would read an hour or more off its own last-run time. Run times come only from epochs.
+   */
+  static String withoutClock (String text) {
+    return text == null ? "" : CLOCK.matcher(text).replaceAll("").trim();
+  }
+
+  /** Its feeding's last run: its state's (epoch, ok, plain reason), else the old field; null: never ran. */
+  public static Run memoryLastRun (Source s) {
+    State st = s.state;
+    if (st.given && (st.lastRunAt > 0 || "running".equals(st.feed))) {
+      Run r = new Run();
+      r.running = "running".equals(st.feed);
+      r.at = r.running && st.runningSince > 0 ? st.runningSince : st.lastRunAt;
+      r.ok = st.lastRunOk;
+      r.message = st.lastRunReason;
+      return r;
+    }
+    return s.memory == null ? null : s.memory.lastRun;
   }
 
 

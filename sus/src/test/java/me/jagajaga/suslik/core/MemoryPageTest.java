@@ -182,12 +182,14 @@ public class MemoryPageTest {
       MemoryImport m = importIn("importing");
       // Oura (memory on) and Weather (his own, memory off): a row each, with the import's count for Oura, not a second progress row
       assertEquals(Arrays.asList("oura", "my-weather"), ids(MemoryPage.connectorRows(o)));
-      assertEquals("412 of 1,240 days imported", MemoryPage.connectorValue(o.more.get("oura"), MemoryPage.progressOf(m, o.more.get("oura"))));
+      // its state's words (what is in memory), then the history read in so far while it is not all read
+      assertEquals("Importing · 412 of 1,240 days", MemoryPage.connectorValue(o.more.get("oura"), MemoryPage.progressOf(m, o.more.get("oura"))));
       for (MemoryImport.Source s : MemoryPage.progressRows(m, o)) assertFalse(s.id, s.id.startsWith("cx-"));
       Connect.Connector w = o.more.get("my-weather");
       assertFalse(w.memory.on);
       assertNull("off: no progress in the import", MemoryPage.progressOf(m, w));
-      assertEquals("1,240 days ready", MemoryPage.connectorValue(w, null));
+      // off: what is fetched is not memory
+      assertEquals("Off: nothing goes into memory", MemoryPage.connectorValue(w, null));
       assertEquals("a graph namespace names its connector too", "my-weather", MemoryPage.connectorOf("cx_my_weather"));
     } finally {
       DemoConnect.INSTANCE.reset();

@@ -43,7 +43,7 @@ public final class MemoryPage {
     HEALTH
   }
 
-  public enum Reason { PAUSED, STALLED, MISSING_KEY, STALE_SOURCE }
+  public enum Reason { PAUSED, STALLED, MISSING_KEY, STALE_SOURCE, FAILED_SOURCE }
 
   /** One thing that needs him: why, and which source (null for the import itself). */
   public static final class Attention {
@@ -119,7 +119,35 @@ public final class MemoryPage {
   /** A backup written longer ago than this is itself behind (the chat mirror runs daily; a day's slack). */
   static final long BACKUP_LATE_DAYS = 2;
 
-  /** What needs him, in the page's order: the import, then keys, then stale sources. Empty: no badge. */
+  /**
+   * What needs him, in the page's order: the import, then keys, then the sources whose state is behind or failed
+   * ([MemorySources.State#needsAttention], the same state every screen shows). Empty: no badge.
+   */
+  public static List<Attention> attention (MemoryImport m, Connect.Overview o, Graphs.Health h, MemorySources.All sources) {
+    if (sources == null) return attention(m, o, h);
+    List<Attention> out = new ArrayList<>();
+    if (m != null && m.state == MemoryImport.State.PAUSED) out.add(new Attention(Reason.PAUSED, null, null));
+    if (m != null && m.state == MemoryImport.State.STALLED) out.add(new Attention(Reason.STALLED, null, null));
+    if (o != null) {
+      for (Connect.Connection c : o.connections) {
+        if (isOn(c) && !c.needs.isEmpty()) out.add(new Attention(Reason.MISSING_KEY, c.id, MemoryImportText.sourceLabel(c.id)));
+      }
+    }
+    for (MemorySources.Source s : sources.sources) {
+      if (!s.state.needsAttention()) continue;
+      out.add(new Attention("failed".equals(s.state.feed) ? Reason.FAILED_SOURCE : Reason.STALE_SOURCE, s.id, MemorySources.title(s)));
+    }
+    return out;
+  }
+
+  public static boolean needsAttention (MemoryImport m, Connect.Overview o, Graphs.Health h, MemorySources.All sources) {
+    return !attention(m, o, h, sources).isEmpty();
+  }
+
+  /**
+   * The same from Data health alone, for a server without the sources list (before `state`): its catalog's word and
+   * the backup's age. The fallback only: with the list, [attention] above reads each source's state.
+   */
   public static List<Attention> attention (MemoryImport m, Connect.Overview o, Graphs.Health h) {
     List<Attention> out = new ArrayList<>();
     if (m != null && m.state == MemoryImport.State.PAUSED) out.add(new Attention(Reason.PAUSED, null, null));
@@ -173,6 +201,7 @@ public final class MemoryPage {
         case STALE_SOURCE:
           b.append(a.label).append(a.backup ? " backup is " : " memory is ").append(a.days > 0 ? GraphText.count(a.days, "day", "days") + " behind" : "behind");
           break;
+        case FAILED_SOURCE: b.append(a.label).append("'s last run failed"); break;
       }
     }
     return b.toString();
@@ -217,34 +246,31 @@ public final class MemoryPage {
 
   /** A connector's progress in the import, when it counts it (memory on); null when there is none. */
   public static MemoryImport.Source progressOf (MemoryImport m, Connect.Connector c) {
-    if (m == null || !m.isShown() || c.memory == null || !c.memory.on) return null;
+    if (m == null || !m.isShown() || c.memory == null || !Boolean.TRUE.equals(MemorySources.stateOf(c.memory).on)) return null;
     for (MemoryImport.Source s : m.sources) if (s.id.equals("cx-" + c.id)) return s;
     return null;
   }
 
   /**
-   * What a connector's row says at its end. On: "412 of 1,240 days imported" (the import's count, else what is in
-   * memory of what was fetched), "All 1,240 days imported". Off: "1,240 days ready" before the first import,
-   * "Paused · 412 days in memory" after it; "Memory off" when there is nothing yet. The switch is the action: on
-   * pauses it, off imports (or resumes).
+   * What a source's row says (a connector's, a history source's): its state, the same words as its own page and Data
+   * health ("Up to date · 412 days in memory", "Not in memory yet"), with the import's history read in so far while it
+   * is not all read ("· 412 of 1,240 read in"); off: "Paused · 412 days in memory" or "Off: nothing goes into memory".
    */
+  public static String connectorValue (MemorySources.State st, MemoryImport.Source progress) {
+    if (Boolean.FALSE.equals(st.on) || "off".equals(st.feed)) {
+      return st.count > 0 ? "Paused · " + MemorySources.units(st.count, st.unit) + " in memory" : "Off: nothing goes into memory";
+    }
+    // what is in memory, from its state; the import's progress is history read in so far, said as that
+    // its history still being read in: that, short (one line beside its switch); else what is in memory
+    if (progress != null && progress.total > 0 && progress.done < progress.total) {
+      return "Importing · " + GraphText.num(progress.done) + " of " + MemorySources.units(progress.total, st.unit);
+    }
+    return MemorySources.stateLine(st);
+  }
+
+  /** [connectorValue] for a server without the sources list: Connections' copy in the state's shape. */
   public static String connectorValue (Connect.Connector c, MemoryImport.Source progress) {
-    Connect.MemoryState m = c.memory;
-    if (m == null) return "";
-    long done = Math.max(0, m.episodes), total = Math.max(m.ready, done);
-    if (progress != null) {
-      done = progress.done;
-      total = progress.total;
-    }
-    if (m.on) {
-      // on with nothing counted yet: say so, never "new days go in" over an empty memory
-      if (total <= 0) return "On: nothing in memory yet; new days go in after the next run";
-      if (done >= total) return "All " + GraphText.num(total) + " days imported";
-      return GraphText.num(done) + " of " + GraphText.num(total) + " days imported";
-    }
-    if (m.episodes > 0) return "Paused · " + GraphText.num(m.episodes) + " days in memory";
-    if (m.ready > 0) return GraphText.num(m.ready) + " days ready";
-    return "Off: nothing goes into memory";
+    return c.memory == null ? "" : connectorValue(MemorySources.stateOf(c.memory), progress);
   }
 
   /** A history source's progress in the import, shown on its opt-in row once it is on; null when there is none. */

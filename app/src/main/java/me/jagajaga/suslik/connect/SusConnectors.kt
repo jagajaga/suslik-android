@@ -81,7 +81,8 @@ private fun connectorLine(c: Connect.Connector, withMemory: Boolean): String {
   val state = connectorState(c)
   val m = c.memory
   if (!withMemory || m == null || !c.isKnown() || state.isEmpty()) return state
-  return state + " · " + if (m.on) "in memory" else "memory off"
+  val on = me.jagajaga.suslik.memory.SusSourcesStore.stateOf("cx-" + c.id) { me.jagajaga.suslik.core.MemorySources.stateOf(m) }.on == true
+  return state + " · " + if (on) "in memory" else "memory off"
 }
 
 internal fun toolsText(n: Int): String = if (n == 1) "1 tool" else "$n tools"
@@ -116,7 +117,7 @@ internal fun addServiceRow(): ListItem = action(R.id.btn_suslikMoreAdd, R.drawab
 /** What the Your connectors and catalog rows show, to redraw only when it changes. */
 internal fun moreSignature(m: Connect.More?): String = m?.let {
   it.connectors.joinToString { c -> c.id + c.state + c.detail + c.accounts.size + c.fields.joinToString("") { f -> f.name } + c.needsKeys.keys +
-    c.on + c.needsSignin + c.memory?.on + c.memory?.episodes + c.lastRun?.at + c.auth.joinToString("") { a -> a.kind } } +
+    c.on + c.needsSignin + c.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on } + c.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).count } + c.lastRun?.at + c.auth.joinToString("") { a -> a.kind } } +
     "|" + it.custom.joinToString { c -> c.id + c.state + c.tools + c.detail } + it.customAvailable + it.customWhy +
     "|" + it.proposals.joinToString { p -> p.id + p.state + p.title }
 } ?: "-"
@@ -408,13 +409,13 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
   private fun show() {
     val c = connector
     if (c != null && (c.isConnected() || c.state == "failed")) browserUntil = 0L
-    if (memoryGoing != null && c?.memory?.on == memoryGoing) memoryGoing = null
+    if (memoryGoing != null && c?.memory?.let { memoryState(it).on } == memoryGoing) memoryGoing = null
     if (c != null && c.isConnected()) restartedUntil = 0L
     if (SusDemo.isActive) android.util.Log.i("Suslik", "connect connector $cid: state=${c?.state} fields=${c?.fields?.joinToString(",") { it.name }} " +
-      "ways=${c?.ways()?.joinToString(",") { it.kind }} memory=${c?.memory?.on} on=${c?.on} " +
+      "ways=${c?.ways()?.joinToString(",") { it.kind }} memory=${c?.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on }} on=${c?.on} " +
       "accounts=${c?.accounts?.size ?: 0} sending=$sending browser=${browsing()} failed=${failure != null} offline=${unreachable != null}")
     syncForm(c)
-    render(listOf(answered, unreachable, sending, failure, browsing(), memoryGoing, restarting, waitingRestart(), SusFollow.status(restartKey())?.phase, c?.state, c?.detail, c?.on, c?.needsSignin, c?.memory?.on, c?.memory?.episodes,
+    render(listOf(answered, unreachable, sending, failure, browsing(), memoryGoing, restarting, waitingRestart(), SusFollow.status(restartKey())?.phase, c?.state, c?.detail, c?.on, c?.needsSignin, c?.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on }, c?.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).count },
       c?.lastRun?.at, c?.accounts?.joinToString { it.label + it.name }, formKey, c?.needsKeys?.keys, careKey(c)).joinToString("|"))
     if (unreachable == null) schedule(sending || browsing() || c?.state == "waiting" || memoryGoing != null || restarting || waitingRestart())
   }
@@ -681,7 +682,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
   private fun MutableList<ListItem>.addMemory(c: Connect.Connector) {
     val m = c.memory ?: return
     if (!c.isKnown()) return
-    val on = memoryGoing ?: m.on
+    val on = memoryGoing ?: memoryState(m).on == true
     add(header("Memory"))
     addCard(listOf(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikConnectorMemory, R.drawable.baseline_psychology_24,
       "Add to memory", false).setData(m)))
@@ -689,16 +690,9 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
       else "Off: nothing goes into memory. Fetching costs nothing; importing counts toward your cap once you turn it on."))
   }
 
-  private fun daysText(n: Long): String = countText(n) + if (n == 1L) " day" else " days"
-
-  private fun memoryLine(m: Connect.MemoryState, on: Boolean): String = when {
-    memoryGoing != null -> if (on) "Turning on…" else "Turning off…"
-    on && m.episodes > 0 -> daysText(m.episodes) + " in memory"
-    // on and nothing in yet: say so, and when it changes (not "new days go in" over an empty memory)
-    on -> "On: nothing in memory yet; new days go in after its next run"
-    m.ready > 0 -> "Off: " + daysText(m.ready) + " fetched, ready to go into memory"
-    else -> "Off: nothing goes into memory"
-  }
+  /** Its memory state: the sources list's (cx-<id>), else Connections' copy in the same shape. */
+  private fun memoryState(m: Connect.MemoryState) =
+    me.jagajaga.suslik.memory.SusSourcesStore.stateOf(context(), "cx-$cid") { me.jagajaga.suslik.core.MemorySources.stateOf(m) }
 
   /** His own connector: Turn off (unsigned) or Turn on (signed), and Delete (signed). */
   private fun MutableList<ListItem>.addOwn(c: Connect.Connector) {
@@ -720,8 +714,10 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     })
     val m = item.data as? Connect.MemoryState
     if (m != null && item.id == R.id.btn_suslikConnectorMemory) {
-      val on = memoryGoing ?: m.on
-      view.setData(memoryLine(m, on))
+      // its source's state, as the Memory page and the source's own page show it
+      val st = memoryState(m)
+      val on = memoryGoing ?: (st.on == true)
+      view.setData(if (memoryGoing != null) (if (on) "Turning on…" else "Turning off…") else me.jagajaga.suslik.core.MemoryPage.connectorValue(st, null))
       view.setDataColorId(if (memoryGoing != null) ColorId.textNeutral else 0)
       view.toggler.setRadioEnabled(on, isUpdate)
       return
@@ -862,7 +858,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
     val m = c.memory ?: return
     if (unreachable != null) return explainOffline()
     if (memoryGoing != null) return
-    val to = !m.on
+    val to = memoryState(m).on != true
     memoryGoing = to
     show()
     val req = MemorySources.setMemory("cx-" + c.id, to)

@@ -201,7 +201,7 @@ public class ConnectScreensGuardTest {
     // a read-only row: spoken as it is drawn (description, state, text), and redrawn when its own words change
     String row = part(src, "internal object ExtensionRow ", "\n}");
     if (!row.contains("if (ExtensionSheet.readOnly(e)) e.title + \", \" + lines else e.title + \", \" + line.ifEmpty { e.blurb })")) out.add("a read-only row's description or text is not spoken");
-    if (!row.contains("it.memory?.on + readOnlyText(it) }")) out.add("a read-only row's new words do not redraw the lists");
+    if (!row.contains("it.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on } + readOnlyText(it) }")) out.add("a read-only row's new words do not redraw the lists");
     if (!show.contains("e?.let { ExtensionRow.readOnlyText(it) })")) out.add("a read-only row's new words do not redraw its page");
     return out;
   }
@@ -269,7 +269,7 @@ public class ConnectScreensGuardTest {
       {"refused change", "      } else if (way == null) {\n        failed(r); reload()\n", ""},
       {"refused memory change", "memoryGoing = null\n        failed(r); reload()", "memoryGoing = null\n        failed(r)"},
       {"read-only row's spoken text", "if (ExtensionSheet.readOnly(e)) e.title + \", \" + lines else ", ""},
-      {"read-only row's redraw", "it.memory?.on + readOnlyText(it) }", "it.memory?.on }"},
+      {"read-only row's redraw", "it.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on } + readOnlyText(it) }", "it.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on } }"},
       {"read-only page's redraw", ", e?.let { ExtensionRow.readOnlyText(it) })", ")"},
     };
     for (String[] b : breaks) {
@@ -323,7 +323,7 @@ public class ConnectScreensGuardTest {
     if (!row.contains("list.filterNot { ExtensionSheet.readOnly(it) && visit.gone(it) }.map {\n"
       + "      if (!ExtensionSheet.readOnly(it) || visit.confirms(it)) item(it, known = true, withMemory = withMemory)\n"
       + "      else item(it, known = false, withMemory = withMemory, unconfirmed = visit.text())\n")) out.add("a row is confirmed or left out without its visit");
-    if (!row.contains("ExtensionSheet.line(e, d.known, d.withMemory).ifEmpty { d.unconfirmed }")) out.add("an unconfirmed row is not drawn and spoken as such");
+    if (!row.contains("ExtensionSheet.line(e, d.known, d.withMemory, st).ifEmpty { d.unconfirmed }")) out.add("an unconfirmed row is not drawn and spoken as such");
     if (!all.contains("  return toneTile(if (SusConnect.overview?.extension(id) != null && !ExtensionSheet.readOnly(e)) ExtensionSheet.tone(e) else Connect.Tone.OFF)\n")) out.add("a tile shows a read-only row's old state");
     // the page: only its header, without the last run, and nothing of the old state in it
     if (!page.contains("    if (unconfirmed(e)) {\n      addHeaderSection(e, known = false)\n      return@buildList\n    }\n    for (section in ")) out.add("an unconfirmed page shows its old details");

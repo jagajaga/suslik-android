@@ -424,7 +424,7 @@ public final class MemoryImportText {
   }
 
   /**
-   * "2,100 of 8,000", "Done · 8,000", "Nothing to import". The server lists a source only once it has counted it
+   * "2,100 of 8,000 conversation-days", "Done · 1,000 mail threads", "No history found to import". The server lists a source only once it has counted it
    * (done = what is in the graph already, the whole history), so a total of 0 is a counted zero, never "Counting…".
    */
   public static String sourceValue (MemoryImport.Source s) {
@@ -432,9 +432,20 @@ public final class MemoryImportText {
       return "No history found to import";
     }
     if (s.done >= s.total) {
-      return "Done · " + GraphText.num(s.total);
+      return "Done · " + GraphText.num(s.total) + " " + unit(s.id, s.total);
     }
-    return GraphText.num(s.done) + " of " + GraphText.num(s.total);
+    // a count always says what it counts ("400 of 1,000 mail threads")
+    return GraphText.num(s.done) + " of " + GraphText.num(s.total) + " " + unit(s.id, s.total);
+  }
+
+  /** What the import counts for source [id]: a chat's day, a mail thread, a meeting, a day of a connector's data. */
+  public static String unit (String id, long n) {
+    boolean one = n == 1;
+    String s = id == null ? "" : id;
+    if (s.equals("gmail") || s.equals("email")) return one ? "mail thread" : "mail threads";
+    if (s.equals("meetings")) return one ? "meeting" : "meetings";
+    if (s.startsWith("cx-") || s.equals("maps") || s.equals("location") || s.equals("garmin")) return one ? "day" : "days";
+    return one ? "conversation-day" : "conversation-days";
   }
 
   public static String paidWithTitle () {

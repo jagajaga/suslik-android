@@ -288,6 +288,7 @@ public final class DemoMemorySources {
     out.put("status", status);
     out.put("behind", "stale".equals(status) ? behind(out, spec) : "waiting".equals(status) ? notYet(out, spec) : JSONObject.NULL);
     out.put("state", state(id, out, status));
+    times(out.getJSONObject("state"), out, now);
     return out;
   }
 
@@ -304,6 +305,49 @@ public final class DemoMemorySources {
   }
 
   /** Its one state (src/sources.js stateOf), from the shaped source: what every screen reads. */
+  /**
+   * Its state's times, as the server sends them: the data's newest and oldest day, its last run (with a plain reason),
+   * and its schedule as epochs (an interval, or its next run times; the demo's "daily at 13:00" is the server's clock,
+   * here UTC), so the phone shows them in its own zone.
+   */
+  static void times (JSONObject st, JSONObject s, long now) throws JSONException {
+    st.put("newest", noon(s.optString("newest"))).put("oldest", noon(s.optString("oldest"))).put("checkedAt", now);
+    JSONObject m = s.optJSONObject("memory");
+    JSONObject last = m == null ? null : m.optJSONObject("lastRun");
+    st.put("lastRun", last == null ? JSONObject.NULL : new JSONObject().put("at", last.optLong("at")).put("ok", last.optBoolean("ok", true)).put("reason", JSONObject.NULL));
+    String text = m == null ? "" : m.optString("schedule");
+    Matcher every = Pattern.compile("every (\\d+) (minutes|hours)").matcher(text);
+    Matcher daily = Pattern.compile("daily at (\\d{1,2}):(\\d{2})").matcher(text);
+    if (every.find()) {
+      long secs = Long.parseLong(every.group(1)) * ("hours".equals(every.group(2)) ? 3600 : 60);
+      st.put("schedule", new JSONObject().put("every", secs)).put("nextRun", (last == null ? now : Math.max(now, last.optLong("at") + secs)));
+    } else if (daily.find()) {
+      long at = now - now % 86400 + Integer.parseInt(daily.group(1)) * 3600L + Integer.parseInt(daily.group(2)) * 60L;
+      if (at <= now) at += 86400;
+      st.put("schedule", new JSONObject().put("daily", new JSONArray().put(at))).put("nextRun", at);
+    } else st.put("schedule", JSONObject.NULL).put("nextRun", JSONObject.NULL);
+    // the backup's schedule as epochs too (backup.plan, as the server is asked to send it)
+    JSONObject b = s.optJSONObject("backup");
+    Matcher bd = Pattern.compile("daily at (\\d{1,2}):(\\d{2})").matcher(b == null ? "" : b.optString("schedule"));
+    Matcher be = Pattern.compile("every (\\d+) (minutes|hours)").matcher(b == null ? "" : b.optString("schedule"));
+    if (b != null && bd.find()) {
+      long at = now - now % 86400 + Integer.parseInt(bd.group(1)) * 3600L + Integer.parseInt(bd.group(2)) * 60L;
+      b.put("plan", new JSONObject().put("daily", new JSONArray().put(at <= now ? at + 86400 : at)));
+    } else if (b != null && be.find()) {
+      b.put("plan", new JSONObject().put("every", Long.parseLong(be.group(1)) * ("hours".equals(be.group(2)) ? 3600 : 60)));
+    }
+  }
+
+  /** A day as noon UTC: the same calendar day in every zone a phone may be in. */
+  private static Object noon (String ymd) {
+    if (ymd == null || ymd.isEmpty()) return JSONObject.NULL;
+    try {
+      return LocalDate.parse(ymd).atStartOfDay(ZoneOffset.UTC).toEpochSecond() + 12 * 3600;
+    } catch (java.time.format.DateTimeParseException e) {
+      return JSONObject.NULL;
+    }
+  }
+
   private static JSONObject state (String id, JSONObject s, String status) throws JSONException {
     JSONObject m = s.optJSONObject("memory");
     JSONObject acts = s.optJSONObject("actions");

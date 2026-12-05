@@ -29,6 +29,8 @@ object SusMemoryBadge {
   private var memoryImport: MemoryImport? = null
   private var overview: Connect.Overview? = null
   private var health: Graphs.Health? = null
+  /** The sources' states (GET /api/v1/memory/sources): a behind or failed one is what the badge counts. */
+  private var sources: me.jagajaga.suslik.core.MemorySources.All? = null
   private var fetched = 0L
   private val listeners = ArrayList<() -> Unit>()
 
@@ -37,13 +39,14 @@ object SusMemoryBadge {
     private set
 
   /** What needs him (empty: nothing), in the page's order. */
-  fun reasons(): List<MemoryPage.Attention> = MemoryPage.attention(memoryImport, overview, health)
+  fun reasons(): List<MemoryPage.Attention> = MemoryPage.attention(memoryImport, overview, health, sources)
 
   /** The page loaded something; null leaves that answer as it was. */
-  fun update(m: MemoryImport? = null, o: Connect.Overview? = null, h: Graphs.Health? = null) {
+  fun update(m: MemoryImport? = null, o: Connect.Overview? = null, h: Graphs.Health? = null, s: me.jagajaga.suslik.core.MemorySources.All? = null) {
     if (m != null) memoryImport = m
     if (o != null) overview = o
     if (h != null) health = h
+    if (s != null) sources = s
     recompute()
   }
 
@@ -52,12 +55,13 @@ object SusMemoryBadge {
     memoryImport = null
     overview = null
     health = null
+    sources = null
     fetched = 0L
     recompute()
   }
 
   private fun recompute() {
-    val on = MemoryPage.needsAttention(memoryImport, overview, health)
+    val on = MemoryPage.needsAttention(memoryImport, overview, health, sources)
     if (SusDemo.isActive) android.util.Log.i("Suslik", "memory badge: " + (if (on) "on " else "off ") + reasons().joinToString(",").ifEmpty { "-" })
     if (on != isOn) {
       isOn = on

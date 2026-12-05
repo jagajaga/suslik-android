@@ -410,9 +410,14 @@ public final class ExtensionSheet {
    * "… · memory off". Nothing is added without a memory part or while the state is not [known].
    */
   public static String line (Extensions.Extension e, boolean known, boolean withMemory) {
+    return line(e, known, withMemory, e.memory == null ? null : MemorySources.stateOf(e.memory));
+  }
+
+  /** The same with its source's memory [state] (the sources list's, the one every screen reads). */
+  public static String line (Extensions.Extension e, boolean known, boolean withMemory, MemorySources.State state) {
     String l = stateLine(e, known);
-    if (!withMemory || e.memory == null || l.isEmpty()) return l;
-    return l + " · " + (e.memory.on ? "in memory" : "memory off");
+    if (!withMemory || e.memory == null || state == null || l.isEmpty()) return l;
+    return l + " · " + (Boolean.TRUE.equals(state.on) ? "in memory" : "memory off");
   }
 
   private static String stateLine (Extensions.Extension e, boolean known) {
@@ -493,12 +498,10 @@ public final class ExtensionSheet {
 
   /** The memory block's line: what is in memory, or what is fetched and ready. */
   public static String memoryLine (Extensions.Memory m) {
-    if (m.on && m.episodes > 0) return count(m.episodes, "item") + " in memory";
-    // on and nothing in yet: say so, and when it changes
-    if (m.on) return "On: nothing in memory yet; new items go in after its next run";
-    if (m.ready > 0) return "Off: " + count(m.ready, "item") + " fetched, ready to go into memory";
-    return "Off: nothing goes into memory";
+    // its copy in the state's shape: the same words as the source's own page (MemorySources.State)
+    return MemoryPage.connectorValue(MemorySources.stateOf(m), null);
   }
+
 
   private static String count (long n, String what) {
     return java.text.NumberFormat.getIntegerInstance().format(n) + " " + what + (n == 1 ? "" : "s");

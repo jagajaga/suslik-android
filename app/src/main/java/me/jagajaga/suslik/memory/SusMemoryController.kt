@@ -70,7 +70,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     val sections = MemoryPage.sections(m, o, h, SusConnect.isAvailable(context()))
     if (SusDemo.isActive) android.util.Log.i("Suslik", "memory page: " + sections.joinToString(",") + " import=" + (m?.state ?: importAnswer?.javaClass?.simpleName ?: "loading"))
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    if (MemoryPage.Section.ATTENTION in sections) addNote(MemoryPage.attentionText(MemoryPage.attention(m, o, h)), ColorId.textNegative)
+    if (MemoryPage.Section.ATTENTION in sections) addNote(MemoryPage.attentionText(MemoryPage.attention(m, o, h, health.sources)), ColorId.textNegative)
     importRows(this)
     // One card for the sources: the opt-ins, the other sources' counts, then the way to their sign-ins and keys.
     val optIns = MemoryPage.historyRows(o)
@@ -123,8 +123,8 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
     val c = item.data as? Connect.Connection
     val cx = item.data as? Connect.Connector
     when {
-      cx != null -> SusMemoryImport.bindConnector(view, cx, MemoryPage.progressOf(memoryImport, cx), memoryGoing[cx.id], isUpdate)
-      c != null -> SusImportController.bindSource(view, c, isUpdate, MemoryPage.progressOf(memoryImport, c))
+      cx != null -> SusMemoryImport.bindConnector(view, cx, MemoryPage.progressOf(memoryImport, cx), memoryGoing[cx.id], isUpdate, health.sources?.get("cx-" + cx.id)?.state)
+      c != null -> SusImportController.bindSource(view, c, isUpdate, MemoryPage.progressOf(memoryImport, c), health.sources?.get(c.id)?.state)
       item.id == R.id.btn_suslikMemoryConnections -> {
         view.setSuslikIconTile(CONNECTIONS_TILE)
         view.setData(SusConnect.summary(overview))
@@ -136,8 +136,11 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   override fun onClick(v: View) {
     if (health.onClick(v)) return
     when (v.id) {
+      // on (its state says so): its page; off: turning it on, the connection's flow
       R.id.btn_suslikImportTelegram, R.id.btn_suslikImportWhatsapp ->
-        ((v.tag as? ListItem)?.data as? Connect.Connection)?.let { SusImportController.openSource(this, it) }
+        ((v.tag as? ListItem)?.data as? Connect.Connection)?.let { c ->
+          if (health.sources?.get(c.id)?.state?.on != true || !health.openSource(c.id)) SusImportController.openSource(this, c)
+        }
       R.id.btn_suslikMemoryConnector -> ((v.tag as? ListItem)?.data as? Connect.Connector)?.let { setConnectorMemory(it) }
       R.id.btn_suslikMemoryConnections -> navigateTo(SusConnectionsController(context(), tdlib))
       R.id.btn_suslikMemoryCap -> capEditor.edit()
@@ -156,7 +159,8 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
   private fun setConnectorMemory(c: Connect.Connector) {
     val m = c.memory ?: return
     if (memoryGoing.containsKey(c.id)) return
-    val to = !m.on
+    // flips what the row shows: its source's state when known
+    val to = (health.sources?.get("cx-" + c.id)?.state ?: me.jagajaga.suslik.core.MemorySources.stateOf(m)).on != true
     memoryGoing[c.id] = to
     rebuild()
     val req = MemorySources.setMemory("cx-" + c.id, to)
@@ -167,7 +171,8 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         memoryGoing.remove(c.id)
         UI.showToast(r.problem?.message?.ifEmpty { null } ?: "Could not change it.", android.widget.Toast.LENGTH_LONG)
       }
-      reload()
+      // the sources' states too: the row and its switch read them
+      reload(healthToo = true)
     }
   }
 
@@ -190,7 +195,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
         overview = o
         SusMemoryBadge.update(o = o)
         // what he flipped has arrived (or the server says otherwise): the switch follows the answer
-        memoryGoing.keys.removeAll { id -> o.more?.get(id)?.memory?.on == memoryGoing[id] }
+        memoryGoing.keys.removeAll { id -> (health.sources?.get("cx-$id")?.state ?: o.more?.get(id)?.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it) })?.on == memoryGoing[id] }
       }
       rebuild()
     }
@@ -199,7 +204,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib) : SusList(context, tdl
 
   /** Data health answered (or failed): the badge learns it, the page shows it. */
   private fun onHealth() {
-    health.health?.let { SusMemoryBadge.update(h = it) }
+    health.health?.let { SusMemoryBadge.update(h = it, s = health.sources) }
     rebuild()
   }
 

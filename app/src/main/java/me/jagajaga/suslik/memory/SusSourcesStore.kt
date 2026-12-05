@@ -42,12 +42,17 @@ object SusSourcesStore {
     queue?.let { SusCache.write(QUEUE_KEY, it.toJson()) }
   }
 
+  private var lastKept: Kept? = null
+  private var lastText: String? = null
+
   /** The kept list, or null (nothing yet, another account). */
   fun kept(context: Context): Kept? {
     SusCache.init(context)
     val e = SusCache.read(LIST_KEY) ?: return null
+    // read once per answer kept: list rows ask for a source's state on every bind
+    lastKept?.takeIf { it.savedAt == e.savedAt && lastText == e.text }?.let { return it }
     val all = runCatching { MemorySources.parseAll(e.text) }.getOrNull() ?: return null
-    return Kept(all, e.savedAt)
+    return Kept(all, e.savedAt).also { lastKept = it; lastText = e.text }
   }
 
   /** The server's list, kept. */
@@ -69,6 +74,17 @@ object SusSourcesStore {
   }
 
   /** Keeps [r] to send ([flush] tries at once); false for removing, which never waits. */
+  /**
+   * The memory state of source [id] as the sources list has it (the one every screen reads); a server without the list:
+   * [fallback], the connector's or module's own copy built into the same shape ([me.jagajaga.suslik.core.MemorySources.State.of]).
+   */
+  fun stateOf(context: Context, id: String?, fallback: () -> me.jagajaga.suslik.core.MemorySources.State): me.jagajaga.suslik.core.MemorySources.State =
+    id?.takeIf { it.isNotEmpty() }?.let { kept(context)?.all?.get(it)?.state } ?: fallback()
+
+  /** The same where no screen is at hand (a list row): the app's context, once a screen opened the cache. */
+  fun stateOf(id: String?, fallback: () -> me.jagajaga.suslik.core.MemorySources.State): me.jagajaga.suslik.core.MemorySources.State =
+    SusCache.context?.let { stateOf(it, id, fallback) } ?: fallback()
+
   fun enqueue(context: Context, r: MemorySources.Request): Boolean {
     val ok = queue(context).add(r, System.currentTimeMillis())
     if (ok) saveQueue()

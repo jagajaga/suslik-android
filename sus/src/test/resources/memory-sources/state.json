@@ -1,0 +1,23 @@
+{"sources": [
+  {"id": "garmin", "label": "Garmin", "kind": "graph", "status": "manual", "how": "Fetched by its connector.", "episodes": 0,
+   "oldest": "", "newest": "", "memory": {"on": true, "schedule": "every 30 minutes", "lastRun": {"at": 1796490000, "ok": true, "running": false, "message": ""},
+   "canFeedNow": true, "canRemove": false}, "backup": null, "scope": [], "behind": null, "notes": [], "namespaces": [],
+   "actions": {"feed-now": null, "backup-now": null, "remove": null},
+   "state": {"on": true, "feed": "waiting", "why": "Its first run has not put anything in memory yet.", "fix": {"action": "feed-now", "label": "Feed now"},
+     "count": 0, "unit": "day", "newest": null, "oldest": null, "lastRun": {"at": 1796490000, "ok": true, "reason": null},
+     "runningSince": null, "nextRun": 1796496960, "schedule": {"every": 1800}, "checkedAt": 1796495100}},
+  {"id": "telegram", "label": "Telegram", "kind": "graph", "status": "ok", "how": "Backed up daily.", "episodes": 64000,
+   "oldest": "2015-01-01", "newest": "2026-11-22", "memory": {"on": true, "schedule": "daily at 13:00", "lastRun": null, "canFeedNow": true, "canRemove": true},
+   "backup": {"word": "backup", "on": true, "schedule": "daily at 12:00", "plan": {"daily": [1796554800]}, "lastRun": null, "newest": "2026-11-22", "canRunNow": true},
+   "scope": [], "behind": null, "notes": [], "namespaces": [], "actions": {},
+   "state": {"on": true, "feed": "behind", "why": "The backup found nothing new.", "fix": {"action": "backup-now", "label": "Back up now"},
+     "count": 24680, "unit": "conversation", "newest": 1795651200, "oldest": 1420070400, "lastRun": {"at": 1796472000, "ok": false, "reason": "It ran too long and was stopped."},
+     "runningSince": null, "nextRun": 1796558400, "schedule": {"daily": [1796558400, 1796572800]}, "checkedAt": 1796495100}},
+  {"id": "calendar", "label": "Google Calendar", "kind": "direct", "status": "outside", "how": "Read when asked.", "episodes": 0,
+   "memory": null, "backup": null, "scope": [], "behind": null, "notes": [], "namespaces": [], "actions": {},
+   "state": {"on": null, "feed": "direct", "why": null, "fix": null, "count": 0, "unit": "item", "newest": null, "oldest": null,
+     "lastRun": null, "runningSince": null, "nextRun": null, "schedule": null, "checkedAt": 1796495100}},
+  {"id": "whatsapp", "label": "WhatsApp", "kind": "graph", "status": "stale", "how": "Backed up daily.", "episodes": 3456,
+   "oldest": "2021-06-01", "newest": "2026-11-20", "memory": {"on": false, "schedule": "daily at 13:45", "canFeedNow": false, "canRemove": true},
+   "scope": [], "behind": null, "notes": [], "namespaces": [], "actions": {}}
+], "updated": 1796495100}

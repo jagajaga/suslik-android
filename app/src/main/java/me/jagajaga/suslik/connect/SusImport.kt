@@ -53,8 +53,22 @@ class SusImportController(context: Context, tdlib: Tdlib) : SusConnectPage(conte
      * (the Memory page: the memory import's count for a source that is on) the line is that count instead, blue while
      * it runs and green once done.
      */
-    fun bindSource(view: SettingView, c: Connect.Connection, isUpdate: Boolean, progress: me.jagajaga.suslik.core.MemoryImport.Source? = null) {
+    fun bindSource(view: SettingView, c: Connect.Connection, isUpdate: Boolean, progress: me.jagajaga.suslik.core.MemoryImport.Source? = null,
+                   state: me.jagajaga.suslik.core.MemorySources.State? = null) {
       view.setSuslikIconTile(connectTile(c.id))
+      // the Memory page: its source's state, the one its own page and Data health show (on, what is in memory)
+      if (state != null && state.on != null) {
+        val line = me.jagajaga.suslik.core.MemoryPage.connectorValue(state, progress)
+        view.setData(line)
+        view.setDataColorId(when {
+          state.needsAttention() -> ColorId.textNegative
+          state.feed == "current" -> ColorId.textSecure
+          state.on == true -> ColorId.textNeutral
+          else -> 0
+        })
+        view.toggler.setRadioEnabled(state.on == true, isUpdate)
+        return
+      }
       val h = c.history
       view.setData(when {
         h == null -> "Not available on this server"

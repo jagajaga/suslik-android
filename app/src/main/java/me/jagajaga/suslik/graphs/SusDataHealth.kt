@@ -376,7 +376,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
 
   /** The source's setup page, when the server has it for [id]; false otherwise (the read-only sheet then). */
   // feature: memory.sources
-  private fun openSource(id: String): Boolean {
+  fun openSource(id: String): Boolean {
     val all = sources ?: return false
     val s = all.get(id) ?: return false
     if (SusDemo.isActive) android.util.Log.i("Suslik", "memory source open $id")

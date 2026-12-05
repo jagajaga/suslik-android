@@ -146,6 +146,12 @@ public final class MemorySourcesQueue {
             s.behind.fix.action = "memory-on";
             s.behind.fix.label = "Turn on";
           }
+        } else if ("off".equals(s.state.feed) || Boolean.FALSE.equals(s.state.on)) {
+          // switched on here, not sent yet: its state follows its switch (never "Off" beside a switch that is on)
+          s.state.on = true;
+          s.state.feed = s.state.count > 0 ? "current" : "waiting";
+          s.state.why = null;
+          s.state.fix = null;
         }
       }
       if (b.has("backup") && s.backup != null) {

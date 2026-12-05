@@ -169,7 +169,7 @@ public class MemorySourcesTest {
 
   @Test public void theConfirmationNamesTheEpisodes () throws Exception {
     MemorySources.Source tg = MemorySources.parseSource(TELEGRAM);
-    assertEquals("Remove 64,000 entries of Telegram from memory? Feeding stops. The backup is kept: turning feeding back on feeds it all again, which takes time and AI budget.",
+    assertEquals("Remove 64,000 conversations of Telegram from memory? Feeding stops. The backup is kept: turning feeding back on feeds it all again, which takes time and AI budget.",
       MemorySources.removeQuestion(tg));
     MemorySources.All all = demo();
     // no backup: nothing said to be kept
@@ -208,7 +208,7 @@ public class MemorySourcesTest {
     MemorySources.Source old = MemorySources.parseSource(TELEGRAM);
     assertFalse(old.state.given);
     assertEquals("behind", old.state.feed);
-    assertEquals("Behind · 64,000 entries in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(old, "2026-11-26"));
+    assertEquals("Behind · 64,000 conversations in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(old, "2026-11-26"));
     assertEquals(Arrays.asList("1 day", "2 conversations", "3 threads", "1 meeting", "5 notes", "7 items"),
       Arrays.asList(MemorySources.units(1, "day"), MemorySources.units(2, "conversation"), MemorySources.units(3, "thread"),
         MemorySources.units(1, "meeting"), MemorySources.units(5, "note"), MemorySources.units(7, "whatever")));
@@ -281,7 +281,7 @@ public class MemorySourcesTest {
         MemorySources.status("outside"), MemorySources.status("manual"), MemorySources.status("waiting")));
     for (String st : new String[] {"ok", "stale", "off", "outside", "manual", "waiting"}) assertEquals(GraphText.status(st), MemorySources.status(st));
     MemorySources.Source tg = MemorySources.parseSource(TELEGRAM);
-    assertEquals("Behind · 64,000 entries in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(tg, "2026-11-26"));
+    assertEquals("Behind · 64,000 conversations in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(tg, "2026-11-26"));
     // read directly: no count, no range
     assertEquals("Read directly", MemorySources.headerLines(demo().get("calendar"), "2026-11-26"));
     assertEquals("Back up now", MemorySources.runNow(tg.backup));
@@ -293,9 +293,10 @@ public class MemorySourcesTest {
     // a date never breaks across lines in a sentence ("18 / Nov." at 1080 px)
     assertEquals("The backup found nothing newer than 18\u00a0Nov.", MemorySources.keepDatesWhole("The backup found nothing newer than 18 Nov."));
     assertEquals("from 1\u00a0Mar\u00a02015 to 3\u00a0нояб.", MemorySources.keepDatesWhole("from 1 Mar 2015 to 3 нояб."));
-    assertEquals("daily at 13:00", MemorySources.schedule("daily at 13:00"));
-    assertEquals("Paused: what is in memory stays", MemorySources.memorySwitchLine(tg.memory, false));
-    assertEquals("daily at 13:00", MemorySources.memorySwitchLine(tg.memory, true));
+    // no state schedule from this server: its own text, without its clock (the server's zone, not the phone's)
+    assertEquals("daily", MemorySources.schedule(tg));
+    assertEquals("Paused: what is in memory stays", MemorySources.memorySwitchLine(tg, false));
+    assertEquals("daily", MemorySources.memorySwitchLine(tg, true));
     // 1795608000 = 25 Nov 2026 12:00 UTC, 13:00 in Berlin
     assertEquals("Failed 25 Nov, 13:00: no network", MemorySources.lastRun(tg.backup.lastRun, NOW, ZONE, true));
     MemorySources.Run running = new MemorySources.Run();

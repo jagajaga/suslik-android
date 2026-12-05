@@ -195,14 +195,14 @@ class SusSourceController(
     return MemorySources.memoryRows(s).mapNotNull { r ->
       when (r) {
         MemoryRow.SWITCH -> toggle(R.id.btn_suslikSourceMemory, R.drawable.baseline_psychology_24, MemorySources.memorySwitch(),
-          if ("memory" in waiting) MemorySourcesQueue.pending(MemorySourcesQueue.onOff(m.on == true)) else MemorySources.memorySwitchLine(m, m.on == true),
+          if ("memory" in waiting) MemorySourcesQueue.pending(MemorySourcesQueue.onOff(m.on == true)) else MemorySources.memorySwitchLine(s, m.on == true),
           MEMORY, m.on == true, "memory" in waiting)
-        MemoryRow.SCHEDULE -> valued(R.id.btn_suslikSourceInfo, R.drawable.baseline_schedule_24, MemorySources.scheduleTitle(), MemorySources.schedule(m.schedule), MEMORY)
+        MemoryRow.SCHEDULE -> valued(R.id.btn_suslikSourceInfo, R.drawable.baseline_schedule_24, MemorySources.scheduleTitle(), MemorySources.schedule(s), MEMORY)
         MemoryRow.SINCE -> valued(R.id.btn_suslikSourceSince, R.drawable.baseline_date_range_24, MemorySources.sinceTitle(),
           marked(MemorySources.sinceValue(m.since), waiting, "since"), MEMORY, if ("since" in waiting) ColorId.textNeutral else 0)
         MemoryRow.PRIORITY -> valued(R.id.btn_suslikSourcePriority, R.drawable.baseline_signal_cellular_alt_24, MemorySources.priorityTitle(),
           marked(MemorySources.priority(m.priority), waiting, "priority"), MEMORY, if ("priority" in waiting) ColorId.textNeutral else 0)
-        MemoryRow.LAST_RUN -> lastRunRow(m.lastRun!!, MEMORY)
+        MemoryRow.LAST_RUN -> lastRunRow(MemorySources.memoryLastRun(s)!!, MEMORY)
         // its own line under the card (a sentence: a text view wraps it whole)
         MemoryRow.WAITS -> null
         MemoryRow.FEED_NOW -> action(R.id.btn_suslikSourceFeedNow, R.drawable.baseline_update_24, MemorySources.feedNow(), MEMORY)

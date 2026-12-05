@@ -136,7 +136,8 @@ internal object ExtensionRow {
 
   fun bind(view: SettingView, d: ExtensionItem) {
     val e = d.e
-    val line = ExtensionSheet.line(e, d.known, d.withMemory).ifEmpty { d.unconfirmed }
+    val st = e.memory?.let { m -> me.jagajaga.suslik.memory.SusSourcesStore.stateOf(m.source) { me.jagajaga.suslik.core.MemorySources.stateOf(m) } }
+    val line = ExtensionSheet.line(e, d.known, d.withMemory, st).ifEmpty { d.unconfirmed }
     val tone = if (d.known) ExtensionSheet.tone(e) else null
     val lines = listOf(e.blurb, line).filter { it.isNotEmpty() }.joinToString("\n")
     // a read-only row is spoken as it is drawn: its whole description, its state's word and the server's whole text
@@ -147,7 +148,7 @@ internal object ExtensionRow {
 
   /** What the rows show, to redraw only when it changes. */
   fun signature(list: List<Extensions.Extension>?): String =
-    list?.joinToString { it.id + it.state + it.detail + it.on + it.login?.state + it.needs.size + it.accounts.size + it.iconMaterial + it.memory?.on + readOnlyText(it) } ?: "-"
+    list?.joinToString { it.id + it.state + it.detail + it.on + it.login?.state + it.needs.size + it.accounts.size + it.iconMaterial + it.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on } + readOnlyText(it) } ?: "-"
 
   /** A read-only row's own words (its title and description), "" for any other: they are redrawn when they change too. */
   fun readOnlyText(e: Extensions.Extension): String = if (ExtensionSheet.readOnly(e)) "readonly" + e.title + e.blurb + e.reads else ""
@@ -462,15 +463,15 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
   private fun show(poll: Boolean = true) {
     val e = ext
     if (e != null && ExtensionSheet.endsBrowser(e)) browserUntil = 0L
-    if (memoryGoing != null && e?.memory?.on == memoryGoing) memoryGoing = null
+    if (memoryGoing != null && e?.memory?.let { memoryState(it).on } == memoryGoing) memoryGoing = null
     if (e?.login == null && loopback != null && sending == null) closeLoopback()
     if (SusDemo.isActive) android.util.Log.i("Suslik", "connect connector $eid: state=${e?.state?.wire} fields=${forms.values.flatten().joinToString(",") { it.first.name }} " +
-      "ways=${e?.ways?.joinToString(",") { it.wire }} memory=${e?.memory?.on} on=${e?.on} accounts=${e?.accounts?.size ?: 0} " +
+      "ways=${e?.ways?.joinToString(",") { it.wire }} memory=${e?.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on }} on=${e?.on} accounts=${e?.accounts?.size ?: 0} " +
       "sending=${sending != null} browser=${browsing()} failed=${failure != null} offline=${unreachable != null} notbuilt=${notBuilt.joinToString(",")}")
     syncRows(e)
     val run = e?.let { lastRun(it) }
     render(listOf(answered, older, unreachable, sending, failure, browsing(), memoryGoing, checking, checked, notBuilt, formKey, e?.state, e?.detail, e?.on,
-      e?.login?.state, e?.login?.detail, e?.login?.qr?.size, e?.memory?.on, e?.memory?.episodes, e?.memory?.ready, e?.accounts?.joinToString { it.label + it.name },
+      e?.login?.state, e?.login?.detail, e?.login?.qr?.size, e?.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on }, e?.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).count }, e?.accounts?.joinToString { it.label + it.name },
       e?.needs?.joinToString { it.key }, e?.runs?.joinToString { it.id + it.last?.at + it.next }, e?.actions, e?.settings?.joinToString { it.key + it.value },
       e?.backup?.on, rowSignature(e), run?.at, run?.ok, run?.message, e?.let { ExtensionRow.readOnlyText(it) }).joinToString("|"))
     if (poll && unreachable == null) schedule(sending != null || browsing() || e?.login != null || e?.state == Extensions.State.CONNECTING || memoryGoing != null)
@@ -708,9 +709,13 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
     addCard(rows)
   }
 
+  /** Its memory state: the sources list's (memory.source), else the module's copy in the same shape. */
+  private fun memoryState(m: Extensions.Memory) =
+    me.jagajaga.suslik.memory.SusSourcesStore.stateOf(context(), m.source) { me.jagajaga.suslik.core.MemorySources.stateOf(m) }
+
   private fun MutableList<ListItem>.addMemory(e: Extensions.Extension) {
     val m = e.memory ?: return
-    val on = memoryGoing ?: m.on
+    val on = memoryGoing ?: memoryState(m).on == true
     add(header("Memory"))
     addCard(listOf(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikConnectorMemory, R.drawable.baseline_psychology_24,
       "Add to memory", false).setData(m)))
@@ -769,8 +774,10 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
     })
     val m = item.data as? Extensions.Memory
     if (m != null && item.id == R.id.btn_suslikConnectorMemory) {
-      val on = memoryGoing ?: m.on
-      view.setData(if (memoryGoing != null) (if (on) "Turning on…" else "Turning off…") else ExtensionSheet.memoryLine(m))
+      // its source's state (memory.source), as every other screen shows it
+      val st = memoryState(m)
+      val on = memoryGoing ?: (st.on == true)
+      view.setData(if (memoryGoing != null) (if (on) "Turning on…" else "Turning off…") else me.jagajaga.suslik.core.MemoryPage.connectorValue(st, null))
       view.setDataColorId(if (memoryGoing != null) ColorId.textNeutral else 0)
       view.toggler.setRadioEnabled(on, isUpdate)
       return
@@ -1067,7 +1074,7 @@ class SusExtensionSheetController(context: Context, tdlib: Tdlib, private val ei
     val m = ext?.memory ?: return
     if (unreachable != null) return explainOffline()
     if (memoryGoing != null || !answered) return notYet()
-    val to = !m.on
+    val to = memoryState(m).on != true
     memoryGoing = to
     show()
     SusConnect.call("PUT", path(), JSONObject().put("memory", JSONObject().put("on", to))) { r ->

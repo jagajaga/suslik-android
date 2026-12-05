@@ -1,0 +1,12 @@
+# Readers of a source's old memory fields outside MemorySources.State (OneStateGuardTest).
+# One line each: <path under app/src/main/java or sus/src/main/java> | <term> | why it is not a screen deciding a source's state
+me/jagajaga/suslik/core/MemorySources.java | * | parses the old fields, and fallbackState/stateOf build the state from them on an older server (the one fallback)
+me/jagajaga/suslik/core/MemorySourcesQueue.java | memory.on | a change waiting to be sent, applied to the sources model's switch
+me/jagajaga/suslik/core/Connect.java | * | parses Connections' copy (kept for older servers)
+me/jagajaga/suslik/core/Extensions.java | * | parses a module's copy (kept for older servers)
+me/jagajaga/suslik/core/Graphs.java | * | parses Data health's catalog
+me/jagajaga/suslik/core/MemoryImport.java | episodes | what one feeder pass sent, not what is in memory
+me/jagajaga/suslik/core/GraphText.java | * | a catalog entry the sources list does not have (read directly), and the graph's totals
+me/jagajaga/suslik/core/MemoryPage.java | * | the badge's fallback for a server without the sources list
+me/jagajaga/suslik/core/ExtensionSheet.java | memory.on | whether a module counts as set up (its sheet opens), not its memory state
+me/jagajaga/suslik/graphs/SusDataHealth.kt | catalog status | rows the sources list does not have: graph sources and things read directly

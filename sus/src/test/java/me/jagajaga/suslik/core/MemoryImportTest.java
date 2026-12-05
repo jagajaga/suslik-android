@@ -104,8 +104,8 @@ public class MemoryImportTest {
     MemoryImport m = MemoryImport.parse("{\"state\":\"importing\",\"sources\":[{\"id\":\"telegram\",\"total\":0,\"done\":0},"
       + "{\"id\":\"whatsapp\",\"total\":12345,\"done\":12000},{\"id\":\"gmail\",\"total\":5000,\"done\":5000}]}");
     assertEquals("No history found to import", MemoryImportText.sourceValue(m.sources.get(0)));
-    assertEquals("12,000 of 12,345", MemoryImportText.sourceValue(m.sources.get(1)));
-    assertEquals("Done · 5,000", MemoryImportText.sourceValue(m.sources.get(2)));
+    assertEquals("12,000 of 12,345 conversation-days", MemoryImportText.sourceValue(m.sources.get(1)));
+    assertEquals("Done · 5,000 mail threads", MemoryImportText.sourceValue(m.sources.get(2)));
   }
 
   @Test

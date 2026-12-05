@@ -153,15 +153,19 @@ object SusMemoryImport {
     ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_suslikMemoryConnector, me.jagajaga.suslik.connect.extensionIcon(c.id), c.title, false).setData(c)
 
   /** Binds [connectorRow]: its tile, the count (blue while it runs, green once done) and the switch ([going]: where a tap sent it). */
-  fun bindConnector(view: SettingView, c: Connect.Connector, progress: MemoryImport.Source?, going: Boolean?, isUpdate: Boolean) {
+  fun bindConnector(view: SettingView, c: Connect.Connector, progress: MemoryImport.Source?, going: Boolean?, isUpdate: Boolean,
+                    state: me.jagajaga.suslik.core.MemorySources.State? = null) {
     val m = c.memory ?: return
-    val on = going ?: m.on
+    // its source's state when the server sends the list (the one every screen reads); the connector's own fields else
+    val st = state ?: me.jagajaga.suslik.core.MemorySources.stateOf(m)
+    val current = st.on == true
+    val on = going ?: current
     view.setSuslikIconTile(me.jagajaga.suslik.connect.connectorTile(c))
-    val line = if (going != null && going != m.on) (if (going) "Turning on…" else "Pausing…")
-      else MemoryPage.connectorValue(c, progress)
+    val line = if (going != null && going != current) (if (going) "Turning on…" else "Pausing…")
+      else MemoryPage.connectorValue(st, progress)
     view.setData(line)
     view.contentDescription = c.title + ", " + line + ", " + if (on) "on" else "off"
-    view.setDataColorId(if (going != null && going != m.on) ColorId.textNeutral else when {
+    view.setDataColorId(if (going != null && going != current) ColorId.textNeutral else when {
       !on -> 0
       progress != null && progress.total > 0 && progress.done >= progress.total -> ColorId.textSecure
       else -> ColorId.textNeutral

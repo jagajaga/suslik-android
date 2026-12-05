@@ -622,7 +622,8 @@ public class ExtensionSheetModelTest {
     assertEquals(1, ExtensionSheet.runs(e).size());
     assertEquals("Sync", ExtensionSheet.runTitle(e.runs.get(0)));
     assertEquals("Sync now", ExtensionSheet.nowLabel(e.runs.get(0)));
-    assertEquals("Off: 12 items fetched, ready to go into memory", ExtensionSheet.memoryLine(e.memory));
+    // its copy in the state shape: off, nothing goes in (what is fetched is not memory)
+    assertEquals("Off: nothing goes into memory", ExtensionSheet.memoryLine(e.memory));
   }
 
   /**
