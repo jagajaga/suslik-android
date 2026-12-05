@@ -14,6 +14,32 @@ updates:
       gradle:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # Kept by hand, never bumped by Dependabot: the libraries gradle/libs.versions.toml pins per SDK flavor
+      # (*-legacy, *-lollipop, *-marshmallow next to *-latest). Dependabot reads each version key on its own and
+      # moved the old flavors' pins past their minSdk (okhttp 4.12 -> 5, firebase-messaging 22 -> 26). One module
+      # name covers all of a module's pins, so the latest flavor's version of these is updated by hand too.
+      # Security alerts for them still come (the dependency graph).
+      - dependency-name: "androidx.activity:activity"
+      - dependency-name: "androidx.browser:browser"
+      - dependency-name: "androidx.camera:camera-*"
+      - dependency-name: "androidx.constraintlayout:constraintlayout"
+      - dependency-name: "androidx.core:core-ktx"
+      - dependency-name: "androidx.exifinterface:exifinterface"
+      - dependency-name: "androidx.gridlayout:gridlayout"
+      - dependency-name: "androidx.media3:*"
+      - dependency-name: "androidx.palette:palette"
+      - dependency-name: "androidx.recyclerview:recyclerview"
+      - dependency-name: "androidx.tracing:tracing-ktx"
+      - dependency-name: "androidx.viewpager:viewpager"
+      - dependency-name: "androidx.webkit:webkit"
+      - dependency-name: "androidx.work:work-runtime"
+      - dependency-name: "com.google.android.gms:play-services-base"
+      - dependency-name: "com.google.android.gms:play-services-basement"
+      - dependency-name: "com.google.firebase:firebase-messaging"
+      - dependency-name: "com.squareup.okhttp3:okhttp"
+      # "Do not upgrade." (gradle/libs.versions.toml)
+      - dependency-name: "com.googlecode.mp4parser:isoparser"
 
   - package-ecosystem: github-actions
     directory: /
