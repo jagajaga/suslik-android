@@ -193,4 +193,69 @@ public class SusOrganiserTest {
     assertTrue(SusOrganiser.parse(call(b, "PUT", SusOrganiser.keepPath(out), null)).keeps(out));
     assertEquals("ERR 404", call(b, "PUT", SusOrganiser.keepPath(999999), null));
   }
+
+  /** The chats offered in a folders view (every suggestion's chatIds). */
+  private static Set<Long> offered (String foldersJson) {
+    Set<Long> out = new LinkedHashSet<>();
+    org.json.JSONArray ss = new JSONObject(foldersJson).getJSONArray("suggestions");
+    for (int i = 0; i < ss.length(); i++) {
+      org.json.JSONArray ids = ss.getJSONObject(i).getJSONArray("chatIds");
+      for (int j = 0; j < ids.length(); j++) out.add(ids.getLong(j));
+    }
+    return out;
+  }
+
+  private static int folderId (String foldersJson, String title) {
+    org.json.JSONArray fs = new JSONObject(foldersJson).getJSONArray("folders");
+    for (int i = 0; i < fs.length(); i++) if (title.equals(fs.getJSONObject(i).getString("title"))) return fs.getJSONObject(i).getInt("id");
+    return 0;
+  }
+
+  /**
+   * As the gateway: a chat the organiser offers to archive (or archived) is never offered for a folder at the same time,
+   * and is offered again once he keeps it.
+   */
+  @Test
+  public void demoNeverOffersAChatForArchiveAndForAFolder () throws Exception {
+    FakeBackend b = new FakeBackend(1);
+    SusOrganiser.Preview p = SusOrganiser.parse(call(b, "POST", SusOrganiser.PATH + "/demo-reset", "{}")).offer();
+    assertNotNull(p);
+    Set<Long> preview = new LinkedHashSet<>();
+    for (SusOrganiser.Item it : p.items) preview.add(it.chatId);
+    String start = call(b, "GET", "/api/v1/folders", null);
+    assertTrue("the demo's own suggestions are still there", offered(start).contains(b.chatIdByTitle("Trip to Varmond")));
+    for (long id : preview) assertFalse("in the archive preview and offered for a folder: " + id, offered(start).contains(id));
+
+    // Suggestions the gateway made before the preview: held back while it waits.
+    int work = folderId(start, "Work");
+    long kept = p.items.get(0).chatId, other = b.chatIdByTitle("Week plan");
+    b.folders().suggestAdd(work, kept);
+    b.folders().suggestCreate("Questions", "❓", p.items.get(1).chatId, other);
+    String now = call(b, "GET", "/api/v1/folders", null);
+    for (long id : preview) assertFalse("held while in the preview: " + id, offered(now).contains(id));
+    assertTrue("the rest of a new folder is still offered", offered(now).contains(other));
+    String similar = call(b, "POST", "/api/v1/folders/" + folderId(now, "Mail") + "/similar", "{}");
+    for (long id : preview) assertFalse("Find Similar skips it too: " + id, offered(similar).contains(id));
+
+    // Accepting the new folder files only what he was shown.
+    org.json.JSONArray ss = new JSONObject(now).getJSONArray("suggestions");
+    long create = 0;
+    for (int i = 0; i < ss.length(); i++) if ("create".equals(ss.getJSONObject(i).getString("kind"))) create = ss.getJSONObject(i).getLong("id");
+    String made = call(b, "POST", "/api/v1/folders/suggestions/" + create + "/accept", "{}");
+    org.json.JSONArray fs = new JSONObject(made).getJSONArray("folders");
+    for (int i = 0; i < fs.length(); i++) {
+      if (!"Questions".equals(fs.getJSONObject(i).getString("title"))) continue;
+      org.json.JSONArray ids = fs.getJSONObject(i).getJSONArray("chatIds");
+      assertEquals(1, ids.length());
+      assertEquals(other, ids.getLong(0));
+    }
+
+    // He keeps the first (unticks it): offered again; the archived ones stay held.
+    Set<Long> ticked = new LinkedHashSet<>(preview);
+    ticked.remove(kept);
+    call(b, "POST", SusOrganiser.APPROVE, SusOrganiser.approveBody(SusOrganiser.excluded(p, ticked)));
+    String after = call(b, "GET", "/api/v1/folders", null);
+    assertTrue("kept: offered again", offered(after).contains(kept));
+    for (long id : ticked) assertFalse("archived by Suslik: still held " + id, offered(after).contains(id));
+  }
 }

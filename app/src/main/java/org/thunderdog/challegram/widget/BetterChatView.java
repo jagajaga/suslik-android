@@ -178,11 +178,43 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
     if (lastWidth != width) {
       lastWidth = width;
 
-      layoutReceiver(width);
-
       setTrimmedTitle();
       setTrimmedSubtitle();
     }
+    if (subtitleGrows) setMeasuredDimension(width, grownHeight()); // Suslik
+    layoutReceiver(width);
+  }
+
+  // Suslik: a row whose subtitle wraps onto as many lines as it needs (up to setSubtitleLines) and grows to fit them,
+  // so nothing in it is cut (a folder suggestion's reason). Its height is the standard 72dp plus a line per extra line.
+
+  private boolean subtitleGrows;
+
+  public void setSubtitleGrows (boolean grows) {
+    if (this.subtitleGrows != grows) {
+      this.subtitleGrows = grows;
+      requestLayout();
+    }
+  }
+
+  private int subtitleLineHeight () {
+    int lines = displaySubtitle != null ? displaySubtitle.getLineCount() : 0;
+    return lines > 0 ? displaySubtitle.getHeight() / lines : Screen.dp(20f);
+  }
+
+  private int grownHeight () {
+    int lines = displaySubtitle != null ? displaySubtitle.getLineCount() : 1;
+    return lines <= 1 ? Screen.dp(72f) : Screen.dp(72f) + (lines - 1) * subtitleLineHeight() + Screen.dp(8f);
+  }
+
+  /** Lines the subtitle takes now (the demo's checks). */
+  public int subtitleLineCount () {
+    return displaySubtitle != null ? displaySubtitle.getLineCount() : 0;
+  }
+
+  /** Whether the subtitle had to be cut to fit (the demo's checks: a folder suggestion's reason never is). */
+  public boolean isSubtitleCut () {
+    return displaySubtitle != null && displaySubtitle.isEllipsized();
   }
 
   private void layoutReceiver (int width) {
@@ -296,6 +328,9 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
   /** Text offset: a second subtitle line takes space from above and below. */
   private int textDy () {
     int dy = rowDy();
+    if (subtitleGrows && displaySubtitle != null) { // Suslik: the text block centred, however many lines it has
+      return dy - (displaySubtitle.getLineCount() - 1) * subtitleLineHeight() / 2;
+    }
     if (displaySubtitle != null && displaySubtitle.getLineCount() > 1) {
       dy -= Screen.dp(10f);
     }
@@ -495,6 +530,7 @@ public class BetterChatView extends BaseView implements Destroyable, RemoveHelpe
      .noClickable()
      .build();
     this.displaySubtitle.requestMedia(subtitleMediaReceiver);
+    if (subtitleGrows && !isInLayout()) requestLayout(); // Suslik: its height follows its lines
   }
 
   @Override

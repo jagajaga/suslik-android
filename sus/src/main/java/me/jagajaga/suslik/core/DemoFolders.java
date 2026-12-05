@@ -141,12 +141,20 @@ final class DemoFolders {
         fs.put(new JSONObject().put("id", f.id).put("title", f.title).put("emoji", f.emoji).put("description", "").put("origin", "auto").put("position", pos++).put("chatIds", ids));
       }
       JSONArray ss = new JSONArray();
+      Set<Long> held = fb.organiserHeld();
       // As the gateway: a suggestion about a folder that is gone is stale.
       for (Suggestion s : new ArrayList<>(suggestions)) {
         // As the gateway: a merge whose folders do not share most of their chats (MERGE_OVERLAP) is stale too.
         boolean stale = "add".equals(s.kind) ? folder(s.folderId) == null
           : "merge".equals(s.kind) && (folder(s.fromId) == null || folder(s.intoId) == null || !mergeFits(folder(s.fromId), folder(s.intoId)));
-        if (stale) suggestions.remove(s); else ss.put(json(s));
+        if (stale) {
+          suggestions.remove(s);
+          continue;
+        }
+        // As the gateway: a chat the organiser is putting away waits, unshown, until he keeps it.
+        List<Long> shown = shown(s, held);
+        if (!"merge".equals(s.kind) && shown.isEmpty()) continue;
+        ss.put(json(s, shown));
       }
       return new JSONObject().put("folders", fs).put("suggestions", ss).put("building", false).put("builtAt", 1).toString();
     } catch (Exception e) {
@@ -159,18 +167,25 @@ final class DemoFolders {
   private static final Pattern DECIDE = Pattern.compile("^/api/v1/folders/suggestions/(\\d+)/(accept|dismiss)$");
   private static final Pattern SIMILAR = Pattern.compile("^/api/v1/folders/(\\d+)/similar$");
 
-  private JSONObject json (Suggestion s) throws Exception {
+  /** A suggestion's chats he is shown: not the ones the organiser is putting away (held). */
+  private static List<Long> shown (Suggestion s, Set<Long> held) {
+    List<Long> out = new ArrayList<>();
+    for (long id : s.chats) if (!held.contains(id)) out.add(id);
+    return out;
+  }
+
+  private JSONObject json (Suggestion s, List<Long> chats) throws Exception {
     Folder target = folder(s.folderId);
     JSONArray ids = new JSONArray();
     JSONArray titles = new JSONArray();
-    for (long id : s.chats) {
+    for (long id : chats) {
       ids.put(id);
       titles.put(fb.chatTitle(id));
     }
     if ("create".equals(s.kind)) {
       return new JSONObject().put("id", s.id).put("kind", "create").put("title", s.title).put("emoji", s.emoji).put("chatIds", ids).put("chatTitles", titles)
-        .put("why", s.chats.size() + " chat" + (s.chats.size() == 1 ? "" : "s") + " on this, and no folder covers it")
-        .put("text", "New folder \"" + s.emoji + " " + s.title + "\" with " + s.chats.size() + " chat" + (s.chats.size() == 1 ? "" : "s"));
+        .put("why", chats.size() + " chat" + (chats.size() == 1 ? "" : "s") + " on this, and no folder covers it")
+        .put("text", "New folder \"" + s.emoji + " " + s.title + "\" with " + chats.size() + " chat" + (chats.size() == 1 ? "" : "s"));
     }
     if ("merge".equals(s.kind)) {
       Folder a = folder(s.fromId), b = folder(s.intoId);
@@ -179,7 +194,7 @@ final class DemoFolders {
         .put("text", "Merge \"" + (a != null ? a.emoji + " " + a.title : "") + "\" into \"" + (b != null ? b.emoji + " " + b.title : "") + "\"");
     }
     JSONObject o = new JSONObject().put("id", s.id).put("kind", "add").put("folderId", s.folderId).put("chatIds", ids).put("chatTitles", titles)
-      .put("text", "Add " + s.chats.size() + " to \"" + (target != null ? target.emoji + " " + target.title : "") + "\"");
+      .put("text", "Add " + chats.size() + " to \"" + (target != null ? target.emoji + " " + target.title : "") + "\"");
     if (!s.source.isEmpty()) o.put("source", s.source);
     if (s.wouldFile) o.put("wouldFile", true);
     // As the gateway: every suggestion says why; a Find Similar pick is like the chats in its folder.
@@ -242,18 +257,19 @@ final class DemoFolders {
     return null;
   }
 
-  /** Find Similar in the demo: every other chat not in the folder and never dismissed for it, one suggestion each. */
+  /** Find Similar in the demo: every other chat not in the folder, never dismissed for it and not held by the organiser, one suggestion each. */
   private String similar (Folder f) throws Exception {
     JSONArray out = new JSONArray();
+    Set<Long> held = fb.organiserHeld();
     for (long id : fb.chatIds()) {
-      if (f.chats.contains(id) || f.removed.contains(id) || declined.contains(f.id + ":" + id)) continue;
+      if (f.chats.contains(id) || f.removed.contains(id) || declined.contains(f.id + ":" + id) || held.contains(id)) continue;
       boolean pending = false;
       for (Suggestion s : suggestions) if (s.folderId == f.id && s.chats.contains(id)) pending = true;
       if (pending || out.length() >= 3) continue;
       Suggestion s = new Suggestion(nextSuggestion++, f.id, "similar");
       s.chats.add(id);
       suggestions.add(s);
-      out.put(json(s));
+      out.put(json(s, s.chats));
     }
     changed();
     return new JSONObject().put("suggestions", out).toString();
@@ -289,12 +305,13 @@ final class DemoFolders {
         Suggestion s = suggestion(Long.parseLong(m.group(1)));
         if (s == null) return "";
         boolean accept = "accept".equals(m.group(2));
-        List<Long> decided = new ArrayList<>(s.chats);
+        // He decides what he was shown: a chat the organiser holds back was not on it (as the gateway).
+        List<Long> decided = shown(s, fb.organiserHeld());
         if (!"add".equals(s.kind)) {
           // The whole suggestion, as the gateway: a new folder with its chats, or one folder into another.
           if (accept && "create".equals(s.kind)) {
             Folder made = new Folder(nextId++, s.title, s.emoji.isEmpty() ? "📁" : s.emoji);
-            made.chats.addAll(s.chats);
+            made.chats.addAll(decided);
             folders.add(made);
           } else if (accept) {
             Folder from = folder(s.fromId), into = folder(s.intoId);

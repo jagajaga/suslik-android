@@ -53,6 +53,12 @@ final class DemoOrganiser {
   private final Set<Long> keep = new LinkedHashSet<>();
   private Run last;
   private long nextRun = 1;
+  /**
+   * As the gateway (src/organiser.js held): the chats it is putting away, in the preview or archived by it. The demo's
+   * folder suggestions leave these out, so a chat is never offered for archiving and for a folder at once. A snapshot,
+   * so DemoFolders reads it without this lock.
+   */
+  private volatile Set<Long> held = new LinkedHashSet<>();
   private int archivedToday;
 
   DemoOrganiser (FakeBackend fb) {
@@ -209,9 +215,19 @@ final class DemoOrganiser {
     return changed();
   }
 
+  /** The chats it is putting away now (see held). */
+  Set<Long> held () {
+    return held;
+  }
+
   private String changed () {
+    Set<Long> now = new LinkedHashSet<>(preview.keySet());
+    now.addAll(reasons.keySet());
+    held = now;
     String v = view();
     fb.emitOrganiser(v);
+    // What it holds back changed, and with it the folder suggestions shown (as the gateway).
+    fb.folders().emitNow();
     return v;
   }
 }

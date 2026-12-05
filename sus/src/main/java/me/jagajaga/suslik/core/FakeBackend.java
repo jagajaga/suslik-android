@@ -1581,6 +1581,15 @@ public final class FakeBackend implements SusBackend {
     return demoOrganiser;
   }
 
+  /** The chats the demo organiser is putting away (DemoOrganiser.held); none before it is made. */
+  java.util.Set<Long> organiserHeld () {
+    DemoOrganiser o;
+    synchronized (this) {
+      o = demoOrganiser;
+    }
+    return o != null ? o.held() : java.util.Collections.emptySet();
+  }
+
   /** Sends the organiser event to the app, like the gateway's live stream. */
   void emitOrganiser (String json) {
     EventListener l = listener;

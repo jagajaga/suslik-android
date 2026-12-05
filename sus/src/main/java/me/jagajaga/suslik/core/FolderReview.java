@@ -126,6 +126,18 @@ public final class FolderReview {
   }
 
   /**
+   * Lines a suggestion row's reason may take: it wraps, never cut (the owner: nothing cut off). A reason is at most
+   * ~45 characters (the server's review), "Suslik would file this · " before it makes ~70, which is 3 lines on a
+   * 360dp phone.
+   */
+  public static final int REASON_LINES = 3;
+
+  /** The row's subtitle lines: where the chat goes, then the reason's (rowLines("") is 1). */
+  public static int rowLines (String reason) {
+    return reason == null || reason.isEmpty() ? 1 : 1 + REASON_LINES;
+  }
+
+  /**
    * The reason shown under an item, whatever its kind: the server's one line (empty from older servers), after
    * "Suslik would file this" when the organiser would file the chat by itself.
    */

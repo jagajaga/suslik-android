@@ -6,6 +6,7 @@ package me.jagajaga.suslik.ui
 
 import android.content.Context
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.recyclerview.widget.RecyclerView
@@ -120,12 +121,13 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
       row.setAvatar(null, AvatarPlaceholder.Metadata(tdlib.accentColor(5), R.drawable.baseline_folder_24))
     }
     row.setTitle(title(entry))
-    // The server's reason on its own line under where the chat goes, so he can judge it at a glance; the row grows
-    // as Tidy up's two-line rows do.
+    // The server's reason under where the chat goes, so he can judge it at a glance. It wraps (up to
+    // FolderReview.REASON_LINES lines) and the row grows to fit it: never cut.
     val why = FolderReview.reason(entry)
-    val h = Screen.dp(if (why.isNotEmpty()) 80f else 72f)
+    val h = if (why.isNotEmpty()) ViewGroup.LayoutParams.WRAP_CONTENT else Screen.dp(72f)
     if (row.layoutParams.height != h) row.layoutParams = row.layoutParams.apply { height = h }
-    row.setSubtitleLines(if (why.isNotEmpty()) 2 else 1)
+    row.setSubtitleGrows(why.isNotEmpty())
+    row.setSubtitleLines(FolderReview.rowLines(why))
     row.setSubtitleKeepsNewLines(why.isNotEmpty())
     row.setSubtitle(if (why.isNotEmpty()) subtitle(entry) + "\n" + why else subtitle(entry))
     row.setIsChecked(selection.contains(entry), false)
@@ -172,7 +174,9 @@ class SusFolderSuggestionsController(context: Context, tdlib: Tdlib, first: SusF
         val row = list.getChildAt(i) as? BetterChatView ?: continue
         val e = (row.tag as? ListItem)?.data as? FolderReview.Item ?: continue
         row.getLocationOnScreen(at)
-        android.util.Log.i("Suslik", "folder suggestions row|${title(e)}|${at[0] + row.width / 2}|${at[1] + row.height / 2}|${if (selection.contains(e)) "on" else "off"}")
+        // Also how many lines its text took and whether any of it was cut (it never may be: smoke.sh checks).
+        android.util.Log.i("Suslik", "folder suggestions row|${title(e)}|${at[0] + row.width / 2}|${at[1] + row.height / 2}" +
+          "|lines=${row.subtitleLineCount()}|cut=${if (row.isSubtitleCut) "yes" else "no"}|${if (selection.contains(e)) "on" else "off"}")
       }
       android.util.Log.i("Suslik", "folder suggestions rows end: ${shown().size} selected=${selection.count()}")
     }, 900)

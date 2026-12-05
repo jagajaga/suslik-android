@@ -158,4 +158,16 @@ public class FolderReviewTest {
     assertEquals(found.get(0).id, now.get(0).suggestion.id);
   }
 
+  /**
+   * A reason is never cut (the owner: nothing cut off): the row gives it at least 3 lines to wrap onto, enough for the
+   * longest the server makes (~45 characters) after "Suslik would file this · " on a 360dp phone. The emulator's
+   * folders check (smoke.sh) asserts on the real layout that no row's text is ellipsized.
+   */
+  @Test
+  public void aReasonWrapsInsteadOfBeingCut () {
+    assertTrue("a reason may take 3 lines or more", FolderReview.REASON_LINES >= 3);
+    assertEquals("no reason: one line, where the chat goes", 1, FolderReview.rowLines(""));
+    assertEquals(1, FolderReview.rowLines(null));
+    assertEquals("where it goes, then the reason's lines", 1 + FolderReview.REASON_LINES, FolderReview.rowLines("Suslik would file this · A trip, like your Golvik chats"));
+  }
 }

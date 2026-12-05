@@ -1400,6 +1400,10 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             sg_rows; dump "$OUT/.fo.xml"; shot "$Fo-6a-suggestions"
             # Each row says why, in the server's words, under where the chat goes.
             grep -qE 'content-desc="Week plan, → [^"]*Folder 1, Items for Blake, like Follow-up with Blake"' "$OUT/.fo.xml" && grep -qE 'content-desc="Trip to Varmond, → [^"]*Trips, Suslik would file this · A trip, like your Golvik chats"' "$OUT/.fo.xml" && echo "folders: each row shows its reason" || fail "folders ($Fo): a row has no reason line"
+            # Nothing in a row is cut (the owner: reasons readable in full): the reason wraps and the row grows.
+            if grep -q '|cut=yes|' "$OUT/.sg"; then fail "folders ($Fo): a suggestion row's text is cut: $(grep '|cut=yes|' "$OUT/.sg" | cut -d'|' -f2 | tr '\n' ',')"
+            elif grep -q '|cut=no|' "$OUT/.sg"; then echo "folders: no suggestion row is cut ($(grep -o 'lines=[0-9]*' "$OUT/.sg" | tr '\n' ' '))"
+            else fail "folders ($Fo): the suggestion rows did not say whether they are cut"; fi
             [ "$(grep -c '^row|' "$OUT/.sg")" = 2 ] && echo "folders: one row per suggested chat (2)" || fail "folders ($Fo): the suggestions list has $(grep -c '^row|' "$OUT/.sg") rows, not 2"
             xy=$(grep -F "row|Week plan|" "$OUT/.sg" | head -1 | awk -F'|' '{ print $3, $4 }')
             if [ -n "$xy" ]; then
