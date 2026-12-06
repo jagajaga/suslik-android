@@ -348,6 +348,11 @@ public final class SusEngine implements Client.Engine {
   private DraftSync draftSync = new DraftSync(null);
   /** Chats whose draft is on its way to the gateway now, and those changed again meanwhile. */
   private final java.util.Set<Long> draftsInFlight = new java.util.HashSet<>(), draftsAgain = new java.util.HashSet<>();
+  /**
+   * The connection whose `drafts` snapshot is in (null: none yet on this one). Nothing goes up before it: another
+   * device may have changed a draft while this phone was away, and only the snapshot says so.
+   */
+  private SusBackend draftsSeenOn;
   /** Chats the server left out of its list or says are deleted, still here for what is unsent in them. */
   private final java.util.Set<Long> unlisted = new java.util.HashSet<>();
   /** Chats he deleted here: a draft event or answer still on its way does not bring their text back. */
@@ -1770,6 +1775,7 @@ public final class SusEngine implements Client.Engine {
         post(() -> {
           if (backend != b) return;
           liveConnected = connected;
+          if (!connected) draftsSeenOn = null; // feature: chats.sync.drafts: the next connection's snapshot first
           emit(new TdApi.UpdateConnectionState(connected ? new TdApi.ConnectionStateReady() : new TdApi.ConnectionStateConnecting()));
           Notifier n = notifier;
           if (n != null) {
@@ -1782,7 +1788,7 @@ public final class SusEngine implements Client.Engine {
           if (connected) {
             // Pins and stars made while offline first: the list fetched next shows them either way (applyChat).
             sendPendingChanges();
-            sendPendingDrafts(); // the gateway's `drafts` snapshot follows on the socket (mergeDrafts)
+            // Drafts changed while offline go once the gateway's `drafts` snapshot is in (mergeDrafts).
             refreshChats();
             retryWaitingNow();
             refreshBackground();
@@ -2813,7 +2819,7 @@ public final class SusEngine implements Client.Engine {
   // The chat's draft and pending comments are the gateway's (DraftSync; docs/API.md "Drafts"): a change made here goes
   // up at once with when it was made; one from another device comes as a `draft` event (and every draft as the
   // `drafts` snapshot on each connect). Per chat the newest change wins. No network: it waits on disk and goes on
-  // reconnect. The composer itself decides whether to show another device's draft while it is being edited
+  // reconnect, once that connection's snapshot is in (draftsSeenOn). The composer itself decides whether to show another device's draft while it is being edited
   // (MessagesController.onChatDraftMessageChanged): it keeps its own text then and saves it again, which wins.
 
   /** The draft or comments of [chatId] changed here: stamp it now and send it. */
@@ -2831,6 +2837,7 @@ public final class SusEngine implements Client.Engine {
   private void pushDraft (long chatId) {
     SusBackend b = backend;
     if (b == null || deletedHere.contains(chatId) || !draftSync.dirty(chatId) || !onServer(chatId)) return; // applyListed sends it once the chat is listed
+    if (draftsSeenOn != b) return; // mergeDrafts sends it once this connection's snapshot is in
     if (draftsInFlight.contains(chatId)) {
       draftsAgain.add(chatId);
       return;
@@ -2860,9 +2867,14 @@ public final class SusEngine implements Client.Engine {
         try {
           JSONObject answer = new JSONObject(json);
           JSONObject held = answer.optJSONObject("draft");
-          if (draftSync.at(chatId) == at) draftSync.synced(chatId, at, DraftSync.signature(held));
-          // Not taken: a newer draft from another device holds, and is shown here.
-          if (held != null && !answer.optBoolean("changed", true)) mergeDraft(held, false);
+          if (held == null || answer.optBoolean("changed", true)) {
+            if (held != null) draftSync.learnDevice(held.optLong("deviceId")); // ours now: the server says whose that is
+            if (draftSync.at(chatId) == at) draftSync.synced(chatId, at, DraftSync.signature(held));
+          } else if (draftSync.at(chatId) == at) {
+            // Not taken: the same content, or another draft holds there. That draft is weighed against what is unsent
+            // here before anything counts as synced (mergeDraft).
+            mergeDraft(held, true);
+          }
         } catch (JSONException e) {
           log("drafts: bad answer for chat %d", chatId);
         }
@@ -2875,6 +2887,7 @@ public final class SusEngine implements Client.Engine {
 
   /** The gateway's every draft (on connect): each merged; a chat with a draft only here sends it (first run too). */
   private void mergeDrafts (JSONArray list) {
+    draftsSeenOn = backend;
     java.util.Set<Long> named = new java.util.HashSet<>();
     for (int i = 0; i < list.length(); i++) {
       JSONObject d = list.optJSONObject(i);
@@ -2885,8 +2898,8 @@ public final class SusEngine implements Client.Engine {
     for (long chatId : DraftSync.localChats(drafts, comments)) {
       if (named.contains(chatId)) continue;
       if (!draftSync.dirty(chatId)) draftSync.changed(chatId, Math.max(1, draftSync.at(chatId)));
-      pushDraft(chatId);
     }
+    sendPendingDrafts(); // what changed here while away, now that the server's are known
   }
 
   /**
@@ -2901,6 +2914,15 @@ public final class SusEngine implements Client.Engine {
     if (r.chatId == 0 || deletedHere.contains(r.chatId)) return; // deleted here: a late event says nothing
     long local = draftSync.at(r.chatId);
     String sig = DraftSync.signature(json);
+    if (draftSync.dirty(r.chatId) && DraftSync.serverKey(json).equals(DraftSync.localKey(drafts.get(r.chatId), comments.list(r.chatId)))) {
+      // The server already says what is unsent here (ours that got there, its answer lost; or the same words typed
+      // on another device). The gateway drops formatting, so what is here stays.
+      draftSync.synced(r.chatId, Math.max(local, r.updatedAt), sig);
+      return;
+    }
+    // Our own change coming back (an event late behind a newer save, a snapshot after a kill): never taken over what
+    // is here, never sent again for it.
+    if (draftSync.fromHere(json) && r.updatedAt <= local) return;
     if (r.updatedAt > local || draftSync.tieFromElsewhere(r.chatId, r.updatedAt, sig)) {
       boolean changedText = drafts.set(r.chatId, r.draft);
       boolean changedComments = comments.replaceChat(r.chatId, r.comments);

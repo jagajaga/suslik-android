@@ -50,6 +50,10 @@ public class DraftsSyncTest {
   public void tearDown () {
     FakeBackend.draftsUnreachable = false;
     FakeBackend.dropDraftEvents = false;
+    FakeBackend.loseDraftAnswers = false;
+    FakeBackend.draftClockBehindMs = 0;
+    FakeBackend.holdDraftEvents = false;
+    FakeBackend.holdDraftSnapshot = false;
     if (client != null) client.send(new TdApi.Close(), r -> { });
   }
 
@@ -492,5 +496,116 @@ public class DraftsSyncTest {
     });
     assertEquals("the server's newer one wins over the old local one", "the Mac's newer text", draftHere(other));
     assertEquals("the Mac's newer text", serverText(other));
+  }
+
+  // Groundwork for keeping both copies (std drafts2 design, PR 1): what the server stores is the gateway's shape, the
+  // phone knows its own changes by the server's device id, and nothing goes up before the connection's snapshot.
+
+  /** A bold draft with a mention, replying with a quote the gateway trims: none of it is in the gateway's copy as sent. */
+  private static TdApi.DraftMessage boldWithMention (String text) {
+    List<TdApi.TextEntity> es = new ArrayList<>();
+    es.add(new TdApi.TextEntity(0, 3, new TdApi.TextEntityTypeBold()));
+    int at = text.indexOf("@Owen");
+    if (at >= 0) es.add(new TdApi.TextEntity(at, 5, new TdApi.TextEntityTypeTextUrl(Mentions.composerUrl("person:p_1", -1))));
+    return new TdApi.DraftMessage(new TdApi.InputMessageReplyToMessage(TdFactory.toTdMessageId(2), new TdApi.InputTextQuote(new TdApi.FormattedText("  Sure ", new TdApi.TextEntity[0]), 0), 0, null),
+      (int) (System.currentTimeMillis() / 1000), new TdApi.DraftMessageContentText(new TdApi.FormattedText(text, es.toArray(new TdApi.TextEntity[0])), null), 0, null);
+  }
+
+  private DraftSync syncOnDisk () {
+    DraftSync onDisk = new DraftSync(dir);
+    onDisk.load(new Drafts(dir), new TextComments(dir));
+    return onDisk;
+  }
+
+  @Test
+  public void theServerStoresTheGatewaysShapeAndThePhoneLearnsItsDeviceId () throws Exception {
+    long chat = signIn("Code review");
+    call(client, new TdApi.SetChatDraftMessage(chat, null, boldWithMention("ask @Owen about it")));
+    untilAcknowledged(chat);
+    JSONObject d = FakeBackend.live().serverDraft(chat);
+    assertEquals("person", d.getJSONArray("mentions").getJSONObject(0).getString("type"));
+    assertTrue(d.getJSONArray("mentions").getJSONObject(0).has("deepLink"));
+    assertEquals("trimmed", "Sure", d.getJSONObject("replyTo").getString("quote"));
+    assertEquals(FakeBackend.PHONE_DEVICE_ID, d.getLong("deviceId"));
+    assertEquals("the same meaning", DraftSync.localKey(boldWithMention("ask @Owen about it"), List.of()), DraftSync.serverKey(d));
+    assertFalse("other words", DraftSync.localKey(boldWithMention("ask @Owen about it!"), List.of()).equals(DraftSync.serverKey(d)));
+    until(() -> syncOnDisk().deviceId() != 0); // the answer may come after the draft's own event
+    assertEquals("learned from the answer, kept on disk", FakeBackend.PHONE_DEVICE_ID, syncOnDisk().deviceId());
+    restart();
+    assertEquals("and after a restart", FakeBackend.PHONE_DEVICE_ID, syncOnDisk().deviceId());
+  }
+
+  // The app is killed after the server stored a change but before its answer came: the next snapshot holds our own
+  // text in the gateway's shape, stamped by the server's clock (behind the phone's here). It is synced as it is, with
+  // nothing taken over the bold text here and nothing sent again.
+  @Test
+  public void ourOwnChangeAfterAKillIsSyncedNotTakenNorSentAgain () throws Exception {
+    FakeBackend.draftClockBehindMs = 5000;
+    long chat = signIn("Code review");
+    call(client, new TdApi.SetChatDraftMessage(chat, null, boldWithMention("ask @Owen about it")));
+    untilAcknowledged(chat);
+    FakeBackend.loseDraftAnswers = true;
+    FakeBackend.dropDraftEvents = true; // killed: its own event never came either
+    call(client, new TdApi.SetChatDraftMessage(chat, null, boldWithMention("ask @Owen about it today")));
+    until(() -> "ask @Owen about it today".equals(serverText(chat)));
+    Thread.sleep(200);
+    assertTrue("its answer lost: still waiting here", syncOnDisk().dirty(chat));
+    FakeBackend.loseDraftAnswers = false;
+    FakeBackend.dropDraftEvents = false;
+    int writes = FakeBackend.draftWrites.get();
+    restart();
+    forgetSeen();
+    FakeBackend.live().reconnect();
+    Thread.sleep(500);
+    assertEquals("nothing sent again", writes, FakeBackend.draftWrites.get());
+    assertFalse("synced", syncOnDisk().dirty(chat));
+    assertNull("nothing replaced here", poll(TdApi.UpdateChatDraftMessage.class, x -> x.chatId == chat, 100));
+    TdApi.Chat c = (TdApi.Chat) call(client, new TdApi.GetChat(chat));
+    assertTrue("still bold", ((TdApi.DraftMessageContentText) c.draftMessage.content).text.entities[0].type instanceof TdApi.TextEntityTypeBold);
+  }
+
+  // Saves made in a row: their own `draft` events come in late, behind the newest save the server already answered.
+  // They are this phone's own changes (its device id): none is shown, none makes the phone send its draft again.
+  @Test
+  public void ourOwnLateEventsChangeNothingAndSendNothing () throws Exception {
+    long chat = signIn("Code review");
+    call(client, new TdApi.SetChatDraftMessage(chat, null, composed("first words", 0)));
+    untilAcknowledged(chat);
+    FakeBackend.holdDraftEvents = true;
+    call(client, new TdApi.SetChatDraftMessage(chat, null, composed("first words and more", 0)));
+    until(() -> "first words and more".equals(serverText(chat)));
+    untilAcknowledged(chat);
+    call(client, new TdApi.SetChatDraftMessage(chat, null, composed("first words and more again", 0)));
+    until(() -> "first words and more again".equals(serverText(chat)));
+    untilAcknowledged(chat);
+    forgetSeen();
+    int writes = FakeBackend.draftWrites.get();
+    FakeBackend.live().releaseDraftEvents();
+    Thread.sleep(500);
+    assertEquals("nothing sent back", writes, FakeBackend.draftWrites.get());
+    assertNull("nothing shown", poll(TdApi.UpdateChatDraftMessage.class, x -> x.chatId == chat, 100));
+    assertEquals("first words and more again", draftHere(chat));
+  }
+
+  // A reconnect: the chat list comes back before the socket's `drafts` snapshot. Nothing typed offline, or typed
+  // meanwhile, goes up until the snapshot says what the other devices did.
+  @Test
+  public void nothingGoesUpBeforeTheConnectionsSnapshot () throws Exception {
+    long chat = signIn("Code review");
+    FakeBackend.draftsUnreachable = true;
+    call(client, new TdApi.SetChatDraftMessage(chat, null, composed("written on the plane", 0)));
+    Thread.sleep(200);
+    FakeBackend.draftsUnreachable = false;
+    FakeBackend.holdDraftSnapshot = true;
+    int snapshots = FakeBackend.live().draftSnapshots.get();
+    FakeBackend.live().reconnect();
+    Thread.sleep(400); // the list is refreshed meanwhile (refreshChats)
+    call(client, new TdApi.SetChatDraftMessage(chat, null, composed("written on the plane, landed", 0)));
+    Thread.sleep(400);
+    assertNull("nothing sent before the snapshot", serverText(chat));
+    assertEquals(snapshots, FakeBackend.live().draftSnapshots.get());
+    FakeBackend.live().releaseDraftSnapshot();
+    until(() -> "written on the plane, landed".equals(serverText(chat)));
+    assertEquals("then it goes", "written on the plane, landed", serverText(chat));
   }
 }

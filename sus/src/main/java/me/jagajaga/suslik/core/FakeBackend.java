@@ -510,7 +510,10 @@ public final class FakeBackend implements SusBackend {
     EventListener l = b != null ? b.listener : null;
     if (l != null && !m.equals(was)) {
       boolean up = !isDown();
-      b.later(() -> l.onConnectionState(up));
+      b.later(() -> {
+        l.onConnectionState(up);
+        if (up) b.sendDraftSnapshot(l); // as the gateway does on every connect
+      });
     }
   }
 
@@ -1116,8 +1119,13 @@ public final class FakeBackend implements SusBackend {
     }
     java.util.regex.Matcher draft = path == null ? null : java.util.regex.Pattern.compile("^/api/v1/drafts(?:/(\\d+))?(?:\\?at=(\\d+))?$").matcher(path);
     if (draft != null && draft.matches()) {
-      long at = draft.group(2) != null ? Math.min(Long.parseLong(draft.group(2)), System.currentTimeMillis()) : jsonAt(json);
+      long now = System.currentTimeMillis() - draftClockBehindMs;
+      long at = Math.min(draft.group(2) != null ? Long.parseLong(draft.group(2)) : jsonAt(json), now);
       String made = draftRoute(method, draft.group(1) != null ? Long.parseLong(draft.group(1)) : 0, "DELETE".equals(method) ? null : json, at, "Pixel 8");
+      if (loseDraftAnswers && made != null) {
+        later(() -> callback.onResult(null, new SusException(0, "Network error: connection reset"))); // stored, answer lost
+        return;
+      }
       later(() -> callback.onResult(made, made == null ? new SusException(404, "Chat not found") : null));
       return;
     }
@@ -1351,6 +1359,16 @@ public final class FakeBackend implements SusBackend {
   static volatile boolean draftsUnreachable;
   /** Tests: draft events never reach the phone. */
   static volatile boolean dropDraftEvents;
+  /** Tests: a draft the phone sends is stored, but its answer never reaches the phone (the app killed meanwhile). */
+  static volatile boolean loseDraftAnswers;
+  /** Tests: the gateway's clock this far behind the phone's (it never stamps a change later than its own now). */
+  static volatile long draftClockBehindMs;
+  /** Tests: `draft` events wait until {@link #releaseDraftEvents}, then come in order (late, behind newer saves). */
+  static volatile boolean holdDraftEvents;
+  /** Tests: the connect snapshot waits until {@link #releaseDraftSnapshot} (it comes after the chat list). */
+  static volatile boolean holdDraftSnapshot;
+  private final List<org.json.JSONObject> heldDraftEvents = new ArrayList<>();
+  private EventListener heldSnapshotFor;
   /** Tests: how many PUT/DELETE /api/v1/drafts the phone made. */
   static final java.util.concurrent.atomic.AtomicInteger draftWrites = new java.util.concurrent.atomic.AtomicInteger();
   /** Shared with a resumed demo (a restarted engine), like the chats. */
@@ -1368,6 +1386,79 @@ public final class FakeBackend implements SusBackend {
       for (String k : new String[] {"text", "mentions", "replyTo", "comments", "attachments"}) c.put(k, d.opt(k));
     } catch (org.json.JSONException ignored) { }
     return c.toString();
+  }
+
+  /** The gateway's id of this phone (the demo's "Pixel 8"), as `deviceId` in its drafts. */
+  static final long PHONE_DEVICE_ID = 101;
+  /** The gateway's id of the other device of the tests ("MacBook"). */
+  static final long OTHER_DEVICE_ID = 202;
+
+  private static long deviceId (String device) {
+    return device != null && device.startsWith("Pixel 8") ? PHONE_DEVICE_ID : OTHER_DEVICE_ID;
+  }
+
+  /**
+   * A sent draft as the gateway stores and returns it (src/drafts.js cleanDraft, draftJson): mentions with their type
+   * and deep link, the reply's quote trimmed, comments on messages not in the chat dropped and only their known fields
+   * kept, attachments as names. A phone comparing its own copy with this must look at what it means, not its bytes.
+   */
+  private org.json.JSONObject cleanDraft (long chatId, org.json.JSONObject in) throws org.json.JSONException {
+    org.json.JSONObject d = new org.json.JSONObject();
+    String text = in.optString("text", "");
+    d.put("chatId", chatId);
+    d.put("text", text);
+    org.json.JSONArray mentions = new org.json.JSONArray();
+    for (Mentions.Mention m : Mentions.valid(text, Mentions.parse(in.optJSONArray("mentions")))) {
+      org.json.JSONObject o = new org.json.JSONObject().put("type", m.type).put("ref", m.ref).put("label", m.label)
+        .put("offset", m.offset).put("length", m.length).put("deepLink", Mentions.deepLink(m.ref, m.t));
+      if (m.t >= 0) o.put("t", m.t);
+      mentions.put(o);
+    }
+    d.put("mentions", mentions);
+    org.json.JSONObject r = in.optJSONObject("replyTo");
+    if (r != null && r.optLong("messageId") > 0 && hasMessage(chatId, r.optLong("messageId"))) {
+      org.json.JSONObject out = new org.json.JSONObject().put("messageId", r.optLong("messageId"));
+      String q = r.optString("quote", "").trim();
+      if (q.length() > 1024) q = q.substring(0, 1024);
+      if (!q.isEmpty()) out.put("quote", q);
+      d.put("replyTo", out);
+    } else {
+      d.put("replyTo", org.json.JSONObject.NULL);
+    }
+    org.json.JSONArray comments = new org.json.JSONArray();
+    org.json.JSONArray cs = in.optJSONArray("comments");
+    if (cs != null) for (int i = 0; i < cs.length(); i++) {
+      org.json.JSONObject c = cs.optJSONObject(i);
+      long messageId = c != null ? c.optLong("messageId") : 0;
+      if (messageId <= 0 || !hasMessage(chatId, messageId)) continue;
+      String id = c.optString("id", "");
+      org.json.JSONObject out = new org.json.JSONObject().put("id", id.isEmpty() ? "c" + messageId + "-" + comments.length() : id)
+        .put("messageId", messageId).put("quote", c.optString("quote", "")).put("text", c.optString("text", ""));
+      for (String k : new String[] {"start", "end"}) if (c.has(k) && c.optInt(k, -1) >= 0) out.put(k, c.optInt(k));
+      for (String k : new String[] {"messageDate", "savedAt"}) if (c.optLong(k) > 0) out.put(k, c.optLong(k));
+      if (c.opt("fromBot") instanceof Boolean) out.put("fromBot", c.optBoolean("fromBot"));
+      comments.put(out);
+    }
+    d.put("comments", comments);
+    org.json.JSONArray files = new org.json.JSONArray();
+    org.json.JSONArray as = in.optJSONArray("attachments");
+    if (as != null) for (int i = 0; i < as.length(); i++) {
+      Object a = as.opt(i);
+      String name = (a instanceof String ? (String) a : a instanceof org.json.JSONObject ? ((org.json.JSONObject) a).optString("name", "") : "").trim();
+      if (name.isEmpty()) continue;
+      org.json.JSONObject out = new org.json.JSONObject().put("name", name);
+      if (a instanceof org.json.JSONObject && ((org.json.JSONObject) a).has("size")) out.put("size", ((org.json.JSONObject) a).optLong("size"));
+      files.put(out);
+    }
+    d.put("attachments", files);
+    return d;
+  }
+
+  /** Whether the chat holds the message [messageId] (the gateway's id), as the gateway checks a draft's reply and comments. */
+  private boolean hasMessage (long chatId, long messageId) {
+    List<SusModel.MessageInfo> list = messages.get(chatId);
+    if (list != null) for (SusModel.MessageInfo m : list) if (m.id == messageId) return true;
+    return false;
   }
 
   /** GET /api/v1/drafts, PUT (body) or DELETE (null body) /api/v1/drafts/:chatId as of [at] from [device]. */
@@ -1388,17 +1479,11 @@ public final class FakeBackend implements SusBackend {
         }
         if (!"GET".equals(method) && "Pixel 8".equals(device)) draftWrites.incrementAndGet();
         org.json.JSONObject in = json != null ? new org.json.JSONObject(json) : new org.json.JSONObject();
-        org.json.JSONObject d = new org.json.JSONObject();
-        d.put("chatId", chatId);
-        d.put("text", in.optString("text", ""));
-        d.put("mentions", in.optJSONArray("mentions") != null ? in.optJSONArray("mentions") : new org.json.JSONArray());
-        d.put("replyTo", in.optJSONObject("replyTo") != null ? in.optJSONObject("replyTo") : org.json.JSONObject.NULL);
-        d.put("comments", in.optJSONArray("comments") != null ? in.optJSONArray("comments") : new org.json.JSONArray());
-        d.put("attachments", in.optJSONArray("attachments") != null ? in.optJSONArray("attachments") : new org.json.JSONArray());
+        org.json.JSONObject d = cleanDraft(chatId, in);
         boolean empty = emptyDraft(d);
         if (empty) d = new org.json.JSONObject().put("chatId", chatId).put("text", "").put("mentions", new org.json.JSONArray()).put("replyTo", org.json.JSONObject.NULL)
           .put("comments", new org.json.JSONArray()).put("attachments", new org.json.JSONArray());
-        d.put("empty", empty).put("updatedAt", at).put("device", device);
+        d.put("empty", empty).put("updatedAt", at).put("deviceId", deviceId(device)).put("device", device);
         org.json.JSONObject old = serverDrafts.get(chatId);
         if (old != null && at < old.optLong("updatedAt")) return answer.put("draft", old).put("changed", false).toString();
         if (content(old).equals(content(d)) || (old == null && empty)) {
@@ -1412,7 +1497,13 @@ public final class FakeBackend implements SusBackend {
       return null;
     }
     EventListener l = dropDraftEvents ? null : listener;
-    if (l != null) later(() -> l.onDraft(made));
+    if (l != null && holdDraftEvents) {
+      synchronized (heldDraftEvents) {
+        heldDraftEvents.add(made);
+      }
+    } else if (l != null) {
+      later(() -> l.onDraft(made));
+    }
     try {
       return answer.put("draft", made).put("changed", true).toString();
     } catch (org.json.JSONException e) {
@@ -1423,7 +1514,44 @@ public final class FakeBackend implements SusBackend {
   /** Tests: how many `drafts` snapshots this server has handed to the phone (one on each connect). */
   final java.util.concurrent.atomic.AtomicInteger draftSnapshots = new java.util.concurrent.atomic.AtomicInteger();
 
+  /** Tests: the held `draft` events reach the phone now, in the order they were made. */
+  void releaseDraftEvents () {
+    holdDraftEvents = false;
+    List<org.json.JSONObject> all;
+    synchronized (heldDraftEvents) {
+      all = new ArrayList<>(heldDraftEvents);
+      heldDraftEvents.clear();
+    }
+    EventListener l = listener;
+    if (l != null) later(() -> {
+      for (org.json.JSONObject d : all) l.onDraft(d);
+    });
+  }
+
+  /** Tests: the connect snapshot, as after a connection the test announced itself. */
+  void draftSnapshotNow () {
+    EventListener l = listener;
+    if (l != null) later(() -> sendDraftSnapshot(l));
+  }
+
+  /** Tests: the held connect snapshot reaches the phone now. */
+  void releaseDraftSnapshot () {
+    holdDraftSnapshot = false;
+    EventListener l;
+    synchronized (this) {
+      l = heldSnapshotFor;
+      heldSnapshotFor = null;
+    }
+    if (l != null) later(() -> sendDraftSnapshot(l));
+  }
+
   private void sendDraftSnapshot (EventListener l) {
+    if (holdDraftSnapshot) {
+      synchronized (this) {
+        heldSnapshotFor = l;
+      }
+      return;
+    }
     org.json.JSONArray all;
     synchronized (this) {
       all = new org.json.JSONArray(serverDrafts.values());
@@ -2526,6 +2654,7 @@ public final class FakeBackend implements SusBackend {
         paused = false;
         SusEngine.log("live stream back (demo)");
         l.onConnectionState(true);
+        sendDraftSnapshot(l);
       });
     }
   }

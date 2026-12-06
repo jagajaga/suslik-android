@@ -139,8 +139,12 @@ public class DraftsKeptTest {
     Thread.sleep(200); // one still on its way is answered first
     list = l;
     int before = lists.get();
+    int snapshots = FakeBackend.live().draftSnapshots.get();
     events.onConnectionState(true);
+    FakeBackend.live().draftSnapshotNow(); // as the gateway does on every connection
     listed(before + 1);
+    until(() -> FakeBackend.live().draftSnapshots.get() > snapshots);
+    call(new TdApi.GetOption("version"));
   }
 
   private static UnaryOperator<List<SusModel.ChatInfo>> without (long chat) {
@@ -316,6 +320,29 @@ public class DraftsKeptTest {
     until(() -> "waits for its chat".equals(onServer(chat)));
     assertEquals("waits for its chat", onServer(chat));
     assertEquals("waits for its chat", shown(chat));
+  }
+
+  // The chat comes back (an event) on a new connection whose `drafts` snapshot is not in yet: its draft waits for that
+  // snapshot, since another device may have changed it meanwhile (std drafts2 design, PR 1).
+  @Test
+  public void aChatBackBeforeTheSnapshotWaitsForItBeforeItsDraftGoes () throws Exception {
+    long chat = unsent("waits for the snapshot");
+    refresh(without(chat));
+    SusModel.ChatInfo info = null;
+    for (SusModel.ChatInfo c : demoChats()) if (c.id == chat) info = c;
+    assertNotNull(info);
+    FakeBackend.draftsUnreachable = false;
+    list = l -> l;
+    events.onConnectionState(false);
+    events.onConnectionState(true); // a new connection; its snapshot has not come
+    events.onChatUpdated(info);
+    call(new TdApi.GetOption("version"));
+    Thread.sleep(400);
+    assertNull("nothing goes before the snapshot", onServer(chat));
+    assertEquals("waits for the snapshot", shown(chat));
+    FakeBackend.live().reconnect();
+    until(() -> "waits for the snapshot".equals(onServer(chat)));
+    assertEquals("then it goes", "waits for the snapshot", onServer(chat));
   }
 
   @Test

@@ -44,6 +44,11 @@ final class DraftSync {
 
   private final File file;
   private final LinkedHashMap<Long, State> byChat = new LinkedHashMap<>();
+  /**
+   * The gateway's id of this phone (`deviceId` of a draft it took from us), 0 until known: a draft the server holds
+   * from this device is our own change coming back, never another device's.
+   */
+  private long deviceId;
   DraftSync (File databaseDirectory) {
     this.file = databaseDirectory != null ? new File(databaseDirectory, FILE_NAME) : null;
   }
@@ -54,9 +59,12 @@ final class DraftSync {
    */
   void load (Drafts drafts, TextComments comments) {
     byChat.clear();
+    deviceId = 0;
     if (file != null && file.isFile()) {
       try (InputStream in = new FileInputStream(file)) {
-        JSONArray arr = new JSONObject(new String(readAll(in), StandardCharsets.UTF_8)).optJSONArray("chats");
+        JSONObject root = new JSONObject(new String(readAll(in), StandardCharsets.UTF_8));
+        deviceId = root.optLong("deviceId");
+        JSONArray arr = root.optJSONArray("chats");
         if (arr != null) for (int i = 0; i < arr.length(); i++) {
           JSONObject o = arr.getJSONObject(i);
           State s = new State();
@@ -94,6 +102,22 @@ final class DraftSync {
     TextComments.Comment c = comments.latest(chatId);
     if (c != null) at = Math.max(at, c.savedAt);
     return at > 0 ? Math.min(at, System.currentTimeMillis()) : 1;
+  }
+
+  long deviceId () {
+    return deviceId;
+  }
+
+  /** The server took a draft from this phone and says whose it is now ([id], 0 when it did not say). */
+  void learnDevice (long id) {
+    if (id <= 0 || id == deviceId) return;
+    deviceId = id;
+    save();
+  }
+
+  /** Whether the server's Draft [d] was made on this phone. */
+  boolean fromHere (JSONObject d) {
+    return d != null && deviceId > 0 && d.optLong("deviceId") == deviceId;
   }
 
   State get (long chatId) {
@@ -229,6 +253,7 @@ final class DraftSync {
 
   void clear () {
     byChat.clear();
+    deviceId = 0;
     if (file != null && file.exists() && !file.delete()) SusEngine.log("cannot delete draft sync");
   }
 
@@ -248,7 +273,8 @@ final class DraftSync {
     if (dir != null && !dir.exists() && !dir.mkdirs()) SusEngine.log("cannot create %s", dir);
     File tmp = new File(file.getPath() + ".tmp");
     try (OutputStream out = new FileOutputStream(tmp)) {
-      out.write(("{\"chats\":" + arr + "}").getBytes(StandardCharsets.UTF_8));
+      String root = "{" + (deviceId > 0 ? "\"deviceId\":" + deviceId + "," : "") + "\"chats\":" + arr + "}";
+      out.write(root.getBytes(StandardCharsets.UTF_8));
     } catch (IOException e) {
       SusEngine.log("cannot write draft sync: %s", e.getMessage());
       return;
@@ -350,6 +376,59 @@ final class DraftSync {
         TdFactory.toTdMessageId(c.optLong("messageId")), start, end, quote, body, c.optInt("messageDate"), c.optBoolean("fromBot"), c.optLong("savedAt", r.updatedAt)));
     }
     return r;
+  }
+
+  // What a draft says, the way the phone keeps it
+
+  /**
+   * What the server's Draft [d] says as this phone keeps it ({@link #parse}): text, @-mentions, the reply with its
+   * quote, comments (id, message, quote, text) and the names of files picked on another device; "" for none. The
+   * gateway keeps no formatting, adds a mention's type and link, trims a quote and drops comments it cannot place, so
+   * the phone's copy is compared with it by this, never by the JSON (see {@link #localKey}).
+   */
+  static String serverKey (JSONObject d) {
+    if (d == null || d.optBoolean("empty")) return "";
+    StringBuilder b = new StringBuilder(contentKey(parse(d)));
+    JSONArray files = d.optJSONArray("attachments");
+    if (files != null) for (int i = 0; i < files.length(); i++) {
+      JSONObject f = files.optJSONObject(i);
+      String name = f != null ? f.optString("name", "") : files.optString(i, "");
+      if (!name.trim().isEmpty()) b.append("file=").append(name.trim()).append(';');
+    }
+    return b.toString();
+  }
+
+  /** {@link #serverKey} of this phone's draft and comments, as it would send them. */
+  static String localKey (TdApi.DraftMessage draft, List<TextComments.Comment> comments) {
+    try {
+      JSONObject b = body(draft, comments, 1);
+      return b == null ? "" : contentKey(parse(b));
+    } catch (JSONException e) {
+      return "?" + Drafts.text(draft); // only strings and whole numbers: does not happen
+    }
+  }
+
+  private static String contentKey (Remote r) {
+    StringBuilder b = new StringBuilder();
+    TdApi.FormattedText ft = r.draft != null && r.draft.content instanceof TdApi.DraftMessageContentText ? ((TdApi.DraftMessageContentText) r.draft.content).text : null;
+    if (ft != null && ft.text != null && !ft.text.isEmpty()) {
+      b.append("text=").append(JSONObject.quote(ft.text)).append(';');
+      if (ft.entities != null) for (TdApi.TextEntity e : ft.entities) {
+        if (e.type instanceof TdApi.TextEntityTypeTextUrl) b.append("at=").append(e.offset).append('+').append(e.length).append(' ').append(((TdApi.TextEntityTypeTextUrl) e.type).url).append(';');
+      }
+    }
+    long reply = r.draft != null ? Drafts.replyToMessageId(r.draft) : 0;
+    if (reply != 0) {
+      TdApi.InputTextQuote q = ((TdApi.InputMessageReplyToMessage) r.draft.replyTo).quote;
+      String quote = q != null && q.text != null && q.text.text != null ? q.text.text.trim() : "";
+      if (quote.length() > 1024) quote = quote.substring(0, 1024);
+      b.append("reply=").append(reply).append(' ').append(JSONObject.quote(quote)).append(';');
+    }
+    List<String> cs = new ArrayList<>();
+    for (TextComments.Comment c : r.comments) cs.add(JSONObject.quote(c.id) + " " + c.messageId + " " + JSONObject.quote(c.quote) + " " + JSONObject.quote(c.text));
+    java.util.Collections.sort(cs);
+    for (String c : cs) b.append("comment=").append(c).append(';');
+    return b.toString();
   }
 
   private static byte[] readAll (InputStream in) throws IOException {
