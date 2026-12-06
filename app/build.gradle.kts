@@ -1058,7 +1058,7 @@ dependencies {
   // media3 pulls Guava 33.3.1-android, open to GHSA-xxph-c9ww-hj94 (fixed in 33.7.2). Only the latest flavor ships
   // Guava, and its minSdk (33) is above Guava 33.7's (24).
   constraints {
-    add("latestImplementation", "com.google.guava:guava:33.7.2-android")
+    add("latestImplementation", "com.google.guava:guava:33.8.0-android")
   }
   // The Checker Framework: https://checkerframework.org/CHANGELOG.md
   compileOnly(libs.annotations.checkerframework)
