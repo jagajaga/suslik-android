@@ -43,6 +43,16 @@ public class MemorySourcesTest {
     return MemorySources.parseAll((String) DemoMemorySources.answer("GET", MemorySources.PATH, null));
   }
 
+  /** The demo as it answers at [now] (epoch seconds, UTC), its days moved to that day: no test depends on the real clock. */
+  private static MemorySources.All demoAt (long now) throws Exception {
+    DemoMemorySources.setToday(java.time.Instant.ofEpochSecond(now).atZone(java.time.ZoneOffset.UTC).toLocalDate());
+    try {
+      return MemorySources.parseAll(String.valueOf(DemoMemorySources.route("GET", MemorySources.PATH, null, now)));
+    } finally {
+      DemoMemorySources.setToday(null);
+    }
+  }
+
   private static final String TELEGRAM = "{\"id\":\"telegram\",\"label\":\"Telegram\",\"kind\":\"graph\",\"status\":\"stale\",\"how\":\"Backed up daily.\","
     + "\"episodes\":64000,\"oldest\":\"2015-01-01\",\"newest\":\"2026-11-25\","
     + "\"memory\":{\"on\":true,\"since\":null,\"sinceOffered\":true,\"priority\":\"normal\",\"waitsFor\":null,\"schedule\":\"daily at 13:00\","
@@ -132,9 +142,12 @@ public class MemorySourcesTest {
     assertEquals("current", notes.state.feed);
     // its seven runs a day, as the server sends them (the server's words are only "on a schedule")
     assertEquals(7, notes.state.daily.length);
-    // its last run is its latest planned one, within the hours between two runs (at most 6), never a run long gone
-    long nowS = System.currentTimeMillis() / 1000;
-    assertTrue("last run " + notes.state.lastRunAt, notes.state.lastRunAt <= nowS + 60 && nowS - notes.state.lastRunAt <= 6 * 3600);
+    // its last run is its latest planned one, within the hours between two runs (at most 6), never a run long gone and
+    // never one still to come: at fixed moments of a day, also just after midnight (it failed then on the real clock)
+    for (long nowS : new long[] {1_796_515_860L /* 00:11 UTC */, 1_796_558_400L /* 12:00 */, 1_796_601_540L /* 23:59 */}) {
+      MemorySources.State st = demoAt(nowS).get("notes").state;
+      assertTrue("last run " + st.lastRunAt + " at " + nowS, st.lastRunAt <= nowS + 60 && nowS - st.lastRunAt <= 6 * 3600);
+    }
     assertEquals(Arrays.asList("Diary", "Daily"), notes.scope.get(0).items);
     // its one sentence said once: the header line; the Folders card lists the folders, and no note repeats it
     assertEquals("Your diary and notes are added to memory every few hours.", notes.how);

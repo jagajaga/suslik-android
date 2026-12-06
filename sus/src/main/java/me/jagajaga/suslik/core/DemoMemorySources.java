@@ -337,7 +337,11 @@ public final class DemoMemorySources {
       // its last run is its latest planned one (a minute after it starts), or a later Feed now: never a run long gone
       // beside "7 times a day"
       if (last != null) {
-        long ran = Math.max(last.optLong("at"), latest + 60);
+        // the copy's day is moved to today, its time of day kept: just after midnight that is still to come, so it is
+        // the day before's
+        long given = last.optLong("at");
+        while (given > now) given -= 86400;
+        long ran = Math.max(given, latest + 60);
         last.put("at", ran);
         st.getJSONObject("lastRun").put("at", ran);
       }
