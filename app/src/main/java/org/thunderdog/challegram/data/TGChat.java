@@ -745,8 +745,13 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
 
   public boolean showDraft () {
     // TODO rich message
-    if (suslikPendingComments() > 0) return !isArchive() && chat.unreadCount == 0; // Suslik: "Draft: 3 comments"
+    if (suslikPendingComments() > 0 || suslikDraftVersions()) return !isArchive() && chat.unreadCount == 0; // Suslik: "Draft: 3 comments", "Draft (2 versions):"
     return !isArchive() && chat.unreadCount == 0 && chat.draftMessage != null && chat.draftMessage.content.getConstructor() == TdApi.DraftMessageContentText.CONSTRUCTOR;
+  }
+
+  /** Suslik: the chat's draft changed here and on another device, both kept (sus DraftConflicts; chats.sync.drafts). */
+  private boolean suslikDraftVersions () {
+    return me.jagajaga.suslik.core.DraftConflicts.current().has(chat.id);
   }
 
   /** Suslik: comments on selected text waiting in this chat (sus TextComments), shown on the draft line. */
@@ -1229,8 +1234,8 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
       if (showDraft()) {
         TdApi.DraftMessage draftMessage = chat.draftMessage;
         Td.assertDraftMessageContent_f690069b();
-        needSuffix = suslikPendingComments() > 0 || draftMessage != null && draftMessage.content.getConstructor() == TdApi.DraftMessageContentText.CONSTRUCTOR && !Td.isEmpty(((TdApi.DraftMessageContentText) draftMessage.content).text);
-        prefix = Lang.getString(R.string.Draft);
+        needSuffix = suslikPendingComments() > 0 || suslikDraftVersions() || draftMessage != null && draftMessage.content.getConstructor() == TdApi.DraftMessageContentText.CONSTRUCTOR && !Td.isEmpty(((TdApi.DraftMessageContentText) draftMessage.content).text);
+        prefix = suslikDraftVersions() ? me.jagajaga.suslik.core.DraftVersions.LIST_PREFIX : Lang.getString(R.string.Draft);
         flags |= FLAG_CONTENT_STRING;
       } else if (isOutgoing()) {
         prefix = Lang.getString(listMode != Settings.CHAT_MODE_2LINE && tdlib.isMultiChat(chat) && Td.getSenderId(chat.lastMessage) == chat.id ? R.string.FromYouAnonymous : R.string.FromYou);
@@ -1368,6 +1373,16 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
       setTextValue(suslikLine, new TextEntity[] {
         new TextEntityCustom(context, tdlib, null, 0, suslikLine.length(), 0, null).setCustomColorSet(TextColorSets.Regular.LINK)
       }, false);
+      setPrefix();
+      return;
+    }
+    if (suslikDraftVersions() && showDraft() && (chat.draftMessage == null || !(chat.draftMessage.content instanceof TdApi.DraftMessageContentText)
+      || Td.isEmpty(((TdApi.DraftMessageContentText) chat.draftMessage.content).text)) && suslikPendingComments() == 0) {
+      // Suslik: "Draft (2 versions): <the other device's text>" when nothing is here (sent meanwhile; chats.sync.drafts).
+      flags |= FLAG_TEXT_DRAFT | FLAG_HAS_PREFIX;
+      me.jagajaga.suslik.core.DraftConflicts.Other suslikOther = me.jagajaga.suslik.core.DraftConflicts.current().get(chat.id);
+      String suslikLine = suslikOther != null ? me.jagajaga.suslik.core.DraftVersions.otherCopy(suslikOther).text : "";
+      setTextValue(suslikLine, new TdApi.TextEntity[0], false);
       setPrefix();
       return;
     }

@@ -49,6 +49,11 @@ final class DraftSync {
    * from this device is our own change coming back, never another device's.
    */
   private long deviceId;
+  /**
+   * A `drafts` snapshot has been taken in since this file began: every chat the server holds a draft of has a state
+   * here then, so a chat without one had nothing there (its first change starts from the empty draft, sig "").
+   */
+  private boolean known;
   DraftSync (File databaseDirectory) {
     this.file = databaseDirectory != null ? new File(databaseDirectory, FILE_NAME) : null;
   }
@@ -60,10 +65,12 @@ final class DraftSync {
   void load (Drafts drafts, TextComments comments) {
     byChat.clear();
     deviceId = 0;
+    known = false;
     if (file != null && file.isFile()) {
       try (InputStream in = new FileInputStream(file)) {
         JSONObject root = new JSONObject(new String(readAll(in), StandardCharsets.UTF_8));
         deviceId = root.optLong("deviceId");
+        known = root.optBoolean("known");
         JSONArray arr = root.optJSONArray("chats");
         if (arr != null) for (int i = 0; i < arr.length(); i++) {
           JSONObject o = arr.getJSONObject(i);
@@ -139,6 +146,7 @@ final class DraftSync {
     State s = byChat.get(chatId);
     if (s == null) {
       s = new State();
+      s.sig = known ? "" : null;
       byChat.put(chatId, s);
     }
     s.at = Math.max(now, s.at + 1);
@@ -160,6 +168,29 @@ final class DraftSync {
     s.at = at;
     s.dirty = false;
     s.sig = sig;
+    save();
+  }
+
+  /** The snapshot is in: from now on a chat with no state had no draft on the server. */
+  void markKnown () {
+    if (known) return;
+    known = true;
+    save();
+  }
+
+  /**
+   * Changed here at [now], unsent, to go over the server's draft stamped [serverAt] (the gateway keeps the newest), whose content [sig]
+   * this phone has now seen: what it sends is weighed against that one from now on.
+   */
+  void over (long chatId, long now, long serverAt, String sig) {
+    State s = byChat.get(chatId);
+    if (s == null) {
+      s = new State();
+      byChat.put(chatId, s);
+    }
+    s.at = Math.max(Math.max(now, s.at + 1), serverAt + 1);
+    s.dirty = true;
+    if (sig != null) s.sig = sig;
     save();
   }
 
@@ -254,6 +285,7 @@ final class DraftSync {
   void clear () {
     byChat.clear();
     deviceId = 0;
+    known = false;
     if (file != null && file.exists() && !file.delete()) SusEngine.log("cannot delete draft sync");
   }
 
@@ -273,7 +305,7 @@ final class DraftSync {
     if (dir != null && !dir.exists() && !dir.mkdirs()) SusEngine.log("cannot create %s", dir);
     File tmp = new File(file.getPath() + ".tmp");
     try (OutputStream out = new FileOutputStream(tmp)) {
-      String root = "{" + (deviceId > 0 ? "\"deviceId\":" + deviceId + "," : "") + "\"chats\":" + arr + "}";
+      String root = "{" + (deviceId > 0 ? "\"deviceId\":" + deviceId + "," : "") + (known ? "\"known\":true," : "") + "\"chats\":" + arr + "}";
       out.write(root.getBytes(StandardCharsets.UTF_8));
     } catch (IOException e) {
       SusEngine.log("cannot write draft sync: %s", e.getMessage());

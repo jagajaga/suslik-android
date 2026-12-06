@@ -396,8 +396,8 @@ features:
     ios: partial
     ios_notes: "the text"
     notes: "Gateway: drafts table, GET /api/v1/drafts, PUT/DELETE /api/v1/drafts/:chatId, events draft + drafts snapshot on connect, newest change wins per chat (at); picked files stay on their device (names only)"
-    android_notes: "Picked files are not kept in Android drafts, so they stay on the phone and are not listed"
-    mac_notes: "Picked files stay on the Mac (their names are not sent); another device's draft keeps the Mac's own files"
+    android_notes: "Picked files are not kept in Android drafts, so they stay on the phone and are not listed. A draft changed on the phone (not sent yet) and on another device since the last sync keeps both copies: a \"2 versions\" chip in the comments tray and a Compare sheet (this phone's, the other's, or both in the message field)"
+    mac_notes: "Picked files stay on the Mac (their names are not sent); another device's draft keeps the Mac's own files. Still one copy when a draft changed on the Mac and elsewhere (the newer wins); keeping both as on Android is the follow-up"
   - id: chat.export
     title: "Export a chat or a message as text or picture"
     android: done

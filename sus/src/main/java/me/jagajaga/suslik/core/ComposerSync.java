@@ -12,8 +12,9 @@ import java.util.Arrays;
  * The composer's side of the shared draft (owner, 2026-11-18: "make unsent message also shared between devices"):
  * when it saves while typing, and whether another device's draft may replace what it holds. Never overwrite text he
  * is typing right now: the composer counts as being edited while it has the keyboard focus and a key went in less
- * than {@link #IDLE_MS} ago, or a save is still waiting; then it keeps its own text and saves it again (as of now, so
- * it wins on every device). Otherwise the newest draft (the server's) is shown.
+ * than {@link #IDLE_MS} ago, or a save is still waiting; then it keeps its own text and saves it with
+ * the draft it started from ({@link SusFunctions.SaveDraft}), and the engine keeps both versions for him to pick.
+ * Otherwise the newest draft (the server's) is shown.
  */
 // feature: chats.sync.drafts
 public final class ComposerSync {
@@ -29,6 +30,15 @@ public final class ComposerSync {
     if (!focused) return true;
     if (savePending) return false;
     return lastKeyAt <= 0 || now - lastKeyAt >= IDLE_MS;
+  }
+
+  /** {@link #sameDraft(TdApi.FormattedText, TdApi.InputMessageReplyTo, TdApi.FormattedText, TdApi.InputMessageReplyTo)} of two whole ones (null: none). */
+  static boolean sameDraft (TdApi.DraftMessage a, TdApi.DraftMessage b) {
+    return sameDraft(text(a), a != null ? a.replyTo : null, text(b), b != null ? b.replyTo : null);
+  }
+
+  private static TdApi.FormattedText text (TdApi.DraftMessage d) {
+    return d != null && d.content instanceof TdApi.DraftMessageContentText ? ((TdApi.DraftMessageContentText) d.content).text : null;
   }
 
   /** Whether two drafts hold the same text (with its entities) and reply, so showing one over the other changes nothing. */

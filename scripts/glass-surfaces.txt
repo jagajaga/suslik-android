@@ -222,6 +222,7 @@ popup app/src/main/java/me/jagajaga/suslik/people/SusVoiceProgress.kt glass voic
 popup app/src/main/java/me/jagajaga/suslik/ui/SusThinkingSheet.kt glass thinking steps sheet: GlassSheet card
 popup app/src/main/java/me/jagajaga/suslik/secure/SusKeySheet.kt glass the backup key sheet: Telegram X's alert, glass through BaseActivity.modifyAlert
 popup app/src/main/java/me/jagajaga/suslik/ui/comments/SusCommentsSheet.kt glass comments list: GlassSheet card; comment input: Telegram X's alert, glass through BaseActivity.modifyAlert
+popup app/src/main/java/me/jagajaga/suslik/ui/SusDraftVersions.kt glass the Compare sheet of two draft versions: the option sheets' glass card (GlassDrawable, Glass.SHEET_RADIUS_DP), its copies as dense glass cards
 popup app/src/main/java/me/jagajaga/suslik/ui/SusChatFolders.kt glass the one folder sheet ("Folders…", "Add to folder", several chats): GlassSheet card, ticks or a pick, New folder
 popup app/src/main/java/org/thunderdog/challegram/BaseActivity.java glass alerts and input dialogs: modifyAlert → GlassDialogs; hosts every PopupLayout (blurred GlassScrim)
 popup app/src/main/java/org/thunderdog/challegram/component/attach/MediaLayout.java glass attach sheet over the blurred backdrop, its tab bar via app/src/main/java/org/thunderdog/challegram/component/attach/MediaBottomBar.java and its pages (MediaBottomBaseController)

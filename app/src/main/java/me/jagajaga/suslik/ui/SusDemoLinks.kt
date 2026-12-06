@@ -823,6 +823,16 @@ object SusDemoLinks {
         val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
         return me.jagajaga.suslik.ui.comments.SusComments.demo(c, page.removePrefix("demo-comments-"))
       }
+      // feature: chats.sync.drafts
+      // A draft changed here and on another device (smoke page "draft-versions"): the chat, two versions of an invented
+      // draft in it (-seed short ones, -seed-long, -seed-sent: sent here meanwhile, -seed-files: files on the Mac),
+      // the Compare sheet, where the tray is.
+      "demo-draft-versions-chat" -> chatIdByTitle(activity, "Week plan").takeIf { it != 0L }?.let { activity.suslikOpenChat(it, 0) } ?: return false
+      "demo-draft-versions-seed", "demo-draft-versions-seed-long", "demo-draft-versions-seed-sent", "demo-draft-versions-seed-files",
+      "demo-draft-versions-sheet", "demo-draft-versions-where" -> {
+        val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
+        return SusDraftVersions.demo(c, page.removePrefix("demo-draft-versions-"))
+      }
       // Visual QA captures: the gateway's bot away ("Bot offline" under a chat's title) and back.
       "demo-bot-offline", "demo-bot-online" -> me.jagajaga.suslik.core.FakeBackend.demoBot(page == "demo-bot-online")
       // Visual QA captures: fixes of data problems made with no network (Memory: "waiting to sync"), and the network back.

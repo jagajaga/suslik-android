@@ -64,6 +64,17 @@ final class Outbox {
     String replyQuote;
     /** What the bot gets instead of the text (comments on selected text), null for an ordinary message. */
     String prompt;
+    /**
+     * As of when the gateway clears the chat's draft for this send (ms; 0: when it was sent): set when it was sent
+     * while two versions of the draft were kept, so the other device's stays (feature chats.sync.drafts).
+     */
+    long draftAt;
+
+    /** {@link #draftAt}, or when it was sent for items from before it was kept. */
+    long draftAt () {
+      return draftAt > 0 ? draftAt : date * 1000L;
+    }
+
     /** The @-mentions in [text] (gateway `mentions`), kept so a retry or Resend sends them again. */
     List<Mentions.Mention> mentions = new ArrayList<>();
 
@@ -177,6 +188,7 @@ final class Outbox {
     if (item.replyQuote != null && !item.replyQuote.isEmpty()) o.put("replyQuote", item.replyQuote);
     if (item.prompt != null && !item.prompt.isEmpty()) o.put("prompt", item.prompt);
     if (item.mentions != null && !item.mentions.isEmpty()) o.put("mentions", Mentions.toJson(item.mentions));
+    if (item.draftAt > 0) o.put("draftAt", item.draftAt);
     if (!item.parts.isEmpty()) {
       JSONArray files = new JSONArray();
       for (Part part : item.parts) {
@@ -213,6 +225,7 @@ final class Outbox {
     item.replyQuote = o.isNull("replyQuote") ? null : o.optString("replyQuote", null);
     item.prompt = o.isNull("prompt") ? null : o.optString("prompt", null);
     item.mentions = Mentions.valid(item.text, Mentions.parse(o.optJSONArray("mentions")));
+    item.draftAt = o.optLong("draftAt");
     JSONArray files = o.optJSONArray("files");
     if (files != null) {
       for (int i = 0; i < files.length(); i++) {

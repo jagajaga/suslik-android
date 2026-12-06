@@ -353,6 +353,34 @@ public final class SusEngine implements Client.Engine {
    * device may have changed a draft while this phone was away, and only the snapshot says so.
    */
   private SusBackend draftsSeenOn;
+  /** Chats whose draft changed here and on another device: the other copy, until he picks (DraftConflicts). */
+  private DraftConflicts draftConflicts = new DraftConflicts(null);
+  /**
+   * What another device's draft replaced here (text and comments), per chat, in memory: a composer whose text started
+   * from that makes the phone's copy of a conflict from it, comments included. Gone with the next change made here.
+   */
+  private final Map<Long, Replaced> draftsReplaced = new HashMap<>();
+  /** The last server draft (its signature) taken here per chat: the same one arriving again late is no conflict. */
+  private final Map<Long, String> draftsTakenSig = new HashMap<>();
+  /**
+   * What this phone last sent per chat ({@link DraftSync#localKey}), in memory: its own event can come before the
+   * answer that teaches the phone its device id, and must not count as another device's.
+   */
+  private final Map<Long, String> draftsSentKey = new HashMap<>();
+  /** Chats sent from while two versions were kept: the empty saves that follow the send change nothing. */
+  private final java.util.Set<Long> draftsSentOverConflict = new java.util.HashSet<>();
+
+  private static final class Replaced {
+    final TdApi.DraftMessage draft;
+    final List<TextComments.Comment> comments;
+    JSONObject theirs;
+
+    Replaced (TdApi.DraftMessage draft, List<TextComments.Comment> comments, JSONObject theirs) {
+      this.draft = draft;
+      this.comments = comments;
+      this.theirs = theirs;
+    }
+  }
   /** Chats the server left out of its list or says are deleted, still here for what is unsent in them. */
   private final java.util.Set<Long> unlisted = new java.util.HashSet<>();
   /** Chats he deleted here: a draft event or answer still on its way does not bring their text back. */
@@ -575,7 +603,10 @@ public final class SusEngine implements Client.Engine {
         ChatState c = chats.get(chatId);
         if (c != null) emit(new TdApi.UpdateChatDraftMessage(chatId, drafts.get(chatId), positions(c)));
         // feature: chats.sync.drafts
-        if (c != null) draftChanged(chatId);
+        if (c != null) {
+          draftsReplaced.remove(chatId); // changed here on top of what came
+          draftChanged(chatId);
+        }
         reply(p, new TdApi.Ok());
         return;
       }
@@ -753,10 +784,17 @@ public final class SusEngine implements Client.Engine {
           reply(p, notFound("Chat"));
           return;
         }
-        setDraft(c, d.draftMessage);
+        // feature: chats.sync.drafts
+        if (!(d instanceof SusFunctions.SaveDraft) || composerSave(c, d.draftMessage, ((SusFunctions.SaveDraft) d).from)) setDraft(c, d.draftMessage);
         reply(p, new TdApi.Ok());
         return;
       }
+      case SusFunctions.ResolveDraftConflict.CONSTRUCTOR:
+        resolveDraftConflict(p, (SusFunctions.ResolveDraftConflict) f);
+        return;
+      case SusFunctions.DemoDraftVersions.CONSTRUCTOR:
+        demoDraftVersions(p, (SusFunctions.DemoDraftVersions) f);
+        return;
       case TdApi.LoadChats.CONSTRUCTOR:
         loadChats(p, ((TdApi.LoadChats) f).chatList);
         return;
@@ -1282,8 +1320,14 @@ public final class SusEngine implements Client.Engine {
     comments = new TextComments(dir);
     TextComments.install(comments);
     draftSync = new DraftSync(dir);
+    draftConflicts = new DraftConflicts(dir);
+    DraftConflicts.install(draftConflicts);
     draftsInFlight.clear();
     draftsAgain.clear();
+    draftsReplaced.clear();
+    draftsTakenSig.clear();
+    draftsSentKey.clear();
+    draftsSentOverConflict.clear();
     chatStore = new ChatStore(dir);
     savedChats = null;
     if (session != null) {
@@ -1297,6 +1341,7 @@ public final class SusEngine implements Client.Engine {
       drafts.clear();
       comments.clear();
       draftSync.clear();
+      draftConflicts.clear();
       chatStore.clear();
     }
     String filesDir = params.filesDirectory != null && !params.filesDirectory.isEmpty() ? params.filesDirectory : dir.getPath();
@@ -1321,6 +1366,7 @@ public final class SusEngine implements Client.Engine {
     comments.load();
     if (comments.total() > 0) log("comments: %d restored", comments.total());
     draftSync.load(drafts, comments);
+    draftConflicts.load(); // feature: chats.sync.drafts
     pendingChanges.load();
     if (!pendingChanges.isEmpty()) log("pins/stars: %d change(s) waiting for the server", pendingChanges.all().size());
     for (Outbox.Item item : outboxStore.load()) {
@@ -2056,6 +2102,11 @@ public final class SusEngine implements Client.Engine {
       drafts.clear();
       comments.clear();
       draftSync.clear();
+      draftConflicts.clear();
+      draftsReplaced.clear();
+      draftsTakenSig.clear();
+      draftsSentKey.clear();
+      draftsSentOverConflict.clear();
       chatStore.clear();
       chatsFreshAt = 0;
       session = null;
@@ -2585,7 +2636,7 @@ public final class SusEngine implements Client.Engine {
 
   /** Something typed here and not sent: a draft, comments, or a message still in the outbox. */
   private boolean hasUnsent (long chatId) {
-    if (drafts.get(chatId) != null || comments.count(chatId) > 0) return true;
+    if (drafts.get(chatId) != null || comments.count(chatId) > 0 || draftConflicts.has(chatId)) return true;
     for (Outbox.Item item : outbox.values()) if (item.chatId == chatId) return true;
     return false;
   }
@@ -2620,6 +2671,11 @@ public final class SusEngine implements Client.Engine {
     drafts.remove(chatId);
     comments.removeChat(chatId);
     draftSync.remove(chatId);
+    draftConflicts.remove(chatId);
+    draftsReplaced.remove(chatId);
+    draftsTakenSig.remove(chatId);
+    draftsSentKey.remove(chatId);
+    draftsSentOverConflict.remove(chatId);
   }
 
   /** Takes the chat off the lists. What was typed in it and not sent is not touched ({@link #forgetUnsent}). */
@@ -2840,6 +2896,7 @@ public final class SusEngine implements Client.Engine {
         draft.date, draft.content, draft.effectId, draft.suggestedPostInfo);
     }
     if (!drafts.set(c.info.id, draft)) return;
+    draftsReplaced.remove(c.info.id); // feature: chats.sync.drafts: changed here on top of what came
     emit(new TdApi.UpdateChatDraftMessage(c.info.id, drafts.get(c.info.id), positions(c)));
     // feature: chats.sync.drafts
     draftChanged(c.info.id);
@@ -2848,14 +2905,28 @@ public final class SusEngine implements Client.Engine {
   // feature: chats.sync.drafts
   // The chat's draft and pending comments are the gateway's (DraftSync; docs/API.md "Drafts"): a change made here goes
   // up at once with when it was made; one from another device comes as a `draft` event (and every draft as the
-  // `drafts` snapshot on each connect). Per chat the newest change wins. No network: it waits on disk and goes on
-  // reconnect, once that connection's snapshot is in (draftsSeenOn). The composer itself decides whether to show another device's draft while it is being edited
-  // (MessagesController.onChatDraftMessageChanged): it keeps its own text then and saves it again, which wins.
+  // `drafts` snapshot on each connect). With nothing unsent here the newest change wins. No network: it waits on disk
+  // and goes on reconnect, once that connection's snapshot is in (draftsSeenOn). A chat changed here and on another
+  // device since the last sync keeps both copies until he picks one (mergeUnsent, DraftConflicts, DraftVersions);
+  // content decides that, never clocks. The composer itself decides whether to show another device's draft while it is
+  // being edited (MessagesController.onChatDraftMessageChanged): it keeps its own text then and saves it with the draft
+  // it started from, so the engine keeps both (composerSave).
 
   /** The draft or comments of [chatId] changed here: stamp it now and send it. */
   private void draftChanged (long chatId) {
+    if (draftsSentOverConflict.contains(chatId)) {
+      // Sent while two versions were kept: the field emptied by that send changes nothing (the other copy is the
+      // server's draft and stays). Anything typed afterwards is a change like any other.
+      if (localKey(chatId).isEmpty()) return;
+      draftsSentOverConflict.remove(chatId);
+    }
     draftSync.changed(chatId, nowMs());
     pushDraft(chatId);
+  }
+
+  /** {@link DraftSync#localKey} of what is here for the chat. */
+  private String localKey (long chatId) {
+    return DraftSync.localKey(drafts.get(chatId), comments.list(chatId));
   }
 
   /** Changes made while offline (or before sync), after a reconnect. */
@@ -2868,6 +2939,7 @@ public final class SusEngine implements Client.Engine {
     SusBackend b = backend;
     if (b == null || deletedHere.contains(chatId) || !draftSync.dirty(chatId) || !onServer(chatId)) return; // applyListed sends it once the chat is listed
     if (draftsSeenOn != b) return; // mergeDrafts sends it once this connection's snapshot is in
+    if (draftConflicts.has(chatId)) return; // two versions: nothing goes until he picks one
     if (draftsInFlight.contains(chatId)) {
       draftsAgain.add(chatId);
       return;
@@ -2881,6 +2953,7 @@ public final class SusEngine implements Client.Engine {
       return;
     }
     draftsInFlight.add(chatId);
+    draftsSentKey.put(chatId, localKey(chatId));
     String path = "/api/v1/drafts/" + chatId;
     SusBackend.Callback<String> done = onThread((json, error) -> {
       draftsInFlight.remove(chatId);
@@ -2918,6 +2991,7 @@ public final class SusEngine implements Client.Engine {
   /** The gateway's every draft (on connect): each merged; a chat with a draft only here sends it (first run too). */
   private void mergeDrafts (JSONArray list) {
     draftsSeenOn = backend;
+    draftSync.markKnown();
     java.util.Set<Long> named = new java.util.HashSet<>();
     for (int i = 0; i < list.length(); i++) {
       JSONObject d = list.optJSONObject(i);
@@ -2933,18 +3007,26 @@ public final class SusEngine implements Client.Engine {
   }
 
   /**
-   * One draft as the gateway holds it: newer than this phone's (or cleared later than it changed here), it replaces
-   * the chat's draft and comments here; older, ours goes up again (the gateway keeps the newer). Stamped in the same
-   * millisecond as the change here the server acknowledged but with other content, it is another device's: the
-   * gateway takes the later write on a tie, so it holds there and is taken here too (DraftSync.tieFromElsewhere; our
-   * own change coming back has the acknowledged content and is left alone).
+   * One draft as the gateway holds it. Nothing unsent here: newer than this phone's (or cleared later than it changed
+   * here), it replaces the chat's draft and comments here; older, ours goes up again (the gateway keeps the newer).
+   * Stamped in the same millisecond as the change here the server acknowledged but with other content, it is another
+   * device's: the gateway takes the later write on a tie, so it holds there and is taken here too
+   * (DraftSync.tieFromElsewhere). Something unsent here: {@link #mergeUnsent}, where content decides, never clocks.
+   * [snapshot]: what the server holds now (the connect snapshot, or the answer to a PUT it did not take), not an event.
    */
   private void mergeDraft (JSONObject json, boolean snapshot) {
     DraftSync.Remote r = DraftSync.parse(json);
     if (r.chatId == 0 || deletedHere.contains(r.chatId)) return; // deleted here: a late event says nothing
     long local = draftSync.at(r.chatId);
     String sig = DraftSync.signature(json);
-    if (draftSync.dirty(r.chatId) && DraftSync.serverKey(json).equals(DraftSync.localKey(drafts.get(r.chatId), comments.list(r.chatId)))) {
+    String here = localKey(r.chatId), there = DraftSync.serverKey(json);
+    // Ours: by the device id the server gave this phone, or (before it is known) by being what this phone sent.
+    boolean fromHere = draftSync.fromHere(json) || !r.empty && there.equals(draftsSentKey.get(r.chatId));
+    if (draftConflicts.has(r.chatId)) {
+      mergeIntoConflict(r, json, sig, here, there, fromHere);
+      return;
+    }
+    if (draftSync.dirty(r.chatId) && there.equals(here)) {
       // The server already says what is unsent here (ours that got there, its answer lost; or the same words typed
       // on another device). The gateway drops formatting, so what is here stays.
       draftSync.synced(r.chatId, Math.max(local, r.updatedAt), sig);
@@ -2952,16 +3034,26 @@ public final class SusEngine implements Client.Engine {
     }
     // Our own change coming back (an event late behind a newer save, a snapshot after a kill): never taken over what
     // is here, never sent again for it.
-    if (draftSync.fromHere(json) && r.updatedAt <= local) return;
+    if (fromHere) {
+      // Stamped later than our unsent change (the gateway re-stamps the same words another device saves): what is
+      // here still goes over it.
+      if (draftSync.dirty(r.chatId) && r.updatedAt >= local) goOver(r.chatId, r.updatedAt, null);
+      if (r.updatedAt <= local || draftSync.dirty(r.chatId)) return;
+    }
+    if (draftSync.dirty(r.chatId) && !fromHere && draftSync.sig(r.chatId) != null) {
+      mergeUnsent(r, json, sig, here);
+      return;
+    }
+    // Our PUT went over another device's draft the server had stored just before it: its event comes after our
+    // answer, older than our change, with other words. Neither was seen on the other device: both are kept.
+    if (!snapshot && !draftSync.dirty(r.chatId) && !fromHere && r.updatedAt < local && !r.empty && !here.isEmpty() && !there.equals(here)
+      && !sig.equals(draftSync.sig(r.chatId)) && !sig.equals(draftsTakenSig.get(r.chatId))) {
+      draftSync.changed(r.chatId, nowMs()); // the phone's copy is not the server's any more: it waits for his pick
+      openConflict(r.chatId, json, "an earlier change of it");
+      return;
+    }
     if (r.updatedAt > local || draftSync.tieFromElsewhere(r.chatId, r.updatedAt, sig)) {
-      boolean changedText = drafts.set(r.chatId, r.draft);
-      boolean changedComments = comments.replaceChat(r.chatId, r.comments);
-      draftSync.synced(r.chatId, r.updatedAt, sig);
-      ChatState c = chats.get(r.chatId);
-      if ((changedText || changedComments) && c != null) {
-        log("drafts: chat %d from another device", r.chatId);
-        emit(new TdApi.UpdateChatDraftMessage(r.chatId, drafts.get(r.chatId), positions(c)));
-      }
+      takeDraft(r, json, sig);
     } else if (r.updatedAt < local) {
       boolean hasLocal = drafts.get(r.chatId) != null || comments.count(r.chatId) > 0;
       if (draftSync.dirty(r.chatId) || hasLocal || !r.empty) {
@@ -2971,6 +3063,237 @@ public final class SusEngine implements Client.Engine {
     } else if (snapshot && draftSync.dirty(r.chatId)) {
       draftSync.synced(r.chatId, local, sig); // the server already has exactly this change
     }
+  }
+
+  /** The server's draft replaces the one here (what it replaced is kept in memory for a composer still on it). */
+  private void takeDraft (DraftSync.Remote r, JSONObject json, String sig) {
+    long chatId = r.chatId;
+    Replaced was = draftsReplaced.get(chatId);
+    if (was != null) was.theirs = json;
+    else if (!localKey(chatId).isEmpty()) draftsReplaced.put(chatId, new Replaced(drafts.get(chatId), comments.list(chatId), json));
+    boolean changedText = drafts.set(chatId, r.draft);
+    boolean changedComments = comments.replaceChat(chatId, r.comments);
+    draftSync.synced(chatId, r.updatedAt, sig);
+    draftsTakenSig.put(chatId, sig);
+    ChatState c = chats.get(chatId);
+    if ((changedText || changedComments) && c != null) {
+      log("drafts: chat %d from another device", chatId);
+      emit(new TdApi.UpdateChatDraftMessage(chatId, drafts.get(chatId), positions(c)));
+    }
+  }
+
+  /**
+   * Another device's draft for a chat with a change here the server has not got. Times never decide (clocks differ).
+   * The server's draft unchanged since this phone last synced it (or cleared there: nothing to lose) — ours goes up.
+   * Nothing here but a clear — theirs is taken. Otherwise both changed since the last sync: both are kept and neither
+   * is sent until he picks one ({@link DraftConflicts}).
+   */
+  private void mergeUnsent (DraftSync.Remote r, JSONObject json, String sig, String here) {
+    long chatId = r.chatId;
+    boolean unchanged = sig.equals(draftSync.sig(chatId));
+    if (r.empty && !unchanged && !here.isEmpty() && DraftVersions.ASK_WHEN_CLEARED_ELSEWHERE) {
+      openConflict(chatId, json, "a clear");
+      return;
+    }
+    if (unchanged || r.empty) {
+      goOver(chatId, r.updatedAt, sig);
+      return;
+    }
+    if (here.isEmpty()) {
+      takeDraft(r, json, sig);
+      return;
+    }
+    openConflict(chatId, json, "a change");
+  }
+
+  /**
+   * What is here goes up over the server's draft stamped [serverAt]. A stamp ahead of this phone's clock (another
+   * device's clock is ahead) cannot be gone over now: the gateway never stamps later than its own now, so sending
+   * again at once would only be refused again. It waits for the next connection then.
+   */
+  private void goOver (long chatId, long serverAt, String sig) {
+    draftSync.over(chatId, nowMs(), serverAt, sig);
+    if (serverAt < nowMs()) pushDraft(chatId);
+  }
+
+  /** Both copies are kept: the other one in the record (saved first), this phone's where it is, unsent. */
+  private void openConflict (long chatId, JSONObject theirs, String what) {
+    draftConflicts.put(chatId, theirs);
+    draftsReplaced.remove(chatId);
+    if (!draftSync.dirty(chatId)) draftSync.changed(chatId, nowMs());
+    log("drafts: chat %d changed here and on another device (%s), both kept (%d and %d chars)", chatId, what,
+      Drafts.text(drafts.get(chatId)).length(), theirs.optString("text", "").length());
+    emitDraftLine(chatId);
+  }
+
+  /** The chat list's row and the bar above the composer follow (a draft update, as TDLib sends). */
+  private void emitDraftLine (long chatId) {
+    ChatState c = chats.get(chatId);
+    if (c != null) emit(new TdApi.UpdateChatDraftMessage(chatId, drafts.get(chatId), positions(c)));
+  }
+
+  /**
+   * A server draft for a chat with two versions kept. Ours coming back changes nothing. Cleared or sent there, or the
+   * same words as here now: the choice is no longer needed (what is here goes up). Another change there: the record
+   * takes the newer copy, and the bar stays.
+   */
+  private void mergeIntoConflict (DraftSync.Remote r, JSONObject json, String sig, String here, String there, boolean fromHere) {
+    long chatId = r.chatId;
+    if (fromHere) return;
+    if ((r.empty && !DraftVersions.ASK_WHEN_CLEARED_ELSEWHERE) || there.equals(here)) {
+      draftConflicts.remove(chatId);
+      draftsSentOverConflict.remove(chatId);
+      if (there.equals(here)) {
+        draftSync.synced(chatId, Math.max(draftSync.at(chatId), r.updatedAt), sig);
+      } else if (here.isEmpty()) {
+        draftSync.synced(chatId, r.updatedAt, sig);
+      } else {
+        goOver(chatId, r.updatedAt, sig);
+      }
+      log("drafts: chat %d has one version again", chatId);
+      emitDraftLine(chatId);
+      return;
+    }
+    DraftConflicts.Other kept = draftConflicts.get(chatId);
+    if (!sig.equals(kept.signature())) {
+      draftConflicts.put(chatId, json);
+      log("drafts: chat %d changed again on another device, the newer copy kept", chatId);
+      emitDraftLine(chatId);
+    }
+  }
+
+  /**
+   * The composer saves [draft], its text having started from [from]. When another device's draft replaced that one
+   * here since, both changed: both are kept, the phone's copy built from the composer's text and the comments that
+   * draft had. Returns whether to save [draft] as usual.
+   */
+  private boolean composerSave (ChatState c, TdApi.DraftMessage draft, TdApi.DraftMessage from) {
+    long chatId = c.info.id;
+    Replaced was = draftsReplaced.get(chatId);
+    TdApi.DraftMessage now = drafts.get(chatId);
+    if (was == null || draftConflicts.has(chatId)) return true;
+    if (ComposerSync.sameDraft(from, now) || ComposerSync.sameDraft(draft, now)) return true; // it had that one, or says the same
+    if (!ComposerSync.sameDraft(from, was.draft)) return true; // started from something else: as before
+    if (Drafts.isEmpty(draft)) return false; // emptied a draft it never showed: the other device's stays
+    draftConflicts.put(chatId, was.theirs); // first: a kill after it finds both again
+    drafts.set(chatId, draft);
+    comments.replaceChat(chatId, was.comments);
+    draftSync.changed(chatId, nowMs());
+    openConflict(chatId, was.theirs, "the composer");
+    return false;
+  }
+
+  /**
+   * He sent from the chat while two versions of its draft were kept. The send took this phone's copy; the other one is
+   * the server's draft and stays: marked as synced here, and the empty field this send leaves behind sends nothing
+   * ({@link #draftChanged}). It waits behind the bar ({@link DraftVersions#FILL_COMPOSER_AFTER_SEND}: in the field).
+   */
+  private void sentOverConflict (ChatState c, DraftConflicts.Other over) {
+    long chatId = c.info.id;
+    if (DraftVersions.FILL_COMPOSER_AFTER_SEND) {
+      DraftSync.Remote r = DraftSync.parse(over.draft());
+      drafts.set(chatId, r.draft);
+      comments.replaceChat(chatId, r.comments);
+      draftConflicts.remove(chatId);
+    } else {
+      drafts.set(chatId, null);
+    }
+    draftSync.synced(chatId, over.updatedAt, over.signature());
+    draftsSentOverConflict.add(chatId);
+    draftsReplaced.remove(chatId);
+    log("drafts: chat %d sent with two versions kept, the other one stays", chatId);
+    emitDraftLine(chatId);
+  }
+
+  /** Demo only: two versions of an invented draft (DemoDraftVersions), the other one from the demo's "MacBook". */
+  private void demoDraftVersions (Pending p, SusFunctions.DemoDraftVersions f) {
+    ChatState c = chats.get(f.chatId);
+    if (!(backend instanceof FakeBackend) || c == null) {
+      reply(p, new TdApi.Error(400, "Only in the demo"));
+      return;
+    }
+    String mine, theirs;
+    switch (f.variant) {
+      case "long":
+        mine = "Packing list for the weekend: two warm layers, the blue rain jacket, walking boots, a flask, the paper map of the valley, spare socks, plasters, the small torch and its batteries. Leave the big camera at home this time.";
+        theirs = "Packing list for the weekend: two warm layers, the rain jacket, walking boots, a flask and sandwiches for Saturday, the paper map of the valley, spare socks, sun cream, the small torch. Ask whether the hut has blankets or we bring sleeping bags.";
+        break;
+      default:
+        mine = "milk, eggs, a loaf of rye";
+        theirs = "milk, bread, two lemons";
+    }
+    try {
+      JSONObject other = new JSONObject().put("text", theirs);
+      if ("files".equals(f.variant)) other.put("attachments", new JSONArray().put(new JSONObject().put("name", "shop-list.png")).put(new JSONObject().put("name", "receipt.pdf")));
+      // Fixed times per state (today, just after midnight; yesterday's in the first minutes of a day), so every
+      // capture of a state (light, dark, each size) shows the same times.
+      int minute;
+      switch (f.variant) {
+        case "long": minute = 7; break;
+        case "files": minute = 9; break;
+        case "sent": minute = 11; break;
+        default: minute = 5;
+      }
+      long midnight = java.time.LocalDate.now(When.local().zone).atStartOfDay(When.local().zone).toInstant().toEpochMilli();
+      if (nowMs() < midnight + 12 * 60_000L) midnight -= 86_400_000L;
+      long otherAt = midnight + minute * 60_000L;
+      long phoneAt = midnight + 2 * 60_000L;
+      ((FakeBackend) backend).otherDeviceDraft(f.chatId, other, otherAt);
+      JSONObject held = new JSONObject(other.toString()).put("chatId", f.chatId).put("updatedAt", otherAt).put("device", "MacBook").put("deviceId", 202);
+      draftConflicts.put(f.chatId, held);
+      if ("sent".equals(f.variant)) {
+        drafts.set(f.chatId, null);
+        draftSync.synced(f.chatId, otherAt, DraftSync.signature(held));
+      } else {
+        drafts.set(f.chatId, new TdApi.DraftMessage(null, (int) (phoneAt / 1000L),
+          new TdApi.DraftMessageContentText(new TdApi.FormattedText(mine, new TdApi.TextEntity[0]), null), 0, null));
+        draftSync.changed(f.chatId, nowMs());
+      }
+    } catch (JSONException e) {
+      reply(p, new TdApi.Error(400, "Bad demo draft"));
+      return;
+    }
+    emitDraftLine(f.chatId);
+    reply(p, new TdApi.Ok());
+  }
+
+  /** The Compare sheet's choice: saved here first, then the record goes, then it is sent over the other copy. */
+  private void resolveDraftConflict (Pending p, SusFunctions.ResolveDraftConflict f) {
+    long chatId = f.chatId;
+    DraftConflicts.Other other = draftConflicts.get(chatId);
+    if (other == null || chats.get(chatId) == null) {
+      reply(p, new TdApi.Error(404, "This draft has one version now"));
+      return;
+    }
+    if (!other.signature().equals(f.shown)) {
+      reply(p, new TdApi.Error(409, DraftVersions.device(other) + " changed it again. Compare once more."));
+      return;
+    }
+    JSONObject theirs = other.draft();
+    DraftSync.Remote r = DraftSync.parse(theirs);
+    switch (f.choice) {
+      case DraftVersions.USE_PHONE:
+        break;
+      case DraftVersions.USE_OTHER:
+        drafts.set(chatId, r.draft);
+        comments.replaceChat(chatId, r.comments);
+        break;
+      case DraftVersions.USE_BOTH:
+        drafts.set(chatId, DraftVersions.bothDrafts(drafts.get(chatId), r.draft, (int) (nowMs() / 1000L)));
+        comments.replaceChat(chatId, DraftVersions.bothComments(comments.list(chatId), r.comments));
+        break;
+      default:
+        reply(p, new TdApi.Error(400, "Unknown choice"));
+        return;
+    }
+    draftSync.over(chatId, nowMs(), other.updatedAt, other.signature());
+    draftConflicts.remove(chatId);
+    draftsSentOverConflict.remove(chatId);
+    draftsReplaced.remove(chatId);
+    log("drafts: chat %d, version %d picked", chatId, f.choice);
+    emitDraftLine(chatId);
+    reply(p, new TdApi.Ok());
+    pushDraft(chatId); // offline: it waits, and the next snapshot weighs it again
   }
 
   private void emitLastMessage (ChatState c) {
@@ -4085,8 +4408,17 @@ public final class SusEngine implements Client.Engine {
       reply(p, new TdApi.Error(400, "Message must be non-empty"));
       return;
     }
-    if (((TdApi.InputMessageText) s.inputMessageContent).clearDraft) setDraft(c, null); // TDLib: the sent text was the draft
+    boolean clearDraft = ((TdApi.InputMessageText) s.inputMessageContent).clearDraft;
+    // feature: chats.sync.drafts
+    // Sent while two versions are kept: the other one stays the chat's draft.
+    DraftConflicts.Other over = clearDraft ? draftConflicts.get(c.info.id) : null;
+    if (over != null) sentOverConflict(c, over);
+    else if (clearDraft) setDraft(c, null); // TDLib: the sent text was the draft
     Outbox.Item item = newOutboxItem(c, body);
+    if (over != null) {
+      item.draftAt = over.updatedAt - 1; // the gateway clears the draft as of then: the other device's is newer and stays
+      saveOutbox();
+    }
     // feature: chat.mentions
     item.mentions = Mentions.fromEntities(body, text.entities);
     if (!item.mentions.isEmpty()) {
@@ -4311,7 +4643,7 @@ public final class SusEngine implements Client.Engine {
       for (Outbox.Part part : item.parts) ids.add(part.uploadedFileId);
     }
     if (item.replyTo > 0) log("send reply to %d (quote %d chars)", item.replyTo, item.replyQuote == null ? 0 : item.replyQuote.length());
-    b.sendText(item.chatId, item.clientId, item.text, ids, item.replyTo, item.replyQuote, item.prompt, item.mentions, item.date * 1000L, onThread((sent, error) -> {
+    b.sendText(item.chatId, item.clientId, item.text, ids, item.replyTo, item.replyQuote, item.prompt, item.mentions, item.draftAt(), onThread((sent, error) -> {
       if (backend != b) return;
       item.inFlight = false;
       if (outbox.get(item.clientId) != item) return; // already confirmed over the live stream, or deleted
@@ -4415,7 +4747,10 @@ public final class SusEngine implements Client.Engine {
     SusBackend b = backend;
     List<String> fileIds = new ArrayList<>();
     for (SusModel.AttachmentInfo a : m.attachments) if (a.fileId != null && !a.fileId.isEmpty()) fileIds.add(a.fileId);
-    b.sendText(c.info.id, m.clientId, m.text, fileIds, m.replyTo, m.replyQuote, null, m.mentions, onThread((stored, error) -> {
+    // As of when it was first sent (a draft typed since stays), and never over a kept other version of the draft.
+    DraftConflicts.Other over = draftConflicts.get(c.info.id);
+    long draftAt = over != null ? Math.min(m.date * 1000L, over.updatedAt - 1) : m.date * 1000L;
+    b.sendText(c.info.id, m.clientId, m.text, fileIds, m.replyTo, m.replyQuote, null, m.mentions, draftAt, onThread((stored, error) -> {
       if (backend != b) return;
       if (error != null) {
         SusModel.MessageInfo failed = Delivery.failedLocally(waiting, error.code, error.getMessage());

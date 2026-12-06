@@ -104,6 +104,68 @@ public final class SusFunctions {
     }
   }
 
+  /**
+   * The composer's draft, saved like any other, with the draft its text started from ([from]: the last one it showed
+   * or saved, null for none). Another device's may have replaced that one here since: then both are kept
+   * ({@link DraftConflicts}) instead of his text silently winning. Returns Ok.
+   */
+  // feature: chats.sync.drafts
+  public static final class SaveDraft extends TdApi.SetChatDraftMessage {
+    public final TdApi.DraftMessage from;
+
+    public SaveDraft (long chatId, TdApi.MessageTopic topicId, TdApi.DraftMessage draftMessage, TdApi.DraftMessage from) {
+      super(chatId, topicId, draftMessage);
+      this.from = from;
+    }
+  }
+
+  /**
+   * The Compare sheet's choice for a chat with two versions of its draft ({@link DraftVersions#USE_PHONE},
+   * {@link DraftVersions#USE_OTHER}, {@link DraftVersions#USE_BOTH}), made on the other copy the sheet showed
+   * ([shown]: {@link DraftConflicts.Other#signature}). Returns Ok; an error when that copy changed meanwhile (the
+   * newer one is kept and shown instead) or there is nothing to choose any more.
+   */
+  // feature: chats.sync.drafts
+  public static final class ResolveDraftConflict extends TdApi.Function<TdApi.Ok> {
+    public static final int CONSTRUCTOR = 0x5a5a0c02;
+    public final long chatId;
+    public final int choice;
+    public final String shown;
+
+    public ResolveDraftConflict (long chatId, int choice, String shown) {
+      this.chatId = chatId;
+      this.choice = choice;
+      this.shown = shown;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
+
+  /**
+   * Demo only (emulator captures): two versions of an invented draft in the chat, as if it changed here offline and on
+   * another device ([variant]: "" short ones, "long", "sent" (sent here meanwhile), "files"). Returns Ok; an error
+   * outside the offline demo.
+   */
+  // feature: chats.sync.drafts
+  public static final class DemoDraftVersions extends TdApi.Function<TdApi.Ok> {
+    public static final int CONSTRUCTOR = 0x5a5a0c03;
+    public final long chatId;
+    public final String variant;
+
+    public DemoDraftVersions (long chatId, String variant) {
+      this.chatId = chatId;
+      this.variant = variant != null ? variant : "";
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
+
   /** A chat's pending comments changed: the chat list's draft line and position follow. Returns Ok. */
   public static final class CommentsChanged extends TdApi.Function<TdApi.Ok> {
     public static final int CONSTRUCTOR = 0x5a5a0c01;

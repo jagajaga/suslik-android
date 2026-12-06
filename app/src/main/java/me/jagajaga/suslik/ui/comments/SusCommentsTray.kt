@@ -19,7 +19,10 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import me.jagajaga.suslik.core.DraftConflicts
+import me.jagajaga.suslik.core.DraftVersions
 import me.jagajaga.suslik.core.TextComments
+import me.jagajaga.suslik.ui.SusDraftVersions
 import me.jagajaga.suslik.ui.glass.GlassComposer
 import me.jagajaga.suslik.ui.glass.GlassDrawable
 import me.vkryl.android.widget.FrameLayoutFix
@@ -34,6 +37,10 @@ import org.thunderdog.challegram.ui.MessagesController
  * The glass tray above the composer (design/mockups/comments/comments.png): "3 comments · sent with your next message",
  * the latest comment's preview, and a send button. A tap opens the list ([SusCommentsSheet]). The same glass card as
  * the reply bar ([GlassComposer.replyCard]); MessagesController slides it up with the messages, like the reply bar.
+ *
+ * A draft changed here and on another device (sus [DraftConflicts]) has no strip of its own: with comments it is the
+ * "2 versions" chip in this row; without, this row says "2 versions · Also changed on Laptop at 12:10" with Compare in
+ * the send button's place. Both open the Compare sheet ([SusDraftVersions]).
  */
 class SusCommentsTray(context: Context, private val owner: MessagesController) : FrameLayoutFix(context) {
   private val title = TextView(context)
@@ -41,6 +48,11 @@ class SusCommentsTray(context: Context, private val owner: MessagesController) :
   private val chevron = ImageView(context)
   private val preview = TextView(context)
   val sendButton = ImageView(context)
+  /** The "2 versions" chip next to the comments' title (feature chats.sync.drafts). */
+  val versionsChip = TextView(context)
+  /** Compare, in the send button's place when the row is only about the two versions. */
+  val compareButton = TextView(context)
+  private var versionsOnly = false
   private var note = false
   private var chatId = 0L
 
@@ -63,6 +75,7 @@ class SusCommentsTray(context: Context, private val owner: MessagesController) :
     title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.5f)
     title.typeface = Fonts.getRobotoMedium()
     title.maxLines = 1
+    title.ellipsize = TextUtils.TruncateAt.END
     title.setTextColor(Theme.getColor(ColorId.textNeutral))
     owner.addThemeTextColorListener(title, ColorId.textNeutral)
     top.addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -78,6 +91,20 @@ class SusCommentsTray(context: Context, private val owner: MessagesController) :
     hint.setTextColor(Theme.getColor(ColorId.textLight))
     owner.addThemeTextColorListener(hint, ColorId.textLight)
     top.addView(hint, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+    versionsChip.text = DraftVersions.CHIP
+    versionsChip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f)
+    versionsChip.typeface = Fonts.getRobotoMedium()
+    versionsChip.maxLines = 1
+    versionsChip.gravity = Gravity.CENTER
+    versionsChip.setPadding(Screen.dp(9f), 0, Screen.dp(9f), 0)
+    versionsChip.setTextColor(Theme.getColor(ColorId.textLink))
+    owner.addThemeTextColorListener(versionsChip, ColorId.textLink)
+    versionsChip.background = chipBackground()
+    versionsChip.contentDescription = "${DraftVersions.CHIP}: ${DraftVersions.COMPARE}"
+    versionsChip.setOnClickListener { SusDraftVersions.show(owner) }
+    versionsChip.visibility = GONE
+    top.addView(versionsChip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(24f)).also { it.leftMargin = Screen.dp(6f) })
     column.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
     preview.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
@@ -95,19 +122,52 @@ class SusCommentsTray(context: Context, private val owner: MessagesController) :
     sendButton.contentDescription = "Send comments"
     sendButton.setOnClickListener { owner.suslikSendComments() }
     row.addView(sendButton, LinearLayout.LayoutParams(Screen.dp(BUTTON_DP), Screen.dp(BUTTON_DP)))
+
+    compareButton.text = DraftVersions.COMPARE
+    compareButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f)
+    compareButton.typeface = Fonts.getRobotoMedium()
+    compareButton.maxLines = 1
+    compareButton.gravity = Gravity.CENTER
+    compareButton.setPadding(Screen.dp(14f), 0, Screen.dp(14f), 0)
+    compareButton.setTextColor(Theme.getColor(ColorId.textLink))
+    owner.addThemeTextColorListener(compareButton, ColorId.textLink)
+    compareButton.setOnClickListener { SusDraftVersions.show(owner) }
+    compareButton.visibility = GONE
+    row.addView(compareButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(BUTTON_DP)))
     addView(row, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
     // A press shows on the card, not as a bare rectangle round it.
     foreground = RippleDrawable(ColorStateList(arrayOf(StateSet.WILD_CARD), intArrayOf(0x20808080)), null,
       GlassComposer.replyCard().also { it.maskOnly = true })
-    setOnClickListener { SusCommentsSheet.show(owner) }
+    setOnClickListener { if (versionsOnly) SusDraftVersions.show(owner) else SusCommentsSheet.show(owner) }
     contentDescription = "Comments"
   }
 
-  /** Shows what a chat has pending. */
+  /** A small glass pill for the chip (the tray's own card material, a step denser). */
+  private fun chipBackground(): android.graphics.drawable.Drawable =
+    GlassDrawable(GlassDrawable.SHAPE_ROUND, me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.background, 0f, 12f)
+
+  /** Shows what a chat has pending: its comments, and its two draft versions when there are. */
   fun bind(chatId: Long) {
     this.chatId = chatId
     val store = TextComments.current()
+    val other = DraftConflicts.current().get(chatId)
+    versionsOnly = other != null && store.count(chatId) == 0
+    versionsChip.visibility = if (other != null && !versionsOnly) VISIBLE else GONE
+    sendButton.visibility = if (versionsOnly) GONE else VISIBLE
+    compareButton.visibility = if (versionsOnly) VISIBLE else GONE
+    chevron.visibility = if (versionsOnly) GONE else VISIBLE
+    if (versionsOnly && other != null) {
+      val draft = owner.tdlib().chat(chatId)?.draftMessage
+      val phoneEmpty = DraftVersions.text(draft).trim().isEmpty()
+      // The line says what happened; the preview is the other copy (this phone's is in the field right below).
+      title.text = DraftVersions.barLine(other, phoneEmpty)
+      hint.text = ""
+      preview.text = DraftVersions.oneLine(DraftVersions.device(other) + ": " + DraftVersions.otherCopy(other).text)
+      contentDescription = "${title.text}. ${preview.text}"
+      return
+    }
+    contentDescription = "Comments"
     title.text = TextComments.countText(store.count(chatId))
     updateHint()
     val latest = store.latest(chatId) ?: return
@@ -126,6 +186,7 @@ class SusCommentsTray(context: Context, private val owner: MessagesController) :
   }
 
   private fun updateHint() {
+    if (versionsOnly) return
     hint.text = if (note) "your text goes along as a note"
     else "sent with your next message"
   }

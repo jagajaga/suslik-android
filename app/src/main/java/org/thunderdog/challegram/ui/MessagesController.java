@@ -2923,6 +2923,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       checkCanSendMessagesToUser(true);
     }
     if (inputView != null) {
+      suslikDraftFrom = getDraftMessage(); // Suslik: what this composer's text starts from (chats.sync.drafts)
       inputView.setChat(chat, messageThread, draftMessage != null ? draftMessage.content : null, getCustomInputPlaceholder(), silentButton != null && silentButton.getIsSilent());
     }
     ignoreDraftLoad = false;
@@ -3209,6 +3210,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   private void updateBottomBar (boolean isUpdate) {
     suslikUpdateComments(false); // Suslik: the tray of the chat on screen
+    // Suslik (chats.sync.drafts): the owner's open question 1, its other answer: the Compare sheet opens by itself.
+    if (me.jagajaga.suslik.core.DraftVersions.OPEN_COMPARE_ON_CHAT_OPEN && !isUpdate && chat != null && me.jagajaga.suslik.core.DraftConflicts.current().has(chat.id)) {
+      me.jagajaga.suslik.ui.SusDraftVersions.show(this);
+    }
     setInputBlockFlag(FLAG_INPUT_TEXT_DISABLED, !tdlib.canSendBasicMessage(chat));
     if (sendButton != null) {
       sendButton.getSlowModeCounterController(tdlib).updateSlowModeTimer(isUpdate);
@@ -4238,11 +4243,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
         if (messageThread != null) {
           messageThread.setDraft(draftMessage);
         }
-        tdlib.send(new TdApi.SetChatDraftMessage(
-          outputChatId,
-          topicId,
-          !Td.isEmpty(draftMessage) ? draftMessage : null
-        ), tdlib.typedOkHandler());
+        // Suslik: with the draft this text started from (feature chats.sync.drafts; a thread's draft is its own).
+        final @Nullable TdApi.DraftMessage saved = !Td.isEmpty(draftMessage) ? draftMessage : null;
+        tdlib.send(messageThread == null
+          ? new me.jagajaga.suslik.core.SusFunctions.SaveDraft(outputChatId, topicId, saved, suslikDraftFrom)
+          : new TdApi.SetChatDraftMessage(outputChatId, topicId, saved), tdlib.typedOkHandler());
+        if (messageThread == null) suslikDraftFrom = saved; // the next save starts from this one
         if (hasAttachedFiles()) {
           // TODO save local draft ?
         }
@@ -7105,13 +7111,28 @@ public class MessagesController extends ViewController<MessagesController.Argume
     return suslikCommentsVisible.getFloatValue() * (1f - getSearchTransformFactor()) * (float) suslikCommentsTray.getLayoutParams().height;
   }
 
-  /** Suslik: shows the tray with this chat's pending comments, or hides it. */
+  /** Suslik: shows the tray with this chat's pending comments and its two draft versions (chats.sync.drafts), or hides it. */
   public void suslikUpdateComments (boolean animated) {
     if (suslikCommentsTray == null || bottomWrap == null) return;
-    boolean visible = chat != null && bottomWrap.getVisibility() == View.VISIBLE && me.jagajaga.suslik.core.TextComments.current().count(chat.id) > 0;
+    boolean visible = chat != null && bottomWrap.getVisibility() == View.VISIBLE
+      && (me.jagajaga.suslik.core.TextComments.current().count(chat.id) > 0 || me.jagajaga.suslik.core.DraftConflicts.current().has(chat.id));
     if (visible) suslikCommentsTray.bind(chat.id);
     suslikCommentsVisible.setValue(visible, animated && getParentOrSelf().isAttachedToNavigationController());
     updateReplyView();
+  }
+
+  /**
+   * Suslik: a version was picked on the Compare sheet (SusDraftVersions): the field shows the chat's draft as the
+   * engine now holds it, and the next save starts from it.
+   */
+  public void suslikShowChatDraft () {
+    final long chatId = getChatId();
+    tdlib.send(new TdApi.GetChat(chatId), (result, error) -> runOnUiThreadOptional(() -> {
+      if (result == null || getChatId() != chatId || inputView == null || messageThread != null) return;
+      updateDraftMessage(chatId, result.draftMessage);
+      inputView.setTextChangedSinceChatOpened(false);
+      suslikUpdateComments(true);
+    }));
   }
 
   public me.jagajaga.suslik.ui.comments.SusCommentsTray suslikCommentsTrayView () {
@@ -7566,6 +7587,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     if (inputView != null) {
       TdApi.DraftMessage draftMessage = getDraftMessage();
+      suslikDraftFrom = draftMessage;
       inputView.setDraft(draftMessage != null ? draftMessage.content : null);
       setInputBlockFlag(FLAG_INPUT_EDITING, false);
     }
@@ -9167,8 +9189,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
   // The draft is the gateway's, the same on every device (SusEngine.draftChanged): saved about 500 ms after the last
   // key while typing (and at once on blur, leaving the chat, reply changes), so the other device sees it within a
   // second. Another device's draft replaces what is in this composer only while it is not being edited here
-  // (ComposerSync.mayReplace); otherwise the text here stays and is saved again, so it wins everywhere.
+  // (ComposerSync.mayReplace); otherwise the text here stays and is saved with the draft it started from, and the
+  // engine keeps both versions for him to pick (the tray's "2 versions", SusDraftVersions).
   private long suslikLastKeyAt;
+  /** The draft this composer's text started from: the last one it showed or saved. */
+  private @Nullable TdApi.DraftMessage suslikDraftFrom;
   private boolean suslikDraftSavePending;
   private final Runnable suslikDraftSaver = () -> {
     suslikDraftSavePending = false;
@@ -11079,7 +11104,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
         if (me.jagajaga.suslik.core.ComposerSync.mayReplace(inputView.hasFocus(), suslikLastKeyAt, android.os.SystemClock.uptimeMillis(), suslikDraftSavePending)) {
           updateDraftMessage(chatId, draftMessage);
         } else {
-          saveDraft(); // being typed here now: this text stays and, saved as of now, wins on every device
+          saveDraft(); // being typed here now: this text stays, and the engine keeps the other device's draft beside it
         }
       }
     });
@@ -11132,6 +11157,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
         });
       }));
     }
+    suslikDraftFrom = draftMessage; // Suslik: the composer now holds this one (chats.sync.drafts)
     inputView.setDraft(draftMessage != null ? draftMessage.content : null);
   }
 

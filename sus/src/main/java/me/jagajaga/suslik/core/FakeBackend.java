@@ -1590,6 +1590,12 @@ public final class FakeBackend implements SusBackend {
     if (l != null) later(() -> sendDraftSnapshot(l));
   }
 
+  /** Tests: the server ends this sign-in (401 on the live stream). */
+  void expireSignIn () {
+    EventListener l = listener;
+    if (l != null) later(l::onLoggedOut);
+  }
+
   /** Tests: the held connect snapshot reaches the phone now. */
   void releaseDraftSnapshot () {
     holdDraftSnapshot = false;

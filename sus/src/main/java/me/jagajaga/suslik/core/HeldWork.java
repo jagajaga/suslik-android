@@ -11,13 +11,14 @@ import java.security.NoSuchAlgorithmException;
 
 /**
  * Unsent work kept when a sign-in ends by itself (the server answered 401): unsent messages, pin and star changes,
- * drafts, comments and their sync record. They are moved aside under their account, and come back only when the same
- * account (server and `/me`'s account) signs in again. Another account never sees them. Work of a sign-in whose
- * account was never read is kept under "unknown" and never comes back by itself.
+ * drafts, comments, their sync record and the other versions of drafts kept to choose from. They are moved aside
+ * under their account, and come back only when the same account (server and `/me`'s account) signs in again. Another
+ * account never sees them. Work of a sign-in whose account was never read is kept under "unknown" and never comes
+ * back by itself.
  */
 final class HeldWork {
   static final String DIR = "suslik-held";
-  static final String[] FILES = {Outbox.FILE_NAME, PendingChanges.FILE_NAME, Drafts.FILE_NAME, TextComments.FILE_NAME, DraftSync.FILE_NAME};
+  static final String[] FILES = {Outbox.FILE_NAME, PendingChanges.FILE_NAME, Drafts.FILE_NAME, TextComments.FILE_NAME, DraftSync.FILE_NAME, DraftConflicts.FILE_NAME};
 
   private HeldWork () { }
 

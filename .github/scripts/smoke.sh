@@ -694,7 +694,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         # The demo's server keeps namings as a real one does (a confirmed Speaker 3 stays named): pages that name
         # Speaker 3 start from the sample data.
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
-        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note) front_link "$page"; sleep 4 ;; *) front_link "$page" ;; esac
+        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus|draft-versions) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note) front_link "$page"; sleep 4 ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         case "$page" in tidy/*) name="tidy-$name" ;; esac
@@ -2588,6 +2588,42 @@ PY
             adb logcat -d | grep -E "drafts: [0-9]+ restored" | tail -1
             leave
             front_link chats; sleep 2
+            continue ;;
+          draft-versions)
+            # A draft changed here and on another device, both kept (sus DraftConflicts, ui/SusDraftVersions): the
+            # tray's row with Compare, the keyboard up, the Compare sheet with short, long and sent copies and files on
+            # the other device, the chat list's "Draft (2 versions)". Invented drafts from the demo links; the
+            # invariant: the tray is on screen above the composer.
+            V="capture-${1%%x*}-$theme-draft-versions"
+            vkb_down() { adb shell dumpsys input_method | grep -q "mInputShown=true" && { adb shell input keyevent 4; sleep 1; }; true; }
+            vwhere() { front_link settings/demo-draft-versions-where; sleep 2; adb logcat -d -s Suslik:I | grep "draft versions geometry:" | tail -1 | sed 's/.*geometry: //'; }
+            front_link settings/demo-draft-versions-chat; sleep 7
+            front_link settings/demo-draft-versions-seed; sleep 4
+            shot "$V-1-bar"
+            g=$(vwhere); echo "draft-versions $V: $g"
+            case "$g" in *"shown true"*"visible true"*) ;; *) fail "draft-versions ($V): no tray for two versions: $g" ;; esac
+            dump "$OUT/.dv.xml"; tap "$OUT/.dv.xml" edit 0; sleep 2
+            shot "$V-2-keyboard"
+            vkb_down
+            front_link settings/demo-draft-versions-sheet; sleep 3
+            shot "$V-3-sheet"
+            adb shell input keyevent 4; sleep 2
+            front_link settings/demo-draft-versions-seed-long; sleep 4
+            front_link settings/demo-draft-versions-sheet; sleep 3
+            shot "$V-4-sheet-long"
+            adb shell input keyevent 4; sleep 2
+            front_link settings/demo-draft-versions-seed-files; sleep 4
+            front_link settings/demo-draft-versions-sheet; sleep 3
+            shot "$V-5-sheet-files"
+            adb shell input keyevent 4; sleep 2
+            front_link settings/demo-draft-versions-seed-sent; sleep 4
+            shot "$V-6-bar-sent"
+            front_link settings/demo-draft-versions-sheet; sleep 3
+            shot "$V-7-sheet-sent"
+            adb shell input keyevent 4; sleep 2
+            front_link settings/demo-draft-versions-seed; sleep 4 # text here again: the row moves up with its draft
+            adb shell input keyevent 4; sleep 3
+            shot "$V-8-chat-list"
             continue ;;
           comments|comments-720-night)
             # "comments-720-night": only that pass, for a frame missing from a full run.

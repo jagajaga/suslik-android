@@ -329,7 +329,7 @@ public class DraftsSyncTest {
   }
 
   @Test
-  public void anOfflineDraftNeverUndoesANewerOneFromAnotherDevice () throws Exception {
+  public void anOfflineDraftAndANewerOneFromAnotherDeviceAreBothKept () throws Exception {
     long chat = signIn("Code review");
     FakeBackend.draftsUnreachable = true;
     FakeBackend.dropDraftEvents = true;
@@ -339,10 +339,12 @@ public class DraftsSyncTest {
     FakeBackend.draftsUnreachable = false;
     FakeBackend.dropDraftEvents = false;
     FakeBackend.live().reconnect();
-    await(TdApi.UpdateChatDraftMessage.class, x -> x.chatId == chat && x.draftMessage != null && text(x.draftMessage).startsWith("newer"));
+    // Both changed since the last sync: neither undoes the other (it used to be the newer one that won here).
+    until(() -> DraftConflicts.current().has(chat));
     Thread.sleep(300);
     assertEquals("newer idea on the Mac", serverText(chat));
-    assertEquals("newer idea on the Mac", draftHere(chat));
+    assertEquals("old idea, offline", draftHere(chat));
+    assertEquals("newer idea on the Mac", DraftConflicts.current().get(chat).draft().optString("text"));
   }
 
   @Test
