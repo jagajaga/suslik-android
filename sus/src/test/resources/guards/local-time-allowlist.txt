@@ -23,3 +23,4 @@ me/jagajaga/suslik/core/TextComments.java | "...HH:mm..." | the prompt sent to t
 me/jagajaga/suslik/core/DemoLive.java | Instant.toString() | demo data: the server's own ISO stamp
 me/jagajaga/suslik/core/CardCheck.java | substring(0, 10) | a card number's 19 digits, not a time
 me/jagajaga/suslik/cache/SusCache.kt | .take(10) | 16 characters of a hash, not a time
+me/jagajaga/suslik/core/DemoBackups.java | Instant.toString() | demo data: the server's ISO snapshotAt

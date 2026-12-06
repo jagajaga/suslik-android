@@ -124,7 +124,7 @@ public class SecretsTest {
   }
 
   @Test public void exactlyTheThreeThatTakePowerAwayAreUnsigned () {
-    assertEquals(22, Secrets.OPS.size());
+    assertEquals(24, Secrets.OPS.size());
     List<String> unsigned = new ArrayList<>();
     for (String op : Secrets.OPS) if (!Secrets.needsSignature(op)) unsigned.add(op);
     assertEquals(Arrays.asList("pay.off", "approval.deny", "selfadmin.lock"), unsigned);   // = overview stepUp.unsigned

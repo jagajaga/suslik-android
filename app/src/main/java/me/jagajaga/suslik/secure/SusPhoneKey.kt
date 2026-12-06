@@ -104,6 +104,14 @@ object SusPhoneKey {
     return true
   }
 
+  /** The demo's signature without its stand-in prompt, for the captures' links only; null outside the demo. */
+  fun demoSign(payload: String): String? {
+    if (!SusDemo.isActive) return null
+    val key = demoKey ?: run { ensure(); demoKey!! }
+    val s = Signature.getInstance("SHA256withECDSA").apply { initSign(key.private); update(payload.toByteArray(Charsets.UTF_8)) }
+    return Base64.getEncoder().encodeToString(s.sign())
+  }
+
   /** Drops the key (the host is told separately: device.forget). */
   fun forget() {
     demoKey = null

@@ -1496,6 +1496,7 @@
   <item type="id" name="menu_btn_suslikFilesInChat" />
   <item type="id" name="btn_suslikFileOpen" />
   <item type="id" name="controller_suslikSecrets" />
+  <item type="id" name="controller_suslikBackups" />
   <item type="id" name="controller_suslikSecretKeys" />
   <item type="id" name="controller_suslikSecretKey" />
   <item type="id" name="controller_suslikSecretGoogle" />
@@ -1574,6 +1575,12 @@
   <item type="id" name="controller_suslikSecureCard" />
   <item type="id" name="controller_suslikSecureLimits" />
   <item type="id" name="btn_suslikSecure" />
+  <item type="id" name="btn_suslikBackups" />
+  <item type="id" name="btn_suslikBackupsBanner" />
+  <item type="id" name="btn_suslikBackupsRow" />
+  <item type="id" name="btn_suslikBackupsNow" />
+  <item type="id" name="btn_suslikBackupsKey" />
+  <item type="id" name="btn_suslikBackupsKeyState" />
   <item type="id" name="btn_suslikSecureSetup" />
   <item type="id" name="btn_suslikSecurePhone" />
   <item type="id" name="btn_suslikSecureForget" />

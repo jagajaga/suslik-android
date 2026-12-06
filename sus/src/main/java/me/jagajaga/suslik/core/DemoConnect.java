@@ -93,6 +93,7 @@ public final class DemoConnect implements SecretsClient.Transport {
   }
 
   public synchronized void reset () {
+    DemoBackups.INSTANCE.reset();
     conns.clear();
     hungRestartedAt = 0;
     googleState = null;
@@ -857,6 +858,7 @@ public final class DemoConnect implements SecretsClient.Transport {
         return SecretsClient.Reply.json(200, googleSetup().toString());
       }
       if ("POST".equals(method) && "/api/v1/connect/google/code".equals(path)) return googleCode(new JSONObject(body));
+      if ("POST".equals(method) && BackupPage.BACK_UP_NOW_PATH.equals(path)) return DemoBackups.INSTANCE.backUpNow();   // feature: settings.backups
       if ("POST".equals(method) && Connect.WHATSAPP_PHONE.equals(path)) return phone(new JSONObject(body));
       if ("POST".equals(method) && "/api/v1/connect/whatsapp/token".equals(path)) return waiting("whatsapp", "token", new JSONObject(body), "open_url");
       if ("POST".equals(method) && "/api/v1/connect/telegram/password".equals(path)) return waiting("telegram", "password", new JSONObject(body), "password");

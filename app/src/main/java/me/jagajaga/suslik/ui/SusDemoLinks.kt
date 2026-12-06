@@ -102,6 +102,23 @@ object SusDemoLinks {
       return true
     }
     when (page) {
+      // feature: settings.backups
+      // Settings ▸ Backups in one of the demo server's states (core DemoBackups.VARIANTS), e.g. demo-backups-partial;
+      // demo-backups-key[-copied|-ask]: the key sheet from a real export of the demo server, this phone set up first.
+      in Regex("demo-backups-(.+)").let { r -> listOfNotNull(page.takeIf { it.matches(r) }) } -> {
+        val v = page.removePrefix("demo-backups-")
+        val key = v == "key" || v.startsWith("key-")
+        if (!me.jagajaga.suslik.core.DemoBackups.INSTANCE.setVariant(if (key) "key" else v)) return false
+        if (key) {
+          me.jagajaga.suslik.core.DemoSecrets.INSTANCE.enrol(me.jagajaga.suslik.secure.SusPhoneKey.ensure()!!, "Pixel")
+          me.jagajaga.suslik.secure.SusSecrets.reset()
+        }
+        // the page loads the summary itself when it opens; one already open loads it again
+        val open = activity.navigation().currentStackItem as? me.jagajaga.suslik.settings.SusBackupsController
+        val c = open ?: me.jagajaga.suslik.settings.SusBackupsController(activity, activity.currentTdlib()).also { activity.navigation().navigateTo(it) }
+        open?.reload()
+        if (key) me.jagajaga.suslik.secure.SusKeySheet.demoOpen(c, v.removePrefix("key").removePrefix("-"))
+      }
       // Settings → Secrets (secure/): back to the seeded server and a phone not set up; test values in the open form
       // (adb typing drops characters); every tap after that is a real one.
       "demo-secrets-reset" -> {

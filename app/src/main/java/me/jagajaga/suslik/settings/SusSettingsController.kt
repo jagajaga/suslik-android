@@ -59,6 +59,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   private var secureWaiting = 0
   /** Settings ▸ Connections: the server has the connector (owner only; a 501 or 403 hides the row). */
   private var connections = false
+  private var hasBackups = false
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_CHAT_BETTER, R.id.btn_suslikProfile))
@@ -87,6 +88,12 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       }
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(row(R.id.btn_suslikSecure, R.drawable.baseline_security_24, me.jagajaga.suslik.secure.SusSecretsController.title()))
+      // feature: settings.backups
+      // only on a server that sends a backup summary
+      if (connections && me.jagajaga.suslik.connect.SusConnect.overview?.backup != null) {
+        add(ListItem(ListItem.TYPE_SEPARATOR))
+        add(row(R.id.btn_suslikBackups, R.drawable.baseline_cloud_done_24, SusBackupsController.TITLE))
+      }
     }
     add(ListItem(ListItem.TYPE_SEPARATOR))
     add(row(R.id.btn_suslikStoragePage, R.drawable.baseline_data_usage_24, str(SusStrings.STORAGE)))
@@ -123,6 +130,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     R.id.btn_suslikMeetingSettings -> 0xFF8B6CE0.toInt()
     R.id.btn_suslikSecure -> 0xFF5B6CD8.toInt()
     R.id.btn_suslikConnections -> 0xFF22B3A0.toInt()
+    R.id.btn_suslikBackups -> 0xFF3390EC.toInt()
     R.id.btn_suslikStoragePage -> 0xFF22B3A0.toInt()
     R.id.btn_suslikReadAloud -> 0xFFFF8A3D.toInt()
     R.id.btn_suslikLogout -> 0xFFE5484D.toInt()
@@ -165,6 +173,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
         else -> "API keys and sign-ins"
       })
       R.id.btn_suslikConnections -> view.setData(me.jagajaga.suslik.connect.SusConnect.summary(me.jagajaga.suslik.connect.SusConnect.overview))
+      R.id.btn_suslikBackups -> view.setData(SusBackupsController.summary(me.jagajaga.suslik.connect.SusConnect.overview?.backup))
       R.id.btn_suslikStoragePage -> view.setData(if (cacheBytes < 0) str(SusStrings.LOADING) else String.format(str(SusStrings.STORAGE_USED_VALUE), formatSize(cacheBytes)))
       R.id.btn_suslikUpdates -> SusUpdater.summary()?.let { view.setData(it) } ?: run {
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty().substringBefore('-') }.getOrDefault("")
@@ -218,7 +227,8 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       me.jagajaga.suslik.connect.SusConnect.load(ctx) { _, _ ->
         if (isDestroyed) return@load
         val now = me.jagajaga.suslik.connect.SusConnect.isAvailable(ctx)
-        if (now != connections) { connections = now; rebuild() } else refresh(R.id.btn_suslikConnections)
+        val backups = me.jagajaga.suslik.connect.SusConnect.overview?.backup != null
+        if (now != connections || backups != hasBackups) { connections = now; hasBackups = backups; rebuild() } else refresh(R.id.btn_suslikConnections, R.id.btn_suslikBackups)
       }
     }
     api("GET", "local:cache-size") { j -> cacheBytes = if (SusDemo.isActive) SusDemo.CACHE_BYTES else j.optLong("bytes"); refresh(R.id.btn_suslikStoragePage) }
@@ -247,6 +257,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       })
       R.id.btn_suslikMeetingSettings -> navigateTo(SusMeetingSettingsController(context(), tdlib))
       R.id.btn_suslikSecure -> navigateTo(me.jagajaga.suslik.secure.SusSecretsController(context(), tdlib))
+      R.id.btn_suslikBackups -> navigateTo(SusBackupsController(context(), tdlib))
       R.id.btn_suslikConnections -> navigateTo(me.jagajaga.suslik.connect.SusConnectionsController(context(), tdlib))
       R.id.btn_suslikReadAloud -> navigateTo(SusReadAloudController(context(), tdlib))
       R.id.btn_suslikStoragePage -> navigateTo(SusStorageController(context(), tdlib))

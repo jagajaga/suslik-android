@@ -105,6 +105,18 @@ public final class DemoSecrets implements SecretsClient.Transport {
     return false;
   }
 
+  /** The demo phone's key set up for changes, as device.enroll would (the Backups captures sign with it). */
+  public synchronized void enrol (String keyB64, String name) {
+    try {
+      seed();
+      JSONArray devices = overview.getJSONArray("devices");
+      remove(devices, "id", Secrets.keyId(keyB64));
+      devices.put(new JSONObject().put("id", Secrets.keyId(keyB64)).put("name", name).put("enrolled", now() / 1000));
+    } catch (JSONException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
   public synchronized void setDeviceName (String name) {
     if (name != null && !name.isEmpty()) deviceName = name;
   }
@@ -354,7 +366,8 @@ public final class DemoSecrets implements SecretsClient.Transport {
     if (!id.matches("[a-f0-9]{16,32}") || a == null || key.length() < 40) return error(400, "bad_request", "bad request", 0);
     if (!Secrets.OPS.contains(op)) return error(400, "unknown_op", "Unknown change '" + op + "'", 0);
     // A token travels beside the signed payload, only for connector.approve, and only with the hash the payload signs.
-    if (secret != null && !"connector.approve".equals(op)) return error(400, "bad_request", "secret is only for connector.approve", 0);
+    if (secret != null && !"connector.approve".equals(op) && !"backup.key.confirm".equals(op)) return error(400, "bad_request", "secret is only for connector.approve and backup.key.confirm", 0);
+    if (op.startsWith("backup.key.") && a.length() > 0) return error(400, "bad_request", "The backup key's changes have no arguments", 0);
     if ("connector.approve".equals(op)) {
       boolean hash = a.has("secretHash");
       if (a.has("secret") || hash != (secret != null) || (hash && !Secrets.sha256Hex(secret).equals(a.optString("secretHash")))) {
@@ -379,6 +392,11 @@ public final class DemoSecrets implements SecretsClient.Transport {
     try {
       message = apply(op, a, key, secret);
       out.put("ok", true).put("message", message);
+      // the key goes to this device once: the change kept for later polls has no key (as secrets.js settles it)
+      if ("backup.key.export".equals(op)) {
+        changes.put(id, new JSONObject(out.toString()));
+        return SecretsClient.Reply.json(200, out.put("key", DemoBackups.INSTANCE.export()).toString());
+      }
       if (op.startsWith("secret.") || op.equals("google.unlink") || op.equals("slack.unlink")) {
         String k = op.equals("google.unlink") ? "GOOGLE_REFRESH_TOKEN_" + a.optString("label").toUpperCase(Locale.ROOT)
           : op.equals("slack.unlink") ? "SLACK_USER_TOKEN_" + a.optString("label").toUpperCase(Locale.ROOT) : a.optString("key");
@@ -557,6 +575,12 @@ public final class DemoSecrets implements SecretsClient.Transport {
         if (!sa.optBoolean("locked")) return "It was not locked.";
         sa.put("locked", false);
         return "Unlocked.";
+      // feature: settings.backups
+      case "backup.key.export":
+        return "This is your backup key. Keep it somewhere safe, off this server.";
+      case "backup.key.confirm":
+        if (!DemoBackups.INSTANCE.confirm(secret)) throw new Refused("Those groups don't match the backup key. Check your copy and try again.", "wrong_group");
+        return "Backup key confirmed.";
       // feature: connect.list
       // The connector framework's signed changes (DemoConnect keeps the connectors): refused with the server's sentence.
       case "connector.approve":

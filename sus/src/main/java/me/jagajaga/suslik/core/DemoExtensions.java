@@ -290,7 +290,7 @@ final class DemoExtensions {
     into.put("extensions", list)
       .put("accounts", CATALOG == null ? new JSONArray() : new JSONArray(CATALOG.getJSONArray("accounts").toString()))
       .put("destinations", CATALOG == null ? new JSONArray() : new JSONArray(CATALOG.getJSONArray("destinations").toString()))
-      .put("backup", new JSONObject().put("keyExported", false).put("offServer", false).put("last", JSONObject.NULL));
+      .put("backup", DemoBackups.INSTANCE.summary());
   }
 
   /** One extension as the server answers it. */

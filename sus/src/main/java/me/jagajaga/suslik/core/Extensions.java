@@ -524,14 +524,108 @@ public final class Extensions {
   }
 
   /** The Backups page's summary (backup at the top). */
+  /**
+   * GET /api/v1/connect's backup summary (docs/API.md BackupSummary): what Settings ▸ Backups shows (BackupPage). An
+   * older server sends fewer fields: what it leaves out reads as "not offered" or "can't tell", never as fine.
+   */
   public static final class BackupSummary {
     public final boolean keyExported, offServer;
     public final AtOk last;
+    /** last's result: "ok", "partial" (no fresh graph snapshot: the graph was busy) or "failed"; "" with no last. */
+    public final String lastResult;
+    /** null: no problem; else not_set_up, failed, restore_failed, not_verified, out_of_date or unknown. */
+    public final String problem;
+    /** The newest snapshot a restore test proved: when (0: none) and the snapshot's own time ("" when not said). */
+    public final long verifiedAt;
+    public final String verifiedSnapshotAt;
+    /** The last restore test: null when none is recorded. */
+    public final Restore restore;
+    /** The second copy: null when none is set up. */
+    public final Mirror mirror;
+    /** Since when a backup runs (seconds; 0: not known); -1: none runs. */
+    public final long runningSince;
+    public final boolean canBackUpNow;
+    /** When Back up now may start again (seconds); 0: it may now. */
+    public final long backUpNowAfter;
+    public final boolean canConfirmKey;
+    /** Why the key can't be shown: no_key, unreadable or not_text; "" when the server says nothing. */
+    public final String keyProblem;
+    public final boolean keyConfirmed;
+    public final long keyConfirmedAt;
 
-    BackupSummary (boolean keyExported, boolean offServer, AtOk last) {
+    public static final class Restore {
+      /** 0: a failed test with no time. */
+      public final long at;
+      public final boolean ok;
+
+      public Restore (long at, boolean ok) {
+        this.at = at;
+        this.ok = ok;
+      }
+    }
+
+    public static final class Mirror {
+      /** "" (no run checked it yet), ok, new, refused or unchecked. */
+      public final String state;
+      public final long lastOk;
+      public final boolean lastFailed;
+
+      public Mirror (String state, long lastOk, boolean lastFailed) {
+        this.state = state;
+        this.lastOk = lastOk;
+        this.lastFailed = lastFailed;
+      }
+    }
+
+    public BackupSummary (boolean keyExported, boolean offServer, AtOk last, String lastResult, String problem, long verifiedAt, String verifiedSnapshotAt,
+                          Restore restore, Mirror mirror, long runningSince, boolean canBackUpNow, long backUpNowAfter, boolean canConfirmKey,
+                          String keyProblem, boolean keyConfirmed, long keyConfirmedAt) {
       this.keyExported = keyExported;
       this.offServer = offServer;
       this.last = last;
+      this.lastResult = lastResult;
+      this.problem = problem;
+      this.verifiedAt = verifiedAt;
+      this.verifiedSnapshotAt = verifiedSnapshotAt;
+      this.restore = restore;
+      this.mirror = mirror;
+      this.runningSince = runningSince;
+      this.canBackUpNow = canBackUpNow;
+      this.backUpNowAfter = backUpNowAfter;
+      this.canConfirmKey = canConfirmKey;
+      this.keyProblem = keyProblem;
+      this.keyConfirmed = keyConfirmed;
+      this.keyConfirmedAt = keyConfirmedAt;
+    }
+
+    private static final List<String> PROBLEMS = java.util.Arrays.asList("not_set_up", "failed", "restore_failed", "not_verified", "out_of_date", "unknown");
+    private static final List<String> MIRROR_STATES = java.util.Arrays.asList("ok", "new", "refused", "unchecked");
+    private static final List<String> KEY_PROBLEMS = java.util.Arrays.asList("no_key", "unreadable", "not_text");
+
+    /** Reads it; a field it does not know reads as the safe side ("unknown" problem, nothing offered). */
+    public static BackupSummary of (JSONObject b) {
+      if (b == null) return null;
+      AtOk last = atOk(b.optJSONObject("last"));
+      String result = "";
+      if (last != null) {
+        String r = b.optJSONObject("last").optString("result", "");
+        result = "ok".equals(r) || "partial".equals(r) || "failed".equals(r) ? r : last.ok ? "ok" : "failed";
+      }
+      // an older server says nothing: "unknown", never "no problem"
+      String problem = !b.has("problem") ? "unknown" : b.isNull("problem") ? null
+        : PROBLEMS.contains(b.optString("problem")) ? b.optString("problem") : "unknown";
+      JSONObject v = b.optJSONObject("verified");
+      JSONObject r = b.optJSONObject("restore");
+      JSONObject m = b.optJSONObject("mirror");
+      JSONObject run = b.optJSONObject("running");
+      return new BackupSummary(b.optBoolean("keyExported", false), b.optBoolean("offServer", false), last, result, problem,
+        v == null ? 0 : v.optLong("at", 0), v == null || v.isNull("snapshotAt") ? "" : v.optString("snapshotAt", ""),
+        r == null ? null : new Restore(r.isNull("at") ? 0 : r.optLong("at", 0), r.optBoolean("ok", false)),
+        m == null ? null : new Mirror(MIRROR_STATES.contains(m.optString("state")) ? m.optString("state") : "", m.isNull("lastOk") ? 0 : m.optLong("lastOk", 0), m.optBoolean("lastFailed", false)),
+        run == null ? -1 : run.isNull("since") ? 0 : Math.max(0, run.optLong("since", 0)),
+        b.optBoolean("canBackUpNow", false), b.isNull("backUpNowAfter") ? 0 : b.optLong("backUpNowAfter", 0),
+        b.optBoolean("canConfirmKey", false), KEY_PROBLEMS.contains(b.optString("keyProblem")) ? b.optString("keyProblem") : "",
+        b.optBoolean("keyConfirmed", false), b.isNull("keyConfirmedAt") ? 0 : b.optLong("keyConfirmedAt", 0));
     }
   }
 
@@ -603,7 +697,7 @@ public final class Extensions {
       destinations.add(new Destination(str(o, "id"), title(o), str(o, "blurb"), icon(o), State.of(str(o, "state"))));
     }
     JSONObject b = j.optJSONObject("backup");
-    BackupSummary backup = b == null ? null : new BackupSummary(b.optBoolean("keyExported", false), b.optBoolean("offServer", false), atOk(b.optJSONObject("last")));
+    BackupSummary backup = BackupSummary.of(b);
     return new Extensions(list, accounts, destinations, backup, bundled);
   }
 

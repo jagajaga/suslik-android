@@ -366,8 +366,8 @@ public class ConnectScreensGuardTest {
         else out.add(e.getKey() + ": " + m.group());
       }
     }
-    // 12, and the two follows of an action to its outcome (a module's Run now, a Restart: SusFollow)
-    if (plain != 14 || reply != 1) out.add(plain + " plain callers and " + reply + " with a reply, not 14 and 1");
+    // 12, the two follows of an action to its outcome (a module's Run now, a Restart: SusFollow), and Settings ▸ Backups
+    if (plain != 15 || reply != 1) out.add(plain + " plain callers and " + reply + " with a reply, not 15 and 1");
     return out;
   }
 

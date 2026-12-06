@@ -76,6 +76,7 @@ object SusSettingsLinks {
       "updates" -> SusUpdatesController(activity, tdlib)
       "read-aloud" -> SusReadAloudController(activity, tdlib)
       "secure", "secrets" -> me.jagajaga.suslik.secure.SusSecretsController(activity, tdlib)
+      "backups" -> SusBackupsController(activity, tdlib) // feature: settings.backups
       "secrets-keys" -> me.jagajaga.suslik.secure.SusSecretKeysController(activity, tdlib)
       // One key's page, e.g. suslik://settings/secrets-key-OPENAI_API_KEY (the name only; nothing secret in a link).
       in Regex("secrets-key-[A-Z][A-Z0-9_]{0,99}").let { r -> listOfNotNull(page?.takeIf { it.matches(r) }) } ->
