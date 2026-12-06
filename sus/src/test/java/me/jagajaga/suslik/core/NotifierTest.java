@@ -79,9 +79,10 @@ public class NotifierTest {
     SusEngine.closeAllForTest(); // earlier tests' engines would act on this notifier too
     SusEngine.setNotifier(new SusEngine.Notifier() {
       @Override
-      public void onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId) {
+      public boolean onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId, boolean silent) {
         // Engines of other tests may still be streaming demo replies; count only ours.
         if (preview.contains(MARK)) posted.add(new Posted(chatId, chatTitle, preview, messageId));
+        return true;
       }
 
       @Override
@@ -281,7 +282,8 @@ public class NotifierTest {
     assertNull(posted.poll(300, TimeUnit.MILLISECONDS));
     call(client, new TdApi.Close());
 
-    // the periodic background fetch in a fresh process: no push said what arrived
+    // the periodic background fetch in a fresh process: no push said what arrived (the app is in the background)
+    SusEngine.setAppInBackground(true);
     backend.lastOverride.put(chatId, new SusModel.MessageInfo(950, chatId, true, "ntest fetched", System.currentTimeMillis() / 1000));
     Client cold = Client.create(updates::add, Throwable::printStackTrace, Throwable::printStackTrace);
     BlockingQueue<TdApi.Object> woke = new ArrayBlockingQueue<>(1);

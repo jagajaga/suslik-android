@@ -30,12 +30,18 @@ import me.jagajaga.suslik.core.SusFunctions;
  * (the process may be cold), the engine catches up over HTTPS ({@link SusFunctions.PushWake} of
  * kind "fetch", the same refresh a Google push triggers) and {@link SusNotifier} posts what is new.
  * Scheduled while the mode is {@link PushMode.Mode#BACKGROUND_FETCH} and the app is signed in.
+ *
+ * <p>Also, once after a boot or an app update in every mode ({@link #catchUpOnce}, job {@link #BOOT_JOB_ID}): the
+ * engine starts as soon as there is a network and announces the replies that arrived while the phone was off
+ * (kind "start"), not at the next fetch or never (Google push mode, a push that was lost).
  */
 // feature: notify.push
 public final class SusFetchJob extends JobService {
   private static final String TAG = "Suslik";
   /** Stable, so that {@code adb shell cmd jobscheduler run -f <package> 7101} runs it. */
   public static final int JOB_ID = 7101;
+  /** The one-off catch-up after a boot or an app update ({@link #catchUpOnce}); never rescheduled. */
+  public static final int BOOT_JOB_ID = 7102;
   private static final long PERIOD_MS = 15 * 60_000L;
   /** Well inside the time a job may run; the engine normally answers in a second or two. */
   private static final long WAIT_MS = 25_000L;
@@ -57,9 +63,30 @@ public final class SusFetchJob extends JobService {
     if (js.schedule(job) != JobScheduler.RESULT_SUCCESS) Log.w(TAG, "background fetch: could not schedule");
   }
 
-  static void cancel (Context context) {
+  /** Signed out, or Google push took over: the periodic fetch stops; [andBoot]: the boot catch-up too. */
+  static void cancel (Context context, boolean andBoot) {
     JobScheduler js = context.getApplicationContext().getSystemService(JobScheduler.class);
-    if (js != null) js.cancel(JOB_ID);
+    if (js == null) return;
+    js.cancel(JOB_ID);
+    if (andBoot) js.cancel(BOOT_JOB_ID);
+  }
+
+  /**
+   * After a boot or an app update, in every mode while signed in: one run as soon as there is a network, which starts
+   * the engine and announces the replies that arrived meanwhile.
+   */
+  static void catchUpOnce (Context context) {
+    Context app = context.getApplicationContext();
+    JobScheduler js = app.getSystemService(JobScheduler.class);
+    if (js == null) return;
+    JobInfo job = new JobInfo.Builder(BOOT_JOB_ID, new ComponentName(app, SusFetchJob.class))
+      .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+      .build();
+    try {
+      if (js.schedule(job) != JobScheduler.RESULT_SUCCESS) Log.w(TAG, "catch-up after a start: could not schedule");
+    } catch (RuntimeException e) {
+      Log.w(TAG, "catch-up after a start: " + e);
+    }
   }
 
   /**
@@ -113,9 +140,11 @@ public final class SusFetchJob extends JobService {
   @Override
   public boolean onStartJob (JobParameters params) {
     if (!SusNotifier.isSignedIn(this)) {
-      cancel(this);
+      cancel(this, true);
       return false;
     }
+    // The boot catch-up announces like a restart; the periodic one like a fetch (both catch up, see SusEngine).
+    String kind = params.getJobId() == BOOT_JOB_ID ? "start" : "fetch";
     AtomicBoolean finished = new AtomicBoolean();
     Runnable finish = () -> {
       if (finished.compareAndSet(false, true)) jobFinished(params, false);
@@ -123,7 +152,7 @@ public final class SusFetchJob extends JobService {
     try {
       // Starts the engine on a cold process, as a Google push does (SusFirebaseService).
       Tdlib tdlib = TdlibManager.instance().current();
-      tdlib.client().send(new SusFunctions.PushWake("fetch", 0, 0), r -> main.post(finish));
+      tdlib.client().send(new SusFunctions.PushWake(kind, 0, 0), r -> main.post(finish));
     } catch (Throwable t) {
       Log.w(TAG, "background fetch failed: " + t);
       return false;
@@ -134,6 +163,6 @@ public final class SusFetchJob extends JobService {
 
   @Override
   public boolean onStopJob (JobParameters params) {
-    return false; // the next period tries again
+    return false; // the next period tries again (the boot catch-up: the next wake of any kind does)
   }
 }

@@ -35,6 +35,9 @@ public final class SusConnectionService extends Service {
   /** Foreground notifications cannot carry a tag; an id far from Telegram X's own. */
   static final int NOTIFICATION_ID = 1_975_310_001;
 
+  /** Set only by {@link SusBootReceiver}: this start follows a boot or an app update, so the engine catches up. */
+  static final String EXTRA_BOOT = "suslik.boot";
+
   private static volatile SusConnectionService running;
   private static volatile boolean connected;
 
@@ -59,12 +62,23 @@ public final class SusConnectionService extends Service {
 
   /** Starts the service if it is wanted (see {@link #wanted}). Never throws. */
   public static void start (Context context) {
+    start(context, false);
+  }
+
+  /** {@link #start} after a boot or an app update ({@link SusBootReceiver}): the engine also catches up. */
+  static void startAfterBoot (Context context) {
+    start(context, true);
+  }
+
+  private static void start (Context context, boolean boot) {
     Context app = context.getApplicationContext();
     if (!wanted(app)) {
       return; // Google push delivers replies and no instant uploads: no background service needed
     }
     try {
-      app.startForegroundService(new Intent(app, SusConnectionService.class));
+      Intent intent = new Intent(app, SusConnectionService.class);
+      if (boot) intent.putExtra(EXTRA_BOOT, true);
+      app.startForegroundService(intent);
     } catch (RuntimeException e) {
       // Background start not allowed right now (Android 12+); the next app start retries.
       Log.w(TAG, "connection service not started: " + e);
@@ -136,7 +150,13 @@ public final class SusConnectionService extends Service {
     }
     try {
       // Creates or wakes the current account's client, i.e. starts the engine and its socket.
-      TdlibManager.instance().current();
+      org.thunderdog.challegram.telegram.Tdlib tdlib = TdlibManager.instance().current();
+      // feature: notify.push
+      // Restarted by Android after a kill (no intent) or after a boot: announce what arrived while the process was
+      // dead. Never on an app open (that start carries an intent and no boot mark): he is looking at the list.
+      if (intent == null || intent.getBooleanExtra(EXTRA_BOOT, false)) {
+        tdlib.client().send(new me.jagajaga.suslik.core.SusFunctions.PushWake("start", 0, 0), r -> { });
+      }
     } catch (Throwable t) {
       Log.w(TAG, "cannot wake the engine: " + t);
     }

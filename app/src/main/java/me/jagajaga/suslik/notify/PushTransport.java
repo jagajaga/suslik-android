@@ -72,7 +72,7 @@ public interface PushTransport {
 
     private void apply (Context app, PushMode.Mode mode, boolean confirmed) {
       if (mode == PushMode.Mode.FCM) {
-        SusFetchJob.cancel(app);
+        SusFetchJob.cancel(app, false); // a boot catch-up still due runs: it serves Google push mode too
         google.start(app);
       } else {
         SusFetchJob.schedule(app);
@@ -84,7 +84,7 @@ public interface PushTransport {
     @Override
     public void stop (Context context) {
       Context app = context.getApplicationContext();
-      SusFetchJob.cancel(app);
+      SusFetchJob.cancel(app, true);
       SusFetchJob.forgetServerFcm(app); // the next server may differ: never reuse this one's answer
       google.stop(app);
       keepConnected.stop(app);

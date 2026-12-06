@@ -4,6 +4,7 @@
  */
 package me.jagajaga.suslik.notify;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Application;
 import android.app.Notification;
@@ -32,6 +33,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import me.jagajaga.suslik.core.NotifyOnce;
 import me.jagajaga.suslik.core.SusEngine;
 import me.jagajaga.suslik.ui.SusStrings;
 
@@ -53,6 +55,12 @@ public final class SusNotifier implements SusEngine.Notifier {
   private static final String KEY_ENABLED = "enabled";
   private static final String KEY_PREVIEW = "preview";
   private static final String KEY_MUTED = "muted_chats";
+  /** Each chat's newest notified reply ({@link NotifyOnce}): this prefix and the chat id. */
+  private static final String KEY_NOTIFIED = "notified_";
+  /** Whose account the marks are ({@link NotifyOnce.Store#marksFor}). */
+  private static final String KEY_MARKS_FOR = "marks_for";
+  /** The group of chat notifications posted without a sound ({@link #post}). */
+  private static final String QUIET_GROUP = "suslik.quiet";
   /** Replies kept per chat notification. */
   private static final int LINES = 6;
 
@@ -87,7 +95,7 @@ public final class SusNotifier implements SusEngine.Notifier {
     SusNotifier n = instance;
     if (n == null) return;
     n.onChatRead(chatId); // one line, not the lines of earlier demo runs
-    n.onBotMessage(chatId, chatTitle, "", text, System.currentTimeMillis());
+    n.onBotMessage(chatId, chatTitle, "", text, System.currentTimeMillis(), false);
   }
 
   /** One of Unicode's transliterations to Latin for the demo search (android.icu, API 29+), made on first use. */
@@ -234,23 +242,79 @@ public final class SusNotifier implements SusEngine.Notifier {
     return (int) (chatId ^ (chatId >>> 32));
   }
 
-  @Override
-  public void onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId) {
-    NotificationManager nm = context.getSystemService(NotificationManager.class);
-    if (nm == null || !nm.areNotificationsEnabled() || !isEnabled(context)) { // a muted chat never gets here (SusEngine.maybeNotify)
-      return;
+  /** Guards the marks: the engine thread and the demo can both post. */
+  private final Object once = new Object();
+
+  /** The marks of {@link NotifyOnce}, in the prefs: on disk when written (commit, not apply). */
+  private final NotifyOnce.Store marks = new NotifyOnce.Store() {
+    @Override
+    public long marked (long chatId) {
+      return prefs(context).getLong(KEY_NOTIFIED + chatId, 0);
     }
-    // The live stream and a push can both announce the same reply (and a push can be redelivered).
-    String seenKey = "notified_" + chatId;
-    synchronized (lines) {
-      if (prefs(context).getLong(seenKey, 0) >= messageId) {
-        return;
+
+    @Override
+    public String marksFor () {
+      return prefs(context).getString(KEY_MARKS_FOR, "");
+    }
+
+    @SuppressLint("ApplySharedPref") // on disk before anything else can happen to the process
+    @Override
+    public void write (Map<Long, Long> newMarks, String owner, boolean fresh) {
+      SharedPreferences.Editor e = prefs(context).edit();
+      if (fresh) removeMarks(e);
+      for (Map.Entry<Long, Long> m : newMarks.entrySet()) e.putLong(KEY_NOTIFIED + m.getKey(), m.getValue());
+      if (owner != null) e.putString(KEY_MARKS_FOR, owner);
+      e.commit();
+    }
+
+    @SuppressLint("ApplySharedPref")
+    @Override
+    public void clear () {
+      SharedPreferences.Editor e = prefs(context).edit();
+      removeMarks(e);
+      e.commit();
+    }
+
+    private void removeMarks (SharedPreferences.Editor e) {
+      for (String key : prefs(context).getAll().keySet()) {
+        if (key.startsWith(KEY_NOTIFIED)) e.remove(key);
       }
-      prefs(context).edit().putLong(seenKey, messageId).apply();
+      e.remove(KEY_MARKS_FOR);
     }
-    if (!isPreviewEnabled(context)) {
-      preview = SusStrings.get(SusStrings.NOTIFY_PREVIEW_HIDDEN);
+  };
+
+  @Override
+  public boolean onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId, boolean silent) {
+    NotificationManager nm = context.getSystemService(NotificationManager.class);
+    // Off (the app's switch, Android's, or no permission): only marked, so turning them on brings no flood.
+    boolean on = nm != null && nm.areNotificationsEnabled() && isEnabled(context); // a muted chat never gets here (SusEngine)
+    String shown = isPreviewEnabled(context) ? preview : SusStrings.get(SusStrings.NOTIFY_PREVIEW_HIDDEN);
+    // The live stream, a push and a catch-up can all announce the same reply (and a push can be redelivered).
+    synchronized (once) {
+      return NotifyOnce.notify(marks, chatId, messageId, on, () -> post(nm, chatId, chatTitle, shown, messageId, silent));
     }
+  }
+
+  @Override
+  public boolean marksFor (String owner) {
+    synchronized (once) {
+      return NotifyOnce.marksFor(marks, owner);
+    }
+  }
+
+  @Override
+  public void markKnown (Map<Long, Long> tdMessageIds, String owner) {
+    synchronized (once) {
+      if (owner != null) {
+        NotifyOnce.seed(marks, owner, tdMessageIds);
+      } else {
+        NotifyOnce.markKnown(marks, tdMessageIds);
+      }
+    }
+  }
+
+  /** Shows the chat's notification with [messageId] added; false when Android refused it. */
+  private boolean post (NotificationManager nm, long chatId, String chatTitle, String preview, long messageId, boolean silent) {
     int id = notificationId(chatId);
     boolean shown = isShown(nm, id);
     List<Line> recent;
@@ -261,6 +325,7 @@ public final class SusNotifier implements SusEngine.Notifier {
         list = new ArrayList<>();
         lines.put(chatId, list);
       }
+      list.removeIf(line -> line.messageId == messageId); // a post that failed is tried again
       list.add(new Line(preview, System.currentTimeMillis(), messageId));
       while (list.size() > LINES) list.remove(0);
       recent = new ArrayList<>(list);
@@ -271,7 +336,7 @@ public final class SusNotifier implements SusEngine.Notifier {
       if (text.length() > 0) text.append('\n');
       text.append(line.text);
     }
-    Notification n = new Notification.Builder(context, CHANNEL_MESSAGES)
+    Notification.Builder b = new Notification.Builder(context, CHANNEL_MESSAGES)
       .setSmallIcon(R.drawable.suslik_notification)
       .setLargeIcon(SusNotifyLook.chat(context, chatId))
       .setSubText(chatTitle)
@@ -286,12 +351,16 @@ public final class SusNotifier implements SusEngine.Notifier {
       // the chat at the first reply of this notification (the first unread), highlighted
       .setContentIntent(openChat(chatId, id, recent.get(0).messageId))
       .addAction(SusNotificationActions.reply(context, chatId, id))
-      .addAction(SusNotificationActions.markRead(context, chatId, messageId, id))
-      .build();
+      .addAction(SusNotificationActions.markRead(context, chatId, messageId, id));
+    // One sound for the replies of one catch-up (the newest); the others arrive quietly. The platform builder has no
+    // setSilent: as NotificationCompat does, a quiet one joins a group in which only a summary (never posted) alerts.
+    if (silent) b.setGroup(QUIET_GROUP).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY);
     try {
-      nm.notify(NOTIFICATION_TAG, id, n);
+      nm.notify(NOTIFICATION_TAG, id, b.build());
+      return true;
     } catch (RuntimeException e) {
       Log.w(TAG, "cannot notify: " + e);
+      return false;
     }
   }
 
@@ -392,6 +461,9 @@ public final class SusNotifier implements SusEngine.Notifier {
   @Override
   public void onSignedOut () {
     prefs(context).edit().putBoolean(KEY_SIGNED_IN, false).apply();
+    synchronized (once) {
+      marks.clear(); // the next account's chats may have the same ids: its first list starts its marks afresh
+    }
     me.jagajaga.suslik.notes.SusNotes.clear(); // recently opened notes
     me.jagajaga.suslik.ui.SusDrawer.clear(context); // the account line of the side menu
     main.post(() -> transport.stop(context));

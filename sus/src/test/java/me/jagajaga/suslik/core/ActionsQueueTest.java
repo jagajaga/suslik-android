@@ -41,7 +41,7 @@ public class ActionsQueueTest {
     });
     SusEngine.setAppInBackground(false);
     SusEngine.setNotifier(new SusEngine.Notifier() {
-      @Override public void onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId) { }
+      @Override public boolean onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId, boolean silent) { return true; }
       @Override public void onChangeRefused (String what, String message) { refused.add(what + ": " + message); }
     });
   }

@@ -51,9 +51,22 @@ public final class SusEngine implements Client.Engine {
   public interface Notifier {
     /**
      * A bot reply finished (fired once per message, never for streaming deltas, history
-     * loads or the chat the user is looking at). {@code messageId} is the TdApi message id.
+     * loads or the chat the user is looking at). {@code messageId} is the TdApi message id. [silent]: an earlier post
+     * of the same chat list pass made the sound. Returns whether it was posted (false: already notified, notifications
+     * off, or the post failed, which leaves it to the next catch-up). See {@link NotifyOnce}.
      */
-    void onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId);
+    boolean onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId, boolean silent);
+
+    /** Whether the notifier's marks are [owner]'s ({@link NotifyOnce#marksFor}); false: the engine seeds them. */
+    default boolean marksFor (String owner) {
+      return true;
+    }
+
+    /**
+     * Marks each chat's message (chat id to TdApi message id) as known without posting; [owner] not null: the first
+     * list of his marks ({@link NotifyOnce#seed}), else only raises marks ({@link NotifyOnce#markKnown}).
+     */
+    default void markKnown (Map<Long, Long> tdMessageIds, String owner) { }
 
     /** The chat was opened or read (here or on another device): drop its notification. */
     default void onChatRead (long chatId) { }
@@ -272,7 +285,7 @@ public final class SusEngine implements Client.Engine {
     boolean typing;
     /** Newest gateway message id already notified about (or known when the chat appeared). */
     long notifiedUpTo;
-    /** Last message the notifier was actually told about (not merely marked as old news). */
+    /** Last message the notifier really posted (not merely marked as old news; a failed post is not counted). */
     long notifiedShown;
     /** A catch-up fetch is running ({@link CatchUp}); another one is wanted after it (a recheck: {@link #recheckAgain}). */
     boolean catchingUp, catchUpAgain, recheckAgain;
@@ -320,6 +333,28 @@ public final class SusEngine implements Client.Engine {
   private final List<Pending> waitingForReady = new ArrayList<>();
   /** Run after a chat list refresh that starts after they were added completes (success or not). */
   private final List<Runnable> afterNextRefresh = new ArrayList<>();
+
+  // Notify after a cold start (feature notify.push): replies that arrived while the process was dead.
+
+  /** Owner question: at most this many chats posted by one catch-up, newest first; the rest stay unread, silently. */
+  static final int CATCH_UP_CHATS = 5;
+  /** Owner question: a catch-up leaves a reply older than this many seconds unannounced (0: any age is announced). */
+  static final long CATCH_UP_MAX_AGE_S = 0;
+  /** Owner question: opening the app after a kill also announces the chats he isn't looking at (false: it stays quiet). */
+  static final boolean CATCH_UP_ON_OPEN = false;
+
+  /**
+   * A push, a background fetch or a restart asked for the catch-up ({@link #announceUnread}); it stays asked until a
+   * chat list succeeds with the owner known, so a failed list neither notifies nor uses it up.
+   */
+  private boolean catchUpPending = CATCH_UP_ON_OPEN;
+  /** This process has done its catch-up: later pushes announce only what they name (a fetch always catches up). */
+  private boolean caughtUp;
+  /** The notifier's marks were checked against this session's owner (and seeded if they weren't his). */
+  private boolean marksChecked;
+  /** A chat list answer is being applied: its posts make one sound, the first ({@link #postReply}). */
+  private boolean inListPass;
+  private boolean listPassSounded;
   private SusException chatsLoadError;
   /** The chat list and recent messages kept on the phone (see {@link ChatStore}); the account's file. */
   private ChatStore chatStore = new ChatStore(null);
@@ -1439,6 +1474,8 @@ public final class SusEngine implements Client.Engine {
   }
 
   private void ownerKnown () {
+    // The marks and a catch-up waited for whose account this is: a fresh list does them now.
+    if (chatsLoaded && (catchUpPending || !marksChecked)) refreshChats();
     Notifier n = notifier;
     if (n != null) {
       try {
@@ -2342,65 +2379,88 @@ public final class SusEngine implements Client.Engine {
     SusBackend b = backend;
     b.listChats(onThread((list, error) -> {
       if (backend != b) return;
-      chatsLoading = false;
-      if (error != null) {
-        log("listChats failed: %s", error.getMessage());
-        chatsLoadError = error;
-        if (error.code == 401) {
-          signInExpired();
-          return;
-        }
-      } else {
-        chatsLoadError = null;
-        chatsFreshAt = System.currentTimeMillis(); // before the updates below, which screens read it on
-        chatsFromStore = false;
-        Set<Long> seen = new HashSet<>();
-        for (SusModel.ChatInfo chat : list) {
-          seen.add(chat.id);
-          ChatState held = chats.get(chat.id);
-          if (held != null && fromStore.remove(chat.id) && chat.lastMessage != null) {
-            // Shown from the phone's copy: what arrived since is as old as it would be on a start without one.
-            held.notifiedUpTo = Math.max(held.notifiedUpTo, chat.lastMessage.id);
-          }
-          applyListed(chat);
-        }
-        fromStore.clear();
-        saveChatsSoon();
-        // A chat on screen after a reconnect or coming back: what changed in its newest messages meanwhile.
-        for (ChatState c : chats.values()) {
-          if (c.opened && !c.messages.isEmpty()) catchUp(c, true);
-        }
-        for (Long id : new ArrayList<>(chats.keySet())) {
-          ChatState c = chats.get(id);
-          // Drafts (new chats without messages) exist only here until their first message.
-          if (!seen.contains(id) && (unlisted.contains(id) || !(c != null && c.info.lastMessage == null && c.messages.isEmpty()))) {
-            chatMissing(id);
-          }
-        }
-        moveLocalMutesToServer();
-        refreshFolders();
-        refreshOrganiser();
-        emitUnreadCounts();
-      }
-      chatsLoaded = true;
-      List<Pending> waiting = new ArrayList<>(waitingForChats);
-      waitingForChats.clear();
-      for (Pending w : waiting) {
-        handle(w);
-      }
-      for (Runnable r : after) r.run();
-      if (!afterNextRefresh.isEmpty() || refreshAgain) { // a push or a reconnect came while this one was in flight
-        refreshAgain = false;
-        refreshChats();
+      inListPass = true;
+      listPassSounded = false;
+      try {
+        applyChatList(list, error, after);
+      } finally {
+        inListPass = false;
       }
     }));
   }
 
+  /** The chat list's answer ([error] null: [list] is the server's), then [after]: the work that waited for it. */
+  private void applyChatList (List<SusModel.ChatInfo> list, SusException error, List<Runnable> after) {
+    chatsLoading = false;
+    if (error != null) {
+      log("listChats failed: %s", error.getMessage());
+      chatsLoadError = error;
+      if (error.code == 401) {
+        signInExpired();
+        return;
+      }
+    } else {
+      chatsLoadError = null;
+      chatsFreshAt = System.currentTimeMillis(); // before the updates below, which screens read it on
+      chatsFromStore = false;
+      String owner = session != null ? session.owner : null;
+      boolean ownerKnown = owner != null && !owner.isEmpty();
+      if (ownerKnown && !marksChecked) {
+        marksChecked = true;
+        seedMarks(list, owner);
+      }
+      Set<Long> seen = new HashSet<>();
+      for (SusModel.ChatInfo chat : list) {
+        seen.add(chat.id);
+        ChatState held = chats.get(chat.id);
+        if (held != null && fromStore.remove(chat.id) && chat.lastMessage != null) {
+          // Shown from the phone's copy: what arrived since is as old as it would be on a start without one.
+          held.notifiedUpTo = Math.max(held.notifiedUpTo, chat.lastMessage.id);
+        }
+        applyListed(chat);
+      }
+      fromStore.clear();
+      saveChatsSoon();
+      // A chat on screen after a reconnect or coming back: what changed in its newest messages meanwhile.
+      for (ChatState c : chats.values()) {
+        if (c.opened && !c.messages.isEmpty()) catchUp(c, true);
+      }
+      for (Long id : new ArrayList<>(chats.keySet())) {
+        ChatState c = chats.get(id);
+        // Drafts (new chats without messages) exist only here until their first message.
+        if (!seen.contains(id) && (unlisted.contains(id) || !(c != null && c.info.lastMessage == null && c.messages.isEmpty()))) {
+          chatMissing(id);
+        }
+      }
+      moveLocalMutesToServer();
+      refreshFolders();
+      refreshOrganiser();
+      emitUnreadCounts();
+      if (catchUpPending && ownerKnown) {
+        catchUpPending = false;
+        caughtUp = true;
+        announceUnread();
+      }
+    }
+    chatsLoaded = true;
+    List<Pending> waiting = new ArrayList<>(waitingForChats);
+    waitingForChats.clear();
+    for (Pending w : waiting) {
+      handle(w);
+    }
+    for (Runnable r : after) r.run();
+    if (!afterNextRefresh.isEmpty() || refreshAgain) { // a push or a reconnect came while this one was in flight
+      refreshAgain = false;
+      refreshChats();
+    }
+  }
+
   /**
-   * A push said something happened. The chat list (with each chat's last message and read
-   * state) tells what: applyChat notifies new replies and clears notifications read elsewhere,
-   * and chats deleted elsewhere disappear. A chat this process has only just learnt about
-   * (cold start) treats its last message as old news, so the pushed message is notified here.
+   * A push said something happened (or a background fetch, or a restart: kinds "fetch" and "start"). The chat list
+   * (with each chat's last message and read state) tells what: applyChat notifies new replies and clears notifications
+   * read elsewhere, and chats deleted elsewhere disappear. A chat this process has only just learnt about (cold start)
+   * treats its last message as old news, so the pushed message is notified here, and the first wake of a process (and
+   * every fetch) also announces the other chats' replies that arrived while it was dead ({@link #announceUnread}).
    */
   private void pushWake (Pending p, SusFunctions.PushWake w) {
     if (!isReady()) {
@@ -2412,39 +2472,110 @@ public final class SusEngine implements Client.Engine {
       return;
     }
     log("push wake kind=%s chat=%d message=%d", w.kind, w.chatId, w.messageId);
+    // The periodic fetch (no push on this server) says nothing about what arrived: it always catches up.
+    if (!caughtUp || "fetch".equals(w.kind)) catchUpPending = true;
     afterNextRefresh.add(() -> {
       if ("message".equals(w.kind)) {
         ChatState c = chats.get(w.chatId);
         SusModel.MessageInfo m = c != null ? c.info.lastMessage : null;
-        if (m != null && m.fromBot && !m.streaming && m.id >= w.messageId && m.id > c.info.lastReadId) {
-          notifyPushed(c, m);
-        }
-      } else if ("fetch".equals(w.kind)) {
-        // The periodic background fetch (no push on this server): nothing says what arrived, so every
-        // chat whose last message is an unread finished reply is announced (the notifier drops repeats).
-        for (ChatState c : new ArrayList<>(chats.values())) {
-          SusModel.MessageInfo m = c.info.lastMessage;
-          if (m != null && m.fromBot && !m.streaming && m.id > c.info.lastReadId && !c.info.muted) notifyPushed(c, m);
-        }
+        if (m != null && m.fromBot && !m.streaming && m.id >= w.messageId) notifyPushed(c, m);
       }
       reply(p, new TdApi.Ok());
     });
     if (!chatsLoading) refreshChats();
   }
 
-  /** Like maybeNotify, for a reply a push announced (the notifier drops repeats). */
-  private void notifyPushed (ChatState c, SusModel.MessageInfo m) {
+  /**
+   * The catch-up after a process start, a cold push or a background fetch: every chat whose newest message is an
+   * unread finished reply is announced (the notifier drops what it has notified), at most {@link #CATCH_UP_CHATS}
+   * chats, newest first; the rest are only marked, so they stay unread without a later burst. Never while a Suslik
+   * screen is in front: he is looking at the list.
+   */
+  // feature: notify.push
+  private void announceUnread () {
     Notifier n = notifier;
-    if (n == null || (c.opened && !appInBackground) || c.notifiedShown >= m.id) return;
-    c.notifiedUpTo = Math.max(c.notifiedUpTo, m.id);
-    c.notifiedShown = m.id;
-    String preview = notificationPreview(m);
-    if (preview.isEmpty()) return;
+    if (n == null || (!appInBackground && !CATCH_UP_ON_OPEN)) return;
+    List<ChatState> news = new ArrayList<>();
+    for (ChatState c : chats.values()) {
+      SusModel.MessageInfo m = c.info.lastMessage;
+      if (m != null && m.fromBot && !m.streaming) news.add(c);
+    }
+    // Message ids order messages within one chat only: across chats, by date (then chat id).
+    news.sort((a, b) -> {
+      int byDate = Long.compare(b.info.lastMessage.date, a.info.lastMessage.date);
+      return byDate != 0 ? byDate : Long.compare(b.info.id, a.info.id);
+    });
+    long nowS = System.currentTimeMillis() / 1000;
+    int posted = 0;
+    Map<Long, Long> rest = new HashMap<>();
+    for (ChatState c : news) {
+      SusModel.MessageInfo m = c.info.lastMessage;
+      if (posted < CATCH_UP_CHATS && !tooOld(m.date, nowS, CATCH_UP_MAX_AGE_S)) {
+        if (notifyPushed(c, m)) posted++;
+      } else if (!c.info.muted && m.id > c.info.lastReadId) {
+        rest.put(c.info.id, TdFactory.toTdMessageId(m.id));
+      }
+    }
+    if (rest.isEmpty()) return;
     try {
-      n.onBotMessage(c.info.id, TdFactory.chatTitle(c.info), session != null ? session.botName : "", preview, TdFactory.toTdMessageId(m.id));
+      n.markKnown(rest, null);
     } catch (Throwable t) {
       log("notifier failed: %s", t);
     }
+  }
+
+  /** Whether a reply of [dateS] is past the catch-up's age limit [maxAgeS] at [nowS] (0: no limit). */
+  static boolean tooOld (long dateS, long nowS, long maxAgeS) {
+    return maxAgeS > 0 && nowS - dateS > maxAgeS;
+  }
+
+  /**
+   * The first list of a session whose owner's marks the notifier hasn't got (first sign-in, another account, an
+   * upgrade): each chat's newest message, from the server's [list], is known, silently, before anything announces.
+   */
+  private void seedMarks (List<SusModel.ChatInfo> list, String owner) {
+    Notifier n = notifier;
+    if (n == null) return;
+    try {
+      if (n.marksFor(owner)) return;
+      Map<Long, Long> newest = new HashMap<>();
+      for (SusModel.ChatInfo chat : list) {
+        if (chat.lastMessage != null) newest.put(chat.id, TdFactory.toTdMessageId(chat.lastMessage.id));
+      }
+      n.markKnown(newest, owner);
+      log("notify: %d chat(s) known for a new account", newest.size());
+    } catch (Throwable t) {
+      log("notifier failed: %s", t);
+    }
+  }
+
+  /** Like maybeNotify, for a reply a push or a catch-up announced (the notifier drops repeats). Returns whether posted. */
+  private boolean notifyPushed (ChatState c, SusModel.MessageInfo m) {
+    Notifier n = notifier;
+    if (n == null || (c.opened && !appInBackground) || c.notifiedShown >= m.id) return false;
+    // Muted, or read: on another device, or here (also offline: c.info has a read still waiting for the server, see
+    // withPendingChat).
+    if (c.info.muted || m.id <= c.info.lastReadId) return false;
+    c.notifiedUpTo = Math.max(c.notifiedUpTo, m.id);
+    String preview = notificationPreview(m);
+    if (preview.isEmpty()) return false;
+    if (!postReply(n, c, m, preview)) return false; // a post that failed is tried again by the next catch-up
+    c.notifiedShown = m.id;
+    return true;
+  }
+
+  /** Hands a reply to the notifier: one sound per chat list pass, the first post's; the others are silent. */
+  private boolean postReply (Notifier n, ChatState c, SusModel.MessageInfo m, String preview) {
+    boolean silent = inListPass && listPassSounded;
+    boolean posted;
+    try {
+      posted = n.onBotMessage(c.info.id, TdFactory.chatTitle(c.info), session != null ? session.botName : "", preview, TdFactory.toTdMessageId(m.id), silent);
+    } catch (Throwable t) {
+      log("notifier failed: %s", t);
+      return false;
+    }
+    if (posted && inListPass) listPassSounded = true;
+    return posted;
   }
 
   private void applyChat (SusModel.ChatInfo info) {
@@ -5690,19 +5821,14 @@ public final class SusEngine implements Client.Engine {
     if (n == null || (c.opened && !appInBackground)) {
       return; // the user is looking at this chat
     }
-    if (c.info.muted) {
-      return;
+    if (c.info.muted || m.id <= c.info.lastReadId) {
+      return; // muted, or already read (here, also offline: withPendingChat, or on another device)
     }
     String preview = notificationPreview(m);
     if (preview.isEmpty()) {
       return;
     }
-    c.notifiedShown = Math.max(c.notifiedShown, m.id);
-    try {
-      n.onBotMessage(c.info.id, TdFactory.chatTitle(c.info), session != null ? session.botName : "", preview, TdFactory.toTdMessageId(m.id));
-    } catch (Throwable t) {
-      log("notifier failed: %s", t);
-    }
+    if (postReply(n, c, m, preview)) c.notifiedShown = Math.max(c.notifiedShown, m.id);
   }
 
   private void notifyChatRead (long chatId) {

@@ -292,8 +292,9 @@ public class MenuFunctionsTest {
   private Client signedIn (long[] locallyMuted) throws Exception {
     SusEngine.closeAllForTest(); // earlier tests' engines would act on this notifier too
     SusEngine.setNotifier(new SusEngine.Notifier() {
-      @Override public void onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId) {
+      @Override public boolean onBotMessage (long chatId, String chatTitle, String botName, String preview, long messageId, boolean silent) {
         if (preview.contains("menutest")) notified.add(chatId);
+        return true;
       }
       @Override public long[] locallyMutedChats () {
         List<Long> left = new ArrayList<>();

@@ -399,8 +399,11 @@ public final class SusFunctions {
   }
 
   /**
-   * A content-free push arrived ({@code kind} "message", "read" or "deleted"): refresh the chat
-   * list over HTTPS, post or clear notifications, then answer Ok. Works from a cold start.
+   * A content-free push arrived ({@code kind} "message", "read" or "deleted"), the periodic background fetch ran
+   * ("fetch"), or something of ours started after the process was dead ("start": boot, an app update, the connection
+   * service restarted after a kill): refresh the chat list over HTTPS, post or clear notifications, then answer Ok.
+   * Works from a cold start; the first one of a process (and every "fetch") also announces replies that arrived while
+   * the app was dead.
    */
   public static final class PushWake extends TdApi.Function<TdApi.Ok> {
     public static final int CONSTRUCTOR = 0x5a5a0007;
