@@ -7,32 +7,117 @@ package me.jagajaga.suslik.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
+import me.jagajaga.suslik.core.OpenOrder
+import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.core.SusLink
 import me.jagajaga.suslik.core.TdFactory
 import org.thunderdog.challegram.MainActivity
+import org.thunderdog.challegram.telegram.TdlibManager
 import org.thunderdog.challegram.tool.Intents
+import org.thunderdog.challegram.tool.UI
 
 /**
  * Opens suslik:// links (see [SusLink]) with a proper back stack: the target sits on its section's
  * list (a chat over the chat list), so Back returns there instead of leaving the app. Works from a
  * cold start (MainActivity builds the stack) and from the background.
+ *
+ * A link from an intent ([arrive]) opens once, in the sign-in it came from (feature deeplinks, [OpenOrder]): one that
+ * comes while the app is starting or a screen is still moving waits here (one at a time, the newest kept, for the whole
+ * process) and opens when MainActivity says navigation is free; one that waited on a busy screen too long offers
+ * "Open" instead ([SusOpenNotice]); a notification's tap from another sign-in opens the chat list.
  */
 // feature: deeplinks
 object SusLinks {
+  private const val TAG = "Suslik"
+  /** A tap of ours (a notification's) carries the sign-in it was shown for; a link from outside carries none. */
+  const val EXTRA_SIGN_IN = "sign_in"
+
+  /** The waiting link, by its ticket's number (OpenOrder keeps when and whose). */
+  private var held: Pair<Long, SusLink>? = null
+  private var releasePosted = false
+  private var signInAwaited = false
+  private var waitLogged = 0L
+
+  /** An in-app link (a mention, a search result): it is his newest request; opened at once. */
   @JvmStatic
   fun route(activity: MainActivity, link: SusLink) {
-    // Opened while the app was closed (Back from the chat list finishes the activity): nothing is on the navigation yet,
-    // and MainActivity skips its own start because the link was handled. Put the chat list there first, then open the
-    // link over it; without this a settings link (and the demo links that act on the screen in front) left an empty
-    // window.
     val nav = activity.navigation()
-    if (link.kind != SusLink.Kind.CHATS && (nav == null || nav.isEmpty)) {
+    if (nav == null || nav.isEmpty) {
+      // Nothing on the navigation yet: the chat list first, the link over it once that has settled.
       activity.suslikOpenChats()
-      val tdlib = org.thunderdog.challegram.telegram.TdlibManager.instance().current()
-      tdlib.awaitInitialization { org.thunderdog.challegram.tool.UI.post({ routeNow(activity, link) }, 300) }
+      if (link.kind != SusLink.Kind.CHATS) keep(activity, link, null, judged = false)
       return
     }
+    OpenOrder.shared().ticket(null)
     routeNow(activity, link)
+  }
+
+  /**
+   * A suslik:// link from an intent (MainActivity.handleIntent, before its busy check). True when it was dealt with
+   * now; false while it waits, so that a cold start still builds its stack (the chat list) and the link opens over it.
+   */
+  @JvmStatic
+  fun arrive(activity: MainActivity, link: SusLink, intent: Intent): Boolean {
+    val checked = intent.hasExtra(EXTRA_SIGN_IN)
+    Log.i(TAG, "link ${link.kind}: arrived" + if (checked) " (a tap of ours)" else "")
+    val nav = activity.navigation()
+    return keep(activity, link, if (checked) intent.getStringExtra(EXTRA_SIGN_IN).orEmpty() else null, judged = nav != null && !nav.isEmpty)
+  }
+
+  private fun keep(activity: MainActivity, link: SusLink, signIn: String?, judged: Boolean): Boolean {
+    val h = OpenOrder.shared().hold(link.toUri(), signIn != null, signIn, judged)
+    held = h.ticket.number to link
+    SusOpenNotice.dismiss() // a newer request replaces the notice of an older one
+    return release(activity)
+  }
+
+  /** Navigation may be free now (MainActivity.notifyBackPressAvailabilityChanged): the waiting link, after this frame. */
+  @JvmStatic
+  fun navigationChanged(activity: MainActivity) {
+    if (held == null || releasePosted) return
+    releasePosted = true
+    UI.post {
+      releasePosted = false
+      release(activity)
+    }
+  }
+
+  /** Decides on the waiting link now; true unless it still waits. */
+  private fun release(activity: MainActivity): Boolean {
+    val (number, link) = held ?: return false
+    val order = OpenOrder.shared()
+    val h = order.held()
+    if (h == null || h.ticket.number != number) {
+      held = null
+      return false
+    }
+    val now = SusEngine.signIn() // one read: server and login of one sign-in
+    val r = order.release(now?.server, now?.token, activity.suslikCanRoute())
+    if (r == OpenOrder.Release.WAIT) {
+      if (waitLogged != number) {
+        waitLogged = number
+        Log.i(TAG, "link ${link.kind}: waits")
+      }
+      // A cold start publishes its sign-in once the engine is ready: decide then.
+      if (now == null && !signInAwaited) {
+        signInAwaited = true
+        SusEngine.onSignInPublished { UI.post { signInAwaited = false; (UI.getUiContext() as? MainActivity)?.let { release(it) } } }
+      }
+      return false
+    }
+    held = null
+    Log.i(TAG, "link ${link.kind}: ${r.name.lowercase()}")
+    when (r) {
+      OpenOrder.Release.ROUTE -> {
+        // Some links need TDLib started (a chat, the gateway's calls): opened once it is.
+        TdlibManager.instance().current().awaitInitialization { UI.post { if (!activity.isFinishing) routeNow(activity, link) } }
+      }
+      OpenOrder.Release.CHATS -> activity.suslikOpenChats()
+      OpenOrder.Release.NOTICE -> SusOpenNotice.offer(h.ticket, SusOpenNotice.Opening.AppLink(link))
+      else -> Unit
+    }
+    return true
   }
 
   private fun routeNow(activity: MainActivity, link: SusLink) {
@@ -91,4 +176,12 @@ object SusLinks {
       Intents.secureIntent(it, true)
       it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
+
+  /**
+   * As [intent], for a tap of ours shown for [signIn] (a notification's, the notice's Open): it opens only in that
+   * sign-in, else the chat list. Null or "": a notification from before sign-ins were remembered, never a match.
+   */
+  @JvmStatic
+  fun intent(context: Context, link: SusLink, signIn: String?): Intent =
+    intent(context, link).putExtra(EXTRA_SIGN_IN, signIn.orEmpty())
 }

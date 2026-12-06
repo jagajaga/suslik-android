@@ -331,7 +331,9 @@ public final class SusNotifier implements SusEngine.Notifier {
   /** suslik://chat/<id>?message=<first reply>: the chat over the chat list, at that reply. */
   private PendingIntent openChat (long chatId, int requestCode, long tdMessageId) {
     me.jagajaga.suslik.core.SusLink link = me.jagajaga.suslik.core.SusLink.chat(chatId, me.jagajaga.suslik.core.TdFactory.toGatewayMessageId(tdMessageId));
-    return PendingIntent.getActivity(context, requestCode, me.jagajaga.suslik.ui.SusLinks.intent(context, link), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    // Opens only in the sign-in it was shown for (feature deeplinks): after a switch, the chat list.
+    me.jagajaga.suslik.core.SignIn signIn = me.jagajaga.suslik.core.SusEngine.signIn();
+    return PendingIntent.getActivity(context, requestCode, me.jagajaga.suslik.ui.SusLinks.intent(context, link, signIn != null ? signIn.id : null), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
   }
 
   @Override

@@ -285,6 +285,39 @@ object SusDemoLinks {
         SusDrawer.openChats(activity)
         activity.getDrawer()?.let { d -> org.thunderdog.challegram.tool.UI.post({ d.open() }, 600) }
       }
+      // feature: deeplinks
+      // A late answer: he is in "Chat A" when an Inbox item's chat comes back 1.7 s after the tap (a notification's,
+      // judged by time), so it offers "Week plan is ready · Open" instead of moving him.
+      // "-long": the item whose chat has a long title (seeded on its first open), which wraps to two lines.
+      "demo-open-late", "demo-open-late-long" -> chatIdByTitle(activity, "Chat A").takeIf { it != 0L }?.let {
+        activity.suslikOpenChat(it, 0)
+        me.jagajaga.suslik.core.FakeBackend.inboxOpenDelayMs = 1700
+        val item = if (page.endsWith("-long")) "demo-long" else "demo1"
+        org.thunderdog.challegram.tool.UI.post({ SusInbox.open(activity, item) }, 400)
+        org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.core.FakeBackend.inboxOpenDelayMs = 0 }, 5000)
+      }
+      // CI's links gate (.github/scripts/links.sh). An Inbox item opened from its page in 3 s, its chat back 6 s after
+      // that (judged by touches only: typing on the soft keyboard meanwhile makes it late); one opened now, back in 4 s
+      // (the activity is recreated meanwhile); a notification's tap of "Chat A" (with this sign-in) in 2.5 s.
+      "demo-open-typed" -> {
+        me.jagajaga.suslik.core.FakeBackend.inboxOpenDelayMs = 6000
+        org.thunderdog.challegram.tool.UI.post({ SusInbox.open(activity, "demo1", inList = true) }, 3000)
+        org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.core.FakeBackend.inboxOpenDelayMs = 0 }, 4000)
+      }
+      "demo-open-wait" -> {
+        me.jagajaga.suslik.core.FakeBackend.inboxOpenDelayMs = 4000
+        SusInbox.open(activity, "demo1", inList = true)
+        org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.core.FakeBackend.inboxOpenDelayMs = 0 }, 1000)
+      }
+      "demo-tap-later" -> {
+        val app = activity.applicationContext
+        val chat = chatIdByTitle(activity, "Chat A")
+        val signIn = me.jagajaga.suslik.core.SusEngine.signIn()?.id
+        org.thunderdog.challegram.tool.UI.post({ app.startActivity(SusLinks.intent(app, me.jagajaga.suslik.core.SusLink.chat(chat, 0), signIn)) }, 2500)
+      }
+      // A "Reply not sent" of "Chat A" shown for this sign-in, and leaving the demo (back to sign-in).
+      "demo-notify-unsent" -> me.jagajaga.suslik.notify.SusNotificationActions.demoUnsent(activity.applicationContext, chatIdByTitle(activity, "Chat A"))
+      "demo-leave" -> activity.currentTdlib().signOut()
       // One at a time: Android bundles two of an app's notifications into a collapsed group.
       "demo-notify-inbox", "demo-notify-chat" -> {
         activity.getSystemService(android.app.NotificationManager::class.java)?.cancelAll()

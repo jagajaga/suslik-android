@@ -669,6 +669,9 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
   front_link settings/glass-keep; sleep 1
   # "resume" runs the come-back-to-the-chat checks (resume.sh) after the captures.
   case "$PAGES" in *" resume "*) RESUME=1; PAGES=$(echo " $PAGES " | sed 's/ resume / /g') ;; *) RESUME="" ;; esac
+  # "links" runs the links-open-the-right-chat checks (links.sh: cold start, busy navigation, another sign-in, late
+  # answers) after the captures.
+  case "$PAGES" in *" links "*) LINKS=1; PAGES=$(echo " $PAGES " | sed 's/ links / /g') ;; *) LINKS="" ;; esac
   # "sent-photo" sends the owner's kind of screenshot through the real UI and checks the bubble's pixels (sent-photo.sh,
   # also part of the publish gate).
   # "sent-photo-1": only its first pass (1080, light, paste), to look at one quickly.
@@ -4166,6 +4169,7 @@ PY
   done
   adb shell wm size reset; adb shell wm density reset; sleep 2
   if [ -n "$RESUME" ]; then . "$HERE/resume.sh"; fi
+  if [ -n "$LINKS" ]; then . "$HERE/links.sh"; fi
   if [ -n "$SENT_PHOTO" ]; then . "$HERE/sent-photo.sh"; if [ "$SENT_PHOTO" = one ]; then sent_photo 1080x2400 420 light paste; else sent_photo_all; fi; fi
   if [ -n "$FRAMES" ]; then
     # Frame times (dumpsys gfxinfo) while flinging the chat list, a long chat (a meeting's transcript) and People,

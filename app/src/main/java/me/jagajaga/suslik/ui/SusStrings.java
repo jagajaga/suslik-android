@@ -59,7 +59,8 @@ public final class SusStrings {
     PAIR_CONFIRM = 199, PAIR_CONNECT = 200, PAIR_INVALID = 201, PAIR_RATE_LIMITED = 202, PAIR_OFFLINE = 203, PAIR_UNSUPPORTED = 204, PAIR_SERVER = 205, PAIR_SIGNED_IN = 206, BAD_SETUP_LINK = 207,
     REPLY_NOT_SENT = 208, REPLY_OTHER_SIGN_IN = 209, REPLY_KEPT_IN_DRAFT = 210, REPLY_FAILED = 211,
     TRY_DEMO = 212, LEAVE_DEMO = 213,
-    MEET_SWITCHED_TITLE = 214, MEET_SWITCHED_TEXT = 215, UP_DONT_SEND = 216, UP_DONT_SEND_TEXT = 217;
+    MEET_SWITCHED_TITLE = 214, MEET_SWITCHED_TEXT = 215, UP_DONT_SEND = 216, UP_DONT_SEND_TEXT = 217,
+    OPEN_READY_CHAT = 218, OPEN_READY_PAGE = 219, OPEN_READY_LINK = 220, OPEN = 221, OPEN_LINK = 222;
 
   private static final String[] STRINGS = {
     "Sign in",
@@ -282,6 +283,12 @@ public final class SusStrings {
     "They may be from the account signed in before. Upload them to this account too, or only new recordings from now on?",
     "Don't send",
     "It won't be uploaded. The recording stays on this phone.",
+    // A late answer to his tap (feature deeplinks, SusOpenNotice): offered, never opened over what he is doing.
+    "%s is ready",
+    "Ready to open",
+    "Your link is ready",
+    "Open",
+    "Open link",
   };
 
   public static String get (int id) {

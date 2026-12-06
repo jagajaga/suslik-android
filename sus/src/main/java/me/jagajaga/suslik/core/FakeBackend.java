@@ -114,8 +114,8 @@ public final class FakeBackend implements SusBackend {
     // People demo (design 09): chats that mention Blake Ito.
     SusModel.ChatInfo chatA = addChat("Chat A", now - 86400 * 3, "Question 1.",
       "Answer 1: Company A, Company B, Company C. Blake Ito at Company A asked for Item 1.");
-    addChat("Week plan", now - 86400 * 4, "What did I promise people this week?",
-      "Send Blake Ito Item 1 by Friday, and introduce Celeste to Person A.");
+    inboxChatId = addChat("Week plan", now - 86400 * 4, "What did I promise people this week?",
+      "Send Blake Ito Item 1 by Friday, and introduce Celeste to Person A.").id;
     // A chat about a meeting ("Discuss in a chat", design 18).
     SusModel.ChatInfo meeting = addChat("Meeting 1", now - 600,
       "What did he say, and what should I send him?",
@@ -174,6 +174,8 @@ public final class FakeBackend implements SusBackend {
       this.favouriteAt = server.favouriteAt;
       this.serverDrafts = server.serverDrafts;
       this.nextChatId = server.nextChatId;
+      this.inboxChatId = server.inboxChatId;
+      this.longChatId = server.longChatId;
       this.deletedChats.addAll(server.deletedChats);
       this.kept.putAll(server.kept);
     }
@@ -491,6 +493,40 @@ public final class FakeBackend implements SusBackend {
     return messages.get(chatId);
   }
 
+  /** The chat the demo's Inbox item "demo-long" opens, made on its first open (0: not yet). */
+  private long longChatId;
+
+  /** Seeds "demo-long"'s chat once and tells the engine about it; its id. */
+  private long seededLongChat () {
+    SusModel.ChatInfo chat;
+    SusModel.MessageInfo first;
+    synchronized (this) {
+      if (longChatId != 0) return longChatId;
+      long now = System.currentTimeMillis() / 1000L;
+      chat = new SusModel.ChatInfo(nextChatId++, "Plans for the spring move: the storage unit, the van and the new lease", now);
+      chat.sessionKey = "demo:" + chat.id;
+      first = new SusModel.MessageInfo(1, chat.id, true, "Reminder 2: the van is booked for Saturday at 9.", now);
+      List<SusModel.MessageInfo> list = new ArrayList<>();
+      list.add(first);
+      chat.lastMessage = first;
+      chat.lastReadId = first.id;
+      chats.put(chat.id, chat);
+      messages.put(chat.id, list);
+      longChatId = chat.id;
+    }
+    EventListener l = listener;
+    if (l != null) {
+      l.onChatUpdated(copy(chat));
+      l.onMessage(first);
+    }
+    return chat.id;
+  }
+
+  /** The chat every demo Inbox item opens ("Week plan"). */
+  private long inboxChatId;
+  /** Demo only (suslik://settings/demo-open-late): how much later than usual the demo answers an Inbox item's opening. */
+  public static volatile long inboxOpenDelayMs;
+
   private void later (Runnable r) {
     timer.schedule(r, latencyMs, TimeUnit.MILLISECONDS);
   }
@@ -555,9 +591,20 @@ public final class FakeBackend implements SusBackend {
       if (!DEMO_PASSWORD.equals(password)) {
         callback.onResult(null, new SusException(401, "Wrong password or code"));
       } else {
-        ok(callback, new SusModel.Session(DEMO_URL, "demo-token", "Adrian", "Суслик Ассистант"));
+        ok(callback, new SusModel.Session(DEMO_URL, demoToken(), "Adrian", "Суслик Ассистант"));
       }
     });
+  }
+
+  private static final java.util.concurrent.atomic.AtomicLong demoSignIns = new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis());
+
+  /**
+   * Each demo sign-in gets its own login, as a server mints one per sign-in: a notification shown for the one before is
+   * another sign-in's (feature deeplinks: its tap opens the chat list). Counted from the time, so one after a restart
+   * differs too.
+   */
+  static String demoToken () {
+    return "demo-token-" + demoSignIns.incrementAndGet();
   }
 
   /** The demo's pairing (feature: auth.pair): the same session as the demo login, or the gateway's failures. */
@@ -566,7 +613,7 @@ public final class FakeBackend implements SusBackend {
     String c = code == null ? "" : code.toUpperCase(java.util.Locale.ROOT).replace(" ", "").replace("-", "");
     later(() -> {
       if (DEMO_PAIR_CODE.equals(c)) {
-        ok(callback, new SusModel.Session(DEMO_URL, "demo-token", "Adrian", "Суслик Ассистант"));
+        ok(callback, new SusModel.Session(DEMO_URL, demoToken(), "Adrian", "Суслик Ассистант"));
       } else if (DEMO_PAIR_LIMITED.equals(c)) {
         SusException e = new SusException(429, "Too many tries");
         e.body = "{\"code\":\"pair_rate_limited\"}";
@@ -1224,6 +1271,15 @@ public final class FakeBackend implements SusBackend {
     if ("POST".equals(method) && "/api/v1/discussions".equals(path)) {
       String made = discuss(json);
       later(() -> callback.onResult(made, made == null ? new SusException(404, "Not processed yet") : null));
+      return;
+    }
+    // feature: deeplinks
+    // Opening an Inbox item (SusInbox.open): every demo item's chat is "Week plan", but "demo-long", whose chat is seeded
+    // on its first open (as the gateway does) with a long title; the answer can be held back (inboxOpenDelayMs) to show a
+    // late answer's "Open" notice.
+    if ("POST".equals(method) && path != null && path.matches("^/api/v1/inbox/[^/]+/open$")) {
+      String opened = "{\"chatId\":" + ("/api/v1/inbox/demo-long/open".equals(path) ? seededLongChat() : inboxChatId) + "}";
+      timer.schedule(() -> callback.onResult(opened, null), latencyMs + inboxOpenDelayMs, TimeUnit.MILLISECONDS);
       return;
     }
     String body = "/api/v1/me".equals(path) ? "{\"account\":\"adrian\",\"owner\":{\"name\":\"Demo\"},\"user\":{\"id\":1,\"role\":\"owner\"},\"device\":{\"id\":1,\"name\":\"This phone\",\"method\":\"demo\"}}"

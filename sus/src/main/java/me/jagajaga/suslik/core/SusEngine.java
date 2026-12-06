@@ -1612,7 +1612,37 @@ public final class SusEngine implements Client.Engine {
   /** Makes this engine's session the published sign-in (at ready, and when `/me` named its account). */
   private void publishSignIn () {
     SusModel.Session s = session;
-    if (s != null) current = new SignIn(s.serverUrl, s.token, s.owner, s.ownerLabel);
+    if (s == null) return;
+    java.util.List<Runnable> waiting;
+    synchronized (signInWaiters) {
+      current = new SignIn(s.serverUrl, s.token, s.owner, s.ownerLabel);
+      waiting = new java.util.ArrayList<>(signInWaiters);
+      signInWaiters.clear();
+    }
+    for (Runnable r : waiting) {
+      try {
+        r.run();
+      } catch (Throwable t) {
+        log("sign-in listener failed: %s", t);
+      }
+    }
+  }
+
+  private static final java.util.List<Runnable> signInWaiters = new java.util.ArrayList<>();
+
+  /**
+   * Runs [r] once, as soon as a sign-in is known: at once (on this thread) when one is published, else when the engine
+   * publishes one (on the engine's thread). A cold start knows its sign-in only once the engine is ready (feature
+   * deeplinks: a notification's tap waits for it rather than count as another sign-in's).
+   */
+  public static void onSignInPublished (Runnable r) {
+    synchronized (signInWaiters) {
+      if (current == null) {
+        signInWaiters.add(r);
+        return;
+      }
+    }
+    r.run();
   }
 
   private void becomeReady () {

@@ -508,6 +508,8 @@ public class NavigationController implements Future<View>, ThemeChangeListener, 
       if (with.usePopupMode()) {
         with.applyCustomHeaderAnimations(1f);
       }
+      // Suslik (feature deeplinks): the first screen is in place; a link waiting for it may open now.
+      ((BaseActivity) context).notifyBackPressAvailabilityChanged();
     }
   }
 

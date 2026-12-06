@@ -1863,6 +1863,9 @@ public class HeaderView extends FrameLayoutFix implements View.OnClickListener, 
         filling.resetRadius();
         transformMode = TRANSFORM_MODE_NONE;
         isAnimating = false;
+        // Suslik (feature deeplinks): the header is part of a busy screen; a link waiting for it may open now.
+        org.thunderdog.challegram.BaseActivity suslikActivity = UI.getContext(getContext());
+        if (suslikActivity != null) suslikActivity.notifyBackPressAvailabilityChanged();
         if (after != null) {
           after.run();
         }

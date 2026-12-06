@@ -152,6 +152,30 @@ public class SignInFlowTest {
     assertEquals(SignIn.owner(SERVER_ID, url, "1"), awaitOwner().owner);
   }
 
+  /**
+   * A cold start (feature deeplinks): a notification's tap comes before the engine has published its sign-in. It
+   * waits for it (unknown is not another sign-in's) and is decided once the engine publishes it, without a second tap.
+   */
+  @Test public void aTapWaitingForTheSignInIsDecidedWhenTheEnginePublishesIt () throws Exception {
+    signingOutForgetsTheSignIn(); // no sign-in published now
+    OpenOrder order = new OpenOrder(() -> 0L);
+    order.hold("suslik://chat/104", true, SignIn.id(url, "tok-ada-1"), false);
+    SignIn none = SusEngine.signIn();
+    assertEquals(OpenOrder.Release.WAIT, order.release(none != null ? none.server : null, none != null ? none.token : null, true));
+    BlockingQueue<OpenOrder.Release> decided = new ArrayBlockingQueue<>(2);
+    SusEngine.onSignInPublished(() -> {
+      SignIn now = SusEngine.signIn();
+      decided.add(order.release(now.server, now.token, true));
+    });
+    assertNull("nothing yet", decided.poll(200, TimeUnit.MILLISECONDS));
+    startWith(savedSession());
+    assertEquals(OpenOrder.Release.ROUTE, decided.poll(10, TimeUnit.SECONDS));
+    // Signed in: a listener runs at once.
+    SusEngine.onSignInPublished(() -> decided.add(OpenOrder.Release.DROP));
+    assertEquals(OpenOrder.Release.DROP, decided.poll(1, TimeUnit.SECONDS));
+    assertNull("once each", decided.poll(300, TimeUnit.MILLISECONDS));
+  }
+
   @Test public void signingOutForgetsTheSignIn () throws Exception {
     startWith(savedSession());
     assertNotNull(awaitOwner());

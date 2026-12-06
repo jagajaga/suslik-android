@@ -10,17 +10,19 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import android.widget.Toast
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import me.jagajaga.suslik.core.OpenOrder
+import me.jagajaga.suslik.core.SusEngine
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.core.SusLink
 import me.jagajaga.suslik.notify.SusNotificationActions
 import me.jagajaga.suslik.notify.SusNotifier
 import me.jagajaga.suslik.ui.SusLinks
+import me.jagajaga.suslik.ui.SusOpenNotice
 import me.jagajaga.suslik.ui.SusStrings
 import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
@@ -116,7 +118,7 @@ object SusInbox {
     channels(nm)
     val nid = notificationId(item.id)
     val text = plain(item.body)
-    val open = PendingIntent.getActivity(context, nid, SusLinks.intent(context, SusLink.inbox(item.id)),
+    val open = PendingIntent.getActivity(context, nid, SusLinks.intent(context, SusLink.inbox(item.id), SusEngine.signIn()?.id),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val b = Notification.Builder(context, if (item.high) CHANNEL_URGENT else CHANNEL)
       .setSmallIcon(R.drawable.suslik_notification)
@@ -156,10 +158,26 @@ object SusInbox {
   /**
    * Opens an item: its link when it has one, else the Suslik chat seeded with it (made on first open),
    * which sits over the chat list. Marks it read either way.
+   *
+   * The answer opens only for his tap (feature deeplinks, [OpenOrder]): in the sign-in he tapped in, if nothing newer was
+   * asked for, and only in time; a late one offers Open instead ([SusOpenNotice]). [inList]: a tap on the Inbox page,
+   * whose answer may take a while (a seeded chat is made first): late only once he touches something else.
    */
   @JvmStatic
-  fun open(activity: Activity, id: String) {
+  @JvmOverloads
+  fun open(activity: Activity, id: String, inList: Boolean = false) {
     cancel(activity, id)
+    // A cold start knows its sign-in once the engine is ready: the tap's ticket is taken then (and the answer judged
+    // from there), not counted as another sign-in's.
+    SusEngine.onSignInPublished {
+      UI.post {
+        val signIn = SusEngine.signIn()?.id
+        openFor(if (inList) OpenOrder.shared().tapInList(signIn) else OpenOrder.shared().ticket(signIn), id)
+      }
+    }
+  }
+
+  private fun openFor(ticket: OpenOrder.Ticket, id: String) {
     call("POST", path(id, "/open"), "{}") { json, err ->
       bump()
       if (json == null) {
@@ -169,26 +187,29 @@ object SusInbox {
       val o = JSONObject(json)
       val target = o.optString("target").takeIf { it.isNotEmpty() && it != "null" }
       val chatId = o.optLong("chatId")
-      UI.post {
-        when {
-          target != null && target.startsWith("https://") ->
-            runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
-          target != null -> SusLink.parse(target)?.takeIf { it.kind != SusLink.Kind.INBOX }?.let { activity.startActivity(SusLinks.intent(activity, it)) }
-          chatId != 0L -> awaitChat(chatId, 0) {
-            UI.post {
-              if (activity is MainActivity) activity.suslikOpenChat(chatId, 0)
-              else activity.startActivity(SusLinks.intent(activity, SusLink.chat(chatId, 0)))
-            }
-          }
-        }
+      when {
+        target != null && target.startsWith("https://") -> answer(ticket, SusOpenNotice.Opening.Web(target))
+        target != null -> SusLink.parse(target)?.takeIf { it.kind != SusLink.Kind.INBOX }?.let { answer(ticket, SusOpenNotice.Opening.AppLink(it)) }
+        chatId != 0L -> awaitChat(chatId, 0) { chat -> answer(ticket, SusOpenNotice.Opening.Chat(chatId, chat?.title)) }
+      }
+    }
+  }
+
+  /** Every kind of answer is judged before it acts: a late one never opens a chat, a page or the browser by itself. */
+  private fun answer(ticket: OpenOrder.Ticket, opening: SusOpenNotice.Opening) {
+    UI.post {
+      when (OpenOrder.shared().decide(ticket, SusEngine.signIn()?.id)) {
+        OpenOrder.Decision.MOVE -> SusOpenNotice.open(ticket, opening)
+        OpenOrder.Decision.NOTICE -> SusOpenNotice.offer(ticket, opening)
+        OpenOrder.Decision.DROP -> Log.i(TAG, "inbox answer: dropped (a newer request, or another sign-in)")
       }
     }
   }
 
   /** A new seeded chat reaches the engine over the live stream; wait for it rather than open nothing. */
-  private fun awaitChat(chatId: Long, attempt: Int, then: () -> Unit) {
+  private fun awaitChat(chatId: Long, attempt: Int, then: (TdApi.Chat?) -> Unit) {
     TdlibManager.instance().current().client().send(TdApi.GetChat(chatId)) { r ->
-      if (r is TdApi.Chat || attempt >= 15) then() else UI.post({ awaitChat(chatId, attempt + 1, then) }, 200)
+      if (r is TdApi.Chat || attempt >= 15) then(r as? TdApi.Chat) else UI.post({ awaitChat(chatId, attempt + 1, then) }, 200)
     }
   }
 }

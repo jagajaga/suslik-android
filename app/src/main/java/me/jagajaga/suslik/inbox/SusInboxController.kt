@@ -213,7 +213,7 @@ class SusInboxController(context: Context, tdlib: Tdlib) : SusList(context, tdli
       return
     }
     change(e.id) { l -> l.map { if (it.id == e.id) it.copy(read = true) else it } }
-    SusInbox.open(context(), e.id)
+    SusInbox.open(context(), e.id, inList = true)
   }
 
   override fun onLongClick(v: View): Boolean {

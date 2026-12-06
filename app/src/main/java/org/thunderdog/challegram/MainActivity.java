@@ -773,7 +773,21 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
   private boolean handleIntent (String actionRaw, final Intent intent, boolean fromCreate) {
     final String action = Intents.getCleanAction(actionRaw);
 
-    if (StringUtils.isEmpty(action) || isNavigationBusy() || StringUtils.equalsOrBothEmpty(action, Intent.ACTION_MAIN) || TdlibManager.instance().inRecoveryMode()) {
+    if (StringUtils.isEmpty(action) || StringUtils.equalsOrBothEmpty(action, Intent.ACTION_MAIN) || TdlibManager.instance().inRecoveryMode()) {
+      return false;
+    }
+
+    // Suslik (feature deeplinks): a suslik:// link is read before the busy check, so a link that comes while a screen is
+    // still moving (or the app is starting) waits instead of being lost. Its intent is used up first: a recreated
+    // activity must not open it again. While it waits (a cold start) this returns false, so the stack is still built.
+    me.jagajaga.suslik.core.SusLink susLink = suslikLinkOf(action, intent);
+    if (susLink != null) {
+      intent.setAction("");
+      setIntent(intent);
+      return me.jagajaga.suslik.ui.SusLinks.arrive(this, susLink, intent);
+    }
+
+    if (isNavigationBusy()) {
       return false;
     }
 
@@ -823,12 +837,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
       return routePairLink(intent, false);
     }
     if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null && me.jagajaga.suslik.core.SusLink.SCHEME.equalsIgnoreCase(intent.getData().getScheme())) {
-      me.jagajaga.suslik.core.SusLink link = me.jagajaga.suslik.core.SusLink.parse(intent.getData().toString());
-      if (link != null) {
-        me.jagajaga.suslik.ui.SusLinks.route(this, link);
-        return true;
-      }
-      return false;
+      return false; // not a link Suslik knows (a known one was kept above)
     }
 
     if (action.startsWith(Intents.ACTION_OPEN_MAIN)) {
@@ -1419,6 +1428,33 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     }
   }
 
+  /** Suslik: the suslik:// link an intent opens (not the demo sign-in, CI's pair checks or a setup link), or null. */
+  private @Nullable me.jagajaga.suslik.core.SusLink suslikLinkOf (String action, Intent intent) {
+    if (!Intent.ACTION_VIEW.equals(action) || intent.getData() == null || !me.jagajaga.suslik.core.SusLink.SCHEME.equalsIgnoreCase(intent.getData().getScheme()) || isPairLinkIntent(intent)) {
+      return null;
+    }
+    return me.jagajaga.suslik.core.SusLink.parse(intent.getData().toString());
+  }
+
+  /** Suslik (feature deeplinks): whether a waiting link can open now: the stack is built and nothing is moving. */
+  public boolean suslikCanRoute () {
+    return navigation != null && !navigation.isEmpty() && !isNavigationBusy() && !isPasscodeShowing() && !isFinishing();
+  }
+
+  /** Suslik (feature deeplinks): navigation, a popup or the recorder may have finished: a waiting link may open now. */
+  @Override
+  public void notifyBackPressAvailabilityChanged () {
+    super.notifyBackPressAvailabilityChanged();
+    me.jagajaga.suslik.ui.SusLinks.navigationChanged(this);
+  }
+
+  /** Suslik (feature deeplinks): any touch or key of his makes every answer asked for before late. */
+  @Override
+  public void onUserInteraction () {
+    super.onUserInteraction();
+    me.jagajaga.suslik.core.OpenOrder.touch();
+  }
+
   /** Suslik: the chat list (bottom of the stack). */
   public void suslikOpenChats () {
     openMainController(TdlibManager.instance().currentAccount().id);
@@ -1515,6 +1551,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
   public void onResume () {
     super.onResume();
     Log.i("MainActivity.onResume");
+    me.jagajaga.suslik.ui.SusOpenNotice.resumed(this); // feature deeplinks: an answer that came while away
     updateCounter(); // Suslik: back from Android's notification settings
     // Log.e("%s", Strings.getHexColor(U.compositeColor(Theme.headerColor(), Theme.getColor(ColorId.statusBar)), false));
     tdlib.contacts().makeSilentPermissionCheck(this);

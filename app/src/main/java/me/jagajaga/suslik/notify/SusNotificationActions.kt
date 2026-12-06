@@ -83,6 +83,11 @@ class SusNotificationActions : BroadcastReceiver() {
         .addRemoteInput(input).setAllowGeneratedReplies(true).build()
     }
 
+    /** Demo only (CI's links gate, feature deeplinks): a "Reply not sent" of [chatId], shown for the current sign-in. */
+    @JvmStatic
+    fun demoUnsent(context: Context, chatId: Long) =
+      SusNotificationActions().notSent(context, SusNotifier.NOTIFICATION_TAG, 4242, "On my way", SusStrings.REPLY_FAILED, SusLink.chat(chatId, 0), signIn())
+
     /** One of the bot's own buttons ("Snooze 1h"): the bot gets "[action: Snooze 1h]" in that chat. */
     @JvmStatic
     fun inboxAction(context: Context, inboxId: String, actionId: String, label: String, notificationId: Int): Notification.Action =
@@ -130,7 +135,7 @@ class SusNotificationActions : BroadcastReceiver() {
         val text = typed(intent)
         if (text.isEmpty()) { done.finish(); return }
         if (decision != NotifyReply.Decision.SEND) {
-          notSent(app, SusNotifier.NOTIFICATION_TAG, notificationId, text, SusStrings.REPLY_OTHER_SIGN_IN, SusLink.chats())
+          notSent(app, SusNotifier.NOTIFICATION_TAG, notificationId, text, SusStrings.REPLY_OTHER_SIGN_IN, SusLink.chats(), intent.getStringExtra(KEY_SIGN_IN))
           done.finish()
           return
         }
@@ -140,7 +145,7 @@ class SusNotificationActions : BroadcastReceiver() {
           Log.w("Suslik", "notification reply failed: ${r.code}")
           keepInDraft(client, chatId, text) { kept ->
             notSent(app, SusNotifier.NOTIFICATION_TAG, notificationId, text,
-              if (kept) SusStrings.REPLY_KEPT_IN_DRAFT else SusStrings.REPLY_FAILED, SusLink.chat(chatId, 0))
+              if (kept) SusStrings.REPLY_KEPT_IN_DRAFT else SusStrings.REPLY_FAILED, SusLink.chat(chatId, 0), intent.getStringExtra(KEY_SIGN_IN))
             done.finish()
           }
         }
@@ -176,7 +181,7 @@ class SusNotificationActions : BroadcastReceiver() {
     val text = if (reply) typed(intent) else ""
     if (reply && text.isEmpty()) { done.finish(); return }
     if (decision != NotifyReply.Decision.SEND) {
-      if (reply) notSent(app, me.jagajaga.suslik.inbox.SusInbox.NOTIFICATION_TAG, notificationId, text, SusStrings.REPLY_OTHER_SIGN_IN, SusLink.chats())
+      if (reply) notSent(app, me.jagajaga.suslik.inbox.SusInbox.NOTIFICATION_TAG, notificationId, text, SusStrings.REPLY_OTHER_SIGN_IN, SusLink.chats(), intent.getStringExtra(KEY_SIGN_IN))
       else me.jagajaga.suslik.inbox.SusInbox.cancel(app, id) // another sign-in's item: nothing is sent
       done.finish()
       return
@@ -190,7 +195,7 @@ class SusNotificationActions : BroadcastReceiver() {
       if (err != null) {
         Log.w("Suslik", "inbox $path failed")
         // A reply's text comes back to the user; a button's notification stays, so it can be tapped again.
-        if (reply) notSent(app, me.jagajaga.suslik.inbox.SusInbox.NOTIFICATION_TAG, notificationId, text, SusStrings.REPLY_FAILED, SusLink.inbox(id))
+        if (reply) notSent(app, me.jagajaga.suslik.inbox.SusInbox.NOTIFICATION_TAG, notificationId, text, SusStrings.REPLY_FAILED, SusLink.inbox(id), intent.getStringExtra(KEY_SIGN_IN))
       } else {
         me.jagajaga.suslik.inbox.SusInbox.cancel(app, id)
       }
@@ -201,13 +206,14 @@ class SusNotificationActions : BroadcastReceiver() {
 
   /**
    * Replaces the notification a reply was typed on with "Reply not sent": the text and why, private on the lock
-   * screen. Kept under its own tag, so that signing out doesn't remove it; tapping opens [open].
+   * screen. Kept under its own tag, so that signing out doesn't remove it; tapping opens [open], only in [signIn], the
+   * sign-in its notification was shown for (feature deeplinks: after a switch, the chat list).
    */
-  private fun notSent(context: Context, tag: String, notificationId: Int, text: String, why: Int, open: SusLink) {
+  private fun notSent(context: Context, tag: String, notificationId: Int, text: String, why: Int, open: SusLink, signIn: String?) {
     val nm = context.getSystemService(NotificationManager::class.java) ?: return
     nm.cancel(tag, notificationId)
     val title = SusStrings.get(SusStrings.REPLY_NOT_SENT)
-    val tap = PendingIntent.getActivity(context, ("unsent".hashCode() * 31) xor notificationId, SusLinks.intent(context, open),
+    val tap = PendingIntent.getActivity(context, ("unsent".hashCode() * 31) xor notificationId, SusLinks.intent(context, open, signIn),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     val hidden = Notification.Builder(context, SusNotifier.CHANNEL_MESSAGES)
       .setSmallIcon(R.drawable.suslik_notification)

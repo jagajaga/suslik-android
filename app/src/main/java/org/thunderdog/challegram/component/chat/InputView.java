@@ -226,7 +226,13 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
 
       @Override
       public void onTextChanged (CharSequence s, int start, int before, int count) {
-        processTextChange(s, !isSettingText || settingByUserAction);
+        boolean byUser = !isSettingText || settingByUserAction;
+        if (byUser) {
+          // Suslik (feature deeplinks): soft-keyboard typing never reaches onUserInteraction; an answer asked for
+          // before it is late, so it can't take his text to another chat.
+          me.jagajaga.suslik.core.OpenOrder.touch();
+        }
+        processTextChange(s, byUser);
       }
 
       @Override

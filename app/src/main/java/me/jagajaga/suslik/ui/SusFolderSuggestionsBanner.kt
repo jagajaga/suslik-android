@@ -15,8 +15,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import me.jagajaga.suslik.core.SusEngine
-import me.jagajaga.suslik.ui.glass.Glass
-import me.jagajaga.suslik.ui.glass.GlassDrawable
 import me.vkryl.android.widget.FrameLayoutFix
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.ViewController
@@ -81,7 +79,7 @@ object SusFolderSuggestionsBanner {
     live?.get()?.let { refresh(it) }
   }
   private var loading = false
-  const val HEIGHT_DP = 44f
+  const val HEIGHT_DP = me.jagajaga.suslik.ui.glass.GlassPill.HEIGHT_DP
 
   /** The chat list's folder tab on screen (0: All chats), for Tidy up's entry. */
   private var folderOf: (() -> Int)? = null
@@ -97,14 +95,7 @@ object SusFolderSuggestionsBanner {
     pill.orientation = LinearLayout.HORIZONTAL
     pill.gravity = Gravity.CENTER_VERTICAL
     pill.setPadding(Screen.dp(16f), 0, Screen.dp(6f), 0)
-    // With glass off the drawable is a flat filling-coloured capsule of its own.
-    pill.background = GlassDrawable(GlassDrawable.SHAPE_CAPSULE, Glass.STYLE_DENSE, ColorId.filling).also {
-      it.fallbackFullBounds = true
-      it.overContent = true // the chats scroll under it
-      it.shadow = true
-      it.shadowBlurDp = 3f
-      it.shadowDyDp = 1f
-    }
+    pill.background = me.jagajaga.suslik.ui.glass.GlassPill.background() // the app's one pill (the "Open" notice too)
     owner.addThemeInvalidateListener(pill)
 
     val icon = ImageView(ctx)
