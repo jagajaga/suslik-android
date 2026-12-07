@@ -1400,6 +1400,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       case '`':
       case '·':
       case '\u00A0': // NO-BREAK SPACE
+      case '\u2011': // NON-BREAKING HYPHEN (Suslik: a bucket or host name kept whole)
         return false;
       case '_':
         return true;
