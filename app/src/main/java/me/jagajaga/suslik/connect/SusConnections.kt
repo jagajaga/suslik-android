@@ -352,7 +352,7 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
     when (val d = item.data) {
       is Connect.Connector -> openConnector(d.id)
       is InUse -> openConnector(d.c.id)
-      is AddonRow -> navigateTo(SusAddonController(context(), tdlib, d.c.id))
+      is AddonRow -> navigateTo(SusExtensionRouter.addon(context(), tdlib, d.c.id))
       is ExtensionItem -> SusExtensionRouter.open(this, d.e.id)
       is Connect.Proposal -> navigateTo(SusConnectorApprovalController(context(), tdlib, d.id))
       is Connect.Custom -> customSheet(d)
