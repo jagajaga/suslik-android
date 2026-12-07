@@ -142,9 +142,9 @@ public final class DemoSecrets implements SecretsClient.Transport {
       .put(secret("SLACK_USER_TOKEN_LAKESIDE", "Slack «lakeside»: the User OAuth Token (xoxp-…).", false, "eee5", "xoxp-…", "^xoxp-[A-Za-z0-9-]{20,250}$", false).put("kind", "slack_user_token"))
       .put(secret("SLACK_CLIENT_ID_LAKESIDE", "Slack «lakeside»: the app's Client ID, for Slack sign-in.", false, null, "1234567890.1234567890", "^\\d+\\.\\d+$", false).put("kind", "slack_client_id"))
       .put(secret("SLACK_CLIENT_SECRET_LAKESIDE", "Slack «lakeside»: the app's Client Secret.", false, null, "32 characters 0-9 a-f", "^[0-9a-f]{32}$", false).put("kind", "slack_client_secret"))
-      .put(secret("WHATSAPP_DECRYPTION_KEY", "The key of your WhatsApp backup (64 hex characters): WhatsApp ▸ Chats ▸ Chat backup ▸ End-to-end encrypted backup.", false, null, "64 characters 0-9 a-f", "^[0-9a-f]{64}$", false))
+      .put(secret("WHATSAPP_DECRYPTION_KEY", "The key of your WhatsApp backup (64 characters, 0-9 and a-f): WhatsApp ▸ Chats ▸ Chat backup ▸ End-to-end encrypted backup.", false, null, "64 characters, 0-9 and a-f", "^[\\s-]*(?:[0-9A-Fa-f][\\s-]*){64}$", false))
       // the demo's second WhatsApp phone (DemoConnect.demoPhones): its own backup key, as server PR #18 lists it
-      .put(secret("WHATSAPP_DECRYPTION_KEY_447700900042", "The key of the WhatsApp backup of your phone ending in 0042 (64 digits). Without it, the main phone's key is tried.", false, null, "64 digits", "^[0-9]{64}$", false))
+      .put(secret("WHATSAPP_DECRYPTION_KEY_447700900042", "The key of the WhatsApp backup of your phone ending in 0042 (64 characters, 0-9 and a-f). Without it, the main phone's key is tried.", false, null, "64 characters, 0-9 and a-f", "^[\\s-]*(?:[0-9A-Fa-f][\\s-]*){64}$", false))
       .put(secret("FIREFLIES_API_KEY", "Fireflies: meetings it recorded become notes (Settings ▸ Connections ▸ Add a service).", false, null, "", "", false))
       .put(secret("TEST_DUMMY_KEY", "Restarts nothing: for trying a change.", false, null, "", "", false));
     JSONObject google = new JSONObject().put("configured", true)

@@ -580,18 +580,19 @@ public class SecretsTest {
     }
   }
 
-  /** A WhatsApp phone added since the server listed its keys: named by its last four digits, checked as 64 digits. */
+  /** A WhatsApp phone added since the server listed its keys: named by its last four digits, checked as 64 hex characters. */
   @Test public void anUnlistedWhatsappPhoneKeyIsNamedAndCheckedLikeTheHostDoes () {
     String key = "WHATSAPP_DECRYPTION_KEY_15550100042";
     assertEquals("WhatsApp backup key (+0042)", Secrets.humanKey(key));
     assertFalse(Secrets.humanKey(key).contains("15550100"));
     assertEquals("Openai api key", Secrets.humanKey("OPENAI_API_KEY"));
-    String groups = "1234 5678 9012 3456 1234 5678 9012 3456 1234 5678 9012 3456 1234 5678 9012 3456";
+    String groups = "9e1f 04ab 7c3d 5e6f 8a9b 0c1d 2e3f 4a5b 6c7d 8e9f 0a1b 2c3d 4e5f 6a7b 8c9d 0e1f";
     assertNull(Secrets.valueProblem(key, groups, ""));
     assertNull(Secrets.valueProblem(key, groups.replace(" ", ""), ""));
+    assertNull(Secrets.valueProblem(key, groups.toUpperCase(java.util.Locale.ROOT).replace(' ', '-'), ""));
     assertEquals("format", Secrets.valueProblem(key, "12345678", ""));
-    assertEquals("format", Secrets.valueProblem(key, groups.replace('1', 'a'), ""));
-    assertEquals("64 digits", Secrets.builtInHint(key));                // the page names what the check wants
+    assertEquals("format", Secrets.valueProblem(key, groups.replace('e', 'g'), ""));
+    assertEquals("64 characters, 0-9 and a-f", Secrets.builtInHint(key));                // the page names what the check wants
   }
 
   /** Every key with a built-in check names its format; a key without one names none (the page says "any text"). */
