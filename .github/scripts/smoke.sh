@@ -265,7 +265,7 @@ if [ -n "${SUSLIK_GATE:-}" ]; then
   # them, wait (up to QUIET_WAIT_S) for the load to drop to QUIET_LOAD per core. A host still loaded after that is said,
   # and the cold-start budgets grow with it, by at most OFF_SCALE_MAX: below the 15 s a screen takes when it waits for
   # the network, so that still fails.
-  QUIET_LOAD=${QUIET_LOAD:-1.5}; QUIET_WAIT_S=${QUIET_WAIT_S:-480}; OFF_SCALE_MAX=${OFF_SCALE_MAX:-1.8}
+  QUIET_LOAD=${QUIET_LOAD:-1.5}; QUIET_WAIT_S=${QUIET_WAIT_S:-180}; OFF_SCALE_MAX=${OFF_SCALE_MAX:-1.8}
   host_load() { awk -v n="$(nproc)" '{ printf "%.2f", $1 / n }' /proc/loadavg; }
   quiet_host() {
     local waited=0 load
