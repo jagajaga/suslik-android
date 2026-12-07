@@ -391,10 +391,15 @@ jobs:
       actions: read     # this run's artifact with the APK (a push)
     strategy:
       fail-fast: false   # every part's screenshots, also when one fails
+      # three emulators at a time, not six; and three on the whole build server (the box's emulator slots below),
+      # whichever runs they belong to: on 7 Dec, with up to seven emulators and three browser suites of jagajaga/suslik
+      # on its 20 cores (a load of 130 to 145), emulators took 4 minutes to boot and every timed part measured the host
+      max-parallel: 3
       matrix:
         parts: [launch photo1, photo2, photo3, photo4, offline1, offline2]
-    # A part takes 2-4 minutes after the emulator is up; the slot's first run also makes its boot snapshot.
-    timeout-minutes: 25
+    # A part takes 2-4 minutes after the emulator is up; the slot's first run also makes its boot snapshot. Plus up to
+    # 30 minutes waiting for one of the box's emulator slots.
+    timeout-minutes: 57
     env:
       # What the slot's boot snapshot is taken with (emulator-slot.sh): the emulator step's inputs below.
       SNAPSHOT_IMAGE: android-34/google_apis/x86_64
@@ -434,6 +439,11 @@ jobs:
           packages: platform-tools   # (its default also asks for 'tools', which the SDK no longer has)
       - name: KVM
         run: '[ -w /dev/kvm ] || { echo "::error::/dev/kvm is not writable for $(id -un)"; exit 1; }'
+      # One of the build server's three emulator slots (.github/scripts/ci-slot.sh), held until the job ends: the
+      # emulators of every run on the box, at most three at once. At most 30 min for the rest of the job.
+      - name: Wait for one of the box's emulator slots
+        timeout-minutes: 32
+        run: bash .github/scripts/ci-slot.sh take android-emulator 3 1800 2400 >> "$GITHUB_ENV"
       # This runner's own emulator port, adb server and AVD: the host's other runners run emulators too.
       - name: Emulator slot
         id: slot
@@ -482,6 +492,9 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot-save
           script: bash .github/scripts/smoke.sh suslik.apk shots
+      - name: Give the emulator slot back
+        if: always()
+        run: bash .github/scripts/ci-slot.sh give "${CI_SLOT_PID:-}"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

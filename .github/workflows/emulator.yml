@@ -76,6 +76,11 @@ jobs:
           packages: platform-tools   # (its default also asks for 'tools', which the SDK no longer has)
       - name: KVM
         run: '[ -w /dev/kvm ] || { echo "::error::/dev/kvm is not writable for $(id -un)"; exit 1; }'
+      # One of the build server's three emulator slots, shared with the gate (.github/scripts/ci-slot.sh), held until
+      # the job ends.
+      - name: Wait for one of the box's emulator slots
+        timeout-minutes: 32
+        run: bash .github/scripts/ci-slot.sh take android-emulator 3 1800 7200 >> "$GITHUB_ENV"
       # This runner's own emulator port, adb server and AVD: the host's other runners run emulators too.
       - name: Emulator slot
         id: slot
