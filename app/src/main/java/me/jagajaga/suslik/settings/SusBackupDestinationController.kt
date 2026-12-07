@@ -109,7 +109,6 @@ class SusBackupDestinationController(context: Context, tdlib: Tdlib, private val
     })
     if (choice.hosted()) {
       add(note(BackupDestination.price(choice)))
-      addHeader(placeTitle())
       addCard(listOf(valued(R.id.btn_suslikBackupDestPlace, R.drawable.baseline_location_on_24, placeTitle(), place().label())))
       add(note("Backups go to " + BackupDestination.endpointOf(choice, place().code) + "."))
     } else {
@@ -131,7 +130,7 @@ class SusBackupDestinationController(context: Context, tdlib: Tdlib, private val
         bucket.takeIf { ownBucket }))
       if (!ownBucket) add(note(BackupDestination.OWN_BUCKET_OFF))
     }
-    addCard(listOf(if (checking) multi(R.id.btn_suslikBackupDestStatus, R.drawable.baseline_sync_24, "Checking", BackupDestination.CHECKING)
+    addCard(listOf(if (checking) multi(R.id.btn_suslikBackupDestStatus, R.drawable.baseline_sync_24, BackupDestination.SAVE, BackupDestination.CHECKING)
       else action(R.id.btn_suslikBackupDestSave, R.drawable.baseline_cloud_done_24, BackupDestination.SAVE)))
     failure?.let { addNote(it, ColorId.textNegative) }
     add(note(BackupDestination.FOOTNOTE))
@@ -168,11 +167,12 @@ class SusBackupDestinationController(context: Context, tdlib: Tdlib, private val
 
   override fun editRow(item: ListItem, edit: MaterialEditTextGroup) {
     super.editRow(item, edit)
-    // what he pastes is not learned, suggested or saved by the keyboard; the access key stays readable to check it
+    // what he pastes is not learned, suggested or saved by the keyboard; the access key stays readable to check it (plain
+    // text, not a visible password, which a keyboard draws in monospace)
     when (item.id) {
       R.id.edit_suslikBackupDestEndpoint -> SusSecretsPage.secretField(edit.editText, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
       R.id.edit_suslikBackupDestBucket, R.id.edit_suslikBackupDestAccess ->
-        SusSecretsPage.secretField(edit.editText, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+        SusSecretsPage.secretField(edit.editText, InputType.TYPE_CLASS_TEXT)
     }
   }
 

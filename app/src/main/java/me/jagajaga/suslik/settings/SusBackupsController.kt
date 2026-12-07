@@ -111,7 +111,13 @@ class SusBackupsController(context: Context, tdlib: Tdlib) : SusList(context, td
     addHeader("Where backups go")
     // where they go (a newer server), the two copies, and the one way to change it (SusBackupDestinationController)
     val places = mutableListOf<ListItem>()
-    page.destination?.let { d -> places += info(R.id.btn_suslikBackupsDestination, R.drawable.baseline_storage_24, d.label, d.value, d.tone) }
+    // a bucket or host name is never broken at its dashes (non-breaking hyphens); with no second line, one row centred
+    // on its icon as the banner is, so no empty line is left under it
+    page.destination?.let { d ->
+      val label = d.label.replace('-', '\u2011')
+      places += if (d.value.isEmpty()) ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikBackupsDestination, R.drawable.baseline_storage_24, label, false)
+      else info(R.id.btn_suslikBackupsDestination, R.drawable.baseline_storage_24, label, d.value.replace('-', '\u2011'), d.tone)
+    }
     places += page.places.map { r -> info(R.id.btn_suslikBackupsRow, rowIcon(r.label), r.label, r.value, r.tone) }
     if (page.destinationButton.isNotEmpty()) {
       places += ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikBackupsChangeDestination,
@@ -168,6 +174,11 @@ class SusBackupsController(context: Context, tdlib: Tdlib) : SusList(context, td
       return
     }
     view.setIconColorId(ColorId.icon) // a reused row is not left in the banner's colour
+    if (item.viewType == ListItem.TYPE_SETTING && item.id == R.id.btn_suslikBackupsDestination) {
+      view.setAllowMultiLineName(true)
+      view.requestLayout()
+      return
+    }
     if (item.viewType != ListItem.TYPE_INFO_MULTILINE) return
     val tone = BackupPage.Tone.values()[item.intValue]
     val line = item.stringValue
