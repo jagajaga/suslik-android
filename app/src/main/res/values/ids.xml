@@ -1598,6 +1598,8 @@
   <item type="id" name="edit_suslikBackupDestBucket" />
   <item type="id" name="edit_suslikBackupDestAccess" />
   <item type="id" name="edit_suslikBackupDestSecret" />
+  <item type="id" name="btn_suslikBackupsCopy" />
+  <item type="id" name="btn_suslikBackupsAddCopy" />
   <item type="id" name="btn_suslikSecureSetup" />
   <item type="id" name="btn_suslikSecurePhone" />
   <item type="id" name="btn_suslikSecureForget" />

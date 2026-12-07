@@ -610,6 +610,13 @@ public final class Extensions {
           bucket.matches("[a-z0-9.-]{1,63}") ? bucket : "");
       }
     }
+    /** The copies of the backup, his own add-ons (BackupCopies); empty from an older server or the old layout. */
+    public List<BackupCopies.Copy> copies = Collections.emptyList();
+    /** The server sends `copies` (a server that knows them): the old second copy's row is left out when it has none. */
+    public boolean knowsCopies;
+    public boolean canAddCopy;
+    /** The places a copy may go, "Add a copy"'s choices. */
+    public List<BackupCopies.Kind> copyKinds = Collections.emptyList();
 
     public static final class Restore {
       /** 0: a failed test with no time. */
@@ -665,7 +672,7 @@ public final class Extensions {
     private static final List<String> KEY_PROBLEMS = java.util.Arrays.asList("no_key", "unreadable", "not_text");
 
     /** Reads it; a field it does not know reads as the safe side ("unknown" problem, nothing offered). */
-    public static BackupSummary of (JSONObject b) {
+    private static BackupSummary summary (JSONObject b) {
       if (b == null) return null;
       AtOk last = atOk(b.optJSONObject("last"));
       String result = "";
@@ -691,6 +698,17 @@ public final class Extensions {
         b.optBoolean("keyConfirmed", false), b.isNull("keyConfirmedAt") ? 0 : b.optLong("keyConfirmedAt", 0),
         // an older server sends neither: no row, no button; null is "nowhere yet", a kind this app does not know no row
         b.has("destination") && (b.isNull("destination") || dest != null), dest, b.optBoolean("canChangeDestination", false));
+    }
+
+    /** Reads it with its copies (BackupCopies). */
+    public static BackupSummary of (JSONObject b) {
+      BackupSummary out = summary(b);
+      if (out == null) return null;
+      out.knowsCopies = b.optJSONArray("copies") != null;
+      out.copies = BackupCopies.copies(b.optJSONArray("copies"));
+      out.canAddCopy = b.optBoolean("canAddCopy", false);
+      out.copyKinds = BackupCopies.kinds(b.optJSONArray("copyKinds"));
+      return out;
     }
   }
 

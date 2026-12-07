@@ -8,6 +8,9 @@ import android.content.Context
 import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.connect.SusConnect
+import me.jagajaga.suslik.connect.SusConnectorApprovalController
+import me.jagajaga.suslik.connect.SusExtensionRouter
+import me.jagajaga.suslik.core.BackupCopies
 import me.jagajaga.suslik.core.BackupPage
 import me.jagajaga.suslik.core.Extensions
 import me.jagajaga.suslik.core.When
@@ -126,6 +129,16 @@ class SusBackupsController(context: Context, tdlib: Tdlib) : SusList(context, td
     }
     addCard(places)
 
+    // The copies (his own add-ons): each row opens its add-on sheet.
+    if (page.copies.isNotEmpty() || page.addCopy) {
+      addHeader("Copies")
+      val rows = page.copies.map { r -> info(R.id.btn_suslikBackupsCopy, R.drawable.baseline_folder_copy_24, r.label, r.value, r.tone).setData(r.id) }.toMutableList()
+      if (page.addCopy) rows += ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikBackupsAddCopy, R.drawable.baseline_add_24, "Add a copy", false)
+        .setTextColorId(ColorId.textNeutral)
+      addCard(rows)
+      addNote("Each copy is one of your add-ons: after every nightly backup it sends the encrypted backup to another place of yours.")
+    }
+
     if (page.backUpNowShown) {
       addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikBackupsNow, R.drawable.baseline_cloud_upload_24,
         if (starting) "Starting…" else "Back up now", false)
@@ -159,6 +172,7 @@ class SusBackupsController(context: Context, tdlib: Tdlib) : SusList(context, td
     "Running" -> R.drawable.baseline_sync_24
     "Restore test" -> R.drawable.baseline_done_all_24
     "Main copy" -> R.drawable.baseline_cloud_done_24
+    "Second copy" -> R.drawable.baseline_folder_copy_24
     else -> R.drawable.baseline_folder_copy_24
   }
 
@@ -197,6 +211,30 @@ class SusBackupsController(context: Context, tdlib: Tdlib) : SusList(context, td
       R.id.btn_suslikBackupsNow -> backUpNow()
       R.id.btn_suslikBackupsKey -> SusKeySheet.open(this, BackupPage.BACKUP_KEY) { reload() }
       R.id.btn_suslikBackupsChangeDestination -> SusBackupDestinationController.open(this, summary)
+      R.id.btn_suslikBackupsCopy -> ((v.tag as? ListItem)?.data as? String)?.let { navigateTo(SusExtensionRouter.addon(context(), tdlib, it)) }
+      R.id.btn_suslikBackupsAddCopy -> addCopy()
+    }
+  }
+
+  /**
+   * Add a copy: where to (the server's copyKinds), then the backup-copy recipe's proposal (POST /api/v1/connect/proposals),
+   * approved on the add-on approval sheet as any add-on is; its sign-in comes after, on its own sheet.
+   */
+  private fun addCopy() {
+    val b = summary ?: return
+    val kinds = b.copyKinds
+    if (!b.canAddCopy || kinds.isEmpty()) return
+    choose(kinds.map { it.title }) { i ->
+      val k = kinds[i]
+      val taken = b.copies.map { it.id } + (SusConnect.overview?.more?.connectors?.map { it.id } ?: emptyList())
+      val id = BackupCopies.newId(k.kind, taken) ?: return@choose UI.showToast("You have four copies in ${k.title} already.", Toast.LENGTH_LONG)
+      SusConnect.call("POST", BackupCopies.PROPOSALS, BackupCopies.proposal(id, k)) { r ->
+        if (isDestroyed) return@call
+        val pid = r.json()?.optString("id").orEmpty()
+        if (SusDemo.isActive) android.util.Log.i("Suslik", "backups add copy ${k.kind} ok=${r.ok()} ${r.problem?.code ?: ""}")
+        if (r.ok() && pid.isNotEmpty()) navigateTo(SusConnectorApprovalController(context(), tdlib, pid))
+        else UI.showToast(r.problem?.message ?: "The copy couldn't be added.", Toast.LENGTH_LONG)
+      }
     }
   }
 

@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * The demo server's backups (Settings ▸ Backups, BackupPage): the summary of GET /api/v1/connect, Back up now, and
- * the backup key's two signed changes, as scripts/backup_page.py answers them. Every value is invented, the key too:
+ * the backup key's two signed changes, as scripts/backup_page.py answers them, with the copies (DemoCopies). Every value is invented, the key too:
  * no real key is ever in the app. [variant] picks the state the captures show (suslik://settings/demo-backups-…).
  */
 // feature: settings.backups
@@ -71,7 +71,9 @@ public final class DemoBackups {
     b.put("vaultKey", new JSONObject().put("state", "ok").put("lostAt", JSONObject.NULL).put("inBackup", true).put("exported", false));
     if ("old-server".equals(variant)) return b;          // an older server: no page fields, nothing offered
     b.put("restore", new JSONObject().put("at", night + 1200).put("ok", true));
-    b.put("mirror", new JSONObject().put("state", "ok").put("lastOk", night + 900).put("lastFailed", false));
+    // The old second copy (BACKUP_MIRROR) is now the Dropbox copy, one of his add-ons (DemoCopies): listed with the copies.
+    b.put("mirror", JSONObject.NULL);
+    DemoCopies.INSTANCE.summary(b);
     boolean manual = manualRunsUntil > t;
     b.put("running", manual ? new JSONObject().put("since", manualAt) : JSONObject.NULL);
     b.put("canBackUpNow", true).put("backUpNowAfter", manualAt > 0 && manualAt + 3600 > t ? manualAt + 3600 : JSONObject.NULL);
@@ -108,7 +110,8 @@ public final class DemoBackups {
       case "not-set-up":
         if (destination != null) break;   // set up from the app since
         b.put("offServer", false).put("last", JSONObject.NULL).put("verified", JSONObject.NULL).put("restore", JSONObject.NULL)
-          .put("mirror", JSONObject.NULL).put("problem", "not_set_up").put("canBackUpNow", false);
+          .put("mirror", JSONObject.NULL).put("problem", "not_set_up").put("canBackUpNow", false)
+          .put("copies", new org.json.JSONArray()).put("canAddCopy", false);
         break;
       case "no-key":
         b.put("canConfirmKey", false).put("keyProblem", "no_key");

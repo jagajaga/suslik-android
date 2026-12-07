@@ -94,6 +94,7 @@ public final class DemoConnect implements SecretsClient.Transport {
 
   public synchronized void reset () {
     DemoBackups.INSTANCE.reset();
+    DemoCopies.INSTANCE.reset();
     conns.clear();
     hungRestartedAt = 0;
     googleState = null;
@@ -797,7 +798,7 @@ public final class DemoConnect implements SecretsClient.Transport {
       if (rm.matches() && "POST".equals(method)) return restart(rm.group(1));
       Matcher om = OAUTH.matcher(path);
       if (om.matches() && "POST".equals(method)) return oauth(om.group(1));
-      if (PROPOSALS.equals(path) && "POST".equals(method)) return error(400, "bad_request", "The demo takes no new proposals: ask the assistant on a real server");
+      if (PROPOSALS.equals(path) && "POST".equals(method)) return propose(new JSONObject(body == null || body.isEmpty() ? "{}" : body));
       Matcher pm = PROPOSAL.matcher(path);
       if (pm.matches()) {
         seedProposals();
@@ -859,6 +860,8 @@ public final class DemoConnect implements SecretsClient.Transport {
       }
       if ("POST".equals(method) && "/api/v1/connect/google/code".equals(path)) return googleCode(new JSONObject(body));
       if ("POST".equals(method) && BackupPage.BACK_UP_NOW_PATH.equals(path)) return DemoBackups.INSTANCE.backUpNow();   // feature: settings.backups
+      SecretsClient.Reply copy = DemoCopies.INSTANCE.answer(method, path, new JSONObject(body == null || body.isEmpty() ? "{}" : body));
+      if (copy != null) return copy;
       if ("POST".equals(method) && Connect.WHATSAPP_PHONE.equals(path)) return phone(new JSONObject(body));
       if ("POST".equals(method) && "/api/v1/connect/whatsapp/token".equals(path)) return waiting("whatsapp", "token", new JSONObject(body), "open_url");
       if ("POST".equals(method) && "/api/v1/connect/telegram/password".equals(path)) return waiting("telegram", "password", new JSONObject(body), "password");
@@ -1127,6 +1130,7 @@ public final class DemoConnect implements SecretsClient.Transport {
     if (weatherOn != null) list.put(weather());
     if (slackBackupOn != null) list.put(slackBackup());
     if (bankMailOn != null) list.put(bankMail());
+    for (JSONObject c : DemoCopies.INSTANCE.addons()) list.put(c);   // feature: settings.backups
     JSONArray waiting = new JSONArray();
     for (JSONObject p : proposals.values()) {
       JSONObject w = new JSONObject().put("id", p.getString("id")).put("title", p.getString("title")).put("state", p.getString("state")).put("at", p.getLong("at"));
@@ -1210,7 +1214,8 @@ public final class DemoConnect implements SecretsClient.Transport {
 
   private SecretsClient.Reply moreAnswer (String id) throws JSONException {
     JSONObject c = "slack".equals(id) ? slack() : "garmin".equals(id) ? garmin() : OURA.equals(id) ? oura() : OWNER_MODULE.equals(id) ? ownerModule() : OWNER_MODULE_OFF.equals(id) ? ownerModuleOff() : OWNER_MODULE_HUNG.equals(id) ? ownerModuleHung() : WEATHER.equals(id) && weatherOn != null ? weather()
-      : SLACK_BACKUP.equals(id) && slackBackupOn != null ? slackBackup() : BANK_MAIL.equals(id) && bankMailOn != null ? bankMail() : null;
+      : SLACK_BACKUP.equals(id) && slackBackupOn != null ? slackBackup() : BANK_MAIL.equals(id) && bankMailOn != null ? bankMail()
+      : DemoCopies.INSTANCE.addon(id);
     return SecretsClient.Reply.json(200, c == null ? "{}" : c.toString());
   }
 
@@ -1453,6 +1458,38 @@ public final class DemoConnect implements SecretsClient.Transport {
       .put("transform", "").put("addon", sheet);
   }
 
+  /**
+   * POST /api/v1/connect/proposals: the demo takes one kind, a copy of the backup ("Add a copy" on the Backups page, the
+   * backup-copy recipe's description), and makes its add-on proposal as the server would; anything else is refused.
+   */
+  // feature: settings.backups
+  private SecretsClient.Reply propose (JSONObject b) throws JSONException {
+    seedProposals();
+    Object d = b.opt("definition");
+    JSONObject def = d instanceof JSONObject ? (JSONObject) d : d instanceof String ? new JSONObject((String) d) : null;
+    JSONObject addon = def == null ? null : def.optJSONObject("addon");
+    JSONObject with = addon == null ? null : addon.optJSONObject("with");
+    if (with == null || !BackupCopies.RECIPE.equals(addon.optString("recipe"))) {
+      return error(400, "bad_request", "The demo takes no new proposals but a copy of your backup: ask the assistant on a real server");
+    }
+    String id = def.optString("id"), kind = with.optString("kind");
+    if (!id.matches("^my-copy-[a-z]+(-[2-9])?$") || DemoCopies.INSTANCE.has(id) || !("dropbox".equals(kind) || "drive".equals(kind))) {
+      return SecretsClient.Reply.json(422, new JSONObject().put("error", "Not accepted").put("code", "invalid")
+        .put("reasons", new JSONArray().put("A copy with that name exists, or that place isn't offered.")).toString());
+    }
+    String pid = "p" + digest(def.toString() + now()).substring(0, 15);
+    String title = def.optString("title");
+    JSONObject sheet = new JSONObject().put("when", "After the nightly backup").put("whenParts", new JSONObject().put("kind", "after"))
+      .put("reads", new JSONArray()).put("writes", lines("A copy of your encrypted backup, in the place you sign in to."))
+      .put("reach", lines("The place you sign in to, through Suslik's backup copying tool.")).put("gets", lines(NO_KEYS))
+      .put("cant", "It runs sealed off: it can't see your other data, your other add-ons and connections, the server's keys, or anyone else's data.")
+      .put("params", new JSONArray()).put("changes", new JSONArray()).put("recipe", BackupCopies.RECIPE).put("proof", JSONObject.NULL)
+      .put("code", JSONObject.NULL).put("tests", JSONObject.NULL).put("previousCode", JSONObject.NULL).put("samples", new JSONObject());
+    proposals.put(pid, new JSONObject().put("id", pid).put("title", title).put("state", "new").put("kind", "addon").put("at", now() / 1000)
+      .put("digest", digest(def.toString())).put("summary", new JSONObject()).put("definition", def).put("transform", "").put("addon", sheet));
+    return SecretsClient.Reply.json(200, new JSONObject().put("id", pid).put("digest", digest(def.toString())).put("title", title).toString());
+  }
+
   /** Whether his own connector [id] is installed (approved); lock-free. */
   public static boolean installed (String id) {
     return INSTALLED.contains(id);
@@ -1631,6 +1668,8 @@ public final class DemoConnect implements SecretsClient.Transport {
 
   /** PUT …/more/:id {on:false}: off, unsigned (it only takes power away); on again is the signed connector.on. */
   private SecretsClient.Reply turn (String id, JSONObject b) throws JSONException {
+    SecretsClient.Reply copy = DemoCopies.INSTANCE.unsignedOff(id);
+    if (copy != null) return copy;
     boolean addon = SLACK_BACKUP.equals(id) && slackBackupOn != null || BANK_MAIL.equals(id) && bankMailOn != null;
     if (!addon && (!WEATHER.equals(id) || weatherOn == null)) return error(404, "unknown", "No such connector of yours");
     if (!b.has("on")) return error(400, "bad_request", "on: false turns it off");
@@ -1676,6 +1715,13 @@ public final class DemoConnect implements SecretsClient.Transport {
           if (needsToken && (secret == null || secret.trim().isEmpty())) throw new IllegalArgumentException(p.getString("title") + " needs its token: paste it on the approval sheet.");
           // The demo installs nothing more of his own (Weather is the one invented connector of his); the token is not kept.
           proposals.remove(p.getString("id"));
+          JSONObject def = p.optJSONObject("definition");
+          if (sheet != null && BackupCopies.RECIPE.equals(sheet.optString("recipe")) && def != null) {
+            String kind = def.getJSONObject("addon").getJSONObject("with").optString("kind");
+            String place = "dropbox".equals(kind) ? "Dropbox" : "Google Drive";
+            DemoCopies.INSTANCE.add(def.optString("id"), kind, place);
+            return p.getString("title") + " is approved. Finish setting it up: sign in to " + place + ".";
+          }
           if (sheet != null) return p.getString("title") + " is on. It runs " + sheet.optString("when") + ".";
           return p.getString("title") + " is on. Its first run starts now; nothing goes into memory until you turn that on.";
         }
@@ -1692,7 +1738,12 @@ public final class DemoConnect implements SecretsClient.Transport {
           slackBackupRolledBack = true;
           return "Slack text backup is back to the version before its last change. The notes it wrote stay.";
         }
+        case "backup.copy.on":
+          return DemoCopies.INSTANCE.on(a);
+        case "backup.copy.pause":
+          return DemoCopies.INSTANCE.pause(a);
         case "connector.delete":
+          if (DemoCopies.INSTANCE.has(a.optString("id"))) return DemoCopies.INSTANCE.remove(a.optString("id"));
           if (SLACK_BACKUP.equals(a.optString("id")) && slackBackupOn != null) {
             slackBackupOn = null;
             return "Slack text backup is removed. The notes it wrote stay in your vault.";

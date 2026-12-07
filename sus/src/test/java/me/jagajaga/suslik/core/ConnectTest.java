@@ -579,7 +579,8 @@ public class ConnectTest {
     assertNotNull(m);
     List<String> ids = new ArrayList<>();
     for (Connect.Connector c : m.connectors) ids.add(c.id + "=" + c.state);
-    assertEquals(java.util.Arrays.asList("slack=connected", "garmin=off", "fireflies=off", "flights=connected", "oura=connected", "linkedin=connected", "paperless=off", "homelab=failed", "my-weather=connected", "my-slack-backup=connected", "my-bank-mail=failed"), ids);
+    assertEquals(java.util.Arrays.asList("slack=connected", "garmin=off", "fireflies=off", "flights=connected", "oura=connected", "linkedin=connected", "paperless=off", "homelab=failed", "my-weather=connected", "my-slack-backup=connected", "my-bank-mail=failed",
+      "my-copy-dropbox=connected", "my-copy-drive=waiting"), ids);
     assertEquals("Search and read your Slack; writes only after you approve the text.", m.get("slack").blurb);
     assertEquals(2, m.get("slack").fields.size());
     assertEquals(3, m.get("slack").steps.size());
