@@ -18,7 +18,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Links to the assistant's workspace documents (owner, 2026-11-24: a tap on a link in a reply said "Can't open this
+ * Links to the assistant's workspace documents (owner: a tap on a link in a reply said "Can't open this
  * note — bad note path"): the bot wrote a vault-note link to a file in its workspace (chat 123, message 456). The app
  * passes every note path to the gateway as it is and opens suslik://workspace links; the server decides.
  */

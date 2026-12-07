@@ -1,5 +1,5 @@
 # Sourced by smoke.sh for the page "chipwrap", once per width and theme ($1 = WxH, $2 = dpi, $theme).
-# Inline chips at the end of a line (owner, 2026-11-25: a note chip that wrapped onto a second line left an icon-wide
+# Inline chips at the end of a line (owner: a note chip that wrapped onto a second line left an icon-wide
 # gap before it). Demo chat "Chips at the line end" (sus DemoCards.CHIP_WRAP): one paragraph per kind of chip (note,
 # meeting, mail, person, workspace document, chat, inline code), each where it has to wrap, then a source chip longer
 # than a line. Measured from the screenshots by chipwrap_check.py; the app only says where the reply's lines are.

@@ -81,8 +81,8 @@ public final class SusOrganiser {
   }
 
   /**
-   * His approval being carried out in the background (gateway view.archiving): "Archiving 39 chats…" while it runs; after
-   * a failure "Archived 2 of 39 chats: <why>" (failed), and pressing Archive again carries on (Try again).
+   * His approval being carried out in the background (gateway view.archiving): "Archiving 12 chats…" while it runs; after
+   * a failure "Archived 2 of 12 chats: <why>" (failed), and pressing Archive again carries on (Try again).
    */
   public static final class Archiving {
     public final int count, done, archived;
@@ -254,8 +254,8 @@ public final class SusOrganiser {
   // ------------------------------------------------------------------ what the screens say
 
   /**
-   * The pill's words while his approval is carried out, longest first: "Archiving 39 chats…", "Archiving 39…"; after a
-   * failure the server's "Archived 2 of 39 chats: <why> · Try again", then "Archived 2 of 39 · Try again".
+   * The pill's words while his approval is carried out, longest first: "Archiving 12 chats…", "Archiving 12…"; after a
+   * failure the server's "Archived 2 of 12 chats: <why> · Try again", then "Archived 2 of 12 · Try again".
    */
   public static List<String> archivingLabels (Archiving a) {
     List<String> out = new ArrayList<>();

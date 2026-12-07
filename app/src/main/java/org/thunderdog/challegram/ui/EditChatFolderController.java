@@ -250,7 +250,7 @@ public class EditChatFolderController extends EditBaseController<EditChatFolderC
     }
 
     // Suslik: a folder is its chats (the gateway's folders have a name, an emoji and chats; no chat types, exclusions or
-    // invite links, which did nothing here; owner, 2026-11-11).
+    // invite links, which did nothing here; owner).
     items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, "Chats", false));
     items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
     items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_folderIncludeChats, R.drawable.baseline_add_24, "Add chats", false).setTextColorId(ColorId.textNeutral));

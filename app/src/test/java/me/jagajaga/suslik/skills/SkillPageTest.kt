@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** A learned skill as the page a tap on a "💾 Learned" notice opens (owner, 2026-11-15: "click and see it"). */
+/** A learned skill as the page a tap on a "💾 Learned" notice opens (owner: "click and see it"). */
 class SkillPageTest {
   private fun text(r: TdApi.RichText): String = when (r) {
     is TdApi.RichTextPlain -> r.text

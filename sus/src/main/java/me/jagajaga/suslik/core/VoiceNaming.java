@@ -16,7 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Namings in progress, app-wide (owner, 2026-11-17: "When I select a person for the voice, I don't see the progress of
+ * Namings in progress, app-wide (owner: "When I select a person for the voice, I don't see the progress of
  * processing that"). Picking a person for a voice asks Meeting Sync with {@code ?async=true}; it answers 202 with a task
  * the app follows at {@code GET /v1/voices/tasks/<id>} (docs/API.md "Naming a voice (progress)"): saving → learning
  * (N samples) → searching (k of N other voices) → relabelling (k of K meetings), then a result or an error. The gateway

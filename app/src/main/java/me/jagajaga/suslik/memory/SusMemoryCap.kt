@@ -17,7 +17,7 @@ import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.tool.UI
 
 /**
- * Memory ▸ Your cap (owner, 2026-11-26: "in memory let me control cap in apps"; core [MemoryCap], GET / PUT
+ * Memory ▸ Your cap (owner: "in memory let me control cap in apps"; core [MemoryCap], GET / PUT
  * /api/v1/memory-import/cap). A tap on the row opens Telegram X's option sheet: a subscription's shares (the setup's
  * 10/20/35/50 %) each with the time left at it, and Other… for any whole percent; an API key's Per day / Per month,
  * then the dollars in Telegram X's input alert, whose hint shows the time left as he types. Picking (or Save) applies

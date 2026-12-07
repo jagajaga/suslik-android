@@ -102,7 +102,7 @@ public class SelectionLayoutTest {
   }
 
   // The message slides right in selection mode (room for its check circle) and when swiped; the text records where it
-  // was laid out. Owner, 2026-11-22: "живой" selected, the highlight and handles two letters to its left.
+  // was laid out. Owner: "живой" selected, the highlight and handles two letters to its left.
 
   @Test
   public void theSelectionModeRoomAndTheSwipeBothMoveTheContentRight () {

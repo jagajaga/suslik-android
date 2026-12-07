@@ -13,7 +13,7 @@ import org.thunderdog.challegram.tool.UI
 
 /**
  * The assistant's learned skills (OpenClaw's skill workshop), read-only, through the gateway (/api/v1/skills). A tap on
- * a skill named in a "💾 Learned: updated `x`" notice opens it over the chat (owner, 2026-11-15: "I want to be able to
+ * a skill named in a "💾 Learned: updated `x`" notice opens it over the chat (owner: "I want to be able to
  * click and see it").
  */
 // feature: skills

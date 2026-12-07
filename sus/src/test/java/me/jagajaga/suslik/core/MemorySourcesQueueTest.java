@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.TreeSet;
 
 /**
- * A source's setup offline (owner, 2026-11-26: "all apps must be fast and work offline with cache"): what waits (one
+ * A source's setup offline (owner: "all apps must be fast and work offline with cache"): what waits (one
  * per source and setting, the newest; Back up now and Feed now once each; removing never), the page drawing it as set
  * and marked as waiting, a newer change surviving the older one's answer, the queue kept across restarts, which
  * failures mean "offline", and the lines saying how old the kept answer is.

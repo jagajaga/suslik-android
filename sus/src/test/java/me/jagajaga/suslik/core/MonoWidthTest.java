@@ -10,7 +10,7 @@ import org.junit.Test;
 
 /**
  * Tables and code blocks follow the bubble's real width ({@link Markdown#monoColumns()}, measured by the app at the
- * chat font size): owner, 2026-11-11, "fix monospace things, they always поехавшие".
+ * chat font size): owner, "fix monospace things, they always поехавшие".
  */
 public class MonoWidthTest {
   private static final String TRIP = "| Dates | Where | Bookings |\n|---|---|---|\n"

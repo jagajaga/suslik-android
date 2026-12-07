@@ -24,7 +24,7 @@ import org.thunderdog.challegram.tool.Fonts
 import org.thunderdog.challegram.tool.Screen
 
 /**
- * The way to the AI's folder suggestions from the chat list (owner, 2026-11-11: they were only in a folder tab's
+ * The way to the AI's folder suggestions from the chat list (owner: they were only in a folder tab's
  * long-press menu): a slim glass pill at the bottom, left of the compose button, "✦ 3 folder suggestions" and ✕. A tap
  * opens them ([SusFolderSuggestions]); ✕ hides the pill until the set of suggestions changes. Shown only when some
  * wait. The capsule glass of the chat's pinned bar (STYLE_DENSE, a soft shadow): the same pill, not a new one.

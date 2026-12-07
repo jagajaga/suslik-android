@@ -28,7 +28,7 @@ import java.util.TimeZone;
 import java.util.UUID;
 
 /**
- * The room session's transcript kept on the phone until the gateway has it (owner, 2026-11-25, after a gateway
+ * The room session's transcript kept on the phone until the gateway has it (owner, after a gateway
  * redeploy during a call lost one): one file per call, {@code <dir>/<local id>.jsonl}, a JSON record per line.
  *
  * <ul>

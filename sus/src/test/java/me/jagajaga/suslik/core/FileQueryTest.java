@@ -16,7 +16,7 @@ import java.util.Map;
 import java.util.TimeZone;
 import java.util.stream.Collectors;
 
-/** Owner, 2026-11-18: "in files make sort, search etc" (as Finder / Google Drive). */
+/** Owner: "in files make sort, search etc" (as Finder / Google Drive). */
 public class FileQueryTest {
   private static final TimeZone TZ = TimeZone.getTimeZone("Europe/Moscow");
   /** Wednesday 2026-11-18 12:00 Moscow. */

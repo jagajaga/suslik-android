@@ -6,7 +6,7 @@ import org.junit.Test;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/** When another device's draft may replace the composer's text: never while he is typing here (owner, 2026-11-18). */
+/** When another device's draft may replace the composer's text: never while he is typing here (owner). */
 public class ComposerSyncTest {
   @Test
   public void anUnfocusedComposerAlwaysShowsTheNewestDraft () {

@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * A card's title and text as the end of its message's text, so they read like the rest of the reply: Markdown,
- * several paragraphs, selectable and copied with the message (owner, 2026-11-21: "не вижу карточку" — a draft reply's
+ * several paragraphs, selectable and copied with the message (owner: "не вижу карточку" — a draft reply's
  * card showed Send / Edit / Skip and no draft).
  *
  * <ul>

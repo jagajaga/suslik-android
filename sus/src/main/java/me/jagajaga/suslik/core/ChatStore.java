@@ -22,7 +22,7 @@ import java.util.Map;
 /**
  * The chat list and each recent chat's newest messages, kept on this phone next to the account's session
  * ({@value #FILE_NAME}), so a cold start shows the chats and their history at once, also offline, and then catches up
- * (owner, 2026-11-26: "all apps must be fast and work offline with cache"). Written by the engine a few seconds after
+ * (owner: "all apps must be fast and work offline with cache"). Written by the engine a few seconds after
  * the chats or their messages change and when the app leaves the screen; read once when the session loads. The
  * server stays the truth: the first chat list from it replaces what was read here (chats gone there go here too), and
  * {@link CatchUp} fetches what each held window missed.

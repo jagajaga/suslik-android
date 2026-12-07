@@ -413,7 +413,7 @@ public class CatchUpFlowTest {
   }
 
   /**
-   * Owner, 2026-11-22: the gateway merged duplicate bot replies (#10) and removed the copies with messages.deleted; a
+   * Owner: the gateway merged duplicate bot replies (#10) and removed the copies with messages.deleted; a
    * running phone that missed those events kept showing them until a restart. Back online, the open chat drops what the
    * server no longer returns: a copy in the middle and one on top.
    */

@@ -14,7 +14,7 @@ package me.jagajaga.suslik.core;
  *   "see [Note]."), to the next line.</li>
  *   <li>Only a chip wider than a whole line breaks. Its disc is on its first part only, so the parts it wrapped onto
  *   start at the line's left edge with a pill's padding, not a disc's room. A disc's room there was an empty
- *   icon-wide gap before the wrapped words (owner, 2026-11-25).</li>
+ *   icon-wide gap before the wrapped words (owner).</li>
  * </ul>
  * Widths are in pixels.
  */

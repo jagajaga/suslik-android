@@ -98,7 +98,7 @@ object NotesDemo {
   private fun all(): List<Demo> = notes + daily()
 
   /** Folder sizes as on the owner's vault. */
-  private val folders = listOf("Daily" to 400, "Gmail" to 12000, "People" to 600, "Projects" to 90, "Real Meetings" to 1200, "Telegram" to 1500)
+  private val folders = listOf("Daily" to 120, "Gmail" to 3400, "People" to 85, "Projects" to 40, "Real Meetings" to 210, "Telegram" to 640)
 
   /** Notes the demo has "opened lately" (Recent on the Notes page). */
   val recent: List<NoteRow> get() = listOf("Real Meetings/Meeting 1.md", "People/Blake Ito.md", "Projects/Note 2.md")

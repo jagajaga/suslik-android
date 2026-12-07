@@ -7,7 +7,7 @@ package me.jagajaga.suslik.core;
 /**
  * How large a message picture may be decoded, and whether the image cache may hold it.
  *
- * <p>Owner, 2026-11-02 … 11-22 (five reports): his just-sent screenshot was an empty bubble of the right size. The
+ * <p>Owner … 11-22 (five reports): his just-sent screenshot was an empty bubble of the right size. The
  * phone sends the original file (a phone screenshot is 1440x3120), Telegram X decoded a photo alone in its bubble at
  * the file's full size (18.0 MB as ARGB), and its memory cache holds at most 15 MiB: putting the picture in evicted the
  * picture itself, and the cache recycles what it evicts, before the bubble ever got it. The read counted as done, the

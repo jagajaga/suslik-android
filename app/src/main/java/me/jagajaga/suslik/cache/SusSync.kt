@@ -24,7 +24,7 @@ import org.thunderdog.challegram.tool.Screen
 import org.thunderdog.challegram.tool.UI
 
 /**
- * How fresh a cached screen is: the one freshness indicator of the app (owner, 2026-11-26: "all apps must be fast
+ * How fresh a cached screen is: the one freshness indicator of the app (owner: "all apps must be fast
  * and work offline with cache"; the contract shared with the Mac app). Never a spinner over data the phone has:
  * - nothing while a refresh is quick (under [SLOW_MS]) or done;
  * - "Updating…" when it takes longer (at once when the data on screen is known to be old, [SusCache.invalidate]);

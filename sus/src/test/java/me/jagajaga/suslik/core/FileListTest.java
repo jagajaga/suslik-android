@@ -68,7 +68,7 @@ public class FileListTest {
     for (FileList.Entry x : FileList.parse(DemoFiles.list(fb, "/api/v1/files?chatId=" + varmond))) assertEquals(varmond, x.chatId);
     assertTrue("a demo PDF opens", new String(DemoFiles.bytes(e.stream().filter(x -> x.name.endsWith(".pdf")).findFirst().get().fileId)).startsWith("%PDF"));
   }
-  /** Owner, 2026-11-11: "select multiple and share or zip". Entries of one zip never share a name. */
+  /** Owner: "select multiple and share or zip". Entries of one zip never share a name. */
   @Test
   public void zipNamesNeverCollide () {
     assertEquals(java.util.Arrays.asList("Deck.pdf", "Deck (2).pdf", "deck (3).PDF", "notes", "notes (2)", "a_b.txt", "file"),
@@ -95,7 +95,7 @@ public class FileListTest {
     assertFalse(s.isActive());
   }
 
-  /** Owner, 2026-11-11: "each loading of the preview is refreshing the screen". A reload with the same files redraws nothing. */
+  /** Owner: "each loading of the preview is refreshing the screen". A reload with the same files redraws nothing. */
   @Test
   public void sameRowsOnlyWhenNothingShownChanged () throws Exception {
     List<FileList.Entry> a = FileList.parse(JSON), b = FileList.parse(JSON);
@@ -104,7 +104,7 @@ public class FileListTest {
     assertFalse(FileList.sameRows(a, FileList.parse(JSON.replace("Deck.pdf", "Deck2.pdf"))));
     assertFalse(FileList.sameRows(null, b));
   }
-  /** Owner, 2026-11-11: "in files we should also be able to see meeting transcripts (not audio)". */
+  /** Owner: "in files we should also be able to see meeting transcripts (not audio)". */
   @Test
   public void transcriptsMixInUnderAllAndAloneUnderTranscripts () throws Exception {
     List<FileList.Entry> files = FileList.parse(JSON); // dates 1794200000, 1794190000, 1794100000

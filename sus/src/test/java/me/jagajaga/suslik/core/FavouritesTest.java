@@ -21,7 +21,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
-/** Favourites (owner, 2026-11-07): a star on any message, the same on every device, and the list of them. */
+/** Favourites (owner): a star on any message, the same on every device, and the list of them. */
 public class FavouritesTest {
   private final BlockingQueue<TdApi.Object> updates = new ArrayBlockingQueue<>(10_000);
   private final List<TdApi.Object> seen = new ArrayList<>();

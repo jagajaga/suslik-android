@@ -60,7 +60,7 @@ public final class FileList {
       return "video".equals(kind);
     }
 
-    /** A meeting's transcript (owner, 2026-11-11: "in files we should also see meeting transcripts, not audio"). */
+    /** A meeting's transcript (owner: "in files we should also see meeting transcripts, not audio"). */
     public boolean isTranscript () {
       return TRANSCRIPT.equals(kind);
     }

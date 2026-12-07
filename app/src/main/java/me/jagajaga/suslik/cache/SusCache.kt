@@ -11,7 +11,7 @@ import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /**
- * What the screens last showed, kept on the phone per signed-in account (owner, 2026-11-11: "not loading + we need
+ * What the screens last showed, kept on the phone per signed-in account (owner: "not loading + we need
  * cache for meetings and people"; 2026-11-26: "all apps must be fast and work offline with cache"): People and
  * Meetings (the lists, a person's page, a recording's detail), and every section's GET answers through [SusGet]
  * (Graphs, Memory, Notes, Inbox, Favourites, Files, Settings, Connections), each with the server's ETag.

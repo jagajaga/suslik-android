@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * No calls in Suslik (owner, 2026-11-16): every place Telegram X offers a voice or video call asks SusCalls.offered()
+ * No calls in Suslik (owner): every place Telegram X offers a voice or video call asks SusCalls.offered()
  * (false) first. Fails when a call entry point is added, or an existing one loses its check: a call button, a "Call"
  * menu item, the Calls tab or its button, calls privacy, call notification settings.
  */

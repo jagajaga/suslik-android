@@ -1970,7 +1970,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   public void fillMenuItems (int id, HeaderView header, LinearLayout menu) {
     if (id == R.id.menu_main) {
       header.addLockButton(menu);
-      // Suslik: every folder in one list (owner, 2026-11-11: "in tabs where there are folders, I need a dropdown list
+      // Suslik: every folder in one list (owner: "in tabs where there are folders, I need a dropdown list
       // with them"), a round glass button between the tab strip and search; shown while there are folders.
       suslikFoldersButton = header.addButton(menu, R.id.menu_btn_suslikFolders, R.drawable.baseline_keyboard_arrow_down_24, 49f, this, getHeaderIconColorId());
       suslikFoldersButton.setContentDescription("All folders");

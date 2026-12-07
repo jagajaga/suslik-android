@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.TimeZone;
 
 /**
- * Finding a file in Files (owner, 2026-11-18: "in files make sort, search etc"; as Finder / Google Drive): the whole
+ * Finding a file in Files (owner: "in files make sort, search etc"; as Finder / Google Drive): the whole
  * list is on the phone (every page of GET /api/v1/files), so sorting, filtering and grouping are local and instant.
  * Search matches names and chat titles here at once and adds what the gateway's find (types=file: typos, the other
  * keyboard layout or script, and the text inside files) answers a moment later, by file id. Pure, JVM-tested; the

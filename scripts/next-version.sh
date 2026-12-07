@@ -1,6 +1,6 @@
 #!/bin/sh
 # Prints the version of the next release ("2.1.5"): one patch above the latest GitHub release, and never below the
-# VERSION file (owner, 2026-11-16: "normal numbers for versions"; raise the major or minor by editing VERSION).
+# VERSION file (owner: "normal numbers for versions"; raise the major or minor by editing VERSION).
 #   next-version.sh android|mac
 set -eu
 base=$(tr -d ' \n' < "$(dirname "$0")/../VERSION")

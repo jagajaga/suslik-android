@@ -54,7 +54,7 @@ import kotlin.math.roundToInt
  * ([CheckBoxView.drawStatic], [RadioView.drawStatic], [TogglerView.drawStatic]), theme colours and Roboto. Its height
  * depends only on the card and the width, never on what is picked, so ticking never moves the chat.
  *
- * The card is a message in the chat at its full height (owner, 2026-11-18: "this must be extended in the chat, not a
+ * The card is a message in the chat at its full height (owner: "this must be extended in the chat, not a
  * popup"): every row it shows is whole, nothing scrolls inside it and nothing opens over the chat. A long checklist
  * shows its first rows and "Show all 24", which unfolds the rest in place ([CardFold]); an answered card is compact,
  * its title and "✓ answer · date", a checklist with "Show the list" to see what was ticked.

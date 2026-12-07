@@ -1,7 +1,7 @@
 package me.jagajaga.suslik.core;
 
 /**
- * One-tap asks on the live screen (owner, 2026-11-24, after Fireflies' "Live Assist"): each sends a predefined ask
+ * One-tap asks on the live screen (owner, after Fireflies' "Live Assist"): each sends a predefined ask
  * over the live socket (`live.ask` with `action`; gateway docs/API.md "Live meeting assistant"), and its answer streams
  * into the usual answer card. The gateway writes the prompt and, for {@link #CATCHUP}, cuts the last minute out of the
  * transcript by its timestamps; the phone only names the action and the card's label.

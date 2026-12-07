@@ -163,15 +163,15 @@ public class SusOrganiserTest {
   /** The server's line while it archives and after a failure (Try again), and none when it is not there. */
   @Test
   public void parsesTheArchivingLine () {
-    SusOrganiser.View run = SusOrganiser.parse(VIEW.replace("\"today\":", "\"archiving\":{\"count\":39,\"done\":5,\"archived\":5,\"failed\":false,\"reason\":\"\",\"text\":\"Archiving 39 chats…\"},\"today\":"));
-    assertEquals(39, run.archiving.count);
+    SusOrganiser.View run = SusOrganiser.parse(VIEW.replace("\"today\":", "\"archiving\":{\"count\":12,\"done\":5,\"archived\":5,\"failed\":false,\"reason\":\"\",\"text\":\"Archiving 12 chats…\"},\"today\":"));
+    assertEquals(12, run.archiving.count);
     assertEquals(5, run.archiving.done);
     assertFalse(run.archiving.failed);
-    assertEquals(Arrays.asList("Archiving 39 chats…", "Archiving 39…"), SusOrganiser.archivingLabels(run.archiving));
-    SusOrganiser.View failed = SusOrganiser.parse(VIEW.replace("\"today\":", "\"archiving\":{\"count\":39,\"done\":2,\"archived\":2,\"failed\":true,\"reason\":\"OpenClaw did not answer\",\"text\":\"Archived 2 of 39 chats: OpenClaw did not answer\"},\"today\":"));
+    assertEquals(Arrays.asList("Archiving 12 chats…", "Archiving 12…"), SusOrganiser.archivingLabels(run.archiving));
+    SusOrganiser.View failed = SusOrganiser.parse(VIEW.replace("\"today\":", "\"archiving\":{\"count\":12,\"done\":2,\"archived\":2,\"failed\":true,\"reason\":\"OpenClaw did not answer\",\"text\":\"Archived 2 of 12 chats: OpenClaw did not answer\"},\"today\":"));
     assertTrue(failed.archiving.failed);
     assertEquals("OpenClaw did not answer", failed.archiving.reason);
-    assertEquals(Arrays.asList("Archived 2 of 39 chats: OpenClaw did not answer · Try again", "Archived 2 of 39 · Try again"), SusOrganiser.archivingLabels(failed.archiving));
+    assertEquals(Arrays.asList("Archived 2 of 12 chats: OpenClaw did not answer · Try again", "Archived 2 of 12 · Try again"), SusOrganiser.archivingLabels(failed.archiving));
     assertFalse("hiding the running line does not hide a failure", run.archiving.key().equals(failed.archiving.key()));
     assertNull(SusOrganiser.parse(VIEW).archiving);
     assertNull(SusOrganiser.parse(VIEW.replace("\"today\":", "\"archiving\":null,\"today\":")).archiving);

@@ -46,7 +46,7 @@ import kotlin.math.min
  * scrolls the page (the graph is part of a list); a sideways drag or any drag once zoomed belongs to the graph, and the
  * screen does not start its side-menu / back swipe from inside it (SusGraphsController.canSlideBackFrom).
  *
- * Circles (owner, 2026-11-19: "show lines, make it more interactive and if I zoom in show more people"): semantic zoom
+ * Circles (owner: "show lines, make it more interactive and if I zoom in show more people"): semantic zoom
  * (GraphReveal): the fitted picture shows the most important people (each circle's leads among them); pinching in
  * reveals more by rank, with their names where they fit and their lines; zooming out hides them. Everyone is laid out
  * once, so revealing never moves a dot. Each circle is a faint region of its colour. A tap on a dot lights it, its ties

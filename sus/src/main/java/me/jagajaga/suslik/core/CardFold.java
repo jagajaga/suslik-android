@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.TimeZone;
 
 /**
- * How much of a card the chat shows (owner, 2026-11-18: "this must be extended in the chat, not a popup"). A card is
+ * How much of a card the chat shows (owner: "this must be extended in the chat, not a popup"). A card is
  * a message in the list at full height: no inner scroll, no faded last row, no bottom sheet. A long checklist shows
  * its first {@link #SHOWN} rows and "Show all 24", which unfolds the rest in place; a list only a little longer
  * than that shows whole. An answered card is compact: its title and "✓ answer · date" (as the Mac shows it), and a

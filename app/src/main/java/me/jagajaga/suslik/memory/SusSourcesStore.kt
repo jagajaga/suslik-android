@@ -17,7 +17,7 @@ import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.tool.UI
 
 /**
- * The sources' setup on the phone (owner, 2026-11-26: "all apps must be fast and work offline with cache"): the last
+ * The sources' setup on the phone (owner: "all apps must be fast and work offline with cache"): the last
  * GET /api/v1/memory/sources answer, kept with the app's page cache ([SusCache], per account), so Data health's rows
  * and a source's page show at once and offline; and the changes made while the server could not be reached
  * (core [MemorySourcesQueue], kept there too), sent in order by [flush] when it can be reached again. A change the

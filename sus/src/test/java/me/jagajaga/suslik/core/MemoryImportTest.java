@@ -160,7 +160,7 @@ public class MemoryImportTest {
   @Test
   public void subscriptionShowsNoTimeLeftUntilItHasARate () throws Exception {
     MemoryImport m = demo("subscription");
-    // no placeholder sentence about a time it does not know (the owner, 2026-12-02)
+    // no placeholder sentence about a time it does not know (the owner)
     assertEquals("120 of 12,000 conversation-days", MemoryImportText.detail(m, NOW, BERLIN, true));
     assertNull(MemoryImportText.costLeft(m));
     // a subscription never shows a price, even if a server sent one

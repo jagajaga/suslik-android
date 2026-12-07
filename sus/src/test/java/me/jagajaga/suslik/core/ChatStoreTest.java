@@ -29,7 +29,7 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * The chat list and recent history kept on the phone ({@link ChatStore}): a cold start shows them at once, also with
- * the network down, and the server's answer then replaces them (owner, 2026-11-26: "all apps must be fast and work
+ * the network down, and the server's answer then replaces them (owner: "all apps must be fast and work
  * offline with cache").
  */
 public class ChatStoreTest {
