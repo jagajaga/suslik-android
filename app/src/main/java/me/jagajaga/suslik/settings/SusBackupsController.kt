@@ -129,7 +129,7 @@ class SusBackupsController(context: Context, tdlib: Tdlib) : SusList(context, td
     }
     addCard(places)
 
-    // feature: settings.backups (copies: his own add-ons, each opens its add-on sheet)
+    // The copies (his own add-ons): each row opens its add-on sheet.
     if (page.copies.isNotEmpty() || page.addCopy) {
       addHeader("Copies")
       val rows = page.copies.map { r -> info(R.id.btn_suslikBackupsCopy, R.drawable.baseline_folder_copy_24, r.label, r.value, r.tone).setData(r.id) }.toMutableList()
