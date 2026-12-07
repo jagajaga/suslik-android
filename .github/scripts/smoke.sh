@@ -259,6 +259,25 @@ if [ -n "${SUSLIK_GATE:-}" ]; then
   part() { case "$GATE_PARTS" in *" $1 "*) return 0 ;; esac; return 1; }
   for p in $GATE_PARTS; do case "$p" in launch|photo[1-4]|offline[12]) ;; *) echo "::error::unknown gate part: $p"; exit 1 ;; esac; done
   echo "gate parts:$GATE_PARTS"
+  # The cold starts measure the host as much as the app once the CI build server is oversubscribed: on spike, 7 Dec, a
+  # 1-minute load of 140 on 20 cores, the emulator up in 190 s instead of 68 and every cold start 2-3x its budget, while
+  # the same commits passed on a quiet host. The box runs at most three emulators now (ci-slot.sh in ci.yml), but the
+  # load of its other jobs remains; waiting for it to drop did not help (still 6 per core after 8 minutes). So on a host
+  # over QUIET_LOAD per core the cold-start budgets grow with the load, by at most OFF_SCALE_MAX, and the run says so:
+  # 14.4 s worst, below the 15 s a screen takes when it waits for the network, so that still fails. (From #7.)
+  QUIET_LOAD=${QUIET_LOAD:-1.5}; OFF_SCALE_MAX=${OFF_SCALE_MAX:-1.8}
+  loaded_host() {
+    local load scale
+    load=$(awk -v n="$(nproc)" '{ printf "%.2f", $1 / n }' /proc/loadavg)
+    echo "host: load $load per core"
+    awk -v l="$load" -v q="$QUIET_LOAD" 'BEGIN { exit !(l > q) }' || return 0
+    scale=$(awk -v l="$load" -v q="$QUIET_LOAD" -v m="$OFF_SCALE_MAX" 'BEGIN { s = l / q; if (s > m) s = m; printf "%.2f", s }')
+    OFF_BUDGET_MS=$(awk -v b="${OFF_BUDGET_MS:-8000}" -v s="$scale" 'BEGIN { printf "%d", b * s }')
+    OFF_MEDIAN_MS=$(awk -v b="${OFF_MEDIAN_MS:-4000}" -v s="$scale" 'BEGIN { printf "%d", b * s }')
+    export OFF_BUDGET_MS OFF_MEDIAN_MS
+    echo "::warning::the CI host is loaded ($load per core): cold-start budgets x$scale (${OFF_BUDGET_MS} ms, median ${OFF_MEDIAN_MS} ms)"
+  }
+  if part offline1 || part offline2; then loaded_host; fi
   if part launch; then
   # No Telegram X promo sheet over the first open (UpstreamPromos: "Folders are here!" covered Settings, 2026-11-28).
   # The chat list offers its sheets once connected, so look a few seconds after the list shows: any open popup layer
