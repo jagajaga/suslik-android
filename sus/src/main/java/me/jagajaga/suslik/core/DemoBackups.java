@@ -24,7 +24,7 @@ public final class DemoBackups {
 
   /** The states the captures show. */
   public static final List<String> VARIANTS = Arrays.asList("working", "key", "partial", "running", "failed", "restore-failed",
-    "not-verified", "unknown", "refused", "unchecked", "not-set-up", "old-server", "no-key", "storagebox");
+    "not-verified", "unknown", "refused", "unchecked", "not-set-up", "old-server", "no-key", "storagebox", "remote", "remote-unnamed");
 
   private String variant = "key";
   private boolean confirmed;
@@ -51,6 +51,7 @@ public final class DemoBackups {
     manualAt = 0;
     manualRunsUntil = 0;
     destination = "not-set-up".equals(v) ? null : "storagebox".equals(v) ? storageBox("u123456.your-storagebox.de")
+      : "remote".equals(v) ? remote("An SFTP server (backup.example.net)") : "remote-unnamed".equals(v) ? remote(null)
       : s3("hetzner", "fsn1.your-objectstorage.com", DEMO_BUCKET);
     return true;
   }
@@ -134,6 +135,15 @@ public final class DemoBackups {
     try {
       return new SecretsClient.Reply(202, "application/json",
         new JSONObject().put("started", true).put("since", t).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8), null);
+    } catch (JSONException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private static JSONObject remote (String label) {
+    try {
+      JSONObject r = new JSONObject().put("kind", "remote");
+      return label == null ? r : r.put("label", label);
     } catch (JSONException e) {
       throw new IllegalStateException(e);
     }

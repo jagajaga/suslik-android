@@ -247,6 +247,18 @@ public class BackupPageTest {
     return healthy().put("destination", d).put("canChangeDestination", true);
   }
 
+  private static JSONObject remote (Object label) throws Exception {
+    return healthy().put("destination", new JSONObject().put("kind", "remote").put("label", label)).put("canChangeDestination", true);
+  }
+
+  @Test public void theShapeTakesARemotesLabelOfAtMost80 () throws Exception {
+    org.json.JSONObject def = ExtensionShape.def("backupOverview");
+    assertEquals(new java.util.ArrayList<String>(), ExtensionShape.problems(remote("y".repeat(80)), def, "$"));
+    assertEquals(new java.util.ArrayList<String>(), ExtensionShape.problems(healthy().put("destination", new JSONObject().put("kind", "remote")), def, "$"));
+    assertFalse(ExtensionShape.problems(remote("y".repeat(81)), def, "$").isEmpty());
+    assertFalse("disk has no label", ExtensionShape.problems(healthy().put("destination", new JSONObject().put("kind", "disk").put("label", "x")), def, "$").isEmpty());
+  }
+
   @Test public void anOlderServerShowsNoDestinationRowAndNoButton () throws Exception {
     BackupPage p = page(healthy());
     assertNull("no row", p.destination);
@@ -275,6 +287,14 @@ public class BackupPageTest {
     assertEquals("This server's own disk", disk.destination.label);
     assertEquals("Protects against mistakes, not against losing the server.", disk.destination.value);
     assertEquals("A place set up on the server's command line", page(at("remote", null, null, null)).destination.label);
+    // a hand-made place the server names: its label, else the fixed words (empty, blank, too long, two lines)
+    assertEquals("Dropbox", page(remote("  Dropbox ")).destination.label);
+    assertEquals("An SFTP server (backup.example.net)", page(remote("An SFTP server (backup.example.net)")).destination.label);
+    assertEquals("", page(remote("Google Drive")).destination.value);
+    for (Object none : new Object[] {JSONObject.NULL, "", "   ", "x".repeat(81), "Two\nlines"}) {
+      assertEquals(String.valueOf(none), BackupPage.REMOTE, page(remote(none)).destination.label);
+    }
+    assertEquals("80 is fine", "y".repeat(80), page(remote("y".repeat(80))).destination.label);
     // a Storage Box the setup page made: its name and, smaller, its host; changing it still offers the three S3 choices
     BackupPage box = page(healthy().put("destination", new JSONObject().put("kind", "storagebox").put("host", "u000001.your-storagebox.de"))
       .put("canChangeDestination", true));
@@ -308,6 +328,10 @@ public class BackupPageTest {
       if (v.equals("old-server")) {
         assertNull(p.destination);
         assertEquals("", p.destinationButton);
+      } else if (v.equals("remote")) {
+        assertEquals("An SFTP server (backup.example.net)", p.destination.label);
+      } else if (v.equals("remote-unnamed")) {
+        assertEquals(BackupPage.REMOTE, p.destination.label);
       } else if (v.equals("storagebox")) {
         assertEquals("Hetzner Storage Box", p.destination.label);
         assertEquals("u123456.your-storagebox.de", p.destination.value);

@@ -569,8 +569,15 @@ public final class Extensions {
       public final String provider;
       /** A bare host name (s3, storagebox) and a bucket name (s3); "" when the server sent something else. */
       public final String host, bucket;
+      /** remote only: what the server calls the place ("Dropbox"), one line of at most 80 characters; "" when not said. */
+      public final String label;
 
       public Destination (String kind, String provider, String host, String bucket) {
+        this(kind, provider, host, bucket, "");
+      }
+
+      public Destination (String kind, String provider, String host, String bucket, String label) {
+        this.label = label;
         this.kind = kind;
         this.provider = provider;
         this.host = host;
@@ -580,12 +587,21 @@ public final class Extensions {
       static final List<String> KINDS = java.util.Arrays.asList("s3", "storagebox", "disk", "remote");
       static final List<String> PROVIDERS = java.util.Arrays.asList("hetzner", "digitalocean", "aws", "other");
 
+      /** A remote's label as the row may show it: trimmed, one line, at most 80 characters; "" otherwise (the fallback words). */
+      static String label (JSONObject d) {
+        String l = d.isNull("label") ? "" : d.optString("label", "").trim();
+        if (l.isEmpty() || l.codePointCount(0, l.length()) > 80) return "";
+        for (int i = 0; i < l.length(); i++) if (Character.isISOControl(l.charAt(i))) return "";
+        return l;
+      }
+
       /** Reads it; null for a kind this app does not know (no row rather than a wrong one). */
       static Destination of (JSONObject d) {
         if (d == null || !KINDS.contains(d.optString("kind"))) return null;
         String kind = d.optString("kind");
         String host = d.optString("host", "");
         if ("storagebox".equals(kind)) return new Destination(kind, "", host.matches("[a-z0-9.-]{1,253}") ? host : "", "");
+        if ("remote".equals(kind)) return new Destination(kind, "", "", "", label(d));
         if (!"s3".equals(kind)) return new Destination(kind, "", "", "");
         String p = d.optString("provider");
         String bucket = d.optString("bucket", "");

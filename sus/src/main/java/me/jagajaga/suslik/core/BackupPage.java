@@ -183,6 +183,7 @@ public final class BackupPage {
   // ---------------------------------------------------------------- where backups go
 
   public static final String NOWHERE = "Nowhere yet: backups are off.";
+  public static final String REMOTE = "A place set up on the server's command line";
 
   /** The "Where backups go" row, or null when the server does not say (an older server). */
   static Row destination (Extensions.BackupSummary b) {
@@ -191,7 +192,8 @@ public final class BackupPage {
     if (d == null) return new Row(NOWHERE, "", Tone.BAD);
     switch (d.kind) {
       case "disk": return new Row("This server's own disk", "Protects against mistakes, not against losing the server.", Tone.NEUTRAL);
-      case "remote": return new Row("A place set up on the server's command line", "", Tone.NEUTRAL);
+      // a hand-made place the server can name ("Dropbox"), else the fixed words
+      case "remote": return new Row(d.label.isEmpty() ? REMOTE : d.label, "", Tone.NEUTRAL);
       case "storagebox": return new Row("Hetzner Storage Box", d.host, Tone.NEUTRAL);
       default: {
         String name = BackupDestination.providerName(d.provider, d.host);

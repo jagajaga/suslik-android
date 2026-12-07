@@ -1162,8 +1162,25 @@
               "properties": {
                 "kind": {
                   "enum": [
-                    "disk",
                     "remote"
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "disk"
                   ]
                 }
               }
