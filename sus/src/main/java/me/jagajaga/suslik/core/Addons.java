@@ -383,9 +383,16 @@ public final class Addons {
   public static String next (Connect.Connector c, long nowSeconds, When.Style s) {
     Addon a = c.addon;
     if (a == null || paused(c)) return "";
-    if (a.isRecipe()) return a.setup.isEmpty() ? a.schedule : a.setup;
+    // a recipe's setup is often the row's own sentence already ("Finish setting up: …"): never the same line twice
+    if (a.isRecipe()) return recipeWords(c);
     if (a.nextRun <= 0) return "";
     return "Next " + (a.nextRun - nowSeconds < 24 * 3600 ? When.time(a.nextRun, s) : When.when(a.nextRun, nowSeconds, s));
+  }
+
+  /** A recipe's "when" words: its setup still to do, else its schedule; "" when that is the row's sentence already. */
+  static String recipeWords (Connect.Connector c) {
+    String w = c.addon.setup.isEmpty() ? c.addon.schedule : c.addon.setup;
+    return w.equals(c.detail) ? "" : w;
   }
 
   /** The sheet's "Last run" line: how long ago, then what it did (or why it failed); "" before its first run. */

@@ -98,6 +98,11 @@ public class BackupCopiesTest {
     assertEquals("no account before the sign-in", 1, b.rows.size());
     assertEquals("Sentence for needs_signin.", b.detail);
     assertEquals("Needs your sign-in", BackupCopies.status(read(copy("needs_signin"))));
+    assertTrue("it waits for him: the clock, never a pause", BackupCopies.waitsForYou(read(copy("needs_signin"))));
+    assertEquals(Connect.Tone.MOVING, BackupCopies.tone(read(copy("needs_signin"))));
+    assertTrue(BackupCopies.waitsForYou(read(copy("ready"))));
+    assertFalse(BackupCopies.waitsForYou(read(copy("paused"))));
+    assertFalse(BackupCopies.waitsForYou(read(copy("on"))));
   }
 
   @Test public void signingInShowsProgressCancelAndThePasteField () {
@@ -424,6 +429,9 @@ public class BackupCopiesTest {
     assertTrue(BackupCopies.isCopy(row));
     assertEquals(Addons.Section.ADDONS, Addons.section(row));
     assertEquals("Finish setting up: sign in to Google Drive.", row.addon.setup);
+    assertEquals("Finish setting up: sign in to Google Drive.", Addons.subtitle(row));
+    assertEquals("the row does not say its setup twice", "", Addons.next(row, NOW, UTC));
+    assertEquals("After the nightly backup", Addons.next(ov.more.get("my-copy-dropbox"), NOW, UTC));
     assertTrue(BackupCopies.isCopy(ov.more.get("my-copy-dropbox")));
     assertFalse(BackupCopies.isCopy(ov.more.get("my-slack-backup")));
   }

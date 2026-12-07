@@ -197,9 +197,16 @@ public final class BackupCopies {
       case "refused":
       case "failed": return Connect.Tone.FAILED;
       case "signing_in":
-      case "checking": return Connect.Tone.MOVING;
+      case "checking":
+      case "needs_signin":
+      case "ready": return Connect.Tone.MOVING;   // under way, or waiting for him (the row's "waiting", a clock)
       default: return Connect.Tone.OFF;
     }
+  }
+
+  /** It waits for him (sign in, turn it on): the Status row shows the clock Connections shows for "waiting", not a pause. */
+  public static boolean waitsForYou (Copy c) {
+    return "needs_signin".equals(c.state) || "ready".equals(c.state);
   }
 
   /** "Copied 4:52" today, "Copied 6 Dec, 4:52" before; "The last copy failed 4:52"; "" before the first. */
