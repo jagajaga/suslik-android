@@ -43,7 +43,8 @@ object SusMemoryRows {
     view.setText(TextWrapper(d.title, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
     view.setTextColorId(if (d.negative) ColorId.textNegative else ColorId.text)
     view.setAllowMultiLineName(true)
-    view.setName(d.lines ?: "")
+    // its last word never alone on the last line (the notes' rule: "…counts / once")
+    view.setName(d.lines?.let { me.jagajaga.suslik.core.MemorySources.note(it) } ?: "")
     view.setSuslikProgress(d.bar)
     // drawn on a canvas: its words for TalkBack and the emulator checks' UI dump
     view.contentDescription = listOfNotNull(d.title, d.lines).joinToString(". ")
