@@ -146,7 +146,7 @@ public final class BackupDestination {
 
   public static String price (Choice c) {
     switch (c) {
-      case HETZNER: return "Hetzner charges for Object Storage from about €5 a month.";
+      case HETZNER: return "Hetzner bills Object Storage by the hour, at most about €6.50 a month plus VAT, while a bucket exists.";
       case DIGITALOCEAN: return "DigitalOcean charges for Spaces from $5 a month.";
       default: return "";
     }
