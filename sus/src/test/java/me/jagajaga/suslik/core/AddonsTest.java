@@ -261,7 +261,8 @@ public class AddonsTest {
 
   @Test public void theDemoHasTwoAddonsAndOneToApprove () throws Exception {
     Connect.More m = overview().more;
-    assertEquals(Arrays.asList("my-slack-backup", "my-bank-mail"), ids(Addons.of(m)));
+    // with the demo's two copies of the backup, the backup-copy recipe's add-ons (BackupCopiesTest)
+    assertEquals(Arrays.asList("my-slack-backup", "my-bank-mail", "my-copy-dropbox", "my-copy-drive"), ids(Addons.of(m)));
     Connect.Connector slack = m.get("my-slack-backup");
     assertEquals("Saved 1,240 Slack messages from 14 channels.", Addons.subtitle(slack));
     assertTrue(Addons.canRollBack(slack));
@@ -309,7 +310,7 @@ public class AddonsTest {
     assertTrue(back.contains("The notes it wrote stay"));
     assertFalse("nothing before it any more", Addons.canRollBack(overview().more.get("my-slack-backup")));
     assertTrue(DemoConnect.INSTANCE.signed("connector.delete", new JSONObject().put("id", "my-bank-mail").put("data", "keep")).contains("stay"));
-    assertEquals(Collections.singletonList("my-slack-backup"), ids(Addons.of(overview().more)));
+    assertEquals(Arrays.asList("my-slack-backup", "my-copy-dropbox", "my-copy-drive"), ids(Addons.of(overview().more)));
     // through the demo's Secrets as the app sends it: an unknown op would be refused
     assertTrue(Secrets.OPS.contains("addon.rollback"));
   }

@@ -596,7 +596,9 @@ public final class DemoSecrets implements SecretsClient.Transport {
       case "connector.approve":
       case "connector.on":
       case "connector.delete":
-      case "addon.rollback": {
+      case "addon.rollback":
+      case "backup.copy.on":
+      case "backup.copy.pause": {
         try {
           return DemoConnect.INSTANCE.signed(op, a, secret);
         } catch (DemoConnect.Stale e) {

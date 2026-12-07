@@ -38,7 +38,7 @@ public final class BackupPage {
     }
   }
 
-  public static final class Row {
+  public static class Row {
     public final String label, value;
     public final Tone tone;
 
@@ -56,6 +56,10 @@ public final class BackupPage {
   public final String proven;
   /** Main copy, Second copy. */
   public final List<Row> places;
+  /** The Copies section: one row per copy (its label, its state line), in the server's order. */
+  public final List<CopyRow> copies;
+  /** "Add a copy" is offered (the server says another may be added). */
+  public final boolean addCopy;
   public final boolean backUpNowShown, backUpNowEnabled;
   public final String backUpNowNote;
   public final String keyLine;
@@ -67,12 +71,25 @@ public final class BackupPage {
   /** "Change where backups go", or "Set up backups" while backups go nowhere; "" when the server takes no change. */
   public final String destinationButton;
 
+  /** A copy's row on the page: [label] "Second copy: Dropbox", [line] where it stands; tapping it opens its add-on. */
+  public static final class CopyRow extends Row {
+    public final String id;
+
+    CopyRow (String id, String label, String value, Tone tone) {
+      super(label, value, tone);
+      this.id = id;
+    }
+  }
+
   private BackupPage (Banner banner, List<Row> status, String proven, List<Row> places, boolean backUpNowShown, boolean backUpNowEnabled,
-                      String backUpNowNote, String keyLine, Tone keyTone, String keyButton, Row destination, String destinationButton) {
+                      String backUpNowNote, String keyLine, Tone keyTone, String keyButton, Row destination, String destinationButton,
+                      List<CopyRow> copies, boolean addCopy) {
     this.banner = banner;
     this.status = Collections.unmodifiableList(status);
     this.proven = proven;
     this.places = Collections.unmodifiableList(places);
+    this.copies = Collections.unmodifiableList(copies);
+    this.addCopy = addCopy;
     this.backUpNowShown = backUpNowShown;
     this.backUpNowEnabled = backUpNowEnabled;
     this.backUpNowNote = backUpNowNote;
@@ -123,7 +140,7 @@ public final class BackupPage {
     List<Row> status = new ArrayList<>();
     List<Row> places = new ArrayList<>();
     if (b == null) {
-      return new BackupPage(banner, status, "", places, false, false, "", "", Tone.NEUTRAL, "", null, "");
+      return new BackupPage(banner, status, "", places, false, false, "", "", Tone.NEUTRAL, "", null, "", new ArrayList<>(), false);
     }
     // the last backup: an unreadable status (problem unknown, no last) is "can't tell", never "no backup yet"
     if (b.last == null) {
@@ -155,7 +172,8 @@ public final class BackupPage {
     }
 
     places.add(new Row("Main copy", b.offServer ? "Off this server" : "Not set up", b.offServer ? Tone.GOOD : Tone.BAD));
-    places.add(secondCopy(b.mirror, now, s));
+    // A server that lists copies (his add-ons) says the second copy there: the old one's row only while it still has one.
+    if (!b.knowsCopies || b.mirror != null) places.add(secondCopy(b.mirror, now, s));
 
     boolean running = b.runningSince >= 0;
     boolean waitHour = b.backUpNowAfter > now;
@@ -176,8 +194,10 @@ public final class BackupPage {
       }
     }
     String keyButton = !b.canConfirmKey ? "" : b.keyConfirmed ? "Show the key again" : "Show and confirm the key";
+    List<CopyRow> copies = new ArrayList<>();
+    for (BackupCopies.Copy c : b.copies) copies.add(new CopyRow(c.id, c.label, BackupCopies.line(c, now, s), BackupCopies.pageTone(c)));
     return new BackupPage(banner, status, proven, places, b.canBackUpNow, b.canBackUpNow && !running && !waitHour, note, keyLine, keyTone, keyButton,
-      destination(b), destinationButton(b));
+      destination(b), destinationButton(b), copies, b.canAddCopy && !b.copyKinds.isEmpty());
   }
 
   // ---------------------------------------------------------------- where backups go

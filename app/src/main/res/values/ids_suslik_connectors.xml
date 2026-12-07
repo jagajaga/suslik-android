@@ -105,4 +105,14 @@
   <item name="btn_suslikApprovalChecked" type="id"/>
   <item name="btn_suslikApprovalCode" type="id"/>
   <item name="btn_suslikApprovalSamples" type="id"/>
+  <!-- a copy of the backup, the backup-copy recipe's setup on its add-on sheet (SusAddons.kt) -->
+  <item name="btn_suslikCopyRow" type="id"/>
+  <item name="btn_suslikCopyDetail" type="id"/>
+  <item name="btn_suslikCopySignIn" type="id"/>
+  <item name="btn_suslikCopyCancel" type="id"/>
+  <item name="btn_suslikCopyTurnOn" type="id"/>
+  <item name="btn_suslikCopyNow" type="id"/>
+  <item name="btn_suslikCopyPaste" type="id"/>
+  <item name="btn_suslikCopyPasteSend" type="id"/>
+  <item name="edit_suslikCopyRedirect" type="id"/>
 </resources>
