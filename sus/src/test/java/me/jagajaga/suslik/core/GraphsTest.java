@@ -347,7 +347,7 @@ public class GraphsTest {
     assertEquals("nothing in memory yet · backed up 18 Nov 2025", GraphText.catalogLine(wa, "2026-11-19"));
     assertEquals("in memory: 18,680 entries · 1 Apr 2016 – 11 Nov 2025", GraphText.catalogLine(tg, "2026-11-19"));
     // the source page's words (MemorySources.status): no "Manual", "Import off", "Not in graph"
-    assertEquals("Read directly", GraphText.status("outside"));
+    assertEquals("Looked up when you ask", GraphText.status("outside"));
     assertEquals("Behind", GraphText.status("stale"));
     assertEquals("Off", GraphText.status("off"));
     assertEquals("Imported once · not updated automatically", GraphText.status("manual"));

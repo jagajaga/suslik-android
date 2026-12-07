@@ -467,7 +467,7 @@ public final class GraphText {
    *   <li>waiting "Not in memory yet": feeding is on and nothing has gone in yet (the page says why);</li>
    *   <li>manual "Imported once · not updated automatically" (the Mac's words too): nothing imports it on a schedule, so it is never behind (notes, the assistant's chat,
    *   Timeline exports you send, memory from no source);</li>
-   *   <li>outside "Read directly": not kept in memory, Suslik reads it when asked.</li>
+   *   <li>outside "Looked up when you ask": not kept in memory, Suslik reads it when asked.</li>
    * </ul>
    */
   public static String status (String status) {
@@ -478,7 +478,7 @@ public final class GraphText {
       case "waiting": return "Not in memory yet";
       case "manual": return "Imported once · not updated automatically";
       case "on_save": return "Added as you chat · always up to date";
-      case "outside": return "Read directly";
+      case "outside": return "Looked up when you ask";
       default: return status == null ? "" : status;
     }
   }

@@ -60,7 +60,7 @@ public class SourceStateTest {
 
     MemorySources.State c = all.get("calendar").state;
     assertNull(c.on);
-    assertEquals("Read directly", MemorySources.stateLine(c));
+    assertEquals("Looked up when you ask", MemorySources.stateLine(c));
   }
 
   @Test public void anOlderServerGetsTheSameShapeFromTheOldFields () throws Exception {

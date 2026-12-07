@@ -32,8 +32,14 @@ object SusFollow {
   /** [key]'s line ([ActionStatus.line]) in the phone's zone and 12/24 hours; null when nothing is followed. */
   fun line(context: android.content.Context, key: String): String? = status(key)?.let { line(context, it) }
 
+  /**
+   * The line as every screen shows it: its dates whole and its last word never alone on the last line (a note's
+   * "Done 12:33 · …: kept as / is"), the notes' own rule ([me.jagajaga.suslik.core.MemorySources.note]).
+   */
   fun line(context: android.content.Context, s: ActionStatus): String =
-    me.jagajaga.suslik.core.When.local().let { w -> ActionStatus.line(s, me.jagajaga.suslik.core.When.nowSeconds(), w.zone, w.h24) }
+    me.jagajaga.suslik.core.When.local().let { w ->
+      me.jagajaga.suslik.core.MemorySources.note(ActionStatus.line(s, me.jagajaga.suslik.core.When.nowSeconds(), w.zone, w.h24))
+    }
 
   fun listen(l: () -> Unit) { listeners.add(l) }
   fun unlisten(l: () -> Unit) { listeners.remove(l) }

@@ -847,7 +847,7 @@ public final class MemorySources {
       case "failed": return "Last run failed";
       case "upload": return "Imported once · not updated automatically";
       case "on_save": return "Added as you chat · always up to date";
-      case "direct": return "Read directly";
+      case "direct": return "Looked up when you ask";
       case NOT_CONNECTED: return "Not connected";
       // a state this app does not know yet: never its raw value
       default: return "Not known yet";
