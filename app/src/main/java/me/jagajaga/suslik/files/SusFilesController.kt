@@ -23,7 +23,6 @@ import org.thunderdog.challegram.mediaview.data.MediaItem
 import org.thunderdog.challegram.navigation.HeaderView
 import org.thunderdog.challegram.navigation.Menu
 import org.thunderdog.challegram.navigation.MoreDelegate
-import org.thunderdog.challegram.navigation.SettingsWrapBuilder
 import org.thunderdog.challegram.navigation.SelectDelegate
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.telegram.TdlibUi
@@ -150,19 +149,9 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
     }
   }
 
-  /** Telegram X's radio sheet (as its own settings: pick, then OK); [picked] gets the chosen index. */
-  private fun radio(title: String, options: List<String>, current: Int, picked: (Int) -> Unit) {
-    val group = R.id.btn_suslikFilesPick
-    val items = options.mapIndexed { i, label -> ListItem(ListItem.TYPE_RADIO_OPTION, i + 1, 0, label, group, i == current) }
-    showSettings(SettingsWrapBuilder(group).addHeaderItem(title).setRawItems(items).setAllowResize(items.size > 8).setIntDelegate { _, result ->
-      val id = result.get(group)
-      if (id > 0) picked(id - 1)
-    })
-  }
-
   private fun pickSort() {
     val all = FileQuery.Sort.values()
-    radio("Sort by", all.map { it.option() }, all.indexOf(sort)) { i ->
+    pickOne("Sort by", all.map { it.option() }, all.indexOf(sort)) { i ->
       sort = all[i]
       prefs.edit().putString("sort", sort.key).apply()
       android.util.Log.i("Suslik", "files sort " + sort.key)
@@ -172,7 +161,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
 
   private fun pickType() {
     val types = listOf<String?>(null) + FileQuery.TYPES.toList() + if (chatId == 0L) listOf(FileList.TRANSCRIPT) else emptyList()
-    radio("Kind", types.map { FileQuery.typeLabel(it) }, types.indexOf(filters.type)) { i ->
+    pickOne("Kind", types.map { FileQuery.typeLabel(it) }, types.indexOf(filters.type)) { i ->
       filters.type = types[i]
       show()
     }
@@ -181,7 +170,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
   private fun pickChat() {
     val chats = FileQuery.chats(files.orEmpty())
     val labels = listOf("Any chat") + chats.map { "${it[1]} · ${it[2]}" }
-    radio("Chat", labels, chats.indexOfFirst { it[0] as Long == filters.chatId } + 1) { i ->
+    pickOne("Chat", labels, chats.indexOfFirst { it[0] as Long == filters.chatId } + 1) { i ->
       if (i == 0) {
         filters.chatId = 0
         filters.chatTitle = ""
@@ -195,7 +184,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
 
   private fun pickSender() {
     val senders = listOf(null, FileQuery.FROM_ME, FileQuery.FROM_BOT)
-    radio("From", senders.map { FileQuery.senderLabel(it) }, senders.indexOf(filters.sender)) { i ->
+    pickOne("From", senders.map { FileQuery.senderLabel(it) }, senders.indexOf(filters.sender)) { i ->
       filters.sender = senders[i]
       show()
     }
@@ -206,7 +195,7 @@ class SusFilesController(context: Context, tdlib: Tdlib, private val chatId: Lon
     val labels = ranges.map { r ->
       if (r == FileQuery.Range.CUSTOM) "Custom range…" else FileQuery.rangeLabel(FileQuery.Filters().also { it.range = r }, TimeZone.getDefault())
     }
-    radio("Date added", labels, ranges.indexOf(filters.range)) { i ->
+    pickOne("Date added", labels, ranges.indexOf(filters.range)) { i ->
       if (ranges[i] == FileQuery.Range.CUSTOM) {
         pickDays()
       } else {

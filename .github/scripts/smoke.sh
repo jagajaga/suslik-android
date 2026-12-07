@@ -694,7 +694,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         # The demo's server keeps namings as a real one does (a confirmed Speaker 3 stays named): pages that name
         # Speaker 3 start from the sample data.
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
-        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus|draft-versions) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note) front_link "$page"; sleep 4 ;; *) front_link "$page" ;; esac
+        case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus|draft-versions|backup-destination) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note) front_link "$page"; sleep 4 ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         case "$page" in tidy/*) name="tidy-$name" ;; esac
@@ -4097,6 +4097,65 @@ PY
               front_link chats; sleep 2; front_link "settings/demo-memory-source-$id"; sleep 5; escroll "memory-source-$id"
             done
             front_link settings/demo-connect-reset; front_link settings/demo-memory-reset; front_link settings/demo-secrets-reset
+            front_link chats; sleep 2
+            ;;
+          backup-destination)
+            # Where backups go (settings/SusBackupDestinationController.kt, core BackupDestination) on the demo server:
+            # the Backups page's "Where backups go" row and its button, the form at each of its three storages, as it
+            # looks while the server checks, then a real Check and save with the access key "wrong" (the demo storage's
+            # refusal, said under the button, the secret key blanked) and with good test values (the page then shows the
+            # new place and the first backup running). Values come from demo links (adb typing drops characters).
+            D="capture-${1%%x*}-$theme-backupdest"
+            read -r DW DH <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
+            dlog() { adb logcat -d -s Suslik:I | grep "$1" | tail -n +$(( $2 + 1 )); }
+            dmark() { adb logcat -d -s Suslik:I | grep -c "$1" || true; }
+            dwait() { local i r; for i in $(seq 1 "${3:-10}"); do r=$(dlog "$1" "$2" | tail -1); [ -n "$r" ] && break; sleep 1; done; echo "${r#*$1}"; }
+            dup() { adb shell input swipe $((DW / 2)) $((DH * 75 / 100)) $((DW / 2)) $((DH * 25 / 100)) 500; sleep 2; }
+            drid() { # a real tap on the row with that resource id, scrolling down to it when needed
+              local i xy
+              for i in 1 2 3 4 5 6; do
+                dump "$OUT/.bd.xml"
+                xy=$(ui "$OUT/.bd.xml" resid "$1") && [ "${xy#* }" -gt $((DH * 12 / 100)) ] && [ "${xy#* }" -lt $((DH * 92 / 100)) ] && { adb shell input tap $xy; return 0; }
+                adb shell input swipe $((DW / 2)) $((DH * 70 / 100)) $((DW / 2)) $((DH * 40 / 100)) 400; sleep 1
+              done
+              fail "backup-destination ($D): no row $1 on screen"; return 1
+            }
+            dtouch() { # a real tap on the demo's "Touch to confirm" where the sheet drew it
+              local n xy; for n in $(seq 1 8); do sleep 1; [ "$(dmark "menus options end")" -gt "$1" ] && break; done
+              xy=$(adb logcat -d -s Suslik:I | grep "menus option|Touch to confirm|" | tail -1 | sed 's/^.*menus option|[^|]*|//' | awk -F'|' '{ print int(($1 + $3) / 2), int(($2 + $4) / 2) }')
+              [ -n "$xy" ] || { fail "backup-destination ($D): no \"Touch to confirm\" in the sheet"; return 1; }
+              adb shell input tap $xy; sleep 2
+            }
+            front_link chats; sleep 2
+            M=$(dmark "backups shown"); front_link settings/demo-backups-working; sleep 4
+            case "$(dwait "backups shown " "$M")" in *"destination=Hetzner Object Storage, bucket "*) echo "backup-destination: the page says where backups go" ;; *) fail "backup-destination ($D): the page shows '$(dwait "backups shown " "$M")'" ;; esac
+            dup; shot "$D-01-page"
+            front_link chats; sleep 2
+            front_link settings/demo-backups-not-set-up; sleep 4; dup; shot "$D-02-page-not-set-up"
+            front_link chats; sleep 2
+            for step in hetzner digitalocean other; do
+              front_link "settings/demo-backups-dest-$step"; sleep 4
+              shot "$D-03-$step"; dup; shot "$D-04-$step-bottom"
+              front_link chats; sleep 2
+            done
+            front_link settings/demo-backups-dest-other; sleep 4
+            front_link settings/demo-backups-dest-checking; sleep 2; dup; dup; shot "$D-05-checking"
+            front_link chats; sleep 2
+            # The storage refuses the keys: its sentence under the button, the form kept, the secret key blanked.
+            front_link settings/demo-backups-dest-other; sleep 4
+            front_link settings/demo-backups-dest-fill-wrong; sleep 2
+            A=$(dmark "backups destination answer"); OB=$(dmark "menus options end"); drid btn_suslikBackupDestSave
+            dtouch "$OB"
+            case "$(dwait "backups destination answer " "$A" 10)" in refused) echo "backup-destination: the demo storage refused the keys" ;; *) fail "backup-destination ($D): the answer was '$(dwait "backups destination answer " "$A")'" ;; esac
+            sleep 1; shot "$D-06-error"
+            # Good values: taken, back on the page, which shows the new place and the first backup there running.
+            front_link settings/demo-backups-dest-fill; sleep 2
+            A=$(dmark "backups destination answer"); M=$(dmark "backups shown"); OB=$(dmark "menus options end"); drid btn_suslikBackupDestSave
+            dtouch "$OB"
+            case "$(dwait "backups destination answer " "$A" 10)" in ok) echo "backup-destination: taken" ;; *) fail "backup-destination ($D): the answer was '$(dwait "backups destination answer " "$A")'" ;; esac
+            sleep 4
+            case "$(dwait "backups shown " "$M")" in *"running="[0-9]*"destination=s3.storage.example, bucket demo-backups") echo "backup-destination: the page shows the new place" ;; *) fail "backup-destination ($D): the page shows '$(dwait "backups shown " "$M")'" ;; esac
+            shot "$D-07-after"
             front_link chats; sleep 2
             ;;
           setup-connect)

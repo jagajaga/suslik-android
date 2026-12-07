@@ -240,6 +240,20 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
     }
   }
 
+  /**
+   * Telegram X's radio sheet (as its own settings: pick, then OK), for a choice of any length (Files' filters, where
+   * backups go's region); [picked] gets the chosen index.
+   */
+  protected fun pickOne(title: String, options: List<String>, current: Int, picked: (Int) -> Unit) {
+    val group = R.id.btn_suslikPickOne
+    val items = options.mapIndexed { i, label -> ListItem(ListItem.TYPE_RADIO_OPTION, i + 1, 0, label, group, i == current) }
+    showSettings(org.thunderdog.challegram.navigation.SettingsWrapBuilder(group).addHeaderItem(title).setRawItems(items)
+      .setAllowResize(items.size > 8).setIntDelegate { _, result ->
+        val id = result.get(group)
+        if (id > 0) picked(id - 1)
+      })
+  }
+
   /** A red confirmation ("Sign out" / "Delete" + Cancel). */
   protected fun confirm(question: String, action: String, icon: Int, then: () -> Unit) {
     showOptions(question, intArrayOf(R.id.btn_delete, R.id.btn_cancel), arrayOf(action, Lang.getString(R.string.Cancel)),

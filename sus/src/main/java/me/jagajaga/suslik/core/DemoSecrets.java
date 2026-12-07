@@ -366,8 +366,13 @@ public final class DemoSecrets implements SecretsClient.Transport {
     if (!id.matches("[a-f0-9]{16,32}") || a == null || key.length() < 40) return error(400, "bad_request", "bad request", 0);
     if (!Secrets.OPS.contains(op)) return error(400, "unknown_op", "Unknown change '" + op + "'", 0);
     // A token travels beside the signed payload, only for connector.approve, and only with the hash the payload signs.
-    if (secret != null && !"connector.approve".equals(op) && !"backup.key.confirm".equals(op)) return error(400, "bad_request", "secret is only for connector.approve and backup.key.confirm", 0);
+    if (secret != null && !"connector.approve".equals(op) && !"backup.key.confirm".equals(op) && !BackupDestination.OP.equals(op)) {
+      return error(400, "bad_request", "secret is only for connector.approve, backup.key.confirm and backup.destination", 0);
+    }
     if (op.startsWith("backup.key.") && a.length() > 0) return error(400, "bad_request", "The backup key's changes have no arguments", 0);
+    if (BackupDestination.OP.equals(op) && (secret == null || a.has("secret") || !Secrets.sha256Hex(secret).equals(a.optString("secretHash")))) {
+      return error(400, "bad_secret", "The secret key does not match its hash, or only one of the two came", 0);
+    }
     if ("connector.approve".equals(op)) {
       boolean hash = a.has("secretHash");
       if (a.has("secret") || hash != (secret != null) || (hash && !Secrets.sha256Hex(secret).equals(a.optString("secretHash")))) {
@@ -581,6 +586,11 @@ public final class DemoSecrets implements SecretsClient.Transport {
       case "backup.key.confirm":
         if (!DemoBackups.INSTANCE.confirm(secret)) throw new Refused("Those groups don't match the backup key. Check your copy and try again.", "wrong_group");
         return "Backup key confirmed.";
+      case BackupDestination.OP: {
+        DemoBackups.Answer r = DemoBackups.INSTANCE.changeDestination(a);
+        if (!r.code.isEmpty()) throw new Refused(r.message, r.code);
+        return r.message;
+      }
       // feature: connect.list
       // The connector framework's signed changes (DemoConnect keeps the connectors): refused with the server's sentence.
       case "connector.approve":

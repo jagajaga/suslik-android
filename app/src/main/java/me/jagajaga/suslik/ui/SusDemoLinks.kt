@@ -101,6 +101,25 @@ object SusDemoLinks {
       }
       return true
     }
+    // feature: settings.backups
+    // Where backups go's form over Settings ▸ Backups (the demo server working, this phone set up for signed changes),
+    // at a step of SusBackupDestinationController.demo: hetzner, digitalocean, other, checking, fill, fill-wrong. With
+    // the form open, the step is taken there.
+    if (page.startsWith("demo-backups-dest-")) {
+      val step = page.removePrefix("demo-backups-dest-")
+      (activity.navigation().currentStackItem as? me.jagajaga.suslik.settings.SusBackupDestinationController)?.let { return it.demo(step) }
+      me.jagajaga.suslik.core.DemoBackups.INSTANCE.setVariant("working")
+      me.jagajaga.suslik.core.DemoSecrets.INSTANCE.enrol(me.jagajaga.suslik.secure.SusPhoneKey.ensure()!!, "Pixel")
+      me.jagajaga.suslik.secure.SusSecrets.reset()
+      val backups = me.jagajaga.suslik.settings.SusBackupsController(activity, activity.currentTdlib())
+      activity.navigation().navigateTo(backups)
+      org.thunderdog.challegram.tool.UI.post({
+        val form = me.jagajaga.suslik.settings.SusBackupDestinationController.of(backups, me.jagajaga.suslik.connect.SusConnect.overview?.backup)
+        form.demo(step)
+        backups.navigateTo(form)
+      }, 1_200)
+      return true
+    }
     when (page) {
       // feature: settings.backups
       // Settings ▸ Backups in one of the demo server's states (core DemoBackups.VARIANTS), e.g. demo-backups-partial;

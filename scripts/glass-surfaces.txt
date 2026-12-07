@@ -167,6 +167,7 @@ controller SusNotificationsController glass list page (SusList → RecyclerViewC
 controller SusPasskeysController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusSecretsPage glass list page (SusList → RecyclerViewController), the base of the Settings → Secrets pages: frosted bar, inset cards, glass header buttons
 controller SusBackupsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
+controller SusBackupDestinationController glass list page (SusConnectPage → SusList → RecyclerViewController), where backups go: frosted bar, inset cards, glass header buttons
 controller SusSecretsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusSecretKeysController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusSecretKeyController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons

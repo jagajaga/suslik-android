@@ -552,6 +552,44 @@ public final class Extensions {
     public final String keyProblem;
     public final boolean keyConfirmed;
     public final long keyConfirmedAt;
+    /** The server says where backups go (a newer server): the page shows the row, [destination] null meaning nowhere yet. */
+    public final boolean destinationSaid;
+    /** Where backups go; null when nowhere (or when not said, see [destinationSaid]). */
+    public final Destination destination;
+    /** The server takes the signed change backup.destination (BackupDestination). */
+    public final boolean canChangeDestination;
+
+    /** Where backups go: kind s3 (provider, host, bucket), disk (this server's own disk) or remote (set up by hand). */
+    public static final class Destination {
+      public final String kind;
+      /** s3 only: hetzner, digitalocean, aws or other (any other name reads as other); "" for the other kinds. */
+      public final String provider;
+      /** s3 only: a bare host name and a bucket name; "" when the server sent something else. */
+      public final String host, bucket;
+
+      public Destination (String kind, String provider, String host, String bucket) {
+        this.kind = kind;
+        this.provider = provider;
+        this.host = host;
+        this.bucket = bucket;
+      }
+
+      static final List<String> KINDS = java.util.Arrays.asList("s3", "disk", "remote");
+      static final List<String> PROVIDERS = java.util.Arrays.asList("hetzner", "digitalocean", "aws", "other");
+
+      /** Reads it; null for a kind this app does not know (no row rather than a wrong one). */
+      static Destination of (JSONObject d) {
+        if (d == null || !KINDS.contains(d.optString("kind"))) return null;
+        String kind = d.optString("kind");
+        if (!"s3".equals(kind)) return new Destination(kind, "", "", "");
+        String p = d.optString("provider");
+        String host = d.optString("host", "");
+        String bucket = d.optString("bucket", "");
+        // never a URL with credentials or a path: only what a host or a bucket name can be is shown
+        return new Destination(kind, PROVIDERS.contains(p) ? p : "other", host.matches("[a-z0-9.-]{1,253}") ? host : "",
+          bucket.matches("[a-z0-9.-]{1,63}") ? bucket : "");
+      }
+    }
 
     public static final class Restore {
       /** 0: a failed test with no time. */
@@ -579,7 +617,11 @@ public final class Extensions {
 
     public BackupSummary (boolean keyExported, boolean offServer, AtOk last, String lastResult, String problem, long verifiedAt, String verifiedSnapshotAt,
                           Restore restore, Mirror mirror, long runningSince, boolean canBackUpNow, long backUpNowAfter, boolean canConfirmKey,
-                          String keyProblem, boolean keyConfirmed, long keyConfirmedAt) {
+                          String keyProblem, boolean keyConfirmed, long keyConfirmedAt, boolean destinationSaid, Destination destination,
+                          boolean canChangeDestination) {
+      this.destinationSaid = destinationSaid;
+      this.destination = destination;
+      this.canChangeDestination = canChangeDestination;
       this.keyExported = keyExported;
       this.offServer = offServer;
       this.last = last;
@@ -618,6 +660,7 @@ public final class Extensions {
       JSONObject r = b.optJSONObject("restore");
       JSONObject m = b.optJSONObject("mirror");
       JSONObject run = b.optJSONObject("running");
+      Destination dest = b.isNull("destination") ? null : Destination.of(b.optJSONObject("destination"));
       return new BackupSummary(b.optBoolean("keyExported", false), b.optBoolean("offServer", false), last, result, problem,
         v == null ? 0 : v.optLong("at", 0), v == null || v.isNull("snapshotAt") ? "" : v.optString("snapshotAt", ""),
         r == null ? null : new Restore(r.isNull("at") ? 0 : r.optLong("at", 0), r.optBoolean("ok", false)),
@@ -625,7 +668,9 @@ public final class Extensions {
         run == null ? -1 : run.isNull("since") ? 0 : Math.max(0, run.optLong("since", 0)),
         b.optBoolean("canBackUpNow", false), b.isNull("backUpNowAfter") ? 0 : b.optLong("backUpNowAfter", 0),
         b.optBoolean("canConfirmKey", false), KEY_PROBLEMS.contains(b.optString("keyProblem")) ? b.optString("keyProblem") : "",
-        b.optBoolean("keyConfirmed", false), b.isNull("keyConfirmedAt") ? 0 : b.optLong("keyConfirmedAt", 0));
+        b.optBoolean("keyConfirmed", false), b.isNull("keyConfirmedAt") ? 0 : b.optLong("keyConfirmedAt", 0),
+        // an older server sends neither: no row, no button; null is "nowhere yet", a kind this app does not know no row
+        b.has("destination") && (b.isNull("destination") || dest != null), dest, b.optBoolean("canChangeDestination", false));
     }
   }
 

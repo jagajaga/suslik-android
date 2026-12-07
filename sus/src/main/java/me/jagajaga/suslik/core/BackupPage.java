@@ -20,7 +20,7 @@ import java.util.TreeMap;
  * Settings ▸ Backups, the same page on Android, Mac and iPhone (as designed;
  * the design's words): a banner, the last backup and restore test, where backups go, Back up now,
  * and the backup key. Built from GET /api/v1/connect's BackupSummary only; nothing here is the server's own text
- * except a refusal's sentence, and no address or path is ever shown. Pure, so every state is tested on invented data.
+ * except a refusal's sentence, and no address or path is ever shown but where backups go's host name. Pure, so every state is tested on invented data.
  */
 // feature: settings.backups
 public final class BackupPage {
@@ -62,9 +62,13 @@ public final class BackupPage {
   public final Tone keyTone;
   /** The key button's label; "" when there is none (the key can't be shown here). */
   public final String keyButton;
+  /** The "Where backups go" row: label where, value the smaller line ("" none); null when the server does not say. */
+  public final Row destination;
+  /** "Change where backups go", or "Set up backups" while backups go nowhere; "" when the server takes no change. */
+  public final String destinationButton;
 
   private BackupPage (Banner banner, List<Row> status, String proven, List<Row> places, boolean backUpNowShown, boolean backUpNowEnabled,
-                      String backUpNowNote, String keyLine, Tone keyTone, String keyButton) {
+                      String backUpNowNote, String keyLine, Tone keyTone, String keyButton, Row destination, String destinationButton) {
     this.banner = banner;
     this.status = Collections.unmodifiableList(status);
     this.proven = proven;
@@ -75,6 +79,8 @@ public final class BackupPage {
     this.keyLine = keyLine;
     this.keyTone = keyTone;
     this.keyButton = keyButton;
+    this.destination = destination;
+    this.destinationButton = destinationButton;
   }
 
   // ---------------------------------------------------------------- the banner
@@ -117,7 +123,7 @@ public final class BackupPage {
     List<Row> status = new ArrayList<>();
     List<Row> places = new ArrayList<>();
     if (b == null) {
-      return new BackupPage(banner, status, "", places, false, false, "", "", Tone.NEUTRAL, "");
+      return new BackupPage(banner, status, "", places, false, false, "", "", Tone.NEUTRAL, "", null, "");
     }
     // the last backup: an unreadable status (problem unknown, no last) is "can't tell", never "no backup yet"
     if (b.last == null) {
@@ -170,7 +176,35 @@ public final class BackupPage {
       }
     }
     String keyButton = !b.canConfirmKey ? "" : b.keyConfirmed ? "Show the key again" : "Show and confirm the key";
-    return new BackupPage(banner, status, proven, places, b.canBackUpNow, b.canBackUpNow && !running && !waitHour, note, keyLine, keyTone, keyButton);
+    return new BackupPage(banner, status, proven, places, b.canBackUpNow, b.canBackUpNow && !running && !waitHour, note, keyLine, keyTone, keyButton,
+      destination(b), destinationButton(b));
+  }
+
+  // ---------------------------------------------------------------- where backups go
+
+  public static final String NOWHERE = "Nowhere yet: backups are off.";
+
+  /** The "Where backups go" row, or null when the server does not say (an older server). */
+  static Row destination (Extensions.BackupSummary b) {
+    if (b == null || !b.destinationSaid) return null;
+    Extensions.BackupSummary.Destination d = b.destination;
+    if (d == null) return new Row(NOWHERE, "", Tone.BAD);
+    switch (d.kind) {
+      case "disk": return new Row("This server's own disk", "Protects against mistakes, not against losing the server.", Tone.NEUTRAL);
+      case "remote": return new Row("A place set up on the server's command line", "", Tone.NEUTRAL);
+      default: {
+        String name = BackupDestination.providerName(d.provider, d.host);
+        String where = name.isEmpty() ? "S3 storage" : name;
+        // another storage is named by its host: the host is not said twice
+        return new Row(d.bucket.isEmpty() ? where : where + ", bucket " + d.bucket, name.equals(d.host) ? "" : d.host, Tone.NEUTRAL);
+      }
+    }
+  }
+
+  /** The button under it: "" unless the server takes the change. */
+  static String destinationButton (Extensions.BackupSummary b) {
+    if (b == null || !b.canChangeDestination) return "";
+    return b.destinationSaid && b.destination == null ? BackupDestination.TITLE_SET_UP : BackupDestination.CHANGE;
   }
 
   static Row secondCopy (Extensions.BackupSummary.Mirror m, long now, When.Style s) {

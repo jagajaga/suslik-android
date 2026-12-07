@@ -238,4 +238,74 @@ public class BackupPageTest {
     String all = p.banner.text + p.status.stream().map(r -> r.value).collect(Collectors.joining()) + p.places.stream().map(r -> r.value).collect(Collectors.joining()) + p.keyLine;
     assertFalse(all.contains("rclone") || all.contains("secret-bucket"));
   }
+
+  // ---------------------------------------------------------------- where backups go
+
+  private static JSONObject at (String kind, String provider, String host, String bucket) throws Exception {
+    JSONObject d = new JSONObject().put("kind", kind);
+    if ("s3".equals(kind)) d.put("provider", provider).put("host", host).put("bucket", bucket);
+    return healthy().put("destination", d).put("canChangeDestination", true);
+  }
+
+  @Test public void anOlderServerShowsNoDestinationRowAndNoButton () throws Exception {
+    BackupPage p = page(healthy());
+    assertNull("no row", p.destination);
+    assertEquals("no button", "", p.destinationButton);
+    assertFalse(of(healthy()).destinationSaid);
+    // the button only when the server takes the change, whatever it says about where backups go
+    BackupPage told = page(at("s3", "hetzner", "fsn1.example-storage.test", "invented-bucket").put("canChangeDestination", false));
+    assertEquals("Hetzner Object Storage, bucket invented-bucket", told.destination.label);
+    assertEquals("", told.destinationButton);
+    assertEquals("", page(healthy().put("destination", JSONObject.NULL)).destinationButton);
+  }
+
+  @Test public void theDestinationRowSaysWhereInFixedWords () throws Exception {
+    BackupPage h = page(at("s3", "hetzner", "fsn1.your-objectstorage.com", "suslik-backup-abc1234567"));
+    assertEquals("Hetzner Object Storage, bucket suslik-backup-abc1234567", h.destination.label);
+    assertEquals("the host, smaller", "fsn1.your-objectstorage.com", h.destination.value);
+    assertEquals("Change where backups go", h.destinationButton);
+    assertEquals("DigitalOcean Spaces, bucket box-1", page(at("s3", "digitalocean", "fra1.digitaloceanspaces.com", "box-1")).destination.label);
+    assertEquals("Amazon S3, bucket box-2", page(at("s3", "aws", "s3.eu-central-1.amazonaws.com", "box-2")).destination.label);
+    // another storage is named by its host, which is then not said twice; a provider this app doesn't know is another
+    BackupPage o = page(at("s3", "other", "s3.storage.example", "box-3"));
+    assertEquals("s3.storage.example, bucket box-3", o.destination.label);
+    assertEquals("", o.destination.value);
+    assertEquals("s3.storage.example, bucket box-3", page(at("s3", "someday-new", "s3.storage.example", "box-3")).destination.label);
+    BackupPage disk = page(at("disk", null, null, null));
+    assertEquals("This server's own disk", disk.destination.label);
+    assertEquals("Protects against mistakes, not against losing the server.", disk.destination.value);
+    assertEquals("A place set up on the server's command line", page(at("remote", null, null, null)).destination.label);
+    BackupPage none = page(healthy().put("destination", JSONObject.NULL).put("canChangeDestination", true));
+    assertEquals("Nowhere yet: backups are off.", none.destination.label);
+    assertEquals("Set up backups", none.destinationButton);
+    // a kind this app does not know: no row rather than a wrong one (the button stays)
+    BackupPage unknown = page(healthy().put("destination", new JSONObject().put("kind", "tape")).put("canChangeDestination", true));
+    assertNull(unknown.destination);
+    assertEquals("Change where backups go", unknown.destinationButton);
+  }
+
+  @Test public void aHostIsShownOnlyAsAHostName () throws Exception {
+    BackupPage p = page(at("s3", "hetzner", "https://user:pass@fsn1.example.test/x", "Not A Bucket"));
+    assertEquals("Hetzner Object Storage", p.destination.label);
+    assertEquals("", p.destination.value);
+  }
+
+  @Test public void theDemoSummaryHasTheServersShapeInEveryState () throws Exception {
+    for (String v : DemoBackups.VARIANTS) {
+      JSONObject b = set(v);
+      assertEquals(v, new java.util.ArrayList<String>(), ExtensionShape.problems(b, ExtensionShape.def("backupOverview"), "$"));
+      BackupPage p = page(b);
+      if (v.equals("old-server")) {
+        assertNull(p.destination);
+        assertEquals("", p.destinationButton);
+      } else if (v.equals("not-set-up")) {
+        assertEquals("Nowhere yet: backups are off.", p.destination.label);
+        assertEquals("Set up backups", p.destinationButton);
+      } else {
+        assertEquals(v, "Hetzner Object Storage, bucket " + DemoBackups.DEMO_BUCKET, p.destination.label);
+        assertEquals(v, "Change where backups go", p.destinationButton);
+      }
+    }
+    DemoBackups.INSTANCE.reset();
+  }
 }

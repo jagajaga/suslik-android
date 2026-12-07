@@ -1096,6 +1096,64 @@
               "type": "null"
             }
           ]
+        },
+        "destination": {
+          "description": "Where backups go; null: nowhere yet (backups are off). s3: a bare host name and a bucket name, never a URL with credentials; disk: the server's own disk; remote: a remote made by hand on the server's command line.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "provider",
+                "host",
+                "bucket"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "s3"
+                  ]
+                },
+                "provider": {
+                  "enum": [
+                    "hetzner",
+                    "digitalocean",
+                    "aws",
+                    "other"
+                  ]
+                },
+                "host": {
+                  "type": "string"
+                },
+                "bucket": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "disk",
+                    "remote"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "canChangeDestination": {
+          "type": "boolean",
+          "description": "The server takes the signed change backup.destination."
         }
       }
     },

@@ -1483,7 +1483,7 @@
   <item type="id" name="menu_suslikFiles" />
   <item type="id" name="btn_suslikFilesSort" />
   <item type="id" name="btn_suslikFilesClear" />
-  <item type="id" name="btn_suslikFilesPick" />
+  <item type="id" name="btn_suslikPickOne" />
   <item type="id" name="menu_suslikInbox" />
   <item type="id" name="menu_suslikInboxSelect" />
   <item type="id" name="menu_btn_suslikInboxAll" />
@@ -1497,6 +1497,7 @@
   <item type="id" name="btn_suslikFileOpen" />
   <item type="id" name="controller_suslikSecrets" />
   <item type="id" name="controller_suslikBackups" />
+  <item type="id" name="controller_suslikBackupDestination" />
   <item type="id" name="controller_suslikSecretKeys" />
   <item type="id" name="controller_suslikSecretKey" />
   <item type="id" name="controller_suslikSecretGoogle" />
@@ -1581,6 +1582,22 @@
   <item type="id" name="btn_suslikBackupsNow" />
   <item type="id" name="btn_suslikBackupsKey" />
   <item type="id" name="btn_suslikBackupsKeyState" />
+  <item type="id" name="btn_suslikBackupsDestination" />
+  <item type="id" name="btn_suslikBackupsChangeDestination" />
+  <item type="id" name="btn_suslikBackupDestHetzner" />
+  <item type="id" name="btn_suslikBackupDestDigitalOcean" />
+  <item type="id" name="btn_suslikBackupDestOther" />
+  <item type="id" name="btn_suslikBackupDestChoice" />
+  <item type="id" name="btn_suslikBackupDestPlace" />
+  <item type="id" name="btn_suslikBackupDestOpen" />
+  <item type="id" name="btn_suslikBackupDestOwnBucket" />
+  <item type="id" name="btn_suslikBackupDestEndpointCheck" />
+  <item type="id" name="btn_suslikBackupDestSave" />
+  <item type="id" name="btn_suslikBackupDestStatus" />
+  <item type="id" name="edit_suslikBackupDestEndpoint" />
+  <item type="id" name="edit_suslikBackupDestBucket" />
+  <item type="id" name="edit_suslikBackupDestAccess" />
+  <item type="id" name="edit_suslikBackupDestSecret" />
   <item type="id" name="btn_suslikSecureSetup" />
   <item type="id" name="btn_suslikSecurePhone" />
   <item type="id" name="btn_suslikSecureForget" />
