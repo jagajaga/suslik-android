@@ -98,6 +98,11 @@ public class BackupCopiesTest {
     assertEquals("no account before the sign-in", 1, b.rows.size());
     assertEquals("Sentence for needs_signin.", b.detail);
     assertEquals("Needs your sign-in", BackupCopies.status(read(copy("needs_signin"))));
+    assertTrue("it waits for him: the clock, never a pause", BackupCopies.waitsForYou(read(copy("needs_signin"))));
+    assertEquals(Connect.Tone.MOVING, BackupCopies.tone(read(copy("needs_signin"))));
+    assertTrue(BackupCopies.waitsForYou(read(copy("ready"))));
+    assertFalse(BackupCopies.waitsForYou(read(copy("paused"))));
+    assertFalse(BackupCopies.waitsForYou(read(copy("on"))));
   }
 
   @Test public void signingInShowsProgressCancelAndThePasteField () {

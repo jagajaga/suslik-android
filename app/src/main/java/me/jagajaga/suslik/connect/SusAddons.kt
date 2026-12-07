@@ -113,7 +113,7 @@ class SusAddonController(context: Context, tdlib: Tdlib, private val cid: String
     val tone = if (k != null) BackupCopies.tone(k) else Connect.tone(c)
     val failed = tone == Connect.Tone.FAILED
     val rows = mutableListOf<ListItem>()
-    rows += multi(R.id.btn_suslikAddonStatus, when (tone) {
+    rows += multi(R.id.btn_suslikAddonStatus, if (k != null && BackupCopies.waitsForYou(k)) R.drawable.baseline_schedule_24 else when (tone) {
       Connect.Tone.CONNECTED -> R.drawable.baseline_check_circle_24
       Connect.Tone.FAILED -> R.drawable.baseline_error_24
       Connect.Tone.MOVING -> R.drawable.baseline_sync_24
@@ -186,7 +186,7 @@ class SusAddonController(context: Context, tdlib: Tdlib, private val cid: String
         else -> R.drawable.baseline_history_24
       }, r.name, r.text, red = r.red)
     } + multi(R.id.btn_suslikCopyDetail, if (b.progress) R.drawable.baseline_sync_24 else if (b.detailRed) R.drawable.baseline_error_24
-      else R.drawable.baseline_info_24, if (b.progress) "In progress" else "Now", b.detail, red = b.detailRed))
+      else R.drawable.baseline_info_24, if (b.progress) "In progress" else "State", b.detail, red = b.detailRed))
     if (b.grant.isNotEmpty()) add(note(b.grant))
     val buttons = b.buttons.map { btn ->
       when (btn) {
