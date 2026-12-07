@@ -275,6 +275,16 @@ public class BackupPageTest {
     assertEquals("This server's own disk", disk.destination.label);
     assertEquals("Protects against mistakes, not against losing the server.", disk.destination.value);
     assertEquals("A place set up on the server's command line", page(at("remote", null, null, null)).destination.label);
+    // a Storage Box the setup page made: its name and, smaller, its host; changing it still offers the three S3 choices
+    BackupPage box = page(healthy().put("destination", new JSONObject().put("kind", "storagebox").put("host", "u000001.your-storagebox.de"))
+      .put("canChangeDestination", true));
+    assertEquals("Hetzner Storage Box", box.destination.label);
+    assertEquals("u000001.your-storagebox.de", box.destination.value);
+    assertEquals("Change where backups go", box.destinationButton);
+    assertNull("the form starts at its first choice", BackupDestination.startOf(of(healthy().put("destination",
+      new JSONObject().put("kind", "storagebox").put("host", "u000001.your-storagebox.de"))).destination));
+    assertEquals("a host that is not one is not shown", "", page(healthy().put("destination",
+      new JSONObject().put("kind", "storagebox").put("host", "sftp://u1:pw@box.example"))).destination.value);
     BackupPage none = page(healthy().put("destination", JSONObject.NULL).put("canChangeDestination", true));
     assertEquals("Nowhere yet: backups are off.", none.destination.label);
     assertEquals("Set up backups", none.destinationButton);
@@ -298,6 +308,9 @@ public class BackupPageTest {
       if (v.equals("old-server")) {
         assertNull(p.destination);
         assertEquals("", p.destinationButton);
+      } else if (v.equals("storagebox")) {
+        assertEquals("Hetzner Storage Box", p.destination.label);
+        assertEquals("u123456.your-storagebox.de", p.destination.value);
       } else if (v.equals("not-set-up")) {
         assertEquals("Nowhere yet: backups are off.", p.destination.label);
         assertEquals("Set up backups", p.destinationButton);

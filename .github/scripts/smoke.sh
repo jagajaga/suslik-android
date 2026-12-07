@@ -4133,6 +4133,8 @@ PY
             front_link chats; sleep 2
             front_link settings/demo-backups-not-set-up; sleep 4; dup; shot "$D-02-page-not-set-up"
             front_link chats; sleep 2
+            front_link settings/demo-backups-storagebox; sleep 4; dup; shot "$D-02-page-storagebox"
+            front_link chats; sleep 2
             for step in hetzner digitalocean other; do
               front_link "settings/demo-backups-dest-$step"; sleep 4
               shot "$D-03-$step"; dup; shot "$D-04-$step-bottom"

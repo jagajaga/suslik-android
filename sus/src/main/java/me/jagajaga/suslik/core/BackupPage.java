@@ -192,6 +192,7 @@ public final class BackupPage {
     switch (d.kind) {
       case "disk": return new Row("This server's own disk", "Protects against mistakes, not against losing the server.", Tone.NEUTRAL);
       case "remote": return new Row("A place set up on the server's command line", "", Tone.NEUTRAL);
+      case "storagebox": return new Row("Hetzner Storage Box", d.host, Tone.NEUTRAL);
       default: {
         String name = BackupDestination.providerName(d.provider, d.host);
         String where = name.isEmpty() ? "S3 storage" : name;

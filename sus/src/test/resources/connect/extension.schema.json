@@ -1138,6 +1138,25 @@
               "type": "object",
               "additionalProperties": false,
               "required": [
+                "kind",
+                "host"
+              ],
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "storagebox"
+                  ]
+                },
+                "host": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]{3,253}$"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
                 "kind"
               ],
               "properties": {

@@ -559,12 +559,15 @@ public final class Extensions {
     /** The server takes the signed change backup.destination (BackupDestination). */
     public final boolean canChangeDestination;
 
-    /** Where backups go: kind s3 (provider, host, bucket), disk (this server's own disk) or remote (set up by hand). */
+    /**
+     * Where backups go: kind s3 (provider, host, bucket), storagebox (a Hetzner Storage Box the setup page made: host),
+     * disk (this server's own disk) or remote (set up by hand).
+     */
     public static final class Destination {
       public final String kind;
       /** s3 only: hetzner, digitalocean, aws or other (any other name reads as other); "" for the other kinds. */
       public final String provider;
-      /** s3 only: a bare host name and a bucket name; "" when the server sent something else. */
+      /** A bare host name (s3, storagebox) and a bucket name (s3); "" when the server sent something else. */
       public final String host, bucket;
 
       public Destination (String kind, String provider, String host, String bucket) {
@@ -574,16 +577,17 @@ public final class Extensions {
         this.bucket = bucket;
       }
 
-      static final List<String> KINDS = java.util.Arrays.asList("s3", "disk", "remote");
+      static final List<String> KINDS = java.util.Arrays.asList("s3", "storagebox", "disk", "remote");
       static final List<String> PROVIDERS = java.util.Arrays.asList("hetzner", "digitalocean", "aws", "other");
 
       /** Reads it; null for a kind this app does not know (no row rather than a wrong one). */
       static Destination of (JSONObject d) {
         if (d == null || !KINDS.contains(d.optString("kind"))) return null;
         String kind = d.optString("kind");
+        String host = d.optString("host", "");
+        if ("storagebox".equals(kind)) return new Destination(kind, "", host.matches("[a-z0-9.-]{1,253}") ? host : "", "");
         if (!"s3".equals(kind)) return new Destination(kind, "", "", "");
         String p = d.optString("provider");
-        String host = d.optString("host", "");
         String bucket = d.optString("bucket", "");
         // never a URL with credentials or a path: only what a host or a bucket name can be is shown
         return new Destination(kind, PROVIDERS.contains(p) ? p : "other", host.matches("[a-z0-9.-]{1,253}") ? host : "",
