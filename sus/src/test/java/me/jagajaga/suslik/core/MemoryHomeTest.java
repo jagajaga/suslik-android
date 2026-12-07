@@ -137,7 +137,7 @@ public class MemoryHomeTest {
     assertEquals(List.of("duplicate", "junk_person", "bad_date"), kinds);
     assertEquals("2 “same person?” questions", needs.get(0).title);
     assertEquals("2 contacts that may not be people", needs.get(1).title);
-    assertEquals("3 facts with dates that look wrong", needs.get(2).title);
+    assertEquals("2 facts with dates that look wrong", needs.get(2).title);
   }
 
   @Test public void sourcesBehindBecauseTheImportWaitsAreNoRows () throws Exception {
@@ -255,31 +255,31 @@ public class MemoryHomeTest {
     }
     assertTrue(titles.toString(), titles.contains("250,000 facts"));
     assertTrue(titles.toString(), titles.contains("2,000 people"));
-    assertEquals(7, titles.size());
+    // what is kept as history, said as such (never something to fix)
+    assertTrue(titles.toString(), titles.contains("24,000 facts that have ended"));
+    assertTrue(titles.toString(), titles.contains("1,240 plans whose day has passed"));
+    assertEquals(9, titles.size());
   }
 
   // ---------------------------------------------------------------- review screens
 
   @Test public void aWrongDateSaysWhyInPlainWordsWithItsThreeAnswers () throws Exception {
-    Graphs.Issue ends = null, far = null;
-    for (Graphs.Issue i : issues().items) {
-      if (!"bad_date".equals(i.kind)) continue;
-      if ("ends_before_start".equals(i.subject("problem"))) ends = i;
-      else if (i.subject("fact").contains("Kestrel")) far = i;
-    }
+    Graphs.Issue ends = null;
+    for (Graphs.Issue i : issues().items) if ("bad_date".equals(i.kind) && i.subject("fact").contains("Kestrel")) ends = i;
     assertNotNull(ends);
-    assertNotNull(far);
     String today = "2026-12-07";
-    assertTrue(MemoryHome.cardDetail(ends, today, STYLE), MemoryHome.cardDetail(ends, today, STYLE).matches("This date looks wrong: it ends \\(.+\\) before it starts \\(.+\\)\\.\\nFrom .+"));
-    assertEquals("This date looks wrong: it is dated 24 Mar 2031, more than a year from now.\nFrom Kestrel team", MemoryHome.cardDetail(far, today, STYLE));
-    assertTrue(MemoryHome.cardTitle(far).startsWith("«"));
+    assertTrue(MemoryHome.cardDetail(ends, today, STYLE), MemoryHome.cardDetail(ends, today, STYLE).matches("This date looks wrong: it ends \\(.+\\) before it starts \\(.+\\)\\.\\nFrom Kestrel team"));
+    assertTrue(MemoryHome.cardTitle(ends).startsWith("«"));
     List<String> buttons = new ArrayList<>();
-    for (Graphs.Action a : MemoryHome.primary(far)) buttons.add(GraphText.action(far, a));
+    for (Graphs.Action a : MemoryHome.primary(ends)) buttons.add(GraphText.action(ends, a));
     assertEquals(List.of("Fix date", "Remove", "Keep as is"), buttons);
-    assertEquals("2031-03-24", MemoryHome.primary(far).get(0).currentDate());
-    assertEquals("{\"date\":\"2030-01-02\"}", MemoryHome.primary(far).get(0).dateBody("2030-01-02"));
-    // the rest is behind a tap on the card
-    assertEquals("ask", MemoryHome.more(far).get(0).kind);
+    assertEquals("{\"date\":\"2030-01-02\"}", MemoryHome.primary(ends).get(0).dateBody("2030-01-02"));
+    assertEquals("ask", MemoryHome.more(ends).get(0).kind);
+    // an older server's "dated ahead" item still reads plainly
+    JSONObject far = new JSONObject().put("id", "bad_date:f").put("kind", "bad_date").put("title", "t").put("detail", "x; in a chat")
+      .put("subject", new JSONObject().put("type", "fact").put("fact", "f").put("validAt", "2031-03-24").put("problem", "far_future"));
+    Graphs.Issue f = Graphs.parseIssues(new JSONObject().put("items", new JSONArray().put(far)).toString()).items.get(0);
+    assertEquals("This date looks wrong: it is dated 24 Mar 2031, more than a year from now.\nFrom a chat", MemoryHome.cardDetail(f, today, STYLE));
   }
 
   @Test public void anOlderServerOffersOnlyAsk () throws Exception {
