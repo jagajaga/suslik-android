@@ -111,12 +111,12 @@ class SusBackupsController(context: Context, tdlib: Tdlib) : SusList(context, td
     addHeader("Where backups go")
     // where they go (a newer server), the two copies, and the one way to change it (SusBackupDestinationController)
     val places = mutableListOf<ListItem>()
-    // a bucket or host name is never broken at its dashes (non-breaking hyphens); with no second line, one row centred
-    // on its icon as the banner is, so no empty line is left under it
+    // the bucket on its own line: the row's text wraps at dashes, and a bucket name cut at one reads as two names; with
+    // no second line, one row centred on its icon as the banner is, so no empty line is left under it
     page.destination?.let { d ->
-      val label = d.label.replace('-', '\u2011')
+      val label = d.label.replace(", bucket ", ",\nbucket ")
       places += if (d.value.isEmpty()) ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikBackupsDestination, R.drawable.baseline_storage_24, label, false)
-      else info(R.id.btn_suslikBackupsDestination, R.drawable.baseline_storage_24, label, d.value.replace('-', '\u2011'), d.tone)
+      else info(R.id.btn_suslikBackupsDestination, R.drawable.baseline_storage_24, label, d.value, d.tone)
     }
     places += page.places.map { r -> info(R.id.btn_suslikBackupsRow, rowIcon(r.label), r.label, r.value, r.tone) }
     if (page.destinationButton.isNotEmpty()) {
