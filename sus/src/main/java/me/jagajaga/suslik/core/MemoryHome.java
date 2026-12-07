@@ -334,7 +334,7 @@ public final class MemoryHome {
       count(h.history, "ended", "fact that has ended", "facts that have ended",
         "No longer true, like an old address or a cancelled plan. Kept as history, never treated as current"),
       count(h.history, "pastPlans", "plan whose day has passed", "plans whose day has passed",
-        "Meetings, trips and deadlines that are over. Suslik files them as history; nothing for you to do"));
+        "Meetings, trips and deadlines that are over. Suslik will file them as history; nothing for you to do"));
     add(out, "Who knows whom",
       count(h.network, "people", "person in your circles", "people in your circles", "People who show up with you in chats and meetings"),
       count(h.network, "circles", "circle", "circles", "Groups of people who know each other, like family or a team"));
