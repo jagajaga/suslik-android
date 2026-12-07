@@ -424,6 +424,9 @@ public class BackupCopiesTest {
     assertTrue(BackupCopies.isCopy(row));
     assertEquals(Addons.Section.ADDONS, Addons.section(row));
     assertEquals("Finish setting up: sign in to Google Drive.", row.addon.setup);
+    assertEquals("Finish setting up: sign in to Google Drive.", Addons.subtitle(row));
+    assertEquals("the row does not say its setup twice", "", Addons.next(row, NOW, UTC));
+    assertEquals("After the nightly backup", Addons.next(ov.more.get("my-copy-dropbox"), NOW, UTC));
     assertTrue(BackupCopies.isCopy(ov.more.get("my-copy-dropbox")));
     assertFalse(BackupCopies.isCopy(ov.more.get("my-slack-backup")));
   }

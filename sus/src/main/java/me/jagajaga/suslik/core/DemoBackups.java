@@ -37,7 +37,10 @@ public final class DemoBackups {
   /** The demo's bucket, invented as the server names the ones it makes (suslik-backup- and 10 of a-z 0-9). */
   static final String DEMO_BUCKET = "suslik-backup-d3m0x7q2ka";
 
-  private DemoBackups () { }
+  /** Starts where reset() puts it (the "key" variant goes to the demo's Hetzner bucket), not nowhere. */
+  private DemoBackups () {
+    destination = s3("hetzner", "fsn1.your-objectstorage.com", DEMO_BUCKET);
+  }
 
   private static long now () {
     return DemoConnect.clock.getAsLong() / 1000;
