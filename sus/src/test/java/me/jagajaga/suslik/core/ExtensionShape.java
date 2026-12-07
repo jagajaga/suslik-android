@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * The server's strict JSON shape of an extension (test resources connect/extension.schema.json, a copy of the server's
  * tests/fixtures/extensions/api/extension.schema.json made by scripts/sync-catalog.sh; never edited here), checked by
  * the same small validator the server's tests use (the subset of JSON Schema the shape uses: $ref, anyOf, type, enum,
- * pattern, minimum, required, additionalProperties false).
+ * pattern, maxLength, minimum, required, additionalProperties false).
  */
 final class ExtensionShape {
   private ExtensionShape () { }
@@ -94,6 +94,9 @@ final class ExtensionShape {
     }
     if (schema.has("pattern") && !Pattern.compile(schema.getString("pattern")).matcher((String) value).find()) {
       out.add(where + ": " + value + " does not match " + schema.getString("pattern"));
+    }
+    if (schema.has("maxLength") && ((String) value).codePointCount(0, ((String) value).length()) > schema.getInt("maxLength")) {
+      out.add(where + ": " + value + " is longer than " + schema.get("maxLength"));
     }
     if (schema.has("minimum") && ((Number) value).longValue() < schema.getLong("minimum")) out.add(where + ": " + value + " < " + schema.get("minimum"));
     if ("object".equals(t)) {

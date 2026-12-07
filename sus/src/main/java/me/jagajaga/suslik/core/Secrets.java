@@ -45,13 +45,14 @@ public final class Secrets {
    * a proposed connector only while its digest matches what he read (its token travels beside the signed payload); connector.on {id, digest} turns his own back on;
    * connector.delete {id, data: keep|forget}. Turning one off is unsigned and not a change (PUT …/more/:id). The backup
    * key's two (Settings ▸ Backups, BackupPage): backup.key.export {} answers the key to this device once,
-   * backup.key.confirm {} with the typed groups beside the payload.
+   * backup.key.confirm {} with the typed groups beside the payload. Where backups go (BackupDestination):
+   * backup.destination {endpoint, bucket, accessKey, secretHash} with the secret key beside the payload.
    */
   public static final List<String> OPS = Collections.unmodifiableList(Arrays.asList(
     "device.enroll", "device.forget", "secret.set", "secret.clear", "google.client", "google.unlink", "slack.unlink", "grant.revoke",
     "card.save", "card.delete", "pay.save", "pay.limits", "pay.on", "pay.off",
     "approval.approve", "approval.always", "approval.deny", "selfadmin.lock", "selfadmin.unlock",
-    "connector.approve", "connector.on", "connector.delete", "backup.key.export", "backup.key.confirm"));
+    "connector.approve", "connector.on", "connector.delete", "backup.key.export", "backup.key.confirm", "backup.destination"));
 
   /** What only takes power away: sent without a signature (and without the prompt), as the web panel asks no code. */
   public static final Set<String> UNSIGNED = Collections.unmodifiableSet(new TreeSet<>(Arrays.asList("pay.off", "approval.deny", "selfadmin.lock")));
@@ -64,6 +65,7 @@ public final class Secrets {
   public static boolean carriesTyped (String op, JSONObject args) {
     if ("secret.set".equals(op) || "card.save".equals(op) || "google.client".equals(op)) return true;
     if ("connector.approve".equals(op)) return args != null && args.has("secretHash");
+    if (BackupDestination.OP.equals(op)) return true;
     return "pay.save".equals(op) && args != null && args.optJSONObject("card") != null;
   }
 

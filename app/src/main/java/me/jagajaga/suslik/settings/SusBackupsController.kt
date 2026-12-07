@@ -24,7 +24,8 @@ import org.thunderdog.challegram.util.text.TextWrapper
 
 /**
  * Settings ▸ Backups (core BackupPage: the same page and words on Mac and iPhone): what the server's backup did, where
- * it goes, Back up now, and the backup key, which opens [SusKeySheet]. Everything comes from GET /api/v1/connect's
+ * it goes (Change where backups go opens [SusBackupDestinationController]), Back up now, and the backup key, which
+ * opens [SusKeySheet]. Everything comes from GET /api/v1/connect's
  * backup summary; the page holds nothing secret (the key lives only in the sheet).
  */
 // feature: settings.backups
@@ -79,7 +80,8 @@ class SusBackupsController(context: Context, tdlib: Tdlib) : SusList(context, td
         summary = o.backup
         problem = null
       } else problem = p?.message
-      if (SusDemo.isActive) android.util.Log.i("Suslik", "backups shown banner=${BackupPage.banner(summary).shortText} running=${summary?.runningSince}")
+      if (SusDemo.isActive) android.util.Log.i("Suslik", "backups shown banner=${BackupPage.banner(summary).shortText} running=${summary?.runningSince}" +
+        " destination=${summary?.let { BackupPage.of(it, 0, style()).destination?.label }}")
       rebuild()
       // while a backup runs, the page follows it
       UI.removePendingRunnable(poll)
@@ -107,7 +109,22 @@ class SusBackupsController(context: Context, tdlib: Tdlib) : SusList(context, td
     if (page.proven.isNotEmpty()) addNote(page.proven)
 
     addHeader("Where backups go")
-    addCard(page.places.map { r -> info(R.id.btn_suslikBackupsRow, rowIcon(r.label), r.label, r.value, r.tone) })
+    // where they go (a newer server), the two copies, and the one way to change it (SusBackupDestinationController)
+    val places = mutableListOf<ListItem>()
+    // a bucket or host name is never cut at its dashes (non-breaking hyphens, which the text engine keeps whole); with
+    // no second line, one row centred on its icon as the banner is, so no empty line is left under it
+    page.destination?.let { d ->
+      val label = d.label.replace('-', '\u2011')
+      places += if (d.value.isEmpty()) ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikBackupsDestination, R.drawable.baseline_storage_24, label, false)
+      else info(R.id.btn_suslikBackupsDestination, R.drawable.baseline_storage_24, label, d.value.replace('-', '\u2011'), d.tone)
+    }
+    places += page.places.map { r -> info(R.id.btn_suslikBackupsRow, rowIcon(r.label), r.label, r.value, r.tone) }
+    if (page.destinationButton.isNotEmpty()) {
+      places += ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikBackupsChangeDestination,
+        if (b.destinationSaid && b.destination == null) R.drawable.baseline_add_24 else R.drawable.baseline_edit_24, page.destinationButton, false)
+        .setTextColorId(ColorId.textNeutral)
+    }
+    addCard(places)
 
     if (page.backUpNowShown) {
       addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikBackupsNow, R.drawable.baseline_cloud_upload_24,
@@ -157,6 +174,11 @@ class SusBackupsController(context: Context, tdlib: Tdlib) : SusList(context, td
       return
     }
     view.setIconColorId(ColorId.icon) // a reused row is not left in the banner's colour
+    if (item.viewType == ListItem.TYPE_SETTING && item.id == R.id.btn_suslikBackupsDestination) {
+      view.setAllowMultiLineName(true)
+      view.requestLayout()
+      return
+    }
     if (item.viewType != ListItem.TYPE_INFO_MULTILINE) return
     val tone = BackupPage.Tone.values()[item.intValue]
     val line = item.stringValue
@@ -174,6 +196,7 @@ class SusBackupsController(context: Context, tdlib: Tdlib) : SusList(context, td
     when (v.id) {
       R.id.btn_suslikBackupsNow -> backUpNow()
       R.id.btn_suslikBackupsKey -> SusKeySheet.open(this, BackupPage.BACKUP_KEY) { reload() }
+      R.id.btn_suslikBackupsChangeDestination -> SusBackupDestinationController.open(this, summary)
     }
   }
 

@@ -24,13 +24,18 @@ public final class DemoBackups {
 
   /** The states the captures show. */
   public static final List<String> VARIANTS = Arrays.asList("working", "key", "partial", "running", "failed", "restore-failed",
-    "not-verified", "unknown", "refused", "unchecked", "not-set-up", "old-server", "no-key");
+    "not-verified", "unknown", "refused", "unchecked", "not-set-up", "old-server", "no-key", "storagebox", "remote", "remote-unnamed");
 
   private String variant = "key";
   private boolean confirmed;
   private long confirmedAt;
   private long manualAt;
   private long manualRunsUntil;
+  /** Where backups go (BackupSummary.destination); null: nowhere yet. */
+  private JSONObject destination;
+
+  /** The demo's bucket, invented as the server names the ones it makes (suslik-backup- and 10 of a-z 0-9). */
+  static final String DEMO_BUCKET = "suslik-backup-d3m0x7q2ka";
 
   private DemoBackups () { }
 
@@ -45,6 +50,9 @@ public final class DemoBackups {
     confirmedAt = confirmed ? now() - 12 * 86_400 : 0;
     manualAt = 0;
     manualRunsUntil = 0;
+    destination = "not-set-up".equals(v) ? null : "storagebox".equals(v) ? storageBox("u123456.your-storagebox.de")
+      : "remote".equals(v) ? remote("An SFTP server (backup.example.net)") : "remote-unnamed".equals(v) ? remote(null)
+      : s3("hetzner", "fsn1.your-objectstorage.com", DEMO_BUCKET);
     return true;
   }
 
@@ -69,6 +77,7 @@ public final class DemoBackups {
     b.put("canBackUpNow", true).put("backUpNowAfter", manualAt > 0 && manualAt + 3600 > t ? manualAt + 3600 : JSONObject.NULL);
     b.put("canConfirmKey", true).put("keyProblem", JSONObject.NULL);
     b.put("keyConfirmed", confirmed).put("keyConfirmedAt", confirmed ? confirmedAt : JSONObject.NULL);
+    b.put("destination", destination == null ? JSONObject.NULL : new JSONObject(destination.toString())).put("canChangeDestination", true);
     switch (variant) {
       case "partial":
         b.put("last", new JSONObject().put("at", t - 2 * 3600).put("ok", false).put("result", "partial"));
@@ -97,6 +106,7 @@ public final class DemoBackups {
         b.put("mirror", new JSONObject().put("state", "unchecked").put("lastOk", night - 86_400).put("lastFailed", false));
         break;
       case "not-set-up":
+        if (destination != null) break;   // set up from the app since
         b.put("offServer", false).put("last", JSONObject.NULL).put("verified", JSONObject.NULL).put("restore", JSONObject.NULL)
           .put("mirror", JSONObject.NULL).put("problem", "not_set_up").put("canBackUpNow", false);
         break;
@@ -128,6 +138,65 @@ public final class DemoBackups {
     } catch (JSONException e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  private static JSONObject remote (String label) {
+    try {
+      JSONObject r = new JSONObject().put("kind", "remote");
+      return label == null ? r : r.put("label", label);
+    } catch (JSONException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private static JSONObject storageBox (String host) {
+    try {
+      return new JSONObject().put("kind", "storagebox").put("host", host);
+    } catch (JSONException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private static JSONObject s3 (String provider, String host, String bucket) {
+    try {
+      return new JSONObject().put("kind", "s3").put("provider", provider).put("host", host).put("bucket", bucket);
+    } catch (JSONException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** The demo's answer to backup.destination: code "" with the server's sentence when it took it, else the code and why. */
+  static final class Answer {
+    final String code, message;
+
+    Answer (String code, String message) {
+      this.code = code;
+      this.message = message;
+    }
+  }
+
+  /**
+   * backup.destination {endpoint, bucket, accessKey, secretHash} (the secret key was checked against its hash): ok for
+   * any well-formed change, refused when the access key is "wrong", as the contract's demo does. Taken, backups go
+   * there from now on and the first backup there starts.
+   */
+  synchronized Answer changeDestination (JSONObject a) {
+    String endpoint = a.optString("endpoint"), bucket = a.optString("bucket"), access = a.optString("accessKey");
+    if (!endpoint.equals(BackupDestination.endpoint(endpoint))) return new Answer("bad_endpoint", "That endpoint isn't a host name like s3.example.com.");
+    if (!BackupDestination.bucketOk(bucket)) return new Answer("bad_bucket", "That isn't a bucket name.");
+    if (!BackupDestination.accessKeyOk(access) || !a.optString("secretHash").matches("[0-9a-f]{64}")) {
+      return new Answer("bad_keys", "Those keys don't look like S3 keys.");
+    }
+    if ("wrong".equals(access)) return new Answer("refused", "The storage refused these keys. Check that you copied both keys in full, then try again.");
+    long t = now();
+    if (manualRunsUntil > t || "running".equals(variant)) return new Answer("running", "A backup is running now. Try again when it's done.");
+    String provider = endpoint.endsWith(".your-objectstorage.com") ? "hetzner" : endpoint.endsWith(".digitaloceanspaces.com") ? "digitalocean"
+      : endpoint.endsWith(".amazonaws.com") ? "aws" : "other";
+    String b = bucket.isEmpty() ? DEMO_BUCKET : bucket;
+    destination = s3(provider, endpoint, b);
+    manualAt = t;
+    manualRunsUntil = t + 90;
+    return new Answer("", "Backups now go to " + BackupDestination.providerName(provider, endpoint) + ", bucket " + b + ". The first backup there has started.");
   }
 
   /** backup.key.export: the invented key, as the connector answers it to the device that signed. */

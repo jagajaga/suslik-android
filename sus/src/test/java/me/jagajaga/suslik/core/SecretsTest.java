@@ -124,7 +124,7 @@ public class SecretsTest {
   }
 
   @Test public void exactlyTheThreeThatTakePowerAwayAreUnsigned () {
-    assertEquals(24, Secrets.OPS.size());
+    assertEquals(25, Secrets.OPS.size());
     List<String> unsigned = new ArrayList<>();
     for (String op : Secrets.OPS) if (!Secrets.needsSignature(op)) unsigned.add(op);
     assertEquals(Arrays.asList("pay.off", "approval.deny", "selfadmin.lock"), unsigned);   // = overview stepUp.unsigned
@@ -468,6 +468,49 @@ public class SecretsTest {
       assertTrue(ok.getString("message").contains("Withings is on"));
     } finally {
       DemoConnect.INSTANCE.reset();
+    }
+  }
+
+  /** backup.destination signed here, [secret] beside the payload (null: none). */
+  private JSONObject destination (JSONObject args, String secret) throws Exception {
+    String key = Base64.getEncoder().encodeToString(phone.getPublic().getEncoded());
+    String p = Secrets.payload(Secrets.newId(new SecureRandom()), BackupDestination.OP, args, DemoSecrets.clock.getAsLong(), Secrets.newNonce(new SecureRandom()), DemoSecrets.DEVICE);
+    return call("POST", "/api/v1/secrets/changes", Secrets.body(p, key, sign(phone.getPrivate(), p), secret));
+  }
+
+  @Test public void theDemoTakesWhereBackupsGoWithTheSecretKeyOnlyBesideThePayload () throws Exception {
+    DemoSecrets.clock = () -> t;
+    DemoBackups.INSTANCE.setVariant("not-set-up");
+    try {
+      change("device.enroll", new JSONObject().put("code", DemoSecrets.CODE), true);
+      String secret = "invented-secret-0001";
+      JSONObject good = BackupDestination.args("https://nbg1.your-objectstorage.com/", "", "AKinvented0001", secret);
+      // no secret, another secret, the secret inside the payload: refused before anything is checked
+      assertEquals("bad_secret", destination(good, null).getString("problem"));
+      assertEquals("bad_secret", destination(good, "invented-secret-0002").getString("problem"));
+      assertEquals("bad_secret", destination(new JSONObject(good.toString()).put("secret", secret), secret).getString("problem"));
+      // the storage refuses the access key "wrong": ok false, its code and sentence; nothing changed
+      JSONObject wrong = destination(BackupDestination.args("s3.storage.example", "box", "wrong", secret), secret);
+      assertFalse(wrong.toString(), wrong.getBoolean("ok"));
+      assertEquals("refused", wrong.getString("code"));
+      assertTrue(wrong.getString("message").length() > 0);
+      assertFalse(Extensions.BackupSummary.of(DemoBackups.INSTANCE.summary()).destination != null);
+      // a field the app would not send: the server's codes
+      JSONObject badBucket = destination(new JSONObject(good.toString()).put("bucket", "Bad_Bucket"), secret);
+      assertEquals("bad_bucket", badBucket.getString("code"));
+      JSONObject badEndpoint = destination(new JSONObject(good.toString()).put("endpoint", "http://x.example"), secret);
+      assertEquals("bad_endpoint", badEndpoint.getString("code"));
+      // well formed: taken, said in the server's words, and the page then shows it and a backup running
+      JSONObject ok = destination(good, secret);
+      assertTrue(ok.toString(), ok.getBoolean("ok"));
+      assertEquals("Backups now go to Hetzner Object Storage, bucket " + DemoBackups.DEMO_BUCKET + ". The first backup there has started.", ok.getString("message"));
+      Extensions.BackupSummary b = Extensions.BackupSummary.of(DemoBackups.INSTANCE.summary());
+      assertEquals("nbg1.your-objectstorage.com", b.destination.host);
+      assertEquals("hetzner", b.destination.provider);
+      assertTrue("the first backup there runs", b.runningSince >= 0);
+      assertEquals("one at a time", "running", destination(good, secret).getString("code"));
+    } finally {
+      DemoBackups.INSTANCE.reset();
     }
   }
 
