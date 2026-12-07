@@ -559,6 +559,7 @@ is out of date):
 | Workflow | Triggers | What |
 |---|---|---|
 | `android-builder.yml` | push, workflow_call, workflow_dispatch | Fast dev build on the project's Linux CI build server (the repository's runners there, label suslik-linux; toolchain set up by .github/builder/setup-builder-linux.sh): the checkouts are kept between … |
+| `cancel-closed.yml` | pull_request | A pull request that is merged or closed stops its CI at once. |
 | `ci.yml` | pull_request, push, workflow_dispatch, schedule | Every pull request and every push to spike or main: one run, one verdict (the job "CI verdict", the only check a merge into spike needs to wait for). |
 | `dependency-submission.yml` | push, workflow_dispatch, schedule | Submits the Gradle dependency graph of spike to GitHub, so Dependabot alerts (and Dependabot's security updates) cover the libraries the app builds with. |
 | `drafts.yml` | schedule, delete, workflow_dispatch | Deletes CI's temporary draft releases (emulator-apk-&lt;branch>, captures-&lt;branch>[-&lt;tag>]) so they do not pile up: a branch's drafts as soon as the branch is deleted, the rest once they are a day old … |
