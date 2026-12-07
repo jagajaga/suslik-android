@@ -595,7 +595,8 @@ public final class DemoSecrets implements SecretsClient.Transport {
       // The connector framework's signed changes (DemoConnect keeps the connectors): refused with the server's sentence.
       case "connector.approve":
       case "connector.on":
-      case "connector.delete": {
+      case "connector.delete":
+      case "addon.rollback": {
         try {
           return DemoConnect.INSTANCE.signed(op, a, secret);
         } catch (DemoConnect.Stale e) {

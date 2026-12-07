@@ -713,9 +713,15 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         # The demo's server keeps namings as a real one does (a confirmed Speaker 3 stays named): pages that name
         # Speaker 3 start from the sample data.
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
+        # page#end: the page scrolled to its end (a long sheet's last cards), captured as <name>-end.
+        end=""; case "$page" in *'#end') page=${page%'#end'}; end=1 ;; esac
         case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus|draft-versions|backup-destination) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note) front_link "$page"; sleep 4 ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
+        if [ -n "$end" ]; then
+          for _ in 1 2 3 4; do adb shell input swipe $((${1%%x*} / 2)) $((${1#*x} * 80 / 100)) $((${1%%x*} / 2)) $((${1#*x} * 20 / 100)) 300; sleep 1; done
+          sleep 2; name="$name-end"
+        fi
         case "$page" in tidy/*) name="tidy-$name" ;; esac
         case "$page" in
           menus)

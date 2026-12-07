@@ -117,9 +117,10 @@ internal fun addServiceRow(): ListItem = action(R.id.btn_suslikMoreAdd, R.drawab
 /** What the Your connectors and catalog rows show, to redraw only when it changes. */
 internal fun moreSignature(m: Connect.More?): String = m?.let {
   it.connectors.joinToString { c -> c.id + c.state + c.detail + c.accounts.size + c.fields.joinToString("") { f -> f.name } + c.needsKeys.keys +
-    c.on + c.needsSignin + c.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on } + c.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).count } + c.lastRun?.at + c.auth.joinToString("") { a -> a.kind } } +
+    c.on + c.needsSignin + c.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).on } + c.memory?.let { me.jagajaga.suslik.core.MemorySources.stateOf(it).count } + c.lastRun?.at + c.auth.joinToString("") { a -> a.kind } +
+    c.addon?.let { a -> "" + a.lastRun?.at + a.nextRun + a.previous } } +
     "|" + it.custom.joinToString { c -> c.id + c.state + c.tools + c.detail } + it.customAvailable + it.customWhy +
-    "|" + it.proposals.joinToString { p -> p.id + p.state + p.title }
+    "|" + it.proposals.joinToString { p -> p.id + p.state + p.title + p.kind }
 } ?: "-"
 
 /** The state's mark at the row's end: a green check, a red error, a clock while it waits for him. */
@@ -163,6 +164,7 @@ internal fun bindMoreRow(item: ListItem, view: SettingView): Boolean {
     is ExtensionItem -> ExtensionRow.bind(view, d)
     is Connect.Connector -> bindConnector(view, d, withMemory = false)
     is InUse -> bindConnector(view, d.c, withMemory = true)
+    is AddonRow -> bindAddonRow(view, d.c)
     is Connect.Custom -> {
       val state = if (d.isConnected()) "Connected" else d.detail.ifEmpty { "Failed" }
       bindTitledRow(view, d.name, d.host + " · " + toolsText(d.tools) + "\n" + state, OWN_TILE,
@@ -170,8 +172,13 @@ internal fun bindMoreRow(item: ListItem, view: SettingView): Boolean {
     }
     is Connect.Proposal -> {
       val state = "Waiting for your approval"
-      bindTitledRow(view, d.title, (if (d.isUpdate()) "An update the assistant proposed"
-        else "A connector the assistant proposed") + "\n" + state, OWN_TILE, Connect.Tone.MOVING, d.title + ", " + state)
+      val what = when {
+        d.isAddon() && d.isUpdate() -> "A change to your add-on, written in chat"
+        d.isAddon() -> "An add-on the assistant wrote in chat"
+        d.isUpdate() -> "An update the assistant proposed"
+        else -> "A connector the assistant proposed"
+      }
+      bindTitledRow(view, d.title, what + "\n" + state, OWN_TILE, Connect.Tone.MOVING, d.title + ", " + state)
     }
     is OwnServer -> bindTitledRow(view, "Your own MCP server",
       "Any MCP server on the internet: a URL and, if it needs one, a key.",

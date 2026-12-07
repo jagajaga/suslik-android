@@ -180,6 +180,9 @@ object SusExtensionRouter {
 
   fun open(host: ViewController<*>, id: String) = host.navigateTo(sheet(host.context(), host.tdlib(), id))
 
+  /** One of the owner's add-ons (a custom connector with an `addon` block): its own screen, SusAddonController. */
+  fun addon(context: Context, tdlib: Tdlib, id: String): SusAddonController = SusAddonController(context, tdlib, id)
+
   /** The block that draws a way, by its kind. */
   internal fun block(w: Extensions.Way): SignInBlock = when (w.kind) {
     Extensions.AuthKind.OAUTH2 -> if (w.ownerClient) GuidedBlock else BrowserBlock

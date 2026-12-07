@@ -579,7 +579,7 @@ public class ConnectTest {
     assertNotNull(m);
     List<String> ids = new ArrayList<>();
     for (Connect.Connector c : m.connectors) ids.add(c.id + "=" + c.state);
-    assertEquals(java.util.Arrays.asList("slack=connected", "garmin=off", "fireflies=off", "flights=connected", "oura=connected", "linkedin=connected", "paperless=off", "homelab=failed", "my-weather=connected"), ids);
+    assertEquals(java.util.Arrays.asList("slack=connected", "garmin=off", "fireflies=off", "flights=connected", "oura=connected", "linkedin=connected", "paperless=off", "homelab=failed", "my-weather=connected", "my-slack-backup=connected", "my-bank-mail=failed"), ids);
     assertEquals("Search and read your Slack; writes only after you approve the text.", m.get("slack").blurb);
     assertEquals(2, m.get("slack").fields.size());
     assertEquals(3, m.get("slack").steps.size());
@@ -922,7 +922,7 @@ public class ConnectTest {
     assertFalse("memory stays off until he turns it on", w.memory.on);
     assertEquals(1240, w.memory.ready);
     assertTrue(DemoConnect.installed("my-weather"));
-    assertEquals(java.util.Arrays.asList("air-quality", "withings"), proposalIds(m));
+    assertEquals(java.util.Arrays.asList("air-quality", "withings", "p00000000000000a1"), proposalIds(m));
     assertNull("a connector is never also waiting for approval", m.proposal("my-weather"));
     Connect.Proposal listed = m.proposal("air-quality");
     assertEquals("Air quality", listed.title);
@@ -941,10 +941,10 @@ public class ConnectTest {
     } catch (DemoConnect.Stale e) {
       assertTrue(e.getMessage().contains("changed"));
     }
-    assertEquals(2, overview().more.proposals.size());
+    assertEquals(3, overview().more.proposals.size());
     String said = DemoConnect.INSTANCE.signed("connector.approve", new JSONObject().put("id", "air-quality").put("digest", p.digest));
     assertTrue(said.contains("Air quality is on"));
-    assertEquals(java.util.Arrays.asList("withings"), proposalIds(overview().more));
+    assertEquals(java.util.Arrays.asList("withings", "p00000000000000a1"), proposalIds(overview().more));
     // off is unsigned; on again only signed (with what is installed), never by PUT
     String bad = c.call("PUT", "/api/v1/connect/more/my-weather", "{\"on\":true}").problem.code;
     assertEquals("signed_required", bad);
@@ -1004,6 +1004,7 @@ public class ConnectTest {
     SecretsClient c = new SecretsClient(DemoConnect.INSTANCE, "offline");
     assertTrue(c.call("DELETE", Connect.proposalPath("air-quality"), null).json().getBoolean("ok"));
     assertTrue(c.call("DELETE", Connect.proposalPath("withings"), null).json().getBoolean("ok"));
+    assertTrue(c.call("DELETE", Connect.proposalPath("p00000000000000a1"), null).json().getBoolean("ok"));
     assertTrue(overview().more.proposals.isEmpty());
     assertEquals("unknown", c.call("DELETE", Connect.proposalPath("air-quality"), null).problem.code);
   }

@@ -214,7 +214,8 @@ public final class ExtensionSheet {
   public static List<Connect.Connector> oldInUse (Connect.Overview o) {
     List<Connect.Connector> out = new ArrayList<>();
     if (o == null || o.more == null) return out;
-    for (Connect.Connector c : o.more.connectors) if (c.isInUse() && !usesSheet(o, c.id)) out.add(c);
+    // his add-ons have a section of their own (Addons.section)
+    for (Connect.Connector c : o.more.connectors) if (c.isInUse() && !usesSheet(o, c.id) && Addons.section(c) == Addons.Section.CONNECTORS) out.add(c);
     return out;
   }
 

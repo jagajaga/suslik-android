@@ -190,6 +190,7 @@ controller SusConnectorsController glass list page (SusConnectPage → SusList �
 controller SusConnectorController glass list page (SusConnectPage → SusList → RecyclerViewController), one connector's sheet (its ways to sign in, form or keys, Add to memory): frosted bar, inset cards, glass header buttons
 controller SusExtensionSheetController glass list page (SusConnectPage → SusList → RecyclerViewController), one extension's sheet (its sign-in blocks per kind, accounts, what it keeps, runs, memory, backup, settings): frosted bar, inset cards, glass header buttons
 controller SusConnectorApprovalController glass list page (SusConnectPage → SusList → RecyclerViewController), a proposed connector's approval sheet: frosted bar, inset cards, glass header buttons
+controller SusAddonController glass list page (SusConnectPage → SusList → RecyclerViewController), one add-on's sheet (its runs, what it reads and writes, Pause, Roll back, Remove): frosted bar, inset cards, glass header buttons
 controller SusCustomMcpController glass list page (SusConnectPage → SusList → RecyclerViewController), his own MCP server: frosted bar, inset cards, glass header buttons
 controller SusLimitsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusPeopleController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
