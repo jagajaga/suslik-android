@@ -570,4 +570,26 @@ public class SecretsTest {
     assertEquals("a Google account's token is made by signing in with Google (Connect / Re-login)",
       change("secret.set", new JSONObject().put("key", "GOOGLE_REFRESH_TOKEN_PERSONAL").put("value", "1//abc"), true).getString("message"));
   }
+
+  /** Only a Slack workspace's keys are made by their first paste; a WhatsApp phone's key is never "a new workspace". */
+  @Test public void anUnlistedKeySaysANewWorkspaceOnlyForSlack () {
+    for (String k : Secrets.slackKeys("work")) assertEquals(k, "Not set (a new workspace)", Secrets.unlistedState(k));
+    for (String k : new String[] {"WHATSAPP_DECRYPTION_KEY_15550100042", "WHATSAPP_DECRYPTION_KEY", "OPENAI_API_KEY",
+                                  "SLACK_BOT_TOKEN", "GOOGLE_REFRESH_TOKEN_WORK", "", null}) {
+      assertEquals(String.valueOf(k), "Not set", Secrets.unlistedState(k));
+    }
+  }
+
+  /** A WhatsApp phone added since the server listed its keys: named by its last four digits, checked as 64 digits. */
+  @Test public void anUnlistedWhatsappPhoneKeyIsNamedAndCheckedLikeTheHostDoes () {
+    String key = "WHATSAPP_DECRYPTION_KEY_15550100042";
+    assertEquals("WhatsApp backup key (+0042)", Secrets.humanKey(key));
+    assertFalse(Secrets.humanKey(key).contains("15550100"));
+    assertEquals("Openai api key", Secrets.humanKey("OPENAI_API_KEY"));
+    String groups = "1234 5678 9012 3456 1234 5678 9012 3456 1234 5678 9012 3456 1234 5678 9012 3456";
+    assertNull(Secrets.valueProblem(key, groups, ""));
+    assertNull(Secrets.valueProblem(key, groups.replace(" ", ""), ""));
+    assertEquals("format", Secrets.valueProblem(key, "12345678", ""));
+    assertEquals("format", Secrets.valueProblem(key, groups.replace('1', 'a'), ""));
+  }
 }

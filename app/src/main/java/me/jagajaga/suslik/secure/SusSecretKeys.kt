@@ -138,7 +138,7 @@ class SusSecretKeyController(context: Context, tdlib: Tdlib, private val key: St
     if (desc.isNotEmpty() && desc != keyName(key)) add(note(desc))
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(multi(0, R.drawable.baseline_vpn_key_24, "Now",
-      if (s != null) stateLine(s) else "Not set (a new workspace)", red = s?.optBoolean("required") == true && !s.optBoolean("set")))
+      if (s != null) stateLine(s) else Secrets.unlistedState(key), red = s?.optBoolean("required") == true && !s.optBoolean("set")))
     applyRow(R.id.btn_suslikSecretsApply)?.takeIf { SusSecrets.followed?.change?.keys?.contains(key) == true }?.let {
       add(ListItem(ListItem.TYPE_SEPARATOR)); add(it)
     }

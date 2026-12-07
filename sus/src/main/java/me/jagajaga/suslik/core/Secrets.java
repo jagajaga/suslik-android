@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -463,8 +464,21 @@ public final class Secrets {
     return null;
   }
 
-  /** The host's patterns for keys of a Slack workspace not listed yet (a new label has no schema entry). */
+  private static final Pattern SLACK_KEY = Pattern.compile("^SLACK_(USER_TOKEN|CLIENT_ID|CLIENT_SECRET)_[A-Z][A-Z0-9_]*$");
+  /** A further WhatsApp phone's own backup key (the host: selfadmin/secret_formats.py WA_NUMBER_KEY). */
+  private static final Pattern WA_PHONE_KEY = Pattern.compile("^WHATSAPP_DECRYPTION_KEY_([0-9]{7,15})$");
+
+  /**
+   * The state of a key the overview does not list yet. Only a Slack workspace's keys are made by their first paste ("a new
+   * workspace"); any other unlisted key (a WhatsApp phone added since the server last listed its keys) is just not set.
+   */
+  public static String unlistedState (String key) {
+    return key != null && SLACK_KEY.matcher(key).matches() ? "Not set (a new workspace)" : "Not set";
+  }
+
+  /** The host's patterns for keys not listed yet: a new Slack workspace's, a newly added WhatsApp phone's. */
   static String builtInPattern (String key) {
+    if (WA_PHONE_KEY.matcher(key).matches()) return "^ *(?:[0-9] *){64}$";      // WhatsApp's groups of four, as typed
     if (key.startsWith("SLACK_USER_TOKEN_")) return "^xoxp-[A-Za-z0-9-]{20,250}$";
     if (key.startsWith("SLACK_CLIENT_ID_")) return "^\\d+\\.\\d+$";
     if (key.startsWith("SLACK_CLIENT_SECRET_")) return "^[0-9a-f]{32}$";
@@ -507,6 +521,8 @@ public final class Secrets {
   /** A variable name in words, the last resort: "OPENAI_API_KEY" → "Openai api key". */
   public static String humanKey (String key) {
     if (key == null || key.isEmpty()) return "Key";
+    Matcher phone = WA_PHONE_KEY.matcher(key);           // never the whole number: its last four, as the host labels it
+    if (phone.matches()) return "WhatsApp backup key (+" + phone.group(1).substring(phone.group(1).length() - 4) + ")";
     String words = key.toLowerCase(Locale.ROOT).replace('_', ' ').trim().replaceAll(" +", " ");
     return words.isEmpty() ? "Key" : Character.toUpperCase(words.charAt(0)) + words.substring(1);
   }
