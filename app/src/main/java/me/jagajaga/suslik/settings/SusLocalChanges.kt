@@ -19,6 +19,21 @@ import org.thunderdog.challegram.ui.ListItem
 import org.thunderdog.challegram.util.text.TextColorSets
 import org.thunderdog.challegram.util.text.TextWrapper
 
+/**
+ * A multi-line row (ListItem.TYPE_INFO_MULTILINE): the title over its lines, on its icon tile (Data health's rows);
+ * the Updates page's local changes and devices.
+ */
+internal fun multiline(view: SettingView, tile: Int, title: String, lines: String, described: String) {
+  view.setSuslikIconTile(tile)
+  view.setSuslikProgress(-1f)
+  view.setText(TextWrapper(title, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
+  view.setAllowMultiLineName(true)
+  view.setName(lines)
+  // drawn on a canvas: the words for TalkBack and the emulator checks' UI dump
+  view.contentDescription = described
+  view.requestLayout()
+}
+
 /** The tiles of the local changes' rows: the Updates page's colours. */
 internal object LocalChangeTiles {
   val GREY = 0xFF8E99A4.toInt()
@@ -124,18 +139,6 @@ class SusLocalChangesController(context: Context, tdlib: Tdlib) : SusList(contex
     LocalChanges.State.APPLIED, LocalChanges.State.REWORKED -> LocalChangeTiles.GREEN
     LocalChanges.State.BLOCKED -> LocalChangeTiles.RED
     else -> LocalChangeTiles.GREY
-  }
-
-  /** A multi-line row: the title over its lines (Data health's rows). */
-  private fun multiline(view: SettingView, tile: Int, title: String, lines: String, described: String) {
-    view.setSuslikIconTile(tile)
-    view.setSuslikProgress(-1f)
-    view.setText(TextWrapper(title, Paints.robotoStyleProvider(16f), TextColorSets.Regular.NORMAL))
-    view.setAllowMultiLineName(true)
-    view.setName(lines)
-    // drawn on a canvas: the words for TalkBack and the emulator checks' UI dump
-    view.contentDescription = described
-    view.requestLayout()
   }
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {

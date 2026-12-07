@@ -24,6 +24,7 @@ import org.thunderdog.challegram.ui.ListItem
 import org.thunderdog.challegram.data.InlineResultCommon
 import org.thunderdog.challegram.widget.FileProgressComponent
 import org.drinkless.tdlib.TdApi
+import me.jagajaga.suslik.core.DeviceUpdates
 import me.jagajaga.suslik.core.LocalChanges
 import me.jagajaga.suslik.core.Updates
 
@@ -188,7 +189,8 @@ class SusStorageController(context: Context, tdlib: Tdlib) : SusList(context, td
  * The server's release (GET /api/v1/updates: running, latest; owner only, so a 403 leaves the section out),
  * then this app: version, check now, the new version's download (Telegram X's file row: arrow, progress arc with a cross, retry,
  * install; "12.3 of 29.2 MB · 1.2 MB/s · 15 s left"), and what happens by itself; what's new (the server's, then this app's)
- * comes last.
+ * comes last. The paired devices (devices) follow the server: each one's version and how up to date it is. When this
+ * phone itself has fallen far behind, the page opens with that and a button that installs the update.
  */
 // feature: updates
 class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
@@ -228,6 +230,48 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
         }
         rebuild()
       }
+    }
+  }
+
+  /** This phone far behind (its own entry in devices): said first, with the way out right under it. */
+  private fun MutableList<ListItem>.addSelfWarning() {
+    val d = DeviceUpdates.selfWarning(server?.devices) ?: return
+    addCard(listOf(
+      ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikUpdateSelf, R.drawable.baseline_error_24, "", false).setData(d),
+      ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikUpdateInstall, R.drawable.baseline_system_update_24, DeviceUpdates.INSTALL, false)))
+  }
+
+  /** Your devices: each paired device's version and state, in words (never the server's state name). */
+  private fun MutableList<ListItem>.addDevices() {
+    val devices = server?.devices.orEmpty()
+    if (devices.isEmpty()) return
+    addHeader(DeviceUpdates.HEADER)
+    addCard(devices.map { d ->
+      ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikUpdateDevice, deviceIcon(d), "", false).setData(d)
+    })
+  }
+
+  private fun deviceIcon(d: DeviceUpdates.Device) = when {
+    DeviceUpdates.warns(d) -> R.drawable.baseline_error_24
+    d.state == DeviceUpdates.State.CURRENT -> R.drawable.baseline_check_circle_24
+    d.state == DeviceUpdates.State.BEHIND -> R.drawable.baseline_update_24
+    else -> R.drawable.baseline_devices_other_24
+  }
+
+  /** Far behind: the warning's amber; one release short: the page's neutral blue, no warning. */
+  private fun deviceTile(d: DeviceUpdates.Device) = when (d.state) {
+    DeviceUpdates.State.STUCK -> LocalChangeTiles.WAITING
+    DeviceUpdates.State.CURRENT -> FIXED_TILE
+    DeviceUpdates.State.BEHIND -> NEW_TILE
+    else -> GREY_TILE
+  }
+
+  /** "Install the update": the app's own update flow, from wherever it is (never cancels a download under way). */
+  private fun installUpdate() {
+    when (SusUpdater.state()) {
+      SusUpdater.DOWNLOADING, SusUpdater.CHECKING -> Unit
+      SusUpdater.AVAILABLE, SusUpdater.FAILED, SusUpdater.READY -> SusUpdater.act(context())
+      else -> SusUpdater.check(this, true)
     }
   }
 
@@ -382,7 +426,9 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     val state = SusUpdater.state()
     shownState = state
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addSelfWarning()
     addServer()
+    addDevices()
     if (server != null || serverError != null) addHeader("This app")
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikUpdateVersion, R.drawable.baseline_info_24, Updates.appVersionLine(appVersion()), false))
@@ -450,6 +496,16 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     // one-line rows and options wrap rather than cut a label short (a 720-wide phone)
     if (item.viewType == ListItem.TYPE_SETTING || item.viewType == ListItem.TYPE_RADIO_OPTION) view.setAllowMultiLineName(true)
     when (item.id) {
+      R.id.btn_suslikUpdateSelf -> (item.data as? DeviceUpdates.Device)?.let { d ->
+        val detail = DeviceUpdates.selfDetail(d, System.currentTimeMillis() / 1000L)
+        multiline(view, LocalChangeTiles.WAITING, DeviceUpdates.selfLine(d), detail, listOf(DeviceUpdates.selfLine(d), detail).filter { it.isNotEmpty() }.joinToString(", "))
+      }
+      R.id.btn_suslikUpdateInstall -> view.setSuslikIconTile(NEW_TILE)
+      R.id.btn_suslikUpdateDevice -> (item.data as? DeviceUpdates.Device)?.let { d ->
+        val title = DeviceUpdates.title(d)
+        val lines = DeviceUpdates.lines(d, System.currentTimeMillis() / 1000L)
+        multiline(view, deviceTile(d), title, lines, "$title, " + lines.replace("\n", ", "))
+      }
       R.id.btn_suslikUpdateNotes -> view.setSuslikIconTile(item.intValue)
       R.id.btn_suslikUpdateVersion -> {
         view.setSuslikIconTile(GREY_TILE)
@@ -492,6 +548,7 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
   override fun onClick(v: View) {
     when (v.id) {
       R.id.btn_suslikUpdateCheck -> SusUpdater.check(this, true)
+      R.id.btn_suslikUpdateInstall -> installUpdate()
       // the server offers a newer build: the in-app update finds and downloads it
       R.id.btn_suslikUpdateVersion -> if (server?.appUpdate(appVersion()) == true) SusUpdater.check(this, true)
       R.id.btn_suslikUpdateRow -> SusUpdater.act(context())

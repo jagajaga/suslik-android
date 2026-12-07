@@ -99,12 +99,14 @@ public final class Updates {
   public final String updateNowDetail;
   /** The install's local changes (server.local); null from an older server. */
   public final LocalChanges local;
+  /** The paired devices and how up to date each is (devices); empty from an older server. */
+  public final List<DeviceUpdates.Device> devices;
   private final boolean unsupported;
 
   private Updates (String running, String commit, String latest, boolean newer, long checkedAt, String problem,
                    List<Release> changes, Release current, String androidVersion, List<AppRelease> androidReleases,
                    List<Day> whatsNew, String whatsNewSince, boolean updateNowAvailable, String updateNowDetail,
-                   LocalChanges local, boolean unsupported) {
+                   LocalChanges local, List<DeviceUpdates.Device> devices, boolean unsupported) {
     this.running = running;
     this.commit = commit;
     this.latest = latest;
@@ -120,17 +122,18 @@ public final class Updates {
     this.updateNowAvailable = updateNowAvailable;
     this.updateNowDetail = updateNowDetail;
     this.local = local;
+    this.devices = devices;
     this.unsupported = unsupported;
   }
 
   /** An older server (404): nothing to say about it. */
   public static Updates unsupported () {
-    return unsupported(null, Collections.emptyList());
+    return unsupported(null, Collections.emptyList(), Collections.emptyList());
   }
 
-  private static Updates unsupported (String androidVersion, List<AppRelease> androidReleases) {
+  private static Updates unsupported (String androidVersion, List<AppRelease> androidReleases, List<DeviceUpdates.Device> devices) {
     return new Updates("", "", null, false, 0, null, Collections.emptyList(), null, androidVersion, androidReleases,
-      Collections.emptyList(), null, false, "", null, true);
+      Collections.emptyList(), null, false, "", null, devices, true);
   }
 
   /** The gateway's answer. Throws on a body that is not the contract's JSON object. */
@@ -141,8 +144,10 @@ public final class Updates {
     JSONObject android = apps == null ? null : apps.optJSONObject("android");
     String androidVersion = android == null ? null : nullIfEmpty(str(android, "version"));
     List<AppRelease> androidReleases = appReleases(android);
+    // the devices are the gateway's own: they come with or without the server's release
+    List<DeviceUpdates.Device> devices = DeviceUpdates.parse(o);
     // a gateway whose connector does not report updates (or has none) sends server: null, like an older one's 404
-    if (s == null) return unsupported(androidVersion, androidReleases);
+    if (s == null) return unsupported(androidVersion, androidReleases, devices);
     List<Release> changes = new ArrayList<>();
     JSONArray a = s.optJSONArray("changes");
     if (a != null) {
@@ -161,7 +166,7 @@ public final class Updates {
       s.isNull("checkedAt") ? 0 : s.optLong("checkedAt", 0), problem.isEmpty() ? null : problem,
       changes, cur == null || str(cur, "version").isEmpty() ? null : release(cur),
       androidVersion, androidReleases, days(wn), wn == null ? null : nullIfEmpty(str(wn, "since")),
-      now != null && now.optBoolean("available", false), now == null ? "" : str(now, "detail"), LocalChanges.from(s), false);
+      now != null && now.optBoolean("available", false), now == null ? "" : str(now, "detail"), LocalChanges.from(s), devices, false);
   }
 
   private static Release release (JSONObject r) {

@@ -180,8 +180,11 @@ public final class SusUpdater {
       new Thread(() -> {
         try {
           Release r = manifest(base.replaceAll("/+$", ""));
+          checked(context, r, null);
           UI.post(() -> latest.onResult(r.code > installedVersionCode(context)));
-        } catch (Throwable ignored) { }
+        } catch (Throwable t) {
+          checked(context, null, me.jagajaga.suslik.core.PlainReason.of(t));
+        }
       }, "Suslik updater").start();
     });
   }
@@ -209,9 +212,45 @@ public final class SusUpdater {
     return new Release(code, v.optString("versionName", String.valueOf(code)), v.optString("sha256", ""), v.optLong("size", 0), base + "/app/suslik.apk");
   }
 
+  // --- what this phone knows of its own update check (the diagnostics' "updates" section) ---
+
+  /**
+   * Keeps the outcome of a check of version.json: when, the newer release it found (or none), or why it failed (the
+   * newer release found before is kept: it is still out). Then tells the server, which judges whether this phone
+   * stopped updating.
+   */
+  private static void checked (Context context, @Nullable Release found, @Nullable String error) {
+    SharedPreferences.Editor e = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+      .putLong("checked_at", System.currentTimeMillis());
+    if (error != null) {
+      e.putString("check_error", error);
+    } else {
+      e.remove("check_error");
+      if (found != null && found.code > installedVersionCode(context)) {
+        e.putString("available_name", found.shortName()).putLong("available_code", found.code);
+      } else {
+        e.remove("available_name").remove("available_code");
+      }
+    }
+    e.apply();
+    me.jagajaga.suslik.notify.SusDiagnostics.report(context);
+  }
+
+  /** The diagnostics' "updates" section ({@link me.jagajaga.suslik.core.UpdateCheckReport}). */
+  public static JSONObject diagnostics (Context context) {
+    SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    int s = state;
+    boolean ready = s == READY && apk != null && apk.isFile();
+    String problem = me.jagajaga.suslik.core.UpdateCheckReport.problem(prefs.getString("check_error", null),
+      s == FAILED ? (error != null ? error : "") : null, ready && !installable(context), MODE_OFF.equals(mode(context)));
+    return me.jagajaga.suslik.core.UpdateCheckReport.section(prefs.getLong("checked_at", 0), problem, ready,
+      prefs.getString("available_name", null), prefs.getLong("available_code", 0), installedVersionCode(context));
+  }
+
   private static void fetchManifest (ViewController<?> c, String base, boolean userInitiated) {
     try {
       Release r = manifest(base);
+      checked(c.context(), r, null);
       if (r.code <= installedVersionCode(c.context())) {
         release = null;
         setState(IDLE);
@@ -220,6 +259,7 @@ public final class SusUpdater {
       }
       offer(c, r, userInitiated);
     } catch (Throwable t) {
+      checked(c.context(), null, me.jagajaga.suslik.core.PlainReason.of(t));
       if (state == CHECKING) setState(release != null ? AVAILABLE : IDLE);
       if (userInitiated) UI.showToast(SusStrings.get(SusStrings.UPDATE_FAILED) + me.jagajaga.suslik.core.PlainReason.of(t), Toast.LENGTH_LONG);
     }
@@ -352,6 +392,7 @@ public final class SusUpdater {
       apk = target;
       speed = 0;
       setState(READY);
+      me.jagajaga.suslik.notify.SusDiagnostics.report(context); // pending: downloaded, not installed yet
       if (!demo) UI.post(() -> {
         if (UI.isResumed()) install(context); // in front: the installer right away, as before; else the notification
       });
@@ -365,6 +406,7 @@ public final class SusUpdater {
       error = me.jagajaga.suslik.core.PlainReason.of(t);
       speed = 0;
       setState(FAILED);
+      me.jagajaga.suslik.notify.SusDiagnostics.report(context);
     }
     if (progress != null) progress.run();
   }

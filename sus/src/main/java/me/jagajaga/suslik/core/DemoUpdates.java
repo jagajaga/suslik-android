@@ -19,7 +19,7 @@ import java.util.TimeZone;
  * build with its changes since v1.3.0 by day (demo-updates-dev). The app's published builds carry their notes.
  * Every variant keeps three local changes (applied, retired, blocked); while v1.3.0 is out, the blocked one holds it
  * back. Leaving it out ([act] "drop") marks it dropped and lets the update go; "rework" marks it asked (waiting.rework,
- * as the server keeps it), and [reworked] shows its result kept.
+ * as the server keeps it), and [reworked] shows its result kept. The paired devices ([devices]) come with every variant.
  */
 // feature: updates
 public final class DemoUpdates {
@@ -145,7 +145,37 @@ public final class DemoUpdates {
       .put("apps", new JSONObject()
         .put("android", new JSONObject().put("version", behind ? nextApp : plain).put("publishedAt", nowMillis / 1000L - 86400)
           .put("releases", releases))
-        .put("mac", JSONObject.NULL));
+        .put("mac", JSONObject.NULL))
+      .put("devices", devices(behind, plain, nextApp, nowMillis / 1000L));
+  }
+
+  /**
+   * The paired devices: this phone (several versions behind while an update is out, with its own check's problem),
+   * a MacBook Pro 34 versions behind for 3 days, a Mac mini one release short, an iPhone (not tracked) and an old
+   * tablet that never said its version.
+   */
+  static JSONArray devices (boolean behind, String plain, String nextApp, long now) throws JSONException {
+    JSONObject phone = device(1, "Pixel 8", "android", true, plain, behind ? nextApp : plain, behind ? 3 : 0,
+      behind ? now - 4 * 86400 : 0, behind ? "stuck" : "current")
+      .put("update", new JSONObject().put("checkedAt", now - 20 * 60).put("pending", behind)
+        .put("problem", behind ? UpdateCheckReport.CANT_INSTALL : JSONObject.NULL));
+    return new JSONArray()
+      .put(phone)
+      .put(device(63, "MacBook Pro", "mac", false, "2.1.135", "2.1.172", 34, now - 3 * 86400 - 5 * 3600, "stuck")
+        .put("update", new JSONObject().put("checkedAt", now - 2 * 3600).put("problem", JSONObject.NULL).put("pending", true)))
+      .put(device(64, "Mac mini", "mac", false, "2.1.170", "2.1.172", 2, now - 6 * 3600, "behind"))
+      .put(device(70, "iPhone", "ios", false, "1.4.0", null, 0, 0, "unknown"))
+      .put(device(71, "Galaxy Tab", "android", false, null, nextApp, 0, 0, "unknown"));
+  }
+
+  private static JSONObject device (long id, String name, String platform, boolean self, String version, String latest,
+                                    int behind, long behindSince, String state) throws JSONException {
+    return new JSONObject().put("id", id).put("name", name).put("platform", platform).put("self", self)
+      .put("version", version == null ? JSONObject.NULL : version).put("build", JSONObject.NULL)
+      .put("reportedAt", version == null ? JSONObject.NULL : behindSince > 0 ? behindSince + 3600 : JSONObject.NULL)
+      .put("latest", latest == null ? JSONObject.NULL : latest).put("behind", behind)
+      .put("behindSince", behindSince > 0 ? behindSince : JSONObject.NULL).put("state", state)
+      .put("update", JSONObject.NULL);
   }
 
   /** server.local: an applied change, one v1.3.0 now has itself, and one that conflicts with v1.3.0 (while it is out). */
