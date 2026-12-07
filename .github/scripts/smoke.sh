@@ -3371,7 +3371,7 @@ PY
             # its row. Back to the demo's start after.
             MP="capture-${1%%x*}-$theme-memory"
             read -r MW MH <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
-            M_TITLE="Memory"; M_NEEDS="Needs your attention"; M_HEALTH="Data health"; M_CONN="Connections"
+            M_TITLE="Memory"; M_NEEDS="Needs your attention"; M_NEEDS_HEADER="Needs you"; M_CONN="Connections"
             mlast() { adb logcat -d -s Suslik:I | grep "$1" | tail -n +$(( $2 + 1 )) | tail -1 | sed "s/^.*$1//"; }
             mcount() { adb logcat -d -s Suslik:I | grep -c "$1" || true; }
             mbadge() { # mbadge <mark> <want glob>: the side menu's badge after the mark, waiting for the server's answers
@@ -3407,48 +3407,77 @@ PY
               sleep 2; shot "$MP-2-drawer-badge"
               case "$(mdesc "$OUT/$MP-2-drawer-badge.xml")" in *"$M_NEEDS"*) echo "memory: the row says '$(mdesc "$OUT/$MP-2-drawer-badge.xml")'" ;;
                 *) fail "memory ($MP): the row does not say why it has a badge ('$(mdesc "$OUT/$MP-2-drawer-badge.xml")')" ;; esac
-              # 3. A real tap on the row: the page, every section.
+              # 3. A real tap on the row: the page (owner: "so overloaded and impossible to understand"), simple now:
+              # is memory working (one status row), what it knows, Ask, what needs him (each a count, never the
+              # problems themselves), each source once, Connections, one Details row. No Data health list, no counters.
               P=$(mcount "memory page: ")
               tap "$OUT/$MP-2-drawer-badge.xml" resid btn_suslikMemory; sleep 5
               dump "$OUT/.mem.xml"
               [ "$(ui "$OUT/.mem.xml" title 2>/dev/null)" = "$M_TITLE" ] && echo "memory: the row opened Memory" || fail "memory ($MP): the row opened '$(ui "$OUT/.mem.xml" title 2>/dev/null)'"
-              for _ in $(seq 1 10); do case "$(mlast "memory page: " "$P")" in *HEALTH*) break ;; esac; sleep 1; done
-              case "$(mlast "memory page: " "$P")" in "ATTENTION,IMPORT,SOURCES,CONNECTIONS,SPENDING,HEALTH import=PAUSED") echo "memory: sections $(mlast "memory page: " "$P")" ;;
+              for _ in $(seq 1 10); do case "$(mlast "memory page: " "$P")" in *bad_date*) break ;; esac; sleep 1; done
+              # paused: the sources behind because of it are said by the status, not rows of their own
+              case "$(mlast "memory page: " "$P")" in "import=PAUSED needs=duplicate,junk_person,bad_date") echo "memory: $(mlast "memory page: " "$P")" ;;
                 *) fail "memory ($MP): the page shows '$(mlast "memory page: " "$P")'" ;; esac
-              grep -q "$M_NEEDS" "$OUT/.mem.xml" && echo "memory: the page says what needs attention" || fail "memory ($MP): no attention line on the page"
+              grep -q "text=\"$M_NEEDS_HEADER\"" "$OUT/.mem.xml" && echo "memory: the page says what needs him" || fail "memory ($MP): no '$M_NEEDS_HEADER' on the page"
               # Scrolled through: each part's rows by resource id (rows draw their text on a canvas).
               seen=" "
-              for k in $(seq 1 14); do # (Data health rows wrap their lines in full: more to scroll at 720 px)
+              for k in $(seq 1 8); do
                 shot "$MP-3-page-$k"
-                for id in btn_suslikMemoryImportStatus btn_suslikImportTelegram btn_suslikImportWhatsapp btn_suslikMemoryImportSource btn_suslikMemoryConnections btn_suslikMemoryImportAi btn_suslikDataHealthRow btn_suslikDataHealthCount; do
+                for id in btn_suslikMemoryStatus btn_suslikMemoryKnows btn_suslikMemoryAsk btn_suslikMemoryNeed btn_suslikMemorySource btn_suslikMemoryConnections btn_suslikMemoryDetails btn_suslikDataHealthRow btn_suslikDataHealthCount; do
                   case "$seen" in *" $id "*) ;; *) ui "$OUT/$MP-3-page-$k.xml" resid "$id" >/dev/null && seen="$seen$id " ;; esac
                 done
-                grep -q "text=\"$M_HEALTH\"" "$OUT/$MP-3-page-$k.xml" && seen="${seen}health-header "
-                case "$seen" in *btn_suslikDataHealthCount*) break ;; esac
+                case "$seen" in *btn_suslikMemoryDetails*) break ;; esac
                 adb shell input swipe $((MW / 12)) $((MH * 80 / 100)) $((MW / 12)) $((MH * 35 / 100)) 1200; sleep 2
               done
-              for id in btn_suslikMemoryImportStatus btn_suslikImportTelegram btn_suslikImportWhatsapp btn_suslikMemoryImportSource btn_suslikMemoryConnections btn_suslikMemoryImportAi health-header btn_suslikDataHealthRow btn_suslikDataHealthCount; do
+              for id in btn_suslikMemoryStatus btn_suslikMemoryKnows btn_suslikMemoryAsk btn_suslikMemoryNeed btn_suslikMemorySource btn_suslikMemoryConnections btn_suslikMemoryDetails; do
                 case "$seen" in *" $id "*) ;; *) fail "memory ($MP): $id never came on screen" ;; esac
               done
+              # the old wall: no problem rows and no counters on the page
+              case "$seen" in *btn_suslikDataHealth*) fail "memory ($MP): the page lists data problems or counters ($seen)" ;; esac
               echo "memory: seen$seen"
-              # Data health's sources: WhatsApp's row opens its setup page (memory/SusSourceController; the read-only
-              # sheet only on a server without it). (a row under the frosted header is in the dump too: only one well
-              # below the header is tapped)
-              for _ in $(seq 1 12); do dump "$OUT/.mem.xml"; xy=$(ui "$OUT/.mem.xml" text "WhatsApp, " 2>/dev/null) && [ "${xy#* }" -gt $((MH * 20 / 100)) ] && break; xy=""; adb shell input swipe $((MW / 12)) $((MH * 40 / 100)) $((MW / 12)) $((MH * 70 / 100)) 900; sleep 1; done
+              # A source's row opens its setup page (memory/SusSourceController). (a row under the frosted header is in
+              # the dump too: only one well below the header is tapped)
+              for _ in $(seq 1 12); do dump "$OUT/.mem.xml"; xy=$(ui "$OUT/.mem.xml" text "WhatsApp. " 2>/dev/null) && [ "${xy#* }" -gt $((MH * 20 / 100)) ] && break; xy=""; adb shell input swipe $((MW / 12)) $((MH * 40 / 100)) $((MW / 12)) $((MH * 70 / 100)) 900; sleep 1; done
               c0=$(mcount "memory source page whatsapp")
               if [ -n "$xy" ] && adb shell input tap $xy; then
                 sleep 3; shot "$MP-4-whatsapp-page"
-                [ "$(mcount "memory source page whatsapp")" -gt "$c0" ] && echo "memory: data health's WhatsApp row opens its setup page" || fail "memory ($MP): the WhatsApp row opened no setup page"
+                [ "$(mcount "memory source page whatsapp")" -gt "$c0" ] && echo "memory: the WhatsApp row opens its setup page" || fail "memory ($MP): the WhatsApp row opened no setup page"
                 [ "$(ui "$OUT/$MP-4-whatsapp-page.xml" title 2>/dev/null)" = "WhatsApp" ] || fail "memory ($MP): the WhatsApp row opened '$(ui "$OUT/$MP-4-whatsapp-page.xml" title 2>/dev/null)'"
                 adb shell input keyevent 4; sleep 2
-              else fail "memory ($MP): no WhatsApp card in data health"; fi
-              # Connections, from its row.
-              for _ in $(seq 1 12); do dump "$OUT/.mem.xml"; xy=$(ui "$OUT/.mem.xml" resid btn_suslikMemoryConnections) && [ "${xy#* }" -gt $((MH * 20 / 100)) ] && break; xy=""; adb shell input swipe $((MW / 12)) $((MH * 35 / 100)) $((MW / 12)) $((MH * 75 / 100)) 900; sleep 1; done
+              else fail "memory ($MP): no WhatsApp row among the sources"; fi
+              # Connections, from its row: the page from its top, scrolled down to it.
+              mfind() { # mfind <ui query...>: the page from its top, scrolled down until the row is well on screen
+                # back to the page's top (a link to the page it is on keeps its place), then down
+                front_link memory; sleep 2; xy=""
+                for _ in 1 2 3 4 5; do adb shell input swipe $((MW / 12)) $((MH * 30 / 100)) $((MW / 12)) $((MH * 90 / 100)) 250; done; sleep 1
+                for _ in $(seq 1 10); do dump "$OUT/.mem.xml"; xy=$(ui "$OUT/.mem.xml" "$@" 2>/dev/null) && [ "${xy#* }" -gt $((MH * 20 / 100)) ] && [ "${xy#* }" -lt $((MH * 85 / 100)) ] && return 0; xy=""; adb shell input swipe $((MW / 12)) $((MH * 75 / 100)) $((MW / 12)) $((MH * 40 / 100)) 900; sleep 1; done
+                return 1
+              }
+              mfind resid btn_suslikMemoryConnections
               if [ -n "$xy" ] && adb shell input tap $xy; then
                 sleep 4; dump "$OUT/.mem.xml"
                 [ "$(ui "$OUT/.mem.xml" title 2>/dev/null)" = "$M_CONN" ] && echo "memory: the Connections row opens Settings ▸ Connections" || fail "memory ($MP): the Connections row opened '$(ui "$OUT/.mem.xml" title 2>/dev/null)'"
                 adb shell input keyevent 4; sleep 2
               else fail "memory ($MP): no Connections row"; fi
+              # The dates that look wrong: their row opens the review screen; Keep as is takes a card away.
+              mfind text "3 facts with dates that look wrong"
+              if [ -n "$xy" ] && adb shell input tap $xy; then
+                sleep 4; shot "$MP-5-review-dates"
+                [ "$(ui "$OUT/$MP-5-review-dates.xml" title 2>/dev/null)" = "Dates that look wrong" ] && echo "memory: the dates row opens their review" || fail "memory ($MP): the dates row opened '$(ui "$OUT/$MP-5-review-dates.xml" title 2>/dev/null)'"
+                R0=$(mcount "memory review fine ")
+                if tap "$OUT/$MP-5-review-dates.xml" exact "Keep as is"; then
+                  sleep 3; [ "$(mcount "memory review fine ")" -gt "$R0" ] && echo "memory: Keep as is was sent" || fail "memory ($MP): Keep as is sent nothing"
+                  shot "$MP-6-review-kept"
+                else fail "memory ($MP): no Keep as is on the review"; fi
+                adb shell input keyevent 4; sleep 2
+              else fail "memory ($MP): no dates row in Needs you"; fi
+              # Details: the numbers, each said in words with what it means.
+              front_link memory/details; sleep 4
+              shot "$MP-7-details"
+              [ "$(ui "$OUT/$MP-7-details.xml" title 2>/dev/null)" = "Details" ] && echo "memory: memory/details opens Details" || fail "memory ($MP): memory/details opened '$(ui "$OUT/$MP-7-details.xml" title 2>/dev/null)'"
+              adb shell input swipe $((MW / 12)) $((MH * 80 / 100)) $((MW / 12)) $((MH * 30 / 100)) 1200; sleep 2
+              shot "$MP-8-details-2"
+              adb shell input keyevent 4; sleep 2
             fi
             # 4. Your cap (owner: "in memory let me control cap in apps"): a subscription's share, with the time left at
             # each choice, saved by picking it. Memory ▸ Your cap (1) ▸ 35% (2): the taps are pinned. Then an API key's
@@ -3470,15 +3499,16 @@ PY
               elif echo "$r" | tr '|' '\n' | awk 'NF < 2 { bad = 1 } END { exit bad }'; then echo "memory: the $2 sheet's question, line by line: $r"
               else fail "memory ($MP): a word alone on a line of the $2 sheet's question: $r"; fi
             }
-            mcap() { # scrolls to Your cap and taps it
+            mcap() { # Memory ▸ Details, scrolled to Your cap, which it taps
               local xy
+              front_link memory/details; sleep 4
               for _ in $(seq 1 8); do dump "$OUT/.mem.xml"; xy=$(ui "$OUT/.mem.xml" resid btn_suslikMemoryCap) && [ "${xy#* }" -gt $((MH * 20 / 100)) ] && [ "${xy#* }" -lt $((MH * 85 / 100)) ] && break; xy=""; adb shell input swipe $((MW / 12)) $((MH * 75 / 100)) $((MW / 12)) $((MH * 45 / 100)) 900; sleep 1; done
               [ -n "$xy" ] && adb shell input tap $xy
             }
             front_link settings/demo-memory-import-subscription-week; sleep 6
             O=$(mcount "menus options end"); S=$(mcount "memory cap: saved"); I=$(mcount "menus info lines")
             if mcap; then
-              TAPS=1; sleep 2; shot "$MP-5-cap-sheet"
+              TAPS=1; sleep 2; shot "$MP-9-cap-sheet"
               minfo "$I" subscription
               if mopt "35%" "$O"; then
                 TAPS=2
@@ -3486,24 +3516,24 @@ PY
                 r=$(mlast "memory cap: saved " "$S")
                 case "$r" in '{"share":0.35} -> about 5 weeks left') echo "memory: the cap is 35% now, about 5 weeks left" ;; *) fail "memory ($MP): the cap was saved as '$r'" ;; esac
                 sleep 3
-                shot "$MP-6-cap-saved"
+                shot "$MP-10-cap-saved"
               else fail "memory ($MP): no 35% in the cap's sheet"; fi
             else fail "memory ($MP): no Your cap row"; fi
             [ "$TAPS" = "$CAP_TAPS" ] && echo "memory: the cap took $TAPS taps" || fail "memory ($MP): the cap took $TAPS taps (pinned $CAP_TAPS)"
             front_link settings/demo-memory-import-importing; sleep 6
             O=$(mcount "menus options end"); T=$(mcount "memory cap: typed"); I=$(mcount "menus info lines")
             if mcap; then
-              sleep 2; shot "$MP-7-cap-period"
+              sleep 2; shot "$MP-11-cap-period"
               minfo "$I" "API key"
               if mopt "Per month" "$O"; then
-                sleep 2; shot "$MP-8-cap-dollars"
+                sleep 2; shot "$MP-12-cap-dollars"
                 adb shell input text 300; sleep 2
                 r=$(mlast "memory cap: typed " "$T")
                 case "$r" in *"'300' -> about 4 weeks left"*) echo "memory: \$300 a month shows about 4 weeks left as typed" ;; *) fail "memory ($MP): typing 300 a month showed '$r'" ;; esac
-                shot "$MP-9-cap-typed"
+                shot "$MP-13-cap-typed"
                 # Cancel by its button (Back first hides the keyboard, if there is one, and a second Back would leave
                 # the page for the side menu): nothing saved, the alert gone.
-                tap "$OUT/$MP-9-cap-typed.xml" exact "Cancel" || adb shell input keyevent 4
+                tap "$OUT/$MP-13-cap-typed.xml" exact "Cancel" || adb shell input keyevent 4
                 sleep 2; dump "$OUT/.mem.xml"
                 grep -q 'text="300"' "$OUT/.mem.xml" && { fail "memory ($MP): the cap's alert stayed open"; adb shell input keyevent 4; sleep 1; }
               else fail "memory ($MP): no Per month in the API key's sheet"; fi

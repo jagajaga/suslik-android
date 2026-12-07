@@ -234,6 +234,21 @@ public final class When {
     return date + ", " + time;
   }
 
+  /**
+   * A moment to wait for, with its day always said: "19:00" today, "Wed 9 Dec, 19:00" within the week, "9 Dec, 19:00"
+   * later ("9 Dec 2027, 19:00" in another year). A pause's end and a next run on the Memory page.
+   */
+  public static String moment (long epochSeconds, long nowSeconds, Style s) {
+    ZonedDateTime t = Instant.ofEpochSecond(epochSeconds).atZone(s.zone);
+    LocalDate today = Instant.ofEpochSecond(nowSeconds).atZone(s.zone).toLocalDate();
+    long days = ChronoUnit.DAYS.between(today, t.toLocalDate());
+    String time = time(epochSeconds, s);
+    if (days == 0) return time;
+    String date = day(t.toLocalDate(), today, s);
+    if (days > 0 && days < 7) date = DateTimeFormatter.ofPattern("EEE", s.locale).format(t) + " " + date;
+    return date + ", " + time;
+  }
+
   public static String when (long epochSeconds) {
     return when(epochSeconds, nowSeconds(), local());
   }

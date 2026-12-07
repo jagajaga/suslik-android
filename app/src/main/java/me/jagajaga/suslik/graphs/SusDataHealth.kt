@@ -191,7 +191,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
   }
 
   /** The fix of this problem not confirmed yet: its row says so instead of its detail (no spinner). */
-  private fun pendingLine(issueId: String): String? {
+  fun pendingLine(issueId: String): String? {
     val f = fixes.all().firstOrNull { it.issueId == issueId } ?: return null
     val what = GraphText.fixLabel(f.kind)
     return what + " · " + if (issueId in waiting) "waiting to sync, sent when the server can be reached"
@@ -204,62 +204,23 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
    */
   private fun row(data: Any) = ListItem(ListItem.TYPE_INFO_MULTILINE, R.id.btn_suslikDataHealthRow, rowIcon(data), "", false).setData(data)
 
-  /** Its section: loading, a failure with Try again, or the answer. Nothing at all when the server has none. */
-  fun rows(list: MutableList<ListItem>, header: String) {
-    if (isOff) return
-    list.addHeader(header)
-    val h = health
-    if (h == null) {
-      val failed = failures[Graphs.HEALTH_PATH]
-      if (failed != null) {
-        list.addNote(GraphText.error(failed.first, failed.second), ColorId.textNegative)
-        list.addCard(listOf(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikDataHealthRetry, R.drawable.baseline_refresh_24, "Try again", false)))
-      } else {
-        list.addNote("Loading…")
-      }
-      return
-    }
-    // Every source the bot has, in the graph or not (a tap shows its graph sources and backup); the server's warnings
-    // under them. With the catalog on screen its "Not in the graph: …" warning says the same thing twice: dropped
-    // (spec §5 Health).
-    list.addCard(if (h.catalog.isNotEmpty()) h.catalog.map { row(it) } else h.sources.map { row(it) })
-    for (w in h.warnings) if (!(h.catalog.isNotEmpty() && w.source == "catalog")) list.addNote(GraphText.warning(w, h, today), if (w.level == "warn") ColorId.textNegative else 0)
-    if (h.catalog.isNotEmpty()) {
-      val loose = h.sources.filter { s -> h.catalog.none { it.graphSources.contains(s.id) } }
-      if (loose.isNotEmpty()) {
-        list.addHeader("Also in memory")
-        list.addCard(loose.map { row(it) })
-      }
-    }
-    val issues = answers[Graphs.ISSUES_PATH] as? Graphs.Issues
-    val failed = failures[Graphs.ISSUES_PATH]
-    when {
-      issues != null -> {
-        val groups = Graphs.group(issues, actedNow())
-        val open = Graphs.openCount(issues, actedNow())
-        // some hidden here (fixed on this phone, not confirmed yet) is not "none found"
-        list.addNote(if (open == 0 && Graphs.openCount(issues, emptySet()) > 0) "No open data problems: the ones you fixed are waiting for your server"
-          else if (open == 0) "No data problems found"
-          else GraphText.count(open.toLong(), "data problem", "data problems") + ". Tap one to fix it")
-        waitingNote(list)
-        for (g in groups) {
-          list.addHeader(GraphText.issueKind(g.kind) + " · " + GraphText.num(g.count.toLong()))
-          list.addCard(g.items.map { row(it) })
-        }
-        if (issues.shown < issues.total) list.addNote("Showing " + issues.shown + " of " + issues.total)
-      }
-      failed != null -> { list.addNote(GraphText.error(failed.first, failed.second), ColorId.textNegative); waitingNote(list) }
-      else -> list.addNote("Loading problems…")
-    }
-    for (group in listOf("totals", "registry", "network", "dates")) {
-      val values = when (group) { "totals" -> h.totals; "registry" -> h.registry; "network" -> h.network; else -> h.dates }
-      val rows = values.mapNotNull { (k, v) ->
-        GraphText.countLabel(group, k)?.let { ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikDataHealthCount, 0, it, false).setStringValue(GraphText.num(v)) }
-      }
-      if (rows.isEmpty()) continue
-      list.addHeader(GraphText.countsHeader(group))
-      list.addCard(rows)
-    }
+  /** The data problems (GET /api/v1/graphs/issues), null until they come. */
+  val issues: Graphs.Issues? get() = answers[Graphs.ISSUES_PATH] as? Graphs.Issues
+
+  /** Why the problems could not be loaded, or null. */
+  val issuesFailure: String? get() = failures[Graphs.ISSUES_PATH]?.let { GraphText.error(it.first, it.second) }
+
+  /** Problems fixed here and not to be listed again yet (the gateway's answer may still have them). */
+  fun acted(): Set<String> = actedNow()
+
+  /** Data health's own failure, in plain words, or null. */
+  val healthFailure: String? get() = failures[Graphs.HEALTH_PATH]?.let { GraphText.error(it.first, it.second) }
+
+  /** Everything asked again (Try again). */
+  fun retry() {
+    failures.clear()
+    load(true)
+    changed()
   }
 
   // ---------------------------------------------------------------- rows
@@ -270,7 +231,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
   /** A problem's tile by severity: high red, medium amber, the rest blue. */
   private fun severityTile(severity: String?): Int = when (severity) { "high" -> 0xFFE5484D.toInt(); "medium" -> 0xFFF5A33A.toInt(); else -> 0xFF3390EC.toInt() }
 
-  private fun sourceIcon(id: String) = when (id) {
+  fun sourceIcon(id: String) = when (id) {
     "telegram" -> R.drawable.baseline_chat_bubble_24
     "groups", "wagroups" -> R.drawable.baseline_group_24
     "whatsapp" -> R.drawable.baseline_phone_24
@@ -412,7 +373,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
     return me.jagajaga.suslik.connect.SusConnect.overview?.get("google")?.state != "connected"
   }
 
-  private fun issueSheet(issue: Graphs.Issue) {
+  fun issueSheet(issue: Graphs.Issue) {
     // Only what can be done now is a button; a fix the server says is not possible yet is a plain line, never a dead one.
     val actions = GraphText.offered(issue)
     val info = buildString {
@@ -441,8 +402,18 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
     }
   }
 
-  private fun run(issue: Graphs.Issue, a: Graphs.Action) {
+  /** A fix or a way out of a problem, as its button says (the review screens' buttons and sheets). */
+  fun run(issue: Graphs.Issue, a: Graphs.Action) {
     when (a.kind) {
+      // a fact with a wrong date: the day it happened, picked; remove after a yes; keep in one tap
+      "fix_date" -> pickDate(issue, a)
+      "remove" -> host.showOptions(me.jagajaga.suslik.core.MemoryHome.removeConfirm(), intArrayOf(R.id.btn_done, R.id.btn_cancel),
+        arrayOf(GraphText.action(issue, a), "Cancel"), intArrayOf(ViewController.OptionColor.RED, ViewController.OptionColor.NORMAL),
+        intArrayOf(R.drawable.baseline_delete_24, R.drawable.baseline_cancel_24)) { _, id ->
+        if (id == R.id.btn_done) post(issue, a, a.body ?: "{}")
+        true
+      }
+      "fine" -> post(issue, a, a.body ?: "{}")
       "open" -> a.link?.let { host.openSusLink(it) }
       "ask" -> ask(a.prompt ?: return)
       "rename" -> host.openInputAlert("New name", "Name", R.string.Save, R.string.Cancel, a.currentName(), { _, result ->
@@ -460,6 +431,19 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
         true
       }
     }
+  }
+
+  /** Fix date: a date picker on the fact's own day; the day picked is sent as the fact's date. */
+  private fun pickDate(issue: Graphs.Issue, a: Graphs.Action) {
+    val c = java.util.Calendar.getInstance()
+    a.currentDate()?.let { d ->
+      runCatching { c.set(d.substring(0, 4).toInt(), d.substring(5, 7).toInt() - 1, d.substring(8, 10).toInt()) }
+    }
+    val dialog = android.app.DatePickerDialog(host.context(), org.thunderdog.challegram.theme.Theme.dialogTheme(), { _, y, mo, d ->
+      post(issue, a, a.dateBody(String.format(java.util.Locale.ROOT, "%04d-%02d-%02d", y, mo + 1, d)))
+    }, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH))
+    dialog.setTitle(me.jagajaga.suslik.core.MemoryHome.fixDateTitle())
+    org.thunderdog.challegram.support.ViewSupport.showDatePicker(dialog)
   }
 
   /**
@@ -522,7 +506,7 @@ class SusDataHealth(private val host: ViewController<*>, private val changed: ()
   }
 
   /** "2 fixes waiting to sync": what was fixed offline, sent once the server can be reached. A note, not a spinner. */
-  private fun waitingNote(list: MutableList<ListItem>) {
+  fun waitingNote(list: MutableList<ListItem>) {
     // the fixes the server took lately, each with its outcome (as long as its problem stays hidden)
     val now = System.currentTimeMillis() / 1000
     done.entries.removeAll { now - it.value.at > 5 * 60 }
