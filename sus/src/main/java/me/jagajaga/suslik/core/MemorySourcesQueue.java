@@ -17,7 +17,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * A source's setup offline (owner, 2026-11-26: "all apps must be fast and work offline with cache"): the page opens from
+ * A source's setup offline (owner: "all apps must be fast and work offline with cache"): the page opens from
  * the last answer kept on the phone and says how old it is; a switch, start date or priority changed while the server
  * cannot be reached waits here (one per source and setting, the newest) and is sent when it can, the control showing
  * the waiting value and that it waits until the server takes it; Back up now and Feed now wait the same way (once

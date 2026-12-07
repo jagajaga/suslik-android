@@ -46,7 +46,7 @@ final class CatchUp {
   /**
    * Where a recheck fetches from: before the newest {@link #RECHECK} held messages (or the normal cursor, if that is
    * earlier). A message can change after a newer one exists — the gateway adds a reply's files once its transcript
-   * row is read, which can be after the bot's next message (owner, 2026-11-15: seven photos on an earlier reply never
+   * row is read, which can be after the bot's next message (owner: seven photos on an earlier reply never
    * showed) — and the chat row's last message then says nothing changed.
    */
   static long recheckCursor (NavigableMap<Long, SusModel.MessageInfo> held) {
@@ -89,7 +89,7 @@ final class CatchUp {
    * The held messages a fetch from [after] that reached the chat's head shows are gone from the server: ids in
    * (after, upTo] ([upTo]: the newest held when the fetch started) that none of its pages returned. The server's pages
    * leave out deleted and hidden messages, and a live {@code messages.deleted} the phone missed is never sent again
-   * (owner, 2026-11-22: duplicate replies merged on the server stayed on the phone until a restart). Messages outside
+   * (owner: duplicate replies merged on the server stayed on the phone until a restart). Messages outside
    * that range are left alone (the fetch says nothing about them), and so is what {@link #mayGo} keeps. As the Mac's
    * Merge.recheck.
    */
@@ -134,7 +134,7 @@ final class CatchUp {
    * shown (a late streaming event, or the gateway's paced reveal, arriving after the final text); or
    * finished with the same text but fewer files. The gateway only ever adds a bot's files to its
    * message (the transcript row lands after the streamed text), so a fetch read just before that and
-   * answered after the live update carries no news (owner, 2026-11-07: the PDF never showed).
+   * answered after the live update carries no news (owner: the PDF never showed).
    */
   static boolean stale (SusModel.MessageInfo held, SusModel.MessageInfo incoming) {
     if (held == null) return false;

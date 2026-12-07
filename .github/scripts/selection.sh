@@ -1,5 +1,5 @@
 # Sourced by smoke.sh for the page "selection", once per width and theme ($1 = WxH, $2 = dpi, $theme).
-# Text selection in a long reply (owner, 2026-11-22: "selection on android is not showing correctly what is
+# Text selection in a long reply (owner: "selection on android is not showing correctly what is
 # selected", the highlight and handles two letters left of "живой"; demo chat "Тим или Лена": bullets, bold runs,
 # paragraphs, a card quote, "Thought for 20 s"). Real long-presses and a real handle drag at three chat text sizes.
 # What the user sees is measured from the screenshots by selection_check.py (glyphs, highlight, handles); the app only

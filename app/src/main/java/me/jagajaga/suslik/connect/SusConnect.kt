@@ -32,7 +32,7 @@ object SusConnect {
   var overview: Connect.Overview? = null
     private set
 
-  /** Bounded waits (owner, 2026-11-26: "all apps must be fast and work offline with cache"): no page waits longer. */
+  /** Bounded waits (owner: "all apps must be fast and work offline with cache"): no page waits longer. */
   const val READ_SECONDS = 20
   /** A connector's sign-in or his own MCP server: the server talks to the other side first (up to ~45–120 s). */
   const val SLOW_SECONDS = 130

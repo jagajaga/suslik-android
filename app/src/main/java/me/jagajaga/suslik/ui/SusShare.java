@@ -283,7 +283,7 @@ public final class SusShare {
   }
 
   /**
-   * One .zip of these messages' files (Files screen, owner 2026-11-11: "select multiple and share or zip"): downloads
+   * One .zip of these messages' files (Files screen, owner: "select multiple and share or zip"): downloads
    * what is missing, zips off the main thread (names never collide: FileList.zipNames), then offers Share or Save.
    */
   public static void zipFilesOf (ViewController<?> c, TdApi.Message[] messages, List<File> extra, List<String> extraNames) {

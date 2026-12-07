@@ -24,7 +24,7 @@ import java.util.Map;
 
 /**
  * The unsent state of each chat (the {@link Drafts} text with its @-mentions and reply, and the {@link TextComments}
- * still pending) is the gateway's, the same on every device of the account (owner, 2026-11-18: "make unsent message
+ * still pending) is the gateway's, the same on every device of the account (owner: "make unsent message
  * also shared between devices"; gateway docs/API.md "Drafts"). This keeps, per chat, when it last changed here or
  * was taken from the server ({@code at}, ms) and whether that change still has to reach the server ({@code dirty}),
  * in a file next to the account's session, so a draft typed offline goes out on reconnect, also after a restart.

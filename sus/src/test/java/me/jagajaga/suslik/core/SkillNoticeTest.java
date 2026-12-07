@@ -7,7 +7,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-/** "💾 Learned: updated `x`" notices: each skill name opens the skill (owner, 2026-11-15: "I want to be able to click and see it"). */
+/** "💾 Learned: updated `x`" notices: each skill name opens the skill (owner: "I want to be able to click and see it"). */
 public class SkillNoticeTest {
   private static final long AT = 1_794_707_960L; // the notice's date, seconds
 

@@ -13,7 +13,7 @@ import java.util.Set;
 
 /**
  * feature: inbox.multiselect
- * notifications picked in the Inbox (owner, 2026-11-16: "multi-select of … notifications
+ * notifications picked in the Inbox (owner: "multi-select of … notifications
  * (mark them as read)"). Long press starts it, taps add or remove, the header marks them read or dismisses them; the
  * header's ⋮ marks the whole Inbox read. Pure (JVM-tested): which ids each action sends, in list order.
  */

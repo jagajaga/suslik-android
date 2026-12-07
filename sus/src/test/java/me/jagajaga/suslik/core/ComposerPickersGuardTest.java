@@ -17,7 +17,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The composer attaches through the system's pickers and records voice only (owner, 2026-11-28). Read from the sources
+ * The composer attaches through the system's pickers and records voice only (owner). Read from the sources
  * (run from sus/, as CI does):
  *
  * <ul>

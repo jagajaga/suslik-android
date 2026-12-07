@@ -345,7 +345,7 @@ object SusDemoLinks {
           else me.jagajaga.suslik.people.SusPersonController(activity, activity.currentTdlib()).setPerson(person, "meetings"))
       }
       "demo-naming-reset" -> me.jagajaga.suslik.people.SusNaming.demoReset()
-      // Meetings with the owner's list of 2026-11-24 (MeetingsDemo.day): imports dated in another zone, one undated.
+      // Meetings with a demo day's list (MeetingsDemo.day): imports dated in another zone, one undated.
       "demo-meetings-day" -> {
         me.jagajaga.suslik.meetings.MeetingsDemo.day = true
         me.jagajaga.suslik.ui.SusDrawer.openSection(activity, me.jagajaga.suslik.meetings.SusMeetingsController(activity, activity.currentTdlib()))

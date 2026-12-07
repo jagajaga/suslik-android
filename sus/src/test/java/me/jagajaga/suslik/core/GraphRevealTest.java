@@ -11,7 +11,7 @@ import org.junit.Test;
 import java.util.Arrays;
 
 /**
- * Semantic zoom of the circles (owner, 2026-11-19: "show lines, make it more interactive and if I zoom in show more
+ * Semantic zoom of the circles (owner: "show lines, make it more interactive and if I zoom in show more
  * people"). Pinned: the fitted picture shows the most important people and every circle's leads; zooming in reveals more
  * in rank order and zooming out hides them again; revealing never moves a dot; lines only between people on screen, a few
  * per person at first, bridges and the tapped person's always; the server's new fields are read.

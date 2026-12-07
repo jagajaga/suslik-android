@@ -22,7 +22,7 @@ import java.util.List;
  * Pins, pin orders and stars made on this phone that the gateway has not taken yet (it could not be reached), kept in
  * a file next to the outbox so they survive the app being killed, and sent when the connection is back. One change per
  * item (a chat's pin, a message's star, the pinned order), the newest; each carries when it was made ({@code at}, ms),
- * so the gateway keeps it only if no other device changed the item since (owner, 2026-11-17: "pins and favourites must
+ * so the gateway keeps it only if no other device changed the item since (owner: "pins and favourites must
  * be synced between devices").
  *
  * The same queue takes every other change made offline (feature cache.offline; the offline-first contract): a chat's

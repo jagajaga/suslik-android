@@ -27,7 +27,7 @@ import static org.junit.Assert.fail;
 
 /**
  * The unsent state of a chat (draft text with its @-mentions, the reply, pending comments) is the gateway's, the same
- * on every device at once, also after changes made offline (owner, 2026-11-18: "make unsent message also shared
+ * on every device at once, also after changes made offline (owner: "make unsent message also shared
  * between devices"). Through the real engine and the demo server's gateway-like drafts.
  */
 public class DraftsSyncTest {

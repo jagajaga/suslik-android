@@ -12,7 +12,7 @@ import androidx.recyclerview.widget.RecyclerView
  * bar's height as top padding, not clipped, so RecyclerView's findFirstVisibleItemPosition() also counts rows hidden
  * under the bar. Telegram X's hidden archive is such a row: collapsed, it is tucked right above the first chat, under
  * the bar. Read as "showing", it expanded the archive at rest at the top and scrolled the list by the bar's height,
- * and the next stop collapsed it again: the archive row jumped in and out (owner's report, 2026-12-01).
+ * and the next stop collapsed it again: the archive row jumped in and out (owner's report).
  */
 object ListTop {
   /** The first row showing below [list]'s top padding, or [RecyclerView.NO_POSITION]. */

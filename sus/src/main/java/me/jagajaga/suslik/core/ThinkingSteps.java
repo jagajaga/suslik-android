@@ -230,7 +230,7 @@ public final class ThinkingSteps {
 
   /**
    * The live stream reconnected: runs still at work are forgotten (the gateway replays the ones really at work right
-   * after its hello), finished ones stay. Returns the chats that had one (owner, 2026-12-01: chats last active days ago
+   * after its hello), finished ones stay. Returns the chats that had one (owner: chats last active days ago
    * said "thinking…" after the server restarted).
    */
   public static synchronized List<Long> dropLive () {

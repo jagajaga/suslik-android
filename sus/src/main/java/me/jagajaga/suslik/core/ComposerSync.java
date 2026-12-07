@@ -9,7 +9,7 @@ import org.drinkless.tdlib.TdApi;
 import java.util.Arrays;
 
 /**
- * The composer's side of the shared draft (owner, 2026-11-18: "make unsent message also shared between devices"):
+ * The composer's side of the shared draft (owner: "make unsent message also shared between devices"):
  * when it saves while typing, and whether another device's draft may replace what it holds. Never overwrite text he
  * is typing right now: the composer counts as being edited while it has the keyboard focus and a key went in less
  * than {@link #IDLE_MS} ago, or a save is still waiting; then it keeps its own text and saves it with

@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /**
- * Inline chips at the end of a line (owner, 2026-11-25: a note chip that wrapped left an icon-wide gap before its
+ * Inline chips at the end of a line (owner: a note chip that wrapped left an icon-wide gap before its
  * second line). Numbers at 420 dpi (2.625 px per dp): a code chip's padding 6 dp = 16 px, a source chip's disc room
  * 23 dp = 60 px, a bubble's text 300 dp = 788 px wide.
  */

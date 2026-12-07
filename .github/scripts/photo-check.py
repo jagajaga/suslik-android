@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Does a sent photo's bubble show the picture that was sent? (smoke page sent-photo, part of the publish gate)
 
-Owner, 2026-11-22 (and 11-02, 11-03, 11-15, 11-16): his just-sent screenshot was an empty bubble of the right size.
+Owner (and 11-02, 11-03, 11-15, 11-16): his just-sent screenshot was an empty bubble of the right size.
 Bubbles are drawn on a canvas, so the check reads pixels: a raw screenshot (adb exec-out screencap, no -p), the
 bubble's rectangle and the band of the list no bar covers (both logged by the app, demo-photo-where), and the picture
 that was sent: sent-photo.jpg, a 1440x3120 grid of known colours with noise (sent-photo-make.py). Each sample point of

@@ -47,7 +47,7 @@ import org.thunderdog.challegram.widget.BetterChatView
  */
 // feature: chats.folders.suggestions.review
 //
-// Several at once (owner, 2026-11-16: "I want to be able to multi select suggestions and do batch actions"): a long
+// Several at once (owner: "I want to be able to multi select suggestions and do batch actions"): a long
 // press selects, as in the chat list and the Inbox; taps add or remove; the header counts them and offers Select all,
 // Accept (each to its suggested folder), Move to folder…, New folder… and Dismiss. The rows go at once, the gateway
 // gets the calls the one-by-one review sends (core/SuggestionSelection) all together, and only the rows it refused

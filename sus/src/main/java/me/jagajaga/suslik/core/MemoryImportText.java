@@ -163,7 +163,7 @@ public final class MemoryImportText {
         return "Paused: your monthly AI limit is reached" + to;
       case SUBSCRIPTION:
       default:
-        // owner, 2026-12-02: the plain reason, the time first
+        // owner: the plain reason, the time first
         return (until == null ? "Paused" : "Paused until " + until) + ": your Claude subscription's weekly limit is used up";
     }
   }

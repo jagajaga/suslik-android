@@ -2190,7 +2190,7 @@ public final class FakeBackend implements SusBackend {
   /**
    * Demo only (suslik://settings/demo-late-file): the bot answers in the chat with [title], and [delayMs] later the
    * same message gets [file] attached, as the gateway does when OpenClaw's transcript row with the file lands after
-   * the streamed text (owner, 2026-11-07: "I see no file on the interface to download").
+   * the streamed text (owner: "I see no file on the interface to download").
    */
   public static boolean demoBotLateFile (String title, java.io.File file, String text, long delayMs) {
     FakeBackend b = current;

@@ -7,7 +7,7 @@ import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /**
- * A sent photo must reach its bubble (owner, 2026-11-22: "I sent the picture again and it's not showing"). Telegram X's
+ * A sent photo must reach its bubble (owner: "I sent the picture again and it's not showing"). Telegram X's
  * memory cache holds at most 15 MiB and recycles what it evicts; a picture decoded bigger than that evicted itself on
  * the way in. See ImageBudget, and ImageBudgetGuardTest for where the app uses it.
  */

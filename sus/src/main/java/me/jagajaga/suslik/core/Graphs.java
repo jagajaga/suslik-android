@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The Graphs section (owner, 2026-11-19: "a new tab on the left with graphs … that would also help me to debug the db"):
+ * The Graphs section (owner: "a new tab on the left with graphs … that would also help me to debug the db"):
  * the gateway's answers (GET /api/v1/graphs/network|person/:id|path|meetings|pulse|health|issues; the
  * gateway's docs/API.md "Graphs") parsed for the app. Graph answers share one shape (nodes, edges, groups); pulse, health and issues are lists.
  * Unknown fields are ignored, missing ones get defaults, and an edge whose end is not among the nodes is dropped, so a

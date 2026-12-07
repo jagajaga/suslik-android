@@ -73,7 +73,7 @@ internal fun ViewController<*>.openSusLink(link: String) {
 
 /**
  * Data health (GET /api/v1/graphs/health and /issues), on the Memory page since
- * it left Graphs (owner, 2026-11-26: "Memory etc must be a separate point on the left"): each source's freshness (the
+ * it left Graphs (owner: "Memory etc must be a separate point on the left"): each source's freshness (the
  * catalog of every source the bot has, in the graph or not), the server's warnings, the graph's data problems with their
  * fixes (rename, same / different person, ask Suslik; what the apps cannot do yet says why) and its counts.
  *

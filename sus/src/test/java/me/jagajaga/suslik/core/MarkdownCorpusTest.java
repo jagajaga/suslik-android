@@ -315,7 +315,7 @@ public class MarkdownCorpusTest {
 
   @Test
   public void wideTableStacksRowsAndLinksTheWholeTable () {
-    // Owner, 2026-11-11: a table wider than the bubble came out as 5-line wrapped cells. Now one
+    // Owner: a table wider than the bubble came out as 5-line wrapped cells. Now one
     // block per row (first cell bold, "Header: value" lines) and the whole table behind a link.
     TdApi.FormattedText t = Markdown.parse("Intro\n\n| Name | Description | Qty |\n|:-----|:-----------:|----:|\n| **Яблоко** | Очень длинное описание товара которое не помещается | 3 |\n| `x` | short | 12345 |\n\nOutro");
     assertWellFormed("wide table", t);

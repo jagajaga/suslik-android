@@ -26,7 +26,7 @@ import static org.junit.Assert.fail;
 
 /**
  * Pins (in their order) and favourites are the gateway's, the same on every device at once, also after changes made
- * offline (owner, 2026-11-17: "pins and favourites must be synced between devices").
+ * offline (owner: "pins and favourites must be synced between devices").
  */
 public class PinsSyncTest {
   private final BlockingQueue<TdApi.Object> updates = new ArrayBlockingQueue<>(20_000);

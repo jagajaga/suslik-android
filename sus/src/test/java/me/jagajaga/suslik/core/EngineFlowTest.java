@@ -73,7 +73,7 @@ public class EngineFlowTest {
     assertTrue(call(client, new SusFunctions.Login("demo", "demo", "123456", "test")) instanceof TdApi.Ok);
     await(TdApi.UpdateAuthorizationState.class, u -> u.authorizationState instanceof TdApi.AuthorizationStateReady);
     await(TdApi.UpdateUser.class, u -> u.user.id == TdFactory.MY_USER_ID);
-    // One message is one message (owner, 2026-11-16): Telegram X splits text at this option, read from updates only.
+    // One message is one message (owner): Telegram X splits text at this option, read from updates only.
     TdApi.UpdateOption max = await(TdApi.UpdateOption.class, u -> u.name.equals("message_text_length_max"));
     assertEquals(SusEngine.MAX_MESSAGE_CHARS, ((TdApi.OptionValueInteger) max.value).value);
     assertEquals(100_000, SusEngine.MAX_MESSAGE_CHARS);

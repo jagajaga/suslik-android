@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Folder suggestions picked in the Suggestions list (owner, 2026-11-16: "I want to be able to multi select suggestions
+ * Folder suggestions picked in the Suggestions list (owner: "I want to be able to multi select suggestions
  * and do batch actions"). Long press starts it, taps add or remove, the header accepts them (each to its suggested
  * folder), moves their chats to one folder or a new one, or dismisses them. Pure (JVM-tested): the selection, what each
  * action sends to the gateway (the calls the one-by-one review sends, core/FolderReview), which rows go at once and

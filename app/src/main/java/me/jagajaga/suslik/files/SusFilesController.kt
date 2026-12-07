@@ -40,16 +40,16 @@ import tgx.td.MessageId
 import java.util.TimeZone
 
 /**
- * Files (owner, 2026-11-11: "all files on left menu — see all files from all chats; in each chat press on the header
+ * Files (owner: "all files on left menu — see all files from all chats; in each chat press on the header
  * and there see files from that chat"): every file of the owner's chats both ways (gateway GET /api/v1/files, every
  * page) and the meetings' transcripts. A row is the file (a photo's own thumbnail, else its kind's icon), its size and
  * chat, and when it was sent; a tap opens it as its bubble would (photos and videos in the media viewer, everything
- * else with the app chosen for it). A long press selects (owner, 2026-11-11: "select multiple and share or zip"): taps
+ * else with the app chosen for it). A long press selects (owner: "select multiple and share or zip"): taps
  * toggle, the header shares the files, zips them, selects all, or shows the one selected in its chat. A thumbnail that
  * arrives redraws its own row only, and a reload with the same files redraws nothing (owner: "each loading of the
  * preview is refreshing the screen": every thumbnail rebuilt the whole list).
  *
- * Finding a file (owner, 2026-11-18: "in files make sort, search etc"; core/FileQuery): the header's ⋮ → Sort by
+ * Finding a file (owner: "in files make sort, search etc"; core/FileQuery): the header's ⋮ → Sort by
  * (Telegram X's radio sheet: date added newest/oldest, name, size, kind, chat; kept on this phone); chips over the
  * list for kind, chat, date (today, this week, this month, a custom range) and who sent it, each showing its value
  * with × once set (a tap takes it off); search as you type matches names and chat titles at once and adds what the

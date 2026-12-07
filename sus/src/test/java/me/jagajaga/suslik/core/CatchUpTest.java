@@ -212,7 +212,7 @@ public class CatchUpTest {
   }
 
   /**
-   * Owner, 2026-11-07 ("I see no file"): the bot's PDF was added to its reply 4 s after the text, while a catch-up
+   * Owner ("I see no file"): the bot's PDF was added to its reply 4 s after the text, while a catch-up
    * fetch was on its way. The fetch, read just before the file, answered after the live update: it must not take
    * the file away again.
    */

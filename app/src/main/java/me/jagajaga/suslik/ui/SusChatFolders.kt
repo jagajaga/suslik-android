@@ -31,7 +31,7 @@ import org.thunderdog.challegram.widget.PopupLayout
 import org.thunderdog.challegram.widget.ShadowView
 
 /**
- * The one folder sheet. "Folders…" in a chat's ⋮ menu and "Add to folder" on a chat (owner, 2026-11-11: "in each
+ * The one folder sheet. "Folders…" in a chat's ⋮ menu and "Add to folder" on a chat (owner: "in each
  * chat top menu I want to see an option to see in what folders it is"): every folder with a tick where this chat is,
  * the chat's own folders first; a tap adds or removes it there and then (the gateway's manual change, which the AI
  * never undoes). For several selected chats ([showMany]) a tap on a folder adds them all. "New folder" last in both.

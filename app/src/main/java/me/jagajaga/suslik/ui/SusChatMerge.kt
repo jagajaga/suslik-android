@@ -15,7 +15,7 @@ import org.thunderdog.challegram.navigation.ViewController
 import org.thunderdog.challegram.tool.UI
 
 /**
- * "Chat about these" on chats selected in the chat list (owner, 2026-11-11: "select multiple chats and create a mega
+ * "Chat about these" on chats selected in the chat list (owner: "select multiple chats and create a mega
  * chat — with context from all the selected ones"): the gateway makes a chat whose context is their conversations
  * (POST /api/v1/chats/merge); it opens once the engine has it. One request at a time, idempotent on its client key.
  */

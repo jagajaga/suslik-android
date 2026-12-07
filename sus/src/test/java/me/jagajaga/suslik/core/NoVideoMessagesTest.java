@@ -23,7 +23,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * No video messages (owner, 2026-11-28: the record button records voice only). Whatever reaches the engine, a round
+ * No video messages (owner: the record button records voice only). Whatever reaches the engine, a round
  * video (TdApi.InputMessageVideoNote) never goes to the gateway: chats say they take none, and a send of one, alone or
  * in an album, is refused with its own reason and uploads nothing. Voice messages still go.
  */

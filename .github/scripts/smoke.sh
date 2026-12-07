@@ -340,7 +340,7 @@ fi
 if [ "$MODE" = demo ]; then
   # Every native screen, by deep link: <width>/<theme>/<page>.png.
   front_link() { adb shell am start -a android.intent.action.VIEW -d "'suslik://$1'" "${PKG:-me.jagajaga.suslik}" >/dev/null; }
-  # Finding a file in Files (owner, 2026-11-18: "in files make sort, search etc"), on the open Files list: a real tap on
+  # Finding a file in Files (owner: "in files make sort, search etc"), on the open Files list: a real tap on
   # the Kind chip opens Telegram X's radio sheet; Sort by (the header ⋮'s sheet); sort by name orders the list; kind +
   # sender + date chips narrow it and show their values; search finds a name and a chat at once and the boarding pass
   # by the text inside it (the demo's find); then everything back to newest first and no filters. $1: capture prefix.
@@ -1078,7 +1078,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
           widget-flow) widget_pair "$1" '1080-light|720-night' && widget_flow "capture-${1%%x*}-$theme-widget-flow" demo-widget w_demosudoku2 1 "$([ "${1%%x*}-$theme" = 1080-light ] && echo 1)"; continue ;;
           widget-bot) widget_pair "$1" '1080-night|720-light' && widget_flow "capture-${1%%x*}-$theme-widget-bot" demo-widget-bot w_demobot 0 ""; continue ;;
           files)
-            # Files (owner, 2026-11-11: "all files on left menu — see all files from all chats; in each chat press on the
+            # Files (owner: "all files on left menu — see all files from all chats; in each chat press on the
             # header and there see files from that chat"). Real taps: side menu → Files lists every demo file; the Photos
             # kind keeps photos; a photo opens in the media viewer; PDF, a PDF opens with the app chooser; a long
             # press shows the file in its chat; a chat's header lists that chat's files. Kinds are set by demo link (the
@@ -1112,7 +1112,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             xy=$(python3 "$HERE/ui.py" "$OUT/.fi.xml" filerow) && adb shell input tap $xy; sleep 5
             l=$(flog "open" "$n0"); case "$l" in *"as document"*) echo "files: a document opened with the chooser ($l)" ;; *) fail "files ($FI): a document did not open (${l:-nothing})" ;; esac
             shot "$FI-5-document-open"; adb shell input keyevent 4; sleep 2
-            # Select several (owner, 2026-11-11: "select multiple and share or zip"): a long press selects, taps add, the
+            # Select several (owner: "select multiple and share or zip"): a long press selects, taps add, the
             # header shares all three and zips all three (real taps; the header's buttons are found by their labels).
             front_link settings/demo-files-set-clear; sleep 4
             dump "$OUT/.fi.xml"; xy0=$(python3 "$HERE/ui.py" "$OUT/.fi.xml" filerow 0); xy1=$(python3 "$HERE/ui.py" "$OUT/.fi.xml" filerow 1); xy2=$(python3 "$HERE/ui.py" "$OUT/.fi.xml" filerow 2)
@@ -1131,7 +1131,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
               l=$(flog "zip " "$n0"); case "$l" in "zip 3 entries"*) echo "files: Zip made one zip of 3 ($l)" ;; *) fail "files ($FI): Zip did not zip 3 (${l:-nothing})" ;; esac
               shot "$FI-8-zip-offer"; adb shell input keyevent 4; sleep 2
             else fail "files ($FI): fewer than 3 file rows on screen"; fi
-            # Meeting transcripts (owner, 2026-11-11: "in files we should also be able to see meeting transcripts (not audio)"):
+            # Meeting transcripts (owner: "in files we should also be able to see meeting transcripts (not audio)"):
             # the Transcripts chip lists only them; a tap opens the meeting at its Transcript tab; a transcript picked
             # there and a document picked under Docs zip together (2 entries).
             dump "$OUT/.fi.xml"; n0=$(fcount "transcript:")
@@ -1162,7 +1162,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             case "$l" in *resumable.py*upload-flow.png*|*upload-flow.png*resumable.py*) if echo "$l" | grep -q "Trip to Varmond"; then fail "files ($FI): the chat's files list other chats ($l)"; else echo "files: the header lists this chat's files ($l)"; fi ;; *) fail "files ($FI): the chat header did not list its files (${l:-nothing})" ;; esac
             adb shell input keyevent 4; sleep 2; adb shell input keyevent 4; sleep 1 ;;
           cards-all)
-            # An answered checklist is compact (owner, 2026-11-18): its title, "✓ answer · date" and "Show the list (40)",
+            # An answered checklist is compact (owner): its title, "✓ answer · date" and "Show the list (40)",
             # which unfolds the whole list in place, read-only (a real tap where the app says it is). No sheet.
             A="capture-${1%%x*}-$theme-cards-all"
             kb_hide; front_link settings/demo-cards-answered; sleep 6
@@ -1235,7 +1235,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             fi
             ;;
           forward-sheet)
-            # "Forward to" (owner, 2026-11-09: "allow to forward to itself, and chat selection there must be like a regular
+            # "Forward to" (owner: "allow to forward to itself, and chat selection there must be like a regular
             # chat list"): the regular chat list in picker mode, titled "Forward to…"; a real tap on this very chat (the
             # first row) forwards into it and comes back to it.
             F="capture-${1%%x*}-$theme-forward-sheet"
@@ -1257,7 +1257,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             dump "$OUT/.fw.xml"; python3 "$HERE/ui.py" "$OUT/.fw.xml" edit 0 >/dev/null && echo "forward-sheet: back in the chat" || fail "forward-sheet ($F): not back in the chat after forwarding"
             adb shell input keyevent 4; sleep 1 ;;
           mega-chat)
-            # "Chat about these" (owner, 2026-11-11: "select multiple chats and create a mega chat — with context from
+            # "Chat about these" (owner: "select multiple chats and create a mega chat — with context from
             # all the selected ones"): real taps: long-press one chat, tap another, the header's button; the new chat
             # opens titled after both, with the "From 2 chats" bar, and its first line links both.
             M="capture-${1%%x*}-$theme-mega-chat"
@@ -1308,7 +1308,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             front_link settings/demo-menus-off; sleep 12; front_link chats; sleep 2
             ;;
           folders)
-            # Chat folders (owner, 2026-11-11: AI folders, a chat in several, automatic + suggestions + manual): the demo
+            # Chat folders (owner: AI folders, a chat in several, automatic + suggestions + manual): the demo
             # server's folders as tabs; a real swipe moves between them and each shows only its chats ("Week plan" is
             # in two); "Add to folder" from a chat's long-press (real taps, the folder picked in Telegram X's chooser);
             # a suggestion accepted from the tab menu; a folder renamed in Telegram X's folder editor.
@@ -1351,7 +1351,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             case "$p" in *"Week plan,"*) ;; *) fail "folders ($Fo): Plans lacks Week plan ($p)" ;; esac
             case "$w" in *"Code review,"*"Week plan,"*) echo "folders: Week plan is in Plans and in Work" ;; *) fail "folders ($Fo): Work shows '$w'" ;; esac
             case "$w" in *"Trip to Varmond"*) fail "folders ($Fo): Varmond in Work before it was added" ;; esac
-            # The folders dropdown (owner, 2026-11-11: "in tabs where there are folders, I need a dropdown list with them"):
+            # The folders dropdown (owner: "in tabs where there are folders, I need a dropdown list with them"):
             # from All, a real tap on the round button left of search, then Work (last, off the strip at 720 px): Work's tab
             # is selected and in view, and the list is Work's.
             tab 0; rows; dump "$OUT/.fo.xml"
@@ -1386,7 +1386,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             tab 4; rows; shot "$Fo-5-added"; w=$(titles)
             case "$w" in *"Trip to Varmond,"*) echo "folders: Add to folder put Varmond in Work" ;; *) fail "folders ($Fo): Work after adding shows '$w'" ;; esac
             # The suggestions (Week plan for Folder 1, Trip to Varmond for Trips, each with its reason), from the glass pill at the bottom of the chat
-            # list (a real tap on it): their list opens, one row per chat. Several at once (owner, 2026-11-16: "multi
+            # list (a real tap on it): their list opens, one row per chat. Several at once (owner: "multi
             # select suggestions and do batch actions"): a long press on a row selects it, Select all in the header takes
             # the other, Accept adds both; the pill goes once none wait. The rows say where they are in the log.
             tab 0; sleep 1; dump "$OUT/.fo.xml"; shot "$Fo-6-banner"
@@ -1428,7 +1428,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             dump "$OUT/.fo.xml"; python3 "$HERE/ui.py" "$OUT/.fo.xml" text "folder suggestion" >/dev/null 2>&1 && fail "folders ($Fo): the banner stayed after accepting the last suggestion" || echo "folders: the banner went with the last suggestion"
             tab 1; rows; w=$(titles)
             case "$w" in *"Week plan,"*) echo "folders: the accepted suggestion added Week plan to Folder 1" ;; *) fail "folders ($Fo): after accepting, Folder 1 shows '$w'" ;; esac
-            # A chat's ⋮ → "Folders…" (owner, 2026-11-11): Code review is in Work only; untick Work by a real tap; the
+            # A chat's ⋮ → "Folders…" (owner): Code review is in Work only; untick Work by a real tap; the
             # Work tab stops listing it.
             front_link settings/demo-chat; sleep 6
             dump "$OUT/.fo.xml"; xy=$(python3 "$HERE/ui.py" "$OUT/.fo.xml" topright); b=$(opts_count)
@@ -1471,7 +1471,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             shot "$Fo-8-renamed"
             front_link settings/demo-menus-off; sleep 12 ;;
           person-dossier)
-            # A person's Info is what we know about them (owner, 2026-11-11: "in info must be what we know about the
+            # A person's Info is what we know about them (owner: "in info must be what we know about the
             # person"): who, sourced facts, recent, open threads, contacts, sources; the voice folded at the bottom. Real taps:
             # long-press a fact → "Not right" strikes it; the Voice row opens the clips.
             PD="capture-${1%%x*}-$theme-person-dossier"
@@ -2014,7 +2014,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
               adb shell input keyevent 4; sleep 2
             done ;;
           workspace)
-            # Links to the assistant's workspace documents (owner, 2026-11-24: a tap on a link in a reply said "Can't open
+            # Links to the assistant's workspace documents (owner: a tap on a link in a reply said "Can't open
             # this note — bad note path"). In "Mutual connections", ONE real tap on the link written as chat 123's message
             # 456 (suslik://note/../../../home/node/.openclaw/workspace/…) opens the report as a workspace document; then
             # by link a PDF (kind file) with a real tap on its Open chip, and a document that is gone ("File not found").
@@ -2061,7 +2061,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             adb shell input keyevent 4; sleep 1
             continue ;;
           skill-notice)
-            # A "💾 Learned: updated `x`" notice (owner, 2026-11-15: "I want to be able to click and see it"): in Code
+            # A "💾 Learned: updated `x`" notice (owner: "I want to be able to click and see it"): in Code
             # review, ONE real tap on the skill's name where the app draws it opens the skill page.
             K="capture-${1%%x*}-$theme-skill-notice"
             front_link settings/demo-short-chat; sleep 6; shot "$K-1-chat"
@@ -2084,7 +2084,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             esac
             continue ;;
           tables)
-            # Tables and code at the bubble's real width (owner, 2026-11-11: "fix monospace things, they always поехавшие"):
+            # Tables and code at the bubble's real width (owner: "fix monospace things, they always поехавшие"):
             # a table that fits is aligned columns, the trip table that does not is stacked rows with "Open table", a
             # build log with long lines and an ASCII diagram are never wrapped, "Full width" opens them. Real taps on the
             # links at the place the app reports (they are drawn on the bubble).
@@ -2741,7 +2741,7 @@ PY
             cshot "$C-17-chats-after-send"
             continue ;;
           attach-plus)
-            # The composer's "+" with real taps (ui/SusAttach; owner, 2026-11-28: Media and Files, the system's pickers,
+            # The composer's "+" with real taps (ui/SusAttach; owner: Media and Files, the system's pickers,
             # and voice messages only): the composer, the "+" menu (Telegram X's option sheet, exactly Media and Files),
             # the system photo picker with a picture picked (the preview with its caption, sent), the system file picker
             # with a PDF (the composer's row, sent), a tap on the mic (a hint, never video mode), the mic held (recording)
@@ -2932,7 +2932,7 @@ PY
             fi
             ;;
           late-file)
-            # A bot file that lands after its text (owner, 2026-11-07: "I see no file on the interface to download"):
+            # A bot file that lands after its text (owner: "I see no file on the interface to download"):
             # the gateway first shows the streamed reply, then the transcript row adds the PDF to the same message.
             # The bubble must become the file (TGMessageFile with MessageDocument), not stay text.
             LF="capture-${1%%x*}-$theme-late-file"
@@ -3014,7 +3014,7 @@ PY
             front_link settings/demo-drafts-clear; sleep 1
             continue ;;
           cache)
-            # People and Meetings open from what the phone saved (owner, 2026-11-11: "not loading + we need cache for
+            # People and Meetings open from what the phone saved (owner: "not loading + we need cache for
             # meetings and people"): filled once with real taps, then the app restarted with every read slow (8 s) and
             # then with no network. The rows are on screen at once from disk, "Updating…" after a second, "Offline ·
             # updated …" when the read failed offline, the saved rows staying; never an empty screen with a spinner.
@@ -3068,7 +3068,7 @@ PY
             done
             front_link settings/demo-net-normal; sleep 1 ;;
           speaker-match)
-            # Who is Speaker N, from the transcript (owner, 2026-11-11: 24 "Name this voice" rows while the transcript
+            # Who is Speaker N, from the transcript (owner: 24 "Name this voice" rows while the transcript
             # names them): the People tab says "Speaker 3 · Likely Lydia Haven · 88% sure", one "You" (a split owner voice
             # merged), Lydia no longer under "Also invited"; a real tap opens the naming sheet with Lydia Haven first.
             S="capture-${1%%x*}-$theme-speaker-match"
@@ -3263,7 +3263,7 @@ PY
             front_link settings/demo-naming-reset; sleep 1
             ;;
           naming-flow)
-            # Naming a speaker end to end with real taps (owner, 2026-11-17: "When I select a person for the voice, I
+            # Naming a speaker end to end with real taps (owner: "When I select a person for the voice, I
             # don't see the progress"): the transcript scrolled up from the end, the naming sheet over it, a suggestion
             # tapped; the row and the bar under the player show the person and the steps at once, the transcript keeps
             # its line when the names change, then "Named in 3 meetings" with Review (the sheet) and Undo.
@@ -3321,7 +3321,7 @@ PY
             ;;
           *naming-done|*naming-done-people) sleep 3; shot "capture-${1%%x*}-$theme-$name"; front_link settings/demo-naming-reset; sleep 1 ;;
           graphs)
-            # Graphs (owner, 2026-11-19: "a new tab on the left with graphs … help me to debug the db"):
+            # Graphs (owner: "a new tab on the left with graphs … help me to debug the db"):
             # each view by link (demo data, DemoGraphs), its first screen and the one under it. The second screen is reached
             # by a real drag that starts ON the graph at its fitted size: the page must scroll (the graph keeps only sideways
             # drags and drags once zoomed), measured by where the graph's box is before and after (demo-graph-where).
@@ -3361,7 +3361,7 @@ PY
               || fail "graphs ($GP): graphs/health opened '$(ui "$OUT/.gs.xml" title 2>/dev/null)', not Memory"
             ;;
           memory)
-            # Memory (owner, 2026-11-26: "Memory etc must be a separate point on the left"; memory/SusMemoryController): its
+            # Memory (owner: "Memory etc must be a separate point on the left"; memory/SusMemoryController): its
             # own row in the side menu, with a "!" badge when something there needs him (sus MemoryPage: a paused import,
             # a key missing for a source that is on, a stale source). Calm demo (importing, every source fresh): the row,
             # no badge. Attention demo (paused by its cap, Telegram behind): the badge, said in the row's description; a
@@ -3511,7 +3511,7 @@ PY
             front_link settings/demo-memory-reset; front_link chats; sleep 2
             ;;
           memory-sources)
-            # A source's setup page (owner, 2026-11-26; memory/SusSourceController, sus MemorySources): each source
+            # A source's setup page (owner; memory/SusSourceController, sus MemorySources): each source
             # offers only what its answer says. Telegram behind (the attention demo): why and its fix, memory (switch,
             # start date, priority, last run, Feed now), the backup, what it includes, its sign-in, its notes, the
             # danger zone; a real tap on the switch pauses feeding ("off") and another turns it back on; Remove from
@@ -3603,7 +3603,7 @@ PY
             front_link settings/demo-memory-reset; front_link chats; sleep 2
             ;;
           live)
-            # The live meeting assistant (owner, 2026-11-20: "Can we do the same with android?"):
+            # The live meeting assistant (owner: "Can we do the same with android?"):
             # nothing live (start, language, speech packs), a phone call on (why the phone can't hear it), the room with a
             # fed transcript and an answered question with its quote, the transcript under it, a real hold on "Hold to
             # ask aloud" (the demo hears a question and asks it), the notification with Stop, Stop → Saving → the meeting
@@ -3626,7 +3626,7 @@ PY
             dump "$OUT/.live.xml"
             if grep -qiE "two million" "$OUT/.live.xml"; then echo "live: the fed transcript and the answer are on screen"; else fail "live ($LP): no transcript / answer text on screen"; fi
             grep -qiE "You asked" "$OUT/.live.xml" && echo "live: an answer card" || fail "live ($LP): no answer card"
-            # Quick actions (feature live.quick; owner 2026-11-24, after Fireflies' Live Assist): four chips two by two at
+            # Quick actions (feature live.quick; owner, after Fireflies' Live Assist): four chips two by two at
             # the top of Ask; a real tap on Catch up sends live.ask action catchup and its card streams in under them.
             lquick() { # <shot> <chip label> <card title regex>
               dump "$OUT/.live.xml"
@@ -3667,7 +3667,7 @@ PY
             adb logcat -d -s Suslik:I | grep "live ears:" | sort | uniq | tail -8
             ;;
           graphs-zoom)
-            # Circles with semantic zoom (owner, 2026-11-19: "show lines, make it more interactive and if I zoom in show
+            # Circles with semantic zoom (owner: "show lines, make it more interactive and if I zoom in show
             # more people"): the fitted picture, then zoom 2.2 and 4 (more people and names,
             # never fewer; nobody moves), a circle focused (all its people named, its rows and Rename under the graph), a
             # person tapped (their ties lit), and a rename through the input alert (en only: it taps English labels).

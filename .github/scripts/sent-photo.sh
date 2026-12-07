@@ -1,6 +1,6 @@
 # Sourced by smoke.sh (needs adb, ui, dump, tap, fail, OUT, HERE, PKG; the demo signed in).
 #
-# A sent photo must show its picture (owner, 2026-11-02, 11-03, 11-15, 11-16, 11-22: "I sent the picture again and
+# A sent photo must show its picture (owner, 11-03, 11-15, 11-16, 11-22: "I sent the picture again and
 # it's not showing"; each time a tall empty bubble of the right size). sent_photo <WxH> <density> <theme> <route> sends
 # the owner's kind of file, a 1440x3120 JPEG screenshot of about 1 MB named with spaces (sent-photo.jpg), through the
 # real UI and reads the bubble's pixels at every moment the owner can look at it:

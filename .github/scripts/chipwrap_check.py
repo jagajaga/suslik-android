@@ -5,7 +5,7 @@ The app says only where the reply's lines are (rows), where its text's left edge
 is on ("chipwrap where …", SusChipWrapDemo.where). The rest comes from the screenshot:
 
   - every line's first ink (glyph or a source chip's disc) is at the text's left edge: a line a chip wrapped onto
-    does not start an icon's width in (owner, 2026-11-25: an empty disc-wide gap before the wrapped words);
+    does not start an icon's width in (owner: an empty disc-wide gap before the wrapped words);
   - the pills drawn on the lines (a chip's tinted background, found just under each line's top where no glyph
     reaches) are one per chip that fits a line, and one per line of the chip that does not: a chip that fits is not
     split into two pills;

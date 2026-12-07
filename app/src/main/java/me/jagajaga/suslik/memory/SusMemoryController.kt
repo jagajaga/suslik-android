@@ -30,7 +30,7 @@ import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
 
 /**
- * Memory, its own item in the side menu (owner, 2026-11-26: "Memory etc must be a separate point on the left"): what
+ * Memory, its own item in the side menu (owner: "Memory etc must be a separate point on the left"): what
  * goes into Suslik's memory and how it is doing, on one page. From the top: what needs him (the side menu's badge, core
  * [MemoryPage.attention]); the memory import's status row (progress, backlog, pauses; [SusMemoryImport]); each source
  * on one card, the history sources as their opt-in rows (Import my history's, [SusImportController.sourceRow]) with

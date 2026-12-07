@@ -47,7 +47,7 @@ import org.thunderdog.challegram.util.text.TextWrapper
 import java.time.ZoneId
 
 /**
- * Memory ▸ a Data health source ▸ its setup (owner, 2026-11-26; core [MemorySources], GET / PUT /api/v1/memory/sources/:id
+ * Memory ▸ a Data health source ▸ its setup (owner; core [MemorySources], GET / PUT /api/v1/memory/sources/:id
  * and its actions): a page like the other Suslik settings pages (SusList, the square icon tiles, Telegram X's switches,
  * option sheets and date picker), opened from Data health's row with the source the list already has, so it shows at
  * once. From the top: the source and how far its memory goes; why it is behind and the one fix; memory (feed it or
@@ -57,7 +57,7 @@ import java.time.ZoneId
  * Timeline export to send; what is not offered and why; and, set apart at the bottom, removing it from memory behind a
  * red confirmation naming its episodes. Each part only when the source offers it.
  *
- * Fast and offline (owner, 2026-11-26: "all apps must be fast and work offline with cache"): it opens with the answer
+ * Fast and offline (owner: "all apps must be fast and work offline with cache"): it opens with the answer
  * kept on the phone ([SusSourcesStore]) and asks again behind it; offline or old, a line says when it was updated. A
  * switch, the start date, the priority, Back up now and Feed now go through the store's queue: drawn as set at once,
  * marked "waiting to send" until the server takes them (sent when it can be reached again), dropped and said if it

@@ -9,7 +9,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Semantic zoom of the circles (owner, 2026-11-19: "show lines, make it more interactive and if I zoom in show more
+ * Semantic zoom of the circles (owner: "show lines, make it more interactive and if I zoom in show more
  * people"). The server sends every member of his circles with a reveal rank; at the fitted size the app shows the first
  * [base] of them (each circle's leads among them), and as he pinches in the visible area shrinks with the square of the
  * scale, so about base × scale² people fit: person number k (0-based, in reveal order) appears at scale √((k + 1) / base).

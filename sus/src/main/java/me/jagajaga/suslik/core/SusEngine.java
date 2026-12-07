@@ -1739,7 +1739,7 @@ public final class SusEngine implements Client.Engine {
     // The gateway has no limit on pinned chats; Telegram X's selection bar would stop at its default of 5.
     emit(new TdApi.UpdateOption("pinned_chat_count_max", new TdApi.OptionValueInteger(1000)));
     emit(new TdApi.UpdateOption("pinned_archived_chat_count_max", new TdApi.OptionValueInteger(1000)));
-    // One message is one message (owner, 2026-11-16: long ones were split): Telegram X cuts text at this option (its
+    // One message is one message (owner: long ones were split): Telegram X cuts text at this option (its
     // default 4000), which it reads from updates only. The gateway takes up to MAX_MESSAGE_CHARS.
     emit(new TdApi.UpdateOption("message_text_length_max", new TdApi.OptionValueInteger(MAX_MESSAGE_CHARS)));
     emit(new TdApi.UpdateOption("message_caption_length_max", new TdApi.OptionValueInteger(MAX_MESSAGE_CHARS)));
@@ -3699,7 +3699,7 @@ public final class SusEngine implements Client.Engine {
   }
 
   // feature: chats.sync.pins_favourites
-  // Pins (in their order) and stars are the gateway's, the same on every device at once (owner, 2026-11-17: "pins and
+  // Pins (in their order) and stars are the gateway's, the same on every device at once (owner: "pins and
   // favourites must be synced between devices"). A change shows here at once and goes out with the time it was made;
   // the gateway keeps the newest change of each chat and message and tells every device ("pins", "favourite"). Made
   // while it cannot be reached, the change waits in PendingChanges and goes out when the connection is back.

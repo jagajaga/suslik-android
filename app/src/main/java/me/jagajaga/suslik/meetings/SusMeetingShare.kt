@@ -15,7 +15,7 @@ import org.thunderdog.challegram.ui.ListItem
 import java.io.File
 
 /**
- * Meetings shared as Markdown files (owner, 2026-11-18: "let me mass share transcript+summary files"), from the
+ * Meetings shared as Markdown files (owner: "let me mass share transcript+summary files"), from the
  * Meetings selection header and a meeting's ⋮ menu. Telegram X's option sheet asks what goes in (summary and
  * transcript, summary only, transcript only) and, for several, a file each or all in one; then each detail loads under
  * Telegram X's progress popup ("Loading 2 of 5…", Back stops it); sus [MeetingExport] writes the files exactly as the

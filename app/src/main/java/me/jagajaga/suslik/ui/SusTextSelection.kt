@@ -325,7 +325,7 @@ object SusTextSelection {
   }
 
   /**
-   * Long-press does one thing at a time (owner, 2026-11-22: text selection drawn over a still selected message). The
+   * Long-press does one thing at a time (owner: text selection drawn over a still selected message). The
    * first long-press selects the message (Telegram X); a long-press on the text of the selected message turns that into
    * a text selection, as Telegram turns its message menu into one and the Mac keeps text selection apart from Select
    * Messages. Ending it leaves nothing selected.

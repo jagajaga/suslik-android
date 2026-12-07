@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Offline first (feature cache.offline; owner, 2026-11-26: "all apps must be fast and work offline with cache"), a part
+# Offline first (feature cache.offline; owner: "all apps must be fast and work offline with cache"), a part
 # of the launch gate, sourced by smoke.sh (uses its front_link, dump, ui, shot, fail, calm, PKG, OUT). Each main
 # screen is opened once with the demo's network up (the phone saves what it shows), then cold-started with the network
 # down two ways: "offline" (every call fails at once, as in airplane mode) and "hang" (the server never answers; the

@@ -13,7 +13,7 @@ import org.junit.Test
 import java.util.Locale
 
 /**
- * A document in the assistant's workspace on the note page (owner, 2026-11-24: a link in a reply said "Can't open this
+ * A document in the assistant's workspace on the note page (owner: a link in a reply said "Can't open this
  * note — bad note path"): the gateway's workspace answer, the "File not found" page and what each refusal shows.
  */
 class WorkspaceDocTest {

@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The memory import's cap, which he sets from the Memory page (owner, 2026-11-26: "in memory let me control cap in
+ * The memory import's cap, which he sets from the Memory page (owner: "in memory let me control cap in
  * apps"; suslik docs/API.md "The cap"): GET / PUT /api/v1/memory-import/cap. A subscription counts a share of its week
  * (the setup's 10/20/35/50 %, or any whole percent from 1 to 99); an API key counts whole dollars a day or a month. The
  * time left scales with the cap: at a new cap it is {@code seconds × old rate / new rate}, a rate being the share or the

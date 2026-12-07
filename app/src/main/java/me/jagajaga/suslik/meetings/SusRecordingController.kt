@@ -434,7 +434,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
   private fun peopleRows(d: MeetingData.Detail): List<ListItem> = buildList {
     val talk = d.talk()
     val total = talk.values.sum().takeIf { it > 0 } ?: 1.0
-    // The owner once: diarization can split one voice into two speakers that both resolve to you (owner, 2026-11-11:
+    // The owner once: diarization can split one voice into two speakers that both resolve to you (owner:
     // "You" twice, 45:40 and 0:14), so their talk adds up on one row.
     val mine = d.speakers.filter { it.owner }
     val ownerTalk = mine.sumOf { talk[it.speaker] ?: 0.0 }

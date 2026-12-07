@@ -165,7 +165,7 @@ public final class SusMessageActions {
   /**
    * Picks a chat from the regular chat list (Telegram X's chat list in picker mode: avatars, last messages, search) and
    * sends the messages there, this chat included; a pencil in the header forwards into a new chat. Telegram chats are
-   * read-only (owner, 2026-11-09: "allow to forward to itself, and chat selection there must be like a regular chat
+   * read-only (owner: "allow to forward to itself, and chat selection there must be like a regular chat
    * list"; it was a list of titles that left this chat out).
    */
   public static void forward (MessagesController c, TdApi.Message[] messages) {

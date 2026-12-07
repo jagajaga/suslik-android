@@ -20,7 +20,7 @@ import java.util.Set;
 import java.util.TimeZone;
 
 /**
- * Meetings written out as Markdown files to share (owner, 2026-11-18: "let me mass share transcript+summary files"):
+ * Meetings written out as Markdown files to share (owner: "let me mass share transcript+summary files"):
  * per meeting its title, when, how long, where, who, then the summary (description, key points, decisions, action
  * items as checkboxes) and the transcript with times and speakers, or only one of the two; a file each or all in one.
  *
