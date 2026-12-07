@@ -128,7 +128,7 @@ class SusSecretKeyController(context: Context, tdlib: Tdlib, private val key: St
     key.startsWith("GOOGLE_REFRESH_TOKEN_") -> "google_token"
     else -> "secret"
   }
-  private fun hint(): String = secret()?.optJSONObject("format")?.optString("hint").orEmpty()
+  private fun hint(): String = secret()?.optJSONObject("format")?.optString("hint").orEmpty().ifEmpty { Secrets.builtInHint(key) }
   private fun pattern(): String = secret()?.optJSONObject("format")?.optString("pattern").orEmpty()
 
   override fun items(): List<ListItem> = buildList {

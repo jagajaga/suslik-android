@@ -476,6 +476,19 @@ public final class Secrets {
     return key != null && SLACK_KEY.matcher(key).matches() ? "Not set (a new workspace)" : "Not set";
   }
 
+  /**
+   * What the host says next to a key not listed yet (selfadmin/secret_formats.py hint), so the page names the format
+   * builtInPattern checks: "64 digits" for a newly added WhatsApp phone's key, the Slack app's fields for a new workspace.
+   */
+  public static String builtInHint (String key) {
+    String k = key == null ? "" : key;
+    if (WA_PHONE_KEY.matcher(k).matches()) return "64 digits";
+    if (k.startsWith("SLACK_USER_TOKEN_")) return "the User OAuth Token: starts with xoxp- (Slack app → OAuth & Permissions, after Install to Workspace)";
+    if (k.startsWith("SLACK_CLIENT_ID_")) return "the Slack app's Client ID, like 1234567890.1234567890 (Basic Information)";
+    if (k.startsWith("SLACK_CLIENT_SECRET_")) return "the Slack app's Client Secret: 32 characters 0-9 a-f";
+    return "";
+  }
+
   /** The host's patterns for keys not listed yet: a new Slack workspace's, a newly added WhatsApp phone's. */
   static String builtInPattern (String key) {
     if (WA_PHONE_KEY.matcher(key).matches()) return "^ *(?:[0-9] *){64}$";      // WhatsApp's groups of four, as typed

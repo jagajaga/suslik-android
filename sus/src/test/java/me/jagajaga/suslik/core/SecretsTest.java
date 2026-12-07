@@ -591,5 +591,17 @@ public class SecretsTest {
     assertNull(Secrets.valueProblem(key, groups.replace(" ", ""), ""));
     assertEquals("format", Secrets.valueProblem(key, "12345678", ""));
     assertEquals("format", Secrets.valueProblem(key, groups.replace('1', 'a'), ""));
+    assertEquals("64 digits", Secrets.builtInHint(key));                // the page names what the check wants
+  }
+
+  /** Every key with a built-in check names its format; a key without one names none (the page says "any text"). */
+  @Test public void anUnlistedKeysHintMatchesItsBuiltInCheck () {
+    for (String k : new String[] {"WHATSAPP_DECRYPTION_KEY_15550100042", "SLACK_USER_TOKEN_WORK", "SLACK_CLIENT_ID_WORK",
+                                  "SLACK_CLIENT_SECRET_WORK"}) {
+      assertFalse(k, Secrets.builtInHint(k).isEmpty());
+      assertFalse(k, Secrets.builtInPattern(k).isEmpty());
+    }
+    assertEquals("", Secrets.builtInHint("OPENAI_API_KEY"));
+    assertEquals("", Secrets.builtInHint(null));
   }
 }
