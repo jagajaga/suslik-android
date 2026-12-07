@@ -6,7 +6,7 @@ package me.jagajaga.suslik.core;
 
 /**
  * The payment card form (Settings → Secrets & payments → Card): what is typed is checked here before it is sent,
- * as the host checks it again (suslik selfadmin/payments.py validate_card). Nothing here keeps or logs a value.
+ * as the host checks it again (the server's selfadmin/payments.py validate_card). Nothing here keeps or logs a value.
  */
 public final class CardCheck {
   private CardCheck () { }

@@ -63,7 +63,7 @@ jobs:
     timeout-minutes: 60
     # The checkout is a persistent slot under ~/suslik-android-build/ws (kept between runs: incremental builds); the
     # toolchain, caches and keystore live there too (setup-builder-linux.sh). Nothing here needs sudo. The runners
-    # share one user and its memory-capped slice with the launch gate's emulators and suslik's jobs.
+    # share one user and its memory-capped slice with the launch gate's emulators and the server's jobs.
     steps:
       # No marketplace actions here: plain git, and the toolchain is the one installed on the machine (and GitHub's own
       # upload-artifact, which hands ci.yml's gate the APK).
@@ -139,7 +139,7 @@ jobs:
         working-directory: ${{ env.SUSLIK_WS }}
         run: |
           # The build server has many cores, but the runners' slice is memory-capped and shared with the launch gate's emulators,
-          # the other build slot and suslik's jobs: Gradle heap 4 GB (a clean
+          # the other build slot and the server's jobs: Gradle heap 4 GB (a clean
           # minified build peaks at 1.4 GB after GC), Kotlin in-process, 8 workers, -j8 natives, and warm daemons
           # leave after 30 idle minutes. Both slots share GRADLE_USER_HOME (build cache, daemons).
           mkdir -p "$GRADLE_USER_HOME" "$SUSLIK_BUILD_ROOT/tmp"

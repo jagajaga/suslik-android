@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup of the Linux CI build server for Android builds (x86_64 Ubuntu, the runners run as one user in a
+# One-time setup of the Linux CI build server for Android builds (x86_64 Ubuntu; the runners run as one user in a
 # memory-capped slice). Runs as the runners' user,
 # everything under that user's home; no sudo.
 #
@@ -15,8 +15,8 @@
 #   ~/suslik-android-build/gradle   GRADLE_USER_HOME (the workflow writes its gradle.properties): build cache, daemons
 #   ~/suslik-android-build/ws/<n>   the persistent checkouts (incremental builds), one per build slot; a build takes
 #                                   the free slot that last built its branch (.github/builder/workspace.sh)
-# The runners themselves are the repository's runners on that machine (label suslik-linux, ~/runners/suslik-android-<n>, systemd
-# one unit each); the builder needs no runner of its own.
+# The runners themselves are the repository's runners on that machine (label suslik-linux, one systemd unit each); the
+# builder needs no runner of its own.
 set -euo pipefail
 [ "$(uname -s)/$(uname -m)" = Linux/x86_64 ] || { echo "setup-builder-linux: for an x86_64 Linux machine" >&2; exit 1; }
 [ "$(id -u)" != 0 ] || { echo "setup-builder-linux: run as the runners' user, not root" >&2; exit 1; }

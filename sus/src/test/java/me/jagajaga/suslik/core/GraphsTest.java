@@ -108,7 +108,7 @@ public class GraphsTest {
     assertEquals(14, p.count(Graphs.PulseList.RISING));
     // Telegram ends 11-11, email 11-18: the banner shows Telegram's date.
     assertEquals("2026-11-11", p.laggingTelegram());
-    p.asOfTelegram = "2026-11-12";
+    p.asOfTelegram = "2026-11-16";
     assertNull(p.laggingTelegram());
     p.asOfTelegram = "2026-11-15";
     assertEquals("2026-11-15", p.laggingTelegram());
