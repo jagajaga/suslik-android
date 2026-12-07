@@ -1369,6 +1369,7 @@ public final class DemoConnect implements SecretsClient.Transport {
     long last = lastThree();
     String did = "Saved 1,240 Slack messages from 14 channels.";
     JSONObject addon = new JSONObject().put("schedule", "Every day at 03:00")
+      .put("scheduleParts", new JSONObject().put("kind", "daily").put("at", last + 24 * 3600))
       .put("reads", lines("Your Slack messages in demo (workspace): every channel and conversation you're in, read only. The add-on never gets your Slack sign-in."))
       .put("writes", lines("Notes in your vault folder Add-ons/Slack/. Nothing you edited is replaced and nothing is deleted."))
       .put("reach", lines(SEALED_REACH)).put("gets", lines(NO_KEYS)).put("recipe", JSONObject.NULL)
@@ -1388,6 +1389,7 @@ public final class DemoConnect implements SecretsClient.Transport {
     long t = now() / 1000;
     String why = "Your vault's Gmail folder is larger than an add-on may read (2000 notes, 50 MB).";
     JSONObject addon = new JSONObject().put("schedule", "Every 6 hours")
+      .put("scheduleParts", new JSONObject().put("kind", "every").put("minutes", 360))
       .put("reads", lines("A copy of your vault folder Gmail/, read only."))
       .put("writes", lines("Notes in your vault folder Add-ons/Bank/. Nothing you edited is replaced and nothing is deleted."))
       .put("reach", lines(SEALED_REACH)).put("gets", lines(NO_KEYS)).put("recipe", JSONObject.NULL)
@@ -1430,7 +1432,10 @@ public final class DemoConnect implements SecretsClient.Transport {
 
   private JSONObject garminWeek () throws JSONException {
     String message = "You ran 21.4 km in 3 runs this week; your longest was 10.2 km on Saturday.";
+    java.time.ZonedDateTime monday = java.time.Instant.ofEpochMilli(now()).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+      .with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY)).atTime(8, 0).atZone(java.time.ZoneId.systemDefault());
     JSONObject sheet = new JSONObject().put("when", "Mondays at 08:00")
+      .put("whenParts", new JSONObject().put("kind", "weekly").put("days", new JSONArray().put("mon")).put("at", monday.toEpochSecond()))
       .put("reads", lines("A copy of your vault folder Garmin/, read only."))
       .put("writes", lines("Short messages to you, in your Inbox (at most 3 a run)."))
       .put("reach", lines(SEALED_REACH)).put("gets", lines(NO_KEYS))

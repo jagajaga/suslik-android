@@ -48,8 +48,74 @@ public final class Addons {
   }
 
   /** Connector.addon: what it reads, writes, may reach and gets, when it runs, how its last run went. */
+  /**
+   * An add-on's schedule as the server's parts (scheduleParts / whenParts): what the apps say in the reader's own zone and
+   * clock format, as they say the next run. kind: daily, weekly, every, after; at: its next scheduled moment (epoch
+   * seconds, 0 none); days: mon … sun; minutes: the interval.
+   */
+  public static final class Parts {
+    public final String kind;
+    public final long at, minutes;
+    public final List<String> days;
+
+    Parts (String kind, long at, List<String> days, long minutes) {
+      this.kind = kind;
+      this.at = at;
+      this.days = days;
+      this.minutes = minutes;
+    }
+  }
+
+  static Parts parts (JSONObject j) {
+    if (j == null) return null;
+    String kind = str(j, "kind");
+    if (!kind.equals("daily") && !kind.equals("weekly") && !kind.equals("every") && !kind.equals("after")) return null;
+    return new Parts(kind, Math.max(0, j.optLong("at", 0)), strings(j.optJSONArray("days")), Math.max(0, j.optLong("minutes", 0)));
+  }
+
+  /**
+   * The schedule in the reader's own words for times: "daily at 3:00 AM", "every Monday at 8:00 AM", "every 6 hours"
+   * (through When, as the next run is said); [fallback], the server's own words, when there are no parts to say it from.
+   */
+  public static String schedule (Parts p, String fallback, When.Style s) {
+    if (p == null) return fallback;
+    switch (p.kind) {
+      case "daily": return p.at > 0 ? cap(When.schedule(0, new long[] {p.at}, s)) : fallback;
+      case "weekly": {
+        if (p.at <= 0 || p.days.isEmpty()) return fallback;
+        List<String> names = new ArrayList<>();
+        for (String d : WEEK) {
+          if (!p.days.contains(d)) continue;
+          java.time.DayOfWeek day = java.time.DayOfWeek.values()[WEEK.indexOf(d)];
+          names.add(day.getDisplayName(p.days.size() == 1 ? java.time.format.TextStyle.FULL : java.time.format.TextStyle.SHORT, s.locale));
+        }
+        String t = When.time(p.at, s);
+        if (names.size() == 1) return "Every " + names.get(0) + " at " + t;
+        return String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.get(names.size() - 1) + " at " + t;
+      }
+      case "every": return p.minutes > 0 ? cap(When.schedule(p.minutes * 60, null, s)) : fallback;
+      default: return fallback;
+    }
+  }
+
+  private static final List<String> WEEK = java.util.Arrays.asList("mon", "tue", "wed", "thu", "fri", "sat", "sun");
+
+  private static String cap (String t) {
+    return t == null || t.isEmpty() ? "" : Character.toUpperCase(t.charAt(0)) + t.substring(1);
+  }
+
+  public static String schedule (Addon a, When.Style s) {
+    return schedule(a.parts, a.schedule, s);
+  }
+
+  public static String whenWords (Sheet sh, When.Style s) {
+    return schedule(sh.whenParts, sh.when, s);
+  }
+
   public static final class Addon {
     public final String schedule, recipe, folder, setup;
+    /** The schedule's parts; null from a server that sends none (then [schedule] is shown as it is). */
+    public Parts parts;
     public final List<String> reads, writes, reach, gets;
     public final Run lastRun;
     /** Epoch seconds; 0 when the server sends none (nextRun 0: paused, or a recipe that runs after something else). */
@@ -121,6 +187,8 @@ public final class Addons {
   /** GET …/proposals/:id's `addon`: the approval sheet of an add-on. */
   public static final class Sheet {
     public final String when, cant, recipe, code, tests, previousCode;
+    /** The schedule's parts; null from a server that sends none. */
+    public Parts whenParts;
     public final List<String> reads, writes, reach, gets, params, changes;
     /** null: nothing was checked (a recipe has nothing of the assistant's to check). */
     public final Proof proof;
@@ -214,9 +282,11 @@ public final class Addons {
     Run run = r == null ? null : new Run(r.optLong("at", 0), r.optBoolean("ok", false), str(r, "did"), str(r, "why"));
     JSONObject p = j.optJSONObject("previous");
     String previous = p != null && str(p, "digest").matches("[a-f0-9]{64}") ? str(p, "digest") : "";
-    return new Addon(str(j, "schedule"), strings(j.optJSONArray("reads")), strings(j.optJSONArray("writes")), strings(j.optJSONArray("reach")),
+    Addon out = new Addon(str(j, "schedule"), strings(j.optJSONArray("reads")), strings(j.optJSONArray("writes")), strings(j.optJSONArray("reach")),
       strings(j.optJSONArray("gets")), str(j, "recipe"), run, Math.max(0, j.optLong("lastOk", 0)), Math.max(0, j.optLong("nextRun", 0)),
       previous, str(j, "folder"), j.isNull("tests") ? -1 : j.optInt("tests", -1), str(j, "setup"));
+    out.parts = parts(j.optJSONObject("scheduleParts"));
+    return out;
   }
 
   /** The proposal sheet's `addon`; null when absent (an older server, or a connector proposal). */
@@ -237,9 +307,11 @@ public final class Addons {
     Map<String, String> samples = new LinkedHashMap<>();
     JSONObject s = j.optJSONObject("samples");
     if (s != null) for (String name : new String[] {"slack.json", "vault.json"}) if (!str(s, name).isEmpty()) samples.put(name, str(s, name));
-    return new Sheet(str(j, "when"), strings(j.optJSONArray("reads")), strings(j.optJSONArray("writes")), strings(j.optJSONArray("reach")),
+    Sheet out = new Sheet(str(j, "when"), strings(j.optJSONArray("reads")), strings(j.optJSONArray("writes")), strings(j.optJSONArray("reach")),
       strings(j.optJSONArray("gets")), str(j, "cant"), strings(j.optJSONArray("params")), strings(j.optJSONArray("changes")), str(j, "recipe"),
       proof, str(j, "code"), str(j, "tests"), str(j, "previousCode"), Collections.unmodifiableMap(samples));
+    out.whenParts = parts(j.optJSONObject("whenParts"));
+    return out;
   }
 
   // ---------------------------------------------------------------- Connections

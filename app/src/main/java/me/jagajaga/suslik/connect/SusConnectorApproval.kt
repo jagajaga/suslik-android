@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.core.Addons
 import me.jagajaga.suslik.core.Connect
+import me.jagajaga.suslik.core.When
 import me.jagajaga.suslik.core.Secrets
 import me.jagajaga.suslik.secure.SusSecrets
 import me.jagajaga.suslik.secure.action
@@ -162,7 +163,7 @@ class SusConnectorApprovalController(context: Context, tdlib: Tdlib, private val
     addCard(listOfNotNull(
       a.reads.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_description_24, "Reads", it) },
       a.writes.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_edit_24, "Writes", it) },
-      a.`when`.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_schedule_24, "When", listOf(it)) },
+      Addons.whenWords(a, When.local()).takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_schedule_24, "When", listOf(it)) },
       a.reach.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_public_24, "Can reach", it) },
       a.gets.takeIf { it.isNotEmpty() }?.let { part(R.drawable.baseline_vpn_key_24, "Keys", it) }))
     tokenRow?.let { row ->

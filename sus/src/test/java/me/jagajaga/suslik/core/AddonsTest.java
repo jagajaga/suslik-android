@@ -313,4 +313,25 @@ public class AddonsTest {
     // through the demo's Secrets as the app sends it: an unknown op would be refused
     assertTrue(Secrets.OPS.contains("addon.rollback"));
   }
+
+  /** The schedule is said through When, in the reader's zone and clock format, as the next run; the server's words without parts. */
+  @Test public void theScheduleIsSaidInTheReadersTimeFormat () throws Exception {
+    long at = ZonedDateTime.of(2026, 12, 8, 3, 0, 0, 0, ZoneId.of("UTC")).toEpochSecond();
+    When.Style h12 = When.DEFAULT.with(ZoneId.of("UTC"), false);
+    Addons.Addon daily = Addons.addon(new JSONObject().put("schedule", "Every day at 03:00")
+      .put("scheduleParts", new JSONObject().put("kind", "daily").put("at", at)));
+    assertEquals("Daily at 3:00", Addons.schedule(daily, UTC));
+    assertEquals("Daily at " + When.time(at, h12), Addons.schedule(daily, h12));
+    Addons.Addon weekly = Addons.addon(new JSONObject().put("schedule", "Mondays at 03:00")
+      .put("scheduleParts", new JSONObject().put("kind", "weekly").put("at", at).put("days", new org.json.JSONArray().put("mon"))));
+    assertEquals("Every Monday at 3:00", Addons.schedule(weekly, UTC));
+    Addons.Addon every = Addons.addon(new JSONObject().put("schedule", "Every 6 hours")
+      .put("scheduleParts", new JSONObject().put("kind", "every").put("minutes", 360)));
+    assertEquals("Every 6 hours", Addons.schedule(every, UTC));
+    Addons.Addon old = Addons.addon(new JSONObject().put("schedule", "Every day at 03:00"));
+    assertEquals("Every day at 03:00", Addons.schedule(old, UTC));
+    Addons.Sheet sheet = Addons.sheet(new JSONObject().put("when", "Mondays at 08:00")
+      .put("whenParts", new JSONObject().put("kind", "weekly").put("at", at).put("days", new org.json.JSONArray().put("mon").put("fri"))));
+    assertEquals("Mon and Fri at 3:00", Addons.whenWords(sheet, UTC));
+  }
 }

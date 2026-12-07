@@ -107,7 +107,7 @@ class SusAddonController(context: Context, tdlib: Tdlib, private val cid: String
     addCard(listOfNotNull(
       part(R.drawable.baseline_description_24, "Reads", a.reads),
       part(R.drawable.baseline_edit_24, "Writes", a.writes),
-      part(R.drawable.baseline_schedule_24, "When", listOf(a.schedule)),
+      part(R.drawable.baseline_schedule_24, "When", listOf(Addons.schedule(a, When.local()))),
       part(R.drawable.baseline_public_24, "Can reach", a.reach),
       part(R.drawable.baseline_vpn_key_24, "Keys", a.gets)))
     add(note(Addons.SEALED))
