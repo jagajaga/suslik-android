@@ -55,7 +55,7 @@ public final class Extensions {
   /** facets[]: what an extension has. */
   public enum Facet {
     FETCH("fetch"), ADAPTER("adapter"), RUNS("runs"), SERVICE("service"), TOOLS("tools"), UPLOAD("upload"), MEMORY("memory"), BACKUP("backup"),
-    CHANNEL("channel"), SKILL("skill"), NETWORK("network"), DESTINATION("destination"),
+    CHANNEL("channel"), SKILL("skill"), NETWORK("network"), DESTINATION("destination"), ADDON("addon"),
     UNKNOWN(null);
     public final String wire;
 

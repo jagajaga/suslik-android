@@ -134,7 +134,7 @@ public class SecretsTest {
     assertFalse(Secrets.carriesTyped("secret.clear", new JSONObject()));
     assertTrue("a connector's token typed on the approval sheet", Secrets.carriesTyped("connector.approve", Secrets.approveArgs("p1", "d1", "abc")));
     assertFalse("a keyless connector's approval carries nothing typed", Secrets.carriesTyped("connector.approve", Secrets.approveArgs("p1", "d1", null)));
-    for (String op : new String[] {"connector.approve", "connector.on", "connector.delete"}) assertTrue(op + " is signed", Secrets.needsSignature(op));
+    for (String op : new String[] {"connector.approve", "connector.on", "connector.delete", "addon.rollback"}) assertTrue(op + " is signed", Secrets.needsSignature(op));
   }
 
   @Test public void aConnectorsTokenTravelsBesideTheSignedPayloadWithOnlyItsHashInside () throws Exception {

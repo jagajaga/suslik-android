@@ -90,4 +90,19 @@
   <item name="edit_suslikExtSetting1" type="id"/>
   <item name="edit_suslikExtSetting2" type="id"/>
   <item name="edit_suslikExtSetting3" type="id"/>
+  <!-- add-ons made from chat (SusAddons.kt, the approval sheet's add-on part) -->
+  <item name="controller_suslikAddon" type="id"/>
+  <item name="btn_suslikMoreAddon" type="id"/>
+  <item name="btn_suslikAddonStatus" type="id"/>
+  <item name="btn_suslikAddonRun" type="id"/>
+  <item name="btn_suslikAddonNext" type="id"/>
+  <item name="btn_suslikAddonPart" type="id"/>
+  <item name="btn_suslikAddonPause" type="id"/>
+  <item name="btn_suslikAddonResume" type="id"/>
+  <item name="btn_suslikAddonChange" type="id"/>
+  <item name="btn_suslikAddonRollBack" type="id"/>
+  <item name="btn_suslikAddonRemove" type="id"/>
+  <item name="btn_suslikApprovalChecked" type="id"/>
+  <item name="btn_suslikApprovalCode" type="id"/>
+  <item name="btn_suslikApprovalSamples" type="id"/>
 </resources>

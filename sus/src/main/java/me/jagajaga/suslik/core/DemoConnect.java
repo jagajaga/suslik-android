@@ -1125,9 +1125,13 @@ public final class DemoConnect implements SecretsClient.Transport {
         .put("state", "connected").put("detail", "Connected"))
       .put(oura()).put(ownerModule()).put(ownerModuleOff()).put(ownerModuleHung());
     if (weatherOn != null) list.put(weather());
+    if (slackBackupOn != null) list.put(slackBackup());
+    if (bankMailOn != null) list.put(bankMail());
     JSONArray waiting = new JSONArray();
     for (JSONObject p : proposals.values()) {
-      waiting.put(new JSONObject().put("id", p.getString("id")).put("title", p.getString("title")).put("state", p.getString("state")).put("at", p.getLong("at")));
+      JSONObject w = new JSONObject().put("id", p.getString("id")).put("title", p.getString("title")).put("state", p.getString("state")).put("at", p.getLong("at"));
+      if (p.has("kind")) w.put("kind", p.getString("kind"));
+      waiting.put(w);
     }
     return new JSONObject().put("connectors", list).put("custom", own).put("customAvailable", true).put("customWhy", "").put("proposals", waiting);
   }
@@ -1205,7 +1209,8 @@ public final class DemoConnect implements SecretsClient.Transport {
   private static final Pattern RESTART = Pattern.compile("^/api/v1/connect/([a-z0-9_-]+)/restart$");
 
   private SecretsClient.Reply moreAnswer (String id) throws JSONException {
-    JSONObject c = "slack".equals(id) ? slack() : "garmin".equals(id) ? garmin() : OURA.equals(id) ? oura() : OWNER_MODULE.equals(id) ? ownerModule() : OWNER_MODULE_OFF.equals(id) ? ownerModuleOff() : OWNER_MODULE_HUNG.equals(id) ? ownerModuleHung() : WEATHER.equals(id) && weatherOn != null ? weather() : null;
+    JSONObject c = "slack".equals(id) ? slack() : "garmin".equals(id) ? garmin() : OURA.equals(id) ? oura() : OWNER_MODULE.equals(id) ? ownerModule() : OWNER_MODULE_OFF.equals(id) ? ownerModuleOff() : OWNER_MODULE_HUNG.equals(id) ? ownerModuleHung() : WEATHER.equals(id) && weatherOn != null ? weather()
+      : SLACK_BACKUP.equals(id) && slackBackupOn != null ? slackBackup() : BANK_MAIL.equals(id) && bankMailOn != null ? bankMail() : null;
     return SecretsClient.Reply.json(200, c == null ? "{}" : c.toString());
   }
 
@@ -1330,6 +1335,117 @@ public final class DemoConnect implements SecretsClient.Transport {
     proposalsSeeded = false;
     INSTALLED.clear();
     INSTALLED.add(WEATHER);
+    slackBackupOn = Boolean.TRUE;
+    slackBackupRolledBack = false;
+    bankMailOn = Boolean.TRUE;
+  }
+
+  // ---------------------------------------------------------------- his add-ons (docs/API.md "Addon"; invented data)
+
+  /** The version of Slack text backup before its last change (the contract's invented digest). */
+  static final String PREVIOUS_DIGEST = new String(new char[64]).replace('\0', 'a');
+  static final String SLACK_BACKUP = "my-slack-backup", BANK_MAIL = "my-bank-mail", GARMIN_WEEK = "p00000000000000a1";
+  /** null: removed; else whether it is on. */
+  private Boolean slackBackupOn = Boolean.TRUE, bankMailOn = Boolean.TRUE;
+  /** Slack text backup went back to the version before its last change (so there is none before it any more). */
+  private boolean slackBackupRolledBack;
+
+  /** The add-on's code as the demo installs it (its digest is what connector.on signs). */
+  static final String SLACK_BACKUP_CODE = "def run(slack, vault):\n    for channel in slack.channels():\n        vault.write_day(channel)\n";
+  static final String BANK_MAIL_CODE = "def run(vault, inbox):\n    for note in vault.read('Gmail/'):\n        inbox.maybe_send(note)\n";
+
+  /** The most recent 3:00 on the phone's clock at or before now (epoch s): Slack text backup's last run. */
+  private long lastThree () {
+    java.time.ZonedDateTime t = java.time.Instant.ofEpochMilli(now()).atZone(java.time.ZoneId.systemDefault());
+    java.time.ZonedDateTime three = t.toLocalDate().atTime(3, 0).atZone(t.getZone());
+    if (three.isAfter(t)) three = three.minusDays(1);
+    return three.toEpochSecond();
+  }
+
+  private static final String SEALED_REACH = "Nothing on the internet.", NO_KEYS = "No keys or passwords.";
+
+  private JSONObject slackBackup () throws JSONException {
+    boolean on = Boolean.TRUE.equals(slackBackupOn);
+    long last = lastThree();
+    String did = "Saved 1,240 Slack messages from 14 channels.";
+    JSONObject addon = new JSONObject().put("schedule", "Every day at 03:00")
+      .put("reads", lines("Your Slack messages in demo (workspace): every channel and conversation you're in, read only. The add-on never gets your Slack sign-in."))
+      .put("writes", lines("Notes in your vault folder Add-ons/Slack/. Nothing you edited is replaced and nothing is deleted."))
+      .put("reach", lines(SEALED_REACH)).put("gets", lines(NO_KEYS)).put("recipe", JSONObject.NULL)
+      .put("lastRun", new JSONObject().put("at", last).put("ok", true).put("did", did).put("why", ""))
+      .put("lastOk", last).put("nextRun", on ? last + 24 * 3600 : JSONObject.NULL)
+      .put("previous", slackBackupRolledBack ? JSONObject.NULL : new JSONObject().put("digest", PREVIOUS_DIGEST))
+      .put("folder", "Add-ons/Slack").put("tests", 5);
+    return connector(SLACK_BACKUP, "Slack text backup", "Your Slack messages, saved as notes in your vault every night.",
+      "Reads your Slack messages; changes nothing in Slack.", "form")
+      .put("source", "custom").put("on", on).put("state", on ? "connected" : "off").put("detail", on ? did : "Paused.")
+      .put("auth", new JSONArray().put(auth("none", "No sign-in needed"))).put("needsSignin", false)
+      .put("digest", digest(SLACK_BACKUP_CODE)).put("addon", addon);
+  }
+
+  private JSONObject bankMail () throws JSONException {
+    boolean on = Boolean.TRUE.equals(bankMailOn);
+    long t = now() / 1000;
+    String why = "Your vault's Gmail folder is larger than an add-on may read (2000 notes, 50 MB).";
+    JSONObject addon = new JSONObject().put("schedule", "Every 6 hours")
+      .put("reads", lines("A copy of your vault folder Gmail/, read only."))
+      .put("writes", lines("Notes in your vault folder Add-ons/Bank/. Nothing you edited is replaced and nothing is deleted."))
+      .put("reach", lines(SEALED_REACH)).put("gets", lines(NO_KEYS)).put("recipe", JSONObject.NULL)
+      .put("lastRun", new JSONObject().put("at", t - 2 * 3600).put("ok", false).put("did", "").put("why", why))
+      .put("lastOk", JSONObject.NULL).put("nextRun", on ? t + 4 * 3600 : JSONObject.NULL)
+      .put("previous", JSONObject.NULL).put("folder", "Add-ons/Bank").put("tests", 3);
+    return connector(BANK_MAIL, "Bank mail", "Your bank's emails, summed up as notes in your vault.",
+      "Reads a copy of your Gmail notes; changes nothing.", "form")
+      .put("source", "custom").put("on", on).put("state", on ? "failed" : "off").put("detail", on ? why : "Paused.")
+      .put("auth", new JSONArray().put(auth("none", "No sign-in needed"))).put("needsSignin", false)
+      .put("digest", digest(BANK_MAIL_CODE)).put("addon", addon);
+  }
+
+  /** The Garmin week proposal's code, as the assistant would write it (invented). */
+  static final String GARMIN_WEEK_CODE = String.join("\n",
+    "from datetime import date, timedelta",
+    "",
+    "",
+    "def run(vault, inbox, today=None):",
+    "    today = today or date.today()",
+    "    start = today - timedelta(days=7)",
+    "    runs = []",
+    "    for note in vault.read(\"Garmin/\"):",
+    "        day = note.meta.get(\"date\")",
+    "        if not day or day < start.isoformat():",
+    "            continue",
+    "        if note.meta.get(\"kind\") == \"run\":",
+    "            runs.append((day, float(note.meta.get(\"km\", 0))))",
+    "    if not runs:",
+    "        return",
+    "    total = sum(km for _, km in runs)",
+    "    day, longest = max(runs, key=lambda r: r[1])",
+    "    weekday = date.fromisoformat(day).strftime(\"%A\")",
+    "    inbox.send(f\"You ran {total:.1f} km in {len(runs)} runs this week; \"",
+    "               f\"your longest was {longest:.1f} km on {weekday}.\")");
+
+  static final String GARMIN_WEEK_SAMPLE = "[\n  {\"path\": \"Garmin/Run 2026-11-30.md\", \"date\": \"2026-11-30\", \"kind\": \"run\", \"km\": 5.1},\n"
+    + "  {\"path\": \"Garmin/Run 2026-12-02.md\", \"date\": \"2026-12-02\", \"kind\": \"run\", \"km\": 6.1},\n"
+    + "  {\"path\": \"Garmin/Run 2026-12-05.md\", \"date\": \"2026-12-05\", \"kind\": \"run\", \"km\": 10.2}\n]";
+
+  private JSONObject garminWeek () throws JSONException {
+    String message = "You ran 21.4 km in 3 runs this week; your longest was 10.2 km on Saturday.";
+    JSONObject sheet = new JSONObject().put("when", "Mondays at 08:00")
+      .put("reads", lines("A copy of your vault folder Garmin/, read only."))
+      .put("writes", lines("Short messages to you, in your Inbox (at most 3 a run)."))
+      .put("reach", lines(SEALED_REACH)).put("gets", lines(NO_KEYS))
+      .put("cant", "It runs sealed off: it can't see your other data, your other add-ons, the server's keys, or anyone else's data.")
+      .put("params", new JSONArray()).put("changes", new JSONArray()).put("recipe", JSONObject.NULL)
+      .put("proof", new JSONObject().put("state", "passed")
+        .put("tests", new JSONObject().put("passed", 4).put("failed", 0).put("failure", ""))
+        .put("dryRun", new JSONObject().put("ok", true).put("did", "Would send: You ran 21.4 km in 3 runs this week.")
+          .put("files", new JSONArray()).put("count", 0).put("messages", 1).put("why", "").put("sample", "").put("message", message)))
+      .put("code", GARMIN_WEEK_CODE).put("tests", JSONObject.NULL).put("previousCode", JSONObject.NULL)
+      .put("samples", new JSONObject().put("vault.json", GARMIN_WEEK_SAMPLE));
+    return new JSONObject().put("id", GARMIN_WEEK).put("title", "Garmin week").put("state", "new").put("kind", "addon")
+      .put("at", now() / 1000 - 10 * 60).put("digest", digest(GARMIN_WEEK_CODE))
+      .put("summary", new JSONObject()).put("definition", new JSONObject().put("id", "my-garmin-week").put("title", "Garmin week"))
+      .put("transform", "").put("addon", sheet);
   }
 
   /** Whether his own connector [id] is installed (approved); lock-free. */
@@ -1477,6 +1593,8 @@ public final class DemoConnect implements SecretsClient.Transport {
     // One that needs a token: the sheet's secure field (approving it takes the token along; the demo keeps none).
     proposals.put("withings", new JSONObject().put("id", "withings").put("title", "Withings").put("state", "new").put("at", now() / 1000 - 3 * 3600)
       .put("digest", digest(WITHINGS_DEFINITION)).put("summary", withingsSummary()).put("definition", new JSONObject(WITHINGS_DEFINITION)).put("transform", ""));
+    // An add-on the assistant wrote in chat, its tests passed: the add-on approval sheet.
+    proposals.put(GARMIN_WEEK, garminWeek());
   }
 
   private boolean proposalsSeeded;
@@ -1508,10 +1626,13 @@ public final class DemoConnect implements SecretsClient.Transport {
 
   /** PUT …/more/:id {on:false}: off, unsigned (it only takes power away); on again is the signed connector.on. */
   private SecretsClient.Reply turn (String id, JSONObject b) throws JSONException {
-    if (!WEATHER.equals(id) || weatherOn == null) return error(404, "unknown", "No such connector of yours");
+    boolean addon = SLACK_BACKUP.equals(id) && slackBackupOn != null || BANK_MAIL.equals(id) && bankMailOn != null;
+    if (!addon && (!WEATHER.equals(id) || weatherOn == null)) return error(404, "unknown", "No such connector of yours");
     if (!b.has("on")) return error(400, "bad_request", "on: false turns it off");
     if (b.optBoolean("on")) return error(400, "signed_required", "Turning it on again is a signed change (connector.on)");
-    weatherOn = false;
+    if (SLACK_BACKUP.equals(id)) slackBackupOn = false;
+    else if (BANK_MAIL.equals(id)) bankMailOn = false;
+    else weatherOn = false;
     return moreAnswer(id);
   }
 
@@ -1541,20 +1662,40 @@ public final class DemoConnect implements SecretsClient.Transport {
           JSONObject p = proposals.get(a.optString("id"));
           if (p == null) throw new IllegalArgumentException("Nothing like that is waiting: it was approved, rejected or has expired.");
           if (!p.optString("digest").equals(a.optString("digest"))) throw new Stale("Not approved: the proposal changed since you read it. Open it again.");
+          JSONObject sheet = p.optJSONObject("addon");
+          JSONObject proof = sheet == null ? null : sheet.optJSONObject("proof");
+          if (proof != null && !"passed".equals(proof.optString("state"))) throw new IllegalArgumentException("Not yet: Suslik is still checking it, or its tests failed.");
           boolean needsToken = false;
           JSONArray needs = p.getJSONObject("summary").optJSONArray("needs");
           for (int i = 0; needs != null && i < needs.length(); i++) needsToken |= "token".equals(needs.getJSONObject(i).optString("kind"));
           if (needsToken && (secret == null || secret.trim().isEmpty())) throw new IllegalArgumentException(p.getString("title") + " needs its token: paste it on the approval sheet.");
           // The demo installs nothing more of his own (Weather is the one invented connector of his); the token is not kept.
           proposals.remove(p.getString("id"));
+          if (sheet != null) return p.getString("title") + " is on. It runs " + sheet.optString("when") + ".";
           return p.getString("title") + " is on. Its first run starts now; nothing goes into memory until you turn that on.";
         }
         case "connector.on":
+          if (SLACK_BACKUP.equals(a.optString("id")) || BANK_MAIL.equals(a.optString("id"))) return addonOn(a);
           if (!WEATHER.equals(a.optString("id")) || weatherOn == null) throw new IllegalArgumentException("No such connector of yours.");
           if (!digest(WEATHER_DEFINITION).equals(a.optString("digest"))) throw new IllegalArgumentException("Not turned on: what is installed changed since you read it.");
           weatherOn = true;
           return "Weather is on again.";
+        case "addon.rollback": {
+          if (!SLACK_BACKUP.equals(a.optString("id")) || slackBackupOn == null) throw new IllegalArgumentException("No such add-on of yours.");
+          if (slackBackupRolledBack) throw new IllegalArgumentException("There is no earlier version to go back to.");
+          if (!PREVIOUS_DIGEST.equals(a.optString("digest"))) throw new Stale("Not rolled back: it changed since you read it. Open it again.");
+          slackBackupRolledBack = true;
+          return "Slack text backup is back to the version before its last change. The notes it wrote stay.";
+        }
         case "connector.delete":
+          if (SLACK_BACKUP.equals(a.optString("id")) && slackBackupOn != null) {
+            slackBackupOn = null;
+            return "Slack text backup is removed. The notes it wrote stay in your vault.";
+          }
+          if (BANK_MAIL.equals(a.optString("id")) && bankMailOn != null) {
+            bankMailOn = null;
+            return "Bank mail is removed. The notes it wrote stay in your vault.";
+          }
           if (!WEATHER.equals(a.optString("id")) || weatherOn == null) throw new IllegalArgumentException("No such connector of yours.");
           weatherOn = null;
           weatherRun = 0;
@@ -1566,6 +1707,16 @@ public final class DemoConnect implements SecretsClient.Transport {
     } catch (JSONException e) {
       throw new IllegalArgumentException("bad request");
     }
+  }
+
+  /** connector.on for an add-on: on again, while the digest is the one installed. */
+  private String addonOn (JSONObject a) throws JSONException {
+    boolean slack = SLACK_BACKUP.equals(a.optString("id"));
+    if ((slack ? slackBackupOn : bankMailOn) == null) throw new IllegalArgumentException("No such add-on of yours.");
+    if (!digest(slack ? SLACK_BACKUP_CODE : BANK_MAIL_CODE).equals(a.optString("digest"))) throw new Stale("Not resumed: it changed since you read it.");
+    if (slack) slackBackupOn = true;
+    else bankMailOn = true;
+    return (slack ? "Slack text backup" : "Bank mail") + " is on again.";
   }
 
   // ---------------------------------------------------------------- the demo's QR code

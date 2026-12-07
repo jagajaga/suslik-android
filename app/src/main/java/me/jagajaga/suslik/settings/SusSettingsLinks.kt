@@ -90,6 +90,9 @@ object SusSettingsLinks {
       // A proposed connector's approval sheet (suslik://connector-proposal/<id> comes here, e.g. from its Inbox item).
       in Regex("connector-proposal-[A-Za-z0-9_-]{1,64}").let { r -> listOfNotNull(page?.takeIf { it.matches(r) }) } ->
         me.jagajaga.suslik.connect.SusConnectorApprovalController(activity, tdlib, page!!.removePrefix("connector-proposal-"))
+      // One of his add-ons, e.g. suslik://settings/addon-my-slack-backup.
+      in Regex("addon-[a-z0-9_-]{1,40}").let { r -> listOfNotNull(page?.takeIf { it.matches(r) }) } ->
+        me.jagajaga.suslik.connect.SusAddonController(activity, tdlib, page!!.removePrefix("addon-"))
       // feature: connect.extensions
       // One extension's sheet, e.g. suslik://settings/ext-oura; the old connector-<id> links come to it too. A server
       // that sends no extensions (an older one) and his own connectors (connector-my-…) keep the old connector sheet;

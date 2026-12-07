@@ -17,6 +17,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.Toast
+import me.jagajaga.suslik.core.Addons
 import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.core.ExtensionSheet
 import me.jagajaga.suslik.core.Extensions
@@ -351,6 +352,7 @@ abstract class SusConnectPage(context: Context, tdlib: Tdlib) : SusSecretsPage(c
     when (val d = item.data) {
       is Connect.Connector -> openConnector(d.id)
       is InUse -> openConnector(d.c.id)
+      is AddonRow -> navigateTo(SusAddonController(context(), tdlib, d.c.id))
       is ExtensionItem -> SusExtensionRouter.open(this, d.e.id)
       is Connect.Proposal -> navigateTo(SusConnectorApprovalController(context(), tdlib, d.id))
       is Connect.Custom -> customSheet(d)
@@ -513,8 +515,17 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
       val catalogue = o.extensions?.let { x -> ExtensionRow.items(ExtensionSheet.inUse(x, o.connections.map { it.id }.toSet()), rowVisit, withMemory = true) }
       // every other one in use keeps its old row (his own, one the server does not list): none is ever dropped
       val old = ExtensionSheet.oldInUse(o).map { inUseRow(it) }
+      // Your add-ons: the programs the assistant wrote for him in chat, above his connectors, with the add-ons waiting
+      // for his approval; only once he has one (until then an add-on's proposal waits under Your connectors).
+      val addons = Addons.of(m)
+      val proposals = m?.proposals.orEmpty().filter { addons.isEmpty() || Addons.section(it) == Addons.Section.CONNECTORS }
+      if (addons.isNotEmpty()) {
+        add(header("Your add-ons"))
+        addCard(addons.map { addonRow(it) } + Addons.proposals(m).map { proposalRow(it) })
+        add(note("Small programs the assistant wrote for you in chat. Each runs sealed off, on its own schedule."))
+      }
       add(header("Your connectors"))
-      addCard(catalogue.orEmpty() + old + m?.proposals.orEmpty().map { proposalRow(it) } + m?.custom.orEmpty().map { customRow(it) } + addServiceRow())
+      addCard(catalogue.orEmpty() + old + proposals.map { proposalRow(it) } + m?.custom.orEmpty().map { customRow(it) } + addServiceRow())
       add(note("Services you connected and connectors you added yourself. Tap one to see it, approve it or disconnect it."))
     }
   }

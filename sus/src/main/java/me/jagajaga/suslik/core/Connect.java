@@ -656,12 +656,15 @@ public final class Connect {
     public final boolean restartable;
     /** One of his own modules: what it uses, what happened to it, and the fixes waiting for him; null when the server sends none. */
     public final Care care;
+    /** One of his add-ons (his own, made from chat): what it reads and writes, when it runs; null for anything else and from an older server. */
+    public final Addons.Addon addon;
 
     Connector (String id, String title, String blurb, String reads, String kind, String state, String detail, List<MoreAccount> accounts,
                boolean multiple, List<Field> fields, List<String> steps, Link link, java.util.Map<String, String> needsKeys,
                String source, List<Auth> auth, boolean on, MemoryState memory, Run lastRun, boolean needsSignin, Summary summary, String digest,
-               boolean restartable, Care care) {
+               boolean restartable, Care care, Addons.Addon addon) {
       this.care = care;
+      this.addon = addon;
       this.id = id;
       this.title = title;
       this.blurb = blurb;
@@ -730,14 +733,21 @@ public final class Connect {
 
   /** A connector the assistant proposed, waiting for his signed approval: a new one, or an update of an installed one. */
   public static final class Proposal {
-    public static final String NEW = "new", UPDATE = "update";
+    public static final String NEW = "new", UPDATE = "update", ADDON = "addon";
     public final String id, title, state, digest;
+    /** "addon": an add-on's proposal; "" for a connector's (and from an older server). */
+    public final String kind;
+    /** GET …/proposals/:id of an add-on: its approval sheet's part (what it reads and writes, what was checked, its code); else null. */
+    public final Addons.Sheet addon;
     public final long at;
     /** GET …/proposals/:id only (the list has none): the server's summary, the raw definition (JSON text) and script. */
     public final Summary summary;
     public final String definition, transform;
 
-    Proposal (String id, String title, String state, long at, String digest, Summary summary, String definition, String transform) {
+    Proposal (String id, String title, String state, long at, String digest, Summary summary, String definition, String transform,
+              String kind, Addons.Sheet addon) {
+      this.kind = kind;
+      this.addon = addon;
       this.id = id;
       this.title = title;
       this.state = state;
@@ -750,6 +760,11 @@ public final class Connect {
 
     public boolean isUpdate () {
       return UPDATE.equals(state);
+    }
+
+    /** An add-on's proposal: the list says so (kind), or the sheet carries `addon`. */
+    public boolean isAddon () {
+      return ADDON.equals(kind) || addon != null;
     }
   }
 
@@ -891,7 +906,8 @@ public final class Connect {
       str(j, "detail"), accounts, j.optBoolean("multiple", false), fields(j.optJSONArray("fields")), strings(j.optJSONArray("steps")), link,
       needLabels(j.optJSONArray("needsKeys")), Connector.CUSTOM.equals(str(j, "source")) ? Connector.CUSTOM : Connector.CATALOG,
       auths(j.optJSONArray("auth")), j.optBoolean("on", true), memory, run(j.opt("lastRun")), j.optBoolean("needsSignin", false), summary(j.optJSONObject("summary")),
-      str(j, "digest"), j.optBoolean("restartable", false), care(j.opt("care")));
+      str(j, "digest"), j.optBoolean("restartable", false), care(j.opt("care")),
+      Connector.CUSTOM.equals(str(j, "source")) ? Addons.addon(j.opt("addon")) : null);
   }
 
   private static List<Auth> auths (JSONArray a) {
@@ -942,7 +958,8 @@ public final class Connect {
     String definition = d instanceof JSONObject ? ((JSONObject) d).toString() : d instanceof String ? (String) d : "";
     return new Proposal(str(j, "id"), str(j, "title").isEmpty() ? str(j, "id") : str(j, "title"),
       Proposal.UPDATE.equals(str(j, "state")) ? Proposal.UPDATE : Proposal.NEW, j.optLong("at", 0), str(j, "digest"),
-      summary(j.optJSONObject("summary")), definition, str(j, "transform"));
+      summary(j.optJSONObject("summary")), definition, str(j, "transform"), Proposal.ADDON.equals(str(j, "kind")) ? Proposal.ADDON : "",
+      Addons.sheet(j.opt("addon")));
   }
 
   /** The raw definition as he reads it: indented JSON (as sent when it is not JSON). */

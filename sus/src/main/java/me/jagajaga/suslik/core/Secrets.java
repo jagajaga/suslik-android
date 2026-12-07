@@ -43,7 +43,8 @@ public final class Secrets {
    * setup) is taken by a server set up from the setup page (its connector), not by the web panel's host. The
    * connector framework's three (docs/API.md "Connectors"): connector.approve {id, digest, secretHash?} activates
    * a proposed connector only while its digest matches what he read (its token travels beside the signed payload); connector.on {id, digest} turns his own back on;
-   * connector.delete {id, data: keep|forget}. Turning one off is unsigned and not a change (PUT …/more/:id). The backup
+   * connector.delete {id, data: keep|forget}; addon.rollback {id, digest} puts one of his add-ons back to the version
+   * before its last update (digest: that version's, Connector.addon.previous). Turning one off is unsigned and not a change (PUT …/more/:id). The backup
    * key's two (Settings ▸ Backups, BackupPage): backup.key.export {} answers the key to this device once,
    * backup.key.confirm {} with the typed groups beside the payload. Where backups go (BackupDestination):
    * backup.destination {endpoint, bucket, accessKey, secretHash} with the secret key beside the payload.
@@ -52,7 +53,8 @@ public final class Secrets {
     "device.enroll", "device.forget", "secret.set", "secret.clear", "google.client", "google.unlink", "slack.unlink", "grant.revoke",
     "card.save", "card.delete", "pay.save", "pay.limits", "pay.on", "pay.off",
     "approval.approve", "approval.always", "approval.deny", "selfadmin.lock", "selfadmin.unlock",
-    "connector.approve", "connector.on", "connector.delete", "backup.key.export", "backup.key.confirm", "backup.destination"));
+    "connector.approve", "connector.on", "connector.delete", "backup.key.export", "backup.key.confirm", "backup.destination",
+    "addon.rollback"));
 
   /** What only takes power away: sent without a signature (and without the prompt), as the web panel asks no code. */
   public static final Set<String> UNSIGNED = Collections.unmodifiableSet(new TreeSet<>(Arrays.asList("pay.off", "approval.deny", "selfadmin.lock")));
@@ -157,6 +159,15 @@ public final class Secrets {
       JSONObject a = new JSONObject().put("id", id).put("digest", digest);
       if (token != null && !token.isEmpty()) a.put("secretHash", sha256Hex(token));
       return a;
+    } catch (org.json.JSONException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** addon.rollback's signed args: the add-on and the digest of the version it goes back to (Connector.addon.previous). */
+  public static JSONObject rollbackArgs (String id, String digest) {
+    try {
+      return new JSONObject().put("id", id).put("digest", digest);
     } catch (org.json.JSONException e) {
       throw new IllegalStateException(e);
     }
