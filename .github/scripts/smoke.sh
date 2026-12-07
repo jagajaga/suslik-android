@@ -3479,7 +3479,7 @@ PY
                 adb shell input keyevent 4; sleep 2
               else fail "memory ($MP): no Connections row"; fi
               # The dates that look wrong: their row opens the review screen; Keep as is takes a card away.
-              mfind text "3 facts with dates that look wrong"
+              mfind text "2 facts with dates that look wrong"
               if [ -n "$xy" ] && adb shell input tap $xy; then
                 sleep 4; shot "$MP-5-review-dates"
                 [ "$(ui "$OUT/$MP-5-review-dates.xml" title 2>/dev/null)" = "Dates that look wrong" ] && echo "memory: the dates row opens their review" || fail "memory ($MP): the dates row opened '$(ui "$OUT/$MP-5-review-dates.xml" title 2>/dev/null)'"

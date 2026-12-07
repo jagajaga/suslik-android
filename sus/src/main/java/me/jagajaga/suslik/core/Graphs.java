@@ -845,6 +845,8 @@ public final class Graphs {
   public static final class Health {
     public final List<CatalogEntry> catalog = new ArrayList<>();
     public final Map<String, Long> totals = new LinkedHashMap<>(), dates = new LinkedHashMap<>(), registry = new LinkedHashMap<>(), network = new LinkedHashMap<>();
+    /** What memory keeps as history: ended (facts whose end came), pastPlans (plans whose day passed). Empty: an older server. */
+    public final Map<String, Long> history = new LinkedHashMap<>();
     public final List<Source> sources = new ArrayList<>();
     public final List<Warning> warnings = new ArrayList<>();
     public String generatedAt;
@@ -860,6 +862,7 @@ public final class Graphs {
     numbers(o.optJSONObject("dates"), h.dates);
     numbers(o.optJSONObject("registry"), h.registry);
     numbers(o.optJSONObject("network"), h.network);
+    numbers(o.optJSONObject("history"), h.history);
     JSONArray s = o.optJSONArray("sources");
     if (s != null) for (int i = 0; i < s.length(); i++) {
       JSONObject x = s.optJSONObject(i);

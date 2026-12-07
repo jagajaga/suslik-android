@@ -64,6 +64,7 @@ class SusMemoryDetailsController(context: Context, tdlib: Tdlib, private var m: 
     "facts" -> R.drawable.baseline_psychology_24
     "active", "people" -> R.drawable.baseline_person_24
     "merged" -> R.drawable.baseline_group_24
+    "ended", "pastPlans" -> R.drawable.baseline_history_24
     else -> R.drawable.baseline_bar_chart_24
   }
 

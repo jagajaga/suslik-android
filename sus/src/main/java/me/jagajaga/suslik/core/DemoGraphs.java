@@ -691,6 +691,7 @@ public final class DemoGraphs {
       .put("dates", new JSONObject().put("future", 100).put("before1990", 250).put("invalidBeforeValid", 10).put("undated", 60000))
       .put("registry", new JSONObject().put("active", 2000).put("merged", 400).put("pendingQuestions", 9))
       .put("network", new JSONObject().put("people", 600).put("ties", 1800).put("circles", 12))
+      .put("history", new JSONObject().put("ended", 24000).put("pastPlans", 1240))
       .put("warnings", warnings).put("cachedAt", isoNow()).put("stale", false);
   }
 
@@ -788,9 +789,9 @@ public final class DemoGraphs {
       .put("actions", new JSONArray().put(act("ask", "Ask Suslik").put("prompt", "Memory has 19 entries from no source, filed as «main» (e.g. Weekly plan). Where should they live?")))
       .put("score", 19));
     items.put(badDate("6a1f0c2e-7d3b-4e5f-9a10-2b3c4d5e6f01", "Blake and Ari rent the boat at Varmond harbour for the weekend", day(-12), day(-3), "tg_42", "chat", "Trip to Varmond"));
-    items.put(badDate("6a1f0c2e-7d3b-4e5f-9a10-2b3c4d5e6f02", "The Kestrel offsite is planned for the last week of March", "2031-03-24", null, "tg_43", "chat", "Kestrel team"));
-    items.put(badDate("6a1f0c2e-7d3b-4e5f-9a10-2b3c4d5e6f03", "Lena Vogel starts her new job at Northlight", "2030-01-10", null, "wa_7", "chat", "Lena Vogel"));
-    JSONObject counts = new JSONObject().put("stale_source", stale ? 2 : 0).put("junk_person", 2).put("duplicate", 2).put("unnamed_group", 1).put("stray_namespace", 1).put("bad_date", 3);
+    // only recent contradictions are asked about (a plan dated ahead is no error; an old one is history already)
+    items.put(badDate("6a1f0c2e-7d3b-4e5f-9a10-2b3c4d5e6f02", "The Kestrel offsite moved from Friday to Thursday", day(5), day(9), "tg_43", "chat", "Kestrel team"));
+    JSONObject counts = new JSONObject().put("stale_source", stale ? 2 : 0).put("junk_person", 2).put("duplicate", 2).put("unnamed_group", 1).put("stray_namespace", 1).put("bad_date", 2);
     return new JSONObject().put("view", "issues").put("kinds", new JSONArray(Graphs.ISSUE_KINDS)).put("counts", counts).put("items", items)
       .put("truncated", new JSONObject().put("total", items.length()).put("shown", items.length())).put("cachedAt", isoNow()).put("stale", false);
   }

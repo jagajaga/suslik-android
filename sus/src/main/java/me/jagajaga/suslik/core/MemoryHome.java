@@ -330,6 +330,11 @@ public final class MemoryHome {
     add(out, "People",
       count(h.registry, "active", "person", "people", "One entry per real person, across all your apps"),
       count(h.registry, "merged", "duplicate joined", "duplicates joined", "Contacts found to be the same person and made one"));
+    add(out, "History",
+      count(h.history, "ended", "fact that has ended", "facts that have ended",
+        "No longer true, like an old address or a cancelled plan. Kept as history, never treated as current"),
+      count(h.history, "pastPlans", "plan whose day has passed", "plans whose day has passed",
+        "Meetings, trips and deadlines that are over. Suslik will file them as history; nothing for you to do"));
     add(out, "Who knows whom",
       count(h.network, "people", "person in your circles", "people in your circles", "People who show up with you in chats and meetings"),
       count(h.network, "circles", "circle", "circles", "Groups of people who know each other, like family or a team"));
