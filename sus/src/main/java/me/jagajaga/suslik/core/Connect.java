@@ -1357,19 +1357,22 @@ public final class Connect {
     return link != null && TG_LOGIN.matcher(link).matches();
   }
 
+  /** 64 hex characters, maybe in WhatsApp's groups with spaces, dashes or line breaks between them, alone in a run. */
+  private static final Pattern WA_KEY_RUN = Pattern.compile("(?<![0-9A-Fa-f])(?:[0-9A-Fa-f][\\s-]*){63}[0-9A-Fa-f](?![0-9A-Fa-f])");
+
   /**
-   * The WhatsApp backup's 64-digit key in what he pasted ("1234 5678 …", dashes, line breaks): its digits when there are
-   * exactly 64 of them, else "". The server strips the same.
+   * The WhatsApp backup's 64-character key in what he pasted ("9e1f 04ab …", dashes, line breaks, words round it): its
+   * 64 hex characters (0-9, a-f), lower-case, else "". The letters are part of the key. The server keeps the same.
    */
   public static String whatsappKey (CharSequence pasted) {
     if (pasted == null) return "";
-    String digits = pasted.toString().replaceAll("[^0-9]", "");
-    return digits.length() == 64 ? digits : "";
+    java.util.regex.Matcher m = WA_KEY_RUN.matcher(pasted);
+    return m.find() ? m.group().replaceAll("[\\s-]", "").toLowerCase(Locale.ROOT) : "";
   }
 
-  /** How many digits a paste has (to say "the clipboard has 12 digits; the key has 64"). */
-  public static int digitCount (CharSequence pasted) {
-    return pasted == null ? 0 : pasted.toString().replaceAll("[^0-9]", "").length();
+  /** How many characters of a key (0-9, a-f) a paste has: 0 says nothing was copied that could be one. */
+  public static int keyCharCount (CharSequence pasted) {
+    return pasted == null ? 0 : pasted.toString().replaceAll("[^0-9A-Fa-f]", "").length();
   }
 
   /**

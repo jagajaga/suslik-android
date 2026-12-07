@@ -340,7 +340,7 @@ public class MemorySourcesTest {
     assertEquals("Running now", MemorySources.lastRun(running, NOW, ZONE, true));
     MemorySources.Phone p = demo().get("whatsapp").backup.phones.get(0);
     p.backupDate = "2026-11-20";
-    assertEquals("Backed up 20 Nov · needs its 64-digit key", MemorySources.phoneLine(p, "2026-11-26"));
+    assertEquals("Backed up 20 Nov · needs its 64-character key", MemorySources.phoneLine(p, "2026-11-26"));
     assertEquals("Waits for WhatsApp, which has a higher priority", MemorySources.waits("WhatsApp"));
     // the filter: a paragraph is its rule; the left-out row its counts by reason, one a line
     MemorySources.Source gmail = demo().get("gmail");

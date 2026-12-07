@@ -128,7 +128,7 @@ public final class DemoConnect implements SecretsClient.Transport {
       .put("triage", false).put("linkedAt", 0).put("expiresAt", 0).put("drive", GoogleSetup.DRIVE_READ));
 
     // The two history sources: the owner's opt-in sentences, as the gateway says them.
-    Conn w = add(new Conn("whatsapp", "WhatsApp", "Import your WhatsApp chats from your Google Drive backup into Suslik's memory. Needs your backup's 64-digit key and a Google sign-in; nothing is sent to WhatsApp.", "signin", "whatsapp-backup"));
+    Conn w = add(new Conn("whatsapp", "WhatsApp", "Import your WhatsApp chats from your Google Drive backup into Suslik's memory. Needs your backup's 64-character key and a Google sign-in; nothing is sent to WhatsApp.", "signin", "whatsapp-backup"));
     w.state = "off";
 
     Conn t = add(new Conn("telegram", "Telegram account", "Import your Telegram chats into Suslik's memory. Suslik signs in as one more device on your account; you can remove it anytime in Telegram ▸ Settings ▸ Devices.", "signin", "telegram-backup"));
@@ -168,7 +168,7 @@ public final class DemoConnect implements SecretsClient.Transport {
     if (!key && !"connected".equals(w.state)) {
       w.state = "needs_keys";
       w.needs = new String[] {"WHATSAPP_DECRYPTION_KEY"};
-      w.detail = "Needs your backup's 64-digit key";
+      w.detail = "Needs your backup's 64-character key";
     } else if ("needs_keys".equals(w.state)) {
       w.state = "off";
       w.needs = new String[0];

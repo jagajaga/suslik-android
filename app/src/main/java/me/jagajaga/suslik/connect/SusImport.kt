@@ -126,7 +126,7 @@ class SusImportController(context: Context, tdlib: Tdlib) : SusConnectPage(conte
     }
     add(note("Choose what goes into Suslik's memory. Nothing is imported until you turn it on; then the first import starts right away and you get a notice when it is done."))
     addCard(SOURCES.mapNotNull { id -> o.get(id)?.let { sourceRow(it) } })
-    add(note("Telegram: Telegram opens and asks to log in a new device, tap Yes. WhatsApp: your backup's 64-digit key, then your Google account. Each source counts toward your memory import cap only once it is on."))
+    add(note("Telegram: Telegram opens and asks to log in a new device, tap Yes. WhatsApp: your backup's 64-character key, then your Google account. Each source counts toward your memory import cap only once it is on."))
   }
 
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {

@@ -367,17 +367,24 @@ public class ConnectTest {
   }
 
   @Test public void whatsappKeyFromWhatIsPasted () {
-    // A fake key: the digits 0-9 repeated (a real backup key is 64 random digits).
+    // A fake key: 64 hex characters (0-9, a-f), as WhatsApp's end-to-end backup key is; the letters are part of it.
+    String key = "9e1f04ab".repeat(8);                // invented; letters and digits as a real one has
+    assertEquals(64, key.length());
+    String grouped = key.replaceAll("(.{4})(?!$)", "$1 ");
+    assertEquals("as WhatsApp shows it: groups of four", key, Connect.whatsappKey(grouped));
+    assertEquals("in capitals", key, Connect.whatsappKey(grouped.toUpperCase(java.util.Locale.ROOT)));
+    assertEquals("with a line break and dashes", key, Connect.whatsappKey(key.substring(0, 32).replaceAll("(.{4})(?!$)", "$1-") + "\n"
+      + key.substring(32).replaceAll("(.{4})(?!$)", "$1-") + " "));
+    assertEquals("words round it (with letters a-f in them)", key, Connect.whatsappKey("Backed up. Key: " + grouped + "."));
     String digits = "0123456789012345678901234567890123456789012345678901234567890123";
-    assertEquals(64, digits.length());
-    assertEquals("as WhatsApp shows it: groups of four", digits, Connect.whatsappKey("0123 4567 8901 2345 6789 0123 4567 8901 2345 6789 0123 4567 8901 2345 6789 0123"));
-    assertEquals("with a line break and dashes", digits, Connect.whatsappKey("0123-4567-8901-2345-6789-0123-4567-8901\n2345-6789-0123-4567-8901-2345-6789-0123 "));
-    assertEquals("words round it", digits, Connect.whatsappKey("Key: " + digits + "."));
-    assertEquals("63 digits is not the key", "", Connect.whatsappKey(digits.substring(1)));
-    assertEquals("65 neither", "", Connect.whatsappKey(digits + "1"));
+    assertEquals("digits only is a key too", digits, Connect.whatsappKey(digits));
+    assertEquals("63 characters is not the key", "", Connect.whatsappKey(key.substring(1)));
+    assertEquals("65 neither", "", Connect.whatsappKey(key + "1"));
+    assertEquals("a letter past f breaks it", "", Connect.whatsappKey(key.substring(0, 63) + "g"));
     assertEquals("", Connect.whatsappKey(null));
-    assertEquals(12, Connect.digitCount("+44 7700 900123 x"));
-    assertEquals(0, Connect.digitCount(null));
+    assertEquals(4, Connect.keyCharCount("9e1f xyz"));
+    assertEquals(0, Connect.keyCharCount("xyz"));
+    assertEquals(0, Connect.keyCharCount(null));
   }
 
   @Test public void aFailedSignInShowsTheServersReasonAsIs () {

@@ -158,7 +158,7 @@ class SusSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(contex
     "connected" -> c.accounts.map { it.email.ifEmpty { it.label } }.filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { c.detail }
     // What it waits for, in a few words (the server's own sentence is longer than the row).
     "moving" -> c.runningLogin()?.let { loginLine(c.id, it, short = true) } ?: c.detail
-    "needs" -> if (c.needs.isNotEmpty()) (if (c.id == "whatsapp") "Needs your backup's 64-digit key"
+    "needs" -> if (c.needs.isNotEmpty()) (if (c.id == "whatsapp") "Needs your backup's 64-character key"
         else "Needs a key first · Connect sets it") else c.detail.ifEmpty { "Failed" }
     "skipped" -> "Skipped"
     else -> "Not connected"

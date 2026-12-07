@@ -1007,11 +1007,11 @@ public final class MemorySources {
     return b.isSync() ? "Newest day synced" : "Newest day backed up";
   }
 
-  /** A WhatsApp phone's line: "Backed up 20 Nov · needs its 64-digit key". */
+  /** A WhatsApp phone's line: "Backed up 20 Nov · needs its 64-character key". */
   public static String phoneLine (Phone p, String today) {
     String date = GraphText.date(p.backupDate, today);
     String line = date == null ? "No backup yet" : "Backed up " + date;
-    return p.needsKey ? line + " · needs its 64-digit key" : line;
+    return p.needsKey ? line + " · needs its 64-character key" : line;
   }
 
   public static String accountsTitle () {

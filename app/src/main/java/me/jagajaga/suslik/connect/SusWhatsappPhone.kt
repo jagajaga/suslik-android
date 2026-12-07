@@ -170,7 +170,7 @@ internal class WhatsappPhonePart(private val page: SusConnectionController, priv
         p.keySet -> "Not set · the main phone's key is tried"
         else -> "Not set yet"
       }).setData(p.key).apply { if (!p.keySet) setTextColorId(ColorId.textNegative) })
-      add(note("The 64-digit key this phone's WhatsApp shows: Settings ▸ Chats ▸ Chat backup ▸ End-to-end encrypted backup."))
+      add(note("The 64-character key this phone's WhatsApp shows: Settings ▸ Chats ▸ Chat backup ▸ End-to-end encrypted backup."))
     }
   }
 

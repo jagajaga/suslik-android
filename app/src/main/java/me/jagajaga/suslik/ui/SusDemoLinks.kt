@@ -207,11 +207,11 @@ object SusDemoLinks {
         me.jagajaga.suslik.ui.SusFolderSuggestionsBanner.refreshLive()
       }
       // What a person does outside the app: Yes in Telegram ("Log in to a new device?"), with or without a cloud password
-      // after it; the WhatsApp key copied in WhatsApp (64 digits in groups of 4, as WhatsApp shows them, and a line break).
+      // after it; the WhatsApp key copied in WhatsApp (64 characters 0-9 a-f in groups of 4, as WhatsApp shows them, and a line break).
       "demo-connect-telegram-yes" -> if (!me.jagajaga.suslik.core.DemoConnect.INSTANCE.telegramConfirmed(false)) return false
       "demo-connect-telegram-yes-password" -> if (!me.jagajaga.suslik.core.DemoConnect.INSTANCE.telegramConfirmed(true)) return false
       "demo-connect-copy-key" -> {
-        val key = (1..16).joinToString(" ") { i -> String.format(java.util.Locale.ROOT, "%04d", (i * 7919) % 10000) }.let { it.substring(0, 39) + "\n" + it.substring(40) }
+        val key = (1..16).joinToString(" ") { i -> String.format(java.util.Locale.ROOT, "%04x", (i * 7919) % 65536) }.let { it.substring(0, 39) + "\n" + it.substring(40) }
         (activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
           .setPrimaryClip(android.content.ClipData.newPlainText("WhatsApp", key))
       }

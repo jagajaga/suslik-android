@@ -1014,7 +1014,7 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
    */
   // feature: connect.whatsapp
   private fun MutableList<ListItem>.addWhatsappKey(c: Connect.Connection) {
-    add(header("Your backup's 64-digit key"))
+    add(header("Your backup's 64-character key"))
     // The phone-side steps, numbered (the setup step's Connect lands here too).
     add(note("1. In WhatsApp: Settings ▸ Chats ▸ Chat backup ▸ End-to-end encrypted backup ▸ Turn on ▸ “Use 64-digit encryption key instead”.\n" +
         "2. Copy the key, keep a copy somewhere safe, and tap Back up.\n" +
@@ -1022,19 +1022,19 @@ class SusConnectionController(context: Context, tdlib: Tdlib, private val cid: S
         "4. Sign in to the Google account the backup goes to."))
     if (keySaving) card(multi(0, R.drawable.baseline_sync_24, "Saving", "Saving the key on your server…"))
     else card(action(R.id.btn_suslikConnectPasteKey, R.drawable.baseline_content_paste_24, "Paste the key"))
-    add(note("Only the digits are kept: spaces, dashes and line breaks are fine. The key goes to your server and is not shown again."))
+    add(note("Its 64 characters (0-9, a-f) are kept: spaces, dashes and line breaks are fine. The key goes to your server and is not shown again."))
   }
 
   private fun pasteKey() {
     val clip = context().getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
     val text = clip.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context())?.toString().orEmpty()
-    val digits = Connect.whatsappKey(text)
-    if (SusDemo.isActive) android.util.Log.i("Suslik", "connect whatsapp paste: digits=${Connect.digitCount(text)} ok=${digits.isNotEmpty()}")
-    if (digits.isEmpty()) return UI.showToast(if (Connect.digitCount(text) == 0) "Copy the key in WhatsApp first, then paste it here."
-      else "The clipboard has ${Connect.digitCount(text)} digits; the key has 64. Copy it again in WhatsApp.", Toast.LENGTH_LONG)
+    val key = Connect.whatsappKey(text)
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "connect whatsapp paste: chars=${Connect.keyCharCount(text)} ok=${key.isNotEmpty()}")
+    if (key.isEmpty()) return UI.showToast(if (Connect.keyCharCount(text) == 0) "Copy the key in WhatsApp first, then paste it here."
+      else "The clipboard has no 64-character key. Copy it again in WhatsApp.", Toast.LENGTH_LONG)
     // It stays on the clipboard: that may be his only copy, and the server has not confirmed it yet.
     val name = keyName(WHATSAPP_KEY)
-    me.jagajaga.suslik.secure.SusSecrets.send(this, "secret.set", JSONObject().put("key", WHATSAPP_KEY).put("value", digits),
+    me.jagajaga.suslik.secure.SusSecrets.send(this, "secret.set", JSONObject().put("key", WHATSAPP_KEY).put("value", key),
       "Save the $name") { change ->
       if (isDestroyed) return@send
       keySaving = change != null && change.ok()
