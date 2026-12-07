@@ -33,8 +33,10 @@ import java.net.URLEncoder;
  *   suslik://view/<table|code>?d=<base64url>  a table or code block at full width (Markdown.viewLink)
  *   suslik://settings[/&lt;page&gt;]                 Settings, or one of its pages
  *   suslik://graphs[/&lt;view&gt;[/&lt;person&gt;]]        Graphs (circles, pulse, meetings[?days=N]; person/&lt;id&gt;, intro/&lt;id&gt;)
- *   suslik://memory                         Memory: the memory import, its sources, data health (also graphs/health,
- *                                           Data health's old place, and settings/memory-import)
+ *   suslik://memory                         Memory: is it working, what it knows, what needs you, its sources (also
+ *                                           graphs/health, Data health's old place, and settings/memory-import)
+ *   suslik://memory/details                 Memory ▸ Details: how memory is filled, the AI limit, the numbers
+ *   suslik://memory/review/<kind>           a review screen: duplicate, junk_person or bad_date
  *   suslik://pair?server=&lt;url&gt;&amp;code=&lt;code&gt;   pairing with a server (SusPairLink parses it; parse here returns null)
  *   https://&lt;server&gt;/pair?code=&lt;code&gt;          the pairing landing link (SusPairLink too; null here)
  * </pre>
@@ -128,6 +130,8 @@ public final class SusLink {
   public static SusLink favourites () { return new SusLink(Kind.FAVOURITES, 0, 0, null); }
   // feature: memory.page
   public static SusLink memory () { return new SusLink(Kind.MEMORY, 0, 0, null); }
+  /** A part of Memory: "details", or "review/<kind>" (a review screen, {@link MemoryHome#REVIEW_KINDS}). */
+  public static SusLink memory (String part) { return new SusLink(Kind.MEMORY, 0, 0, part); }
   /**
    * The Graphs section: [view] (circles, person, intro, pulse, meetings; null = the section as it was) and its
    * subject (person and intro: the person; meetings: the days).
@@ -186,7 +190,7 @@ public final class SusLink {
       case VIEW: return SCHEME + "://view/" + id + "?d=" + tab;
       case SKILL: return SCHEME + "://skill/" + id + (tab != null ? "?at=" + tab : "");
       case LIVE: return SCHEME + "://live" + (tab != null ? "?do=" + tab : "");
-      case MEMORY: return SCHEME + "://memory";
+      case MEMORY: return SCHEME + "://memory" + (id != null ? "/" + id : "");
       case SETTINGS: return SCHEME + "://settings" + (id != null && !id.isEmpty() ? "/" + enc(id, false) : "");
       case GRAPHS: {
         if (id == null) return SCHEME + "://graphs";
@@ -321,8 +325,12 @@ public final class SusLink {
       }
       case "favourites":
         return path.isEmpty() ? favourites() : null;
-      case "memory":
-        return path.isEmpty() ? memory() : null;
+      case "memory": {
+        if (path.isEmpty()) return memory();
+        if ("details".equals(path)) return memory(path);
+        if (path.startsWith("review/") && MemoryHome.REVIEW_KINDS.contains(path.substring(7))) return memory(path);
+        return null;
+      }
       case "live": {
         if (!path.isEmpty()) return null;
         for (String kv : query.split("&")) if (kv.equals("do=start")) return live("start");

@@ -312,14 +312,14 @@ public class MemorySourcesTest {
 
   @Test public void words () throws Exception {
     // one word for one state, here and on Data health; no jargon ("As written", "Manual", "Import off")
-    assertEquals(Arrays.asList("Up to date", "Behind", "Off", "Read directly", "Imported once · not updated automatically", "Not in memory yet"),
+    assertEquals(Arrays.asList("Up to date", "Behind", "Off", "Looked up when you ask", "Imported once · not updated automatically", "Not in memory yet"),
       Arrays.asList(MemorySources.status("ok"), MemorySources.status("stale"), MemorySources.status("off"),
         MemorySources.status("outside"), MemorySources.status("manual"), MemorySources.status("waiting")));
     for (String st : new String[] {"ok", "stale", "off", "outside", "manual", "waiting"}) assertEquals(GraphText.status(st), MemorySources.status(st));
     MemorySources.Source tg = MemorySources.parseSource(TELEGRAM);
     assertEquals("Behind · 64,000 conversations in memory\n1 Jan 2015 – 25 Nov", MemorySources.headerLines(tg, "2026-11-26"));
     // read directly: no count, no range
-    assertEquals("Read directly", MemorySources.headerLines(demo().get("calendar"), "2026-11-26"));
+    assertEquals("Looked up when you ask", MemorySources.headerLines(demo().get("calendar"), "2026-11-26"));
     assertEquals("Back up now", MemorySources.runNow(tg.backup));
     assertEquals("Sync now", MemorySources.runNow(demo().get("calendar").backup));
     assertEquals("Sync", MemorySources.backupHeader(demo().get("calendar").backup));

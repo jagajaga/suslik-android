@@ -16,4 +16,17 @@
   <item name="btn_suslikDataHealthRow" type="id"/>
   <item name="btn_suslikDataHealthCount" type="id"/>
   <item name="btn_suslikDataHealthRetry" type="id"/>
+  <!-- the simple page (memory/SusMemoryController.kt), Details and the review screens -->
+  <item name="controller_suslikMemoryDetails" type="id"/>
+  <item name="controller_suslikMemoryReview" type="id"/>
+  <item name="btn_suslikMemoryStatus" type="id"/>
+  <item name="btn_suslikMemoryKnows" type="id"/>
+  <item name="btn_suslikMemoryAsk" type="id"/>
+  <item name="btn_suslikMemoryNeed" type="id"/>
+  <item name="btn_suslikMemoryNothing" type="id"/>
+  <item name="btn_suslikMemorySource" type="id"/>
+  <item name="btn_suslikMemoryDetails" type="id"/>
+  <item name="btn_suslikMemoryDetailCount" type="id"/>
+  <item name="btn_suslikMemoryReviewCard" type="id"/>
+  <item name="btn_suslikMemoryReviewAction" type="id"/>
 </resources>

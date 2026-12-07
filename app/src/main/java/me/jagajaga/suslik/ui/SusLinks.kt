@@ -146,7 +146,7 @@ object SusLinks {
       SusLink.Kind.TIDY -> SusTidy.openLink(activity, link.folderId())
       SusLink.Kind.FILES -> SusDrawer.onClick(activity, org.thunderdog.challegram.R.id.btn_suslikFiles)
       SusLink.Kind.GRAPHS -> me.jagajaga.suslik.graphs.SusGraphsController.open(activity, link)
-      SusLink.Kind.MEMORY -> me.jagajaga.suslik.memory.SusMemoryController.open(activity)
+      SusLink.Kind.MEMORY -> me.jagajaga.suslik.memory.SusMemoryController.open(activity, link.id)
       SusLink.Kind.LIVE -> me.jagajaga.suslik.live.SusLiveController.open(activity, start = link.tab == "start")
       // A bare file link names no chat: the Files page (search results open the file itself, ui/SusFind). A mention's
       // link names the file, which finds its message: the file opens as its bubble opens it.

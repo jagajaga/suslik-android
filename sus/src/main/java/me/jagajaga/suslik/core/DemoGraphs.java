@@ -716,6 +716,26 @@ public final class DemoGraphs {
     return act("not_person", "Not a person").put("method", "POST").put("path", people + id + "/not-person").put("body", new JSONObject().put("what", what));
   }
 
+  /**
+   * A fact whose dates cannot be right, as the server sends it (graph-tools date_issue): its plain problem and the three
+   * answers (Fix date, Remove, Keep as is), then Ask Suslik. [end] null: dated more than a year ahead.
+   */
+  private static JSONObject badDate (String uuid, String fact, String start, String end, String ns, String kind, String place) throws JSONException {
+    String path = Graphs.FACTS + uuid + "/";
+    boolean ends = end != null;
+    String why = ends ? "it ends before it starts" : "it is dated more than a year ahead";
+    return new JSONObject().put("id", "bad_date:" + uuid).put("kind", "bad_date").put("severity", "low")
+      .put("title", fact).put("detail", why + "; in " + place)
+      .put("subject", new JSONObject().put("type", "fact").put("uuid", uuid).put("fact", fact).put("validAt", start).put("invalidAt", ends ? end : JSONObject.NULL)
+        .put("problem", ends ? "ends_before_start" : "far_future").put("place", place(ns, kind, place, null)))
+      .put("actions", new JSONArray()
+        .put(act("fix_date", "Fix date").put("method", "POST").put("path", path + "date").put("body", new JSONObject().put("date", start)).put("input", "date"))
+        .put(act("remove", "Remove").put("method", "POST").put("path", path + "remove").put("body", new JSONObject()))
+        .put(act("fine", "Keep as is").put("method", "POST").put("path", path + "fine").put("body", new JSONObject()))
+        .put(act("ask", "Ask Suslik").put("prompt", "This fact in my memory has a wrong date (" + why + "): «" + fact + "». What is the right date?")))
+      .put("score", 0);
+  }
+
   private static JSONObject issues () throws JSONException {
     JSONArray items = new JSONArray();
     String people = "/api/v1/meetings/v1/people/";
@@ -767,15 +787,12 @@ public final class DemoGraphs {
       .put("subject", new JSONObject().put("type", "namespace").put("ns", "main").put("episodes", 19).put("examples", new JSONArray().put("Weekly plan").put("Call notes")))
       .put("actions", new JSONArray().put(act("ask", "Ask Suslik").put("prompt", "Memory has 19 entries from no source, filed as «main» (e.g. Weekly plan). Where should they live?")))
       .put("score", 19));
-    items.put(new JSONObject().put("id", "bad_date:demo-1").put("kind", "bad_date").put("severity", "low")
-      .put("title", "The boat rental ends before it starts").put("detail", "valid 2026-12-01, invalid 2026-03-01; in Trip to Varmond")
-      .put("subject", new JSONObject().put("type", "fact").put("uuid", "demo-1").put("fact", "The boat rental ends before it starts").put("validAt", "2026-12-01").put("invalidAt", "2026-03-01")
-        .put("place", place("tg_42", "chat", "Trip to Varmond", null)))
-      .put("actions", new JSONArray().put(act("ask", "Ask Suslik").put("prompt", "This fact in my graph has a wrong date (ends 2026-03-01 before it starts 2026-12-01): «The boat rental». What are the right dates?")))
-      .put("score", 0));
-    JSONObject counts = new JSONObject().put("stale_source", stale ? 2 : 0).put("junk_person", 12).put("duplicate", 12).put("unnamed_group", 30).put("stray_namespace", 2).put("bad_date", 19);
+    items.put(badDate("6a1f0c2e-7d3b-4e5f-9a10-2b3c4d5e6f01", "Blake and Ari rent the boat at Varmond harbour for the weekend", day(-12), day(-3), "tg_42", "chat", "Trip to Varmond"));
+    items.put(badDate("6a1f0c2e-7d3b-4e5f-9a10-2b3c4d5e6f02", "The Kestrel offsite is planned for the last week of March", "2031-03-24", null, "tg_43", "chat", "Kestrel team"));
+    items.put(badDate("6a1f0c2e-7d3b-4e5f-9a10-2b3c4d5e6f03", "Lena Vogel starts her new job at Northlight", "2030-01-10", null, "wa_7", "chat", "Lena Vogel"));
+    JSONObject counts = new JSONObject().put("stale_source", stale ? 2 : 0).put("junk_person", 2).put("duplicate", 2).put("unnamed_group", 1).put("stray_namespace", 1).put("bad_date", 3);
     return new JSONObject().put("view", "issues").put("kinds", new JSONArray(Graphs.ISSUE_KINDS)).put("counts", counts).put("items", items)
-      .put("truncated", new JSONObject().put("total", stale ? 77 : 75).put("shown", items.length())).put("cachedAt", isoNow()).put("stale", false);
+      .put("truncated", new JSONObject().put("total", items.length()).put("shown", items.length())).put("cachedAt", isoNow()).put("stale", false);
   }
 
   // ---------------------------------------------------------------- helpers

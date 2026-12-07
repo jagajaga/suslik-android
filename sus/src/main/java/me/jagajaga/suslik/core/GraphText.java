@@ -467,7 +467,7 @@ public final class GraphText {
    *   <li>waiting "Not in memory yet": feeding is on and nothing has gone in yet (the page says why);</li>
    *   <li>manual "Imported once · not updated automatically" (the Mac's words too): nothing imports it on a schedule, so it is never behind (notes, the assistant's chat,
    *   Timeline exports you send, memory from no source);</li>
-   *   <li>outside "Read directly": not kept in memory, Suslik reads it when asked.</li>
+   *   <li>outside "Looked up when you ask": not kept in memory, Suslik reads it when asked.</li>
    * </ul>
    */
   public static String status (String status) {
@@ -478,7 +478,7 @@ public final class GraphText {
       case "waiting": return "Not in memory yet";
       case "manual": return "Imported once · not updated automatically";
       case "on_save": return "Added as you chat · always up to date";
-      case "outside": return "Read directly";
+      case "outside": return "Looked up when you ask";
       default: return status == null ? "" : status;
     }
   }
@@ -525,39 +525,6 @@ public final class GraphText {
       }
     }
     return w.text;
-  }
-
-  /** Row titles of the counts (totals, dates, registry, network); null for keys not shown. */
-  public static String countLabel (String group, String key) {
-    switch (group + "." + key) {
-      case "totals.episodes": return "Entries";
-      case "totals.facts": return "Facts";
-      case "totals.entities": return "People, places and things";
-      case "totals.linkedEntities": return "Linked to a person";
-      case "totals.entitiesWithoutFacts": return "Known by name only";
-      case "totals.namespaces": return "Groups in memory";
-      case "dates.future": return "Dated in the future";
-      case "dates.before1990": return "Dated before 1990";
-      case "dates.invalidBeforeValid": return "End before start";
-      case "dates.undated": return "Undated";
-      case "registry.active": return "People in the registry";
-      case "registry.merged": return "Merged";
-      case "registry.pendingQuestions": return "Open “same person?” questions";
-      case "network.people": return "People in the network";
-      case "network.ties": return "Ties";
-      case "network.circles": return "Circles";
-      default: return null;
-    }
-  }
-
-  public static String countsHeader (String group) {
-    switch (group) {
-      case "totals": return "What's in memory";
-      case "dates": return "Fact dates";
-      case "registry": return "People";
-      case "network": return "Who knows whom";
-      default: return "Other";
-    }
   }
 
   // ---------------------------------------------------------------- issues
@@ -617,6 +584,9 @@ public final class GraphText {
       case "ask": return "Ask Suslik";
       case "not_person": case "hide": return "Not a person";
       case "name": return "Name it";
+      case "fix_date": return "Fix date";
+      case "remove": return "Remove";
+      case "fine": return "Keep as is";
       default: return a.label;
     }
   }
@@ -628,6 +598,9 @@ public final class GraphText {
       case "rename": return "Renamed";
       case "merge": return "Same person";
       case "different": return "Different people";
+      case "fix_date": return "Date fixed";
+      case "remove": return "Removed";
+      case "fine": return "Kept as is";
       default: return "Fixed";
     }
   }

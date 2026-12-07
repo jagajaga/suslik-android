@@ -80,6 +80,9 @@ public final class Graphs {
   // feature: memory.page
   public static final String HEALTH_PATH = BASE + "/health";
 
+  /** A fact's fixes from the review of dates: POST {@code /api/v1/graphs/facts/<uuid>/date|remove|fine}. */
+  public static final String FACTS = BASE + "/facts/";
+
   // feature: graphs.circles.names
   /** The request that renames a circle (PUT; body {@link #renameCircleBody}); his name wins over the generated one. */
   public static String renameCirclePath (String key) {
@@ -941,6 +944,25 @@ public final class Graphs {
       }
     }
 
+    /** fix_date: the day the field starts with (the fact's own, YYYY-MM-DD), or null. */
+    public String currentDate () {
+      try {
+        String d = body == null ? "" : new JSONObject(body).optString("date", "");
+        return d.matches("\\d{4}-\\d{2}-\\d{2}") ? d : null;
+      } catch (JSONException e) {
+        return null;
+      }
+    }
+
+    /** fix_date: the body to POST with the day he picked. */
+    public String dateBody (String day) {
+      try {
+        return new JSONObject().put("date", day).toString();
+      } catch (JSONException e) {
+        throw new IllegalStateException(e);
+      }
+    }
+
     /** rename: the body to POST with the owner's new name. */
     public String renameBody (String name) {
       try {
@@ -960,6 +982,9 @@ public final class Graphs {
         case "open": return link != null && link.startsWith(SusLink.SCHEME + "://");
         case "rename": case "merge": case "different": case "not_person":
           return "POST".equals(method) && path != null && path.startsWith("/api/v1/meetings/v1/people/") && !path.contains("..") && !path.contains("://");
+        // a fact with a wrong date (review of dates): its own route under the gateway's graphs, nothing else
+        case "fix_date": case "remove": case "fine":
+          return "POST".equals(method) && path != null && path.startsWith(FACTS) && !path.contains("..") && !path.contains("://");
         case "ask": return prompt != null && !prompt.trim().isEmpty();
         default: return false;
       }
