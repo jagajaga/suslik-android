@@ -289,6 +289,22 @@ public final class Addons {
   }
 
   /**
+   * The sheet's Status line: where it stands in a few words ("On", "Paused", "Its last run failed"), so it does not
+   * repeat the Last run line under it; the server's detail when it says something the last run does not.
+   */
+  public static String status (Connect.Connector c) {
+    Run r = c.addon == null ? null : c.addon.lastRun;
+    boolean repeats = c.detail.isEmpty() || r != null && (c.detail.equals(r.did) || c.detail.equals(r.why));
+    if (!repeats) return c.detail;
+    if (paused(c)) return "Paused";
+    switch (c.state) {
+      case "failed": return "Its last run failed";
+      case "waiting": return "It needs something from you";
+      default: return r == null ? "On · waiting for its first run" : "On";
+    }
+  }
+
+  /**
    * The row's short "when next" text: "Next 3:00" within a day, "Next Mon 8:00" further out; nothing while paused or
    * when the server sends no next run. A recipe says its setup (or its schedule) instead.
    */

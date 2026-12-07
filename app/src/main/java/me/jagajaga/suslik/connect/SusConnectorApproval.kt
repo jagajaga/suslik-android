@@ -95,6 +95,7 @@ class SusConnectorApprovalController(context: Context, tdlib: Tdlib, private val
       }
       if (SusDemo.isActive) android.util.Log.i("Suslik", "connect proposal $pid: " + (p?.let { "state=${it.state} fetches=${it.summary.fetches.size} " +
         "domains=${it.summary.domains.joinToString(",")} token=${it.summary.token() != null} script=${it.summary.scriptLines}" } ?: "problem=${r.problem?.code}"))
+      headerView?.updateTextTitle(id, getName())
       followCheck(p)
       render(listOf(proposal?.digest, proposal?.addon?.proof?.state, problem, unreachable, sending).joinToString("|"))
     }
@@ -177,7 +178,7 @@ class SusConnectorApprovalController(context: Context, tdlib: Tdlib, private val
       a.proof == null -> listOf(multi(R.id.btn_suslikApprovalChecked, R.drawable.baseline_info_24, "Checked", "Nothing was checked yet."))
       a.checking() -> listOf(multi(R.id.btn_suslikApprovalChecked, R.drawable.baseline_sync_24, "Checked", Addons.CHECKING))
       a.failed() -> listOf(multi(R.id.btn_suslikApprovalChecked, R.drawable.baseline_error_24, "Checked", a.failure().joinToString("\n"), red = true))
-      else -> a.checked().map { multi(R.id.btn_suslikApprovalChecked, R.drawable.baseline_check_circle_24, "Checked", it) } +
+      else -> a.checked().mapIndexed { i, line -> multi(R.id.btn_suslikApprovalChecked, R.drawable.baseline_check_circle_24, if (i == 0) "Tests" else "Trial run", line) } +
         listOfNotNull(a.files().takeIf { it.isNotEmpty() }?.let { files ->
           val paths = files.filter { !it.startsWith("and ") }.joinToString("\n")
           multi(R.id.btn_suslikApprovalChecked, R.drawable.baseline_folder_24, "Notes the trial wrote", files.joinToString("\n"), code = paths.length)

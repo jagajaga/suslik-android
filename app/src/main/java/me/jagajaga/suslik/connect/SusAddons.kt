@@ -65,6 +65,7 @@ class SusAddonController(context: Context, tdlib: Tdlib, private val cid: String
       answered = true
     }
     noteReach(if (o == null) p else null)
+    headerView?.updateTextTitle(id, getName())
     val c = addon
     if (SusDemo.isActive) android.util.Log.i("Suslik", "connect addon $cid: state=${c?.state} on=${c?.on} next=${c?.addon?.nextRun} " +
       "rollback=${Addons.canRollBack(c)} offline=${unreachable != null}")
@@ -94,7 +95,7 @@ class SusAddonController(context: Context, tdlib: Tdlib, private val cid: String
       Connect.Tone.FAILED -> R.drawable.baseline_error_24
       Connect.Tone.MOVING -> R.drawable.baseline_sync_24
       else -> R.drawable.baseline_pause_24
-    }, "Status", Addons.subtitle(c), red = failed)
+    }, "Status", Addons.status(c), red = failed)
     val last = Addons.lastRun(c, now)
     if (last.isNotEmpty()) rows += multi(R.id.btn_suslikAddonRun, R.drawable.baseline_history_24, "Last run", last, red = a.lastRun?.ok == false)
     val next = Addons.nextRun(c, now, When.local())

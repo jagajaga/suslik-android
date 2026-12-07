@@ -123,6 +123,7 @@ public class AddonsTest {
   @Test public void theRowSaysWhatItDidAndWhenItRunsNext () {
     Connect.Connector c = row(addon(",\"nextRun\":" + (NOW + 17 * 3600)));
     assertEquals("Saved 1,240 Slack messages from 14 channels.", Addons.subtitle(c));
+    assertEquals("the sheet's status does not repeat its last run", "On", Addons.status(c));
     assertEquals("within a day: the time alone", "Next 3:00", Addons.next(c, NOW, UTC));
     Connect.Connector later = row(addon(",\"nextRun\":" + (NOW + 3 * 24 * 3600 - 2 * 3600)));
     assertEquals("further out: its day too", "Next Thu 8:00", Addons.next(later, NOW, UTC));
@@ -132,12 +133,14 @@ public class AddonsTest {
     assertTrue(Addons.paused(paused));
     assertEquals("paused: nothing", "", Addons.next(paused, NOW, UTC));
     assertEquals("Paused.", Addons.subtitle(paused));
+    assertEquals("Paused", Addons.status(paused));
     assertEquals("Paused", Addons.nextRun(paused, NOW, UTC));
     Connect.Connector recipe = row(addon(",\"nextRun\":null,\"setup\":\"After the nightly backup\"").replace("\"recipe\":null", "\"recipe\":\"backup-copy\""));
     assertEquals("a recipe says its setup", "After the nightly backup", Addons.next(recipe, NOW, UTC));
     Connect.Connector failed = row(addon("").replace("\"state\":\"connected\"", "\"state\":\"failed\"").replace("\"detail\":\"Saved 1,240 Slack messages from 14 channels.\"", "\"detail\":\"\"")
       .replace("\"ok\":true,\"did\":\"Saved 1,240 Slack messages from 14 channels.\",\"why\":\"\"", "\"ok\":false,\"did\":\"\",\"why\":\"Too big.\""));
     assertEquals("failed, no detail: why it failed", "Too big.", Addons.subtitle(failed));
+    assertEquals("Its last run failed", Addons.status(failed));
     assertEquals("7 h ago · Too big.", Addons.lastRun(failed, NOW));
     assertEquals("7 h ago · Saved 1,240 Slack messages from 14 channels.", Addons.lastRun(c, NOW));
   }
