@@ -391,6 +391,9 @@ jobs:
       actions: read     # this run's artifact with the APK (a push)
     strategy:
       fail-fast: false   # every part's screenshots, also when one fails
+      # three emulators at a time, not six: six at once on the build server (with its other jobs) made every timed part
+      # measure the host (smoke.sh quiet_host); about 8 minutes instead of 5
+      max-parallel: 3
       matrix:
         parts: [launch photo1, photo2, photo3, photo4, offline1, offline2]
     # A part takes 2-4 minutes after the emulator is up; the slot's first run also makes its boot snapshot.

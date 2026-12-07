@@ -259,6 +259,32 @@ if [ -n "${SUSLIK_GATE:-}" ]; then
   part() { case "$GATE_PARTS" in *" $1 "*) return 0 ;; esac; return 1; }
   for p in $GATE_PARTS; do case "$p" in launch|photo[1-4]|offline[12]) ;; *) echo "::error::unknown gate part: $p"; exit 1 ;; esac; done
   echo "gate parts:$GATE_PARTS"
+  # The timed parts (cold starts against a budget, a sent photo's place on screen) measure the host as much as the app
+  # once the CI build server is oversubscribed: on spike, 7 Dec, a 1-minute load of 140 on 20 cores, the emulator up in
+  # 190 s instead of 68, every cold start 2-3x its budget, while the same commits passed on a quiet host. So before
+  # them, wait (up to QUIET_WAIT_S) for the load to drop to QUIET_LOAD per core. A host still loaded after that is said,
+  # and the cold-start budgets grow with it, by at most OFF_SCALE_MAX: below the 15 s a screen takes when it waits for
+  # the network, so that still fails.
+  QUIET_LOAD=${QUIET_LOAD:-1.5}; QUIET_WAIT_S=${QUIET_WAIT_S:-480}; OFF_SCALE_MAX=${OFF_SCALE_MAX:-1.8}
+  host_load() { awk -v n="$(nproc)" '{ printf "%.2f", $1 / n }' /proc/loadavg; }
+  quiet_host() {
+    local waited=0 load
+    load=$(host_load)
+    while awk -v l="$load" -v q="$QUIET_LOAD" 'BEGIN { exit !(l > q) }' && [ "$waited" -lt "$QUIET_WAIT_S" ]; do
+      [ "$waited" = 0 ] && echo "host: load $load per core, over $QUIET_LOAD: waiting up to ${QUIET_WAIT_S} s before the timed parts"
+      sleep 15; waited=$((waited + 15)); load=$(host_load)
+    done
+    echo "host: load $load per core after ${waited} s"
+    if awk -v l="$load" -v q="$QUIET_LOAD" 'BEGIN { exit !(l > q) }'; then
+      local scale
+      scale=$(awk -v l="$load" -v q="$QUIET_LOAD" -v m="$OFF_SCALE_MAX" 'BEGIN { s = l / q; if (s > m) s = m; printf "%.2f", s }')
+      OFF_BUDGET_MS=$(awk -v b="${OFF_BUDGET_MS:-8000}" -v s="$scale" 'BEGIN { printf "%d", b * s }')
+      OFF_MEDIAN_MS=$(awk -v b="${OFF_MEDIAN_MS:-4000}" -v s="$scale" 'BEGIN { printf "%d", b * s }')
+      export OFF_BUDGET_MS OFF_MEDIAN_MS
+      echo "::warning::the CI host is still loaded ($load per core after ${waited} s): cold-start budgets x$scale (${OFF_BUDGET_MS} ms, median ${OFF_MEDIAN_MS} ms)"
+    fi
+  }
+  if part photo1 || part photo2 || part photo3 || part photo4 || part offline1 || part offline2; then quiet_host; fi
   if part launch; then
   # No Telegram X promo sheet over the first open (UpstreamPromos: "Folders are here!" covered Settings, 2026-11-28).
   # The chat list offers its sheets once connected, so look a few seconds after the list shows: any open popup layer
