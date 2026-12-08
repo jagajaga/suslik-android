@@ -54,6 +54,8 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   private var hasUpdate: Boolean? = null
   /** The server has an update waiting (Settings ▸ Updates says so too): the row never says "up to date" then. */
   private var serverUpdate = false
+  /** This phone far behind, as the server judges it (its own entry in GET /api/v1/updates' devices); null: not. */
+  private var selfBehind: me.jagajaga.suslik.core.DeviceUpdates.Device? = null
   private val onUpdate = Runnable { refresh(R.id.btn_suslikUpdates) }
   private var owner = false
   private var secureWaiting = 0
@@ -175,10 +177,14 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       R.id.btn_suslikConnections -> view.setData(me.jagajaga.suslik.connect.SusConnect.summary(me.jagajaga.suslik.connect.SusConnect.overview))
       R.id.btn_suslikBackups -> view.setData(SusBackupsController.summary(me.jagajaga.suslik.connect.SusConnect.overview?.backup))
       R.id.btn_suslikStoragePage -> view.setData(if (cacheBytes < 0) str(SusStrings.LOADING) else String.format(str(SusStrings.STORAGE_USED_VALUE), formatSize(cacheBytes)))
-      R.id.btn_suslikUpdates -> SusUpdater.summary()?.let { view.setData(it) } ?: run {
+      R.id.btn_suslikUpdates -> SusUpdater.summary()?.let { view.setData(it); view.setDataColorId(0) } ?: run {
         val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty().substringBefore('-') }.getOrDefault("")
         // the app's own check, and the server's: one row, never "up to date" while the Updates page offers one
-        view.setData(if (serverUpdate && hasUpdate != true) "Version $version · server update available"
+        // this phone far behind: said here too, in the warning colour; its page says it first and installs it
+        val behind = selfBehind
+        view.setDataColorId(if (behind != null) ColorId.textNegative else 0)
+        view.setData(if (behind != null) "Version $version · " + me.jagajaga.suslik.core.DeviceUpdates.stateLine(behind)
+          else if (serverUpdate && hasUpdate != true) "Version $version · server update available"
           else String.format(str(when (hasUpdate) {
             true -> SusStrings.VERSION_UPDATE
             false -> SusStrings.VERSION_UP_TO_DATE
@@ -211,7 +217,8 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
   private fun reload() {
     if (owner) me.jagajaga.suslik.ui.SusApi.callCoded("GET", me.jagajaga.suslik.core.Updates.PATH, null) { text, _ ->
       val u = text?.let { runCatching { me.jagajaga.suslik.core.Updates.parse(it) }.getOrNull() }
-      UI.post { if (!isDestroyed) { serverUpdate = u?.state() == me.jagajaga.suslik.core.Updates.State.UPDATE_AVAILABLE; refresh(R.id.btn_suslikUpdates) } }
+      UI.post { if (!isDestroyed) { serverUpdate = u?.state() == me.jagajaga.suslik.core.Updates.State.UPDATE_AVAILABLE
+        selfBehind = me.jagajaga.suslik.core.DeviceUpdates.selfWarning(u?.devices); refresh(R.id.btn_suslikUpdates) } }
     }
     api("GET", "/api/v1/passkeys") { j -> passkeys = j.optJSONArray("passkeys")?.length() ?: 0; refresh(R.id.btn_suslikPasskeys) }
     SusTelegramMirror.load(context(), tdlib, null) // so Interface → Chats knows whether to offer the Telegram copy

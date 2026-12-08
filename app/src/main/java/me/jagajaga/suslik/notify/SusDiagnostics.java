@@ -70,6 +70,11 @@ public final class SusDiagnostics {
     try {
       j.put("uploads", me.jagajaga.suslik.meetings.SusUploads.diagnostics(app));
     } catch (Throwable ignored) { }
+    // This phone's own update check: when it last looked, what went wrong, an update downloaded but not installed,
+    // the newer version it knows of; the server tells from it a phone that stopped updating (feature: updates).
+    try {
+      j.put("updates", me.jagajaga.suslik.ui.SusUpdater.diagnostics(app));
+    } catch (Throwable ignored) { }
     return j;
   }
 
