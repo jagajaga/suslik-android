@@ -58,19 +58,37 @@ object SusChatOrganiser {
   private var approving = false
 
   /**
-   * He pressed Archive (the review) or Try again (the pill after a failure): the chat list shows "Archiving n chats…" at
-   * once, and the call goes in the background; the server answers at once (202) and its events follow the archiving.
-   * When the call fails, the view from before is put back (unless the server has said something newer) with a toast.
+   * A call that moves chats on screen at once (core/ArchiveHold): Archive's chats leave the list for the Archive, or
+   * Undo's come back, before the server answers; they stay so until its job ends, and the chats it did not archive
+   * come back with why (the engine's notifier). Answered like [call].
+   */
+  private fun move(c: ViewController<*>, f: SusFunctions.OrganiserArchive, then: (SusOrganiser.View?) -> Unit) {
+    c.tdlib().client().send(f) { r ->
+      val json = (r as? TdApi.Text)?.text
+      UI.post {
+        if (r is TdApi.Error) UI.showToast(me.jagajaga.suslik.core.PlainReason.of(r, null), Toast.LENGTH_SHORT)
+        then(json?.let { SusOrganiser.parse(it) })
+      }
+    }
+  }
+
+  /**
+   * He pressed Archive (the review) or Try again (the pill after a failure): the chats leave the chat list for the
+   * Archive and the chat list shows "Archiving n chats…" at once, and the call goes in the background; the server
+   * answers at once (202) and archives them one by one. When the call fails, the chats and the view from before are
+   * put back (unless the server has said something newer) with a toast. [carryOn]: Try again.
    */
   @JvmStatic
-  fun approve(c: ViewController<*>, exclude: List<Long>, n: Int) {
+  @JvmOverloads
+  fun approve(c: ViewController<*>, exclude: List<Long>, n: Int, carryOn: Boolean = false) {
     if (approving) return
     approving = true
     val before = view()
+    val ids = SusOrganiser.archivingIds(before.offer(), exclude)
     val shown = SusOrganiser.approving(before, n)
     SusEngine.setOrganiser(shown)
     android.util.Log.i("Suslik", "organiser: approve $n, exclude ${exclude.size}")
-    call(c, "POST", SusOrganiser.APPROVE, SusOrganiser.approveBody(exclude)) { v ->
+    move(c, SusFunctions.OrganiserArchive(ids.toLongArray(), false, carryOn, SusOrganiser.APPROVE, SusOrganiser.approveBody(exclude))) { v ->
       approving = false
       if (v == null && view() === shown) SusEngine.setOrganiser(before)
     }
@@ -81,7 +99,7 @@ object SusChatOrganiser {
   fun retry(c: ViewController<*>) {
     val a = view().archiving ?: return
     android.util.Log.i("Suslik", "organiser: try again (${a.archived} of ${a.count})")
-    approve(c, emptyList(), a.count)
+    approve(c, emptyList(), a.count, true)
   }
 
   @JvmStatic
@@ -147,14 +165,14 @@ object SusChatOrganiser {
 
   /**
    * The Undo after Archive: the server puts back the run of his last approval (and stops it if it is still archiving);
-   * the line goes at once.
+   * the line goes and the chats are back in the list at once.
    */
   @JvmStatic
   fun undoJob(c: ViewController<*>) {
     val n = undoCount
     hideUndo()
     android.util.Log.i("Suslik", "organiser: undo last approval ($n)")
-    call(c, "POST", SusOrganiser.UNDO, SusOrganiser.undoJobBody()) { v ->
+    move(c, SusFunctions.OrganiserArchive(LongArray(0), true, false, SusOrganiser.UNDO, SusOrganiser.undoJobBody())) { v ->
       if (v != null) UI.showToast(if (n == 1) "1 chat is back" else "$n chats are back", Toast.LENGTH_SHORT)
     }
   }

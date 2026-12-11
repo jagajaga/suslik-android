@@ -151,6 +151,7 @@ public final class Freshness {
   public static String refused (String what, String serverMessage) {
     String thing;
     String w = what == null ? "" : what;
+    if (w.equals(SusEngine.ORGANISER_REFUSED) && serverMessage != null && !serverMessage.isEmpty()) return serverMessage; // a whole sentence
     if (w.equals("title")) thing = "The chat's name was not changed";
     else if (w.equals("archived")) thing = "The archive was not changed";
     else if (w.equals("muted")) thing = "The chat's sound was not changed";

@@ -96,6 +96,12 @@ final class DemoOrganiser {
   private Run jobRun;
   /** demo-hold: the archiving stops after its first chat and stays "Archiving…" until the next reset. */
   private boolean hold;
+  /**
+   * demo-fail: the archiving stops after its first chat on a failure, as the gateway's job does (the rest stay in the
+   * list, the pill says why with Try again); null when it does not, the reason once it has stopped.
+   */
+  private boolean failAfterFirst;
+  private String failed;
   /** Bumped by reset: a background archiving of an earlier demo stops. */
   private int generation;
   /** Between two chats of the background archiving. */
@@ -146,8 +152,10 @@ final class DemoOrganiser {
       long undoRun = jobRun != null ? jobRun.id : 0L;
       o.put("undoRun", undoRun > 0 ? (Object) undoRun : JSONObject.NULL);
       if (left != null) {
-        o.put("archiving", new JSONObject().put("count", jobCount).put("done", jobDone).put("archived", jobRun.chats.size())
-          .put("failed", false).put("reason", "").put("text", SusOrganiser.archivingText(jobCount)));
+        int archived = jobRun.chats.size();
+        o.put("archiving", new JSONObject().put("count", jobCount).put("done", jobDone).put("archived", archived)
+          .put("failed", failed != null).put("reason", failed != null ? failed : "")
+          .put("text", failed != null ? "Archived " + archived + " of " + jobCount + " chats: " + failed : SusOrganiser.archivingText(jobCount)));
       } else {
         o.put("archiving", JSONObject.NULL);
       }
@@ -207,6 +215,10 @@ final class DemoOrganiser {
         lean = true;
         return view();
       }
+      if ("POST".equals(method) && path.equals(SusOrganiser.PATH + "/demo-fail")) {
+        failAfterFirst = true;
+        return view();
+      }
       if ("POST".equals(method) && path.equals(SusOrganiser.PATH + "/demo-hold")) {
         hold = true;
         return view();
@@ -232,6 +244,15 @@ final class DemoOrganiser {
   }
 
   private String approve (JSONArray exclude) throws Exception {
+    if (left != null && failed != null) { // Try again: the job carries on with the chats still to archive
+      failed = null;
+      failAfterFirst = false;
+      final int gen = generation;
+      Thread t = new Thread(() -> archiveInBackground(gen), "demo-organiser");
+      t.setDaemon(true);
+      t.start();
+      return changed();
+    }
     if (left != null) return view(); // pressed again while it runs: nothing new
     if (preview.isEmpty()) return view();
     Set<Long> out = new LinkedHashSet<>();
@@ -269,6 +290,11 @@ final class DemoOrganiser {
       synchronized (this) {
         if (gen != generation || left == null) return;
         if (hold && jobDone >= 1) return;
+        if (failAfterFirst && jobDone >= 1 && !left.isEmpty()) {
+          failed = "the server is busy right now";
+          changed();
+          return;
+        }
         if (left.isEmpty()) {
           left = null;
           if (!jobRun.chats.isEmpty()) {
@@ -312,6 +338,7 @@ final class DemoOrganiser {
       // His last approval's run: stopped when it still archives, its chats back; never another run.
       if (jobRun == null) return "";
       left = null;
+      failed = null;
       for (long id : jobRun.chats) back(id);
       jobRun.chats.clear();
       if (last != null && last.id == jobRun.id) last = null;
@@ -353,6 +380,8 @@ final class DemoOrganiser {
     left = null;
     pending.clear();
     hold = false;
+    failAfterFirst = false;
+    failed = null;
     lean = false;
     level = "gentle";
     jobRun = null;

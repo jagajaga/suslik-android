@@ -15,7 +15,7 @@ import org.thunderdog.challegram.tool.UI
 /**
  * The chat organiser's demo pages for the emulator captures (suslik://settings/demo-organiser-…; the demo server's
  * side is sus DemoOrganiser): All chats with the preview's pill, the review screen, All chats the moment Archive is
- * pressed ("Archiving 4 chats…"), and All chats once it is done with the note's pill; Tidy chats now (the ⋮, its review,
+ * pressed (the 4 chats gone at once, "Archiving 4 chats…"), the job stopping on a failure (3 back, why, Try again), and All chats once it is done with the note's pill; Tidy chats now (the ⋮, its review,
  * a Keep switched on, Archive's Undo line, nothing to tidy) and the Auto-archive levels. Each starts from the demo's
  * start (nothing archived, nothing hidden, level Gentle). Only in the offline demo.
  */
@@ -37,6 +37,13 @@ object OrganiserDemo {
       // progress circle; the demo server holds it there after the first chat.
       "demo-organiser-archiving" -> reset(activity) {
         activity.currentTdlib().client().send(SusFunctions.Api("POST", SusOrganiser.PATH + "/demo-hold", "{}")) {
+          UI.post { allChats(activity, 0) { main -> approveAll(main) } }
+        }
+      }
+      // The same, and the server's job stops after the first chat: the other 3 come back to All chats, a message says
+      // why, and the pill offers Try again.
+      "demo-organiser-failed" -> reset(activity) {
+        activity.currentTdlib().client().send(SusFunctions.Api("POST", SusOrganiser.PATH + "/demo-fail", "{}")) {
           UI.post { allChats(activity, 0) { main -> approveAll(main) } }
         }
       }

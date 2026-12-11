@@ -328,7 +328,7 @@ public class TidyNowTest {
     String pill = read("me/jagajaga/suslik/ui/SusFolderSuggestionsBanner.kt");
     assertTrue("a tap on the Undo line undoes", pill.contains("if (pill.tag == MODE_UNDO) {\n        SusChatOrganiser.undoJob(owner)"));
     String organiser = read("me/jagajaga/suslik/ui/SusChatOrganiser.kt");
-    assertTrue("Undo puts back his last approval", body(organiser, "fun undoJob(").contains("call(c, \"POST\", SusOrganiser.UNDO, SusOrganiser.undoJobBody())"));
+    assertTrue("Undo puts back his last approval", body(organiser, "fun undoJob(").contains("SusOrganiser.UNDO, SusOrganiser.undoJobBody()"));
     assertTrue("the line is the first thing the pill shows", body(pill, "fun refresh(").contains("val mode = when {\n      undo != null -> MODE_UNDO"));
   }
 
