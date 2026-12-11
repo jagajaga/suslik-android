@@ -92,9 +92,9 @@ public class SusOrganiserTest {
   @Test
   public void words () {
     SusOrganiser.View v = SusOrganiser.parse(VIEW);
-    assertEquals("Hotel check-in time · Trip is over · last opened 3 Nov", SusOrganiser.rowLine(v.preview.items.get(0), NOV3, UTC));
+    assertEquals("Hotel check-in time · Trip is over · last\u00A0opened\u00A03\u00A0Nov", SusOrganiser.rowLine(v.preview.items.get(0), NOV3, UTC));
     assertEquals("", SusOrganiser.rowLine(v.preview.items.get(1), NOV3, UTC));
-    assertEquals("Last opened 3 Nov", SusOrganiser.rowLine(new SusOrganiser.Item(1, "t", "", "archive", NOV3), NOV3, UTC));
+    assertEquals("Last\u00A0opened\u00A03\u00A0Nov", SusOrganiser.rowLine(new SusOrganiser.Item(1, "t", "", "archive", NOV3), NOV3, UTC));
     assertEquals("Archive 1 chat", SusOrganiser.archiveLabel(1));
     assertEquals("Archive 3 chats", SusOrganiser.archiveLabel(3));
     List<String> pill = SusOrganiser.previewLabels(v.preview);

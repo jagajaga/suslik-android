@@ -108,6 +108,40 @@ public class TidyNowTest {
     assertEquals("every chat kept: Archive 0", 0, k.archiving(p));
   }
 
+  /** The title counts what Archive archives, as the button does: one Keep on, "Archive 2 chats?" and "Archive 2". */
+  @Test
+  public void theTitleFollowsTheKeepSwitches () {
+    SusOrganiser.Preview p = SusOrganiser.parse(VIEW).preview;
+    SusOrganiser.Keeps k = new SusOrganiser.Keeps();
+    assertEquals("nothing kept: the server's words", "Archive 3 chats?", SusOrganiser.reviewTitle(p, k.archiving(p)));
+    k.toggle(31);
+    assertEquals("Archive 2 chats?", SusOrganiser.reviewTitle(p, k.archiving(p)));
+    assertEquals("Archive 2", SusOrganiser.archiveButton(k.archiving(p)));
+    k.toggle(32);
+    assertEquals("Archive 1 chat?", SusOrganiser.reviewTitle(p, k.archiving(p)));
+    k.toggle(33);
+    assertEquals("Archive 0 chats?", SusOrganiser.reviewTitle(p, k.archiving(p)));
+    k.toggle(31);
+    k.toggle(32);
+    k.toggle(33);
+    assertEquals("all off again: the server's words", p.title, SusOrganiser.reviewTitle(p, k.archiving(p)));
+    assertEquals("Archive unused chats", SusOrganiser.reviewTitle(null, 0));
+  }
+
+  /** "last opened Oct 31" never breaks across lines: no breakable space inside it, whatever the date's form. */
+  @Test
+  public void theLastOpenedDateHoldsTogether () {
+    When.Style utc = When.DEFAULT.with(java.time.ZoneOffset.UTC);
+    long now = 1793707200L; // 3 Nov 2026 12:00 UTC
+    for (long at : new long[] {now - 3 * 86400L, now - 400 * 86400L}) {
+      String when = SusOrganiser.lastOpened(at, now, utc);
+      assertTrue(when, when.startsWith("last\u00A0opened\u00A0"));
+      for (char c : when.toCharArray()) assertFalse("a breakable space in \"" + when + "\"", Character.isWhitespace(c));
+      String row = SusOrganiser.rowLine(new SusOrganiser.Item(1, "t", "Paid; nothing open", "x", at), now, utc);
+      assertTrue(row, row.endsWith(" · " + when));
+    }
+  }
+
   // ------------------------------------------------------------------ Undo and the level: what goes to the server
 
   @Test
@@ -287,7 +321,8 @@ public class TidyNowTest {
     assertTrue("the Undo line follows", archive.contains("SusChatOrganiser.showUndo(n)"));
     assertTrue("a row's tap flips its Keep switch", branch(body(review, "override fun onClick("), "R.id.btn_suslikOrganiserRow ->").contains("keeps.toggle(it.chatId)"));
     assertTrue("the button counts live", body(review, "private fun archiveRow(").contains("SusOrganiser.archiveButton(n)"));
-    assertTrue("titled as the server words it", review.contains("override fun getName(): CharSequence = SusOrganiser.reviewTitle(preview())"));
+    assertTrue("titled with the button's count", review.contains("SusOrganiser.reviewTitle(p, keeps.archiving(p))"));
+    assertTrue("the title follows a row's tap", branch(body(review, "override fun onClick("), "R.id.btn_suslikOrganiserRow ->").contains("setName(getName())"));
 
     String pill = read("me/jagajaga/suslik/ui/SusFolderSuggestionsBanner.kt");
     assertTrue("a tap on the Undo line undoes", pill.contains("if (pill.tag == MODE_UNDO) {\n        SusChatOrganiser.undoJob(owner)"));

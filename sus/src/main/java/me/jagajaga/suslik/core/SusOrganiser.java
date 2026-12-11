@@ -395,8 +395,12 @@ public final class SusOrganiser {
   /** "last opened 3 Nov" ("3 Nov 2025" in an earlier year; empty when unknown), as every day the app shows (When). */
   public static String lastOpened (long unixSeconds, long nowSeconds, When.Style style) {
     if (unixSeconds <= 0) return "";
-    return "last opened " + When.day(unixSeconds, nowSeconds, style);
+    // Held together on one line (no-break spaces): a wrapped row never leaves "Oct" at one line's end and "31" below.
+    return ("last opened " + When.day(unixSeconds, nowSeconds, style)).replace(' ', NBSP);
   }
+
+  /** The no-break space that holds "last opened Oct 31" on one line. */
+  public static final char NBSP = '\u00A0';
 
   /** The review row's second line: the reason, then when he last opened it. */
   public static String rowLine (Item it, long nowSeconds, When.Style style) {
@@ -457,11 +461,25 @@ public final class SusOrganiser {
     return "Archive " + n;
   }
 
-  /** The review's title: the server's "Archive 6 chats?", else the same words from the count. */
+  /** The review's title before any Keep is switched on: the server's "Archive 6 chats?", else the same words from the count. */
   public static String reviewTitle (Preview p) {
     if (p == null) return "Archive unused chats";
     if (!p.title.isEmpty()) return p.title;
     int n = p.count > 0 ? p.count : p.items.size();
+    return archiveQuestion(n);
+  }
+
+  /**
+   * The review's title as he switches Keep: "Archive 5 chats?", the same count as the button ([archiving]: the chats not
+   * kept); the server's own words while nothing is kept.
+   */
+  public static String reviewTitle (Preview p, int archiving) {
+    if (p == null) return reviewTitle(null);
+    if (archiving == p.items.size()) return reviewTitle(p);
+    return archiveQuestion(archiving);
+  }
+
+  private static String archiveQuestion (int n) {
     return n == 1 ? "Archive 1 chat?" : "Archive " + n + " chats?";
   }
 

@@ -41,7 +41,7 @@ import org.thunderdog.challegram.widget.BetterChatView
 // feature: chats.organiser
 class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikOrganiser
-  override fun getName(): CharSequence = SusOrganiser.reviewTitle(preview())
+  override fun getName(): CharSequence = preview().let { p -> SusOrganiser.reviewTitle(p, keeps.archiving(p)) }
 
   /** The Keep switches (all off at first: every chat is archived unless he keeps it). */
   private val keeps = SusOrganiser.Keeps()
@@ -182,6 +182,7 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
           archiveRow(items[at])
           adapter.notifyItemChanged(at)
         }
+        setName(getName()) // the title counts with the button: "Archive 5 chats?"
         logRows()
       }
       R.id.btn_suslikOrganiserArchive -> archive()
@@ -220,6 +221,7 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
     val first = preview()?.items?.firstOrNull() ?: return
     if (!keeps.keeps(first.chatId)) keeps.toggle(first.chatId)
     rebuild()
+    setName(getName())
     logRows()
   }
 
