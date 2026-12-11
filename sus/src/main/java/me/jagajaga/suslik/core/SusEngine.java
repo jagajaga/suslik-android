@@ -2011,9 +2011,19 @@ public final class SusEngine implements Client.Engine {
     return n;
   }
 
-  /** The organiser's view changed: when the job it shows has ended (or stopped), the held chats are let go. */
+  /** Chat lists asked for so far, and the one the hold waits for (after its job ended; -1: none). */
+  private int listRequests;
+  private int holdSettlesAfter = -1;
+
+  /**
+   * The organiser's view changed: when the job it shows has ended (or stopped), the chat list is fetched again, and
+   * with it the held chats are let go (each to the server's word on it); one already on its way may be from before.
+   */
   private void organiserSeen () {
-    if (archiveHold.active()) releaseHold(archiveHold.onView(organiserView));
+    if (!archiveHold.active() || !archiveHold.onView(organiserView)) return;
+    holdSettlesAfter = listRequests;
+    if (chatsLoading) refreshAgain = true;
+    else refreshChats();
   }
 
   /**
@@ -2058,8 +2068,8 @@ public final class SusEngine implements Client.Engine {
   }
 
   /**
-   * The hold ends: each chat goes to the server's word on it (a chat it never archived comes back to the list), the
-   * chats that came back are named with why, and the list is fetched again to be sure.
+   * The hold ends: each chat goes to the server's word on it (a chat it never archived comes back to the list), and
+   * the chats that came back are named with why.
    */
   private void releaseHold (ArchiveHold.Release r) {
     if (r == null) return;
@@ -2074,6 +2084,7 @@ public final class SusEngine implements Client.Engine {
       n.archived = archived;
       applyChat(n);
     }
+    if (!archiveHold.settling()) holdSettlesAfter = -1;
     log("organiser: hold released (%d back%s)", r.back.size(), r.reason != null && !r.reason.isEmpty() ? ": " + r.reason : "");
     String text = ArchiveHold.backText(r);
     Notifier n = notifier;
@@ -2084,7 +2095,7 @@ public final class SusEngine implements Client.Engine {
         log("notifier failed: %s", t);
       }
     }
-    refreshChats();
+    if (r.reason == null) refreshChats(); // after Undo or a failed call: what the server holds (a settled hold has it)
   }
 
   /** onChangeRefused's [what] when the organiser did not archive some chats he archived; the message says it all. */
@@ -2480,6 +2491,7 @@ public final class SusEngine implements Client.Engine {
     List<Runnable> after = new ArrayList<>(afterNextRefresh);
     afterNextRefresh.clear();
     SusBackend b = backend;
+    int request = ++listRequests;
     b.listChats(onThread((list, error) -> {
       if (backend != b) return;
       inListPass = true;
@@ -2488,6 +2500,11 @@ public final class SusEngine implements Client.Engine {
         applyChatList(list, error, after);
       } finally {
         inListPass = false;
+      }
+      // feature: chats.organiser: the first list asked for after the organiser's job ended settles its hold.
+      if (error == null && holdSettlesAfter >= 0 && request > holdSettlesAfter) {
+        holdSettlesAfter = -1;
+        releaseHold(archiveHold.settled());
       }
     }));
   }

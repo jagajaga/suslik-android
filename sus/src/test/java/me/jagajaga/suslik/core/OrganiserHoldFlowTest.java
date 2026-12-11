@@ -49,8 +49,6 @@ public class OrganiserHoldFlowTest {
     final List<Runnable> heldAnswers = new CopyOnWriteArrayList<>();
     /** Answered instead of the server's list: one fetched before the job archived anything. */
     volatile List<SusModel.ChatInfo> stale;
-    /** The chat list does not answer (a slow network): what the screen shows comes from the hold alone. */
-    volatile boolean listHangs;
 
     /** Lets the held answers go (once the demo has made one: it answers on its own thread). */
     void answerHeld () throws InterruptedException {
@@ -71,7 +69,6 @@ public class OrganiserHoldFlowTest {
     }
 
     @Override public void listChats (Callback<List<SusModel.ChatInfo>> cb) {
-      if (listHangs) return;
       List<SusModel.ChatInfo> s = stale;
       if (s == null) {
         demo.listChats(cb);
@@ -222,7 +219,6 @@ public class OrganiserHoldFlowTest {
   public void aFailedJobPutsBackOnlyTheChatsItDidNotArchiveAndSaysWhy () throws Exception {
     List<Long> ids = signInWithPreview();
     api("POST", SusOrganiser.PATH + "/demo-fail", "{}"); // stops after its first chat: "the server is busy right now"
-    backend.listHangs = true; // the chats come back from the server's word on each, not from a new list
     assertTrue(call(approve(ids)) instanceof TdApi.Text);
     long first = ids.get(0);
     eventually("the rest come back to the list", () -> main().containsAll(ids.subList(1, ids.size())));
@@ -237,7 +233,6 @@ public class OrganiserHoldFlowTest {
     assertEquals("the toast says it as the server words it", back + " chats couldn't be archived and are back in your list: the server is busy right now",
       Freshness.refused(SusEngine.ORGANISER_REFUSED, refused.get(0).substring(refused.get(0).indexOf('|') + 1)));
 
-    backend.listHangs = false;
     // Try again: those chats leave the list at once again, and this time the job finishes.
     backend.holdAnswers = true;
     BlockingQueue<TdApi.Object> answer = send(new SusFunctions.OrganiserArchive(new long[0], false, true, SusOrganiser.APPROVE, SusOrganiser.approveBody(Collections.emptyList())));

@@ -17,8 +17,9 @@ import java.util.Set;
  * background. Undo puts the job's chats back at once the same way.
  *
  * <p>The chats held here are shown as held over every chat list and chat event from the server until the job ends (a
- * list fetched before the server got to a chat must not bring it back). Then each goes to what the server last said of
- * it: the chats the server did not archive come back to the list, and {@link Release#back} names them (with the
+ * list fetched before the server got to a chat must not bring it back). When it ends, the engine fetches the chat
+ * list once more ({@link #onView} says when); with that list each chat goes to the server's word on it
+ * ({@link #settled}): the chats the server did not archive come back, and {@link Release#back} names them (with the
  * server's reason when the job stopped on a failure). Not thread-safe: the engine uses it on its own thread.
  */
 // feature: chats.organiser
@@ -34,6 +35,8 @@ public final class ArchiveHold {
   /** The chats that came back when the last job stopped (what Try again archives again on screen). */
   private final List<Long> lastBack = new ArrayList<>();
   private boolean undoing;
+  /** The job has ended: the reason ("" when it simply ended) until the next chat list settles it; null otherwise. */
+  private String settling;
 
   /** What ending the hold does: each chat's place as the server last said it, the chats that came back and why. */
   public static final class Release {
@@ -79,6 +82,7 @@ public final class ArchiveHold {
     lastBack.clear();
     undoing = false;
     running = false;
+    settling = null;
     for (Long id : ids) {
       if (id == null) continue;
       shown.put(id, true);
@@ -91,6 +95,7 @@ public final class ArchiveHold {
   public Set<Long> undo () {
     undoing = true;
     running = false;
+    settling = null;
     server.clear(); // from now on the server's word is the undo's
     for (Long id : last) shown.put(id, false);
     for (Long id : new ArrayList<>(shown.keySet())) shown.put(id, false);
@@ -108,18 +113,32 @@ public final class ArchiveHold {
   }
 
   /**
-   * The organiser's view as the server says it now: null while the job runs (or before the server has taken the
-   * approval), else the release: the job ended (no archiving any more) or stopped on a failure.
+   * The organiser's view as the server says it now. True when the job has just ended (no archiving any more) or
+   * stopped on a failure: the engine fetches the chat list, then calls {@link #settled}. False while it runs, before
+   * the server has taken the approval (a view from before it, or the failure he is trying again), or when already
+   * settling.
    */
-  public Release onView (SusOrganiser.View v) {
-    if (!active() || undoing || v == null) return null;
+  public boolean onView (SusOrganiser.View v) {
+    if (!active() || undoing || settling != null || v == null) return false;
     SusOrganiser.Archiving a = v.archiving;
     if (a != null && !a.failed) {
       running = true;
-      return null;
+      return false;
     }
-    if (!running) return null; // a view from before the approval (or a failure he is trying again)
-    return end(a != null ? a.reason : "");
+    if (!running) return false;
+    settling = a != null ? a.reason : "";
+    return true;
+  }
+
+  /** The job has ended and is waiting for a chat list fetched after it. */
+  public boolean settling () {
+    return settling != null && active();
+  }
+
+  /** The chat list fetched after the job ended is in (its words seen): the hold ends with them. */
+  public Release settled () {
+    if (!active() || settling == null) return null;
+    return end(settling);
   }
 
   /** Every held chat archived, as the server says: the job is done for them whatever view comes next. */
@@ -153,6 +172,7 @@ public final class ArchiveHold {
     server.clear();
     running = false;
     undoing = false;
+    settling = null;
     return new Release(archived, back, reason);
   }
 

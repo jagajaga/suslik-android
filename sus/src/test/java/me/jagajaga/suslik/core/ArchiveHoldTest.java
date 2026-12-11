@@ -41,11 +41,16 @@ public class ArchiveHoldTest {
   public void aViewFromBeforeTheApprovalDoesNotEndIt () {
     ArchiveHold h = new ArchiveHold();
     h.archive(Arrays.asList(1L, 2L), false);
-    assertNull("no archiving yet: the server has not taken it", h.onView(view(null)));
-    assertNull("a failure from before (Try again) does not end it", h.onView(view(failed("old"))));
+    assertFalse("no archiving yet: the server has not taken it", h.onView(view(null)));
+    assertFalse("a failure from before (Try again) does not end it", h.onView(view(failed("old"))));
+    assertNull("nothing to settle yet", h.settled());
     assertTrue(h.active());
-    assertNull(h.onView(view(running())));
-    assertNotNull("once running, the job's end ends it", h.onView(view(null)));
+    assertFalse(h.onView(view(running())));
+    assertTrue("once running, the job's end asks for a fresh list", h.onView(view(null)));
+    assertTrue("held until that list is in", h.active() && h.settling());
+    assertEquals(Boolean.TRUE, h.over(1));
+    assertFalse("asked once", h.onView(view(null)));
+    assertNotNull(h.settled());
     assertFalse(h.active());
   }
 
@@ -54,7 +59,9 @@ public class ArchiveHoldTest {
     ArchiveHold h = new ArchiveHold();
     h.archive(Arrays.asList(1L), false);
     h.accepted();
-    ArchiveHold.Release r = h.onView(view(null));
+    assertTrue(h.onView(view(null)));
+    h.seen(1, false); // the fresh list
+    ArchiveHold.Release r = h.settled();
     assertNotNull(r);
     assertEquals("never archived on the server: back", Arrays.asList(1L), r.back);
   }
@@ -64,9 +71,10 @@ public class ArchiveHoldTest {
     ArchiveHold h = new ArchiveHold();
     h.archive(Arrays.asList(1L, 2L, 3L), false);
     h.onView(view(running()));
+    assertTrue(h.onView(view(failed("the server is busy right now"))));
     h.seen(1, true);
     h.seen(2, false);
-    ArchiveHold.Release r = h.onView(view(failed("the server is busy right now")));
+    ArchiveHold.Release r = h.settled();
     assertNotNull(r);
     assertEquals(Arrays.asList(2L, 3L), r.back);
     assertEquals(Boolean.TRUE, r.archived.get(1L));
@@ -84,7 +92,8 @@ public class ArchiveHoldTest {
     h.archive(Arrays.asList(1L, 2L), false);
     h.onView(view(running()));
     h.seen(1, true);
-    ArchiveHold.Release r = h.onView(view(null));
+    assertTrue(h.onView(view(null)));
+    ArchiveHold.Release r = h.settled();
     assertEquals(Collections.singletonList(2L), r.back);
     assertEquals("1 chat couldn't be archived and is back in your list: something in it changed since you looked", ArchiveHold.backText(r));
   }
@@ -125,7 +134,7 @@ public class ArchiveHoldTest {
     assertEquals(Boolean.FALSE, h.over(2));
     h.seen(1, true); // a stale event from before the undo
     assertEquals("the undo wins over it", Boolean.FALSE, h.over(1));
-    assertNull("the job's views do not end an undo", h.onView(view(null)));
+    assertFalse("the job's views do not end an undo", h.onView(view(null)));
     assertNull("nor a confirmation", h.onConfirmed());
     ArchiveHold.Release r = h.cancel();
     assertTrue("nothing to say after Undo", r.back.isEmpty());
