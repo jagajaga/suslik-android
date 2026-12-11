@@ -322,7 +322,8 @@ public class TidyNowTest {
     assertTrue("a row's tap flips its Keep switch", branch(body(review, "override fun onClick("), "R.id.btn_suslikOrganiserRow ->").contains("keeps.toggle(it.chatId)"));
     assertTrue("the button counts live", body(review, "private fun archiveRow(").contains("SusOrganiser.archiveButton(n)"));
     assertTrue("titled with the button's count", review.contains("SusOrganiser.reviewTitle(p, keeps.archiving(p))"));
-    assertTrue("the title follows a row's tap", branch(body(review, "override fun onClick("), "R.id.btn_suslikOrganiserRow ->").contains("setName(getName())"));
+    assertTrue("the title follows a row's tap", branch(body(review, "override fun onClick("), "R.id.btn_suslikOrganiserRow ->").contains("retitle()"));
+    assertTrue("retitling updates the header itself (setName does not, for these screens)", body(review, "private fun retitle(").contains("headerView?.updateTextTitle(id, getName())"));
 
     String pill = read("me/jagajaga/suslik/ui/SusFolderSuggestionsBanner.kt");
     assertTrue("a tap on the Undo line undoes", pill.contains("if (pill.tag == MODE_UNDO) {\n        SusChatOrganiser.undoJob(owner)"));

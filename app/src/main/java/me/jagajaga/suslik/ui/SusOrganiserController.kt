@@ -52,7 +52,7 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
   private val onChange: () -> Unit = {
     if (!isDestroyed && !sending) {
       rebuild()
-      setName(getName())
+      retitle()
       logRows()
     }
   }
@@ -182,7 +182,7 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
           archiveRow(items[at])
           adapter.notifyItemChanged(at)
         }
-        setName(getName()) // the title counts with the button: "Archive 5 chats?"
+        retitle() // the title counts with the button: "Archive 5 chats?"
         logRows()
       }
       R.id.btn_suslikOrganiserArchive -> archive()
@@ -215,13 +215,18 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
     navigateBack()
   }
 
+  /** The header's title again (the header shows getName() only when it is built). */
+  private fun retitle() {
+    headerView?.updateTextTitle(id, getName())
+  }
+
   /** Demo captures (OrganiserDemo): Keep switched on for the first chat, as a tap does. */
   fun demoKeepFirst() {
     if (!SusDemo.isActive) return
     val first = preview()?.items?.firstOrNull() ?: return
     if (!keeps.keeps(first.chatId)) keeps.toggle(first.chatId)
     rebuild()
-    setName(getName())
+    retitle()
     logRows()
   }
 
