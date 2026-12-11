@@ -151,6 +151,105 @@ public class MemoryHomeTest {
     assertEquals(1, MemoryHome.needs(demo("done"), null, null, all, null, Collections.emptySet()).size());
   }
 
+  /** Three sources: WhatsApp's last backup did part of its work (a phone's backup still uploading), each in [feeds]. */
+  private static MemorySources.All threeSources (String telegram, String whatsapp, String gmail) throws Exception {
+    String run = "{\"at\":1796630000,\"ok\":true,\"running\":false,\"message\":\"Imported 2 of 3 phones; +0303's backup is still uploading from the phone.\"}";
+    return MemorySources.parseAll("{\"sources\":["
+      + "{\"id\":\"telegram\",\"label\":\"Telegram\",\"kind\":\"graph\",\"state\":{\"on\":true,\"feed\":\"" + telegram + "\",\"count\":10}},"
+      + "{\"id\":\"whatsapp\",\"label\":\"WhatsApp\",\"kind\":\"graph\",\"backup\":{\"word\":\"backup\",\"on\":true,\"lastRun\":" + run + "},"
+      + "\"state\":{\"on\":true,\"feed\":\"" + whatsapp + "\",\"count\":10}},"
+      + "{\"id\":\"gmail\",\"label\":\"Gmail\",\"kind\":\"graph\",\"state\":{\"on\":true,\"feed\":\"" + gmail + "\",\"count\":10}}]}");
+  }
+
+  /** The page's red rows under "Needs you" (the review kinds are amber and never the badge's). */
+  private static List<String> sourceRows (MemoryImport m, MemorySources.All all) {
+    List<String> out = new ArrayList<>();
+    for (MemoryHome.Need n : MemoryHome.needs(m, null, null, all, issues0(), Collections.emptySet())) if (!n.isReview()) out.add(n.sourceId);
+    return out;
+  }
+
+  private static Graphs.Issues issues0 () {
+    try { return issues(); } catch (Exception e) { throw new AssertionError(e); }
+  }
+
+  // Owner, Android 2.1.117: a red "!" on Memory in the side menu, and on the page nothing that explains it (the import
+  // paused by the week's share, three sources behind only because of it). The badge and the rows are one rule now.
+  @Test public void theBadgeIsOnExactlyWhenThePageShowsARowToActOn () throws Exception {
+    String[] feeds = {"current", "behind", "failed", "running", "off"};
+    int on = 0, off = 0;
+    for (String state : DemoMemoryImport.STATES) for (String t : feeds) for (String w : feeds) {
+      MemoryImport m = demo(state);
+      MemorySources.All all = threeSources(t, w, "current");
+      List<String> rows = sourceRows(m, all);
+      String what = state + " telegram=" + t + " whatsapp=" + w;
+      assertEquals(what, !rows.isEmpty(), MemoryHome.badge(m, null, null, all));
+      List<String> said = new ArrayList<>();
+      for (MemoryHome.Need n : MemoryHome.sourceNeeds(m, null, null, all)) said.add(n.sourceId);
+      assertEquals(what, rows, said);
+      if (rows.isEmpty()) off++; else on++;
+    }
+    assertTrue("both answers are tried", on > 0 && off > 0);
+  }
+
+  @Test public void aPauseForTheWeeksShareIsNoBadge () throws Exception {
+    // the live case: paused by the subscription's share, sources behind only because of it, WhatsApp's partial backup
+    MemorySources.All all = threeSources("behind", "behind", "current");
+    for (String state : new String[] {"subscription-paused", "paused", "stalled"}) {
+      assertFalse(state, MemoryHome.badge(demo(state), null, null, all));
+      assertTrue(state, sourceRows(demo(state), all).isEmpty());
+    }
+    assertFalse(MemoryHome.badge(pausedForTheWeek(), null, null, all));
+    // a source that failed is his to look at, paused or not: a row, and the badge
+    MemorySources.All failed = threeSources("behind", "failed", "current");
+    assertEquals(List.of("whatsapp"), sourceRows(demo("subscription-paused"), failed));
+    assertTrue(MemoryHome.badge(demo("subscription-paused"), null, null, failed));
+    // the same sources behind while the import runs: rows, and the badge
+    assertEquals(List.of("telegram", "whatsapp"), sourceRows(demo("done"), all));
+    assertTrue(MemoryHome.badge(demo("done"), null, null, all));
+  }
+
+  @Test public void aPhoneBackupStillUploadingIsNoBadge () throws Exception {
+    MemorySources.All all = threeSources("current", "current", "current");
+    for (String state : DemoMemoryImport.STATES) {
+      assertFalse(state, MemoryHome.badge(demo(state), null, null, all));
+      assertTrue(state, sourceRows(demo(state), all).isEmpty());
+    }
+  }
+
+  // the smoke's demos (suslik://settings/demo-memory-attention, -paused): a badge with its row, and a pause without either
+  @Test public void theDemosBadgeHasItsRowAndThePausedDemoHasNeither () throws Exception {
+    DemoGraphs.setHealthFresh(false);
+    DemoConnect.INSTANCE.demoImported("telegram");
+    MemorySources.All all = sources();
+    List<String> rows = sourceRows(demo("importing"), all);
+    assertFalse(rows.isEmpty());
+    assertTrue(MemoryHome.badge(demo("importing"), null, null, all));
+    assertTrue(sourceRows(demo("paused"), all).isEmpty());
+    assertFalse(MemoryHome.badge(demo("paused"), null, null, all));
+  }
+
+  @Test public void theBadgeAndTheSideMenuReadThePagesRule () throws IOException {
+    String badge = new String(Files.readAllBytes(Paths.get("../app/src/main/java/me/jagajaga/suslik/memory/SusMemoryBadge.kt")), StandardCharsets.UTF_8);
+    String drawer = new String(Files.readAllBytes(Paths.get("../app/src/main/java/me/jagajaga/suslik/ui/SusDrawer.kt")), StandardCharsets.UTF_8);
+    String page = new String(Files.readAllBytes(Paths.get("../app/src/main/java/me/jagajaga/suslik/memory/SusMemoryController.kt")), StandardCharsets.UTF_8);
+    assertTrue("the badge is MemoryHome.badge", badge.contains("MemoryHome.badge(memoryImport, overview, health, sources)"));
+    assertTrue("the badge's words are the page's rows", badge.contains("MemoryHome.sourceNeeds(memoryImport, overview, health, sources)"));
+    assertTrue("the side menu reads the badge's rows", drawer.contains("MemoryHome.badgeText(me.jagajaga.suslik.memory.SusMemoryBadge.needs())"));
+    assertTrue("the page's rows are MemoryHome.needs", page.contains("MemoryHome.needs(memoryImport, overview, health.health, health.sources"));
+    for (String src : new String[] {badge, drawer}) {
+      for (String banned : new String[] {"MemoryPage.attention(", "MemoryPage.needsAttention(", "attentionText(", "needsAttention()"}) {
+        assertFalse("a rule of its own: «" + banned + "»", src.contains(banned));
+      }
+    }
+    // the page's rows are the badge's rows plus the review kinds, never a copy of the source rule
+    String home = new String(Files.readAllBytes(Paths.get("src/main/java/me/jagajaga/suslik/core/MemoryHome.java")), StandardCharsets.UTF_8);
+    int needs = home.indexOf("public static List<Need> needs (");
+    assertTrue(needs > 0);
+    String body = home.substring(needs, home.indexOf("\n  }\n", needs));
+    assertTrue("needs() starts from sourceNeeds()", body.contains("sourceNeeds(m, o, h, sources)"));
+    assertFalse("needs() has no source rule of its own", body.contains("MemoryPage.attention("));
+  }
+
   @Test public void aSourceThatNeedsAKeyComesFirstAndOpensItsSource () throws Exception {
     MemorySources.All all = sources();
     all.sources.get(0).state.feed = "failed";

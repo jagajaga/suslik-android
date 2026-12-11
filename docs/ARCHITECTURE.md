@@ -197,7 +197,7 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   `history`) carrying their count once on, the other sources' counts, and a row to Settings ▸ Connections, which keeps
   the sign-ins (linked, not copied); data health (GET /api/v1/graphs/health and /issues, `graphs/SusDataHealth`: each
   source's freshness, warnings, the data problems with their fixes, the graph's counts), which left Graphs. Sections
-  and the badge are sus `MemoryPage` (a paused or stalled import, a key missing for a source that is on, a source he
+  and the page's status line are sus `MemoryPage` (a paused or stalled import, a key missing for a source that is on, a source he
   turned on that is behind: "Telegram memory is 8 days behind" when its new data is not in memory yet, "Telegram
   backup is 8 days behind" only when the backup's own last write is old; a source whose import is off is `off` in
   data health and never counts). While the page is on screen it asks the import again every 5 s
@@ -205,9 +205,12 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   something goes in, "Waiting for the next run at 19:00" between runs, "Stalled since 26 Nov" in red with why) and
   four live rows (going in now, last added, speed, next run; values change in place, rows never come or go while it
   runs) from the answer's `live`, `last_episode_at`, `next_run` and `stalled_since` (jagajaga/suslik #11); the
-  side menu asks the three again when it opens, at most once a minute (`memory/SusMemoryBadge`), and the page hands it
-  what it loads. Demo: `settings/demo-memory-calm` (no badge), `settings/demo-memory-attention` (paused; Telegram's
-  import on, its backup behind), `settings/demo-memory-reset` (the start: Telegram's import off), `settings/demo-memory-import-<state>` (also `between-runs`, `stalled`, `subscription-paused`); smoke page `memory`. Tests: `MemoryPageTest`.
+  side menu asks the four again when it opens, at most once a minute (`memory/SusMemoryBadge`), and the page hands it
+  what it loads. The badge is on exactly when the page shows a source row under "Needs you" (sus `MemoryHome.badge`
+  over `MemoryHome.sourceNeeds`, the rows' own rule; `MemoryHomeTest` guards it): never for the import's pause or
+  stall or a source behind only because of it. Demo: `settings/demo-memory-calm` (no badge),
+  `settings/demo-memory-attention` (importing; Telegram's import on, its backup behind: its row and the badge),
+  `settings/demo-memory-paused` (the same, paused: no row, no badge), `settings/demo-memory-reset` (the start: Telegram's import off), `settings/demo-memory-import-<state>` (also `between-runs`, `stalled`, `subscription-paused`); smoke page `memory`. Tests: `MemoryPageTest`.
 - A source's setup (`memory/SusSourceController`, a `SusList` page pushed from a Data health row; sus `MemorySources`,
   GET / PUT /api/v1/memory/sources[/:id], POST /:id/(backup-now|feed-now|remove)): only what the source says it offers,
   each from the answer the list already has (no counting state): the source and how far its memory goes, why it is

@@ -191,32 +191,11 @@ public final class MemoryHome {
   }
 
   /**
-   * Only what he can act on, broken things first: a source that misses a key, failed or is behind (the attention list
-   * the badge counts, without the import's own pause, which the status says and he cannot act on), then each review
-   * kind with open problems the apps can fix. Empty: nothing needs him.
+   * Only what he can act on, broken things first: the sources' rows ({@link #sourceNeeds}), then each review kind with
+   * open problems the apps can fix. Empty: nothing needs him.
    */
   public static List<Need> needs (MemoryImport m, Connect.Overview o, Graphs.Health h, MemorySources.All sources, Graphs.Issues issues, Set<String> acted) {
-    List<Need> out = new ArrayList<>();
-    for (MemoryPage.Attention a : MemoryPage.attention(m, o, h, sources)) {
-      switch (a.reason) {
-        case MISSING_KEY:
-          out.add(new Need("source", a.id, 1, a.label + " needs a key", "Tap to add it"));
-          break;
-        case FAILED_SOURCE:
-          out.add(new Need("source", a.id, 1, a.label + " couldn't be read last time", "Tap to see why and try again"));
-          break;
-        case STALE_SOURCE:
-          // behind because the import waits (paused, stalled): the status line says it, nothing for him to do here;
-          // a backup that is itself old is his to look at all the same
-          if (!a.backup && m != null && (m.state == MemoryImport.State.PAUSED || m.state == MemoryImport.State.STALLED)) break;
-          out.add(new Need("source", a.id, 1, a.label + (a.backup ? "'s backup is " : " is ")
-            + (a.days > 0 ? GraphText.count(a.days, "day", "days") + " behind" : "behind"),
-            a.backup ? "Its backup is old, so new messages can't come in" : "Its newest messages aren't in memory yet"));
-          break;
-        default:
-          break;
-      }
-    }
+    List<Need> out = sourceNeeds(m, o, h, sources);
     if (issues != null) {
       List<Graphs.IssueGroup> groups = Graphs.group(issues, acted);
       for (String kind : REVIEW_KINDS) for (Graphs.IssueGroup g : groups) {
@@ -228,6 +207,52 @@ public final class MemoryHome {
       }
     }
     return out;
+  }
+
+  /**
+   * The page's red "Needs you" rows: a source that misses a key, failed, or is behind for a reason of its own. The
+   * side menu's badge is on exactly when this is not empty ({@link #badge}): one rule, so the badge never points at a
+   * page that shows nothing. Not his to act on, so neither a row nor a badge: the import paused (the week's share used
+   * up, the cap) or stalled, and the sources behind only because of it (the status line at the top says both); a
+   * backup that did part of its work (a phone's backup still uploading) unless its source is itself failed or behind.
+   */
+  public static List<Need> sourceNeeds (MemoryImport m, Connect.Overview o, Graphs.Health h, MemorySources.All sources) {
+    List<Need> out = new ArrayList<>();
+    boolean waits = m != null && (m.state == MemoryImport.State.PAUSED || m.state == MemoryImport.State.STALLED);
+    for (MemoryPage.Attention a : MemoryPage.attention(m, o, h, sources)) {
+      switch (a.reason) {
+        case MISSING_KEY:
+          out.add(new Need("source", a.id, 1, a.label + " needs a key", "Tap to add it"));
+          break;
+        case FAILED_SOURCE:
+          out.add(new Need("source", a.id, 1, a.label + " couldn't be read last time", "Tap to see why and try again"));
+          break;
+        case STALE_SOURCE:
+          // behind because the import waits (paused, stalled): the status line says it, nothing for him to do here;
+          // a backup that is itself old is his to look at all the same
+          if (!a.backup && waits) break;
+          out.add(new Need("source", a.id, 1, a.label + (a.backup ? "'s backup is " : " is ")
+            + (a.days > 0 ? GraphText.count(a.days, "day", "days") + " behind" : "behind"),
+            a.backup ? "Its backup is old, so new messages can't come in" : "Its newest messages aren't in memory yet"));
+          break;
+        default:
+          // PAUSED, STALLED: the status line's, never a row
+          break;
+      }
+    }
+    return out;
+  }
+
+  /** The side menu's badge on Memory: on exactly when the page shows a source row under "Needs you". */
+  public static boolean badge (MemoryImport m, Connect.Overview o, Graphs.Health h, MemorySources.All sources) {
+    return !sourceNeeds(m, o, h, sources).isEmpty();
+  }
+
+  /** The badge read aloud: "Needs you: WhatsApp couldn't be read last time · Gmail needs a key" (the rows' own words). */
+  public static String badgeText (List<Need> needs) {
+    List<String> parts = new ArrayList<>();
+    for (Need n : needs) parts.add(n.title);
+    return "Needs you: " + String.join(" · ", parts);
   }
 
   public static String needsHeader () {
