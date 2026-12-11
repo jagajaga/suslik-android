@@ -118,18 +118,21 @@ repository is private). The APK is built there by `android-builder.yml` from per
 repository variable `USE_BUILDER` is `true`, otherwise by a job of `ci.yml` on the same runners. A push to `spike`
 or `main` whose APK passes the launch smoke on the emulator is released on GitHub, and only there: CI sends the app
 to no server. After checking the APK is signed with the release key (`.github/release-cert.sha256`), the release
-job makes the release `v<version>`, marked latest, with three files:
+job makes the release `v<version>` as a prerelease (the upstream channel; never marked latest), with three files:
 
-- `suslik.apk`, the app (the setup page links to `releases/latest/download/suslik.apk`);
+- `suslik.apk`, the app (the setup page links to `releases/latest/download/suslik.apk`, which is the stable one);
 - `SHA256SUMS`, its checksum;
 - `update.json`, what the in-app updater needs:
   `{"versionCode":123,"versionName":"1.2.3","sha256":"<hex>","size":<bytes>,"notes":["..."]}`, where `notes` are
   the `Changelog:` lines since the previous release (`scripts/release-notes.py`).
 
-Each Suslik server fetches the latest release itself and serves it to its apps as `/app/version.json` and
-`/app/suslik.apk`; the app updates itself from the server it is signed in to. The version number is one above the
-latest release (`scripts/next-version.sh`, reading it with the run's own GitHub token; a local build uses
-`VERSION` as is).
+Release channels: a prerelease is upstream; the workflow `promote.yml` ("Promote to stable", run by hand) turns an
+existing prerelease (by default the newest) into a full release marked latest, without rebuilding it. That is
+stable, and what `releases/latest` and the public download link mean. Each Suslik server fetches the newest release
+of its channel itself (prereleases only when the server's channel is upstream; Settings ▸ Updates changes it) and
+serves it to its apps as `/app/version.json` and `/app/suslik.apk`; the app updates itself from the server it is
+signed in to. The version number is one above the highest `vX.Y.Z` released or tagged, prereleases included
+(`scripts/next-version.sh`, reading them with the run's own GitHub token; a local build uses `VERSION` as is).
 
 Branch builds go to draft releases (`emulator-apk-<branch>`, emulator screenshots in `captures-<branch>`), which
 never count as the latest release. Every job is limited to this repository, so in a fork no CI job runs; the

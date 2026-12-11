@@ -8,8 +8,9 @@ name: CI
 # source guards, the APK, the minified (R8) build (R8 rules, versions; also nightly and by hand), the launch smoke.
 #
 # The APK: pushes to spike and main build on the CI build server (android-builder.yml, called here), then run the
-# launch smoke on the emulator as the gate, then release it on GitHub (the only place CI publishes to; every Suslik
-# server fetches the latest release for its apps). Pull requests never run on the build server
+# launch smoke on the emulator as the gate, then release it on GitHub as a prerelease, the upstream channel (the only
+# place CI publishes to; every Suslik server fetches the newest release of its channel for its apps; promote.yml makes
+# one stable). Pull requests never run on the build server
 # (scripts/check_workflows.py); a pull request's own branch push builds there (android-builder.yml), and its
 # verdict waits for that run of its head commit. With USE_BUILDER off, the CI runners build instead.
 #
@@ -339,7 +340,7 @@ jobs:
       - name: Build APK (arm64, not minified)
         env:
           SUSLIK_CCACHE: '1'
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # scripts/next-version.sh reads the latest release
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # scripts/next-version.sh reads the published versions
         run: |
           start=$(date +%s)
           # The machine's peak memory use during the build (gradle.properties sizes the build for 16 GB machines).
@@ -510,8 +511,9 @@ jobs:
 
   release:
     name: GitHub Release (setup page download)
-    # The gated APK at a stable URL: .../releases/latest/download/suslik.apk (and SHA256SUMS, update.json). The drafts
-    # (emulator-apk-*, captures-*) never count as "latest". Title and notes carry only the version and the commit.
+    # The gated APK as a prerelease (the upstream channel), never "latest": .../releases/latest/download/suslik.apk is
+    # the stable one, which only promote.yml makes (by hand, the same release without a rebuild). The drafts
+    # (emulator-apk-*, captures-*) never count either. Title and notes carry only the version and the commit.
     needs: gate
     # !cancelled(): without a status function the condition also asks success() of every job upstream, and the gate's
     # own needs include jobs a push skips (branch-build), so a green gate still left this skipped.
@@ -565,12 +567,14 @@ jobs:
           python3 scripts/release-notes.py --update-json suslik.apk --version-code "$code" --version-name "$name" > update.json
           cat update.json
       - name: Create the release
+        id: create
         env:
           NAME: ${{ steps.apk.outputs.name }}
         run: |
           tag="v$NAME"
           # only a 404 means "no release / no tag": any other API failure stops here (scripts/release-tag-check.sh)
           state=$(scripts/release-tag-check.sh "$tag" "$GITHUB_SHA") || exit 1
+          echo "state=$state" >> "$GITHUB_OUTPUT"
           if [ "$state" = rerun ]; then
             echo "$tag is already released from this commit (a re-run)"
             have=$(gh release view "$tag" --json assets --jq '[.assets[].name] | sort | join(",")')
@@ -579,14 +583,22 @@ jobs:
           fi
           [ "$state" = new ] || { echo "::error::release-tag-check.sh said '$state'"; exit 1; }
           gh release create "$tag" suslik.apk SHA256SUMS update.json --target "$GITHUB_SHA" --title "Suslik $NAME" \
-            --notes "Built from $GITHUB_SHA after the launch gate. SHA-256: $(cut -d' ' -f1 SHA256SUMS)" --latest
-      - name: The latest release is this one
+            --notes "Built from $GITHUB_SHA after the launch gate. SHA-256: $(cut -d' ' -f1 SHA256SUMS)" --prerelease --latest=false
+      - name: This release is upstream, not latest
         env:
           NAME: ${{ steps.apk.outputs.name }}
+          STATE: ${{ steps.create.outputs.state }}
         run: |
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
-          [ "$latest" = "v$NAME" ] || { echo "::error::latest release is $latest, not v$NAME"; exit 1; }
-          echo "### v$NAME is the latest release: https://github.com/$GITHUB_REPOSITORY/releases/latest/download/suslik.apk" >> "$GITHUB_STEP_SUMMARY"
+          tag="v$NAME"
+          pre=$(gh release view "$tag" --json isPrerelease --jq .isPrerelease)
+          # a re-run of a release promote.yml has made stable since: nothing to check
+          if [ "$STATE" = rerun ] && [ "$pre" = false ]; then echo "$tag is stable already (promoted)"; exit 0; fi
+          [ "$pre" = true ] || { echo "::error::$tag is not a prerelease"; exit 1; }
+          # no stable release yet answers 404: that is fine too
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>"$RUNNER_TEMP/latest.err") \
+            || { grep -q '(HTTP 404)' "$RUNNER_TEMP/latest.err" || { cat "$RUNNER_TEMP/latest.err"; exit 1; }; latest=""; }
+          [ "$latest" != "$tag" ] || { echo "::error::$tag is marked latest; only promote.yml makes a release stable"; exit 1; }
+          echo "### $tag is out as a prerelease (upstream). To make it stable: Actions ▸ Promote to stable, tag $tag" >> "$GITHUB_STEP_SUMMARY"
 
   minified:
     name: Minified release
@@ -648,7 +660,7 @@ jobs:
 
       - name: Build minified APK (arm64)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # scripts/next-version.sh reads the latest release
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # scripts/next-version.sh reads the published versions
         run: ./gradlew --no-daemon -Pabi=arm64 -PsuslikVersion="$(sh scripts/next-version.sh android)" :app:assembleLatestRelease
       - run: cp "$(ls app/build/outputs/apk/latest/release/*.apk | head -1)" suslik-minified.apk
       - uses: actions/upload-artifact@v7

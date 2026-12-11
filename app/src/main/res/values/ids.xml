@@ -1669,6 +1669,7 @@
   <item type="id" name="btn_suslikUpdateCheck" />
   <item type="id" name="btn_suslikUpdateMode" />
   <item type="id" name="btn_suslikUpdateLocal" />
+  <item type="id" name="btn_suslikUpdateChannel" />
   <item type="id" name="btn_suslikUpdateSelf" />
   <item type="id" name="btn_suslikUpdateInstall" />
   <item type="id" name="btn_suslikUpdateDevice" />

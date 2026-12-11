@@ -1,0 +1,66 @@
+name: Promote to stable
+
+# Makes an existing prerelease (the upstream channel: every gated build ci.yml releases) the stable release: a full
+# release marked latest, so .../releases/latest/download/suslik.apk and every server on the stable channel get it.
+# The same release and the same APK: nothing is rebuilt. Without a tag, the newest prerelease vX.Y.Z (drafts never).
+# Refused: a tag with no release, a draft, a release older than the stable one (Android cannot install a lower
+# version). By hand: gh workflow run promote.yml [-f tag=v2.1.96]
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to make stable (vX.Y.Z); empty for the newest prerelease
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    name: Promote a prerelease to stable
+    # Self-hosted (no GitHub-hosted runners while the repository is private); the owner's repository only
+    # (scripts/check_workflows.py). One release change at a time, with ci.yml's release job.
+    if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request'
+    runs-on: [self-hosted, suslik-linux]
+    timeout-minutes: 10
+    concurrency:
+      group: github-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Promote
+        shell: bash
+        run: |
+          set -euo pipefail
+          plain='^v[0-9]+\.[0-9]+\.[0-9]+$'
+          tag=$(echo "${TAG:-}" | tr -d ' ')
+          if [ -z "$tag" ]; then
+            tag=$(gh api "repos/$GH_REPO/releases?per_page=100" --paginate \
+              --jq '.[] | select(.draft | not) | select(.prerelease) | .tag_name' | grep -E "$plain" | sort -V | tail -1 || true)
+            [ -n "$tag" ] || { echo "::error::no prerelease vX.Y.Z to promote"; exit 1; }
+          fi
+          [[ "$tag" =~ $plain ]] || { echo "::error::'$tag' is not a release tag like v2.1.96"; exit 1; }
+          # no such release (or any API failure) stops here
+          info=$(gh release view "$tag" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"') \
+            || { echo "::error::no release $tag"; exit 1; }
+          [ "${info% *}" = false ] || { echo "::error::$tag is a draft; only a published prerelease can be made stable"; exit 1; }
+          # the stable release now (none yet: a 404)
+          stable=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2>"$RUNNER_TEMP/latest.err") \
+            || { grep -q '(HTTP 404)' "$RUNNER_TEMP/latest.err" || { cat "$RUNNER_TEMP/latest.err"; exit 1; }; stable=""; }
+          if [ "$stable" = "$tag" ]; then
+            echo "$tag is the stable release already"
+            exit 0
+          fi
+          if [ -n "$stable" ] && [ "$(printf '%s\n%s\n' "${stable#v}" "${tag#v}" | sort -V | tail -1)" != "${tag#v}" ]; then
+            echo "::error::$tag is older than the stable release $stable; promote a newer one"
+            exit 1
+          fi
+          gh release edit "$tag" --prerelease=false --latest
+          now=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          [ "$now" = "$tag" ] || { echo "::error::the latest release is $now, not $tag"; exit 1; }
+          echo "### $tag is stable: https://github.com/$GH_REPO/releases/latest/download/suslik.apk" >> "$GITHUB_STEP_SUMMARY"

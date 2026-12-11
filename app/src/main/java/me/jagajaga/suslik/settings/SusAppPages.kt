@@ -190,7 +190,9 @@ class SusStorageController(context: Context, tdlib: Tdlib) : SusList(context, td
  * then this app: version, check now, the new version's download (Telegram X's file row: arrow, progress arc with a cross, retry,
  * install; "12.3 of 29.2 MB · 1.2 MB/s · 15 s left"), and what happens by itself; what's new (the server's, then this app's)
  * comes last. The paired devices (devices) follow the server: each one's version and how up to date it is. When this
- * phone itself has fallen far behind, the page opens with that and a button that installs the update.
+ * phone itself has fallen far behind, the page opens with that and a button that installs the update. Under the
+ * server, its release channel (Stable / Upstream; a server that sends none shows no row): changing it PUTs
+ * /api/v1/updates/channel, then reads the page again; a refusal is said under the row.
  */
 // feature: updates
 class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
@@ -204,6 +206,9 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
   /** The server's answer: null until it comes (or a 403: not his to see); [Updates.unsupported] for an older server. */
   private var server: Updates? = null
   private var serverError: String? = null
+  /** The last channel change's refusal, in words; null: none. */
+  private var channelError: String? = null
+  private var channelSaving = false
 
   private fun appVersion(): String {
     val c = context()
@@ -308,6 +313,43 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     })
     if (s.local?.drift == true) addNote(LocalChanges.DRIFT, ColorId.textNegative)
     s.updateNowNote()?.let { addNote(it) }
+  }
+
+  /** The server's release channel: one row with its value, the refusal of the last change, what the channels mean. */
+  private fun MutableList<ListItem>.addChannel() {
+    val channel = server?.channel ?: return
+    addCard(listOf(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikUpdateChannel, R.drawable.baseline_tune_24,
+      Updates.CHANNEL_TITLE, false).setStringValue(Updates.channelName(channel))))
+    channelError?.let { addNote(it, ColorId.textNegative) }
+    addNote(Updates.CHANNEL_HINT)
+  }
+
+  private fun pickChannel() {
+    val current = server?.channel ?: return
+    if (channelSaving) return
+    choose(Updates.CHANNELS.map(Updates::channelName)) { i ->
+      val picked = Updates.CHANNELS[i]
+      if (picked != current) setChannel(picked)
+    }
+  }
+
+  private fun setChannel(channel: String) {
+    channelSaving = true
+    channelError = null
+    rebuild()
+    me.jagajaga.suslik.ui.SusApi.callCoded("PUT", Updates.CHANNEL_PATH, Updates.channelBody(channel)) { text, err ->
+      UI.post {
+        if (isDestroyed) return@post
+        channelSaving = false
+        if (text != null) {
+          // the server's own answer is what the page shows: read it all again
+          loadServer()
+        } else {
+          channelError = Updates.channelRefused(err?.status ?: 0, err?.code, err?.message)
+          rebuild()
+        }
+      }
+    }
   }
 
   /** The server's notes, near the end of the page (after this app's controls): what's new in its build or releases. */
@@ -428,6 +470,7 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addSelfWarning()
     addServer()
+    addChannel()
     addDevices()
     if (server != null || serverError != null) addHeader("This app")
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
@@ -518,6 +561,10 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
         view.setSuslikIconTile(GREY_TILE)
         view.setData(item.stringValue)
       }
+      R.id.btn_suslikUpdateChannel -> {
+        view.setSuslikIconTile(GREY_TILE)
+        view.setData(if (channelSaving) "Changing…" else item.stringValue)
+      }
       R.id.btn_suslikUpdateServerState -> {
         val state = server?.state()
         view.setSuslikIconTile(when {
@@ -552,6 +599,7 @@ class SusUpdatesController(context: Context, tdlib: Tdlib) : SusList(context, td
       // the server offers a newer build: the in-app update finds and downloads it
       R.id.btn_suslikUpdateVersion -> if (server?.appUpdate(appVersion()) == true) SusUpdater.check(this, true)
       R.id.btn_suslikUpdateRow -> SusUpdater.act(context())
+      R.id.btn_suslikUpdateChannel -> pickChannel()
       R.id.btn_suslikUpdateLocal -> navigateTo(SusLocalChangesController(context(), tdlib))
       R.id.btn_suslikOption0, R.id.btn_suslikOption1, R.id.btn_suslikOption2 -> {
         adapter.processToggle(v)
