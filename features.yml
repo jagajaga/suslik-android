@@ -176,6 +176,17 @@ features:
     mac_deferred: "the organiser's Mac UI (server jagajaga/suslik#21)"
     ios_deferred: "the organiser's iPhone UI (server jagajaga/suslik#21)"
     notes: "gateway GET /api/v1/organiser, POST approve {exclude} / undo {run|chatId|filed}, PUT/DELETE keep/:chatId, live event organiser; folder suggestions carry wouldFile"
+  - id: chats.tidy_now
+    title: "Tidy chats now: the chat list menu previews what Suslik would archive (reasons, Keep per chat), one tap archives, Undo for 10 s"
+    android: done
+    mac: done
+    ios: done
+    notes: "Mac: chat list toolbar menu and Cmd-Shift-T"
+  - id: chats.auto_archive_level
+    title: "Auto-archive level: Gentle, Normal or Aggressive (Settings, Chats)"
+    android: done
+    mac: done
+    ios: done
   - id: chats.new_thread
     title: "Make it a new thread: continue a chat, or one part of it, in a new chat in the same folder that starts with a digest and links back; asked of the bot in words, or Continue in new chat on a message"
     android: done

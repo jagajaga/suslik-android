@@ -34,6 +34,27 @@ final class DemoOrganiser {
     {"Reading demo", "A long read · Read once, never reopened", 58},
   };
 
+  /**
+   * "Tidy chats now" at his level (feature chats.tidy_now), riskiest first as the gateway sorts them: a reference chat,
+   * then the most recently used. Title, reason, code, reference, days since he last opened it.
+   */
+  private static final Object[][] TIDY = {
+    {"Packing list for the cabin", "A list you came back to; nothing new in it", "quiet", true, 21},
+    {"Cabin booking for the weekend", "Booking confirmed; nothing open", "oneOff", false, 24},
+    {"Golvik weather", "Weather for a trip · Trip is over", "faded", false, 33},
+    {"Was the Acme fee taken twice?", "Acme fee question · Answered; nothing open", "oneOff", false, 41},
+    {"Acme invoice #2291", "Invoice #2291 · Paid; nothing open", "oneOff", false, 47},
+    {"Reading demo", "A long read · Read once, never reopened", "quiet", false, 58},
+  };
+
+  /** The levels as the gateway words them (archive-rules.js LEVEL_TEXT). */
+  // feature: chats.auto_archive_level
+  static final String[][] LEVELS = {
+    {"gentle", "Gentle", "Only chats that are clearly done; Suslik asks the model about the rest"},
+    {"normal", "Normal", "Also feeds after a week unopened and chats that went quiet for their rhythm"},
+    {"aggressive", "Aggressive", "Feeds after 2 days unopened, one-offs after 5 days, fading chats soon"},
+  };
+
   /** One daily run: the chats it archived, in order. */
   private static final class Run {
     final long id, at;
@@ -47,6 +68,13 @@ final class DemoOrganiser {
 
   private final FakeBackend fb;
   private boolean enabled = true, approved;
+  /** The preview is a Tidy he asked for; codes and reference marks of its chats. */
+  private boolean manual;
+  private final Map<Long, String> codes = new LinkedHashMap<>();
+  private final Set<Long> references = new LinkedHashSet<>();
+  private String level = "gentle";
+  /** demo-tidy-empty: the next Tidy finds nothing. */
+  private boolean lean;
   /** The preview's chats (chatId → reason), empty once approved. */
   private final Map<Long, String> preview = new LinkedHashMap<>();
   private final Map<Long, Long> lastOpened = new LinkedHashMap<>();
@@ -81,6 +109,9 @@ final class DemoOrganiser {
 
   private void seed () {
     preview.clear();
+    codes.clear();
+    references.clear();
+    manual = false;
     long now = System.currentTimeMillis() / 1000L;
     for (Object[] p : PICKS) {
       long id = fb.chatIdByTitle((String) p[0]);
@@ -98,13 +129,22 @@ final class DemoOrganiser {
       } else {
         JSONArray items = new JSONArray();
         for (Map.Entry<Long, String> e : preview.entrySet()) {
+          String code = codes.containsKey(e.getKey()) ? codes.get(e.getKey()) : "";
           items.put(new JSONObject().put("chatId", e.getKey()).put("title", fb.chatTitle(e.getKey())).put("reason", e.getValue())
-            .put("kind", "archive").put("lastOpened", lastOpened.containsKey(e.getKey()) ? lastOpened.get(e.getKey()) : 0L));
+            .put("kind", "archive").put("code", code).put("reference", references.contains(e.getKey()))
+            .put("lastOpened", lastOpened.containsKey(e.getKey()) ? lastOpened.get(e.getKey()) : 0L));
         }
         int n = preview.size();
-        o.put("preview", new JSONObject().put("count", n).put("items", items)
-          .put("text", "Suslik can archive " + n + (n == 1 ? " chat" : " chats") + " you haven't needed"));
+        String title = "Archive " + n + (n == 1 ? " chat?" : " chats?");
+        o.put("preview", new JSONObject().put("count", n).put("items", items).put("manual", manual).put("title", title)
+          .put("text", manual ? title : "Suslik can archive " + n + (n == 1 ? " chat" : " chats") + " you haven't needed"));
       }
+      o.put("level", level);
+      JSONArray levels = new JSONArray();
+      for (String[] l : LEVELS) levels.put(new JSONObject().put("id", l[0]).put("title", l[1]).put("detail", l[2]));
+      o.put("levels", levels);
+      long undoRun = jobRun != null ? jobRun.id : 0L;
+      o.put("undoRun", undoRun > 0 ? (Object) undoRun : JSONObject.NULL);
       if (left != null) {
         o.put("archiving", new JSONObject().put("count", jobCount).put("done", jobDone).put("archived", jobRun.chats.size())
           .put("failed", false).put("reason", "").put("text", SusOrganiser.archivingText(jobCount)));
@@ -151,7 +191,22 @@ final class DemoOrganiser {
       if ("GET".equals(method) && path.equals(SusOrganiser.PATH)) return view();
       if ("POST".equals(method) && path.equals(SusOrganiser.APPROVE)) return approve(body.optJSONArray("exclude"));
       if ("POST".equals(method) && path.equals(SusOrganiser.UNDO)) return undo(body);
+      if ("POST".equals(method) && path.equals(SusOrganiser.TIDY)) return tidy();
+      if ("PUT".equals(method) && path.equals(SusOrganiser.LEVEL)) {
+        String l = body.optString("level", "");
+        for (String[] known : LEVELS) {
+          if (known[0].equals(l)) {
+            level = l;
+            return changed();
+          }
+        }
+        return "400";
+      }
       if ("POST".equals(method) && path.equals(SusOrganiser.PATH + "/demo-reset")) return reset();
+      if ("POST".equals(method) && path.equals(SusOrganiser.PATH + "/demo-lean")) {
+        lean = true;
+        return view();
+      }
       if ("POST".equals(method) && path.equals(SusOrganiser.PATH + "/demo-hold")) {
         hold = true;
         return view();
@@ -233,7 +288,35 @@ final class DemoOrganiser {
     }
   }
 
+  /** "Tidy chats now": a fresh preview of the TIDY chats (none after demo-lean), nothing archived before approve. */
+  private String tidy () {
+    if (left != null) return view(); // his last approval still runs: the gateway previews nothing new meanwhile
+    preview.clear();
+    codes.clear();
+    references.clear();
+    manual = true;
+    long now = System.currentTimeMillis() / 1000L;
+    if (!lean) for (Object[] t : TIDY) {
+      long id = fb.chatIdByTitle((String) t[0]);
+      if (id == 0 || keep.contains(id) || reasons.containsKey(id)) continue;
+      preview.put(id, (String) t[1]);
+      codes.put(id, (String) t[2]);
+      if ((Boolean) t[3]) references.add(id);
+      lastOpened.put(id, now - (Integer) t[4] * 86400L);
+    }
+    return changed();
+  }
+
   private String undo (JSONObject body) {
+    if (body.optBoolean("job", false)) {
+      // His last approval's run: stopped when it still archives, its chats back; never another run.
+      if (jobRun == null) return "";
+      left = null;
+      for (long id : jobRun.chats) back(id);
+      jobRun.chats.clear();
+      if (last != null && last.id == jobRun.id) last = null;
+      return changed();
+    }
     if (body.has("run")) {
       if (last == null || last.id != body.optLong("run")) return "";
       for (long id : last.chats) back(id);
@@ -270,6 +353,9 @@ final class DemoOrganiser {
     left = null;
     pending.clear();
     hold = false;
+    lean = false;
+    level = "gentle";
+    jobRun = null;
     generation++;
     seed();
     return changed();

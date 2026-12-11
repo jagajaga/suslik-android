@@ -5,7 +5,11 @@
 package me.jagajaga.suslik.ui
 
 import android.content.Context
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.RecyclerView
 import me.jagajaga.suslik.core.SusOrganiser
@@ -13,10 +17,13 @@ import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.SusList
 import me.jagajaga.suslik.settings.addCard
 import org.thunderdog.challegram.R
+import org.thunderdog.challegram.component.base.TogglerView
 import org.thunderdog.challegram.loader.ImageFile
 import org.thunderdog.challegram.support.RippleSupport
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.theme.ColorId
+import org.thunderdog.challegram.theme.Theme
+import org.thunderdog.challegram.tool.Fonts
 import org.thunderdog.challegram.tool.Screen
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.tool.Views
@@ -24,19 +31,20 @@ import org.thunderdog.challegram.ui.ListItem
 import org.thunderdog.challegram.widget.BetterChatView
 
 /**
- * The organiser's preview to approve, as Tidy up's screen: the server's words on top, then one row per chat (its
- * avatar, its title, and why with when he last opened it), all ticked; a tap unticks one. "Archive 3 chats" sends the
- * unticked ones as exclude (they become Keep visible) and closes at once (the chat list's pill follows the archiving);
- * "Not now" hides the chat list's pill until the preview changes.
+ * The organiser's preview to approve, titled as the server words it ("Archive 6 chats?"): the daily one from the chat
+ * list's pill and "Tidy chats now" from its ⋮ (feature chats.tidy_now). The server's words on top, then one row per chat,
+ * riskiest first as the server sends them (its avatar, its title, why with when he last opened it, "Reference" on a
+ * chat he keeps to look things up) with a Keep switch, all off. "Archive 5" counts the chats not kept, live; it sends
+ * the kept ones as exclude (they become Keep visible), closes at once (the chat list's pill follows the archiving) and
+ * the chat list says "Archived 5 chats · Undo" for 10 s. "Not now" hides the chat list's pill until the preview changes.
  */
 // feature: chats.organiser
 class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikOrganiser
-  override fun getName(): CharSequence = "Archive unused chats"
+  override fun getName(): CharSequence = preview().let { p -> SusOrganiser.reviewTitle(p, keeps.archiving(p)) }
 
-  /** The ticked chats (every one at first; the preview's new chats come ticked). */
-  private val ticked = LinkedHashSet<Long>()
-  private var seen = HashSet<Long>()
+  /** The Keep switches (all off at first: every chat is archived unless he keeps it). */
+  private val keeps = SusOrganiser.Keeps()
   private var sending = false
 
   private fun preview(): SusOrganiser.Preview? = SusChatOrganiser.view().offer()
@@ -44,6 +52,7 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
   private val onChange: () -> Unit = {
     if (!isDestroyed && !sending) {
       rebuild()
+      retitle()
       logRows()
     }
   }
@@ -55,36 +64,77 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
       add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, "Nothing to archive right now", false))
       return@buildList
     }
-    for (it in p.items) if (seen.add(it.chatId)) ticked.add(it.chatId)
-    ticked.retainAll(p.items.map { it.chatId }.toSet())
-    add(ListItem(ListItem.TYPE_HEADER_MULTILINE, 0, 0, p.text.ifEmpty { "Suslik can archive these chats" }, false).setTextColorId(ColorId.textNeutral))
+    keeps.retain(p)
+    val head = if (p.manual) "Riskiest first. Switch on Keep for a chat you still need." else p.text.ifEmpty { "Suslik can archive these chats" }
+    add(ListItem(ListItem.TYPE_HEADER_MULTILINE, 0, 0, head, false).setTextColorId(ColorId.textNeutral))
     val rows = ArrayList<ListItem>()
     for (it in p.items) rows.add(ListItem(ListItem.TYPE_CUSTOM_SINGLE, R.id.btn_suslikOrganiserRow).setData(it))
     rows.add(archiveRow(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikOrganiserArchive, R.drawable.baseline_archive_24, "", false)))
     rows.add(ListItem(ListItem.TYPE_SETTING, R.id.btn_suslikOrganiserNotNow, R.drawable.baseline_close_24, "Not now", false))
     addCard(rows)
     add(ListItem(ListItem.TYPE_DESCRIPTION, 0, 0,
-      "Archived chats stay in the Archive with the reason. Unticked ones stay where they are, and Suslik keeps them visible.", false))
+      "Archived chats stay in the Archive with the reason, and come back when something new arrives for you. Chats you keep stay where they are.", false))
   }
 
-  /** "Archive 3 chats", in the accent while one is ticked (else grey: a tap says why). */
+  /** "Archive 5", in the accent while a chat is not kept (else grey: a tap says why). */
   private fun archiveRow(item: ListItem): ListItem {
-    item.setString(SusOrganiser.archiveLabel(ticked.size))
-    item.setTextColorId(if (ticked.isNotEmpty()) ColorId.textNeutral else ColorId.textLight)
+    val n = keeps.archiving(preview())
+    item.setString(SusOrganiser.archiveButton(n))
+    item.setTextColorId(if (n > 0) ColorId.textNeutral else ColorId.textLight)
     return item
   }
 
-  override fun createRow(): View = BetterChatView(context(), tdlib).apply {
-    id = R.id.btn_suslikOrganiserRow
-    layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(80f))
-    Views.setClickable(this)
-    RippleSupport.setSimpleWhiteBackground(this, this@SusOrganiserController)
-    setOnClickListener(this@SusOrganiserController)
-    attach()
+  /**
+   * A chat's row: Telegram X's chat row, its reason on as many lines as it needs (the row grows: nothing is cut), and
+   * at its end the Keep switch with its word above it (the whole row flips it).
+   */
+  override fun createRow(): View {
+    val ctx = context()
+    val frame = FrameLayout(ctx)
+    frame.id = R.id.btn_suslikOrganiserRow
+    frame.layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+    frame.minimumHeight = Screen.dp(80f)
+    Views.setClickable(frame)
+    RippleSupport.setSimpleWhiteBackground(frame, this)
+    frame.setOnClickListener(this)
+    val chat = BetterChatView(ctx, tdlib)
+    chat.attach()
+    chat.setSubtitleGrows(true)
+    frame.addView(chat, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+      Gravity.CENTER_VERTICAL).apply { marginEnd = Screen.dp(KEEP_WIDTH_DP) })
+    // TogglerView draws its track 12..46 dp into its 66 dp, 20..34 dp from its top: the switch sits a little below the
+    // row's middle and the word is centred over the track just above it.
+    val toggler = TogglerView(ctx)
+    toggler.id = R.id.btn_suslikOrganiserKeep
+    toggler.init(false)
+    addThemeInvalidateListener(toggler)
+    frame.addView(toggler, FrameLayout.LayoutParams(Screen.dp(66f), Screen.dp(48f), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+      marginEnd = Screen.dp(4f)
+      topMargin = Screen.dp(4f) // a centred child moves by its whole margin: the track's middle 7 dp below the row's
+    })
+    val word = TextView(ctx)
+    word.text = "Keep"
+    word.typeface = Fonts.getRobotoRegular()
+    word.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
+    word.gravity = Gravity.CENTER
+    word.includeFontPadding = false
+    word.setTextColor(Theme.getColor(ColorId.textLight))
+    addThemeTextColorListener(word, ColorId.textLight)
+    word.isSingleLine = true
+    word.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    frame.addView(word, FrameLayout.LayoutParams(Screen.dp(50f), FrameLayout.LayoutParams.WRAP_CONTENT,
+      Gravity.END or Gravity.CENTER_VERTICAL).apply {
+      // The track's middle is 4 + (66 - 29) = 41 dp from the row's end; the 50 dp word centred on it ends 16 dp from it.
+      marginEnd = Screen.dp(41f - 25f)
+      bottomMargin = Screen.dp(14f) // the word's middle 14 dp above the row's, just over the knob
+    })
+    return frame
   }
 
+  private fun chatOf(row: View): BetterChatView? = (row as? FrameLayout)?.getChildAt(0) as? BetterChatView
+
   override fun bindRow(item: ListItem, view: View) {
-    val row = view as BetterChatView
+    val row = chatOf(view) ?: return
     val it = item.data as? SusOrganiser.Item ?: return
     view.tag = item
     val photo = tdlib.chat(it.chatId)?.photo?.small
@@ -93,13 +143,17 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
     row.setTitle(title)
     row.setTime("")
     row.setSideText(null)
-    // Why, then when he last opened it: two lines, as the folder suggestions' reason rows.
-    val line = SusOrganiser.rowLine(it, me.jagajaga.suslik.core.When.nowSeconds(), me.jagajaga.suslik.core.When.local())
-    row.setSubtitleLines(2)
+    // Why, then when he last opened it: two lines, as the folder suggestions' reason rows. A reference chat says so
+    // first, with the bookmark.
+    val why = SusOrganiser.rowLine(it, me.jagajaga.suslik.core.When.nowSeconds(), me.jagajaga.suslik.core.When.local())
+    val line = if (it.reference) listOf(REFERENCE, why).filter { s -> s.isNotEmpty() }.joinToString(" · ") else why
+    if (it.reference) row.setSubtitleIcon(R.drawable.baseline_bookmark_16, ColorId.iconActive) else row.setSubtitleIcon(0, ColorId.NONE)
+    row.setSubtitleLines(4)
     row.setSubtitleKeepsNewLines(true)
     row.setSubtitle(line)
-    row.setIsChecked(ticked.contains(it.chatId), false)
-    row.contentDescription = listOf(title, line).filter { s -> s.isNotEmpty() }.joinToString(", ")
+    val kept = keeps.keeps(it.chatId)
+    view.findViewById<TogglerView>(R.id.btn_suslikOrganiserKeep)?.setRadioEnabled(kept, false)
+    view.contentDescription = listOf(title, line, if (kept) "Keep, on" else "Keep, off").filter { s -> s.isNotEmpty() }.joinToString(", ")
   }
 
   override fun onReady() {
@@ -119,14 +173,16 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
     when (item.id) {
       R.id.btn_suslikOrganiserRow -> {
         val it = item.data as? SusOrganiser.Item ?: return
-        if (!ticked.remove(it.chatId)) ticked.add(it.chatId)
-        (v as? BetterChatView)?.setIsChecked(ticked.contains(it.chatId), true)
+        val kept = keeps.toggle(it.chatId)
+        v.findViewById<TogglerView>(R.id.btn_suslikOrganiserKeep)?.setRadioEnabled(kept, true)
+        bindRow(item, v)
         val items = adapter.items
         val at = items.indexOfFirst { i -> i.id == R.id.btn_suslikOrganiserArchive }
         if (at >= 0) {
           archiveRow(items[at])
           adapter.notifyItemChanged(at)
         }
+        retitle() // the title counts with the button: "Archive 5 chats?"
         logRows()
       }
       R.id.btn_suslikOrganiserArchive -> archive()
@@ -139,21 +195,44 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
   }
 
   /**
-   * Archive: the screen closes at once and the chat list says "Archiving 3 chats…" while the server archives them in
-   * the background (its events take the chats away, then the note with Undo); nothing waits for the network here.
+   * Archive: the screen closes at once and the chat list says "Archived 5 chats · Undo" for 10 s, then "Archiving 5
+   * chats…" while the server archives them in the background (its events take the chats away, then the note);
+   * nothing waits for the network here.
    */
   private fun archive() {
     val p = preview() ?: return
-    if (ticked.isEmpty()) {
-      UI.showToast("Tick the chats to archive", Toast.LENGTH_SHORT)
+    val n = keeps.archiving(p)
+    if (n == 0) {
+      UI.showToast("Every chat is kept: switch Keep off for one to archive it", Toast.LENGTH_SHORT)
       return
     }
     if (sending) return
     sending = true
-    val exclude = SusOrganiser.excluded(p, ticked)
-    android.util.Log.i("Suslik", "organiser review: archive ${ticked.size}, exclude ${exclude.size}")
-    SusChatOrganiser.approve(this, exclude, ticked.size)
+    val exclude = keeps.exclude(p)
+    android.util.Log.i("Suslik", "organiser review: archive $n, exclude ${exclude.size}")
+    SusChatOrganiser.approve(this, exclude, n)
+    SusChatOrganiser.showUndo(n)
     navigateBack()
+  }
+
+  /** The header's title again (the header shows getName() only when it is built). */
+  private fun retitle() {
+    headerView?.updateTextTitle(id, getName())
+  }
+
+  /** Demo captures (OrganiserDemo): Keep switched on for the first chat, as a tap does. */
+  fun demoKeepFirst() {
+    if (!SusDemo.isActive) return
+    val first = preview()?.items?.firstOrNull() ?: return
+    if (!keeps.keeps(first.chatId)) keeps.toggle(first.chatId)
+    rebuild()
+    retitle()
+    logRows()
+  }
+
+  /** Demo captures: Archive pressed. */
+  fun demoArchive() {
+    if (SusDemo.isActive) archive()
   }
 
   /** Demo checks: each row's place and tick (the captures tap by it). */
@@ -168,7 +247,7 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
         val item = v.tag as? ListItem ?: continue
         v.getLocationOnScreen(at)
         val what = when (item.id) {
-          R.id.btn_suslikOrganiserRow -> (item.data as? SusOrganiser.Item)?.let { "chat|${it.title}|${if (ticked.contains(it.chatId)) "on" else "off"}" }
+          R.id.btn_suslikOrganiserRow -> (item.data as? SusOrganiser.Item)?.let { "chat|${it.title}|${if (keeps.keeps(it.chatId)) "keep" else "archive"}" }
           R.id.btn_suslikOrganiserArchive -> "archive|${item.string}"
           R.id.btn_suslikOrganiserNotNow -> "notnow"
           else -> null
@@ -176,5 +255,11 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
         android.util.Log.i("Suslik", "organiser row|$what|${at[0] + v.width / 2}|${at[1] + v.height / 2}")
       }
     }, 900)
+  }
+
+  private companion object {
+    /** The Keep word and switch at the row's end: the chat row stops before them. */
+    const val KEEP_WIDTH_DP = 4f + 66f
+    const val REFERENCE = "Reference"
   }
 }
