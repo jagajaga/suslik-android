@@ -110,7 +110,7 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
     addThemeInvalidateListener(toggler)
     frame.addView(toggler, FrameLayout.LayoutParams(Screen.dp(66f), Screen.dp(48f), Gravity.END or Gravity.CENTER_VERTICAL).apply {
       marginEnd = Screen.dp(4f)
-      topMargin = Screen.dp(11f)
+      topMargin = Screen.dp(4f) // a centred child moves by its whole margin: the track's middle 7 dp below the row's
     })
     val word = TextView(ctx)
     word.text = "Keep"
@@ -126,7 +126,7 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
       Gravity.END or Gravity.CENTER_VERTICAL).apply {
       // The track's middle is 4 + (66 - 29) = 41 dp from the row's end; the 50 dp word centred on it ends 16 dp from it.
       marginEnd = Screen.dp(41f - 25f)
-      bottomMargin = Screen.dp(30f)
+      bottomMargin = Screen.dp(14f) // the word's middle 14 dp above the row's, just over the knob
     })
     return frame
   }
