@@ -8,8 +8,8 @@ import android.content.Context
 import me.jagajaga.suslik.connect.SusConnect
 import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.core.Graphs
+import me.jagajaga.suslik.core.MemoryHome
 import me.jagajaga.suslik.core.MemoryImport
-import me.jagajaga.suslik.core.MemoryPage
 import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.settings.SusDemo
 import org.drinkless.tdlib.TdApi
@@ -17,10 +17,10 @@ import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.tool.UI
 
 /**
- * The side menu's badge on Memory: the last of the page's three answers (the import, the sources' opt-ins, data health)
- * and the core rule over them ([MemoryPage.attention]). The Memory page hands in what it loads; the side menu asks
- * again when it opens, at most once a minute. A missing answer (an older server, another account) counts as nothing to
- * say.
+ * The side menu's badge on Memory: the page's answers (the import, the sources' opt-ins, data health, the sources'
+ * states) and the page's own "Needs you" rule over them ([MemoryHome.badge]): on only when the page shows a row to
+ * act on. The Memory page hands in what it loads; the side menu asks again (the same four answers) when it opens, at
+ * most once a minute. A missing answer (an older server, another account) counts as nothing to say.
  */
 // feature: memory.page
 object SusMemoryBadge {
@@ -38,8 +38,8 @@ object SusMemoryBadge {
   var isOn = false
     private set
 
-  /** What needs him (empty: nothing), in the page's order. */
-  fun reasons(): List<MemoryPage.Attention> = MemoryPage.attention(memoryImport, overview, health, sources)
+  /** The page's source rows under "Needs you" (empty: nothing, no badge): the badge's one rule ([MemoryHome.badge]). */
+  fun needs(): List<MemoryHome.Need> = MemoryHome.sourceNeeds(memoryImport, overview, health, sources)
 
   /** The page loaded something; null leaves that answer as it was. */
   fun update(m: MemoryImport? = null, o: Connect.Overview? = null, h: Graphs.Health? = null, s: me.jagajaga.suslik.core.MemorySources.All? = null) {
@@ -61,8 +61,8 @@ object SusMemoryBadge {
   }
 
   private fun recompute() {
-    val on = MemoryPage.needsAttention(memoryImport, overview, health, sources)
-    if (SusDemo.isActive) android.util.Log.i("Suslik", "memory badge: " + (if (on) "on " else "off ") + reasons().joinToString(",").ifEmpty { "-" })
+    val on = MemoryHome.badge(memoryImport, overview, health, sources)
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "memory badge: " + (if (on) "on " else "off ") + needs().joinToString(",") { it.sourceId ?: it.kind }.ifEmpty { "-" })
     if (on != isOn) {
       isOn = on
       listeners.toList().forEach { it() }
@@ -84,6 +84,11 @@ object SusMemoryBadge {
     tdlib.client().send(SusFunctions.Api("GET", Graphs.HEALTH_PATH, null)) { r ->
       val h = (r as? TdApi.Text)?.let { runCatching { Graphs.parseHealth(it.text) }.getOrNull() } ?: return@send
       UI.post { update(h = h) }
+    }
+    // the sources' states: what the page's rows read, so the side menu reads them too
+    tdlib.client().send(SusFunctions.Api("GET", me.jagajaga.suslik.core.MemorySources.PATH, null)) { r ->
+      val s = (r as? TdApi.Text)?.let { runCatching { me.jagajaga.suslik.core.MemorySources.parseAll(it.text) }.getOrNull() } ?: return@send
+      UI.post { update(s = s) }
     }
   }
 }

@@ -3396,7 +3396,7 @@ PY
             # its row. Back to the demo's start after.
             MP="capture-${1%%x*}-$theme-memory"
             read -r MW MH <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
-            M_TITLE="Memory"; M_NEEDS="Needs your attention"; M_NEEDS_HEADER="Needs you"; M_CONN="Connections"
+            M_TITLE="Memory"; M_NEEDS="Needs you: "; M_NEEDS_HEADER="Needs you"; M_CONN="Connections"
             mlast() { adb logcat -d -s Suslik:I | grep "$1" | tail -n +$(( $2 + 1 )) | tail -1 | sed "s/^.*$1//"; }
             mcount() { adb logcat -d -s Suslik:I | grep -c "$1" || true; }
             mbadge() { # mbadge <mark> <want glob>: the side menu's badge after the mark, waiting for the server's answers
@@ -3425,10 +3425,17 @@ PY
               sleep 1; shot "$MP-1-drawer"
               case "$(mdesc "$OUT/$MP-1-drawer.xml")" in *"$M_NEEDS"*) fail "memory ($MP): calm, the row still says it needs attention" ;; *) echo "memory: the row is '$(mdesc "$OUT/$MP-1-drawer.xml")'" ;; esac
             fi
-            # 2. Attention: the badge, and why.
+            # 1b. Paused by its cap, Telegram behind only because of it: the page has no row for that (the status line
+            # says it), so no badge either (owner, 2.1.117: a badge on Memory and nothing on the page that explains it).
+            B=$(mcount "memory badge: "); front_link settings/demo-memory-paused; sleep 1
+            if mdrawer; then
+              sleep 6; r=$(mlast "memory badge: " "$B")
+              case "$r" in "off -") echo "memory: paused, no badge ($r)" ;; *) fail "memory ($MP): paused demo, the badge says '$r'" ;; esac
+            fi
+            # 2. Attention: the badge, and why (the page's own row: Telegram behind).
             B=$(mcount "memory badge: "); front_link settings/demo-memory-attention; sleep 1
             if mdrawer; then
-              r=$(mbadge "$B" "on paused,stale_source:telegram*") && echo "memory: the badge is on ($r)" || fail "memory ($MP): attention demo, the badge says '$r'"
+              r=$(mbadge "$B" "on telegram") && echo "memory: the badge is on ($r)" || fail "memory ($MP): attention demo, the badge says '$r'"
               sleep 2; shot "$MP-2-drawer-badge"
               case "$(mdesc "$OUT/$MP-2-drawer-badge.xml")" in *"$M_NEEDS"*) echo "memory: the row says '$(mdesc "$OUT/$MP-2-drawer-badge.xml")'" ;;
                 *) fail "memory ($MP): the row does not say why it has a badge ('$(mdesc "$OUT/$MP-2-drawer-badge.xml")')" ;; esac
@@ -3440,8 +3447,8 @@ PY
               dump "$OUT/.mem.xml"
               [ "$(ui "$OUT/.mem.xml" title 2>/dev/null)" = "$M_TITLE" ] && echo "memory: the row opened Memory" || fail "memory ($MP): the row opened '$(ui "$OUT/.mem.xml" title 2>/dev/null)'"
               for _ in $(seq 1 10); do case "$(mlast "memory page: " "$P")" in *bad_date*) break ;; esac; sleep 1; done
-              # paused: the sources behind because of it are said by the status, not rows of their own
-              case "$(mlast "memory page: " "$P")" in "import=PAUSED needs=duplicate,junk_person,bad_date") echo "memory: $(mlast "memory page: " "$P")" ;;
+              # the badge's row first (Telegram behind), then the review kinds
+              case "$(mlast "memory page: " "$P")" in "import=IMPORTING needs=source,duplicate,junk_person,bad_date") echo "memory: $(mlast "memory page: " "$P")" ;;
                 *) fail "memory ($MP): the page shows '$(mlast "memory page: " "$P")'" ;; esac
               grep -q "text=\"$M_NEEDS_HEADER\"" "$OUT/.mem.xml" && echo "memory: the page says what needs him" || fail "memory ($MP): no '$M_NEEDS_HEADER' on the page"
               # Scrolled through: each part's rows by resource id (rows draw their text on a canvas).
@@ -3594,7 +3601,7 @@ PY
               done
             }
             sback() { adb shell input keyevent 4; sleep 2; }
-            front_link settings/demo-memory-reset; sleep 1; front_link settings/demo-memory-attention; sleep 2
+            front_link settings/demo-memory-reset; sleep 1; front_link settings/demo-memory-paused; sleep 2
             r=$(sopen telegram)
             case "$r" in "HEADER,BEHIND,MEMORY,BACKUP,SCOPE,CONNECTION,NOTES,DANGER status=stale"*) echo "memory-sources: telegram $r" ;; *) fail "memory-sources ($SP): Telegram's page shows '$r'" ;; esac
             dump "$OUT/.src.xml"

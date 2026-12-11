@@ -59,13 +59,14 @@ object SusDemoLinks {
     }
     // feature: memory.page
     // The Memory page's demo states, set without opening anything (the side menu's badge is checked first): calm
-    // (importing, every source fresh: no badge), attention (paused by its cap; Telegram's import on and its backup 8
-    // days behind: the badge) and reset (the demo's start: importing, Telegram's import off, so its backup is nobody's
-    // worry). A backup is only behind for a source he turned on.
-    if (page == "demo-memory-calm" || page == "demo-memory-attention" || page == "demo-memory-reset") {
-      me.jagajaga.suslik.core.DemoMemoryImport.setState(if (page == "demo-memory-attention") "paused" else "importing")
+    // (importing, every source fresh: no badge), attention (importing; Telegram's import on and its backup 8 days
+    // behind: its row under "Needs you", and the badge), paused (the same, paused by its cap: Telegram is behind only
+    // because of the pause, so no row and no badge) and reset (the demo's start: importing, Telegram's import off, so
+    // its backup is nobody's worry). A backup is only behind for a source he turned on.
+    if (page == "demo-memory-calm" || page == "demo-memory-attention" || page == "demo-memory-paused" || page == "demo-memory-reset") {
+      me.jagajaga.suslik.core.DemoMemoryImport.setState(if (page == "demo-memory-paused") "paused" else "importing")
       me.jagajaga.suslik.core.DemoGraphs.setHealthFresh(page == "demo-memory-calm")
-      if (page == "demo-memory-attention") me.jagajaga.suslik.core.DemoConnect.INSTANCE.demoImported("telegram")
+      if (page == "demo-memory-attention" || page == "demo-memory-paused") me.jagajaga.suslik.core.DemoConnect.INSTANCE.demoImported("telegram")
       if (page == "demo-memory-reset") {
         me.jagajaga.suslik.core.DemoConnect.INSTANCE.reset()
         me.jagajaga.suslik.core.DemoMemorySources.reset()

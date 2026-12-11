@@ -134,7 +134,7 @@ object SusDrawer {
   @JvmStatic
   fun describe(id: Int, title: CharSequence?): CharSequence? {
     if (id != R.id.btn_suslikMemory || !me.jagajaga.suslik.memory.SusMemoryBadge.isOn) return title
-    return title.toString() + ". " + me.jagajaga.suslik.core.MemoryPage.attentionText(me.jagajaga.suslik.memory.SusMemoryBadge.reasons())
+    return title.toString() + ". " + me.jagajaga.suslik.core.MemoryHome.badgeText(me.jagajaga.suslik.memory.SusMemoryBadge.needs())
   }
 
   private var shown: java.lang.ref.WeakReference<SettingsAdapter>? = null

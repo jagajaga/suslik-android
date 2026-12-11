@@ -242,7 +242,7 @@ public class MemoryPageTest {
       DemoGraphs.setHealthFresh(false);
       assertFalse(MemoryPage.needsAttention(importIn("importing"), demoConnect(),
         Graphs.parseHealth(DemoGraphs.answer("GET", Graphs.HEALTH_PATH))));
-      // attention (demo-memory-attention): paused by its cap, Telegram's import on and its backup behind
+      // paused (demo-memory-paused): paused by its cap, Telegram's import on and its backup behind
       Graphs.Health h = health(false);
       o = Connect.overview(new JSONObject(new String(DemoConnect.INSTANCE.send("GET", Connect.BASE, null).bytes, StandardCharsets.UTF_8)));
       assertEquals("done", o.get("telegram").history.state);
