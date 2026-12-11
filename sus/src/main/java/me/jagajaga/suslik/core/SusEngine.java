@@ -2501,7 +2501,8 @@ public final class SusEngine implements Client.Engine {
       } finally {
         inListPass = false;
       }
-      // feature: chats.organiser: the first list asked for after the organiser's job ended settles its hold.
+      // The first list asked for after the organiser's job ended settles its hold.
+      // feature: chats.organiser
       if (error == null && holdSettlesAfter >= 0 && request > holdSettlesAfter) {
         holdSettlesAfter = -1;
         releaseHold(archiveHold.settled());
