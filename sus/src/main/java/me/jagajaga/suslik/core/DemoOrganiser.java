@@ -39,7 +39,7 @@ final class DemoOrganiser {
    * then the most recently used. Title, reason, code, reference, days since he last opened it.
    */
   private static final Object[][] TIDY = {
-    {"Packing list for the cabin", "A list you came back to · Unopened for 3 weeks", "quiet", true, 21},
+    {"Packing list for the cabin", "A list you came back to; nothing new in it", "quiet", true, 21},
     {"Cabin booking for the weekend", "Booking confirmed; nothing open", "oneOff", false, 24},
     {"Golvik weather", "Weather for a trip · Trip is over", "faded", false, 33},
     {"Was the Acme fee taken twice?", "Acme fee question · Answered; nothing open", "oneOff", false, 41},

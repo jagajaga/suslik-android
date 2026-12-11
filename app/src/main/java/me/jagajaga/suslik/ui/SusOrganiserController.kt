@@ -84,39 +84,50 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
     return item
   }
 
-  /** A chat's row: Telegram X's chat row, and at its end the Keep switch with its word (the whole row flips it). */
+  /**
+   * A chat's row: Telegram X's chat row, its reason on as many lines as it needs (the row grows: nothing is cut), and
+   * at its end the Keep switch with its word above it (the whole row flips it).
+   */
   override fun createRow(): View {
     val ctx = context()
     val frame = FrameLayout(ctx)
     frame.id = R.id.btn_suslikOrganiserRow
-    frame.layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(80f))
+    frame.layoutParams = RecyclerView.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+    frame.minimumHeight = Screen.dp(80f)
     Views.setClickable(frame)
     RippleSupport.setSimpleWhiteBackground(frame, this)
     frame.setOnClickListener(this)
     val chat = BetterChatView(ctx, tdlib)
     chat.attach()
-    frame.addView(chat, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT).apply {
-      marginEnd = Screen.dp(KEEP_WIDTH_DP)
-    })
-    // The switch's track starts 12 dp into its 66 dp: the word sits just before it.
+    chat.setSubtitleGrows(true)
+    frame.addView(chat, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+      Gravity.CENTER_VERTICAL).apply { marginEnd = Screen.dp(KEEP_WIDTH_DP) })
+    // TogglerView draws its track 12..46 dp into its 66 dp, 20..34 dp from its top: the switch sits a little below the
+    // row's middle and the word is centred over the track just above it.
     val toggler = TogglerView(ctx)
     toggler.id = R.id.btn_suslikOrganiserKeep
     toggler.init(false)
     addThemeInvalidateListener(toggler)
     frame.addView(toggler, FrameLayout.LayoutParams(Screen.dp(66f), Screen.dp(48f), Gravity.END or Gravity.CENTER_VERTICAL).apply {
       marginEnd = Screen.dp(4f)
-      bottomMargin = Screen.dp(3f)
+      topMargin = Screen.dp(11f)
     })
     val word = TextView(ctx)
     word.text = "Keep"
     word.typeface = Fonts.getRobotoRegular()
-    word.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15f)
+    word.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f)
+    word.gravity = Gravity.CENTER
+    word.includeFontPadding = false
     word.setTextColor(Theme.getColor(ColorId.textLight))
     addThemeTextColorListener(word, ColorId.textLight)
     word.isSingleLine = true
     word.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-    frame.addView(word, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-      Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = Screen.dp(4f + 66f) })
+    frame.addView(word, FrameLayout.LayoutParams(Screen.dp(50f), FrameLayout.LayoutParams.WRAP_CONTENT,
+      Gravity.END or Gravity.CENTER_VERTICAL).apply {
+      // The track's middle is 4 + (66 - 29) = 41 dp from the row's end; the 50 dp word centred on it ends 16 dp from it.
+      marginEnd = Screen.dp(41f - 25f)
+      bottomMargin = Screen.dp(30f)
+    })
     return frame
   }
 
@@ -137,7 +148,7 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
     val why = SusOrganiser.rowLine(it, me.jagajaga.suslik.core.When.nowSeconds(), me.jagajaga.suslik.core.When.local())
     val line = if (it.reference) listOf(REFERENCE, why).filter { s -> s.isNotEmpty() }.joinToString(" · ") else why
     if (it.reference) row.setSubtitleIcon(R.drawable.baseline_bookmark_16, ColorId.iconActive) else row.setSubtitleIcon(0, ColorId.NONE)
-    row.setSubtitleLines(2)
+    row.setSubtitleLines(4)
     row.setSubtitleKeepsNewLines(true)
     row.setSubtitle(line)
     val kept = keeps.keeps(it.chatId)
@@ -241,7 +252,7 @@ class SusOrganiserController(context: Context, tdlib: Tdlib) : SusList(context, 
 
   private companion object {
     /** The Keep word and switch at the row's end: the chat row stops before them. */
-    const val KEEP_WIDTH_DP = 4f + 66f + 40f
+    const val KEEP_WIDTH_DP = 4f + 66f
     const val REFERENCE = "Reference"
   }
 }
