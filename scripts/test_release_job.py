@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Guards for the `release` job in .github/workflows/ci.yml (the gated APK as the latest GitHub release).
+"""Guards for the `release` job in .github/workflows/ci.yml (the gated APK as a GitHub prerelease, the upstream
+channel), for promote.yml (a prerelease made stable) and for scripts/next-version.sh (the next version number).
   python3 scripts/test_release_job.py"""
 import json
 import os
@@ -15,6 +16,8 @@ CI = os.path.join(HERE, "..", ".github", "workflows", "ci.yml")
 CERT = os.path.join(HERE, "..", ".github", "release-cert.sha256")
 DIGEST = os.path.join(HERE, "apk-signer-digest.sh")
 TAG_CHECK = os.path.join(HERE, "release-tag-check.sh")
+NEXT_VERSION = os.path.join(HERE, "next-version.sh")
+PROMOTE = os.path.join(HERE, "..", ".github", "workflows", "promote.yml")
 SHA = "a" * 40
 OTHER = "b" * 40
 NOT_FOUND = (1, '{"message":"Not Found","status":"404"}', "gh: Not Found (HTTP 404)")
@@ -43,6 +46,40 @@ def tag_check(answers):
         env = dict(os.environ, GITHUB_REPOSITORY="o/r", GH=f"{sys.executable} -I {fake}",
                    FAKE_GH=json.dumps({f"repos/o/r/{k}": list(v) for k, v in answers.items()}))
         return subprocess.run([TAG_CHECK, "v2.1.5", SHA], capture_output=True, text=True, env=env)
+
+
+# What `curl ... -o FILE -w '%{http_code}' URL` does for a fake: FAKE_CURL maps a URL's path and query (after the API
+# root) to [status, body]; a URL not in it is a 404.
+FAKE_CURL = """import json, os, sys
+answers = json.loads(os.environ["FAKE_CURL"])
+args = sys.argv[1:]
+out, url = args[args.index("-o") + 1], args[-1]
+code, body = answers.get(url.replace("https://api.test/", "", 1), [404, '{"message":"Not Found"}'])
+open(out, "w").write(body)
+sys.stdout.write(str(code))
+"""
+
+
+def next_version(answers, token="t"):
+    """Runs next-version.sh android against a fake curl answering `answers` ({path?query: (status, json)})."""
+    with tempfile.TemporaryDirectory() as d:
+        fake = os.path.join(d, "fake_curl.py")
+        with open(fake, "w", encoding="utf-8") as f:
+            f.write(FAKE_CURL)
+        env = dict(os.environ, GITHUB_REPOSITORY="o/r", GITHUB_TOKEN=token, GITHUB_API_URL="https://api.test",
+                   CURL=f"{sys.executable} -I {fake}",
+                   FAKE_CURL=json.dumps({k: [v[0], json.dumps(v[1]) if not isinstance(v[1], str) else v[1]] for k, v in answers.items()}))
+        if not token:
+            env.pop("GITHUB_TOKEN")
+        return subprocess.run(["sh", NEXT_VERSION, "android"], capture_output=True, text=True, env=env)
+
+
+def rel(tag, draft=False, pre=False):
+    return {"tag_name": tag, "draft": draft, "prerelease": pre}
+
+
+RELEASES = "repos/o/r/releases?per_page=100&page=1"
+TAGS = "repos/o/r/git/matching-refs/tags/v"
 
 
 def block(name):
@@ -79,11 +116,79 @@ class ReleaseJob(unittest.TestCase):
         self.assertIn('[ "$have" = "SHA256SUMS,suslik.apk,update.json" ]', job)
         self.assertIn('gh release upload "$tag" suslik.apk SHA256SUMS update.json --clobber', job)
 
-    def test_stable_asset_name_and_latest(self):
+    def test_stable_asset_name_and_prerelease_never_latest(self):
+        # Every CI build is upstream (a prerelease); only promote.yml makes one stable (latest).
         job = block("release")
         self.assertIn('gh release create "$tag" suslik.apk SHA256SUMS update.json ', job)
-        self.assertIn("--latest", job)
+        self.assertIn("--prerelease --latest=false", job)
+        self.assertIsNone(re.search(r"--latest(?!=false)", job), "the release job must never mark a release latest")
+        self.assertNotIn("--prerelease=false", job)
         self.assertIn("release-cert.sha256", job)
+        self.assertIn("is marked latest; only promote.yml makes a release stable", job)
+
+    def test_no_workflow_but_promote_marks_a_release_latest(self):
+        wf = os.path.join(HERE, "..", ".github", "workflows")
+        for name in sorted(os.listdir(wf)):
+            if name == "promote.yml":
+                continue
+            with open(os.path.join(wf, name), encoding="utf-8") as f:
+                text = f.read()
+            self.assertIsNone(re.search(r"--latest(?!=false)|make_latest:\s*['\"]?true|--prerelease=false", text),
+                              f"{name} makes a release stable; only promote.yml does")
+
+    def test_promote_flips_an_existing_release_without_rebuilding(self):
+        with open(PROMOTE, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("workflow_dispatch:", text)
+        self.assertIn("      tag:", text)
+        self.assertIn('gh release edit "$tag" --prerelease=false --latest', text)
+        self.assertIn("if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request'", text)
+        self.assertIn("runs-on: [self-hosted, suslik-linux]", text)
+        self.assertIn("group: github-release", text)   # never at the same time as ci.yml's release job
+        self.assertIn("contents: write", text)
+        for word in ("gradlew", "upload", "gh release create", "actions/checkout"):
+            self.assertNotIn(word, text)
+        # refusals: a draft, a missing release, an older one; the default skips drafts and takes prereleases only
+        self.assertIn("is a draft", text)
+        self.assertIn("no release $tag", text)
+        self.assertIn("is older than the stable release", text)
+        self.assertIn("select(.draft | not) | select(.prerelease)", text)
+        # the input reaches the script only through the environment, never pasted into it
+        self.assertNotRegex(text.split("run: |", 1)[1], r"\$\{\{")
+
+    def test_next_version_counts_prereleases(self):
+        r = next_version({RELEASES: (200, [rel("v2.1.95"), rel("v2.1.97", pre=True), rel("v2.1.99", draft=True),
+                                           rel("emulator-apk-spike", draft=True), rel("captures-x", pre=True)]),
+                          TAGS: (200, [{"ref": "refs/tags/v2.1.96"}])})
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "2.1.98"), r.stderr)
+
+    def test_next_version_counts_a_bare_tag(self):
+        r = next_version({RELEASES: (200, [rel("v2.1.95")]), TAGS: (200, [{"ref": "refs/tags/v2.1.120"}, {"ref": "refs/tags/v2.1.9x"}])})
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "2.1.121"), r.stderr)
+
+    def test_next_version_compares_numbers_not_text(self):
+        r = next_version({RELEASES: (200, [rel("v2.1.9"), rel("v2.1.10", pre=True)]), TAGS: (404, {"message": "Not Found"})})
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "2.1.11"), r.stderr)
+
+    def test_next_version_never_below_the_version_file(self):
+        with open(os.path.join(HERE, "..", "VERSION"), encoding="utf-8") as f:
+            base = f.read().strip()
+        r = next_version({RELEASES: (200, []), TAGS: (404, "")})
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, base), r.stderr)
+        r = next_version({}, token="")
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, base), r.stderr)
+
+    def test_next_version_reads_every_page(self):
+        page1 = [rel("v1.0.%d" % i) for i in range(100)]
+        r = next_version({RELEASES: (200, page1), "repos/o/r/releases?per_page=100&page=2": (200, [rel("v2.1.150", pre=True)]),
+                          TAGS: (200, [])})
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "2.1.151"), r.stderr)
+
+    def test_next_version_fails_loudly(self):
+        for answers in ({RELEASES: (500, "{}"), TAGS: (200, [])}, {RELEASES: (200, []), TAGS: (502, "{}")}):
+            r = next_version(answers)
+            self.assertNotEqual(r.returncode, 0, r.stdout)
+            self.assertEqual(r.stdout, "")
 
     def test_no_secret_but_the_github_token(self):
         self.assertEqual(re.findall(r"secrets\.(\w+)", block("release")), ["GITHUB_TOKEN"])

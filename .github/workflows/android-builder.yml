@@ -220,7 +220,7 @@ jobs:
           CMAKE_BUILD_PARALLEL_LEVEL: '8'
           SUSLIK_CCACHE: '1'
           RUNNER_TRACKING_ID: ''   # let the Gradle daemon survive the end of the job
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # scripts/next-version.sh reads the latest release
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # scripts/next-version.sh reads the published versions
         run: |
           start=$(date +%s)
           export TMPDIR="$SUSLIK_BUILD_ROOT/tmp"

@@ -1,23 +1,62 @@
 #!/bin/sh
-# Prints the version of the next release ("2.1.5"): one patch above the latest GitHub release, and never below the
-# VERSION file (owner: "normal numbers for versions"; raise the major or minor by editing VERSION).
+# Prints the version of the next release ("2.1.5"): one patch above the highest vX.Y.Z this repository has published
+# (its GitHub releases, prereleases included, and its tags; drafts never count), and never below the VERSION file
+# (owner: "normal numbers for versions"; raise the major or minor by editing VERSION).
 #   next-version.sh android|mac
+# Not "releases/latest": that is the newest stable release only, and every CI build is a prerelease (upstream) until
+# promote.yml makes it stable, so counting from it would hand out a number a prerelease already has.
+# CURL (default curl) is the command run for the API calls: the tests put a fake there.
 set -eu
 base=$(tr -d ' \n' < "$(dirname "$0")/../VERSION")
 case "$base" in *[!0-9.]*|"") echo "next-version: VERSION must be like 2.1.4, got '$base'" >&2; exit 1;; esac
 case "${1:-}" in android|mac) ;; *) echo "usage: next-version.sh android|mac" >&2; exit 1 ;; esac
-# The published version is the tag of this repository's latest GitHub release (v2.1.4; drafts never count), read with
-# GITHUB_TOKEN from GITHUB_REPOSITORY (both set in CI). Without them (a local build): VERSION as it is.
+# Read with GITHUB_TOKEN from GITHUB_REPOSITORY (both set in CI). Without them (a local build): VERSION as it is.
 [ -n "${GITHUB_TOKEN:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "$base"; exit 0; }
 api=${GITHUB_API_URL:-https://api.github.com}
-body=$(mktemp); trap 'rm -f "$body"' EXIT
-code=$(curl -sS --max-time 20 -o "$body" -w '%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" \
-  -H 'Accept: application/vnd.github+json' "$api/repos/$GITHUB_REPOSITORY/releases/latest") || code=000
-# No release yet: VERSION as it is. Any other failure stops the build rather than reuse a released number.
-[ "$code" = 404 ] && { echo "$base"; exit 0; }
-[ "$code" = 200 ] || { echo "next-version: reading the latest release failed (HTTP $code)" >&2; exit 1; }
-pub=$(tr -d '\n' < "$body" | sed -n 's/.*"tag_name" *: *"v\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p')
-[ -n "$pub" ] || { echo "next-version: the latest release has no v<major>.<minor>.<patch> tag" >&2; exit 1; }
-next="${pub%.*}.$(( ${pub##*.} + 1 ))"
-# The higher of the two.
-printf '%s\n%s\n' "$base" "$next" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1
+CURL=${CURL:-curl}
+dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
+
+# get <url> <file>: the answer's status code on stdout ("000" when there was none)
+get() {
+  $CURL -sS --max-time 20 -o "$2" -w '%{http_code}' -H "Authorization: Bearer $GITHUB_TOKEN" \
+    -H 'Accept: application/vnd.github+json' "$1" || echo 000
+}
+
+# Every release, 100 a page (at most 20 pages). Any failure stops the build rather than reuse a released number.
+page=1
+while :; do
+  code=$(get "$api/repos/$GITHUB_REPOSITORY/releases?per_page=100&page=$page" "$dir/releases-$page.json")
+  [ "$code" = 200 ] || { echo "next-version: listing the releases failed (HTTP $code)" >&2; exit 1; }
+  n=$(python3 -I -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$dir/releases-$page.json")
+  [ "$n" -ge 100 ] && [ "$page" -lt 20 ] || break
+  page=$((page + 1))
+done
+# The v-tags (a 404: no tag yet).
+code=$(get "$api/repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" "$dir/tags.json")
+case "$code" in
+  200) ;;
+  404) echo '[]' > "$dir/tags.json" ;;
+  *) echo "next-version: listing the tags failed (HTTP $code)" >&2; exit 1 ;;
+esac
+
+python3 -I - "$base" "$dir" <<'EOF'
+import glob, json, os, re, sys
+base, d = sys.argv[1], sys.argv[2]
+V = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+found = []
+for f in sorted(glob.glob(os.path.join(d, "releases-*.json"))):
+    for r in json.load(open(f)):
+        if not r.get("draft"):
+            m = V.match(r.get("tag_name") or "")
+            if m:
+                found.append(tuple(map(int, m.groups())))
+for t in json.load(open(os.path.join(d, "tags.json"))):
+    m = V.match((t.get("ref") or "").replace("refs/tags/", "", 1))
+    if m:
+        found.append(tuple(map(int, m.groups())))
+want = tuple(int(x) for x in base.split("."))
+if found:
+    top = max(found)
+    want = max(want, top[:2] + (top[2] + 1,))
+print(".".join(map(str, want)))
+EOF

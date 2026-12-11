@@ -542,9 +542,11 @@ run by the safety guards).
   `emulator-snapshot.sh`, never saved over). Only a gated APK
   goes out, and only as a GitHub release: the release job checks it is signed with the release key
   (`.github/release-cert.sha256`) and makes the GitHub release `v<version>` with `suslik.apk`, `SHA256SUMS` and
-  `update.json` (version, SHA-256, size and Changelog notes), marked latest. Every Suslik server fetches the latest
-  release and serves it as `/app/version.json` and `/app/suslik.apk` for the in-app updater. The setup page's
-  download is `releases/latest/download/suslik.apk`. The server's `/.well-known/assetlinks.json` names the same
+  `update.json` (version, SHA-256, size and Changelog notes) as a prerelease: the upstream channel, never marked
+  latest. `promote.yml` (by hand) makes an existing prerelease a full release marked latest, without a rebuild: the
+  stable channel. Every Suslik server fetches the newest release of its channel (prereleases only on upstream) and
+  serves it as `/app/version.json` and `/app/suslik.apk` for the in-app updater. The setup page's download is
+  `releases/latest/download/suslik.apk`, the stable one. The server's `/.well-known/assetlinks.json` names the same
   release certificate (link handling and passkeys). A hung app fails the gate, so it is never released.
 - `emulator.yml`: manual captures on the same self-hosted emulator, jobs in parallel; the screenshots go to the draft
   release `captures-<branch>`. `.github/scripts/captures.sh <branch> "<pages>" [outdir]` starts it from `spike` for a
@@ -564,6 +566,7 @@ is out of date):
 | `dependency-submission.yml` | push, workflow_dispatch, schedule | Submits the Gradle dependency graph of spike to GitHub, so Dependabot alerts (and Dependabot's security updates) cover the libraries the app builds with. |
 | `drafts.yml` | schedule, delete, workflow_dispatch | Deletes CI's temporary draft releases (emulator-apk-&lt;branch>, captures-&lt;branch>[-&lt;tag>]) so they do not pile up: a branch's drafts as soon as the branch is deleted, the rest once they are a day old … |
 | `emulator.yml` | workflow_dispatch | Runs the arm64 APK of a branch's newest build-server run (draft release "emulator-apk-&lt;branch>") on an x86_64 emulator with ARM translation (KVM, on the CI build server's runners), in the offline … |
+| `promote.yml` | workflow_dispatch | Makes an existing prerelease (the upstream channel: every gated build ci.yml releases) the stable release: a full release marked latest, so .../releases/latest/download/suslik.apk and every server on … |
 <!-- /generated:workflows -->
 
 ## Testing
