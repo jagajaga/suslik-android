@@ -101,7 +101,9 @@ public final class SusEngine implements Client.Engine {
 
     /**
      * A change made offline was refused by the server once it could be sent (feature cache.offline): it was taken back
-     * on screen; [what] is "title", "archived", "muted", "markedUnread", "read" or the app's request key.
+     * on screen; [what] is "title", "archived", "muted", "markedUnread", "read" or the app's request key; or
+     * {@link #ORGANISER_REFUSED} when the organiser's job did not archive chats he archived (they came back; [message] is
+     * the whole sentence).
      */
     default void onChangeRefused (String what, String message) { }
   }
@@ -666,6 +668,10 @@ public final class SusEngine implements Client.Engine {
       // feature: chats.new_thread
       case SusFunctions.ContinueChat.CONSTRUCTOR:
         continueChat(p, (SusFunctions.ContinueChat) f);
+        return;
+      // feature: chats.organiser
+      case SusFunctions.OrganiserArchive.CONSTRUCTOR:
+        organiserArchive(p, (SusFunctions.OrganiserArchive) f);
         return;
       case SusFunctions.Api.CONSTRUCTOR: {
         SusFunctions.Api a = (SusFunctions.Api) f;
@@ -1787,7 +1793,11 @@ public final class SusEngine implements Client.Engine {
       // feature: chats.organiser
       @Override
       public void onOrganiser (String json) {
-        post(() -> { if (backend == b) applyOrganiser(json); });
+        post(() -> {
+          if (backend != b) return;
+          applyOrganiser(json);
+          organiserSeen();
+        });
       }
 
       // feature: chats.folders.tidy
@@ -1984,8 +1994,112 @@ public final class SusEngine implements Client.Engine {
         return;
       }
       applyOrganiser(json);
+      organiserSeen();
     }));
   }
+
+  /** The organiser's archiving shown at once (core/ArchiveHold): chats held archived, or back after Undo. */
+  // feature: chats.organiser
+  private final ArchiveHold archiveHold = new ArchiveHold();
+
+  /** [info] with the organiser's held archiving over it (the server's job has not finished with the chat). */
+  private SusModel.ChatInfo withHeldArchive (SusModel.ChatInfo info) {
+    Boolean held = archiveHold.over(info.id);
+    if (held == null || held == info.archived) return info;
+    SusModel.ChatInfo n = info.copy();
+    n.archived = held;
+    return n;
+  }
+
+  /** Chat lists asked for so far, and the one the hold waits for (after its job ended; -1: none). */
+  private int listRequests;
+  private int holdSettlesAfter = -1;
+
+  /**
+   * The organiser's view changed: when the job it shows has ended (or stopped), the chat list is fetched again, and
+   * with it the held chats are let go (each to the server's word on it); one already on its way may be from before.
+   */
+  private void organiserSeen () {
+    if (!archiveHold.active() || !archiveHold.onView(organiserView)) return;
+    holdSettlesAfter = listRequests;
+    if (chatsLoading) refreshAgain = true;
+    else refreshChats();
+  }
+
+  /**
+   * Archive on the organiser's review, Try again, or the Undo after it: the chats move on screen at once, then the call
+   * goes; they stay so until the server's job ends (organiserSeen, or every chat archived on the server). A failed
+   * call puts them back as the server has them.
+   */
+  private void organiserArchive (Pending p, SusFunctions.OrganiserArchive f) {
+    SusBackend b = backend;
+    if (b == null || !isReady()) {
+      reply(p, new TdApi.Error(401, "Not signed in"));
+      return;
+    }
+    java.util.Set<Long> ids;
+    if (f.undo) {
+      ids = archiveHold.undo();
+    } else {
+      List<Long> list = new ArrayList<>();
+      if (f.chatIds != null) for (long id : f.chatIds) list.add(id);
+      ids = archiveHold.archive(list, f.carryOn);
+    }
+    log("organiser: %s %d chat(s) on screen at once", f.undo ? "undo" : "archive", ids.size());
+    for (Long id : ids) {
+      ChatState c = chats.get(id);
+      if (c != null) applyChat(c.info.copy());
+    }
+    b.request("POST", f.path, f.body, onThread((json, error) -> {
+      if (backend != b) return;
+      if (error != null) {
+        log("organiser: %s refused: %s", f.undo ? "undo" : "archive", error.getMessage());
+        releaseHold(archiveHold.cancel());
+        reply(p, toError(error));
+        return;
+      }
+      if (f.undo) releaseHold(archiveHold.cancel());
+      else archiveHold.accepted();
+      applyOrganiser(json);
+      organiserSeen();
+      reply(p, new TdApi.Text(json));
+      if (archiveHold.active()) refreshOrganiser(); // an event newer than this answer may have come first
+    }));
+  }
+
+  /**
+   * The hold ends: each chat goes to the server's word on it (a chat it never archived comes back to the list), and
+   * the chats that came back are named with why.
+   */
+  private void releaseHold (ArchiveHold.Release r) {
+    if (r == null) return;
+    java.util.Set<Long> ids = new java.util.LinkedHashSet<>(r.archived.keySet());
+    ids.addAll(r.back);
+    for (Long id : ids) {
+      ChatState c = chats.get(id);
+      Boolean said = r.archived.get(id);
+      boolean archived = said != null ? said : !r.back.contains(id) && c != null && c.info.archived;
+      if (c == null || c.info.archived == archived) continue;
+      SusModel.ChatInfo n = c.info.copy();
+      n.archived = archived;
+      applyChat(n);
+    }
+    if (!archiveHold.settling()) holdSettlesAfter = -1;
+    log("organiser: hold released (%d back%s)", r.back.size(), r.reason != null && !r.reason.isEmpty() ? ": " + r.reason : "");
+    String text = ArchiveHold.backText(r);
+    Notifier n = notifier;
+    if (text != null && n != null) {
+      try {
+        n.onChangeRefused(ORGANISER_REFUSED, text);
+      } catch (Throwable t) {
+        log("notifier failed: %s", t);
+      }
+    }
+    if (r.reason == null) refreshChats(); // after Undo or a failed call: what the server holds (a settled hold has it)
+  }
+
+  /** onChangeRefused's [what] when the organiser did not archive some chats he archived; the message says it all. */
+  public static final String ORGANISER_REFUSED = "organiser";
 
   // Tidy up (core/Tidy): the server's view arrives as the "tidy" event; the app keeps it (its cache) and shows it.
 
@@ -2377,6 +2491,7 @@ public final class SusEngine implements Client.Engine {
     List<Runnable> after = new ArrayList<>(afterNextRefresh);
     afterNextRefresh.clear();
     SusBackend b = backend;
+    int request = ++listRequests;
     b.listChats(onThread((list, error) -> {
       if (backend != b) return;
       inListPass = true;
@@ -2385,6 +2500,12 @@ public final class SusEngine implements Client.Engine {
         applyChatList(list, error, after);
       } finally {
         inListPass = false;
+      }
+      // The first list asked for after the organiser's job ended settles its hold.
+      // feature: chats.organiser
+      if (error == null && holdSettlesAfter >= 0 && request > holdSettlesAfter) {
+        holdSettlesAfter = -1;
+        releaseHold(archiveHold.settled());
       }
     }));
   }
@@ -2579,7 +2700,7 @@ public final class SusEngine implements Client.Engine {
   }
 
   private void applyChat (SusModel.ChatInfo info) {
-    info = withPendingChat(withPendingPin(info));
+    info = withHeldArchive(withPendingChat(withPendingPin(info)));
     ChatState c = chats.get(info.id);
     boolean background = BackgroundWork.setChatCount(info.id, info.backgroundRunning);
     if ((noteCombining(info) || background) && c != null) emitListLine(info.id);
@@ -2782,7 +2903,9 @@ public final class SusEngine implements Client.Engine {
     boolean back = !onServer(info.id);
     unlisted.remove(info.id);
     deletedHere.remove(info.id); // it really is back
+    archiveHold.seen(info.id, info.archived); // the server's word, before the hold is laid over it
     applyChat(info);
+    if (archiveHold.active()) releaseHold(archiveHold.onConfirmed());
     if (back) pushDraft(info.id);
   }
 

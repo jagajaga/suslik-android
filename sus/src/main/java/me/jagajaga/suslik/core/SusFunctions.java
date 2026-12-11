@@ -315,6 +315,35 @@ public final class SusFunctions {
   }
 
   /**
+   * The organiser's Archive (its review, "Tidy chats now", Try again) or the Undo after it (feature chats.organiser,
+   * core/ArchiveHold): [chatIds] leave the chat list for the Archive at once ([undo]: the approval's chats come back at
+   * once), then POST [path] with [body] goes to the server, and they stay so over every chat list and event until the
+   * server's job ends. [carryOn]: Try again, the same approval going on. Returns the answer (the organiser's view) as
+   * TdApi.Text; a failed call puts every chat back as the server has it.
+   */
+  public static final class OrganiserArchive extends TdApi.Function<TdApi.Text> {
+    public static final int CONSTRUCTOR = 0x5a5a0044;
+    public long[] chatIds;
+    public boolean undo;
+    public boolean carryOn;
+    public String path;
+    public String body;
+
+    public OrganiserArchive (long[] chatIds, boolean undo, boolean carryOn, String path, String body) {
+      this.chatIds = chatIds;
+      this.undo = undo;
+      this.carryOn = carryOn;
+      this.path = path;
+      this.body = body;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
+
+  /**
    * "Continue in new chat" from the message [messageId] (Telegram X's id) of [chatId] (feature chats.new_thread,
    * core/NewThread): POST /api/v1/chats/:id/continue with [clientKey] as its Idempotency-Key. The new chat is in the
    * chat list before the answer comes back (from the answer itself, not only the live event). Returns the gateway's

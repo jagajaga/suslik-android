@@ -63,9 +63,19 @@ public class OrganiserArchiveAtOnceTest {
   public void theLineShowsBeforeTheCallGoes () throws IOException {
     String approve = body(read("SusChatOrganiser.kt"), "approve");
     int shown = approve.indexOf("SusEngine.setOrganiser(shown)");
-    int call = approve.indexOf("call(c, \"POST\", SusOrganiser.APPROVE");
+    int call = approve.indexOf("move(c, SusFunctions.OrganiserArchive(ids.toLongArray(), false, carryOn, SusOrganiser.APPROVE");
     assertTrue("the \"Archiving n chats…\" view is applied", shown >= 0 && approve.contains("SusOrganiser.approving("));
     assertTrue("before the call goes", call > shown);
+    assertTrue("the chats it archives are the preview's minus the kept ones", approve.contains("SusOrganiser.archivingIds(before.offer(), exclude)"));
     assertTrue("a second press starts nothing", approve.indexOf("if (approving) return") >= 0 && approve.indexOf("if (approving) return") < call);
+  }
+
+  /** Undo after Archive brings the chats back on screen at once too (the engine's hold), not when the server answers. */
+  @Test
+  public void undoMovesTheChatsBackAtOnce () throws IOException {
+    String undo = body(read("SusChatOrganiser.kt"), "undoJob");
+    assertTrue(undo, undo.contains("SusFunctions.OrganiserArchive(LongArray(0), true, false, SusOrganiser.UNDO"));
+    String retry = body(read("SusChatOrganiser.kt"), "retry");
+    assertTrue("Try again carries the same approval on", retry.contains("approve(c, emptyList(), a.count, true)"));
   }
 }

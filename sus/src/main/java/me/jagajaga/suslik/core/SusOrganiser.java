@@ -10,6 +10,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -313,6 +314,15 @@ public final class SusOrganiser {
   public static List<Long> excluded (Preview p, Set<Long> ticked) {
     List<Long> out = new ArrayList<>();
     if (p != null) for (Item it : p.items) if (!ticked.contains(it.chatId)) out.add(it.chatId);
+    return out;
+  }
+
+  /** The chats Archive takes away: the preview's, minus the ones he kept ([exclude]), in the preview's order. */
+  public static List<Long> archivingIds (Preview p, Collection<Long> exclude) {
+    List<Long> out = new ArrayList<>();
+    if (p == null) return out;
+    Set<Long> kept = new HashSet<>(exclude != null ? exclude : Collections.<Long>emptyList());
+    for (Item it : p.items) if (!kept.contains(it.chatId)) out.add(it.chatId);
     return out;
   }
 
