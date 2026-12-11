@@ -29,6 +29,10 @@ public final class SusOrganiser {
   public static final String PATH = "/api/v1/organiser";
   public static final String APPROVE = PATH + "/approve";
   public static final String UNDO = PATH + "/undo";
+  /** POST: "Tidy chats now", a fresh preview at his level (feature chats.tidy_now). */
+  public static final String TIDY = PATH + "/tidy";
+  /** PUT {level}: Settings ▸ Chats ▸ Auto-archive (feature chats.auto_archive_level). */
+  public static final String LEVEL = PATH + "/level";
 
   /** PUT turns Keep visible on for the chat, DELETE turns it off. */
   public static String keepPath (long chatId) {
@@ -38,29 +42,59 @@ public final class SusOrganiser {
   /** One chat the preview offers to archive. */
   public static final class Item {
     public final long chatId;
-    public final String title, reason, kind;
+    /** code: the reason's kind (feed, muted, oneOff, faded, quiet, series, model; "" from an older server). */
+    public final String title, reason, kind, code;
     /** Unix seconds; 0 when the server does not know. */
     public final long lastOpened;
+    /** A chat he keeps to look things up (only a Tidy offers one): the row says "Reference". */
+    public final boolean reference;
 
     public Item (long chatId, String title, String reason, String kind, long lastOpened) {
+      this(chatId, title, reason, kind, "", false, lastOpened);
+    }
+
+    public Item (long chatId, String title, String reason, String kind, String code, boolean reference, long lastOpened) {
       this.chatId = chatId;
       this.title = title;
       this.reason = reason;
       this.kind = kind;
+      this.code = code;
+      this.reference = reference;
       this.lastOpened = lastOpened;
     }
   }
 
   public static final class Preview {
     public final int count;
-    /** "Suslik can archive 54 chats you haven't needed". */
-    public final String text;
+    /** "Suslik can archive 54 chats you haven't needed"; title: "Archive 54 chats?" (the review's title). */
+    public final String text, title;
+    /** Riskiest first, as the server sends them. */
     public final List<Item> items;
+    /** A "Tidy chats now" preview he asked for (not the daily one). */
+    public final boolean manual;
 
     public Preview (int count, String text, List<Item> items) {
+      this(count, text, "", false, items);
+    }
+
+    public Preview (int count, String text, String title, boolean manual, List<Item> items) {
       this.count = count;
       this.text = text;
+      this.title = title;
+      this.manual = manual;
       this.items = items;
+    }
+  }
+
+  /** An auto-archive level as the server words it: gentle, normal, aggressive (Settings ▸ Chats ▸ Auto-archive). */
+  // feature: chats.auto_archive_level
+  public static final class Level {
+    public final String id, title, detail;
+
+    public Level (String id, String title, String detail) {
+      this.id = id;
+      this.title = title;
+      this.detail = detail;
     }
   }
 
@@ -113,6 +147,11 @@ public final class SusOrganiser {
     public final int archivedToday, filedToday, suggestsToday;
     public final Map<Long, String> reasons;
     public final Set<Long> keepVisible;
+    /** His auto-archive level ("" from a server without levels) and the levels to choose from (empty then). */
+    public final String level;
+    public final List<Level> levels;
+    /** The run of his last approval (what Undo after a Tidy puts back); 0 when none. */
+    public final long undoRun;
 
     public View (boolean enabled, boolean approved, Preview preview, Note note, int archivedToday, int filedToday, int suggestsToday,
                  Map<Long, String> reasons, Set<Long> keepVisible) {
@@ -121,6 +160,14 @@ public final class SusOrganiser {
 
     public View (boolean enabled, boolean approved, Preview preview, Note note, Archiving archiving, int archivedToday, int filedToday,
                  int suggestsToday, Map<Long, String> reasons, Set<Long> keepVisible) {
+      this(enabled, approved, preview, note, archiving, archivedToday, filedToday, suggestsToday, reasons, keepVisible, "", Collections.emptyList(), 0);
+    }
+
+    public View (boolean enabled, boolean approved, Preview preview, Note note, Archiving archiving, int archivedToday, int filedToday,
+                 int suggestsToday, Map<Long, String> reasons, Set<Long> keepVisible, String level, List<Level> levels, long undoRun) {
+      this.level = level;
+      this.levels = levels;
+      this.undoRun = undoRun;
       this.enabled = enabled;
       this.approved = approved;
       this.preview = preview;
@@ -147,6 +194,17 @@ public final class SusOrganiser {
     public Preview offer () {
       return enabled && preview != null && !preview.items.isEmpty() ? preview : null;
     }
+
+    /** The server can tidy now and has levels (an older one has neither): the chat list's ⋮ offers Tidy chats now. */
+    public boolean canTidy () {
+      return !levels.isEmpty();
+    }
+
+    /** His level as the server words it, or null (an older server, or a level it no longer lists). */
+    public Level currentLevel () {
+      for (Level l : levels) if (l.id.equals(level)) return l;
+      return null;
+    }
   }
 
   public static final View EMPTY = new View(false, false, null, null, 0, 0, 0, Collections.emptyMap(), Collections.emptySet());
@@ -165,9 +223,11 @@ public final class SusOrganiser {
           JSONObject it = a.getJSONObject(i);
           long id = it.optLong("chatId", 0);
           if (id == 0) continue;
-          items.add(new Item(id, it.optString("title", ""), it.optString("reason", "").trim(), it.optString("kind", ""), it.optLong("lastOpened", 0)));
+          items.add(new Item(id, it.optString("title", ""), it.optString("reason", "").trim(), it.optString("kind", ""),
+            it.optString("code", ""), it.optBoolean("reference", false), it.optLong("lastOpened", 0)));
         }
-        preview = new Preview(p.optInt("count", items.size()), p.optString("text", ""), items);
+        preview = new Preview(p.optInt("count", items.size()), p.optString("text", ""), p.optString("title", "").trim(),
+          p.optBoolean("manual", false), items);
       }
       Note note = null;
       JSONObject n = o.optJSONObject("note");
@@ -190,8 +250,16 @@ public final class SusOrganiser {
       Set<Long> keep = new LinkedHashSet<>();
       JSONArray kv = o.optJSONArray("keepVisible");
       if (kv != null) for (int i = 0; i < kv.length(); i++) keep.add(kv.getLong(i));
+      List<Level> levels = new ArrayList<>();
+      JSONArray ls = o.optJSONArray("levels");
+      if (ls != null) for (int i = 0; i < ls.length(); i++) {
+        JSONObject l = ls.optJSONObject(i);
+        if (l == null || l.optString("id", "").isEmpty()) continue;
+        levels.add(new Level(l.optString("id"), l.optString("title", l.optString("id")), l.optString("detail", "").trim()));
+      }
       return new View(o.optBoolean("enabled", false), o.optBoolean("approved", false), preview, note, archiving,
-        t != null ? t.optInt("archived") : 0, t != null ? t.optInt("filed") : 0, t != null ? t.optInt("suggests") : 0, reasons, keep);
+        t != null ? t.optInt("archived") : 0, t != null ? t.optInt("filed") : 0, t != null ? t.optInt("suggests") : 0, reasons, keep,
+        o.optString("level", ""), Collections.unmodifiableList(levels), o.optLong("undoRun", 0));
     } catch (Exception e) {
       return null;
     }
@@ -209,6 +277,18 @@ public final class SusOrganiser {
   /** POST undo of a whole daily run (the note's Undo). */
   public static String undoRunBody (long run) {
     return body("run", run);
+  }
+
+  /** POST undo of his last approval's run (the Undo after Archive; the server stops it if it is still archiving). */
+  // feature: chats.tidy_now
+  public static String undoJobBody () {
+    return body("job", true);
+  }
+
+  /** PUT level: gentle, normal or aggressive. */
+  // feature: chats.auto_archive_level
+  public static String levelBody (String level) {
+    return body("level", level);
   }
 
   /** POST undo of one archived chat. */
@@ -248,7 +328,7 @@ public final class SusOrganiser {
   public static View approving (View v, int n) {
     View b = v != null ? v : EMPTY;
     return new View(b.enabled, true, null, null, new Archiving(n, 0, 0, false, "", archivingText(n)),
-      b.archivedToday, b.filedToday, b.suggestsToday, b.reasons, b.keepVisible);
+      b.archivedToday, b.filedToday, b.suggestsToday, b.reasons, b.keepVisible, b.level, b.levels, b.undoRun);
   }
 
   // ------------------------------------------------------------------ what the screens say
@@ -328,6 +408,80 @@ public final class SusOrganiser {
   /** The review screen's action: "Archive 3 chats" (nothing ticked: "Archive 0 chats", greyed). */
   public static String archiveLabel (int n) {
     return n == 1 ? "Archive 1 chat" : "Archive " + n + " chats";
+  }
+
+  // ------------------------------------------------------------------ the review's Keep switches (feature chats.tidy_now)
+
+  /**
+   * The review's Keep switches: every chat starts off (archived); a chat he switches on is kept, sent as exclude (the
+   * server keeps it visible from then on). The Archive button counts the rest.
+   */
+  public static final class Keeps {
+    private final Set<Long> kept = new LinkedHashSet<>();
+
+    public boolean keeps (long chatId) {
+      return kept.contains(chatId);
+    }
+
+    /** Flips the chat's switch; true when it is now kept. */
+    public boolean toggle (long chatId) {
+      if (kept.remove(chatId)) return false;
+      kept.add(chatId);
+      return true;
+    }
+
+    /** Forgets the chats the preview no longer has. */
+    public void retain (Preview p) {
+      Set<Long> ids = new LinkedHashSet<>();
+      if (p != null) for (Item it : p.items) ids.add(it.chatId);
+      kept.retainAll(ids);
+    }
+
+    /** What approve sends as exclude: the kept chats, in the preview's order. */
+    public List<Long> exclude (Preview p) {
+      List<Long> out = new ArrayList<>();
+      if (p != null) for (Item it : p.items) if (kept.contains(it.chatId)) out.add(it.chatId);
+      return out;
+    }
+
+    /** How many chats Archive archives: the preview's chats not kept. */
+    public int archiving (Preview p) {
+      int n = 0;
+      if (p != null) for (Item it : p.items) if (!kept.contains(it.chatId)) n++;
+      return n;
+    }
+  }
+
+  /** The review's button: "Archive 5" (every chat kept: "Archive 0", greyed). */
+  public static String archiveButton (int n) {
+    return "Archive " + n;
+  }
+
+  /** The review's title: the server's "Archive 6 chats?", else the same words from the count. */
+  public static String reviewTitle (Preview p) {
+    if (p == null) return "Archive unused chats";
+    if (!p.title.isEmpty()) return p.title;
+    int n = p.count > 0 ? p.count : p.items.size();
+    return n == 1 ? "Archive 1 chat?" : "Archive " + n + " chats?";
+  }
+
+  /** A Tidy that found nothing (preview null). */
+  public static final String NOTHING_TO_TIDY = "Nothing to tidy; your list is already lean";
+
+  /** How long "Archived 5 chats · Undo" stays on the chat list after Archive. */
+  public static final long UNDO_MS = 10_000L;
+
+  /** The Undo line after Archive: "Archived 5 chats", then "Archived 5" when cut (each with " · Undo"). */
+  public static List<String> undoLabels (int n) {
+    List<String> out = new ArrayList<>();
+    out.add((n == 1 ? "Archived 1 chat" : "Archived " + n + " chats") + " · Undo");
+    out.add("Archived " + n + " · Undo");
+    return out;
+  }
+
+  /** Whether the Undo line of an Archive pressed at [atMillis] still shows at [nowMillis]. */
+  public static boolean undoShows (long atMillis, long nowMillis) {
+    return atMillis > 0 && nowMillis >= atMillis && nowMillis - atMillis < UNDO_MS;
   }
 
   /** The start of a folder suggestion's reason when the server would file the chat by itself. */

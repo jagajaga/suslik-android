@@ -1252,7 +1252,9 @@ public final class FakeBackend implements SusBackend {
     // feature: chats.organiser
     String organised = organiser().route(method, path, json);
     if (organised != null) {
-      later(() -> callback.onResult(organised.isEmpty() ? null : organised, organised.isEmpty() ? new SusException(404, "Not found") : null));
+      // "" is a 404, "400" a request the gateway refuses (an unknown level).
+      if ("400".equals(organised)) later(() -> callback.onResult(null, new SusException(400, "level is one of gentle, normal, aggressive")));
+      else later(() -> callback.onResult(organised.isEmpty() ? null : organised, organised.isEmpty() ? new SusException(404, "Not found") : null));
       return;
     }
     String folder = folders().route(method, path, json);

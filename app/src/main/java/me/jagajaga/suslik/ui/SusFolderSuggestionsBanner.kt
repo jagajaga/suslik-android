@@ -61,6 +61,9 @@ import org.thunderdog.challegram.tool.Screen
  * Once he presses Archive the review closes at once and the pill says "Archiving 4 chats…" with the progress circle
  * while the server archives them in the background (the chats leave the list as it goes); then the note. When the
  * archiving stopped half way it says the server's "Archived 2 of 4 chats: <why> · Try again" (a tap carries on).
+ *
+ * Right after Archive, before everything else and for 10 s: "Archived 4 chats · Undo" (feature chats.tidy_now); a tap
+ * puts back the run of that approval (stopping it if it still archives), ✕ hides it.
  */
 // feature: chats.organiser
 object SusFolderSuggestionsBanner {
@@ -148,7 +151,10 @@ object SusFolderSuggestionsBanner {
     owner.addThemeFilterListener(close, ColorId.icon)
     close.contentDescription = "Hide"
     close.setOnClickListener {
-      if (pill.tag == MODE_ARCHIVING) {
+      if (pill.tag == MODE_UNDO) {
+        SusChatOrganiser.hideUndo()
+        android.util.Log.i("Suslik", "organiser undo: hidden")
+      } else if (pill.tag == MODE_ARCHIVING) {
         prefs(ctx).edit().putString(KEY_ARCHIVING_DISMISSED, SusChatOrganiser.view().archiving?.key() ?: "").apply()
         android.util.Log.i("Suslik", "organiser archiving: hidden")
       } else if (pill.tag == MODE_NOTE) {
@@ -175,7 +181,9 @@ object SusFolderSuggestionsBanner {
     pill.addView(close, LinearLayout.LayoutParams(Screen.dp(36f), Screen.dp(36f)))
 
     pill.setOnClickListener {
-      if (pill.tag == MODE_ARCHIVING) {
+      if (pill.tag == MODE_UNDO) {
+        SusChatOrganiser.undoJob(owner)
+      } else if (pill.tag == MODE_ARCHIVING) {
         // Only after a failure does a tap do something: Try again. While it runs there is nothing to do but wait.
         if (SusChatOrganiser.view().archiving?.failed == true) SusChatOrganiser.retry(owner)
       } else if (pill.tag == MODE_NOTE) {
@@ -206,6 +214,7 @@ object SusFolderSuggestionsBanner {
 
   private const val MODE_FOLDERS = "folders"
   private const val MODE_NOTE = "organiser-note"
+  private const val MODE_UNDO = "organiser-undo"
   private const val MODE_ARCHIVING = "organiser-archiving"
   private const val KEY_ARCHIVING_DISMISSED = "organiser_archiving_dismissed"
   private const val MODE_ORGANISER = "organiser"
@@ -259,11 +268,13 @@ object SusFolderSuggestionsBanner {
     val activity = SusTidy.activity()?.takeIf { it.text != prefs(ctx).getString(KEY_ACTIVITY_DISMISSED, null) }
     // The organiser: its note from the last day until hidden, its preview until hidden for this preview.
     val organiser = SusChatOrganiser.view()
+    val undo = SusChatOrganiser.undoLabels()
     val archiving = organiser.archiving?.takeIf { it.key() != prefs(ctx).getString(KEY_ARCHIVING_DISMISSED, null) }
     val note = me.jagajaga.suslik.core.SusOrganiser.freshNote(organiser, System.currentTimeMillis() / 1000L)
       ?.takeIf { it.run != prefs(ctx).getLong(KEY_NOTE_DISMISSED, 0L) }
     val preview = organiser.offer()?.takeIf { me.jagajaga.suslik.core.SusOrganiser.previewKey(it) != prefs(ctx).getString(KEY_ORGANISER_DISMISSED, null) }
     val mode = when {
+      undo != null -> MODE_UNDO
       activity != null -> MODE_ACTIVITY
       tidy -> MODE_TIDY
       archiving != null -> MODE_ARCHIVING
@@ -276,6 +287,7 @@ object SusFolderSuggestionsBanner {
     // Words that have shorter ones for a narrow screen, longest first.
     val labels: List<String>? = when (mode) {
       MODE_ACTIVITY -> activity!!.labels()
+      MODE_UNDO -> undo
       MODE_ARCHIVING -> me.jagajaga.suslik.core.SusOrganiser.archivingLabels(archiving!!)
       MODE_NOTE -> me.jagajaga.suslik.core.SusOrganiser.noteLabels(note!!)
       MODE_ORGANISER -> me.jagajaga.suslik.core.SusOrganiser.previewLabels(preview!!)
@@ -285,7 +297,7 @@ object SusFolderSuggestionsBanner {
       MODE_ACTIVITY -> activity!!.text
       MODE_TIDY -> me.jagajaga.suslik.core.Tidy.pillLabel(tidyGroups.size)
       MODE_IMPORT -> me.jagajaga.suslik.connect.SusImportController.title()
-      MODE_ARCHIVING, MODE_NOTE, MODE_ORGANISER -> labels!![0]
+      MODE_UNDO, MODE_ARCHIVING, MODE_NOTE, MODE_ORGANISER -> labels!![0]
       else -> me.jagajaga.suslik.core.FolderReview.pillLabel(n)
     }
     (pill.findViewById<TextView>(R.id.btn_suslikFolderSuggestionsBanner))?.let {
@@ -301,7 +313,7 @@ object SusFolderSuggestionsBanner {
       it.setImageResource(when {
         mode == MODE_IMPORT -> R.drawable.baseline_history_24
         mode == MODE_ARCHIVING -> R.drawable.baseline_error_24
-        mode == MODE_NOTE -> R.drawable.baseline_undo_24
+        mode == MODE_NOTE || mode == MODE_UNDO -> R.drawable.baseline_undo_24
         mode == MODE_ORGANISER -> R.drawable.baseline_archive_24
         mode == MODE_ACTIVITY && activity!!.failed > 0 -> R.drawable.baseline_error_24
         mode == MODE_ACTIVITY -> R.drawable.baseline_check_circle_24
@@ -320,6 +332,7 @@ object SusFolderSuggestionsBanner {
     if (was != show || wasMode != mode || (labels != null && wasLabel != label)) android.util.Log.i("Suslik", when (mode) {
       MODE_ARCHIVING -> "organiser archiving: shown \"$label\""
       MODE_NOTE -> "organiser note: shown \"$label\""
+      MODE_UNDO -> "organiser undo: shown \"$label\""
       MODE_ORGANISER -> "organiser pill: shown \"$label\""
       MODE_ACTIVITY -> "tidy activity: shown \"$label\""
       MODE_TIDY -> "tidy entry: shown in folder $folder (${tidyGroups.size})"

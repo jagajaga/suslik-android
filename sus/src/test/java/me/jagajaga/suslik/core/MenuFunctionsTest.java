@@ -56,6 +56,8 @@ public class MenuFunctionsTest {
     {"org/thunderdog/challegram/component/chat/MessageView.java", "public static Object fillMessageOptions ("},
     {"org/thunderdog/challegram/component/chat/MessageView.java", "private static final int[] SUSLIK_MESSAGE_OPTIONS = {"},
     {"me/jagajaga/suslik/ui/SusMessageActions.java", "public static void addOptions ("},
+    {"org/thunderdog/challegram/ui/MainController.java", "public void fillMenuItems (int id, HeaderView header, LinearLayout menu) {"},
+    {"org/thunderdog/challegram/ui/MainController.java", "public void suslikShowMore () {"},
   };
 
   private static final String ENGINE = "engine"; // checked by changesWhatEachMenuFunctionShould below
@@ -125,6 +127,9 @@ public class MenuFunctionsTest {
     // The chat header's ⋮ "Folders…": a tick adds (AddChatToList), an untick edits the folder.
     item("fn:AddChatToList,GetChatFolder,EditChatFolder", "btn_suslikChatFolders");
     item("fn:Api", "btn_suslikKeepVisible"); // Keep visible: PUT/DELETE /api/v1/organiser/keep/:chatId
+    // The chat list's header: the folders dropdown, and its ⋮ "Tidy chats now" (POST /api/v1/organiser/tidy, TidyNowTest).
+    item("local: opens the folders dropdown", "menu_btn_suslikFolders");
+    item("fn:Api", "btn_suslikTidyNow");
 
     // Chat header and its message selection bar
     item("local: header buttons of the chat (gallery picker, search arrows, ⋮)", "menu_btn_gallery", "menu_btn_up", "menu_btn_down", "menu_btn_stopwatch");

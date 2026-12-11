@@ -15,8 +15,9 @@ import org.thunderdog.challegram.tool.UI
 /**
  * The chat organiser's demo pages for the emulator captures (suslik://settings/demo-organiser-…; the demo server's
  * side is sus DemoOrganiser): All chats with the preview's pill, the review screen, All chats the moment Archive is
- * pressed ("Archiving 4 chats…"), and All chats once it is done with the note's pill. Each starts from the demo's start
- * (nothing archived, nothing hidden). Only in the offline demo.
+ * pressed ("Archiving 4 chats…"), and All chats once it is done with the note's pill; Tidy chats now (the ⋮, its review,
+ * a Keep switched on, Archive's Undo line, nothing to tidy) and the Auto-archive levels. Each starts from the demo's
+ * start (nothing archived, nothing hidden, level Gentle). Only in the offline demo.
  */
 // feature: chats.organiser
 object OrganiserDemo {
@@ -41,6 +42,37 @@ object OrganiserDemo {
       }
       // Approved with every chat, the archiving done: All chats with "Archived Golvik weather, … + 2 · Undo".
       "demo-organiser-note" -> reset(activity) { allChats(activity, 0) { main -> approveAll(main) } }
+      // feature: chats.tidy_now
+      // All chats with its ⋮ open: "Tidy chats now".
+      "demo-organiser-tidy-menu" -> reset(activity) { allChats(activity, 0) { main -> UI.post({ main.suslikShowMore() }, 900) } }
+      // Tidy chats now pressed: the review titled "Archive 6 chats?", every Keep off.
+      "demo-organiser-tidy" -> reset(activity) { allChats(activity, 0) { main -> SusChatOrganiser.tidyNow(main) } }
+      // The same with Keep on for the first chat (the reference one): "Archive 5".
+      "demo-organiser-tidy-keep" -> reset(activity) {
+        allChats(activity, 0) { main ->
+          SusChatOrganiser.tidyNow(main)
+          UI.post({ (activity.navigation()?.currentStackItem as? SusOrganiserController)?.demoKeepFirst() }, 1500)
+        }
+      }
+      // Archive pressed on it: All chats with "Archived 6 chats · Undo".
+      "demo-organiser-tidied" -> reset(activity) {
+        allChats(activity, 0) { main ->
+          SusChatOrganiser.tidyNow(main)
+          UI.post({ (activity.navigation()?.currentStackItem as? SusOrganiserController)?.demoArchive() }, 1500)
+        }
+      }
+      // A Tidy that finds nothing: "Nothing to tidy; your list is already lean".
+      "demo-organiser-tidy-empty" -> reset(activity) {
+        activity.currentTdlib().client().send(SusFunctions.Api("POST", SusOrganiser.PATH + "/demo-lean", "{}")) {
+          UI.post { allChats(activity, 0) { main -> SusChatOrganiser.tidyNow(main) } }
+        }
+      }
+      // feature: chats.auto_archive_level
+      // Settings ▸ Chats ▸ Auto-archive: Gentle, Normal, Aggressive with their lines.
+      "demo-organiser-levels" -> reset(activity) {
+        val c = activity.navigation()?.currentStackItem ?: return@reset
+        c.navigateTo(SusAutoArchiveController(activity, activity.currentTdlib()))
+      }
       else -> return false
     }
     return true

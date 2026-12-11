@@ -93,6 +93,81 @@ object SusChatOrganiser {
     c.navigateTo(SusOrganiserController(c.context(), c.tdlib()))
   }
 
+  // ------------------------------------------------------------------ Tidy chats now (feature chats.tidy_now)
+
+  /** A Tidy call on its way (a second tap on the menu starts nothing). */
+  private var tidying = false
+
+  /**
+   * The chat list's ⋮ "Tidy chats now": the server previews at his level (Telegram X's progress popup while it looks;
+   * back stops waiting), then the review titled "Archive N chats?", or "Nothing to tidy; your list is already lean".
+   */
+  // feature: chats.tidy_now
+  @JvmStatic
+  fun tidyNow(c: ViewController<*>) {
+    if (tidying) return
+    tidying = true
+    var stopped = false
+    val activity = c.context()
+    activity.showProgress("Looking for chats to tidy…") { stopped = true }
+    android.util.Log.i("Suslik", "organiser: tidy now")
+    call(c, "POST", SusOrganiser.TIDY, "{}") { v ->
+      tidying = false
+      activity.hideProgress(false)
+      if (stopped || c.isDestroyed || v == null) return@call
+      val p = v.offer()
+      android.util.Log.i("Suslik", "organiser: tidy found ${p?.items?.size ?: 0}")
+      if (p == null) c.openOkAlert(null, SusOrganiser.NOTHING_TO_TIDY)
+      else c.navigateTo(SusOrganiserController(c.context(), c.tdlib()))
+    }
+  }
+
+  /** When he last pressed Archive (millis; 0: not since the app started) and how many chats it archives. */
+  private var undoAt = 0L
+  private var undoCount = 0
+
+  /** The Undo line to show on the chat list now ("Archived 5 chats · Undo" for [SusOrganiser.UNDO_MS]), or null. */
+  fun undoLabels(): List<String>? =
+    if (SusOrganiser.undoShows(undoAt, System.currentTimeMillis())) SusOrganiser.undoLabels(undoCount) else null
+
+  /** Archive pressed on the review: the chat list shows "Archived 5 chats · Undo" for 10 s (it hides by itself). */
+  @JvmStatic
+  fun showUndo(n: Int) {
+    undoAt = System.currentTimeMillis()
+    undoCount = n
+    SusFolderSuggestionsBanner.refreshLive()
+    UI.post({ SusFolderSuggestionsBanner.refreshLive() }, SusOrganiser.UNDO_MS + 50)
+  }
+
+  /** ✕ on the Undo line. */
+  fun hideUndo() {
+    undoAt = 0L
+    SusFolderSuggestionsBanner.refreshLive()
+  }
+
+  /**
+   * The Undo after Archive: the server puts back the run of his last approval (and stops it if it is still archiving);
+   * the line goes at once.
+   */
+  @JvmStatic
+  fun undoJob(c: ViewController<*>) {
+    val n = undoCount
+    hideUndo()
+    android.util.Log.i("Suslik", "organiser: undo last approval ($n)")
+    call(c, "POST", SusOrganiser.UNDO, SusOrganiser.undoJobBody()) { v ->
+      if (v != null) UI.showToast(if (n == 1) "1 chat is back" else "$n chats are back", Toast.LENGTH_SHORT)
+    }
+  }
+
+  // ------------------------------------------------------------------ the level (feature chats.auto_archive_level)
+
+  /** Settings ▸ Chats ▸ Auto-archive: PUT level; [then] gets the server's view (null when it failed: a toast said why). */
+  // feature: chats.auto_archive_level
+  fun setLevel(c: ViewController<*>, level: String, then: (SusOrganiser.View?) -> Unit) {
+    android.util.Log.i("Suslik", "organiser: level $level")
+    call(c, "PUT", SusOrganiser.LEVEL, SusOrganiser.levelBody(level), then)
+  }
+
   /** The note's Undo: the whole run comes back from the archive. */
   @JvmStatic
   fun undoRun(c: ViewController<*>, note: SusOrganiser.Note) {

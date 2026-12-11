@@ -6,4 +6,12 @@
   <item name="btn_suslikOrganiserArchive" type="id"/>
   <item name="btn_suslikOrganiserNotNow" type="id"/>
   <item name="btn_suslikKeepVisible" type="id"/>
+  <!-- Tidy chats now (the chat list's ⋮) and the review's Keep switch; Settings ▸ Chats ▸ Auto-archive. -->
+  <item name="btn_suslikTidyNow" type="id"/>
+  <item name="btn_suslikOrganiserKeep" type="id"/>
+  <item name="btn_suslikAutoArchive" type="id"/>
+  <item name="controller_suslikAutoArchive" type="id"/>
+  <item name="btn_suslikAutoArchiveLevel0" type="id"/>
+  <item name="btn_suslikAutoArchiveLevel1" type="id"/>
+  <item name="btn_suslikAutoArchiveLevel2" type="id"/>
 </resources>

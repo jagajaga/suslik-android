@@ -161,6 +161,9 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
           v.getToggler().setRadioEnabled(me.jagajaga.suslik.ui.glass.Glass.enabledSetting(), isUpdate);
         } else if (itemId == R.id.btn_suslikTelegramMirror) {
           v.getToggler().setRadioEnabled(me.jagajaga.suslik.settings.SusTelegramMirror.isEnabled(context()), isUpdate);
+        } else if (itemId == R.id.btn_suslikAutoArchive) {
+          String level = me.jagajaga.suslik.ui.SusAutoArchiveController.value();
+          v.setData(level != null ? level : "");
         } else if (itemId == R.id.btn_reduceMotion) {
           v.getToggler().setRadioEnabled(Settings.instance().needReduceMotion(), isUpdate);
         } else if (itemId == R.id.btn_autoplayGIFs) {
@@ -491,13 +494,18 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
         items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, glassOff, false));
       }
 
-      addSuslikSection(items, R.string.Chats, Arrays.asList(
+      List<ListItem> chats = new ArrayList<>(Arrays.asList(
         new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_chatSwipes, 0, R.string.SwipeToReply),
         new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_sendByEnter, 0, R.string.SendByEnter),
         new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_hideChatKeyboard, 0, R.string.HideChatKeyboard),
         new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_saveToGallery, 0, R.string.SaveOutgoingPhotos),
         new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_markdown, 0, R.string.EditMarkdown)
       ));
+      // Suslik (feature chats.auto_archive_level): Auto-archive, his level, on a server with levels.
+      if (me.jagajaga.suslik.ui.SusAutoArchiveController.value() != null) {
+        chats.add(0, new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikAutoArchive, 0, me.jagajaga.suslik.ui.SusAutoArchiveController.TITLE, false));
+      }
+      addSuslikSection(items, R.string.Chats, chats);
       items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, Lang.getMarkdownString(this, R.string.EditMarkdownHint2), false));
       // Suslik: the gateway's Telegram copy of the chats (owner only; shown once the server offered it).
       if (me.jagajaga.suslik.settings.SusTelegramMirror.isAvailable(context)) {
@@ -970,6 +978,8 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
       Settings.instance().setNewSetting(Settings.SETTING_FLAG_EDIT_MARKDOWN, adapter.toggleView(v));
     } else if (viewId == R.id.btn_suslikLiquidGlass) {
       me.jagajaga.suslik.ui.glass.Glass.setEnabled(adapter.toggleView(v));
+    } else if (viewId == R.id.btn_suslikAutoArchive) {
+      navigateTo(new me.jagajaga.suslik.ui.SusAutoArchiveController(context, tdlib));
     } else if (viewId == R.id.btn_suslikTelegramMirror) {
       me.jagajaga.suslik.settings.SusTelegramMirror.setEnabled(context(), tdlib, adapter.toggleView(v), () -> {
         if (!isDestroyed()) adapter.updateValuedSettingById(R.id.btn_suslikTelegramMirror);
@@ -1305,6 +1315,7 @@ public class SettingsThemeController extends RecyclerViewController<SettingsThem
   public void onFocus () {
     super.onFocus();
     context().checkNightMode();
+    if (adapter != null) adapter.updateValuedSettingById(R.id.btn_suslikAutoArchive); // Suslik: back from Auto-archive
   }
 
   private void editTheme (ThemeInfo theme, boolean add) {

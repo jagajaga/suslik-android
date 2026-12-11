@@ -1118,6 +1118,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       float side = me.jagajaga.suslik.ui.glass.Glass.on() ? 50f : 44f;
       int menuWidth = Screen.dp(side);
       if (hasFolders()) menuWidth += Screen.dp(side); // Suslik: the folders dropdown button sits left of search
+      if (suslikMoreButton != null && suslikMoreButton.getVisibility() == View.VISIBLE) menuWidth += Screen.dp(side); // Suslik: ⋮ right of search
       if (Passcode.instance().isEnabled()) {
         menuWidth += Screen.dp(48f);
       }
@@ -1193,6 +1194,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   public void destroy () {
     super.destroy();
     if (suslikFreshness != null) suslikFreshness.destroy();
+    if (suslikOrganiserListener != null) me.jagajaga.suslik.ui.SusChatOrganiser.INSTANCE.removeListener(suslikOrganiserListener);
     tdlib.listeners().removeOptionListener(this);
     context().appUpdater().removeListener(this);
     tdlib.context().global().removeCountersListener(this);
@@ -1976,6 +1978,22 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       suslikFoldersButton.setContentDescription("All folders");
       suslikFoldersButton.setVisibility(hasFolders() ? View.VISIBLE : View.GONE);
       header.addSearchButton(menu, this);
+      // Suslik (feature chats.tidy_now): ⋮ with "Tidy chats now", on a server that can tidy (its organiser has levels).
+      suslikMoreButton = header.addMoreButton(menu, this);
+      suslikMoreButton.setContentDescription("More options");
+      suslikMoreButton.setVisibility(me.jagajaga.suslik.ui.SusChatOrganiser.INSTANCE.view().canTidy() ? View.VISIBLE : View.GONE);
+      if (suslikOrganiserListener == null) {
+        suslikOrganiserListener = () -> {
+          boolean show = me.jagajaga.suslik.ui.SusChatOrganiser.INSTANCE.view().canTidy();
+          if (suslikMoreButton != null && (suslikMoreButton.getVisibility() == View.VISIBLE) != show) {
+            suslikMoreButton.setVisibility(show ? View.VISIBLE : View.GONE);
+            checkHeaderMargins();
+          }
+          return kotlin.Unit.INSTANCE;
+        };
+        me.jagajaga.suslik.ui.SusChatOrganiser.install();
+        me.jagajaga.suslik.ui.SusChatOrganiser.INSTANCE.addListener(suslikOrganiserListener);
+      }
     } else if (id == R.id.menu_clear) {
       header.addClearButton(menu, getSearchHeaderIconColorId(), getSearchBackButtonResource());
     } else {
@@ -1984,6 +2002,32 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   }
 
   private @Nullable View suslikFoldersButton;
+  private @Nullable View suslikMoreButton;
+  private @Nullable kotlin.jvm.functions.Function0<kotlin.Unit> suslikOrganiserListener;
+
+  /** Suslik: the chat list's ⋮: "Tidy chats now" (feature chats.tidy_now). */
+  // feature: chats.tidy_now
+  public void suslikShowMore () {
+    IntList ids = new IntList(1);
+    List<String> strings = new ArrayList<>(1);
+    IntList icons = new IntList(1);
+    if (me.jagajaga.suslik.ui.SusChatOrganiser.INSTANCE.view().canTidy()) {
+      ids.append(R.id.btn_suslikTidyNow);
+      strings.add("Tidy chats now");
+      icons.append(R.drawable.baseline_archive_24);
+    }
+    if (ids.size() == 0) return;
+    showMore(ids.get(), strings.toArray(new String[0]), icons.get(), 0);
+  }
+
+  @Override
+  public void onMoreItemPressed (int id) {
+    if (id == R.id.btn_suslikTidyNow) {
+      me.jagajaga.suslik.ui.SusChatOrganiser.tidyNow(this);
+      return;
+    }
+    super.onMoreItemPressed(id);
+  }
 
   /** Suslik: the folders dropdown: All, then every folder with its unread chats, the one on screen ticked; a tap shows it. */
   // feature: chats.folders.shortcuts
@@ -2026,6 +2070,10 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   public void onMenuItemPressed (int id, View view) {
     if (id == R.id.menu_btn_suslikFolders) {
       suslikShowFoldersDropdown();
+      return;
+    }
+    if (id == R.id.menu_btn_more) {
+      suslikShowMore();
       return;
     }
     if (id == R.id.menu_btn_search) {
