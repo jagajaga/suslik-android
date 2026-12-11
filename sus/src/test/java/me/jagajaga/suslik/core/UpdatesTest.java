@@ -233,4 +233,63 @@ public class UpdatesTest {
     Updates possible = Updates.parse(body(BEHIND.replace("\"available\":false", "\"available\":true")));
     assertNull(possible.updateNowNote());
   }
+  // ------------------------------------------------------------------ the release channel
+
+  @Test public void channelIsReadFromTheTopLevel () throws Exception {
+    assertEquals(Updates.STABLE, Updates.parse("{\"channel\":\"stable\"," + body(BEHIND).substring(1)).channel);
+    assertEquals(Updates.UPSTREAM, Updates.parse("{\"channel\":\"upstream\"," + body(BEHIND).substring(1)).channel);
+    // an older server: missing or null; a value this app does not know: no row either
+    assertNull(Updates.parse(body(BEHIND)).channel);
+    assertNull(Updates.parse("{\"channel\":null," + body(BEHIND).substring(1)).channel);
+    assertNull(Updates.parse("{\"channel\":\"nightly\"," + body(BEHIND).substring(1)).channel);
+    // a server: null (connector without updates) still has its channel
+    Updates noServer = Updates.parse("{\"channel\":\"upstream\",\"server\":null,\"apps\":null}");
+    assertEquals(Updates.State.UNSUPPORTED, noServer.state());
+    assertEquals(Updates.UPSTREAM, noServer.channel);
+    assertNull(Updates.unsupported().channel);
+  }
+
+  @Test public void channelPutBodyAndAnswer () throws Exception {
+    assertEquals("/api/v1/updates/channel", Updates.CHANNEL_PATH);
+    assertEquals("{\"channel\":\"upstream\"}", Updates.channelBody(Updates.UPSTREAM));
+    assertEquals("{\"channel\":\"stable\"}", Updates.channelBody(Updates.STABLE));
+    assertEquals(Updates.STABLE, Updates.parseChannel("{\"channel\":\"stable\"}"));
+    for (String bad : new String[] {"{}", "{\"channel\":null}", "{\"channel\":\"beta\"}"}) {
+      try {
+        Updates.parseChannel(bad);
+        throw new AssertionError("accepted " + bad);
+      } catch (org.json.JSONException expected) { }
+    }
+    assertEquals(Arrays.asList("Stable", "Upstream"), Arrays.asList(Updates.channelName(Updates.CHANNELS[0]), Updates.channelName(Updates.CHANNELS[1])));
+  }
+
+  @Test public void channelRefusalsInWords () {
+    assertEquals("Only the server's owner can change the update channel", Updates.channelRefused(403, "owner_only", ""));
+    assertEquals("The server doesn't know this channel. Update the server and try again.", Updates.channelRefused(400, "bad_channel", ""));
+    assertEquals("Couldn't reach your server's updater. Try again in a minute.", Updates.channelRefused(503, "connector_unreachable", ""));
+    assertEquals("Your server can't change channels yet. Update the server first.", Updates.channelRefused(404, "", ""));
+    // the bare code as the error text (no "code" field) reads the same
+    assertEquals(Updates.channelRefused(403, "owner_only", ""), Updates.channelRefused(403, "", "owner_only"));
+    // any other failure: the page's usual reason, never the raw code
+    String other = Updates.channelRefused(500, "", "HTTP 500");
+    assertTrue(other, other.startsWith("Couldn't change the update channel. "));
+    assertFalse(other, other.contains("500"));
+  }
+
+  @Test public void demoChannelChangesWithThePut () throws Exception {
+    try {
+      DemoUpdates.reset();
+      assertEquals(Updates.STABLE, Updates.parse(DemoUpdates.answer(NOW)).channel);
+      Object ok = DemoUpdates.setChannel(Updates.channelBody(Updates.UPSTREAM));
+      assertEquals(Updates.UPSTREAM, Updates.parseChannel((String) ok));
+      assertEquals(Updates.UPSTREAM, Updates.parse(DemoUpdates.answer(NOW)).channel);
+      Object refused = DemoUpdates.setChannel("{\"channel\":\"nightly\"}");
+      assertTrue(refused instanceof SusException);
+      GatewayError e = GatewayError.of(400, GatewayError.wire((SusException) refused));
+      assertEquals("bad_channel", e.code);
+      assertEquals(Updates.UPSTREAM, DemoUpdates.channel);
+    } finally {
+      DemoUpdates.reset();
+    }
+  }
 }

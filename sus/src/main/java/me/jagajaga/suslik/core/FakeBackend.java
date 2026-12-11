@@ -1210,6 +1210,14 @@ public final class FakeBackend implements SusBackend {
       later(() -> callback.onResult(answer, null));
       return;
     }
+    if ("PUT".equals(method) && Updates.CHANNEL_PATH.equals(path)) {
+      Object r = DemoUpdates.setChannel(json);
+      later(() -> {
+        if (r instanceof SusException) callback.onResult(null, (SusException) r);
+        else callback.onResult((String) r, null);
+      });
+      return;
+    }
     if ("POST".equals(method) && path != null && path.startsWith(LocalChanges.ACTION_PATH)) {
       Object r = DemoUpdates.act(path.substring(LocalChanges.ACTION_PATH.length()), json);
       later(() -> {

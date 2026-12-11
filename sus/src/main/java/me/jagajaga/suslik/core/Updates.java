@@ -16,11 +16,20 @@ import java.util.List;
  * Settings ▸ Updates: the gateway's GET /api/v1/updates (owner only) — which release the server runs, the newest one,
  * what changed between them for the user, and the newest app builds the server offers. The screen's words live here.
  * An older server answers 404, a server whose connector does not report updates sends server: null: both are
- * [State#UNSUPPORTED], and the page still shows the app's own version.
+ * [State#UNSUPPORTED], and the page still shows the app's own version. The server's release channel (channel:
+ * "stable" or "upstream"; null from an older server) is changed with PUT /api/v1/updates/channel ([CHANNEL_PATH]).
  */
 // feature: updates
 public final class Updates {
   public static final String PATH = "/api/v1/updates";
+  /** PUT {"channel": "stable"|"upstream"}: 200 {"channel": ...}; 400 bad_channel, 403 owner_only, 503 connector_unreachable. */
+  public static final String CHANNEL_PATH = "/api/v1/updates/channel";
+  /** Tested releases only (GitHub's full releases). */
+  public static final String STABLE = "stable";
+  /** Every new build as soon as it is out (GitHub's prereleases too). */
+  public static final String UPSTREAM = "upstream";
+  /** The choices, in the order the page offers them. */
+  public static final String[] CHANNELS = {STABLE, UPSTREAM};
 
   public enum State { UPDATE_AVAILABLE, UP_TO_DATE, NEVER_CHECKED, CHECK_FAILED, UNSUPPORTED }
 
@@ -101,12 +110,14 @@ public final class Updates {
   public final LocalChanges local;
   /** The paired devices and how up to date each is (devices); empty from an older server. */
   public final List<DeviceUpdates.Device> devices;
+  /** [STABLE] or [UPSTREAM]; null from an older server (no channel row). */
+  public final String channel;
   private final boolean unsupported;
 
   private Updates (String running, String commit, String latest, boolean newer, long checkedAt, String problem,
                    List<Release> changes, Release current, String androidVersion, List<AppRelease> androidReleases,
                    List<Day> whatsNew, String whatsNewSince, boolean updateNowAvailable, String updateNowDetail,
-                   LocalChanges local, List<DeviceUpdates.Device> devices, boolean unsupported) {
+                   LocalChanges local, List<DeviceUpdates.Device> devices, String channel, boolean unsupported) {
     this.running = running;
     this.commit = commit;
     this.latest = latest;
@@ -123,17 +134,19 @@ public final class Updates {
     this.updateNowDetail = updateNowDetail;
     this.local = local;
     this.devices = devices;
+    this.channel = channel;
     this.unsupported = unsupported;
   }
 
   /** An older server (404): nothing to say about it. */
   public static Updates unsupported () {
-    return unsupported(null, Collections.emptyList(), Collections.emptyList());
+    return unsupported(null, Collections.emptyList(), Collections.emptyList(), null);
   }
 
-  private static Updates unsupported (String androidVersion, List<AppRelease> androidReleases, List<DeviceUpdates.Device> devices) {
+  private static Updates unsupported (String androidVersion, List<AppRelease> androidReleases, List<DeviceUpdates.Device> devices,
+                                      String channel) {
     return new Updates("", "", null, false, 0, null, Collections.emptyList(), null, androidVersion, androidReleases,
-      Collections.emptyList(), null, false, "", null, devices, true);
+      Collections.emptyList(), null, false, "", null, devices, channel, true);
   }
 
   /** The gateway's answer. Throws on a body that is not the contract's JSON object. */
@@ -146,8 +159,10 @@ public final class Updates {
     List<AppRelease> androidReleases = appReleases(android);
     // the devices are the gateway's own: they come with or without the server's release
     List<DeviceUpdates.Device> devices = DeviceUpdates.parse(o);
+    // the channel is the gateway's own setting too
+    String channel = channel(o);
     // a gateway whose connector does not report updates (or has none) sends server: null, like an older one's 404
-    if (s == null) return unsupported(androidVersion, androidReleases, devices);
+    if (s == null) return unsupported(androidVersion, androidReleases, devices, channel);
     List<Release> changes = new ArrayList<>();
     JSONArray a = s.optJSONArray("changes");
     if (a != null) {
@@ -166,7 +181,29 @@ public final class Updates {
       s.isNull("checkedAt") ? 0 : s.optLong("checkedAt", 0), problem.isEmpty() ? null : problem,
       changes, cur == null || str(cur, "version").isEmpty() ? null : release(cur),
       androidVersion, androidReleases, days(wn), wn == null ? null : nullIfEmpty(str(wn, "since")),
-      now != null && now.optBoolean("available", false), now == null ? "" : str(now, "detail"), LocalChanges.from(s), devices, false);
+      now != null && now.optBoolean("available", false), now == null ? "" : str(now, "detail"), LocalChanges.from(s), devices, channel, false);
+  }
+
+  /** The top-level "channel": [STABLE] or [UPSTREAM]; null when missing, null or a value this app does not know. */
+  static String channel (JSONObject o) {
+    String c = str(o, "channel");
+    return STABLE.equals(c) || UPSTREAM.equals(c) ? c : null;
+  }
+
+  /** The PUT's body for [channel]. */
+  public static String channelBody (String channel) {
+    try {
+      return new JSONObject().put("channel", channel).toString();
+    } catch (JSONException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** The PUT's 200 answer: the channel the server now uses. Throws on a body without a known one. */
+  public static String parseChannel (String text) throws JSONException {
+    String c = channel(new JSONObject(text));
+    if (c == null) throw new JSONException("no channel in the answer");
+    return c;
   }
 
   private static Release release (JSONObject r) {
@@ -333,6 +370,26 @@ public final class Updates {
   /** The line under the server card about updating from the app; null (no line at all) when it is empty or possible. */
   public String updateNowNote () {
     return updateNowAvailable || updateNowDetail.trim().isEmpty() ? null : updateNowDetail.trim();
+  }
+
+  public static final String CHANNEL_TITLE = "Update channel";
+  public static final String CHANNEL_HINT =
+    "Stable gets tested releases. Upstream gets every new build as soon as it is out. Apps follow their server.";
+
+  /** "Stable", "Upstream". */
+  public static String channelName (String channel) {
+    return UPSTREAM.equals(channel) ? "Upstream" : "Stable";
+  }
+
+  /** The server's refusal of a new channel in the page's words. [code] the gateway's error code ("owner_only"). */
+  public static String channelRefused (int status, String code, String message) {
+    // the gateway's code, or the bare word as the error text from a gateway that sends only {"error": "owner_only"}
+    if (code == null || code.isEmpty()) code = message == null ? "" : message.trim();
+    if ("owner_only".equals(code) || status == 403) return "Only the server's owner can change the update channel";
+    if ("bad_channel".equals(code) || status == 400) return "The server doesn't know this channel. Update the server and try again.";
+    if ("connector_unreachable".equals(code) || status == 503) return "Couldn't reach your server's updater. Try again in a minute.";
+    if (status == 404) return "Your server can't change channels yet. Update the server first.";
+    return "Couldn't change the update channel. " + PlainReason.of(status, message);
   }
 
   public static final String WHATS_NEW_IN_BUILD = "What's new in this build";

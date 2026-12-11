@@ -35,6 +35,8 @@ public final class DemoUpdates {
   /** The rework asked for the blocked change: when (unix seconds; 0: none asked), and whether its result is kept. */
   public static volatile long reworkAt;
   public static volatile boolean reworked;
+  /** The server's release channel ([Updates#STABLE] or [Updates#UPSTREAM]), changed by PUT /api/v1/updates/channel. */
+  public static volatile String channel = Updates.STABLE;
 
   private DemoUpdates () { }
 
@@ -43,6 +45,24 @@ public final class DemoUpdates {
     dropped.clear();
     reworkAt = 0;
     reworked = false;
+    channel = Updates.STABLE;
+  }
+
+  /** PUT /api/v1/updates/channel with [body] {"channel": ...}: the answer's JSON, or 400 bad_channel as the server's. */
+  public static Object setChannel (String body) {
+    String c;
+    try {
+      c = new JSONObject(body == null ? "{}" : body).optString("channel", "");
+    } catch (JSONException e) {
+      c = "";
+    }
+    if (!Updates.STABLE.equals(c) && !Updates.UPSTREAM.equals(c)) {
+      SusException e = new SusException(400, "Unknown channel");
+      e.body = "{\"error\":\"Unknown channel\",\"code\":\"bad_channel\"}";
+      return e;
+    }
+    channel = c;
+    return "{\"channel\":\"" + c + "\"}";
   }
 
   /**
@@ -141,6 +161,7 @@ public final class DemoUpdates {
       "Drafts stay in their chat when you switch phones",
       "Voice messages keep playing when the screen turns off"));
     return new JSONObject()
+      .put("channel", channel)
       .put("server", server)
       .put("apps", new JSONObject()
         .put("android", new JSONObject().put("version", behind ? nextApp : plain).put("publishedAt", nowMillis / 1000L - 86400)
