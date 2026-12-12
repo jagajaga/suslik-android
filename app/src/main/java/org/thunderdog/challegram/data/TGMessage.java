@@ -5078,6 +5078,15 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     // override
   }
 
+  /**
+   * Suslik: one gateway message is one bubble, whatever its files are (TdFactory.albumIds gives its parts one album):
+   * whether this bubble draws [other], a part of the same album, although Telegram would not group the two kinds.
+   */
+  @AnyThread
+  protected boolean suslikJoins (TdApi.Message other) {
+    return false;
+  }
+
   @AnyThread
   public final boolean wouldCombineWith (TdApi.Message message) {
     if (msg.mediaAlbumId == 0 || msg.mediaAlbumId != message.mediaAlbumId ||
@@ -5086,6 +5095,9 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       ((msg.forwardInfo != null && message.forwardInfo != null && !Td.equalsTo(msg.forwardInfo.origin, message.forwardInfo.origin, false))) ||
       isHot() || isEventLog() || isSponsoredMessage()) {
       return false;
+    }
+    if (suslikJoins(message)) {
+      return true;
     }
     int combineMode = TD.getCombineMode(msg);
     return combineMode != TD.COMBINE_MODE_NONE && TD.getCombineMode(message) == combineMode;

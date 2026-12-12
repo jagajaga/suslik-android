@@ -137,6 +137,11 @@ public class MosaicWrapper implements FactorAnimator.Target, ComplexReceiver.Key
     return items.get(0);
   }
 
+  /** Suslik: how many pictures and videos this mosaic draws. */
+  public int getItemCount () {
+    return items.size();
+  }
+
   public boolean isSingular () {
     return items.size() == 1;
   }

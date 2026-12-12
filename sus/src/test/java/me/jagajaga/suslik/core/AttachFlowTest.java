@@ -216,20 +216,37 @@ public class AttachFlowTest {
   }
 
   @Test
-  public void anAlbumIsDrawnAsAnAlbumWhileSendingAndAfter () throws Exception {
+  public void oneSendIsOneBubbleWhileSendingAndAfter () throws Exception {
     TdApi.Messages pending = (TdApi.Messages) album(photo(pick("a.jpg", 90)), photo(pick("b.jpg", 80)), document(pick("r.pdf", 60), null), document(pick("s.pdf", 60), null));
-    long[] sending = new long[4];
-    for (int i = 0; i < 4; i++) sending[i] = pending.messages[i].mediaAlbumId;
-    assertTrue(sending[0] != 0);
-    assertEquals(sending[0], sending[1]);
-    assertTrue(sending[2] != 0);
-    assertEquals(sending[2], sending[3]);
-    assertTrue("photos and files apart", sending[0] != sending[2]);
-    for (int i = 1; i < 4; i++) assertTrue("ids in order", pending.messages[i].id > pending.messages[i - 1].id);
+    assertTrue(pending.messages[0].mediaAlbumId != 0);
+    for (int i = 1; i < 4; i++) {
+      assertEquals("photos and files in one bubble while sending", pending.messages[0].mediaAlbumId, pending.messages[i].mediaAlbumId);
+      assertTrue("ids in order", pending.messages[i].id > pending.messages[i - 1].id);
+    }
     List<TdApi.Message> parts = confirmed(pending);
-    assertEquals(parts.get(0).mediaAlbumId, parts.get(1).mediaAlbumId);
-    assertEquals(parts.get(2).mediaAlbumId, parts.get(3).mediaAlbumId);
-    assertTrue(parts.get(0).mediaAlbumId != parts.get(2).mediaAlbumId);
+    assertTrue(parts.get(0).mediaAlbumId != 0);
+    for (TdApi.Message p : parts) assertEquals("and once sent", parts.get(0).mediaAlbumId, p.mediaAlbumId);
+  }
+
+  /**
+   * Files added before a picture: the picture still goes first, so the one bubble has it on top, the file rows under it
+   * and the text last, while sending and after (TGMessageMedia draws a bubble that starts with a picture).
+   */
+  @Test
+  public void aPictureAddedAfterAFileStillGoesOnTopOfTheOneBubble () throws Exception {
+    TdApi.Messages pending = (TdApi.Messages) composerSend("these two", pick("report.pdf", 200), pick("pasted.png", 300));
+    assertTrue("the picture first while sending", pending.messages[0].content instanceof TdApi.MessagePhoto);
+    assertTrue(pending.messages[1].content instanceof TdApi.MessageDocument);
+    assertEquals(pending.messages[0].mediaAlbumId, pending.messages[1].mediaAlbumId);
+    assertTrue(pending.messages[0].mediaAlbumId != 0);
+    List<TdApi.Message> parts = confirmed(pending);
+    assertEquals(1, sends.size());
+    assertEquals("these two", sends.get(0).text);
+    assertEquals(2, sends.get(0).fileIds.size());
+    assertTrue("the picture first once sent", parts.get(0).content instanceof TdApi.MessagePhoto);
+    assertEquals("report.pdf", fileName(parts.get(1).content));
+    assertEquals("one bubble", parts.get(0).mediaAlbumId, parts.get(1).mediaAlbumId);
+    assertEquals("the text under the rows", "these two", ((TdApi.MessageDocument) parts.get(1).content).caption.text);
   }
 
   @Test
@@ -316,6 +333,7 @@ public class AttachFlowTest {
     assertTrue("a pasted picture is drawn as a picture", parts.get(0).content instanceof TdApi.MessagePhoto);
     assertTrue(parts.get(1).content instanceof TdApi.MessagePhoto);
     assertEquals("the two pictures are one album", parts.get(0).mediaAlbumId, parts.get(1).mediaAlbumId);
+    assertEquals("and the file is in the same bubble", parts.get(0).mediaAlbumId, parts.get(2).mediaAlbumId);
     assertTrue(parts.get(0).mediaAlbumId != 0);
     assertEquals("the text under the last file", "what do you see here?", ((TdApi.MessageDocument) parts.get(2).content).caption.text);
     assertEquals("", ((TdApi.MessagePhoto) parts.get(0).content).caption.text);

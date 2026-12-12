@@ -336,6 +336,12 @@ public class TGMessageFile extends TGMessage {
     return pending.isDocument() || pending.isAudio();
   }
 
+  /** Suslik: files, music and voice of one message are one list (Telegram keeps the kinds apart). */
+  @Override
+  protected boolean suslikJoins (TdApi.Message other) {
+    return TGMessageMedia.suslikIsFile(other.content);
+  }
+
   @Override
   protected int onMessagePendingContentChanged (long chatId, long messageId, int oldHeight) {
     checkHasEditedMedia();
