@@ -12952,6 +12952,23 @@ public class MessagesController extends ViewController<MessagesController.Argume
     recyclerView.setItemAnimator(null);
   }
 
+  /**
+   * Suslik (feature chat.attach): [added] after the rows already in the composer, never in place of them (a second
+   * paste or pick adds to the message); the same file twice stays one row. His Send makes every row and the text in the
+   * field one message ({@link #send}).
+   */
+  public void suslikAttachMore (List<InlineResult<?>> added) {
+    if (added == null || added.isEmpty()) return;
+    ArrayList<InlineResult<?>> all = new ArrayList<>();
+    if (hasAttachedFiles()) all.addAll(attachedFiles.getCurrentItems());
+    java.util.Set<String> ids = new java.util.HashSet<>();
+    for (InlineResult<?> r : all) ids.add(r.getId());
+    for (InlineResult<?> r : added) {
+      if (ids.add(r.getId())) all.add(r);
+    }
+    setFilesToAttach(all, false);
+  }
+
   public void setFilesToAttach (ArrayList<InlineResult<?>> results, boolean needShowKeyboard) {
     if (results == null || results.isEmpty()) {
       discardAttachedFiles(true);

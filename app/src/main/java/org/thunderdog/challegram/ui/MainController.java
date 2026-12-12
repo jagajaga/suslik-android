@@ -2546,6 +2546,8 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       if (newChatUris != null && (!newChatUris.isEmpty() || !StringUtils.isEmpty(newChatText))) {
         // feature: share_in
         shareArgs.setSuslikNewChat(() -> me.jagajaga.suslik.ui.SusShareIn.toNewChat(MainController.this, newChatUris, newChatText));
+        // An existing chat too: into its composer, one message on his Send (not the comment and the files apart).
+        shareArgs.setSuslikOpenChat(chatId -> me.jagajaga.suslik.ui.SusShareIn.toChat(MainController.this, chatId, newChatUris, newChatText));
       }
       c.setArguments(shareArgs);
       c.show();

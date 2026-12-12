@@ -2768,9 +2768,10 @@ PY
           attach-plus)
             # The composer's "+" with real taps (ui/SusAttach; owner: Media and Files, the system's pickers,
             # and voice messages only): the composer, the "+" menu (Telegram X's option sheet, exactly Media and Files),
-            # the system photo picker with a picture picked (the preview with its caption, sent), the system file picker
-            # with a PDF (the composer's row, sent), a tap on the mic (a hint, never video mode), the mic held (recording)
-            # and let go (a voice message sent). What the demo server got is the check ("demo: the server got").
+            # the system photo picker with a picture picked (a row with its thumbnail above the field), the system file
+            # picker with a PDF (a second row), text typed and Send: one message with both files and the text. Then a tap
+            # on the mic (a hint, never video mode), the mic held (recording) and let go (a voice message sent). What the
+            # demo server got is the check ("demo: the server got").
             A="capture-${1%%x*}-$theme-attach-plus"
             read -r W H < <(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')
             D=${2:-420}
@@ -2789,7 +2790,7 @@ PY
             opts=$(adb logcat -d -s Suslik:I | grep "menus option|" | tail -n +$((before + 1)) | cut -d'|' -f2 | tr '\n' ' ')
             echo "attach-plus $A: the \"+\" offers: $opts"
             [ "$opts" = "Media Files " ] || fail "attach-plus ($A): the \"+\" offers \"$opts\", not Media and Files"
-            # 2. Media: the system photo picker, a picture, its preview with a caption, Send.
+            # 2. Media: the system photo picker, a picture: a row with its thumbnail above the field, nothing sent.
             n=$(ap_count)
             dump "$OUT/.ap.xml"; tap "$OUT/.ap.xml" textis "Media" || adb shell input tap $(( W / 4 )) $(( H - (360 * D / 420) ))
             for _ in 1 2 3 4 5 6; do sleep 4; dump "$OUT/.ap.xml" && grep -q 'package="com[^"]*providers.media' "$OUT/.ap.xml" && break; done
@@ -2798,13 +2799,9 @@ PY
             tap "$OUT/.ap.xml" text "Photo taken" || fail "attach-plus ($A): no picture in the photo picker"
             sleep 2; dump "$OUT/.ap.xml"; ap_snap "$A-4-photo-picked"
             tap "$OUT/.ap.xml" text "Add (" || tap "$OUT/.ap.xml" textis "Add" || fail "attach-plus ($A): no Add in the photo picker"
-            sleep 12; ap_kb_down; ap_snap "$A-5-photo-preview"
-            dump "$OUT/.ap.xml"; ui "$OUT/.ap.xml" text "caption" >/dev/null || fail "attach-plus ($A): the picked picture opened no preview"
-            adb shell input tap $(( W - W * 75 / 1080 )) $(( H - H * 77 / 2400 )); sleep 20; ap_kb_down
-            ap_snap "$A-6-photo-sent"
-            [ "$(ap_got "$n" "image/")" -ge 1 ] || fail "attach-plus ($A): the server got no picture"
-            # 3. Files: the system file picker, the seeded PDF, the composer's row, Send.
-            n=$(ap_count)
+            sleep 12; ap_kb_down; ap_snap "$A-5-photo-row"
+            [ "$(ap_got "$n" "file(s)")" -eq 0 ] || fail "attach-plus ($A): the picture went before Send"
+            # 3. Files: the system file picker, the seeded PDF: a second row under the picture's, still nothing sent.
             ap_plus || continue
             dump "$OUT/.ap.xml"; tap "$OUT/.ap.xml" textis "Files" || adb shell input tap $(( W / 4 )) $(( H - (220 * D / 420) ))
             for _ in 1 2 3 4 5 6; do sleep 4; dump "$OUT/.ap.xml" && grep -q 'package="com[^"]*documentsui' "$OUT/.ap.xml" && break; done
@@ -2813,12 +2810,19 @@ PY
               # Not among the recent files: the side list's Downloads.
               tap "$OUT/.ap.xml" text "Show roots"; sleep 3; dump "$OUT/.ap.xml"; tap "$OUT/.ap.xml" textis "Downloads"; sleep 5; dump "$OUT/.ap.xml"
             fi
-            ap_snap "$A-7-file-picker"
+            ap_snap "$A-6-file-picker"
             tap "$OUT/.ap.xml" text "suslik-plus-report" || fail "attach-plus ($A): the seeded PDF is not in the file picker"
-            sleep 12; ap_kb_down; ap_snap "$A-8-file-row"
+            sleep 12; ap_kb_down; ap_snap "$A-7-two-rows"
+            [ "$(ap_got "$n" "file(s)")" -eq 0 ] || fail "attach-plus ($A): a file went before Send"
+            # The text, then Send: the picture, the PDF and the text are one message (one turn for the bot).
+            dump "$OUT/.ap.xml"; exy=$(ui "$OUT/.ap.xml" edit 0) && adb shell input tap $exy; sleep 1
+            adb shell input text "What%sis%sin%sthese%stwo?"; sleep 2
+            ap_snap "$A-8-composer-with-text"; ap_kb_down
             dump "$OUT/.ap.xml"; tap "$OUT/.ap.xml" send; sleep 20; ap_kb_down
-            ap_snap "$A-9-file-sent"
-            [ "$(ap_got "$n" "suslik-plus-report.pdf (application/pdf)")" -ge 1 ] || fail "attach-plus ($A): the server got no PDF"
+            ap_snap "$A-9-one-message-sent"
+            [ "$(ap_got "$n" "file(s)")" -eq 1 ] || fail "attach-plus ($A): the server got $(ap_got "$n" "file(s)") messages with files, not one"
+            [ "$(ap_got "$n" "2 file(s) and 2[0-9] chars of text in one message: .*image/.*suslik-plus-report.pdf (application/pdf)")" -eq 1 ] \
+              || fail "attach-plus ($A): the picture, the PDF and the text did not arrive as one message"
             # 4. The mic: a tap only says to hold it (never video mode); held, it records; let go, a voice message goes.
             n=$(ap_count)
             adb shell pm grant $PKG android.permission.RECORD_AUDIO 2>/dev/null || true
@@ -2849,8 +2853,8 @@ PY
             adb shell input keyevent 4; sleep 2 ;;
           reply-with)
             # Swipe-to-reply together with what else the composer holds: pending comments on selected text (their tray
-            # above the reply bar; the send takes both) and a picture a keyboard commits (its preview; the sent picture
-            # carries the reply). Same swipe as the reply check; the engine's log and the sent bubble's header are the check.
+            # above the reply bar; the send takes both) and a picture a keyboard commits (a row in the composer; the sent
+            # picture carries the reply). Same swipe as the reply check; the engine's log and the sent bubble's header are the check.
             R="capture-${1%%x*}-$theme-reply-with"
             read -r W H < <(adb shell wm size | tail -1 | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p')
             kb_down() { adb shell dumpsys input_method | grep -q "mInputShown=true" && { adb shell input keyevent 4; sleep 1; }; true; }
@@ -2890,9 +2894,9 @@ PY
             shot "$R-4-picture-swiped"
             dump "$OUT/.rw.xml"; tap "$OUT/.rw.xml" edit 0; sleep 3
             front_link settings/demo-attach-keyboard; sleep 12
-            kb_down; sleep 2 # the preview's caption takes the keyboard; its send button is where it is without it
-            shot "$R-5-picture-preview"
-            adb shell input tap $(( W - W * 75 / 1080 )) $(( H - H * 77 / 2400 )); sleep 22
+            kb_down; sleep 2 # the picture is a row in the composer, under the reply bar; the composer's Send takes both
+            shot "$R-5-picture-row"
+            dump "$OUT/.rw.xml"; tap "$OUT/.rw.xml" send; sleep 22
             kb_down
             shot "$R-6-picture-sent"
             [ "$(count "send reply to")" -gt "$sends" ] || fail "reply-with ($R): the picture carried no reply"
@@ -3166,7 +3170,8 @@ PY
           settings/demo-attach|settings/demo-attach-files|settings/demo-attach-limits)
             # Attaching (ui/SusPaste, sus AlbumPlan), split in three as the build server's emulator is slow. Bubbles are drawn on
             # a canvas: the screenshots are the check, plus the engine's log of sends. Frames with snap: no UI dump, much quicker.
-            #   demo-attach: a real long-press + the system's Paste of a screenshot, preview, caption, Send; a text paste; a keyboard's picture.
+            #   demo-attach: a real long-press + the system's Paste of a screenshot (a row in the composer), text, Send (one
+            #   message); a text paste; a keyboard's picture into the composer, sent with text.
             #   demo-attach-files: the real system picker with 3 pictures and a PDF, the composer's rows, Send, the bot naming all four, a restart.
             #   demo-attach-limits: a file over the size limit, then 22 files (20 go, 2 failed with the error).
             P="capture-${1%%x*}-$theme-attach"
@@ -3188,24 +3193,32 @@ PY
               if ui "$OUT/.att.xml" text "$3" >/dev/null; then echo "attach: pasted with the Paste key"; return 0; fi
               return 1
             }
-            preview_send() { adb shell input tap $(( W - W * 75 / 1080 )) $(( H - H * 77 / 2400 )); }
+            # Rows reached the composer (ui/SusPaste logs "attach: N into the composer"); $1: the count before.
+            rows_in() { [ "$(adb logcat -d -s Suslik:I | grep -c 'attach: [0-9]* into the composer' || true)" -gt "$1" ]; }
+            rows_seen() { adb logcat -d -s Suslik:I | grep -c 'attach: [0-9]* into the composer' || true; }
+            composer_send() { dump "$OUT/.att.xml"; tap "$OUT/.att.xml" send; }
             sleep 15
             dump "$OUT/.att.xml"
             case "$page" in
               settings/demo-attach)
+                r0=$(rows_seen)
                 if xy=$(ui "$OUT/.att.xml" edit 0); then
                   read -r ex ey <<<"$xy"
                   adb shell input swipe "$ex" "$ey" "$ex" "$ey" 1200; sleep 3
-                  system_paste "$ex" "$ey" "caption" || { echo "attach: the system's Paste did not open the preview"; adb shell input keyevent 4; front_link settings/demo-attach-paste; sleep 8; }
+                  # The Paste chip where it opens (just above the field's start), else the keyboard's Paste key.
+                  adb shell input tap $(( W * 13 / 100 )) $(( ey - H * 35 / 1000 )); sleep 8
+                  rows_in "$r0" || { adb shell input keyevent 279; sleep 8; }
+                  rows_in "$r0" || { echo "attach: the system's Paste put nothing into the composer"; adb shell input keyevent 4; front_link settings/demo-attach-paste; sleep 8; }
                 else
                   fail "attach ($P): no message field"
                   front_link settings/demo-attach-paste; sleep 8
                 fi
-                snap "$P-2-paste-preview"
+                rows_in "$r0" || fail "attach ($P): the pasted picture is not in the composer"
+                kb_down; snap "$P-2-paste-row"
                 dump "$OUT/.att.xml"
                 if tap "$OUT/.att.xml" edit 0; then sleep 2; say what is this; kb_down; fi
-                snap "$P-3-paste-caption"
-                preview_send; sleep 22; snap "$P-5-paste-sent"
+                snap "$P-3-paste-with-text"
+                composer_send; sleep 22; kb_down; snap "$P-5-paste-sent"
                 front_link settings/demo-attach-text; sleep 3
                 dump "$OUT/.att.xml"
                 if xy=$(ui "$OUT/.att.xml" edit 0); then
@@ -3216,11 +3229,14 @@ PY
                   adb shell input keycombination 113 29 2>/dev/null; adb shell input keyevent 67; sleep 2
                   field_text "clearing the text"
                 fi
-                # A keyboard commits into the focused field, with the keyboard up.
+                # A keyboard commits into the focused field, with the keyboard up: a row, then text, then Send.
+                r0=$(rows_seen)
                 dump "$OUT/.att.xml"; tap "$OUT/.att.xml" edit 0; sleep 3
-                front_link settings/demo-attach-keyboard; sleep 12; snap "$P-7-keyboard-preview"
-                dump "$OUT/.att.xml"; ui "$OUT/.att.xml" text "caption" >/dev/null || fail "attach ($P): the keyboard's picture opened no preview"
-                preview_send; sleep 22; snap "$P-8-keyboard-sent"
+                front_link settings/demo-attach-keyboard; sleep 12
+                rows_in "$r0" || fail "attach ($P): the keyboard's picture is not in the composer"
+                dump "$OUT/.att.xml"; if tap "$OUT/.att.xml" edit 0; then sleep 2; say and this; fi
+                kb_down; snap "$P-7-keyboard-row"
+                composer_send; sleep 22; kb_down; snap "$P-8-keyboard-sent"
                 field_text "the keyboard's send"
                 ;;
               settings/demo-attach-files)

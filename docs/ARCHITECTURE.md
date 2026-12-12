@@ -46,17 +46,21 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
     retried and resent as one with its client id. It shows as one bubble per file, grouped into Telegram's albums within it
     (`TdFactory.albumIds`: pictures and videos apart from files, 10 to an album). Past the gateway's 20 files per message the
     rest are failed bubbles saying so, in one failed message per 20, and Resend sends them as the next message; a file over
-    the upload limit or unreadable is a failed bubble with its name, and the others still go. Paste (the field's menu, a keyboard's clipboard panel) and a keyboard's picture
-    (`commitContent`) copy the picture at once and open Telegram X's photo preview with a caption field; other files from a
-    clip or the system picker (`ACTION_OPEN_DOCUMENT`, multi-select) become the composer's file rows. A text clip is Telegram
-    X's paste, unchanged (`PasteContent`). Tests: `AttachFlowTest`, `AttachPlanTest`; emulator: smoke pages
+    the upload limit or unreadable is a failed bubble with its name, and the others still go. Everything put into a composer (paste from the field's menu or a keyboard's
+    clipboard panel, a keyboard's picture (`commitContent`), a drop, the "+" pickers, a share from another app) becomes a
+    row above the field (`ui/SusPaste`, `MessagesController.suslikAttachMore`, added after the rows already there);
+    pictures are copied at once and show their thumbnail. Nothing is sent on its own: Send makes every row and the
+    field's text one message, the text under the files (owner: "send as a part of messages, plus text, not
+    separately"). A share into an existing chat opens its composer the same way (`ShareController.Args.setSuslikOpenChat`)
+    instead of sending the comment and the files apart. A text clip is Telegram X's paste, unchanged (`PasteContent`).
+    Tests: `AttachFlowTest`, `AttachPlanTest`, `AttachInComposerGuardTest` (with mutants); emulator: smoke pages
     `settings/demo-attach`, `settings/demo-attach-files`, `settings/demo-attach-limits`.
   - The composer's "+" (`ui/SusAttach`, `AttachChoices`): Telegram X's option sheet with two choices, Media and Files,
     both the system's pickers. Media is Android's photo picker (`PickMultipleVisualMedia`, `ACTION_PICK_IMAGES`; cloud
     photos with Google Photos; Google Play services' backport, else the document picker, on older phones), pictures and
     videos (the gateway's upload takes any type), up to 20; Files is `ACTION_OPEN_DOCUMENT` with multi-select. Picks are
-    read through the ContentResolver (name and size from `OpenableColumns`): only pictures open the photo preview with a
-    caption, anything else becomes the composer's file rows; one message either way. The app asks for no photo or video
+    read through the ContentResolver (name and size from `OpenableColumns`) and become the composer's rows, pictures
+    copied first (`AttachChoices.copyFirst`); one message with the text on Send. The app asks for no photo or video
     storage access (Meeting Sync's recordings folder keeps its audio access). The mic records voice messages only: no
     tap switch to round videos, the recorder never opens the round camera, chats say `canSendVideoNotes` false and the
     engine refuses an `InputMessageVideoNote`. Tests: `AttachChoicesTest`, `NoVideoMessagesTest`,

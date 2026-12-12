@@ -286,6 +286,59 @@ public class AttachFlowTest {
     assertEquals("Отчёт за май.docx", uploads.stream().filter(n -> n.startsWith("Отчёт")).findFirst().orElse(null));
   }
 
+  // --- The composer: pasted, picked, dropped and shared-in rows, sent with the text in the field ---
+
+  /**
+   * What the composer's Send hands over (MessagesController.send with rows above the field): every row as a file of
+   * the album, pictures too (copied into the app by ui/SusPaste), the field's text as the last file's caption, grouped by
+   * TD.toFunctions, which is AlbumPlan.functions with grouping on.
+   */
+  private TdApi.Object composerSend (String text, File... rows) throws InterruptedException {
+    TdApi.InputMessageContent[] content = new TdApi.InputMessageContent[rows.length];
+    for (int i = 0; i < rows.length; i++) content[i] = document(rows[i], i == rows.length - 1 && !text.isEmpty() ? text : null);
+    List<TdApi.Function<?>> functions = AlbumPlan.functions(chatId, null, null, null, content, true);
+    assertEquals("the composer's rows and text are one send", 1, functions.size());
+    return call(client, functions.get(0));
+  }
+
+  @Test
+  public void theComposersTextAndEveryRowAreOneMessageWithTheTextUnderThem () throws Exception {
+    TdApi.Messages pending = (TdApi.Messages) composerSend("what do you see here?",
+      pick("Screenshot 1.png", 300), pick("photo.jpg", 400), pick("report.pdf", 200));
+    assertEquals("a bubble per file at once", 3, pending.messages.length);
+    List<TdApi.Message> parts = confirmed(pending);
+    assertEquals("one turn for the bot, not the text and the files apart", 1, sends.size());
+    assertEquals("the text with the files", "what do you see here?", sends.get(0).text);
+    assertEquals("every file in that one message", 3, sends.get(0).fileIds.size());
+    assertEquals(3, uploads.size());
+    long gateway = TdFactory.toGatewayMessageId(parts.get(0).id);
+    for (TdApi.Message p : parts) assertEquals("parts of one server message", gateway, TdFactory.toGatewayMessageId(p.id));
+    assertTrue("a pasted picture is drawn as a picture", parts.get(0).content instanceof TdApi.MessagePhoto);
+    assertTrue(parts.get(1).content instanceof TdApi.MessagePhoto);
+    assertEquals("the two pictures are one album", parts.get(0).mediaAlbumId, parts.get(1).mediaAlbumId);
+    assertTrue(parts.get(0).mediaAlbumId != 0);
+    assertEquals("the text under the last file", "what do you see here?", ((TdApi.MessageDocument) parts.get(2).content).caption.text);
+    assertEquals("", ((TdApi.MessagePhoto) parts.get(0).content).caption.text);
+  }
+
+  @Test
+  public void picturesWithoutTextAreOneMessage () throws Exception {
+    TdApi.Messages pending = (TdApi.Messages) composerSend("", pick("a.png", 120), pick("b.png", 130), pick("c.webp", 140), pick("d.jpg", 150));
+    confirmed(pending);
+    assertEquals(1, sends.size());
+    assertEquals("", sends.get(0).text);
+    assertEquals(4, sends.get(0).fileIds.size());
+  }
+
+  @Test
+  public void onePictureAndTextAreOneMessage () throws Exception {
+    TdApi.Message pending = (TdApi.Message) composerSend("this one", pick("pasted.png", 90));
+    assertNotNull(await(TdApi.UpdateMessageSendSucceeded.class, u -> u.oldMessageId == pending.id, 8000));
+    assertEquals(1, sends.size());
+    assertEquals("this one", sends.get(0).text);
+    assertEquals(1, sends.get(0).fileIds.size());
+  }
+
   // --- content:// picks and pastes: Telegram X makes the file first ---
 
   /** What TD.createInputFile hands over for a content:// pick: the display name, and the URI in the conversion. */

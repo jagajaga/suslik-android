@@ -12,9 +12,9 @@ public final class PasteContent {
   public enum Kind {
     /** Telegram X's text paste, unchanged. */
     TEXT,
-    /** Attach with the photo preview. */
+    /** Pictures: copied, then the composer's rows with their thumbnails (one message with the text on Send). */
     IMAGES,
-    /** Attach as files. */
+    /** Files: the composer's rows (one message with the text on Send). */
     FILES
   }
 

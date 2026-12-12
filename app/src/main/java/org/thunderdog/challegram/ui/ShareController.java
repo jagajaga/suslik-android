@@ -211,6 +211,11 @@ public class ShareController extends TelegramViewController<ShareController.Args
 
     /** Suslik: a "New chat" row above the chats; the share goes into a chat that does not exist yet. */
     private Runnable suslikNewChat;
+    /**
+     * Suslik: a tap on a chat opens it with the shared files in its composer and the text in its field, nothing sent: one
+     * message on his Send, never the comment and each file as messages of their own (one turn for the bot).
+     */
+    private me.vkryl.core.lambda.RunnableLong suslikOpenChat;
 
     private TdApi.MessageSendOptions defaultSendOptions;
 
@@ -335,6 +340,12 @@ public class ShareController extends TelegramViewController<ShareController.Args
     // feature: share_in
     public Args setSuslikNewChat (Runnable newChat) {
       this.suslikNewChat = newChat;
+      return this;
+    }
+
+    // feature: share_in
+    public Args setSuslikOpenChat (me.vkryl.core.lambda.RunnableLong openChat) {
+      this.suslikOpenChat = openChat;
       return this;
     }
 
@@ -1856,6 +1867,14 @@ public class ShareController extends TelegramViewController<ShareController.Args
   private boolean hasSelectedAnything;
 
   private boolean processSingleTap (TGFoundChat chat) {
+    me.vkryl.core.lambda.RunnableLong openChat = getArgumentsStrict().suslikOpenChat;
+    if (openChat != null) {
+      // Suslik (share_in): into that chat's composer, sent by his Send as one message.
+      onSent();
+      popupLayout.hideWindow(true);
+      openChat.runWithLong(chat.getAnyId());
+      return true;
+    }
     if (!hasSelectedAnything && chat.isSelfChat() && selectedChats.size() == 0) {
       selectedChats.put(chat.getAnyId(), chat);
       selectedChatIds.append(chat.getAnyId());
