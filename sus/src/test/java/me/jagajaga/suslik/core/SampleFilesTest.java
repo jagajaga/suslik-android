@@ -146,4 +146,23 @@ public class SampleFilesTest {
     assertTrue("a fetch failure is shown", view.contains("else fail(got.reason)"));
     assertTrue("a player error is shown", view.contains("fail(SampleFiles.playerReason(what, extra))"));
   }
+
+  /**
+   * The cause of "Can't play the sample" (seen on the emulator): the view drew its progress from the player's
+   * position and duration while the player was still preparing, MediaPlayer answered with error -38 and the sample
+   * stopped before it started. Every read of them, and every pause()/start(), waits for the prepared listener.
+   */
+  @Test public void thePlayerIsAskedNothingBeforeItIsPrepared() throws IOException {
+    String view = new String(Files.readAllBytes(Paths.get("../app/src/main/java/me/jagajaga/suslik/people/VoiceSampleView.kt")), StandardCharsets.UTF_8);
+    List<String> lines = List.of(view.split("\n"));
+    int checked = 0;
+    for (String l : lines) {
+      if (l.matches(".*\\b(p|it|player)\\??\\.(duration\\b|currentPosition\\b|pause\\(\\)).*") || l.matches(".*\\bp\\.start\\(\\).*")) {
+        checked++;
+        assertTrue("only once prepared: " + l.trim(), l.contains("prepared"));
+      }
+    }
+    assertTrue("the progress and the toggle were found", checked >= 2);
+    assertTrue("prepared is set when the player is ready", Pattern.compile("setOnPreparedListener \\{\\s*prepared = true").matcher(view).find());
+  }
 }

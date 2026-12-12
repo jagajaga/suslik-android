@@ -33,6 +33,9 @@ class VoiceSampleView(context: Context) : View(context) {
   private var source: (() -> Pair<String, Map<String, String>>?)? = null
   private var player: MediaPlayer? = null
   private var playing = false
+  /** The player is prepared: only then may its position and duration be read (before, MediaPlayer reports error -38
+   *  and stops: the "Can't play the sample" of a sample still loading). */
+  private var prepared = false
 
   private var boundKey: String? = null
   private var title: String? = null
@@ -110,7 +113,7 @@ class VoiceSampleView(context: Context) : View(context) {
     val icon = Drawables.get(resources, if (!playable) R.drawable.baseline_mic_24 else if (playing) R.drawable.baseline_pause_36_white else R.drawable.baseline_play_arrow_36_white)
     Drawables.draw(c, icon, cx - icon.minimumWidth / 2f, cy - icon.minimumHeight / 2f, Paints.getPorterDuffPaint(Theme.getColor(ColorId.fileContent)))
     val p = player
-    val progress = if (p != null && playing) runCatching { p.currentPosition.toFloat() / p.duration.coerceAtLeast(1) }.getOrDefault(0f) else 0f
+    val progress = if (p != null && playing && prepared) runCatching { p.currentPosition.toFloat() / p.duration.coerceAtLeast(1) }.getOrDefault(0f) else 0f
     val t = title
     if (t != null) {
       val paint = Paints.getMediumTextPaint(15f, Theme.getColor(ColorId.text), false)
@@ -136,7 +139,8 @@ class VoiceSampleView(context: Context) : View(context) {
   private fun toggle() {
     val p = player
     if (p != null) {
-      if (playing) p.pause() else p.start()
+      // Still preparing: no pause()/start() yet (error -38); the prepared listener starts it only while playing.
+      if (prepared) { if (playing) p.pause() else p.start() }
       playing = !playing
       invalidate()
       return
@@ -166,7 +170,12 @@ class VoiceSampleView(context: Context) : View(context) {
     runCatching {
       mp.setAudioAttributes(AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).setUsage(AudioAttributes.USAGE_MEDIA).build())
       mp.setDataSource(file.path)
-      mp.setOnPreparedListener { if (playing) it.start(); android.util.Log.i("Suslik", "sample playing: ${file.length()} bytes") }
+      mp.setOnPreparedListener {
+        prepared = true
+        if (playing) it.start()
+        android.util.Log.i("Suslik", "sample playing: ${file.length()} bytes")
+        invalidate()
+      }
       mp.setOnCompletionListener { release() }
       mp.setOnErrorListener { _, what, extra ->
         fail(SampleFiles.playerReason(what, extra))
@@ -187,6 +196,7 @@ class VoiceSampleView(context: Context) : View(context) {
   fun release() {
     player?.let { runCatching { it.release() } }
     player = null
+    prepared = false
     playing = false
     invalidate()
   }
