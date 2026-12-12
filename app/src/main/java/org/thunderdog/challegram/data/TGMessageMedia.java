@@ -32,6 +32,8 @@ import org.thunderdog.challegram.component.chat.MessagesManager;
 import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.loader.ComplexReceiver;
+import org.thunderdog.challegram.loader.DoubleImageReceiver;
+import org.thunderdog.challegram.loader.ImageReceiver;
 import org.thunderdog.challegram.mediaview.MediaViewController;
 import org.thunderdog.challegram.mediaview.MediaViewThumbLocation;
 import org.thunderdog.challegram.navigation.ViewController;
@@ -165,6 +167,103 @@ public class TGMessageMedia extends TGMessage {
     return mosaicWrapper != null && mosaicWrapper.isSingular() ? mosaicWrapper.getSingularItem() : null;
   }
 
+  // Suslik: one message is one bubble. The files of a message with pictures (after them: TdFactory.mediaFirst) are
+  // drawn here as file rows under the pictures, with the text under the rows and one time: never a bubble of their own.
+  // feature: chat.attach
+
+  private static final class SuslikFileRow {
+    long messageId;
+    FileComponent component;
+
+    SuslikFileRow (long messageId, FileComponent component) {
+      this.messageId = messageId;
+      this.component = component;
+    }
+  }
+
+  private final ArrayList<SuslikFileRow> suslikFiles = new ArrayList<>();
+
+  /** How wide the pictures of a bubble with file rows are drawn at most: a thumbnail over the rows, not the screen. */
+  private static final float SUSLIK_MIXED_WIDTH = 240f;
+  /** Space between the pictures and the first row, and between rows. */
+  private static final float SUSLIK_ROW_TOP = 10f, SUSLIK_ROW_GAP = 8f;
+
+  /** A part drawn as a file row: a file, music or a voice message. */
+  static boolean suslikIsFile (TdApi.MessageContent content) {
+    switch (content.getConstructor()) {
+      case TdApi.MessageDocument.CONSTRUCTOR:
+      case TdApi.MessageAudio.CONSTRUCTOR:
+      case TdApi.MessageVoiceNote.CONSTRUCTOR:
+        return true;
+    }
+    return false;
+  }
+
+  /** How many pictures and file rows this bubble draws (the emulator's one-bubble check). */
+  public int suslikPictureCount () {
+    return mosaicWrapper != null ? mosaicWrapper.getItemCount() : 0;
+  }
+
+  public int suslikFileCount () {
+    return suslikFiles.size();
+  }
+
+  @Override
+  protected boolean suslikJoins (TdApi.Message other) {
+    return isAcceptedMessageContent(other.content) || suslikIsFile(other.content);
+  }
+
+  private FileComponent suslikNewFile (TdApi.Message message) {
+    FileComponent component;
+    switch (message.content.getConstructor()) {
+      case TdApi.MessageDocument.CONSTRUCTOR:
+        component = new FileComponent(this, message, ((TdApi.MessageDocument) message.content).document);
+        component.setDisallowBoundTouch();
+        break;
+      case TdApi.MessageAudio.CONSTRUCTOR:
+        component = new FileComponent(this, message, ((TdApi.MessageAudio) message.content).audio, message, manager);
+        component.setDisallowBoundTouch();
+        break;
+      case TdApi.MessageVoiceNote.CONSTRUCTOR:
+        component = new FileComponent(this, message, ((TdApi.MessageVoiceNote) message.content).voiceNote, message, manager);
+        break;
+      default:
+        throw new IllegalArgumentException(message.content.toString());
+    }
+    component.setViewProvider(currentViews);
+    return component;
+  }
+
+  private @Nullable SuslikFileRow suslikRow (long messageId) {
+    for (SuslikFileRow row : suslikFiles) {
+      if (row.messageId == messageId) return row;
+    }
+    return null;
+  }
+
+  /** The height of the rows with the space above them (0 without rows). */
+  private int suslikRowsHeight () {
+    if (suslikFiles.isEmpty()) return 0;
+    int height = Screen.dp(SUSLIK_ROW_TOP) + Screen.dp(SUSLIK_ROW_GAP) * (suslikFiles.size() - 1);
+    for (SuslikFileRow row : suslikFiles) height += row.component.getHeight();
+    return height;
+  }
+
+  /** Where row [index] starts, below the pictures that start at [top]. */
+  private int suslikRowTop (int top, int index) {
+    int y = top + mosaicWrapper.getHeight() + Screen.dp(SUSLIK_ROW_TOP);
+    for (int i = 0; i < index; i++) y += suslikFiles.get(i).component.getHeight() + Screen.dp(SUSLIK_ROW_GAP);
+    return y;
+  }
+
+  private int suslikRowX (int startX) {
+    return useBubbles() ? startX + xBubblePadding : startX;
+  }
+
+  private static long suslikRowKey (int index) {
+    return -1L - index; // the pictures' receivers use their file ids
+  }
+
   private void init (MediaWrapper wrapper, TdApi.FormattedText caption) {
     if (msg.chatId == 0) {
       wrapper.loadStubPhoto(((TdApi.MessagePhoto) msg.content).photo.sizes[0].type);
@@ -208,6 +307,12 @@ public class TGMessageMedia extends TGMessage {
   @Override
   protected void onMessageIdChanged (long oldMessageId, long newMessageId, boolean success) {
     mosaicWrapper.updateMessageId(oldMessageId, newMessageId, success);
+    for (SuslikFileRow row : suslikFiles) {
+      if (row.messageId == oldMessageId) {
+        row.messageId = newMessageId;
+        row.component.getFileProgress().updateMessageId(oldMessageId, newMessageId, success);
+      }
+    }
     if (captionMessageId == oldMessageId) {
       captionMessageId = newMessageId;
     }
@@ -216,10 +321,17 @@ public class TGMessageMedia extends TGMessage {
   @Override
   protected void onMessageAttachedToView (@NonNull MessageView view, boolean attached) {
     mosaicWrapper.notifyInvalidateTargetsChanged();
+    for (SuslikFileRow row : suslikFiles) {
+      row.component.getFileProgress().notifyInvalidateTargetsChanged();
+    }
   }
 
   @Override
   public MediaViewThumbLocation getMediaThumbLocation (long messageId, View view, int viewTop, int viewBottom, int top) {
+    SuslikFileRow row = suslikRow(messageId);
+    if (row != null) {
+      return row.component.getMediaThumbLocation(view, viewTop, viewBottom, top);
+    }
     MediaViewThumbLocation location = mosaicWrapper.getMediaThumbLocation(messageId, view, viewTop, viewBottom, top);
     if (location != null) {
       location.setColorId(useBubbles() && isOutgoingBubble() ? ColorId.bubbleOut_background : ColorId.filling);
@@ -240,6 +352,9 @@ public class TGMessageMedia extends TGMessage {
   @Override
   protected void onMessageContainerDestroyed () {
     mosaicWrapper.destroy();
+    for (SuslikFileRow row : suslikFiles) {
+      row.component.performDestroy();
+    }
     cancelScheduledHotOpening(null, false);
     closeHot(null, true, false);
     if (wrapper != null) {
@@ -396,6 +511,9 @@ public class TGMessageMedia extends TGMessage {
   @Override
   public void autoDownloadContent (TdApi.ChatType type) {
     mosaicWrapper.autoDownloadContent(type);
+    for (SuslikFileRow row : suslikFiles) {
+      row.component.getFileProgress().downloadAutomatically(type);
+    }
   }
 
   // Photo
@@ -413,6 +531,9 @@ public class TGMessageMedia extends TGMessage {
 
   @Override
   protected boolean isSupportedMessageContent (TdApi.Message message, TdApi.MessageContent messageContent) {
+    if (suslikIsFile(message.content)) {
+      return messageContent.getConstructor() == message.content.getConstructor(); // a file row stays a file row
+    }
     return isAcceptedMessageContent(messageContent) && isAcceptedMessageContent(message.content);
   }
 
@@ -435,6 +556,16 @@ public class TGMessageMedia extends TGMessage {
 
   @Override
   protected boolean updateMessageContent (TdApi.Message message, TdApi.MessageContent newContent, boolean isBottomMessage) {
+    SuslikFileRow row = suslikRow(message.id);
+    if (row != null) {
+      message.content = newContent;
+      row.component.performDestroy();
+      row.component = suslikNewFile(message);
+      checkCommonCaption();
+      rebuildContent();
+      invalidateContentReceiver();
+      return true;
+    }
     int changed = 0;
 
     if (updateMediaWrapperImpl(message.chatId, message.id, newContent, tdlib.getPendingMessageMedia(message.chatId, message.id))) {
@@ -469,6 +600,20 @@ public class TGMessageMedia extends TGMessage {
 
   @Override
   protected void buildContent (final int origMaxWidth) {
+    if (!suslikFiles.isEmpty()) {
+      // The pictures as a thumbnail (one) or a small grid over the rows, all as wide as the bubble.
+      int width = Math.min(getSmallestMaxContentWidth(), Screen.dp(SUSLIK_MIXED_WIDTH));
+      int height = (int) ((float) width * (mosaicWrapper.isSingular() ? .62f : .8f));
+      mosaicWrapper.build(width, height, width, Math.min(Screen.dp(MosaicWrapper.MIN_LAYOUT_HEIGHT), height), MosaicWrapper.MODE_FIT_WIDTH, false);
+      int rowWidth = mosaicWrapper.getWidth() - (useBubbles() ? xBubblePadding * 2 : 0);
+      for (SuslikFileRow row : suslikFiles) {
+        row.component.buildLayout(rowWidth);
+      }
+      if (wrapper != null) {
+        wrapper.prepare(useBubbles() ? mosaicWrapper.getWidth() - xBubblePadding * 2 : getRealContentMaxWidth());
+      }
+      return;
+    }
     int maxWidth, maxHeight;
     boolean needFullWidth = useFullWidth();
     if (needFullWidth) {
@@ -518,7 +663,16 @@ public class TGMessageMedia extends TGMessage {
   @Override
   public long findChildMessageIdUnder (float x, float y) {
     MediaWrapper wrapper = mosaicWrapper.findMediaWrapperUnder(x, y);
-    return wrapper != null ? wrapper.getSourceMessageId() : 0;
+    if (wrapper != null) {
+      return wrapper.getSourceMessageId();
+    }
+    for (int i = 0; i < suslikFiles.size(); i++) {
+      int top = suslikRowTop(getContentY(), i);
+      if (y >= top && y < top + suslikFiles.get(i).component.getHeight()) {
+        return suslikFiles.get(i).messageId;
+      }
+    }
+    return 0;
   }
 
   @Override
@@ -537,11 +691,28 @@ public class TGMessageMedia extends TGMessage {
   protected void onMessageCombinedWithOtherMessage (TdApi.Message otherMessage, boolean atBottom, boolean local) {
     checkCommonCaption();
     checkHasEditedMedia();
+    if (suslikIsFile(otherMessage.content)) {
+      SuslikFileRow row = new SuslikFileRow(otherMessage.id, suslikNewFile(otherMessage));
+      if (atBottom) {
+        suslikFiles.add(row);
+      } else {
+        suslikFiles.add(0, row);
+      }
+      return;
+    }
     mosaicWrapper.addItem(createMediaWrapper(otherMessage), atBottom);
   }
 
   @Override
   protected void onMessageCombinationRemoved (TdApi.Message message, int index) {
+    SuslikFileRow row = suslikRow(message.id);
+    if (row != null) {
+      suslikFiles.remove(row);
+      row.component.performDestroy();
+      checkCommonCaption();
+      rebuildAndUpdateContent();
+      return;
+    }
     boolean useFullWidth = useFullWidth();
     switch (mosaicWrapper.removeItem(message.id, index)) {
       case MosaicWrapper.MOSAIC_CHANGED: {
@@ -580,7 +751,7 @@ public class TGMessageMedia extends TGMessage {
 
   @Override
   protected boolean drawBubbleTimeOverContent () {
-    return wrapper == null && !hasFooter();
+    return wrapper == null && !hasFooter() && suslikFiles.isEmpty();
   }
 
   @Override
@@ -638,9 +809,14 @@ public class TGMessageMedia extends TGMessage {
       }
     }
 
+    for (int i = 0; i < suslikFiles.size(); i++) {
+      long key = suslikRowKey(i);
+      suslikFiles.get(i).component.draw(view, c, suslikRowX(startX), suslikRowTop(startY, i), complexReceiver.getPreviewReceiver(key), complexReceiver.getImageReceiver(key), getContentBackgroundColor(), getContentReplaceColor(), 1f, 0f);
+    }
+
     if (wrapper != null) {
       float alpha = getTranslationLoadingAlphaValue();
-      wrapper.draw(c, getTextX(view, wrapper, false), getTextX(view, wrapper, true), Config.MOVE_BUBBLE_TIME_RTL_TO_LEFT ? 0 : getBubbleTimePartWidth(), startY + mosaicWrapper.getHeight() + Screen.dp(TEXT_MARGIN), null, alpha, view.getTextMediaReceiver());
+      wrapper.draw(c, getTextX(view, wrapper, false), getTextX(view, wrapper, true), Config.MOVE_BUBBLE_TIME_RTL_TO_LEFT ? 0 : getBubbleTimePartWidth(), startY + mosaicWrapper.getHeight() + suslikRowsHeight() + Screen.dp(TEXT_MARGIN), null, alpha, view.getTextMediaReceiver());
     }
   }
 
@@ -702,6 +878,11 @@ public class TGMessageMedia extends TGMessage {
 
   @Override
   protected void onMessageContentOpened (long messageId) {
+    SuslikFileRow row = suslikRow(messageId);
+    if (row != null) {
+      row.component.onContentOpened();
+      return;
+    }
     if (isOutgoing() && isHot()) {
       mosaicWrapper.getSingularItem().getFileProgress().setDownloadedIconRes(R.drawable.baseline_check_24);
     }
@@ -804,6 +985,20 @@ public class TGMessageMedia extends TGMessage {
 
   @Override
   public void requestMediaContent (ComplexReceiver receiver, boolean invalidate, int invalidateArg) {
+    for (int i = 0; i < suslikFiles.size(); i++) {
+      FileComponent component = suslikFiles.get(i).component;
+      long key = suslikRowKey(i);
+      DoubleImageReceiver preview = receiver.getPreviewReceiver(key);
+      ImageReceiver image = receiver.getImageReceiver(key);
+      // Tagged as the pictures' own, so their request below does not clear the rows' thumbnails.
+      preview.setTag(mosaicWrapper);
+      image.setTag(mosaicWrapper);
+      int radius = component.getContentRadius(Config.USE_SCALED_ROUNDINGS ? Screen.dp(org.thunderdog.challegram.theme.Theme.getImageRadius()) : 0);
+      preview.setRadius(radius);
+      image.setRadius(radius);
+      component.requestPreview(preview);
+      component.requestContent(image);
+    }
     mosaicWrapper.requestFiles(receiver, invalidate);
   }
 
@@ -817,7 +1012,7 @@ public class TGMessageMedia extends TGMessage {
 
   @Override
   protected int getContentHeight () {
-    int mosaicHeight = mosaicWrapper != null ? mosaicWrapper.getHeight() : 0;
+    int mosaicHeight = (mosaicWrapper != null ? mosaicWrapper.getHeight() : 0) + suslikRowsHeight();
     return wrapper == null ?
       mosaicHeight :
       mosaicHeight + wrapper.getHeight() + Screen.dp(TEXT_MARGIN) + (useBubbles() && !useForward() ? Screen.dp(TEXT_MARGIN) - getBubbleContentPadding() : 0);
@@ -837,6 +1032,16 @@ public class TGMessageMedia extends TGMessage {
     int cellBottom = cellTop + mosaicWrapper.getHeight();
 
     if (wrapper != null && wrapper.onTouchEvent(view, e)) {
+      return true;
+    }
+
+    boolean onRow = false;
+    for (SuslikFileRow row : suslikFiles) {
+      if (row.component.onTouchEvent(view, e)) {
+        onRow = true;
+      }
+    }
+    if (onRow) {
       return true;
     }
 
@@ -901,6 +1106,9 @@ public class TGMessageMedia extends TGMessage {
   @Override
   public boolean performLongPress (View view, float x, float y) {
     boolean res = super.performLongPress(view, x, y);
+    for (SuslikFileRow row : suslikFiles) {
+      row.component.clearTouch();
+    }
     return mosaicWrapper.performLongPress(view) || (wrapper != null && wrapper.performLongPress(view)) || res;
   }
 

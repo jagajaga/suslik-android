@@ -86,16 +86,10 @@ public class AttachPlanTest {
   }
 
   @Test
-  public void albumsFollowKindsAndTelegramsSizeLimit () {
+  public void everyKindOfOneMessageIsOneBubbleUpToTelegramsSizeLimit () {
     List<SusModel.AttachmentInfo> a = Arrays.asList(att("image/jpeg"), att("video/mp4"), att("application/pdf"), att("text/csv"), att("audio/mpeg"), att("audio/ogg"), att("image/png"));
     long[] ids = TdFactory.albumIds(a, a.size(), 100);
-    assertEquals("a photo and a video are one album", ids[0], ids[1]);
-    assertTrue(ids[0] != 0);
-    assertEquals(ids[2], ids[3]);
-    assertTrue(ids[2] != 0 && ids[2] != ids[0]);
-    assertEquals("a lone song is not an album", 0, ids[4]);
-    assertEquals("a voice note never is", 0, ids[5]);
-    assertEquals(0, ids[6]);
+    for (long id : ids) assertEquals("photos, videos, files, music and voice: one bubble", 100, id);
 
     List<SusModel.AttachmentInfo> many = new ArrayList<>();
     for (int i = 0; i < 13; i++) many.add(att("image/jpeg"));
@@ -103,6 +97,13 @@ public class AttachPlanTest {
     assertEquals(ids[0], ids[9]);
     assertTrue("Telegram X draws ten at most in one album", ids[9] != ids[10]);
     assertEquals(ids[10], ids[12]);
+    assertEquals("a part left alone is no album", 0, TdFactory.albumIds(many, 11, 100)[10]);
+  }
+
+  @Test
+  public void picturesAndVideosGoFirstAndEachKindKeepsItsOrder () {
+    List<String> mimes = Arrays.asList("application/pdf", "image/png", "text/csv", "video/mp4", "image/jpeg");
+    assertEquals(Arrays.asList("image/png", "video/mp4", "image/jpeg", "application/pdf", "text/csv"), TdFactory.mediaFirst(mimes, m -> m));
   }
 
   // --- Pasting ---

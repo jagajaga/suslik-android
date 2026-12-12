@@ -619,6 +619,9 @@ object SusDemoLinks {
           android.util.Log.i("Suslik", "sent photo: the field took the keyboard's screenshot: $done")
         }
       }
+      "demo-bubble-where" -> (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.suslikDemoBubbleGeometry() ?: run {
+        android.util.Log.i("Suslik", "bubble: no chat open")
+      }
       "demo-photo-where" -> (activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController)?.suslikDemoPhotoGeometry() ?: run {
         android.util.Log.i("Suslik", "sent photo: no chat open")
       }

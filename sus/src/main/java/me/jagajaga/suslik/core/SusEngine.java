@@ -5397,6 +5397,10 @@ public final class SusEngine implements Client.Engine {
       }
       past.clear();
     }
+    // One message is one bubble with the pictures on top: they go first, so the bubble never reorders once it is sent.
+    List<Prepared> ordered = TdFactory.mediaFirst(good, prepared -> prepared.part.file.mimeType);
+    good.clear();
+    good.addAll(ordered);
     if (!good.isEmpty()) {
       StringBuilder caption = new StringBuilder();
       List<Outbox.Part> parts = new ArrayList<>();

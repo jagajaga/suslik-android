@@ -13111,6 +13111,55 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   /**
+   * Suslik (emulator one-bubble check, demo link settings/demo-bubble-where): what the newest outgoing message is drawn
+   * as, since bubbles are drawn on a canvas: "bubble: <gateway id> bubbles=<n> pictures=<n> files=<n> text=<b>
+   * class=<name>". bubbles counts the bubbles on screen that hold a part of that message: one message is one bubble.
+   */
+  // feature: chat.attach
+  public void suslikDemoBubbleGeometry () {
+    LinearLayoutManager lm = manager.getLayoutManager();
+    java.util.List<TGMessage> shown = new java.util.ArrayList<>();
+    TGMessage newest = null;
+    for (int i = 0; i < lm.getChildCount(); i++) {
+      View v = lm.getChildAt(i);
+      org.thunderdog.challegram.component.chat.MessageView mv = v instanceof org.thunderdog.challegram.component.chat.MessageView ? (org.thunderdog.challegram.component.chat.MessageView) v : null;
+      if (mv == null && v instanceof ViewGroup) {
+        for (int j = 0; j < ((ViewGroup) v).getChildCount() && mv == null; j++) {
+          View child = ((ViewGroup) v).getChildAt(j);
+          if (child instanceof org.thunderdog.challegram.component.chat.MessageView) mv = (org.thunderdog.challegram.component.chat.MessageView) child;
+        }
+      }
+      TGMessage m = mv != null ? mv.getMessage() : null;
+      if (m == null) continue;
+      shown.add(m);
+      if (m.isOutgoing() && (newest == null || m.getId() > newest.getId())) newest = m;
+    }
+    if (newest == null) {
+      android.util.Log.i("Suslik", "bubble: none");
+      return;
+    }
+    long gateway = me.jagajaga.suslik.core.TdFactory.toGatewayMessageId(newest.getId());
+    int bubbles = 0;
+    for (TGMessage m : shown) {
+      boolean holds = false;
+      for (TdApi.Message part : m.getAllMessages()) {
+        if (part.isOutgoing && me.jagajaga.suslik.core.TdFactory.toGatewayMessageId(part.id) == gateway) holds = true;
+      }
+      if (holds) bubbles++;
+    }
+    int pictures = 0, files = 0;
+    if (newest instanceof org.thunderdog.challegram.data.TGMessageMedia) {
+      pictures = ((org.thunderdog.challegram.data.TGMessageMedia) newest).suslikPictureCount();
+      files = ((org.thunderdog.challegram.data.TGMessageMedia) newest).suslikFileCount();
+    } else if (newest instanceof org.thunderdog.challegram.data.TGMessageFile) {
+      files = newest.getAllMessages().length;
+    }
+    boolean text = false;
+    for (TdApi.Message part : newest.getAllMessages()) text |= !Td.isEmpty(Td.textOrCaption(part.content));
+    android.util.Log.i("Suslik", "bubble: " + gateway + " bubbles=" + bubbles + " pictures=" + pictures + " files=" + files + " text=" + text + " class=" + newest.getClass().getSimpleName());
+  }
+
+  /**
    * Suslik (emulator sent-photo check, demo link settings/demo-photo-where): where the newest outgoing photo is drawn
    * on screen, the part of the list no bar covers, and what the bubble holds, since bubbles are drawn on a canvas:
    * "sent photo: <id> <l> <t> <r> <b> clear <top> <bottom> sending=<b> receiver=<loaded|empty|none> file=<id>

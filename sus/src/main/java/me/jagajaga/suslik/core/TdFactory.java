@@ -234,44 +234,47 @@ public final class TdFactory {
     TdApi.FormattedText caption = withCard(info, Mentions.emphasize(Markdown.parse(info.text == null ? "" : Mentions.markdown(info.text, info.mentions))));
     TdApi.FormattedText none = new TdApi.FormattedText("", new TdApi.TextEntity[0]);
     List<TdApi.Message> out = new ArrayList<>(n);
-    long[] albums = albumIds(info.attachments, n, base);
+    List<SusModel.AttachmentInfo> shown = mediaFirst(info.attachments.subList(0, n), a -> a.mimeType);
+    long[] albums = albumIds(shown, n, base);
     for (int i = 0; i < n; i++) {
       TdApi.Message m = single(info, null);
       m.id = base + i;
       m.mediaAlbumId = albums[i];
-      m.content = files.content(info.attachments.get(i), i == n - 1 ? caption : none);
+      m.content = files.content(shown.get(i), i == n - 1 ? caption : none);
       if (i != n - 1) m.replyMarkup = null; // the card goes with the part that has the text
       out.add(m);
     }
     return out;
   }
 
-  /** How many bubbles Telegram X draws as one album at most (TdConstants.MAX_MESSAGE_GROUP_SIZE); one gateway message may hold more. */
+  /** How many parts Telegram X draws as one bubble at most (TdConstants.MAX_MESSAGE_GROUP_SIZE); one gateway message may hold more. */
   static final int MAX_ALBUM_BUBBLES = 10;
 
   /**
-   * The album of each of a message's first [n] files: neighbours of one kind form an album as in Telegram, which never
-   * mixes photos/videos with files or music; a file with no such neighbour stands alone (0). [base] numbers the albums.
+   * The bubble of each of a message's first [n] parts: every kind together, as one message is one bubble (the
+   * pictures and videos on top, then the file rows, then the text: TGMessageMedia), in runs of at most
+   * {@link #MAX_ALBUM_BUBBLES}; a part left alone at the end has none (0). [base] numbers them.
    */
+  // feature: chat.attach
   static long[] albumIds (List<SusModel.AttachmentInfo> attachments, int n, long base) {
     long[] out = new long[n];
-    for (int start = 0; start < n; ) {
-      int kind = albumKind(attachments.get(start));
-      int end = start + 1;
-      while (kind != 0 && end < n && end - start < MAX_ALBUM_BUBBLES && albumKind(attachments.get(end)) == kind) end++;
+    for (int start = 0; start < n; start += MAX_ALBUM_BUBBLES) {
+      int end = Math.min(n, start + MAX_ALBUM_BUBBLES);
       if (end - start > 1) for (int i = start; i < end; i++) out[i] = base + start;
-      start = end;
     }
     return out;
   }
 
-  private static int albumKind (SusModel.AttachmentInfo a) {
-    switch (SusFiles.kind(a.mimeType)) {
-      case "photo": case "video": return 1;
-      case "audio": return 2;
-      case "document": return 3;
-      default: return 0; // voice notes
+  /** Pictures and videos first, each kind in its own order: the bubble draws them on top of the file rows. */
+  public static <T> List<T> mediaFirst (List<T> items, java.util.function.Function<T, String> mimeType) {
+    List<T> media = new ArrayList<>(items.size());
+    List<T> rest = new ArrayList<>();
+    for (T item : items) {
+      String kind = SusFiles.kind(mimeType.apply(item));
+      ("photo".equals(kind) || "video".equals(kind) ? media : rest).add(item);
     }
+    media.addAll(rest);
+    return media;
   }
 
   private static TdApi.Message single (SusModel.MessageInfo info, SusFiles files) {

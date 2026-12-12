@@ -2823,6 +2823,12 @@ PY
             [ "$(ap_got "$n" "file(s)")" -eq 1 ] || fail "attach-plus ($A): the server got $(ap_got "$n" "file(s)") messages with files, not one"
             [ "$(ap_got "$n" "2 file(s) and 2[0-9] chars of text in one message: .*image/.*suslik-plus-report.pdf (application/pdf)")" -eq 1 ] \
               || fail "attach-plus ($A): the picture, the PDF and the text did not arrive as one message"
+            # And it is drawn as one: one bubble with the picture on top, the PDF's row and the text (MessagesController
+            # suslikDemoBubbleGeometry), not a photo bubble and a file bubble.
+            adb shell am start -a android.intent.action.VIEW -d "'suslik://settings/demo-bubble-where'" $PKG >/dev/null; sleep 2
+            bw=$(adb logcat -d -s Suslik:I | grep "bubble: " | tail -1 | sed 's/.*bubble: //')
+            echo "attach-plus $A: $bw"
+            case "$bw" in *" bubbles=1 pictures=1 files=1 text=true class=TGMessageMedia") ;; *) fail "attach-plus ($A): the picture, the PDF and the text are not one bubble [$bw]" ;; esac
             # 4. The mic: a tap only says to hold it (never video mode); held, it records; let go, a voice message goes.
             n=$(ap_count)
             adb shell pm grant $PKG android.permission.RECORD_AUDIO 2>/dev/null || true

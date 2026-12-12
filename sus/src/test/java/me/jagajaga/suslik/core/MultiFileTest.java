@@ -29,6 +29,8 @@ public class MultiFileTest {
     if (c instanceof TdApi.MessageDocument) return ((TdApi.MessageDocument) c).caption.text;
     if (c instanceof TdApi.MessagePhoto) return ((TdApi.MessagePhoto) c).caption.text;
     if (c instanceof TdApi.MessageVideo) return ((TdApi.MessageVideo) c).caption.text;
+    if (c instanceof TdApi.MessageAudio) return ((TdApi.MessageAudio) c).caption.text;
+    if (c instanceof TdApi.MessageVoiceNote) return ((TdApi.MessageVoiceNote) c).caption.text;
     throw new AssertionError("not a file message: " + c);
   }
 
@@ -60,13 +62,21 @@ public class MultiFileTest {
   }
 
   @Test
-  public void photosAndFilesAreNotMixedInOneAlbum () {
+  public void photosAndFilesOfOneMessageAreOneBubbleWithThePicturesOnTop () {
     SusFiles files = new SusFiles();
     List<TdApi.Message> parts = TdFactory.messages(reply(att("a", "p.jpg", "image/jpeg"), att("b", "q.png", "image/png")), files);
     assertEquals(TdFactory.toTdMessageId(7), parts.get(1).mediaAlbumId);
-    parts = TdFactory.messages(reply(att("a", "p.jpg", "image/jpeg"), att("b", "r.pdf", "application/pdf")), files);
-    assertEquals(0, parts.get(0).mediaAlbumId);
-    assertEquals(0, parts.get(1).mediaAlbumId);
+    parts = TdFactory.messages(reply(att("a", "r.pdf", "application/pdf"), att("b", "p.jpg", "image/jpeg"), att("c", "s.mp3", "audio/mpeg"), att("d", "v.mp4", "video/mp4"), att("e", "n.ogg", "audio/ogg")), files);
+    assertEquals(5, parts.size());
+    long album = parts.get(0).mediaAlbumId;
+    assertTrue(album != 0);
+    for (TdApi.Message p : parts) assertEquals("every part in the one bubble", album, p.mediaAlbumId);
+    assertTrue("the picture on top", parts.get(0).content instanceof TdApi.MessagePhoto);
+    assertTrue("then the video", parts.get(1).content instanceof TdApi.MessageVideo);
+    assertEquals("then the files in their order", "r.pdf", fileName(parts.get(2).content));
+    assertEquals("Here are the files", caption(parts.get(4).content));
+    assertEquals("", caption(parts.get(0).content));
+    for (int i = 0; i < 5; i++) assertEquals(TdFactory.toTdMessageId(7) + i, parts.get(i).id);
   }
 
   @Test
