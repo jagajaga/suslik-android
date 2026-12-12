@@ -11,7 +11,7 @@
 #   restarted    after the app process is killed and started again
 #   reconnected  after the live connection dropped in the background and came back (catch-up)
 # Routes: paste (clipboard + the field's Paste, as from the screenshot toolbar), keyboard (a keyboard's screenshot
-# suggestion, commitContent). Both copy into the app's cache and open the preview; its Send is a real tap.
+# suggestion, commitContent). Both copy into the app's cache and put the picture into the composer; its Send is a real tap.
 # Every check: the app logs where the newest sent photo is (demo-photo-where), a raw screencap, photo-check.py.
 # Prints "sent photo <pass> <moment>: ok|FAILED …" and calls fail on any miss.
 
@@ -104,11 +104,13 @@ sent_photo() {
     adb shell input keyevent 4; sleep 2
   done
   [ -n "$xy" ] || { adb exec-out screencap -p > "$OUT/sent-photo-$pass-0-nochat.png"; fail "sent photo $pass: no message field"; return 1; }
-  # The route, then the preview (Telegram X's media viewer with a caption field and Send). The field must have the
-  # focus for a keyboard's commitContent: tapped again and retried when no preview came.
-  local tries
+  # The route, then the picture in the composer (a row above the field, ui/SusPaste: "attach: 1 into the composer") and
+  # the composer's own Send, which sends it with the field's text as one message. The field must have the focus for a
+  # keyboard's commitContent: tapped again and retried when nothing came.
+  local tries n0 got=""
   for tries in 1 2 3; do
     adb shell input tap $xy; sleep 2
+    n0=$(adb logcat -d -s Suslik:I | grep -c "attach: [0-9]* into the composer" || true)
     case "$route" in
       paste)
         adb shell am start -a android.intent.action.VIEW -d "'suslik://settings/demo-sent-photo-clip'" $PKG >/dev/null; sleep 2
@@ -118,16 +120,21 @@ sent_photo() {
         adb shell am start -a android.intent.action.VIEW -d "'suslik://settings/demo-sent-photo-keyboard'" $PKG >/dev/null ;;
     esac
     for i in 1 2 3 4 5 6; do
-      sleep 2; dump "$OUT/.sp.xml"; ui "$OUT/.sp.xml" text "caption" >/dev/null 2>&1 && break
+      sleep 2
+      got=$(adb logcat -d -s Suslik:I | grep "attach: [0-9]* into the composer" | tail -n +$((n0 + 1)) | tail -1)
+      [ -n "$got" ] && break
     done
-    ui "$OUT/.sp.xml" text "caption" >/dev/null 2>&1 && break
-    echo "sent photo $pass: no preview after the $route (try $tries)"
+    [ -n "$got" ] && break
+    echo "sent photo $pass: nothing reached the composer after the $route (try $tries)"
     sp_kb_down; dump "$OUT/.sp.xml"; xy=$(ui "$OUT/.sp.xml" edit 0) || { sp_open_chat 6; dump "$OUT/.sp.xml"; xy=$(ui "$OUT/.sp.xml" edit 0); }
   done
-  ui "$OUT/.sp.xml" text "caption" >/dev/null 2>&1 || { adb exec-out screencap -p > "$OUT/sent-photo-$pass-0-nopreview.png"; fail "sent photo $pass: no preview after the $route"; return 1; }
-  sp_kb_down
-  adb exec-out screencap -p > "$OUT/sent-photo-$pass-0-preview.png"
-  adb shell input tap $(( W - W * 75 / 1080 )) $(( H - H * 77 / 2400 ))
+  [ -n "$got" ] || { adb exec-out screencap -p > "$OUT/sent-photo-$pass-0-nopreview.png"; fail "sent photo $pass: the $route put nothing into the composer"; return 1; }
+  sleep 2; sp_kb_down
+  adb exec-out screencap -p > "$OUT/sent-photo-$pass-0-composer.png"
+  dump "$OUT/.sp.xml"
+  local sxy
+  sxy=$(ui "$OUT/.sp.xml" send) || { fail "sent photo $pass: no Send in the composer with the picture"; return 1; }
+  adb shell input tap $sxy
   sleep 1.5; sp_kb_down
   # The demo keeps the photo sending for 20 s (demo-sent-photo-chat): look for up to 16 of them (9 was shorter than
   # the CI emulator's multi-second frames; a send confirmed first still fails, it never passes by waiting).

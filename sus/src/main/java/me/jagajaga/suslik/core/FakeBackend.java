@@ -900,7 +900,7 @@ public final class FakeBackend implements SusBackend {
       // What the emulator checks read (smoke page attach-plus): the files the "server" got with this message.
       StringBuilder got = new StringBuilder();
       for (SusModel.AttachmentInfo a : mine.attachments) got.append(got.length() == 0 ? "" : ", ").append(a.name).append(" (").append(a.mimeType).append(')');
-      SusEngine.log("demo: the server got %d file(s): %s", mine.attachments.size(), got);
+      SusEngine.log("demo: the server got %d file(s) and %d chars of text in one message: %s", mine.attachments.size(), text == null ? 0 : text.length(), got);
     }
     if (mine.replyTo > 0) {
       // The demo bot shows that it knows what was answered (the gateway gives the real bot the same).

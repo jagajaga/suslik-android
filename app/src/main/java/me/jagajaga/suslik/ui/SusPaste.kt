@@ -13,19 +13,13 @@ import android.view.View
 import android.widget.Toast
 import androidx.core.view.ContentInfoCompat
 import androidx.core.view.ViewCompat
+import me.jagajaga.suslik.core.AttachChoices
 import me.jagajaga.suslik.core.PasteContent
 import org.thunderdog.challegram.R
-import org.thunderdog.challegram.U
 import org.thunderdog.challegram.component.attach.MediaBottomFilesController
 import org.thunderdog.challegram.core.Background
-import org.thunderdog.challegram.core.Media
 import org.thunderdog.challegram.data.InlineResult
 import org.thunderdog.challegram.data.TD
-import org.thunderdog.challegram.loader.ImageGalleryFile
-import org.thunderdog.challegram.mediaview.MediaSpoilerSendDelegate
-import org.thunderdog.challegram.mediaview.MediaViewController
-import org.thunderdog.challegram.mediaview.data.MediaItem
-import org.thunderdog.challegram.mediaview.data.MediaStack
 import org.thunderdog.challegram.tool.Strings
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.MessagesController
@@ -34,13 +28,15 @@ import java.util.UUID
 
 /**
  * Pictures and files put into the message field: Paste (the field's menu, a keyboard's clipboard panel, a hardware
- * keyboard), a keyboard's image, GIF or sticker (commitContent), a drop from another window. Pictures open Telegram X's
- * photo preview with the caption field, as a camera shot does; other files become the composer's attached files, as the
- * system pickers' do (ui/SusAttach). A clip with only text is not touched. What to do with a clip: sus PasteContent (JVM-tested).
+ * keyboard), a keyboard's image, GIF or sticker (commitContent), a drop from another window. Like the system pickers'
+ * picks (ui/SusAttach) and a share from another app (ui/SusShareIn), they become the composer's rows above the field,
+ * pictures with their thumbnail: his Send makes the rows and the text in the field one message, one turn for the bot
+ * (owner: "images or anything I paste or add: send as a part of messages, plus text, not separately"). A clip with only
+ * text is not touched. What to do with a clip: sus PasteContent (JVM-tested).
  *
  * A picture is copied at once: a keyboard's or clipboard's permission on the URI ends with the clip or the keyboard's
- * next action, and the preview can stay open for a while. Copies live in the cache; a discarded one goes with the
- * preview, a sent one is kept by the engine under its gateway id.
+ * next action, and the composer can hold it for a while. Copies live in the cache (gone after a week); a sent one is
+ * kept by the engine under its gateway id.
  */
 // feature: chat.paste
 object SusPaste {
@@ -75,7 +71,7 @@ object SusPaste {
   @JvmStatic
   fun fromKeyboard(c: MessagesController?, uri: Uri, mimeType: String?, release: Runnable?): Boolean {
     if (!canAttach(c) || mimeType == null || !mimeType.lowercase().startsWith("image/")) return false
-    copyAndPreview(c!!, listOf(uri), mimeType, release)
+    addToComposer(c!!, listOf(uri), mimeType, release)
     return true
   }
 
@@ -104,49 +100,53 @@ object SusPaste {
     if (uris.any { it.authority?.startsWith(own) == true }) return false
     return when (PasteContent.classify(items)) {
       PasteContent.Kind.TEXT -> false
-      PasteContent.Kind.IMAGES -> {
-        copyAndPreview(c, uris, null, null)
-        true
-      }
-      PasteContent.Kind.FILES -> {
+      PasteContent.Kind.IMAGES, PasteContent.Kind.FILES -> {
         attachFiles(c, uris)
         true
       }
     }
   }
 
-  /** Into the composer as attached files: their rows, a caption in the field, and one message on Send. */
+  /**
+   * Into the composer, after what is already there (a second paste or pick adds, never replaces): a row each, above the
+   * field. Pictures are copied first and show their thumbnail; other files are read when sent. His Send makes the rows and
+   * the text in the field one message, one turn for the bot (MessagesController.send). Nothing here sends.
+   */
   @JvmStatic
-  fun attachFiles(c: MessagesController, uris: Collection<Uri>) {
+  fun attachFiles(c: MessagesController, uris: Collection<Uri>) = addToComposer(c, uris.toList(), null, null)
+
+  /**
+   * [uris] as composer rows, in their order. A picture is copied into the cache at once: a keyboard's or clipboard's
+   * permission on its URI ends with the clip or the keyboard's next action, and the composer can hold it for a while.
+   * [mimeType]: the type the source gave, for URIs the resolver cannot name. [release]: ends the keyboard's permission,
+   * after the copy.
+   */
+  private fun addToComposer(c: MessagesController, uris: List<Uri>, mimeType: String?, release: Runnable?) {
     val context = c.context()
     val tdlib = c.tdlib()
-    Media.instance().post {
-      val results = ArrayList<InlineResult<*>>(uris.size)
-      for (uri in uris) {
-        val info = TD.FileInfo()
-        val path = if (uri.scheme == "file" && uri.path != null) uri.path!! else uri.toString()
-        TD.createInputFile(path, null, info)
-        results.add(MediaBottomFilesController.createItem(context, tdlib, path, R.drawable.baseline_insert_drive_file_24, info.title, Strings.buildSize(info.knownSize)))
-      }
-      UI.post {
-        if (!c.isDestroyed) c.setFilesToAttach(results, false)
-      }
-    }
-  }
-
-  /** Pictures picked in the system photo picker (ui/SusAttach): copied, then the photo preview with its caption. */
-  internal fun previewPictures(c: MessagesController, uris: List<Uri>) = copyAndPreview(c, uris, null, null)
-
-  private fun copyAndPreview(c: MessagesController, uris: List<Uri>, mimeType: String?, release: Runnable?) {
-    val context = c.context()
     Background.instance().post {
       val root = File(context.cacheDir, "pasted")
       cleanOld(root)
-      val copies = ArrayList<File>()
-      var unreadable = false
+      val rows = ArrayList<InlineResult<*>>(uris.size)
+      var unreadable = 0
       for (uri in uris) {
-        val copy = copy(context, root, uri, mimeType)
-        if (copy != null) copies.add(copy) else unreadable = true
+        val type = typeOf(context, uri) ?: mimeType
+        if (AttachChoices.copyFirst(type)) {
+          val copy = copy(context, root, uri, type)
+          if (copy != null) {
+            rows.add(MediaBottomFilesController.createItem(context, tdlib, copy, null))
+            continue
+          }
+          // A keyboard's picture is gone with its permission; a picked or shared one is still readable as a file.
+          if (release != null) {
+            unreadable++
+            continue
+          }
+        }
+        val info = TD.FileInfo()
+        val path = if (uri.scheme == "file" && uri.path != null) uri.path!! else uri.toString()
+        TD.createInputFile(path, null, info)
+        rows.add(MediaBottomFilesController.createItem(context, tdlib, path, R.drawable.baseline_insert_drive_file_24, info.title, Strings.buildSize(info.knownSize)))
       }
       try {
         release?.run()
@@ -154,19 +154,23 @@ object SusPaste {
         // Already gone.
       }
       UI.post {
-        if (unreadable) UI.showToast("Could not read the pasted picture", Toast.LENGTH_SHORT)
-        if (copies.isNotEmpty() && !c.isDestroyed) preview(c, copies)
+        if (unreadable > 0) UI.showToast("Could not read the pasted picture", Toast.LENGTH_SHORT)
+        if (rows.isNotEmpty() && !c.isDestroyed) {
+          c.suslikAttachMore(rows)
+          // What the emulator checks wait for (smoke.sh, sent-photo.sh).
+          android.util.Log.i("Suslik", "attach: ${rows.size} into the composer")
+        }
       }
     }
   }
 
   /** The picture as a file of its own under [root], named as it was; null if it cannot be read or is no picture. */
   private fun copy(context: Context, root: File, uri: Uri, mimeType: String?): File? {
+    var dir: File? = null
     return try {
-      val type = typeOf(context, uri) ?: mimeType
-      val dir = File(root, UUID.randomUUID().toString())
+      dir = File(root, UUID.randomUUID().toString())
       dir.mkdirs()
-      val file = File(dir, PasteContent.fileName(displayName(context, uri), type, System.currentTimeMillis()))
+      val file = File(dir, PasteContent.fileName(displayName(context, uri), mimeType, System.currentTimeMillis()))
       context.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
       val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
       BitmapFactory.decodeFile(file.path, bounds)
@@ -176,44 +180,9 @@ object SusPaste {
       }
     } catch (t: Throwable) {
       android.util.Log.w("Suslik", "paste: cannot read a picture: ${t.javaClass.simpleName}")
+      dir?.deleteRecursively()
       null
     }
-  }
-
-  private fun preview(c: MessagesController, copies: List<File>) {
-    val gallery = arrayOfNulls<ImageGalleryFile>(copies.size)
-    var left = copies.size
-    copies.forEachIndexed { i, file ->
-      U.toGalleryFile(file, false) { made ->
-        gallery[i] = made
-        if (--left == 0) {
-          val files = gallery.filterNotNull()
-          if (files.isNotEmpty() && !c.isDestroyed) open(c, files)
-        }
-      }
-    }
-  }
-
-  private fun open(c: MessagesController, files: List<ImageGalleryFile>) {
-    val context = c.context()
-    val tdlib = c.tdlib()
-    val stack = MediaStack(context, tdlib)
-    stack.set(0, files.map { MediaItem(context, tdlib, it) })
-    val delegate = object : MediaSpoilerSendDelegate() {
-      override fun sendSelectedItems(view: View, images: ArrayList<org.thunderdog.challegram.loader.ImageFile>, options: org.drinkless.tdlib.TdApi.MessageSendOptions, disableMarkdown: Boolean, asFiles: Boolean, showCaptionAboveMedia: Boolean, hasSpoiler: Boolean): Boolean {
-        c.sendPhotosAndVideosCompressed(files.toTypedArray(), true, options, disableMarkdown, asFiles, showCaptionAboveMedia, hasSpoiler)
-        return true
-      }
-    }
-    val preview = MediaViewController(context, tdlib)
-    preview.setArguments(
-      MediaViewController.Args.fromGallery(c, null, null, delegate, stack, c.areScheduledOnly())
-        .setReceiverChatId(c.chatId)
-        .setFlag(MediaViewController.Args.FLAG_DELETE_FILE_ON_EXIT)
-    )
-    // A keyboard's picture comes with the keyboard up, which would cover the preview and its Send.
-    c.suslikInputView()?.let { org.thunderdog.challegram.tool.Keyboard.hide(it) }
-    preview.open()
   }
 
   private fun typeOf(context: Context, uri: Uri): String? = try {

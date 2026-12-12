@@ -11,22 +11,13 @@ import java.util.Locale;
 
 /**
  * The composer's "+" (app ui/SusAttach): the system's photo picker (Media) and its document picker (Files), nothing of
- * Telegram X's attach sheet. What a pick becomes: pictures open Telegram X's photo preview with its caption field, as a
- * paste does (ui/SusPaste); anything else, a video too, joins the composer's file rows. Either way one message, one
- * turn for the bot.
+ * Telegram X's attach sheet. Whatever is picked, pasted, dropped or shared in joins the composer's rows above the field
+ * (ui/SusPaste), pictures copied first with their thumbnail; his Send makes the rows and the text in the field one
+ * message, one turn for the bot. Nothing is sent on its own (no photo preview with a caption of its own).
  */
 // feature: chat.attach
 public final class AttachChoices {
   public enum Choice { MEDIA, FILES }
-
-  public enum Route {
-    /** Nothing was picked. */
-    NOTHING,
-    /** All pictures: the photo preview with a caption. */
-    PREVIEW,
-    /** The composer's attached files: rows, a caption in the field, one message on Send. */
-    FILES
-  }
 
   /**
    * The photo picker offers videos as well as pictures: the gateway's upload takes any type and limits only the size
@@ -46,12 +37,11 @@ public final class AttachChoices {
     return OFFERED;
   }
 
-  /** Where the picked items go, by their MIME types (null or empty: unknown, so a file). */
-  public static Route route (List<String> mimeTypes) {
-    if (mimeTypes == null || mimeTypes.isEmpty()) return Route.NOTHING;
-    for (String type : mimeTypes) {
-      if (type == null || !type.toLowerCase(Locale.ROOT).startsWith("image/")) return Route.FILES;
-    }
-    return Route.PREVIEW;
+  /**
+   * Whether an item of [mimeType] is copied into the app before it joins the composer: a picture (its thumbnail shows,
+   * and a keyboard's or clipboard's permission on it ends soon). Anything else is read when sent.
+   */
+  public static boolean copyFirst (String mimeType) {
+    return mimeType != null && mimeType.toLowerCase(Locale.ROOT).startsWith("image/");
   }
 }

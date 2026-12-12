@@ -29,9 +29,10 @@ import org.thunderdog.challegram.ui.MessagesController
  *   `photopicker_activity` module dependency) and then to the document picker. Pictures and videos, up to one message.
  * - Files: the Storage Access Framework (`ACTION_OPEN_DOCUMENT`), several files of any type.
  *
- * Picks are read through the ContentResolver, never as paths (name and size from OpenableColumns, TD.createInputFile):
- * pictures are copied at once and open Telegram X's photo preview with the caption (ui/SusPaste); anything else becomes
- * the composer's file rows, read by Telegram X's file generation when sent.
+ * Picks are read through the ContentResolver, never as paths (name and size from OpenableColumns, TD.createInputFile).
+ * Every pick joins the composer's rows above the field (ui/SusPaste): pictures copied at once and shown with their
+ * thumbnail, anything else read by Telegram X's file generation when sent. His Send makes them and the text in the field
+ * one message.
  */
 // feature: chat.attach
 object SusAttach {
@@ -53,7 +54,7 @@ object SusAttach {
     }
   }
 
-  /** The system photo picker; pictures to the preview, the rest (videos) to the file rows. */
+  /** The system photo picker; everything picked to the composer's rows. */
   @JvmStatic
   fun pickMedia(c: MessagesController) {
     val activity = c.context()
@@ -69,7 +70,7 @@ object SusAttach {
     activity.putActivityResultHandler(REQUEST_MEDIA) { _, resultCode, data ->
       val uris = contract.parseResult(resultCode, data)
       android.util.Log.i("Suslik", "attach: the photo picker gave ${uris.size}")
-      if (uris.isNotEmpty() && !c.isDestroyed) whenResumed(activity) { if (!c.isDestroyed) attachPicked(c, uris) }
+      if (uris.isNotEmpty() && !c.isDestroyed) whenResumed(activity) { if (!c.isDestroyed) SusPaste.attachFiles(c, uris) }
     }
     start(activity, intent, REQUEST_MEDIA)
   }
@@ -140,16 +141,5 @@ object SusAttach {
     }
     waiting = listener
     activity.addSimpleStateListener(listener)
-  }
-
-  /** Picked media: by their types, the photo preview or the file rows (one message either way). */
-  private fun attachPicked(c: MessagesController, uris: List<Uri>) {
-    val resolver = c.context().contentResolver
-    val types = uris.map { uri -> try { resolver.getType(uri) } catch (t: Throwable) { null } }
-    when (AttachChoices.route(types)) {
-      AttachChoices.Route.PREVIEW -> SusPaste.previewPictures(c, uris)
-      AttachChoices.Route.FILES -> SusPaste.attachFiles(c, uris)
-      AttachChoices.Route.NOTHING -> Unit
-    }
   }
 }
