@@ -8,9 +8,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.media.AudioAttributes
 import android.media.MediaPlayer
-import android.net.Uri
 import android.view.View
 import android.widget.Toast
+import me.jagajaga.suslik.core.SampleFiles
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.chat.Waveform
 import org.thunderdog.challegram.theme.ColorId
@@ -22,7 +22,8 @@ import org.thunderdog.challegram.tool.UI
 
 /**
  * A person's voice sample, drawn like a Telegram X voice message: the file-coloured play circle and the
- * voice waveform, with "Sample · 9 clips from 2 meetings" under it. Tap plays the sample.
+ * voice waveform, with "Sample · 9 clips from 2 meetings" under it. Tap plays the sample: fetched with the app's own
+ * client and sign-in into a file first ([SampleFiles]), which the player and the waveform read; a failure says why.
  * With a [title] (one sample of the voice section: the meeting's name above the waveform) and a row action, the
  * circle plays and the rest of the row opens the sample's actions (long press too).
  */
@@ -68,14 +69,16 @@ class VoiceSampleView(context: Context) : View(context) {
       waveform.setData(VoiceLevels.cached(voiceId) ?: People.waveform(voiceId))
       waveform.setExpand(1f)
       if (VoiceLevels.cached(voiceId) == null) source()?.let { (url, headers) ->
-        VoiceLevels.load(voiceId, url, headers) { levels ->
-          if (boundKey == voiceId) {
-            waveform.setData(levels)
-            waveform.setExpand(1f)
-            requestLayout()
-            invalidate()
+        SampleFiles.get(sampleDir(), url, headers, { UI.post(it) }, { got ->
+          if (got.ok() && boundKey == voiceId) VoiceLevels.load(voiceId, got.file) { levels ->
+            if (boundKey == voiceId) {
+              waveform.setData(levels)
+              waveform.setExpand(1f)
+              requestLayout()
+              invalidate()
+            }
           }
-        }
+        })
       }
     }
     requestLayout()
@@ -138,27 +141,48 @@ class VoiceSampleView(context: Context) : View(context) {
       invalidate()
       return
     }
+    if (playing) { // a tap while the file is still on its way: don't start it when it arrives
+      playing = false
+      invalidate()
+      return
+    }
     val (url, headers) = source?.invoke() ?: run {
       UI.showToast("The demo has no audio", Toast.LENGTH_SHORT)
       return
     }
+    playing = true // the pause sign at once; the sound starts once the file is in
+    invalidate()
+    val asked = boundKey
+    SampleFiles.get(sampleDir(), url, headers, { UI.post(it) }) { got ->
+      if (!playing || player != null || boundKey != asked) return@get // paused, released or rebound meanwhile
+      if (got.ok()) start(got.file) else fail(got.reason)
+    }
+  }
+
+  /** Plays the fetched [file]. */
+  private fun start(file: java.io.File) {
     val mp = MediaPlayer()
     player = mp
-    playing = true
-    invalidate()
     runCatching {
       mp.setAudioAttributes(AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).setUsage(AudioAttributes.USAGE_MEDIA).build())
-      mp.setDataSource(context, Uri.parse(url), headers)
-      mp.setOnPreparedListener { if (playing) it.start() }
+      mp.setDataSource(file.path)
+      mp.setOnPreparedListener { if (playing) it.start(); android.util.Log.i("Suslik", "sample playing: ${file.length()} bytes") }
       mp.setOnCompletionListener { release() }
-      mp.setOnErrorListener { _, _, _ ->
-        UI.showToast("Can't play the sample", Toast.LENGTH_SHORT)
-        release()
+      mp.setOnErrorListener { _, what, extra ->
+        fail(SampleFiles.playerReason(what, extra))
         true
       }
       mp.prepareAsync()
-    }.onFailure { release() }
+    }.onFailure { fail("the phone could not open the audio file") }
   }
+
+  private fun fail(reason: String) {
+    android.util.Log.w("Suslik", "sample: $reason")
+    UI.showToast(SampleFiles.message(reason), Toast.LENGTH_LONG)
+    release()
+  }
+
+  private fun sampleDir() = java.io.File(context.cacheDir, "voice-samples")
 
   fun release() {
     player?.let { runCatching { it.release() } }
