@@ -47,7 +47,7 @@ public final class SampleFiles {
       this.reason = reason;
     }
 
-    public static Got ready(File file) { return new Got(file, null); }
+    public static Got of(File file) { return new Got(file, null); }
     public static Got failed(String reason) { return new Got(null, reason); }
     public boolean ok() { return file != null; }
     @Override public String toString() { return ok() ? "ready " + file : "failed: " + reason; }
@@ -91,7 +91,7 @@ public final class SampleFiles {
     synchronized (SampleFiles.class) {
       Object[] f = FETCHED.get(url);
       if (f != null && now.getAsLong() - (Long) f[1] < FRESH_MS && ((File) f[0]).isFile()) {
-        Got got = Got.ready((File) f[0]);
+        Got got = Got.of((File) f[0]);
         post.accept(() -> done.accept(got));
         return;
       }
@@ -166,7 +166,7 @@ public final class SampleFiles {
         tmp.delete();
         return Got.failed("the phone could not save it");
       }
-      return Got.ready(dest);
+      return Got.of(dest);
     } catch (InterruptedIOException e) {
       return Got.failed("the server took too long to answer");
     } catch (UnknownHostException e) {
