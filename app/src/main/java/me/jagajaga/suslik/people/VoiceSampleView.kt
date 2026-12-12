@@ -8,9 +8,9 @@ import android.content.Context
 import android.graphics.Canvas
 import android.media.AudioAttributes
 import android.media.MediaPlayer
-import android.net.Uri
 import android.view.View
 import android.widget.Toast
+import me.jagajaga.suslik.core.SampleFiles
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.component.chat.Waveform
 import org.thunderdog.challegram.theme.ColorId
@@ -22,7 +22,8 @@ import org.thunderdog.challegram.tool.UI
 
 /**
  * A person's voice sample, drawn like a Telegram X voice message: the file-coloured play circle and the
- * voice waveform, with "Sample · 9 clips from 2 meetings" under it. Tap plays the sample.
+ * voice waveform, with "Sample · 9 clips from 2 meetings" under it. Tap plays the sample: fetched with the app's own
+ * client and sign-in into a file first ([SampleFiles]), which the player and the waveform read; a failure says why.
  * With a [title] (one sample of the voice section: the meeting's name above the waveform) and a row action, the
  * circle plays and the rest of the row opens the sample's actions (long press too).
  */
@@ -32,6 +33,9 @@ class VoiceSampleView(context: Context) : View(context) {
   private var source: (() -> Pair<String, Map<String, String>>?)? = null
   private var player: MediaPlayer? = null
   private var playing = false
+  /** The player is prepared: only then may its position and duration be read (before, MediaPlayer reports error -38
+   *  and stops: the "Can't play the sample" of a sample still loading). */
+  private var prepared = false
 
   private var boundKey: String? = null
   private var title: String? = null
@@ -68,14 +72,16 @@ class VoiceSampleView(context: Context) : View(context) {
       waveform.setData(VoiceLevels.cached(voiceId) ?: People.waveform(voiceId))
       waveform.setExpand(1f)
       if (VoiceLevels.cached(voiceId) == null) source()?.let { (url, headers) ->
-        VoiceLevels.load(voiceId, url, headers) { levels ->
-          if (boundKey == voiceId) {
-            waveform.setData(levels)
-            waveform.setExpand(1f)
-            requestLayout()
-            invalidate()
+        SampleFiles.get(sampleDir(), url, headers, { UI.post(it) }, { got ->
+          if (got.ok() && boundKey == voiceId) VoiceLevels.load(voiceId, got.file) { levels ->
+            if (boundKey == voiceId) {
+              waveform.setData(levels)
+              waveform.setExpand(1f)
+              requestLayout()
+              invalidate()
+            }
           }
-        }
+        })
       }
     }
     requestLayout()
@@ -107,7 +113,7 @@ class VoiceSampleView(context: Context) : View(context) {
     val icon = Drawables.get(resources, if (!playable) R.drawable.baseline_mic_24 else if (playing) R.drawable.baseline_pause_36_white else R.drawable.baseline_play_arrow_36_white)
     Drawables.draw(c, icon, cx - icon.minimumWidth / 2f, cy - icon.minimumHeight / 2f, Paints.getPorterDuffPaint(Theme.getColor(ColorId.fileContent)))
     val p = player
-    val progress = if (p != null && playing) runCatching { p.currentPosition.toFloat() / p.duration.coerceAtLeast(1) }.getOrDefault(0f) else 0f
+    val progress = if (p != null && playing && prepared) runCatching { p.currentPosition.toFloat() / p.duration.coerceAtLeast(1) }.getOrDefault(0f) else 0f
     val t = title
     if (t != null) {
       val paint = Paints.getMediumTextPaint(15f, Theme.getColor(ColorId.text), false)
@@ -133,8 +139,14 @@ class VoiceSampleView(context: Context) : View(context) {
   private fun toggle() {
     val p = player
     if (p != null) {
-      if (playing) p.pause() else p.start()
+      // Still preparing: no pause()/start() yet (error -38); the prepared listener starts it only while playing.
+      if (prepared) { if (playing) p.pause() else p.start() }
       playing = !playing
+      invalidate()
+      return
+    }
+    if (playing) { // a tap while the file is still on its way: don't start it when it arrives
+      playing = false
       invalidate()
       return
     }
@@ -142,27 +154,49 @@ class VoiceSampleView(context: Context) : View(context) {
       UI.showToast("The demo has no audio", Toast.LENGTH_SHORT)
       return
     }
+    playing = true // the pause sign at once; the sound starts once the file is in
+    invalidate()
+    val asked = boundKey
+    SampleFiles.get(sampleDir(), url, headers, { UI.post(it) }) { got ->
+      if (!playing || player != null || boundKey != asked) return@get // paused, released or rebound meanwhile
+      if (got.ok()) start(got.file) else fail(got.reason)
+    }
+  }
+
+  /** Plays the fetched [file]. */
+  private fun start(file: java.io.File) {
     val mp = MediaPlayer()
     player = mp
-    playing = true
-    invalidate()
     runCatching {
       mp.setAudioAttributes(AudioAttributes.Builder().setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).setUsage(AudioAttributes.USAGE_MEDIA).build())
-      mp.setDataSource(context, Uri.parse(url), headers)
-      mp.setOnPreparedListener { if (playing) it.start() }
+      mp.setDataSource(file.path)
+      mp.setOnPreparedListener {
+        prepared = true
+        if (playing) it.start()
+        android.util.Log.i("Suslik", "sample playing: ${file.length()} bytes")
+        invalidate()
+      }
       mp.setOnCompletionListener { release() }
-      mp.setOnErrorListener { _, _, _ ->
-        UI.showToast("Can't play the sample", Toast.LENGTH_SHORT)
-        release()
+      mp.setOnErrorListener { _, what, extra ->
+        fail(SampleFiles.playerReason(what, extra))
         true
       }
       mp.prepareAsync()
-    }.onFailure { release() }
+    }.onFailure { fail("the phone could not open the audio file") }
   }
+
+  private fun fail(reason: String) {
+    android.util.Log.w("Suslik", "sample: $reason")
+    UI.showToast(SampleFiles.message(reason), Toast.LENGTH_LONG)
+    release()
+  }
+
+  private fun sampleDir() = java.io.File(context.cacheDir, "voice-samples")
 
   fun release() {
     player?.let { runCatching { it.release() } }
     player = null
+    prepared = false
     playing = false
     invalidate()
   }

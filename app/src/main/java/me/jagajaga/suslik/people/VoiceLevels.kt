@@ -26,14 +26,14 @@ object VoiceLevels {
   fun cached(key: String): ByteArray? = cache.get(key)
 
   /** [done] on the main thread with the levels; nothing when the clip can't be decoded (the caller keeps its shape). */
-  fun load(key: String, url: String, headers: Map<String, String>, done: (ByteArray) -> Unit) {
+  fun load(key: String, file: java.io.File, done: (ByteArray) -> Unit) {
     cache.get(key)?.let { done(it); return }
     synchronized(pending) {
       pending[key]?.let { it += done; return }
       pending[key] = mutableListOf(done)
     }
     worker.execute {
-      val levels = runCatching { decode(url, headers) }.onFailure { android.util.Log.w("Suslik", "waveform: $key", it) }.getOrNull()
+      val levels = runCatching { decode(file) }.onFailure { android.util.Log.w("Suslik", "waveform: $key", it) }.getOrNull()
       val waiting = synchronized(pending) { pending.remove(key) } ?: return@execute
       if (levels != null) {
         cache.put(key, levels)
@@ -42,10 +42,11 @@ object VoiceLevels {
     }
   }
 
-  private fun decode(url: String, headers: Map<String, String>): ByteArray {
+  /** The sample's file, fetched with the app's own client ([SampleFiles]): never a URL handed to the platform. */
+  private fun decode(file: java.io.File): ByteArray {
     val ex = MediaExtractor()
     try {
-      ex.setDataSource(url, headers)
+      ex.setDataSource(file.path)
       val track = (0 until ex.trackCount).first { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
       val format = ex.getTrackFormat(track)
       ex.selectTrack(track)
