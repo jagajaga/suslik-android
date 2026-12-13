@@ -117,12 +117,12 @@ POST /api/v1/meetings/v1/people/:pid/same                      # (srv) issue fix
 GET /api/v1/meetings/v1/recordings                             # app/meetings/SusMeetingsController.kt:58, :231, app/files/SusFilesController.kt:384, app/ui/SusMeetingBar.kt:130, app/ui/SusChatInfoController.kt:77; ms/ServerApi.kt:100 (recent) via app/map/SusMapController.kt:192, app/notes/SusNoteController.kt:138, app/people/PeopleData.kt:127
 POST /api/v1/meetings/v1/recordings                            # ms/ServerApi.kt:74 (upload, fallback for servers without /v1/uploads), ms/UploadWorker.kt:257
 GET /api/v1/meetings/v1/recordings/:job_id                     # ms/ServerApi.kt:127 (job), app/ui/SusMeetingBar.kt:69
-GET /api/v1/meetings/v1/recordings/:job_id/audio               # (srv) detail's "audio" path, app/meetings/MeetingData.kt:118, played app/meetings/SusMeetingPlayer.kt:63 (via app/meetings/SusRecordingController.kt:270)
-GET /api/v1/meetings/v1/recordings/:job_id/detail              # app/meetings/SusRecordingController.kt:234, :248, :725, app/files/SusFilesController.kt:550, app/meetings/SusMeetingShare.kt:85, app/meetings/MeetingData.kt:230
-POST /api/v1/meetings/v1/recordings/:job_id/speakers/:n/name   # app/meetings/SusVoiceNaming.kt:41 -> app/people/SusNaming.kt:83 (?async=true)
-POST /api/v1/meetings/v1/recordings/:job_id/speakers/:n/not    # app/people/SusNaming.kt:187 -> :83, app/meetings/SusRecordingController.kt:667 -> app/people/SusVoiceProgress.kt:164 (?async=true)
-GET /api/v1/meetings/v1/recordings/:job_id/speakers/:n/sample  # app/meetings/SusVoiceNaming.kt:40, app/people/VoiceSamples.kt:60 via app/people/PeopleData.kt:148
-POST /api/v1/meetings/v1/recordings/:job_id/speakers/match     # app/meetings/SusRecordingController.kt:738
+GET /api/v1/meetings/v1/recordings/:job_id/audio               # (srv) detail's "audio" path, app/meetings/MeetingData.kt:118, played app/meetings/SusMeetingPlayer.kt:63 (via app/meetings/SusRecordingController.kt:272)
+GET /api/v1/meetings/v1/recordings/:job_id/detail              # app/meetings/SusRecordingController.kt:236, :250, :790, app/files/SusFilesController.kt:550, app/meetings/SusMeetingShare.kt:85, app/meetings/MeetingData.kt:230
+POST /api/v1/meetings/v1/recordings/:job_id/speakers/:n/name   # app/meetings/SusVoiceNaming.kt:41, app/meetings/SusSpeakerChange.kt:96 via core/SpeakerChange.java:138 -> app/people/SusNaming.kt:83 (?async=true)
+POST /api/v1/meetings/v1/recordings/:job_id/speakers/:n/not    # app/people/SusNaming.kt:187 -> :83, app/meetings/SusRecordingController.kt:715 -> app/people/SusVoiceProgress.kt:164 (?async=true)
+GET /api/v1/meetings/v1/recordings/:job_id/speakers/:n/sample  # app/meetings/SusVoiceNaming.kt:40, app/meetings/SusSpeakerChange.kt:86, app/people/VoiceSamples.kt:60 via app/people/PeopleData.kt:148
+POST /api/v1/meetings/v1/recordings/:job_id/speakers/match     # app/meetings/SusRecordingController.kt:804
 GET /api/v1/meetings/v1/recordings/sha/:sha                    # ms/ServerApi.kt:55 (known), ms/UploadWorker.kt:121
 POST /api/v1/meetings/v1/speedtest/link                        # ms/ServerApi.kt:94 (speedTestLink), app/settings/SusMeetingPages.kt:343
 POST /api/v1/meetings/v1/uploads                               # ms/Resumable.kt:165, ms/UploadWorker.kt:251, ms/UploadWorker.kt:255
@@ -150,7 +150,7 @@ POST /api/v1/memory/sources/:id/:action                        # core/MemorySour
 GET /api/v1/mentions                                           # core/Mentions.java:163, app/ui/SusMentions.kt:280
 GET /api/v1/notes                                              # app/notes/SusNotesController.kt:200, app/notes/SusNotesController.kt:282
 GET /api/v1/notes/daily                                        # app/notes/SusNotesController.kt:214
-GET /api/v1/notes/meeting/:id                                  # app/meetings/SusRecordingController.kt:494
+GET /api/v1/notes/meeting/:id                                  # app/meetings/SusRecordingController.kt:518
 GET /api/v1/notes/note                                         # app/notes/SusNotesController.kt:221, app/notes/SusNotes.kt:76, app/notes/SusNotes.kt:91
 GET /api/v1/notes/person/:id                                   # app/people/PeopleData.kt:193
 GET /api/v1/notes/search                                       # app/notes/SusNotesController.kt:102

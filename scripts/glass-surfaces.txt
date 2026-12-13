@@ -198,6 +198,7 @@ controller SusPeopleController glass list page (SusList → RecyclerViewControll
 controller SusPersonController glass profile pager: cover with glass buttons and chat button, glass pill tabs, cards
 controller SusPersonPicker glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusProfilePager glass the shared profile pager
+controller SusSpeakerChange glass list page (SusList → RecyclerViewController): frosted bar, inset cards; its field and Hear them are GlassDrawable
 controller SusRecordingController glass profile pager: cover with glass buttons and play button, glass pill tabs, cards
 controller SusSettingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusSkillController glass skill page via InstantViewController: scrolls under the frosted bar, glass header buttons
