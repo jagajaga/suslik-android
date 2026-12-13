@@ -213,13 +213,16 @@ def apk_permissions(dump: str) -> set[str]:
 
 
 def check_apk(permissions_dump: str, manifest_dump: str, allowed: set[str]) -> list[str]:
-    got = apk_permissions(permissions_dump)
+    package, authorities = xmltree_authorities(manifest_dump)
+    # A permission under the APK's own id (a library's, e.g. androidx's DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION) is
+    # listed as ${applicationId}.<name>: the same line for Suslik and Suslik Exp.
+    own = (package + ".") if package else None
+    got = {OWN_AUTHORITY + p[len(own):] if own and p.startswith(own) else p for p in apk_permissions(permissions_dump)}
     problems = [f"the APK asks for {p}, which scripts/apk-permissions.txt does not list" for p in sorted(got - allowed)]
     problems += [f"scripts/apk-permissions.txt lists {p}, which the APK no longer asks for: drop it"
                  for p in sorted(allowed - got)]
     for kind, name, bound, exported in xmltree_components(manifest_dump):
         problems += [f"the APK's merged manifest: {p}" for p in binding_problems(kind, name, bound, exported)]
-    package, authorities = xmltree_authorities(manifest_dump)
     for a in authorities:
         if not package or not a.startswith(package + "."):
             problems.append(f"the APK's merged manifest: the provider authority {a!r} is not under the app's id "

@@ -1,5 +1,6 @@
 # Every permission the built APK asks for, libraries' included (scripts/manifest_check.py compares both ways).
 # Adding or dropping one changes this file in the same pull request. One per line; "#" starts a comment.
+# ${applicationId}. stands for the APK's own id (Suslik's, or Suslik Exp's): a permission a library declares for the app.
 android.permission.ACCESS_NETWORK_STATE
 android.permission.ACCESS_WIFI_STATE
 android.permission.CAMERA
@@ -23,4 +24,4 @@ android.permission.VIBRATE
 android.permission.WAKE_LOCK
 android.permission.WRITE_EXTERNAL_STORAGE
 com.google.android.c2dm.permission.RECEIVE
-me.jagajaga.suslik.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

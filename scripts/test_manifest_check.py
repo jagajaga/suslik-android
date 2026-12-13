@@ -243,6 +243,17 @@ class Authorities(unittest.TestCase):
         p = mc.check_apk(dump(ALLOWED), providers("me.jagajaga.suslik", "me.jagajaga.suslikx.provider"), ALLOWED)
         self.assertTrue(any("suslikx" in x for x in p), p)
 
+    def test_own_permission_is_listed_once_for_both_apps(self):
+        own = "${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        self.assertIn(own, ALLOWED)
+        for pkg in ("me.jagajaga.suslik", "me.jagajaga.suslik.exp"):
+            perms = (ALLOWED - {own}) | {f"{pkg}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
+            self.assertEqual(mc.check_apk(dump(perms), providers(pkg), ALLOWED), [], pkg)
+        # the other app's permission is not this one's
+        perms = (ALLOWED - {own}) | {"me.jagajaga.suslik.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
+        p = mc.check_apk(dump(perms), providers("me.jagajaga.suslik.exp"), ALLOWED)
+        self.assertTrue(any("asks for me.jagajaga.suslik.DYNAMIC" in x for x in p), p)
+
     def test_mutant_apk_without_a_package_fails(self):
         p = mc.check_apk(dump(ALLOWED), providers(None, "x.provider"), ALLOWED)
         self.assertTrue(any("'x.provider'" in x for x in p), p)
