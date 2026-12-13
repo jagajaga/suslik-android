@@ -132,7 +132,10 @@ class SusSpeakerChange(context: Context, tdlib: Tdlib) : SusList(context, tdlib)
       add(ListItem(ListItem.TYPE_SHADOW_TOP))
       rows.forEachIndexed { i, o ->
         if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-        add(ListItem(ListItem.TYPE_CUSTOM - TYPE_OPTION, R.id.btn_suslikSpeakerChangeOption).setData(o))
+        add(if (o.kind == SpeakerChange.Kind.LIKELY || o.kind == SpeakerChange.Kind.PERSON)
+          ListItem(ListItem.TYPE_CUSTOM - TYPE_OPTION, R.id.btn_suslikSpeakerChangeOption).setData(o)
+        // You, a new name, someone else: Telegram X's info rows with a symbol, as the Mac draws them; their grey line wraps.
+        else ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikSpeakerChangeOption, icon(o.kind), o.title, false).setData(o))
       }
       add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
     }
@@ -144,6 +147,19 @@ class SusSpeakerChange(context: Context, tdlib: Tdlib) : SusList(context, tdlib)
       card(other)
     }
     addNote(SpeakerChange.SCOPE)
+  }
+
+  private fun icon(k: SpeakerChange.Kind): Int = when (k) {
+    SpeakerChange.Kind.ME -> R.drawable.baseline_account_circle_24
+    SpeakerChange.Kind.NEW_NAME -> R.drawable.baseline_person_add_24
+    else -> R.drawable.baseline_help_24
+  }
+
+  override fun bind(item: ListItem, view: org.thunderdog.challegram.component.base.SettingView, isUpdate: Boolean) {
+    val o = item.data as? SpeakerChange.Option ?: return
+    view.setData(o.subtitle ?: "")
+    view.setIconColorId(if (o.kind == SpeakerChange.Kind.UNKNOWN) ColorId.icon else ColorId.iconActive)
+    view.contentDescription = listOfNotNull(o.title, o.subtitle).joinToString(" · ")
   }
 
   /** The rows under the field again; the head and the field stay as they are. */
@@ -161,7 +177,7 @@ class SusSpeakerChange(context: Context, tdlib: Tdlib) : SusList(context, tdlib)
     TYPE_HEAD -> head()
     TYPE_FIELD -> field()
     else -> BetterChatView(context(), tdlib).apply {
-      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(64f))
+      layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(72f))
       Views.setClickable(this)
       RippleSupport.setSimpleWhiteBackground(this, this@SusSpeakerChange)
       setOnClickListener(this@SusSpeakerChange)
@@ -177,16 +193,9 @@ class SusSpeakerChange(context: Context, tdlib: Tdlib) : SusList(context, tdlib)
     row.setTitle(o.title)
     row.setSubtitle(o.subtitle ?: "")
     row.contentDescription = listOfNotNull(o.title, o.subtitle).joinToString(" · ")
-    row.setAvatar(null, when (o.kind) {
-      SpeakerChange.Kind.ME -> AvatarPlaceholder.Metadata(tdlib.accentColor(5), R.drawable.baseline_person_24)
-      SpeakerChange.Kind.NEW_NAME -> AvatarPlaceholder.Metadata(tdlib.accentColor(5), R.drawable.baseline_person_add_24)
-      SpeakerChange.Kind.UNKNOWN -> AvatarPlaceholder.Metadata(SusTranscript.unnamedColor(), Letters("?"))
-      else -> {
-        val p = found.firstOrNull { it.id == o.choice.id }
-        AvatarPlaceholder.Metadata(me.jagajaga.suslik.people.PeopleText.accent(tdlib, o.choice.id ?: o.title, p?.accent ?: demoAccent(o.title)),
-          Letters(me.jagajaga.suslik.people.People.initials(o.title)))
-      }
-    })
+    val p = found.firstOrNull { it.id == o.choice.id }
+    row.setAvatar(null, AvatarPlaceholder.Metadata(me.jagajaga.suslik.people.PeopleText.accent(tdlib, o.choice.id ?: o.title, p?.accent ?: demoAccent(o.title)),
+      Letters(me.jagajaga.suslik.people.People.initials(o.title))))
     if (o.kind == SpeakerChange.Kind.LIKELY) row.setTime("Likely")
   }
 
@@ -264,7 +273,13 @@ class SusSpeakerChange(context: Context, tdlib: Tdlib) : SusList(context, tdlib)
     addThemeInvalidateListener(button)
     hear = button
     showHear(false)
-    row.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(38f)))
+    // A narrow phone (360 dp) keeps the whole question and talk line: Hear them goes under them.
+    val m = ctx.resources.displayMetrics
+    if (m.widthPixels / m.density < 420f) {
+      texts.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(36f)).apply { topMargin = Screen.dp(10f) })
+    } else {
+      row.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(38f)))
+    }
     return row
   }
 
@@ -286,7 +301,7 @@ class SusSpeakerChange(context: Context, tdlib: Tdlib) : SusList(context, tdlib)
     box.background = me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND,
       me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, 12f)
     addThemeInvalidateListener(box)
-    box.setPadding(Screen.dp(12f), 0, Screen.dp(4f), 0)
+    box.setPadding(Screen.dp(10f), 0, Screen.dp(2f), 0)
     val glass = ImageView(ctx).apply {
       setImageResource(R.drawable.baseline_search_24)
       setColorFilter(Theme.getColor(ColorId.icon))
@@ -296,14 +311,14 @@ class SusSpeakerChange(context: Context, tdlib: Tdlib) : SusList(context, tdlib)
     val edit = EditText(ctx).apply {
       background = null
       hint = "Search your people or type a name"
-      setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17f)
+      setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16f)
       setTextColor(Theme.getColor(ColorId.text))
       setHintTextColor(Theme.getColor(ColorId.textPlaceholder))
       typeface = Fonts.getRobotoRegular()
       isSingleLine = true
       inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_VARIATION_PERSON_NAME
       imeOptions = EditorInfo.IME_ACTION_DONE
-      setPadding(Screen.dp(10f), 0, Screen.dp(6f), 0)
+      setPadding(Screen.dp(8f), 0, Screen.dp(4f), 0)
       addTextChangedListener(this@SusSpeakerChange)
       setOnEditorActionListener { _, action, _ ->
         if (action == EditorInfo.IME_ACTION_DONE) SpeakerChange.first(options())?.let { pick(it.choice) }

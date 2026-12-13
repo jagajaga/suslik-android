@@ -170,9 +170,9 @@ public final class SpeakerChange {
     if (!typed.isEmpty() && !lower(typed).equals(current) && !foundByName(found, typed) && !has(out, typed)
       && !lower(typed).equals("me")) {
       // ("me" is how Meeting Sync is told the owner: You is the line for that.)
-      out.add(new Option(Kind.NEW_NAME, Choice.newName(typed), "New person “" + typed + "”", null));
+      out.add(new Option(Kind.NEW_NAME, Choice.newName(typed), "New person “" + typed + "”", "Not in your people yet"));
     }
-    if (!s.owner) out.add(new Option(Kind.ME, Choice.me(), "You", null));
+    if (!s.owner) out.add(new Option(Kind.ME, Choice.me(), "You", "Your own voice"));
     if (!s.unnamed) {
       out.add(new Option(Kind.UNKNOWN, Choice.unknown(), "Someone else / unknown",
         "Not " + (s.owner ? "you" : s.label) + ", and nobody you can name"));

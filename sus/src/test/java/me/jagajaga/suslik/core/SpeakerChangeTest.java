@@ -54,6 +54,7 @@ public class SpeakerChangeTest {
     assertEquals("2 meetings", o.get(0).subtitle);
     assertEquals("1 meeting", o.get(1).subtitle);
     assertEquals("Not Blake Ito, and nobody you can name", kind(o, SpeakerChange.Kind.UNKNOWN).subtitle);
+    assertEquals("Your own voice", kind(o, SpeakerChange.Kind.ME).subtitle);
     assertTrue(o.get(0).people());
     assertFalse(kind(o, SpeakerChange.Kind.ME).people());
     assertFalse(kind(o, SpeakerChange.Kind.UNKNOWN).people());
@@ -84,6 +85,7 @@ public class SpeakerChangeTest {
     List<SpeakerChange.Option> o = SpeakerChange.options(blake(), "  Mila   Stone ", Collections.<SpeakerChange.Person>emptyList());
     assertEquals(Arrays.asList("New person “Mila Stone”", "You", "Someone else / unknown"), titles(o));
     assertEquals("Mila Stone", o.get(0).choice.name);
+    assertEquals("Not in your people yet", o.get(0).subtitle);
     assertEquals(SpeakerChange.Kind.NEW_NAME, SpeakerChange.first(o).kind);
 
     List<SpeakerChange.Option> same = SpeakerChange.options(blake(), "jan novak", PEOPLE.subList(0, 1));
