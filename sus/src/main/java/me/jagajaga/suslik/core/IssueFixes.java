@@ -28,7 +28,6 @@ import java.util.Set;
  * (its row leaves the list) and sends it; one made offline, or while the server is unreachable, waits here and is sent
  * again later. A fix the server refuses (4xx) leaves the queue and its problem comes back.
  */
-// feature: graphs.debug
 public final class IssueFixes {
   public static final String FILE_NAME = "suslik-issue-fixes.json";
 

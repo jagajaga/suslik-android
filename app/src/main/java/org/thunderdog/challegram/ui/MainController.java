@@ -858,13 +858,13 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   }
 
   /** Suslik: the header search is universal search (ui/SusFind): people, meetings, files, notes, chats, messages… */
-  // feature: search.universal
   @Override
   protected boolean suslikUniversalSearch () {
     return true;
   }
 
   /** Suslik: shows a chat folder's tab (search closes first); false when the folder is not a tab. */
+  // feature: chats.folders
   public boolean suslikShowFolder (int chatFolderId) {
     if (!hasFolders() || getViewPager() == null) return false;
     int found = -1;
@@ -2006,7 +2006,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   private @Nullable kotlin.jvm.functions.Function0<kotlin.Unit> suslikOrganiserListener;
 
   /** Suslik: the chat list's ⋮: "Tidy chats now" (feature chats.tidy_now). */
-  // feature: chats.tidy_now
   public void suslikShowMore () {
     IntList ids = new IntList(1);
     List<String> strings = new ArrayList<>(1);
@@ -2178,7 +2177,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       UI.post(runnable, 1000l);
       try {
         switch (intentAction) {
-          // feature: share_in
           case Intent.ACTION_SEND: {
             shareIntentImplSingle(tdlib, intent);
             break;
@@ -2544,7 +2542,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
 
       ShareController.Args shareArgs = new ShareController.Args(shareDelegate).setNeedOpenChat(true);
       if (newChatUris != null && (!newChatUris.isEmpty() || !StringUtils.isEmpty(newChatText))) {
-        // feature: share_in
         shareArgs.setSuslikNewChat(() -> me.jagajaga.suslik.ui.SusShareIn.toNewChat(MainController.this, newChatUris, newChatText));
         // An existing chat too: into its composer, one message on his Send (not the comment and the files apart).
         shareArgs.setSuslikOpenChat(chatId -> me.jagajaga.suslik.ui.SusShareIn.toChat(MainController.this, chatId, newChatUris, newChatText));
@@ -2591,7 +2588,6 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       }
       options.item(new OptionItem(R.id.btn_folderIncludeChats, Lang.getString(R.string.ChatFolderAddChats), OptionColor.NORMAL, R.drawable.baseline_add_24));
       // Suslik: the AI picks the other chats that belong here, for review (ui/SusFolderReview).
-      // feature: chats.folders.similar
       options.item(new OptionItem(R.id.btn_suslikFolderSimilar, "Find similar chats", OptionColor.NORMAL, R.drawable.baseline_search_24));
       if (false && chatFolderInfo != null) { // Suslik: folders are the owner's own, nothing to share
         options.item(new OptionItem(R.id.btn_shareFolder, Lang.getString(R.string.ShareFolder), OptionColor.NORMAL, R.drawable.baseline_share_arrow_24));

@@ -27,7 +27,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * status and steps include its helpers). Kept in a small file too, so a restarted app shows its running cards and its
  * "Done · 18 min" rows before the gateway answers. Never messages, never notifications.
  */
-// feature: chat.background_work
 public final class BackgroundWork {
   private BackgroundWork () { }
 

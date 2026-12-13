@@ -37,6 +37,7 @@ public final class SusActions {
   }
 
   /** Asks for a new name and renames the chat (stored on the gateway). */
+  // feature: chats.actions
   public static void rename (ViewController<?> context, long chatId) {
     String current = context.tdlib().chatTitle(chatId);
     context.openInputAlert(SusStrings.get(SusStrings.RENAME_CHAT), SusStrings.get(SusStrings.NEW_CHAT_TITLE),

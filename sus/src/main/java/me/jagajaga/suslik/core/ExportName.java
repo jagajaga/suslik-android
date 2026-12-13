@@ -9,7 +9,6 @@ import java.util.Date;
 import java.util.Locale;
 
 /** The file name of an exported message: "<chat> 2026-11-16 09.41.md", safe on every file system. Pure (JVM-tested). */
-// feature: chat.export
 public final class ExportName {
   private ExportName () { }
 

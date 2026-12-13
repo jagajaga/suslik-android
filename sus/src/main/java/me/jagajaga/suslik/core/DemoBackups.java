@@ -15,7 +15,6 @@ import java.util.List;
  * the backup key's two signed changes, as scripts/backup_page.py answers them, with the copies (DemoCopies). Every value is invented, the key too:
  * no real key is ever in the app. [variant] picks the state the captures show (suslik://settings/demo-backups-…).
  */
-// feature: settings.backups
 public final class DemoBackups {
   public static final DemoBackups INSTANCE = new DemoBackups();
 

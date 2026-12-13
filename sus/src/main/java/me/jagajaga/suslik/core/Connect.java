@@ -21,7 +21,6 @@ import java.util.regex.Pattern;
  * modules as pixels, and the Google sign-in's loopback redirect. No Android here: the app draws and sends, this decides.
  * Nothing here logs; a token, a password or a Google code passes through and is never kept.
  */
-// feature: connect.list
 public final class Connect {
   private Connect () { }
 

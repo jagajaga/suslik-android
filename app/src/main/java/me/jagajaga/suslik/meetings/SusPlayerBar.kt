@@ -24,6 +24,7 @@ import java.util.Locale
  * The recording's player above the transcript, like Telegram X's audio bar: play/pause, title, "9:21 of 25:18",
  * speed (1× / 1.5× / 2×) and a seek line along the bottom that can be tapped or dragged.
  */
+// feature: meetings.transcript
 @SuppressLint("ViewConstructor")
 class SusPlayerBar(context: Context, private val owner: SusRecordingController) : View(context) {
   companion object {

@@ -28,7 +28,7 @@ A changed file counts as (first match):
     builder    android-builder.yml, .github/builder/: the build
     tests      scripts/engine-tests.sh, scripts/EngineTestShard.java: the unit tests
     safety     the safety guards' own files: nothing more
-    guards     the rest of scripts/, features.yml: the guards
+    guards     the rest of scripts/, features.yml, gateway-calls.txt: the guards
     engine     sus/, tdlib/, app/src/, meetingsync/ (engine tests also read the app's sources and compile meetingsync's
                plain Java): unit tests, guards, build
     native     app/jni/, tgcalls/, vkryl/, the build scripts and everything else: guards and build
@@ -54,7 +54,7 @@ RULES = [  # (area, patterns), first match wins
     ("builder", [".github/workflows/android-builder.yml", ".github/builder/*"]),
     ("tests", ["scripts/engine-tests.sh", "scripts/EngineTestShard.java"]),
     ("safety", ["scripts/check_workflows.py", "scripts/test_check_workflows.py", ".gitleaks.toml"]),
-    ("guards", ["scripts/*", "features.yml"]),
+    ("guards", ["scripts/*", "features.yml", "gateway-calls.txt"]),
     ("engine", ["sus/*", "tdlib/*", "app/src/*", "meetingsync/*"]),
 ]
 RUNS = {

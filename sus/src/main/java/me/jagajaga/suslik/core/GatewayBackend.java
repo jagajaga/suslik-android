@@ -261,7 +261,6 @@ public final class GatewayBackend implements SusBackend {
     call(request(url("/api/v1/auth/login")).post(body(json)).build(), this::sessionFrom, callback);
   }
 
-  // feature: auth.pair
   @Override
   public void pair (String code, String deviceName, String deviceId, Callback<SusModel.Session> callback) {
     JSONObject json = new JSONObject();
@@ -319,7 +318,6 @@ public final class GatewayBackend implements SusBackend {
     call(rb.build(), JSONObject::toString, callback);
   }
 
-  // feature: cache.offline
   @Override
   public void get (String path, String ifNoneMatch, Callback<Conditional> callback) {
     Request.Builder rb = request(url(path)).get();
@@ -470,7 +468,6 @@ public final class GatewayBackend implements SusBackend {
     JSONObject json;
     try {
       json = sendBody(clientId, text, fileIds, replyTo, quote, prompt, mentions);
-      // feature: chats.sync.drafts
       if (draftAt > 0) json.put("draftAt", draftAt);
     } catch (JSONException e) {
       callback.onResult(null, new SusException(0, e.getMessage()));
@@ -617,7 +614,6 @@ public final class GatewayBackend implements SusBackend {
     download("/api/v1/files/" + fileId, false, dest, progress, callback);
   }
 
-  // feature: notes
   @Override
   public void fetch (String path, java.io.File dest, Callback<java.io.File> callback) {
     // Never resumed: the same name may be another file by now.
@@ -899,7 +895,6 @@ public final class GatewayBackend implements SusBackend {
         l.onLiveHello();
         // fall through: it carries the bot's state too
       case "status":
-        // feature: connection.status
         if (event.has("connected")) l.onBotStatus(event.optBoolean("connected", true));
         break;
       case "notify.test":
@@ -914,15 +909,12 @@ public final class GatewayBackend implements SusBackend {
       case "folders":
         l.onFolders(event.toString());
         break;
-      // feature: chats.organiser
       case "organiser":
         l.onOrganiser(event.toString());
         break;
-      // feature: chats.folders.tidy
       case "tidy":
         l.onTidy(event.toString());
         break;
-      // feature: chats.sync.pins_favourites
       case "pins": {
         org.json.JSONArray arr = event.getJSONArray("chatIds");
         long[] ids = new long[arr.length()];
@@ -935,7 +927,6 @@ public final class GatewayBackend implements SusBackend {
         l.onFavourite(event.getLong("chatId"), event.getLong("messageId"), event.optBoolean("favourite", false), entry != null ? entry.toString() : null);
         break;
       }
-      // feature: chats.sync.drafts
       case "draft": {
         JSONObject d = event.optJSONObject("draft");
         if (d != null && d.optLong("chatId") != 0) l.onDraft(d);

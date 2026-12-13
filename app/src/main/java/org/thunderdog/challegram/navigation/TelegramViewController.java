@@ -80,11 +80,11 @@ public abstract class TelegramViewController<T> extends ViewController<T> {
   private boolean suslikFindFallback;
 
   /** Suslik: true where the header search is universal search (the chat list). */
-  // feature: search.universal
   protected boolean suslikUniversalSearch () {
     return false;
   }
 
+  // feature: chats.search
   private void suslikShowTelegramResults (boolean show) {
     if (suslikFind == null || suslikFindFallback == show) return;
     suslikFindFallback = show;

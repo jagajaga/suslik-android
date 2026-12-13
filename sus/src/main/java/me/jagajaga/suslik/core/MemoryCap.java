@@ -20,7 +20,6 @@ import java.util.Locale;
  * dollars a day (a month's / 30), shown as he picks and applied as soon as he saves. A 501 (a server that cannot write
  * it) keeps the cap read-only.
  */
-// feature: memory.page
 public final class MemoryCap {
   public static final String PATH = MemoryImport.PATH + "/cap";
   /** The setup's shares, when the server does not name them. */

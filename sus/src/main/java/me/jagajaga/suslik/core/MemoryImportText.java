@@ -14,7 +14,6 @@ import java.util.Locale;
  * "conversation-days" (or "conversations" when every source is mail), never "episodes". Times are in the phone's
  * time zone: "until 19:00" today, "until Mon 19:00" within the week, "until 1 Dec" further away.
  */
-// feature: settings
 public final class MemoryImportText {
   private MemoryImportText () { }
 

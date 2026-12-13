@@ -38,7 +38,7 @@ import org.thunderdog.challegram.widget.MaterialEditTextGroup
  * sent, forgotten in the background); only its hash is signed and the key itself goes beside the payload. The server
  * writes, reads and deletes a test file before it changes anything; its refusal is shown under the button as it says it.
  */
-// feature: settings.backups
+// feature: settings.backups.destination
 class SusBackupDestinationController(context: Context, tdlib: Tdlib, private val setUp: Boolean) : SusConnectPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikBackupDestination
   override fun getName(): CharSequence = if (setUp) BackupDestination.TITLE_SET_UP else BackupDestination.TITLE

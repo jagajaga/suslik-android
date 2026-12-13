@@ -26,7 +26,6 @@ import java.util.regex.Pattern;
  * invented, the app's demo browser calls the device's own catch, and the check passes three seconds later. Every
  * account, state and head is invented.
  */
-// feature: settings.backups
 public final class DemoCopies {
   public static final DemoCopies INSTANCE = new DemoCopies();
 

@@ -29,7 +29,6 @@ import java.util.Map;
  * running tasks it never saw are adopted from {@code GET /v1/voices/tasks}. The wording is here
  * too, so it is tested once.
  */
-// feature: meetings.voice_naming_progress
 public final class VoiceNaming {
   public static final String RUNNING = "running", DONE = "done", FAILED = "failed", LOST = "lost";
   public static final String[] STEPS = {"saving", "learning", "searching", "relabelling"};

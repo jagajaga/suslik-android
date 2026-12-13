@@ -18,7 +18,6 @@ import java.util.List;
  * live until then) or {"action":"rework"} (the assistant reworks it for the new release; a proposal follows). An
  * older server sends no server.local: then the page shows nothing of it. The screen's words live here.
  */
-// feature: updates
 public final class LocalChanges {
   public static final String ACTION_PATH = "/api/v1/updates/local/";
   public static final String DROP = "drop";

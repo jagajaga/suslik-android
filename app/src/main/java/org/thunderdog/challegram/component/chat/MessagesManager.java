@@ -2139,6 +2139,7 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
     }
   }
 
+  // feature: chat.stream
   private void updateMessageContent (long chatId, long messageId, TdApi.MessageContent content) {
     controller.onMessageChanged(chatId, messageId, content);
     ArrayList<TGMessage> items = adapter.getItems();

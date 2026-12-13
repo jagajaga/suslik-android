@@ -30,7 +30,6 @@ import java.util.List;
  * and the app's own requests ({@link #REQUEST}: an Inbox item read or dismissed). Each change has its Idempotency-Key
  * ({@link Change#idem}, a UUID made once and sent on every try), so a retry after a lost answer is not done twice.
  */
-// feature: chats.sync.pins_favourites
 final class PendingChanges {
   static final String FILE_NAME = "suslik-pending-changes.json";
 

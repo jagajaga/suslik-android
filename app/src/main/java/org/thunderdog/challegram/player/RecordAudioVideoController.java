@@ -69,6 +69,7 @@ import me.vkryl.core.reference.ReferenceUtils;
 import tgx.td.ChatId;
 import tgx.td.Td;
 
+// feature: chat.voice
 // Suslik: voice only (the round-video recorder is gone): Telegram X recorded round video messages here too.
 public class RecordAudioVideoController implements
   FactorAnimator.Target,

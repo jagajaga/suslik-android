@@ -974,7 +974,6 @@ public class InlineSearchContext implements LocationHelper.LocationChangeListene
 
   private me.jagajaga.suslik.ui.SusMentionPicker suslikPicker;
 
-  // feature: chat.mentions
   private boolean searchSuslikMentions (int cursorPosition) {
     if (isCaption() || cursorPosition < 0) {
       return false;

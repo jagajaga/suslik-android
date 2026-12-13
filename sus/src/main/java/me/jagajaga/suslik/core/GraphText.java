@@ -12,7 +12,6 @@ import java.util.Locale;
  * The Graphs section's words, composed from the structured fields (evidence, meta, places, months, counts) where the
  * server's `title`, `subtitle` and `detail` strings have none.
  */
-// feature: graphs
 public final class GraphText {
   private GraphText () { }
 

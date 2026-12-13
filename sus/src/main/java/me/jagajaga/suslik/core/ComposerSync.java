@@ -16,7 +16,6 @@ import java.util.Arrays;
  * the draft it started from ({@link SusFunctions.SaveDraft}), and the engine keeps both versions for him to pick.
  * Otherwise the newest draft (the server's) is shown.
  */
-// feature: chats.sync.drafts
 public final class ComposerSync {
   /** A save this long after the last key while typing (the other device then has it within about a second). */
   public static final long SAVE_DELAY_MS = 500;

@@ -43,11 +43,9 @@ public interface SusBackend {
     default void onFolders (String json) { }
 
     /** The chat organiser changed (gateway "organiser" event: the whole view, see SusOrganiser.parse). */
-    // feature: chats.organiser
     default void onOrganiser (String json) { }
 
     /** Tidy up changed (gateway "tidy" event: the whole view, see Tidy.parse). */
-    // feature: chats.folders.tidy
     default void onTidy (String json) { }
 
     /** The pinned chats in their order, top first, after a pin, unpin or reorder on any device ("pins" event). */
@@ -59,7 +57,6 @@ public interface SusBackend {
      */
     default void onFavourite (long chatId, long messageId, boolean favourite, String entryJson) { }
 
-    // feature: chats.sync.drafts
     /** A chat's unsent draft changed on some device ("draft" event: the gateway's Draft, docs/API.md). */
     default void onDraft (org.json.JSONObject draft) { }
 
@@ -132,7 +129,6 @@ public interface SusBackend {
   }
 
   /** @-mentions in [text] (gateway docs/MENTIONS.md), empty or null for none. Test doubles without them send the text. */
-  // feature: chat.mentions
   default void sendText (long chatId, String clientId, String text, List<String> fileIds, long replyTo, String quote, String prompt, List<Mentions.Mention> mentions, Callback<SusModel.MessageInfo> callback) {
     sendText(chatId, clientId, text, fileIds, replyTo, quote, prompt, callback);
   }
@@ -183,7 +179,6 @@ public interface SusBackend {
   }
 
   /** GETs a gateway answer that is a file (a path under /api/v1 with its query) into dest; a failure keeps its body. */
-  // feature: notes
   default void fetch (String path, java.io.File dest, Callback<java.io.File> callback) {
     callback.onResult(null, new SusException(501, "Not supported"));
   }
@@ -194,7 +189,6 @@ public interface SusBackend {
    * A new chat started with a folder tab selected ([folderId] &gt; 0): the gateway files it there and matches its first
    * message against that folder's recent chats (Chat.continueHint). Test doubles without folders ignore it.
    */
-  // feature: chats.tidy.hint
   default void createChat (String title, int folderId, Callback<SusModel.ChatInfo> callback) {
     createChat(title, callback);
   }

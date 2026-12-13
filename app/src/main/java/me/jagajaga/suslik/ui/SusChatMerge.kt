@@ -23,6 +23,7 @@ import org.thunderdog.challegram.tool.UI
 object SusChatMerge {
   private val request = DiscussRequest()
 
+  // feature: chats.multiselect
   @JvmStatic
   fun start(c: ViewController<*>, chatIds: LongArray, done: Runnable) {
     if (!ChatMerge.allowed(chatIds.size)) {

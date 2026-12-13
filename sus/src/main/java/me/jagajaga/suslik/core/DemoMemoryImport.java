@@ -21,7 +21,6 @@ import org.json.JSONObject;
  * also a monthly limit and a server still counting. Invented numbers, the same sources as the
  * demo's data.
  */
-// feature: settings
 public final class DemoMemoryImport {
   private DemoMemoryImport () { }
 
@@ -65,7 +64,6 @@ public final class DemoMemoryImport {
   // ---------------------------------------------------------------- the cap (Memory ▸ Your cap)
 
   /** The cap he set here ({"share": …} or {"usd": …, "period": …}), until the state changes; null: the setup's. */
-  // feature: memory.page
   private static volatile JSONObject ownerCap;
 
   /** The import's answer with his cap in it and the time and money left scaled to it, as the server counts them. */

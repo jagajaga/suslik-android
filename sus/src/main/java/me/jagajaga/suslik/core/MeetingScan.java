@@ -11,7 +11,6 @@ import org.json.JSONObject;
  * What "Check the folder now" found, from the watcher's own log (meetingsync WatchState: counts and times only): "3 new
  * recordings to send", "nothing new", or why it could not look (no folder chosen, no access, no permission).
  */
-// feature: meetings.upload
 public final class MeetingScan {
   private MeetingScan () { }
 

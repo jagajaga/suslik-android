@@ -26,7 +26,6 @@ import java.util.TreeSet;
  * from:/in:/type:/has:file and -word, answered in the gateway's JSON so the app's parsing (core/Find) is the real
  * one. Pure, JVM-tested (DemoFindTest); FakeBackend gives it the corpus.
  */
-// feature: search.universal
 final class DemoFind {
   private DemoFind () { }
 

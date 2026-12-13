@@ -1,0 +1,207 @@
+# The gateway routes this app calls, as features.yml names them (METHOD /path, :name for a parameter; the meetings
+# service behind the gateway's proxy is /api/v1/meetings/<its path>). scripts/check-features.sh checks it against the
+# registry: each is a gateway route; none belongs only to features missing here; every feature done here calls one.
+# Add the route when the app starts calling it, remove it when it stops. The comment says where.
+POST /api/v1/auth/login                                        # core/GatewayBackend.java:261
+POST /api/v1/auth/logout                                       # core/GatewayBackend.java:1004
+POST /api/v1/auth/passkey/options                              # core/SusEngine.java:1636
+POST /api/v1/auth/passkey/verify                               # core/GatewayBackend.java:392
+GET /api/v1/background                                         # core/SusEngine.java:4331
+POST /api/v1/background/:id/cancel                             # app/ui/SusBackgroundCards.kt:427
+GET /api/v1/chats                                              # core/GatewayBackend.java:397
+POST /api/v1/chats                                             # core/GatewayBackend.java:694
+DELETE /api/v1/chats/:id                                       # core/GatewayBackend.java:726
+PATCH /api/v1/chats/:id                                        # core/GatewayBackend.java:705, core/GatewayBackend.java:715, core/PendingChanges.java:101
+POST /api/v1/chats/:id/avatar/emoji                            # core/GatewayBackend.java:720
+POST /api/v1/chats/:id/avatar/regenerate                       # core/GatewayBackend.java:720
+GET /api/v1/chats/:id/background                               # core/SusEngine.java:4344
+POST /api/v1/chats/:id/cards/:cardId/answer                    # core/SusEngine.java:1255, core/SusEngine.java:1276
+POST /api/v1/chats/:id/continue                                # core/NewThread.java:40, core/SusEngine.java:3707
+POST /api/v1/chats/:id/continue/automations                    # core/NewThread.java:44, app/ui/SusNewThread.kt:92
+GET /api/v1/chats/:id/export                                   # app/ui/SusShare.java:582
+GET /api/v1/chats/:id/messages                                 # core/GatewayBackend.java:407, core/GatewayBackend.java:425
+POST /api/v1/chats/:id/messages                                # core/GatewayBackend.java:479
+DELETE /api/v1/chats/:id/messages/:mid/favourite               # core/SusEngine.java:4059-4060
+POST /api/v1/chats/:id/messages/:mid/favourite                 # core/SusEngine.java:4059-4060
+POST /api/v1/chats/:id/messages/delete                         # core/GatewayBackend.java:746
+POST /api/v1/chats/:id/read                                    # core/GatewayBackend.java:735, core/PendingChanges.java:102
+GET /api/v1/chats/:id/widgets/:widgetId                        # core/SusEngine.java:1149
+POST /api/v1/chats/:id/widgets/:widgetId/result                # core/SusEngine.java:1167
+POST /api/v1/chats/merge                                       # app/ui/SusChatMerge.kt:36
+GET /api/v1/connect                                            # app/connect/SusConnect.kt:131
+DELETE /api/v1/connect/:id/login                               # app/connect/SusConnections.kt:1270 ($cid), app/connect/SusGoogleSetup.kt:687 (google), app/connect/SusWhatsappPhone.kt:283 (whatsapp)
+GET /api/v1/connect/:id/login                                  # app/connect/SusConnections.kt:659 ($cid), app/connect/SusWhatsappPhone.kt:88 (whatsapp)
+POST /api/v1/connect/:id/login                                 # app/connect/SusConnections.kt:1195 ($cid), :884/:1208 + app/connect/SusGoogleSetup.kt:651 (google, core/GoogleSetup.java:31), app/connect/SusConnections.kt:1234 + app/connect/SusWhatsappPhone.kt:248 (whatsapp), app/connect/SusConnections.kt:1251 (bot), :1258 (telegram)
+PUT /api/v1/connect/:id/module                                 # app/connect/SusConnections.kt:290
+POST /api/v1/connect/:id/restart                               # core/Connect.java:1189, app/connect/SusConnectors.kt:895
+GET /api/v1/connect/backup/copies/:id                          # core/BackupCopies.java:44, app/connect/SusAddons.kt:246
+PUT /api/v1/connect/backup/copies/:id                          # core/BackupCopies.java:370, app/connect/SusAddons.kt:439
+POST /api/v1/connect/backup/copies/:id/now                     # app/connect/SusAddons.kt:360
+DELETE /api/v1/connect/backup/copies/:id/signin                # app/connect/SusAddons.kt:336
+POST /api/v1/connect/backup/copies/:id/signin                  # app/connect/SusAddons.kt:274
+POST /api/v1/connect/backup/copies/:id/signin/input            # app/connect/SusAddons.kt:315
+POST /api/v1/connect/backup/now                                # core/BackupPage.java:248, app/settings/SusBackupsController.kt:247
+POST /api/v1/connect/custom                                    # app/connect/SusConnectors.kt:1107
+DELETE /api/v1/connect/custom/:id                              # app/connect/SusConnections.kt:381
+PUT /api/v1/connect/ext/:id  # app/connect/SusExtensions.kt:879 (path builder), :1105, :1162, :1167
+DELETE /api/v1/connect/ext/:id/accounts/:label  # app/connect/SusExtensions.kt:1173; core/GoogleSetup.java:330 (google-drive) sent app/connect/SusConnections.kt:911
+POST /api/v1/connect/ext/:id/run/:run  # app/connect/SusExtensions.kt:1133
+DELETE /api/v1/connect/ext/:id/signin  # app/connect/SusExtensions.kt:1090
+POST /api/v1/connect/ext/:id/signin  # app/connect/SusExtensions.kt:932, :949, :978, :1036 (via :898); core/GoogleSetup.java:327 (google-drive) sent app/connect/SusConnections.kt:896
+POST /api/v1/connect/ext/:id/signin/input  # app/connect/SusExtensions.kt:956, :1010, :1022, :1049
+POST /api/v1/connect/ext/:id/signin/setup/:check  # app/connect/SusExtensions.kt:1067
+POST /api/v1/connect/google/check                              # core/GoogleSetup.java:29, app/connect/SusGoogleSetup.kt:631
+POST /api/v1/connect/google/code                               # app/connect/SusConnections.kt:1221, app/connect/SusGoogleSetup.kt:673
+POST /api/v1/connect/google/redirects                          # core/GoogleSetup.java:30, app/connect/SusGoogleSetup.kt:620
+GET /api/v1/connect/google/setup                               # core/GoogleSetup.java:28, app/connect/SusConnections.kt:649, app/connect/SusGoogleSetup.kt:114
+DELETE /api/v1/connect/more/:id                                # app/connect/SusConnectors.kt:962 (?account=)
+POST /api/v1/connect/more/:id                                  # app/connect/SusConnectors.kt:796
+PUT /api/v1/connect/more/:id                                   # app/connect/SusAddons.kt:413, app/connect/SusConnectors.kt:926
+POST /api/v1/connect/more/:id/oauth                            # core/Connect.java:1198, app/connect/SusConnectors.kt:822
+POST /api/v1/connect/more/:id/token                            # core/Connect.java:1194, app/connect/SusConnectors.kt:811
+POST /api/v1/connect/proposals                                 # core/BackupCopies.java:31, app/settings/SusBackupsController.kt:231
+DELETE /api/v1/connect/proposals/:id                           # core/Connect.java:983, app/connect/SusConnectorApproval.kt:261
+GET /api/v1/connect/proposals/:id                              # core/Connect.java:983, app/connect/SusConnectorApproval.kt:82
+POST /api/v1/connect/telegram/password                         # app/connect/SusConnections.kt:1264
+POST /api/v1/connect/whatsapp/phone                            # core/Connect.java:241, app/connect/SusWhatsappPhone.kt:233
+POST /api/v1/connect/whatsapp/token                            # app/connect/SusConnections.kt:1242, app/connect/SusWhatsappPhone.kt:276
+GET /api/v1/devices                                            # app/settings/SusSettingsController.kt:225, app/settings/SusAccountPages.kt:92
+DELETE /api/v1/devices/:id                                     # app/settings/SusAccountPages.kt:99
+POST /api/v1/devices/diagnostics                               # app/notify/SusDiagnostics.java:88
+POST /api/v1/discussions                                       # app/meetings/SusMeetings.kt:151, app/people/SusPersonController.kt:678
+DELETE /api/v1/drafts/:chatId                                  # core/SusEngine.java:3211, core/SusEngine.java:3241
+PUT /api/v1/drafts/:chatId                                     # core/SusEngine.java:3211, core/SusEngine.java:3242
+GET /api/v1/events                                             # core/GatewayBackend.java:852 (websocket)
+GET /api/v1/favourites                                         # app/favourites/SusFavouritesController.kt:173
+GET /api/v1/files                                              # core/FileList.java:255, core/FileList.java:271, app/files/SusFilesController.kt:338, app/ui/SusMentions.kt:209, app/ui/SusFind.kt:386
+GET /api/v1/files/:id                                          # core/GatewayBackend.java:617
+GET /api/v1/find                                               # core/Find.java:50, core/Find.java:55, core/FileQuery.java:401, app/ui/SusFind.kt:129, app/ui/SusFind.kt:163, app/files/SusFilesController.kt:423
+POST /api/v1/find/opened                                       # core/Find.java:29, app/ui/SusFind.kt:356
+GET /api/v1/folders                                            # core/SusEngine.java:3001, core/SusEngine.java:3053, core/SusEngine.java:3101, core/SusEngine.java:3117, app/ui/SusFolderSuggestionsController.kt:156, app/ui/SusFolderReview.kt:223, app/ui/SusFolderSuggestions.kt:25
+POST /api/v1/folders                                           # core/SusEngine.java:3089, core/SuggestionSelection.java:193, app/ui/SusFolderReview.kt:264
+DELETE /api/v1/folders/:id                                     # core/SusEngine.java:940
+PATCH /api/v1/folders/:id                                      # core/SusEngine.java:3114
+DELETE /api/v1/folders/:id/chats/:chatId                       # core/SusEngine.java:3116
+PUT /api/v1/folders/:id/chats/:chatId                          # core/SusEngine.java:918, core/SusEngine.java:3115, core/SuggestionSelection.java:182, app/ui/SusFolderReview.kt:246
+POST /api/v1/folders/:id/similar                               # app/ui/SusFolderReview.kt:286
+POST /api/v1/folders/order                                     # core/SusEngine.java:946
+POST /api/v1/folders/rebuild                                   # app/ui/SusFolderSuggestions.kt:40
+POST /api/v1/folders/suggestions/:id/accept                    # core/SuggestionSelection.java:156 (sent app/ui/SusFolderSuggestionsController.kt:398), app/ui/SusFolderReview.kt:218
+POST /api/v1/folders/suggestions/:id/dismiss                   # core/SuggestionSelection.java:156 (sent app/ui/SusFolderSuggestionsController.kt:398), app/ui/SusFolderReview.kt:218
+GET /api/v1/graphs                                             # core/Graphs.java:33, app/graphs/SusGraphsController.kt:810
+PUT /api/v1/graphs/circles/:key/name                           # core/Graphs.java:89, app/graphs/SusGraphsController.kt:555
+POST /api/v1/graphs/facts/:uuid/:action                        # (srv) issue fix path, allowed by core/Graphs.java:990, sent app/graphs/SusDataHealth.kt:467
+GET /api/v1/graphs/health                                      # core/Graphs.java:81, app/graphs/SusDataHealth.kt:141, app/memory/SusMemoryBadge.kt:84
+GET /api/v1/graphs/issues                                      # core/Graphs.java:78, app/graphs/SusDataHealth.kt:142
+GET /api/v1/graphs/meetings                                    # core/Graphs.java:73, app/graphs/SusGraphsController.kt:109
+GET /api/v1/graphs/network                                     # core/Graphs.java:69, app/graphs/SusGraphsController.kt:109
+GET /api/v1/graphs/path                                        # core/Graphs.java:71, app/graphs/SusGraphsController.kt:108
+GET /api/v1/graphs/person/:id                                  # core/Graphs.java:70, app/graphs/SusGraphsController.kt:107
+GET /api/v1/graphs/pulse                                       # core/Graphs.java:72, app/graphs/SusGraphsController.kt:109
+GET /api/v1/inbox                                              # app/inbox/SusInboxController.kt:140, app/ui/SusDrawer.kt:156
+GET /api/v1/inbox/:id                                          # app/inbox/SusInbox.kt:84, app/inbox/SusInbox.kt:95
+POST /api/v1/inbox/:id/action                                  # app/notify/SusNotificationActions.kt:194
+POST /api/v1/inbox/:id/dismiss                                 # app/inbox/SusInboxController.kt:283, app/inbox/SusInboxController.kt:295
+POST /api/v1/inbox/:id/open                                    # app/inbox/SusInbox.kt:181
+POST /api/v1/inbox/:id/read                                    # app/inbox/SusInboxController.kt:274, app/inbox/SusInboxController.kt:295
+POST /api/v1/inbox/:id/reply                                   # app/notify/SusNotificationActions.kt:194
+GET /api/v1/live                                               # app/live/SusLiveSocket.kt:23 (websocket)
+GET /api/v1/me                                                 # core/SusEngine.java:1431, app/settings/SusSettingsController.kt:201, app/ui/SusDrawer.kt:183
+GET /api/v1/meetings/v1/people                                 # ms/ServerApi.kt:373 (searchPeople), app/people/PeopleData.kt:82, app/people/PeopleData.kt:102
+GET /api/v1/meetings/v1/people/:pid                            # ms/ServerApi.kt:379 (personCard), app/people/PeopleData.kt:123, app/people/PeopleData.kt:126
+POST /api/v1/meetings/v1/people/:pid/alias                     # ms/ServerApi.kt:415 (aliasPerson), app/people/SusPersonEdit.kt:68, app/people/SusPersonEdit.kt:71
+POST /api/v1/meetings/v1/people/:pid/different                 # (srv) issue fix path, allowed by core/Graphs.java:987, sent app/graphs/SusDataHealth.kt:467
+POST /api/v1/meetings/v1/people/:pid/not-person                # (srv) issue fix path, allowed by core/Graphs.java:987, sent app/graphs/SusDataHealth.kt:467
+POST /api/v1/meetings/v1/people/:pid/rename                    # ms/ServerApi.kt:413 (renamePerson), app/people/SusPersonEdit.kt:64; also (srv) issue fix, app/graphs/SusDataHealth.kt:467
+POST /api/v1/meetings/v1/people/:pid/same                      # (srv) issue fix path ("merge"), allowed by core/Graphs.java:987, sent app/graphs/SusDataHealth.kt:467
+GET /api/v1/meetings/v1/recordings                             # app/meetings/SusMeetingsController.kt:58, :231, app/files/SusFilesController.kt:384, app/ui/SusMeetingBar.kt:130, app/ui/SusChatInfoController.kt:77; ms/ServerApi.kt:100 (recent) via app/map/SusMapController.kt:192, app/notes/SusNoteController.kt:138, app/people/PeopleData.kt:127
+POST /api/v1/meetings/v1/recordings                            # ms/ServerApi.kt:74 (upload, fallback for servers without /v1/uploads), ms/UploadWorker.kt:257
+GET /api/v1/meetings/v1/recordings/:job_id                     # ms/ServerApi.kt:127 (job), app/ui/SusMeetingBar.kt:69
+GET /api/v1/meetings/v1/recordings/:job_id/audio               # (srv) detail's "audio" path, app/meetings/MeetingData.kt:118, played app/meetings/SusMeetingPlayer.kt:63 (via app/meetings/SusRecordingController.kt:270)
+GET /api/v1/meetings/v1/recordings/:job_id/detail              # app/meetings/SusRecordingController.kt:234, :248, :725, app/files/SusFilesController.kt:550, app/meetings/SusMeetingShare.kt:85, app/meetings/MeetingData.kt:230
+POST /api/v1/meetings/v1/recordings/:job_id/speakers/:n/name   # app/meetings/SusVoiceNaming.kt:41 -> app/people/SusNaming.kt:83 (?async=true)
+POST /api/v1/meetings/v1/recordings/:job_id/speakers/:n/not    # app/people/SusNaming.kt:187 -> :83, app/meetings/SusRecordingController.kt:667 -> app/people/SusVoiceProgress.kt:164 (?async=true)
+GET /api/v1/meetings/v1/recordings/:job_id/speakers/:n/sample  # app/meetings/SusVoiceNaming.kt:40, app/people/VoiceSamples.kt:60 via app/people/PeopleData.kt:148
+POST /api/v1/meetings/v1/recordings/:job_id/speakers/match     # app/meetings/SusRecordingController.kt:738
+GET /api/v1/meetings/v1/recordings/sha/:sha                    # ms/ServerApi.kt:55 (known), ms/UploadWorker.kt:121
+POST /api/v1/meetings/v1/speedtest/link                        # ms/ServerApi.kt:94 (speedTestLink), app/settings/SusMeetingPages.kt:343
+POST /api/v1/meetings/v1/uploads                               # ms/Resumable.kt:165, ms/UploadWorker.kt:251, ms/UploadWorker.kt:255
+HEAD /api/v1/meetings/v1/uploads/:sha                          # ms/Resumable.kt:175 (how much of an upload the server has)
+PATCH /api/v1/meetings/v1/uploads/:sha                         # ms/Resumable.kt:192 (Location from POST, default ms/Resumable.kt:169)
+GET /api/v1/meetings/v1/voices                                 # ms/ServerApi.kt:337 (voices), app/people/PeopleData.kt:68, :88, :108, :159
+GET /api/v1/meetings/v1/voices/:pid                            # app/people/SusPersonEdit.kt:80, app/meetings/SusVoiceNaming.kt:221; ms/ServerApi.kt:298 (voiceDetail) via app/people/PeopleData.kt:125
+POST /api/v1/meetings/v1/voices/:pid/merge                     # app/people/SusVoiceActions.kt:151, app/people/SusVoiceProgress.kt:244 (-> :164/:246); ms/ServerApi.kt:326 (mergeVoice) via app/people/SusVoiceActions.kt:134
+POST /api/v1/meetings/v1/voices/:pid/name                      # app/people/SusPersonEdit.kt:86, app/meetings/SusVoiceNaming.kt:53 -> app/people/SusNaming.kt:83 (?async=true)
+POST /api/v1/meetings/v1/voices/:pid/not                       # app/people/SusVoiceActions.kt:163 -> app/people/SusVoiceProgress.kt:164, app/people/SusVoiceProgress.kt:245
+GET /api/v1/meetings/v1/voices/:pid/sample                     # app/people/PeopleData.kt:35
+POST /api/v1/meetings/v1/voices/:pid/samples/:source/not       # app/people/SusVoiceActions.kt:122 -> app/people/SusVoiceProgress.kt:164
+POST /api/v1/meetings/v1/voices/:pid/skip                      # app/meetings/SusVoiceNaming.kt:125
+POST /api/v1/meetings/v1/voices/split                          # app/people/SusVoiceActions.kt:126 -> app/people/SusVoiceProgress.kt:164; ms/ServerApi.kt:327 (splitSample) via app/people/SusVoiceActions.kt:132
+GET /api/v1/meetings/v1/voices/tasks                           # app/people/SusNaming.kt:157
+GET /api/v1/meetings/v1/voices/tasks/:tid                      # app/people/SusNaming.kt:120, app/people/SusVoiceProgress.kt:198
+GET /api/v1/meetings/v1/voices/unknown                         # ms/ServerApi.kt:338 (unknownVoices), app/people/PeopleData.kt:69
+GET /api/v1/memory-import                                      # core/MemoryImport.java:22, app/memory/SusMemoryImport.kt:50, app/memory/SusMemoryImport.kt:56
+GET /api/v1/memory-import/cap                                  # core/MemoryCap.java:25, app/memory/SusMemoryCap.kt:35
+PUT /api/v1/memory-import/cap                                  # core/MemoryCap.java:25, app/memory/SusMemoryCap.kt:104
+GET /api/v1/memory/sources                                     # core/MemorySources.java:34, app/memory/SusMemoryBadge.kt:89, app/graphs/SusDataHealth.kt:143
+GET /api/v1/memory/sources/:id                                 # core/MemorySources.java:46, app/memory/SusSourceController.kt:469, app/memory/SusSourceController.kt:536
+PUT /api/v1/memory/sources/:id                                 # core/MemorySources.java:673, app/memory/SusSourcesStore.kt:120, app/connect/SusConnectors.kt:871, app/memory/SusMemoryController.kt:221
+POST /api/v1/memory/sources/:id/:action                        # core/MemorySources.java:697, :716, :725 (backup-now|feed-now|remove), app/memory/SusSourceController.kt:422, app/memory/SusSourcesStore.kt:120
+GET /api/v1/mentions                                           # core/Mentions.java:163, app/ui/SusMentions.kt:280
+GET /api/v1/notes                                              # app/notes/SusNotesController.kt:200, app/notes/SusNotesController.kt:282
+GET /api/v1/notes/daily                                        # app/notes/SusNotesController.kt:214
+GET /api/v1/notes/meeting/:id                                  # app/meetings/SusRecordingController.kt:494
+GET /api/v1/notes/note                                         # app/notes/SusNotesController.kt:221, app/notes/SusNotes.kt:76, app/notes/SusNotes.kt:91
+GET /api/v1/notes/person/:id                                   # app/people/PeopleData.kt:193
+GET /api/v1/notes/search                                       # app/notes/SusNotesController.kt:102
+GET /api/v1/notes/workspace                                    # app/notes/SusNotes.kt:76, app/notes/SusNotes.kt:91
+GET /api/v1/notes/workspace/file                               # app/notes/SusNoteController.kt:93 (SusApi.fetch -> core/SusEngine.java:727)
+GET /api/v1/organiser                                          # core/SusEngine.java:1989
+POST /api/v1/organiser/approve                                 # core/SusOrganiser.java:31, app/ui/SusChatOrganiser.kt:91 -> core/SusEngine.java:2053
+DELETE /api/v1/organiser/keep/:chatId                          # core/SusOrganiser.java:40, app/ui/SusChatOrganiser.kt:210
+PUT /api/v1/organiser/keep/:chatId                             # core/SusOrganiser.java:40, app/ui/SusChatOrganiser.kt:210
+PUT /api/v1/organiser/level                                    # core/SusOrganiser.java:36, app/ui/SusChatOrganiser.kt:186
+POST /api/v1/organiser/tidy                                    # core/SusOrganiser.java:34, app/ui/SusChatOrganiser.kt:132
+POST /api/v1/organiser/undo                                    # core/SusOrganiser.java:32, app/ui/SusChatOrganiser.kt:175 -> core/SusEngine.java:2053, app/ui/SusChatOrganiser.kt:193
+POST /api/v1/pair                                              # core/GatewayBackend.java:277
+GET /api/v1/passkeys                                           # app/settings/SusSettingsController.kt:223, app/settings/SusAccountPages.kt:51
+DELETE /api/v1/passkeys/:id                                    # app/settings/SusAccountPages.kt:59
+POST /api/v1/passkeys/register/options                         # core/SusEngine.java:1612
+POST /api/v1/passkeys/register/verify                          # core/SusEngine.java:1612
+GET /api/v1/people/:pid/dossier                                # app/people/PeopleData.kt:172
+POST /api/v1/people/:pid/dossier/exclude                       # app/people/PeopleData.kt:185
+POST /api/v1/people/:pid/dossier/reject                        # app/people/PeopleData.kt:179
+PUT /api/v1/pins                                               # core/SusEngine.java:4047
+PUT /api/v1/pins/:chatId                                       # core/SusEngine.java:4040
+GET /api/v1/push                                               # app/notify/SusFetchJob.java:111
+PUT /api/v1/push/fcm                                           # app/notify/SusPush.java:184
+GET /api/v1/search                                             # core/SusEngine.java:5751
+GET /api/v1/secrets                                            # core/Secrets.java:39, app/secure/SusSecrets.kt:84
+POST /api/v1/secrets/changes                                   # app/secure/SusSecrets.kt:156, app/secure/SusKeySheet.kt:105
+GET /api/v1/secrets/changes/:id                                # app/secure/SusSecrets.kt:301, app/secure/SusKeySheet.kt:133
+GET /api/v1/secrets/payments                                   # app/secure/SusSecrets.kt:89
+GET /api/v1/secrets/selfadmin                                  # app/secure/SusSecrets.kt:94
+GET /api/v1/secrets/selfadmin/:id/:x                           # app/secure/SusSelfAdmin.kt:250 (diff), app/secure/SusSelfAdmin.kt:257 + :276 (shot); (srv) diffUrl/shotUrl preferred when given
+GET /api/v1/settings                                           # app/settings/SusTelegramMirror.kt:37, :49
+PATCH /api/v1/settings                                         # app/settings/SusTelegramMirror.kt:37, :53
+GET /api/v1/skills/:name                                       # app/skills/SusSkills.kt:35
+GET /api/v1/tidy                                               # core/Tidy.java:27, app/ui/SusTidy.kt:141, app/ui/SusTidy.kt:177
+POST /api/v1/tidy/combine-all                                  # core/Tidy.java:521, app/ui/SusTidy.kt:360
+POST /api/v1/tidy/combines/:id/undo                            # core/Tidy.java:700, app/ui/SusTidy.kt:516
+POST /api/v1/tidy/groups/:id/combine                           # core/Tidy.java:692, app/ui/SusTidy.kt:283
+POST /api/v1/tidy/groups/:id/dismiss                           # core/Tidy.java:696, app/ui/SusTidy.kt:485
+POST /api/v1/tidy/hints/:chatId/continue                       # core/Tidy.java:705, app/ui/SusTidy.kt:603
+POST /api/v1/tidy/hints/:chatId/dismiss                        # core/Tidy.java:705, app/ui/SusTidy.kt:603
+POST /api/v1/tidy/jobs/:id/dismiss                             # core/Tidy.java:479, app/ui/SusTidy.kt:447
+POST /api/v1/tidy/jobs/:id/retry                               # core/Tidy.java:475, app/ui/SusTidy.kt:414
+POST /api/v1/tts                                               # app/ui/SusReadAloud.kt:252 (via gatewayPlayer, POST at :111)
+POST /api/v1/tts/preview                                       # app/ui/SusReadAloud.kt:79 (via gatewayPlayer, POST at :111)
+GET /api/v1/tts/voices                                         # app/settings/SusReadAloudController.kt:79
+GET /api/v1/updates                                            # core/Updates.java:24, app/settings/SusSettingsController.kt:218, app/settings/SusAppPages.kt:224, app/settings/SusLocalChanges.kt:69
+PUT /api/v1/updates/channel                                    # core/Updates.java:26, app/settings/SusAppPages.kt:340
+POST /api/v1/updates/local/:id                                 # core/LocalChanges.java:23, app/settings/SusLocalChanges.kt:166
+POST /api/v1/uploads                                           # core/GatewayBackend.java:560
+GET /api/v1/uploads/:id                                        # core/GatewayBackend.java:592
+PATCH /api/v1/uploads/:id                                      # core/GatewayBackend.java:571
+GET /app/suslik.apk                                            # app/ui/SusUpdater.java:212, app/ui/SusUpdater.java:383 (core/UpdateDownload.java:195)
+GET /app/version.json                                          # app/ui/SusUpdater.java:202

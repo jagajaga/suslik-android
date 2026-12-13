@@ -47,6 +47,7 @@ import java.util.WeakHashMap
  * anything: the change keeps being followed and a toast says how it ended. When it is over [Run.after] refreshes the
  * screen it came from. Errors offer "Try again". The state and its wording are in [VoiceTasks] (JVM-tested).
  */
+// feature: meetings.voice_naming_progress
 object SusVoiceProgress {
   /** Every naming path ends here: [path] is meeting-sync's voice-change call (asked with ?async=true), [who] the name shown. */
   fun start(owner: ViewController<*>, who: String, kind: String, path: String, body: JSONObject, after: (VoiceTask) -> Unit) {
@@ -225,6 +226,7 @@ object SusVoiceProgress {
     }
 
     /** Same person (merge the match into this voice) or not them (never suggested again), as a small task of its own. */
+    // feature: people.voices.similar
     private fun answer(m: VoiceTask.Match, same: Boolean) {
       val voice = task.resultVoice ?: task.voice ?: return
       task = VoiceTasks.answer(task, m.id, if (same) VoiceTask.Answer.SENDING_SAME else VoiceTask.Answer.SENDING_NOT)

@@ -14,7 +14,6 @@ import org.json.JSONObject;
  * not installed), available (the newer versionName it knows of, absent when none)}. Only what the phone really
  * knows: a field it has nothing for is left out.
  */
-// feature: updates
 public final class UpdateCheckReport {
   private UpdateCheckReport () { }
 

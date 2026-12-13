@@ -67,6 +67,7 @@ import java.util.Locale
 private const val SCAN_KEY = "meetings:check-folder"
 
 /** Settings → Meetings (design 15): this phone's recordings, through meetingsync-core's watcher and uploader. */
+// feature: meetings.upload.settings, meetings.speedtest
 class SusMeetingSettingsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikMeetingSettings
   override fun getName(): CharSequence = str(SusStrings.MEETINGS)

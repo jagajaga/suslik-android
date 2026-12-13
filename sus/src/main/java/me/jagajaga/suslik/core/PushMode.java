@@ -5,7 +5,6 @@ package me.jagajaga.suslik.core;
  * says it has it (the owner's own install carries the Firebase key; a user's server never does)
  * and this phone has Play services; otherwise the app fetches in the background (contract §9).
  */
-// feature: notify.push
 public final class PushMode {
   public enum Mode { FCM, BACKGROUND_FETCH }
 

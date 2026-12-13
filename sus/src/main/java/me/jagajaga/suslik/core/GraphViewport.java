@@ -11,7 +11,6 @@ package me.jagajaga.suslik.core;
  * finger's size even for a small dot) holds the point; else the nearest line within [lineHit]. Pure math, checked on
  * the JVM.
  */
-// feature: graphs
 public final class GraphViewport {
   public static final float MAX_SCALE = 6f;
 

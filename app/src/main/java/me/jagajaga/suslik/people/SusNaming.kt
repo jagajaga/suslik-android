@@ -180,6 +180,7 @@ object SusNaming {
   /** A speaker naming taken back: that speaker is not that person (Meeting Sync relearns the voice). */
   fun canUndo(e: VoiceNaming.Entry): Boolean = e.done() && !e.undo() && e.asked.recording != null && e.asked.speaker >= 0 && e.resultPerson != null
 
+  // feature: people.voices.undo
   fun undo(e: VoiceNaming.Entry) {
     if (!canUndo(e)) return
     val a = e.asked

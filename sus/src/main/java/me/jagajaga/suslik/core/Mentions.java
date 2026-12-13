@@ -24,7 +24,6 @@ import java.util.Set;
  * text), and how a message's mentions are drawn: each range becomes a markdown link to its deep link before the
  * message's markdown is parsed. Pure, JVM-tested (MentionsTest); drawn by ui/SusMentions and InlineSearchContext.
  */
-// feature: chat.mentions
 public final class Mentions {
   private Mentions () { }
 

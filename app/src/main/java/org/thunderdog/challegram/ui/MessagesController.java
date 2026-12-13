@@ -1964,7 +1964,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   private void openChatProfile (TdApi.Chat chat) {
     if (true) { // Suslik: the chat header opens the chat's info page: person, meetings, source chats, files (ui/SusChatInfoController)
-      // feature: chat.inspector
       navigateTo(me.jagajaga.suslik.ui.SusChatInfoController.create(context, tdlib, chat.id));
       return;
     }
@@ -4218,7 +4217,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private void saveDraft () {
-    // feature: chats.sync.drafts
     suslikDraftSaveNow(); // a save waiting while typing goes now
     if (canSaveDraft()) {
       if (isEditingMessage()) {
@@ -6668,6 +6666,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
    * Suslik (chat.edit_last): the chat's newest unsent message back into the field (its bubble goes), else a copy of the
    * owner's last sent message to change and send again. False when there is no field to put it in.
    */
+  // feature: chat.edit_last
   public boolean suslikEditLast () {
     if (inputView == null || chat == null || isEditingMessage() || "telegram".equals(me.jagajaga.suslik.core.SusEngine.chatOrigin(chat.id))) {
       return false;
@@ -9185,7 +9184,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     }
   }
 
-  // feature: chats.sync.drafts
+  // feature: chat.drafts
   // The draft is the gateway's, the same on every device (SusEngine.draftChanged): saved about 500 ms after the last
   // key while typing (and at once on blur, leaving the chat, reply changes), so the other device sees it within a
   // second. Another device's draft replaces what is in this composer only while it is not being edited here
@@ -9990,6 +9989,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       obtainSilentMode(),
       forceUpdateOrderOfInstalledStickerSets
     );
+    // feature: chat.long_messages
     // Suslik: one message however long the list is (the gateway has no such limit, and the prompt must not be split).
     List<TdApi.Function<?>> functions = suslikOutgoing != null
       ? java.util.Collections.singletonList(new TdApi.SendMessage(chatId, topicId, replyTo, finalSendOptions, null, content))
@@ -11099,7 +11099,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
         // Applying server chat draft changes only if text wasn't changed while chat was open
         updateDraftMessage(chatId, draftMessage);
       } else if (getChatId() == chatId && inputView != null && !isSecretChat() && messageThread == null && !isEditingMessage() && !suslikComposerHolds(draftMessage)) {
-        // feature: chats.sync.drafts
         // Suslik: another device's draft (or this one's, as the server now holds it) for a composer edited here.
         if (me.jagajaga.suslik.core.ComposerSync.mayReplace(inputView.hasFocus(), suslikLastKeyAt, android.os.SystemClock.uptimeMillis(), suslikDraftSavePending)) {
           updateDraftMessage(chatId, draftMessage);
@@ -11395,6 +11394,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private boolean canSearchByUserId () {
+    // feature: chat.find
     // Suslik: no sender filter in chat search (a chat is the owner and the bot; Telegram X's member picker found nobody).
     if (true) return false;
     return !isEventLog() && chat != null && !tdlib.isDirectMessagesChat(chat.id) && (tdlib.isMultiChat(chat.id) || tdlib.isUserChat(chat.id));
@@ -13115,7 +13115,6 @@ public class MessagesController extends ViewController<MessagesController.Argume
    * as, since bubbles are drawn on a canvas: "bubble: <gateway id> bubbles=<n> pictures=<n> files=<n> text=<b>
    * class=<name>". bubbles counts the bubbles on screen that hold a part of that message: one message is one bubble.
    */
-  // feature: chat.attach
   public void suslikDemoBubbleGeometry () {
     LinearLayoutManager lm = manager.getLayoutManager();
     java.util.List<TGMessage> shown = new java.util.ArrayList<>();

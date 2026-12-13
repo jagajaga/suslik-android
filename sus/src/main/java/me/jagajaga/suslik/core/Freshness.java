@@ -13,7 +13,6 @@ import java.util.regex.Pattern;
  * update · Retry"; with nothing saved, "You're offline. This page hasn't been saved on this device yet." or "The server
  * didn't answer in 15 s." + "Try Again".
  */
-// feature: cache.offline
 public final class Freshness {
   private Freshness () { }
 

@@ -77,6 +77,7 @@ object SusVoiceActions {
    * The actions of one sample (tap on its row): listen, open the meeting, "Not <name>", split off, move to another voice.
    * [play] plays it in its row; [reload] refreshes the page after a change.
    */
+  // feature: people.voices.sample_not, people.voices.sample_split, people.voices.sample_move
   fun sample(c: ViewController<*>, p: PersonPage, s: VoiceSample, play: () -> Unit, reload: () -> Unit) {
     val voice = p.voiceId ?: p.id
     val actions = VoiceSamples.actions(s, p.samples.count { it.inVoiceprint })
@@ -144,6 +145,7 @@ object SusVoiceActions {
   }
 
   /** "Same voice as…": merges this voice with a picked one; [after] gets the voice that remains (meeting-sync keeps the named one). */
+  // feature: people.voices.merge
   fun merge(c: ViewController<*>, p: PersonPage, after: (String) -> Unit) {
     val voice = p.voiceId ?: p.id
     pick(c, p, "Same voice as…",
@@ -155,6 +157,7 @@ object SusVoiceActions {
   }
 
   /** "Not the same as…": this voice and the picked one are never merged or suggested as one again. */
+  // feature: people.voices.not_same
   fun notSame(c: ViewController<*>, p: PersonPage, after: () -> Unit) {
     val voice = p.voiceId ?: p.id
     pick(c, p, "Not the same as…",

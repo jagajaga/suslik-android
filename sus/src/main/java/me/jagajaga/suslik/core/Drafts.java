@@ -29,7 +29,6 @@ import java.util.Map;
  * (the chat list's red "Draft:" row, the composer when the chat opens again). Only text drafts are kept; an empty text
  * without a reply removes the draft. Not synced to the gateway: other devices do not see it.
  */
-// feature: chat.drafts
 final class Drafts {
   static final String FILE_NAME = "suslik-drafts.json";
 

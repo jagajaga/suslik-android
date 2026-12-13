@@ -163,6 +163,7 @@ object SusInbox {
    * asked for, and only in time; a late one offers Open instead ([SusOpenNotice]). [inList]: a tap on the Inbox page,
    * whose answer may take a while (a seeded chat is made first): late only once he touches something else.
    */
+  // feature: inbox.open
   @JvmStatic
   @JvmOverloads
   fun open(activity: Activity, id: String, inList: Boolean = false) {

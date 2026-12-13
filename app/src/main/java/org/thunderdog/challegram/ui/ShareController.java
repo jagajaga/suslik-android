@@ -337,13 +337,11 @@ public class ShareController extends TelegramViewController<ShareController.Args
       return this;
     }
 
-    // feature: share_in
     public Args setSuslikNewChat (Runnable newChat) {
       this.suslikNewChat = newChat;
       return this;
     }
 
-    // feature: share_in
     public Args setSuslikOpenChat (me.vkryl.core.lambda.RunnableLong openChat) {
       this.suslikOpenChat = openChat;
       return this;

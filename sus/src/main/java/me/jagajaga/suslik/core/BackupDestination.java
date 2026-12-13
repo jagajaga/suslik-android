@@ -19,7 +19,6 @@ import java.util.regex.Pattern;
  * backup.destination {endpoint, bucket, accessKey, secretHash}. The secret key travels beside the signed payload (as
  * connector.approve's token), never inside it. Pure, so the rules and the payload are tested on invented values.
  */
-// feature: settings.backups
 public final class BackupDestination {
   private BackupDestination () { }
 

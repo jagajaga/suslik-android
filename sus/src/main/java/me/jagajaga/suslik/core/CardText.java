@@ -22,7 +22,6 @@ import java.util.List;
  * title (a card that came alone, the gateway gives its message the title as text).</li>
  * </ul>
  */
-// feature: chat.cards
 public final class CardText {
   private CardText () { }
 

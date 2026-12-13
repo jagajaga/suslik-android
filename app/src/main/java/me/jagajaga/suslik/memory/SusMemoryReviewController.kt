@@ -28,7 +28,7 @@ import org.thunderdog.challegram.ui.ListItem
  * Suslik). An answer takes the card away at once and is sent through Data health's fix queue (kept on the phone and
  * sent again when offline), its outcome said in a line at the top.
  */
-// feature: memory.page
+// feature: memory.page, memory.review
 class SusMemoryReviewController(context: Context, tdlib: Tdlib, private val kind: String) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikMemoryReview
   override fun getName(): CharSequence = MemoryHome.reviewTitle(kind)

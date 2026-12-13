@@ -169,7 +169,6 @@ public class TGMessageMedia extends TGMessage {
 
   // Suslik: one message is one bubble. The files of a message with pictures (after them: TdFactory.mediaFirst) are
   // drawn here as file rows under the pictures, with the text under the rows and one time: never a bubble of their own.
-  // feature: chat.attach
 
   private static final class SuslikFileRow {
     long messageId;

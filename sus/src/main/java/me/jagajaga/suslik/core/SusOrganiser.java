@@ -23,7 +23,6 @@ import java.util.Set;
  * itself and says what it did (the note, with Undo). Archived chats keep the one-line reason; Keep visible chats are
  * never archived. Pure (JVM-tested): the view, the request bodies and the words the chat list and review screen show.
  */
-// feature: chats.organiser
 public final class SusOrganiser {
   private SusOrganiser () { }
 
@@ -88,7 +87,6 @@ public final class SusOrganiser {
   }
 
   /** An auto-archive level as the server words it: gentle, normal, aggressive (Settings ▸ Chats ▸ Auto-archive). */
-  // feature: chats.auto_archive_level
   public static final class Level {
     public final String id, title, detail;
 
@@ -281,13 +279,11 @@ public final class SusOrganiser {
   }
 
   /** POST undo of his last approval's run (the Undo after Archive; the server stops it if it is still archiving). */
-  // feature: chats.tidy_now
   public static String undoJobBody () {
     return body("job", true);
   }
 
   /** PUT level: gentle, normal or aggressive. */
-  // feature: chats.auto_archive_level
   public static String levelBody (String level) {
     return body("level", level);
   }

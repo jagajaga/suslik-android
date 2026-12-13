@@ -26,7 +26,6 @@ import java.util.Map;
  * ({@link HeldWork}) and deleted only on sign-out or when the chat is deleted here. The engine writes it; the screens
  * read it ({@link #current}), so every method is synchronized.
  */
-// feature: chats.sync.drafts
 public final class DraftConflicts {
   static final String FILE_NAME = "suslik-draft-conflicts.json";
 

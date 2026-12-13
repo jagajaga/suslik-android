@@ -109,7 +109,6 @@ public final class SusFunctions {
    * or saved, null for none). Another device's may have replaced that one here since: then both are kept
    * ({@link DraftConflicts}) instead of his text silently winning. Returns Ok.
    */
-  // feature: chats.sync.drafts
   public static final class SaveDraft extends TdApi.SetChatDraftMessage {
     public final TdApi.DraftMessage from;
 
@@ -125,7 +124,6 @@ public final class SusFunctions {
    * ([shown]: {@link DraftConflicts.Other#signature}). Returns Ok; an error when that copy changed meanwhile (the
    * newer one is kept and shown instead) or there is nothing to choose any more.
    */
-  // feature: chats.sync.drafts
   public static final class ResolveDraftConflict extends TdApi.Function<TdApi.Ok> {
     public static final int CONSTRUCTOR = 0x5a5a0c02;
     public final long chatId;
@@ -149,7 +147,6 @@ public final class SusFunctions {
    * another device ([variant]: "" short ones, "long", "sent" (sent here meanwhile), "files"). Returns Ok; an error
    * outside the offline demo.
    */
-  // feature: chats.sync.drafts
   public static final class DemoDraftVersions extends TdApi.Function<TdApi.Ok> {
     public static final int CONSTRUCTOR = 0x5a5a0c03;
     public final long chatId;
@@ -271,7 +268,6 @@ public final class SusFunctions {
    * A gateway answer that is a file, not JSON (GET [path] under /api/v1, e.g. a workspace document's bytes), saved to
    * [dest]. Returns the saved file's path as TdApi.Text; a failure's message is GatewayError.wire.
    */
-  // feature: notes
   public static final class Fetch extends TdApi.Function<TdApi.Text> {
     public static final int CONSTRUCTOR = 0x5a5a0015;
     public String path;
@@ -479,7 +475,6 @@ public final class SusFunctions {
    * never sent) or, when everything was sent, copies the owner's last sent message. Answers a Text whose first line is "unsent"
    * or "copy" and the rest the message's text, or an error when the chat has no message of the owner.
    */
-  // feature: chat.edit_last
   public static final class EditLast extends TdApi.Function<TdApi.Text> {
     public static final int CONSTRUCTOR = 0x5a5a0030;
     public long chatId;

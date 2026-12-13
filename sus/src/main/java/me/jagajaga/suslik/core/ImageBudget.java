@@ -16,7 +16,6 @@ package me.jagajaga.suslik.core;
  * <p>Two rules, each enough on its own: a photo alone in a bubble is decoded at the size it is drawn
  * ({@link #decodeLimit}), and a picture bigger than the cache is never put in it ({@link #fitsCache}).
  */
-// feature: chat.images
 public final class ImageBudget {
   private ImageBudget () { }
 

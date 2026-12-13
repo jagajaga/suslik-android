@@ -6,7 +6,6 @@ package me.jagajaga.suslik.core;
  * into the usual answer card. The gateway writes the prompt and, for {@link #CATCHUP}, cuts the last minute out of the
  * transcript by its timestamps; the phone only names the action and the card's label.
  */
-// feature: live.quick
 public enum LiveQuick {
   QUESTIONS("questions", "Suggest questions", "Suggest questions", null),
   CATCHUP("catchup", "Catch up (last 1 min)", "Catch up", "1 min"),

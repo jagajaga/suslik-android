@@ -90,6 +90,7 @@ public final class SusMessageActions {
   }
 
   /** Handles a Suslik action from the message menu or the selection bar. */
+  // feature: chat.reply
   public static boolean handle (MessagesController c, int id, TdApi.Message[] messages) {
     if (messages == null || messages.length == 0) return false;
     if (id == R.id.btn_suslikFavourite) {
@@ -168,6 +169,7 @@ public final class SusMessageActions {
    * read-only (owner: "allow to forward to itself, and chat selection there must be like a regular chat
    * list"; it was a list of titles that left this chat out).
    */
+  // feature: chat.forward
   public static void forward (MessagesController c, TdApi.Message[] messages) {
     long fromChatId = messages[0].chatId;
     long[] messageIds = new long[messages.length];

@@ -28,7 +28,6 @@ import java.util.regex.Pattern;
  * It checks what the gateway checks (owner device, signature by a set-up key, 5 minutes, nonce once, the 6-digit code
  * for set-up) and plays the host's apply: staged, applying, applied. It keeps the last 4 of a value, never the value.
  */
-// feature: settings.secrets
 public final class DemoSecrets implements SecretsClient.Transport {
   public static final DemoSecrets INSTANCE = new DemoSecrets();
   public static final String CODE = "123456";
@@ -499,7 +498,6 @@ public final class DemoSecrets implements SecretsClient.Transport {
         return sec.optBoolean("restartsAssistant") ? "Removed. The assistant restarts in a minute." : "Removed (the assistant is not restarted).";
       }
       case "google.client": {
-        // feature: connect.google_setup
         GoogleSetup.Client c = new GoogleSetup.Client(a.optString("clientId"), a.optString("clientSecret"), a.optString("type"));
         if (c.problem() != null) throw new Refused("Not saved: that is not a Google OAuth client ID and secret.");
         if (c.secret.contains("wrong")) throw new Refused("Not saved: this secret is not the client's secret. Copy it again, or add a new secret to the client and use that.");
@@ -580,7 +578,6 @@ public final class DemoSecrets implements SecretsClient.Transport {
         if (!sa.optBoolean("locked")) return "It was not locked.";
         sa.put("locked", false);
         return "Unlocked.";
-      // feature: settings.backups
       case "backup.key.export":
         return "This is your backup key. Keep it somewhere safe, off this server.";
       case "backup.key.confirm":
@@ -591,7 +588,6 @@ public final class DemoSecrets implements SecretsClient.Transport {
         if (!r.code.isEmpty()) throw new Refused(r.message, r.code);
         return r.message;
       }
-      // feature: connect.list
       // The connector framework's signed changes (DemoConnect keeps the connectors): refused with the server's sentence.
       case "connector.approve":
       case "connector.on":

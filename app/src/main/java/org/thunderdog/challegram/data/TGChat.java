@@ -1350,7 +1350,6 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
     String suslikReason = chatList instanceof TdApi.ChatListArchive ? me.jagajaga.suslik.core.SusEngine.organiserReason(chat.id) : null;
     if (suslikReason != null) {
       // Suslik: in the Archive, why the organiser put the chat there (its "reasons"), in place of the last message.
-      // feature: chats.organiser
       setTextValue(suslikReason, new TdApi.TextEntity[0], false);
       setPrefix();
       return;
@@ -1359,7 +1358,6 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
     if (suslikCombining != null) {
       // Suslik: "summarising…" while a Tidy up job is still making this chat (Chat.combining, the server's words), in
       // the accent colour of a chat action, as "working in background…" below.
-      // feature: chats.folders.tidy.background
       setTextValue(suslikCombining, new TextEntity[] {
         new TextEntityCustom(context, tdlib, null, 0, suslikCombining.length(), 0, null).setCustomColorSet(TextColorSets.Regular.LINK)
       }, false);

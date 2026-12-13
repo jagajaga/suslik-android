@@ -20,7 +20,6 @@ import java.util.Set;
  * The badge and the page's first line come from {@link #attention}: a paused import, a source that is on but misses a
  * key, a source data health calls stale. No Android here: the app draws, this decides.
  */
-// feature: memory.page
 public final class MemoryPage {
   private MemoryPage () { }
 

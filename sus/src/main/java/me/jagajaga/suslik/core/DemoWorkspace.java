@@ -16,7 +16,6 @@ import java.nio.charset.StandardCharsets;
  * them the ways the bot writes it, including chat 123's message 456 ("suslik://note/../../../home/node/.openclaw/
  * workspace/…", which the server maps to the workspace) and a document that is gone (404 file_gone).
  */
-// feature: notes
 final class DemoWorkspace {
   private DemoWorkspace () { }
 

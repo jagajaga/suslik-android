@@ -18,7 +18,6 @@ import java.util.TimeZone;
  * Unfolded cards are remembered per card for the process, as {@link CardDraft} keeps the ticks, so a card scrolled
  * away and back (or rebuilt when the chat's width changes) stays as the owner left it.
  */
-// feature: chat.cards
 public final class CardFold {
   private CardFold () { }
 

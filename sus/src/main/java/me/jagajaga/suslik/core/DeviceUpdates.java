@@ -19,7 +19,6 @@ import java.util.Locale;
  * it is that far behind, is said at the top of the page with a way to install the update. The words never say the
  * server's state name ("stuck"): they say what it means. An older server sends no {@code devices}: no section.
  */
-// feature: updates
 public final class DeviceUpdates {
   private DeviceUpdates () { }
 

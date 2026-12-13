@@ -11,7 +11,6 @@ package me.jagajaga.suslik.core;
  * have no notification of their own (read on no device, but notified long ago or marked unread): the sum is the
  * number of unread chats. Pure (JVM-tested); app notify/SusNotifier posts it.
  */
-// feature: app.badge
 public final class NotifyBadge {
   private NotifyBadge () { }
 

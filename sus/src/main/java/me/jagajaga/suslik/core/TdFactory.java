@@ -42,7 +42,6 @@ public final class TdFactory {
   public static final long PENDING_ID_BASE = MAX_PARTS;
 
   /** Read up to gateway message gatewayId, with all of its parts. */
-  // feature: chat.reading_position
   public static long readUpToTdId (long gatewayId) {
     return gatewayId <= 0 ? 0 : toTdMessageId(gatewayId) + MAX_PARTS - 1;
   }
@@ -255,7 +254,6 @@ public final class TdFactory {
    * pictures and videos on top, then the file rows, then the text: TGMessageMedia), in runs of at most
    * {@link #MAX_ALBUM_BUBBLES}; a part left alone at the end has none (0). [base] numbers them.
    */
-  // feature: chat.attach
   static long[] albumIds (List<SusModel.AttachmentInfo> attachments, int n, long base) {
     long[] out = new long[n];
     for (int start = 0; start < n; start += MAX_ALBUM_BUBBLES) {
@@ -358,7 +356,6 @@ public final class TdFactory {
     if (info.streaming && text.isEmpty()) {
       text = "…";
     }
-    // feature: chat.mentions
     TdApi.FormattedText formatted = withCard(info, Mentions.emphasize(Markdown.parse(SkillNotice.linkify(Mentions.markdown(text, info.mentions), info.date))));
     if (formatted.text.isEmpty()) {
       formatted = new TdApi.FormattedText(" ", new TdApi.TextEntity[0]);
