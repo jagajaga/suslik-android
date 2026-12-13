@@ -119,9 +119,9 @@ POST /api/v1/meetings/v1/recordings                            # ms/ServerApi.kt
 GET /api/v1/meetings/v1/recordings/:job_id                     # ms/ServerApi.kt:127 (job), app/ui/SusMeetingBar.kt:69
 GET /api/v1/meetings/v1/recordings/:job_id/audio               # (srv) detail's "audio" path, app/meetings/MeetingData.kt:118, played app/meetings/SusMeetingPlayer.kt:63 (via app/meetings/SusRecordingController.kt:272)
 GET /api/v1/meetings/v1/recordings/:job_id/detail              # app/meetings/SusRecordingController.kt:236, :250, :790, app/files/SusFilesController.kt:550, app/meetings/SusMeetingShare.kt:85, app/meetings/MeetingData.kt:230
-POST /api/v1/meetings/v1/recordings/:job_id/speakers/:n/name   # app/meetings/SusVoiceNaming.kt:41, app/meetings/SusSpeakerChange.kt:101 via core/SpeakerChange.java:138 -> app/people/SusNaming.kt:83 (?async=true)
+POST /api/v1/meetings/v1/recordings/:job_id/speakers/:n/name   # app/meetings/SusVoiceNaming.kt:41, app/meetings/SusSpeakerChange.kt:96 via core/SpeakerChange.java:138 -> app/people/SusNaming.kt:83 (?async=true)
 POST /api/v1/meetings/v1/recordings/:job_id/speakers/:n/not    # app/people/SusNaming.kt:187 -> :83, app/meetings/SusRecordingController.kt:715 -> app/people/SusVoiceProgress.kt:164 (?async=true)
-GET /api/v1/meetings/v1/recordings/:job_id/speakers/:n/sample  # app/meetings/SusVoiceNaming.kt:40, app/meetings/SusSpeakerChange.kt:91, app/people/VoiceSamples.kt:60 via app/people/PeopleData.kt:148
+GET /api/v1/meetings/v1/recordings/:job_id/speakers/:n/sample  # app/meetings/SusVoiceNaming.kt:40, app/meetings/SusSpeakerChange.kt:86, app/people/VoiceSamples.kt:60 via app/people/PeopleData.kt:148
 POST /api/v1/meetings/v1/recordings/:job_id/speakers/match     # app/meetings/SusRecordingController.kt:804
 GET /api/v1/meetings/v1/recordings/sha/:sha                    # ms/ServerApi.kt:55 (known), ms/UploadWorker.kt:121
 POST /api/v1/meetings/v1/speedtest/link                        # ms/ServerApi.kt:94 (speedTestLink), app/settings/SusMeetingPages.kt:343
