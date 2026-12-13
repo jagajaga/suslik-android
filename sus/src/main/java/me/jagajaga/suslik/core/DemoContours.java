@@ -642,7 +642,8 @@ public final class DemoContours {
       .put("quote", "May be quoted").put("unquote", "Not quoted").put("addContour", "Add a contour").put("name", "Name")
       .put("description", "Description").put("needsServer", "This needs your server online.").put("review", "Check items")
       .put("search", "Search facts").put("neverOut", "Never leaves").put("quotableOk", "May be quoted")
-      .put("addStatement", "Add a sentence").put("edit", "Edit").put("contours", "Contours");
+      .put("addStatement", "Add a sentence").put("edit", "Edit").put("contours", "Contours")
+      .put("byFloor", "Labelled by where it comes from").put("byModel", "Labelled by Suslik").put("byOwner", "Labelled by you");
   }
 
   // ---------------------------------------------------------------- helpers

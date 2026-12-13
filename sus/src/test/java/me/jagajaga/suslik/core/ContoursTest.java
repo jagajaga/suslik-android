@@ -68,6 +68,11 @@ public class ContoursTest {
     assertTrue(c.flag(Contours.NEVER_OUT).on);
     assertFalse(c.quotable());
     assertEquals(0.7, c.byModel, 1e-9);
+    assertTrue(c.hasShares);
+    assertEquals("70%", Contours.percent(c.byModel));
+    assertEquals("0%", Contours.percent(-0.2));
+    assertEquals("100%", Contours.percent(1.4));
+    assertFalse(new Contours.Contour(new JSONObject("{\"id\":\"ct_x\"}")).hasShares);
     // its description, then its counts and badges, each its own line, nothing cut
     assertEquals("Doctors and medicines.\n1,234 items · 4 to check · Never leaves", c.lines());
     assertEquals("Find items to quote", p.link("quote").title);

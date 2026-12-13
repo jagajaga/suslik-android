@@ -11,6 +11,7 @@ import me.jagajaga.suslik.core.Contours
 import me.jagajaga.suslik.core.When
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.addCard
+import me.jagajaga.suslik.ui.SusChipsView
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.tool.UI
@@ -42,9 +43,6 @@ class SusContourReviewController(context: Context, tdlib: Tdlib, private val con
 
   private fun path(): String? = if (search) Contours.searchPath(contourId, query) else Contours.reviewPath(contourId)
 
-  /** A button on an item: what it does and to which item. */
-  private class Answer(val item: Contours.Item, val what: String)
-
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     if (search) {
@@ -65,20 +63,23 @@ class SusContourReviewController(context: Context, tdlib: Tdlib, private val con
     for (i in q.items) {
       val card = SusMemoryRows.row(R.id.btn_suslikContourItem, if (i.fact()) R.drawable.baseline_label_24 else R.drawable.baseline_chat_bubble_24,
         SusMemoryRows.Info(i.text, lines(i), tile(i), payload = i))
-      val buttons = ArrayList<ListItem>()
+      // its answers and its mark on one row of chips under it (the Mac's and iPhone's compact row)
+      val chips = ArrayList<Pair<SusChipsView.Chip, () -> Unit>>()
       if (!search) {
-        w(Contours.W_RIGHT)?.let { buttons += button(R.id.btn_suslikContourAnswer, R.drawable.baseline_check_24, it, SusMemoryRows.GREEN, Answer(i, Contours.RIGHT)) }
-        w(Contours.W_MOVE_TO)?.let { buttons += button(R.id.btn_suslikContourAnswer, R.drawable.baseline_swap_horiz_24, it, SusMemoryRows.BLUE, Answer(i, Contours.MOVE)) }
-        w(Contours.W_ALSO)?.let { buttons += button(R.id.btn_suslikContourAnswer, R.drawable.baseline_playlist_add_24, it, SusMemoryRows.BLUE, Answer(i, Contours.ALSO)) }
+        w(Contours.W_RIGHT)?.let { chips += SusChipsView.Chip(R.drawable.baseline_check_24, it) to { answer(i, Contours.RIGHT, null) } }
+        w(Contours.W_MOVE_TO)?.let { chips += SusChipsView.Chip(R.drawable.baseline_swap_horiz_24, it) to { pick(i, Contours.MOVE) } }
+        w(Contours.W_ALSO)?.let { chips += SusChipsView.Chip(R.drawable.baseline_playlist_add_24, it) to { pick(i, Contours.ALSO) } }
       }
+      var on = emptySet<Int>()
       if (i.quotable()) {
-        val on = i.quote?.on == true
-        val label = w(Contours.W_QUOTE)
-        if (label != null) buttons += toggle(R.id.btn_suslikContourQuoteItem, R.drawable.baseline_format_quote_close_24, label,
-          Toggle(on, SusMemoryRows.PURPLE, payload = Answer(i, if (on) Contours.UNQUOTE else Contours.QUOTE)))
+        val marked = i.quote?.on == true
+        w(Contours.W_QUOTE)?.let { label ->
+          if (marked) on = setOf(chips.size)
+          chips += SusChipsView.Chip(R.drawable.baseline_format_quote_close_24, label) to { answer(i, if (marked) Contours.UNQUOTE else Contours.QUOTE, null) }
+        }
       }
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addCard(listOf(card) + buttons)
+      addCard(listOfNotNull(card, chips.takeIf { it.isNotEmpty() }?.let { chipsRow(R.id.btn_suslikContourAnswer, Chips(it, on)) }))
     }
   }
 
@@ -99,7 +100,6 @@ class SusContourReviewController(context: Context, tdlib: Tdlib, private val con
   }
 
   override fun onClick(v: View) {
-    val item = v.tag as? ListItem
     when (v.id) {
       R.id.btn_suslikContourSearch -> ask(w(Contours.W_SEARCH) ?: return, query) { typed ->
         if (Contours.searchPath(contourId, typed) == null) return@ask false
@@ -110,19 +110,15 @@ class SusContourReviewController(context: Context, tdlib: Tdlib, private val con
         load()
         true
       }
-      R.id.btn_suslikContourAnswer, R.id.btn_suslikContourQuoteItem -> (payload(item) as? Answer)?.let { a ->
-        when (a.what) {
-          Contours.MOVE, Contours.ALSO -> {
-            val page = SusContoursStore.keptPage(context())
-            // Move to…: any other contour; Also…: one the item does not have yet
-            val others = page?.contours?.filter { c -> if (a.what == Contours.MOVE) c.id != contourId else a.item.contours.none { it.id == c.id } }
-              ?.map { it.id to it.name }.orEmpty()
-            pickContour(w(if (a.what == Contours.MOVE) Contours.W_MOVE_TO else Contours.W_ALSO), others) { id -> answer(a.item, a.what, id) }
-          }
-          else -> answer(a.item, a.what, null)
-        }
-      }
     }
+  }
+
+  /** Move to… (any other contour) or Also… (one the item does not have yet): the contour picked, then the answer. */
+  private fun pick(i: Contours.Item, what: String) {
+    val page = SusContoursStore.keptPage(context())
+    val others = page?.contours?.filter { c -> if (what == Contours.MOVE) c.id != contourId else i.contours.none { it.id == c.id } }
+      ?.map { it.id to it.name }.orEmpty()
+    pickContour(w(if (what == Contours.MOVE) Contours.W_MOVE_TO else Contours.W_ALSO), others) { id -> answer(i, what, id) }
   }
 
   private fun answer(i: Contours.Item, what: String, contour: String?) {

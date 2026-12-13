@@ -42,6 +42,16 @@ class SusContourController(context: Context, tdlib: Tdlib, private val contourId
     if (SusDemo.isActive) android.util.Log.i("Suslik", "contour page ${c.id}: v${c.version} flags=" + c.flags.joinToString(",") { it.id + "=" + it.on })
     addCard(listOf(SusMemoryRows.row(R.id.btn_suslikContourHeader, R.drawable.baseline_label_24,
       SusMemoryRows.Info(c.name, c.lines(), if (c.flag(Contours.NEVER_OUT)?.on == true) SusMemoryRows.PURPLE else SusMemoryRows.GREEN))))
+    // who labelled its items: a source's floor, the model, him (the share of each, a whole percent)
+    val shares = listOfNotNull(
+      w(Contours.W_BY_FLOOR)?.let { valued(R.id.btn_suslikContourShare, R.drawable.baseline_layers_24, it, Value(Contours.percent(c.byFloor), SusMemoryRows.AMBER)) },
+      w(Contours.W_BY_MODEL)?.let { valued(R.id.btn_suslikContourShare, R.drawable.baseline_psychology_24, it, Value(Contours.percent(c.byModel), SusMemoryRows.PURPLE)) },
+      w(Contours.W_BY_OWNER)?.let { valued(R.id.btn_suslikContourShare, R.drawable.baseline_person_24, it, Value(Contours.percent(c.byOwner), SusMemoryRows.BLUE)) },
+    )
+    if (shares.isNotEmpty() && c.hasShares) {
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(shares)
+    }
     // the switches, each with what it means
     if (c.flags.isNotEmpty()) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))

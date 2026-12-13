@@ -49,7 +49,8 @@ public final class Contours {
     W_ADD_CONTOUR = "addContour", W_NAME = "name", W_DESCRIPTION = "description", W_NEEDS_SERVER = "needsServer",
     // not named in the contract's list (its "…"): reported to the server's author
     W_REVIEW = "review", W_SEARCH = "search", W_NEVER_OUT = "neverOut", W_QUOTABLE_OK = "quotableOk",
-    W_ADD_STATEMENT = "addStatement", W_EDIT = "edit", W_CONTOURS = "contours";
+    W_ADD_STATEMENT = "addStatement", W_EDIT = "edit", W_CONTOURS = "contours",
+    W_BY_FLOOR = "byFloor", W_BY_MODEL = "byModel", W_BY_OWNER = "byOwner";
 
   // ---------------------------------------------------------------- the words
 
@@ -121,6 +122,8 @@ public final class Contours {
     public final long items, queue;
     /** Shares of its items labelled by a source's floor, by the model and by him (0..1 each). */
     public final double byFloor, byModel, byOwner;
+    /** The answer said who labelled its items (`shares`). */
+    public final boolean hasShares;
     public final List<Flag> flags = new ArrayList<>();
     public final List<String> badges = new ArrayList<>();
     public final JSONObject json;
@@ -135,6 +138,7 @@ public final class Contours {
       queue = o.optLong("queue");
       line = o.optString("line");
       JSONObject s = o.optJSONObject("shares");
+      hasShares = s != null;
       byFloor = s != null ? s.optDouble("floor", 0) : 0;
       byModel = s != null ? s.optDouble("model", 0) : 0;
       byOwner = s != null ? s.optDouble("owner", 0) : 0;
@@ -314,6 +318,11 @@ public final class Contours {
     p.words = Words.parse(o.optJSONObject("words"));
     p.updated = o.optLong("updated", 0);
     return p;
+  }
+
+  /** A share as the screens show it: a whole percent ("20%"), 0..100. */
+  public static String percent (double share) {
+    return Math.round(Math.max(0, Math.min(1, share)) * 100) + "%";
   }
 
   /** The 409 answer's contour as it is now ({error, contour}), or null. */

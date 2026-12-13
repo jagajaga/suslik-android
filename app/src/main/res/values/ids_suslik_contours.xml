@@ -19,6 +19,7 @@
   <item name="btn_suslikContourPick" type="id"/>
   <item name="btn_suslikContourHeader" type="id"/>
   <item name="btn_suslikContourFlag" type="id"/>
+  <item name="btn_suslikContourShare" type="id"/>
   <item name="btn_suslikContourReview" type="id"/>
   <item name="btn_suslikContourQuote" type="id"/>
   <item name="btn_suslikContourRename" type="id"/>
@@ -29,7 +30,6 @@
   <item name="btn_suslikContourSearch" type="id"/>
   <item name="btn_suslikContourItem" type="id"/>
   <item name="btn_suslikContourAnswer" type="id"/>
-  <item name="btn_suslikContourQuoteItem" type="id"/>
   <item name="btn_suslikContourFloor" type="id"/>
   <item name="btn_suslikStatement" type="id"/>
   <item name="btn_suslikStatementAdd" type="id"/>

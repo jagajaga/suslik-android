@@ -81,6 +81,14 @@ public class ContoursScreensGuardTest {
     assertFalse("flush never makes a new key for a kept change", flush.substring(0, flush.indexOf("tdlib.client().send")).contains("randomUUID"));
   }
 
+  /** An item's answers are one compact row of the app's chips under it, never a full-width row each. */
+  @Test public void reviewAnswersAreOneRowOfChips () throws IOException {
+    String review = UiSources.code(new String(Files.readAllBytes(MEMORY.resolve("SusContourReviewController.kt")), StandardCharsets.UTF_8));
+    assertTrue("the review queue's answers go on one chips row under each item (SusChipsView via chipsRow)", review.contains("chipsRow(") && review.contains("SusChipsView.Chip("));
+    assertFalse("an answer as its own full-width row (button(…)/toggle(…)) makes the queue too tall: put it on the item's chips row",
+      review.matches("(?s).*\\b(button|toggle)\\(R\\.id\\.btn_suslikContour(Answer|QuoteItem).*"));
+  }
+
   @Test public void theScanSeesWhatItBans () {
     assertFalse(ownWords("x.kt", "addNote(\"Nothing to check here.\")").isEmpty());
     assertFalse(ownWords("x.kt", "button(R.id.x, 0, \"Save\")").isEmpty());

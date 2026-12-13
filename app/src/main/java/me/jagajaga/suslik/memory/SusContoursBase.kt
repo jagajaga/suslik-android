@@ -5,6 +5,7 @@
 package me.jagajaga.suslik.memory
 
 import android.content.Context
+import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.core.Contours
 import me.jagajaga.suslik.core.ContoursQueue
@@ -148,6 +149,12 @@ abstract class SusContoursBase(context: Context, tdlib: Tdlib) : SusList(context
     view.setSuslikIconTile(0)
     if (SusMemoryRows.bind(item, view)) return
     when (item.viewType) {
+      ListItem.TYPE_VALUED_SETTING_COMPACT -> {
+        val v = item.data as? Value ?: return
+        view.setSuslikIconTile(v.tile)
+        view.setData(v.value)
+        view.contentDescription = item.string.toString() + ", " + v.value
+      }
       ListItem.TYPE_RADIO_SETTING -> {
         val t = item.data as? Toggle ?: return
         view.setSuslikIconTile(t.tile)
@@ -161,6 +168,33 @@ abstract class SusContoursBase(context: Context, tdlib: Tdlib) : SusList(context
       }
     }
   }
+
+  /**
+   * One row of chips under an item (the app's action chips, [me.jagajaga.suslik.ui.SusChipsView]): each chip's tap, and
+   * which chips are drawn as on (a mark that is set).
+   */
+  protected class Chips(val chips: List<Pair<me.jagajaga.suslik.ui.SusChipsView.Chip, () -> Unit>>, val on: Set<Int> = emptySet())
+
+  protected fun chipsRow(id: Int, chips: Chips): ListItem = ListItem(ROW_CHIPS, id).setData(chips)
+
+  override fun createRow(type: Int): View = me.jagajaga.suslik.ui.SusChipsView(context()).also {
+    // the card's filling under the chips, as under every other row of the card
+    org.thunderdog.challegram.support.ViewSupport.setThemedBackground(it, ColorId.filling, this)
+  }
+
+  override fun bindRow(item: ListItem, view: View) {
+    val v = view as? me.jagajaga.suslik.ui.SusChipsView ?: return
+    val c = item.data as? Chips ?: return
+    v.chips = c.chips.map { it.first }
+    v.marked = c.on
+    v.onChip = { i -> c.chips.getOrNull(i)?.second?.invoke() }
+  }
+
+  /** A value beside its label (a share of the contour's items). */
+  protected class Value(val value: String, val tile: Int)
+
+  protected fun valued(id: Int, icon: Int, label: String, v: Value): ListItem =
+    ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, id, icon, label, false).setData(v)
 
   /** A switch row: its label (one line, the switch beside it), on or off. */
   protected class Toggle(val on: Boolean, val tile: Int, val payload: Any? = null)
@@ -216,5 +250,9 @@ abstract class SusContoursBase(context: Context, tdlib: Tdlib) : SusList(context
     super.destroy()
     if (SusContoursStore.listener === this) SusContoursStore.listener = null
     UI.removePendingRunnable(retry)
+  }
+
+  companion object {
+    private const val ROW_CHIPS = ListItem.TYPE_CUSTOM - 1
   }
 }

@@ -165,7 +165,7 @@ public class DemoContoursTest {
     for (String k : new String[] {Contours.W_SAVE, Contours.W_CANCEL, Contours.W_RENAME, Contours.W_MERGE, Contours.W_SPLIT, Contours.W_DELETE,
       Contours.W_RIGHT, Contours.W_MOVE_TO, Contours.W_ALSO, Contours.W_QUOTE, Contours.W_UNQUOTE, Contours.W_ADD_CONTOUR, Contours.W_NAME,
       Contours.W_DESCRIPTION, Contours.W_NEEDS_SERVER, Contours.W_REVIEW, Contours.W_SEARCH, Contours.W_NEVER_OUT, Contours.W_QUOTABLE_OK,
-      Contours.W_ADD_STATEMENT, Contours.W_EDIT, Contours.W_CONTOURS}) {
+      Contours.W_ADD_STATEMENT, Contours.W_EDIT, Contours.W_CONTOURS, Contours.W_BY_FLOOR, Contours.W_BY_MODEL, Contours.W_BY_OWNER}) {
       assertTrue("demo words lack " + k, w.has(k));
     }
     JSONObject o = new JSONObject(ok("GET", Contours.PATH, null));
