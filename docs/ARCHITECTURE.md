@@ -232,6 +232,24 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   with a line saying it needs the server). Demo: sus `DemoMemorySources` (a neutral real-shaped answer joined with the
   demo's data health), `settings/demo-memory-source-<id>`, `settings/demo-memory-sources-offline|online`; smoke page
   `memory-sources`. Tests: `MemorySourcesTest`, `MemorySourcesQueueTest`.
+- Memory ▸ Contours (circles phase 1; `memory/SusContoursController` and the `SusContour*` screens, sus `Contours`,
+  `ContoursQueue`; features `contours.review`, `contours.edit`, `contours.floors`, `contours.quote`, `statements.edit`):
+  a row on the Memory page only while GET /api/v1/contours answers (a 404, a server without circles, forgets the copy
+  and the row). The page's `state` drives the first run (the estimate and "Suggest my contours"; asked again every 3 s
+  while `proposing`; the proposal; the floors; the progress bar), then his contours, "Not sorted yet", the links to his
+  statements, the source floors and Find items to quote, and the cost line. Screens: the proposal (edited on the phone,
+  saved once), a contour (switches, rename, description, merge, split, delete), its review queue and the search over
+  its facts (`SusContourReviewController`), source floors, statements, and the add / split form. Thin client: every word
+  is the answer's (`title`, `text`, `line`, `label`, `words`; a missing key leaves its button out;
+  `ContoursScreensGuardTest`); times only from epoch fields through `When`. Offline: every screen draws the phone's copy
+  first; review answers, quotable marks, names, switches, floors and statements wait in `ContoursQueue` (kept with the
+  page cache, each with its own Idempotency-Key, drawn at once by the queue's overlays: an answered item leaves at once);
+  a preview, asking for a proposal, a description, merge, split, delete or add need the server and are refused offline
+  with the cached `words.needsServer`; a description, merge, split, delete or add first shows the server's preview and
+  asks with its `confirm`. A stale `version` (409) shows the contour as it is now. Demo: sus `DemoContours` (invented
+  data; `settings/demo-contours-<start|proposing|proposal|floors|labelling|ready|off>`), links
+  `suslik://memory/contours[/proposal|floors|statements|unsorted/review|<id>[/review|quote]]`. Tests: `ContoursTest`,
+  `ContoursQueueTest`, `DemoContoursTest`, `ContoursScreensGuardTest`.
 - Connections (Settings ▸ Connections, `app/src/main/java/me/jagajaga/suslik/connect/SusConnections.kt`; sus `Connect`,
   `DemoConnect`; feature `connect.list`): GET /api/v1/connect. Every page that opens a built-in connection goes through
   `SusConnectPage.openConnection` (Google through `openGoogleConnect`, where its setup wizard plugs in). The first run's

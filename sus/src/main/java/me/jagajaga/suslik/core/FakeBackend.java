@@ -1122,6 +1122,14 @@ public final class FakeBackend implements SusBackend {
       later(() -> callback.onResult(null, new SusException(0, "Network error: Failed to connect")));
       return;
     }
+    Object contours = DemoContours.answer(method, path, json);
+    if (contours != null) {
+      later(() -> {
+        if (contours instanceof SusException) callback.onResult(null, (SusException) contours);
+        else callback.onResult((String) contours, null);
+      });
+      return;
+    }
     Object sources = DemoMemorySources.answer(method, path, json);
     if (sources != null) {
       later(() -> {

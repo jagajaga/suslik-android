@@ -65,6 +65,20 @@ GET /api/v1/connect/proposals/:id                              # core/Connect.ja
 POST /api/v1/connect/telegram/password                         # app/connect/SusConnections.kt:1264
 POST /api/v1/connect/whatsapp/phone                            # core/Connect.java:241, app/connect/SusWhatsappPhone.kt:233
 POST /api/v1/connect/whatsapp/token                            # app/connect/SusConnections.kt:1242, app/connect/SusWhatsappPhone.kt:276
+GET /api/v1/contours                                           # core/Contours.java (PATH), app/memory/SusContoursController.kt, app/memory/SusMemoryController.kt
+POST /api/v1/contours                                          # core/Contours.java (save, add), app/memory/SusContourProposalController.kt, app/memory/SusContourFormController.kt
+DELETE /api/v1/contours/:id                                    # core/Contours.java (delete), app/memory/SusContourController.kt
+PATCH /api/v1/contours/:id                                     # core/Contours.java (rename, describe, flag), app/memory/SusContourController.kt, app/memory/SusContoursStore.kt
+GET /api/v1/contours/:id/review                                # core/Contours.java (reviewPath), app/memory/SusContourReviewController.kt
+GET /api/v1/contours/:id/search                                # core/Contours.java (searchPath), app/memory/SusContourReviewController.kt
+GET /api/v1/contours/floors                                    # core/Contours.java (FLOORS), app/memory/SusContourFloorsController.kt
+PUT /api/v1/contours/floors                                    # core/Contours.java (floor), app/memory/SusContoursStore.kt
+POST /api/v1/contours/labels                                   # core/Contours.java (label), app/memory/SusContoursStore.kt
+POST /api/v1/contours/merge                                    # core/Contours.java (merge), app/memory/SusContourController.kt
+POST /api/v1/contours/preview                                  # core/Contours.java (preview), app/memory/SusContoursBase.kt
+GET /api/v1/contours/proposals                                 # core/Contours.java (PROPOSALS), app/memory/SusContourProposalController.kt
+POST /api/v1/contours/proposals                                # core/Contours.java (propose), app/memory/SusContoursController.kt
+POST /api/v1/contours/split                                    # core/Contours.java (split), app/memory/SusContourFormController.kt
 GET /api/v1/devices                                            # app/settings/SusSettingsController.kt:225, app/settings/SusAccountPages.kt:92
 DELETE /api/v1/devices/:id                                     # app/settings/SusAccountPages.kt:99
 POST /api/v1/devices/diagnostics                               # app/notify/SusDiagnostics.java:88
@@ -185,6 +199,10 @@ GET /api/v1/secrets/selfadmin/:id/:x                           # app/secure/SusS
 GET /api/v1/settings                                           # app/settings/SusTelegramMirror.kt:37, :49
 PATCH /api/v1/settings                                         # app/settings/SusTelegramMirror.kt:37, :53
 GET /api/v1/skills/:name                                       # app/skills/SusSkills.kt:35
+GET /api/v1/statements                                         # core/Contours.java (STATEMENTS), app/memory/SusStatementsController.kt
+POST /api/v1/statements                                        # core/Contours.java (addStatement), app/memory/SusContoursStore.kt
+DELETE /api/v1/statements/:id                                  # core/Contours.java (deleteStatement), app/memory/SusContoursStore.kt
+PATCH /api/v1/statements/:id                                   # core/Contours.java (editStatement), app/memory/SusContoursStore.kt
 GET /api/v1/tidy                                               # core/Tidy.java:27, app/ui/SusTidy.kt:141, app/ui/SusTidy.kt:177
 POST /api/v1/tidy/combine-all                                  # core/Tidy.java:521, app/ui/SusTidy.kt:360
 POST /api/v1/tidy/combines/:id/undo                            # core/Tidy.java:700, app/ui/SusTidy.kt:516
