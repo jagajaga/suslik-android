@@ -275,7 +275,7 @@ class SusSpeakerChange(context: Context, tdlib: Tdlib) : SusList(context, tdlib)
     showHear(false)
     // A narrow phone (360 dp) keeps the whole question and talk line: Hear them goes under them.
     val m = ctx.resources.displayMetrics
-    if (m.widthPixels / m.density < 420f) {
+    if (m.widthPixels / m.density < 400f) {
       texts.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(36f)).apply { topMargin = Screen.dp(10f) })
     } else {
       row.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(38f)))
