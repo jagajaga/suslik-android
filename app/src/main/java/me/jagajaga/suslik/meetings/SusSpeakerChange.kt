@@ -6,10 +6,6 @@ package me.jagajaga.suslik.meetings
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.ColorFilter
-import android.graphics.PixelFormat
-import android.graphics.RectF
-import android.graphics.drawable.Drawable
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.text.Editable
@@ -52,7 +48,6 @@ import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.theme.Theme
 import org.thunderdog.challegram.tool.Fonts
 import org.thunderdog.challegram.tool.Keyboard
-import org.thunderdog.challegram.tool.Paints
 import org.thunderdog.challegram.tool.Screen
 import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.tool.Views
@@ -260,7 +255,8 @@ class SusSpeakerChange(context: Context, tdlib: Tdlib) : SusList(context, tdlib)
       maxLines = 1
       compoundDrawablePadding = Screen.dp(6f)
       setPadding(Screen.dp(12f), 0, Screen.dp(14f), 0)
-      background = Pill(ColorId.filling)
+      background = me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_CAPSULE,
+        me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling)
       contentDescription = "Hear them"
       setOnClickListener { hearThem() }
     }
@@ -287,7 +283,8 @@ class SusSpeakerChange(context: Context, tdlib: Tdlib) : SusList(context, tdlib)
     val box = LinearLayout(ctx)
     box.orientation = LinearLayout.HORIZONTAL
     box.gravity = Gravity.CENTER_VERTICAL
-    box.background = Pill(ColorId.filling, 12f)
+    box.background = me.jagajaga.suslik.ui.glass.GlassDrawable(me.jagajaga.suslik.ui.glass.GlassDrawable.SHAPE_ROUND,
+      me.jagajaga.suslik.ui.glass.Glass.STYLE_DENSE, ColorId.filling, 0f, 12f)
     addThemeInvalidateListener(box)
     box.setPadding(Screen.dp(12f), 0, Screen.dp(4f), 0)
     val glass = ImageView(ctx).apply {
@@ -337,20 +334,6 @@ class SusSpeakerChange(context: Context, tdlib: Tdlib) : SusList(context, tdlib)
   }
 
   private var clearButton: View? = null
-
-  /** A rounded fill in a theme colour, read when drawn (the theme can change under it). */
-  private class Pill(private val color: Int, private val radiusDp: Float = 19f) : Drawable() {
-    private val rect = RectF()
-    override fun draw(c: Canvas) {
-      rect.set(bounds)
-      val r = Screen.dp(radiusDp).toFloat()
-      c.drawRoundRect(rect, r, r, Paints.fillingPaint(Theme.getColor(color)))
-    }
-    override fun setAlpha(alpha: Int) {}
-    override fun setColorFilter(colorFilter: ColorFilter?) {}
-    @Deprecated("Deprecated in Java")
-    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
-  }
 
   // ---------------------------------------------------------------- search
 
