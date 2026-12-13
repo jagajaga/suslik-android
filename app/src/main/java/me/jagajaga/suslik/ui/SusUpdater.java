@@ -389,6 +389,12 @@ public final class SusUpdater {
       }, cancel, options);
       Log.i(TAG, "downloaded " + r.name + ": HTTP " + report.httpCode + ", resumed from " + report.resumedFrom + ", sha256 " + report.sha256);
       if (!partial.renameTo(target)) throw new IOException("cannot rename " + partial);
+      String other = demo ? null : otherApp(context, target); // the captures' demo shows the download, whatever app it is
+      if (other != null) {
+        //noinspection ResultOfMethodCallIgnored
+        target.delete();
+        throw new IOException(other);
+      }
       apk = target;
       speed = 0;
       setState(READY);
@@ -409,6 +415,20 @@ public final class SusUpdater {
       me.jagajaga.suslik.notify.SusDiagnostics.report(context);
     }
     if (progress != null) progress.run();
+  }
+
+  /**
+   * Suslik and Suslik Exp are two apps side by side (the experimental one has its own application id): an update is
+   * offered only to the app it is for. A server serving the other app's APK would otherwise install that app, or
+   * update it, from this one. Null when the APK is this app's; else why it is not, in plain words.
+   */
+  @Nullable
+  static String otherApp (Context context, File apk) {
+    PackageInfo info = context.getPackageManager().getPackageArchiveInfo(apk.getPath(), 0);
+    String pkg = info != null ? info.packageName : null;
+    if (context.getPackageName().equals(pkg)) return null;
+    if (pkg == null) return "The downloaded update isn't an app this phone can read.";
+    return "Your server's update is for " + (pkg.endsWith(".exp") ? "Suslik Exp" : "Suslik") + ", not this app.";
   }
 
   static boolean installable (Context context) {

@@ -60,8 +60,8 @@ sys.stdout.write(str(code))
 """
 
 
-def next_version(answers, token="t"):
-    """Runs next-version.sh android against a fake curl answering `answers` ({path?query: (status, json)})."""
+def next_version(answers, token="t", app="android"):
+    """Runs next-version.sh <app> against a fake curl answering `answers` ({path?query: (status, json)})."""
     with tempfile.TemporaryDirectory() as d:
         fake = os.path.join(d, "fake_curl.py")
         with open(fake, "w", encoding="utf-8") as f:
@@ -71,7 +71,7 @@ def next_version(answers, token="t"):
                    FAKE_CURL=json.dumps({k: [v[0], json.dumps(v[1]) if not isinstance(v[1], str) else v[1]] for k, v in answers.items()}))
         if not token:
             env.pop("GITHUB_TOKEN")
-        return subprocess.run(["sh", NEXT_VERSION, "android"], capture_output=True, text=True, env=env)
+        return subprocess.run(["sh", NEXT_VERSION, app], capture_output=True, text=True, env=env)
 
 
 def rel(tag, draft=False, pre=False):

@@ -121,8 +121,8 @@ App-specific on purpose (not gaps):
 
 ### Safety checks
 
-The "Safety guards" job of `.github/workflows/ci.yml` runs on every pull request and every push to `spike` and
-`main`: gitleaks (pinned) over the tree and the new commits, `scripts/check_workflows.py` (no
+The "Safety guards" job of `.github/workflows/ci.yml` runs on every pull request and every push to `spike`,
+`main` and `experimental`: gitleaks (pinned) over the tree and the new commits, `scripts/check_workflows.py` (no
 `pull_request_target`; every self-hosted job is limited to this repository, never a fork's pull request, and the
 APK build server runs no pull request at all), and the tests of the release job and of the setup-link intent
 filters, and `scripts/docs_check.py` (with its self-test `scripts/test_docs_check.py`): the generated tables in the
@@ -152,6 +152,13 @@ of its channel itself (prereleases only when the server's channel is upstream; S
 serves it to its apps as `/app/version.json` and `/app/suslik.apk`; the app updates itself from the server it is
 signed in to. The version number is one above the highest `vX.Y.Z` released or tagged, prereleases included
 (`scripts/next-version.sh`, reading them with the run's own GitHub token; a local build uses `VERSION` as is).
+
+Suslik Exp is the experimental channel: a separate app ("Suslik Exp", its own application id and data, an EXP badge
+on the icon) installed next to Suslik, built from the branch `experimental` (`spike` plus experimental features,
+merged up from `spike` daily by `experimental-sync.yml`). Each gated build of it is released as the prerelease
+`exp-<version>` with `suslik-exp.apk`, `SHA256SUMS` and `update-exp.json`, never as latest and never with Suslik's
+file names; an experimental Suslik server serves those to its apps. Its version is one above the highest `vX.Y.Z` or
+`exp-X.Y.Z` (`scripts/next-version.sh android-exp`); `promote.yml` never makes it stable.
 
 Branch builds go to draft releases (`emulator-apk-<branch>`, emulator screenshots in `captures-<branch>`), which
 never count as the latest release. Every job is limited to this repository, so in a fork no CI job runs; the

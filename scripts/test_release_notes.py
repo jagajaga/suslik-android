@@ -84,6 +84,16 @@ class FromGit(unittest.TestCase):
         self.git("tag", "v2.1.88")  # a re-run of the job after the release tagged this commit
         self.assertEqual(json.loads(self.run_script()), ["New"])
 
+    def test_exp_counts_from_its_own_previous_release(self):
+        # Suslik Exp (the experimental branch): since its previous exp- release, whatever upstream released in between
+        self.commit("feat: old\n\nChangelog: Before the exp release")
+        self.git("tag", "exp-2.1.90")
+        self.commit("feat: a\n\nChangelog: Upstream feature")
+        self.git("tag", "v2.1.91")
+        self.commit("feat: b\n\nChangelog: Experimental feature")
+        self.assertEqual(json.loads(self.run_script("--tags", "exp-[0-9]*")), ["Experimental feature", "Upstream feature"])
+        self.assertEqual(json.loads(self.run_script()), ["Experimental feature"])  # Suslik's own: since v2.1.91
+
     def test_no_tag_falls_back_to_14_days(self):
         self.commit("feat: ancient\n\nChangelog: Too old", date="2000-01-01T00:00:00Z")
         self.commit("feat: recent\n\nChangelog: Recent")
