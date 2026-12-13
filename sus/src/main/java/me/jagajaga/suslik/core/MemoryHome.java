@@ -20,7 +20,6 @@ import java.util.Set;
  *
  * The same words as Mac and iPhone (SuslikKit MemoryHome). No Android here: the app draws, this decides.
  */
-// feature: memory.page
 public final class MemoryHome {
   private MemoryHome () { }
 

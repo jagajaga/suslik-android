@@ -1002,7 +1002,7 @@ class SusConnectorController(context: Context, tdlib: Tdlib, private val cid: St
  * ~45 s, bounded here): "Checking the server…", then its sentence when it did not work. The value is sent once and
  * never kept or shown.
  */
-// feature: connect.list
+// feature: connect.custom_mcp
 class SusCustomMcpController(context: Context, tdlib: Tdlib) : SusConnectPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikCustomMcp
   override fun getName(): CharSequence = "Your own MCP server"

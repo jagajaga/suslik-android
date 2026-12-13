@@ -4,6 +4,24 @@ How to build, test and release is in the [README](README.md); how the app is put
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); formatting and naming are in [docs/CODE_STYLE.md](docs/CODE_STYLE.md).
 This page holds the rules for what the app tells its user.
 
+## Every app has every feature
+
+A new user-facing feature lands on all three apps (Android, Mac, iPhone) in the same set of pull requests. When one
+app can't have it yet, `suslik/features.yml` in jagajaga/suslik says so for that app, in one of two ways:
+`platform_specific`, with the reason it belongs to the other apps only (a Mac menu bar item, an Android tile); or
+`missing`/`partial`, with `<app>_deferred:` naming an open issue in the app's repository. The README lists every gap
+by id with its issue, so the count goes down only by landing them. `scripts/check-features.sh` (CI) holds this:
+
+- the vendored registry (`features.yml`, `scripts/features.py`) is jagajaga/suslik's `main`
+  (`scripts/sync-features.sh` refreshes it; a difference fails);
+- a `// feature: <id>` marker on the screen that shows each feature the app has, in screen code only (`app/src/main/java/me/jagajaga/suslik/`; not Telegram X's code or `sus/`);
+- the gateway routes the app calls, listed in `gateway-calls.txt`, agree with the registry: no route of a feature the app
+  lacks, and at least one route of each feature it has;
+- a test tagged `// feature: <id>` for each feature done here (a warning for now, listing the untested ones);
+- every issue a gap here names is open.
+
+Rules: `suslik/docs/FEATURES.md` in jagajaga/suslik.
+
 ## UI truth
 
 Everything a screen says must be true, the same wherever it is said, and in words the owner uses.

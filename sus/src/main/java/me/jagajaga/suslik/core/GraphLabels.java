@@ -14,7 +14,6 @@ import java.util.List;
  * Each label tries below its dot, above, right, left; a node with a [side] (the meetings view's columns) tries that side
  * first; side 2 (a picture without lines) tries beside the dot before above and below. Pure geometry, so it is checked on the JVM.
  */
-// feature: graphs
 public final class GraphLabels {
   private GraphLabels () { }
 

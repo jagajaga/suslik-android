@@ -52,6 +52,7 @@ object SusPersonEdit {
   }
 
   /** A person's page, "Edit": who the voice is (the person picker), rename the person, add another name, remove one. */
+  // feature: people.rename, people.voices.person_name
   fun show(c: ViewController<*>, p: PersonPage, after: () -> Unit) {
     val reg = p.registryId
     val voice = p.voiceId
@@ -76,6 +77,7 @@ object SusPersonEdit {
   }
 
   /** Names [voiceId] (heard as [label]) as a person picked in the person picker, with the voice's suggestions on top. */
+  // feature: people.voices.person_name
   fun nameVoice(c: ViewController<*>, voiceId: String, label: String, after: () -> Unit) {
     me.jagajaga.suslik.meetings.MeetingData.get("/v1/voices/" + me.jagajaga.suslik.ui.SusApi.q(voiceId)) { o, _ ->
       if (c.isDestroyed) return@get

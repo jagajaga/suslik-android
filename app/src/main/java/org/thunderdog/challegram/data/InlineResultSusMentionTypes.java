@@ -31,7 +31,6 @@ import me.jagajaga.suslik.settings.SusListKt;
  * The type chips over the @-mention picker (All · People · Meetings · Chats · Files · Notes · Folders · Inbox): a row
  * of pills that scrolls sideways when it does not fit; a tap picks the type (the picker asks again with it).
  */
-// feature: chat.mentions
 public class InlineResultSusMentionTypes extends InlineResult<String> {
   public interface Listener {
     void onMentionTypePicked (String type);

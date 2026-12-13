@@ -619,6 +619,7 @@ public class TdlibUi extends Handler {
     });
   }
 
+  // feature: chat.delete
   public void showDeleteOptions (final ViewController<?> context, final MessageWithProperties[] messages, final @Nullable Runnable after) {
     if (context != null && messages != null && messages.length > 0) {
       if (deleteSuperGroupMessages(context, messages, after)) {

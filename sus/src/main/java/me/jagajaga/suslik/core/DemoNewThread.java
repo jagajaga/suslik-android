@@ -24,7 +24,6 @@ import java.util.regex.Pattern;
  * chats have none. Answers 404 / 409 as the gateway does, moves an automation only when asked, and starts again on
  * POST …/continue/demo-reset (the captures run the pages once per theme and size).
  */
-// feature: chats.new_thread
 final class DemoNewThread {
   private static final Pattern CONTINUE = Pattern.compile("^/api/v1/chats/(\\d+)/continue(/automations)?$");
   static final String RESET = "/api/v1/chats/continue/demo-reset";

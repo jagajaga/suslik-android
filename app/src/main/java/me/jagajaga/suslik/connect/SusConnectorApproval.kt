@@ -43,7 +43,7 @@ import org.thunderdog.challegram.ui.ListItem
  * (its tests and a trial on sample data), its code (an update: the lines that changed) and the sample data one tap
  * away. Approve waits until the checks passed; while the server checks, the sheet asks again every 3 s (2 min at most).
  */
-// feature: connect.list
+// feature: connect.proposals
 class SusConnectorApprovalController(context: Context, tdlib: Tdlib, private val pid: String) : SusConnectPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikConnectorApproval
   override fun getName(): CharSequence = proposal?.let { p -> if (p.addon != null) "Approve the ${p.title} add-on?" else p.title } ?: "Approve a connector"

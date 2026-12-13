@@ -75,29 +75,47 @@ A passkey can be added afterwards (menu → *Add a passkey*) as a backup sign-in
 
 ### Same features as the Mac app
 
-**A feature lands on every app (Android, Mac, iPhone), or the registry says why not.** The registry is `suslik/features.yml` in
-jagajaga/suslik, next to the server (rules: its `suslik/docs/FEATURES.md`); this repo keeps a copy (`features.yml`,
-`scripts/features.py`) so CI works offline.
-
-- Mark the code that implements a feature with a comment `// feature: <id>` (the id from `features.yml`).
-- `scripts/check-features.sh` (CI) fails when a feature that is done/partial here has no marker, a marker names an
-  unknown id or one the registry does not list as done/partial here, or a feature is `missing` on an app while another
-  has it, without `<app>_deferred: <work item>` or `<app>_by_design: <reason>` (apps: `android`, `mac`, `ios`).
-- New or changed feature: update `suslik/features.yml` in jagajaga/suslik first, then `scripts/sync-features.sh` here
-  (`SUSLIK_SERVER_DIR=<jagajaga/suslik checkout>` to sync from a local branch), add the markers, commit both.
-- `scripts/parity-report` prints what each app lacks.
+**Every app (Android, Mac, iPhone) has every feature.** Only two things may differ: a feature that belongs to some
+apps on purpose (`platform_specific` in the registry, with the reason; listed below the gaps), and a gap that is being
+worked on, with its open issue. The registry is `suslik/features.yml` in jagajaga/suslik, next to the server (rules:
+its `suslik/docs/FEATURES.md`); this repo keeps a copy (`features.yml`, `scripts/features.py`) that CI holds to
+jagajaga/suslik's `main`. The rules for a change are in [CONTRIBUTING.md](CONTRIBUTING.md#every-app-has-every-feature);
+`scripts/check-features.sh` is the check and `scripts/parity-report` prints the gaps.
 
 Where this app stands (generated from `features.yml` by `scripts/docs_check.py --write`):
 
 <!-- generated:features -->
-| Status on this app | Features |
-|---|---|
-| done | 123 |
-| partial | 5 |
-| missing | 1 |
-| n/a | 8 |
+| App | done | partial | missing | not here on purpose |
+|---|---|---|---|---|
+| Android | 164 | 5 | 2 | 12 |
 
-137 features in the registry. Missing here, present on the Mac app: `chats.auto_rename`.
+**Android: 7 gaps**, each with its issue:
+
+- `auth.pair.show_code` missing (jagajaga/suslik-android#25)
+- `chats.auto_rename` missing (jagajaga/suslik-android#23)
+- `chat.inspector` partial (jagajaga/suslik-android#26)
+- `chat.selection.document` partial (jagajaga/suslik-android#26)
+- `connect.extensions` partial (jagajaga/suslik-android#25)
+- `inbox.reply` partial (jagajaga/suslik-android#24)
+- `meetings.speaker_change` partial (jagajaga/suslik-android#28)
+
+App-specific on purpose (not gaps):
+
+- `chat.newline_key` (not on Android or iPhone): A hardware keyboard's Shift-Return; a phone's on-screen Enter already makes a new line
+- `meetings.upload.settings` (not on Mac or iPhone): Android's own recorder app writes to a folder the app watches; the Mac and the iPhone upload a picked file
+- `updates.self` (not on iPhone): The App Store and TestFlight update the iPhone app
+- `quick_ask` (not on Android or iPhone): A global keyboard shortcut and a floating panel over every app are a desktop thing
+- `menu_bar` (not on Android or iPhone): The menu bar exists only on the Mac
+- `keyboard_shortcuts` (not on Android or iPhone): The Mac is used with a keyboard; the phones are touch first
+- `live.call_audio` (not on Android or iPhone): Android and iOS give no app another app's call sound; phones follow a Mac's call (live.companion) or listen to the room (live.room)
+- `live.panel` (not on Android or iPhone): A floating window over every app is a desktop thing; the phones show the live screen and live.control
+- `live.control` (not on Mac): The Mac starts and stops it from its menu bar (menu_bar, live.panel)
+- `live.diagnostics` (not on Android or iPhone): It reports the Mac's capture of a call's sound (live.call_audio), which the phones don't do
+- `local_mcp.host` (not on Android or iPhone): Local MCP servers and the browser they drive run on a desktop computer
+- `local_mcp.firefox` (not on Android or iPhone): Local MCP servers and the browser they drive run on a desktop computer
+- `local_mcp.relay` (not on Android or iPhone): Local MCP servers and the browser they drive run on a desktop computer
+- `local_mcp.activity` (not on Android or iPhone): Local MCP servers and the browser they drive run on a desktop computer
+- `setup.local_mac` (not on Android or iPhone): The Suslik server runs on a computer, not a phone
 <!-- /generated:features -->
 
 ### Safety checks

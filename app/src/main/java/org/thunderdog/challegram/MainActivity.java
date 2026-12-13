@@ -626,7 +626,6 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     return controller.isUnauthorized();
   }
 
-  // feature: auth.pair
   private static boolean isPairLinkIntent (Intent intent) {
     return intent != null && intent.getData() != null && me.jagajaga.suslik.core.SusPairLink.looksLikePairLink(intent.getData().toString());
   }
@@ -636,7 +635,6 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
    * loginComing: the caller builds the sign-in screen right after this, so a link can wait for it in PendingPair.
    * Returns true when the link was dealt with here; false means "carry on with the normal start".
    */
-  // feature: auth.pair
   private boolean routePairLink (Intent intent, boolean loginComing) {
     me.jagajaga.suslik.core.SusPairLink pair = me.jagajaga.suslik.core.SusPairLink.parse(intent.getData().toString());
     if (pair == null) {

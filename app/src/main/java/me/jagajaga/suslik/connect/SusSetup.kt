@@ -25,7 +25,7 @@ import org.thunderdog.challegram.ui.ListItem
  * GET /api/v1/connect (the owner, with the connector); a refusal, an older server or no network skip it silently.
  * Nothing waits for it: the sign-in is done, Continue is always there.
  */
-// feature: connect.list
+// feature: connect.setup
 object SusSetup {
   private const val PREFS = "suslik_connect"
   private const val PENDING = "setup_pending"
@@ -63,7 +63,7 @@ object SusSetup {
  * and Skip; then "Add a service" (the catalog) and Continue, which is always there. Drawn at once from the phone's
  * copy, refreshed behind it while in view; out of reach, one line says so and Skip and Continue keep working.
  */
-// feature: connect.list
+// feature: connect.setup
 class SusSetupController(context: Context, tdlib: Tdlib) : SusConnectPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikSetup
   override fun getName(): CharSequence = "Connect your sources"

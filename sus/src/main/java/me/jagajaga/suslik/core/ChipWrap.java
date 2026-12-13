@@ -18,7 +18,6 @@ package me.jagajaga.suslik.core;
  * </ul>
  * Widths are in pixels.
  */
-// feature: chat.sources
 public final class ChipWrap {
   private ChipWrap () { }
 

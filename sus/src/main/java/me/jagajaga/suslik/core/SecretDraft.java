@@ -13,7 +13,6 @@ import java.util.Map;
  * first. After that the page holds nothing: not on a refusal, not on a cancelled prompt, not for a retry (he types it
  * again). [toString] names the fields, never a value, so a stray log line or crash report cannot carry one.
  */
-// feature: settings.secrets
 public final class SecretDraft {
   /** Blanks a field on screen (its text box and the row's copy of the text). */
   public interface Wiper {

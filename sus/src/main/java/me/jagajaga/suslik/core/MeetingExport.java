@@ -29,7 +29,6 @@ import java.util.TimeZone;
  * with the same golden files (sus/src/test/resources/meeting-export, Tests/SuslikKitTests/Fixtures/meeting-export).
  * The words in the files stay English in either app's language, as on the Mac. Pure (JVM-tested).
  */
-// feature: meetings.export
 public final class MeetingExport {
   private MeetingExport () { }
 

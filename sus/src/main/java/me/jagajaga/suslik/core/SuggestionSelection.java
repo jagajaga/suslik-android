@@ -21,7 +21,6 @@ import java.util.Set;
  * action sends to the gateway (the calls the one-by-one review sends, core/FolderReview), which rows go at once and
  * which come back when the gateway refuses some. The screen is app ui/SusFolderSuggestionsController.
  */
-// feature: chats.folders.suggestions.multiselect
 public final class SuggestionSelection {
   private final LinkedHashSet<String> picked = new LinkedHashSet<>();
 

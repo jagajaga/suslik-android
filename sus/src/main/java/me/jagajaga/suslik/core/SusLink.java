@@ -42,7 +42,6 @@ import java.net.URLEncoder;
  * </pre>
  * Message ids are the gateway's (per chat, from 1), not TdApi ids.
  */
-// feature: deeplinks
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
@@ -77,7 +76,6 @@ public final class SusLink {
     this.seconds = Math.max(0, seconds);
   }
 
-  // feature: search.universal
   public static SusLink meetingAt (String id, double seconds) {
     long s = (long) Math.floor(Math.max(0, seconds));
     return new SusLink(Kind.MEETING, 0, 0, id, s > 0 ? "transcript" : null, s);
@@ -89,7 +87,6 @@ public final class SusLink {
   public static SusLink files () { return new SusLink(Kind.FILES, 0, 0, null); }
   public static SusLink file (String fileId) { return new SusLink(Kind.FILE, 0, 0, fileId); }
   /** A file with its name (a mention's link: the name finds the file's message to open it). */
-  // feature: chat.mentions
   public static SusLink file (String fileId, String name) { return new SusLink(Kind.FILE, 0, 0, fileId, name == null || name.isEmpty() ? null : name); }
   /** Tidy up for a folder (feature chats.folders.tidy). */
   public static SusLink tidy (int folderId) { return new SusLink(Kind.TIDY, 0, 0, Integer.toString(folderId)); }
@@ -112,7 +109,6 @@ public final class SusLink {
   public static SusLink note (String path) { return new SusLink(Kind.NOTE, 0, 0, path); }
   public static SusLink notes () { return new SusLink(Kind.NOTE, 0, 0, null); }
   /** A document in the assistant's workspace (the gateway's /api/v1/notes/workspace). */
-  // feature: notes
   public static SusLink workspace (String path) { return new SusLink(Kind.WORKSPACE, 0, 0, path); }
   /** A learned skill (suslik://skill/<name>), with the time of the notice that named it (ms, 0 = the latest change). */
   public static SusLink skill (String name, long atMs) { return new SusLink(Kind.SKILL, 0, 0, name, atMs > 0 ? Long.toString(atMs) : null); }
@@ -128,7 +124,6 @@ public final class SusLink {
   public String mapMeeting () { return kind == Kind.MAP && id != null && id.startsWith("meeting:") ? id.substring(8) : null; }
   public static SusLink inbox (String id) { return new SusLink(Kind.INBOX, 0, 0, id); }
   public static SusLink favourites () { return new SusLink(Kind.FAVOURITES, 0, 0, null); }
-  // feature: memory.page
   public static SusLink memory () { return new SusLink(Kind.MEMORY, 0, 0, null); }
   /** A part of Memory: "details", or "review/<kind>" (a review screen, {@link MemoryHome#REVIEW_KINDS}). */
   public static SusLink memory (String part) { return new SusLink(Kind.MEMORY, 0, 0, part); }
@@ -136,7 +131,6 @@ public final class SusLink {
    * The Graphs section: [view] (circles, person, intro, pulse, meetings; null = the section as it was) and its
    * subject (person and intro: the person; meetings: the days).
    */
-  // feature: graphs
   public static SusLink graphs (String view, String subject) {
     return new SusLink(Kind.GRAPHS, 0, 0, view != null && !view.isEmpty() ? view : null, subject != null && !subject.isEmpty() ? subject : null);
   }
@@ -290,7 +284,6 @@ public final class SusLink {
       }
       case "notes":
         return path.isEmpty() ? notes() : null;
-      // feature: connect.list
       // A proposed connector's approval sheet (the Inbox item "Approve the … connector?"): a Settings page.
       case "connector-proposal":
         return Connect.proposalIdOk(path) ? settings("connector-proposal-" + path) : null;

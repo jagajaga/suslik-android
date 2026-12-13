@@ -35,6 +35,7 @@ object SusFolderSuggestions {
     }
   }
 
+  // feature: chats.folders.rebuild
   @JvmStatic
   fun rebuild(c: ViewController<*>) {
     c.tdlib().client().send(SusFunctions.Api("POST", "/api/v1/folders/rebuild", "{}")) { r ->

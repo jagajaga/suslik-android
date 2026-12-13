@@ -24,7 +24,6 @@ import java.util.regex.Pattern;
  * captures of the line); Undo brings a run or one chat back; Keep visible turns on and off. Sends the "organiser" event on
  * every change, as the gateway. Invented data only.
  */
-// feature: chats.organiser
 final class DemoOrganiser {
   /** The preview's chats and why, as the gateway's review words them; how long ago he last opened each (days). */
   private static final Object[][] PICKS = {
@@ -48,7 +47,6 @@ final class DemoOrganiser {
   };
 
   /** The levels as the gateway words them (archive-rules.js LEVEL_TEXT). */
-  // feature: chats.auto_archive_level
   static final String[][] LEVELS = {
     {"gentle", "Gentle", "Only chats that are clearly done; Suslik asks the model about the rest"},
     {"normal", "Normal", "Also feeds after a week unopened and chats that went quiet for their rhythm"},

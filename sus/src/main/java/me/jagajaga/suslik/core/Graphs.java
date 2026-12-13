@@ -26,7 +26,6 @@ import java.util.Set;
  * Unknown fields are ignored, missing ones get defaults, and an edge whose end is not among the nodes is dropped, so a
  * newer server never breaks the drawing.
  */
-// feature: graphs
 public final class Graphs {
   private Graphs () { }
 
@@ -77,13 +76,11 @@ public final class Graphs {
 
   public static final String ISSUES_PATH = BASE + "/issues?kind=all&limit=200";
   /** Data health: each source's freshness, the graph's counts (the Memory page; was the Graphs view "health"). */
-  // feature: memory.page
   public static final String HEALTH_PATH = BASE + "/health";
 
   /** A fact's fixes from the review of dates: POST {@code /api/v1/graphs/facts/<uuid>/date|remove|fine}. */
   public static final String FACTS = BASE + "/facts/";
 
-  // feature: graphs.circles.names
   /** The request that renames a circle (PUT; body {@link #renameCircleBody}); his name wins over the generated one. */
   public static String renameCirclePath (String key) {
     return BASE + "/circles/" + enc(key) + "/name";

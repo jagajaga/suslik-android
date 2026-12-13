@@ -20,7 +20,6 @@ import java.util.Set;
  * tabs. Pure (JVM-tested): parses the gateway's view, says which chats came in or went out of which folder, and maps
  * a folder to and from TDLib's ChatFolder (Telegram X's own folder screens edit it). A tab reads "emoji title".
  */
-// feature: chats.folders
 public final class SusFolders {
   private SusFolders () { }
 

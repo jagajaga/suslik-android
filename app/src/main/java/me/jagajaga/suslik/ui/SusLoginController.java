@@ -39,7 +39,7 @@ import me.vkryl.android.widget.FrameLayoutFix;
  * Sign-in screen: server address, password and the authenticator (TOTP) code.
  * Replaces Telegram's phone-number login. Shown in authorizationStateWaitPhoneNumber.
  */
-// feature: auth.sign_in
+// feature: auth.sign_in, auth.passkey_sign_in
 public class SusLoginController extends EditBaseController<Void> implements SettingsAdapter.TextChangeListener, View.OnClickListener {
   public SusLoginController (Context context, Tdlib tdlib) {
     super(context, tdlib);

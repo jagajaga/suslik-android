@@ -24,7 +24,6 @@ import java.util.TreeSet;
  * each). Removing from memory never waits: it needs the server, and the page says so. Kept as JSON on the phone
  * ([toJson] / [parse]) so it survives the app being closed.
  */
-// feature: memory.sources
 public final class MemorySourcesQueue {
   /** An answer older than this is said to be old even online (the server refreshes every 10 minutes). */
   public static final long OLD_MS = 15 * 60_000L;

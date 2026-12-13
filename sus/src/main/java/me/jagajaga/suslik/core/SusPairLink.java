@@ -21,7 +21,6 @@ import java.util.regex.Pattern;
  * </pre>
  * Kept apart from {@link SusLink}, whose parse returns null for both.
  */
-// feature: auth.pair
 public final class SusPairLink {
   /** The {@link #server} of the demo account. */
   public static final String DEMO = "demo";

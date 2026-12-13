@@ -18,7 +18,6 @@ import java.util.Locale;
  * notes, chats, files, a folder and inbox items, matched by word prefix in either script (a little transliteration so
  * "@блейк" finds Blake), filtered by type, "@" alone suggesting the chat's own context first.
  */
-// feature: chat.mentions
 final class DemoMentions {
   private DemoMentions () { }
 

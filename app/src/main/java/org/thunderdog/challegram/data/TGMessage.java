@@ -2135,6 +2135,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       float shadow = Theme.getBubbleUnreadShadow();
       TextPaint mBadge = getBadgePaint(uBadge.needFakeBold);
       if (me.jagajaga.suslik.ui.glass.Glass.on()) {
+        // feature: chat.reading_position
         // Suslik (design/mockups/liquid): "Unread messages" as a compact centred glass pill: the text and the chevron
         // inside it, both centred on the pill's middle, the same padding on both sides, in the theme's text colour.
         final boolean icon = isFirstUnread();
@@ -4362,6 +4363,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   /** Suslik: the red "!" of a message that failed to send, centred on (cx, cy). */
+  // feature: chat.outbox
   private static void drawFailedMark (Canvas c, float cx, float cy) {
     float r = Screen.dp(7.5f);
     c.drawCircle(cx, cy, r, Paints.fillingPaint(Theme.getColor(ColorId.fillingNegative)));

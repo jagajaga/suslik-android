@@ -20,7 +20,6 @@ import java.util.Set;
  * the live "tidy" event), says which groups a folder shows, what Combine may send and must confirm first, builds the
  * requests and reads the answers, including a chat's continueHint.
  */
-// feature: chats.folders.tidy
 public final class Tidy {
   private Tidy () { }
 
@@ -60,7 +59,6 @@ public final class Tidy {
     public final String headline, about, title, reason;
     public final List<Row> chats;
     /** The group's newest combine job (TidyGroup.job): under way, just done, or failed; null when none. */
-    // feature: chats.folders.tidy.background
     public final Job job;
 
     public Group (long id, Set<Integer> folderIds, String headline, String about, String title, String reason, List<Row> chats) {
@@ -148,7 +146,6 @@ public final class Tidy {
     }
 
     /** A job is queued or running (its group's, or one of view.jobs): the app keeps asking while the live stream is down. */
-    // feature: chats.folders.tidy.background
     public boolean active () {
       for (Job j : jobs) if (j.active()) return true;
       for (Group g : groups) if (g.job != null && g.job.active()) return true;
@@ -268,7 +265,6 @@ public final class Tidy {
    * one per group; the server runs them one at a time and words every step (text). An id below zero is the phone's own
    * stand-in, shown from the tap until the server's answer.
    */
-  // feature: chats.folders.tidy.background
   public static final class Job {
     public final long id, groupId, chatId, combineId, createdAt, updatedAt;
     public final String state, step, text, title, error, retryLabel;
@@ -505,7 +501,6 @@ public final class Tidy {
   // ------------------------------------------------------------------ combine all
 
   /** One group of Combine all: its checked chats (two or more), and the ones that ask first. */
-  // feature: chats.folders.tidy.combine_all
   public static final class Pick {
     public final Group group;
     public final List<Long> chatIds;
@@ -835,7 +830,6 @@ public final class Tidy {
   // ------------------------------------------------------------------ a new chat's "continue there?"
 
   /** Chat.continueHint: the earlier chat this new one looks like, and the bar's words. */
-  // feature: chats.tidy.hint
   public static final class Hint {
     public final long chatId;
     public final String title, text, continueLabel, dismissLabel;

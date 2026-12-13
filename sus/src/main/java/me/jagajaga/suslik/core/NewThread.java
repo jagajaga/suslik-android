@@ -19,7 +19,6 @@ import java.util.List;
  * answer and move only after the owner says yes, one by one. It needs the server: offline the app says so and nothing
  * waits. Pure (JVM-tested): when the menu offers it, the requests, the answers and what to ask or say after them.
  */
-// feature: chats.new_thread
 public final class NewThread {
   private NewThread () { }
 

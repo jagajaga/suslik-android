@@ -17,7 +17,6 @@ import java.util.List;
  * choice, a checklist, a short form or a confirmation, open or answered. Immutable once parsed; {@link #json} is the
  * gateway's object as received, so two cards are the same card in the same state when their JSON is equal.
  */
-// feature: chat.cards
 public final class Card {
   public static final String BUTTONS = "buttons", CHOICE = "choice", CHECKLIST = "checklist", FORM = "form", CONFIRM = "confirm";
   public static final String STYLE_DEFAULT = "default", STYLE_PRIMARY = "primary", STYLE_DANGER = "danger";

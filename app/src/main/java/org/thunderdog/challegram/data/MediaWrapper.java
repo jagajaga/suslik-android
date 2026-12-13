@@ -990,6 +990,7 @@ public class MediaWrapper implements FileProgressComponent.SimpleListener, FileP
    * file's full size: the phone sends originals (a 1440x3120 screenshot), and a picture bigger than the image cache was
    * recycled by the cache before the bubble could draw it.
    */
+  // feature: chat.images
   public boolean suslikScaleToCell (int cellWidth, int cellHeight) {
     int size = me.jagajaga.suslik.core.ImageBudget.decodeLimit(cellWidth, cellHeight);
     if (targetImageFile != null && targetImageFile.getSize() != size) {

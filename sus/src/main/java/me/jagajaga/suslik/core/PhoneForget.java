@@ -5,7 +5,6 @@
 package me.jagajaga.suslik.core;
 
 /** One "Forget this phone": who asked, for which key, and whether an answer lets the key on the phone go. */
-// feature: secrets.step_up
 public final class PhoneForget {
   private final String account, key;
   private String id = "";

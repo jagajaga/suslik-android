@@ -22,7 +22,6 @@ import java.util.TreeMap;
  * and the backup key. Built from GET /api/v1/connect's BackupSummary only; nothing here is the server's own text
  * except a refusal's sentence, and no address or path is ever shown but where backups go's host name. Pure, so every state is tested on invented data.
  */
-// feature: settings.backups
 public final class BackupPage {
   public enum Tone { GOOD, WARN, BAD, NEUTRAL }
 

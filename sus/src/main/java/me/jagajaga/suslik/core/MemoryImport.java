@@ -17,7 +17,6 @@ import java.util.List;
  * of a subscription's weekly limit, never more than the cap the user chose at setup. An older server answers 404: the
  * apps then show nothing. An "episode" is one conversation-day (or one mail thread); users never see the word.
  */
-// feature: settings
 public final class MemoryImport {
   public static final String PATH = "/api/v1/memory-import";
 

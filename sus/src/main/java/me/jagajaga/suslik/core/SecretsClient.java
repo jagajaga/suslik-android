@@ -23,7 +23,6 @@ import okhttp3.ResponseBody;
  * device_not_enrolled), it needs the error's `code` and `retryAfterSec`, and the diff and the screenshot are text and
  * PNG, not JSON. Blocking calls: the app runs them off the main thread. Nothing here logs a body.
  */
-// feature: settings.secrets
 public final class SecretsClient {
   /** One HTTP exchange. [body] is the JSON text to POST, or null for a GET. */
   public interface Transport {

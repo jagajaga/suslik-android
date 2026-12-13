@@ -19,6 +19,7 @@ import org.thunderdog.challegram.tool.UI
 // feature: skills
 object SusSkills {
   /** [atMs]: when the notice was posted (its change is the one shown); 0 = the latest change. */
+  // feature: chat.skill_notices
   @JvmStatic
   fun open(activity: MainActivity, name: String, atMs: Long) {
     load(name, atMs) { skill ->

@@ -31,7 +31,6 @@ import java.util.Map;
  * Per chat the newest change wins (the server's {@code updatedAt} against {@code at}). Files picked but not sent are
  * not kept in Android drafts at all, so they stay on the phone. Only the engine thread touches it.
  */
-// feature: chats.sync.drafts
 final class DraftSync {
   static final String FILE_NAME = "suslik-draft-sync.json";
 

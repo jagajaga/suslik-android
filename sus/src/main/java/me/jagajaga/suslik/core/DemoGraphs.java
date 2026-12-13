@@ -25,7 +25,6 @@ import java.util.TimeZone;
  * health report with a stalled Telegram import, and one issue of each kind with the people routes as fixes. Nothing
  * random: the captures look the same on every run. Dates count back from today.
  */
-// feature: graphs
 public final class DemoGraphs {
   private DemoGraphs () { }
 
@@ -33,7 +32,6 @@ public final class DemoGraphs {
    * The Memory page's calm demo (suslik://settings/demo-memory-calm): every source fresh, so data health raises no
    * badge. Off by default: the stalled Telegram import of the health report.
    */
-  // feature: memory.page
   private static volatile boolean healthFresh;
 
   public static void setHealthFresh (boolean fresh) {
@@ -656,10 +654,8 @@ public final class DemoGraphs {
       .put(source("assistant", "Assistant", 3, 345, 0, 0, null, 6, 40, "manual"))
       .put(source("location", "Locations", 1, 246, 10, 10, null, 0, 1, "ok"))
       .put(source("notes", "Notes and diary", 2, 1234, 1, 0, null, 3, 25, "manual"))
-      // feature: memory.sources
       // namespaces of no known source (the setup page of "Other memory" removes them one by one)
       .put(source("other", "Other memory", 2, 25, 55, 55, null, 0, 0, "manual"))
-      // feature: connect.list
       // a catalog connector's memory (Oura, memory on: its own namespace cx_oura)
       .put(source("cx_oura", "Oura", 1, 412, 0, 0, 1, 4, 28, "ok"));
     JSONArray warnings = new JSONArray();

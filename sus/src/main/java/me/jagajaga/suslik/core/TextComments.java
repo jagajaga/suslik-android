@@ -33,7 +33,6 @@ import java.util.UUID;
  * message whose bubble is {@link #displayText} and whose prompt to the bot is {@link #prompt}. Read by the UI thread
  * while drawing and written on tap, so every method is synchronized and hands out immutable {@link Comment}s.
  */
-// feature: chat.comments.selection
 public final class TextComments {
   static final String FILE_NAME = "suslik-comments.json";
   /** Longest fragment shown in the sent bubble; the bot always gets all of it. */
@@ -210,7 +209,6 @@ public final class TextComments {
     return false;
   }
 
-  // feature: chats.sync.drafts
   /** The chats that have pending comments. */
   public synchronized List<Long> chatIds () {
     return new ArrayList<>(byChat.keySet());

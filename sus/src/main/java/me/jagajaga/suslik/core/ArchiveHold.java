@@ -22,7 +22,6 @@ import java.util.Set;
  * ({@link #settled}): the chats the server did not archive come back, and {@link Release#back} names them (with the
  * server's reason when the job stopped on a failure). Not thread-safe: the engine uses it on its own thread.
  */
-// feature: chats.organiser
 public final class ArchiveHold {
   /** Held chat → archived as shown. */
   private final Map<Long, Boolean> shown = new LinkedHashMap<>();

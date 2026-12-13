@@ -17,7 +17,6 @@ import java.util.List;
  * chat list's "Draft (2 versions)", and the Compare sheet with both copies whole and the three choices. Plain words,
  * the phone's own times ({@link When}); neither copy is ever called newer (each time is its own device's clock).
  */
-// feature: chats.sync.drafts
 public final class DraftVersions {
   private DraftVersions () { }
 

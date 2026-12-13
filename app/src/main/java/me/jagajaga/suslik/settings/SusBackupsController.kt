@@ -31,7 +31,7 @@ import org.thunderdog.challegram.util.text.TextWrapper
  * opens [SusKeySheet]. Everything comes from GET /api/v1/connect's
  * backup summary; the page holds nothing secret (the key lives only in the sheet).
  */
-// feature: settings.backups
+// feature: settings.backups, settings.backups.destination
 class SusBackupsController(context: Context, tdlib: Tdlib) : SusList(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikBackups
   override fun getName(): CharSequence = TITLE

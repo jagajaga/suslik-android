@@ -221,7 +221,6 @@ public final class FakeBackend implements SusBackend {
    * the Golvik trip ("Golvik hotel" pinned, "Dinner in Golvik" with a background task), two about Acme invoice #2291, a
    * chat combined yesterday, and a new chat whose first message looks like "Golvik hotel".
    */
-  // feature: chats.folders.tidy
   private void seedTidy (long now) {
     long day = 86400;
     addChat("Flights to Golvik", now - 2 * day - 7200, "Find flights from Oslo to Golvik on 3 March, back on the 6th.",
@@ -336,7 +335,6 @@ public final class FakeBackend implements SusBackend {
   }
 
   /** A Tidy up job moved on: the chat's "combining" (null: done), and the app hears of it. */
-  // feature: chats.folders.tidy.background
   void setCombining (long id, Tidy.Combining combining) {
     SusModel.ChatInfo shown;
     synchronized (this) {
@@ -421,7 +419,6 @@ public final class FakeBackend implements SusBackend {
   private DemoNewThread demoNewThread;
 
   /** "Continue in new chat" on the demo server (DemoNewThread). */
-  // feature: chats.new_thread
   synchronized DemoNewThread newThread () {
     if (demoNewThread == null) demoNewThread = new DemoNewThread(this);
     return demoNewThread;
@@ -537,7 +534,6 @@ public final class FakeBackend implements SusBackend {
    * mode); "hang": every call waits {@link #hangMs} and then fails as a timeout (a gateway that does not answer). The
    * live stream is down while it is not normal.
    */
-  // feature: cache.offline
   public static void setNetwork (String mode) {
     String m = mode == null ? "normal" : mode;
     String was = network;
@@ -1105,7 +1101,6 @@ public final class FakeBackend implements SusBackend {
       later(() -> callback.onResult(own, null));
       return;
     }
-    // feature: notes
     Object workspace = DemoWorkspace.answer(method, path);
     if (workspace != null) {
       later(() -> {
@@ -1114,7 +1109,6 @@ public final class FakeBackend implements SusBackend {
       });
       return;
     }
-    // feature: memory.page
     Object cap = DemoMemoryImport.capAnswer(method, path, json);
     if (cap != null) {
       later(() -> {
@@ -1124,12 +1118,10 @@ public final class FakeBackend implements SusBackend {
       return;
     }
     // A fix of a data problem made offline waits in IssueFixes.
-    // feature: graphs.debug
     if (peopleUnreachable && "POST".equals(method) && path != null && path.startsWith("/api/v1/meetings/v1/people/")) {
       later(() -> callback.onResult(null, new SusException(0, "Network error: Failed to connect")));
       return;
     }
-    // feature: memory.sources
     Object sources = DemoMemorySources.answer(method, path, json);
     if (sources != null) {
       later(() -> {
@@ -1138,7 +1130,6 @@ public final class FakeBackend implements SusBackend {
       });
       return;
     }
-    // feature: graphs
     SusException graphFailure = DemoGraphs.failure(path);
     if (graphFailure != null) {
       later(() -> callback.onResult(null, graphFailure));
@@ -1159,7 +1150,6 @@ public final class FakeBackend implements SusBackend {
       answerCard(Long.parseLong(card.group(1)), decode(card.group(2)), json, callback);
       return;
     }
-    // feature: chats.sync.drafts
     if (path != null && path.startsWith("/api/v1/drafts") && (syncUnreachable || draftsUnreachable)) {
       later(() -> callback.onResult(null, new SusException(0, "Network error: Failed to connect")));
       return;
@@ -1176,7 +1166,6 @@ public final class FakeBackend implements SusBackend {
       later(() -> callback.onResult(made, made == null ? new SusException(404, "Chat not found") : null));
       return;
     }
-    // feature: chats.sync.pins_favourites
     if (path != null && (path.startsWith("/api/v1/pins") || path.contains("/favourite")) && syncUnreachable) {
       later(() -> callback.onResult(null, new SusException(0, "Network error: Failed to connect")));
       return;
@@ -1204,7 +1193,6 @@ public final class FakeBackend implements SusBackend {
       later(() -> callback.onResult(list, null));
       return;
     }
-    // feature: updates
     if ("GET".equals(method) && Updates.PATH.equals(path)) {
       String answer = DemoUpdates.answer(System.currentTimeMillis());
       later(() -> callback.onResult(answer, null));
@@ -1231,7 +1219,6 @@ public final class FakeBackend implements SusBackend {
       later(() -> callback.onResult(r.ok() ? r.text() : null, r.ok() ? null : new SusException(r.status, r.text())));
       return;
     }
-    // feature: chats.new_thread
     Object continued = newThread().route(method, path, json);
     if (continued != null) {
       later(() -> {
@@ -1240,7 +1227,6 @@ public final class FakeBackend implements SusBackend {
       });
       return;
     }
-    // feature: chats.folders.tidy
     Object tidyAnswer = tidy().route(method, path, json);
     if (tidyAnswer != null) {
       later(() -> {
@@ -1249,7 +1235,6 @@ public final class FakeBackend implements SusBackend {
       });
       return;
     }
-    // feature: chats.organiser
     String organised = organiser().route(method, path, json);
     if (organised != null) {
       // "" is a 404, "400" a request the gateway refuses (an unknown level).
@@ -1283,7 +1268,6 @@ public final class FakeBackend implements SusBackend {
       later(() -> callback.onResult(made, made == null ? new SusException(404, "Not processed yet") : null));
       return;
     }
-    // feature: deeplinks
     // Opening an Inbox item (SusInbox.open): every demo item's chat is "Week plan", but "demo-long", whose chat is seeded
     // on its first open (as the gateway does) with a long title; the answer can be held back (inboxOpenDelayMs) to show a
     // late answer's "Open" notice.
@@ -1416,7 +1400,6 @@ public final class FakeBackend implements SusBackend {
     }
   }
 
-  // feature: chats.sync.drafts
   // Drafts as the gateway keeps them (src/drafts.js): per chat the newest change wins, a clear stays as an empty
   // draft with its time, a text sent from the composer clears the draft as of when it was sent; `draft` events and
   // the `drafts` snapshot on every connect.
@@ -1775,7 +1758,6 @@ public final class FakeBackend implements SusBackend {
   private DemoOrganiser demoOrganiser;
 
   /** The demo's chat organiser (made once the chats exist). */
-  // feature: chats.organiser
   synchronized DemoOrganiser organiser () {
     if (demoOrganiser == null) demoOrganiser = new DemoOrganiser(this);
     return demoOrganiser;
@@ -1882,7 +1864,6 @@ public final class FakeBackend implements SusBackend {
   }
 
   /** Demo @-mention picker (GET /api/v1/mentions): DemoMentions over the demo's people, meetings, chats and files. */
-  // feature: chat.mentions
   private synchronized String mentions (String path) {
     List<SusModel.ChatInfo> live = new ArrayList<>();
     for (SusModel.ChatInfo c : chats.values()) if (!deletedChats.contains(c.id)) live.add(c);
@@ -1893,7 +1874,6 @@ public final class FakeBackend implements SusBackend {
    * Demo universal search (GET /api/v1/find): the demo's chats, messages, folders, files and inbox with DemoFind's people,
    * meetings, notes and actions, searched and grouped as the gateway does (core/DemoFind).
    */
-  // feature: search.universal
   private String find (String path) {
     String q = "", types = "", cursor = null;
     int limit = 0;
@@ -2087,7 +2067,6 @@ public final class FakeBackend implements SusBackend {
     timer.schedule(() -> ok(callback, a), step * 5, TimeUnit.MILLISECONDS);
   }
 
-  // feature: notes
   @Override
   public void fetch (String path, java.io.File dest, Callback<java.io.File> callback) {
     if (unreachable(callback)) return;

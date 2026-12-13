@@ -82,6 +82,7 @@ class SusChatInfoController(context: Context, tdlib: Tdlib) : SusProfilePager(co
     }
   }
 
+  // feature: chats.telegram
   private fun subtitle(): String {
     val parts = ArrayList<String>()
     if ("telegram" == SusEngine.chatOrigin(chatId)) parts += "From Telegram, read-only"

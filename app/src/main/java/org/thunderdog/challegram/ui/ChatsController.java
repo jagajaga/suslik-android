@@ -499,6 +499,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
     chatsViewport = tdlib.messageViewer().createViewport(new TdApi.MessageSourceChatList(), this);
     chatsView = (ChatsRecyclerView) Views.inflate(context(), R.layout.recycler_chats, contentView);
+    // feature: chats.list
     // Suslik: the chat list scrolls under the frosted bar. Posted: this page is built inside MainController's own
     // onCreateView, and asking for its view here built it again, forever (0.29.1.46563 hung on start).
     if (parentController != null) chatsView.post(() -> parentController.suslikScrollUnder(chatsView));
@@ -650,6 +651,7 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
     if (isBaseController()) {
       tdlib.contacts().addListener(this);
       if (filter == null && chatList().getConstructor() == TdApi.ChatListMain.CONSTRUCTOR) {
+        // feature: chats.archive
         chatsView.addOnScrollListener(new RecyclerView.OnScrollListener() {
           @Override
           public void onScrollStateChanged (@NonNull RecyclerView recyclerView, int newState) {
@@ -1211,7 +1213,6 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
 
       int iconColorId = getSelectHeaderIconColorId();
 
-      // feature: chats.multiselect
       // the selection bar: Chat about these, pin, mute, delete, ⋮ (archive, read/unread, folder).
       // Suslik: "Chat about these" — a new chat with the selected chats' conversations as context (2-10 chats).
       View chatAbout = header.addButton(menu, R.id.menu_btn_suslikChatAbout, R.drawable.baseline_forum_24, iconColorId, this, Screen.dp(52f));
@@ -1738,7 +1739,6 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
         })
       );
     } else {
-      // feature: chats.multiselect
       // Suslik: one confirmation naming the count ("Delete 3 chats?"), not a second "cannot be undone" sheet.
       info.append("\n").append(Lang.getString(R.string.NoUndoWarn));
       showOptions(info,
@@ -1899,7 +1899,6 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
           );
         }
       } else {
-        // feature: chats.multiselect
         // each chat counts once: a chat already read (or already unread) is skipped and a
         // marked-unread chat with messages sends two calls, so the selection still closes when the last one is done.
         for (int i = 0; i < selectedChats.size(); i++) {

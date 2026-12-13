@@ -31,7 +31,6 @@ import java.util.regex.Pattern;
  * connectors' sources (cx-oura from the catalog, memory on; cx-my-weather, his own, once approved, memory off) are
  * invented like the rest.
  */
-// feature: memory.sources
 public final class DemoMemorySources {
   private DemoMemorySources () { }
 

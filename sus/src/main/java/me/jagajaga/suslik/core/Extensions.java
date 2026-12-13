@@ -29,7 +29,6 @@ import java.util.Map;
  * (connect/catalog.json, the server's connectors/catalog.json) is [bundled]: every extension off, for the first paint
  * before the server answers, also offline.
  */
-// feature: connect.list
 public final class Extensions {
   /** The actions an extension offers (its actions[]); a run's action is "<role>-now". */
   public static final String SIGNIN = "signin", ON = "on", OFF = "off", NOW = "-now";

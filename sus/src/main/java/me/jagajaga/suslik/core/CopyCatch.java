@@ -27,7 +27,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * the address to send to …/signin/input. Anything else is answered 404 and ignored. Nothing is logged: the query holds
  * the provider's code. Closes itself after ten minutes.
  */
-// feature: settings.backups
 public final class CopyCatch implements Closeable {
   public interface Done {
     /** The full redirect address (with the host the request came to); on the listener's thread. */

@@ -15,7 +15,6 @@ import java.util.Locale;
  * (ui/SusPaste), pictures copied first with their thumbnail; his Send makes the rows and the text in the field one
  * message, one turn for the bot. Nothing is sent on its own (no photo preview with a caption of its own).
  */
-// feature: chat.attach
 public final class AttachChoices {
   public enum Choice { MEDIA, FILES }
 

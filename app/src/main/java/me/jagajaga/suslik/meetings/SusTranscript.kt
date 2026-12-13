@@ -16,6 +16,7 @@ import org.thunderdog.challegram.tool.UI
  * Telegram X's own message screen renders it — speakers are senders with avatars and name colours, the owner's lines
  * are outgoing bubbles, and selection, copy and share work as in any chat. Tapping a line seeks the audio.
  */
+// feature: meetings.transcript
 object SusTranscript {
   private val seekers = HashMap<Long, (Int) -> Unit>()
   private val senders = HashMap<Long, (Int) -> Unit>()
@@ -63,6 +64,7 @@ object SusTranscript {
   }
 
   /** From Telegram X's TGMessage: a tap on a transcript speaker's avatar or name. */
+  // feature: people.voices.tap_speaker
   @JvmStatic
   fun onSenderClick(message: TdApi.Message?): Boolean {
     val m = message ?: return false

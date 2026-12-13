@@ -75,6 +75,7 @@ class SusNotificationActions : BroadcastReceiver() {
     }
 
     /** Reply on a bot inbox notification: goes into the chat seeded with it. */
+    // feature: inbox.reply
     @JvmStatic
     fun inboxReply(context: Context, inboxId: String, notificationId: Int): Notification.Action {
       val input = RemoteInput.Builder(KEY_TEXT).setLabel(SusStrings.get(SusStrings.REPLY)).build()
@@ -89,6 +90,7 @@ class SusNotificationActions : BroadcastReceiver() {
       SusNotificationActions().notSent(context, SusNotifier.NOTIFICATION_TAG, 4242, "On my way", SusStrings.REPLY_FAILED, SusLink.chat(chatId, 0), signIn())
 
     /** One of the bot's own buttons ("Snooze 1h"): the bot gets "[action: Snooze 1h]" in that chat. */
+    // feature: inbox.reply
     @JvmStatic
     fun inboxAction(context: Context, inboxId: String, actionId: String, label: String, notificationId: Int): Notification.Action =
       Notification.Action.Builder(Icon.createWithResource(context, R.drawable.baseline_done_all_24), label,

@@ -236,6 +236,7 @@ public class TextEntityMessage extends TextEntity {
             return isPressed ? super.clickableTextColor(true) : defaultTextColor();
           }
 
+          // feature: chat.markdown
           // Suslik: the chip behind inline code (Deep glass only; a code block is plain text as before).
           @Override
           public int backgroundColor (boolean isPressed) {

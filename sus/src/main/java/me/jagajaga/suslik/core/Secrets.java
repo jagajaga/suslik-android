@@ -32,7 +32,6 @@ import java.util.regex.PatternSyntaxException;
  * a biometric or passcode check. The gateway checks it, the panel stages it, the host checks it again and applies.
  * Pure Java, so the signed text, the error handling and the apply polling are tested on the JVM.
  */
-// feature: settings.secrets
 public final class Secrets {
   private Secrets () { }
 

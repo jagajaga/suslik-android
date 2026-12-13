@@ -12,7 +12,6 @@ import org.json.JSONObject;
  * code ("code", e.g. file_gone, bad_path; "" when the answer has none). Screens that act on the code ask the engine
  * for it ([SusFunctions.Api#errorBody]): the engine's error then carries [wire] as its message, which [of] reads back.
  */
-// feature: notes
 public final class GatewayError {
   public final int status;
   public final String message;

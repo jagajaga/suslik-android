@@ -578,6 +578,7 @@ public class ChatsAdapter extends RecyclerView.Adapter<ChatsViewHolder> {
     return count;
   }
 
+  // feature: chats.pins.reorder
   public void movePinnedChat (int fromPosition, int toPosition) {
     TGChat fromChat = getChatByItemPosition(fromPosition);
     TGChat toChat = getChatByItemPosition(toPosition);

@@ -21,7 +21,6 @@ import java.util.TimeZone;
  * keyboard layout or script, and the text inside files) answers a moment later, by file id. Pure, JVM-tested; the
  * screen (files/SusFilesController) draws what this returns.
  */
-// feature: files.sort_search
 public final class FileQuery {
   private FileQuery () { }
 

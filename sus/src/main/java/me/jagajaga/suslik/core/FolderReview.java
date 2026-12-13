@@ -18,7 +18,6 @@ import java.util.Map;
  * decides it, the next one opens); "create" is one item showing its first chat; "merge" is one item with no chat.
  * Find Similar's picks come first, the latest search on top. Pure (JVM-tested); the screens are app ui/SusFolderReview.
  */
-// feature: chats.folders.suggestions.review
 public final class FolderReview {
   private FolderReview () { }
 

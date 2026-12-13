@@ -22,7 +22,6 @@ import java.util.Locale;
  * lowers protection), the device's catch of rclone's sign-in redirect ([Catch]), and the proposal "Add a copy" sends.
  * No Android here: the app draws and sends, this decides.
  */
-// feature: settings.backups
 public final class BackupCopies {
   private BackupCopies () { }
 

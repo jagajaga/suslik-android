@@ -10,7 +10,6 @@ import java.security.spec.ECGenParameterSpec;
 import java.util.Base64;
 
 /** This phone's signing key in the Android keystore: read it, and make it when setting the phone up. */
-// feature: secrets.step_up
 public final class PhoneKeyEntry {
   private PhoneKeyEntry () { }
 

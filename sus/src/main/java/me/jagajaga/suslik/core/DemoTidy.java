@@ -32,9 +32,6 @@ import java.util.regex.Pattern;
  * all's 409 lists every chat to confirm across the groups at once. Demo links can hold the jobs at "summarising" (the
  * captures of a job under way) and hide yesterday's combine (the screen without "Recently combined").
  */
-// feature: chats.folders.tidy
-// feature: chats.folders.tidy.background
-// feature: chats.folders.tidy.combine_all
 final class DemoTidy {
   private static final class Group {
     final long id;

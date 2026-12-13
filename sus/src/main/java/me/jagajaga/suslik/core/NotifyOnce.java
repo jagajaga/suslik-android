@@ -17,7 +17,6 @@ import java.util.Map;
  * Store#marksFor}, the session's owner: the same account keeps its marks over a new sign-in token). Pure (JVM-tested);
  * app notify/SusNotifier keeps them in its preferences and posts.
  */
-// feature: notify.push
 public final class NotifyOnce {
   private NotifyOnce () { }
 

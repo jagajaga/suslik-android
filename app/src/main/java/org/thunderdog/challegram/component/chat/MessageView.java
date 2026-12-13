@@ -1446,6 +1446,7 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
     }
   }
 
+  // feature: chat.outbox.delete_failed
   private boolean performLongPress () {
     if (msg instanceof TGMessageBotInfo || (msg.isNotSent() && !msg.isFailed())) { // Suslik: a failed message selects like a sent one
       return false;

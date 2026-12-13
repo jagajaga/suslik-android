@@ -19,7 +19,6 @@ import java.util.List;
  * [State#UNSUPPORTED], and the page still shows the app's own version. The server's release channel (channel:
  * "stable" or "upstream"; null from an older server) is changed with PUT /api/v1/updates/channel ([CHANNEL_PATH]).
  */
-// feature: updates
 public final class Updates {
   public static final String PATH = "/api/v1/updates";
   /** PUT {"channel": "stable"|"upstream"}: 200 {"channel": ...}; 400 bad_channel, 403 owner_only, 503 connector_unreachable. */

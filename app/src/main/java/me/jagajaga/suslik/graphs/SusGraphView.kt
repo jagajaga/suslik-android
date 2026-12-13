@@ -271,6 +271,7 @@ class SusGraphView(context: Context) : View(context) {
   private var drawn = BooleanArray(0)
 
   /** Who is on screen now: revealed at this zoom, or the focused circle's people, or the tapped person and their ties. */
+  // feature: graphs.circles.zoom, graphs.circles.lines
   private fun reveal() {
     val g = graph ?: return
     val n = g.nodes.size
@@ -607,6 +608,7 @@ class SusGraphView(context: Context) : View(context) {
     return true
   }
 
+  // feature: graphs.circles.zoom
   private fun zoomTo(target: Float, fx: Float, fy: Float, animate: Boolean = true) {
     zoomAnimator?.cancel()
     val from = viewport.scale
@@ -666,6 +668,7 @@ class SusGraphView(context: Context) : View(context) {
     if (big == null || s <= 1.01f) zoomTo(s, width / 2f, height / 2f, false) else focusTo(s, big.cx, big.cy, false)
   }
 
+  // feature: graphs.circles.lines
   private fun tap(x: Float, y: Float) {
     val g = graph ?: return
     if (!project()) return

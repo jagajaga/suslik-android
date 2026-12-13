@@ -496,6 +496,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
     if (isEmpty()) addAll(empty("Nothing known about them yet"))
   }
 
+  // feature: people.voices.samples
   private fun voiceRows(p: PersonPage): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     if (p.clips > 0) add(ListItem(ROW_VOICE, R.id.btn_suslikPersonVoice).setData(p))
@@ -605,6 +606,7 @@ class SusPersonController(context: Context, tdlib: Tdlib) : SusProfilePager(cont
   }
 
   /** Long press: a wrong fact or thread is struck ("Not right"); a contact that is someone else is dropped ("Not them"). */
+  // feature: people.dossier_feedback
   override fun onLongClick(v: View): Boolean {
     val row = (v.tag as? ListItem)?.data as? DossierRow ?: return false
     val p = page ?: return false

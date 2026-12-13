@@ -41,7 +41,6 @@ import java.util.regex.Pattern;
  * (signed in or not, its accounts, its memory switch), and [follow] takes its state again after the old one changed.
  * Called under DemoConnect's lock.
  */
-// feature: connect.list
 final class DemoExtensions {
   /** The kinds the server answers 501 not_enabled for (not built there yet). */
   static final Set<Extensions.AuthKind> UNBUILT = EnumSet.of(Extensions.AuthKind.DEVICE_LINK, Extensions.AuthKind.EMBEDDED_WEB);

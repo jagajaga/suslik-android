@@ -29,7 +29,6 @@ import java.util.Map;
  * y in [-aspect, aspect] (aspect = height / width of the drawing), so one scale maps both to the screen. Runs off the UI
  * thread (a few ms for the 80 dots the server sends at most).
  */
-// feature: graphs
 public final class GraphLayout {
   private GraphLayout () { }
 

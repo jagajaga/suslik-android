@@ -26,7 +26,6 @@ import java.util.function.Supplier;
  * zone, and a timestamp is never cut to its first ten characters (that is the day in UTC, not the user's day). A bare
  * calendar day ("2026-12-05") is a day, not a moment, and is shown as that day.
  */
-// feature: settings
 public final class When {
   private When () { }
 

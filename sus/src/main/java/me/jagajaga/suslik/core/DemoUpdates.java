@@ -21,7 +21,6 @@ import java.util.TimeZone;
  * back. Leaving it out ([act] "drop") marks it dropped and lets the update go; "rework" marks it asked (waiting.rework,
  * as the server keeps it), and [reworked] shows its result kept. The paired devices ([devices]) come with every variant.
  */
-// feature: updates
 public final class DemoUpdates {
   public enum Variant { BEHIND, CURRENT, DEV }
 

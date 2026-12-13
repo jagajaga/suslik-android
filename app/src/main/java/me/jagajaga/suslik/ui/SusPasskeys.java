@@ -55,6 +55,7 @@ public final class SusPasskeys {
   }
 
   /** Creates a passkey for the signed-in account. */
+  // feature: auth.passkeys.add
   public static void register (ViewController<?> c) {
     register(c, null);
   }
@@ -100,6 +101,7 @@ public final class SusPasskeys {
   }
 
   /** Signs in with a passkey on the sign-in screen. */
+  // feature: auth.passkey_sign_in
   public static void signIn (ViewController<?> c, String serverUrl, Done done) {
     Activity activity = c.context();
     c.tdlib().client().send(new SusFunctions.Passkey(SusFunctions.Passkey.LOGIN_OPTIONS, serverUrl, null, null, null), result -> {

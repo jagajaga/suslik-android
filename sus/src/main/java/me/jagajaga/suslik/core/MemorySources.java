@@ -27,7 +27,6 @@ import java.util.regex.Pattern;
  * removing it from memory behind a confirmation that names the episodes. Every number is the server's: it answers at
  * once from its caches, so nothing here counts or waits. A 501 (a server without it) keeps Data health's read-only sheet.
  */
-// feature: memory.sources
 public final class MemorySources {
   private MemorySources () { }
 

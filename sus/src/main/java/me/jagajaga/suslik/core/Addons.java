@@ -20,7 +20,6 @@ import java.util.Map;
  * Approve may be tapped, and the line diff of an update. No Android here: the app draws and sends, this decides.
  * An older server sends no `addon`: its rows stay where they were (Your connectors).
  */
-// feature: connect.list
 public final class Addons {
   private Addons () { }
 

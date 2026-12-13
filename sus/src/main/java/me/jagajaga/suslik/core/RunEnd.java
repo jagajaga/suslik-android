@@ -11,7 +11,6 @@ import org.json.JSONObject;
  * more.connectors[].lastRun. Done (with what it did, when it said), partial or skipped (each with the server's why),
  * or failed. A server older than RunEnd sends no state: its ok alone says done or failed, as before.
  */
-// feature: connect.extensions
 public final class RunEnd {
   public enum State { DONE, PARTIAL, SKIPPED, FAILED }
 

@@ -24,7 +24,6 @@ import java.util.regex.Pattern;
  * off and Tailscale being switched on. It checks what the connector checks (formats, the Google state once) and keeps
  * no token, password or code: only whether one came.
  */
-// feature: connect.list
 public final class DemoConnect implements SecretsClient.Transport {
   public static final DemoConnect INSTANCE = new DemoConnect();
   /** The demo bot's link once its token is in. */
@@ -1462,7 +1461,6 @@ public final class DemoConnect implements SecretsClient.Transport {
    * POST /api/v1/connect/proposals: the demo takes one kind, a copy of the backup ("Add a copy" on the Backups page, the
    * backup-copy recipe's description), and makes its add-on proposal as the server would; anything else is refused.
    */
-  // feature: settings.backups
   private SecretsClient.Reply propose (JSONObject b) throws JSONException {
     seedProposals();
     Object d = b.opt("definition");

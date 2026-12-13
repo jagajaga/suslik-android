@@ -49,10 +49,8 @@ public final class SusModel {
     /** The chats this one was made from ("Chat about these" in the chat list); empty for others. */
     public java.util.List<Long> sourceChatIds = new java.util.ArrayList<>();
     /** A new chat that looks like an earlier one: "Continue there?" (Tidy.Hint), else null. */
-    // feature: chats.tidy.hint
     public Tidy.Hint continueHint;
     /** A chat a Tidy up job is still making: "summarising…" under its name in the list (Tidy.Combining), else null. */
-    // feature: chats.folders.tidy.background
     public Tidy.Combining combining;
     public MessageInfo lastMessage;
 

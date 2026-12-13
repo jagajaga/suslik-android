@@ -190,6 +190,7 @@ class SusSourceController(
   /** [value], marked as waiting while its change ([key]) is not sent yet. */
   private fun marked(value: String, waiting: Set<String>, key: String) = if (key in waiting) MemorySourcesQueue.pending(value) else value
 
+  // feature: memory.sources.settings
   private fun memoryRows(s: MemorySources.Source, waiting: Set<String>): List<ListItem> {
     val m = s.memory!!
     return MemorySources.memoryRows(s).mapNotNull { r ->

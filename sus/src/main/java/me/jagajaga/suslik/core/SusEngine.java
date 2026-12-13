@@ -639,7 +639,6 @@ public final class SusEngine implements Client.Engine {
         long chatId = ((SusFunctions.CommentsChanged) f).chatId;
         ChatState c = chats.get(chatId);
         if (c != null) emit(new TdApi.UpdateChatDraftMessage(chatId, drafts.get(chatId), positions(c)));
-        // feature: chats.sync.drafts
         if (c != null) {
           draftsReplaced.remove(chatId); // changed here on top of what came
           draftChanged(chatId);
@@ -647,7 +646,6 @@ public final class SusEngine implements Client.Engine {
         reply(p, new TdApi.Ok());
         return;
       }
-      // feature: cache.offline
       case SusFunctions.QueueRequest.CONSTRUCTOR: {
         SusFunctions.QueueRequest q = (SusFunctions.QueueRequest) f;
         if (pendingChanges == null || !isReady()) {
@@ -665,11 +663,9 @@ public final class SusEngine implements Client.Engine {
       case SusFunctions.PushWake.CONSTRUCTOR:
         pushWake(p, (SusFunctions.PushWake) f);
         return;
-      // feature: chats.new_thread
       case SusFunctions.ContinueChat.CONSTRUCTOR:
         continueChat(p, (SusFunctions.ContinueChat) f);
         return;
-      // feature: chats.organiser
       case SusFunctions.OrganiserArchive.CONSTRUCTOR:
         organiserArchive(p, (SusFunctions.OrganiserArchive) f);
         return;
@@ -693,7 +689,6 @@ public final class SusEngine implements Client.Engine {
           : a.errorBody ? new TdApi.Error(error.code, GatewayError.wire(error)) : toError(error))));
         return;
       }
-      // feature: cache.offline
       case SusFunctions.ApiGet.CONSTRUCTOR: {
         SusFunctions.ApiGet g = (SusFunctions.ApiGet) f;
         if (backend == null || !isReady()) {
@@ -717,7 +712,6 @@ public final class SusEngine implements Client.Engine {
         }));
         return;
       }
-      // feature: notes
       case SusFunctions.Fetch.CONSTRUCTOR: {
         SusFunctions.Fetch fetch = (SusFunctions.Fetch) f;
         if (backend == null || !isReady()) {
@@ -825,7 +819,6 @@ public final class SusEngine implements Client.Engine {
           reply(p, notFound("Chat"));
           return;
         }
-        // feature: chats.sync.drafts
         if (!(d instanceof SusFunctions.SaveDraft) || composerSave(c, d.draftMessage, ((SusFunctions.SaveDraft) d).from)) setDraft(c, d.draftMessage);
         reply(p, new TdApi.Ok());
         return;
@@ -1031,7 +1024,6 @@ public final class SusEngine implements Client.Engine {
         reply(p, new TdApi.Count(c != null ? c.messages.size() : 0));
         return;
       }
-      // feature: chat.find
       case TdApi.SearchChatMessages.CONSTRUCTOR: {
         TdApi.SearchChatMessages q = (TdApi.SearchChatMessages) f;
         if (q.filter != null && !(q.filter instanceof TdApi.SearchMessagesFilterEmpty) || q.fromMessageId != 0) {
@@ -1322,7 +1314,6 @@ public final class SusEngine implements Client.Engine {
   }
 
   /** The gateway refuses a message longer than this (bridge.js sendTextOnce: 100 000 characters). */
-  // feature: chat.long_messages
   public static final int MAX_MESSAGE_CHARS = 100_000;
 
   private TdApi.OptionValue option (String name) {
@@ -1509,7 +1500,6 @@ public final class SusEngine implements Client.Engine {
     emit(new TdApi.UpdateAuthorizationState(state));
   }
 
-  // feature: auth.sign_in
   private void login (Pending p, SusFunctions.Login login) {
     if (!(authState instanceof TdApi.AuthorizationStateWaitPhoneNumber)) {
       reply(p, new TdApi.Error(400, "Already signed in"));
@@ -1566,7 +1556,6 @@ public final class SusEngine implements Client.Engine {
     });
   }
 
-  // feature: auth.pair
   private void pair (Pending p, SusFunctions.Pair f) {
     if (!(authState instanceof TdApi.AuthorizationStateWaitPhoneNumber)) {
       reply(p, SusPair.toError(SusPair.Failure.SIGNED_IN, null));
@@ -1790,7 +1779,6 @@ public final class SusEngine implements Client.Engine {
         if (v != null) post(() -> { if (backend == b) { foldersJson = json; applyFolders(v); } });
       }
 
-      // feature: chats.organiser
       @Override
       public void onOrganiser (String json) {
         post(() -> {
@@ -1800,7 +1788,6 @@ public final class SusEngine implements Client.Engine {
         });
       }
 
-      // feature: chats.folders.tidy
       @Override
       public void onTidy (String json) {
         post(() -> { if (backend == b) applyTidy(json); });
@@ -1867,7 +1854,6 @@ public final class SusEngine implements Client.Engine {
         post(() -> { if (backend == b) applyPins(chatIds); });
       }
 
-      // feature: chats.sync.drafts
       @Override
       public void onDraft (JSONObject draft) {
         post(() -> { if (backend == b) mergeDraft(draft, false); });
@@ -1938,7 +1924,6 @@ public final class SusEngine implements Client.Engine {
 
   // The chat organiser (core/SusOrganiser): the server's view on start and refresh, then its "organiser" event; the
   // chat list's pill, the review screen, the Archive's reasons and the chat menu's Keep visible read it from here.
-  // feature: chats.organiser
 
   private static volatile SusOrganiser.View organiserView = SusOrganiser.EMPTY;
   private static final Set<Runnable> organiserListeners = new java.util.concurrent.CopyOnWriteArraySet<>();
@@ -1999,7 +1984,6 @@ public final class SusEngine implements Client.Engine {
   }
 
   /** The organiser's archiving shown at once (core/ArchiveHold): chats held archived, or back after Undo. */
-  // feature: chats.organiser
   private final ArchiveHold archiveHold = new ArchiveHold();
 
   /** [info] with the organiser's held archiving over it (the server's job has not finished with the chat). */
@@ -2104,7 +2088,6 @@ public final class SusEngine implements Client.Engine {
   // Tidy up (core/Tidy): the server's view arrives as the "tidy" event; the app keeps it (its cache) and shows it.
 
   /** Listens to the "tidy" event's view (the whole view as JSON), on the engine's thread. */
-  // feature: chats.folders.tidy
   public interface TidyListener {
     void onTidy (String json);
   }
@@ -2132,7 +2115,6 @@ public final class SusEngine implements Client.Engine {
   }
 
   // A new chat's "continue there?" (Chat.continueHint): kept per chat, the open chat's bar follows it.
-  // feature: chats.tidy.hint
   private static final java.util.concurrent.ConcurrentHashMap<Long, Tidy.Hint> HINTS = new java.util.concurrent.ConcurrentHashMap<>();
   private static final Set<java.util.function.LongConsumer> hintListeners = new java.util.concurrent.CopyOnWriteArraySet<>();
 
@@ -2163,7 +2145,6 @@ public final class SusEngine implements Client.Engine {
   }
 
   // Tidy up in the background: the new chat a job is still making says so in the list ("summarising…").
-  // feature: chats.folders.tidy.background
   private static final java.util.concurrent.ConcurrentHashMap<Long, Tidy.Combining> COMBINING = new java.util.concurrent.ConcurrentHashMap<>();
 
   /** Chat.combining's words for the chat list ("summarising…"), or null when no job is making the chat. */
@@ -2184,7 +2165,6 @@ public final class SusEngine implements Client.Engine {
    * Whether the live connection (the gateway's event stream) is up now: while it is down nothing tells the app that a
    * Tidy up job moved on, so the Tidy screen asks every few seconds (Tidy.pollDelayMs).
    */
-  // feature: chats.folders.tidy.background
   public static boolean liveConnected () {
     return liveConnected;
   }
@@ -2196,7 +2176,6 @@ public final class SusEngine implements Client.Engine {
    * Whether the gateway reports its bot connected (true until it says otherwise): with the live connection up and the
    * bot down, a chat's subtitle says "Bot offline" (ui/SusChatSubtitle), as the Mac's badge does.
    */
-  // feature: connection.status
   public static boolean botConnected () {
     return botConnected;
   }
@@ -2360,7 +2339,6 @@ public final class SusEngine implements Client.Engine {
     return FAVOURITE.contains(chatId + ":" + TdFactory.toGatewayMessageId(tdMessageId));
   }
 
-  // feature: chats.telegram
   public static String chatOrigin (long chatId) {
     String o = ORIGIN.get(chatId);
     return o != null ? o : "app";
@@ -2401,8 +2379,6 @@ public final class SusEngine implements Client.Engine {
     return chat;
   }
 
-  // feature: chats.list
-  // feature: cache.offline
   /** When the server last answered the chat list (ms; 0: not since this account signed in on this phone). */
   public static long chatsFreshAt () {
     return chatsFreshAt;
@@ -2502,7 +2478,6 @@ public final class SusEngine implements Client.Engine {
         inListPass = false;
       }
       // The first list asked for after the organiser's job ended settles its hold.
-      // feature: chats.organiser
       if (error == null && holdSettlesAfter >= 0 && request > holdSettlesAfter) {
         holdSettlesAfter = -1;
         releaseHold(archiveHold.settled());
@@ -2612,7 +2587,6 @@ public final class SusEngine implements Client.Engine {
    * chats, newest first; the rest are only marked, so they stay unread without a later burst. Never while a Suslik
    * screen is in front: he is looking at the list.
    */
-  // feature: notify.push
   private void announceUnread () {
     Notifier n = notifier;
     if (n == null || (!appInBackground && !CATCH_UP_ON_OPEN)) return;
@@ -2790,7 +2764,6 @@ public final class SusEngine implements Client.Engine {
   }
 
   /** [recheck]: also fetch the newest held messages again (see CatchUp.recheckCursor): a chat on screen or opened. */
-  // feature: chat.stream
   private void catchUp (ChatState c, boolean recheck) {
     if (backend == null) return;
     if (c.catchingUp) {
@@ -3071,7 +3044,6 @@ public final class SusEngine implements Client.Engine {
     return o.toString();
   }
 
-  // feature: chats.folders.manage
   private void createFolder (Pending p, TdApi.ChatFolder f) {
     String body = folderBody(f);
     try {
@@ -3152,11 +3124,9 @@ public final class SusEngine implements Client.Engine {
     if (!drafts.set(c.info.id, draft)) return;
     draftsReplaced.remove(c.info.id); // feature: chats.sync.drafts: changed here on top of what came
     emit(new TdApi.UpdateChatDraftMessage(c.info.id, drafts.get(c.info.id), positions(c)));
-    // feature: chats.sync.drafts
     draftChanged(c.info.id);
   }
 
-  // feature: chats.sync.drafts
   // The chat's draft and pending comments are the gateway's (DraftSync; docs/API.md "Drafts"): a change made here goes
   // up at once with when it was made; one from another device comes as a `draft` event (and every draft as the
   // `drafts` snapshot on each connect). With nothing unsent here the newest change wins. No network: it waits on disk
@@ -3656,7 +3626,6 @@ public final class SusEngine implements Client.Engine {
     reply(p, new TdApi.Chats(matching.size(), ids));
   }
 
-  // feature: chats.search
   private void searchChats (Pending p, TdApi.SearchChats s) {
     String q = s.query == null ? "" : s.query.trim().toLowerCase(java.util.Locale.ROOT);
     List<Long> ids = new ArrayList<>();
@@ -3692,7 +3661,6 @@ public final class SusEngine implements Client.Engine {
    * "Continue in new chat" (core/NewThread): the gateway makes the chat; it goes into the list from the answer at once
    * (the live "chat" event brings the same chat again). The answer is the screen's (automations to ask about).
    */
-  // feature: chats.new_thread
   private void continueChat (Pending p, SusFunctions.ContinueChat f) {
     if (backend == null || !isReady()) {
       reply(p, new TdApi.Error(401, "Not signed in"));
@@ -3723,7 +3691,6 @@ public final class SusEngine implements Client.Engine {
     }));
   }
 
-  // feature: chats.archive
   private void updateChat (Pending p, long chatId, String title, Boolean archived, Boolean pinned) {
     ChatState c = chats.get(chatId);
     if (c == null || backend == null) {
@@ -3774,14 +3741,12 @@ public final class SusEngine implements Client.Engine {
   }
 
   /** Mute and "Mark as unread": on the gateway, then here from its answer, so nothing shows that was not kept. */
-  // feature: chats.actions
   private void updateChatFlags (Pending p, long chatId, Boolean muted, Boolean markedUnread) {
     ChatState c = chats.get(chatId);
     if (c == null || backend == null) {
       reply(p, notFound("Chat"));
       return;
     }
-    // feature: cache.offline
     // Mute and the unread mark work offline, sent when they can be
     if (pendingChanges != null) {
       List<PendingChanges.Change> list = new ArrayList<>();
@@ -3821,7 +3786,6 @@ public final class SusEngine implements Client.Engine {
     }));
   }
 
-  // feature: chats.sync.pins_favourites
   // Pins (in their order) and stars are the gateway's, the same on every device at once (owner: "pins and
   // favourites must be synced between devices"). A change shows here at once and goes out with the time it was made;
   // the gateway keeps the newest change of each chat and message and tells every device ("pins", "favourite"). Made
@@ -4250,7 +4214,6 @@ public final class SusEngine implements Client.Engine {
    * A chat opened to look at, not to read (owner: never mark read what he has not read): while set, opening it and
    * the messages on screen leave its unread count, its notifications and "Mark as unread" as they are.
    */
-  // feature: chats.folders.suggestions.review
   public static void setPeeking (long chatId, boolean peek) {
     if (peek) peeking.add(chatId); else peeking.remove(chatId);
   }
@@ -4286,7 +4249,6 @@ public final class SusEngine implements Client.Engine {
       }
       emitUnreadCounts();
       if (backend != null && pendingChanges != null) {
-        // feature: cache.offline
         // Kept until the server has it (before, a read made offline was lost)
         List<PendingChanges.Change> read = new ArrayList<>();
         read.add(PendingChanges.Change.read(c.info.id, maxId, nowMs()));
@@ -4324,7 +4286,6 @@ public final class SusEngine implements Client.Engine {
   }
 
   /** Background work running or recently ended, after every (re)connect (events may have been missed meanwhile). */
-  // feature: chat.background_work
   private void refreshBackground () {
     SusBackend b = backend;
     if (b == null) return;
@@ -4521,7 +4482,6 @@ public final class SusEngine implements Client.Engine {
       }
     }
     if (!out.isEmpty() && historyShown.add(c.info.id)) {
-      // feature: cache.offline
       // The emulator gate reads it: a chat opened offline shows its saved messages
       log("content chat: %s, %d messages", chatsFromStore || fromStore.contains(c.info.id) ? "phone" : "server", out.size());
     }
@@ -4531,7 +4491,6 @@ public final class SusEngine implements Client.Engine {
   /** Chats whose history was answered since the engine started (the first one is logged). */
   private final Set<Long> historyShown = new HashSet<>();
 
-  // feature: chat.favourites
   private void setFavourite (Pending p, SusFunctions.SetFavourite s) {
     ChatState c = chats.get(s.chatId);
     long gatewayId = TdFactory.toGatewayMessageId(s.messageId);
@@ -4544,7 +4503,6 @@ public final class SusEngine implements Client.Engine {
       return;
     }
     // Not held here is fine (a star taken off from Favourites for a chat not opened yet): the gateway knows it.
-    // feature: chats.sync.pins_favourites
     PendingChanges.Change ch = PendingChanges.Change.star(s.chatId, gatewayId, s.favourite, nowMs(), s.favourite ? favouriteEntry(c, c.messages.get(gatewayId)) : null);
     showStar(s.chatId, gatewayId, s.favourite, ch.entry);
     List<PendingChanges.Change> list = new ArrayList<>();
@@ -4552,7 +4510,6 @@ public final class SusEngine implements Client.Engine {
     sendChanges(list, true, error -> reply(p, error != null ? toError(error) : new TdApi.Ok()));
   }
 
-  // feature: chat.forward
   private void forward (Pending p, SusFunctions.Forward fw) {
     ChatState from = chats.get(fw.fromChatId);
     ChatState to = chats.get(fw.toChatId);
@@ -4663,7 +4620,6 @@ public final class SusEngine implements Client.Engine {
       return;
     }
     boolean clearDraft = ((TdApi.InputMessageText) s.inputMessageContent).clearDraft;
-    // feature: chats.sync.drafts
     // Sent while two versions are kept: the other one stays the chat's draft.
     DraftConflicts.Other over = clearDraft ? draftConflicts.get(c.info.id) : null;
     if (over != null) sentOverConflict(c, over);
@@ -4673,7 +4629,6 @@ public final class SusEngine implements Client.Engine {
       item.draftAt = over.updatedAt - 1; // the gateway clears the draft as of then: the other device's is newer and stays
       saveOutbox();
     }
-    // feature: chat.mentions
     item.mentions = Mentions.fromEntities(body, text.entities);
     if (!item.mentions.isEmpty()) {
       saveOutbox();
@@ -5037,7 +4992,6 @@ public final class SusEngine implements Client.Engine {
   }
 
   /** Edit of a failed message: new text, then sent again (same client id: if the server did get the first text, that one stays). */
-  // feature: chat.edit_last
   private void editUnsent (Pending p, long chatId, long messageId, TdApi.FormattedText text) {
     Outbox.Item item = outboxItem(chatId, messageId);
     if (item == null || !item.failed) {
@@ -5068,7 +5022,6 @@ public final class SusEngine implements Client.Engine {
   }
 
   /** SusFunctions.EditLast: the newest unsent message taken back, else the owner's last sent one copied. */
-  // feature: chat.edit_last
   private void editLast (Pending p, long chatId) {
     Outbox.Item newest = null;
     for (Outbox.Item item : outbox.values()) {
@@ -5376,7 +5329,6 @@ public final class SusEngine implements Client.Engine {
    * bubbles from it), starts making and uploading its files. Files that cannot go are kept apart as failed bubbles, and so
    * are those past the gateway's limit per message: the bot still gets one turn, and Resend sends them as the next one.
    */
-  // feature: chat.attach
   private void startAttachments (ChatState c, List<TdApi.InputMessageContent> contents, List<TdApi.Message> sent, List<Runnable> afterReply) {
     List<Prepared> good = new ArrayList<>();
     List<Prepared> bad = new ArrayList<>();
@@ -5479,7 +5431,6 @@ public final class SusEngine implements Client.Engine {
   }
 
   /** What is to be sent for one Telegram X content: null when it has no file at all. */
-  // feature: chat.voice
   private Prepared prepare (TdApi.InputMessageContent content) {
     String path = null;
     String mime = "application/octet-stream";

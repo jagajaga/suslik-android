@@ -41,7 +41,6 @@ import java.util.regex.Pattern;
  * </ul>
  * Raw HTML is left as text, except {@code <br>} which becomes a line break.
  */
-// feature: chat.markdown
 public final class Markdown {
   private Markdown () { }
 

@@ -44,7 +44,7 @@ import me.jagajaga.suslik.core.UpdateDownload;
  * checked by size and SHA-256 before it goes to the system installer. Maths, text and resume: sus
  * {@link UpdateDownload}.
  */
-// feature: updates
+// feature: updates.self
 public final class SusUpdater {
   private static final String TAG = "SusUpdater";
   private static final long CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L;

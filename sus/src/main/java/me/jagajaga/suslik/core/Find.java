@@ -21,7 +21,6 @@ import java.util.Set;
  * search)") as requests, parsed results, "Show all" pages merged into their group, the removable filter chips, the
  * "why" hint, recent searches and where a result opens. Pure, JVM-tested (FindTest); drawn by ui/SusFind.
  */
-// feature: search.universal
 public final class Find {
   private Find () { }
 

@@ -431,6 +431,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
     data class Invited(val name: String) : Who()
   }
 
+  // feature: meetings.people
   private fun peopleRows(d: MeetingData.Detail): List<ListItem> = buildList {
     val talk = d.talk()
     val total = talk.values.sum().takeIf { it > 0 } ?: 1.0
@@ -466,6 +467,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
 
   // ------------------------------------------------------------------ NOTES
 
+  // feature: meetings.notes
   private fun notesRows(): List<ListItem> = buildList {
     val list = notes
     if (list.isNullOrEmpty()) {
@@ -629,6 +631,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
   }
 
   /** A named speaker on the People tab: their page, "not them" (meeting-sync relearns the voice), or another name. */
+  // feature: meetings.speaker_change
   private fun speakerOptions(sp: MeetingData.Speaker) {
     val d = detail ?: return
     entryFor(sp)?.takeIf { it.running() }?.let { me.jagajaga.suslik.people.SusVoiceProgress.follow(this, it.id); return }
@@ -651,6 +654,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
     }
   }
 
+  // feature: people.voices.not_speaker
   private fun notSpeaker(d: MeetingData.Detail, sp: MeetingData.Speaker, who: String) {
     if (sp.owner) {
       showOptions("This voice is not you?", intArrayOf(R.id.btn_suslikVoiceSkip, R.id.btn_cancel),
@@ -673,6 +677,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
   }
 
   /** A speaker: name the voice when nobody did yet, else their page. */
+  // feature: people.voices.tap_speaker
   fun openSpeaker(sp: MeetingData.Speaker) {
     val d = detail ?: return
     // Being named: no second naming, the steps instead.
@@ -733,6 +738,7 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
   }
 
   /** "Match speakers from the transcript": ask meeting-sync again now, then show what it found. */
+  // feature: people.voices.match_speakers
   private fun matchSpeakers() {
     UI.showToast("Matching speakers from the transcript…", android.widget.Toast.LENGTH_SHORT)
     MeetingData.post("/v1/recordings/${recordingId}/speakers/match", JSONObject()) { o, err ->
@@ -776,8 +782,10 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
     }
   }
 
+  // feature: meetings.discuss
   fun discuss() = SusMeetings.discuss(context(), listOf(recordingId)) {}
 
+  // feature: meetings.share_summary
   private fun shareSummary() {
     val d = detail ?: return
     val text = buildString {

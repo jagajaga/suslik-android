@@ -27,7 +27,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * message (in a small file, so "Thought for 23 s" and "Show steps" survive scrolling and restarts). Never messages,
  * never notifications.
  */
-// feature: chat.thinking
 public final class ThinkingSteps {
   private ThinkingSteps () { }
 

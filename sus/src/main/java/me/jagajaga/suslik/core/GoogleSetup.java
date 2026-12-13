@@ -21,7 +21,6 @@ import java.util.regex.Pattern;
  * opens, and the OAuth client read out of what he pastes or the JSON file Google gives. No Android here. The client's
  * secret passes through {@link Client} once, into the signed change; nothing here keeps or logs it.
  */
-// feature: connect.google_setup
 public final class GoogleSetup {
   private GoogleSetup () { }
 
