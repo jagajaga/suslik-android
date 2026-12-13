@@ -114,10 +114,12 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
   override fun startTab(): Int = when {
     tab?.startsWith("naming-") == true -> if (tab!!.endsWith("-people")) PEOPLE else TRANSCRIPT
     tab == "naming" || tab?.startsWith("progress") == true -> TRANSCRIPT
+    tab?.startsWith("speaker-change") == true -> PEOPLE
     else -> TABS.indexOf(tab).coerceAtLeast(0)
   }
   /** Opened by link on People or Notes: the compact header of design 07, the list right under the tabs. */
-  override fun startCollapsed(): Boolean = tab == "people" || tab == "notes" || tab?.endsWith("-people") == true
+  override fun startCollapsed(): Boolean = tab == "people" || tab == "notes" || tab?.endsWith("-people") == true ||
+    tab?.startsWith("speaker-change") == true
   /** Section headers in blue on the page's filling (designs 04, 07), as on the person page. */
   override fun filledHeader(view: android.widget.TextView) = me.jagajaga.suslik.people.PeopleText.filledHeader(view, this)
 
@@ -338,6 +340,26 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
       namingShown = true
       demoNaming(progressTab)
     }
+    if (progressTab?.startsWith("speaker-change") == true && !namingShown) {
+      namingShown = true
+      demoSpeakerChange(progressTab)
+    }
+  }
+
+  /**
+   * Demo only (CI captures): the speaker picker open on People for Blake ("speaker-change"), for you
+   * ("speaker-change-you"), or with a new name typed ("speaker-change-typed").
+   */
+  // feature: meetings.speaker_change
+  private fun demoSpeakerChange(tab: String) {
+    if (!SusDemo.isActive) return
+    UI.post({
+      if (isDestroyed) return@post
+      val d = detail ?: return@post
+      val sp = (if (tab.endsWith("-you")) d.speakers.firstOrNull { it.owner }
+        else d.speakers.firstOrNull { !it.owner && !SusTranscript.unnamed(it) }) ?: return@post
+      SusSpeakerChange.open(this, d, sp, talkLine(d, sp), if (tab.endsWith("-typed")) "Mila Stone" else null)
+    }, 600)
   }
 
   private fun messagesFor(chat: TdApi.Chat, restore: Boolean = false): MessagesController {
@@ -603,6 +625,10 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
       selectTab(if (tab.endsWith("-people")) PEOPLE else TRANSCRIPT, true)
       demoNaming(tab)
     }
+    if (tab?.startsWith("speaker-change") == true) {
+      selectTab(PEOPLE, true)
+      demoSpeakerChange(tab)
+    }
   }
 
   /** Demo only (CI captures): the naming progress sheet mid-way ("progress"), finished, failed, or running live. */
@@ -630,28 +656,46 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
     MeetingsDemo.failNext = false
   }
 
-  /** A named speaker on the People tab: their page, "not them" (meeting-sync relearns the voice), or another name. */
+  /**
+   * A named speaker on the People tab (you too): their page, Change who this is… (one of your people, you, a new name, or
+   * someone else / unknown, for this meeting only), or "not them" (meeting-sync relearns the voice). An unnamed voice
+   * opens the voice naming sheet, as before.
+   */
   // feature: meetings.speaker_change
   private fun speakerOptions(sp: MeetingData.Speaker) {
     val d = detail ?: return
     entryFor(sp)?.takeIf { it.running() }?.let { me.jagajaga.suslik.people.SusVoiceProgress.follow(this, it.id); return }
-    if (sp.owner || SusTranscript.unnamed(sp) || sp.person == null) {
-      if (sp.owner) notSpeaker(d, sp, "you") else openSpeaker(sp)
-      return
-    }
-    val who = sp.label
-    showOptions(who, intArrayOf(R.id.btn_suslikMeetingSpeaker, R.id.btn_suslikVoiceOther, R.id.btn_suslikVoiceSkip),
-      arrayOf("Open %s".format(who), "Name this voice differently", "Not %s".format(who)),
-      intArrayOf(org.thunderdog.challegram.navigation.ViewController.OptionColor.NORMAL, org.thunderdog.challegram.navigation.ViewController.OptionColor.NORMAL,
-        org.thunderdog.challegram.navigation.ViewController.OptionColor.RED),
-      intArrayOf(R.drawable.baseline_person_24, R.drawable.baseline_edit_24, R.drawable.baseline_close_24)) { _, id ->
+    if (SusTranscript.unnamed(sp)) { openSpeaker(sp); return }
+    val who = if (sp.owner) "You" else sp.label
+    val page = !sp.owner && sp.person != null
+    val ids = listOfNotNull(R.id.btn_suslikMeetingSpeaker.takeIf { page }, R.id.btn_suslikSpeakerChange, R.id.btn_suslikVoiceSkip)
+    val titles = listOfNotNull("Open %s".format(who).takeIf { page }, "Change who this is…", if (sp.owner) "Not me" else "Not %s".format(who))
+    val icons = listOfNotNull(R.drawable.baseline_person_24.takeIf { page }, R.drawable.baseline_edit_24, R.drawable.baseline_close_24)
+    val colors = ids.map { if (it == R.id.btn_suslikVoiceSkip) org.thunderdog.challegram.navigation.ViewController.OptionColor.RED
+      else org.thunderdog.challegram.navigation.ViewController.OptionColor.NORMAL }
+    showOptions(who, ids.toIntArray(), titles.toTypedArray(), colors.toIntArray(), icons.toIntArray()) { _, id ->
       when (id) {
         R.id.btn_suslikMeetingSpeaker -> openSpeaker(sp)
-        R.id.btn_suslikVoiceOther -> SusVoiceNaming.show(this, d, sp) { load() }
-        R.id.btn_suslikVoiceSkip -> notSpeaker(d, sp, who)
+        R.id.btn_suslikSpeakerChange -> changeSpeaker(d, sp)
+        R.id.btn_suslikVoiceSkip -> notSpeaker(d, sp, if (sp.owner) "you" else who)
       }
       true
     }
+  }
+
+  /** "Who is Blake Ito?": who this speaker of this meeting really is (SusSpeakerChange). */
+  // feature: meetings.speaker_change
+  private fun changeSpeaker(d: MeetingData.Detail, sp: MeetingData.Speaker) {
+    entryFor(sp)?.takeIf { it.running() }?.let { me.jagajaga.suslik.people.SusVoiceProgress.follow(this, it.id); return }
+    SusSpeakerChange.open(this, d, sp, talkLine(d, sp))
+  }
+
+  /** "Spoke 9:12 · 37%", as the speaker's row on People says it (the owner's split voices counted together). */
+  private fun talkLine(d: MeetingData.Detail, sp: MeetingData.Speaker): String {
+    val talk = d.talk()
+    val total = talk.values.sum().takeIf { it > 0 } ?: 1.0
+    val s = if (sp.owner) d.speakers.filter { it.owner }.sumOf { talk[it.speaker] ?: 0.0 } else talk[sp.speaker] ?: 0.0
+    return "Spoke %s · %d%%".format(MeetingData.length(s), Math.round(100 * s / total).toInt())
   }
 
   // feature: people.voices.not_speaker
@@ -671,9 +715,25 @@ class SusRecordingController(context: Context, tdlib: Tdlib) : SusProfilePager(c
     me.jagajaga.suslik.people.SusVoiceProgress.start(this, who, "not", "/v1/recordings/${d.id}/speakers/${sp.speaker}/not", JSONObject().put("person", person)) { load() }
   }
 
+  /** A line's speaker tapped in the transcript: "Who is…?" for a voice nobody named; else their page or who they are. */
+  // feature: people.voices.tap_speaker, meetings.speaker_change
   private fun onSpeakerTapped(line: Int) {
     val d = detail ?: return
-    d.turns.getOrNull(line)?.let { t -> d.speakers.firstOrNull { it.speaker == t.speaker } }?.let { openSpeaker(it) }
+    val sp = d.turns.getOrNull(line)?.let { t -> d.speakers.firstOrNull { it.speaker == t.speaker } } ?: return
+    if (SusTranscript.unnamed(sp) || entryFor(sp)?.running() == true) { openSpeaker(sp); return }
+    val who = if (sp.owner) "You" else sp.label
+    val page = !sp.owner && sp.person != null
+    val ids = listOfNotNull(R.id.btn_suslikMeetingSpeaker.takeIf { page }, R.id.btn_suslikSpeakerChange)
+    val titles = listOfNotNull("Open %s".format(who).takeIf { page }, "Change who this is…")
+    val icons = listOfNotNull(R.drawable.baseline_person_24.takeIf { page }, R.drawable.baseline_edit_24)
+    showOptions(who, ids.toIntArray(), titles.toTypedArray(), IntArray(ids.size) { org.thunderdog.challegram.navigation.ViewController.OptionColor.NORMAL },
+      icons.toIntArray()) { _, id ->
+      when (id) {
+        R.id.btn_suslikMeetingSpeaker -> openSpeaker(sp)
+        R.id.btn_suslikSpeakerChange -> changeSpeaker(d, sp)
+      }
+      true
+    }
   }
 
   /** A speaker: name the voice when nobody did yet, else their page. */

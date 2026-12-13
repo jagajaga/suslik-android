@@ -150,13 +150,13 @@ object MeetingsDemo {
           .put(JSONObject().put("task", "Item 1").put("owner", "You").put("due", "by Friday"))
           .put(JSONObject().put("task", "Item 2").put("owner", "Blake").put("due", "next week"))))
       .put("speakers", JSONArray()
-        .put(JSONObject().put("speaker", YOU).put("label", "You").put("person", "owner").put("named", true).put("owner", true))
-        .put(JSONObject().put("speaker", BLAKE).put("label", "Blake Ito").put("person", "v_blake").put("named", true).put("voice", "v_blake"))
+        .put(changed(YOU, JSONObject().put("speaker", YOU).put("label", "You").put("person", "owner").put("named", true).put("owner", true)))
+        .put(changed(BLAKE, JSONObject().put("speaker", BLAKE).put("label", "Blake Ito").put("person", "v_blake").put("named", true).put("voice", "v_blake")))
         .put(named(PITCH, UNKNOWN)?.takeIf { it.first.isNotEmpty() }?.let { (name, person) ->
           JSONObject().put("speaker", UNKNOWN).put("label", name).put("person", person).put("named", true).put("voice", "v_u3")
         } ?: JSONObject().put("speaker", UNKNOWN).put("label", "Speaker 3").put("person", "v_u3").put("named", false).put("voice", "v_u3")
           .put("guess", GUESS))
-        .put(JSONObject().put("speaker", YOU_TOO).put("label", "You").put("person", "owner").put("named", true).put("owner", true)))
+        .put(changed(YOU_TOO, JSONObject().put("speaker", YOU_TOO).put("label", "You").put("person", "owner").put("named", true).put("owner", true))))
       .put("turns", JSONArray().apply {
         lines.forEachIndexed { i, (start, sp, text) ->
           val end = if (i + 1 < lines.size) lines[i + 1].first else r.duration
@@ -229,6 +229,23 @@ object MeetingsDemo {
       j.asked.optString("recording") == rec && j.asked.optInt("speaker", -1) == speaker && j.done()
     } ?: return null
     return if (last.kind == "not") Pair("", "") else Pair(last.name ?: "", last.asked.optString("person").ifBlank { last.voice ?: "" })
+  }
+
+  /**
+   * A named speaker of the demo meeting as a speaker change left it (meetings.speaker_change): another name, you, or
+   * back to an unnamed voice for "someone else / unknown" (an empty name), as Meeting Sync does; [was] when unchanged.
+   */
+  private fun changed(speaker: Int, was: JSONObject): JSONObject {
+    val last = synchronized(jobs) { jobs.values.toList() }.lastOrNull { j ->
+      j.kind == "name" && j.asked.optString("recording") == PITCH && j.asked.optInt("speaker", -1) == speaker && j.done()
+    } ?: return was
+    val name = last.name.orEmpty()
+    val o = JSONObject().put("speaker", speaker).put("voice", "v_${PITCH}_$speaker")
+    return when {
+      name.isEmpty() -> o.put("label", "Speaker $speaker").put("person", "v_${PITCH}_$speaker").put("named", false)
+      name.equals("me", ignoreCase = true) -> o.put("label", "You").put("person", "owner").put("named", true).put("owner", true)
+      else -> o.put("label", name).put("person", last.asked.optString("person").ifBlank { "v_${PITCH}_$speaker" }).put("named", true)
+    }
   }
 
   /** Voices named by the demo's namings (People → Voices to name drops them). */

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <item type="id" name="controller_suslikSpeakerChange" />
+  <item type="id" name="btn_suslikSpeakerChange" />
+  <item type="id" name="btn_suslikSpeakerChangeOption" />
+  <item type="id" name="btn_suslikSpeakerChangeHear" />
+</resources>

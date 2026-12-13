@@ -87,9 +87,9 @@ Where this app stands (generated from `features.yml` by `scripts/docs_check.py -
 <!-- generated:features -->
 | App | done | partial | missing | not here on purpose |
 |---|---|---|---|---|
-| Android | 164 | 5 | 2 | 12 |
+| Android | 165 | 4 | 2 | 12 |
 
-**Android: 7 gaps**, each with its issue:
+**Android: 6 gaps**, each with its issue:
 
 - `auth.pair.show_code` missing (jagajaga/suslik-android#25)
 - `chats.auto_rename` missing (jagajaga/suslik-android#23)
@@ -97,7 +97,6 @@ Where this app stands (generated from `features.yml` by `scripts/docs_check.py -
 - `chat.selection.document` partial (jagajaga/suslik-android#26)
 - `connect.extensions` partial (jagajaga/suslik-android#25)
 - `inbox.reply` partial (jagajaga/suslik-android#24)
-- `meetings.speaker_change` partial (jagajaga/suslik-android#28)
 
 App-specific on purpose (not gaps):
 
