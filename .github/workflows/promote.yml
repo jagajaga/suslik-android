@@ -4,7 +4,8 @@ name: Promote to stable
 # release marked latest, so .../releases/latest/download/suslik.apk and every server on the stable channel get it.
 # The same release and the same APK: nothing is rebuilt. Without a tag, the newest prerelease vX.Y.Z (drafts never).
 # Refused: a tag with no release, a draft, a release older than the stable one (Android cannot install a lower
-# version). By hand: gh workflow run promote.yml [-f tag=v2.1.96]
+# version), and a Suslik Exp release (exp-X.Y.Z, the experimental app's own feed: never stable, never latest), or any
+# release without Suslik's own suslik.apk and update.json. By hand: gh workflow run promote.yml [-f tag=v2.1.96]
 on:
   workflow_dispatch:
     inputs:
@@ -39,6 +40,7 @@ jobs:
           set -euo pipefail
           plain='^v[0-9]+\.[0-9]+\.[0-9]+$'
           tag=$(echo "${TAG:-}" | tr -d ' ')
+          case "$tag" in exp-*) echo "::error::$tag is a Suslik Exp release (the experimental app's own feed): it never becomes stable"; exit 1 ;; esac
           if [ -z "$tag" ]; then
             tag=$(gh api "repos/$GH_REPO/releases?per_page=100" --paginate \
               --jq '.[] | select(.draft | not) | select(.prerelease) | .tag_name' | grep -E "$plain" | sort -V | tail -1 || true)
@@ -49,6 +51,12 @@ jobs:
           info=$(gh release view "$tag" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"') \
             || { echo "::error::no release $tag"; exit 1; }
           [ "${info% *}" = false ] || { echo "::error::$tag is a draft; only a published prerelease can be made stable"; exit 1; }
+          # Suslik's release, by its files: suslik.apk and update.json (what stable servers read), none of Suslik Exp's
+          files=" $(gh release view "$tag" --json assets --jq '[.assets[].name] | join(" ")') "
+          case "$files" in *" suslik-exp.apk "*|*" update-exp.json "*) echo "::error::$tag carries Suslik Exp's files; it never becomes stable"; exit 1 ;; esac
+          for f in suslik.apk update.json; do
+            case "$files" in *" $f "*) ;; *) echo "::error::$tag has no $f:$files"; exit 1 ;; esac
+          done
           # the stable release now (none yet: a 404)
           stable=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2>"$RUNNER_TEMP/latest.err") \
             || { grep -q '(HTTP 404)' "$RUNNER_TEMP/latest.err" || { cat "$RUNNER_TEMP/latest.err"; exit 1; }; stable=""; }

@@ -8,7 +8,7 @@ set -u
 APK=$1; OUT=$2
 mkdir -p "$OUT"
 HERE=$(cd "$(dirname "$0")" && pwd)
-PKG=me.jagajaga.suslik
+PKG=${SUSLIK_PKG:-me.jagajaga.suslik}   # Suslik Exp (experimental's APK): me.jagajaga.suslik.exp
 FAIL=0
 ui() { python3 "$HERE/ui.py" "$@"; }
 # Bring the app back to the front (stray back presses must not leave us tapping the launcher).

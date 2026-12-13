@@ -555,6 +555,16 @@ run by the safety guards).
   serves it as `/app/version.json` and `/app/suslik.apk` for the in-app updater. The setup page's download is
   `releases/latest/download/suslik.apk`, the stable one. The server's `/.well-known/assetlinks.json` names the same
   release certificate (link handling and passkeys). A hung app fails the gate, so it is never released.
+- Suslik Exp, the experimental app: the branch `experimental` is `spike` plus experimental features, merged up from
+  `spike` every morning by `experimental-sync.yml` (a merge or a fast-forward, never a force push; a conflict opens an
+  issue). Its pushes build `-PsuslikApp=exp` (`app/build.gradle.kts`): a separate app installed next to Suslik, with
+  Suslik's application id plus `.exp` (its own data; every provider authority is `${applicationId}.…`, checked by
+  `scripts/manifest_check.py`), the name "Suslik Exp" and the launcher icon with an orange EXP badge
+  (`app/src/exp/res`, drawn by `scripts/exp-icon.py`), signed with the same key. Every branch build makes it too. It is
+  gated like Suslik and released by the job `release-exp` as the prerelease `exp-<version>` (never latest, never
+  promoted) with `suslik-exp.apk`, `SHA256SUMS` and `update-exp.json` (the fields of `update.json`): never Suslik's
+  file names, so stable and upstream servers never take it, and an experimental server reads only `exp-` releases.
+  The self-update installs only an APK of its own application id, so neither app ever installs the other.
 - `emulator.yml`: manual captures on the same self-hosted emulator, jobs in parallel; the screenshots go to the draft
   release `captures-<branch>`. `.github/scripts/captures.sh <branch> "<pages>" [outdir]` starts it from `spike` for a
   branch's newest APK and unpacks the screenshots.
@@ -569,10 +579,11 @@ is out of date):
 |---|---|---|
 | `android-builder.yml` | push, workflow_call, workflow_dispatch | Fast dev build on the project's Linux CI build server (the repository's runners there, label suslik-linux; toolchain set up by .github/builder/setup-builder-linux.sh): the checkouts are kept between … |
 | `cancel-closed.yml` | pull_request | A pull request that is merged or closed stops its CI at once. |
-| `ci.yml` | pull_request, push, workflow_dispatch, schedule | Every pull request and every push to spike or main: one run, one verdict (the job "CI verdict", the only check a merge into spike needs to wait for). |
+| `ci.yml` | pull_request, push, workflow_dispatch, schedule | Every pull request and every push to spike, main or experimental: one run, one verdict (the job "CI verdict", the only check a merge into spike needs to wait for). |
 | `dependency-submission.yml` | push, workflow_dispatch, schedule | Submits the Gradle dependency graph of spike to GitHub, so Dependabot alerts (and Dependabot's security updates) cover the libraries the app builds with. |
 | `drafts.yml` | schedule, delete, workflow_dispatch | Deletes CI's temporary draft releases (emulator-apk-&lt;branch>, captures-&lt;branch>[-&lt;tag>]) so they do not pile up: a branch's drafts as soon as the branch is deleted, the rest once they are a day old … |
 | `emulator.yml` | workflow_dispatch | Runs the arm64 APK of a branch's newest build-server run (draft release "emulator-apk-&lt;branch>") on an x86_64 emulator with ARM translation (KVM, on the CI build server's runners), in the offline … |
+| `experimental-sync.yml` | schedule, workflow_dispatch | Merges spike into experimental (the branch of Suslik Exp, the separate experimental app: spike plus experimental features) every morning and by hand, so the experimental app never falls behind Suslik. |
 | `promote.yml` | workflow_dispatch | Makes an existing prerelease (the upstream channel: every gated build ci.yml releases) the stable release: a full release marked latest, so .../releases/latest/download/suslik.apk and every server on … |
 <!-- /generated:workflows -->
 

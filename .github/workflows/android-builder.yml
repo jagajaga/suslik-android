@@ -7,19 +7,26 @@ name: Android (build server)
 # Non-minified arm64 release, handed to the emulator workflows as the draft release emulator-apk-<branch>.
 #
 # - spike and main: ci.yml calls this (workflow_call), then gates the APK and releases it on GitHub, behind "CI verdict".
+# - experimental: the same, for Suslik Exp (input app: exp; -PsuslikApp=exp, app/build.gradle.kts), the separate
+#   experimental app: ci.yml releases it as exp-<version> (its own feed).
 # - Any other branch's push: builds when the branch changes what goes into the APK (scripts/ci-changes.py against
-#   spike); a pull request's "CI verdict" waits for this run of its head commit (pull requests never run here).
+#   spike), then Suslik Exp from the same checkout (its id, name, icon and providers checked); a pull request's
+#   "CI verdict" waits for this run of its head commit (pull requests never run here).
 # - By hand (workflow_dispatch): always builds, also while USE_BUILDER is off, to prove the machine.
 # Active when the repository variable USE_BUILDER is "true" (when it is not, ci.yml builds the APK itself, on the same runners).
 on:
   push:
-    branches-ignore: [spike, main]
+    branches-ignore: [spike, main, experimental]
   workflow_call:
     inputs:
       called:
         description: Called by ci.yml, which already decided to build
         type: boolean
         default: true
+      app:
+        description: Which app, standard (Suslik) or exp (Suslik Exp, the experimental branch's)
+        type: string
+        default: standard
     # Named, never `secrets: inherit` (scripts/check_workflows.py): a called workflow sees only these.
     secrets:
       KEYSTORE_BASE64:
@@ -68,9 +75,20 @@ jobs:
       # No marketplace actions here: plain git, and the toolchain is the one installed on the machine (and GitHub's own
       # upload-artifact, which hands ci.yml's gate the APK).
       - name: Toolchain of this machine
+        env:
+          APP: ${{ inputs.app || 'standard' }}
         run: |
           root="$HOME/suslik-android-build"
+          case "$APP" in
+            standard) glob='Suslik-[0-9]*.apk' ;;
+            exp) glob='Suslik-Exp-[0-9]*.apk' ;;
+            *) echo "::error::app is standard or exp, not '$APP'"; exit 1 ;;
+          esac
           {
+            # Which app this build is (-PsuslikApp), and its APK's name in the slot's outputs, which keep the other
+            # app's APK too (a branch builds both).
+            echo "SUSLIK_APP=$APP"
+            echo "APK_GLOB=$glob"
             # Prefixed on purpose: make imports the environment, and libvpx's Makefile has its own BUILD_ROOT (-I path).
             echo "SUSLIK_BUILD_ROOT=$root"
             echo "JAVA_HOME=$root/jdk"
@@ -224,20 +242,21 @@ jobs:
         run: |
           start=$(date +%s)
           export TMPDIR="$SUSLIK_BUILD_ROOT/tmp"
-          version=$(sh scripts/next-version.sh android)
-          echo "version $version"
-          if ! ./gradlew -Pabi=arm64 -PsuslikVersion="$version" :app:assembleLatestRelease; then
+          version=$(sh scripts/next-version.sh "$([ "$SUSLIK_APP" = exp ] && echo android-exp || echo android)")
+          echo "$SUSLIK_APP, version $version"
+          if ! ./gradlew -Pabi=arm64 -PsuslikVersion="$version" -PsuslikApp="$SUSLIK_APP" :app:assembleLatestRelease; then
             for f in app/build/generated/tgx/*-build/latest/arm64-v8a/build.log; do [ -f "$f" ] && { echo "== $f"; tail -40 "$f"; }; done
             exit 1
           fi
           echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
+          echo "SUSLIK_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: APK size
         working-directory: ${{ env.SUSLIK_WS }}
         env:
           LC_ALL: C   # dexdump and aapt2 print non-UTF-8 bytes; sed/awk/cut may stop on them in a UTF-8 locale
         run: |
-          apk=$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)
+          apk=$(ls -t app/build/outputs/apk/latest/release/$APK_GLOB | head -1)
           AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           extract=$("$AAPT2" dump xmltree --file AndroidManifest.xml "$apk" | sed -n 's/.*extractNativeLibs([^)]*)=\(.*\)/\1/p' | head -1)
           bytes=$(wc -c < "$apk" | tr -d ' ')
@@ -259,13 +278,13 @@ jobs:
           fi
           rm -rf "$tmp"
 
-      - name: The APK asks for the reviewed permissions only (scripts/apk-permissions.txt), with no system account or sync
+      - name: The APK is the app it was built as, asks for the reviewed permissions only (scripts/apk-permissions.txt), with no system account or sync
         working-directory: ${{ env.SUSLIK_WS }}
-        run: python3 scripts/manifest_check.py apk "$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)"
+        run: python3 scripts/manifest_check.py apk "$(ls -t app/build/outputs/apk/latest/release/$APK_GLOB | head -1)" "$SUSLIK_APP"
 
       - name: Native screens only, in the APK
         working-directory: ${{ env.SUSLIK_WS }}
-        run: scripts/check-native.sh "$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)"
+        run: scripts/check-native.sh "$(ls -t app/build/outputs/apk/latest/release/$APK_GLOB | head -1)"
 
       # ci.yml's gate on spike and main reads the APK of its own run from here, never a draft another build may have
       # replaced or left empty (2026-12-05: the draft's upload got HTTP 500, the step went on, the gate found no APK).
@@ -276,7 +295,7 @@ jobs:
         working-directory: ${{ env.SUSLIK_WS }}
         run: |
           rm -rf "$RUNNER_TEMP/built-apk" && mkdir -p "$RUNNER_TEMP/built-apk"
-          cp "$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)" "$RUNNER_TEMP/built-apk/suslik.apk"
+          cp "$(ls -t app/build/outputs/apk/latest/release/$APK_GLOB | head -1)" "$RUNNER_TEMP/built-apk/suslik.apk"
       - name: The APK for ci.yml's gate (this run's artifact)
         if: inputs.called
         uses: actions/upload-artifact@v7
@@ -294,9 +313,29 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          apk=$(ls -t app/build/outputs/apk/latest/release/*.apk | head -1)
+          apk=$(ls -t app/build/outputs/apk/latest/release/$APK_GLOB | head -1)
           name="emulator-apk-$(echo '${{ github.ref_name }}' | tr -c 'a-zA-Z0-9\n' '-')"
           python3 -I .github/scripts/drafts.py put "$name" "$apk" suslik-emulator.apk "${{ github.sha }}"
+
+      # Suslik Exp (the experimental branch's app, -PsuslikApp=exp: its own id, name, launcher icon) from the same
+      # checkout, so a branch that breaks it fails here and not on experimental. The same code and version as the build
+      # above; its APK keeps its own name (Suslik-Exp-*.apk) next to Suslik's. Only experimental's own runs release one.
+      - name: Suslik Exp builds too (the app it is, its providers, its permissions)
+        if: ${{ !inputs.called }}
+        working-directory: ${{ env.SUSLIK_WS }}
+        env:
+          SUSLIK_NATIVE_JOBS: '8'
+          MAKEFLAGS: '-j8'
+          CMAKE_BUILD_PARALLEL_LEVEL: '8'
+          SUSLIK_CCACHE: '1'
+          RUNNER_TRACKING_ID: ''   # let the Gradle daemon survive the end of the job
+        run: |
+          start=$(date +%s)
+          export TMPDIR="$SUSLIK_BUILD_ROOT/tmp"
+          ./gradlew -Pabi=arm64 -PsuslikVersion="$SUSLIK_VERSION" -PsuslikApp=exp :app:assembleLatestRelease
+          apk=$(ls -t app/build/outputs/apk/latest/release/Suslik-Exp-[0-9]*.apk | head -1)
+          python3 scripts/manifest_check.py apk "$apk" exp
+          echo "### Suslik Exp: $(basename "$apk"), gradle $(( $(date +%s) - start ))s" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Free the build slot
         if: always()

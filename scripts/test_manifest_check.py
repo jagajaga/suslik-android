@@ -215,6 +215,72 @@ class Apk(unittest.TestCase):
         self.assertTrue(any("LegacyAccount" in x for x in p), p)
 
 
+class Authorities(unittest.TestCase):
+    """Suslik Exp (application id + ".exp") installs next to Suslik only when no provider authority is shared."""
+
+    def test_the_real_providers_are_under_the_application_id(self):
+        self.assertIn('android:authorities="${applicationId}.provider"', REAL)
+        self.assertEqual(mc.check_authorities(mc.ET.fromstring(REAL)), [])
+
+    def test_mutant_fixed_authority_fails(self):
+        fixed = '<provider android:name=".X" android:authorities="me.jagajaga.suslik.files" android:exported="false" />\n'
+        p = mc.check_source(mutant(REAL, "</application>", fixed), ALLOWED)
+        self.assertTrue(any("me.jagajaga.suslik.files" in x and "Suslik Exp" in x for x in p), p)
+
+    def test_mutant_second_authority_of_a_list_fails(self):
+        two = '<provider android:name=".X" android:authorities="${applicationId}.a;shared.b" android:exported="false" />\n'
+        p = mc.check_source(mutant(REAL, "</application>", two), ALLOWED)
+        self.assertTrue(any("'shared.b'" in x for x in p), p)
+
+    def test_apk_authorities_under_its_package_pass(self):
+        for pkg in ("me.jagajaga.suslik", "me.jagajaga.suslik.exp"):
+            self.assertEqual(mc.check_apk(dump(ALLOWED), providers(pkg, f"{pkg}.provider", f"{pkg}.androidx-startup"), ALLOWED), [])
+
+    def test_mutant_apk_authority_of_the_other_app_fails(self):
+        # Suslik Exp with Suslik's authority (a hard-coded one, or a library's): Android refuses to install it
+        p = mc.check_apk(dump(ALLOWED), providers("me.jagajaga.suslik.exp", "me.jagajaga.suslik.provider"), ALLOWED)
+        self.assertTrue(any("'me.jagajaga.suslik.provider'" in x for x in p), p)
+        p = mc.check_apk(dump(ALLOWED), providers("me.jagajaga.suslik", "me.jagajaga.suslikx.provider"), ALLOWED)
+        self.assertTrue(any("suslikx" in x for x in p), p)
+
+    def test_mutant_apk_without_a_package_fails(self):
+        p = mc.check_apk(dump(ALLOWED), providers(None, "x.provider"), ALLOWED)
+        self.assertTrue(any("'x.provider'" in x for x in p), p)
+
+
+class Identity(unittest.TestCase):
+    """The APK is the app it was built as: Suslik, or Suslik Exp (its own id, so both install side by side)."""
+    STD = "package: name='me.jagajaga.suslik' versionCode='1' versionName='2.1.1'\napplication-label:'Suslik'\n"
+    EXP = "package: name='me.jagajaga.suslik.exp' versionCode='1' versionName='2.1.1'\napplication-label:'Suslik Exp'\n"
+
+    def test_each_app_passes_as_itself(self):
+        self.assertEqual(mc.check_identity(self.STD, "standard"), [])
+        self.assertEqual(mc.check_identity(self.EXP, "exp"), [])
+
+    def test_mutant_the_other_app_fails(self):
+        self.assertTrue(any("me.jagajaga.suslik.exp" in x for x in mc.check_identity(self.STD, "exp")))
+        self.assertTrue(any("not 'me.jagajaga.suslik'" in x for x in mc.check_identity(self.EXP, "standard")))
+
+    def test_mutant_exp_id_with_suslik_name_fails(self):
+        p = mc.check_identity(self.EXP.replace("'Suslik Exp'", "'Suslik'"), "exp")
+        self.assertEqual(len(p), 1, p)
+        self.assertIn("'Suslik Exp'", p[0])
+
+
+def providers(package, *authorities):
+    """A manifest with providers in `aapt2 dump xmltree` form."""
+    a = "A: http://schemas.android.com/apk/res/android"
+    out = "N: android=http://schemas.android.com/apk/res/android (line=2)\n  E: manifest (line=2)\n"
+    if package:
+        out += f'    A: package="{package}" (Raw: "{package}")\n'
+    out += "      E: application (line=3)\n"
+    for i, auth in enumerate(authorities):
+        out += (f"        E: provider (line={4 + i})\n"
+                f'          {a}:name(0x01010003)="x.P{i}" (Raw: "x.P{i}")\n'
+                f'          {a}:authorities(0x01010018)="{auth}" (Raw: "{auth}")\n')
+    return out
+
+
 def merged(name, exported, binding):
     """A service in `aapt2 dump xmltree` form (indentation and value styles as aapt2 prints them)."""
     a = "A: http://schemas.android.com/apk/res/android"

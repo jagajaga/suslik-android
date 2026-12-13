@@ -1,7 +1,8 @@
 name: CI
 
-# Every pull request and every push to spike or main: one run, one verdict (the job "CI verdict", the only check a
-# merge into spike needs to wait for). scripts/ci-changes.py decides what runs and says why in the run's summary.
+# Every pull request and every push to spike, main or experimental: one run, one verdict (the job "CI verdict", the
+# only check a merge into spike needs to wait for). scripts/ci-changes.py decides what runs and says why in the run's
+# summary.
 #
 # Every run: the safety guards (gitleaks, the workflow guard scripts/check_workflows.py).
 # Only when the change touches them: the engine's unit tests (6 JVMs side by side, scripts/engine-tests.sh), the
@@ -10,7 +11,11 @@ name: CI
 # The APK: pushes to spike and main build on the CI build server (android-builder.yml, called here), then run the
 # launch smoke on the emulator as the gate, then release it on GitHub as a prerelease, the upstream channel (the only
 # place CI publishes to; every Suslik server fetches the newest release of its channel for its apps; promote.yml makes
-# one stable). Pull requests never run on the build server
+# one stable). experimental (spike plus experimental features, kept up to date by experimental-sync.yml) builds Suslik
+# Exp instead, a separate app (its own application id, name and icon, installed next to Suslik), gates it the same way
+# and releases it as exp-<version>: a prerelease of its own feed (suslik-exp.apk, update-exp.json, SHA256SUMS), never
+# latest and never with Suslik's file names (job release-exp); experimental-sync.yml starts a run here by hand
+# (workflow_dispatch), which on experimental releases as a push does. Pull requests never run on the build server
 # (scripts/check_workflows.py); a pull request's own branch push builds there (android-builder.yml), and its
 # verdict waits for that run of its head commit. With USE_BUILDER off, the CI runners build instead.
 #
@@ -21,7 +26,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [spike, main]
+    branches: [spike, main, experimental]
   workflow_dispatch:
     inputs:
       minified:
@@ -84,6 +89,8 @@ jobs:
         run: python3 scripts/test_ci_changes.py
       - name: The release job publishes the gated APK, signed with the release key
         run: python3 scripts/test_release_job.py
+      - name: Suslik Exp is its own app, released under its own names only (scripts/test_exp_app.py)
+        run: python3 scripts/test_exp_app.py
       - name: Releases carry the Changelog lines since the previous tag in update.json (scripts/release-notes.py)
         run: python3 scripts/test_release_notes.py
       - name: Setup-link intent filters stay unverified and on the three hosts
@@ -172,6 +179,8 @@ jobs:
     uses: ./.github/workflows/android-builder.yml
     with:
       called: true
+      # experimental's app is Suslik Exp
+      app: ${{ github.ref == 'refs/heads/experimental' && 'exp' || 'standard' }}
     # Only the secrets the build reads, by name (scripts/check_workflows.py rejects `secrets: inherit`).
     secrets:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -346,7 +355,9 @@ jobs:
           # The machine's peak memory use during the build (gradle.properties sizes the build for 16 GB machines).
           echo "runner: $(nproc) cores, $(free -m | awk '/^Mem/{print $2}') MB"
           ( while sleep 2; do free -m | awk '/^Mem/{print $3}'; done ) > "$RUNNER_TEMP/mem.txt" & sampler=$!
-          ./gradlew --no-daemon -Pabi=arm64 -PsuslikVersion="$(sh scripts/next-version.sh android)" :app:assembleLatestRelease
+          app=${{ github.ref == 'refs/heads/experimental' && 'exp' || 'standard' }}
+          ./gradlew --no-daemon -Pabi=arm64 -PsuslikVersion="$(sh scripts/next-version.sh "$([ "$app" = exp ] && echo android-exp || echo android)")" \
+            -PsuslikApp="$app" :app:assembleLatestRelease
           kill $sampler
           echo "BUILD_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
           echo "PEAK_MB=$(sort -n "$RUNNER_TEMP/mem.txt" | tail -1)" >> "$GITHUB_ENV"
@@ -383,6 +394,7 @@ jobs:
     if: >-
       github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && (!cancelled() && (
       (github.event_name == 'push' && needs.build.result == 'success') ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/experimental' && needs.build.result == 'success') ||
       (github.event_name == 'pull_request' && needs.changes.outputs.smoke == 'true' && needs.changes.outputs.own == 'true'
        && vars.USE_BUILDER == 'true' && (needs.branch-build.result == 'success' || needs.changes.outputs.build != 'true'))))
     # Self-hosted: the owner's branches only, never a fork's pull request (scripts/check_workflows.py).
@@ -412,12 +424,12 @@ jobs:
       # A push: the APK this very run built (android-builder.yml's artifact), never a draft another build may have
       # replaced or left empty. A re-run of the gate reads it again.
       - name: The APK this run built (a push)
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.ref == 'refs/heads/experimental'
         uses: actions/download-artifact@v8
         with:
           name: built-apk
       - name: The APK to check
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' && github.ref != 'refs/heads/experimental'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # A pull request: its branch's build of its head when it changes the APK, otherwise spike's newest (the
@@ -475,6 +487,8 @@ jobs:
         env:
           SUSLIK_GATE: '1'
           SUSLIK_GATE_PARTS: ${{ matrix.parts }}
+          # experimental's APK is Suslik Exp, its own application id
+          SUSLIK_PKG: ${{ github.ref == 'refs/heads/experimental' && 'me.jagajaga.suslik.exp' || 'me.jagajaga.suslik' }}
           CAPTURE_PAGES: ' '
         with:
           emulator-port: ${{ steps.slot.outputs.port }}
@@ -503,7 +517,7 @@ jobs:
           path: shots
           retention-days: 14
       - uses: actions/upload-artifact@v7
-        if: github.event_name == 'push' && strategy.job-index == 0
+        if: (github.event_name == 'push' || github.ref == 'refs/heads/experimental') && strategy.job-index == 0
         with:
           name: gated-apk
           path: suslik.apk
@@ -517,7 +531,8 @@ jobs:
     needs: gate
     # !cancelled(): without a status function the condition also asks success() of every job upstream, and the gate's
     # own needs include jobs a push skips (branch-build), so a green gate still left this skipped.
-    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !cancelled() && github.event_name == 'push' && needs.gate.result == 'success'
+    # experimental's APK (Suslik Exp) never: release-exp releases it, under its own names.
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !cancelled() && github.event_name == 'push' && needs.gate.result == 'success' && github.ref != 'refs/heads/experimental'
     # One release at a time across spike and main (their runs are in different concurrency groups): the second sees the
     # first's release, so the same version from another commit fails loudly instead of racing it.
     concurrency:
@@ -556,6 +571,7 @@ jobs:
           want=$(tr -d ' \n' < .github/release-cert.sha256)
           [ -n "$got" ] && [ "$got" = "$want" ] || { echo "::error::suslik.apk is not signed with the release key (signer digest: ${got:-none}; expected: $want)"; exit 1; }
           first=$(echo "$badging" | head -1)
+          case "$first" in "package: name='me.jagajaga.suslik' "*) ;; *) echo "::error::suslik.apk is not Suslik's (me.jagajaga.suslik): $first"; exit 1 ;; esac
           code=$(echo "$first" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
           name=$(echo "$first" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
           [ -n "$code" ] && [ -n "$name" ] || { echo "::error::no version in the APK"; exit 1; }
@@ -599,6 +615,100 @@ jobs:
             || { grep -q '(HTTP 404)' "$RUNNER_TEMP/latest.err" || { cat "$RUNNER_TEMP/latest.err"; exit 1; }; latest=""; }
           [ "$latest" != "$tag" ] || { echo "::error::$tag is marked latest; only promote.yml makes a release stable"; exit 1; }
           echo "### $tag is out as a prerelease (upstream). To make it stable: Actions ▸ Promote to stable, tag $tag" >> "$GITHUB_STEP_SUMMARY"
+
+  release-exp:
+    name: GitHub Release (Suslik Exp)
+    # experimental's gated APK, Suslik Exp (the separate experimental app), as a prerelease of its own feed: the tag
+    # exp-<version>, titled "Suslik Exp <version>", with suslik-exp.apk, update-exp.json (the same fields as Suslik's)
+    # and SHA256SUMS. Never Suslik's file names, so a stable or upstream server (which reads those) never takes it; an
+    # experimental server reads exp- releases only. Never latest, and promote.yml never makes one stable.
+    # (scripts/test_exp_app.py pins all of this.)
+    needs: gate
+    if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/experimental' && needs.gate.result == 'success'
+    # One release change at a time, with release and promote.yml.
+    concurrency:
+      group: github-release
+      cancel-in-progress: false
+    runs-on: [self-hosted, suslik-linux]
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the Changelog lines since the previous exp- tag (scripts/release-notes.py)
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'build-tools;37.0.0'   # aapt2 and apksigner (version.properties' build tools)
+      # The gate's APK, into its own folder: it is renamed to suslik-exp.apk before anything reads it.
+      - uses: actions/download-artifact@v8
+        with:
+          name: gated-apk
+          path: gated
+      - name: Verify the APK (Suslik Exp, signed with the release key)
+        id: apk
+        run: |
+          set -eu
+          [ "$(ls gated | wc -l)" = 1 ] || { echo "::error::the gate's artifact must hold one APK: $(ls gated)"; exit 1; }
+          mv gated/* suslik-exp.apk
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          badging=$("$AAPT2" dump badging suslik-exp.apk)
+          if echo "$badging" | grep -q "application-debuggable"; then echo "::error::APK is debuggable"; exit 1; fi
+          certs=$("$APKSIGNER" verify --print-certs suslik-exp.apk) || { echo "::error::suslik-exp.apk does not verify"; exit 1; }
+          got=$(echo "$certs" | scripts/apk-signer-digest.sh) || { echo "::error::suslik-exp.apk must have exactly one signer"; exit 1; }
+          want=$(tr -d ' \n' < .github/release-cert.sha256)
+          [ -n "$got" ] && [ "$got" = "$want" ] || { echo "::error::suslik-exp.apk is not signed with the release key (signer digest: ${got:-none}; expected: $want)"; exit 1; }
+          first=$(echo "$badging" | head -1)
+          # Suslik Exp, never Suslik: an APK with Suslik's id here would update the everyday app from this feed.
+          case "$first" in "package: name='me.jagajaga.suslik.exp' "*) ;; *) echo "::error::suslik-exp.apk is not Suslik Exp (me.jagajaga.suslik.exp): $first"; exit 1 ;; esac
+          echo "$badging" | grep -qx "application-label:'Suslik Exp'" || { echo "::error::suslik-exp.apk is not named Suslik Exp"; exit 1; }
+          code=$(echo "$first" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          name=$(echo "$first" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          [ -n "$code" ] && [ -n "$name" ] || { echo "::error::no version in the APK"; exit 1; }
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          sha256sum suslik-exp.apk > SHA256SUMS
+          # What an experimental Suslik server reads (as update.json on Suslik's releases): the version, the APK's
+          # SHA-256 and size, and the Changelog lines since the previous exp- release.
+          python3 scripts/release-notes.py --tags 'exp-[0-9]*' --update-json suslik-exp.apk --version-code "$code" --version-name "$name" > update-exp.json
+          cat SHA256SUMS update-exp.json
+      - name: Create the release
+        id: create
+        env:
+          NAME: ${{ steps.apk.outputs.name }}
+        run: |
+          tag="exp-$NAME"
+          # only a 404 means "no release / no tag": any other API failure stops here (scripts/release-tag-check.sh)
+          state=$(scripts/release-tag-check.sh "$tag" "$GITHUB_SHA") || exit 1
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          if [ "$state" = rerun ]; then
+            echo "$tag is already released from this commit (a re-run)"
+            have=$(gh release view "$tag" --json assets --jq '[.assets[].name] | sort | join(",")')
+            [ "$have" = "SHA256SUMS,suslik-exp.apk,update-exp.json" ] || gh release upload "$tag" suslik-exp.apk SHA256SUMS update-exp.json --clobber
+            exit 0
+          fi
+          [ "$state" = new ] || { echo "::error::release-tag-check.sh said '$state'"; exit 1; }
+          gh release create "$tag" suslik-exp.apk SHA256SUMS update-exp.json --target "$GITHUB_SHA" --title "Suslik Exp $NAME" \
+            --notes "Suslik Exp, the experimental app, built from $GITHUB_SHA (experimental) after the launch gate. SHA-256: $(cut -d' ' -f1 SHA256SUMS)" --prerelease --latest=false
+      - name: This release is Suslik Exp's prerelease with its three files, not latest
+        env:
+          NAME: ${{ steps.apk.outputs.name }}
+        run: |
+          tag="exp-$NAME"
+          info=$(gh release view "$tag" --json isPrerelease,assets --jq '"\(.isPrerelease) \([.assets[].name] | sort | join(","))"')
+          [ "$info" = "true SHA256SUMS,suslik-exp.apk,update-exp.json" ] || { echo "::error::$tag is not a prerelease with exactly suslik-exp.apk, update-exp.json and SHA256SUMS: $info"; exit 1; }
+          # no stable release yet answers 404: that is fine too
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>"$RUNNER_TEMP/latest.err") \
+            || { grep -q '(HTTP 404)' "$RUNNER_TEMP/latest.err" || { cat "$RUNNER_TEMP/latest.err"; exit 1; }; latest=""; }
+          [ "$latest" != "$tag" ] || { echo "::error::$tag is marked latest; a Suslik Exp release never is"; exit 1; }
+          echo "### $tag is out: Suslik Exp's feed (an experimental server serves it). Never promoted to stable." >> "$GITHUB_STEP_SUMMARY"
 
   minified:
     name: Minified release
@@ -674,7 +784,7 @@ jobs:
     # The one check to require on spike: every job that ran passed, and none that had to run is missing. A job
     # skipped by the plan (scripts/ci-changes.py) or by design (the build server on a pull request) is fine.
     if: github.repository_owner == 'jagajaga' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && always()
-    needs: [changes, safety, checks, unit, build, branch-build, apk-hosted, gate, release, minified]
+    needs: [changes, safety, checks, unit, build, branch-build, apk-hosted, gate, release, release-exp, minified]
     runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 5
     steps:
@@ -682,6 +792,7 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
           USE_BUILDER: ${{ vars.USE_BUILDER }}
         run: |
           python3 - <<'PY'
@@ -691,6 +802,9 @@ jobs:
           plan = needs["changes"].get("outputs") or {}
           on = lambda k: plan.get(k) == "true"
           event, builder = os.environ["EVENT"], os.environ["USE_BUILDER"] == "true"
+          # experimental releases Suslik Exp (release-exp), also from a manual run (experimental-sync.yml starts one)
+          exp = os.environ["REF"] == "refs/heads/experimental"
+          releases = event == "push" or (event == "workflow_dispatch" and exp)
           own = on("own")
           must = {"changes", "safety"}
           if on("checks"): must.add("checks")
@@ -700,7 +814,7 @@ jobs:
               elif event == "pull_request":
                   if own: must.add("branch-build")
               else:
-                  must |= {"build", "gate", "release"} if event == "push" else {"build"}
+                  must |= {"build", "gate", "release-exp" if exp else "release"} if releases else {"build"}
           if on("smoke") and event == "pull_request" and own and builder: must.add("gate")
           if on("minified") and own: must.add("minified")
           for k in sorted(res):

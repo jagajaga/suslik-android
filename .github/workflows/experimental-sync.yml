@@ -1,0 +1,98 @@
+name: Experimental up to date
+
+# Merges spike into experimental (the branch of Suslik Exp, the separate experimental app: spike plus experimental
+# features) every morning and by hand, so the experimental app never falls behind Suslik. A fast-forward when
+# experimental has nothing of its own, else a merge commit; never a force push (a push that finds experimental moved is
+# refused, and the next run tries again). Then it starts ci.yml on experimental, which builds, gates and releases Suslik
+# Exp (exp-<version>): a push made with the run's own token starts no workflow, a manual run does. When spike does not
+# merge cleanly, nothing is pushed and an issue lists the files (one issue, kept open until a merge goes through).
+# By hand: gh workflow run experimental-sync.yml
+on:
+  schedule:
+    - cron: '20 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: experimental-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Merge spike into experimental
+    # This repository only, never a fork's copy of it; by hand only by the owner (the schedule runs as the owner too).
+    if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request' && github.repository == 'jagajaga/suslik-android' && (github.event_name == 'schedule' || github.actor == 'jagajaga')
+    runs-on: [self-hosted, suslik-linux]
+    timeout-minutes: 10
+    permissions:
+      contents: write   # push the merge to experimental
+      actions: write    # start ci.yml on experimental
+      issues: write     # a conflict becomes an issue
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: 'experimental: spike does not merge cleanly'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: experimental
+          fetch-depth: 0
+      - name: Merge spike into experimental
+        id: merge
+        run: |
+          set -eu
+          git fetch -q origin spike experimental
+          git checkout -q -B experimental origin/experimental
+          if git merge-base --is-ancestor origin/spike HEAD; then
+            echo "experimental has every commit of spike" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "result=current" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git merge --no-edit -m "chore(experimental): merge spike into experimental" origin/spike; then
+            git diff --name-only --diff-filter=U > "$RUNNER_TEMP/conflicts.txt"
+            git merge --abort
+            echo "result=conflict" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # never forced: refused when experimental moved since the fetch (the next run merges again)
+          git push origin HEAD:refs/heads/experimental
+          echo "experimental: $(git log -1 --format='%h %s')" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "result=merged" >> "$GITHUB_OUTPUT"
+      - name: Build and release Suslik Exp (ci.yml on experimental)
+        if: steps.merge.outputs.result == 'merged'
+        run: gh workflow run ci.yml --ref experimental
+      - name: A merge went through, so the conflict issue is done
+        if: steps.merge.outputs.result != 'conflict'
+        run: |
+          for n in $(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title --jq ".[] | select(.title == env.TITLE) | .number"); do
+            gh issue close "$n" --comment "spike merges into experimental again ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
+          done
+      - name: A conflict becomes an issue (nothing pushed)
+        if: steps.merge.outputs.result == 'conflict'
+        run: |
+          set -eu
+          {
+            echo "spike does not merge into experimental cleanly, so Suslik Exp is not being updated. Conflicting files:"
+            echo
+            sed 's/^/- `/; s/$/`/' "$RUNNER_TEMP/conflicts.txt"
+            echo
+            echo "To merge by hand:"
+            echo
+            echo '```'
+            echo 'git fetch origin && git switch experimental && git merge origin/spike'
+            echo '# resolve, git commit, then: git push origin experimental'
+            echo '```'
+            echo
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$RUNNER_TEMP/issue.md"
+          open=$(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title --jq ".[] | select(.title == env.TITLE) | .number" | head -1)
+          if [ -n "$open" ]; then
+            echo "issue #$open is open already"
+          else
+            gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/issue.md"
+          fi
+          echo "::warning::spike does not merge into experimental cleanly: $(tr '\n' ' ' < "$RUNNER_TEMP/conflicts.txt")"

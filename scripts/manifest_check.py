@@ -3,7 +3,9 @@
 """What the app asks Android for: its manifest, and the merged manifest inside the built APK.
 
   manifest_check.py source          app/src/main/AndroidManifest.xml (CI: Safety guards)
-  manifest_check.py apk <apk>       the built APK, read with aapt2 from $ANDROID_HOME (CI: the build server)
+  manifest_check.py apk <apk> [standard|exp]
+                                    the built APK, read with aapt2 from $ANDROID_HOME (CI: the build server); with
+                                    the app it must be: Suslik (standard) or Suslik Exp (exp), by id and name
 
 Rules:
   - no component plugs into Android's accounts or sync: no sync adapter, no syncable provider, and no account
@@ -20,6 +22,9 @@ Rules:
   - <queries> asks about web links only (VIEW with http or https), not every scheme;
   - no Android Auto declaration (an automotive app descriptor in res/xml, or meta-data pointing at one);
   - Android's "Manage space" button opens ManageSpaceActivity, which shows Suslik's storage page;
+  - every content provider's authority is under the app's own id (`${applicationId}.` in the source, the APK's package
+    in the build), libraries' included: Suslik Exp (application id + ".exp") installs next to Suslik only when no
+    authority is shared (Android refuses the second app: INSTALL_FAILED_CONFLICTING_PROVIDER);
   - the APK asks for exactly the permissions in scripts/apk-permissions.txt, libraries' included. A permission
     that appears or goes away changes that file in the same pull request, where it is reviewed.
 
@@ -29,6 +34,7 @@ from __future__ import annotations
 
 import glob
 import os
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -97,6 +103,22 @@ def check_source(text: str, allowed: set[str], res_xml: str = RES_XML) -> list[s
         if res.startswith("@xml/") and res[5:] + ".xml" in automotive_descriptors(res_xml):
             problems.append(f"meta-data {m.get(A + 'name')} declares Android Auto ({res})")
     problems += [f"res/xml/{f} is an Android Auto descriptor" for f in automotive_descriptors(res_xml)]
+    problems += check_authorities(root)
+    return problems
+
+
+OWN_AUTHORITY = "${applicationId}."
+
+
+def check_authorities(root) -> list[str]:
+    """Every provider authority in the source manifest is the app's own: `${applicationId}.<something>`."""
+    problems = []
+    app = root.find("application")
+    for c in (app.iter("provider") if app is not None else []):
+        for a in filter(None, (x.strip() for x in (c.get(A + "authorities") or "").split(";"))):
+            if not a.startswith(OWN_AUTHORITY):
+                problems.append(f"provider {c.get(A + 'name', '?')} has the fixed authority {a!r}: use {OWN_AUTHORITY}..., or "
+                                f"Suslik Exp cannot be installed next to Suslik")
     return problems
 
 
@@ -197,7 +219,30 @@ def check_apk(permissions_dump: str, manifest_dump: str, allowed: set[str]) -> l
                  for p in sorted(allowed - got)]
     for kind, name, bound, exported in xmltree_components(manifest_dump):
         problems += [f"the APK's merged manifest: {p}" for p in binding_problems(kind, name, bound, exported)]
+    package, authorities = xmltree_authorities(manifest_dump)
+    for a in authorities:
+        if not package or not a.startswith(package + "."):
+            problems.append(f"the APK's merged manifest: the provider authority {a!r} is not under the app's id "
+                            f"{package!r}: a second Suslik app (Suslik Exp) could not be installed next to it")
     return problems
+
+
+AUTHORITIES = re.compile(r':authorities\([^)]*\)="([^"]*)"')
+PACKAGE = re.compile(r'^A: package="([^"]*)"')
+
+
+def xmltree_authorities(dump: str):
+    """(the manifest's package, every provider authority) in `aapt2 dump xmltree` output."""
+    package, out = None, []
+    for line in dump.splitlines():
+        text = line.strip()
+        m = PACKAGE.match(text)
+        if m and package is None:
+            package = m.group(1)
+        m = AUTHORITIES.search(text)
+        if m:
+            out += [a.strip() for a in m.group(1).split(";") if a.strip()]
+    return package, out
 
 
 def xmltree_components(dump: str):
@@ -234,6 +279,25 @@ def xmltree_components(dump: str):
     return [tuple(c[:4]) for c in out]
 
 
+# The two apps CI builds (-PsuslikApp, app/build.gradle.kts): application id and launcher name. Suslik Exp is the
+# experimental branch's, installed next to Suslik.
+APPS = {"standard": ("me.jagajaga.suslik", "Suslik"), "exp": ("me.jagajaga.suslik.exp", "Suslik Exp")}
+
+
+def check_identity(badging: str, app: str) -> list[str]:
+    """`aapt2 dump badging` output is the app `app` of APPS: its package and its label."""
+    want_id, want_label = APPS[app]
+    first = badging.splitlines()[0] if badging else ""
+    got_id = first.split("name='", 1)[1].split("'", 1)[0] if first.startswith("package:") and "name='" in first else None
+    labels = {l.split(":", 1)[1].strip().strip("'") for l in badging.splitlines() if l.startswith("application-label:")}
+    problems = []
+    if got_id != want_id:
+        problems.append(f"the APK is {got_id!r}, not {want_id!r} ({app})")
+    if labels != {want_label}:
+        problems.append(f"the APK is named {sorted(labels)}, not {want_label!r} ({app})")
+    return problems
+
+
 def aapt2(*args: str) -> str:
     sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or ""
     tools = sorted(glob.glob(os.path.join(sdk, "build-tools", "*", "aapt2")))
@@ -249,9 +313,11 @@ def main(argv: list[str]) -> int:
         with open(MANAGE_SPACE, encoding="utf-8") as f:
             activity = f.read()
         problems = check_source(text, allowed_permissions()) + check_manage_space(ET.fromstring(text), activity)
-    elif len(argv) == 2 and argv[0] == "apk":
+    elif len(argv) in (2, 3) and argv[0] == "apk" and (len(argv) == 2 or argv[2] in APPS):
         problems = check_apk(aapt2("dump", "permissions", argv[1]),
                              aapt2("dump", "xmltree", "--file", "AndroidManifest.xml", argv[1]), allowed_permissions())
+        if len(argv) == 3:
+            problems += check_identity(aapt2("dump", "badging", argv[1]), argv[2])
     else:
         print(__doc__, file=sys.stderr)
         return 2

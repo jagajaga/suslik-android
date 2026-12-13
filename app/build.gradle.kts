@@ -296,6 +296,17 @@ val buildNativeTasks = mutableMapOf<String, TaskProvider<*>>()
 val suslikVersion: String = providers.gradleProperty("suslikVersion").orNull?.takeIf { it.isNotBlank() }
   ?: project.isolated.rootProject.projectDirectory.file("VERSION").asFile.readText().trim()
 
+// Suslik: which app this is. "standard" (the default): Suslik, the app of the stable and upstream channels. "exp"
+// (-PsuslikApp=exp, CI's builds of the experimental branch): Suslik Exp, a separate app installed next to Suslik, so
+// trying experimental features never touches the everyday app: its own application id (Suslik's + ".exp", so its own
+// data, and every provider authority follows it through ${applicationId}), its own name, and the launcher icon with
+// the "EXP" badge (src/exp/res, drawn by scripts/exp-icon.py). Same code, same signing key.
+val suslikApp: String = providers.gradleProperty("suslikApp").orNull?.takeIf { it.isNotBlank() } ?: "standard"
+require(suslikApp == "standard" || suslikApp == "exp") { "-PsuslikApp is standard or exp, not '$suslikApp'" }
+val isExpApp = suslikApp == "exp"
+val appId = if (isExpApp) "${config.applicationId}.exp" else config.applicationId
+val appName = if (isExpApp) "${config.applicationName} Exp" else config.applicationName
+
 android {
   namespace = "org.thunderdog.challegram"
 
@@ -334,14 +345,14 @@ android {
   }
 
   defaultConfig {
-    applicationId = config.applicationId
+    applicationId = appId
     targetSdk = config.build.targetSdkVersion
     multiDexEnabled = true
 
-    resValue("string", "AppName", config.applicationName)
-    resValue("string", "legacy_account_type", "${config.applicationId}.sync.account") // LegacyAccount
+    resValue("string", "AppName", appName)
+    resValue("string", "legacy_account_type", "$appId.sync.account") // LegacyAccount
 
-    buildConfigString("PROJECT_NAME", config.applicationName)
+    buildConfigString("PROJECT_NAME", appName)
 
     buildConfigString("DOWNLOAD_URL", config.appDownloadUrl)
     buildConfigString("GOOGLE_PLAY_URL", config.googlePlayUrl)
@@ -360,7 +371,8 @@ android {
 
     // Suslik: Google push. Client values come from app/google-services.json when CI provides
     // it (never committed); without it every value is empty and the app keeps its own
-    // background connection. Read here instead of applying the google-services plugin.
+    // background connection. Read here instead of applying the google-services plugin. The client is this app's own
+    // (Suslik Exp has push only once the Firebase project has a client for its application id).
     run {
       val gs = file("google-services.json")
       var fcmAppId = ""; var fcmApiKey = ""; var fcmProject = ""; var fcmSender = ""
@@ -370,7 +382,7 @@ android {
         val info = json["project_info"] as? Map<String, Any?> ?: emptyMap()
         val clients = json["client"] as? List<Map<String, Any?>> ?: emptyList()
         val client = clients.firstOrNull {
-          ((it["client_info"] as? Map<*, *>)?.get("android_client_info") as? Map<*, *>)?.get("package_name") == "me.jagajaga.suslik"
+          ((it["client_info"] as? Map<*, *>)?.get("android_client_info") as? Map<*, *>)?.get("package_name") == appId
         }
         if (client != null) {
           fcmAppId = ((client["client_info"] as Map<*, *>)["mobilesdk_app_id"] as? String).orEmpty()
@@ -500,6 +512,14 @@ android {
   buildFeatures {
     buildConfig = true
     resValues = true
+  }
+
+  // Suslik Exp's launcher icon: the same file names as Suslik's, from a source set that outranks main and the flavor's
+  // folders (a build type's), so they replace Suslik's in this build only. A standard build never sees src/exp.
+  if (isExpApp) {
+    buildTypes.configureEach {
+      sourceSets.maybeCreate(name).res.directories += "src/exp/res"
+    }
   }
 
   flavorDimensions += "SDK"
@@ -810,7 +830,7 @@ android {
 
         val cleanVersionName = modifiedVersionName.replace(Regex("-arm(?=-|$)"), "")
 
-        val fileName = "${config.outputFileNamePrefix}-${cleanVersionName}"
+        val fileName = "${config.outputFileNamePrefix}${if (isExpApp) "-Exp" else ""}-${cleanVersionName}"
         if (output is VariantOutputImpl) {
           output.outputFileName.set("$fileName.apk")
         }
