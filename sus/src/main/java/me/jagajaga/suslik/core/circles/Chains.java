@@ -225,6 +225,8 @@ public final class Chains {
         if (!Proto.COMPONENTS.contains(e.getKey())) throw new ChainException("unknown component " + e.getKey());
         Proto.loadPub(Dcbor.str(e.getValue(), "a component key"));
       }
+      if (Proto.unb64u(Dcbor.str(g.get("salt"), "salt")).length != 16) throw new ChainException("the genesis salt is not 128 bits");
+      Dcbor.num(g.get("ts"), "ts");
       for (String k : new String[] {"audit_pub", "recovery_pub"}) {
         if (Proto.unb64u(Dcbor.str(g.get(k), k)).length != Seal.PUB_LEN) throw new ChainException(k + " is not an X-Wing public key");
       }
@@ -272,7 +274,7 @@ public final class Chains {
   @SuppressWarnings("unchecked")
   public static State verify (byte[] genesisRaw, Map<String, List<byte[]>> records, Published published) throws ChainException {
     Map<String, Object> g = checkGenesis(genesisRaw);
-    String gh = Proto.hx(genesisRaw);
+    String gh = Proto.fingerprint(g);
     State st = new State(g, gh);
     st.recoveryPub = (String) g.get("recovery_pub");
     st.auditPub = (String) g.get("audit_pub");
@@ -323,7 +325,7 @@ public final class Chains {
         long base = (Long) leaf.get("base_version");
         if (base != st.version(chain, (String) leaf.get("obj"))) throw new ChainException(chain + " #" + i + " is stale (base_version)");
         st.versions.put(vk, base + 1);
-        Record rec = new Record(chain, i, Proto.hx(raw), (String) r.get("prev"), env, leaf, (Long) r.get("index"), (List<Object>) r.get("path"), (String) r.get("sig"));
+        Record rec = new Record(chain, i, Proto.recordHash(r), (String) r.get("prev"), env, leaf, (Long) r.get("index"), (List<Object>) r.get("path"), (String) r.get("sig"));
         if (chain.equals("approvers")) applyApprover(st, rec, published);
         st.records.get(chain).add(rec);
         st.heads.put(chain, rec.hash);

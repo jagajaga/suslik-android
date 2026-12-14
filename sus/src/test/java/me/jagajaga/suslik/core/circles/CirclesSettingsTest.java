@@ -156,6 +156,13 @@ public class CirclesSettingsTest {
     Map<String, String> links = DemoCircles.reinviteLinks();
     assertEquals(3, links.size());
     for (String link : links.values()) assertTrue(link, link.contains(DemoCircles.HOST) && link.contains(l.pinned));
+    // the fingerprint a link pins and the one the screens show are one function's: the committed genesis's hash
+    String fp = Proto.fingerprint(Proto.unb64u(AsksFlowTest.get(Circles.LOGS).getString("genesis")));
+    assertEquals(fp, DemoCircles.fingerprint());
+    assertEquals(fp, l.pinned);
+    for (String link : links.values()) assertEquals(fp, link.replaceAll(".*&f=([0-9a-f]{64}).*", "$1"));
+    JSONObject state = AsksFlowTest.get(Circles.STATE);
+    assertEquals(Proto.shortFingerprint(fp), state.getString("short_fingerprint"));
     DemoCircles.setState("ready");
   }
 

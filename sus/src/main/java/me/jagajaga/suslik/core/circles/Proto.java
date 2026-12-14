@@ -51,7 +51,7 @@ public final class Proto {
     "desk-export", "day-signer", "desk-llm-proxy", "draft-check", "contour-label", "graph-tools", "calendar-horizon",
     "federation", "fed-signer", "keyring"));
   public static final Set<String> ENV_KEYS = set("salt", "id", "op", "ts", "nonce", "key", "ctr", "heads");
-  public static final Set<String> GENESIS_KEYS = set("v", "approvers", "audit_pub", "recovery_pub", "components", "blob_sha256", "ts", "hmac");
+  public static final Set<String> GENESIS_KEYS = set("v", "approvers", "audit_pub", "recovery_pub", "components", "blob_sha256", "ts", "salt", "hmac");
   public static final Set<String> ASK_KEYS = set("text", "owner_only", "lang", "tz");
 
   private static final SecureRandom RANDOM = new SecureRandom();
@@ -609,9 +609,54 @@ public final class Proto {
     }
   }
 
-  /** What the terminal, the app and an invite link show and pin: hex(sha256(anchor/genesis.cbor)). */
+  /**
+   * The committed genesis (PROTOCOL.md §4): the bundle with ts and salt replaced by C = hex(H(dCBOR({salt, ts}))), so
+   * the asker page, given only this, does not learn when circles was set up. The file keeps ts and salt as its opening.
+   */
+  public static Map<String, Object> committedGenesis (Map<String, Object> bundle) {
+    Map<String, Object> opening = new LinkedHashMap<>();
+    opening.put("salt", bundle.get("salt"));
+    opening.put("ts", bundle.get("ts"));
+    Map<String, Object> c = new LinkedHashMap<>(bundle);
+    c.remove("ts");
+    c.remove("salt");
+    c.put("C", dhash(opening));
+    return c;
+  }
+
+  /**
+   * What the terminal, the app and an invite link show and pin, and every chain's first head: hex(H(dCBOR(committed
+   * genesis))), never the hash of the file.
+   */
+  public static String fingerprint (Map<String, Object> bundle) {
+    return dhash(committedGenesis(bundle));
+  }
+
+  /** The fingerprint of anchor/genesis.cbor's bytes. */
   public static String fingerprint (byte[] genesisBytes) {
-    return hx(genesisBytes);
+    return fingerprint(Dcbor.map(Dcbor.decode(genesisBytes), "the genesis"));
+  }
+
+  /**
+   * A record's committed form (PROTOCOL.md §4): the record with env replaced by what a signature check needs in clear,
+   * {v, chain, seq, prev, C, key, op, heads_approvers, leaf, index, path, sig}; when and how often the owner signed
+   * stays inside the salted C.
+   */
+  public static Map<String, Object> committedRecord (Map<String, Object> record) {
+    Map<String, Object> env = Dcbor.map(record.get("env"), "env");
+    Map<String, Object> c = new LinkedHashMap<>();
+    for (String k : new String[] {"v", "chain", "seq", "prev"}) c.put(k, record.get(k));
+    c.put("C", hex(commitment(env)));
+    c.put("key", env.get("key"));
+    c.put("op", env.get("op"));
+    c.put("heads_approvers", Dcbor.map(env.get("heads"), "heads").get("approvers"));
+    for (String k : new String[] {"leaf", "index", "path", "sig"}) c.put(k, record.get(k));
+    return c;
+  }
+
+  /** A record's hash, and so a chain's head: hex(H(dCBOR(committed form))), never the hash of the file. */
+  public static String recordHash (Map<String, Object> record) {
+    return dhash(committedRecord(record));
   }
 
   /** Twenty digits in groups of five, for a person to compare on two screens. */

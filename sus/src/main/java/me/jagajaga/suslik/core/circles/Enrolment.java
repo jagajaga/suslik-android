@@ -137,6 +137,8 @@ public final class Enrolment {
     b.put("components", new LinkedHashMap<>(components));
     b.put("blob_sha256", Proto.hx(m.blobBytes));
     b.put("ts", tsMs);
+    // 128 random bits that commit ts: the fingerprint and the asker page see C, not when circles was set up
+    b.put("salt", Proto.b64u(Proto.random(16)));
     b.put("hmac", "");
     b.put("hmac", Proto.genesisMac(secret, b));
     return b;
@@ -150,9 +152,9 @@ public final class Enrolment {
     return a;
   }
 
-  /** The fingerprint the app shows beside the terminal's: hex(sha256(dCBOR(bundle))) = the genesis.cbor hash. */
+  /** The fingerprint the app shows beside the terminal's: the committed genesis's hash (Proto.fingerprint). */
   public static String fingerprint (Map<String, Object> bundle) {
-    return Proto.dhash(bundle);
+    return Proto.fingerprint(bundle);
   }
 
   /** The genesis answer's fingerprint must be the app's own before it pins anything. */

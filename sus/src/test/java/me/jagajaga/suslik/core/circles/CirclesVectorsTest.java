@@ -250,9 +250,18 @@ public class CirclesVectorsTest {
     assertEquals(new TreeSet<>(l(v.get("valid_keys"))), new TreeSet<Object>(st.validKeys().keySet()));
     Map<String, Object> g = Chains.checkGenesis(genesis);
     assertEquals(g.get("hmac"), Proto.genesisMac(Proto.unhex(s(v.get("enrol_secret_hex"))), g));
+    // the fingerprint is the committed genesis's hash (no ts, no salt: C), never the file's
+    assertEquals(v.get("genesis_committed_hex"), Proto.hex(Dcbor.encode(Proto.committedGenesis(g))));
+    assertEquals(v.get("fingerprint"), Proto.fingerprint(genesis));
+    assertEquals(v.get("fingerprint"), Enrolment.fingerprint(g));
+    assertFalse(Proto.hx(genesis).equals(v.get("fingerprint")));
+    // a record's hash (so every head, and the heads.approvers a signer signs) is its committed form's, never the file's
     for (Object o : l(v.get("records"))) {
       Map<String, Object> r = m(o);
-      assertEquals(r.get("hash"), Proto.hx(Proto.unhex(s(r.get("cbor_hex")))));
+      Map<String, Object> rec = m(Dcbor.decode(Proto.unhex(s(r.get("cbor_hex")))));
+      assertEquals(r.get("committed_hex"), Proto.hex(Dcbor.encode(Proto.committedRecord(rec))));
+      assertEquals(r.get("hash"), Proto.recordHash(rec));
+      assertFalse(Proto.hx(Proto.unhex(s(r.get("cbor_hex")))).equals(r.get("hash")));
     }
   }
 
@@ -279,6 +288,16 @@ public class CirclesVectorsTest {
     Map<String, List<byte[]>> stale = new HashMap<>(recs);
     stale.put("release", Arrays.asList(Dcbor.encode(rec2)));
     expectRefused(genesis, stale, "a changed leaf");
+    // the salt that commits ts is 128 bits, and there is one
+    for (Object salt : new Object[] {Proto.b64u(new byte[8]), null}) {
+      Map<String, Object> gm = new LinkedHashMap<>(m(Dcbor.decode(genesis)));
+      if (salt == null) gm.remove("salt");
+      else gm.put("salt", salt);
+      try {
+        Chains.checkGenesis(Dcbor.encode(gm));
+        fail("a genesis salt of " + salt);
+      } catch (Chains.ChainException expected) { /* refused */ }
+    }
     byte[] g2 = genesis.clone();
     g2[g2.length - 1] ^= 1;
     try {

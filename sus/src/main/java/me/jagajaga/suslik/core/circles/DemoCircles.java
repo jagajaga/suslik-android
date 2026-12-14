@@ -217,6 +217,7 @@ public final class DemoCircles {
     b.put("components", components());
     b.put("blob_sha256", Proto.hx("demo-blob".getBytes(StandardCharsets.UTF_8)));
     b.put("ts", 1795600000000L);
+    b.put("salt", Proto.b64u(java.util.Arrays.copyOf(Proto.sha256("demo-genesis-salt".getBytes(StandardCharsets.UTF_8)), 16)));
     b.put("hmac", "");
     b.put("hmac", Proto.genesisMac(enrolSecret(), b));
     return b;
@@ -480,7 +481,7 @@ public final class DemoCircles {
         "index", item.get("index"), "path", item.get("path"), "sig", wire.get("sig"));
       byte[] raw = Dcbor.encode(rec);
       l.add(raw);
-      h.put(chain, Proto.hx(raw));
+      h.put(chain, Proto.recordHash(rec));
     }
     Chains.verify(genesis, next, null);   // stale base versions, revoked keys, reused counters: refused here
     records.clear();

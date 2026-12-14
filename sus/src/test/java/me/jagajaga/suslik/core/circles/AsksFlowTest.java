@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -336,7 +337,15 @@ public class AsksFlowTest {
     Enrolment.Material m = Enrolment.material(comps, 1, 1024);
     assertTrue(Enrolment.typedBack(m.recoveryCode, Proto.groupedCode(m.typedCode()).toLowerCase()));
     assertFalse(Enrolment.typedBack(m.recoveryCode, "AAAAAAAAAAAAAAAAAAAAAAAAAA"));
-    Map<String, Object> bundle = Enrolment.bundle(code.secret, DemoCircles.devicePub(), m, comps, System.currentTimeMillis());
+    long ts = System.currentTimeMillis();
+    Map<String, Object> bundle = Enrolment.bundle(code.secret, DemoCircles.devicePub(), m, comps, ts);
+    // the fingerprint is the committed genesis's (ts and a fresh salt behind C), never the bundle's own hash
+    assertEquals(16, Proto.unb64u((String) bundle.get("salt")).length);
+    String fp = Enrolment.fingerprint(bundle);
+    assertEquals(Proto.dhash(Proto.committedGenesis(bundle)), fp);
+    assertNotEquals(Proto.dhash(bundle), fp);
+    assertFalse(Proto.committedGenesis(bundle).containsKey("ts") || Proto.committedGenesis(bundle).containsKey("salt"));
+    assertNotEquals("another salt, another fingerprint", fp, Enrolment.fingerprint(Enrolment.bundle(code.secret, DemoCircles.devicePub(), m, comps, ts)));
     JSONObject post = new JSONObject().put("session", "es_demo").put("bundle", Dcbor.toJson(bundle)).put("blob", Proto.b64u(m.blobBytes));
     Object r = post("POST", Circles.GENESIS, post.toString());
     assertTrue(String.valueOf(r), r instanceof String);
