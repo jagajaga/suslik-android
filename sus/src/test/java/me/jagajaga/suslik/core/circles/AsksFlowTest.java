@@ -225,9 +225,15 @@ public class AsksFlowTest {
     JSONObject d = get(Circles.DIGEST);
     JSONObject q = d.getJSONArray("questions").getJSONObject(0);
     Map<String, Object> item = Dcbor.map(Dcbor.fromJsonValue(q.getJSONObject("item")), "item");
-    assertTrue(Digest.verify(log, item, q.getString("sealed")));
+    assertTrue(Digest.verify(log, item, q.getString("sealed"), 0));
+    assertFalse("an item not newer than the last one seen", Digest.verify(log, item, q.getString("sealed"), 7));
+    assertFalse("another sealed text", Digest.verify(log, item, Seal.seal(Seal.pub(Proto.random(32)), "digest", new byte[] {1}), 0));
     Map<String, Object> opened = Digest.open(Proto.unhex(DemoCircles.auditSeedHex()), q.getString("sealed"));
     assertTrue(((String) opened.get("text")).startsWith("Is this a trip"));
+    Map<String, Object> yes = Dcbor.map(Dcbor.list(opened.get("answers"), "answers").get(0), "yes");
+    Map<String, Object> leaf = Digest.answerLeaf(log, yes);
+    Object r = post("POST", Circles.CHANGES, Circles.body(sign("trip.confirm", Collections.singletonList(leaf), 110), null));
+    assertTrue(String.valueOf(r), r instanceof String);
   }
 
   @Test public void enrolmentFromTheTerminalQr () throws Exception {

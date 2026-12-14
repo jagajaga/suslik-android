@@ -662,10 +662,13 @@ public final class DemoCircles {
     o.put("expiring", new JSONArray());
     JSONArray qs = new JSONArray();
     if (genesis != null && !cards.isEmpty()) {
-      Map<String, Object> q = m("v", 1L, "k", "digest", "id", "dq_trip1", "kind", "trip", "text", "Is this a trip: Lisbon, " + dayWords(38) + " – " + dayWords(44) + "?",
-        "answers", l(m("id", "yes", "label", "Yes, a trip"), m("id", "no", "label", "No")));
+      Map<String, Object> trip = m("trip", "tr_lisbon2q", "sha", Proto.hx("demo-trip".getBytes(StandardCharsets.UTF_8)), "contours", l("ct_tr6vp4jc"));
+      Map<String, Object> q = m("v", 1L, "kind", "trip", "text", "Is this a trip: Lisbon, " + dayWords(38) + " – " + dayWords(44) + "?",
+        "detail", "From 3 events in your calendar.",
+        "answers", l(m("id", "yes", "label", "Yes, a trip", "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, false))),
+          m("id", "no", "label", "No", "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, true)))));
       String sealed = Seal.seal(Seal.pub(scalar("audit-seed")), "digest", Dcbor.encode(q));
-      Map<String, Object> item = m("v", 1L, "k", "digest", "id", "dq_trip1", "sealed_sha256", Proto.hx(Proto.unb64u(sealed)));
+      Map<String, Object> item = m("v", 1L, "k", "digest", "id", "dq_trip1", "kind", "trip", "seq", 7L, "sealed_sha256", Proto.hx(Proto.unb64u(sealed)));
       qs.put(new JSONObject().put("id", "dq_trip1").put("from", "day-signer").put("item", Dcbor.toJson(signedObj("day-signer", "digest", item))).put("sealed", sealed));
     }
     o.put("questions", qs).put("marks", new JSONArray()).put("summary", JSONObject.NULL);
@@ -694,6 +697,12 @@ public final class DemoCircles {
       results.put(r.put("state", "queued").put("code", JSONObject.NULL).put("slot_at", slot).put("line", "Goes at the next slot."));
     }
     return new JSONObject().put("results", results).put("applied", applied()).put("words", words());
+  }
+
+  static Map<String, Object> withDeleted (Map<String, Object> m, boolean deleted) {
+    Map<String, Object> out = new LinkedHashMap<>(m);
+    out.put("deleted", deleted);
+    return out;
   }
 
   static JSONObject approvers () throws JSONException {

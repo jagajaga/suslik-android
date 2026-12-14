@@ -330,7 +330,8 @@ public class CirclesVectorsTest {
       Recovery.Contents got = Recovery.open(d, blob);
       Map<String, Object> plain = m(c.get("plain"));
       assertEquals(plain.get("recovery_approver"), Proto.hex(got.recoveryApprover));
-      assertEquals(m(plain.get("pins")).get("fingerprint"), got.fingerprint);
+      assertEquals(m(plain.get("pins")).get("components"), got.components);
+      assertEquals(m(plain.get("pins")).get("recovery_pub"), got.recoveryPub);
       assertEquals(l(plain.get("audit_seeds")).get(0), Proto.hex(got.auditSeed()));
       Map<String, Object> forged = new LinkedHashMap<>(blob);
       byte[] ct = Proto.unb64u(s(blob.get("ct")));

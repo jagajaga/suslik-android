@@ -15,9 +15,8 @@ import java.util.Map;
  * docs/API.md "The state, and the genesis"). The terminal QR is {@code suslik-genesis:v1:<code>:<components hash>}; the
  * typed path checks {@code components_mac} under the secret. The app pins the components from the QR or the code, never
  * from an answer, makes the audit key, the recovery code, the recovery approver key and the recovery blob, and sends the
- * genesis bundle under one HMAC. The recovery blob pins the components hash (the genesis' own fingerprint cannot be
- * inside a blob whose hash the genesis carries); on recovery the code's own recovery key and that hash identify the
- * genesis.
+ * genesis bundle under one HMAC. The recovery blob pins {components hash, recovery_pub} (the genesis' own fingerprint
+ * cannot be inside a blob whose hash the genesis carries); on recovery they identify the genesis.
  */
 public final class Enrolment {
   private Enrolment () { }
@@ -120,7 +119,7 @@ public final class Enrolment {
     Material m = new Material(code, salt, Proto.random(32), newScalar(), Recovery.derived(code, salt, t, mKib));
     List<byte[]> seeds = new ArrayList<>();
     seeds.add(m.auditSeed);
-    m.blob = Recovery.seal(m.derived, salt, new Recovery.Contents(m.recoveryApprover, seeds, componentsHash(components)));
+    m.blob = Recovery.seal(m.derived, salt, new Recovery.Contents(m.recoveryApprover, seeds, componentsHash(components), m.derived.recoveryPub()));
     m.blobBytes = Dcbor.encode(m.blob);
     return m;
   }
@@ -173,7 +172,7 @@ public final class Enrolment {
     Recovery.Derived d = Recovery.derived(code, Recovery.blobSalt(blob));
     Recovery.Contents c = Recovery.open(d, blob);
     if (!d.recoveryPub().equals(effectiveRecoveryPub)) throw new ProtoException("the code is not this server's recovery code");
-    if (!c.fingerprint.equals(componentsHash(Dcbor.map(genesis.get("components"), "components")))) {
+    if (!c.recoveryPub.equals(d.recoveryPub()) || !c.components.equals(componentsHash(Dcbor.map(genesis.get("components"), "components")))) {
       throw new ProtoException("the blob does not pin this genesis");
     }
     return c;
@@ -238,7 +237,7 @@ public final class Enrolment {
     Material m = material(components);
     List<byte[]> seeds = new ArrayList<>(oldAuditSeeds);
     seeds.add(m.auditSeed);
-    m.blob = Recovery.seal(m.derived, m.blobSalt, new Recovery.Contents(m.recoveryApprover, seeds, componentsHash(components)));
+    m.blob = Recovery.seal(m.derived, m.blobSalt, new Recovery.Contents(m.recoveryApprover, seeds, componentsHash(components), m.derived.recoveryPub()));
     m.blobBytes = Dcbor.encode(m.blob);
     Map<String, Object> nw = new LinkedHashMap<>();
     nw.put("key", Proto.keyId(m.recoveryApproverPub));
