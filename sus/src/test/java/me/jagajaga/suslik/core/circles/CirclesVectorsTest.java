@@ -388,4 +388,63 @@ public class CirclesVectorsTest {
       assertEquals(Proto.hex(got.recoveryApprover), Proto.hex(Recovery.open(d, mine).recoveryApprover));
     }
   }
+
+  // ------------------------------------------------------------------------------------------ render.json, sender-checks.json
+
+  /** The server's renders: body and preview hash as dhash({"text": T}), the hash the app's leaves carry. */
+  @Test public void renderHashesAreTheLeavesOwn () throws IOException {
+    List<Object> cases = l(vec("render.json").get("cases"));
+    assertTrue(cases.size() > 0);
+    for (Object o : cases) {
+      Map<String, Object> c = m(o);
+      assertEquals(s(c.get("name")), c.get("body_sha256"), AskCard.bodySha(s(c.get("body"))));
+      assertEquals(s(c.get("name")), c.get("preview_sha256"), AskCard.bodySha(s(c.get("preview"))));
+    }
+  }
+
+  /**
+   * The decisions desk-gate's sender checks: the chain replays here, every envelope's commitment is the app's, each
+   * leaf verifies under its signer (all but the forged one), the sender leaf names its page leaf, an owner body is in
+   * canonical form exactly where the sender says so, and the app's own leaves have the same fields.
+   */
+  @Test public void senderChecksDecisionsAreTheAppsShape () throws Exception {
+    Map<String, Object> v = vec("sender-checks.json");
+    Map<String, List<byte[]>> recs = new HashMap<>();
+    for (Object o : l(v.get("records_hex"))) {
+      byte[] raw = Proto.unhex(s(o));
+      recs.computeIfAbsent(s(m(Dcbor.decode(raw)).get("chain")), k -> new ArrayList<>()).add(raw);
+    }
+    Chains.State st = Chains.verify(Proto.unhex(s(v.get("genesis_hex"))), recs, null);
+    for (Object o : l(v.get("cases"))) {
+      Map<String, Object> c = m(o);
+      String name = s(c.get("name")), code = s(c.get("code"));
+      Map<String, Object> d = m(m(c.get("item")).get("decision"));
+      Map<String, Object> env = m(d.get("env"));
+      assertEquals(name, d.get("C"), Proto.hex(Proto.commitment(env)));
+      String pub = st.approvers.get(s(env.get("key"))).pub;
+      Map<String, Object> page = m(d.get("page")), sender = m(d.get("sender"));
+      for (Map<String, Object> it : java.util.Arrays.asList(page, sender)) {
+        boolean ok = Proto.verifyLeaf(env, m(it.get("leaf")), (Long) it.get("index"), l(it.get("path")), s(d.get("sig")), pub);
+        assertEquals(name, !"bad_signature".equals(code), ok);
+      }
+      Map<String, Object> sl = m(sender.get("leaf"));
+      assertEquals(name, Proto.hex(Proto.leafHash(m(page.get("leaf")))), sl.get("page_leaf"));
+      if (sl.get("body") instanceof Map) {
+        String text = s(m(sl.get("body")).get("text"));
+        // a body the sender passes is already in canonical form (the hidden-character refusal is the server's)
+        if (!"canonical_format".equals(code)) assertEquals(name, text, Canonical.form(text));
+        assertEquals(name, AskCard.bodySha(text), sl.get("body_sha256"));
+      }
+    }
+    // the app's own template decision has exactly the fields of the sender's "ok" one
+    Map<String, Object> ok = m(m(m(l(v.get("cases")).get(0)).get("item")).get("decision"));
+    DemoCircles.setState("ready");
+    CircleLog log = new CircleLog(DemoCircles.fingerprint());
+    log.merge(AsksFlowTest.get(Circles.LOGS));
+    AskCard card = AskCard.verify(CardRulesTest.item("ak_DANAAVAIL00000001"), log, new AsksFlowTest().keys(), System.currentTimeMillis(),
+      new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date()));
+    List<Map<String, Object>> mine = card.leaves(new AskCard.Send(), log.heads().get("approvers"));
+    assertEquals(new java.util.TreeSet<>(m(m(ok.get("page")).get("leaf")).keySet()), new java.util.TreeSet<>(mine.get(0).keySet()));
+    assertEquals(new java.util.TreeSet<>(m(m(ok.get("sender")).get("leaf")).keySet()), new java.util.TreeSet<>(mine.get(1).keySet()));
+  }
 }

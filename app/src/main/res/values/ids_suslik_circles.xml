@@ -93,4 +93,10 @@
   <item name="controller_suslikCirclesEnrol" type="id"/>
   <item name="edit_suslikAskBody" type="id"/>
   <item name="btn_suslikCirclesSettings" type="id"/>
+  <item name="btn_suslikCirclesStopAll" type="id"/>
+  <item name="btn_suslikCirclesLiftStop" type="id"/>
+  <item name="btn_suslikCirclesTrip" type="id"/>
+  <item name="btn_suslikCirclesTripAdd" type="id"/>
+  <item name="btn_suslikAskersReinvite" type="id"/>
+  <item name="btn_suslikAskersReinvited" type="id"/>
 </resources>

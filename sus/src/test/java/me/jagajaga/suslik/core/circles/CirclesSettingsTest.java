@@ -1,0 +1,113 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core.circles;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Settings ▸ Circles against the demo front desk: Stop all release and lifting it, trips (the typed line, confirming
+ * the candidate, editing, deleting), and Re-invite everyone (one invite per person who had one, in one envelope).
+ */
+// feature: circles.stop_all, circles.trips, askers.reinvite
+public class CirclesSettingsTest {
+  CircleLog log;
+  long ctr = 500;
+
+  @Before public void world () throws Exception {
+    DemoCircles.setState("ready");
+    log = new CircleLog(DemoCircles.fingerprint());
+    log.merge(AsksFlowTest.get(Circles.LOGS));
+  }
+
+  Object post (String path, String op, List<Map<String, Object>> leaves, Map<String, Object> extra) throws Exception {
+    Proto.Prepared p = Circles.prepare(log, op, Proto.keyId(DemoCircles.devicePub()), ctr++, leaves);
+    Object r = AsksFlowTest.post("POST", path, Circles.body(p.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), p.message))), extra));
+    log.merge(AsksFlowTest.get(Circles.LOGS + "?since=" + log.since()));
+    return r;
+  }
+
+  @Test public void stopAllAndLiftIt () throws Exception {
+    assertTrue(post(Circles.CHANGES, "stop.all", Collections.singletonList(Circles.stopAll(log)), null) instanceof String);
+    Chains.Record stop = log.state().latest("release", "stop");
+    assertEquals("stop.all", stop.op());
+    assertTrue(post(Circles.CHANGES, "lift.stop", Collections.singletonList(Circles.liftStop(log, stop.hash)), null) instanceof String);
+    Chains.Record lifted = log.state().latest("release", "stop");
+    assertEquals("lift.stop", lifted.op());
+    assertEquals(stop.hash, lifted.body().get("stop"));
+  }
+
+  @Test public void aTripIsTypedAsOneLine () throws Exception {
+    String c = Circles.tripContent("2027-03-04 – 2027-03-09, Portugal, Lisbon");
+    JSONObject o = new JSONObject(c);
+    assertEquals("2027-03-04", o.getString("from"));
+    assertEquals("2027-03-09", o.getString("to"));
+    assertEquals("Portugal", o.getString("country"));
+    assertEquals("Lisbon", o.getString("city"));
+    assertEquals("2027-03-04 – 2027-03-09, Portugal, Lisbon", Circles.tripLine(c));
+    assertTrue(new JSONObject(Circles.tripContent("2027-03-04 to 2027-03-09, Portugal")).isNull("city"));
+    assertNull("ends before it starts", Circles.tripContent("2027-03-09 - 2027-03-04, Portugal"));
+    assertNull(Circles.tripContent("next week, Portugal"));
+    assertEquals("", Circles.tripLine("not json"));
+  }
+
+  static JSONObject trip (JSONArray trips, String state) {
+    for (int i = 0; i < trips.length(); i++) if (state.equals(trips.getJSONObject(i).getString("state"))) return trips.getJSONObject(i);
+    return null;
+  }
+
+  @Test public void confirmEditAndDeleteATrip () throws Exception {
+    JSONObject cand = trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "candidate");
+    assertNotNull(cand);
+    String id = cand.getString("id");
+    assertTrue(post(Circles.CHANGES, "trip.confirm", Collections.singletonList(Circles.tripConfirm(log, id, cand.getString("sha"), false)), null) instanceof String);
+    JSONObject conf = trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "confirmed");
+    assertEquals(id, conf.getString("id"));
+    assertNull(trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "candidate"));
+    // edited: a new content row, its hash in the leaf, the row in `content`
+    String text = Circles.tripContent("2027-05-01 – 2027-05-03, Spain, Madrid");
+    Map.Entry<String, Map<String, Object>> row = CircleLog.newContent(text);
+    Map<String, Object> rows = new LinkedHashMap<>();
+    rows.put(row.getKey(), row.getValue());
+    Map<String, Object> extra = new LinkedHashMap<>();
+    extra.put("content", rows);
+    assertTrue(post(Circles.CHANGES, "trip.confirm", Collections.singletonList(Circles.tripConfirm(log, id, row.getKey(), false)), extra) instanceof String);
+    assertEquals(text, log.text(row.getKey()));
+    assertEquals("2027-05-01 – 2027-05-03, Spain, Madrid", trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "confirmed").getString("line"));
+    assertEquals(1L, log.state().version("release", "trip:" + id) - 1);
+    assertTrue(post(Circles.CHANGES, "trip.confirm", Collections.singletonList(Circles.tripConfirm(log, id, row.getKey(), true)), null) instanceof String);
+    assertEquals(0, AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips").length());
+  }
+
+  @Test public void reinviteEveryoneWhoHadAnInvite () throws Exception {
+    List<String> people = new ArrayList<>();
+    for (String p : log.people()) if (!log.askersOf(p).isEmpty()) people.add(p);
+    assertEquals(3, people.size());
+    List<Map<String, Object>> leaves = new ArrayList<>();
+    List<Circles.Invite> invites = new ArrayList<>();
+    for (String p : people) {
+      Circles.Invite inv = Circles.invite(log, p, System.currentTimeMillis() + 7 * 86400000L);
+      invites.add(inv);
+      leaves.add(inv.leaf);
+    }
+    Object r = post(Circles.REINVITE_ALL, "asker.invite", leaves, null);
+    assertTrue(String.valueOf(r), r instanceof String);
+    assertEquals(log.pinned, new JSONObject((String) r).getString("fingerprint"));
+    for (int i = 0; i < people.size(); i++) assertEquals(people.get(i), log.askers().get(invites.get(i).asker).person);
+  }
+}

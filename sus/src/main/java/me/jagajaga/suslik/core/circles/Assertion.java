@@ -72,10 +72,15 @@ public final class Assertion {
 
   /** What an asker's browser makes (the demo and tests only): {cred, authenticatorData, clientDataJSON, signature, gate_nonce, ts}. */
   public static Map<String, Object> make (java.security.PrivateKey priv, Map<String, Object> ask, String host, String gateNonce, long ts) {
+    return make(priv, ask, host, gateNonce, ts, (byte) (FLAG_UP | FLAG_UV));
+  }
+
+  /** The same with the authenticator's [flags] byte as given (tests: a passkey that skipped user verification). */
+  static Map<String, Object> make (java.security.PrivateKey priv, Map<String, Object> ask, String host, String gateNonce, long ts, byte flags) {
     byte[] challenge = Proto.webauthnChallenge(gateNonce, ts, Proto.askSha256(ask));
     String cd = "{\"type\":\"webauthn.get\",\"challenge\":\"" + Proto.b64u(challenge) + "\",\"origin\":\"https://" + host + "\",\"crossOrigin\":false}";
     byte[] cdj = cd.getBytes(StandardCharsets.UTF_8);
-    byte[] ad = Proto.concat(Proto.sha256(host.getBytes(StandardCharsets.US_ASCII)), new byte[] {FLAG_UP | FLAG_UV, 0, 0, 0, 7});
+    byte[] ad = Proto.concat(Proto.sha256(host.getBytes(StandardCharsets.US_ASCII)), new byte[] {flags, 0, 0, 0, 7});
     byte[] der = Proto.rawToDer(Proto.unb64u(Proto.signRaw(priv, Proto.concat(ad, Proto.sha256(cdj)))));
     Map<String, Object> a = new java.util.LinkedHashMap<>();
     a.put("cred", "Y3JlZA");

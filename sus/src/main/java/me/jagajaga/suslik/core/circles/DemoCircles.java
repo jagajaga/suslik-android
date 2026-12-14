@@ -147,6 +147,8 @@ public final class DemoCircles {
     records.clear();
     for (String c : Proto.CHAINS) records.put(c, new ArrayList<>());
     content.clear();
+    candidateTrip = null;
+    candidateSha = null;
     cards.clear();
     askerPubs.clear();
     nonces.clear();
@@ -166,6 +168,7 @@ public final class DemoCircles {
       anchor(defaultBundle());
       seedWorld();
       if (!"empty".equals(s)) seedAsks("forged".equals(s));
+      if (!"empty".equals(s)) seedTrip();
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }
@@ -479,7 +482,9 @@ public final class DemoCircles {
       {"askedBy", "Asked by"}, {"people", "People who can ask"}, {"circles", "Circles"}, {"newCircle", "New circle"}, {"name", "Name"},
       {"scan", "Scan the QR in the terminal"}, {"enrol", "Set up circles"}, {"recoveryShown", "Write this code down. It is shown once."},
       {"recoveryTypeBack", "Type the code back"}, {"devices", "Devices"}, {"history", "Asks and answers"}, {"asks", "Asks"},
-      {"componentsMismatch", "The server's keys don't match the code. Don't continue."}, {"recover", "Use my recovery code"}
+      {"componentsMismatch", "The server's keys don't match the code. Don't continue."}, {"recover", "Use my recovery code"},
+      {"stopAll", "Stop all release"}, {"liftStop", "Release again"}, {"addTrip", "Add a trip"}, {"tripFormat", "2027-03-04 \u2013 2027-03-09, Portugal, Lisbon"},
+      {"isThisATrip", "Is this a trip?"}, {"delete", "Delete"}
     };
     JSONObject o = new JSONObject();
     for (String[] kv : w) o.put(kv[0], kv[1]);
@@ -522,6 +527,10 @@ public final class DemoCircles {
         List<Map<String, Object>> leaves = appendJson(b);
         Map<String, Object> body = Dcbor.map(leaves.get(0).get("body"), "body");
         return new JSONObject().put("asker", body.get("asker")).put("host", HOST).put("fingerprint", fingerprint()).put("expires_at", body.get("expires_at")).toString();
+      }
+      case Circles.REINVITE_ALL: {
+        appendJson(b);
+        return new JSONObject().put("host", HOST).put("fingerprint", fingerprint()).toString();
       }
       case Circles.SETTINGS: return settings().toString();
       case Circles.CHANGES: {
@@ -808,6 +817,45 @@ public final class DemoCircles {
     return o.put("people", people);
   }
 
+  /** The candidate trip the demo's calendar suggests (invented: a week in Portugal), until he confirms or deletes it. */
+  private static String candidateTrip, candidateSha;
+
+  private static void seedTrip () throws JSONException {
+    candidateTrip = "tr_PORTUG4L";
+    Map.Entry<String, Map<String, Object>> c = CircleLog.newContent(Circles.tripContent(day(38) + " \u2013 " + day(44) + ", Portugal, Lisbon"));
+    content.put(c.getKey(), Proto.b64u(Dcbor.encode(c.getValue())));
+    candidateSha = c.getKey();
+  }
+
+  private static String contentText (String sha) {
+    String row = content.get(sha);
+    if (row == null) return null;
+    return (String) Dcbor.map(Dcbor.decode(Proto.unb64u(row)), "row").get("text");
+  }
+
+  /** Trips: each trip.confirm in the release chain (newest per trip, deleted ones gone), then the candidate if untouched. */
+  static JSONArray trips () throws JSONException {
+    Map<String, Map<String, Object>> latest = new LinkedHashMap<>();
+    for (byte[] raw : records.get("release")) {
+      Map<String, Object> leaf = Dcbor.map(Dcbor.map(Dcbor.decode(raw), "record").get("leaf"), "leaf");
+      if ("trip.confirm".equals(leaf.get("op"))) {
+        Map<String, Object> body = Dcbor.map(leaf.get("body"), "body");
+        latest.put((String) body.get("trip"), body);
+      }
+    }
+    JSONArray out = new JSONArray();
+    for (Map<String, Object> b : latest.values()) {
+      if (Boolean.TRUE.equals(b.get("deleted"))) continue;
+      String text = contentText((String) b.get("sha"));
+      out.put(new JSONObject().put("id", b.get("trip")).put("sha", b.get("sha")).put("state", "confirmed").put("line", text == null ? "A trip" : Circles.tripLine(text)));
+    }
+    if (candidateTrip != null && !latest.containsKey(candidateTrip)) {
+      out.put(new JSONObject().put("id", candidateTrip).put("sha", candidateSha).put("state", "candidate")
+        .put("line", Circles.tripLine(contentText(candidateSha)) + " (from your calendar)"));
+    }
+    return out;
+  }
+
   static JSONObject settings () throws JSONException {
     JSONObject o = page("Circles", "How the front desk answers for you.");
     o.put("owner_name", new JSONObject().put("value", OWNER));
@@ -818,7 +866,7 @@ public final class DemoCircles {
     o.put("wording", new JSONArray());
     o.put("calendars", new JSONArray().put(new JSONObject().put("id", "cal_home").put("class", "mine").put("line", "Personal")));
     o.put("segments", new JSONObject().put("tz", "Europe/Lisbon").put("days", new JSONArray()));
-    o.put("trips", new JSONArray());
+    o.put("trips", trips());
     o.put("budgets", new JSONObject());
     o.put("asker_host", new JSONObject().put("name", HOST).put("can_set", false).put("line", "Set on your server."));
     o.put("auto_explainer", new JSONObject().put("title", "Answer automatically").put("text", "An automatic answer is marked as automatic on the asker's page, so an answer that waits for you tells them something stopped it."));

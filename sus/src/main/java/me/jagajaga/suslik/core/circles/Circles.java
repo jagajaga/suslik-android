@@ -35,6 +35,7 @@ public final class Circles {
   public static final String PEOPLE = "/api/v1/circles/people";
   public static final String ASKERS = "/api/v1/askers";
   public static final String INVITES = ASKERS + "/invites";
+  public static final String REINVITE_ALL = ASKERS + "/reinvite-all";
   public static final String SETTINGS = "/api/v1/circles-settings";
   public static final String CHANGES = "/api/v1/circles/changes";
   public static final String LOGS = "/api/v1/logs";
@@ -193,6 +194,54 @@ public final class Circles {
 
   public static Map<String, Object> stopAll (CircleLog log) {
     return change(log, "release", "stop.all", "stop", m("on", true));
+  }
+
+  /** lift.stop: names the stop.all record it lifts by its hash. */
+  public static Map<String, Object> liftStop (CircleLog log, String stopRecordHash) {
+    Proto.unhex32(stopRecordHash);
+    return change(log, "release", "lift.stop", "stop", m("stop", stopRecordHash));
+  }
+
+  /**
+   * trip.confirm for trip [trip] whose content row hashes to [sha]: with the contours its last record named (none for
+   * a new trip) and no receivers (everyone whose policy allows its contours and some whereabouts), or deleted.
+   */
+  @SuppressWarnings("unchecked")
+  public static Map<String, Object> tripConfirm (CircleLog log, String trip, String sha, boolean deleted) {
+    Proto.unhex32(sha);
+    List<Object> contours = new ArrayList<>();
+    Chains.Record last = log.state().latest("release", "trip:" + trip);
+    if (last != null && last.body().get("contours") instanceof List) contours.addAll((List<Object>) last.body().get("contours"));
+    return change(log, "release", "trip.confirm", "trip:" + trip, m("trip", trip, "sha", sha, "contours", contours, "deleted", deleted));
+  }
+
+  private static final java.util.regex.Pattern TRIP = java.util.regex.Pattern.compile(
+    "^\\s*(\\d{4}-\\d{2}-\\d{2})\\s*(?:\u2013|\u2014|-|to)\\s*(\\d{4}-\\d{2}-\\d{2})\\s*,\\s*([^,]+?)\\s*(?:,\\s*([^,]+?)\\s*)?$");
+
+  /**
+   * A trip typed as one line, "2027-03-04 – 2027-03-09, Portugal, Lisbon" (the city may be left out), as its content:
+   * JSON text {from, to, country, city}; null when it does not read as one or ends before it starts.
+   */
+  public static String tripContent (String line) {
+    java.util.regex.Matcher mt = TRIP.matcher(line == null ? "" : line);
+    if (!mt.matches() || mt.group(2).compareTo(mt.group(1)) < 0) return null;
+    try {
+      return new org.json.JSONObject().put("from", mt.group(1)).put("to", mt.group(2)).put("country", mt.group(3))
+        .put("city", mt.group(4) == null ? org.json.JSONObject.NULL : mt.group(4)).toString();
+    } catch (org.json.JSONException e) {
+      return null;
+    }
+  }
+
+  /** A trip's content back as the line it is typed as (empty when the row is not a trip). */
+  public static String tripLine (String content) {
+    try {
+      org.json.JSONObject o = new org.json.JSONObject(content);
+      String city = o.opt("city") instanceof String ? ", " + o.getString("city") : "";
+      return o.getString("from") + " \u2013 " + o.getString("to") + ", " + o.getString("country") + city;
+    } catch (org.json.JSONException | NullPointerException e) {
+      return "";
+    }
   }
 
   /** heads.min after every signed change (on the direct path too), naming the newest record of each chain. */

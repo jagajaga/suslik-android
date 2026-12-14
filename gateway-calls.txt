@@ -13,6 +13,7 @@ DELETE /api/v1/askers/:id                                      # app/circles/Sus
 POST /api/v1/askers/:id/confirm                                # app/circles/SusAskersController.kt (typeCode)
 POST /api/v1/askers/:id/nonce                                  # app/circles/SusAskersController.kt (device)
 POST /api/v1/askers/invites                                    # app/circles/SusAskersController.kt (invite)
+POST /api/v1/askers/reinvite-all                              # app/circles/SusAskersController.kt (reinviteAll)
 GET /api/v1/asks                                               # app/circles/SusAsksController.kt
 GET /api/v1/asks/:id/check                                     # app/circles/SusAsksController.kt (SusAskEditController)
 POST /api/v1/asks/:id/check                                    # app/circles/SusAsksController.kt (SusAskEditController)
@@ -259,3 +260,4 @@ GET /api/v1/uploads/:id                                        # core/GatewayBac
 PATCH /api/v1/uploads/:id                                      # core/GatewayBackend.java:571
 GET /app/suslik.apk                                            # app/ui/SusUpdater.java:212, app/ui/SusUpdater.java:383 (core/UpdateDownload.java:195)
 GET /app/version.json                                          # app/ui/SusUpdater.java:202
+POST asker:/v1/narrow                                          # app/circles/SusCirclesStore.kt (postDirect: a decision while the server is down)

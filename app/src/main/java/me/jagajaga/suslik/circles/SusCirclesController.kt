@@ -20,9 +20,9 @@ import org.thunderdog.challegram.ui.ListItem
  * circles (each with its members and its policy in the app's own words), the people who can ask and "Invite someone
  * new", the approving devices and the recovery code, and the front desk's settings: the name askers see, digest
  * times, quiet hours, delivery, calendars, and the lines the server writes for segments, trips, wording and the asker
- * host. Each Save is one signed change (POST /api/v1/circles/changes).
+ * host; trips (confirm, edit, add) and Stop all release. Each Save is one signed change (POST /api/v1/circles/changes).
  */
-// feature: circles.edit, circles.settings, circles.calendars, askers.list, approvers.manage
+// feature: circles.edit, circles.settings, circles.calendars, circles.trips, circles.stop_all, askers.list, approvers.manage
 class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikCircles
 
@@ -62,7 +62,29 @@ class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(cont
       w("approvers")?.let { row(R.id.btn_suslikCirclesApprovers, R.drawable.baseline_fingerprint_24, it, log.state().validKeys().keys.mapNotNull { k -> log.approverName(k) }.joinToString(", "), SusMemoryRows.BLUE) },
       w("recoveryCode")?.let { button(R.id.btn_suslikCirclesRecovery, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.AMBER) },
     ))
+    // Stop all release: a narrowing, so it also goes straight to the asker page; lifting it is an ordinary change
+    val stop = log.state().latest("release", "stop")
+    val stopRow = if (stop?.op() == "stop.all") w("liftStop")?.let { button(R.id.btn_suslikCirclesLiftStop, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN, stop.hash) }
+      else w("stopAll")?.let { button(R.id.btn_suslikCirclesStopAll, R.drawable.baseline_block_24, it, SusMemoryRows.RED) }
+    if (stopRow != null) {
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(listOf(stopRow))
+    }
     val s = settings ?: return@buildList
+    // trips: confirmed and candidate, each opening confirm / edit / delete; "Add a trip"
+    val tripRows = ArrayList<ListItem>()
+    val trips = s.optJSONArray("trips")
+    if (trips != null) for (i in 0 until trips.length()) {
+      val t = trips.optJSONObject(i) ?: continue
+      val candidate = t.optString("state") == "candidate"
+      tripRows += row(R.id.btn_suslikCirclesTrip, R.drawable.baseline_flight_24, t.optString("line"), if (candidate) w("isThisATrip") else null,
+        if (candidate) SusMemoryRows.AMBER else SusMemoryRows.GREEN, t)
+    }
+    w("addTrip")?.let { tripRows += button(R.id.btn_suslikCirclesTripAdd, R.drawable.baseline_add_24, it) }
+    if (tripRows.isNotEmpty()) {
+      w("trips")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(tripRows)
+    }
     val prefs = ArrayList<ListItem>()
     w("displayName")?.let { prefs += row(R.id.btn_suslikCirclesName, R.drawable.baseline_person_24, it, log.ownerName() ?: s.optJSONObject("owner_name")?.optString("value"), SusMemoryRows.BLUE) }
     w("digestTimes")?.let { prefs += row(R.id.btn_suslikCirclesDigest, R.drawable.baseline_access_time_24, it, s.optJSONObject("digest")?.optJSONArray("times")?.let { a -> (0 until a.length()).joinToString(", ") { i -> a.optString(i) } }, SusMemoryRows.BLUE) }
@@ -118,7 +140,46 @@ class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(cont
         pickOne(w("delivery") ?: return, options.map { it }, options.indexOf(s.optString("delivery"))) { i -> log?.let { change(Circles.setting(it, "delivery", options[i])) } }
       }
       R.id.btn_suslikCirclesCalendars -> calendars()
+      R.id.btn_suslikCirclesStopAll -> if (log != null) {
+        signed(w("stopAll") ?: return, "stop.all", listOf(Circles.stopAll(log)), "POST", Circles.CHANGES, "stop", direct = true)
+      }
+      R.id.btn_suslikCirclesLiftStop -> {
+        val hash = payload(item) as? String ?: return
+        if (log != null) change(Circles.liftStop(log, hash))
+      }
+      R.id.btn_suslikCirclesTrip -> (payload(item) as? JSONObject)?.let { trip(it) }
+      R.id.btn_suslikCirclesTripAdd -> editTrip(Circles.newId("tr_"), "")
     }
+  }
+
+  /** A trip: confirm a candidate, edit it (dates, country, city, typed as one line), or delete it; each a signed trip.confirm. */
+  private fun trip(t: JSONObject) {
+    val id = t.optString("id")
+    val sha = t.optString("sha")
+    val actions = ArrayList<Pair<String, () -> Unit>>()
+    if (t.optString("state") == "candidate") w("confirm")?.let { actions += it to { confirmTrip(id, sha, null, false) } }
+    w("edit")?.let { actions += it to { editTrip(id, SusCirclesStore.log(context())?.text(sha)?.let { c -> Circles.tripLine(c) }.orEmpty()) } }
+    w("delete")?.let { actions += it to { confirmTrip(id, sha, null, true) } }
+    if (actions.isEmpty()) return
+    choose(actions.map { it.first }) { i -> actions[i].second() }
+  }
+
+  private fun editTrip(id: String, value: String) {
+    ask(w("tripFormat")?.let { f -> (w("trips") ?: "") + "\n" + f } ?: w("addTrip") ?: return, value) { line ->
+      val content = Circles.tripContent(line) ?: return@ask false
+      val c = me.jagajaga.suslik.core.circles.CircleLog.newContent(content)
+      confirmTrip(id, c.key, c.value, false)
+      SusCirclesStore.log(context())?.putContent(c.key, content)
+      true
+    }
+  }
+
+  /** trip.confirm with the contours its last record named (none for a new trip): who receives it follows the policies. */
+  private fun confirmTrip(id: String, sha: String, row: Map<String, Any?>?, deleted: Boolean) {
+    val log = SusCirclesStore.log(context()) ?: return
+    val leaf = Circles.tripConfirm(log, id, sha, deleted)
+    signed(w(if (deleted) "delete" else "save") ?: "", "trip.confirm", listOf(leaf), "POST", Circles.CHANGES, "trip:" + id,
+      extra = row?.let { mapOf("content" to mapOf(sha to it)) })
   }
 
   /** Classify a calendar: mine, shared, not mine (the answer words them). */

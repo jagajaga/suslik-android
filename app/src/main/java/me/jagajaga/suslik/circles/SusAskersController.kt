@@ -24,7 +24,7 @@ import org.thunderdog.challegram.ui.ListItem
  * Settings ▸ Circles ▸ People who can ask (§15.1, feature askers.list): everyone the front desk knows, people who exist
  * only in its own records included, each opening the same person page; and "Invite someone new".
  */
-// feature: askers.list, askers.invite
+// feature: askers.list, askers.invite, askers.reinvite
 class SusAskersController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikAskers
 
@@ -46,12 +46,50 @@ class SusAskersController(context: Context, tdlib: Tdlib) : SusCirclesBase(conte
     w("inviteNew")?.let { rows += button(R.id.btn_suslikAskersInvite, R.drawable.baseline_person_add_24, it, SusMemoryRows.GREEN) }
     if (!a.optBoolean("can_invite", true)) text(a.optString("invite_refused"), true)
     addCard(rows)
+    // after a reset or a changed address: one new invite per person who had one, each link shown on their page
+    val log = SusCirclesStore.log(context())
+    if (reinvited.isNotEmpty()) {
+      w("sendAgain")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(reinvited.map { (pe, link) -> row(R.id.btn_suslikAskersReinvited, R.drawable.baseline_link_24, personName(pe), link, SusMemoryRows.GREEN, pe) })
+    } else if (log != null && a.optBoolean("can_invite", true) && log.people().any { log.askersOf(it).isNotEmpty() }) {
+      w("reinviteAll")?.let {
+        add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+        addCard(listOf(button(R.id.btn_suslikAskersReinvite, R.drawable.baseline_refresh_24, it, SusMemoryRows.AMBER)))
+      }
+    }
+  }
+
+  /** The links "Re-invite everyone" made, person → link: shown here and on each person's page while this screen lives. */
+  private val reinvited = LinkedHashMap<String, String>()
+
+  private fun reinviteAll() {
+    val log = SusCirclesStore.log(context()) ?: return
+    val host = SusCirclesStore.host(context()) ?: return needsServer()
+    val people = log.people().filter { log.askersOf(it).isNotEmpty() }
+    if (people.isEmpty()) return
+    val exp = System.currentTimeMillis() + 7L * 86400000
+    val invites = people.map { it to Circles.invite(log, it, exp) }
+    choose(listOf(w("reinviteAll") ?: return)) {
+      signed(w("reinviteAll") ?: "", "asker.invite", invites.map { it.second.leaf }, "POST", Circles.REINVITE_ALL, "", needsServer = true) { json ->
+        val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
+        if (o != null && o.optString("fingerprint").isNotEmpty() && o.optString("fingerprint") != log.pinned) {
+          UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+          return@signed
+        }
+        val h = o?.optString("host")?.ifEmpty { null } ?: host
+        reinvited.clear()
+        for ((pe, inv) in invites) reinvited[pe] = inv.link(h, log.pinned)
+        load()
+      }
+    }
   }
 
   override fun onClick(v: View) {
     when (v.id) {
       R.id.btn_suslikAskersPerson -> (payload(v.tag as? ListItem) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikAskersInvite -> inviteNew(this, tdlib)
+      R.id.btn_suslikAskersReinvite -> reinviteAll()
+      R.id.btn_suslikAskersReinvited -> (payload(v.tag as? ListItem) as? String)?.let { pe -> navigateTo(SusAskerController(context(), tdlib, pe, reinvited[pe])) }
     }
   }
 
@@ -75,13 +113,13 @@ class SusAskersController(context: Context, tdlib: Tdlib) : SusCirclesBase(conte
  * here), Revoke, and their asks and answers. With no id it is "Invite someone new": name and circle first.
  */
 // feature: askers.invite, askers.confirm, askers.revoke, circles.preview, people.asks_history
-class SusAskerController(context: Context, tdlib: Tdlib, private var person: String?) : SusCirclesBase(context, tdlib) {
+class SusAskerController(context: Context, tdlib: Tdlib, private var person: String?, madeLink: String? = null) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikAsker
   override fun getName(): CharSequence = person?.let { personName(it) } ?: w("inviteNew").orEmpty()
 
   /** The invite made on this screen: its link stays here while it is unused ("Send again"). */
-  private var link: String? = null
-  private var showQr = false
+  private var link: String? = madeLink
+  private var showQr = madeLink != null
 
   private fun me(): JSONObject? {
     val ps = answer?.optJSONArray("people") ?: return null

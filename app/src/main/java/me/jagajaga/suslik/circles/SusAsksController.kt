@@ -412,9 +412,9 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private val card: Ask
   }
 
   private fun verdict(text: String, sha: String, v: JSONObject?) {
-    val log = SusCirclesStore.log(context())
+    val log = SusCirclesStore.log(context()) ?: return
     val obj = v?.optJSONObject("obj")?.let { Dcbor.map(Dcbor.fromJsonValue(it), "verdict") }
-    val pub = log?.state()?.components?.get("draft-check")
+    val pub = log.state()?.components?.get("draft-check")
     if (obj == null || pub == null || v.optString("by") != "draft-check" || obj["body_sha256"] != sha
       || !Proto.componentVerify(pub, "draft-check", "verdict", obj, v.optString("sig"))) {
       checking = false
