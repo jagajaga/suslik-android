@@ -90,7 +90,7 @@ public class PeersScreensGuardTest {
     String keep = c.substring(c.indexOf("private fun keepRevocation"), c.indexOf("private fun revoke"));
     assertTrue("kept only after Peers.openRevocation's checks", keep.indexOf("Peers.openRevocation(") < keep.indexOf("keepRevocation(context(), notice)"));
     String revoke = c.substring(c.indexOf("private fun revoke"), c.indexOf("override fun load"));
-    assertTrue("sending is behind a confirmation", revoke.indexOf("confirm(") >= 0 && revoke.indexOf("confirm(") < revoke.indexOf("sendRevocation("));
+    assertTrue("sending is behind a confirmation (with its switch: CirclesDialogsGuardTest)", revoke.indexOf("confirmWithSwitch(") >= 0 && revoke.indexOf("confirmWithSwitch(") < revoke.indexOf("sendRevocation("));
     String base = code("SusPeersBase.kt");
     String send = base.substring(base.indexOf("fun sendRevocation"), base.indexOf("fun server"));
     assertTrue("only to a peer's federation endpoint", send.contains("Peers.noticeUrl(it)"));
