@@ -141,7 +141,8 @@ object SusDemoLinks {
               org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.core.FakeBackend.setNetwork("normal") }, 1500)
             } else if (++tries < 20) org.thunderdog.challegram.tool.UI.post({ tap() }, 500) else android.util.Log.i("Suslik", "remove offline: false")
           }
-          org.thunderdog.challegram.tool.UI.post({ tap() }, 1000)
+          // late enough that the capture (3 s after the link, then its dump) lands inside the toast's 3.5 s
+          org.thunderdog.challegram.tool.UI.post({ tap() }, 3500)
         }
         "enrol" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
         "settings" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
