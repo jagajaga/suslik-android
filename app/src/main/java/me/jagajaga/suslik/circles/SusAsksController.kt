@@ -13,6 +13,7 @@ import me.jagajaga.suslik.core.circles.Canonical
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.Dcbor
 import me.jagajaga.suslik.core.circles.Digest
+import me.jagajaga.suslik.core.circles.DigestGroups
 import me.jagajaga.suslik.core.circles.Proto
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusDemo
@@ -84,16 +85,36 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     return SusCirclesStore.keepAsksWaiting(context(), a, cards).line(answer?.optJSONObject("words"))
   }
 
+  /**
+   * The digest's lines, with its grouped ones (no_draft, review, held) counted from the cards this page verified, by
+   * desk-core's own table ([DigestGroups]), so they agree with the cards below them and follow a send or a lift at
+   * once. The digest's own lines stay as it words them; so do all of them while the page holds only some of the asks
+   * (a collapsed peer, a next page), since the rest are counted where they are.
+   */
+  private fun digestLines(d: JSONObject): List<String> {
+    val a = answer
+    val whole = a != null && (a.optJSONArray("collapsed")?.length() ?: 0) == 0 && (a.isNull("cursor") || a.optString("cursor").isEmpty())
+    val lines = d.optJSONArray("lines")
+    val out = ArrayList<String>()
+    if (lines != null) for (i in 0 until lines.length()) {
+      val l = lines.optJSONObject(i) ?: continue
+      if (whole && DigestGroups.grouped(l.optString("id"))) continue
+      l.optString("text").takeIf { it.isNotEmpty() }?.let { out += it }
+    }
+    if (whole) {
+      val queue = SusCirclesStore.queue(context())
+      out += DigestGroups.lines(DigestGroups.count(cards) { queue.waiting(it) }, a?.optJSONObject("words"))
+    }
+    return out
+  }
+
   private fun MutableList<ListItem>.digestCard(d: JSONObject) {
     val rows = ArrayList<ListItem>()
     val ready = cards.filter { it.ok() && it.ready }
     rows += row(R.id.btn_suslikAsksDigest, R.drawable.baseline_inbox_24, d.optString("title"),
       listOfNotNull(d.optString("text").ifEmpty { null }, asksLine()).joinToString("\n").ifEmpty { null }, SusMemoryRows.BLUE)
     if (ready.isNotEmpty()) wn("sendReady", ready.size)?.let { rows += button(R.id.btn_suslikAsksSendReady, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN) }
-    val lines = d.optJSONArray("lines")
-    if (lines != null) for (i in 0 until lines.length()) lines.optJSONObject(i)?.optString("text")?.takeIf { it.isNotEmpty() }?.let {
-      rows += row(R.id.btn_suslikAsksDigestLine, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY)
-    }
+    for (line in digestLines(d)) rows += row(R.id.btn_suslikAsksDigestLine, R.drawable.baseline_info_24, line, null, SusMemoryRows.GREY)
     for ((id, q) in opened) {
       rows += row(R.id.btn_suslikAsksQuestion, R.drawable.baseline_help_outline_24, q["text"] as? String ?: "", q["detail"] as? String, SusMemoryRows.AMBER)
       @Suppress("UNCHECKED_CAST")

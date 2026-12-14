@@ -13,7 +13,7 @@ import org.junit.Test;
 
 /** The one plural rule (CLDR cardinal, en and ru) at the counts where the forms turn. */
 public class PluralTest {
-  // jagajaga/suslik frontdesk/plural_vectors.json at feat/circles-core 7fe49800 (unchanged since 43ee6082) (with core_words.json), byte for byte
+  // jagajaga/suslik frontdesk/plural_vectors.json at feat/circles-core 2e4b7730 (unchanged since 43ee6082) (with core_words.json), byte for byte
   static final String VECTORS_SHA256 = "3644d2285359eed4e40a214366de458dd744f92c78a119309d584676f2752373";
 
   /** Every reader gives the shared vectors' forms: {lang: {n: form}}. */

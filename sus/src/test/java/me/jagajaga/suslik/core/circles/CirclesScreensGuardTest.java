@@ -164,6 +164,15 @@ public class CirclesScreensGuardTest {
       assertEquals(k + " in en and ru", 2, words.split(k, -1).length - 1);
   }
 
+  /** The Asks row counts its grouped lines from the verified cards by desk-core's table (CardRulesTest pins the counts). */
+  @Test public void theAsksRowGroupsByTheDigestsTable () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt"))).replaceAll("\\s+", " ");
+    assertTrue("the digest card's lines are digestLines", asks.contains("for (line in digestLines(d)) rows += row(R.id.btn_suslikAsksDigestLine"));
+    assertTrue("the grouped lines come from the cards", asks.contains("if (whole && DigestGroups.grouped(l.optString(\"id\"))) continue")
+      && asks.contains("out += DigestGroups.lines(DigestGroups.count(cards) { queue.waiting(it) }, a?.optJSONObject(\"words\"))"));
+    assertFalse("no other place reads the digest's lines", asks.replace("val lines = d.optJSONArray(\"lines\")", "").contains("optJSONArray(\"lines\")"));
+  }
+
   @Test public void aHeldVerdictIsConfirmedOnlyOnItsOwnScreen () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("the Send chip asks the card", asks.contains("if (c.sendableInOneTap()) w(\"send\")"));
@@ -321,9 +330,9 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core 7fe49800,
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core 2e4b7730,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "cc4bbb41bcc9998f3ae937c3b457e1fb6132f1bc6d54b16d2b3c33793173739c";
+  static final String CORE_WORDS_SHA256 = "5a6b16d7575c9ed14bc36e31d015b3c78851024ddba844abb8fb39716fba77f9";
 
   @Test public void theServerWordsAreVendoredAsTheyAre () throws Exception {
     byte[] b = Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/core_words.json"));

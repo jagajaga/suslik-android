@@ -323,6 +323,78 @@ public class CardRulesTest {
     assertTrue(verify(resigned(t, tc), null).ready);
   }
 
+  /**
+   * The Asks row groups the cards by desk-core's own table (digest_groups.json): on every demo world with cards, the
+   * row's counts and lines are the digest's, and after a lift too.
+   */
+  @Test public void theAsksRowIsTheDigestsCounts () throws Exception {
+    for (String state : List.of("ready", "held", "suspended", "no_approval", "lift")) {
+      assertTrue(DemoCircles.setState("lift".equals(state) ? "suspended" : state));
+      log = new CircleLog(DemoCircles.fingerprint());
+      log.merge(AsksFlowTest.get(Circles.LOGS));
+      if ("lift".equals(state)) {
+        Map<String, Object> lift = Circles.suspend(log, DemoCircles.AS_TOMAS, false);
+        Proto.Prepared p = Circles.prepare(log, "asker.suspend", Proto.keyId(DemoCircles.devicePub()), 950, Collections.singletonList(lift));
+        Object lifted = AsksFlowTest.post("POST", Circles.CHANGES, Circles.body(p.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), p.message))), null));
+        assertFalse(String.valueOf(lifted), lifted instanceof Throwable);
+        log.merge(AsksFlowTest.get(Circles.LOGS));
+      }
+      JSONObject asks = AsksFlowTest.get(Circles.ASKS), digest = AsksFlowTest.get(Circles.DIGEST);
+      List<AskCard> cards = new ArrayList<>();
+      JSONArray a = asks.getJSONArray("cards");
+      for (int i = 0; i < a.length(); i++) {
+        AskCard c = verify(a.getJSONObject(i), null);
+        assertTrue(state + " " + c.failure + " " + c.failureDetail, c.ok());
+        cards.add(c);
+      }
+      Map<String, Integer> by = DigestGroups.count(cards, ask -> false);
+      JSONObject counts = digest.getJSONObject("counts");
+      Map<String, Integer> want = new LinkedHashMap<>();
+      for (String k : List.of("ready", "no_draft", "review", "held")) want.put(k, counts.getInt(k));
+      if ("held".equals(state)) {
+        // desk-core works its ready_reason out without the draft check, so its digest counts the card the checker
+        // held as ready; the app holds it (no Send), and the row says so: the one card moves from ready to held
+        want.put("ready", want.get("ready") - 1);
+        want.put("held", want.get("held") + 1);
+        assertEquals(state, want, DigestGroups.digestCounts(by));
+        continue;
+      }
+      assertEquals(state, want, DigestGroups.digestCounts(by));
+      List<String> lines = new ArrayList<>();
+      JSONArray dl = digest.getJSONArray("lines");
+      for (int i = 0; i < dl.length(); i++) if (DigestGroups.grouped(dl.getJSONObject(i).getString("id"))) lines.add(dl.getJSONObject(i).getString("text"));
+      assertEquals(state, lines, DigestGroups.lines(by, asks.getJSONObject("words")));
+      if ("suspended".equals(state)) assertTrue(state + " " + by, by.get(DigestGroups.HELD) > 0);
+      if ("no_approval".equals(state)) assertTrue(state + " " + by, by.get(DigestGroups.REVIEW) > 0);
+    }
+    // a decided ask, or one whose decision waits in the queue, no longer counts
+    assertTrue(DemoCircles.setState("ready"));
+    JSONObject decided = new JSONObject(item("ak_TOMASWHERE000002").toString()).put("decided", new JSONObject().put("at", 1));
+    AskCard d = verify(decided, null), q = verify(item("ak_DANAAVAIL00000001"), null);
+    assertEquals(Map.of("ready", 0, "held", 0, "needs_answer", 0, "review", 0), DigestGroups.count(List.of(d), ask -> false));
+    assertEquals(Map.of("ready", 0, "held", 0, "needs_answer", 0, "review", 0), DigestGroups.count(List.of(q), ask -> true));
+    assertEquals(1, DigestGroups.count(List.of(q), ask -> false).values().stream().mapToInt(Integer::intValue).sum());
+  }
+
+  /** Every readiness the card can come to is in desk-core's table (or is the app's name for one that is). */
+  @Test public void everyReadinessHasItsGroup () throws Exception {
+    String src = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/java/me/jagajaga/suslik/core/circles/AskCard.java")), java.nio.charset.StandardCharsets.UTF_8);
+    java.util.regex.Matcher m = java.util.regex.Pattern.compile("readyCode = \"([a-z_]+)\"").matcher(src);
+    JSONObject reasons = DigestGroups.table().getJSONObject("reasons");
+    int n = 0;
+    for (; m.find(); n++) {
+      String code = m.group(1);
+      assertTrue(code + " has no group", reasons.has(code) || "held".equals(code));
+    }
+    assertTrue(n > 10);
+    assertEquals("held", DigestGroups.group("held"));
+    assertEquals("held", DigestGroups.group("suspended"));
+    assertEquals("review", DigestGroups.group("no_approval"));
+    assertEquals("needs_answer", DigestGroups.group("no_draft"));
+    assertEquals("ready", DigestGroups.group("ready"));
+    assertEquals("a reason desk-core adds later counts as review, as desk-core counts it", "review", DigestGroups.group("something_new"));
+  }
+
   /** A part desk-core held for the suspension holds the card even before this device has the record. */
   @Test public void aPartHeldForSuspensionHoldsTheCard () throws Exception {
     JSONObject it = item("ak_TOMASWHERE000002");

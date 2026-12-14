@@ -853,18 +853,23 @@ public final class DemoCircles {
   static JSONObject digest () throws JSONException {
     JSONObject o = page("Today's digest", "Questions wait for your digest at 09:00 and 19:00.");
     JSONArray ready = new JSONArray();
-    int noDraft = 0;
+    // each open card in the group digest_groups.json gives its ready_reason, as desk-core counts them
+    Map<String, Integer> by = new LinkedHashMap<>();
     for (Map.Entry<String, JSONObject> e : cards.entrySet()) {
       if (e.getValue().opt("decided") instanceof JSONObject) continue;
       JSONObject card = e.getValue().getJSONObject("card").getJSONObject("obj");
-      if (card.optBoolean("ready")) ready.put(card.optString("id"));
-      else if ("no_draft".equals(card.optString("ready_reason"))) noDraft++;
+      String group = DigestGroups.group(card.optString("ready_reason", null));
+      if (DigestGroups.READY.equals(group)) ready.put(card.optString("id"));
+      else by.merge(group, 1, Integer::sum);
     }
+    int noDraft = by.getOrDefault(DigestGroups.NEEDS_ANSWER, 0), review = by.getOrDefault(DigestGroups.REVIEW, 0), held = by.getOrDefault(DigestGroups.HELD, 0);
     o.put("at", System.currentTimeMillis() / 1000 - 3600).put("next_at", System.currentTimeMillis() / 1000 + 6 * 3600).put("release_at", JSONObject.NULL);
-    o.put("ready", ready).put("counts", new JSONObject().put("ready", ready.length()).put("no_draft", noDraft).put("held", 0).put("expiring", 0));
-    // the digest's lines as desk-core words them, only for what there is
+    o.put("ready", ready).put("counts", new JSONObject().put("ready", ready.length()).put("no_draft", noDraft).put("review", review).put("held", held).put("expiring", 0));
+    // the digest's lines as desk-core words them, only for what there is, in its order
     JSONArray lines = new JSONArray();
     if (noDraft > 0) lines.put(new JSONObject().put("id", "no_draft").put("text", Plural.word(words(), "lines.no_draft", noDraft)));
+    if (review > 0) lines.put(new JSONObject().put("id", "review").put("text", Plural.word(words(), "lines.review", review)));
+    if (held > 0) lines.put(new JSONObject().put("id", "held").put("text", Plural.word(words(), "lines.held", held)));
     o.put("lines", lines);
     o.put("expiring", new JSONArray());
     JSONArray qs = new JSONArray();
