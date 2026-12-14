@@ -79,6 +79,7 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
   public OptionsLayout (Context context, ViewController<?> parent, @Nullable ThemeDelegate forcedTheme) {
     super(context);
     this.suslikGlass = forcedTheme == null && me.jagajaga.suslik.ui.glass.Glass.on();
+    me.jagajaga.suslik.ui.glass.SheetWidth.cap(this); // Suslik: at most the circles column wide on a wide screen
     this.parent = parent;
     this.forcedTheme = forcedTheme;
 
@@ -427,12 +428,15 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
   public int getTextHeight () {
     if (suslikProse != null && suslikProse.getVisibility() == View.VISIBLE) {
       int width = UI.getContext(getContext()).getControllerWidth(this);
-      if (getMeasuredWidth() == 0 && suslikGlass) width -= 2 * Screen.dp(me.jagajaga.suslik.ui.glass.Glass.SHEET_MARGIN_DP);
+      if (getMeasuredWidth() == 0) {
+        width = me.jagajaga.suslik.ui.glass.SheetWidth.content(width); // the capped sheet's width, before it is laid out
+        if (suslikGlass && !me.jagajaga.suslik.ui.glass.SheetWidth.caps(UI.getContext(getContext()).getControllerWidth(this))) width -= 2 * Screen.dp(me.jagajaga.suslik.ui.glass.Glass.SHEET_MARGIN_DP);
+      }
       suslikProse.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
       return suslikProse.getMeasuredHeight();
     }
     if (textView.getVisibility() == View.VISIBLE) {
-      return textView.getCurrentHeight(UI.getContext(getContext()).getControllerWidth(textView));
+      return textView.getCurrentHeight(me.jagajaga.suslik.ui.glass.SheetWidth.content(UI.getContext(getContext()).getControllerWidth(textView)));
     } else {
       return 0;
     }

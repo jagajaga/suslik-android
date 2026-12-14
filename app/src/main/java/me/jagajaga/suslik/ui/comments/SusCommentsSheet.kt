@@ -134,6 +134,7 @@ object SusCommentsSheet {
     root.addView(filler, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(24f), Gravity.BOTTOM))
     root.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
     if (glass) GlassSheet.apply(root, list, shadow, filler)
+    me.jagajaga.suslik.ui.glass.SheetWidth.cap(root) // the option sheets' width on a wide screen
     pop.showSimplePopupView(root, minOf(Screen.dp(560f), Screen.currentHeight() * 17 / 20))
   }
 

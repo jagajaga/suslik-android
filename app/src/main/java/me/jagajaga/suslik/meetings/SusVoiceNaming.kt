@@ -215,6 +215,7 @@ object SusVoiceNaming {
     me.jagajaga.suslik.ui.glass.GlassSheet.apply(root, list, shadow, filler) // liquid: a floating glass card
     fun height(n: Int) = Screen.dp(7f) + Screen.dp(52f) + Screen.dp(56f) + Screen.dp(76f) + Screen.dp(12f) + n * Screen.dp(73f) + (if (n > 0) Screen.dp(40f) else 0) +
       Screen.dp(57f) * (if (voiceOrNull != null) 3 else 2) + Screen.dp(24f)
+    me.jagajaga.suslik.ui.glass.SheetWidth.cap(root) // the option sheets' width on a wide screen
     popup.showSimplePopupView(root, minOf(height(2), Screen.currentHeight() * 17 / 20))
 
     // "Heard in N meetings" and the suggestions from the voice.

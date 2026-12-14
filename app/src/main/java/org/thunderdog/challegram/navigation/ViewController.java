@@ -2086,6 +2086,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
 
     final SettingsWrapLayout settingsLayout = new SettingsWrapLayout(context);
     settingsLayout.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    me.jagajaga.suslik.ui.glass.SheetWidth.cap(settingsLayout); // Suslik: the option sheets' width on a wide screen
 
     final SettingsWrap settings = new SettingsWrap();
 
