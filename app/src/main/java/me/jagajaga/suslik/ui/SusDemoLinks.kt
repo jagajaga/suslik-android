@@ -29,6 +29,9 @@ object SusDemoLinks {
 
   private var phoneLocale: java.util.Locale? = null
 
+  /** Which circles demo page is open: a page's delayed steps run only while it is the newest. */
+  private var circlesGen = 0
+
   private fun demoLocale(ru: Boolean) {
     val phone = phoneLocale ?: java.util.Locale.getDefault().also { phoneLocale = it }
     java.util.Locale.setDefault(if (ru) java.util.Locale("ru", "RU") else phone)
@@ -97,6 +100,10 @@ object SusDemoLinks {
     }
     if (page.startsWith("demo-circles-open-")) {
       val tdlib = activity.currentTdlib()
+      // each page starts online: an offline capture before it may not have put the network back yet, and its timers
+      // (the tap, the way back online) are for its own page only
+      val gen = ++circlesGen
+      if (me.jagajaga.suslik.settings.SusDemo.net(activity.applicationContext) != "normal") me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, "normal")
       me.jagajaga.suslik.core.circles.DemoCircles.setState("ready")
       me.jagajaga.suslik.circles.SusCirclesStore.demoReset(activity)
       val dana = "pe_dana2kir"
@@ -139,15 +146,15 @@ object SusDemoLinks {
           activity.navigation().navigateTo(online)
           var tries = 0
           fun reopen() {
-            if (online.isDestroyed) return
+            if (online.isDestroyed || gen != circlesGen) return
             if (!online.demoLoaded()) { if (++tries < 20) org.thunderdog.challegram.tool.UI.post({ reopen() }, 250); return }
             me.jagajaga.suslik.settings.SusDemo.setNet(ctx, "offline")
             val c = me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
             activity.navigation().navigateTo(c)
             org.thunderdog.challegram.tool.UI.post({
-              android.util.Log.i("Suslik", "opened offline: loaded ${c.demoLoaded()}, remove ${!c.isDestroyed && c.demoRemoveOffline()}")
-            }, 2200)
-            org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.settings.SusDemo.setNet(ctx, "normal") }, 12_000)
+              if (gen == circlesGen) android.util.Log.i("Suslik", "opened offline: loaded ${c.demoLoaded()}, remove ${!c.isDestroyed && c.demoRemoveOffline()}")
+            }, 1200)
+            org.thunderdog.challegram.tool.UI.post({ if (gen == circlesGen) me.jagajaga.suslik.settings.SusDemo.setNet(ctx, "normal") }, 12_000)
           }
           org.thunderdog.challegram.tool.UI.post({ reopen() }, 700)
           return true
@@ -156,10 +163,10 @@ object SusDemoLinks {
         "approversOffline" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib).also { c ->
           var tries = 0
           fun tap() {
-            if (c.isDestroyed) return
+            if (c.isDestroyed || gen != circlesGen) return
             if (c.demoRemoveOffline()) {
               android.util.Log.i("Suslik", "remove offline: true")
-              org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, "normal") }, 1500)
+              org.thunderdog.challegram.tool.UI.post({ if (gen == circlesGen) me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, "normal") }, 1500)
             } else if (++tries < 20) org.thunderdog.challegram.tool.UI.post({ tap() }, 500) else android.util.Log.i("Suslik", "remove offline: false")
           }
           // late enough that the capture (3 s after the link, then its dump) lands inside the toast's 3.5 s
