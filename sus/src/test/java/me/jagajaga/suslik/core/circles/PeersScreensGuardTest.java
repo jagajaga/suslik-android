@@ -63,6 +63,19 @@ public class PeersScreensGuardTest {
     }
   }
 
+  @Test public void aPeerRowShowsItsAddressAndTheKeySitsByTheSafetyNumber () throws IOException {
+    String list = code("SusPeersController.kt");
+    String row = list.substring(list.indexOf("val rows = peers()"), list.indexOf("btn_suslikPeersPeer"));
+    assertTrue("the address, as the Mac shows it", row.contains("peerHost(fp)"));
+    assertFalse("no key on the list", list.contains("PEER_KEY"));
+    assertFalse("the card above already asks whose it is", list.contains("PEERS_WHOSE_UNKNOWN"));
+    assertTrue("an unnamed peer is named by its address", code("SusPeersBase.kt").contains("?: return peerHost(fp) ?:"));
+    String peer = code("SusPeerController.kt");
+    String safety = peer.substring(peer.indexOf("btn_suslikPeerSafety"), peer.indexOf("btn_suslikPeerShowQr"));
+    assertTrue("the key beside the safety number", safety.contains("key"));
+    assertTrue("circles lists scroll clear of the gesture bar", code("SusCirclesBase.kt").contains("override val clearsNavigationBar = true"));
+  }
+
   @Test public void theRevocationIsKeptCheckedAndSentUnchangedBehindAConfirmation () throws IOException {
     String c = code("SusPeersController.kt");
     String keep = c.substring(c.indexOf("private fun keepRevocation"), c.indexOf("private fun revoke"));

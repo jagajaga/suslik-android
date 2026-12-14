@@ -70,13 +70,14 @@ class SusPeersController(context: Context, tdlib: Tdlib) : SusPeersBase(context,
         p.optBoolean("verified") -> s(SusStrings.PEERS_VERIFIED)
         else -> s(SusStrings.PEERS_UNVERIFIED)
       }
-      val whose = if (Peers.binding(log(), fp) == null) s(SusStrings.PEERS_WHOSE_UNKNOWN) else null
+      // the address, as the Mac shows it; an unnamed one already has it as its title
+      val host = peerHost(fp)?.takeIf { Peers.binding(log(), fp) != null }
       val tile = when {
         p.optBoolean("blocked") -> SusMemoryRows.GREY
         p.optBoolean("verified") && p.optString("state") != "quarantined" -> SusMemoryRows.GREEN
         else -> SusMemoryRows.AMBER
       }
-      row(R.id.btn_suslikPeersPeer, R.drawable.baseline_group_24, peerName(fp), listOfNotNull(state, whose, s(SusStrings.PEER_KEY, Peers.shortFp(fp))).joinToString("\n"), tile, fp)
+      row(R.id.btn_suslikPeersPeer, R.drawable.baseline_group_24, peerName(fp), listOfNotNull(state, host).joinToString("\n"), tile, fp)
     }
     if (answer != null) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -108,13 +109,13 @@ class SusPeersController(context: Context, tdlib: Tdlib) : SusPeersBase(context,
     val chips = ArrayList<Pair<SusChipsView.Chip, () -> Unit>>()
     val (line, tile) = when (kind) {
       "paired" -> {
-        if (peer != null) chips += SusChipsView.Chip(R.drawable.baseline_person_add_24, s(SusStrings.PEER_WHOSE)) to { bind(peer) }
+        if (peer != null) chips += SusChipsView.Chip(R.drawable.baseline_person_add_24, s(SusStrings.PEER_CHOOSE_WHOSE)) to { bind(peer) }
         s(SusStrings.CARD_PAIRED) to SusMemoryRows.AMBER
       }
       "rejoin" -> {
         val group = c.optString("group")
         if (peer != null && group.isNotEmpty()) chips += SusChipsView.Chip(R.drawable.baseline_group_24, s(SusStrings.CARD_REJOIN_ACCEPT)) to { acceptRejoin(c, group, peer) }
-        s(SusStrings.CARD_REJOIN, peer?.let { Peers.binding(log(), it)?.person }?.let { personName(it) } ?: s(SusStrings.PEER_UNNAMED)) to SusMemoryRows.AMBER
+        s(SusStrings.CARD_REJOIN, peer?.let { Peers.binding(log(), it)?.person }?.let { personName(it) } ?: peerName(peer)) to SusMemoryRows.AMBER
       }
       "restored", "quarantined" -> {
         chips += SusChipsView.Chip(R.drawable.baseline_group_24, s(SusStrings.CARD_REJOIN_DO)) to { rejoin(c) }
@@ -233,7 +234,7 @@ class SusPeersController(context: Context, tdlib: Tdlib) : SusPeersBase(context,
 
   /** The hub's side: a restored peer asks to rejoin; after checking with its owner, peer.add {group, peer}. */
   private fun acceptRejoin(c: JSONObject, group: String, peer: String) {
-    confirm(s(SusStrings.CARD_REJOIN, Peers.binding(log(), peer)?.person?.let { personName(it) } ?: s(SusStrings.PEER_UNNAMED)),
+    confirm(s(SusStrings.CARD_REJOIN, Peers.binding(log(), peer)?.person?.let { personName(it) } ?: peerName(peer)),
       s(SusStrings.CARD_REJOIN_ACCEPT), R.drawable.baseline_group_24) {
       val l = log() ?: return@confirm
       val leaf = runCatching { Peers.add(l, group, peer) }.getOrNull() ?: return@confirm

@@ -54,6 +54,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   protected abstract fun load()
 
+  override val clearsNavigationBar = true
+
   /** The answer's own sentence (a note), or a red one. */
   protected fun MutableList<ListItem>.text(s: String?, warning: Boolean = false) {
     if (!s.isNullOrBlank()) addNote(s, if (warning) ColorId.textNegative else 0)

@@ -101,10 +101,17 @@ abstract class SusPeersBase(context: Context, tdlib: Tdlib) : SusCirclesBase(con
 
   protected fun log(): CircleLog? = SusCirclesStore.log(context())
 
-  /** "Dana Kirsch's Suslik" from the verified binding, or "A Suslik". */
+  /** "Dana Kirsch's Suslik" from the verified binding; else its address, as the peers list gives it; else "A Suslik". */
   protected fun peerName(fp: String?): String {
-    val person = fp?.let { Peers.binding(log(), it)?.person } ?: return s(SusStrings.PEER_UNNAMED)
+    val person = fp?.let { Peers.binding(log(), it)?.person } ?: return peerHost(fp) ?: s(SusStrings.PEER_UNNAMED)
     return s(SusStrings.PEER_OF, personName(person))
+  }
+
+  /** The address of [fp]'s Suslik ("fed.example.net") from the peers list on screen, or null. Only ever shown. */
+  protected fun peerHost(fp: String?): String? {
+    val a = answer?.optJSONArray("peers") ?: return null
+    val p = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.optString("fp") == fp } ?: return null
+    return Peers.host(p.optString("endpoint"))
   }
 
   /** Every write here waits for nothing: it is sent at once, and refused offline ([Circles.Write.needsServer]). */

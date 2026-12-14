@@ -46,19 +46,19 @@ class SusPeerController(context: Context, tdlib: Tdlib, private val fp: String) 
     banners()
     val p = me() ?: return@buildList
     val bound = Peers.binding(log(), fp)
-    val endpoint = p.optString("endpoint")
-    val host = endpoint.removePrefix("https://").substringBefore('/')
-    val about = listOfNotNull(host.takeIf { it.isNotEmpty() }, s(SusStrings.PEER_KEY, Peers.shortFp(fp)),
+    val sn = safety
+    val key = s(SusStrings.PEER_KEY, Peers.shortFp(fp))
+    // the address under the name (an unnamed one has it as its name); the key sits by the safety number when there is one
+    val about = listOfNotNull(peerHost(fp)?.takeIf { bound != null }, key.takeIf { sn == null || !sn.ok() },
       p.optLong("paired_at").takeIf { it > 0 }?.let { s(SusStrings.PEER_PAIRED_ON, When.day(it)) }).joinToString("\n")
     val verified = p.optBoolean("verified")
     addCard(listOf(
       row(R.id.btn_suslikPeerAbout, R.drawable.baseline_group_24, peerName(fp), about, if (verified) SusMemoryRows.GREEN else SusMemoryRows.AMBER),
       row(R.id.btn_suslikPeerWhose, R.drawable.baseline_person_24, s(SusStrings.PEER_WHOSE),
-        bound?.let { personName(it.person) } ?: s(SusStrings.PEERS_WHOSE_UNKNOWN), SusMemoryRows.PURPLE, bound?.person),
+        bound?.let { personName(it.person) } ?: s(SusStrings.PEER_CHOOSE_WHOSE), SusMemoryRows.PURPLE, bound?.person),
     ))
     // the safety number (§10.4), worked out here
     addHeader(s(SusStrings.SAFETY_TITLE))
-    val sn = safety
     if (sn != null && !sn.ok()) {
       text(s(when (sn.failure) {
         Peers.SafetyFailure.NOT_PINNED -> SusStrings.SAFETY_NOT_PINNED
@@ -68,7 +68,7 @@ class SusPeerController(context: Context, tdlib: Tdlib, private val fp: String) 
     } else if (sn != null) {
       val rows = ArrayList<ListItem>()
       rows += row(R.id.btn_suslikPeerSafety, R.drawable.baseline_security_24, sn.lines().joinToString("\n"),
-        s(if (verified) SusStrings.PEERS_VERIFIED else SusStrings.PEERS_UNVERIFIED), if (verified) SusMemoryRows.GREEN else SusMemoryRows.AMBER)
+        s(if (verified) SusStrings.PEERS_VERIFIED else SusStrings.PEERS_UNVERIFIED) + "\n" + key, if (verified) SusMemoryRows.GREEN else SusMemoryRows.AMBER)
       if (showQr) rows += qrRow(R.id.btn_suslikPeerQr, sn.qr())
       else rows += button(R.id.btn_suslikPeerShowQr, R.drawable.baseline_visibility_24, s(SusStrings.SAFETY_SHOW_QR))
       rows += button(R.id.btn_suslikPeerScan, R.drawable.xt3000_baseline_qrcode_scan_24, s(SusStrings.SAFETY_SCAN))
@@ -83,7 +83,7 @@ class SusPeerController(context: Context, tdlib: Tdlib, private val fp: String) 
       if (!verified && scanned != Peers.QrMatch.OTHER_PAIR) rows += button(R.id.btn_suslikPeerMatches, R.drawable.baseline_check_24, s(SusStrings.SAFETY_MATCHES), SusMemoryRows.GREEN)
       addCard(rows)
       text(if (verified) s(SusStrings.SAFETY_VERIFIED)
-        else s(SusStrings.SAFETY_HINT, bound?.let { personName(it.person) } ?: s(SusStrings.PEER_UNNAMED)) + " " + s(SusStrings.SAFETY_UNVERIFIED_ASKS))
+        else s(SusStrings.SAFETY_HINT, bound?.let { personName(it.person) } ?: peerName(fp)) + " " + s(SusStrings.SAFETY_UNVERIFIED_ASKS))
     }
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOfNotNull(
@@ -174,7 +174,7 @@ class SusPeerAskController(context: Context, tdlib: Tdlib, private val fp: Strin
     // the peer's tile as on Connected Susliks: green once verified
     val a = answer?.optJSONArray("peers")
     val verified = a != null && (0 until a.length()).any { a.optJSONObject(it)?.let { p -> p.optString("fp") == fp && p.optBoolean("verified") } == true }
-    addCard(listOf(row(R.id.btn_suslikPeerAskTo, R.drawable.baseline_group_24, peerName(fp), s(SusStrings.PEER_KEY, Peers.shortFp(fp)),
+    addCard(listOf(row(R.id.btn_suslikPeerAskTo, R.drawable.baseline_group_24, peerName(fp), peerHost(fp) ?: s(SusStrings.PEER_KEY, Peers.shortFp(fp)),
       if (verified) SusMemoryRows.GREEN else SusMemoryRows.AMBER)))
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOf(

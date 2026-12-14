@@ -273,4 +273,15 @@ public class PeersTest {
     sb.append('x');
     assertFalse(Peers.askable(sb.toString()));
   }
+
+  @Test public void aPeerIsShownByTheAddressItsEndpointNames () {
+    assertEquals("fed.vell.example", Peers.host("https://fed.vell.example/federation/v1"));
+    assertEquals("mira-holt.example:8443", Peers.host("https://Mira-Holt.example:8443/federation/v1"));
+    assertEquals("dana-kirsch.example", Peers.host("https://dana-kirsch.example"));
+    for (String bad : new String[] {null, "", "http://vell.example/federation/v1", "https:///federation/v1",
+        "https://user@vell.example/federation/v1", "https://vell example/federation/v1", "https://vell.example?x/federation/v1",
+        "https://\u202evell.example/federation/v1", "ftp://vell.example/"}) {
+      assertNull(String.valueOf(bad), Peers.host(bad));
+    }
+  }
 }

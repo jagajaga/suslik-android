@@ -140,7 +140,8 @@ public final class SusStrings {
     REVOKE_NO_KEY = 298,
     REVOKE_BAD = 299,
     REVOKE_NONE = 300,
-    PEERS_LIST = 301;
+    PEERS_LIST = 301,
+    PEER_CHOOSE_WHOSE = 302;
 
   private static final String[] STRINGS = {
     "Sign in",
@@ -425,7 +426,7 @@ public final class SusStrings {
     "Answered %s",
     "Closed without an answer",
     "Their answer",
-    "A Suslik connected: whose is it?",
+    "New connected Suslik",
     "%s's Suslik was restored and asks to rejoin. Check with them before you let it.",
     "Let it rejoin",
     "Your server was restored. Your connections are paused until you rejoin them.",
@@ -449,6 +450,7 @@ public final class SusStrings {
     "The server sent something that is not your Suslik's revocation. Nothing was kept.",
     "This phone knows no connected Susliks to send it to.",
     "Your connections",
+    "Choose who it belongs to",
   };
 
   public static String get (int id) {

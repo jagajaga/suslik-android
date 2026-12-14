@@ -82,6 +82,18 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
   /** The page's rows. */
   protected abstract fun items(): List<ListItem>
 
+  /** True: the list ends with room for the system's gesture bar, so its last card scrolls clear of it. */
+  protected open val clearsNavigationBar: Boolean = false
+
+  /** [items], and the room under the last one when [clearsNavigationBar]. */
+  private fun rows(): List<ListItem> {
+    val rows = items()
+    if (!clearsNavigationBar) return rows
+    val bar = androidx.core.view.ViewCompat.getRootWindowInsets(context().window.decorView)
+      ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: org.thunderdog.challegram.tool.Screen.getNavigationBarHeight()
+    return rows + ListItem(ListItem.TYPE_PADDING).setHeight(bar + org.thunderdog.challegram.tool.Screen.dp(16f))
+  }
+
   /** Current values of valued/toggle rows. */
   protected open fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {}
 
@@ -157,7 +169,7 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
       item.setStringValue(text)
       onText(id, item, text)
     }
-    adapter.setItems(items(), false)
+    adapter.setItems(rows(), false)
     recyclerView.adapter = adapter
     onReady()
   }
@@ -176,7 +188,7 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
     // rebuild would move the page by that padding.
     val top = if (first >= 0) (lm?.findViewByPosition(first)?.top ?: 0) - rv.paddingTop else 0
     val before = adapter.itemCount
-    adapter.setItems(items(), false)
+    adapter.setItems(rows(), false)
     if (first > 0 && adapter.itemCount != before && adapter.itemCount > 0) lm?.scrollToPositionWithOffset(minOf(first, adapter.itemCount - 1), top)
   }
 

@@ -569,6 +569,19 @@ public final class Peers {
     return endpoint + NOTICE;
   }
 
+  /**
+   * The address a peer's endpoint names, to show beside it ("fed.example.net"): the host of an https endpoint, or null
+   * for anything else. Only ever shown, never followed.
+   */
+  public static String host (String endpoint) {
+    if (endpoint == null || !endpoint.startsWith("https://")) return null;
+    String host = endpoint.substring("https://".length());
+    int slash = host.indexOf('/');
+    if (slash >= 0) host = host.substring(0, slash);
+    if (host.isEmpty() || host.length() > 253 || !host.matches("[A-Za-z0-9.:-]+")) return null;
+    return host.toLowerCase(java.util.Locale.ROOT);
+  }
+
   /** The peers' endpoints to keep beside the notice: [kept] and those in a peers list answer, each once. */
   public static List<String> endpoints (List<String> kept, Map<String, Object> peersAnswer) {
     java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
