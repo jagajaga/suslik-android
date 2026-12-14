@@ -1,0 +1,404 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core.circles;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Circles phases 2 and 3 on the app's side (suslik docs/API.md "Circles: asks, approval, circles, askers"): the owner
+ * routes, and every signed write the app builds itself from what it verified and showed. A write is one envelope
+ * (PROTOCOL.md §3) over its leaves, signed with one biometric by the approver key; this class makes the leaves and the
+ * request around the signature, the app's key signs {@link Proto.Prepared#message}.
+ */
+public final class Circles {
+  private Circles () { }
+
+  public static final String STATE = "/api/v1/circles/state";
+  public static final String GENESIS = "/api/v1/circles/genesis";
+  public static final String APPROVERS = "/api/v1/approvers";
+  public static final String RECOVERY = APPROVERS + "/recovery";
+  public static final String ASKS = "/api/v1/asks";
+  public static final String DIGEST = ASKS + "/digest";
+  public static final String DECISIONS = ASKS + "/decisions";
+  public static final String DISMISS = ASKS + "/dismiss";
+  public static final String TRUST_CIRCLES = "/api/v1/trust-circles";
+  public static final String PEOPLE = "/api/v1/circles/people";
+  public static final String ASKERS = "/api/v1/askers";
+  public static final String INVITES = ASKERS + "/invites";
+  public static final String SETTINGS = "/api/v1/circles-settings";
+  public static final String CHANGES = "/api/v1/circles/changes";
+  public static final String LOGS = "/api/v1/logs";
+  /** The direct narrowing path on the asker host (not through the gateway). */
+  public static final String NARROW = "/v1/narrow";
+
+  public static final String ID_ALPHABET = Proto.B32;
+
+  /** A new id: prefix + 8 base32 characters (asks and cards are made by the server). */
+  public static String newId (String prefix) {
+    byte[] r = Proto.random(8);
+    StringBuilder sb = new StringBuilder(prefix);
+    for (int i = 0; i < 8; i++) sb.append(ID_ALPHABET.charAt(r[i] & 31));
+    return sb.toString();
+  }
+
+  // ------------------------------------------------------------------------------------------ envelopes
+
+  /** The four heads the app saw (its own replay), for env.heads. */
+  public static Map<String, String> heads (CircleLog log) {
+    Map<String, String> h = new LinkedHashMap<>(log.heads());
+    if (h.size() != 4) throw new ProtoException("the log is not replayed yet");
+    return h;
+  }
+
+  public static Proto.Prepared prepare (CircleLog log, String op, String keyId, long ctr, List<Map<String, Object>> leaves) {
+    return Proto.prepare(Proto.newEnv(op, System.currentTimeMillis(), keyId, ctr, heads(log)), leaves, null);
+  }
+
+  /** A request the app sends (or queues): method, path, JSON body, and the Idempotency-Key it keeps on every try. */
+  public static final class Write {
+    public final String method, path, body, idem;
+    /** What it is about (an ask, a person), for the screens' overlays and to drop a newer duplicate. */
+    public final String about;
+    /** Also posted on the direct narrowing path (desk-gate's /v1/narrow on the asker host). */
+    public final boolean direct;
+    /** Only once the server is reachable: refused offline with words.needsServer (§15.4). */
+    public final boolean needsServer;
+
+    public Write (String method, String path, String body, String about, boolean direct, boolean needsServer) {
+      this(method, path, body, about, direct, needsServer, java.util.UUID.randomUUID().toString());
+    }
+
+    Write (String method, String path, String body, String about, boolean direct, boolean needsServer, String idem) {
+      this.method = method;
+      this.path = path;
+      this.body = body;
+      this.about = about;
+      this.direct = direct;
+      this.needsServer = needsServer;
+      this.idem = idem;
+    }
+
+    JSONObject json () throws JSONException {
+      return new JSONObject().put("method", method).put("path", path).put("body", body).put("about", about)
+        .put("direct", direct).put("needsServer", needsServer).put("idem", idem);
+    }
+
+    static Write of (JSONObject o) {
+      return new Write(o.optString("method"), o.optString("path"), o.optString("body"), o.optString("about"),
+        o.optBoolean("direct"), o.optBoolean("needsServer"), o.optString("idem"));
+    }
+
+    @Override public String toString () {
+      return method + " " + path + " (" + about + ")";
+    }
+  }
+
+  /** The signed wire envelope as a request body, plus [extra] fields (content rows, a blob, a text). */
+  public static String body (Map<String, Object> signed, Map<String, Object> extra) {
+    Map<String, Object> b = new LinkedHashMap<>(signed);
+    if (extra != null) b.putAll(extra);
+    return Dcbor.toJson(b).toString();
+  }
+
+  // ------------------------------------------------------------------------------------------ change leaves
+
+  public static Map<String, Object> change (CircleLog log, String chain, String op, String obj, Map<String, Object> body) {
+    return Proto.changeLeaf(chain, op, obj, log.version(chain, obj), body);
+  }
+
+  static Map<String, Object> m (Object... kv) {
+    Map<String, Object> out = new LinkedHashMap<>();
+    for (int i = 0; i + 1 < kv.length; i += 2) out.put((String) kv[i], kv[i + 1]);
+    return out;
+  }
+
+  /** A name kept as a salted content row: the leaf body names it by hash; the row rides in `content`. */
+  public static final class Named {
+    public final Map<String, Object> leaf;
+    public final String hash;
+    public final Map<String, Object> row;
+
+    Named (Map<String, Object> leaf, String hash, Map<String, Object> row) {
+      this.leaf = leaf;
+      this.hash = hash;
+      this.row = row;
+    }
+  }
+
+  public static Named personName (CircleLog log, String person, String name) {
+    Map.Entry<String, Map<String, Object>> c = CircleLog.newContent(name);
+    return new Named(change(log, "changes", "person.name", "person:" + person, m("person", person, "name_sha", c.getKey())), c.getKey(), c.getValue());
+  }
+
+  public static Named circleName (CircleLog log, String circle, String name, boolean urgent) {
+    Map.Entry<String, Map<String, Object>> c = CircleLog.newContent(name);
+    return new Named(change(log, "changes", "circle.name", "circle:" + circle, m("circle", circle, "name_sha", c.getKey(), "urgent", urgent)), c.getKey(), c.getValue());
+  }
+
+  public static Map<String, Object> members (CircleLog log, String circle, List<String> people) {
+    return change(log, "release", "circle.members", "members:" + circle, m("circle", circle, "people", new ArrayList<Object>(people)));
+  }
+
+  /** A circle's policy: [intents] intent → precision (none left out), the contours trips and quotes may come from. */
+  public static Map<String, Object> policy (CircleLog log, String circle, List<String> contours, Map<String, String> intents, long tripLeadDays, boolean quotesAuto) {
+    Map<String, Object> in = new LinkedHashMap<>();
+    for (Map.Entry<String, String> e : intents.entrySet()) {
+      if (e.getValue() == null || "none".equals(e.getValue())) continue;
+      in.put(e.getKey(), e.getValue());
+    }
+    return change(log, "release", "policy.set", "policy:" + circle,
+      m("circle", circle, "contours", new ArrayList<Object>(contours), "intents", in, "trip_lead_days", tripLeadDays, "quotes_auto", quotesAuto));
+  }
+
+  public static Map<String, Object> circleDelete (CircleLog log, String circle) {
+    return change(log, "release", "circle.delete", "circle:" + circle, m("circle", circle));
+  }
+
+  public static Map<String, Object> autoSwitch (CircleLog log, String circle, String intent, boolean on) {
+    return change(log, "release", "auto_switch.set", "auto:" + circle + ":" + intent, m("circle", circle, "intent", intent, "on", on));
+  }
+
+  public static Map<String, Object> unwiden (CircleLog log, Chains.Record widening) {
+    Map<String, Object> b = new LinkedHashMap<>(widening.body());
+    b.put("void", true);
+    return change(log, "release", "policy.widen", widening.obj(), b);
+  }
+
+  /** owner.name: his display name, and the language his previews are in. */
+  public static Map<String, Object> ownerName (CircleLog log, String name, String lang) {
+    return change(log, "release", "owner.name", "owner.name", m("name", name, "lang", lang));
+  }
+
+  public static Map<String, Object> setting (CircleLog log, String key, Object value) {
+    return change(log, "changes", "settings.set", "settings:" + key, m("key", key, "value", value));
+  }
+
+  public static Map<String, Object> undo (CircleLog log, String ask) {
+    return change(log, "release", "asks.undo", "undo:" + ask, m("ask", ask));
+  }
+
+  public static Map<String, Object> holdLift (CircleLog log, String person) {
+    return change(log, "changes", "hold.lift", "hold:" + person, m("person", person));
+  }
+
+  public static Map<String, Object> stopAll (CircleLog log) {
+    return change(log, "release", "stop.all", "stop", m("on", true));
+  }
+
+  /** heads.min after every signed change (on the direct path too), naming the newest record of each chain. */
+  public static Map<String, Object> headsMin (CircleLog log) {
+    Map<String, Object> heads = new LinkedHashMap<>(), seqs = new LinkedHashMap<>();
+    for (String c : Proto.CHAINS) {
+      heads.put(c, log.heads().get(c));
+      seqs.put(c, log.state().seq(c));
+    }
+    return change(log, "release", "heads.min", "heads.min", m("heads", heads, "seqs", seqs));
+  }
+
+  /** heads.accept after a restore, once the app checked the heads against those it last saw. */
+  public static Map<String, Object> headsAccept (CircleLog log) {
+    Map<String, Object> b = headsMin(log);
+    Map<String, Object> body = Dcbor.map(b.get("body"), "body");
+    return change(log, "release", "heads.accept", "heads.accept", body);
+  }
+
+  /** contours.set: every contour's flags as they are now (at the genesis and after every contour change). */
+  public static Map<String, Object> contoursSet (CircleLog log, List<Map<String, Object>> contours) {
+    List<Object> l = new ArrayList<>();
+    for (Map<String, Object> c : contours) {
+      l.add(m("id", c.get("id"), "version", c.get("version"), "never_out", Boolean.TRUE.equals(c.get("never_out")),
+        "quotable_ok", Boolean.TRUE.equals(c.get("quotable_ok")), "separate_storage", Boolean.TRUE.equals(c.get("separate_storage")),
+        "deleted", Boolean.TRUE.equals(c.get("deleted"))));
+    }
+    return change(log, "release", "contours.set", "contours", m("contours", l));
+  }
+
+  /** statement.mark: who may receive a statement (its salted content hash), with its contours. */
+  public static Map<String, Object> statementMark (CircleLog log, String statement, String sha, List<String> contours, List<String> circles, List<String> people) {
+    return change(log, "release", "statement.mark", "statement:" + statement,
+      m("sha", sha, "contours", new ArrayList<Object>(contours), "receivers", m("circles", new ArrayList<Object>(circles), "people", new ArrayList<Object>(people))));
+  }
+
+  /** quote.mark: a graph fact he read and marked, bound to sha256 of its text. */
+  public static Map<String, Object> quoteMark (CircleLog log, String edgeKey, String factText, List<String> contours, List<String> circles, List<String> people) {
+    return change(log, "release", "quote.mark", "quote:" + edgeKey,
+      m("key", edgeKey, "sha256", AskCard.textSha(factText), "contours", new ArrayList<Object>(contours),
+        "receivers", m("circles", new ArrayList<Object>(circles), "people", new ArrayList<Object>(people))));
+  }
+
+  // ------------------------------------------------------------------------------------------ askers
+
+  /** An invite: the asker id and the 128-bit token the app keeps (never the server), and its signed leaf. */
+  public static final class Invite {
+    public final String asker;
+    public final byte[] token;
+    public final Map<String, Object> leaf;
+
+    Invite (String asker, byte[] token, Map<String, Object> leaf) {
+      this.asker = asker;
+      this.token = token;
+      this.leaf = leaf;
+    }
+
+    /** https://&lt;host&gt;/#i=&lt;asker&gt;&amp;t=&lt;token&gt;&amp;f=&lt;fingerprint&gt;: the fragment never reaches a server. */
+    public String link (String host, String fingerprint) {
+      return inviteLink(host, asker, token, fingerprint);
+    }
+  }
+
+  public static String inviteLink (String host, String asker, byte[] token, String fingerprint) {
+    return "https://" + host + "/#i=" + asker + "&t=" + Proto.b64u(token) + "&f=" + fingerprint;
+  }
+
+  public static Invite invite (CircleLog log, String person, long expiresAtMs) {
+    String asker = newId("as_");
+    byte[] token = Proto.random(16);
+    Map<String, Object> leaf = change(log, "askers", "asker.invite", asker,
+      m("asker", asker, "person", person, "token_sha256", Proto.hx(token), "expires_at", expiresAtMs, "fingerprint", log.pinned));
+    return new Invite(asker, token, leaf);
+  }
+
+  /** Commit before reveal: asker.pending records the credential's hash before any nonce exists. */
+  public static Map<String, Object> pending (CircleLog log, String asker, String credSha) {
+    return change(log, "askers", "asker.pending", asker, m("asker", asker, "cred_sha256", credSha));
+  }
+
+  /** The 64-bit nonce, picked only after asker.pending is signed; its leaf follows pending in the same chain. */
+  public static Map<String, Object> nonce (CircleLog log, String asker, String credSha, String nonce, long tsMs, long versionAfterPending) {
+    return Proto.changeLeaf("askers", "asker.nonce", asker, versionAfterPending,
+      m("asker", asker, "cred_sha256", credSha, "nonce", nonce, "ts", tsMs));
+  }
+
+  public static Map<String, Object> confirm (CircleLog log, String asker, String credSha) {
+    return change(log, "askers", "asker.confirm", asker, m("asker", asker, "cred_sha256", credSha));
+  }
+
+  /** Revoke one device ([credSha]) or, null, every device and the invite. */
+  public static Map<String, Object> revoke (CircleLog log, String asker, String credSha) {
+    return change(log, "askers", "asker.revoke", asker, m("asker", asker, "cred_sha256", credSha));
+  }
+
+  // ------------------------------------------------------------------------------------------ text leaves
+
+  /** {t: "text", salt, sha256}: an owner signature over one text that is no record (op preview or draft.check). */
+  public static Map<String, Object> textLeaf (String sha256) {
+    Proto.unhex32(sha256);
+    return m("t", "text", "salt", Proto.salt(), "sha256", sha256);
+  }
+
+  /** The canonical ask of a preview ("What would Dana get for…?"). */
+  public static Map<String, Object> previewAsk (String text, String lang, String tz) {
+    return m("text", java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFC), "owner_only", false, "lang", lang, "tz", tz);
+  }
+
+  // ------------------------------------------------------------------------------------------ the policy in the app's own words
+
+  /** A policy's intents as the app renders them (§15.2): "When I'm free: Free or busy, by day", one line each. */
+  public static List<String> policyLines (Map<String, Object> policy, CircleWords w) {
+    List<String> out = new ArrayList<>();
+    for (Map.Entry<String, String> e : intents(policy).entrySet()) out.add(w.intent(e.getKey()) + ": " + w.precision(e.getValue()));
+    return out;
+  }
+
+  /** A policy's intent → precision map ({intent: precision}; "none" left out). */
+  public static Map<String, String> intents (Map<String, Object> policy) {
+    Map<String, String> out = new LinkedHashMap<>();
+    if (policy == null || !(policy.get("intents") instanceof Map)) return out;
+    for (Map.Entry<String, Object> e : Dcbor.map(policy.get("intents"), "intents").entrySet()) {
+      if (e.getValue() instanceof String && !"none".equals(e.getValue())) out.put(e.getKey(), (String) e.getValue());
+    }
+    return out;
+  }
+
+  @SuppressWarnings("unchecked")
+  public static List<String> contours (Map<String, Object> policy) {
+    if (policy == null || !(policy.get("contours") instanceof List)) return Collections.emptyList();
+    List<String> out = new ArrayList<>();
+    for (Object o : (List<Object>) policy.get("contours")) if (o instanceof String) out.add((String) o);
+    return out;
+  }
+
+  /** A Remember's diff in the app's words: widen.intent / widen.contour / widen.once. */
+  public static String widenLine (Map<String, Object> widen, CircleWords w, String person, String contourName) {
+    if (widen == null) return null;
+    if (widen.get("contour") instanceof String) return w.get("widen.contour", "person", person, "contour", contourName);
+    return w.get("widen.intent", "person", person, "intent", w.intent(AskCard.str(widen, "intent")),
+      "precision", w.precision(AskCard.str(widen, "precision")), "was", w.precision(AskCard.str(widen, "was")));
+  }
+
+  // ------------------------------------------------------------------------------------------ the queue
+
+  /**
+   * Signed writes that wait for the server (§15.4): decisions signed at once ("Will send when you are online"),
+   * narrowings, and the other changes; each keeps its Idempotency-Key on every try and across restarts, oldest first.
+   */
+  public static final class Queue {
+    private final List<Write> items = new ArrayList<>();
+
+    public static Queue parse (String json) {
+      Queue q = new Queue();
+      if (json == null || json.isEmpty()) return q;
+      try {
+        JSONArray a = new JSONArray(json);
+        for (int i = 0; i < a.length(); i++) q.items.add(Write.of(a.getJSONObject(i)));
+      } catch (JSONException e) {
+        // a broken copy is dropped
+      }
+      return q;
+    }
+
+    public String toJson () {
+      JSONArray a = new JSONArray();
+      try {
+        for (Write w : items) a.put(w.json());
+      } catch (JSONException e) {
+        throw new IllegalStateException(e);
+      }
+      return a.toString();
+    }
+
+    /** Keeps [w]; false for what needs the server (never queued: refused offline instead). */
+    public boolean add (Write w) {
+      if (w.needsServer) return false;
+      items.add(w);
+      return true;
+    }
+
+    public List<Write> items () {
+      return Collections.unmodifiableList(items);
+    }
+
+    public Write first () {
+      return items.isEmpty() ? null : items.get(0);
+    }
+
+    public void done (Write w) {
+      items.remove(w);
+    }
+
+    public int size () {
+      return items.size();
+    }
+
+    /** Whether something about [about] (an ask id, a person) waits: the card says "Will send when you are online". */
+    public boolean waiting (String about) {
+      for (Write w : items) if (w.about != null && w.about.contains(about)) return true;
+      return false;
+    }
+  }
+
+  /** Lost connection (not a refusal): the write stays queued. */
+  public static boolean unreachable (int code, String body) {
+    return me.jagajaga.suslik.core.ContoursQueue.unreachable(code, body);
+  }
+}

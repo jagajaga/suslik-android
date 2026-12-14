@@ -1,0 +1,474 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core.circles;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The owner's app's own replay of the four chains (GET /api/v1/logs; docs/CIRCLES.md §8.2, §15.2): the records and
+ * content rows it has seen, kept between runs, verified from the genesis it pinned at enrolment, and what they say.
+ * Names on every circles screen come from here (person.name, circle.name, approver.name and their content rows), never
+ * from an answer; so do circle membership, policies, widenings, askers and their devices, the phase-3 switches, and the
+ * base_version a new change must carry. A log that does not verify, or a head behind what the app saw, is an alarm,
+ * never silently accepted.
+ */
+public final class CircleLog {
+  /** The fingerprint pinned at enrolment (hex sha256 of anchor/genesis.cbor). */
+  public final String pinned;
+  byte[] genesis;
+  final Map<String, List<byte[]>> records = new LinkedHashMap<>();
+  /** Content rows by hash: {salt, text} (rows deleted on the server stay here only while kept). */
+  final Map<String, String> content = new HashMap<>();
+  /** The heads and seqs the app saw last time (for the alarm). */
+  final Map<String, String> seenHeads = new HashMap<>();
+  final Map<String, long[]> seenSeqs = new HashMap<>();
+  private Chains.State state;
+
+  public CircleLog (String pinnedFingerprint) {
+    this.pinned = pinnedFingerprint;
+    for (String c : Proto.CHAINS) records.put(c, new ArrayList<>());
+  }
+
+  public Chains.State state () {
+    return state;
+  }
+
+  public boolean verified () {
+    return state != null;
+  }
+
+  // ------------------------------------------------------------------------------------------ merging an answer
+
+  /** What a merge found. */
+  public static final class Merge {
+    /** Chains that went behind or were rewritten below what the app saw (heads.behind), empty when none. */
+    public final List<String> behind;
+
+    Merge (List<String> behind) {
+      this.behind = behind;
+    }
+  }
+
+  /** The `since` query for the next GET /api/v1/logs: approvers:3,askers:0,… */
+  public String since () {
+    StringBuilder sb = new StringBuilder();
+    for (String c : Proto.CHAINS) {
+      if (sb.length() > 0) sb.append(',');
+      sb.append(c).append(':').append(records.get(c).size());
+    }
+    return sb.toString();
+  }
+
+  /**
+   * Adds a GET /api/v1/logs answer and replays everything from the genesis. Throws when the genesis is not the pinned
+   * one or a chain does not verify; the log is then left as it was.
+   */
+  public Merge merge (JSONObject answer) throws Chains.ChainException {
+    byte[] g;
+    try {
+      g = Proto.unb64u(answer.optString("genesis"));
+    } catch (ProtoException e) {
+      throw new Chains.ChainException("the genesis is not base64url");
+    }
+    if (!Proto.fingerprint(g).equals(pinned)) throw new Chains.ChainException("the server's genesis is not the one this device pinned");
+    Map<String, List<byte[]>> next = new LinkedHashMap<>();
+    JSONObject recs = answer.optJSONObject("records");
+    JSONObject from = answer.optJSONObject("from");
+    for (String c : Proto.CHAINS) {
+      List<byte[]> have = records.get(c);
+      List<byte[]> l = new ArrayList<>(have);
+      JSONArray a = recs == null ? null : recs.optJSONArray(c);
+      if (a != null && a.length() > 0) {
+        long start = from == null ? 1 : from.optLong(c, 1);
+        if (start < 1 || start > l.size() + 1) throw new Chains.ChainException(c + ": the answer skips records");
+        // records the app has: they must be byte for byte the same (no rewrite below what it saw)
+        for (int i = 0; i < a.length(); i++) {
+          byte[] raw;
+          try {
+            raw = Proto.unb64u(a.optString(i));
+          } catch (ProtoException e) {
+            throw new Chains.ChainException(c + ": a record is not base64url");
+          }
+          int at = (int) (start - 1 + i);
+          if (at < l.size()) {
+            if (!java.util.Arrays.equals(l.get(at), raw)) throw new Chains.ChainException(c + " was rewritten below what this device saw");
+          } else {
+            l.add(raw);
+          }
+        }
+      }
+      next.put(c, l);
+    }
+    Chains.State st = Chains.verify(g, next, null);
+    Chains.settleRotations(st, System.currentTimeMillis());
+    JSONObject rows = answer.optJSONObject("content");
+    Map<String, String> addRows = new HashMap<>();
+    if (rows != null) {
+      for (java.util.Iterator<String> it = rows.keys(); it.hasNext(); ) {
+        String h = it.next();
+        String text = contentRow(h, rows.optString(h));
+        if (text != null) addRows.put(h, text);
+      }
+    }
+    List<String> behind = Chains.behind(st, seenSeqs, seenHeads);
+    this.genesis = g;
+    records.clear();
+    records.putAll(next);
+    content.putAll(addRows);
+    state = st;
+    for (String c : Proto.CHAINS) {
+      if (!behind.contains(c)) {
+        seenSeqs.put(c, new long[] {st.seq(c)});
+        seenHeads.put(c, st.heads.get(c));
+      }
+    }
+    return new Merge(behind);
+  }
+
+  /** A content row's text if its bytes hash to [hash] and it is {salt, text}; else null (never trusted). */
+  public static String contentRow (String hash, String b64) {
+    try {
+      byte[] raw = Proto.unb64u(b64);
+      if (!Proto.hx(raw).equals(hash)) return null;
+      Map<String, Object> row = Dcbor.map(Dcbor.decode(raw), "a content row");
+      if (!row.keySet().equals(Proto.set("salt", "text"))) return null;
+      return Dcbor.str(row.get("text"), "text");
+    } catch (ProtoException e) {
+      return null;
+    }
+  }
+
+  /** A new salted content row for [text]: its hash and the {salt, text} the write carries in `content`. */
+  public static Map.Entry<String, Map<String, Object>> newContent (String text) {
+    Map<String, Object> row = new LinkedHashMap<>();
+    row.put("salt", Proto.salt());
+    row.put("text", text);
+    return new java.util.AbstractMap.SimpleImmutableEntry<>(Proto.dhash(row), row);
+  }
+
+  /** Text the app just wrote: shown at once, before the log comes back with it. */
+  public void putContent (String hash, String text) {
+    content.put(hash, text);
+  }
+
+  // ------------------------------------------------------------------------------------------ kept between runs
+
+  public JSONObject toJson () {
+    try {
+      JSONObject o = new JSONObject();
+      o.put("pinned", pinned);
+      if (genesis != null) o.put("genesis", Proto.b64u(genesis));
+      JSONObject r = new JSONObject();
+      for (String c : Proto.CHAINS) {
+        JSONArray a = new JSONArray();
+        for (byte[] b : records.get(c)) a.put(Proto.b64u(b));
+        r.put(c, a);
+      }
+      o.put("records", r);
+      JSONObject ct = new JSONObject();
+      for (Map.Entry<String, String> e : content.entrySet()) ct.put(e.getKey(), e.getValue());
+      o.put("content", ct);
+      JSONObject seen = new JSONObject();
+      for (String c : Proto.CHAINS) {
+        if (seenHeads.containsKey(c)) seen.put(c, new JSONArray().put(seenSeqs.get(c)[0]).put(seenHeads.get(c)));
+      }
+      o.put("seen", seen);
+      return o;
+    } catch (org.json.JSONException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** The kept log, replayed again (a kept log that no longer verifies is dropped: the next answer rebuilds it). */
+  public static CircleLog fromJson (JSONObject o) {
+    CircleLog log = new CircleLog(o.optString("pinned"));
+    JSONObject seen = o.optJSONObject("seen");
+    if (seen != null) {
+      for (String c : Proto.CHAINS) {
+        JSONArray a = seen.optJSONArray(c);
+        if (a != null) {
+          log.seenSeqs.put(c, new long[] {a.optLong(0)});
+          log.seenHeads.put(c, a.optString(1));
+        }
+      }
+    }
+    JSONObject ct = o.optJSONObject("content");
+    if (ct != null) for (java.util.Iterator<String> it = ct.keys(); it.hasNext(); ) {
+      String k = it.next();
+      log.content.put(k, ct.optString(k));
+    }
+    try {
+      if (o.has("genesis")) {
+        byte[] g = Proto.unb64u(o.getString("genesis"));
+        if (!Proto.fingerprint(g).equals(log.pinned)) return log;
+        JSONObject r = o.optJSONObject("records");
+        Map<String, List<byte[]>> recs = new LinkedHashMap<>();
+        for (String c : Proto.CHAINS) {
+          List<byte[]> l = new ArrayList<>();
+          JSONArray a = r == null ? null : r.optJSONArray(c);
+          if (a != null) for (int i = 0; i < a.length(); i++) l.add(Proto.unb64u(a.getString(i)));
+          recs.put(c, l);
+        }
+        Chains.State st = Chains.verify(g, recs, null);
+        Chains.settleRotations(st, System.currentTimeMillis());
+        log.genesis = g;
+        log.records.putAll(recs);
+        log.state = st;
+      }
+    } catch (Exception e) {
+      // not trusted: dropped
+    }
+    return log;
+  }
+
+  // ------------------------------------------------------------------------------------------ what the records say
+
+  public Map<String, String> heads () {
+    return state == null ? Collections.emptyMap() : state.heads;
+  }
+
+  public long version (String chain, String obj) {
+    return state == null ? 0 : state.version(chain, obj);
+  }
+
+  /** Free text behind a record's hash field, or null when the row is not at hand. */
+  public String text (String hash) {
+    return hash == null ? null : content.get(hash);
+  }
+
+  private Chains.Record latest (String chain, String obj) {
+    return state == null ? null : state.latest(chain, obj);
+  }
+
+  /** A person's display name from the verified person.name record; null: unverified. */
+  public String personName (String person) {
+    Chains.Record r = latest("changes", "person:" + person);
+    return r == null ? null : text((String) r.body().get("name_sha"));
+  }
+
+  public String circleName (String circle) {
+    Chains.Record r = latest("changes", "circle:" + circle);
+    return r == null ? null : text((String) r.body().get("name_sha"));
+  }
+
+  public boolean circleUrgent (String circle) {
+    Chains.Record r = latest("changes", "circle:" + circle);
+    return r != null && Boolean.TRUE.equals(r.body().get("urgent"));
+  }
+
+  public String approverName (String key) {
+    Chains.Record r = latest("changes", "approver:" + key);
+    return r == null ? null : text((String) r.body().get("name_sha"));
+  }
+
+  /** The owner's display name (owner.name in release). */
+  public String ownerName () {
+    Chains.Record r = latest("release", "owner.name");
+    return r == null ? null : (String) r.body().get("name");
+  }
+
+  /** Every person the logs name (person.name), in the order they were first signed. */
+  public List<String> people () {
+    List<String> out = new ArrayList<>();
+    if (state == null) return out;
+    for (Chains.Record r : state.records.get("changes")) {
+      if ("person.name".equals(r.op())) {
+        Object p = r.body().get("person");
+        if (p instanceof String && !out.contains(p)) out.add((String) p);
+      }
+    }
+    return out;
+  }
+
+  /** The circles that exist (circle.name signed, no circle.delete after it), in signing order. */
+  public List<String> circles () {
+    List<String> out = new ArrayList<>();
+    if (state == null) return out;
+    for (Chains.Record r : state.records.get("changes")) {
+      if ("circle.name".equals(r.op()) && r.body().get("circle") instanceof String && !out.contains(r.body().get("circle"))) {
+        out.add((String) r.body().get("circle"));
+      }
+    }
+    for (Chains.Record r : state.records.get("release")) {
+      if ("circle.delete".equals(r.op())) out.remove(r.body().get("circle"));
+    }
+    return out;
+  }
+
+  /**
+   * Each person's circle: one circle per person; a person listed in a newer circle.members record leaves every circle
+   * whose list was signed before it; deleting a circle moves its members to no circle.
+   */
+  public Map<String, String> membership () {
+    Map<String, String> of = new LinkedHashMap<>();
+    if (state == null) return of;
+    for (Chains.Record r : state.records.get("release")) {
+      Map<String, Object> b = r.body();
+      if ("circle.members".equals(r.op())) {
+        String circle = (String) b.get("circle");
+        for (Map.Entry<String, String> e : new ArrayList<>(of.entrySet())) if (circle.equals(e.getValue())) of.remove(e.getKey());
+        Object people = b.get("people");
+        if (people instanceof List) for (Object p : (List<?>) people) if (p instanceof String) of.put((String) p, circle);
+      } else if ("circle.delete".equals(r.op())) {
+        Object circle = b.get("circle");
+        for (Map.Entry<String, String> e : new ArrayList<>(of.entrySet())) if (e.getValue().equals(circle)) of.remove(e.getKey());
+      }
+    }
+    return of;
+  }
+
+  public String circleOf (String person) {
+    return membership().get(person);
+  }
+
+  public List<String> members (String circle) {
+    List<String> out = new ArrayList<>();
+    for (Map.Entry<String, String> e : membership().entrySet()) if (e.getValue().equals(circle)) out.add(e.getKey());
+    return out;
+  }
+
+  /** A circle's policy as signed (policy.set body), or null. */
+  public Map<String, Object> policy (String circle) {
+    Chains.Record r = latest("release", "policy:" + circle);
+    return r == null ? null : r.body();
+  }
+
+  /** A person's standing widenings (policy.widen, neither once nor voided), newest per object. */
+  public List<Chains.Record> widenings (String person) {
+    List<Chains.Record> out = new ArrayList<>();
+    if (state == null) return out;
+    Map<String, Chains.Record> by = new LinkedHashMap<>();
+    for (Chains.Record r : state.records.get("release")) {
+      if ("policy.widen".equals(r.op()) && person.equals(r.body().get("person"))) by.put(r.obj(), r);
+    }
+    for (Chains.Record r : by.values()) {
+      if (!Boolean.TRUE.equals(r.body().get("void")) && !Boolean.TRUE.equals(r.body().get("once"))) out.add(r);
+    }
+    return out;
+  }
+
+  /** Whether the phase-3 switch is on for a circle × intent. */
+  public boolean autoOn (String circle, String intent) {
+    Chains.Record r = latest("release", "auto:" + circle + ":" + intent);
+    return r != null && Boolean.TRUE.equals(r.body().get("on"));
+  }
+
+  /** An asker as the askers chain says: who it is for, its devices' states (cred hash → pending | confirmed | revoked). */
+  public static final class Asker {
+    public final String id;
+    public String person, tokenSha;
+    public long expiresAt;
+    public boolean revoked, suspended;
+    public final Map<String, String> creds = new LinkedHashMap<>();
+    /** The newest signed nonce per credential (base64url, 8 bytes). */
+    public final Map<String, String> nonces = new HashMap<>();
+
+    Asker (String id) {
+      this.id = id;
+    }
+
+    public boolean confirmed (String credSha) {
+      return "confirmed".equals(creds.get(credSha));
+    }
+
+    /** Assertions are accepted only from a credential in the log, pending or confirmed (§9.1 5). */
+    public boolean accepts (String credSha) {
+      String s = creds.get(credSha);
+      return !revoked && ("pending".equals(s) || "confirmed".equals(s));
+    }
+  }
+
+  public Map<String, Asker> askers () {
+    Map<String, Asker> out = new LinkedHashMap<>();
+    if (state == null) return out;
+    for (Chains.Record r : state.records.get("askers")) {
+      Map<String, Object> b = r.body();
+      Object id = b.get("asker");
+      if (!(id instanceof String)) continue;
+      Asker a = out.get(id);
+      if (a == null) out.put((String) id, a = new Asker((String) id));
+      Object cred = b.get("cred_sha256");
+      switch (r.op()) {
+        case "asker.invite":
+          a.person = (String) b.get("person");
+          a.tokenSha = (String) b.get("token_sha256");
+          a.expiresAt = b.get("expires_at") instanceof Long ? (Long) b.get("expires_at") : 0;
+          a.revoked = false;
+          break;
+        case "asker.pending":
+          if (cred instanceof String && !"revoked".equals(a.creds.get(cred))) a.creds.put((String) cred, "pending");
+          break;
+        case "asker.nonce":
+          if (cred instanceof String && b.get("nonce") instanceof String) a.nonces.put((String) cred, (String) b.get("nonce"));
+          break;
+        case "asker.confirm":
+          if (cred instanceof String && "pending".equals(a.creds.get(cred))) a.creds.put((String) cred, "confirmed");
+          break;
+        case "asker.revoke":
+          if (cred instanceof String) {
+            a.creds.put((String) cred, "revoked");
+          } else {
+            a.revoked = true;
+            for (String k : new ArrayList<>(a.creds.keySet())) a.creds.put(k, "revoked");
+          }
+          break;
+        case "asker.suspend":
+          a.suspended = Boolean.TRUE.equals(b.get("on"));
+          break;
+        default:
+          break;
+      }
+    }
+    return out;
+  }
+
+  /** The askers of a person. */
+  public List<Asker> askersOf (String person) {
+    List<Asker> out = new ArrayList<>();
+    for (Asker a : askers().values()) if (person.equals(a.person)) out.add(a);
+    return out;
+  }
+
+  // ------------------------------------------------------------------------------------------ this device
+
+  /** This device's approver state, worked out from the chain (§15.2 "the approver-state banner"). */
+  public enum DeviceState { NO_GENESIS, NOT_APPROVER, APPROVER, PROVISIONAL, REVOKED, ROTATION_PENDING }
+
+  public static final long PROVISIONAL_MS = 72L * 3600 * 1000;
+
+  public DeviceState deviceState (String keyId, long nowMs) {
+    if (state == null) return DeviceState.NO_GENESIS;
+    Chains.Approver a = keyId == null ? null : state.approvers.get(keyId);
+    if (a == null) return DeviceState.NOT_APPROVER;
+    if (a.revoked()) return DeviceState.REVOKED;
+    if (a.added > 0) {
+      Chains.Record add = state.records.get("approvers").get((int) a.added - 1);
+      Chains.Approver by = state.approvers.get(add.signer());
+      if (by != null && "recovery".equals(by.kind) && add.ts() + PROVISIONAL_MS > nowMs) return DeviceState.PROVISIONAL;
+    }
+    for (Chains.Rotation r : state.pendingRotations) if (!r.cancelled && !r.settled && r.effectiveMs > nowMs) return DeviceState.ROTATION_PENDING;
+    return DeviceState.APPROVER;
+  }
+
+  /** The newest counter the chains hold for a key (a device that lost its own counter continues above it). */
+  public long maxCounter (String keyId) {
+    long best = -1;
+    if (state == null) return best;
+    for (String c : Proto.CHAINS) {
+      for (Chains.Record r : state.records.get(c)) {
+        if (keyId.equals(r.signer())) best = Math.max(best, Dcbor.num(r.env.get("ctr"), "ctr"));
+      }
+    }
+    return best;
+  }
+}
