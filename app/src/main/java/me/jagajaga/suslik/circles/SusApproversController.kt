@@ -51,7 +51,8 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     val me = SusApproverKey.keyId()
     if (log?.verified() == true) {
       val rows = log.state().approvers.values.filter { !it.revoked() }.map { ap ->
-        val name = log.approverName(ap.key) ?: ap.kind
+        // its signed name; the recovery key in the server's words; an unnamed device by its key id
+        val name = log.approverName(ap.key) ?: (if (ap.kind == "recovery") w("recoveryCode") else null) ?: ap.key.take(8)
         row(R.id.btn_suslikApproversKey, if (ap.kind == "recovery") R.drawable.baseline_vpn_key_24 else R.drawable.baseline_fingerprint_24,
           name, listOfNotNull(ap.key.take(8), if (ap.key == me) "✓" else null).joinToString(" "), if (ap.key == me) SusMemoryRows.GREEN else SusMemoryRows.BLUE, ap)
       }

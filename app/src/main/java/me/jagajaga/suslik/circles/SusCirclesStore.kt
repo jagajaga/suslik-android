@@ -321,7 +321,7 @@ object SusCirclesStore {
   }
 
   /** The day the owner is on, YYYY-MM-DD, for "no part about today". */
-  fun today(): String = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
+  fun today(): String = me.jagajaga.suslik.core.When.today()
 
   /** The device's approver state from the chain (the banner), with this device's key. */
   fun deviceState(c: Context): CircleLog.DeviceState = log(c)?.deviceState(SusApproverKey.keyId(), System.currentTimeMillis())
