@@ -84,4 +84,15 @@ public class ApproverStateTest {
     List<Map<String, Object>> none = Collections.emptyList();
     assertFalse(Circles.suspendedMaySign("decide", none));
   }
+
+  // the person page's invite button: "Can ask my Suslik" first, then "Re-invite" (a new asker.invite each time)
+  @Test public void thePersonPageReinvitesOnceThereWasAnInvite () throws Exception {
+    assertEquals("canAsk", Circles.inviteButtonWord(0));
+    assertEquals("asker.reinvite", Circles.inviteButtonWord(1));
+    assertEquals("asker.reinvite", Circles.inviteButtonWord(3));
+    assertEquals("Пригласить заново", DemoCircles.coreWords().getJSONObject("ru").getString(Circles.inviteButtonWord(1)));
+    String askers = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("../app/src/main/java/me/jagajaga/suslik/circles/SusAskersController.kt")), java.nio.charset.StandardCharsets.UTF_8);
+    assertTrue(askers.contains("w(Circles.inviteButtonWord(invites?.length() ?: 0))?.let { rows += button(R.id.btn_suslikAskerCanAsk,"));
+    assertFalse("the button is never Send again", askers.contains("w(\"sendAgain\"))?.let { rows += button(R.id.btn_suslikAskerCanAsk"));
+  }
 }

@@ -365,7 +365,7 @@ public class CirclesScreensGuardTest {
       for (String k : new String[] {"asker.reinvite", "line.approver.provisional", "line.approver.suspended"}) assertTrue(lang + " " + k, core.has(k));
       for (String k : new String[] {"clock.ahead", "clock.behind"}) assertTrue(lang + " " + k, CircleWords.of(lang).get(k, "minutes", "3").contains("3"));
     }
-    assertTrue(code(read(DIR.resolve("SusAskersController.kt"))).contains("w(\"asker.reinvite\")?.let { label -> options += label to { invite(log) } }"));
+    assertTrue(code(read(DIR.resolve("SusAskersController.kt"))).contains("w(\"asker.reinvite\")?.let { label -> options += DeviceAction("));
     String ap = code(read(DIR.resolve("SusApproversController.kt")));
     assertTrue(ap.contains("\"provisional\" -> w(\"line.approver.provisional\") ?: return null") && ap.contains("\"suspended\" -> w(\"line.approver.suspended\") ?: return null"));
     String base = code(read(DIR.resolve("SusCirclesBase.kt")));
@@ -392,16 +392,20 @@ public class CirclesScreensGuardTest {
     assertTrue("the clock refusal says how far off", base.contains("e.code == \"clock\" && e.serverTime > 0 -> UI.showToast(Circles.clockLine(e.serverTime, System.currentTimeMillis(),"));
   }
 
-  // a device GET /askers flags as copied (copied_at) is red and offers Revoke and Re-invite, nothing to confirm
+  // a device GET /askers flags as copied (copied_at) is red and offers Revoke (red) and Re-invite, nothing to confirm,
+  // in the app's item-menu sheet headed by the device it acts on: its row's title and its state line
   @Test public void aCopiedDeviceOffersRevokeAndReinvite () throws IOException {
     String askers = code(read(DIR.resolve("SusAskersController.kt")));
     assertTrue("flagged by copied_at", askers.contains("d.has(\"copied_at\") && !d.isNull(\"copied_at\")"));
     assertTrue("red whatever its state", askers.contains("if (copied(d)) SusMemoryRows.RED else"));
     String dev = askers.substring(askers.indexOf("private fun device("), askers.indexOf("private fun copied("));
-    String c = dev.substring(dev.indexOf("if (copied(d)) {"), dev.indexOf("when (d.optString(\"state\"))"));
-    assertTrue("Revoke", c.contains("w(\"revoke\")") && c.contains("revokeDevice(log, label, asker, credSha)"));
-    assertTrue("Re-invite", c.contains("w(\"asker.reinvite\")?.let { label -> options += label to { invite(log) } }"));
-    assertTrue("nothing else", c.contains("return"));
+    String c = dev.substring(dev.indexOf("if (copied(d)) {"), dev.indexOf("} else {"));
+    assertTrue("Revoke, red", c.contains("w(\"revoke\")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceRevoke, label, ViewController.OptionColor.RED, R.drawable.baseline_delete_24) { revokeDevice(log, label, asker, credSha) } }"));
+    assertTrue("Re-invite", c.contains("w(\"asker.reinvite\")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceReinvite, label, ViewController.OptionColor.NORMAL, R.drawable.baseline_person_add_24) { invite(log) } }"));
+    assertTrue("nothing else", c.split("options \\+=", -1).length == 3);
+    assertTrue("headed by the row's title and its state line", dev.contains("val header = listOf(title, d.optString(\"line\"))") && dev.contains("showOptions(header, "));
+    assertTrue("the colours are passed", dev.contains("options.map { it.color }.toIntArray()"));
+    assertTrue("not a bare list", !dev.contains("choose("));
   }
 
   @Test public void theServerWordsAreVendoredAsTheyAre () throws Exception {

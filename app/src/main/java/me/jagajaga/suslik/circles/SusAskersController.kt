@@ -201,7 +201,8 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       rows += linkRow(l)
       if (showQr) rows += qrRow(R.id.btn_suslikAskerQr, shown(l)) else w("qr")?.let { rows += button(R.id.btn_suslikAskerShowQr, R.drawable.xt3000_baseline_qrcode_scan_24, it) }
     }
-    (if (invites == null || invites.length() == 0) w("canAsk") else w("sendAgain"))?.let { rows += button(R.id.btn_suslikAskerCanAsk, R.drawable.baseline_person_add_24, it, SusMemoryRows.GREEN) }
+    // a new link always signs a new asker.invite (the old token stops working): "Re-invite" once there was one
+    w(Circles.inviteButtonWord(invites?.length() ?: 0))?.let { rows += button(R.id.btn_suslikAskerCanAsk, R.drawable.baseline_person_add_24, it, SusMemoryRows.GREEN) }
     if (a.optBoolean("can_invite", true).not()) a.optString("invite_refused").takeIf { it.isNotEmpty() }?.let { rows += row(R.id.btn_suslikAskerRefused, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY) }
     w("canAsk")?.let { addHeader(it) }
     // over the link and its QR, the name they carry: the field once its words are here (invite.name_label), its note
@@ -350,32 +351,47 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
    * A device: registered (record its key hash first: asker.pending, then the nonce: asker.nonce), nonce sent (type the
    * code they read out; it must be confirmation_code(cred_pub, asker, nonce)), or revoke.
    */
+  /** One action of a device's menu: its id, words, colour (Telegram X's OptionColor) and icon. */
+  private class DeviceAction(val id: Int, val label: String, val color: Int, val icon: Int, val run: () -> Unit)
+
+  /**
+   * A device's actions in Telegram X's option sheet, as the app's other item menus (a voice sample, a file): headed by
+   * the device it acts on, its row's title and its state line ("Passkey · added 11 Dec" / "Sign-in refused: this
+   * passkey may have been copied"); removing it red.
+   */
   private fun device(log: me.jagajaga.suslik.core.circles.CircleLog, d: JSONObject) {
     val asker = d.optString("asker")
     val credSha = d.optString("cred_sha256")
     val credPub = d.opt("cred_pub") as? String
-    val options = ArrayList<Pair<String, () -> Unit>>()
+    val options = ArrayList<DeviceAction>()
     // a copied passkey: revoke it, or invite the person again (either clears the flag); nothing to confirm
     if (copied(d)) {
-      w("revoke")?.let { label -> options += label to { revokeDevice(log, label, asker, credSha) } }
-      w("asker.reinvite")?.let { label -> options += label to { invite(log) } }
-      if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }
-      return
+      w("revoke")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceRevoke, label, ViewController.OptionColor.RED, R.drawable.baseline_delete_24) { revokeDevice(log, label, asker, credSha) } }
+      w("asker.reinvite")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceReinvite, label, ViewController.OptionColor.NORMAL, R.drawable.baseline_person_add_24) { invite(log) } }
+    } else {
+      when (d.optString("state")) {
+        "registered" -> w("confirmDevice")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceConfirm, label, ViewController.OptionColor.NORMAL, R.drawable.baseline_check_circle_24) {
+          if (credPub == null || Proto.credHash(credPub) != credSha) UI.showToast(w("cannotConfirm").orEmpty(), Toast.LENGTH_LONG)
+          else {
+            val pending = Circles.pending(log, asker, credSha)
+            val nonce = Proto.b64u(Proto.random(8))
+            val n = Circles.nonce(log, asker, credSha, nonce, System.currentTimeMillis(), log.version("askers", asker) + 1)
+            signed(label, "asker.pending", listOf(pending, n), "POST", Circles.ASKERS + "/" + asker + "/nonce", asker)
+          }
+        } }
+        "pending", "nonce_sent" -> w("typeCode")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceCode, label, ViewController.OptionColor.NORMAL, R.drawable.baseline_keyboard_24) { typeCode(log, asker, credSha, credPub) } }
+      }
+      w("removeDevice")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceRevoke, label, ViewController.OptionColor.RED, R.drawable.baseline_delete_24) { revokeDevice(log, label, asker, credSha) } }
     }
-    when (d.optString("state")) {
-      "registered" -> w("confirmDevice")?.let { label -> options += label to {
-        if (credPub == null || Proto.credHash(credPub) != credSha) UI.showToast(w("cannotConfirm").orEmpty(), Toast.LENGTH_LONG)
-        else {
-          val pending = Circles.pending(log, asker, credSha)
-          val nonce = Proto.b64u(Proto.random(8))
-          val n = Circles.nonce(log, asker, credSha, nonce, System.currentTimeMillis(), log.version("askers", asker) + 1)
-          signed(label, "asker.pending", listOf(pending, n), "POST", Circles.ASKERS + "/" + asker + "/nonce", asker)
-        }
-      } }
-      "pending", "nonce_sent" -> w("typeCode")?.let { label -> options += label to { typeCode(log, asker, credSha, credPub) } }
+    if (options.isEmpty()) return
+    val (title, _) = Circles.deviceRow(w("device.passkey"), d.optString("line"), d.optString("cred_sha256"), d.optLong("registered_at"),
+      When.nowSeconds(), When.local())
+    val header = listOf(title, d.optString("line")).filter { it.isNotEmpty() }.distinct().joinToString("\n")
+    showOptions(header, options.map { it.id }.toIntArray(), options.map { it.label }.toTypedArray(), options.map { it.color }.toIntArray(),
+      options.map { it.icon }.toIntArray()) { _, id ->
+      options.firstOrNull { it.id == id }?.run?.invoke()
+      true
     }
-    w("removeDevice")?.let { label -> options += label to { revokeDevice(log, label, asker, credSha) } }
-    if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }
   }
 
   /** The demo captures (demo-circles-open-tomasCopied): the copied passkey's row brought into view and tapped, Revoke and Re-invite open. */

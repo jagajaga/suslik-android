@@ -111,4 +111,8 @@
   <item name="btn_suslikCirclesTripAdd" type="id"/>
   <item name="btn_suslikAskersReinvite" type="id"/>
   <item name="btn_suslikAskersReinvited" type="id"/>
+  <item name="btn_suslikDeviceConfirm" type="id"/>
+  <item name="btn_suslikDeviceCode" type="id"/>
+  <item name="btn_suslikDeviceRevoke" type="id"/>
+  <item name="btn_suslikDeviceReinvite" type="id"/>
 </resources>

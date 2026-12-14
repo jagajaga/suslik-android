@@ -84,6 +84,14 @@ public final class Circles {
   }
 
   /**
+   * The person page's invite button: canAsk before any invite, asker.reinvite after (every asker.invite is a fresh link
+   * with a new token, the same operation as a copied passkey's Re-invite; nothing re-shares an old link).
+   */
+  public static String inviteButtonWord (int invites) {
+    return invites == 0 ? "canAsk" : "asker.reinvite";
+  }
+
+  /**
    * A "clock" refusal (422: signed more than 10 minutes from the server's clock) in words that say how far off this
    * device is: [ahead] or [behind] with {minutes}, rounded and at least 1. Null without the server's time.
    */
