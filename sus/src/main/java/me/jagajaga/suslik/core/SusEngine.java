@@ -667,7 +667,7 @@ public final class SusEngine implements Client.Engine {
         continueChat(p, (SusFunctions.ContinueChat) f);
         return;
       case SusFunctions.CreateAddonChat.CONSTRUCTOR:
-        createAddonChat(p);
+        createAddonChat(p, (SusFunctions.CreateAddonChat) f);
         return;
       case SusFunctions.OrganiserArchive.CONSTRUCTOR:
         organiserArchive(p, (SusFunctions.OrganiserArchive) f);
@@ -3665,13 +3665,13 @@ public final class SusEngine implements Client.Engine {
    * only, so the reply waits for the chat list when the live event has not brought the chat yet: the screen opens a
    * chat the engine has.
    */
-  private void createAddonChat (Pending p) {
+  private void createAddonChat (Pending p, SusFunctions.CreateAddonChat f) {
     if (backend == null || !isReady()) {
       reply(p, new TdApi.Error(401, "Not signed in"));
       return;
     }
     SusBackend b = backend;
-    b.request("POST", AddonChat.PATH, "{}", null, onThread((json, error) -> {
+    b.request("POST", AddonChat.PATH, "{}", f.clientKey, onThread((json, error) -> {
       if (error != null) {
         reply(p, new TdApi.Error(error.code, GatewayError.wire(error)));
         return;
@@ -3681,6 +3681,18 @@ public final class SusEngine implements Client.Engine {
       if (id == 0) {
         reply(p, new TdApi.Error(500, AddonChat.unreadable()));
         return;
+      }
+      // The gateway answers the chat itself (as POST /api/v1/chats does): into the list at once.
+      if (backend == b && !chats.containsKey(id)) {
+        try {
+          JSONObject o = new JSONObject(json);
+          if (o.optLong("id") == id) {
+            applyChat(GatewayBackend.parseChat(o));
+            emitUnreadCounts();
+          }
+        } catch (JSONException e) {
+          log("addon chat: chat not read: %s", e);
+        }
       }
       if (chats.containsKey(id) || backend != b) {
         reply(p, new TdApi.Text(AddonChat.answer(id)));

@@ -554,7 +554,7 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
     }
     creatingAddon = true
     if (SusDemo.isActive) android.util.Log.i("Suslik", "connect addon chat")
-    tdlib.client().send(SusFunctions.CreateAddonChat()) { r ->
+    tdlib.client().send(SusFunctions.CreateAddonChat(java.util.UUID.randomUUID().toString())) { r ->
       UI.post {
         creatingAddon = false
         if (r !is TdApi.Text) {

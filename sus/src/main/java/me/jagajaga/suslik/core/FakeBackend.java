@@ -1227,7 +1227,8 @@ public final class FakeBackend implements SusBackend {
     if ("POST".equals(method) && AddonChat.PATH.equals(path)) { // "Add your add-on": the gateway's new chat, greeted
       if (unreachable(callback)) return;
       SusModel.ChatInfo chat = addCombinedChat(DEMO_ADDON_TITLE, DEMO_ADDON_GREETING, java.util.Collections.emptyList());
-      String answer = "{\"chatId\":\"" + chat.id + "\"}";
+      // As the gateway answers: the chat (as POST /api/v1/chats does), with chatId the same as its id.
+      String answer = "{\"id\":" + chat.id + ",\"title\":" + org.json.JSONObject.quote(chat.title) + ",\"chatId\":" + chat.id + "}";
       later(() -> callback.onResult(answer, null));
       return;
     }

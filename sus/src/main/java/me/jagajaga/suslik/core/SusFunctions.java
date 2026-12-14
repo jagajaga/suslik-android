@@ -347,6 +347,12 @@ public final class SusFunctions {
    */
   public static final class CreateAddonChat extends TdApi.Function<TdApi.Text> {
     public static final int CONSTRUCTOR = 0x5a5a0045;
+    /** Made once per tap, sent as the Idempotency-Key header: a tap sent twice makes one chat. */
+    public String clientKey;
+
+    public CreateAddonChat (String clientKey) {
+      this.clientKey = clientKey;
+    }
 
     @Override
     public int getConstructor () {

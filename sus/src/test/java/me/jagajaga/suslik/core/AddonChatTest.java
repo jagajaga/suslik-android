@@ -72,7 +72,7 @@ public class AddonChatTest {
   @Test
   public void opensTheServersNewChatGreeted () throws Exception {
     Client client = signIn();
-    TdApi.Object r = call(client, new SusFunctions.CreateAddonChat());
+    TdApi.Object r = call(client, new SusFunctions.CreateAddonChat("ac-" + System.nanoTime()));
     assertTrue(r.toString(), r instanceof TdApi.Text);
     long id = AddonChat.chatId(((TdApi.Text) r).text);
     assertTrue("the answer names the chat", id > 0);
@@ -84,16 +84,18 @@ public class AddonChatTest {
     assertEquals(FakeBackend.DEMO_ADDON_GREETING, made.lastMessage.text);
     assertTrue(made.lastMessage.fromBot);
 
-    // Each tap is a new chat.
-    long again = AddonChat.chatId(((TdApi.Text) call(client, new SusFunctions.CreateAddonChat())).text);
+    // Each tap is a new chat; the same tap sent twice is one.
+    String key = "ac-again-" + System.nanoTime();
+    long again = AddonChat.chatId(((TdApi.Text) call(client, new SusFunctions.CreateAddonChat(key))).text);
     assertTrue(again > 0 && again != id);
+    assertEquals(again, AddonChat.chatId(((TdApi.Text) call(client, new SusFunctions.CreateAddonChat(key))).text));
   }
 
   @Test
   public void offlineSaysSoAndMakesNothing () throws Exception {
     Client client = signIn();
     FakeBackend.setNetwork("offline");
-    TdApi.Object r = call(client, new SusFunctions.CreateAddonChat());
+    TdApi.Object r = call(client, new SusFunctions.CreateAddonChat("ac-off-" + System.nanoTime()));
     assertTrue(r.toString(), r instanceof TdApi.Error);
     TdApi.Error e = (TdApi.Error) r;
     assertEquals(AddonChat.offline(), AddonChat.failure(e.code, e.message, true));
