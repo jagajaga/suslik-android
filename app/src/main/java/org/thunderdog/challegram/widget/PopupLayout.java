@@ -378,7 +378,9 @@ public class PopupLayout extends RootFrameLayout implements FactorAnimator.Targe
 
   public void showBoundWindow (View anchorView) {
     // Suslik (design/mockups/liquid): the popup's backdrop is the screen as it is now, blurred (ui/glass/GlassScrim).
-    if (!(boundController instanceof org.thunderdog.challegram.mediaview.MediaViewController)) {
+    // Not for the "more" menus and the non-animated popups: their BackgroundView stays at alpha 0, never drawn, so the
+    // copy was never seen (and the capture harness waited for it, .github/scripts/smoke.sh backdrop_in).
+    if (!(boundController instanceof org.thunderdog.challegram.mediaview.MediaViewController) && showsBackground()) {
       backgroundView.glassScrim.capture(UI.getContext(getContext()));
     }
     if (hideKeyboard || Device.HIDE_POPUP_KEYBOARD) {
@@ -908,6 +910,11 @@ public class PopupLayout extends RootFrameLayout implements FactorAnimator.Targe
       }
       backgroundView.setAlpha(factor);
     }
+  }
+
+  /** Whether the dim (and Suslik's blurred backdrop) is ever drawn: only the reveal animations raise it from alpha 0. */
+  private boolean showsBackground () {
+    return animationType == ANIMATION_TYPE_SIMPLE || animationType == ANIMATION_TYPE_CUSTOM;
   }
 
   public void setHideBackground (boolean hide) {

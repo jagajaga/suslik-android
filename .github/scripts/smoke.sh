@@ -45,7 +45,25 @@ calm() {
     fi
   done
 }
-shot() { sleep 0.5; calm; adb exec-out screencap -p > "$OUT/$1.png"; dump "$OUT/$1.xml"; echo "shot $1"; }
+# Until a sheet's, alert's or the drawer's blurred backdrop is in (GlassBackdrop.Snapshot): it copies the window when the
+# sheet opens, blurs the copy off the main thread and fades it in, and a screenshot landing before that shows the plain
+# dim or a half-faded blur (the circles captures, 2026-12-14). The app logs "backdrop <id>: copying", then "in" on the
+# frame after the copy is drawn fully faded in ("none" when the copy failed, "dropped" when the sheet went first);
+# this waits while the newest copy is still "copying", up to 10 s.
+backdrop_in() {
+  local i st
+  for ((i = 0; i < ${BACKDROP_TRIES:-40}; i++)); do
+    st=$(adb logcat -d -s SusGlass:I 2>/dev/null | awk '{ sub(/\r$/, "") } / backdrop [0-9a-f]+: /{ split($0, a, " backdrop "); split(a[2], b, ": "); last[b[1]] = b[2]; if (b[2] == "copying") newest = b[1] }
+      END { if (newest != "") print last[newest] }')
+    [ "$st" = copying ] || { [ "$st" = none ] && echo "::warning::a sheet's backdrop was not blurred (PixelCopy failed): the shot has the plain dim"; return 0; }
+    sleep 0.25
+  done
+  echo "::warning::a sheet's blurred backdrop never came in (10 s): the shot may have the plain dim"
+}
+# A screenshot of the finished screen: every capture goes through this, not a bare screencap (but the frames of an
+# animation, grabbed as fast as screencap goes, and the launcher at the end).
+cap() { backdrop_in; adb exec-out screencap -p > "$1"; }
+shot() { sleep 0.5; calm; cap "$OUT/$1.png"; dump "$OUT/$1.xml"; echo "shot $1"; }
 tap() { local xy; xy=$(ui "$@") || { echo "::warning::not found on screen: $*"; return 1; }; adb shell input tap $xy; }
 fail() { echo "::error::$1"; FAIL=1; }
 # The device adb reaches must be the emulator this job started (SUSLIK_AVD, .github/scripts/emulator-slot.sh). The
@@ -249,7 +267,7 @@ if [ -n "${SUSLIK_GATE:-}" ]; then
   # A check retries its UI dump: on the busy emulator one dump in a while comes back empty or stale.
   # For up to 3 minutes: it ends as soon as the row shows, and a hung screen never shows it, so that still fails.
   SEEN_TRIES=12; SEEN_WAIT=15
-  seen() { local name=$1; shift; for ((n = 0; n < SEEN_TRIES; n++)); do ui "$OUT/$name.xml" "$@" >/dev/null 2>&1 && return 0; sleep $SEEN_WAIT; calm; adb exec-out screencap -p > "$OUT/$name.png"; dump "$OUT/$name.xml"; done; return 1; }
+  seen() { local name=$1; shift; for ((n = 0; n < SEEN_TRIES; n++)); do ui "$OUT/$name.xml" "$@" >/dev/null 2>&1 && return 0; sleep $SEEN_WAIT; calm; cap "$OUT/$name.png"; dump "$OUT/$name.xml"; done; return 1; }
   # Publish gate (ci.yml): the app must reach the chat list and open a chat, without an ANR or a crash.
   # 0.29.1.46563 hung on start (blank screen) and was published anyway: version.json now waits for this.
   seen 03-chats firstrow || fail "gate: no chat list after sign-in (blank or hung screen)"
@@ -472,7 +490,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
     python3 "$HERE/widget-pcap.py" "$1" | cut -c1-600; case "${PIPESTATUS[0]}" in 0) ;; 1) fail "a DNS name of the probe left the phone ($1)" ;; *) fail "the guest capture saw no control name ($1)" ;; esac
   }
   # The screen only: the page isn't in a UI dump, and a dump takes a minute on the slow emulator.
-  wshot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
+  wshot() { cap "$OUT/$1.png"; echo "shot $1"; }
   # Until page $1 is live and reporting.
   widget_wait() { local i; for ((i = 0; i < W_POLL; i++)); do widget_look; [ "$(wu at | cut -d' ' -f6)" = "$1" ] && wu cells >/dev/null && return 0; grep -q 'widget renderer gone' "$OUT/.wl.txt" && { echo "::warning::the widget's renderer crashed"; return 1; }; sleep "$W_NAP"; done; return 1; }
   # Starts the canary with its control heard, or fails: its silence must mean something. Sets CANARY.
@@ -847,7 +865,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             # Hold, slide onto the preview's Mute, let go: the chat is muted; the same way back with Unmute.
             preview_act() {
               local xy bxy; rows; xy=$(rowxy "$1"); [ -n "$xy" ] || { fail "menus ($Mn): no row \"$1\" for the preview"; return 1; }
-              local b; b=$(opts_count); adb shell input motionevent DOWN $xy; opts_wait "$b"; adb exec-out screencap -p > "$OUT/$Mn-$3.png"; echo "shot $Mn-$3"
+              local b; b=$(opts_count); adb shell input motionevent DOWN $xy; opts_wait "$b"; cap "$OUT/$Mn-$3.png"; echo "shot $Mn-$3"
               bxy=$(optxy "$2"); [ -n "$bxy" ] || { fail "menus ($Mn): the preview offers no \"$2\""; adb shell input motionevent UP $xy; sleep 2; return 1; }
               # Slide there as a finger would (several moves), rest on it, let go.
               local x0 y0 x1 y1 k; read -r x0 y0 <<< "$xy"; read -r x1 y1 <<< "$bxy"
@@ -878,7 +896,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
                 res=$(python3 "$HERE/map-check.py" "$OUT/.map.raw") && { echo "$2: $res"; return 0; }
                 sleep 3
               done
-              fail "map ($2): $res"; adb exec-out screencap -p > "$OUT/$M-$2-blank.png"; return 1
+              fail "map ($2): $res"; cap "$OUT/$M-$2-blank.png"; return 1
             }
             map_ok "$M" open; shot "$M"
             read -r SW SH <<< "$(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')"
@@ -935,7 +953,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
           settings/demo-cards-*) sleep 3; shot "capture-${1%%x*}-$theme-$name" ;;
           # Read aloud (demo: no audio, the state on a timer): playing = the ring turns, so a straight screencap (a UI dump
           # waits for an idle screen); paused = still.
-          settings/demo-read-aloud) sleep 4; adb exec-out screencap -p > "$OUT/capture-${1%%x*}-$theme-$name.png" ;;
+          settings/demo-read-aloud) sleep 4; cap "$OUT/capture-${1%%x*}-$theme-$name.png" ;;
           settings/demo-read-aloud-paused) sleep 6; shot "capture-${1%%x*}-$theme-$name" ;;
           settings/demo-widget) sleep 14; shot "capture-${1%%x*}-$theme-$name" ;;
           widget-probe)
@@ -961,14 +979,14 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
             grep -q 'link asks' "$OUT/$P-logcat.txt" && fail "probe ($theme): a link without a touch opened the sheet"
             widget_wait w_demoprobe || fail "probe ($theme): its page is not live"
             if widget_key '^tap: send'; then
-              sleep $((W_NAP * 3)); adb exec-out screencap -p > "$OUT/$P-send-sheet.png"
+              sleep $((W_NAP * 3)); cap "$OUT/$P-send-sheet.png"
               adb logcat -d -s SusWidget:I | grep -q 'send asks' && echo "probe: send after a tap asks" || fail "probe ($theme): send after a tap opened no sheet"
               adb shell input keyevent 4; sleep $((W_NAP * 2))
               adb logcat -d -s SusWidget:I | grep -q 'send confirmed' && fail "probe ($theme): cancelled and sent anyway"
             else fail "probe ($theme): no send button"; fi
             widget_look
             if widget_key '^tap: link'; then
-              sleep $((W_NAP * 3)); adb exec-out screencap -p > "$OUT/$P-link-sheet.png"
+              sleep $((W_NAP * 3)); cap "$OUT/$P-link-sheet.png"
               adb logcat -d -s SusWidget:I | grep -q 'link asks' && echo "probe: a link on a tap asks" || fail "probe ($theme): a link on a tap opened no sheet"
               adb shell input keyevent 4; sleep $((W_NAP * 2))
             else fail "probe ($theme): no link button"; fi
@@ -2216,8 +2234,8 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
               *) front_link "settings/demo-surface-$w" ;;
             esac
             case "$w" in
-              toast) sleep 1.5; adb exec-out screencap -p > "$OUT/$S.png"; echo "shot $S" ;;
-              hint) sleep 5; adb exec-out screencap -p > "$OUT/$S.png"; echo "shot $S" ;;
+              toast) sleep 1.5; cap "$OUT/$S.png"; echo "shot $S" ;;
+              hint) sleep 5; cap "$OUT/$S.png"; echo "shot $S" ;;
               *) sleep 7; shot "$S" ;;
             esac
             # Close what the surface opened; never press Back on the chat list (it leaves the app, and the next link
@@ -2372,7 +2390,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
                   b=$(q_n); front_link settings/demo-folders-tabmenu
                   if q_opts "$b"; then
                     shot "$Q-similar-01-tab-menu"; q_has btn_suslikFolderSimilar "Find similar chats"
-                    q_pick btn_suslikFolderSimilar "Find similar chats" && { sleep 1; adb exec-out screencap -p > "$OUT/$Q-similar-02-toast.png"; sleep 6; shot "$Q-similar-03-found"; dump "$OUT/.q.xml"; q_text "$OUT/.q.xml" "▾" >/dev/null && { adb shell input keyevent 4; sleep 2; }; }
+                    q_pick btn_suslikFolderSimilar "Find similar chats" && { sleep 1; cap "$OUT/$Q-similar-02-toast.png"; sleep 6; shot "$Q-similar-03-found"; dump "$OUT/.q.xml"; q_text "$OUT/.q.xml" "▾" >/dev/null && { adb shell input keyevent 4; sleep 2; }; }
                   else fail "qa ($Q): no menu on the Work tab"; fi
                   front; front_link settings/demo-folders-tab-0; sleep 2 ;;
                 chatinfo)
@@ -2404,7 +2422,7 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
                   xy=$(ui "$OUT/$Q-chat-01-bot-offline.xml" topright) && q_menu $xy && {
                     shot "$Q-chat-02-more"; q_has btn_suslikEditLast "Edit last message"
                     grep -iE 'call' "$OUT/.qopts" && fail "qa ($Q): the chat's ⋮ offers a call"
-                    q_pick btn_suslikEditLast "Edit last message" && { sleep 1; adb exec-out screencap -p > "$OUT/$Q-chat-03-edit-last.png"; echo "shot $Q-chat-03-edit-last"; sleep 3; front_link settings/demo-reply-clear-input; sleep 1; adb shell input keyevent 111; sleep 1; }
+                    q_pick btn_suslikEditLast "Edit last message" && { sleep 1; cap "$OUT/$Q-chat-03-edit-last.png"; echo "shot $Q-chat-03-edit-last"; sleep 3; front_link settings/demo-reply-clear-input; sleep 1; adb shell input keyevent 111; sleep 1; }
                   } || fail "qa ($Q): the chat's ⋮ opened no menu"
                   front_link settings/demo-bot-online; sleep 2
                   front_link settings/demo-reply-where; sleep 3
@@ -2663,7 +2681,7 @@ PY
             CS=1
             cfull=""; [ "$page" = comments ] && [ "${1%%x*}" = 1080 ] && [ "$theme" = light ] && cfull=1
             cz() { sleep $(( $1 * CS )); }
-            cshot() { sleep 1; adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
+            cshot() { sleep 1; cap "$OUT/$1.png"; echo "shot $1"; }
             kbc_down() { adb shell dumpsys input_method | grep -q "mInputShown=true" && { adb shell input keyevent 4; cz 1; }; true; }
             csay() { local first=1; for w in "$@"; do [ -n "$first" ] || adb shell input keyevent 62; first=""; adb shell input text "$w"; cz 1; done; cz 2; }
             cgeo() {
@@ -2776,7 +2794,7 @@ PY
             read -r W H < <(adb shell wm size | tr -d '\r' | tail -1 | sed 's/.*: //; s/x/ /')
             D=${2:-420}
             ap_kb_down() { adb shell dumpsys input_method | grep -q "mInputShown=true" && { adb shell input keyevent 4; sleep 2; }; true; }
-            ap_snap() { adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
+            ap_snap() { cap "$OUT/$1.png"; echo "shot $1"; }
             ap_got() { adb logcat -d -s Suslik:I | grep "demo: the server got" | tail -n +$(($1 + 1)) | grep -c "$2" || true; }
             ap_count() { adb logcat -d -s Suslik:I | grep -c "demo: the server got" || true; }
             ap_plus() { dump "$OUT/.ap.xml"; tap "$OUT/.ap.xml" text "Attach" || { fail "attach-plus ($A): no \"+\" in the composer"; return 1; }; sleep 3; }
@@ -3024,7 +3042,7 @@ PY
             out=$(geo out); echo "reply $R: $out"
             case "$out" in *"header none"*|"") fail "reply ($R): the sent bubble has no quote header" ;; esac
             read -r hx hy < <(echo "$out" | sed -n 's/.* header \([0-9]*\) \([0-9]*\)$/\1 \2/p')
-            if [ -n "${hy:-}" ]; then adb shell input tap "$hx" "$hy"; sleep 1.2; adb exec-out screencap -p > "$OUT/$R-4-jumped.png"; echo "shot $R-4-jumped"; sleep 3; fi
+            if [ -n "${hy:-}" ]; then adb shell input tap "$hx" "$hy"; sleep 1.2; cap "$OUT/$R-4-jumped.png"; echo "shot $R-4-jumped"; sleep 3; fi
             # A new TDLib client in the same process (Telegram X does this after a pause): the reply comes back from
             # the server's copy (the demo server keeps its messages, like the gateway).
             front_link settings/demo-photo-restart; sleep 12
@@ -3168,7 +3186,7 @@ PY
             # list's "working in background…" and the header's "working · 6 min"; the card opened (steps, Stop); the done
             # task's sheet. Straight screencaps: the shimmer never idles.
             T="capture-${1%%x*}-$theme-background"
-            snap() { adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
+            snap() { cap "$OUT/$1.png"; echo "shot $1"; }
             front_link settings/demo-background; sleep 10; snap "$T-1-chat"; adb shell input keyevent 4; sleep 2; snap "$T-2-chats"
             front_link settings/demo-background-expanded; sleep 10; snap "$T-3-expanded"; adb shell input keyevent 4; sleep 1
             front_link settings/demo-background-sheet; sleep 9; snap "$T-4-sheet"; adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 1
@@ -3181,7 +3199,7 @@ PY
             #   demo-attach-files: the real system picker with 3 pictures and a PDF, the composer's rows, Send, the bot naming all four, a restart.
             #   demo-attach-limits: a file over the size limit, then 22 files (20 go, 2 failed with the error).
             P="capture-${1%%x*}-$theme-attach"
-            snap() { adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
+            snap() { cap "$OUT/$1.png"; echo "shot $1"; }
             field_text() { dump "$OUT/.att.xml"; echo "attach: field after $1: $(grep -o 'text="[^"]*"[^>]*class="[^"]*EditText"' "$OUT/.att.xml" | head -1 | cut -c1-60)"; }
             kb_down() { adb shell dumpsys input_method | grep -q "mInputShown=true" && { adb shell input keyevent 4; sleep 2; }; true; }
             say() { local first=1; for w in "$@"; do [ -n "$first" ] || adb shell input keyevent 62; first=""; adb shell input text "$w"; sleep 2; done; sleep 3; }
@@ -3286,7 +3304,7 @@ PY
             # drawn on a canvas: the screenshots are the check (the demo photo is orange/purple/teal bands, the bot's
             # green/yellow/teal), plus the engine's file log.
             P="capture-${1%%x*}-$theme-${page##*/}"
-            snap() { adb exec-out screencap -p > "$OUT/$1.png"; echo "shot $1"; }
+            snap() { cap "$OUT/$1.png"; echo "shot $1"; }
             field_text() { dump "$OUT/.att.xml"; echo "attach: field after $1: $(grep -o 'text="[^"]*"[^>]*class="[^"]*EditText"' "$OUT/.att.xml" | head -1 | cut -c1-60)"; }
             [ "$page" = settings/demo-photo-share ] && sleep 3.5
             sleep 3; snap "$P-1-uploading-a"; sleep 1.5; snap "$P-1-uploading-b"
@@ -3303,7 +3321,7 @@ PY
           *naming-mid|*naming-mid-people|*naming-failed|*demo-naming-voices|*demo-naming-person)
             # A naming in progress (SusNaming) frozen mid-way, or failed: the spinner never lets the UI go idle, so a
             # straight screencap; what the bar says is in the log ("naming bar <id> <status>").
-            sleep 4; adb exec-out screencap -p > "$OUT/capture-${1%%x*}-$theme-$name.png"; echo "shot capture-${1%%x*}-$theme-$name"
+            sleep 4; cap "$OUT/capture-${1%%x*}-$theme-$name.png"; echo "shot capture-${1%%x*}-$theme-$name"
             adb logcat -d -s Suslik:I | grep -E "naming: |naming bar " | tail -3 | sed "s/^/$name: /"
             case "$name" in *failed) adb logcat -d -s Suslik:I | grep -q "naming: .* failed · Couldn't name" \
               || fail "naming ($name): no failure reported" ;; esac
@@ -3319,16 +3337,16 @@ PY
             front_link settings/demo-naming-reset; sleep 1
             front_link "meeting/demo-meeting-1?tab=transcript"; sleep 6
             for _ in 1 2; do adb shell input swipe $((W / 2)) $((H * 40 / 100)) $((W / 2)) $((H * 75 / 100)) 400; sleep 1; done
-            sleep 2; adb exec-out screencap -p > "$OUT/$NF-0-scrolled.png"
+            sleep 2; cap "$OUT/$NF-0-scrolled.png"
             front_link "meeting/demo-meeting-1?tab=naming"; sleep 4
-            dump "$OUT/.nf.xml"; adb exec-out screencap -p > "$OUT/$NF-1-sheet.png"
+            dump "$OUT/.nf.xml"; cap "$OUT/$NF-1-sheet.png"
             n0=$(adb logcat -d -s Suslik:I | grep -c "transcript: after the rebuild" || true)
             # The suggestions arrive with the voice: look again if they were not there yet.
             for _ in 1 2 3; do ui "$OUT/.nf.xml" text "suggestion · Conrad Doyle" >/dev/null 2>&1 && break; sleep 3; dump "$OUT/.nf.xml"; done
             tap "$OUT/.nf.xml" text "suggestion · Conrad Doyle" || fail "naming-flow ($NF): no Conrad Doyle suggestion"
             # The progress sheet opens after the pick as it always did; closed, the row and the bar carry the steps.
-            sleep 3; adb exec-out screencap -p > "$OUT/$NF-2-sheet-progress.png"
-            adb shell input keyevent 4; sleep 1.5; adb exec-out screencap -p > "$OUT/$NF-3-running.png"
+            sleep 3; cap "$OUT/$NF-2-sheet-progress.png"
+            adb shell input keyevent 4; sleep 1.5; cap "$OUT/$NF-3-running.png"
             adb logcat -d -s Suslik:I | grep -E "naming: start|naming bar .* running" | tail -2 | sed "s/^/naming-flow: /"
             adb logcat -d -s Suslik:I | grep -q "naming: start .* \"Conrad Doyle\" (was \"Speaker 3\")" || fail "naming-flow ($NF): the pick did not start a naming"
             for _ in $(seq 20); do adb logcat -d -s Suslik:I | grep -q "naming: vt-demo-[0-9]* done" && break; sleep 1; done
@@ -3346,12 +3364,12 @@ PY
                  else fail "naming-flow ($NF): the transcript moved ($rb)"; fi ;; esac
             where=$(adb logcat -d -s Suslik:I | grep "naming bar vt-demo-[0-9]* done: " | tail -1)
             xy=$(echo "$where" | grep -o 'review=[0-9]*,[0-9]*' | head -1 | cut -d= -f2 | tr , ' ')
-            if [ -n "$xy" ]; then adb shell input tap $xy; sleep 3; adb exec-out screencap -p > "$OUT/$NF-5-review.png"; adb shell input keyevent 4; sleep 2
+            if [ -n "$xy" ]; then adb shell input tap $xy; sleep 3; cap "$OUT/$NF-5-review.png"; adb shell input keyevent 4; sleep 2
             else fail "naming-flow ($NF): no Review on the done bar"; fi
             where=$(adb logcat -d -s Suslik:I | grep "naming bar vt-demo-[0-9]* done: " | tail -1)
             xy=$(echo "$where" | grep -o 'undo=[0-9]*,[0-9]*' | head -1 | cut -d= -f2 | tr , ' ')
             if [ -n "$xy" ]; then
-              adb shell input tap $xy; sleep 1.5; adb exec-out screencap -p > "$OUT/$NF-6-undoing.png"
+              adb shell input tap $xy; sleep 1.5; cap "$OUT/$NF-6-undoing.png"
               for _ in $(seq 20); do adb logcat -d -s Suslik:I | grep -q "naming: vt-demo-[0-9]* done · Undone" && break; sleep 1; done
               sleep 3; shot "$NF-7-undone"
               adb logcat -d -s Suslik:I | grep -q "naming: vt-demo-[0-9]* done · Undone" && echo "naming-flow: Undo took the name back" || fail "naming-flow ($NF): Undo did not finish"
@@ -3361,7 +3379,7 @@ PY
           *progress-live)
             # The naming progress sheet following the (demo) task live: mid-way, then collapsed to its summary.
             # Straight screencap: a UI dump waits for the screen to be idle, which the spinning step never is.
-            adb exec-out screencap -p > "$OUT/capture-${1%%x*}-$theme-$name-a.png"
+            cap "$OUT/capture-${1%%x*}-$theme-$name-a.png"
             sleep 16; shot "capture-${1%%x*}-$theme-$name-b"
             grep -q "Named Conrad Doyle" "$OUT/capture-${1%%x*}-$theme-$name-b.xml" \
               || fail "progress: the live sheet did not reach its summary"
@@ -4157,7 +4175,7 @@ PY
                 if erid btn_suslikExtStart; then
                   r=$(ewait "connect connector answer demo-$k " "$A" 8)
                   # at once (no UI dump, which waits for a calm screen): the demo's next step comes 3 s after the answer
-                  sleep 0.6; adb exec-out screencap -p > "$OUT/$E-demo-$k-$b-started.png"; echo "shot $E-demo-$k-$b-started"
+                  sleep 0.6; cap "$OUT/$E-demo-$k-$b-started.png"; echo "shot $E-demo-$k-$b-started"
                   case "$b:$r" in off:not_enabled|built:*) echo "extensions: $k $b started: $r" ;; *) fail "extensions ($E): $k ($b) answered '$r'" ;; esac
                   sleep 1; shot "$E-demo-$k-$b-next"; etop; escroll "demo-$k-$b-after"
                 else fail "extensions ($E): no start row on demo-$k"; fi
@@ -4326,7 +4344,7 @@ PY
           # Tidy up's jobs held at "summarising": Telegram X's progress circle never stops turning, and a UI dump waits
           # for an idle screen, so the screen is captured without one.
           # A second frame 0.7 s later ("-b"): the progress circles must have moved between the two.
-          *demo-tidy-combining|*demo-tidy-closed) sleep 2; adb exec-out screencap -p > "$OUT/capture-${1%%x*}-$theme-$name.png"; sleep 0.7; adb exec-out screencap -p > "$OUT/capture-${1%%x*}-$theme-$name-b.png"; echo "shot capture-${1%%x*}-$theme-$name (+b)" ;;
+          *demo-tidy-combining|*demo-tidy-closed) sleep 2; cap "$OUT/capture-${1%%x*}-$theme-$name.png"; sleep 0.7; cap "$OUT/capture-${1%%x*}-$theme-$name-b.png"; echo "shot capture-${1%%x*}-$theme-$name (+b)" ;;
           # Combine all in the background: Golvik's job (~4 s), then the cabin's, which fails once (~3.5 s).
           *demo-tidy-combined) sleep 9; shot "capture-${1%%x*}-$theme-$name" ;;
           # Then Open on Golvik's done card, pressed: the new chat. Back on the Trips tab, it is read (no unread badge).
@@ -4337,11 +4355,11 @@ PY
           # and a second frame), then done ("Combined into “Lake cabin weekend”").
           *demo-tidy-retry) sleep 9; T="capture-${1%%x*}-$theme-$name"
             if tidy_tap btn_suslikTidyRetry; then
-              sleep 1.5; adb exec-out screencap -p > "$OUT/$T.png"; sleep 0.7; adb exec-out screencap -p > "$OUT/$T-b.png"; echo "shot $T (+b)"
+              sleep 1.5; cap "$OUT/$T.png"; sleep 0.7; cap "$OUT/$T-b.png"; echo "shot $T (+b)"
               sleep 6; shot "$T-done"
             else fail "tidy ($T): no Retry row on the failed card"; fi ;;
           # The offline refusal is a toast (3.5 s): captured at once, before calm's UI dumps.
-          *demo-newthread-offline) adb exec-out screencap -p > "$OUT/capture-${1%%x*}-$theme-$name.png"; echo "shot capture-${1%%x*}-$theme-$name" ;;
+          *demo-newthread-offline) cap "$OUT/capture-${1%%x*}-$theme-$name.png"; echo "shot capture-${1%%x*}-$theme-$name" ;;
           *) shot "capture-${1%%x*}-$theme-$name" ;;
         esac
         adb shell input keyevent 4; sleep 1
