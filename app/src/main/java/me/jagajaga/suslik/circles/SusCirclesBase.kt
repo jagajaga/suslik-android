@@ -65,8 +65,14 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     SusCirclesStore.banner(context())?.let { addNote(it, 0) }
   }
 
+  /**
+   * A row: the title over its lines (the Memory page's row); with no lines, the plain setting row whose title wraps,
+   * so a text alone sits in a row of its own height instead of one that keeps room for lines it does not have.
+   */
   protected fun row(id: Int, icon: Int, title: String, lines: String? = null, tile: Int = SusMemoryRows.BLUE, payload: Any? = null, negative: Boolean = false): ListItem =
-    SusMemoryRows.row(id, icon, SusMemoryRows.Info(title, lines?.ifEmpty { null }, tile, negative = negative, payload = payload))
+    if (lines.isNullOrEmpty()) ListItem(ListItem.TYPE_SETTING, id, icon, title, false).setData(Tile(tile, payload))
+      .apply { if (negative) setTextColorId(org.thunderdog.challegram.theme.ColorId.textNegative) }
+    else SusMemoryRows.row(id, icon, SusMemoryRows.Info(title, lines, tile, negative = negative, payload = payload))
 
   /** A tappable one-line row (Telegram X's setting row with the tile). */
   protected fun button(id: Int, icon: Int, label: String, tile: Int = SusMemoryRows.BLUE, payload: Any? = null): ListItem =
@@ -94,7 +100,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected fun foreign(id: Int, text: String, translation: String?, payload: Any? = null): ListItem {
     val shown = me.jagajaga.suslik.core.circles.AskText.foreign(text)
     val lines = translation?.let { cw.get("card.translation") + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(it) }
-    return SusMemoryRows.row(id, R.drawable.baseline_format_quote_close_24, SusMemoryRows.Info(shown, lines, SusMemoryRows.GREY, payload = payload))
+    return row(id, R.drawable.baseline_format_quote_close_24, shown, lines, SusMemoryRows.GREY, payload)
   }
 
   // ---------------------------------------------------------------- the chips under a card
@@ -145,6 +151,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
       }
       ListItem.TYPE_SETTING -> {
         view.setSuslikIconTile((item.data as? Tile)?.tile ?: SusMemoryRows.BLUE)
+        view.setAllowMultiLineName(true)
         view.contentDescription = item.string
       }
     }

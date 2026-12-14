@@ -115,7 +115,7 @@ public class CirclesSettingsTest {
     List<AskCard> cards = DemoCircles.verifiedCards(new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date()));
     assertEquals(4, cards.size());
     for (AskCard c : cards) assertTrue(c.ask() + " " + c.failure, c.ok());
-    assertNotNull(DemoCircles.asksWords());
+    assertNotNull(DemoCircles.asksAnswer().optJSONObject("words"));
   }
 
   @Test public void statementAndQuoteMarksNameTheirReceivers () throws Exception {

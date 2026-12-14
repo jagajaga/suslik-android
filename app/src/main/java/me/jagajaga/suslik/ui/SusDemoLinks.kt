@@ -79,7 +79,7 @@ object SusDemoLinks {
         "batch", "edit" -> {
           val today = me.jagajaga.suslik.core.When.today()
           val cards = me.jagajaga.suslik.core.circles.DemoCircles.verifiedCards(today)
-          val words = me.jagajaga.suslik.core.circles.DemoCircles.asksWords()
+          val words = me.jagajaga.suslik.core.circles.DemoCircles.asksAnswer()
           if (page.endsWith("batch")) me.jagajaga.suslik.circles.SusAsksBatchController(activity, tdlib, cards.filter { it.ready }, words)
           else me.jagajaga.suslik.circles.SusAskEditController(activity, tdlib, cards.firstOrNull { it.ask() == "ak_DANAAVAIL00000001" } ?: return false, words)
         }

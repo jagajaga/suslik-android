@@ -243,8 +243,9 @@ public final class DemoCircles {
     return out;
   }
 
-  public static JSONObject asksWords () throws JSONException {
-    return new JSONObject((String) answer("GET", Circles.ASKS, null)).optJSONObject("words");
+  /** The Asks answer itself (its title and `words`), as the Asks screen hands it to the sheet and the editor. */
+  public static JSONObject asksAnswer () throws JSONException {
+    return new JSONObject((String) answer("GET", Circles.ASKS, null));
   }
 
   private static CircleLog log () {

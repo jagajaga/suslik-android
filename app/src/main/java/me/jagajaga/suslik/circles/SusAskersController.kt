@@ -133,16 +133,20 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     banners()
     val pe = person
     if (pe == null) {
-      addCard(listOfNotNull(w("name")?.let { button(R.id.btn_suslikAskerNew, R.drawable.baseline_person_add_24, w("inviteNew") ?: it, SusMemoryRows.GREEN) }))
+      // first their name (and then their circle): the title already says what this page is for
+      addCard(listOfNotNull(w("name")?.let { button(R.id.btn_suslikAskerNew, R.drawable.baseline_person_24, it, SusMemoryRows.BLUE) }))
       return@buildList
     }
     val circle = log.circleOf(pe)
     addCard(listOfNotNull(w("circle")?.let { row(R.id.btn_suslikAskerCircle, R.drawable.baseline_group_24, it, circleName(circle) ?: w("noCircle"), SusMemoryRows.BLUE) }))
     // the policy, in the app's own words, then the widenings he signed
-    val policy = Circles.policyLines(log.policy(circle), cw)
-    if (policy.isNotEmpty()) {
+    // one row per allowed intent, its precision under it, as the circle's page shows them
+    val intents = Circles.intents(log.policy(circle)).filterValues { it != "none" }
+    if (intents.isNotEmpty()) {
       w("policy")?.let { addHeader(it) }
-      addCard(listOf(row(R.id.btn_suslikAskerPolicy, R.drawable.baseline_help_outline_24, policy.first(), policy.drop(1).joinToString("\n").ifEmpty { null }, SusMemoryRows.GREEN)))
+      addCard(intents.map { (id, precision) ->
+        row(R.id.btn_suslikAskerPolicy, R.drawable.baseline_help_outline_24, cw.intent(id).orEmpty(), cw.precision(precision), SusMemoryRows.GREEN, circle)
+      })
     }
     val widenings = log.widenings(pe)
     if (widenings.isNotEmpty()) {
