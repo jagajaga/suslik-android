@@ -335,10 +335,10 @@ public final class DemoCircles {
     Map<String, String> rows = new HashMap<>();
     CircleLog log = log();
     List<Map<String, Object>> a = new ArrayList<>();
-    a.add(Circles.change(log, "changes", "approver.name", "approver:" + Proto.keyId(devicePub()), m("key", Proto.keyId(devicePub()), "name_sha", row(rows, "Pixel (this phone)"))));
-    a.add(Circles.ownerName(log, OWNER, "en"));
-    a.add(Circles.change(log, "changes", "circle.name", "circle:" + CLOSE, m("circle", CLOSE, "name_sha", row(rows, "Close friends"), "urgent", true)));
-    a.add(Circles.change(log, "changes", "circle.name", "circle:" + WORK, m("circle", WORK, "name_sha", row(rows, "Work"), "urgent", false)));
+    a.add(Circles.change(log, "changes", "approver.name", "approver:" + Proto.keyId(devicePub()), m("key", Proto.keyId(devicePub()), "name_sha", row(rows, own("Pixel (this phone)", "Pixel (этот телефон)")))));
+    a.add(Circles.ownerName(log, OWNER, ownerLang()));
+    a.add(Circles.change(log, "changes", "circle.name", "circle:" + CLOSE, m("circle", CLOSE, "name_sha", row(rows, own("Close friends", "Близкие друзья")), "urgent", true)));
+    a.add(Circles.change(log, "changes", "circle.name", "circle:" + WORK, m("circle", WORK, "name_sha", row(rows, own("Work", "Работа")), "urgent", false)));
     a.add(Circles.change(log, "changes", "person.name", "person:" + DANA, m("person", DANA, "name_sha", row(rows, "Dana Kirsch"))));
     a.add(Circles.change(log, "changes", "person.name", "person:" + TOMAS, m("person", TOMAS, "name_sha", row(rows, "Tomas Vell"))));
     a.add(Circles.change(log, "changes", "person.name", "person:" + INES, m("person", INES, "name_sha", row(rows, "Ines Ortega"))));
@@ -425,6 +425,33 @@ public final class DemoCircles {
     return f.format(new Date(System.currentTimeMillis() + plus * 86400000L));
   }
 
+  /**
+   * The owner's language: the phone's when desk-core has words for it (a server answers in its owner's), else English.
+   * What the owner typed himself (circle names, his devices) and what desk-core renders for him (previews, digest
+   * questions) are in it; what askers wrote, and answers to them, stay in theirs.
+   */
+  static String ownerLang () {
+    String lang = Locale.getDefault().getLanguage();
+    try {
+      return coreWords().has(lang) ? lang : "en";
+    } catch (JSONException e) {
+      return "en";
+    }
+  }
+
+  /** [en] or, for a Russian owner, [ru]: the demo's own data as each owner would have it. */
+  static String own (String en, String ru) {
+    return "ru".equals(ownerLang()) ? ru : en;
+  }
+
+  /** A day in the owner's language as desk-core renders it for him (frontdesk/lang t.date: "Sun 20 Dec", "вс, 20 дек"). */
+  static String ownDay (int plus) {
+    if (!"ru".equals(ownerLang())) return dayWords(plus);
+    String[] wd = {"пн", "вт", "ср", "чт", "пт", "сб", "вс"}, mo = {"янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"};
+    java.time.LocalDate d = java.time.LocalDate.now().plusDays(plus);
+    return (wd[d.getDayOfWeek().getValue() - 1] + ", " + d.getDayOfMonth() + " " + mo[d.getMonthValue() - 1]).replace(' ', '\u00a0');
+  }
+
   static String dayWords (int plus) {
     // a day never breaks across lines ("Thu 21 / Jan"), as desk-core words it
     SimpleDateFormat f = new SimpleDateFormat("EEE d MMM", Locale.ENGLISH);
@@ -437,18 +464,21 @@ public final class DemoCircles {
     addCard("ak_DANAAVAIL00000001", AS_DANA, DANA, CLOSE, "Are you free on " + dayWords(d1) + " in the evening? Thinking of dinner.", "en", "Europe/Lisbon",
       part(0, "availability", day(d1), day(d1), "segments", "draft", null),
       "Alex's evening on " + dayWords(d1) + " is mostly free (18:00–23:00 your time).",
-      "Your evening on " + dayWords(d1) + " is mostly free (18:00–23:00 Dana's time).", true, false, null, now - 3 * 3600000L, forged);
+      own("Your evening on " + dayWords(d1) + " is mostly free (18:00–23:00 Dana's time).",
+        ownDay(d1) + ": вечер (18:00–23:00; у собеседника 18:00–23:00) — в основном свободно."), true, false, null, now - 3 * 3600000L, forged);
     addCard("ak_TOMASWHERE000002", AS_TOMAS, TOMAS, WORK, "Will you be around in the office in " + new SimpleDateFormat("MMMM", Locale.ENGLISH).format(new Date(now + d2 * 86400000L)) + "?", "en", "Europe/Berlin",
       part(0, "whereabouts", day(d2), day(d2 + 6), "country", "draft", null),
       "Alex is away in Marvelia, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".",
-      "You are away in Marvelia, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".", true, false, null, now - 5 * 3600000L, false);
+      own("You are away in Marvelia, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".",
+        OWNER + " в поездке: Marvelia, " + ownDay(d2) + " – " + ownDay(d2 + 6) + "."), true, false, null, now - 5 * 3600000L, false);
     addCard("ak_DANAPLANS0000003", AS_DANA, DANA, CLOSE, "What are your plans around " + dayWords(d3) + "? Morning or afternoon better for a call?", "en", "Europe/Lisbon",
       part(0, "plans", day(d3), day(d3), "free_busy_day", "no_draft", "policy_precision"),
       null, null, true, false, m("person", DANA, "intent", "plans", "contour", null, "precision", "segments", "was", "free_busy_day", "once_ok", true), now - 2 * 3600000L, false);
     addCard("ak_INESBOOK0000004", AS_INES, INES, CLOSE, "¿Me recomiendas un libro para el tren?", "es", "Europe/Madrid",
       part(0, "recommendation", null, null, "quotable", "draft", null),
       "From Alex: «Anything by Ilse Varnholm for a long train ride.»",
-      "From you: «Anything by Ilse Varnholm for a long train ride.»", false, true, null, now - 30 * 60000L, false);
+      own("From you: «Anything by Ilse Varnholm for a long train ride.»", OWNER + " пишет: «Anything by Ilse Varnholm for a long train ride.»"),
+      false, true, null, now - 30 * 60000L, false);
   }
 
   static Map<String, Object> part (long n, String intent, String from, String to, String precision, String status, String reason) {
@@ -465,7 +495,7 @@ public final class DemoCircles {
     List<Object> asks = l(m("intent", part.get("intent"), "range", part.get("range"), "slot", null, "topic", null));
     Map<String, Object> parseObj = m("v", 1L, "k", "parse", "ask_sha256", askSha,
       "parse", m("asks", asks, "about", "owner", "lang", lang),
-      "translations", translate ? l(m("lang", "en", "text", "Can you recommend me a book for the train?")) : l(), "model", "demo", "at", at + 1000);
+      "translations", translate ? l(m("lang", ownerLang(), "text", own("Can you recommend me a book for the train?", "Посоветуешь книгу в поезд?"))) : l(), "model", "demo", "at", at + 1000);
     Map<String, Object> parse = signedObj("desk-llm-proxy", "parse", parseObj);
     Map<String, Object> range = Dcbor.map(part.get("range") == null ? m() : part.get("range"), "range");
     Map<String, Object> flag = range.isEmpty() ? null : signedObj("day-signer", "flags", m("v", 1L, "k", "flags", "person", person,
@@ -645,7 +675,15 @@ public final class DemoCircles {
   public static synchronized JSONObject previewAnswer () throws JSONException {
     seed();
     JSONObject item = cards.values().iterator().hasNext() ? cards.values().iterator().next() : null;
-    return page("What would they get?", words().optString("text.preview")).put("card", item == null ? JSONObject.NULL : item.get("card"));
+    return screen("preview").put("card", item == null ? JSONObject.NULL : item.get("card"));
+  }
+
+  /** A screen's answer as desk-core makes it: its title, text and empty line are the owner's words title.&lt;screen&gt;, ... */
+  static JSONObject screen (String screen) throws JSONException {
+    JSONObject w = words();
+    JSONObject o = page(w.optString("title." + screen), w.optString("text." + screen));
+    if (w.has("empty." + screen)) o.put("empty", w.optString("empty." + screen));
+    return o;
   }
 
   static JSONObject page (String title, String text) throws JSONException {
@@ -778,7 +816,7 @@ public final class DemoCircles {
   }
 
   static JSONObject stateAnswer () throws JSONException {
-    JSONObject o = page("Circles", genesis == null ? "Set up circles on your server first." : "");
+    JSONObject o = screen("state").put("text", genesis == null ? words().optString("text.state.none") : "");
     o.put("genesis", genesis == null ? genesisState : "done").put("host_path", "terminal");
     o.put("fingerprint", genesis == null ? JSONObject.NULL : fingerprint());
     o.put("short_fingerprint", genesis == null ? JSONObject.NULL : Proto.shortFingerprint(fingerprint()));
@@ -803,8 +841,7 @@ public final class DemoCircles {
       // the owner confirmed in the terminal: the anchor is written, and the world starts empty
       anchor(pendingBundle);
     }
-    JSONObject o = page("Set up circles", "waiting".equals(genesisState) ? "Scan the QR your terminal shows, or type its code."
-      : "received".equals(genesisState) ? "Check that your terminal shows the same number, and confirm there." : "Circles is set up.");
+    JSONObject o = screen("state").put("text", words().optString("text.genesis." + (genesis != null ? "done" : genesisState)));
     String st = genesis != null ? "done" : genesisState;
     o.put("state", st).put("path", "terminal").put("session", "waiting".equals(st) || "received".equals(st) ? "es_demo" : JSONObject.NULL);
     boolean comps = "waiting".equals(st) || "received".equals(st);
@@ -838,8 +875,7 @@ public final class DemoCircles {
   }
 
   static JSONObject asksAnswer (boolean closed) throws JSONException {
-    JSONObject o = page("Asks", "");
-    o.put("empty", "No questions waiting. People you invite ask here.");
+    JSONObject o = screen("asks");
     JSONArray a = new JSONArray();
     for (JSONObject item : cards.values()) {
       boolean decided = item.opt("decided") instanceof JSONObject;
@@ -851,7 +887,7 @@ public final class DemoCircles {
   }
 
   static JSONObject digest () throws JSONException {
-    JSONObject o = page("Today's digest", "Questions wait for your digest at 09:00 and 19:00.");
+    JSONObject o = screen("digest");
     JSONArray ready = new JSONArray();
     // each open card in the group digest_groups.json gives its ready_reason, as desk-core counts them
     Map<String, Integer> by = new LinkedHashMap<>();
@@ -875,10 +911,10 @@ public final class DemoCircles {
     JSONArray qs = new JSONArray();
     if (genesis != null && !cards.isEmpty()) {
       Map<String, Object> trip = m("trip", "tr_lisbon2q", "sha", Proto.hx("demo-trip".getBytes(StandardCharsets.UTF_8)), "contours", l("ct_tr6vp4jc"));
-      Map<String, Object> q = m("v", 1L, "kind", "trip", "text", "Is this a trip: Port Ostrin, " + dayWords(38) + " – " + dayWords(44) + "?",
-        "detail", "From 3 events in your calendar.",
-        "answers", l(m("id", "yes", "label", "Yes, a trip", "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, false))),
-          m("id", "no", "label", "No", "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, true)))));
+      Map<String, Object> q = m("v", 1L, "kind", "trip", "text", own("Is this a trip: Port Ostrin, " + dayWords(38) + " – " + dayWords(44) + "?", "Это поездка? Port Ostrin, " + ownDay(38) + " – " + ownDay(44)),
+        "detail", own("From 3 events in your calendar.", "По трём событиям в вашем календаре."),
+        "answers", l(m("id", "yes", "label", own("Yes, a trip", "Да, поездка"), "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, false))),
+          m("id", "no", "label", own("No", "Нет"), "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, true)))));
       String sealed = Seal.seal(Seal.pub(scalar("audit-seed")), "digest", Dcbor.encode(q));
       Map<String, Object> item = m("v", 1L, "k", "digest", "id", "dq_trip1", "kind", "trip", "seq", 7L, "sealed_sha256", Proto.hx(Proto.unb64u(sealed)));
       qs.put(new JSONObject().put("id", "dq_trip1").put("from", "day-signer").put("item", Dcbor.toJson(signedObj("day-signer", "digest", item))).put("sealed", sealed));
@@ -962,7 +998,7 @@ public final class DemoCircles {
   }
 
   static JSONObject approvers () throws JSONException {
-    JSONObject o = page("Approving devices", "These devices can approve answers. Your recovery code can add a new one.");
+    JSONObject o = screen("approvers");
     JSONArray a = new JSONArray();
     try {
       Chains.State st = Chains.verify(genesis, records, null);
@@ -977,7 +1013,7 @@ public final class DemoCircles {
   }
 
   static JSONObject trustCircles () throws JSONException {
-    JSONObject o = page("Circles", "Each circle has one policy: what its people can ask, and how precisely.");
+    JSONObject o = screen("circles");
     o.put("empty", "No circles yet.");
     JSONArray cs = new JSONArray();
     CircleLog log = log();
@@ -1001,14 +1037,14 @@ public final class DemoCircles {
     o.put("contours", new JSONArray()
       .put(new JSONObject().put("id", "ct_tr6vp4jc").put("name", "Travel").put("never_out", false).put("quotable_ok", true))
       .put(new JSONObject().put("id", "ct_fa2lk6xe").put("name", "Family").put("never_out", false).put("quotable_ok", true))
-      .put(new JSONObject().put("id", "ct_wk3mm8qa").put("name", "Work").put("never_out", false).put("quotable_ok", false))
+      .put(new JSONObject().put("id", "ct_wk3mm8qa").put("name", own("Work", "Работа")).put("never_out", false).put("quotable_ok", false))
       .put(new JSONObject().put("id", "ct_hl9qq2zd").put("name", "Health").put("never_out", true).put("quotable_ok", false)));
     o.put("versions", new JSONObject());
     return o;
   }
 
   static JSONObject askersAnswer () throws JSONException {
-    JSONObject o = page("People who can ask", "Everyone the front desk knows, with their circle and devices.");
+    JSONObject o = screen("askers");
     o.put("empty", "Nobody can ask yet. Invite someone.").put("host", HOST).put("can_invite", true).put("invite_refused", JSONObject.NULL);
     CircleLog log = log();
     JSONArray people = new JSONArray();
@@ -1031,17 +1067,27 @@ public final class DemoCircles {
       }
       people.put(new JSONObject().put("id", pe).put("circle", log.circleOf(pe) == null ? JSONObject.NULL : log.circleOf(pe)).put("registry_id", JSONObject.NULL)
         .put("names", new JSONObject().put("person", "")).put("widenings", new JSONArray()).put("invites", invites).put("devices", devices)
-        .put("budgets", JSONObject.NULL).put("held", false).put("summary", new JSONObject().put("released_days", 3).put("released_trips", 0).put("line", "Told about 3 days so far")));
+        .put("budgets", JSONObject.NULL).put("held", false).put("summary", new JSONObject().put("released_days", 3).put("released_trips", 0).put("line", words().optString("line.summary").replace("{days}", "3").replace("{trips}", "0"))));
     }
     return o.put("people", people);
   }
+
+  /** The places the demo's trips name (invented), as the owner's calendar has them: kept as they are in any language. */
+  static List<String> places () {
+    List<String> out = new ArrayList<>();
+    for (String where : new String[] {TRIP_PLACES, STOPPED_TRIP_PLACES}) for (String p : where.split(", ")) out.add(p);
+    return out;
+  }
+
+  /** Where the demo's trips are, as its calendar names them (the trip contents' place part). */
+  static final String TRIP_PLACES = "Marvelia, Port Ostrin", STOPPED_TRIP_PLACES = "Velmora, Castrel";
 
   /** The candidate trip the demo's calendar suggests (invented: a week in Marvelia), until he confirms or deletes it. */
   private static String candidateTrip, candidateSha;
 
   private static void seedTrip () throws JSONException {
     candidateTrip = "tr_MARVE1IA";
-    Map.Entry<String, Map<String, Object>> c = CircleLog.newContent(Circles.tripContent(day(38) + " \u2013 " + day(44) + ", Marvelia, Port Ostrin"));
+    Map.Entry<String, Map<String, Object>> c = CircleLog.newContent(Circles.tripContent(day(38) + " \u2013 " + day(44) + ", " + TRIP_PLACES));
     content.put(c.getKey(), Proto.b64u(Dcbor.encode(c.getValue())));
     candidateSha = c.getKey();
   }
@@ -1049,7 +1095,7 @@ public final class DemoCircles {
   /** The stopped state: a trip he confirmed (invented: a long weekend in Velmora), then Stop all release. */
   private static void seedStopped () throws Chains.ChainException {
     Map<String, String> rows = new HashMap<>();
-    String sha = row(rows, Circles.tripContent(day(12) + " \u2013 " + day(15) + ", Velmora, Castrel"));
+    String sha = row(rows, Circles.tripContent(day(12) + " \u2013 " + day(15) + ", " + STOPPED_TRIP_PLACES));
     sign(l3(Circles.tripConfirm(log(), "tr_VELM0RA1", sha, false)), rows);
     sign(l3(Circles.stopAll(log())), null);
   }
@@ -1084,7 +1130,7 @@ public final class DemoCircles {
   }
 
   static JSONObject settings () throws JSONException {
-    JSONObject o = page("Circles", "How the front desk answers for you.");
+    JSONObject o = screen("settings");
     o.put("owner_name", new JSONObject().put("value", OWNER));
     o.put("digest", new JSONObject().put("times", new JSONArray().put("09:00").put("19:00")));
     o.put("quiet", new JSONObject().put("from", "22:00").put("to", "08:00"));
@@ -1104,8 +1150,8 @@ public final class DemoCircles {
   }
 
   static JSONObject autoAnswer (String circle) throws JSONException {
-    JSONObject o = page("Answer automatically", "Only for kinds of question answered from your templates. Off until you switch it on.");
-    o.put("explainer", "An automatic answer is marked as automatic on the asker's page. When one falls back to you, the asker can tell that something stopped it: a run of hidden busy days, today, a first question, or changes you have not seen.");
+    JSONObject o = screen("auto");
+    o.put("explainer", words().optString("auto.explainer"));
     CircleLog log = log();
     JSONArray rows = new JSONArray();
     int k = 0;

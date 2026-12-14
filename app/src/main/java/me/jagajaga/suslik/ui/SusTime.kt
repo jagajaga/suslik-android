@@ -17,9 +17,12 @@ object SusTime {
   fun install(context: Context) {
     val app = context.applicationContext
     When.use {
-      val locale = me.jagajaga.suslik.settings.uiLocale()
+      val locale = demoLocale ?: me.jagajaga.suslik.settings.uiLocale()
       When.Style(java.util.TimeZone.getDefault().toZoneId(), locale, android.text.format.DateFormat.is24HourFormat(app),
-        me.jagajaga.suslik.settings.datePattern("MMMd"), me.jagajaga.suslik.settings.datePattern("yMMMd"))
+        me.jagajaga.suslik.settings.datePattern("MMMd", locale), me.jagajaga.suslik.settings.datePattern("yMMMd", locale))
     }
   }
+
+  /** The demo's owner language ("demo-circles-…-ru": a Russian owner's days), or null for the app's own. */
+  @Volatile @JvmStatic var demoLocale: java.util.Locale? = null
 }

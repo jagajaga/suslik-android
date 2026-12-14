@@ -49,7 +49,7 @@ internal fun rowTime(context: Context, millis: Long, kind: MeetingTime.Kind): St
 internal fun uiLocale(): java.util.Locale = org.thunderdog.challegram.core.Lang.dateFormatLocale()
 
 /** A date pattern for [skeleton] ("MMMd", "yMMMd") in [uiLocale]: only for [me.jagajaga.suslik.ui.SusTime], which hands it to core When. */
-internal fun datePattern(skeleton: String): String = android.text.format.DateFormat.getBestDateTimePattern(uiLocale(), skeleton)
+internal fun datePattern(skeleton: String, locale: java.util.Locale = uiLocale()): String = android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton)
 
 /** [rows] on one card (Telegram X's shadows; the liquid look's inset card), separated. Nothing for no rows. */
 fun MutableList<ListItem>.addCard(rows: List<ListItem>) {

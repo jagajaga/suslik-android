@@ -32,6 +32,7 @@ object SusDemoLinks {
   private fun demoLocale(ru: Boolean) {
     val phone = phoneLocale ?: java.util.Locale.getDefault().also { phoneLocale = it }
     java.util.Locale.setDefault(if (ru) java.util.Locale("ru", "RU") else phone)
+    SusTime.demoLocale = if (ru) java.util.Locale("ru", "RU") else null
   }
 
   private fun openPage(activity: MainActivity, page: String): Boolean {
