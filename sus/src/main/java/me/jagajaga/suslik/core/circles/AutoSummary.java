@@ -16,7 +16,8 @@ import java.util.Set;
 /**
  * The day's automatic answers (phase 3, API.md AutoSummary): desk-core keeps only counts in clear; who got what is in
  * one part per release run, each sealed to the audit key (PROTOCOL.md §6, purpose "digest") as dCBOR
- * {v: 1, k: "auto_summary", day, sent: [{ask, person, intent, body}], fell_back: [{ask, person, reason}]}. The approver
+ * {v: 1, k: "auto_summary", day, sent: [{ask, person, intent, body, preview?}], fell_back: [{ask, person, reason}]}
+ * (preview: the answer in the owner's language, as a card's; optional when read: none shows the body alone). The approver
  * device opens every part and merges them: a part that does not open, is of another kind or another day is left out
  * (and counted in [unopened]); an ask listed twice is shown once.
  */

@@ -157,6 +157,8 @@ public class CirclesScreensGuardTest {
     assertTrue("each answer that went is a row of its own, under the count",
       summary.contains("rows += row(R.id.btn_suslikAsksSummary, R.drawable.baseline_bar_chart_24, title, wn(\"summary.line\", sum.sentCount), SusMemoryRows.PURPLE) for (x in sum.sent) {")
       && !summary.contains("joinToString"));
+    assertTrue("an answer that went shows his-language preview under it when it differs, as a card does",
+      summary.contains("(x[\"preview\"] as? String)?.takeIf { it.isNotBlank() && it != body }?.let { rows += row(R.id.btn_suslikAsksSummaryLine, R.drawable.baseline_translate_24, it, w(\"label.inYourLanguage\"), SusMemoryRows.GREY) }"));
     assertTrue("the summary is a card of its own", asks.replaceAll("\\s+", " ").contains("d.optJSONObject(\"summary\")?.let { s -> addCard(summaryRows(s)) }"));
     assertTrue("the status line is the ready word", asks.contains("else -> cw.ready(c.readyCode, person)"));
     assertTrue("suspended and no_approval hold the whole card", asks.contains("private val HELD_WHOLE = setOf(\"suspended\", \"no_approval\")"));

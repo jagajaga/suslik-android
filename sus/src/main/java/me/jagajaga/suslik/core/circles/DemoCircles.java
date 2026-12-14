@@ -469,22 +469,23 @@ public final class DemoCircles {
     addCard("ak_DANAAVAIL00000001", AS_DANA, DANA, CLOSE, "Are you free on " + dayWords(d1) + " in the evening? Thinking of dinner.", "en", "Europe/Lisbon",
       part(0, "availability", day(d1), day(d1), "segments", "draft", null),
       "Alex's evening on " + dayWords(d1) + " is mostly free (18:00–23:00 your time).",
-      own("Your evening on " + dayWords(d1) + " is mostly free (18:00–23:00 Dana's time).",
+      own("Alex's evening on " + dayWords(d1) + " is mostly free (18:00–23:00 your time).",
         ownDay(d1) + ": вечер (18:00–23:00; у собеседника 18:00–23:00) — в основном свободно."), true, false, null, now - 3 * 3600000L, forged);
     addCard("ak_TOMASWHERE000002", AS_TOMAS, TOMAS, WORK, "Will you be around in the office in " + new SimpleDateFormat("MMMM", Locale.ENGLISH).format(new Date(now + d2 * 86400000L)) + "?", "en", "Europe/Berlin",
       part(0, "whereabouts", day(d2), day(d2 + 6), "country", "draft", null),
       "Alex is away in Marvelia, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".",
-      own("You are away in Marvelia, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".",
+      own("Alex is away in Marvelia, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".",
         OWNER + " в поездке: Marvelia, " + ownDay(d2) + " – " + ownDay(d2 + 6) + "."), true, false, null, now - 5 * 3600000L, false);
     addCard("ak_DANAPLANS0000003", AS_DANA, DANA, CLOSE, "What are your plans around " + dayWords(d3) + "? Morning or afternoon better for a call?", "en", "Europe/Lisbon",
       part(0, "plans", day(d3), day(d3), "free_busy_day", "no_draft", "policy_precision"),
       null, null, true, false, m("person", DANA, "intent", "plans", "contour", null, "precision", "segments", "was", "free_busy_day", "once_ok", true), now - 2 * 3600000L, false);
     addCard("ak_INESBOOK0000004", AS_INES, INES, CLOSE, "¿Me recomiendas un libro para el tren?", "es", "Europe/Madrid",
       part(0, "recommendation", null, null, "quotable", "draft", null),
-      // his own statement, quoted as he wrote it (in his language) inside the frame desk-core renders: the asker's
-      // language for the body (desk-core has no Spanish pack yet, so English), his for the preview
-      "From Alex: «" + statement() + "»",
-      own("From you: «" + statement() + "»", OWNER + " пишет: «" + statement() + "»"),
+      // his own statement, quoted as he wrote it (in his language) inside the frame desk-core renders: the body in the
+      // asker's language when desk-core has a pack for it, else in his (render.body_lang, §6.2: no Spanish pack, so
+      // Ines reads his language), the preview in his
+      own("From Alex: «" + statement() + "»", OWNER + " пишет: «" + statement() + "»"),
+      own("From Alex: «" + statement() + "»", OWNER + " пишет: «" + statement() + "»"),
       false, true, null, now - 30 * 60000L, false);
   }
 
@@ -952,10 +953,12 @@ public final class DemoCircles {
    */
   static JSONObject autoSummary (String today) throws JSONException {
     Map<String, Object> morning = m("v", 1L, "k", "auto_summary", "day", today,
-      "sent", l(m("ask", "ak_AUTOTOMAS00000001", "person", TOMAS, "intent", "availability", "body", "Alex is free on Tuesday afternoon.")),
+      "sent", l(m("ask", "ak_AUTOTOMAS00000001", "person", TOMAS, "intent", "availability", "body", "Alex is free on Tuesday afternoon.",
+        "preview", own("Alex is free on Tuesday afternoon.", "Alex свободен во вторник днём."))),
       "fell_back", l());
     Map<String, Object> noon = m("v", 1L, "k", "auto_summary", "day", today,
-      "sent", l(m("ask", "ak_AUTOINES000000001", "person", INES, "intent", "plans", "body", "Alex has plans on Saturday evening.")),
+      "sent", l(m("ask", "ak_AUTOINES000000001", "person", INES, "intent", "plans", "body", "Alex has plans on Saturday evening.",
+        "preview", own("Alex has plans on Saturday evening.", "У Alex планы на вечер субботы."))),
       "fell_back", l(m("ask", "ak_AUTODANA00000001", "person", DANA, "reason", "today")));
     String pub = Seal.pub(scalar("audit-seed"));
     return new JSONObject().put("day", today).put("sent", 2).put("fell_back", 1)

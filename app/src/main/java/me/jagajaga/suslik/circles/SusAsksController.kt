@@ -142,8 +142,13 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     rows += row(R.id.btn_suslikAsksSummary, R.drawable.baseline_bar_chart_24, title, wn("summary.line", sum.sentCount), SusMemoryRows.PURPLE)
     for (x in sum.sent) {
       val who = personName(x["person"] as String)
+      val body = x["body"] as String
       rows += row(R.id.btn_suslikAsksSummaryLine, R.drawable.baseline_send_24, who + " · " + cw.intent(x["intent"] as String).orEmpty(),
-        me.jagajaga.suslik.core.circles.AskText.foreign(x["body"] as String), SusMemoryRows.GREY)
+        me.jagajaga.suslik.core.circles.AskText.foreign(body), SusMemoryRows.GREY)
+      // the same answer in his own language (desk-core's preview), as on a card, when it differs from what went
+      (x["preview"] as? String)?.takeIf { it.isNotBlank() && it != body }?.let {
+        rows += row(R.id.btn_suslikAsksSummaryLine, R.drawable.baseline_translate_24, it, w("label.inYourLanguage"), SusMemoryRows.GREY)
+      }
     }
     // the ones that came back to him are not automatic answers: their own count and label, or not listed at all
     if (sum.fellBack.isNotEmpty()) wn("summary.fell_back", sum.fellBackCount)?.let { label ->
