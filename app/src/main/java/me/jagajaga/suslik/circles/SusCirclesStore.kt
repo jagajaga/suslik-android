@@ -88,8 +88,13 @@ object SusCirclesStore {
           o.optString("title").takeIf { it.isNotEmpty() }?.let { prefs(c).edit().putString("circles_title", it).apply() }
           keepHost(c, o.optString("asker_host").takeIf { o.opt("asker_host") is String })
           // the side menu's Asks row needs the Asks answer's own title once
-          if (asksTitle(c) == null && o.optString("genesis") == "done") me.jagajaga.suslik.ui.SusApi.callCoded("GET", Circles.ASKS + "?state=open", null) { t, _ ->
-            t?.let { runCatching { JSONObject(it).optString("title") }.getOrNull() }?.let { keepAsksTitle(c, it) }
+          // and its badge: the open asks counted as the page counts them
+          if (o.optString("genesis") == "done") me.jagajaga.suslik.ui.SusApi.callCoded("GET", Circles.ASKS + "?state=open", null) { t, _ ->
+            val asks = t?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@callCoded
+            keepAsksTitle(c, asks.optString("title"))
+            val arr = asks.optJSONArray("cards") ?: org.json.JSONArray()
+            val now = System.currentTimeMillis()
+            keepAsksWaiting(c, asks, (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map { me.jagajaga.suslik.core.circles.AskCard.verify(it, log(c), keys(c), now, today()) })
           }
         }
         e != null && (e.status == 404 || e.status == 403) -> forget(c)
@@ -97,6 +102,25 @@ object SusCirclesStore {
       done(before != (present(c) to circlesTitle(c)))
     }
   }
+
+  /** The side menu's Asks badge: [AsksCount.waiting] of the last Asks answer seen (the page's line counts the same). */
+  fun asksWaiting(c: Context): Int = prefs(c).getInt("asks_waiting", 0)
+
+  /** Counts [asks] (an Asks answer) with the page's own function and keeps it for the badge; the count. */
+  fun keepAsksWaiting(c: Context, asks: JSONObject, cards: List<me.jagajaga.suslik.core.circles.AskCard>): me.jagajaga.suslik.core.circles.AsksCount {
+    val collapsed = asks.optJSONArray("collapsed")
+    val ids = ArrayList<String>()
+    if (collapsed != null) for (i in 0 until collapsed.length()) collapsed.optJSONObject(i)?.optJSONArray("asks")?.let { a -> for (j in 0 until a.length()) a.optString(j).takeIf { it.isNotEmpty() }?.let { ids += it } }
+    val queue = queue(c)
+    val count = me.jagajaga.suslik.core.circles.AsksCount.of(cards, ids) { queue.waiting(it) }
+    if (count.waiting != asksWaiting(c)) {
+      prefs(c).edit().putInt("asks_waiting", count.waiting).apply()
+      UI.post { asksWaitingListeners.forEach { it() } }
+    }
+    return count
+  }
+
+  val asksWaitingListeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 
   /** The Asks answer's title, kept for the side menu's row (the server writes it). */
   fun asksTitle(c: Context): String? = prefs(c).getString("asks_title", null)

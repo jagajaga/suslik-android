@@ -133,10 +133,12 @@ object SusDrawer {
 
   private var inboxUnread = 0
 
-  /** Our rows' counters: Inbox's unread count; Memory's "!" (Telegram X's failed-message mark) when it needs him. */
+  /** Our rows' counters: Inbox's unread count, the asks waiting; Memory's "!" (Telegram X's failed-message mark) when it needs him. */
   @JvmStatic
   fun unreadCount(id: Int): Int = when (id) {
     R.id.btn_suslikInbox -> inboxUnread
+    // the asks waiting for him, counted as the Asks page's line counts them (AsksCount)
+    R.id.btn_suslikAsks -> UI.getContext()?.let { me.jagajaga.suslik.circles.SusCirclesStore.asksWaiting(it) } ?: 0
     R.id.btn_suslikMemory -> if (me.jagajaga.suslik.memory.SusMemoryBadge.isOn) org.thunderdog.challegram.telegram.Tdlib.CHAT_FAILED else 0
     else -> 0
   }
@@ -154,6 +156,9 @@ object SusDrawer {
     // The badge came or went (the Memory page loaded, the side menu asked): its row redraws.
     me.jagajaga.suslik.memory.SusMemoryBadge.listen {
       shown?.get()?.let { a -> a.indexOfViewById(R.id.btn_suslikMemory).takeIf { it >= 0 }?.let { a.notifyItemChanged(it) } }
+    }
+    me.jagajaga.suslik.circles.SusCirclesStore.asksWaitingListeners += {
+      shown?.get()?.let { a -> a.indexOfViewById(R.id.btn_suslikAsks).takeIf { it >= 0 }?.let { a.notifyItemChanged(it) } }
     }
   }
 
@@ -180,7 +185,7 @@ object SusDrawer {
   }
 
   private fun refreshRows(adapter: SettingsAdapter) {
-    for (id in intArrayOf(R.id.btn_suslikChats, R.id.btn_suslikMeetings, R.id.btn_suslikPeople, R.id.btn_suslikGraphs, R.id.btn_suslikMemory, R.id.btn_suslikNotes, R.id.btn_suslikInbox, R.id.btn_settings)) {
+    for (id in intArrayOf(R.id.btn_suslikChats, R.id.btn_suslikMeetings, R.id.btn_suslikPeople, R.id.btn_suslikGraphs, R.id.btn_suslikMemory, R.id.btn_suslikNotes, R.id.btn_suslikInbox, R.id.btn_suslikAsks, R.id.btn_settings)) {
       adapter.indexOfViewById(id).takeIf { it >= 0 }?.let { adapter.notifyItemChanged(it) }
     }
   }

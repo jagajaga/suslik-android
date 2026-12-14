@@ -75,12 +75,10 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     }
   }
 
-  /** How many wait for him ("3 waiting for you"), none yet, or all answered: open cards not decided nor queued. */
+  /** How many wait for him ("3 waiting for you"), none yet, or all answered: the side menu's badge, counted the same way. */
   private fun asksLine(): String? {
-    if (cards.isEmpty()) return w("line.asks.none")
-    val queue = SusCirclesStore.queue(context())
-    val waiting = cards.count { it.state() == "open" && it.item["decided"] !is Map<*, *> && !queue.waiting(it.ask()) }
-    return if (waiting == 0) w("line.asks.allClear") else w("line.asks", "n" to waiting.toString())
+    val a = answer ?: return null
+    return SusCirclesStore.keepAsksWaiting(context(), a, cards).line { w(it) }
   }
 
   private fun MutableList<ListItem>.digestCard(d: JSONObject) {
@@ -321,6 +319,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     cards = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }.map { AskCard.verify(it, log, keys, now, SusCirclesStore.today()) }
     SusAsksCards.cards = cards
     SusAsksCards.words = a
+    SusCirclesStore.keepAsksWaiting(context(), a, cards)
     if (SusDemo.isActive) android.util.Log.i("Suslik", "asks: " + cards.joinToString { "${it.ask()} ok=${it.ok()} ${it.failure} ready=${it.ready}/${it.readyCode}" })
     rebuild()
   }

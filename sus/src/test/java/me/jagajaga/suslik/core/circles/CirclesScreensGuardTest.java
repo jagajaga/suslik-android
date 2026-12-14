@@ -266,9 +266,9 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core 28231447,
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core eeefb9dc,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them
-  static final String CORE_WORDS_SHA256 = "f57396aa3f4bdaea65e502af27f4bce610918282fe5806a46c66a9362c4b57ff";
+  static final String CORE_WORDS_SHA256 = "14896ed4d3c01b06dbd71b888b2799124b3b1f4af56933d601d03b558380859e";
 
   @Test public void theServerWordsAreVendoredAsTheyAre () throws Exception {
     byte[] b = Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/core_words.json"));
@@ -278,6 +278,21 @@ public class CirclesScreensGuardTest {
     for (java.util.Iterator<String> it = en.keys(); it.hasNext(); ) { String k = it.next(); if (!ru.has(k)) missing.add("ru:" + k); }
     for (java.util.Iterator<String> it = ru.keys(); it.hasNext(); ) { String k = it.next(); if (!en.has(k)) missing.add("en:" + k); }
     assertTrue("each language has every word: " + missing, missing.isEmpty());
+  }
+
+  // the side menu's Asks badge and the Asks page's line are one count (AsksCount), never two
+  @Test public void theAsksBadgeAndLineAreOneCount () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    String line = asks.substring(asks.indexOf("private fun asksLine()"), asks.indexOf("private fun MutableList<ListItem>.digestCard"));
+    assertTrue("the line is AsksCount's", line.contains("SusCirclesStore.keepAsksWaiting(") && line.contains(".line {"));
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    assertTrue("the badge is kept from AsksCount", store.contains("AsksCount.of("));
+    String drawer = code(read(DIR.resolve("../ui/SusDrawer.kt")));
+    assertTrue("the side menu's badge is the kept count", drawer.contains("R.id.btn_suslikAsks -> UI.getContext()?.let { me.jagajaga.suslik.circles.SusCirclesStore.asksWaiting(it) }"));
+    for (Path p : screens()) {
+      String c = code(read(p));
+      assertFalse(p.getFileName() + " counts waiting asks itself", c.contains("\"line.asks\""));
+    }
   }
 
   @Test public void theScanSeesWhatItBans () {

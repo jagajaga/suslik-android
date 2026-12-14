@@ -35,9 +35,9 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val st = state ?: return@buildList
     val log = SusCirclesStore.log(context())
-    if (st.optString("genesis") != "done" || SusCirclesStore.pinned(context()) == null || log?.verified() != true) {
+    if (!setUp() || log == null) {
       text(st.optString("text"))
-      addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, w("scan") ?: st.optString("title"), SusMemoryRows.GREEN)))
+      w("enrol")?.let { addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN))) }
       return@buildList
     }
     banners()
@@ -215,6 +215,15 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
   private fun change(leaf: Map<String, Any?>) {
     signed(w("save") ?: "", leaf["op"] as String, listOf(leaf), "POST", Circles.CHANGES, leaf["obj"] as String)
   }
+
+  /** Circles is set up here: the genesis done, its key pinned, the log verified (else the page is the state screen). */
+  private fun setUp(): Boolean {
+    val st = state ?: return false
+    return st.optString("genesis") == "done" && SusCirclesStore.pinned(context()) != null && SusCirclesStore.log(context())?.verified() == true
+  }
+
+  /** The state screen's title (title.state) until circles is set up, then the settings answer's own. */
+  override fun getName(): CharSequence = (if (state != null && !setUp()) w("title.state") else null) ?: super.getName()
 
   override fun load() {
     api("GET", Circles.STATE) { o ->
