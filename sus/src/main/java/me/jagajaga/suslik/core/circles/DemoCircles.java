@@ -571,7 +571,7 @@ public final class DemoCircles {
   /** A preview's answer for the captures: the first card, drafted as if for the question he typed. */
   public static synchronized JSONObject previewAnswer () throws JSONException {
     JSONObject item = cards.values().iterator().hasNext() ? cards.values().iterator().next() : null;
-    return page("What would they get?", "Nothing is sent and nothing counts.").put("card", item == null ? JSONObject.NULL : item.get("card"));
+    return page("What would they get?", words().optString("text.preview")).put("card", item == null ? JSONObject.NULL : item.get("card"));
   }
 
   static JSONObject page (String title, String text) throws JSONException {

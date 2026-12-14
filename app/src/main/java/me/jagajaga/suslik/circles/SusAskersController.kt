@@ -363,8 +363,10 @@ class SusAskPreviewController(context: Context, tdlib: Tdlib, private val previe
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    // the answer's own line, unless it is the "nothing is sent" note the page ends with anyway
-    preview.optString("text").takeIf { it != w("previewNothingSent") }?.let { text(it) }
+    // the answer's own line; the page ends with the "nothing is sent" note only when that line does not already say it
+    val lead = preview.optString("text").ifEmpty { null }
+    lead?.let { text(it) }
+    val noteSaid = lead != null && w("previewNothingSent")?.let { lead.startsWith(it) } == true
     val item = JSONObject().put("card", preview.optJSONObject("card") ?: return@buildList)
     val c = me.jagajaga.suslik.core.circles.AskCard.verify(item, SusCirclesStore.log(context()), SusCirclesStore.keys(context()), System.currentTimeMillis(), SusCirclesStore.today())
     if (!c.ok()) {
@@ -377,7 +379,7 @@ class SusAskPreviewController(context: Context, tdlib: Tdlib, private val previe
     for (p in c.parts()) if (p["status"] != "draft") rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24,
       cw.intent(p["intent"] as? String ?: "other").orEmpty(), cw.reason(p["reason"] as? String ?: "other", personName(c.person())), SusMemoryRows.GREY)
     addCard(rows)
-    w("previewNothingSent")?.let { text(it) }
+    if (!noteSaid) w("previewNothingSent")?.let { text(it) }
   }
 
   override fun onClick(v: View) {}
