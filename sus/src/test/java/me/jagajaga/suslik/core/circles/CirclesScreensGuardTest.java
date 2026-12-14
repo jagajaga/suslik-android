@@ -147,6 +147,13 @@ public class CirclesScreensGuardTest {
 
   @Test public void aSuspendedAskersCardSaysWhy () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("More lifts the suspension the card says answers wait for",
+      asks.contains("if (c.readyCode == \"suspended\") w(\"liftSuspension\")?.let { add(it to { liftSuspension(c) }) }")
+      && asks.replaceAll("\\s+", " ").contains("signed(w(\"liftSuspension\").orEmpty(), \"asker.suspend\", listOf(Circles.suspend(log, c.asker(), false)), \"POST\", Circles.CHANGES, c.asker())"));
+    String summary = asks.substring(asks.indexOf("private fun summaryRow("), asks.indexOf("private fun cardRows("));
+    assertTrue("the answers that fell back are listed only under their own count",
+      summary.replaceAll("\\s+", " ").contains("if (sum.fellBack.isNotEmpty()) wn(\"summary.fell_back\", sum.fellBackCount)?.let { label -> add(label) for (x in sum.fellBack) {")
+      && summary.indexOf("for (x in sum.fellBack)") > summary.indexOf("wn(\"summary.fell_back\""));
     assertTrue("the status line is the ready word", asks.contains("else -> cw.ready(c.readyCode, person)"));
     assertTrue("suspended and no_approval hold the whole card", asks.contains("private val HELD_WHOLE = setOf(\"suspended\", \"no_approval\")"));
     String rows = asks.replaceAll("\\s+", " ");

@@ -107,7 +107,10 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     addCard(rows)
   }
 
-  /** The day's automatic answers: the count, then each one sent ("Tomas Vell · Availability: …") and each that fell back. */
+  /**
+   * The day's automatic answers: their count, then each one sent ("Tomas Vell · Availability: …"); then, under their own
+   * count, the ones that fell back to him.
+   */
   private fun summaryRow(s: JSONObject): ListItem? {
     val title = w("dailySummary") ?: return null
     @Suppress("UNCHECKED_CAST")
@@ -119,9 +122,13 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
         val who = personName(x["person"] as String)
         add(who + " · " + cw.intent(x["intent"] as String).orEmpty() + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(x["body"] as String))
       }
-      for (x in sum.fellBack) {
-        val who = personName(x["person"] as String)
-        add(who + ": " + cw.reason(x["reason"] as String, who).orEmpty())
+      // the ones that came back to him are not automatic answers: their own count and label, or not listed at all
+      if (sum.fellBack.isNotEmpty()) wn("summary.fell_back", sum.fellBackCount)?.let { label ->
+        add(label)
+        for (x in sum.fellBack) {
+          val who = personName(x["person"] as String)
+          add(who + ": " + cw.reason(x["reason"] as String, who).orEmpty())
+        }
       }
     }
     return row(R.id.btn_suslikAsksSummary, R.drawable.baseline_bar_chart_24, title, lines.joinToString("\n").ifEmpty { null }, SusMemoryRows.PURPLE)
@@ -201,8 +208,28 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       if (mixed && c.item["partial"] is Map<*, *>) w("sendPartsICan")?.let { add(it to { sendParts(c) }) }
       if (c.widen()?.get("once_ok") == true) w("sendAtPrecisionOnce")?.let { add(it to { sendOnce(c) }) }
       if (c.parts().any { it["reason"] == "hold" }) w("releaseHold")?.let { add(it to { releaseHold(c) }) }
+      // lifting the suspension the card says answers wait for
+      if (c.readyCode == "suspended") w("liftSuspension")?.let { add(it to { liftSuspension(c) }) }
     }
     if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }
+  }
+
+  /** The demo captures (suslik://settings/demo-scroll-held): the first card held as a whole at the top of the list. */
+  fun demoScrollToHeld(): Boolean {
+    if (!ready) return false
+    val i = adapter.items.indexOfFirst { item ->
+      val p = (item.data as? SusMemoryRows.Info)?.payload ?: (item.data as? Tile)?.payload
+      p is AskCard && p.readyCode in HELD_WHOLE
+    }
+    if (i < 0) return false
+    (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    return true
+  }
+
+  /** asker.suspend {on: false}: desk-core drafts the person's open asks again (PROTOCOL.md 8.4). */
+  private fun liftSuspension(c: AskCard) {
+    val log = SusCirclesStore.log(context()) ?: return
+    signed(w("liftSuspension").orEmpty(), "asker.suspend", listOf(Circles.suspend(log, c.asker(), false)), "POST", Circles.CHANGES, c.asker())
   }
 
   // ---------------------------------------------------------------- deciding

@@ -102,4 +102,19 @@ public class AutoSummaryTest {
     assertEquals(s.sentCount, s.sent.size());
     assertEquals(s.fellBackCount, s.fellBack.size());
   }
+
+  /**
+   * The demo's summary as the Asks page reads it: the count it says went automatically is the number of answers listed
+   * under it, and the ones that fell back are counted (and listed) apart, not as automatic answers.
+   */
+  @Test public void theCountIsTheListedAnswers () throws Exception {
+    DemoCircles.setState("ready");
+    @SuppressWarnings("unchecked")
+    Map<String, Object> summary = (Map<String, Object>) Dcbor.fromJson(DemoCircles.autoSummary("2026-12-14").toString());
+    AutoSummary s = AutoSummary.open(summary, Proto.unhex(DemoCircles.auditSeedHex()));
+    assertEquals(0, s.unopened);
+    assertEquals(s.sentCount, s.sent.size());
+    assertEquals(s.fellBackCount, s.fellBack.size());
+    for (Map<String, Object> x : s.fellBack) assertTrue(x + " is not an automatic answer", !x.containsKey("body"));
+  }
 }

@@ -17,6 +17,24 @@ import org.thunderdog.challegram.R
 object SusDemoLinks {
   fun open(activity: MainActivity, page: String): Boolean {
     if (!me.jagajaga.suslik.settings.SusDemo.isActive) return false
+    // demo-circles-…-ru: the same circles page in Russian (the demo answers with desk-core's ru words, as a server does
+    // for a Russian phone, and the app reads its ru card words); any other circles page is back in the phone's language
+    if (page.startsWith("demo-circles-open-") || page.startsWith("demo-circles-show-")) {
+      val ru = page.endsWith("-ru")
+      demoLocale(ru)
+      if (ru) return openPage(activity, page.removeSuffix("-ru"))
+    }
+    return openPage(activity, page)
+  }
+
+  private var phoneLocale: java.util.Locale? = null
+
+  private fun demoLocale(ru: Boolean) {
+    val phone = phoneLocale ?: java.util.Locale.getDefault().also { phoneLocale = it }
+    java.util.Locale.setDefault(if (ru) java.util.Locale("ru", "RU") else phone)
+  }
+
+  private fun openPage(activity: MainActivity, page: String): Boolean {
     if (TidyDemo.open(activity, page)) return true // feature: chats.folders.tidy
     if (NewThreadDemo.open(activity, page)) return true // feature: chats.new_thread
     if (OrganiserDemo.open(activity, page)) return true // feature: chats.organiser
@@ -884,6 +902,11 @@ object SusDemoLinks {
         val diff = runCatching { me.jagajaga.suslik.core.circles.InviteName.differences(org.json.JSONObject(f.readText())) }
         diff.getOrNull()?.forEach { android.util.Log.i("Suslik", "invite name differs: $it") }
         android.util.Log.i("Suslik", "invite name vectors: " + (diff.getOrNull()?.let { "${it.size} differ" } ?: "unread (${diff.exceptionOrNull()?.javaClass?.simpleName})"))
+      }
+      // the Asks page with its first card held as a whole (suspended, no_approval) at the top: smoke's page#held
+      "demo-scroll-held" -> {
+        val c = activity.navigation().currentStackItem as? me.jagajaga.suslik.circles.SusAsksController ?: return false
+        android.util.Log.i("Suslik", "scroll held: " + c.demoScrollToHeld())
       }
       "demo-scroll-end" -> {
         val c = activity.navigation().currentStackItem ?: return false

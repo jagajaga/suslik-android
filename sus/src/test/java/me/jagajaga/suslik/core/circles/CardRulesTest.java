@@ -228,6 +228,16 @@ public class CardRulesTest {
     assertFalse(c.sendableInOneTap());
     // the others are as they were
     assertTrue(verify(item("ak_DANAAVAIL00000001"), null).ready);
+    // lifting it (asker.suspend on: false, posted as a change) drafts his card again
+    Map<String, Object> lift = Circles.suspend(log, DemoCircles.AS_TOMAS, false);
+    Proto.Prepared p = Circles.prepare(log, "asker.suspend", Proto.keyId(DemoCircles.devicePub()), 950, Collections.singletonList(lift));
+    Object r = AsksFlowTest.post("POST", Circles.CHANGES, Circles.body(p.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), p.message))), null));
+    assertTrue(String.valueOf(r), r instanceof String);
+    log.merge(AsksFlowTest.get(Circles.LOGS + "?since=" + log.since()));
+    assertFalse(log.askers().get(DemoCircles.AS_TOMAS).suspended);
+    AskCard lifted = verify(item("ak_TOMASWHERE000002"), null);
+    assertTrue(lifted.hasBody());
+    assertTrue(lifted.ready);
   }
 
   Map<String, Object> suspendWire (Map<String, Object> leaf, long ctr) {

@@ -43,6 +43,8 @@ public final class DemoCircles {
   private static final Map<String, List<byte[]>> records = new LinkedHashMap<>();
   private static final Map<String, String> content = new LinkedHashMap<>();
   private static final Map<String, JSONObject> cards = new LinkedHashMap<>();
+  /** The cards a suspension held, as they were: lifting it drafts them again (PROTOCOL.md 8.4). */
+  private static final Map<String, JSONObject> heldBySuspension = new LinkedHashMap<>();
   private static final Map<String, String> askerPubs = new HashMap<>();
   private static final Map<String, Long> nonces = new HashMap<>();
   private static final Map<String, Long> counters = new HashMap<>();
@@ -196,6 +198,7 @@ public final class DemoCircles {
     seeded = true;
     state = s;
     records.clear();
+    heldBySuspension.clear();
     for (String c : Proto.CHAINS) records.put(c, new ArrayList<>());
     content.clear();
     candidateTrip = null;
@@ -374,10 +377,26 @@ public final class DemoCircles {
   /** Tomas suspended on the askers chain, and his card as desk-core holds it then: no body, not ready, "suspended". */
   private static void seedSuspended () throws Exception {
     sign(l3(Circles.suspend(log(), AS_TOMAS, true)), null);
+    heldBySuspension.put("ak_TOMASWHERE000002", new JSONObject(cards.get("ak_TOMASWHERE000002").toString()));
     redraft("ak_TOMASWHERE000002", card -> {
       card.put("body", null);
       card.put("ready_reason", "suspended");
     });
+  }
+
+  /** Cards held for an asker whose suspension the log no longer has, drafted again as they were. */
+  private static void liftedSuspensions () throws JSONException {
+    if (heldBySuspension.isEmpty()) return;
+    Map<String, CircleLog.Asker> askers = log().askers();
+    for (java.util.Iterator<Map.Entry<String, JSONObject>> i = heldBySuspension.entrySet().iterator(); i.hasNext(); ) {
+      Map.Entry<String, JSONObject> e = i.next();
+      String asker = e.getValue().getJSONObject("card").getJSONObject("obj").getString("asker");
+      CircleLog.Asker a = askers.get(asker);
+      if (a != null && !a.suspended) {
+        cards.put(e.getKey(), e.getValue());
+        i.remove();
+      }
+    }
   }
 
   /** [ask]'s card as desk-core redrafts it: [change] made, not ready, signed again. */
@@ -575,7 +594,9 @@ public final class DemoCircles {
   static JSONObject words () throws JSONException {
     // desk-core's own words (frontdesk/core_words.json, vendored byte for byte), so the demo words every screen as the
     // server does: a control whose key it lacks is missing in the captures as it would be in his app
-    return coreWords().getJSONObject("en");
+    // in the phone's language when desk-core has it (a server answers in the asking phone's), else English
+    String lang = java.util.Locale.getDefault().getLanguage();
+    return coreWords().has(lang) ? coreWords().getJSONObject(lang) : coreWords().getJSONObject("en");
   }
 
   private static volatile JSONObject coreWords;
@@ -674,6 +695,7 @@ public final class DemoCircles {
       case Circles.SETTINGS: return settings().toString();
       case Circles.CHANGES: {
         appendJson(b);
+        liftedSuspensions();
         return new JSONObject().put("applied", applied()).put("words", words()).toString();
       }
       case Circles.NARROW: return new JSONObject().put("ok", true).toString();
