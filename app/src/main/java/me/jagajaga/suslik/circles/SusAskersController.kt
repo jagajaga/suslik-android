@@ -369,7 +369,9 @@ class SusAskPreviewController(context: Context, tdlib: Tdlib, private val previe
   }
 
   override fun onClick(v: View) {}
-  override fun load() {}
+
+  /** The card verifies against the replayed log: bring it up to date first. */
+  override fun load() = SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
 }
 
 /** A person's asks and answers: the sealed history, opened here with the audit key. */

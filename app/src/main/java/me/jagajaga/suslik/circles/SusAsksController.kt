@@ -344,7 +344,8 @@ class SusAsksBatchController(context: Context, tdlib: Tdlib, private val batch: 
     signed(w("send") ?: "", op, leaves, "POST", Circles.DECISIONS, go.joinToString(",") { it.ask() }) { navigateBack() }
   }
 
-  override fun load() {}
+  /** Names and heads come from the replayed log: bring it up to date. */
+  override fun load() = SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
 }
 
 /**
@@ -453,7 +454,8 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private val card: Ask
     }
   }
 
-  override fun load() {}
+  /** Names and heads come from the replayed log: bring it up to date. */
+  override fun load() = SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
 }
 
 /**
@@ -511,9 +513,11 @@ class SusAskHeldController(
   }
 
   override fun load() {
+    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
     api("GET", Circles.TRUST_CIRCLES) { o ->
       val cs = o.optJSONArray("contours") ?: return@api
-      contourNames = (0 until cs.length()).mapNotNull { cs.optJSONObject(it) }.associate { it.optString("id") to it.optString("name").ifEmpty { it.optString("id") } }
+      // a contour without a name is left out: an id is never shown
+      contourNames = (0 until cs.length()).mapNotNull { cs.optJSONObject(it) }.filter { it.optString("name").isNotEmpty() }.associate { it.optString("id") to it.optString("name") }
       rebuild()
     }
   }
