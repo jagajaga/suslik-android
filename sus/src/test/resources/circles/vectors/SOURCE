@@ -1,7 +1,7 @@
 # The front desk's shared test vectors, copied byte for byte from jagajaga/suslik frontdesk/vectors/
 # (scripts/sync-circles-vectors.sh writes this file; CirclesVectorsTest fails when a copy differs from its sha256).
 ref feat/circles-release 6fdb55bf
-from words.json feat/circles-core f43e0404
+from words.json feat/circles-core e474e811
 from invite_name.json feat/circles-gate c73cb93c
 from chain.json feat/circles-core 64b9add6
 from canonical.json feat/circles-core 64b9add6
@@ -17,4 +17,4 @@ sha256 keys.json 4098272e3309464d1138fc803affeae16f6b78600095bb46af7c501b1913e70
 sha256 render.json 7e6b6eff881b46c1300d9085d2c8503ee7608c0fb3fcbe99cce2856176900a26
 sha256 seal.json 2491692522b0a6abf30e6a9d590eda3ba3eacb8ec89249fee72337eae9055a65
 sha256 sender-checks.json 4b70fde8920357b1c4e0d8307c91a737e7466d5560582ac5521bc8cd4b2abd94
-sha256 words.json 06efeb1370878e0b78c5072a30b38c95d41049e8cefde31a76b3c68e2cbe0775
+sha256 words.json 7eb2d9fcec12d3e984fef8a4132c3d204c449e6ed4cc31a6becda92b0a6a436e

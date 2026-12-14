@@ -465,5 +465,8 @@ class SusAskerHistoryController(context: Context, tdlib: Tdlib, private val pers
   override fun load() = loadWithLog(Circles.PEOPLE + "/" + person + "/asks") {}
 }
 
-/** An invite link's start for a row: host and asker id, then an ellipsis (its token, fingerprint and name are in the QR). */
-internal fun linkStart(link: String): String = link.substringBefore("&t=").removePrefix("https://") + "\u2026"
+/**
+ * An invite link's start for a row: the front desk's host, then an ellipsis. The rest (asker id, token, fingerprint and
+ * name) is in the QR and the copy: one unbroken token, it wrapped at "#" on a phone.
+ */
+internal fun linkStart(link: String): String = link.removePrefix("https://").substringBefore("/#") + "/\u2026"

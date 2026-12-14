@@ -208,6 +208,98 @@ public class CardRulesTest {
     assertEquals(AskCard.Failure.ASSERTION, c.failure);
   }
 
+  // ------------------------------------------------------------------------------------------ suspended askers (§8.4)
+
+  /** The demo's suspended state: Tomas' card as desk-core holds it, no body and "suspended", his device still confirmed. */
+  @Test public void aSuspendedAskersCardIsHeldAndItsDeviceStaysConfirmed () throws Exception {
+    AskCard plain = verify(item("ak_TOMASWHERE000002"), null);
+    assertTrue(plain.ready);
+    assertTrue(DemoCircles.setState("suspended"));
+    log = new CircleLog(DemoCircles.fingerprint());
+    log.merge(AsksFlowTest.get(Circles.LOGS));
+    assertTrue(log.askers().get(DemoCircles.AS_TOMAS).suspended);
+    AskCard c = verify(item("ak_TOMASWHERE000002"), null);
+    assertTrue(c.failure + " " + c.failureDetail, c.ok());
+    assertTrue(c.deviceConfirmed);
+    assertTrue(c.suspended(log));
+    assertFalse(c.hasBody());
+    assertFalse(c.ready);
+    assertEquals("suspended", c.readyCode);
+    assertFalse(c.sendableInOneTap());
+    // the others are as they were
+    assertTrue(verify(item("ak_DANAAVAIL00000001"), null).ready);
+  }
+
+  Map<String, Object> suspendWire (Map<String, Object> leaf, long ctr) {
+    Proto.Prepared p = Circles.prepare(log, "asker.suspend", Proto.keyId(DemoCircles.devicePub()), ctr, Collections.singletonList(leaf));
+    return p.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), p.message)));
+  }
+
+  void suspendRecord (Map<String, Object> body, long ctr) throws Exception {
+    Map<String, Object> leaf = Circles.suspend(log, DemoCircles.AS_TOMAS, true);
+    leaf.put("body", body);
+    DemoCircles.append(suspendWire(leaf, ctr));
+    log.merge(AsksFlowTest.get(Circles.LOGS + "?since=" + log.since()));
+  }
+
+  /**
+   * The log alone holds a card: a suspension the card does not show yet (its body still there) is held all the same,
+   * one without a boolean `on` changes nothing, a re-invite keeps it, and `on: false` lifts it.
+   */
+  @Test public void aSuspensionIsTheLogsAndOnlyABooleanOnChangesIt () throws Exception {
+    long ctr = 900;
+    DemoCircles.append(suspendWire(Circles.suspend(log, DemoCircles.AS_TOMAS, true), ++ctr));
+    log.merge(AsksFlowTest.get(Circles.LOGS + "?since=" + log.since()));
+    AskCard c = verify(item("ak_TOMASWHERE000002"), null);
+    assertTrue(c.failure + " " + c.failureDetail, c.ok());
+    assertTrue(c.hasBody());
+    assertTrue(c.deviceConfirmed);
+    assertFalse(c.ready);
+    assertEquals("suspended", c.readyCode);
+    assertFalse(c.sendableInOneTap());
+    Map<String, Object> noOn = new LinkedHashMap<>();
+    noOn.put("asker", DemoCircles.AS_TOMAS);
+    suspendRecord(noOn, ++ctr);
+    assertTrue(log.askers().get(DemoCircles.AS_TOMAS).suspended);
+    Map<String, Object> stringOn = new LinkedHashMap<>(noOn);
+    stringOn.put("on", "false");
+    suspendRecord(stringOn, ++ctr);
+    assertTrue(log.askers().get(DemoCircles.AS_TOMAS).suspended);
+    Map<String, Object> inv = new LinkedHashMap<>();
+    inv.put("asker", DemoCircles.AS_TOMAS);
+    inv.put("person", DemoCircles.TOMAS);
+    inv.put("token_sha256", Proto.hx(Proto.random(16)));
+    inv.put("expires_at", System.currentTimeMillis() + 86400000L);
+    inv.put("fingerprint", log.pinned);
+    Proto.Prepared p = Circles.prepare(log, "asker.invite", Proto.keyId(DemoCircles.devicePub()), ++ctr,
+      Collections.singletonList(Circles.change(log, "askers", "asker.invite", DemoCircles.AS_TOMAS, inv)));
+    DemoCircles.append(p.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), p.message))));
+    log.merge(AsksFlowTest.get(Circles.LOGS + "?since=" + log.since()));
+    assertEquals(inv.get("token_sha256"), log.askers().get(DemoCircles.AS_TOMAS).tokenSha);
+    assertTrue(log.askers().get(DemoCircles.AS_TOMAS).suspended);
+    Map<String, Object> lift = new LinkedHashMap<>(noOn);
+    lift.put("on", false);
+    suspendRecord(lift, ++ctr);
+    assertFalse(log.askers().get(DemoCircles.AS_TOMAS).suspended);
+    AskCard lifted = verify(item("ak_TOMASWHERE000002"), null);
+    assertTrue(lifted.ready);
+  }
+
+  /** A part desk-core held for the suspension holds the card even before this device has the record. */
+  @Test public void aPartHeldForSuspensionHoldsTheCard () throws Exception {
+    JSONObject it = item("ak_TOMASWHERE000002");
+    Map<String, Object> card = obj(it);
+    List<Object> parts = new ArrayList<>(Dcbor.list(card.get("parts"), "parts"));
+    Map<String, Object> part = new LinkedHashMap<>(Dcbor.map(parts.get(0), "part"));
+    part.put("reason", "suspended");
+    parts.set(0, part);
+    card.put("parts", parts);
+    AskCard c = verify(resigned(it, card), null);
+    assertTrue(c.failure + " " + c.failureDetail, c.ok());
+    assertFalse(c.ready);
+    assertEquals("suspended", c.readyCode);
+  }
+
   @Test public void anUnconfirmedDeviceIsNeverReady () throws Exception {
     // Ines' passkey is pending: with a receipt (not her first ask) the card stops at "unconfirmed"
     JSONObject it = new JSONObject(item("ak_INESBOOK0000004").toString());

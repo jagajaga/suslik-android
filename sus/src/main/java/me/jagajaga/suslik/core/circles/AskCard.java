@@ -116,9 +116,9 @@ public final class AskCard {
     return v.get("obj") instanceof Map && "held".equals(map(v.get("obj")).get("class"));
   }
 
-  /** The Send chip: an open, verified card whose body answers every part, and not held. */
+  /** The Send chip: an open, verified card whose body answers every part, and not held (nor its asker suspended). */
   public boolean sendableInOneTap () {
-    if (!ok() || !"open".equals(state()) || !hasBody() || held()) return false;
+    if (!ok() || !"open".equals(state()) || !hasBody() || held() || "suspended".equals(readyCode)) return false;
     for (Map<String, Object> p : parts()) if (!"draft".equals(p.get("status"))) return false;
     return true;
   }
@@ -294,7 +294,7 @@ public final class AskCard {
         return;
       }
       credSha = found;
-      deviceConfirmed = a.confirmed(found) && !a.suspended;
+      deviceConfirmed = a.confirmed(found);   // a suspension holds the answers, not the devices (PROTOCOL.md §8.4)
     }
     // the parse: desk-llm-proxy's, over this very ask
     if (card.get("parse") instanceof Map) {
@@ -339,6 +339,11 @@ public final class AskCard {
       readyCode = "no_draft";
       return;
     }
+    // a suspended asker still asks, but its answers wait until the owner lifts it: held, the way a hold is
+    if (suspended(log)) {
+      readyCode = "suspended";
+      return;
+    }
     if (held()) {
       readyCode = "held";
       return;
@@ -350,7 +355,7 @@ public final class AskCard {
     List<Map<String, Object>> parts = parts();
     for (Map<String, Object> p : parts) {
       String reason = str(p, "reason");
-      if ("hold".equals(reason) || "over_budget".equals(reason) || "unconfirmed".equals(reason) || "stale".equals(reason)) {
+      if ("hold".equals(reason) || "suspended".equals(reason) || "over_budget".equals(reason) || "unconfirmed".equals(reason) || "stale".equals(reason)) {
         readyCode = reason;
         return;
       }
@@ -412,6 +417,12 @@ public final class AskCard {
     }
     ready = true;
     readyCode = "ready";
+  }
+
+  /** Whether the log has this card's asker suspended (`asker.suspend` with `on: true`); a part held for it is a part's reason. */
+  public boolean suspended (CircleLog log) {
+    CircleLog.Asker a = log == null ? null : log.askers().get(asker());
+    return a != null && a.suspended;
   }
 
   static boolean inside (Map<String, Object> r, Map<String, Object> outer) {

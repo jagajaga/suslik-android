@@ -126,6 +126,19 @@ public class CirclesScreensGuardTest {
    * unheld cards only, every decision's op comes from Circles.decideOp, and only the held screen confirms a held
    * verdict, after marking its reason shown in the rows it draws.
    */
+  /**
+   * A suspended asker's card (PROTOCOL.md §8.4) says so the way a hold does: its status is the "suspended" ready word
+   * (AskCard.workOutReady), and the reason row names it once when no part already does.
+   */
+  @Test public void aSuspendedAskersCardSaysWhy () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("the status line is the ready word", asks.contains("else -> cw.ready(c.readyCode, person)"));
+    assertTrue("the reason row names the suspension", asks.contains("if (c.readyCode == \"suspended\" && c.parts().none { it[\"status\"] != \"draft\" && it[\"reason\"] == \"suspended\" })")
+      && asks.contains("cw.reason(\"suspended\", person)"));
+    String words = new String(Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/words.json")), java.nio.charset.StandardCharsets.UTF_8);
+    for (String k : new String[] {"\"ready.suspended\"", "\"reason.suspended\""}) assertEquals(k + " in en and ru", 2, words.split(k, -1).length - 1);
+  }
+
   @Test public void aHeldVerdictIsConfirmedOnlyOnItsOwnScreen () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("the Send chip asks the card", asks.contains("if (c.sendableInOneTap()) w(\"send\")"));
@@ -283,9 +296,9 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core f43e0404,
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core e474e811,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "7a35e68d80906d0632b561300538e86892da000444914195dd0ee7c2d13793e4";
+  static final String CORE_WORDS_SHA256 = "f8bc6390f436cc70712753e2e060a21026900035e85bb2ea75227d14e9b18c65";
 
   @Test public void theServerWordsAreVendoredAsTheyAre () throws Exception {
     byte[] b = Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/core_words.json"));
@@ -346,6 +359,8 @@ public class CirclesScreensGuardTest {
     assertTrue("shown is the made link with the field's name", person.contains("Circles.withName(l, linkName.stringValue)"));
     assertTrue("the link row shows the link's start and copies the link with the name",
       person.contains("linkRow(l: String): ListItem = row(R.id.btn_suslikAskerLink, R.drawable.baseline_link_24, linkStart(l), w(\"link\"), SusMemoryRows.GREEN, shown(l))"));
+    assertTrue("the row shows the host only (a longer token wraps on a phone)",
+      read(DIR.resolve("SusAskersController.kt")).contains("fun linkStart(link: String): String = link.removePrefix(\"https://\").substringBefore(\"/#\") + \"/\\u2026\""));
     assertTrue("the field follows his display name until he types", person.contains("if (!nameEdited) linkName.setStringValue(SusCirclesStore.inviteName(context()))")
       && person.contains("if (text != SusCirclesStore.inviteName(context())) nameEdited = true"));
     String onText = person.substring(person.indexOf("override fun onText("), person.indexOf("private fun pickCircle("));

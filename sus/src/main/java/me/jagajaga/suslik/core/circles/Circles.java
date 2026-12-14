@@ -370,6 +370,11 @@ public final class Circles {
     return change(log, "askers", "asker.confirm", asker, m("asker", asker, "cred_sha256", credSha));
   }
 
+  /** Suspend [asker] ([on]) or lift it: it still asks, but its answers wait (PROTOCOL.md §8.4). */
+  public static Map<String, Object> suspend (CircleLog log, String asker, boolean on) {
+    return change(log, "askers", "asker.suspend", asker, m("asker", asker, "on", on));
+  }
+
   /** Revoke one device ([credSha]) or, null, every device and the invite. */
   public static Map<String, Object> revoke (CircleLog log, String asker, String credSha) {
     return change(log, "askers", "asker.revoke", asker, m("asker", asker, "cred_sha256", credSha));

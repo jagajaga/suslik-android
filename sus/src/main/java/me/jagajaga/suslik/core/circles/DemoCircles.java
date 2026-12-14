@@ -121,7 +121,8 @@ public final class DemoCircles {
 
   /**
    * ready (an enrolled world with asks), enrol (no genesis yet), forged (one card's signature broken), empty (no asks),
-   * stopped (ready, a confirmed trip, then Stop all release), held (ready, Dana's card with a held draft check), off (404).
+   * stopped (ready, a confirmed trip, then Stop all release), held (ready, Dana's card with a held draft check),
+   * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), off (404).
    */
   public static synchronized boolean setState (String s) {
     switch (s) {
@@ -139,6 +140,15 @@ public final class DemoCircles {
           JSONObject dana = cards.get("ak_DANAAVAIL00000001");
           dana.put("check", new JSONObject().put("state", "done").put("verdict", Dcbor.toJson(signedObj("draft-check", "verdict", heldVerdict(HELD_TEXT)))));
         } catch (JSONException e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
+      case "suspended":
+        enabled = true;
+        reset("ready");
+        try {
+          seedSuspended();
+        } catch (Exception e) {
           throw new IllegalStateException(e);
         }
         return true;
@@ -349,6 +359,19 @@ public final class DemoCircles {
         sign(l3(Circles.confirm(log, as, Proto.credHash(askerPubs.get(as)))), null);
       }
     }
+  }
+
+  /** Tomas suspended on the askers chain, and his card as desk-core holds it then: no body, not ready, "suspended". */
+  private static void seedSuspended () throws Exception {
+    sign(l3(Circles.suspend(log(), AS_TOMAS, true)), null);
+    String ask = "ak_TOMASWHERE000002";
+    JSONObject item = cards.get(ask);
+    Map<String, Object> card = new LinkedHashMap<>(Dcbor.map(Dcbor.map(Dcbor.fromJsonValue(item.get("card")), "card").get("obj"), "card"));
+    card.put("body", null);
+    card.put("ready", false);
+    card.put("ready_reason", "suspended");
+    item.put("card", Dcbor.toJson(signedObj("desk-core", "card", card)));
+    item.put("card_sha256", Proto.dhash(card));
   }
 
   static List<String> l2 (String... s) {

@@ -423,7 +423,7 @@ public final class CircleLog {
           }
           break;
         case "asker.suspend":
-          a.suspended = Boolean.TRUE.equals(b.get("on"));
+          if (b.get("on") instanceof Boolean) a.suspended = (Boolean) b.get("on");   // one without a boolean `on` changes nothing
           break;
         default:
           break;

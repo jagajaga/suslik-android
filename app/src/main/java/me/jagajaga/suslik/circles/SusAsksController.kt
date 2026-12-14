@@ -153,6 +153,9 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, cw.intent(p["intent"] as? String ?: "other").orEmpty(),
         cw.reason(p["reason"] as? String ?: "other", person), SusMemoryRows.GREY)
     }
+    // a suspended asker's card has no body and may have no part that says why: say it once, the way a hold is said
+    if (c.readyCode == "suspended" && c.parts().none { it["status"] != "draft" && it["reason"] == "suspended" })
+      rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, cw.reason("suspended", person), null, SusMemoryRows.GREY)
     val risks = c.risks().mapNotNull { r ->
       @Suppress("UNCHECKED_CAST")
       val dates = (r["dates"] as? List<Any>)?.map { it.toString() }.orEmpty()
