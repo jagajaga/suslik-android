@@ -144,6 +144,10 @@ jobs:
         run: scripts/check-native.sh
       - name: Same features as the Mac app (features.yml, feature markers)
         run: scripts/check-features.sh
+        env:
+          # The vendored registry follows its channel: experimental's pull requests and pushes against jagajaga/suslik's
+          # experimental (where features land before main), everything else against main.
+          SUSLIK_FEATURES_REF: ${{ (github.base_ref || github.ref_name) == 'experimental' && 'experimental' || 'main' }}
 
   unit:
     name: Engine unit tests

@@ -7,6 +7,8 @@
 #   scripts/check-features.sh     exit 1 with ::error:: lines when a rule breaks (suslik/docs/FEATURES.md)
 # SUSLIK_FEATURES_STRICT=0 turns "main cannot be read" into a warning (offline work); CI leaves it strict.
 # SUSLIK_FEATURES_STRICT_TESTS=1 makes an untested done feature an error.
+# SUSLIK_FEATURES_REF: the jagajaga/suslik branch the vendored copy is checked against (default main; CI sets
+# experimental for experimental's pull requests and pushes, whose features land in jagajaga/suslik's experimental first).
 set -u
 cd "$(dirname "$0")/.."
 rc=0
@@ -22,11 +24,11 @@ up=$(mktemp -d)
 scripts/sync-features.sh --fetch "$up" >"$up/log" 2>&1; s=$?
 if [ $s != 0 ]; then
   cat "$up/log"
-  what="jagajaga/suslik's main could not be read, so the vendored copy is unchecked"
+  what="jagajaga/suslik's ${SUSLIK_FEATURES_REF:-main} could not be read, so the vendored copy is unchecked"
   if [ "${SUSLIK_FEATURES_STRICT:-1}" = 0 ]; then echo "::warning::$what"; else echo "::error::$what"; rc=1; fi
 else
   if ! cmp -s "$up/features.py" scripts/features.py; then
-    echo "::error::scripts/features.py differs from jagajaga/suslik's main: run scripts/sync-features.sh"; rc=1
+    echo "::error::scripts/features.py differs from jagajaga/suslik's ${SUSLIK_FEATURES_REF:-main}: run SUSLIK_FEATURES_REF=${SUSLIK_FEATURES_REF:-main} scripts/sync-features.sh"; rc=1
   fi
   pr=(--pull-request)
   [ "${GITHUB_EVENT_NAME:-}" = push ] && [ "${GITHUB_REF:-}" = refs/heads/spike ] && pr=()
