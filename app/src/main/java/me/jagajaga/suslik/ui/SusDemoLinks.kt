@@ -60,6 +60,10 @@ object SusDemoLinks {
     // feature: contours.review, contours.edit, contours.floors
     // The demo server's Memory ▸ Contours in one of the page's states (core DemoContours: start, proposing, proposal,
     // floors, labelling, ready; off answers 404 like a server without circles); suslik://memory/contours opens it.
+    // feature: asks.list, circles.edit
+    // The demo front desk in one of its states (core DemoCircles: ready, enrol, forged, empty, off); suslik://asks and
+    // suslik://settings/circles open it.
+    if (page.startsWith("demo-circles-")) return me.jagajaga.suslik.core.circles.DemoCircles.setState(page.removePrefix("demo-circles-"))
     if (page.startsWith("demo-contours-")) return me.jagajaga.suslik.core.DemoContours.setState(page.removePrefix("demo-contours-"))
     // feature: memory.page
     // The Memory page's demo states, set without opening anything (the side menu's badge is checked first): calm

@@ -29,7 +29,7 @@ interface SusSection {
  */
 object SusDrawer {
   @JvmStatic
-  fun items(): List<ListItem> = listOf(
+  fun items(): List<ListItem> = listOfNotNull(
     item(R.id.btn_suslikChats, R.drawable.baseline_chat_bubble_24, "Chats"),
     item(R.id.btn_suslikMeetings, R.drawable.baseline_graphic_eq_24, SusStrings.get(SusStrings.MEETINGS)),
     item(R.id.btn_suslikPeople, R.drawable.baseline_group_24, SusStrings.get(SusStrings.PEOPLE)),
@@ -39,9 +39,19 @@ object SusDrawer {
     item(R.id.btn_suslikMemory, R.drawable.baseline_psychology_24, me.jagajaga.suslik.core.MemoryPage.title()),
     item(R.id.btn_suslikNotes, R.drawable.baseline_description_24, SusStrings.get(SusStrings.NOTES)),
     item(R.id.btn_suslikInbox, R.drawable.baseline_inbox_24, SusStrings.get(SusStrings.INBOX)),
+    // feature: asks.list
+    // Asks (circles), next to Inbox, only on a server with circles; its title is the server's (the kept Asks answer)
+    asksItem(),
     item(R.id.btn_suslikFavourites, R.drawable.baseline_star_border_24, SusStrings.get(SusStrings.FAVOURITES)),
     item(R.id.btn_suslikFiles, R.drawable.baseline_folder_24, "Files"),
   )
+
+  private fun asksItem(): ListItem? {
+    val c = org.thunderdog.challegram.tool.UI.getAppContext() ?: return null
+    if (!me.jagajaga.suslik.circles.SusCirclesStore.present(c)) return null
+    val title = me.jagajaga.suslik.circles.SusCirclesStore.asksTitle(c) ?: return null
+    return item(R.id.btn_suslikAsks, R.drawable.baseline_forum_24, title)
+  }
 
   private fun item(id: Int, icon: Int, title: String) = ListItem(ListItem.TYPE_DRAWER_ITEM, id, icon, title, false)
 
@@ -56,6 +66,7 @@ object SusDrawer {
       R.id.btn_suslikMemory -> openSection(context, me.jagajaga.suslik.memory.SusMemoryController(context, context.currentTdlib()))
       R.id.btn_suslikNotes -> me.jagajaga.suslik.notes.SusNotes.open(context, null)
       R.id.btn_suslikInbox -> openSection(context, me.jagajaga.suslik.inbox.SusInboxController(context, context.currentTdlib()))
+      R.id.btn_suslikAsks -> openSection(context, me.jagajaga.suslik.circles.SusAsksController(context, context.currentTdlib()))
       R.id.btn_suslikFavourites -> openSection(context, me.jagajaga.suslik.favourites.SusFavouritesController(context, context.currentTdlib()))
       R.id.btn_suslikFiles -> openSection(context, me.jagajaga.suslik.files.SusFilesController(context, context.currentTdlib()))
       else -> return false
@@ -153,6 +164,8 @@ object SusDrawer {
     shown = java.lang.ref.WeakReference(adapter)
     refreshRows(adapter)
     me.jagajaga.suslik.memory.SusMemoryBadge.refresh(context, context.currentTdlib())
+    // feature: asks.list
+    me.jagajaga.suslik.circles.SusCirclesStore.probe(context) {}
     SusApi.call("GET", "/api/v1/inbox", null) { json, _ ->
       val n = json?.let { runCatching { JSONObject(it).getJSONArray("items") }.getOrNull() }?.let { a ->
         (0 until a.length()).count { !a.getJSONObject(it).optBoolean("read") }

@@ -348,12 +348,12 @@ public final class AskCard {
     if (pp instanceof List) parsed = (List<Object>) pp;
     boolean dayIntent = false;
     for (Map<String, Object> p : parts) {
-      long n = p.get("n") instanceof Long ? (Long) p.get("n") : -1;
-      if (n < 1 || n > parsed.size()) {
+      long n = p.get("n") instanceof Long ? (Long) p.get("n") : -1;   // 0-based (suslik docs/API.md)
+      if (n < 0 || n >= parsed.size()) {
         readyCode = "no_draft";
         return;
       }
-      Map<String, Object> asked = map(parsed.get((int) n - 1));
+      Map<String, Object> asked = map(parsed.get((int) n));
       if (!str(asked, "intent").equals(str(p, "intent")) || !inside(map(p.get("range")), map(asked.get("range")))) {
         readyCode = "no_draft";
         return;
@@ -449,11 +449,14 @@ public final class AskCard {
     public Map<String, Object> widenLeaf;
     /** "No AI reads this": the parse.substitute change leaf (single card only). */
     public Map<String, Object> substituteLeaf;
+    /** The body and preview this send binds when they are not the card's (the partial body, the refusal). */
+    public String text, preview;
   }
 
   /** The page leaf and the sender leaf of this card's decision (two leaves per decision). */
   public List<Map<String, Object>> leaves (Send s, String headsApprovers) {
-    String bodyText = "owner".equals(s.kind) ? s.ownerText : bodyText();
+    String bodyText = "owner".equals(s.kind) ? s.ownerText : s.text != null ? s.text : bodyText();
+    String previewText = "owner".equals(s.kind) ? s.ownerText : s.preview != null ? s.preview : preview();
     String bodySha = bodySha(bodyText);
     Map<String, Object> page = new LinkedHashMap<>();
     page.put("t", "decision.page");
@@ -472,16 +475,18 @@ public final class AskCard {
     sender.put("card_sha256", cardSha);
     sender.put("to", to());
     sender.put("body_sha256", bodySha);
-    sender.put("preview_sha256", bodySha("owner".equals(s.kind) ? bodyText : preview()));
+    sender.put("preview_sha256", bodySha(previewText));
     sender.put("page_leaf", Proto.hex(Proto.leafHash(page)));
-    if ("owner".equals(s.kind)) {
+    if ("owner".equals(s.kind) || s.check != null) {
+      // an owner-written body, or "Add a sentence" (a template decision carrying its body and the check)
       Map<String, Object> b = new LinkedHashMap<>();
-      b.put("text", s.ownerText);
+      b.put("text", "owner".equals(s.kind) ? s.ownerText : bodyText);
       sender.put("body", b);
       sender.put("check", s.check);
       if (s.second) sender.put("second", true);
     }
     if (s.parts != null) sender.put("parts", s.parts);
+    if (blocking()) sender.put("flagged", true);
     if (s.widenLeaf != null) sender.put("widen", Proto.hex(Proto.leafHash(s.widenLeaf)));
     List<Map<String, Object>> out = new ArrayList<>(Arrays.asList(page, sender));
     if (s.widenLeaf != null) out.add(s.widenLeaf);

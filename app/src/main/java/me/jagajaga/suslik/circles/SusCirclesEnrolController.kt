@@ -1,0 +1,250 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.circles
+
+import android.content.Context
+import android.view.View
+import android.widget.Toast
+import me.jagajaga.suslik.core.circles.CircleLog
+import me.jagajaga.suslik.core.circles.Circles
+import me.jagajaga.suslik.core.circles.Dcbor
+import me.jagajaga.suslik.core.circles.Enrolment
+import me.jagajaga.suslik.core.circles.Proto
+import me.jagajaga.suslik.memory.SusMemoryRows
+import me.jagajaga.suslik.settings.addCard
+import org.json.JSONObject
+import org.thunderdog.challegram.R
+import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.tool.UI
+import org.thunderdog.challegram.ui.ListItem
+
+/**
+ * Setting circles up on this device (docs/CIRCLES.md §8.2, §15.1 first run 2–3; suslik docs/API.md "The state, and the
+ * genesis"). The terminal path: scan the QR the host's `./install module login circles` shows, or type its code; the
+ * components are pinned from the QR's hash or the code's HMAC, never from an answer. The app path (a server with no
+ * shell): the trust-on-first-use warning first. Then this device makes its approver key (keystore, biometric on every
+ * use), the audit key, the recovery code (shown once and typed back), the recovery approver key and the blob (Argon2id,
+ * off the main thread), sends the bundle under one HMAC, shows the fingerprint to compare with the terminal's, and pins
+ * the genesis once the server's fingerprint is its own. Also: this device as a new approver of an enrolled server
+ * (its own QR, then the pins from the enrolled device), and recovery with the code.
+ */
+// feature: approvers.manage, approvers.recovery
+class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
+  override fun getId(): Int = R.id.controller_suslikCirclesEnrol
+
+  private enum class Step { START, TOFU, MAKING, CODE, SENT, DONE, NEW_DEVICE }
+
+  private var step = Step.START
+  private var genesis: JSONObject? = null
+  private var code: Enrolment.Code? = null
+  private var material: Enrolment.Material? = null
+  private var bundle: Map<String, Any>? = null
+  private val poll = Runnable { if (!isDestroyed && step == Step.SENT) pollGenesis() }
+
+  override fun items(): List<ListItem> = buildList {
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    val g = genesis ?: return@buildList
+    when (step) {
+      Step.START -> {
+        text(g.optString("text"))
+        val rows = ArrayList<ListItem>()
+        if (g.optString("state") == "waiting") {
+          w("scan")?.let { rows += button(R.id.btn_suslikEnrolScan, R.drawable.xt3000_baseline_qrcode_scan_24, it, SusMemoryRows.GREEN) }
+          w("typeCode")?.let { rows += button(R.id.btn_suslikEnrolType, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.BLUE) }
+        }
+        if (g.optString("state") == "done" || SusCirclesStore.pinned(context()) == null) {
+          w("addDevice")?.let { rows += button(R.id.btn_suslikEnrolNewDevice, R.drawable.baseline_fingerprint_24, it, SusMemoryRows.PURPLE) }
+          w("recover")?.let { rows += button(R.id.btn_suslikEnrolRecover, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.AMBER) }
+        }
+        addCard(rows)
+      }
+      Step.TOFU -> {
+        addCard(listOf(row(R.id.btn_suslikEnrolTofu, R.drawable.baseline_warning_24, cw.get("tofu.title").orEmpty(), cw.get("tofu.text"), SusMemoryRows.RED)))
+        add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+        addCard(listOfNotNull(
+          cw.get("tofu.continue")?.let { button(R.id.btn_suslikEnrolTofuContinue, R.drawable.baseline_check_24, it, SusMemoryRows.AMBER) },
+          cw.get("tofu.terminal")?.let { button(R.id.btn_suslikEnrolTofuTerminal, R.drawable.baseline_cancel_24, it, SusMemoryRows.BLUE) },
+        ))
+      }
+      Step.MAKING -> text(g.optString("text"))
+      Step.CODE -> material?.let { m ->
+        w("recoveryShown")?.let { text(it, true) }
+        addCard(listOf(row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(m.typedCode()), w("recoveryTypeBack"), SusMemoryRows.AMBER)))
+      }
+      Step.SENT -> bundle?.let { b ->
+        val fp = Enrolment.fingerprint(b)
+        addCard(listOf(row(R.id.btn_suslikEnrolFingerprint, R.drawable.baseline_fingerprint_24, Proto.shortFingerprint(fp), cw.get("genesis.compare"), SusMemoryRows.BLUE)))
+        text(g.optString("text"))
+      }
+      Step.DONE -> text(g.optString("text"))
+      Step.NEW_DEVICE -> {
+        SusApproverKey.ensure()?.let { pub -> addCard(listOf(qrRow(R.id.btn_suslikEnrolQr, Enrolment.deviceQr(pub)))) }
+        add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+        addCard(listOfNotNull(w("scan")?.let { button(R.id.btn_suslikEnrolScanPins, R.drawable.xt3000_baseline_qrcode_scan_24, it, SusMemoryRows.GREEN) }))
+      }
+    }
+  }
+
+  override fun onClick(v: View) {
+    when (v.id) {
+      R.id.btn_suslikEnrolScan -> SusQr.scan(this, v) { text -> took(text) }
+      R.id.btn_suslikEnrolType -> ask(w("typeCode") ?: return, "") { typed -> runCatching { Enrolment.parse(typed) }.isSuccess.also { ok -> if (ok) took(typed) } }
+      R.id.btn_suslikEnrolTofuContinue -> {
+        val secret = genesis?.optString("tofu_secret")?.let { runCatching { Proto.unb64u(it) }.getOrNull() } ?: return
+        make(Enrolment.parse(Proto.typedCode(secret)), true)
+      }
+      R.id.btn_suslikEnrolTofuTerminal -> { step = Step.START; rebuild() }
+      R.id.btn_suslikEnrolCode -> {
+        val m = material ?: return
+        ask(w("recoveryTypeBack") ?: return, "") { typed ->
+          if (!Enrolment.typedBack(m.recoveryCode, typed)) return@ask false
+          sendBundle()
+          true
+        }
+      }
+      R.id.btn_suslikEnrolNewDevice -> { step = Step.NEW_DEVICE; rebuild() }
+      R.id.btn_suslikEnrolScanPins -> SusQr.scan(this, v) { text -> pins(text) }
+      R.id.btn_suslikEnrolRecover -> ask(w("recover") ?: return, "") { typed -> recover(typed); true }
+    }
+  }
+
+  /** The terminal's QR or code: the components the server shows must match it, or the flow stops (genesis.mismatch). */
+  private fun took(text: String) {
+    val c = runCatching { Enrolment.parse(text) }.getOrNull() ?: return
+    make(c, false)
+  }
+
+  private fun make(c: Enrolment.Code, tofu: Boolean) {
+    val g = genesis ?: return
+    val comps = g.optJSONObject("components")?.let { Dcbor.map(Dcbor.fromJsonValue(it), "components") }
+    if (comps == null || (!tofu && !Enrolment.componentsMatch(c, comps, g.opt("components_mac") as? String))) {
+      UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+      step = Step.START
+      rebuild()
+      return
+    }
+    val pub = SusApproverKey.ensure() ?: return UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
+    code = c
+    step = Step.MAKING
+    rebuild()
+    Thread {
+      val m = Enrolment.material(comps)
+      UI.post {
+        if (isDestroyed) return@post
+        material = m
+        bundle = Enrolment.bundle(c.secret, pub, m, comps, System.currentTimeMillis())
+        step = Step.CODE
+        rebuild()
+      }
+    }.start()
+  }
+
+  private fun sendBundle() {
+    val b = bundle ?: return
+    val m = material ?: return
+    val body = JSONObject().put("session", genesis?.opt("session")).put("bundle", Dcbor.toJson(b)).put("blob", Proto.b64u(m.blobBytes)).toString()
+    SusCirclesStore.send(tdlib, "POST", Circles.GENESIS, body, java.util.UUID.randomUUID().toString()) { json, e ->
+      if (json == null) return@send refusedWrite(e)
+      genesis = JSONObject(json)
+      step = Step.SENT
+      rebuild()
+      UI.post(poll, 2000)
+    }
+  }
+
+  /** Every 2 s while shown, until done; then the fingerprint must be this device's own before it pins anything. */
+  private fun pollGenesis() {
+    SusCirclesStore.send(tdlib, "GET", Circles.GENESIS, null, null) { json, _ ->
+      if (isDestroyed) return@send
+      val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
+      if (o != null) genesis = o
+      when (o?.optString("state")) {
+        "done" -> finish(o)
+        "refused", "expired" -> { step = Step.START; load() }
+        else -> UI.post(poll, 2000)
+      }
+    }
+  }
+
+  private fun finish(o: JSONObject) {
+    val b = bundle ?: return
+    val m = material ?: return
+    if (!Enrolment.sameGenesis(b, o.optString("fingerprint"))) {
+      UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+      return
+    }
+    SusCirclesStore.pin(context(), Enrolment.fingerprint(b))
+    SusApproverKey.keepAuditSeed(context(), m.auditSeed)
+    material = null      // the recovery code is never kept
+    step = Step.DONE
+    SusCirclesStore.refresh(context(), tdlib) { navigateBack() }
+  }
+
+  /** This device as a new approver: the pins come from the enrolled device's QR, never from the server. */
+  private fun pins(text: String) {
+    val fp = runCatching { Enrolment.parsePinsQr(text) }.getOrNull() ?: return
+    SusCirclesStore.pin(context(), fp)
+    SusCirclesStore.refresh(context(), tdlib) { ok ->
+      val st = SusCirclesStore.deviceState(context())
+      if (!ok || st == CircleLog.DeviceState.NOT_APPROVER) UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
+      else navigateBack()
+    }
+  }
+
+  /**
+   * Recovery on a new device: the code opens the blob the chain names; the genesis is the one whose recovery key is the
+   * code's own and whose components the blob pins; its recovery approver signs approver.add for this device.
+   */
+  private fun recover(typed: String) {
+    val codeBytes = runCatching { Proto.untypedCode(typed) }.getOrNull() ?: return
+    val pub = SusApproverKey.ensure() ?: return
+    SusCirclesStore.send(tdlib, "GET", Circles.LOGS, null, null) { logsJson, e1 ->
+      val logs = logsJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@send refusedWrite(e1)
+      SusCirclesStore.send(tdlib, "GET", Circles.RECOVERY, null, null) { blobJson, e2 ->
+        val blob = blobJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@send refusedWrite(e2)
+        Thread {
+          val result = runCatching {
+            val g = Proto.unb64u(logs.getString("genesis"))
+            val log = CircleLog(Proto.fingerprint(g))
+            log.merge(logs)
+            val st = log.state()
+            val rot = st.records["approvers"]!!.lastOrNull { it.op() == "recovery.rotate" }
+            val expected = (rot?.body()?.get("blob_sha256") ?: st.genesis["blob_sha256"]) as String
+            val contents = Enrolment.recover(codeBytes, Proto.unb64u(blob.getString("blob")), expected, st.genesis, st.effectiveRecoveryPub(System.currentTimeMillis()))
+            val recId = Proto.keyId(Proto.pubOfScalar(contents.recoveryApprover))
+            val prepared = Circles.prepare(log, "approver.add", recId, log.maxCounter(recId) + 1, listOf(Enrolment.addLeaf(log, pub)))
+            Triple(log.pinned, contents, Circles.body(prepared.signed(Proto.unb64u(Proto.signRaw(Proto.privFromScalar(contents.recoveryApprover), prepared.message))), null))
+          }
+          UI.post {
+            if (isDestroyed) return@post
+            val (fp, contents, body) = result.getOrNull() ?: return@post UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+            SusCirclesStore.send(tdlib, "POST", Circles.APPROVERS, body, java.util.UUID.randomUUID().toString()) { ok, e ->
+              if (ok == null) return@send refusedWrite(e)
+              SusCirclesStore.pin(context(), fp)
+              SusApproverKey.keepAuditSeed(context(), contents.auditSeed())
+              SusCirclesStore.refresh(context(), tdlib) { navigateBack() }
+            }
+          }
+        }.start()
+      }
+    }
+  }
+
+  override fun load() {
+    api("GET", Circles.GENESIS, cache = false) { o ->
+      genesis = o
+      answer = o
+      if (step == Step.START && o.optString("path") == "app" && o.optString("state") == "waiting") step = Step.TOFU
+      retitle()
+      rebuild()
+    }
+  }
+
+  override fun destroy() {
+    super.destroy()
+    UI.removePendingRunnable(poll)
+    material = null
+  }
+}

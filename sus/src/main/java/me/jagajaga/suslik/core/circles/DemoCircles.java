@@ -282,18 +282,18 @@ public final class DemoCircles {
     long now = System.currentTimeMillis();
     int d1 = 6, d2 = 38, d3 = 12;
     addCard("ak_DANAAVAIL00000001", AS_DANA, DANA, CLOSE, "Are you free on " + dayWords(d1) + " in the evening? Thinking of dinner.", "en", "Europe/Lisbon",
-      part(1, "availability", day(d1), day(d1), "segments", "draft", null),
+      part(0, "availability", day(d1), day(d1), "segments", "draft", null),
       "Alex's evening on " + dayWords(d1) + " is mostly free (18:00–23:00 your time).",
       "Your evening on " + dayWords(d1) + " is mostly free (18:00–23:00 Dana's time).", true, false, null, now - 3 * 3600000L, forged);
     addCard("ak_TOMASWHERE000002", AS_TOMAS, TOMAS, WORK, "Will you be around in the office in " + new SimpleDateFormat("MMMM", Locale.ENGLISH).format(new Date(now + d2 * 86400000L)) + "?", "en", "Europe/Berlin",
-      part(1, "whereabouts", day(d2), day(d2 + 6), "country", "draft", null),
+      part(0, "whereabouts", day(d2), day(d2 + 6), "country", "draft", null),
       "Alex is away in Portugal, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".",
       "You are away in Portugal, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".", true, false, null, now - 5 * 3600000L, false);
     addCard("ak_DANAPLANS0000003", AS_DANA, DANA, CLOSE, "What are your plans around " + dayWords(d3) + "? Morning or afternoon better for a call?", "en", "Europe/Lisbon",
-      part(1, "plans", day(d3), day(d3), "free_busy_day", "no_draft", "policy_precision"),
+      part(0, "plans", day(d3), day(d3), "free_busy_day", "no_draft", "policy_precision"),
       null, null, true, false, m("person", DANA, "intent", "plans", "contour", null, "precision", "segments", "was", "free_busy_day", "once_ok", true), now - 2 * 3600000L, false);
     addCard("ak_INESBOOK0000004", AS_INES, INES, CLOSE, "¿Me recomiendas un libro para el tren?", "es", "Europe/Madrid",
-      part(1, "recommendation", null, null, "quotable", "draft", null),
+      part(0, "recommendation", null, null, "quotable", "draft", null),
       "From Alex: «Anything by Tove Jansson for a long train ride.»",
       "From you: «Anything by Tove Jansson for a long train ride.»", false, true, null, now - 30 * 60000L, false);
   }

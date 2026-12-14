@@ -39,7 +39,10 @@ public final class SusFirebaseService extends FirebaseMessagingService {
       SusNotifier.showTest(this, "Google push");
       return;
     }
-    if ("inbox".equals(kind)) {
+    // feature: asks.list
+    // a new digest or an urgent ask (circles): content-free, an inbox item of kind asks whose target is suslik://asks,
+    // so its notice (the server's words, fetched by id) opens Asks directly
+    if ("inbox".equals(kind) || "asks".equals(kind)) {
       String id = data.get("id");
       Log.i(TAG, "push inbox priority=" + message.getPriority());
       if (id != null && !id.isEmpty()) me.jagajaga.suslik.inbox.SusInbox.onPushBlocking(this, id);

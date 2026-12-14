@@ -29,6 +29,7 @@ import java.net.URLEncoder;
  *                                           a note's)
  *   suslik://map[/person/&lt;id&gt;|/meeting/&lt;id&gt;]  the meetings map (one person's, or centred on a meeting)
  *   suslik://inbox[/&lt;id&gt;]                     the inbox, or one notification in it
+ *   suslik://asks                           Asks: questions people asked his Suslik (circles; push kind asks)
  *   suslik://favourites                     the starred messages
  *   suslik://view/<table|code>?d=<base64url>  a table or code block at full width (Markdown.viewLink)
  *   suslik://settings[/&lt;page&gt;]                 Settings, or one of its pages
@@ -47,7 +48,7 @@ import java.net.URLEncoder;
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
-  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, WORKSPACE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE, GRAPHS, LIVE, MEMORY, TIDY }
+  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, WORKSPACE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE, GRAPHS, LIVE, MEMORY, TIDY, ASKS }
 
   public final Kind kind;
   /** CHAT: the chat; 0 otherwise. */
@@ -127,6 +128,8 @@ public final class SusLink {
   public static SusLink inbox (String id) { return new SusLink(Kind.INBOX, 0, 0, id); }
   public static SusLink favourites () { return new SusLink(Kind.FAVOURITES, 0, 0, null); }
   public static SusLink memory () { return new SusLink(Kind.MEMORY, 0, 0, null); }
+
+  public static SusLink asks () { return new SusLink(Kind.ASKS, 0, 0, null); }
   /** A part of Memory: "details", or "review/<kind>" (a review screen, {@link MemoryHome#REVIEW_KINDS}). */
   public static SusLink memory (String part) { return new SusLink(Kind.MEMORY, 0, 0, part); }
   /**
@@ -318,6 +321,8 @@ public final class SusLink {
         String page = dec(path);
         return page == null || page.isEmpty() ? null : people(page);
       }
+      case "asks":
+        return path.isEmpty() ? asks() : null;
       case "favourites":
         return path.isEmpty() ? favourites() : null;
       case "memory": {

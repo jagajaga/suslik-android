@@ -70,6 +70,46 @@ object SusCirclesStore {
     prefs(c).edit().putBoolean("present", on).apply()
   }
 
+  /** Settings ▸ Circles' title (the state answer's), kept for the Settings row. */
+  fun circlesTitle(c: Context): String? = prefs(c).getString("circles_title", null)
+
+  /**
+   * Whether this server has circles: GET /api/v1/circles/state. A 404 (no circles module) or 403 forgets everything
+   * and hides the rows; an answer keeps its title. [done] true when that changed what shows.
+   */
+  fun probe(c: Context, done: (Boolean) -> Unit) {
+    val before = present(c) to circlesTitle(c)
+    me.jagajaga.suslik.ui.SusApi.callCoded("GET", Circles.STATE, null) { text, e ->
+      when {
+        text != null -> runCatching { JSONObject(text) }.getOrNull()?.let { o ->
+          keepPresent(c, true)
+          o.optString("title").takeIf { it.isNotEmpty() }?.let { prefs(c).edit().putString("circles_title", it).apply() }
+          keepHost(c, o.optString("asker_host").takeIf { o.opt("asker_host") is String })
+          // the side menu's Asks row needs the Asks answer's own title once
+          if (asksTitle(c) == null && o.optString("genesis") == "done") me.jagajaga.suslik.ui.SusApi.callCoded("GET", Circles.ASKS + "?state=open", null) { t, _ ->
+            t?.let { runCatching { JSONObject(it).optString("title") }.getOrNull() }?.let { keepAsksTitle(c, it) }
+          }
+        }
+        e != null && (e.status == 404 || e.status == 403) -> forget(c)
+      }
+      done(before != (present(c) to circlesTitle(c)))
+    }
+  }
+
+  /** The Asks answer's title, kept for the side menu's row (the server writes it). */
+  fun asksTitle(c: Context): String? = prefs(c).getString("asks_title", null)
+
+  fun keepAsksTitle(c: Context, title: String?) {
+    if (!title.isNullOrEmpty()) prefs(c).edit().putString("asks_title", title).apply()
+  }
+
+  /** The newest digest item seq seen from a signer; an item not above it is refused (a replayed question). */
+  fun lastDigestSeq(c: Context, signer: String): Long = prefs(c).getLong("digest_seq_$signer", 0L)
+
+  fun keepDigestSeq(c: Context, signer: String, seq: Long) {
+    if (seq > lastDigestSeq(c, signer)) prefs(c).edit().putLong("digest_seq_$signer", seq).apply()
+  }
+
   val words: CircleWords get() = CircleWords.of(java.util.Locale.getDefault().toLanguageTag())
 
   // ---------------------------------------------------------------- the log

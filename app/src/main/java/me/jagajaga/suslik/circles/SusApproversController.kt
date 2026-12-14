@@ -1,0 +1,155 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.circles
+
+import android.content.Context
+import android.view.View
+import android.widget.Toast
+import me.jagajaga.suslik.core.circles.Circles
+import me.jagajaga.suslik.core.circles.Dcbor
+import me.jagajaga.suslik.core.circles.Enrolment
+import me.jagajaga.suslik.core.circles.Proto
+import me.jagajaga.suslik.core.circles.Recovery
+import me.jagajaga.suslik.memory.SusMemoryRows
+import me.jagajaga.suslik.settings.addCard
+import me.jagajaga.suslik.settings.addHeader
+import org.json.JSONObject
+import org.thunderdog.challegram.R
+import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.tool.UI
+import org.thunderdog.challegram.ui.ListItem
+
+/**
+ * Settings ▸ Circles ▸ Approving devices and the recovery code (docs/CIRCLES.md §8.2): every approver key the verified
+ * chain holds (this device marked), adding a device both ways (scan the new device's QR here, or show this device's
+ * own QR for an enrolled one to scan, then take the pins from it, never from the server), removing one (also on the
+ * direct path), and "New recovery code", which needs the current code: it derives the old recovery approver key,
+ * makes a new code, recovery key, audit key and blob, and signs recovery.rotate with the OLD recovery key.
+ */
+// feature: approvers.manage, approvers.recovery
+class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
+  override fun getId(): Int = R.id.controller_suslikApprovers
+
+  /** The pins QR shown after this device added a new one; or this device's own key QR while it waits to be added. */
+  private var showing: String? = null
+  /** A new recovery code, shown once until typed back. */
+  private var newCode: Enrolment.Rotation? = null
+
+  override fun items(): List<ListItem> = buildList {
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    val a = answer ?: return@buildList
+    val log = SusCirclesStore.log(context())
+    banners()
+    text(a.optString("text"))
+    newCode?.let { r ->
+      w("recoveryShown")?.let { text(it, true) }
+      addCard(listOf(row(R.id.btn_suslikApproversCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(r.material.typedCode()), w("recoveryTypeBack"), SusMemoryRows.AMBER)))
+      return@buildList
+    }
+    val me = SusApproverKey.keyId()
+    if (log?.verified() == true) {
+      val rows = log.state().approvers.values.filter { !it.revoked() }.map { ap ->
+        val name = log.approverName(ap.key) ?: ap.kind
+        row(R.id.btn_suslikApproversKey, if (ap.kind == "recovery") R.drawable.baseline_vpn_key_24 else R.drawable.baseline_fingerprint_24,
+          name, listOfNotNull(ap.key.take(8), if (ap.key == me) "✓" else null).joinToString(" "), if (ap.key == me) SusMemoryRows.GREEN else SusMemoryRows.BLUE, ap)
+      }
+      w("approvers")?.let { addHeader(it) }
+      addCard(rows)
+    }
+    showing?.let { q ->
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(listOf(qrRow(R.id.btn_suslikApproversQr, q)))
+    }
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(listOfNotNull(
+      w("addDevice")?.let { button(R.id.btn_suslikApproversAdd, R.drawable.xt3000_baseline_qrcode_scan_24, it, SusMemoryRows.GREEN) },
+      w("newRecoveryCode")?.let { button(R.id.btn_suslikApproversRotate, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.AMBER) },
+      a.optJSONObject("rotation")?.takeIf { it.optBoolean("cancellable") }?.let { w("cancelRotation")?.let { button(R.id.btn_suslikApproversCancel, R.drawable.baseline_cancel_24, it, SusMemoryRows.RED) } },
+    ))
+  }
+
+  override fun onClick(v: View) {
+    val log = SusCirclesStore.log(context())
+    when (v.id) {
+      R.id.btn_suslikApproversAdd -> SusQr.scan(this, v) { text -> addScanned(text) }
+      R.id.btn_suslikApproversKey -> (payload(v.tag as? ListItem) as? me.jagajaga.suslik.core.circles.Chains.Approver)?.takeIf { it.kind == "hardware" }?.let { ap ->
+        val l = log ?: return
+        confirm(l.approverName(ap.key) ?: ap.key.take(8), w("removeDevice") ?: return, R.drawable.baseline_delete_24) {
+          signed(w("removeDevice") ?: "", "approver.revoke", listOf(Enrolment.revokeLeaf(l, ap.key)), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key, direct = true)
+        }
+      }
+      R.id.btn_suslikApproversRotate -> ask(w("recoveryCode") ?: return, "") { typed -> rotate(typed); true }
+      R.id.btn_suslikApproversCancel -> {
+        val l = log ?: return
+        val seq = answer?.optJSONObject("rotation")?.optLong("seq") ?: return
+        signed(w("cancelRotation") ?: "", "recovery.cancel", listOf(Circles.change(l, "approvers", "recovery.cancel", "recovery", mapOf("seq" to seq))),
+          "POST", Circles.RECOVERY + "/cancel", "recovery")
+      }
+      R.id.btn_suslikApproversCode -> {
+        val r = newCode ?: return
+        ask(w("recoveryTypeBack") ?: return, "") { typed ->
+          if (!Enrolment.typedBack(r.material.recoveryCode, typed)) return@ask false
+          newCode = null
+          rebuild()
+          true
+        }
+      }
+    }
+  }
+
+  /** The enrolled device's side: a new device's key from its QR, signed into approvers, then the pins shown back. */
+  private fun addScanned(text: String) {
+    val log = SusCirclesStore.log(context()) ?: return
+    val pub = runCatching { Enrolment.parseDeviceQr(text) }.getOrNull() ?: return UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+    signed(w("addDevice") ?: "", "approver.add", listOf(Enrolment.addLeaf(log, pub)), "POST", Circles.APPROVERS, Proto.keyId(pub), needsServer = true) {
+      showing = Enrolment.pinsQr(log.pinned)
+      load()
+    }
+  }
+
+  /**
+   * "New recovery code": the current code opens the blob (Argon2id, off the main thread), its recovery approver key
+   * signs recovery.rotate (no biometric: that key lives only in the blob), and the new code is shown once.
+   */
+  private fun rotate(typed: String) {
+    val log = SusCirclesStore.log(context()) ?: return
+    val code = runCatching { Proto.untypedCode(typed) }.getOrNull() ?: return
+    SusCirclesStore.send(tdlib, "GET", Circles.RECOVERY, null, null) { json, e ->
+      val o = json?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@send refusedWrite(e)
+      Thread {
+        val result = runCatching {
+          val blobBytes = Proto.unb64u(o.getString("blob"))
+          val st = log.state()
+          val rot = st.records["approvers"]!!.lastOrNull { it.op() == "recovery.rotate" }
+          val expected = (rot?.body()?.get("blob_sha256") ?: st.genesis["blob_sha256"]) as String
+          val contents = Enrolment.recover(code, blobBytes, expected, st.genesis, st.effectiveRecoveryPub(System.currentTimeMillis()))
+          val r = Enrolment.rotation(log, Dcbor.map(st.genesis["components"], "components"), contents.auditSeeds)
+          val recoveryKey = Proto.privFromScalar(contents.recoveryApprover)
+          val recId = Proto.keyId(Proto.pubOfScalar(contents.recoveryApprover))
+          val prepared = Circles.prepare(log, "recovery.rotate", recId, log.maxCounter(recId) + 1, listOf(r.leaf))
+          val body = Circles.body(prepared.signed(Proto.unb64u(Proto.signRaw(recoveryKey, prepared.message))), mapOf<String, Any>("blob" to Proto.b64u(r.material.blobBytes)))
+          r to body
+        }
+        UI.post {
+          if (isDestroyed) return@post
+          val (r, body) = result.getOrNull() ?: return@post UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+          SusCirclesStore.send(tdlib, "POST", Circles.RECOVERY + "/rotate", body, java.util.UUID.randomUUID().toString()) { ok, err ->
+            if (ok == null) return@send refusedWrite(err)
+            SusApproverKey.keepAuditSeed(context(), r.material.auditSeed)
+            newCode = r
+            rebuild()
+          }
+        }
+      }.start()
+    }
+  }
+
+  override fun load() = loadWithLog(Circles.APPROVERS) {}
+
+  companion object {
+    /** Recovery's derivation cost, for the code's screen (its wording is the server's). */
+    const val ARGON_MIB = Recovery.M_KIB / 1024
+  }
+}
