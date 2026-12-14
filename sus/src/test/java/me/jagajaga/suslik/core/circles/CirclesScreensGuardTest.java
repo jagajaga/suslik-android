@@ -120,6 +120,30 @@ public class CirclesScreensGuardTest {
     }
   }
 
+  /**
+   * Held checks (spec #94): the Send chip is AskCard.sendableInOneTap (never a held card), "Send N ready" takes ready,
+   * unheld cards only, every decision's op comes from Circles.decideOp, and only the held screen confirms a held
+   * verdict, after marking its reason shown in the rows it draws.
+   */
+  @Test public void aHeldVerdictIsConfirmedOnlyOnItsOwnScreen () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("the Send chip asks the card", asks.contains("if (c.sendableInOneTap()) w(\"send\")"));
+    String batch = asks.substring(asks.indexOf("class SusAsksBatchController"), asks.indexOf("class SusAskEditController"));
+    assertTrue("a batch leaves held cards out", batch.contains("it.ready && !it.signsAlone() && !it.held()"));
+    for (Path p : screens()) {
+      String c = code(read(p));
+      assertFalse(p.getFileName() + " names a decision op itself (Circles.decideOp picks it)", c.contains("\"asks.decide"));
+    }
+    int at = asks.indexOf("class SusAskHeldController");
+    assertTrue("the held screen exists", at >= 0);
+    String before = asks.substring(0, at), held = asks.substring(at);
+    assertFalse("only the held screen confirms a held verdict", before.contains("confirmHeld(") || before.contains("second = true"));
+    String items = held.substring(held.indexOf("override fun items()"), held.indexOf("override fun onClick("));
+    assertTrue("the held screen draws the reasons, then marks them shown", items.indexOf("addCard(reasons)") >= 0
+      && items.indexOf("addCard(reasons)") < items.indexOf("held.shown()"));
+    assertTrue("its button confirms", held.substring(held.indexOf("override fun onClick(")).contains("send.confirmHeld(held)"));
+  }
+
   @Test public void theScanSeesWhatItBans () {
     assertFalse(ownWords("x.kt", "addNote(\"Nothing to check here.\")").isEmpty());
     assertFalse(ownWords("x.kt", "button(R.id.x, 0, \"Save\")").isEmpty());

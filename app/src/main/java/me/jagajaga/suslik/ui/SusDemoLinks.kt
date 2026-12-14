@@ -66,7 +66,7 @@ object SusDemoLinks {
     // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, circle, auto,
     // people, person, invite, approvers, enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
     // trip (the candidate trip's sheet), addTrip (the typed trip line), reinvited (People who can ask after Re-invite
-    // everyone), history (Dana's asks and answers), preview (What would Dana get?).
+    // everyone), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
     if (page.startsWith("demo-circles-open-")) {
       val tdlib = activity.currentTdlib()
       me.jagajaga.suslik.core.circles.DemoCircles.setState("ready")
@@ -85,13 +85,25 @@ object SusDemoLinks {
         "trip", "addTrip" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
         "history" -> me.jagajaga.suslik.circles.SusAskerHistoryController(activity, tdlib, dana)
         "reinvited" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks())
-        "batch", "edit", "preview" -> {
+        "batch", "edit", "preview", "held" -> {
           val today = me.jagajaga.suslik.core.When.today()
           val cards = me.jagajaga.suslik.core.circles.DemoCircles.verifiedCards(today)
           val words = me.jagajaga.suslik.core.circles.DemoCircles.asksAnswer()
           when (screen) {
             "batch" -> me.jagajaga.suslik.circles.SusAsksBatchController(activity, tdlib, cards.filter { it.ready }, words)
             "edit" -> me.jagajaga.suslik.circles.SusAskEditController(activity, tdlib, cards.firstOrNull { it.ask() == "ak_DANAAVAIL00000001" } ?: return false, words)
+            "held" -> {
+              val dana = cards.firstOrNull { it.ask() == "ak_DANAAVAIL00000001" } ?: return false
+              val text = me.jagajaga.suslik.core.circles.DemoCircles.HELD_TEXT
+              val verdict = me.jagajaga.suslik.core.circles.DemoCircles.heldVerdict(text)
+              val send = me.jagajaga.suslik.core.circles.AskCard.Send().apply {
+                kind = "owner"
+                ownerText = text
+                check = me.jagajaga.suslik.core.circles.AskCard.checkSha(verdict)
+              }
+              val held = me.jagajaga.suslik.core.circles.AskCard.Held.open(verdict, me.jagajaga.suslik.circles.SusApproverKey.auditSeed(activity))
+              me.jagajaga.suslik.circles.SusAskHeldController(activity, tdlib, dana, words, text, send, held)
+            }
             else -> me.jagajaga.suslik.circles.SusAskPreviewController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.previewAnswer(), words)
           }
         }
@@ -101,7 +113,7 @@ object SusDemoLinks {
       return true
     }
     // demo-circles-show-<state>: that state, then its screen (enrol: setting circles up; stopped: Settings ▸ Circles;
-    // forged, empty: Asks).
+    // forged, empty, held: Asks).
     if (page.startsWith("demo-circles-show-")) {
       val state = page.removePrefix("demo-circles-show-")
       if (!me.jagajaga.suslik.core.circles.DemoCircles.setState(state)) return false

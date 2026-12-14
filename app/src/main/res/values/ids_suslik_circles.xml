@@ -9,6 +9,8 @@
   <item name="btn_suslikApproversQr" type="id"/>
   <item name="btn_suslikApproversRotate" type="id"/>
   <item name="btn_suslikAskEditSend" type="id"/>
+  <item name="btn_suslikAskHeldSend" type="id"/>
+  <item name="btn_suslikAskHeldReason" type="id"/>
   <item name="btn_suslikAskerCanAsk" type="id"/>
   <item name="btn_suslikAskerCircle" type="id"/>
   <item name="btn_suslikAskerDevice" type="id"/>
@@ -81,6 +83,7 @@
   <item name="btn_suslikEnrolType" type="id"/>
   <item name="controller_suslikApprovers" type="id"/>
   <item name="controller_suslikAskEdit" type="id"/>
+  <item name="controller_suslikAskHeld" type="id"/>
   <item name="controller_suslikAsker" type="id"/>
   <item name="controller_suslikAskerHistory" type="id"/>
   <item name="controller_suslikAskers" type="id"/>

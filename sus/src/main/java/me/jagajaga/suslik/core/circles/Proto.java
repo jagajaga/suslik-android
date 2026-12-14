@@ -465,7 +465,7 @@ public final class Proto {
   }
 
   public static byte[] labelFor (String op) {
-    return "asks.decide".equals(op) ? LABEL_DECIDE : LABEL_CHANGE;
+    return "asks.decide".equals(op) || "asks.decide1".equals(op) ? LABEL_DECIDE : LABEL_CHANGE;
   }
 
   public static byte[] signedMessage (byte[] label, byte[] c, String headsApprovers, byte[] root) {

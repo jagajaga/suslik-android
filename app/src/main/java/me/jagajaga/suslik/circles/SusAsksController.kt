@@ -111,6 +111,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       queued -> w("willSendOnline")
       decided != null -> decided["line"] as? String
       c.state() == "changed" -> w("askChanged")
+      c.held() -> w("held") ?: cw.ready(c.readyCode, person)
       else -> cw.ready(c.readyCode, person)
     }
     val head = listOfNotNull(person, circle).joinToString(" · ")
@@ -145,8 +146,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   /** Send, Edit, Deny, Remember (when offered), More; each only when the answer words it. */
   private fun actions(c: AskCard): List<Pair<SusChipsView.Chip, () -> Unit>> = buildList {
-    val canSend = c.hasBody() && c.parts().all { it["status"] == "draft" }
-    if (canSend) w("send")?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it) to { sendOne(c, null) }) }
+    // a held card is never sent in one tap: its draft check waits for Edit's second step
+    if (c.sendableInOneTap()) w("send")?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it) to { sendOne(c, null) }) }
     w("edit")?.let { add(SusChipsView.Chip(R.drawable.baseline_edit_24, it) to { navigateTo(SusAskEditController(context(), tdlib, c, answer)) }) }
     w("deny")?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it) to { deny(c) }) }
     if (c.widen() != null) w("remember")?.let { add(SusChipsView.Chip(R.drawable.baseline_add_24, it) to { remember(c) }) }
@@ -173,7 +174,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   private fun sendOne(c: AskCard, s: AskCard.Send?) {
     val heads = ha() ?: return refusedWrite(null)
     val send = s ?: AskCard.Send()
-    signed(w("send") ?: "", "asks.decide", c.leaves(send, heads), "POST", Circles.DECISIONS, c.ask()) { json -> decided(json) }
+    val leaves = c.leaves(send, heads)
+    signed(w("send") ?: "", Circles.decideOp(leaves), leaves, "POST", Circles.DECISIONS, c.ask()) { json -> decided(json) }
   }
 
   private fun remember(c: AskCard) {
@@ -187,7 +189,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val heads = ha() ?: return
     val s = AskCard.Send().apply { widenLeaf = c.widenLeaf(l, true) }
     // "Send at this precision once" needs the server (a re-export follows): refused offline
-    signed(w("sendAtPrecisionOnce") ?: "", "asks.decide", c.leaves(s, heads), "POST", Circles.DECISIONS, c.ask(), needsServer = true) { json -> decided(json) }
+    val leaves = c.leaves(s, heads)
+    signed(w("sendAtPrecisionOnce") ?: "", Circles.decideOp(leaves), leaves, "POST", Circles.DECISIONS, c.ask(), needsServer = true) { json -> decided(json) }
   }
 
   private fun sendParts(c: AskCard) {
@@ -209,7 +212,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     }
     val heads = ha() ?: return
     val leaves = c.leaves(s, heads)
-    signed(w("politeNo") ?: "", "asks.decide", leaves, "POST", Circles.DECISIONS, c.ask()) { json -> decided(json) }
+    signed(w("politeNo") ?: "", Circles.decideOp(leaves), leaves, "POST", Circles.DECISIONS, c.ask()) { json -> decided(json) }
   }
 
   private fun deny(c: AskCard) {
@@ -332,11 +335,12 @@ class SusAsksBatchController(context: Context, tdlib: Tdlib, private val batch: 
   override fun onClick(v: View) {
     if (v.id != R.id.btn_suslikAsksBatchSend) return
     val heads = SusCirclesStore.log(context())?.heads()?.get("approvers") ?: return refusedWrite(null)
-    val alone = batch.filter { it.signsAlone() || !it.ready }
-    val go = batch - alone.toSet()
+    // a batch is plain sends of ready cards: never one signed alone, never a held one (asks.decide refuses the rest)
+    val go = batch.filter { it.ready && !it.signsAlone() && !it.held() }
     if (go.isEmpty()) return
     val leaves = go.flatMap { it.leaves(AskCard.Send(), heads) }
-    signed(w("send") ?: "", "asks.decide", leaves, "POST", Circles.DECISIONS, go.joinToString(",") { it.ask() }) { navigateBack() }
+    val op = try { Circles.decideOp(leaves) } catch (e: me.jagajaga.suslik.core.circles.ProtoException) { return refusedWrite(null) }
+    signed(w("send") ?: "", op, leaves, "POST", Circles.DECISIONS, go.joinToString(",") { it.ask() }) { navigateBack() }
   }
 
   override fun load() {}
@@ -346,8 +350,8 @@ class SusAsksBatchController(context: Context, tdlib: Tdlib, private val batch: 
  * Edit (§8.3): an empty editor with the draft above it for reference only, so nothing desk-core wrote slips into the
  * owner's body unseen. With [addSentence] it is "Add a sentence": the draft stays the body and his sentence follows
  * it. The text is put in its canonical form, signed as a text leaf (op draft.check) and checked by draft-check (needs
- * the server: "checking when online"); a held verdict needs a second confirmation; then the body is signed on its own,
- * never in a batch.
+ * the server: "checking when online"); a held verdict opens its own screen (SusAskHeldController), whose button alone
+ * confirms it; then the body is signed on its own, never in a batch.
  */
 // feature: asks.decide
 class SusAskEditController(context: Context, tdlib: Tdlib, private val card: AskCard, words: JSONObject?, private val addSentence: Boolean = false) : SusCirclesBase(context, tdlib) {
@@ -432,16 +436,84 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private val card: Ask
       }
       check = AskCard.checkSha(obj)
     }
-    fun go() {
-      val heads = log.heads()["approvers"] ?: return
-      signed(w("send") ?: "", "asks.decide", card.leaves(s, heads), "POST", Circles.DECISIONS, card.ask()) { navigateBack() }
-    }
     when (obj["class"]) {
-      "proceed" -> go()
-      "held" -> confirm(w("held") ?: return, w("confirmHeld") ?: return, R.drawable.baseline_send_24) { s.second = true; go() }
+      "proceed" -> {
+        val heads = log.heads()["approvers"] ?: return
+        val leaves = card.leaves(s, heads)
+        signed(w("send") ?: "", Circles.decideOp(leaves), leaves, "POST", Circles.DECISIONS, card.ask()) { navigateBack() }
+      }
+      // held: its own screen shows why, and only its button confirms it (second: true)
+      "held" -> {
+        checking = false
+        rebuild()
+        navigateTo(SusAskHeldController(context(), tdlib, card, answer, text, s, AskCard.Held.open(obj, SusApproverKey.auditSeed(context()))))
+      }
       else -> { checking = false; UI.showToast(w("checkFailed") ?: "", Toast.LENGTH_LONG); rebuild() }
     }
   }
 
   override fun load() {}
+}
+
+/**
+ * A held draft check (PROTOCOL.md §10): the question, his body, and why it was held (the verdict's detail, opened with
+ * the audit key: names someone else, the contours it touches). Only this screen's button confirms it, which signs the
+ * body with `second: true` on its own; going back sends nothing.
+ */
+// feature: asks.decide
+class SusAskHeldController(
+  context: Context, tdlib: Tdlib, private val card: AskCard, words: JSONObject?, private val text: String,
+  private val send: AskCard.Send, private val held: AskCard.Held,
+) : SusCirclesBase(context, tdlib) {
+  init {
+    answer = words
+  }
+
+  override fun getId(): Int = R.id.controller_suslikAskHeld
+  override fun getName(): CharSequence = w("held").orEmpty()
+  override val pageLoads: Boolean get() = false
+
+  /** Contour id → name (the trust circles answer), for "Touches: …". */
+  private var contourNames: Map<String, String> = emptyMap()
+
+  override fun items(): List<ListItem> = buildList {
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, card.questionText(), null)))
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(listOf(row(R.id.btn_suslikAsksBody, R.drawable.baseline_description_24, text, personName(card.person()), SusMemoryRows.GREY)))
+    val reasons = ArrayList<ListItem>()
+    val names = held.names()
+    if (names.isNotEmpty()) w("namesSomeone")?.let { reasons += row(R.id.btn_suslikAskHeldReason, R.drawable.baseline_person_24, it, names.joinToString(", "), SusMemoryRows.AMBER) }
+    val contours = held.contours().mapNotNull { contourNames[it] }
+    if (contours.isNotEmpty()) w("touches", "contours" to contours.joinToString(", "))?.let { reasons += row(R.id.btn_suslikAskHeldReason, R.drawable.baseline_label_24, it, null, SusMemoryRows.AMBER) }
+    if (held.hidden()) cw.get("reason.blocking", "person", personName(card.person()))?.let { reasons += row(R.id.btn_suslikAskHeldReason, R.drawable.baseline_block_24, it, null, SusMemoryRows.AMBER) }
+    if (reasons.isEmpty()) w("held")?.let { reasons += row(R.id.btn_suslikAskHeldReason, R.drawable.baseline_info_24, it, null, SusMemoryRows.AMBER) }
+    w("held")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(reasons)
+    // the reason is on screen: from here on its button may confirm it
+    held.shown()
+    w("confirmHeld")?.let {
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(listOf(button(R.id.btn_suslikAskHeldSend, R.drawable.baseline_send_24, it, SusMemoryRows.RED)))
+    }
+  }
+
+  override fun onClick(v: View) {
+    if (v.id != R.id.btn_suslikAskHeldSend) return
+    val heads = SusCirclesStore.log(context())?.heads()?.get("approvers") ?: return refusedWrite(null)
+    send.confirmHeld(held)
+    val leaves = card.leaves(send, heads)
+    signed(w("confirmHeld") ?: "", Circles.decideOp(leaves), leaves, "POST", Circles.DECISIONS, card.ask()) {
+      destroyStackItemById(R.id.controller_suslikAskEdit)
+      navigateBack()
+    }
+  }
+
+  override fun load() {
+    api("GET", Circles.TRUST_CIRCLES) { o ->
+      val cs = o.optJSONArray("contours") ?: return@api
+      contourNames = (0 until cs.length()).mapNotNull { cs.optJSONObject(it) }.associate { it.optString("id") to it.optString("name").ifEmpty { it.optString("id") } }
+      rebuild()
+    }
+  }
 }

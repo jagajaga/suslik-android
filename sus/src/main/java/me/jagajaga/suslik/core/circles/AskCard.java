@@ -104,6 +104,25 @@ public final class AskCard {
     return card.get("body") instanceof Map;
   }
 
+  /**
+   * Whether this card's last draft check came back held (the item's `check`, PROTOCOL.md §10): it is never ready, never
+   * in a batch and never sent in one tap; only Edit's second step, after the held reason was shown, may confirm it.
+   */
+  public boolean held () {
+    if (!(item.get("check") instanceof Map)) return false;
+    Map<String, Object> check = map(item.get("check"));
+    if (!(check.get("verdict") instanceof Map)) return false;
+    Map<String, Object> v = map(check.get("verdict"));
+    return v.get("obj") instanceof Map && "held".equals(map(v.get("obj")).get("class"));
+  }
+
+  /** The Send chip: an open, verified card whose body answers every part, and not held. */
+  public boolean sendableInOneTap () {
+    if (!ok() || !"open".equals(state()) || !hasBody() || held()) return false;
+    for (Map<String, Object> p : parts()) if (!"draft".equals(p.get("status"))) return false;
+    return true;
+  }
+
   public String bodyText () {
     return str(body(), "text");
   }
@@ -320,6 +339,10 @@ public final class AskCard {
       readyCode = "no_draft";
       return;
     }
+    if (held()) {
+      readyCode = "held";
+      return;
+    }
     if (ownerOnly()) {
       readyCode = "owner_only";
       return;
@@ -442,7 +465,23 @@ public final class AskCard {
     public String kind = "template";
     /** kind owner: the canonical body the server answered, and hex sha256(dCBOR(verdict obj)). */
     public String ownerText, check;
-    public boolean second;
+    /** A held verdict confirmed in a second step: set only by {@link #confirmHeld}, never in a batch. */
+    private boolean second;
+
+    public boolean second () {
+      return second;
+    }
+
+    /**
+     * The owner confirmed [held] after its screen showed him why it was held ({@link Held#shown}): this send's body is
+     * the one that verdict checked, so it may go with `second: true`.
+     */
+    public void confirmHeld (Held held) {
+      if (held == null || !held.wasShown()) throw new IllegalStateException("a held verdict is confirmed only after its reason was shown");
+      if (!"held".equals(held.verdict.get("class"))) throw new IllegalStateException("only a held verdict needs a second step");
+      if (check == null || !check.equals(checkSha(held.verdict))) throw new IllegalStateException("the confirmation is for another check");
+      second = true;
+    }
     /** "Send the parts I can answer" and Adjust: [{n, precision?, range?}], narrowing only. */
     public List<Object> parts;
     /** Remember / "Send at this precision once": the change leaf it carries (single card only). */
@@ -530,5 +569,64 @@ public final class AskCard {
     Set<String> out = new HashSet<>();
     for (AskCard c : cards) out.add(c.ask());
     return out;
+  }
+
+  /**
+   * A held verdict and its opened detail (PROTOCOL.md §10: sealed to the audit key, purpose `verdict`): names it
+   * found, the contours it touches, how many notes, and whether hidden events are involved. Its screen marks it
+   * shown once the reason is on screen; only then can a send confirm it.
+   */
+  public static final class Held {
+    public final Map<String, Object> verdict;
+    /** The opened detail, or null when it does not open on this device (the screen then says only that it was held). */
+    public final Map<String, Object> detail;
+    private boolean shown;
+
+    public Held (Map<String, Object> verdict, Map<String, Object> detail) {
+      this.verdict = verdict;
+      this.detail = detail;
+    }
+
+    /** Opens [verdict]'s sealed detail with the audit seed; the detail is null when it does not open. */
+    public static Held open (Map<String, Object> verdict, byte[] auditSeed) {
+      Map<String, Object> d = null;
+      if (auditSeed != null && verdict.get("detail") instanceof String) {
+        try {
+          d = Dcbor.map(Dcbor.decode(Seal.open(auditSeed, "verdict", (String) verdict.get("detail"))), "a verdict's detail");
+        } catch (RuntimeException e) {
+          d = null;
+        }
+      }
+      return new Held(verdict, d);
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<String> names () {
+      return detail != null && detail.get("names") instanceof List ? strings((List<Object>) detail.get("names")) : Collections.emptyList();
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<String> contours () {
+      return detail != null && detail.get("contours") instanceof List ? strings((List<Object>) detail.get("contours")) : Collections.emptyList();
+    }
+
+    public boolean hidden () {
+      return detail != null && Boolean.TRUE.equals(detail.get("hidden"));
+    }
+
+    private static List<String> strings (List<Object> l) {
+      List<String> out = new ArrayList<>();
+      for (Object o : l) if (o instanceof String) out.add((String) o);
+      return out;
+    }
+
+    /** The held reason is on screen. */
+    public void shown () {
+      shown = true;
+    }
+
+    public boolean wasShown () {
+      return shown;
+    }
   }
 }

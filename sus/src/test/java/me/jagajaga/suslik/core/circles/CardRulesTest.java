@@ -12,6 +12,7 @@ import org.junit.Test;
 import java.security.PrivateKey;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -91,6 +92,98 @@ public class CardRulesTest {
   }
 
   // ------------------------------------------------------------------------------------------ cards
+
+  // ------------------------------------------------------------------------------------------ held checks (spec #94)
+
+  /** A card whose draft check came back held is not ready, not in "Send N ready", and has no one-tap Send. */
+  @Test public void aHeldCardIsNeverReadyNorSentInOneTap () throws Exception {
+    AskCard plain = verify(item("ak_DANAAVAIL00000001"), null);
+    assertTrue(plain.ready);
+    assertTrue(plain.sendableInOneTap());
+    assertTrue(DemoCircles.setState("held"));
+    AskCard held = verify(item("ak_DANAAVAIL00000001"), null);
+    assertTrue(held.ok());
+    assertTrue(held.held());
+    assertFalse(held.ready);
+    assertEquals("held", held.readyCode);
+    assertFalse(held.sendableInOneTap());
+  }
+
+  /** A batch (asks.decide) is plain sends: a change leaf, an owner body, a body with its check, or second refuse it. */
+  @Test public void aBatchNeverCarriesAChangeLeafAnOwnerBodyOrASecondStep () throws Exception {
+    String ha = log.heads().get("approvers");
+    AskCard dana = verify(item("ak_DANAAVAIL00000001"), null), tomas = verify(item("ak_TOMASWHERE000002"), null);
+    List<Map<String, Object>> one = dana.leaves(new AskCard.Send(), ha);
+    assertEquals(Circles.DECIDE1, Circles.decideOp(one));
+    // both ops sign under "suslik-decide-v1"
+    assertTrue(Arrays.equals(Proto.LABEL_DECIDE, Proto.labelFor(Circles.DECIDE1)));
+    assertTrue(Arrays.equals(Proto.LABEL_DECIDE, Proto.labelFor(Circles.DECIDE)));
+    List<Map<String, Object>> two = new ArrayList<>(one);
+    two.addAll(tomas.leaves(new AskCard.Send(), ha));
+    assertEquals(Circles.DECIDE, Circles.decideOp(two));
+    // each of these refuses the batch on its own
+    List<java.util.function.Consumer<List<Map<String, Object>>>> spoil = new ArrayList<>();
+    spoil.add(l -> l.add(Circles.stopAll(log)));
+    spoil.add(l -> l.add(Circles.textLeaf(AskCard.textSha("x"))));
+    spoil.add(l -> l.get(1).put("kind", "owner"));
+    spoil.add(l -> l.get(1).put("body", Collections.singletonMap("text", "x")));
+    spoil.add(l -> l.get(1).put("check", "00"));
+    spoil.add(l -> l.get(1).put("second", true));
+    for (java.util.function.Consumer<List<Map<String, Object>>> sp : spoil) {
+      List<Map<String, Object>> bad = new ArrayList<>();
+      for (Map<String, Object> leaf : two) bad.add(new LinkedHashMap<>(leaf));
+      sp.accept(bad);
+      assertFalse(Circles.batchable(bad));
+      try {
+        Circles.decideOp(bad);
+        fail("a batch carried " + bad);
+      } catch (ProtoException expected) { /* refused */ }
+    }
+  }
+
+  /** second: true is set only by confirming a held verdict whose reason its screen showed, for that very check. */
+  @Test public void secondIsSetOnlyAfterTheHeldReasonWasShown () throws Exception {
+    AskCard dana = verify(item("ak_DANAAVAIL00000001"), null);
+    Map<String, Object> verdict = DemoCircles.heldVerdict(DemoCircles.HELD_TEXT);
+    AskCard.Send s = new AskCard.Send();
+    s.kind = "owner";
+    s.ownerText = DemoCircles.HELD_TEXT;
+    s.check = AskCard.checkSha(verdict);
+    AskCard.Held held = AskCard.Held.open(verdict, Proto.unhex(DemoCircles.auditSeedHex()));
+    assertEquals(Collections.singletonList("Ines Ortega"), held.names());
+    assertEquals(Collections.singletonList("ct_fa2lk6xe"), held.contours());
+    try {
+      s.confirmHeld(held);
+      fail("confirmed before the reason was shown");
+    } catch (IllegalStateException expected) { /* refused */ }
+    assertFalse(s.second());
+    assertFalse(dana.leaves(s, log.heads().get("approvers")).get(1).containsKey("second"));
+    held.shown();
+    // another check's confirmation, or a verdict that was not held, confirms nothing
+    AskCard.Send other = new AskCard.Send();
+    other.kind = "owner";
+    other.check = "00";
+    try {
+      other.confirmHeld(held);
+      fail("confirmed another check");
+    } catch (IllegalStateException expected) { /* refused */ }
+    Map<String, Object> proceed = new LinkedHashMap<>(verdict);
+    proceed.put("class", "proceed");
+    AskCard.Held notHeld = new AskCard.Held(proceed, null);
+    notHeld.shown();
+    AskCard.Send p = new AskCard.Send();
+    p.check = AskCard.checkSha(proceed);
+    try {
+      p.confirmHeld(notHeld);
+      fail("confirmed a proceed verdict");
+    } catch (IllegalStateException expected) { /* refused */ }
+    s.confirmHeld(held);
+    assertTrue(s.second());
+    List<Map<String, Object>> leaves = dana.leaves(s, log.heads().get("approvers"));
+    assertEquals(Boolean.TRUE, leaves.get(1).get("second"));
+    assertEquals(Circles.DECIDE1, Circles.decideOp(leaves));
+  }
+
 
   @Test public void aQuestionHashThatIsNotTheAsksIsRefused () throws Exception {
     JSONObject it = item("ak_DANAAVAIL00000001");

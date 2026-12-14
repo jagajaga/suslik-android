@@ -150,13 +150,13 @@ public class AsksFlowTest {
     String ha = log.heads().get("approvers");
     for (AskCard c : cs) if (c.ready) leaves.addAll(c.leaves(new AskCard.Send(), ha));
     assertEquals(4, leaves.size());
-    Object r = post("POST", Circles.DECISIONS, Circles.body(sign("asks.decide", leaves, 100), null));
+    Object r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.decideOp(leaves), leaves, 100), null));
     assertTrue(String.valueOf(r), r instanceof String);
     JSONArray results = new JSONObject((String) r).getJSONArray("results");
     assertEquals(2, results.length());
     for (int i = 0; i < 2; i++) assertEquals("queued", results.getJSONObject(i).getString("state"));
     // the same envelope again is a replay
-    Object again = post("POST", Circles.DECISIONS, Circles.body(sign("asks.decide", leaves, 100), null));
+    Object again = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.decideOp(leaves), leaves, 100), null));
     assertTrue(again instanceof SusException);
     assertEquals(409, ((SusException) again).code);
   }
@@ -168,7 +168,7 @@ public class AsksFlowTest {
     List<Map<String, Object>> leaves = plans.leaves(s, log.heads().get("approvers"));
     assertEquals(3, leaves.size());
     assertEquals(Proto.hex(Proto.leafHash(leaves.get(2))), leaves.get(1).get("widen"));
-    Object r = post("POST", Circles.DECISIONS, Circles.body(sign("asks.decide", leaves, 101), null));
+    Object r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.decideOp(leaves), leaves, 101), null));
     assertTrue(String.valueOf(r), r instanceof String);
     log.merge(get(Circles.LOGS + "?since=" + log.since()));
     assertEquals(1, log.widenings("pe_dana2kir").size());
@@ -176,7 +176,8 @@ public class AsksFlowTest {
 
   @Test public void anOfflineDecisionIsQueuedWithItsKeyAndSentLater () throws Exception {
     AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
-    Map<String, Object> signed = sign("asks.decide", dana.leaves(new AskCard.Send(), log.heads().get("approvers")), 102);
+    List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"));
+    Map<String, Object> signed = sign(Circles.decideOp(leaves), leaves, 102);
     Circles.Write w = new Circles.Write("POST", Circles.DECISIONS, Circles.body(signed, null), dana.ask(), false, false);
     Circles.Queue q = new Circles.Queue();
     assertTrue(q.add(w));
@@ -202,9 +203,27 @@ public class AsksFlowTest {
 
   @Test public void aBatchWithAChangeLeafOrAForgedSignatureIsRefusedByTheChains () throws Exception {
     AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
-    Map<String, Object> signed = sign("asks.decide", dana.leaves(new AskCard.Send(), log.heads().get("approvers")), 105);
+    List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"));
+    Map<String, Object> signed = sign(Circles.decideOp(leaves), leaves, 105);
     signed.put("sig", Proto.b64u(Proto.random(64)));
     Object r = post("POST", Circles.DECISIONS, Circles.body(signed, null));
+    assertTrue(r instanceof SusException);
+    assertEquals(400, ((SusException) r).code);
+  }
+
+  /** The op by card count: one card under the batch op, or a batch under asks.decide1, is refused (code batch_op). */
+  @Test public void aDecisionUnderTheWrongOpIsRefused () throws Exception {
+    AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
+    List<Map<String, Object>> one = dana.leaves(new AskCard.Send(), log.heads().get("approvers"));
+    assertEquals(Circles.DECIDE1, Circles.decideOp(one));
+    Object r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.DECIDE, one, 106), null));
+    assertTrue(r instanceof SusException);
+    assertEquals(400, ((SusException) r).code);
+    List<Map<String, Object>> two = new ArrayList<>();
+    String ha = log.heads().get("approvers");
+    for (AskCard c : cards()) if (c.ready) two.addAll(c.leaves(new AskCard.Send(), ha));
+    assertEquals(Circles.DECIDE, Circles.decideOp(two));
+    r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.DECIDE1, two, 107), null));
     assertTrue(r instanceof SusException);
     assertEquals(400, ((SusException) r).code);
   }

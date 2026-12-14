@@ -121,7 +121,7 @@ public final class DemoCircles {
 
   /**
    * ready (an enrolled world with asks), enrol (no genesis yet), forged (one card's signature broken), empty (no asks),
-   * stopped (ready, a confirmed trip, then Stop all release), off (404).
+   * stopped (ready, a confirmed trip, then Stop all release), held (ready, Dana's card with a held draft check), off (404).
    */
   public static synchronized boolean setState (String s) {
     switch (s) {
@@ -131,6 +131,16 @@ public final class DemoCircles {
       case "ready": case "enrol": case "forged": case "empty":
         enabled = true;
         reset(s);
+        return true;
+      case "held":
+        enabled = true;
+        reset("ready");
+        try {
+          JSONObject dana = cards.get("ak_DANAAVAIL00000001");
+          dana.put("check", new JSONObject().put("state", "done").put("verdict", Dcbor.toJson(signedObj("draft-check", "verdict", heldVerdict(HELD_TEXT)))));
+        } catch (JSONException e) {
+          throw new IllegalStateException(e);
+        }
         return true;
       case "stopped":
         enabled = true;
@@ -541,6 +551,19 @@ public final class DemoCircles {
     return o;
   }
 
+  /** The owner-written body the demo's held check is for (invented). */
+  public static final String HELD_TEXT = "Free on Thursday evening, Ines and I are cooking.";
+
+  /**
+   * A held draft-check verdict over [text], its detail sealed to the demo's audit key: it names someone else and
+   * touches Family (invented), as desk draft-check's would.
+   */
+  public static Map<String, Object> heldVerdict (String text) {
+    Map<String, Object> detail = m("names", l("Ines Ortega"), "contours", l("ct_fa2lk6xe"), "touched", 2L, "hidden", false);
+    return m("v", 1L, "k", "verdict", "body_sha256", AskCard.bodySha(text), "class", "held",
+      "detail", Seal.seal(Seal.pub(scalar("audit-seed")), "verdict", Dcbor.encode(detail)), "at", System.currentTimeMillis());
+  }
+
   /** The links Re-invite everyone makes, person → link, for the captures (made here, not signed: nothing is sent). */
   public static synchronized Map<String, String> reinviteLinks () {
     CircleLog log = log();
@@ -567,7 +590,10 @@ public final class DemoCircles {
       case Circles.LOGS: return logs(full.contains("since=") ? full.substring(full.indexOf("since=") + 6) : null).toString();
       case Circles.ASKS: return asksAnswer(full.contains("state=closed")).toString();
       case Circles.DIGEST: return digest().toString();
-      case Circles.DECISIONS: return decisions(b).toString();
+      case Circles.DECISIONS: {
+        Object r = decisions(b);
+        return r instanceof JSONObject ? r.toString() : r;
+      }
       case Circles.DISMISS: {
         JSONArray a = b.optJSONArray("asks");
         JSONArray out = new JSONArray();
@@ -781,7 +807,19 @@ public final class DemoCircles {
     return o;
   }
 
-  static JSONObject decisions (JSONObject b) throws JSONException, Chains.ChainException {
+  static Object decisions (JSONObject b) throws JSONException, Chains.ChainException {
+    // the op by card count, as the servers check it: asks.decide1 decides one card; asks.decide is plain sends only
+    Map<String, Object> wire = Dcbor.map(Dcbor.fromJsonValue(b), "a signed write");
+    List<Map<String, Object>> sent = new ArrayList<>();
+    for (Object o : Dcbor.list(wire.get("leaves"), "leaves")) sent.add(Dcbor.map(Dcbor.map(o, "a leaf").get("leaf"), "leaf"));
+    Object op = Dcbor.map(wire.get("env"), "env").get("op");
+    String want;
+    try {
+      want = Circles.decideOp(sent);
+    } catch (ProtoException e) {
+      return error(400, "A batch sends plain answers only.", "batch_op");
+    }
+    if (!want.equals(op)) return error(400, "This decision has the wrong op.", "batch_op");
     List<Map<String, Object>> leaves = appendJson(b);
     JSONArray results = new JSONArray();
     for (Map<String, Object> leaf : leaves) {
