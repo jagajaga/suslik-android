@@ -58,6 +58,8 @@ object GlassPages {
       view.alpha = if (cardsOn()) 0f else 1f
       return
     }
+    // The line between two rows: its filling would be an opaque band beside the line on the card.
+    if (view is org.thunderdog.challegram.widget.SeparatorView) view.suslikClear = true
     tag(view.background)
   }
 
