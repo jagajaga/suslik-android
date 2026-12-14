@@ -150,10 +150,14 @@ public class CirclesScreensGuardTest {
     assertTrue("More lifts the suspension the card says answers wait for",
       asks.contains("if (c.readyCode == \"suspended\") w(\"liftSuspension\")?.let { add(it to { liftSuspension(c) }) }")
       && asks.replaceAll("\\s+", " ").contains("signed(w(\"liftSuspension\").orEmpty(), \"asker.suspend\", listOf(Circles.suspend(log, c.asker(), false)), \"POST\", Circles.CHANGES, c.asker())"));
-    String summary = asks.substring(asks.indexOf("private fun summaryRow("), asks.indexOf("private fun cardRows("));
-    assertTrue("the answers that fell back are listed only under their own count",
-      summary.replaceAll("\\s+", " ").contains("if (sum.fellBack.isNotEmpty()) wn(\"summary.fell_back\", sum.fellBackCount)?.let { label -> add(label) for (x in sum.fellBack) {")
+    String summary = asks.substring(asks.indexOf("private fun summaryRows("), asks.indexOf("private fun cardRows(")).replaceAll("\\s+", " ");
+    assertTrue("the answers that fell back are listed only under their own count, a row each",
+      summary.contains("if (sum.fellBack.isNotEmpty()) wn(\"summary.fell_back\", sum.fellBackCount)?.let { label -> rows += row(R.id.btn_suslikAsksSummaryLine, R.drawable.baseline_info_24, label, null, SusMemoryRows.GREY) for (x in sum.fellBack) {")
       && summary.indexOf("for (x in sum.fellBack)") > summary.indexOf("wn(\"summary.fell_back\""));
+    assertTrue("each answer that went is a row of its own, under the count",
+      summary.contains("rows += row(R.id.btn_suslikAsksSummary, R.drawable.baseline_bar_chart_24, title, wn(\"summary.line\", sum.sentCount), SusMemoryRows.PURPLE) for (x in sum.sent) {")
+      && !summary.contains("joinToString"));
+    assertTrue("the summary is a card of its own", asks.replaceAll("\\s+", " ").contains("d.optJSONObject(\"summary\")?.let { s -> addCard(summaryRows(s)) }"));
     assertTrue("the status line is the ready word", asks.contains("else -> cw.ready(c.readyCode, person)"));
     assertTrue("suspended and no_approval hold the whole card", asks.contains("private val HELD_WHOLE = setOf(\"suspended\", \"no_approval\")"));
     String rows = asks.replaceAll("\\s+", " ");

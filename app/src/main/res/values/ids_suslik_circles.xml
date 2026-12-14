@@ -50,6 +50,7 @@
   <item name="btn_suslikAsksRisk" type="id"/>
   <item name="btn_suslikAsksSendReady" type="id"/>
   <item name="btn_suslikAsksSummary" type="id"/>
+  <item name="btn_suslikAsksSummaryLine" type="id"/>
   <item name="btn_suslikAsksWiden" type="id"/>
   <item name="btn_suslikCircleAuto" type="id"/>
   <item name="btn_suslikCircleAutoLine" type="id"/>
