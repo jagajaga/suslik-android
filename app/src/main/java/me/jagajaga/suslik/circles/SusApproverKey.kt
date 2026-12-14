@@ -44,6 +44,7 @@ import javax.crypto.spec.GCMParameterSpec
 object SusApproverKey {
   private const val ALIAS = "suslik-approver-v1"
   private const val WRAP_ALIAS = "suslik-audit-wrap-v1"
+  private const val AGREE_ALIAS = "suslik-approver-agree-v1"
   private const val PREFS = "suslik_circles_keys"
 
   private fun store(): KeyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -88,6 +89,39 @@ object SusApproverKey {
   fun forget(c: Context) {
     if (!SusDemo.isActive) runCatching { store().deleteEntry(ALIAS) }
     prefs(c).edit().remove("audit").remove("ctr").apply()
+  }
+
+  // ---------------------------------------------------------------- the key-agreement key (adding this device)
+
+  /**
+   * This device's P-256 key-agreement key (PURPOSE_AGREE_KEY, Android 12+), which an enrolled device seals the audit
+   * key to when it adds this one (audit_wrap, PROTOCOL.md §14); null where the keystore has none (no wrap then).
+   */
+  fun agreePub(): String? {
+    if (SusDemo.isActive) return Proto.pubOfScalar(demoAgree)
+    if (android.os.Build.VERSION.SDK_INT < 31) return null
+    runCatching { store().getCertificate(AGREE_ALIAS)?.publicKey?.let { return Proto.pubOf(it) } }
+    return runCatching {
+      val spec = KeyGenParameterSpec.Builder(AGREE_ALIAS, KeyProperties.PURPOSE_AGREE_KEY)
+        .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1")).build()
+      KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore").apply { initialize(spec) }.generateKeyPair()
+      store().getCertificate(AGREE_ALIAS)?.publicKey?.let { Proto.pubOf(it) }
+    }.getOrNull()
+  }
+
+  private val demoAgree: ByteArray by lazy { me.jagajaga.suslik.core.circles.Enrolment.newScalar() }
+
+  /** ECDH with the agreement key, for opening an audit_wrap. */
+  fun agreement(): me.jagajaga.suslik.core.circles.Seal.Agreement {
+    if (SusDemo.isActive) return me.jagajaga.suslik.core.circles.Seal.agreement(Proto.privFromScalar(demoAgree))
+    return me.jagajaga.suslik.core.circles.Seal.Agreement { eph ->
+      runCatching {
+        val ka = javax.crypto.KeyAgreement.getInstance("ECDH", "AndroidKeyStore")
+        ka.init(store().getKey(AGREE_ALIAS, null) as PrivateKey)
+        ka.doPhase(eph, true)
+        ka.generateSecret()
+      }.getOrNull()
+    }
   }
 
   // ---------------------------------------------------------------- the counter

@@ -74,7 +74,7 @@ abstract class SusContoursBase(context: Context, tdlib: Tdlib) : SusList(context
     SusContoursStore.now(tdlib, r) { json, error, body, unreachable ->
       if (isDestroyed) return@now
       when {
-        json != null -> then(json)
+        json != null -> { then(json); signContoursAfter(r) }
         unreachable -> needsServer()
         error != null -> refused(r, error, body)
       }
@@ -142,6 +142,18 @@ abstract class SusContoursBase(context: Context, tdlib: Tdlib) : SusList(context
 
   override fun answered(r: Contours.Request, json: String) {
     if (!isDestroyed) load()
+    signContoursAfter(r)
+  }
+
+  /**
+   * Circles phase 2: after a change to the contours themselves (not a label or a floor), the release path needs a
+   * signed contours.set with every contour's flags as they are now (me.jagajaga.suslik.circles.SusCirclesStore).
+   */
+  // feature: contours.edit
+  protected fun signContoursAfter(r: Contours.Request) {
+    if (r.method == "GET" || r.path == Contours.LABELS || r.path == Contours.FLOORS || r.path.startsWith(Contours.STATEMENTS) || r.path == Contours.PREVIEW) return
+    if (!r.path.startsWith(Contours.PATH)) return
+    me.jagajaga.suslik.circles.SusCirclesStore.signContours(this, tdlib, SusContoursStore.keptPage(context()))
   }
 
   /** Rows are the Memory page's rows. */

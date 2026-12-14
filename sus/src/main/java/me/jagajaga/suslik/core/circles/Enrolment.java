@@ -180,17 +180,16 @@ public final class Enrolment {
 
   // ------------------------------------------------------------------------------------------ adding a device both ways
 
-  /** What a new device shows for an enrolled one to scan: its approver key. */
-  public static String deviceQr (String approverPub) {
-    return DEVICE_PREFIX + approverPub;
+  /** What a new device shows (PROTOCOL.md §14): its one-time 128-bit secret, as a QR to scan or a code to type. */
+  public static String deviceQr (byte[] secret) {
+    return DEVICE_PREFIX + Proto.typedCode(secret);
   }
 
-  /** The new device's approver key from its QR, checked to be a P-256 point. */
-  public static String parseDeviceQr (String text) {
-    if (text == null || !text.trim().startsWith(DEVICE_PREFIX)) throw new ProtoException("not a device QR");
-    String pub = text.trim().substring(DEVICE_PREFIX.length());
-    Proto.loadPub(pub);
-    return pub;
+  /** The new device's secret from its QR or its typed code. */
+  public static byte[] parseDeviceCode (String text) {
+    String t = text == null ? "" : text.trim();
+    if (t.startsWith(DEVICE_PREFIX)) t = t.substring(DEVICE_PREFIX.length());
+    return Proto.untypedCode(t);
   }
 
   /** What the enrolled device shows back: the pins (the genesis fingerprint), for the new device to take from it. */
@@ -205,12 +204,55 @@ public final class Enrolment {
     return fp;
   }
 
+  // ------------------------------------------------------------------------------------------ the relay (PROTOCOL.md §14)
+
+  /** The pending entry's mac: base64url(HMAC-SHA256(secret, "suslik-approver-v1" ‖ dCBOR({pub, agree_pub}))). */
+  public static String pendingMac (byte[] secret, String pub, String agreePub) {
+    Map<String, Object> m = new LinkedHashMap<>();
+    m.put("pub", pub);
+    m.put("agree_pub", agreePub);
+    return Proto.b64u(Proto.hmacSha256(secret, Proto.concat(Proto.ascii("suslik-approver-v1"), Dcbor.encode(m))));
+  }
+
+  /** The pins' mac: HMAC(secret, "suslik-pins-v1" ‖ dCBOR(pins)). */
+  public static String pinsMac (byte[] secret, Map<String, Object> pins) {
+    return Proto.b64u(Proto.hmacSha256(secret, Proto.concat(Proto.ascii("suslik-pins-v1"), Dcbor.encode(pins))));
+  }
+
+  public static boolean macOk (String expected, String got) {
+    return got != null && java.security.MessageDigest.isEqual(Proto.ascii(expected), Proto.ascii(got));
+  }
+
+  /** The audit seeds sealed to a new device's agreement key (audit_wrap): dCBOR({audit_seeds: [hex, newest last]}). */
+  public static String auditWrap (String agreePub, List<byte[]> seeds) {
+    List<Object> hex = new ArrayList<>();
+    for (byte[] s : seeds) hex.add(Proto.hex(s));
+    Map<String, Object> m = new LinkedHashMap<>();
+    m.put("audit_seeds", hex);
+    return Seal.sealP256(agreePub, Seal.AUDIT_WRAP_INFO, Dcbor.encode(m));
+  }
+
+  /** The audit seeds from an audit_wrap, newest last. */
+  public static List<byte[]> openAuditWrap (Seal.Agreement agree, String agreePub, String wrap) {
+    Map<String, Object> m = Dcbor.map(Dcbor.decode(Seal.openP256(agree, agreePub, Seal.AUDIT_WRAP_INFO, wrap)), "the audit wrap");
+    List<byte[]> out = new ArrayList<>();
+    for (Object o : Dcbor.list(m.get("audit_seeds"), "audit_seeds")) out.add(Proto.unhex32(Dcbor.str(o, "a seed")));
+    if (out.isEmpty()) throw new ProtoException("no audit seed");
+    return out;
+  }
+
   /** approver.add's change leaf for a new device ([log] gives the base_version). */
   public static Map<String, Object> addLeaf (CircleLog log, String pub) {
+    return addLeaf(log, pub, null);
+  }
+
+  /** approver.add with the audit key wrapped to the new device ([auditWrap] null: none). */
+  public static Map<String, Object> addLeaf (CircleLog log, String pub, String auditWrap) {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("key", Proto.keyId(pub));
     body.put("pub", pub);
     body.put("kind", "hardware");
+    if (auditWrap != null) body.put("audit_wrap", auditWrap);
     String obj = "approver:" + Proto.keyId(pub);
     return Proto.changeLeaf("approvers", "approver.add", obj, log.version("approvers", obj), body);
   }

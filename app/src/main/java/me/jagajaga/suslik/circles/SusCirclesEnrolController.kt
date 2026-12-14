@@ -42,6 +42,9 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
   private var material: Enrolment.Material? = null
   private var bundle: Map<String, Any>? = null
   private val poll = Runnable { if (!isDestroyed && step == Step.SENT) pollGenesis() }
+  /** This device as a new approver: the one-time secret it shows (PROTOCOL.md §14). */
+  private var deviceSecret: ByteArray? = null
+  private val pinsPoll = Runnable { if (!isDestroyed && step == Step.NEW_DEVICE) pollPins() }
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -79,8 +82,10 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
         text(g.optString("text"))
       }
       Step.DONE -> text(g.optString("text"))
-      Step.NEW_DEVICE -> {
-        SusApproverKey.ensure()?.let { pub -> addCard(listOf(qrRow(R.id.btn_suslikEnrolQr, Enrolment.deviceQr(pub)))) }
+      Step.NEW_DEVICE -> deviceSecret?.let { secret ->
+        addCard(listOf(qrRow(R.id.btn_suslikEnrolQr, Enrolment.deviceQr(secret)),
+          row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(Proto.typedCode(secret)),
+            SusApproverKey.publicKey()?.let { Proto.shortFingerprint(Proto.hx(Proto.unb64u(it))) }, SusMemoryRows.BLUE)))
         add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
         addCard(listOfNotNull(w("scan")?.let { button(R.id.btn_suslikEnrolScanPins, R.drawable.xt3000_baseline_qrcode_scan_24, it, SusMemoryRows.GREEN) }))
       }
@@ -97,6 +102,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
       }
       R.id.btn_suslikEnrolTofuTerminal -> { step = Step.START; rebuild() }
       R.id.btn_suslikEnrolCode -> {
+        if (step != Step.CODE) return
         val m = material ?: return
         ask(w("recoveryTypeBack") ?: return, "") { typed ->
           if (!Enrolment.typedBack(m.recoveryCode, typed)) return@ask false
@@ -104,7 +110,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
           true
         }
       }
-      R.id.btn_suslikEnrolNewDevice -> { step = Step.NEW_DEVICE; rebuild() }
+      R.id.btn_suslikEnrolNewDevice -> newDevice()
       R.id.btn_suslikEnrolScanPins -> SusQr.scan(this, v) { text -> pins(text) }
       R.id.btn_suslikEnrolRecover -> ask(w("recover") ?: return, "") { typed -> recover(typed); true }
     }
@@ -182,14 +188,61 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     SusCirclesStore.refresh(context(), tdlib) { navigateBack() }
   }
 
-  /** This device as a new approver: the pins come from the enrolled device's QR, never from the server. */
+  /**
+   * This device as a new approver (PROTOCOL.md §14): its approver key and agreement key posted as a pending entry
+   * under the mac of the secret it shows; the enrolled device types or scans that code, signs approver.add and posts
+   * the pins back under the same secret, which this device checks before it pins anything.
+   */
+  private fun newDevice() {
+    val pub = SusApproverKey.ensure() ?: return UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
+    val agree = SusApproverKey.agreePub()
+    val secret = Proto.random(16)
+    val body = JSONObject().put("pub", pub).put("agree_pub", agree ?: JSONObject.NULL).put("mac", Enrolment.pendingMac(secret, pub, agree)).toString()
+    SusCirclesStore.send(tdlib, "POST", Circles.APPROVERS + "/pending", body, java.util.UUID.randomUUID().toString()) { json, e ->
+      if (json == null) return@send refusedWrite(e)
+      deviceSecret = secret
+      step = Step.NEW_DEVICE
+      rebuild()
+      UI.post(pinsPoll, 3000)
+    }
+  }
+
+  private fun pollPins() {
+    val secret = deviceSecret ?: return
+    SusCirclesStore.send(tdlib, "GET", Circles.APPROVERS + "/pending/pins", null, null) { json, _ ->
+      if (isDestroyed) return@send
+      val p = json?.let { runCatching { JSONObject(it).optJSONObject("pins") }.getOrNull() }
+      val pins = p?.optJSONObject("pins")
+      if (pins == null) return@send UI.post(pinsPoll, 3000)
+      val m = Dcbor.map(Dcbor.fromJsonValue(pins), "pins")
+      if (!Enrolment.macOk(Enrolment.pinsMac(secret, m), p.optString("mac"))) return@send UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+      pinAndFinish(m["fingerprint"] as? String ?: return@send)
+    }
+  }
+
+  /** This device as a new approver: the pins come from the enrolled device (its QR, or the relay under the code), never from the server. */
   private fun pins(text: String) {
     val fp = runCatching { Enrolment.parsePinsQr(text) }.getOrNull() ?: return
+    pinAndFinish(fp)
+  }
+
+  /** Pins [fp], replays the log, and takes the audit key from this device's approver.add wrap. */
+  private fun pinAndFinish(fp: String) {
+    if (runCatching { Proto.unhex32(fp) }.isFailure) return
+    UI.removePendingRunnable(pinsPoll)
     SusCirclesStore.pin(context(), fp)
     SusCirclesStore.refresh(context(), tdlib) { ok ->
       val st = SusCirclesStore.deviceState(context())
-      if (!ok || st == CircleLog.DeviceState.NOT_APPROVER) UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
-      else navigateBack()
+      if (!ok || st == CircleLog.DeviceState.NOT_APPROVER) return@refresh UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
+      // the audit key, sealed to this device's agreement key in its approver.add
+      val key = SusApproverKey.keyId()
+      val add = SusCirclesStore.log(context())?.state()?.records?.get("approvers")?.lastOrNull { it.op() == "approver.add" && it.body()["key"] == key }
+      val wrap = add?.body()?.get("audit_wrap") as? String
+      val agree = SusApproverKey.agreePub()
+      if (wrap != null && agree != null) runCatching { Enrolment.openAuditWrap(SusApproverKey.agreement(), agree, wrap) }.getOrNull()?.let {
+        SusApproverKey.keepAuditSeed(context(), it.last())
+      }
+      navigateBack()
     }
   }
 
@@ -245,6 +298,8 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
   override fun destroy() {
     super.destroy()
     UI.removePendingRunnable(poll)
+    UI.removePendingRunnable(pinsPoll)
     material = null
+    deviceSecret = null
   }
 }

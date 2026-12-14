@@ -252,13 +252,13 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
           val pending = Circles.pending(log, asker, credSha)
           val nonce = Proto.b64u(Proto.random(8))
           val n = Circles.nonce(log, asker, credSha, nonce, System.currentTimeMillis(), log.version("askers", asker) + 1)
-          signed(label, "asker.pending", listOf(pending, n), "POST", Circles.ASKERS + "/$asker/nonce", asker)
+          signed(label, "asker.pending", listOf(pending, n), "POST", Circles.ASKERS + "/" + asker + "/nonce", asker)
         }
       } }
       "pending", "nonce_sent" -> w("typeCode")?.let { label -> options += label to { typeCode(log, asker, credSha, credPub) } }
     }
     w("revoke")?.let { label -> options += label to {
-      signed(label, "asker.revoke", listOf(Circles.revoke(log, asker, credSha)), "DELETE", Circles.ASKERS + "/$asker?device=$credSha", asker, direct = true)
+      signed(label, "asker.revoke", listOf(Circles.revoke(log, asker, credSha)), "DELETE", Circles.ASKERS + "/" + asker + "?device=" + credSha, asker, direct = true)
     } }
     if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }
   }
@@ -272,7 +272,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     ask(w("typeCode") ?: return, "") { typed ->
       val code = typed.filter { it.isDigit() }
       if (code != Proto.confirmationCode(credPub, asker, nonce)) return@ask false
-      signed(w("confirmDevice") ?: "", "asker.confirm", listOf(Circles.confirm(log, asker, credSha)), "POST", Circles.ASKERS + "/$asker/confirm", asker)
+      signed(w("confirmDevice") ?: "", "asker.confirm", listOf(Circles.confirm(log, asker, credSha)), "POST", Circles.ASKERS + "/" + asker + "/confirm", asker)
       true
     }
   }
@@ -283,7 +283,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     ask(w("previewAsk", "person" to personName(pe)) ?: return, "") { text ->
       if (text.isEmpty()) return@ask false
       val ask = Circles.previewAsk(text, java.util.Locale.getDefault().language, java.util.TimeZone.getDefault().id)
-      signed(w("preview") ?: "", "preview", listOf(Circles.textLeaf(Proto.askSha256(ask))), "POST", Circles.PEOPLE + "/$pe/preview", pe,
+      signed(w("preview") ?: "", "preview", listOf(Circles.textLeaf(Proto.askSha256(ask))), "POST", Circles.PEOPLE + "/" + pe + "/preview", pe,
         extra = mapOf("ask" to ask), needsServer = true) { json ->
         val o = json?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@signed
         navigateTo(SusAskPreviewController(context(), tdlib, o, answer))
@@ -348,5 +348,5 @@ class SusAskerHistoryController(context: Context, tdlib: Tdlib, private val pers
   }
 
   override fun onClick(v: View) {}
-  override fun load() = loadWithLog(Circles.PEOPLE + "/$person/asks") {}
+  override fun load() = loadWithLog(Circles.PEOPLE + "/" + person + "/asks") {}
 }

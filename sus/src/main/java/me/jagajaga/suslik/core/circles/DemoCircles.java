@@ -49,6 +49,8 @@ public final class DemoCircles {
   private static long ctr;
   private static String genesisState = "none";
   private static Map<String, Object> pendingBundle;
+  /** The device-add relay (PROTOCOL.md §14): the new device's entry, and the pins posted back. */
+  private static JSONObject pendingDevice, pendingPins;
   private static int polls;
 
   // ------------------------------------------------------------------------------------------ invented keys
@@ -87,6 +89,20 @@ public final class DemoCircles {
   /** The demo terminal's enrolment secret: its QR and typed code (the e2e types it). */
   public static byte[] enrolSecret () {
     return java.util.Arrays.copyOf(Proto.sha256("suslik-demo-circles:enrol".getBytes(StandardCharsets.UTF_8)), 16);
+  }
+
+  /** An invented second device waiting to be added (the demo's "Add a device"): its secret's typed code. */
+  public static String newDeviceCode () {
+    return Proto.typedCode(newDeviceSecret());
+  }
+
+  static byte[] newDeviceSecret () {
+    return java.util.Arrays.copyOf(Proto.sha256("suslik-demo-circles:new-device".getBytes(StandardCharsets.UTF_8)), 16);
+  }
+
+  static JSONObject inventedPending () throws JSONException {
+    String pub = pub("tablet"), agree = pub("tablet-agree");
+    return new JSONObject().put("pub", pub).put("agree_pub", agree).put("mac", Enrolment.pendingMac(newDeviceSecret(), pub, agree));
   }
 
   public static String enrolQr () {
@@ -138,6 +154,8 @@ public final class DemoCircles {
     ctr = 0;
     polls = 0;
     pendingBundle = null;
+    pendingPins = null;
+    pendingDevice = null;
     genesis = null;
     genesisState = "none";
     if ("enrol".equals(s)) {
@@ -512,6 +530,21 @@ public final class DemoCircles {
       }
       case Circles.NARROW: return new JSONObject().put("ok", true).toString();
       default: break;
+    }
+    if (p.equals(Circles.APPROVERS + "/pending")) {
+      if ("POST".equals(method)) {
+        pendingDevice = b;
+        // a real enrolled device types this device's code and posts the pins; the demo has none to do it
+        return new JSONObject().put("ok", true).put("expires_in", 900).toString();
+      }
+      return new JSONObject().put("pending", pendingDevice != null ? pendingDevice : inventedPending()).toString();
+    }
+    if (p.equals(Circles.APPROVERS + "/pending/pins")) {
+      if ("POST".equals(method)) {
+        pendingPins = b;
+        return new JSONObject().put("ok", true).toString();
+      }
+      return new JSONObject().put("pins", pendingPins == null ? JSONObject.NULL : pendingPins).toString();
     }
     if (p.startsWith(Circles.APPROVERS + "/") && "DELETE".equals(method)) {
       appendJson(b);

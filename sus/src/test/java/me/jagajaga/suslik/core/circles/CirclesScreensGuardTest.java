@@ -1,0 +1,132 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core.circles;
+
+import org.junit.Test;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * The circles screens (app/…/circles) are a thin client with deliberate exceptions (docs/CIRCLES.md §15.2): every word
+ * is the answer's (`words`, `title`, `text`, `line`) or an app-local word from words.json (CircleWords), never a sentence
+ * of their own; their rows are the Memory page's and the app's chips, with no colours, text views or paints of their
+ * own; the approver key is its own keystore key, apart from the step-up key; a queued signed write keeps its
+ * Idempotency-Key on every try; and every card is verified before it is shown. Read from the sources (run from sus/).
+ */
+// feature: asks.list, circles.edit, askers.list, approvers.manage
+public class CirclesScreensGuardTest {
+  static final Path DIR = Paths.get("../app/src/main/java/me/jagajaga/suslik/circles");
+
+  static List<Path> screens () throws IOException {
+    assertTrue("run from sus/: " + DIR.toAbsolutePath(), Files.isDirectory(DIR));
+    try (Stream<Path> s = Files.list(DIR)) {
+      return s.filter(p -> p.getFileName().toString().endsWith(".kt")).sorted().collect(Collectors.toList());
+    }
+  }
+
+  static String code (String src) {
+    // drop comments: // … and /* … */ (KDoc says what screens do, in words, by design)
+    return src.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)//.*$", "");
+  }
+
+  static boolean isProse (String t) {
+    String s = t.trim();
+    // a CamelCase identifier (a keystore provider's name) is not a word on screen
+    return !s.isEmpty() && (s.contains(" ") || s.matches("[A-Z][a-z].*")) && !s.matches("[a-z0-9_./:-]+") && !s.matches("[A-Z][a-z]+([A-Z][a-z]+)+");
+  }
+
+  static List<String> ownWords (String path, String src) {
+    List<String> out = new ArrayList<>();
+    String[] lines = code(src).split("\n", -1);
+    Pattern lit = Pattern.compile("\"((?:[^\"\\\\$]|\\\\.)*)\"");
+    for (int i = 0; i < lines.length; i++) {
+      if (lines[i].contains("Log.")) continue;
+      Matcher m = lit.matcher(lines[i]);
+      while (m.find()) {
+        String t = m.group(1);
+        if (isProse(t) && t.matches("(?s).*[A-Za-z].*")) out.add(path + ":" + (i + 1) + " \"" + t + "\"");
+      }
+    }
+    return out;
+  }
+
+  static final Pattern OWN_LOOK = Pattern.compile("0x[Ff][Ff][0-9A-Fa-f]{6}|Color\\.(rgb|argb|parseColor)|\\bTextView\\(|\\bPaints\\.|setTextSize\\(|\\bnew Paint\\(|\\bPaint\\(\\)");
+
+  static String read (Path p) throws IOException {
+    return new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
+  }
+
+  @Test public void noWordsOfTheirOwn () throws IOException {
+    List<String> found = new ArrayList<>();
+    for (Path p : screens()) found.addAll(ownWords(p.getFileName().toString(), read(p)));
+    assertTrue("a circles screen words something itself (use the answer's words or CircleWords):\n" + String.join("\n", found), found.isEmpty());
+  }
+
+  @Test public void noLookOfTheirOwn () throws IOException {
+    List<String> found = new ArrayList<>();
+    for (Path p : screens()) {
+      String[] lines = code(read(p)).split("\n", -1);
+      for (int i = 0; i < lines.length; i++) if (OWN_LOOK.matcher(lines[i]).find()) found.add(p.getFileName() + ":" + (i + 1) + " " + lines[i].trim());
+    }
+    assertTrue("a circles screen styles itself (SusMemoryRows' rows and tiles, SusList's cards, SusChipsView):\n" + String.join("\n", found), found.isEmpty());
+  }
+
+  @Test public void theApproverKeyIsNotTheStepUpKey () throws IOException {
+    String approver = read(DIR.resolve("SusApproverKey.kt"));
+    String stepUp = read(Paths.get("../app/src/main/java/me/jagajaga/suslik/secure/SusPhoneKey.kt"));
+    Matcher a = Pattern.compile("ALIAS = \"([^\"]+)\"").matcher(approver), s = Pattern.compile("ALIAS = \"([^\"]+)\"").matcher(stepUp);
+    assertTrue(a.find() && s.find());
+    assertFalse("the approver key must be its own keystore key", a.group(1).equals(s.group(1)));
+    assertTrue("every signature asks for the user (timeout 0)", approver.contains("setUserAuthenticationParameters(0,"));
+    assertTrue(approver.contains("setUserAuthenticationRequired(true)"));
+  }
+
+  @Test public void aQueuedWriteKeepsItsKey () throws IOException {
+    String store = read(DIR.resolve("SusCirclesStore.kt"));
+    String flush = store.substring(store.indexOf("fun flush("), store.indexOf("fun postDirect("));
+    assertTrue("flush sends each write with the Idempotency-Key it was kept with", flush.contains("next.idem"));
+    assertFalse("flush never makes a new key for a kept write", flush.contains("randomUUID"));
+  }
+
+  @Test public void everyCardIsVerifiedBeforeItIsShown () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("cards come only from AskCard.verify", asks.contains("AskCard.verify("));
+    assertFalse("no card is drawn from the answer's JSON directly", asks.contains("optJSONObject(\"card\")"));
+    assertTrue("a failed card offers only Deny", asks.contains("if (!c.ok())"));
+    String preview = code(read(DIR.resolve("SusAskersController.kt")));
+    assertTrue("a preview's card is verified too", preview.contains("AskCard.verify("));
+  }
+
+  @Test public void namesComeFromTheVerifiedLog () throws IOException {
+    for (Path p : screens()) {
+      String c = code(read(p));
+      assertFalse(p.getFileName() + " reads a name from an answer (names come from the verified changes records)",
+        c.contains("optJSONObject(\"names\")") || c.contains("[\"names\"]"));
+    }
+  }
+
+  @Test public void theScanSeesWhatItBans () {
+    assertFalse(ownWords("x.kt", "addNote(\"Nothing to check here.\")").isEmpty());
+    assertFalse(ownWords("x.kt", "button(R.id.x, 0, \"Save\")").isEmpty());
+    assertTrue(ownWords("x.kt", "w(\"sendReady\", \"n\" to n)").isEmpty());
+    assertTrue(ownWords("x.kt", "joinToString(\" · \")").isEmpty());
+    assertTrue(ownWords("x.kt", "// Send the ready ones").isEmpty());
+    assertTrue(ownWords("x.kt", "KeyStore.getInstance(\"AndroidKeyStore\")").isEmpty());
+    assertTrue(OWN_LOOK.matcher("val c = 0xFF22B3A0.toInt()").find());
+  }
+}

@@ -81,7 +81,7 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
     val p = log.policy(circle)
     val leaf = Circles.policy(log, circle, contours ?: Circles.contours(p), intents ?: Circles.intents(p),
       (p?.get("trip_lead_days") as? Long) ?: 3L, p?.get("quotes_auto") == true)
-    signed(w("save") ?: "", "policy.set", listOf(leaf), "PUT", Circles.TRUST_CIRCLES + "/$circle/policy", circle)
+    signed(w("save") ?: "", "policy.set", listOf(leaf), "PUT", Circles.TRUST_CIRCLES + "/" + circle + "/policy", circle)
   }
 
   override fun onClick(v: View) {
@@ -91,14 +91,14 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
       R.id.btn_suslikCircleName -> ask(w("name") ?: return, circleName(circle).orEmpty()) { name ->
         if (name.isEmpty()) return@ask false
         val n = Circles.circleName(log, circle, name, log.circleUrgent(circle))
-        signed(w("save") ?: name, "circle.name", listOf(n.leaf), "PATCH", Circles.TRUST_CIRCLES + "/$circle", circle, extra = mapOf("content" to mapOf(n.hash to n.row)))
+        signed(w("save") ?: name, "circle.name", listOf(n.leaf), "PATCH", Circles.TRUST_CIRCLES + "/" + circle, circle, extra = mapOf("content" to mapOf(n.hash to n.row)))
         log.putContent(n.hash, name)
         true
       }
       R.id.btn_suslikCircleUrgent -> {
         val name = circleName(circle) ?: return
         val n = Circles.circleName(log, circle, name, !log.circleUrgent(circle))
-        signed(w("save") ?: name, "circle.name", listOf(n.leaf), "PATCH", Circles.TRUST_CIRCLES + "/$circle", circle, extra = mapOf("content" to mapOf(n.hash to n.row)))
+        signed(w("save") ?: name, "circle.name", listOf(n.leaf), "PATCH", Circles.TRUST_CIRCLES + "/" + circle, circle, extra = mapOf("content" to mapOf(n.hash to n.row)))
       }
       R.id.btn_suslikCircleIntent -> (payload(item) as? JSONObject)?.let { i ->
         val id = i.optString("id")
@@ -132,7 +132,7 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
         val b = org.thunderdog.challegram.navigation.SettingsWrapBuilder(group).addHeaderItem(w("members") ?: "").setRawItems(items)
           .setAllowResize(items.size > 8).setIntDelegate { _, result ->
             val chosen = people.filterIndexed { i, _ -> result.get(i + 1) == i + 1 }
-            signed(w("save") ?: "", "circle.members", listOf(Circles.members(log, circle, chosen)), "PUT", Circles.TRUST_CIRCLES + "/$circle/members", circle)
+            signed(w("save") ?: "", "circle.members", listOf(Circles.members(log, circle, chosen)), "PUT", Circles.TRUST_CIRCLES + "/" + circle + "/members", circle)
           }
         w("save")?.let { b.setSaveStr(it) }
         w("cancel")?.let { b.setCancelStr(it) }
@@ -141,7 +141,7 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
       R.id.btn_suslikCircleMember -> (payload(item) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikCircleAuto -> navigateTo(SusCircleAutoController(context(), tdlib, circle))
       R.id.btn_suslikCircleDelete -> confirm(circleName(circle).orEmpty(), w("delete") ?: return, R.drawable.baseline_delete_24) {
-        signed(w("delete") ?: "", "circle.delete", listOf(Circles.circleDelete(log, circle)), "DELETE", Circles.TRUST_CIRCLES + "/$circle", circle) { navigateBack() }
+        signed(w("delete") ?: "", "circle.delete", listOf(Circles.circleDelete(log, circle)), "DELETE", Circles.TRUST_CIRCLES + "/" + circle, circle) { navigateBack() }
       }
     }
   }
@@ -181,8 +181,8 @@ class SusCircleAutoController(context: Context, tdlib: Tdlib, private val circle
     val log = SusCirclesStore.log(context()) ?: return
     val on = !r.optBoolean("on")
     signed(w("save") ?: "", "auto_switch.set", listOf(Circles.autoSwitch(log, circle, r.optString("intent"), on)), "PUT",
-      Circles.TRUST_CIRCLES + "/$circle/auto", circle, direct = !on)
+      Circles.TRUST_CIRCLES + "/" + circle + "/auto", circle, direct = !on)
   }
 
-  override fun load() = loadWithLog(Circles.TRUST_CIRCLES + "/$circle/auto") {}
+  override fun load() = loadWithLog(Circles.TRUST_CIRCLES + "/" + circle + "/auto") {}
 }

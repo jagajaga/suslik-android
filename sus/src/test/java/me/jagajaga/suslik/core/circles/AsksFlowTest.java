@@ -269,6 +269,27 @@ public class AsksFlowTest {
     assertTrue(refused instanceof SusException);
   }
 
+  @Test public void addingADeviceThroughTheRelay () throws Exception {
+    byte[] secret = Enrolment.parseDeviceCode(Proto.groupedCode(DemoCircles.newDeviceCode()));
+    JSONObject p = get(Circles.APPROVERS + "/pending").getJSONObject("pending");
+    assertTrue(Enrolment.macOk(Enrolment.pendingMac(secret, p.getString("pub"), p.getString("agree_pub")), p.getString("mac")));
+    assertFalse("another code", Enrolment.macOk(Enrolment.pendingMac(Proto.random(16), p.getString("pub"), p.getString("agree_pub")), p.getString("mac")));
+    String wrap = Enrolment.auditWrap(p.getString("agree_pub"), Collections.singletonList(Proto.unhex(DemoCircles.auditSeedHex())));
+    Map<String, Object> leaf = Enrolment.addLeaf(log, p.getString("pub"), wrap);
+    assertTrue(post("POST", Circles.APPROVERS, Circles.body(sign("approver.add", Collections.singletonList(leaf), 111), null)) instanceof String);
+    log.merge(get(Circles.LOGS + "?since=" + log.since()));
+    assertTrue(log.state().validKeys().containsKey(Proto.keyId(p.getString("pub"))));
+    // the new device opens its wrap with its agreement key
+    List<byte[]> seeds = Enrolment.openAuditWrap(Seal.agreement(DemoCircles.key("tablet-agree")), p.getString("agree_pub"),
+      (String) log.state().latest("approvers", "approver:" + Proto.keyId(p.getString("pub"))).body().get("audit_wrap"));
+    assertEquals(DemoCircles.auditSeedHex(), Proto.hex(seeds.get(0)));
+    Map<String, Object> pins = new LinkedHashMap<>();
+    pins.put("fingerprint", log.pinned);
+    assertTrue(post("POST", Circles.APPROVERS + "/pending/pins", new JSONObject().put("pins", new JSONObject(pins)).put("mac", Enrolment.pinsMac(secret, pins)).toString()) instanceof String);
+    JSONObject back = get(Circles.APPROVERS + "/pending/pins").getJSONObject("pins");
+    assertTrue(Enrolment.macOk(Enrolment.pinsMac(secret, Dcbor.map(Dcbor.fromJsonValue(back.getJSONObject("pins")), "pins")), back.getString("mac")));
+  }
+
   @Test public void inviteAndCommitBeforeRevealConfirmation () throws Exception {
     Circles.Invite inv = Circles.invite(log, "pe_dana2kir", System.currentTimeMillis() + 7 * 86400000L);
     assertTrue(post("POST", Circles.INVITES, Circles.body(sign("asker.invite", Collections.singletonList(inv.leaf), 107), null)) instanceof String);

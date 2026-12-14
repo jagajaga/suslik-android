@@ -14,6 +14,8 @@ import me.jagajaga.suslik.core.circles.CircleLog
 import me.jagajaga.suslik.core.circles.CircleWords
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.settings.SusDemo
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
 import org.thunderdog.challegram.navigation.ViewController
@@ -240,7 +242,7 @@ object SusCirclesStore {
       runCatching {
         val client = okhttp3.OkHttpClient()
         val req = okhttp3.Request.Builder().url("https://$host${Circles.NARROW}")
-          .post(okhttp3.RequestBody.create(okhttp3.MediaType.parse("application/json"), body)).build()
+          .post(body.toRequestBody("application/json".toMediaType())).build()
         client.newCall(req).execute().close()
       }
     }.start()
@@ -285,6 +287,28 @@ object SusCirclesStore {
       done(null)
       flush(ctx, tdlib)
     }
+  }
+
+  /**
+   * contours.set after a contour change (§5, the release path reads contour flags only from it): every contour of the
+   * page as it is now, signed when it differs from the newest contours.set the verified log holds (and only on a device
+   * that approves). One biometric; queued like any change.
+   */
+  // feature: contours.edit
+  fun signContours(c: ViewController<*>, tdlib: Tdlib, page: me.jagajaga.suslik.core.Contours.Page?) {
+    val ctx = c.context()
+    val l = log(ctx) ?: return
+    if (page == null || !l.verified() || deviceState(ctx) != me.jagajaga.suslik.core.circles.CircleLog.DeviceState.APPROVER) return
+    val list = page.contours.map { k ->
+      mapOf("id" to k.id, "version" to k.version.toLong(), "never_out" to (k.flag(me.jagajaga.suslik.core.Contours.NEVER_OUT)?.on == true),
+        "quotable_ok" to (k.flag(me.jagajaga.suslik.core.Contours.QUOTABLE_OK)?.on == true), "separate_storage" to false, "deleted" to false)
+    }
+    @Suppress("UNCHECKED_CAST")
+    val leaf = Circles.contoursSet(l, list as List<Map<String, Any>>)
+    val now = l.state().latest("release", "contours")?.body()?.get("contours")
+    if (now == leaf["body"].let { (it as Map<*, *>)["contours"] }) return
+    signed(c, tdlib, page.words.get(me.jagajaga.suslik.core.Contours.W_SAVE) ?: page.title, page.title, "contours.set", listOf(leaf), null,
+      "POST", Circles.CHANGES, "contours", false, false, { }) { }
   }
 
   /** The day the owner is on, YYYY-MM-DD, for "no part about today". */

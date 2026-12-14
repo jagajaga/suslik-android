@@ -321,6 +321,38 @@ public class CirclesVectorsTest {
     }
   }
 
+  @Test public void auditWrapOpensTheVectorAndRoundTrips () throws IOException {
+    @SuppressWarnings("unchecked")
+    Map<String, Object> v = (Map<String, Object>) Dcbor.fromJson(new String(Files.readAllBytes(new File("src/test/resources/circles/audit-wrap.json").toPath()), StandardCharsets.UTF_8));
+    PrivateKey k = Proto.privFromScalar(Proto.unhex(s(v.get("agree_scalar_hex"))));
+    assertEquals(v.get("agree_pub"), Proto.pubOfScalar(Proto.unhex(s(v.get("agree_scalar_hex")))));
+    byte[] pt = Seal.openP256(Seal.agreement(k), s(v.get("agree_pub")), Seal.AUDIT_WRAP_INFO, s(v.get("sealed")));
+    assertEquals(v.get("plaintext_hex"), Proto.hex(pt));
+    List<byte[]> seeds = Enrolment.openAuditWrap(Seal.agreement(k), s(v.get("agree_pub")), s(v.get("sealed")));
+    assertEquals(2, seeds.size());
+    String mine = Enrolment.auditWrap(s(v.get("agree_pub")), seeds);
+    assertEquals(Proto.hex(seeds.get(1)), Proto.hex(Enrolment.openAuditWrap(Seal.agreement(k), s(v.get("agree_pub")), mine).get(1)));
+    PrivateKey other = Proto.privFromScalar(Enrolment.newScalar());
+    try {
+      Seal.openP256(Seal.agreement(other), s(v.get("agree_pub")), Seal.AUDIT_WRAP_INFO, mine);
+      fail("opened with another key");
+    } catch (ProtoException expected) { /* refused */ }
+  }
+
+  @Test public void theRelaysMacsBindKeyAndPins () {
+    byte[] secret = Proto.random(16);
+    String pub = Proto.pubOfScalar(Enrolment.newScalar()), agree = Proto.pubOfScalar(Enrolment.newScalar());
+    String mac = Enrolment.pendingMac(secret, pub, agree);
+    assertTrue(Enrolment.macOk(mac, Enrolment.pendingMac(secret, pub, agree)));
+    assertFalse("a swapped approver key", Enrolment.macOk(mac, Enrolment.pendingMac(secret, agree, pub)));
+    assertFalse("another secret", Enrolment.macOk(mac, Enrolment.pendingMac(Proto.random(16), pub, agree)));
+    Map<String, Object> pins = new LinkedHashMap<>();
+    pins.put("fingerprint", Proto.hx(new byte[] {1}));
+    Map<String, Object> other = new LinkedHashMap<>();
+    other.put("fingerprint", Proto.hx(new byte[] {2}));
+    assertFalse(Enrolment.macOk(Enrolment.pinsMac(secret, pins), Enrolment.pinsMac(secret, other)));
+  }
+
   @Test public void recoveryBlob () throws IOException {
     @SuppressWarnings("unchecked")
     Map<String, Object> v = (Map<String, Object>) Dcbor.fromJson(new String(Files.readAllBytes(new File("src/test/resources/circles/recovery.json").toPath()), StandardCharsets.UTF_8));

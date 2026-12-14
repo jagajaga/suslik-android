@@ -47,7 +47,7 @@ object SusDrawer {
   )
 
   private fun asksItem(): ListItem? {
-    val c = org.thunderdog.challegram.tool.UI.getAppContext() ?: return null
+    val c = org.thunderdog.challegram.tool.UI.getContext() ?: return null
     if (!me.jagajaga.suslik.circles.SusCirclesStore.present(c)) return null
     val title = me.jagajaga.suslik.circles.SusCirclesStore.asksTitle(c) ?: return null
     return item(R.id.btn_suslikAsks, R.drawable.baseline_forum_24, title)

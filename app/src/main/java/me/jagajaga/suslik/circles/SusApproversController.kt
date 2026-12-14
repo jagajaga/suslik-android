@@ -73,7 +73,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   override fun onClick(v: View) {
     val log = SusCirclesStore.log(context())
     when (v.id) {
-      R.id.btn_suslikApproversAdd -> SusQr.scan(this, v) { text -> addScanned(text) }
+      R.id.btn_suslikApproversAdd -> addDevice(v)
       R.id.btn_suslikApproversKey -> (payload(v.tag as? ListItem) as? me.jagajaga.suslik.core.circles.Chains.Approver)?.takeIf { it.kind == "hardware" }?.let { ap ->
         val l = log ?: return
         confirm(l.approverName(ap.key) ?: ap.key.take(8), w("removeDevice") ?: return, R.drawable.baseline_delete_24) {
@@ -99,13 +99,40 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     }
   }
 
-  /** The enrolled device's side: a new device's key from its QR, signed into approvers, then the pins shown back. */
-  private fun addScanned(text: String) {
+  /** "Add a device": the new device's code, scanned from its QR or typed. */
+  private fun addDevice(v: View) {
+    val options = listOfNotNull(w("scan")?.let { it to { SusQr.scan(this, v) { text -> addCode(text) } } },
+      w("typeCode")?.let { it to { ask(it, "") { typed -> runCatching { Enrolment.parseDeviceCode(typed) }.isSuccess.also { ok -> if (ok) addCode(typed) } } } })
+    if (options.size == 1) options[0].second() else if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }
+  }
+
+  /**
+   * The enrolled device's side of the relay (PROTOCOL.md §14): the new device's pending entry, its mac checked under the
+   * code; both key fingerprints shown to compare; approver.add signed with the audit key sealed to the new device; then
+   * the pins posted back under the same code.
+   */
+  private fun addCode(text: String) {
     val log = SusCirclesStore.log(context()) ?: return
-    val pub = runCatching { Enrolment.parseDeviceQr(text) }.getOrNull() ?: return UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
-    signed(w("addDevice") ?: "", "approver.add", listOf(Enrolment.addLeaf(log, pub)), "POST", Circles.APPROVERS, Proto.keyId(pub), needsServer = true) {
-      showing = Enrolment.pinsQr(log.pinned)
-      load()
+    val secret = runCatching { Enrolment.parseDeviceCode(text) }.getOrNull() ?: return
+    SusCirclesStore.send(tdlib, "GET", Circles.APPROVERS + "/pending", null, null) { json, e ->
+      val p = json?.let { runCatching { JSONObject(it).optJSONObject("pending") }.getOrNull() } ?: return@send refusedWrite(e)
+      val pub = p.optString("pub")
+      val agree = p.optString("agree_pub").takeIf { it.isNotEmpty() && p.opt("agree_pub") is String }
+      if (!Enrolment.macOk(Enrolment.pendingMac(secret, pub, agree), p.optString("mac")) || runCatching { Proto.loadPub(pub) }.isFailure) {
+        return@send UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+      }
+      val fp = Proto.shortFingerprint(Proto.hx(Proto.unb64u(pub)))
+      confirm(fp, w("addDevice") ?: return@send, R.drawable.baseline_fingerprint_24) {
+        val seed = SusApproverKey.auditSeed(context())
+        val wrap = if (agree != null && seed != null) runCatching { Enrolment.auditWrap(agree, listOf(seed)) }.getOrNull() else null
+        signed(w("addDevice") ?: "", "approver.add", listOf(Enrolment.addLeaf(log, pub, wrap)), "POST", Circles.APPROVERS, Proto.keyId(pub), needsServer = true) {
+          val pins = mapOf<String, Any>("fingerprint" to log.pinned)
+          val body = JSONObject().put("pins", JSONObject(pins)).put("mac", Enrolment.pinsMac(secret, pins)).toString()
+          SusCirclesStore.send(tdlib, "POST", Circles.APPROVERS + "/pending/pins", body, java.util.UUID.randomUUID().toString()) { _, _ -> }
+          showing = Enrolment.pinsQr(log.pinned)
+          load()
+        }
+      }
     }
   }
 
