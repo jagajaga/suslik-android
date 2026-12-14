@@ -71,6 +71,11 @@ public class CheckBoxView extends View {
     isCircle.setValue(circular, animated);
   }
 
+  /** Suslik: its state, for TalkBack (SusList's option sheets). */
+  public boolean isChecked () {
+    return isChecked.getValue();
+  }
+
   public boolean toggle () {
     return isChecked.toggleValue(true);
   }

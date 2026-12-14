@@ -122,6 +122,14 @@ class Links(unittest.TestCase):
         xml = REAL[:i] + '<intent-filter android:autoVerify="true">' + REAL[i + len("<intent-filter>"):]
         self.assertTrue(any("autoVerify" in x for x in self.check(xml)))
 
+    def test_mutant_peer_filter_on_another_scheme_or_host_fails(self):
+        marker = '        <data android:scheme="${peerLinkScheme}" android:host="peer" />'
+        self.assertIn(marker, REAL)
+        for other in ('<data android:scheme="https" android:host="peer" />', '<data android:scheme="${peerLinkScheme}" android:host="*" />',
+                      '<data android:scheme="${peerLinkScheme}" />', '<data android:scheme="tg" android:host="peer" />'):
+            p = self.check(REAL.replace(marker, "        " + other))
+            self.assertTrue(any("browsable link filter" in x for x in p), (other, p))
+
     def test_mutant_query_every_scheme_fails(self):
         p = self.check(mutant(REAL, "  </queries>", EVERY_SCHEME))
         self.assertTrue(any("'*'" in x for x in p), p)

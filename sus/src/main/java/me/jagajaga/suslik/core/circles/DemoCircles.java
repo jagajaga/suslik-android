@@ -210,6 +210,7 @@ public final class DemoCircles {
       seedWorld();
       if (!"empty".equals(s)) seedAsks("forged".equals(s));
       if (!"empty".equals(s)) seedTrip();
+      DemoPeers.seed("empty".equals(s));
     } catch (Exception e) {
       throw new IllegalStateException(e);
     }
@@ -293,7 +294,7 @@ public final class DemoCircles {
     return new JSONObject((String) answer("GET", Circles.ASKS, null));
   }
 
-  private static CircleLog log () {
+  static CircleLog log () {
     CircleLog log = new CircleLog(fingerprint());
     try {
       log.merge(new JSONObject(logs(null).toString()));
@@ -304,7 +305,7 @@ public final class DemoCircles {
   }
 
   /** Signs [leaves] with the demo phone and appends them (the demo's own setup). */
-  private static void sign (List<Map<String, Object>> leaves, Map<String, String> rows) throws Chains.ChainException {
+  static void sign (List<Map<String, Object>> leaves, Map<String, String> rows) throws Chains.ChainException {
     CircleLog log = log();
     Proto.Prepared p = Circles.prepare(log, leaves.get(0).get("op") instanceof String ? (String) leaves.get(0).get("op") : "change", Proto.keyId(devicePub()), ++ctr, leaves);
     Map<String, Object> wire = p.signed(Proto.unb64u(Proto.signRaw(deviceKey(), p.message)));
@@ -473,6 +474,16 @@ public final class DemoCircles {
   /** Verifies a signed write against the chains (as desk-core does) and appends its change leaves. */
   @SuppressWarnings("unchecked")
   static List<Map<String, Object>> append (Map<String, Object> wire) throws Chains.ChainException {
+    return append(wire, true);
+  }
+
+  /** [append] without appending: an approval that is never a record (peer.ask), checked the same way. */
+  static void check (Map<String, Object> wire) throws Chains.ChainException {
+    append(wire, false);
+  }
+
+  @SuppressWarnings("unchecked")
+  private static List<Map<String, Object>> append (Map<String, Object> wire, boolean commit) throws Chains.ChainException {
     Chains.State st = Chains.verify(genesis, records, null);
     Map<String, Object> env = Dcbor.map(wire.get("env"), "env");
     Proto.checkEnv(env);
@@ -492,6 +503,14 @@ public final class DemoCircles {
         throw new Chains.ChainException("bad_envelope");
       }
       if ("change".equals(leaf.get("t"))) changes.add(item);
+    }
+    if (!commit) {
+      for (Map<String, Object> item : changes) {
+        Map<String, Object> leaf = Dcbor.map(item.get("leaf"), "leaf");
+        if (Dcbor.num(leaf.get("base_version"), "base_version") != st.version((String) leaf.get("chain"), (String) leaf.get("obj"))) throw new Chains.ChainException("stale");
+      }
+      counters.put(key, c);
+      return null;
     }
     Map<String, List<byte[]>> next = new LinkedHashMap<>();
     for (String ch : Proto.CHAINS) next.put(ch, new ArrayList<>(records.get(ch)));
@@ -528,13 +547,14 @@ public final class DemoCircles {
     if (path == null) return null;
     String p = path.contains("?") ? path.substring(0, path.indexOf('?')) : path;
     boolean ours = p.startsWith("/api/v1/circles") || p.startsWith(Circles.ASKS) || p.startsWith(Circles.APPROVERS) || p.startsWith(Circles.TRUST_CIRCLES)
-      || p.startsWith(Circles.ASKERS) || p.equals(Circles.LOGS) || p.equals(Circles.SETTINGS) || p.equals(Circles.NARROW);
+      || p.startsWith(Circles.ASKERS) || p.equals(Circles.LOGS) || p.equals(Circles.SETTINGS) || p.equals(Circles.NARROW) || DemoPeers.ours(p);
     if (!ours) return null;
     if (!enabled) return new SusException(404, "Not found");
     seed();
     try {
       JSONObject b = body == null || body.isEmpty() ? new JSONObject() : new JSONObject(body);
       if (genesis == null && !p.equals(Circles.STATE) && !p.equals(Circles.GENESIS)) return error(409, "Set up circles first.", "no_genesis");
+      if (DemoPeers.ours(p)) return DemoPeers.route(method, p, b);
       return route(method, p, path, b);
     } catch (Chains.ChainException e) {
       String m = e.getMessage();

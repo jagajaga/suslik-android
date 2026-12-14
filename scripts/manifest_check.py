@@ -50,6 +50,10 @@ MANAGE_SPACE = os.path.join(ROOT, "app", "src", "main", "java", "org", "thunderd
 MANAGE_SPACE_CLASS = "org.thunderdog.challegram.ManageSpaceActivity"
 OWN_SCHEME = "suslik"
 PAIR_PATH = "/pair"
+# The /peer invite link (circles phase 4): host "peer" only, on suslik: or, in Suslik Exp, suslik-exp: (the build sets
+# the placeholder; app/build.gradle.kts).
+PEER_SCHEME = "${peerLinkScheme}"
+PEER_HOST = "peer"
 
 # The system bindings an account or a sync adapter is declared with (intent action = meta-data name).
 AUTHENTICATOR = "android.accounts.AccountAuthenticator"
@@ -164,8 +168,10 @@ def check_links(root) -> list[str]:
             continue
         if schemes == {"https"} and paths == {PAIR_PATH}:
             continue
+        if schemes == {PEER_SCHEME} and hosts == [PEER_HOST] and not paths:
+            continue
         problems.append(f"a browsable link filter opens Suslik for schemes {sorted(schemes)} hosts {hosts}: only "
-                        f"{OWN_SCHEME}: and the https {PAIR_PATH} setup link are Suslik's")
+                        f"{OWN_SCHEME}:, the https {PAIR_PATH} setup link and the {PEER_HOST} invite link are Suslik's")
     queries = root.find("queries")
     for i in (queries.findall("intent") if queries is not None else []):
         if {a.get(A + "name") for a in i.findall("action")} != {"android.intent.action.VIEW"}:

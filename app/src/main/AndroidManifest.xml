@@ -293,6 +293,14 @@
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="suslik" />
       </intent-filter>
+      <!-- Suslik: another owner's invite to connect Susliks, from the /peer landing page's intent link: suslik://peer?c=,
+           or suslik-exp://peer?c= for Suslik Exp (its own scheme there, as pair-page.js's peerPage). -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="${peerLinkScheme}" android:host="peer" />
+      </intent-filter>
       <!-- Suslik: the landing page's setup link. Not autoVerify: these hosts are the users' own, so no assetlinks file can exist. -->
       <intent-filter>
         <action android:name="android.intent.action.VIEW" />

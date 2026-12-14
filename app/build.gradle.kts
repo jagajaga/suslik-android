@@ -351,6 +351,8 @@ android {
 
     resValue("string", "AppName", appName)
     resValue("string", "legacy_account_type", "$appId.sync.account") // LegacyAccount
+    // The /peer landing page opens Suslik Exp as suslik-exp://peer?c=<code> (suslik's pair-page.js, peerPage)
+    manifestPlaceholders["peerLinkScheme"] = if (isExpApp) "suslik-exp" else "suslik"
 
     buildConfigString("PROJECT_NAME", appName)
 

@@ -88,7 +88,10 @@ object SusApproverKey {
   /** Drops the approver key and the audit key (this device was removed, or circles was reset on the host). */
   fun forget(c: Context) {
     if (!SusDemo.isActive) runCatching { store().deleteEntry(ALIAS) }
-    prefs(c).edit().remove("audit").remove("ctr").apply()
+    prefs(c).edit().remove("audit").remove("ctr").apply {
+      prefs(c).all.keys.filter { it.startsWith("secret.") }.forEach { remove(it) }
+      demoKept.clear()
+    }.apply()
   }
 
   // ---------------------------------------------------------------- the key-agreement key (adding this device)
@@ -156,6 +159,30 @@ object SusApproverKey {
   fun auditSeed(c: Context): ByteArray? {
     if (SusDemo.isActive) return Proto.unhex(DemoCircles.auditSeedHex())
     val kept = prefs(c).getString("audit", null) ?: return null
+    return runCatching {
+      val (iv, ct) = kept.split('.').let { Proto.unb64u(it[0]) to Proto.unb64u(it[1]) }
+      Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, wrapKey(), GCMParameterSpec(128, iv)) }.doFinal(ct)
+    }.getOrNull()
+  }
+
+  // ---------------------------------------------------------------- other secrets kept beside the approver key
+
+  private val demoKept = HashMap<String, ByteArray>()
+
+  private fun secretKey(name: String) = "secret." + name
+
+  /** Keeps [value] under [name], wrapped by the same keystore key as the audit seed (circles phase 4: the revocation). */
+  fun keepSecret(c: Context, name: String, value: ByteArray) {
+    if (SusDemo.isActive) { demoKept[name] = value; return }
+    val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, wrapKey()) }
+    val ct = cipher.doFinal(value)
+    prefs(c).edit().putString(secretKey(name), Proto.b64u(cipher.iv) + "." + Proto.b64u(ct)).apply()
+  }
+
+  /** What [keepSecret] kept under [name], unwrapped; null when there is none. */
+  fun secret(c: Context, name: String): ByteArray? {
+    if (SusDemo.isActive) return demoKept[name]
+    val kept = prefs(c).getString(secretKey(name), null) ?: return null
     return runCatching {
       val (iv, ct) = kept.split('.').let { Proto.unb64u(it[0]) to Proto.unb64u(it[1]) }
       Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, wrapKey(), GCMParameterSpec(128, iv)) }.doFinal(ct)

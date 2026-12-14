@@ -61,6 +61,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   protected abstract fun load()
 
+  override val clearsNavigationBar = true
+
   /** The answer's own sentence (a note), or a red one. */
   protected fun MutableList<ListItem>.text(s: String?, warning: Boolean = false) {
     if (!s.isNullOrBlank()) addNote(s, if (warning) ColorId.textNegative else 0)
@@ -202,9 +204,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   /** Signs and sends one Save of this screen (one biometric); see [SusCirclesStore.signed]. */
   protected fun signed(
     title: String, op: String, leaves: List<Map<String, Any?>>, method: String, path: String, about: String,
-    extra: Map<String, Any?>? = null, direct: Boolean = false, needsServer: Boolean = false, done: (String?) -> Unit = { load() },
+    extra: Map<String, Any?>? = null, direct: Boolean = false, needsServer: Boolean = false, wrapped: Boolean = false, done: (String?) -> Unit = { load() },
   ) {
-    SusCirclesStore.signed(this, tdlib, title, answer?.optString("title").orEmpty(), op, leaves, extra, method, path, about, direct, needsServer,
+    SusCirclesStore.signedAs(wrapped, this, tdlib, title, answer?.optString("title").orEmpty(), op, leaves, extra, method, path, about, direct, needsServer,
       { e -> refusedWrite(e) }) { json -> if (!isDestroyed) done(json) }
   }
 

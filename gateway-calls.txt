@@ -23,6 +23,7 @@ POST /api/v1/asks/:id/undo                                     # app/circles/Sus
 POST /api/v1/asks/decisions                                    # app/circles/SusAsksController.kt
 GET /api/v1/asks/digest                                        # app/circles/SusAsksController.kt
 POST /api/v1/asks/dismiss                                      # app/circles/SusAsksController.kt (dismiss)
+GET /api/v1/asks/outgoing                                      # app/circles/SusPeerController.kt (SusAskedByMeController)
 POST /api/v1/auth/login                                        # core/GatewayBackend.java:261
 POST /api/v1/auth/logout                                       # core/GatewayBackend.java:1004
 POST /api/v1/auth/passkey/options                              # core/SusEngine.java:1636
@@ -212,6 +213,19 @@ GET /api/v1/passkeys                                           # app/settings/Su
 DELETE /api/v1/passkeys/:id                                    # app/settings/SusAccountPages.kt:59
 POST /api/v1/passkeys/register/options                         # core/SusEngine.java:1612
 POST /api/v1/passkeys/register/verify                          # core/SusEngine.java:1612
+GET /api/v1/peers                                              # app/circles/SusPeersController.kt, app/circles/SusPeerController.kt, app/circles/SusPeersBase.kt (probe)
+DELETE /api/v1/peers/:fp                                       # app/circles/SusPeerController.kt (remove)
+POST /api/v1/peers/:fp/asks                                    # app/circles/SusPeerController.kt (SusPeerAskController)
+POST /api/v1/peers/:fp/bind                                    # app/circles/SusPeersController.kt (bind), app/circles/SusPeerController.kt (bind)
+GET /api/v1/peers/:fp/safety                                   # app/circles/SusPeerController.kt
+POST /api/v1/peers/:fp/verify                                  # app/circles/SusPeerController.kt (matches)
+POST /api/v1/peers/accept                                      # app/circles/SusPeersController.kt (accept)
+GET /api/v1/peers/cards                                        # app/circles/SusPeersController.kt
+POST /api/v1/peers/cards/:id/dismiss                           # app/circles/SusPeersController.kt (dismiss)
+POST /api/v1/peers/invites                                     # app/circles/SusPeersController.kt (makeInvite)
+POST /api/v1/peers/rejoin                                      # app/circles/SusPeersController.kt (rejoin)
+POST /api/v1/peers/rejoin/accept                               # app/circles/SusPeersController.kt (acceptRejoin)
+POST /api/v1/peers/revocation                                  # app/circles/SusPeersController.kt (keepRevocation)
 GET /api/v1/people/:pid/dossier                                # app/people/PeopleData.kt:172
 POST /api/v1/people/:pid/dossier/exclude                       # app/people/PeopleData.kt:185
 POST /api/v1/people/:pid/dossier/reject                        # app/people/PeopleData.kt:179
@@ -262,3 +276,4 @@ PATCH /api/v1/uploads/:id                                      # core/GatewayBac
 GET /app/suslik.apk                                            # app/ui/SusUpdater.java:212, app/ui/SusUpdater.java:383 (core/UpdateDownload.java:195)
 GET /app/version.json                                          # app/ui/SusUpdater.java:202
 POST asker:/v1/narrow                                          # app/circles/SusCirclesStore.kt (postDirect: a decision while the server is down)
+POST federation:/notice                                        # app/circles/SusPeersBase.kt (sendRevocation: the revocation, straight to each peer)

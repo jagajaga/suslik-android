@@ -1,0 +1,5 @@
+# Federation's shared vectors, copied byte for byte from jagajaga/suslik federation/vectors/ (PeersTest and
+# PeersRevocationTest fail when a copy differs from its sha256 here; refresh it from that file when federation changes it).
+ref feat/federation-mls 5a4efb55
+sha256 safety.json eeaecce32a28d2ad38c83c78e9b95e96c354465445ab1c35160431e402c0538c
+sha256 revocation-wrap.json 55707e6ecce49173c37c1ebcd872b3e46c315f05a4d43ccf75aed727877f510f

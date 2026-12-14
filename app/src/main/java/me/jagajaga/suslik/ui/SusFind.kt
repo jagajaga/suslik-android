@@ -279,6 +279,7 @@ class SusFind(private val owner: ViewController<*>, private val host: Host) {
     SusLink.Kind.SETTINGS -> R.drawable.baseline_settings_24
     SusLink.Kind.INBOX -> R.drawable.baseline_notifications_24
     SusLink.Kind.ASKS -> R.drawable.baseline_inbox_24
+    SusLink.Kind.PEER -> R.drawable.baseline_forum_24
     SusLink.Kind.MEETING -> R.drawable.baseline_mic_24
     SusLink.Kind.PEOPLE -> R.drawable.baseline_person_24
     SusLink.Kind.NOTE, SusLink.Kind.WORKSPACE -> R.drawable.baseline_description_24

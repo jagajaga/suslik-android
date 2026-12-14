@@ -181,6 +181,11 @@ controller SusAskPreviewController glass list page (SusCirclesBase → SusList),
 controller SusAskerHistoryController glass list page (SusCirclesBase → SusList), a person ▸ asks history: frosted bar, inset cards, glass header buttons
 controller SusApproversController glass list page (SusCirclesBase → SusList), Circles ▸ approver devices and recovery code: frosted bar, inset cards, glass header buttons
 controller SusCirclesEnrolController glass list page (SusCirclesBase → SusList), Circles ▸ set up approval: frosted bar, inset cards, glass header buttons
+controller SusPeersBase glass list page (SusCirclesBase → SusList), the Connected Susliks screens' base: frosted bar, inset cards, glass header buttons
+controller SusPeersController glass list page (SusPeersBase → SusList), Settings ▸ Connected Susliks: frosted bar, inset cards (the invite's QR on the card's filling), glass header buttons
+controller SusPeerController glass list page (SusPeersBase → SusList), Connected Susliks ▸ a Suslik and its safety number: frosted bar, inset cards, glass header buttons
+controller SusPeerAskController glass list page (SusPeersBase → SusList), Ask their Suslik: frosted bar, inset cards, glass header buttons
+controller SusAskedByMeController glass list page (SusPeersBase → SusList), Asks ▸ Asked by me: frosted bar, inset cards, glass header buttons
 controller SusStatementsController glass list page (SusContoursBase → SusList), things people may know about me: frosted bar, inset cards, glass header buttons
 controller SusLiveController glass list page (SusList → RecyclerViewController): frosted bar, inset cards (status, ask, answer cards, transcript), glass header buttons
 controller SusMeetingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons

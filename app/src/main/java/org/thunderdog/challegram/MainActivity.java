@@ -1428,7 +1428,16 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
   /** Suslik: the suslik:// link an intent opens (not the demo sign-in, CI's pair checks or a setup link), or null. */
   private @Nullable me.jagajaga.suslik.core.SusLink suslikLinkOf (String action, Intent intent) {
-    if (!Intent.ACTION_VIEW.equals(action) || intent.getData() == null || !me.jagajaga.suslik.core.SusLink.SCHEME.equalsIgnoreCase(intent.getData().getScheme()) || isPairLinkIntent(intent)) {
+    if (!Intent.ACTION_VIEW.equals(action) || intent.getData() == null || isPairLinkIntent(intent)) {
+      return null;
+    }
+    // Suslik (feature peers.pair): Suslik Exp is opened as suslik-exp://peer?c=<code> by the /peer landing page
+    String scheme = intent.getData().getScheme();
+    if ("suslik-exp".equalsIgnoreCase(scheme)) {
+      me.jagajaga.suslik.core.SusLink peer = me.jagajaga.suslik.core.SusLink.parse(intent.getData().toString());
+      return peer != null && peer.kind == me.jagajaga.suslik.core.SusLink.Kind.PEER ? peer : null;
+    }
+    if (!me.jagajaga.suslik.core.SusLink.SCHEME.equalsIgnoreCase(scheme)) {
       return null;
     }
     return me.jagajaga.suslik.core.SusLink.parse(intent.getData().toString());

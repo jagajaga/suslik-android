@@ -125,18 +125,10 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
       }
       R.id.btn_suslikCircleMembers -> {
         val people = log.people()
-        val names = people.map { personName(it) }
-        val group = R.id.btn_suslikContourPick
         val ticked = log.members(circle)
-        val items = names.mapIndexed { i, n -> ListItem(ListItem.TYPE_CHECKBOX_OPTION, i + 1, 0, n, i + 1, people[i] in ticked) }
-        val b = org.thunderdog.challegram.navigation.SettingsWrapBuilder(group).addHeaderItem(w("members") ?: "").setRawItems(items)
-          .setAllowResize(items.size > 8).setIntDelegate { _, result ->
-            val chosen = people.filterIndexed { i, _ -> result.get(i + 1) == i + 1 }
-            signed(w("save") ?: "", "circle.members", listOf(Circles.members(log, circle, chosen)), "PUT", Circles.TRUST_CIRCLES + "/" + circle + "/members", circle)
-          }
-        w("save")?.let { b.setSaveStr(it) }
-        w("cancel")?.let { b.setCancelStr(it) }
-        showSettings(b)
+        pickMany(w("members") ?: "", people.map { personName(it) }, people.indices.filter { people[it] in ticked }.toSet(), w("save"), w("cancel")) { chosen ->
+          signed(w("save") ?: "", "circle.members", listOf(Circles.members(log, circle, chosen.map { people[it] })), "PUT", Circles.TRUST_CIRCLES + "/" + circle + "/members", circle)
+        }
       }
       R.id.btn_suslikCircleMember -> (payload(item) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikCircleAuto -> navigateTo(SusCircleAutoController(context(), tdlib, circle))

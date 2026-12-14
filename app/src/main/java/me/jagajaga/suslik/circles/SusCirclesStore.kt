@@ -328,6 +328,13 @@ object SusCirclesStore {
     c: ViewController<*>, tdlib: Tdlib, title: String, what: String, op: String, leaves: List<Map<String, Any?>>,
     extra: Map<String, Any?>?, method: String, path: String, about: String, direct: Boolean, needsServer: Boolean,
     refused: (GatewayError?) -> Unit, done: (String?) -> Unit,
+  ) = signedAs(false, c, tdlib, title, what, op, leaves, extra, method, path, about, direct, needsServer, refused, done)
+
+  /** [signed]; [wrapped] for the peer routes (circles phase 4), which take the envelope as `signed` beside their fields. */
+  fun signedAs(
+    wrapped: Boolean, c: ViewController<*>, tdlib: Tdlib, title: String, what: String, op: String, leaves: List<Map<String, Any?>>,
+    extra: Map<String, Any?>?, method: String, path: String, about: String, direct: Boolean, needsServer: Boolean,
+    refused: (GatewayError?) -> Unit, done: (String?) -> Unit,
   ) {
     val ctx = c.context()
     val l = log(ctx)
@@ -342,7 +349,9 @@ object SusCirclesStore {
     SusApproverKey.sign(c, title, what, prepared.message) { sig ->
       if (sig == null) return@sign
       @Suppress("UNCHECKED_CAST")
-      val body = Circles.body(prepared.signed(sig), extra as Map<String, Any>?)
+      // the peer routes (circles phase 4) take the envelope as `signed`, their own fields beside it
+      val body = if (wrapped) me.jagajaga.suslik.core.circles.Peers.requestBody(prepared.signed(sig), extra as Map<String, Any>?)
+        else Circles.body(prepared.signed(sig), extra as Map<String, Any>?)
       val w = Circles.Write(method, path, body, about, direct, needsServer)
       if (needsServer) {
         send(tdlib, method, path, body, w.idem) { json, e ->

@@ -187,6 +187,12 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       })
     }
     w("previewAsk", "person" to personName(pe))?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(listOf(button(R.id.btn_suslikAskerPreview, R.drawable.baseline_visibility_24, it))) }
+    // feature: peers.ask
+    // "Ask their Suslik", when a Suslik is bound to this person in the verified askers chain
+    me.jagajaga.suslik.core.circles.Peers.peerOf(log, pe)?.takeIf { SusPeersStore.present(context()) }?.let { fp ->
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(listOf(button(R.id.btn_suslikAskerAskPeer, R.drawable.baseline_forum_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.PEER_ASK), payload = fp)))
+    }
     // can ask my Suslik: the link, a QR, the invite's state
     val p = me()
     val rows = ArrayList<ListItem>()
@@ -265,6 +271,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       }
       R.id.btn_suslikAskerDevice -> (payload(item) as? JSONObject)?.let { device(log, it) }
       R.id.btn_suslikAskerPreview -> preview()
+      R.id.btn_suslikAskerAskPeer -> (payload(item) as? String)?.let { navigateTo(SusPeerAskController(context(), tdlib, it)) }
       R.id.btn_suslikAskerHistory -> person?.let { navigateTo(SusAskerHistoryController(context(), tdlib, it)) }
       R.id.btn_suslikAskerRevoke -> {
         val pe = person ?: return

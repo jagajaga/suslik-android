@@ -82,6 +82,18 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
   /** The page's rows. */
   protected abstract fun items(): List<ListItem>
 
+  /** True: the list ends with room for the system's gesture bar, so its last card scrolls clear of it. */
+  protected open val clearsNavigationBar: Boolean = false
+
+  /** [items], and the room under the last one when [clearsNavigationBar]. */
+  private fun rows(): List<ListItem> {
+    val rows = items()
+    if (!clearsNavigationBar) return rows
+    val bar = androidx.core.view.ViewCompat.getRootWindowInsets(context().window.decorView)
+      ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: org.thunderdog.challegram.tool.Screen.getNavigationBarHeight()
+    return rows + ListItem(ListItem.TYPE_PADDING).setHeight(bar + org.thunderdog.challegram.tool.Screen.dp(16f))
+  }
+
   /** Current values of valued/toggle rows. */
   protected open fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {}
 
@@ -157,7 +169,7 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
       item.setStringValue(text)
       onText(id, item, text)
     }
-    adapter.setItems(items(), false)
+    adapter.setItems(rows(), false)
     recyclerView.adapter = adapter
     onReady()
   }
@@ -176,7 +188,7 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
     // rebuild would move the page by that padding.
     val top = if (first >= 0) (lm?.findViewByPosition(first)?.top ?: 0) - rv.paddingTop else 0
     val before = adapter.itemCount
-    adapter.setItems(items(), false)
+    adapter.setItems(rows(), false)
     if (first > 0 && adapter.itemCount != before && adapter.itemCount > 0) lm?.scrollToPositionWithOffset(minOf(first, adapter.itemCount - 1), top)
   }
 
@@ -247,11 +259,81 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
   protected fun pickOne(title: String, options: List<String>, current: Int, picked: (Int) -> Unit) {
     val group = R.id.btn_suslikPickOne
     val items = options.mapIndexed { i, label -> ListItem(ListItem.TYPE_RADIO_OPTION, i + 1, 0, label, group, i == current) }
-    showSettings(org.thunderdog.challegram.navigation.SettingsWrapBuilder(group).addHeaderItem(title).setRawItems(items)
-      .setAllowResize(items.size > 8).setIntDelegate { _, result ->
+    val wrap = showSettings(org.thunderdog.challegram.navigation.SettingsWrapBuilder(group).addHeaderItem(title).setRawItems(items)
+      .setAllowResize(items.size > 8)
+      // Its rows are drawn (SettingView, RadioView): each says its option to TalkBack as a radio button, checked or not.
+      .setSettingProcessor { item, view, _ -> describeOption(view, item.string.toString(), radio = true) }
+      .setIntDelegate { _, result ->
         val id = result.get(group)
         if (id > 0) picked(id - 1)
       })
+    describeHeader(wrap, title) // the question on top is a drawn text too
+  }
+
+  /**
+   * The same sheet with a tick per option (pick any, then Save); [picked] gets the ticked indexes. [save] and [cancel]
+   * name its buttons (null: Telegram X's own).
+   */
+  protected fun pickMany(title: String, options: List<String>, ticked: Set<Int>, save: String?, cancel: String?, picked: (List<Int>) -> Unit) {
+    val group = R.id.btn_suslikPickMany
+    val items = options.mapIndexed { i, label -> ListItem(ListItem.TYPE_CHECKBOX_OPTION, i + 1, 0, label, i + 1, i in ticked) }
+    val b = org.thunderdog.challegram.navigation.SettingsWrapBuilder(group).addHeaderItem(title).setRawItems(items)
+      .setAllowResize(items.size > 8)
+      .setSettingProcessor { item, view, _ -> describeOption(view, item.string.toString(), radio = false) }
+      .setIntDelegate { _, result -> picked(options.indices.filter { result.get(it + 1) == it + 1 }) }
+    save?.let { b.setSaveStr(it) }
+    cancel?.let { b.setCancelStr(it) }
+    describeHeader(showSettings(b), title)
+  }
+
+  private fun describeHeader(wrap: org.thunderdog.challegram.navigation.SettingsWrap?, title: String) {
+    wrap?.recyclerView?.addOnChildAttachStateChangeListener(object : androidx.recyclerview.widget.RecyclerView.OnChildAttachStateChangeListener {
+      override fun onChildViewAttachedToWindow(view: View) {
+        if (view is org.thunderdog.challegram.widget.CustomTextView) view.contentDescription = title
+      }
+      override fun onChildViewDetachedFromWindow(view: View) {}
+    })
+  }
+
+  /** A drawn option row (SettingView with a RadioView or CheckBoxView) as TalkBack's radio button or check box. */
+  private fun describeOption(view: SettingView, label: String, radio: Boolean) {
+    view.contentDescription = label
+    view.accessibilityDelegate = object : View.AccessibilityDelegate() {
+      override fun onInitializeAccessibilityNodeInfo(host: View, info: android.view.accessibility.AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(host, info)
+        info.className = (if (radio) android.widget.RadioButton::class.java else android.widget.CheckBox::class.java).name
+        info.isCheckable = true
+        info.isChecked = when (val mark = (host as? SettingView)?.getChildAt(0)) {
+          is org.thunderdog.challegram.widget.RadioView -> mark.isChecked
+          is org.thunderdog.challegram.widget.CheckBoxView -> mark.isChecked
+          else -> false
+        }
+      }
+    }
+  }
+
+  /**
+   * A deliberate confirmation for what cannot be undone: [question] over one switch ([switchLabel], off) and [action]
+   * in red, which cannot be pressed until the switch is on (disabled, and refused if pressed anyway); [then] runs only
+   * with the switch on. The pick sheets' look, its rows described for TalkBack.
+   */
+  protected fun confirmWithSwitch(question: String, switchLabel: String, action: String, then: () -> Unit) {
+    val id = R.id.btn_suslikConfirmSwitch
+    val switch = ListItem(ListItem.TYPE_CHECKBOX_OPTION, id, 0, switchLabel, id, false)
+    fun on(adapter: SettingsAdapter?) = adapter?.checkIntResults?.get(id) == id
+    fun arm(button: android.widget.TextView?, on: Boolean) {
+      button ?: return
+      button.isEnabled = on
+      button.alpha = if (on) 1f else .4f
+    }
+    val wrap = showSettings(org.thunderdog.challegram.navigation.SettingsWrapBuilder(id).addHeaderItem(question).setRawItems(listOf(switch))
+      .setSaveStr(action).setSaveColorId(org.thunderdog.challegram.theme.ColorId.textNegative)
+      .setSettingProcessor { item, view, _ -> describeOption(view, item.string.toString(), radio = false) }
+      .setOnSettingItemClick { _, _, _, done, adapter, _ -> arm(done, on(adapter)) }
+      .setOnActionButtonClick { w, _, isCancel -> !isCancel && !on(w.adapter) }
+      .setIntDelegate { _, result -> if (result.get(id) == id) then() })
+    arm(wrap?.doneButton, false)
+    describeHeader(wrap, question)
   }
 
   /** A red confirmation ("Sign out" / "Delete" + Cancel). */
