@@ -17,15 +17,12 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.Toast
-import me.jagajaga.suslik.cache.SusNet
-import me.jagajaga.suslik.core.AddonChat
 import me.jagajaga.suslik.core.Addons
 import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.core.ExtensionSheet
 import me.jagajaga.suslik.core.Extensions
 import me.jagajaga.suslik.core.GoogleSetup
 import me.jagajaga.suslik.core.SecretsClient
-import me.jagajaga.suslik.core.SusFunctions
 import me.jagajaga.suslik.graphs.askInNewChat
 import me.jagajaga.suslik.secure.SusSecretKeyController
 import me.jagajaga.suslik.secure.SusSecretsPage
@@ -40,13 +37,12 @@ import me.jagajaga.suslik.secure.note
 import me.jagajaga.suslik.secure.valued
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.addCard
-import org.drinkless.tdlib.TdApi
+import me.jagajaga.suslik.ui.SusAddonChat
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.core.Lang
 import org.thunderdog.challegram.component.base.SettingView
 import org.thunderdog.challegram.telegram.Tdlib
-import org.thunderdog.challegram.telegram.TdlibUi
 import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.tool.Screen
 import org.thunderdog.challegram.tool.UI
@@ -538,38 +534,6 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
     }
   }
 
-  /** "Add your add-on" is on its way: a second tap waits for it. */
-  private var creatingAddon = false
-
-  /**
-   * "Add your add-on" (core/AddonChat): the server makes a new chat and greets him in it; it opens as any chat does,
-   * over this page (Back returns here). A refusal is the server's words; offline nothing is sent.
-   */
-  // feature: addons.create_chat
-  private fun createAddonChat() {
-    if (creatingAddon) return
-    if (!SusNet.online() || unreachable != null) {
-      UI.showToast(AddonChat.offline(), Toast.LENGTH_LONG)
-      return
-    }
-    creatingAddon = true
-    if (SusDemo.isActive) android.util.Log.i("Suslik", "connect addon chat")
-    tdlib.client().send(SusFunctions.CreateAddonChat(java.util.UUID.randomUUID().toString())) { r ->
-      UI.post {
-        creatingAddon = false
-        if (r !is TdApi.Text) {
-          val e = r as? TdApi.Error
-          android.util.Log.i("Suslik", "addon chat: refused ${e?.code}")
-          UI.showToast(AddonChat.failure(e?.code ?: 0, e?.message, SusNet.online()), Toast.LENGTH_LONG)
-          return@post
-        }
-        val id = AddonChat.chatId(r.text)
-        if (id == 0L || isDestroyed) return@post
-        tdlib.ui().openChat(this, id, TdlibUi.ChatOpenParameters().keepStack())
-      }
-    }
-  }
-
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
     if (bindMore(item, view)) return
     val c = item.data as? Connect.Connection
@@ -591,7 +555,11 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
     if (v.id == R.id.btn_suslikImportHistory) { navigateTo(SusImportController(context(), tdlib)); return }
     if (v.id == R.id.btn_suslikConnectTailnetSignIn) { navigateTo(SusConnectionController(context(), tdlib, "tailnet", start = true)); return }
     if (v.id == R.id.btn_suslikMoreAdd) { navigateTo(SusConnectorsController(context(), tdlib)); return }
-    if (v.id == R.id.btn_suslikAddonCreate) { createAddonChat(); return }
+    // feature: addons.create_chat
+    if (v.id == R.id.btn_suslikAddonCreate) {
+      if (unreachable != null) explainOffline() else SusAddonChat.start(this)
+      return
+    }
     if (openMore(item)) return
     val c = item.data as? Connect.Connection ?: return
     openConnection(c)

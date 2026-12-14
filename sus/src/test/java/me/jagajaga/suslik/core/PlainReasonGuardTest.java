@@ -24,7 +24,7 @@ public class PlainReasonGuardTest {
   /** Anywhere: a code written for him ("HTTP " + code, "Error " + status), a "?" fallback for a reason. */
   static final Pattern RAW_ANYWHERE = Pattern.compile("\"HTTP \"\\s*\\+|\"HTTP \\$|\"Error \"\\s*\\+|\\?: \"\\?\"|ifEmpty \\{ \"\\?\" }|javaClass\\.simpleName\\s*\\)?\\s*,\\s*Toast");
 
-  static final Pattern MAPPED = Pattern.compile("PlainReason|NewThread\\.failure\\(|LocalChanges\\.refused\\(");
+  static final Pattern MAPPED = Pattern.compile("PlainReason|NewThread\\.failure\\(|AddonChat\\.failure\\(|LocalChanges\\.refused\\(");
 
   /** The one place that may name raw failures. */
   private static final String HELPER = "me/jagajaga/suslik/core/PlainReason.java";
@@ -36,7 +36,7 @@ public class PlainReasonGuardTest {
       String l = lines[i];
       if (l.contains("Log.")) continue;
       boolean toast = l.contains("showToast(");
-      // PlainReason, or a core mapper built on it (NewThread.failure, LocalChanges.refused)
+      // PlainReason, or a core mapper built on it (NewThread.failure, AddonChat.failure, LocalChanges.refused)
       if (toast && !MAPPED.matcher(l).find() && RAW_ON_TOAST.matcher(l).find()) out.add(s.path + ":" + (i + 1) + " " + l.trim());
       else if (RAW_ANYWHERE.matcher(l).find()) out.add(s.path + ":" + (i + 1) + " " + l.trim());
     }
