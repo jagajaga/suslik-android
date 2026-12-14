@@ -162,6 +162,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
         val t = item.data as? Toggle ?: return
         view.setSuslikIconTile(t.tile)
         view.toggler.setRadioEnabled(t.on, isUpdate)
+        // the server's words may be a sentence ("Urgent: tell me at once, not at the digest"): wrapped, never cut
+        view.setAllowMultiLineName(true)
         view.contentDescription = item.string.toString()
       }
       ListItem.TYPE_SETTING -> {

@@ -600,9 +600,12 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
 
   private boolean allowMultiLineName;
 
-  /** Suslik: a one-line setting row allowed to wrap its name (it measures itself taller instead of ellipsizing). */
+  /**
+   * Suslik: a one-line setting or toggle row allowed to wrap its name (it measures itself taller instead of
+   * ellipsizing; a toggle keeps its own width beside the lines).
+   */
   private boolean wrapsName () {
-    return allowMultiLineName && type == TYPE_SETTING || wrapsSubtitle();
+    return allowMultiLineName && (type == TYPE_SETTING || type == TYPE_RADIO) || wrapsSubtitle();
   }
 
   /**
@@ -618,7 +621,7 @@ public class SettingView extends FrameLayoutFix implements FactorAnimator.Target
       this.allowMultiLineName = allowMultiLineName;
       buildLayout();
       invalidate();
-      if (type == TYPE_SETTING) requestLayout();
+      if (type == TYPE_SETTING || type == TYPE_RADIO) requestLayout();
     }
   }
 
