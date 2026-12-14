@@ -438,4 +438,30 @@ public class AsksFlowTest {
     assertTrue(post("POST", Circles.INVITES, Circles.body(sign("asker.invite", Collections.singletonList(inv.leaf), 111), null)) instanceof String);
     assertTrue(device(DemoCircles.AS_TOMAS).isNull("copied_at"));
   }
+
+  // a re-invite keeps the person's asker id (a fresh token and expiry): the old link stops working, devices stay; only
+  // a first invite mints an id
+  @Test public void aReinviteKeepsThePersonsAskerId () throws Exception {
+    Circles.Invite again = Circles.invite(log, DemoCircles.TOMAS, System.currentTimeMillis() + 7 * 86400000L);
+    assertEquals(DemoCircles.AS_TOMAS, again.asker);
+    assertTrue(post("POST", Circles.INVITES, Circles.body(sign("asker.invite", Collections.singletonList(again.leaf), 112), null)) instanceof String);
+    log.merge(get(Circles.LOGS + "?since=" + log.since()));
+    assertEquals(1, log.askersOf(DemoCircles.TOMAS).size());
+    CircleLog.Asker tomas = log.askers().get(DemoCircles.AS_TOMAS);
+    assertEquals(Proto.hx(again.token), tomas.tokenSha);
+    assertTrue("his device stays", !tomas.creds.isEmpty());
+    Circles.Invite third = Circles.invite(log, DemoCircles.TOMAS, System.currentTimeMillis() + 7 * 86400000L);
+    assertEquals(DemoCircles.AS_TOMAS, third.asker);
+    assertTrue("a fresh token each time", !Arrays.equals(again.token, third.token));
+    // someone with no live asker gets a new id: nobody yet, or a person whose asker was revoked (removed)
+    String fresh = Circles.invite(log, "pe_nobody01", System.currentTimeMillis() + 7 * 86400000L).asker;
+    assertTrue(fresh.startsWith("as_") && !fresh.equals(DemoCircles.AS_TOMAS));
+    Object r = post("DELETE", Circles.ASKERS + "/" + DemoCircles.AS_INES,
+      Circles.body(sign("asker.revoke", Collections.singletonList(Circles.revoke(log, DemoCircles.AS_INES, null)), 113), null));
+    assertTrue(String.valueOf(r), r instanceof String);
+    log.merge(get(Circles.LOGS + "?since=" + log.since()));
+    assertTrue(log.askers().get(DemoCircles.AS_INES).revoked);
+    String ines = Circles.invite(log, DemoCircles.INES, System.currentTimeMillis() + 7 * 86400000L).asker;
+    assertTrue(ines, !ines.equals(DemoCircles.AS_INES));
+  }
 }

@@ -1132,8 +1132,9 @@ public final class DemoCircles {
         String pubKey = askerPubs.get(a.id);
         for (Map.Entry<String, String> c : a.creds.entrySet()) {
           // Tomas' passkey may have been copied (invented: desk-gate refused a sign-in two hours ago), flagged until the
-          // device is revoked or he is invited again (PROTOCOL.md §15 cred_count)
-          boolean copied = AS_TOMAS.equals(a.id) && !"revoked".equals(c.getValue()) && log.askersOf(pe).size() == 1;
+          // device is revoked or he is invited again (a re-invite keeps his asker id and replaces its token)
+          boolean copied = AS_TOMAS.equals(a.id) && !"revoked".equals(c.getValue())
+            && Proto.hx(a.id.getBytes(StandardCharsets.UTF_8)).equals(a.tokenSha);
           devices.put(new JSONObject().put("asker", a.id).put("cred_sha256", c.getKey()).put("cred_pub", pubKey == null ? JSONObject.NULL : pubKey)
             .put("state", c.getValue()).put("registered_at", System.currentTimeMillis() - (AS_DANA2.equals(a.id) ? 1 : 3) * 86400000L)
             .put("copied_at", copied ? (Object) (System.currentTimeMillis() - 2 * 3600000L) : JSONObject.NULL)

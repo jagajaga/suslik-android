@@ -416,8 +416,15 @@ public final class Circles {
     return n == null ? base : base + "&n=" + n;
   }
 
+  /**
+   * asker.invite for [person]: a fresh token and expiry, under the person's live asker id when there is one (a
+   * re-invite: desk-core's fold replaces that asker's token, so the old link stops working while its devices and
+   * suspension stay; it refuses a second live asker, 422 person_has_asker). Only a first invite mints an id.
+   */
   public static Invite invite (CircleLog log, String person, long expiresAtMs) {
-    String asker = newId("as_");
+    String asker = null;
+    for (CircleLog.Asker a : log.askersOf(person)) if (!a.revoked) asker = a.id;
+    if (asker == null) asker = newId("as_");
     byte[] token = Proto.random(16);
     Map<String, Object> leaf = change(log, "askers", "asker.invite", asker,
       m("asker", asker, "person", person, "token_sha256", Proto.hx(token), "expires_at", expiresAtMs, "fingerprint", log.pinned));
