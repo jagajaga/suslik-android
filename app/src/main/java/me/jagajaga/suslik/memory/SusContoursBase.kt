@@ -156,6 +156,34 @@ abstract class SusContoursBase(context: Context, tdlib: Tdlib) : SusList(context
     me.jagajaga.suslik.circles.SusCirclesStore.signContours(this, tdlib, SusContoursStore.keptPage(context()))
   }
 
+  /**
+   * Circles phase 2: "Who may be told" for a statement or a quotable fact, only on a device that approves with a
+   * verified log (and once the server's words carry the label).
+   */
+  // feature: statements.edit, contours.quote
+  protected fun whoMayKnowLabel(): String? = w(Contours.W_WHO_MAY_KNOW)?.takeIf {
+    me.jagajaga.suslik.circles.SusCirclesStore.log(context())?.verified() == true &&
+      me.jagajaga.suslik.circles.SusCirclesStore.deviceState(context()) == me.jagajaga.suslik.core.circles.CircleLog.DeviceState.APPROVER
+  }
+
+  /**
+   * The circles that may be told [obj] (statement:<st> or quote:<key>), ticked as its newest mark has them; Save signs
+   * the mark [leafFor] builds (statement.mark / quote.mark), with [extra] (a content row) beside it.
+   */
+  protected fun whoMayKnow(obj: String, leafFor: (me.jagajaga.suslik.core.circles.CircleLog, List<String>) -> Map<String, Any?>, extra: Map<String, Any?>?) {
+    val l = me.jagajaga.suslik.circles.SusCirclesStore.log(context()) ?: return
+    val label = whoMayKnowLabel() ?: return
+    val circles = l.circles().map { Contours.Named.of(it, l.circleName(it) ?: it) }
+    val receivers = l.state().latest("release", obj)?.body()?.get("receivers") as? Map<*, *>
+    val ticked = (receivers?.get("circles") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+    pickContours(label, circles, ticked) { ids ->
+      val leaf = leafFor(l, ids)
+      me.jagajaga.suslik.circles.SusCirclesStore.signed(this, tdlib, w(Contours.W_SAVE) ?: label, label, leaf["op"] as String, listOf(leaf), extra,
+        "POST", me.jagajaga.suslik.core.circles.Circles.CHANGES, obj, false, false,
+        { e -> if (e != null) UI.showToast(PlainReason.of(e.status, e.message), Toast.LENGTH_LONG) }) { if (!isDestroyed) rebuild() }
+    }
+  }
+
   /** Rows are the Memory page's rows. */
   override fun bind(item: ListItem, view: SettingView, isUpdate: Boolean) {
     view.setSuslikIconTile(0)

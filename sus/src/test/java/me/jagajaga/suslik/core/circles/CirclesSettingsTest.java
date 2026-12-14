@@ -24,7 +24,7 @@ import static org.junit.Assert.assertTrue;
  * Settings ▸ Circles against the demo front desk: Stop all release and lifting it, trips (the typed line, confirming
  * the candidate, editing, deleting), and Re-invite everyone (one invite per person who had one, in one envelope).
  */
-// feature: circles.stop_all, circles.trips, askers.reinvite
+// feature: circles.stop_all, circles.trips, askers.reinvite, statements.edit, contours.quote
 public class CirclesSettingsTest {
   CircleLog log;
   long ctr = 500;
@@ -116,5 +116,23 @@ public class CirclesSettingsTest {
     assertEquals(4, cards.size());
     for (AskCard c : cards) assertTrue(c.ask() + " " + c.failure, c.ok());
     assertNotNull(DemoCircles.asksWords());
+  }
+
+  @Test public void statementAndQuoteMarksNameTheirReceivers () throws Exception {
+    Map.Entry<String, Map<String, Object>> row = CircleLog.newContent("I run on Sunday mornings.");
+    Map<String, Object> rows = new LinkedHashMap<>();
+    rows.put(row.getKey(), row.getValue());
+    Map<String, Object> extra = new LinkedHashMap<>();
+    extra.put("content", rows);
+    List<String> close = Collections.singletonList("tc_close3fr");
+    assertTrue(post(Circles.CHANGES, "statement.mark", Collections.singletonList(
+      Circles.statementMark(log, "st_RUNSUND4", row.getKey(), Collections.singletonList("ct_tr6vp4jc"), close, Collections.emptyList())), extra) instanceof String);
+    Map<String, Object> b = log.state().latest("release", "statement:st_RUNSUND4").body();
+    assertEquals(row.getKey(), b.get("sha"));
+    assertEquals(close, Dcbor.map(b.get("receivers"), "receivers").get("circles"));
+    assertEquals("I run on Sunday mornings.", log.text(row.getKey()));
+    assertTrue(post(Circles.CHANGES, "quote.mark", Collections.singletonList(
+      Circles.quoteMark(log, "edge:7d1c2a90-0000-4000-8000-00000000a001", "Alex likes Tove Jansson.", Collections.singletonList("ct_fa2lk6xe"), close, Collections.emptyList())), null) instanceof String);
+    assertEquals(AskCard.textSha("Alex likes Tove Jansson."), log.state().latest("release", "quote:edge:7d1c2a90-0000-4000-8000-00000000a001").body().get("sha256"));
   }
 }

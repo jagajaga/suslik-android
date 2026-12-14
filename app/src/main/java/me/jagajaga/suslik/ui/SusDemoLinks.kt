@@ -63,11 +63,12 @@ object SusDemoLinks {
     // feature: asks.list, circles.edit
     // The demo front desk in one of its states (core DemoCircles: ready, enrol, forged, empty, off); suslik://asks and
     // suslik://settings/circles open it.
-    // demo-circles-open-<screen>: one circles screen straight away (the captures): circle, auto, people, person, invite,
+    // demo-circles-open-<screen>: one circles screen straight away (the captures): asks, circle, auto, people, person, invite,
     // approvers, enrol, batch (Send N ready), edit (Dana's card).
     if (page.startsWith("demo-circles-open-")) {
       val tdlib = activity.currentTdlib()
       val c: org.thunderdog.challegram.navigation.ViewController<*> = when (page.removePrefix("demo-circles-open-")) {
+        "asks" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
         "circle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_close3fr")
         "auto" -> me.jagajaga.suslik.circles.SusCircleAutoController(activity, tdlib, "tc_close3fr")
         "people" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib)
