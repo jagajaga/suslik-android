@@ -311,6 +311,16 @@ public class CirclesVectorsTest {
     assertEquals(Arrays.asList("release"), Chains.behind(back, seqs, heads));
   }
 
+  @Test public void canonicalFormOfWhatPasses () throws IOException {
+    for (Object o : l(vec("canonical.json").get("passes"))) {
+      Map<String, Object> c = m(o);
+      String out = Canonical.form(s(c.get("in")));
+      assertEquals(String.valueOf(c.get("why")), c.get("out"), out);
+      assertEquals(c.get("body_sha256"), AskCard.bodySha(out));
+      assertEquals("the form is a fixed point", out, Canonical.form(out));
+    }
+  }
+
   @Test public void recoveryBlob () throws IOException {
     @SuppressWarnings("unchecked")
     Map<String, Object> v = (Map<String, Object>) Dcbor.fromJson(new String(Files.readAllBytes(new File("src/test/resources/circles/recovery.json").toPath()), StandardCharsets.UTF_8));

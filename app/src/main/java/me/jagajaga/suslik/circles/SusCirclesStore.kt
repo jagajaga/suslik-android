@@ -1,0 +1,276 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.circles
+
+import android.content.Context
+import me.jagajaga.suslik.cache.SusCache
+import me.jagajaga.suslik.core.GatewayError
+import me.jagajaga.suslik.core.SusFunctions
+import me.jagajaga.suslik.core.circles.AskCard
+import me.jagajaga.suslik.core.circles.Chains
+import me.jagajaga.suslik.core.circles.CircleLog
+import me.jagajaga.suslik.core.circles.CircleWords
+import me.jagajaga.suslik.core.circles.Circles
+import me.jagajaga.suslik.settings.SusDemo
+import org.drinkless.tdlib.TdApi
+import org.json.JSONObject
+import org.thunderdog.challegram.navigation.ViewController
+import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.tool.UI
+
+/**
+ * Circles on this device (docs/CIRCLES.md §8.2, §15.2, §15.4): the genesis fingerprint it pinned at enrolment, its own
+ * replay of the four chains (core [CircleLog], kept with the page cache and brought up to date from
+ * GET /api/v1/logs), the asker host and the askers' credential keys the cards are checked against, and the signed
+ * writes. Every write is one envelope signed with one biometric; what can wait (decisions, narrowings and the other
+ * changes) is queued at once with its Idempotency-Key and sent oldest first, now or when the server can be reached
+ * ("Will send when you are online"); what needs the server first is refused offline with the answer's
+ * `words.needsServer`. Narrowings also go straight to desk-gate on the asker host (the direct path).
+ */
+// feature: asks.list, asks.decide, logs.verify
+object SusCirclesStore {
+  private const val PREFS = "suslik_circles"
+  private const val LOG_KEY = "circles-log"
+  private const val QUEUE_KEY = "circles-queue"
+
+  private var log: CircleLog? = null
+  private var queue: Circles.Queue? = null
+  private var flushing = false
+  /** The chains that went behind what this device saw at the last refresh (heads.behind), empty when none. */
+  var behind: List<String> = emptyList()
+    private set
+  /** The last replay failed: nothing is decided until it verifies (card.failed's words on every card). */
+  var logFailure: String? = null
+    private set
+
+  private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+  /** The pinned genesis fingerprint, or null before this device enrolled (or learnt it from a device that had). */
+  fun pinned(c: Context): String? = if (SusDemo.isActive) me.jagajaga.suslik.core.circles.DemoCircles.fingerprint() else prefs(c).getString("pinned", null)
+
+  fun pin(c: Context, fingerprint: String) {
+    prefs(c).edit().putString("pinned", fingerprint).commit()
+    log = null
+    SusCache.forget(LOG_KEY)
+  }
+
+  /** The asker host from the last state or askers answer (origin and RP ID of every assertion). */
+  fun host(c: Context): String? = if (SusDemo.isActive) me.jagajaga.suslik.core.circles.DemoCircles.HOST else prefs(c).getString("host", null)
+
+  fun keepHost(c: Context, host: String?) {
+    if (!host.isNullOrEmpty()) prefs(c).edit().putString("host", host).apply()
+  }
+
+  /** Whether this server has circles (the last state answer was not a 404): the Asks row and Settings ▸ Circles show. */
+  fun present(c: Context): Boolean = prefs(c).getBoolean("present", false) || SusDemo.isActive && me.jagajaga.suslik.core.circles.DemoCircles.fingerprint() != null
+
+  fun keepPresent(c: Context, on: Boolean) {
+    prefs(c).edit().putBoolean("present", on).apply()
+  }
+
+  val words: CircleWords get() = CircleWords.of(java.util.Locale.getDefault().toLanguageTag())
+
+  // ---------------------------------------------------------------- the log
+
+  fun log(c: Context): CircleLog? {
+    val fp = pinned(c) ?: return null
+    log?.takeIf { it.pinned == fp }?.let { return it }
+    SusCache.init(c)
+    val kept = SusCache.read(LOG_KEY)?.text?.let { runCatching { CircleLog.fromJson(JSONObject(it)) }.getOrNull() }
+    return (kept?.takeIf { it.pinned == fp } ?: CircleLog(fp)).also { log = it }
+  }
+
+  /** Brings the log up to date (GET /api/v1/logs?since=…), replays it, and keeps it; [done] true when it verifies. */
+  fun refresh(c: Context, tdlib: Tdlib, done: (Boolean) -> Unit) {
+    val l = log(c) ?: return done(false)
+    val since = if (l.verified()) "?since=" + l.since() else ""
+    send(tdlib, "GET", Circles.LOGS + since, null, null) { json, e ->
+      if (json == null) return@send done(l.verified())
+      try {
+        val m = l.merge(JSONObject(json))
+        behind = m.behind
+        logFailure = null
+        SusCache.write(LOG_KEY, l.toJson().toString())
+        done(true)
+      } catch (x: Chains.ChainException) {
+        logFailure = x.message
+        android.util.Log.w("Suslik", "circles: the log does not verify: ${x.message}")
+        done(false)
+      } catch (x: Exception) {
+        logFailure = x.message
+        done(false)
+      }
+    }
+  }
+
+  /** Forgets everything circles kept (this server has no circles, or another account signed in). */
+  fun forget(c: Context) {
+    log = null
+    SusCache.forget(LOG_KEY)
+    keepPresent(c, false)
+  }
+
+  // ---------------------------------------------------------------- the askers' keys
+
+  private val credPubs = HashMap<String, MutableList<String>>()
+
+  /** Keeps the credential keys a GET /api/v1/askers answer lists (each is checked against the chain before use). */
+  fun keepAskers(c: Context, answer: JSONObject) {
+    keepHost(c, answer.optString("host").takeIf { it.isNotEmpty() })
+    val people = answer.optJSONArray("people") ?: return
+    synchronized(credPubs) {
+      credPubs.clear()
+      for (i in 0 until people.length()) {
+        val d = people.optJSONObject(i)?.optJSONArray("devices") ?: continue
+        for (j in 0 until d.length()) {
+          val o = d.optJSONObject(j) ?: continue
+          val pub = o.optString("cred_pub").takeIf { it.isNotEmpty() && o.opt("cred_pub") is String } ?: continue
+          credPubs.getOrPut(o.optString("asker")) { ArrayList() }.add(pub)
+        }
+      }
+    }
+  }
+
+  fun keys(c: Context): AskCard.Keys = object : AskCard.Keys {
+    override fun askerHost(): String? = host(c)
+    override fun credPubs(asker: String): List<String> = synchronized(credPubs) { credPubs[asker]?.toList() ?: emptyList() }
+  }
+
+  // ---------------------------------------------------------------- requests
+
+  /** One gateway call; [done] gets the answer, or the error (and its code). */
+  fun send(tdlib: Tdlib, method: String, path: String, body: String?, idem: String?, done: (String?, GatewayError?) -> Unit) {
+    if (SusDemo.isActive) android.util.Log.i("Suslik", "circles $method $path")
+    val f = SusFunctions.Api(method, path, body, true)
+    f.idempotencyKey = idem
+    tdlib.client().send(f) { res ->
+      UI.post {
+        val text = (res as? TdApi.Text)?.text
+        if (text != null) return@post done(text, null)
+        val e = res as? TdApi.Error
+        done(null, GatewayError.of(e?.code ?: 0, e?.message.orEmpty()))
+      }
+    }
+  }
+
+  fun queue(c: Context): Circles.Queue {
+    SusCache.init(c)
+    return queue ?: Circles.Queue.parse(SusCache.read(QUEUE_KEY)?.text).also { queue = it }
+  }
+
+  private fun saveQueue() {
+    queue?.let { SusCache.write(QUEUE_KEY, it.toJson()) }
+  }
+
+  /** What an open screen hears about the writes it queued. */
+  interface Listener {
+    fun sent(w: Circles.Write, json: String)
+    fun refused(w: Circles.Write, e: GatewayError)
+  }
+
+  var listener: Listener? = null
+
+  /** Sends what waits, oldest first; offline, it waits for the next try. */
+  fun flush(c: Context, tdlib: Tdlib) {
+    val q = queue(c)
+    if (flushing) return
+    val next = q.first() ?: return
+    flushing = true
+    send(tdlib, next.method, next.path, next.body, next.idem) { json, e ->
+      flushing = false
+      if (json == null && e != null && Circles.unreachable(e.status, e.message)) return@send
+      q.done(next)
+      saveQueue()
+      if (json != null) listener?.sent(next, json) else if (e != null) listener?.refused(next, e)
+      if (next.direct) postDirect(c, next.body)
+      flush(c, tdlib)
+    }
+  }
+
+  /** The direct narrowing path: the same signed envelope to desk-gate's /v1/narrow on the asker host. */
+  fun postDirect(c: Context, body: String) {
+    val host = host(c) ?: return
+    if (SusDemo.isActive) {
+      android.util.Log.i("Suslik", "circles direct narrow to $host")
+      return
+    }
+    Thread {
+      runCatching {
+        val client = okhttp3.OkHttpClient()
+        val req = okhttp3.Request.Builder().url("https://$host${Circles.NARROW}")
+          .post(okhttp3.RequestBody.create(okhttp3.MediaType.parse("application/json"), body)).build()
+        client.newCall(req).execute().close()
+      }
+    }.start()
+  }
+
+  /**
+   * Signs [leaves] in one envelope (one biometric) and sends it: queued when it can wait, at once when it needs the
+   * server. [extra] rides beside the envelope (content rows, a blob, a text). [done] gets the answer once there is one
+   * (null when it was queued for later, or refused: already said on screen through [refused]).
+   */
+  fun signed(
+    c: ViewController<*>, tdlib: Tdlib, title: String, what: String, op: String, leaves: List<Map<String, Any?>>,
+    extra: Map<String, Any?>?, method: String, path: String, about: String, direct: Boolean, needsServer: Boolean,
+    refused: (GatewayError?) -> Unit, done: (String?) -> Unit,
+  ) {
+    val ctx = c.context()
+    val l = log(ctx)
+    val key = SusApproverKey.keyId()
+    if (l == null || !l.verified() || key == null) return refused(null)
+    val prepared = try {
+      @Suppress("UNCHECKED_CAST")
+      Circles.prepare(l, op, key, SusApproverKey.nextCounter(ctx, l.maxCounter(key)), leaves as List<Map<String, Any>>)
+    } catch (e: Exception) {
+      return refused(null)
+    }
+    SusApproverKey.sign(c, title, what, prepared.message) { sig ->
+      if (sig == null) return@sign
+      @Suppress("UNCHECKED_CAST")
+      val body = Circles.body(prepared.signed(sig), extra as Map<String, Any>?)
+      val w = Circles.Write(method, path, body, about, direct, needsServer)
+      if (needsServer) {
+        send(tdlib, method, path, body, w.idem) { json, e ->
+          if (json != null) {
+            if (direct) postDirect(ctx, body)
+            refresh(ctx, tdlib) { done(json) }
+          } else refused(e)
+        }
+        return@sign
+      }
+      queue(ctx).add(w)
+      saveQueue()
+      done(null)
+      flush(ctx, tdlib)
+    }
+  }
+
+  /** The day the owner is on, YYYY-MM-DD, for "no part about today". */
+  fun today(): String = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
+
+  /** The device's approver state from the chain (the banner), with this device's key. */
+  fun deviceState(c: Context): CircleLog.DeviceState = log(c)?.deviceState(SusApproverKey.keyId(), System.currentTimeMillis())
+    ?: CircleLog.DeviceState.NO_GENESIS
+
+  /** The banner for that state (app-local words), or null when this device approves. */
+  fun banner(c: Context): String? = when (deviceState(c)) {
+    CircleLog.DeviceState.NO_GENESIS -> words.get("banner.no_genesis")
+    CircleLog.DeviceState.NOT_APPROVER -> words.get("banner.not_approver")
+    CircleLog.DeviceState.PROVISIONAL -> words.get("banner.provisional")
+    CircleLog.DeviceState.REVOKED -> words.get("banner.revoked")
+    CircleLog.DeviceState.ROTATION_PENDING -> log(c)?.state()?.pendingRotations?.lastOrNull()?.let {
+      words.get("banner.rotation_pending", "date", me.jagajaga.suslik.core.When.day(it.effectiveMs / 1000))
+    }
+    CircleLog.DeviceState.APPROVER -> null
+  }
+
+  /** The head-behind alarm (app-local), or null. */
+  fun alarm(): Pair<String, String>? {
+    val chain = behind.firstOrNull() ?: return null
+    val comp = words.component("desk-core")
+    if (chain.isEmpty()) return null
+    return (words.get("heads.behind.title") ?: return null) to (words.get("heads.behind.text", "component", comp) ?: "")
+  }
+}
