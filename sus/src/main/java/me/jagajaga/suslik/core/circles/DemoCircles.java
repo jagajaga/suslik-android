@@ -347,15 +347,15 @@ public final class DemoCircles {
       "Your evening on " + dayWords(d1) + " is mostly free (18:00–23:00 Dana's time).", true, false, null, now - 3 * 3600000L, forged);
     addCard("ak_TOMASWHERE000002", AS_TOMAS, TOMAS, WORK, "Will you be around in the office in " + new SimpleDateFormat("MMMM", Locale.ENGLISH).format(new Date(now + d2 * 86400000L)) + "?", "en", "Europe/Berlin",
       part(0, "whereabouts", day(d2), day(d2 + 6), "country", "draft", null),
-      "Alex is away in Portugal, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".",
-      "You are away in Portugal, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".", true, false, null, now - 5 * 3600000L, false);
+      "Alex is away in Marvelia, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".",
+      "You are away in Marvelia, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".", true, false, null, now - 5 * 3600000L, false);
     addCard("ak_DANAPLANS0000003", AS_DANA, DANA, CLOSE, "What are your plans around " + dayWords(d3) + "? Morning or afternoon better for a call?", "en", "Europe/Lisbon",
       part(0, "plans", day(d3), day(d3), "free_busy_day", "no_draft", "policy_precision"),
       null, null, true, false, m("person", DANA, "intent", "plans", "contour", null, "precision", "segments", "was", "free_busy_day", "once_ok", true), now - 2 * 3600000L, false);
     addCard("ak_INESBOOK0000004", AS_INES, INES, CLOSE, "¿Me recomiendas un libro para el tren?", "es", "Europe/Madrid",
       part(0, "recommendation", null, null, "quotable", "draft", null),
-      "From Alex: «Anything by Tove Jansson for a long train ride.»",
-      "From you: «Anything by Tove Jansson for a long train ride.»", false, true, null, now - 30 * 60000L, false);
+      "From Alex: «Anything by Ilse Varnholm for a long train ride.»",
+      "From you: «Anything by Ilse Varnholm for a long train ride.»", false, true, null, now - 30 * 60000L, false);
   }
 
   static Map<String, Object> part (long n, String intent, String from, String to, String precision, String status, String reason) {
@@ -541,7 +541,7 @@ public final class DemoCircles {
       {"scan", "Scan the QR in the terminal"}, {"enrol", "Set up circles"}, {"recoveryShown", "Write this code down. It is shown once."},
       {"recoveryTypeBack", "Type the code back"}, {"devices", "Devices"}, {"history", "Asks and answers"}, {"asks", "Asks"},
       {"componentsMismatch", "The server's keys don't match the code. Don't continue."}, {"recover", "Use my recovery code"},
-      {"stopAll", "Stop all release"}, {"liftStop", "Release again"}, {"addTrip", "Add a trip"}, {"tripFormat", "2027-03-04 \u2013 2027-03-09, Portugal, Lisbon"},
+      {"stopAll", "Stop all release"}, {"liftStop", "Release again"}, {"addTrip", "Add a trip"}, {"tripFormat", "2027-03-04 \u2013 2027-03-09, Marvelia, Port Ostrin"},
       {"isThisATrip", "Is this a trip?"}, {"delete", "Delete"}
     };
     JSONObject o = new JSONObject();
@@ -763,7 +763,7 @@ public final class DemoCircles {
     JSONArray qs = new JSONArray();
     if (genesis != null && !cards.isEmpty()) {
       Map<String, Object> trip = m("trip", "tr_lisbon2q", "sha", Proto.hx("demo-trip".getBytes(StandardCharsets.UTF_8)), "contours", l("ct_tr6vp4jc"));
-      Map<String, Object> q = m("v", 1L, "kind", "trip", "text", "Is this a trip: Lisbon, " + dayWords(38) + " – " + dayWords(44) + "?",
+      Map<String, Object> q = m("v", 1L, "kind", "trip", "text", "Is this a trip: Port Ostrin, " + dayWords(38) + " – " + dayWords(44) + "?",
         "detail", "From 3 events in your calendar.",
         "answers", l(m("id", "yes", "label", "Yes, a trip", "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, false))),
           m("id", "no", "label", "No", "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, true)))));
@@ -875,12 +875,12 @@ public final class DemoCircles {
     return o.put("people", people);
   }
 
-  /** The candidate trip the demo's calendar suggests (invented: a week in Portugal), until he confirms or deletes it. */
+  /** The candidate trip the demo's calendar suggests (invented: a week in Marvelia), until he confirms or deletes it. */
   private static String candidateTrip, candidateSha;
 
   private static void seedTrip () throws JSONException {
-    candidateTrip = "tr_PORTUG4L";
-    Map.Entry<String, Map<String, Object>> c = CircleLog.newContent(Circles.tripContent(day(38) + " \u2013 " + day(44) + ", Portugal, Lisbon"));
+    candidateTrip = "tr_MARVE1IA";
+    Map.Entry<String, Map<String, Object>> c = CircleLog.newContent(Circles.tripContent(day(38) + " \u2013 " + day(44) + ", Marvelia, Port Ostrin"));
     content.put(c.getKey(), Proto.b64u(Dcbor.encode(c.getValue())));
     candidateSha = c.getKey();
   }

@@ -53,16 +53,16 @@ public class CirclesSettingsTest {
   }
 
   @Test public void aTripIsTypedAsOneLine () throws Exception {
-    String c = Circles.tripContent("2027-03-04 – 2027-03-09, Portugal, Lisbon");
+    String c = Circles.tripContent("2027-03-04 – 2027-03-09, Marvelia, Port Ostrin");
     JSONObject o = new JSONObject(c);
     assertEquals("2027-03-04", o.getString("from"));
     assertEquals("2027-03-09", o.getString("to"));
-    assertEquals("Portugal", o.getString("country"));
-    assertEquals("Lisbon", o.getString("city"));
-    assertEquals("2027-03-04 – 2027-03-09, Portugal, Lisbon", Circles.tripLine(c));
-    assertTrue(new JSONObject(Circles.tripContent("2027-03-04 to 2027-03-09, Portugal")).isNull("city"));
-    assertNull("ends before it starts", Circles.tripContent("2027-03-09 - 2027-03-04, Portugal"));
-    assertNull(Circles.tripContent("next week, Portugal"));
+    assertEquals("Marvelia", o.getString("country"));
+    assertEquals("Port Ostrin", o.getString("city"));
+    assertEquals("2027-03-04 – 2027-03-09, Marvelia, Port Ostrin", Circles.tripLine(c));
+    assertTrue(new JSONObject(Circles.tripContent("2027-03-04 to 2027-03-09, Marvelia")).isNull("city"));
+    assertNull("ends before it starts", Circles.tripContent("2027-03-09 - 2027-03-04, Marvelia"));
+    assertNull(Circles.tripContent("next week, Marvelia"));
     assertEquals("", Circles.tripLine("not json"));
   }
 
@@ -80,7 +80,7 @@ public class CirclesSettingsTest {
     assertEquals(id, conf.getString("id"));
     assertNull(trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "candidate"));
     // edited: a new content row, its hash in the leaf, the row in `content`
-    String text = Circles.tripContent("2027-05-01 – 2027-05-03, Spain, Madrid");
+    String text = Circles.tripContent("2027-05-01 – 2027-05-03, Velmora, Castrel");
     Map.Entry<String, Map<String, Object>> row = CircleLog.newContent(text);
     Map<String, Object> rows = new LinkedHashMap<>();
     rows.put(row.getKey(), row.getValue());
@@ -88,7 +88,7 @@ public class CirclesSettingsTest {
     extra.put("content", rows);
     assertTrue(post(Circles.CHANGES, "trip.confirm", Collections.singletonList(Circles.tripConfirm(log, id, row.getKey(), false)), extra) instanceof String);
     assertEquals(text, log.text(row.getKey()));
-    assertEquals("2027-05-01 – 2027-05-03, Spain, Madrid", trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "confirmed").getString("line"));
+    assertEquals("2027-05-01 – 2027-05-03, Velmora, Castrel", trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "confirmed").getString("line"));
     assertEquals(1L, log.state().version("release", "trip:" + id) - 1);
     assertTrue(post(Circles.CHANGES, "trip.confirm", Collections.singletonList(Circles.tripConfirm(log, id, row.getKey(), true)), null) instanceof String);
     assertEquals(0, AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips").length());
@@ -132,7 +132,7 @@ public class CirclesSettingsTest {
     assertEquals(close, Dcbor.map(b.get("receivers"), "receivers").get("circles"));
     assertEquals("I run on Sunday mornings.", log.text(row.getKey()));
     assertTrue(post(Circles.CHANGES, "quote.mark", Collections.singletonList(
-      Circles.quoteMark(log, "edge:7d1c2a90-0000-4000-8000-00000000a001", "Alex likes Tove Jansson.", Collections.singletonList("ct_fa2lk6xe"), close, Collections.emptyList())), null) instanceof String);
-    assertEquals(AskCard.textSha("Alex likes Tove Jansson."), log.state().latest("release", "quote:edge:7d1c2a90-0000-4000-8000-00000000a001").body().get("sha256"));
+      Circles.quoteMark(log, "edge:7d1c2a90-0000-4000-8000-00000000a001", "Alex likes Ilse Varnholm.", Collections.singletonList("ct_fa2lk6xe"), close, Collections.emptyList())), null) instanceof String);
+    assertEquals(AskCard.textSha("Alex likes Ilse Varnholm."), log.state().latest("release", "quote:edge:7d1c2a90-0000-4000-8000-00000000a001").body().get("sha256"));
   }
 }

@@ -219,7 +219,7 @@ public final class Circles {
     "^\\s*(\\d{4}-\\d{2}-\\d{2})\\s*(?:\u2013|\u2014|-|to)\\s*(\\d{4}-\\d{2}-\\d{2})\\s*,\\s*([^,]+?)\\s*(?:,\\s*([^,]+?)\\s*)?$");
 
   /**
-   * A trip typed as one line, "2027-03-04 – 2027-03-09, Portugal, Lisbon" (the city may be left out), as its content:
+   * A trip typed as one line, "2027-03-04 – 2027-03-09, Marvelia, Port Ostrin" (the city may be left out), as its content:
    * JSON text {from, to, country, city}; null when it does not read as one or ends before it starts.
    */
   public static String tripContent (String line) {

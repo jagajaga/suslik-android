@@ -168,6 +168,24 @@ public class CardRulesTest {
     assertEquals(Proto.hex(Proto.leafHash(page)), sender.get("page_leaf"));
   }
 
+  /**
+   * A decision's `to` is the card's channel, asker and person and nothing else: for a group card fed-signer refuses
+   * any `members` but exactly the asking peer's root fingerprint, so the app never names members itself.
+   */
+  @Test public void aGroupDecisionsToNamesNoMembers () throws Exception {
+    JSONObject it = item("ak_DANAAVAIL00000001");
+    Map<String, Object> card = obj(it);
+    card.put("channel", "group");
+    card.put("members", Collections.singletonList("not-the-peers-root-fingerprint"));
+    AskCard c = verify(resigned(it, card), null);
+    assertEquals(AskCard.Failure.NONE, c.failure);
+    Map<String, Object> to = new LinkedHashMap<>();
+    to.put("channel", "group");
+    to.put("asker", c.asker());
+    to.put("person", c.person());
+    for (Map<String, Object> leaf : c.leaves(new AskCard.Send(), log.heads().get("approvers"))) assertEquals(to, leaf.get("to"));
+  }
+
   @Test public void addASentenceSignsTheTemplateBodyThenTheSentence () throws Exception {
     AskCard c = AskCard.verify(item("ak_DANAAVAIL00000001"), log, keys(null), System.currentTimeMillis(), today);
     AskCard.Send s = new AskCard.Send();
