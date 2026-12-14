@@ -36,7 +36,7 @@ public final class CircleWords {
     Map<String, Object> a = all;
     if (a != null) return a;
     try (InputStream in = CircleWords.class.getClassLoader().getResourceAsStream("circles/words.json")) {
-      if (in == null) throw new IllegalStateException("circles/words.json is missing");
+      if (in == null) throw new IllegalStateException("the app's own circles words are not in the build");
       ByteArrayOutputStream out = new ByteArrayOutputStream();
       byte[] buf = new byte[8192];
       int n;

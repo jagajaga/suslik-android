@@ -24,3 +24,5 @@ me/jagajaga/suslik/core/DemoLive.java | Instant.toString() | demo data: the serv
 me/jagajaga/suslik/core/CardCheck.java | substring(0, 10) | a card number's 19 digits, not a time
 me/jagajaga/suslik/cache/SusCache.kt | .take(10) | 16 characters of a hash, not a time
 me/jagajaga/suslik/core/DemoBackups.java | Instant.toString() | demo data: the server's ISO snapshotAt
+me/jagajaga/suslik/circles/SusAskersController.kt | .take(10) | 16 characters of a passkey's hash, not a time
+me/jagajaga/suslik/core/circles/DemoCircles.java | SimpleDateFormat | demo data: the invented asks' days and the trip's "2027-03-04" days
