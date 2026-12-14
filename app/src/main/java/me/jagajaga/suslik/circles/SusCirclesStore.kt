@@ -410,7 +410,7 @@ object SusCirclesStore {
     ?: CircleLog.DeviceState.NO_GENESIS
 
   /** The banner for that state (app-local words), or null when this device approves. */
-  fun banner(c: Context, words: JSONObject? = null): String? = if (suspended(c)) suspendedLine(c, words) else when (deviceState(c)) {
+  fun banner(c: Context, answerWords: JSONObject? = null): String? = if (suspended(c)) suspendedLine(c, answerWords) else when (deviceState(c)) {
     CircleLog.DeviceState.NO_GENESIS -> words.get("banner.no_genesis")
     CircleLog.DeviceState.NOT_APPROVER -> words.get("banner.not_approver")
     CircleLog.DeviceState.PROVISIONAL -> words.get("banner.provisional")
@@ -422,10 +422,10 @@ object SusCirclesStore {
   }
 
   /** "Suspended until {date}: a recovery is removing it", in the answer's [words] when they have it. */
-  fun suspendedLine(c: Context, words: JSONObject?): String {
+  fun suspendedLine(c: Context, answerWords: JSONObject?): String {
     val until = suspendedUntil(c)
     val day = if (until in 1 until Long.MAX_VALUE) me.jagajaga.suslik.core.When.day(until / 1000) else ""
-    return (words?.optString("line.approver.suspended")?.takeIf { it.isNotBlank() } ?: Circles.PLACEHOLDER_APPROVER_SUSPENDED).replace("{date}", day)
+    return (answerWords?.optString("line.approver.suspended")?.takeIf { it.isNotBlank() } ?: Circles.PLACEHOLDER_APPROVER_SUSPENDED).replace("{date}", day)
   }
 
   /** The head-behind alarm (app-local), or null. */
