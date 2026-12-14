@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SMOKE = os.path.join(HERE, 'smoke.sh')
 BACKDROP = os.path.join(ROOT, 'app/src/main/java/me/jagajaga/suslik/ui/glass/GlassBackdrop.kt')
+POPUP = os.path.join(ROOT, 'app/src/main/java/org/thunderdog/challegram/widget/PopupLayout.java')
 
 
 def smoke():
@@ -124,6 +125,14 @@ class TheAppSaysWhenItIsIn(unittest.TestCase):
         # "in" only once the fade is done, on the frame after it is drawn
         self.assertRegex(kt, r'if \(t < 1f\) host\.postInvalidateOnAnimation\(\)\n\s*else if \(pending\) \{ pending = false; '
                              r'host\.postOnAnimation \{ logState\("in"\) \} \}')
+
+    def test_only_popups_that_show_their_backdrop_copy_one(self):
+        # A "more" menu's BackgroundView stays at alpha 0: a copy it made was never drawn, never "in", and every shot
+        # of a menu waited the full 10 s.
+        with open(POPUP) as f:
+            java = f.read()
+        self.assertRegex(java, r'MediaViewController\) && showsBackground\(\)\) \{\n\s*backgroundView\.glassScrim\.capture\(')
+        self.assertRegex(java, r'return animationType == ANIMATION_TYPE_SIMPLE \|\| animationType == ANIMATION_TYPE_CUSTOM;')
 
 
 if __name__ == '__main__':
