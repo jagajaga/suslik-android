@@ -180,10 +180,12 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       w("widenings")?.let { addHeader(it) }
       addCard(widenings.map { r ->
         val b = r.body()
-        val line = if (b["contour"] is String) cw.get("widen.contour", "person", personName(pe), "contour", b["contour"] as String)
-        else cw.get("widen.intent", "person", personName(pe), "intent", cw.intent(b["intent"] as? String ?: "").orEmpty(),
-          "precision", cw.precision(b["precision"] as? String ?: "none").orEmpty(), "was", "")
-        row(R.id.btn_suslikAskerWidening, R.drawable.baseline_remove_circle_24, line.orEmpty(), w("revoke"), SusMemoryRows.PURPLE, r)
+        // under "Remembered for them", shaped as the policy rows above: the intent and its precision (a contour: its
+        // widen.contour line); the remove icon revokes it
+        if (b["contour"] is String) row(R.id.btn_suslikAskerWidening, R.drawable.baseline_remove_circle_24,
+          cw.get("widen.contour", "contour", b["contour"] as String).orEmpty(), null, SusMemoryRows.PURPLE, r)
+        else row(R.id.btn_suslikAskerWidening, R.drawable.baseline_remove_circle_24, cw.intent(b["intent"] as? String ?: "").orEmpty(),
+          cw.precision(b["precision"] as? String ?: "none"), SusMemoryRows.PURPLE, r)
       })
     }
     w("previewAsk", "person" to personName(pe))?.let { add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL)); addCard(listOf(button(R.id.btn_suslikAskerPreview, R.drawable.baseline_visibility_24, it))) }
@@ -219,8 +221,9 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
         val st = d.optString("state")
         val (title, detail) = Circles.deviceRow(w("device.passkey"), d.optString("line"), d.optString("cred_sha256"), d.optLong("registered_at"),
           When.nowSeconds(), When.local())
+        // a passkey that may have been copied (copied_at; its line says so) is red whatever its state
         row(R.id.btn_suslikAskerDevice, R.drawable.baseline_fingerprint_24, title, detail.ifEmpty { null },
-          if (st == "confirmed") SusMemoryRows.GREEN else if (st == "revoked") SusMemoryRows.GREY else SusMemoryRows.AMBER, d)
+          if (copied(d)) SusMemoryRows.RED else if (st == "confirmed") SusMemoryRows.GREEN else if (st == "revoked") SusMemoryRows.GREY else SusMemoryRows.AMBER, d)
       })
     }
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -352,6 +355,13 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     val credSha = d.optString("cred_sha256")
     val credPub = d.opt("cred_pub") as? String
     val options = ArrayList<Pair<String, () -> Unit>>()
+    // a copied passkey: revoke it, or invite the person again (either clears the flag); nothing to confirm
+    if (copied(d)) {
+      w("revoke")?.let { label -> options += label to { revokeDevice(log, label, asker, credSha) } }
+      w("invite")?.let { label -> options += label to { invite(log) } }
+      if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }
+      return
+    }
     when (d.optString("state")) {
       "registered" -> w("confirmDevice")?.let { label -> options += label to {
         if (credPub == null || Proto.credHash(credPub) != credSha) UI.showToast(w("cannotConfirm").orEmpty(), Toast.LENGTH_LONG)
@@ -364,10 +374,15 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       } }
       "pending", "nonce_sent" -> w("typeCode")?.let { label -> options += label to { typeCode(log, asker, credSha, credPub) } }
     }
-    w("removeDevice")?.let { label -> options += label to {
-      signed(label, "asker.revoke", listOf(Circles.revoke(log, asker, credSha)), "DELETE", Circles.ASKERS + "/" + asker + "?device=" + credSha, asker, direct = true)
-    } }
+    w("removeDevice")?.let { label -> options += label to { revokeDevice(log, label, asker, credSha) } }
     if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }
+  }
+
+  /** GET /askers flags a device whose passkey may have been copied with copied_at (null or absent: not flagged). */
+  private fun copied(d: JSONObject): Boolean = d.has("copied_at") && !d.isNull("copied_at")
+
+  private fun revokeDevice(log: me.jagajaga.suslik.core.circles.CircleLog, label: String, asker: String, credSha: String) {
+    signed(label, "asker.revoke", listOf(Circles.revoke(log, asker, credSha)), "DELETE", Circles.ASKERS + "/" + asker + "?device=" + credSha, asker, direct = true)
   }
 
   private fun typeCode(log: me.jagajaga.suslik.core.circles.CircleLog, asker: String, credSha: String, credPub: String?) {

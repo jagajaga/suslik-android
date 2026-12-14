@@ -408,4 +408,34 @@ public class AsksFlowTest {
     log.merge(get(Circles.LOGS + "?since=" + log.since()));
     assertTrue(log.askers().get(inv.asker).confirmed(credSha));
   }
+
+  static JSONObject device (String asker) throws Exception {
+    JSONArray people = get(Circles.ASKERS).getJSONArray("people");
+    for (int i = 0; i < people.length(); i++) {
+      JSONArray d = people.getJSONObject(i).getJSONArray("devices");
+      for (int j = 0; j < d.length(); j++) if (asker.equals(d.getJSONObject(j).getString("asker"))) return d.getJSONObject(j);
+    }
+    throw new AssertionError("no device of " + asker);
+  }
+
+  // GET /askers flags a passkey that may have been copied (copied_at, its line line.device.copied) until the device is
+  // revoked or the person invited again; no other device is flagged
+  @Test public void aCopiedPasskeyIsFlaggedUntilRevokedOrReinvited () throws Exception {
+    JSONObject words = get(Circles.ASKERS).getJSONObject("words");
+    JSONObject tomas = device(DemoCircles.AS_TOMAS);
+    assertTrue(tomas.get("copied_at") instanceof Long);
+    assertEquals(words.getString("line.device.copied"), tomas.getString("line"));
+    for (String other : new String[] {DemoCircles.AS_DANA, DemoCircles.AS_INES}) assertTrue(device(other).isNull("copied_at"));
+    String cred = tomas.getString("cred_sha256");
+    assertTrue(post("DELETE", Circles.ASKERS + "/" + DemoCircles.AS_TOMAS + "?device=" + cred,
+      Circles.body(sign("asker.revoke", Collections.singletonList(Circles.revoke(log, DemoCircles.AS_TOMAS, cred)), 110), null)) instanceof String);
+    assertTrue(device(DemoCircles.AS_TOMAS).isNull("copied_at"));
+    DemoCircles.setState("ready");
+    log = new CircleLog(DemoCircles.fingerprint());
+    log.merge(get(Circles.LOGS));
+    assertTrue(device(DemoCircles.AS_TOMAS).get("copied_at") instanceof Long);
+    Circles.Invite inv = Circles.invite(log, DemoCircles.TOMAS, System.currentTimeMillis() + 7 * 86400000L);
+    assertTrue(post("POST", Circles.INVITES, Circles.body(sign("asker.invite", Collections.singletonList(inv.leaf), 111), null)) instanceof String);
+    assertTrue(device(DemoCircles.AS_TOMAS).isNull("copied_at"));
+  }
 }

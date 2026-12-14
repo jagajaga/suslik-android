@@ -345,7 +345,7 @@ public final class AskCard {
       return;
     }
     if (held()) {
-      readyCode = "held";
+      readyCode = "check_held";
       return;
     }
     if (ownerOnly()) {

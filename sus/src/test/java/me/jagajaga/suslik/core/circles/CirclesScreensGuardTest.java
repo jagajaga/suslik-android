@@ -336,9 +336,39 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core 2e4b7730,
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core e7800330,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "5a6b16d7575c9ed14bc36e31d015b3c78851024ddba844abb8fb39716fba77f9";
+  static final String CORE_WORDS_SHA256 = "8255b74a7f6e87f3e3d1fc9ae49b1a8bb0757f0f8f306381e9f723ee91a4c289";
+
+  // desk-core's language packs (the demo renders answers, previews, days and the trip question with them) are
+  // jagajaga/suslik frontdesk/lang/<lang>.json at feat/circles-core e7800330, byte for byte
+  static final java.util.Map<String, String> LANG_PACK_SHA256 = java.util.Map.of(
+    "en", "4ababa2fe79af4b59552e34f1d76fb97d9e8ea945a8d281eed934c028dd42b77",
+    "ru", "781a36ea2568ce45070de0092823bf0eaa1c15f3d535b438b834e69c8f3d9827");
+
+  @Test public void theLanguagePacksAreVendoredAsTheyAre () throws Exception {
+    java.util.Set<String> found = new java.util.TreeSet<>();
+    try (java.util.stream.Stream<java.nio.file.Path> s = Files.list(java.nio.file.Paths.get("src/main/resources/circles/lang"))) {
+      s.forEach(f -> found.add(f.getFileName().toString().replace(".json", "")));
+    }
+    assertEquals("a pack for each language of core_words", new java.util.TreeSet<>(LANG_PACK_SHA256.keySet()), found);
+    for (java.util.Map.Entry<String, String> e : LANG_PACK_SHA256.entrySet()) {
+      assertEquals(e.getKey(), e.getValue(), Proto.hx(Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/lang/" + e.getKey() + ".json"))));
+      assertTrue(e.getKey(), DemoCircles.coreWords().has(e.getKey()));
+    }
+  }
+
+  // a device GET /askers flags as copied (copied_at) is red and offers Revoke and Re-invite, nothing to confirm
+  @Test public void aCopiedDeviceOffersRevokeAndReinvite () throws IOException {
+    String askers = code(read(DIR.resolve("SusAskersController.kt")));
+    assertTrue("flagged by copied_at", askers.contains("d.has(\"copied_at\") && !d.isNull(\"copied_at\")"));
+    assertTrue("red whatever its state", askers.contains("if (copied(d)) SusMemoryRows.RED else"));
+    String dev = askers.substring(askers.indexOf("private fun device("), askers.indexOf("private fun copied("));
+    String c = dev.substring(dev.indexOf("if (copied(d)) {"), dev.indexOf("when (d.optString(\"state\"))"));
+    assertTrue("Revoke", c.contains("w(\"revoke\")") && c.contains("revokeDevice(log, label, asker, credSha)"));
+    assertTrue("Re-invite", c.contains("invite(log)"));
+    assertTrue("nothing else", c.contains("return"));
+  }
 
   @Test public void theServerWordsAreVendoredAsTheyAre () throws Exception {
     byte[] b = Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/core_words.json"));
@@ -420,7 +450,8 @@ public class CirclesScreensGuardTest {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     String r = asks.substring(asks.indexOf("private fun remember("), asks.indexOf("private fun sendOnce("));
     assertTrue("the leaf is checked", r.contains("c.checkWiden(leaf)"));
-    assertTrue("what is shown is the leaf's", r.contains("AskCard.widenShown(leaf,") && !r.contains("widenLine(c.widen()"));
+    assertTrue("what is shown is the leaf's", r.contains("AskCard.widenShown(leaf,") && !r.contains("(c.widen()"));
+    assertTrue("in widen.confirm's words, which name the person", r.contains("Circles.widenConfirm(shown,"));
     assertTrue("he confirms it before it is signed", r.indexOf("confirm(") < r.indexOf("sendOne("));
   }
 

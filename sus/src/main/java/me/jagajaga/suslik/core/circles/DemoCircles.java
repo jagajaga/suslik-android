@@ -140,6 +140,8 @@ public final class DemoCircles {
         enabled = true;
         reset("ready");
         try {
+          // desk-core gives a card its draft check held its own ready_reason (counted held in the digest)
+          redraft("ak_DANAAVAIL00000001", card -> card.put("ready_reason", "check_held"));
           JSONObject dana = cards.get("ak_DANAAVAIL00000001");
           dana.put("check", new JSONObject().put("state", "done").put("verdict", Dcbor.toJson(signedObj("draft-check", "verdict", heldVerdict(HELD_TEXT)))));
         } catch (JSONException e) {
@@ -449,18 +451,66 @@ public final class DemoCircles {
     return own("Anything by Ilse Varnholm for a long train ride.", "Что-нибудь Ильзе Варнхольм — для долгой дороги в поезде.");
   }
 
-  /** A day in the owner's language as desk-core renders it for him (frontdesk/lang t.date: "Sun 20 Dec", "вс, 20 дек"). */
-  static String ownDay (int plus) {
-    if (!"ru".equals(ownerLang())) return dayWords(plus);
-    String[] wd = {"пн", "вт", "ср", "чт", "пт", "сб", "вс"}, mo = {"янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"};
-    java.time.LocalDate d = java.time.LocalDate.now().plusDays(plus);
-    return (wd[d.getDayOfWeek().getValue() - 1] + ", " + d.getDayOfMonth() + " " + mo[d.getMonthValue() - 1]).replace(' ', '\u00a0');
+  /**
+   * desk-core's language pack for [lang] (jagajaga/suslik frontdesk/lang/&lt;lang&gt;.json, vendored byte for byte): the
+   * words it renders answers and digest questions with, its day names and months.
+   */
+  static JSONObject pack (String lang) {
+    JSONObject p = packs.get(lang);
+    if (p != null) return p;
+    try (java.io.InputStream in = DemoCircles.class.getClassLoader().getResourceAsStream("circles/lang/" + lang + ".json")) {
+      if (in == null) throw new IllegalStateException("desk-core's " + lang + " pack is not in the build");
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      byte[] buf = new byte[8192];
+      int n;
+      while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+      p = new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+    } catch (java.io.IOException | JSONException e) {
+      throw new IllegalStateException(e);
+    }
+    packs.put(lang, p);
+    return p;
   }
 
+  private static final Map<String, JSONObject> packs = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** A word of desk-core's pack in the owner's language (t.&lt;key&gt;), its {placeholders} filled. */
+  static String t (String key, String... kv) {
+    return tIn(ownerLang(), key, kv);
+  }
+
+  /** A word of desk-core's [lang] pack (t.&lt;key&gt;), its {placeholders} filled, as render.py fills them. */
+  static String tIn (String lang, String key, String... kv) {
+    String s = pack(lang).optJSONObject("t").optString(key);
+    for (int i = 0; i + 1 < kv.length; i += 2) s = s.replace("{" + kv[i] + "}", kv[i + 1]);
+    return s;
+  }
+
+  /** A day in the owner's language as desk-core renders it for him ("Thu 21 Jan", "чт, 21 янв"). */
+  static String ownDay (int plus) {
+    return dayIn(ownerLang(), plus);
+  }
+
+  /** A day in English, as desk-core renders it for an English asker. */
   static String dayWords (int plus) {
-    // a day never breaks across lines ("Thu 21 / Jan"), as desk-core words it
-    SimpleDateFormat f = new SimpleDateFormat("EEE d MMM", Locale.ENGLISH);
-    return f.format(new Date(System.currentTimeMillis() + plus * 86400000L)).replace(' ', '\u00a0');
+    return dayIn("en", plus);
+  }
+
+  /**
+   * A day as desk-core's [lang] pack renders it (its t.date, weekdays and months), never broken across lines
+   * ("Thu 21 / Jan").
+   */
+  static String dayIn (String lang, int plus) {
+    JSONObject p = pack(lang);
+    java.time.LocalDate d = java.time.LocalDate.now().plusDays(plus);
+    String day = tIn(lang, "date", "weekday", p.optJSONArray("weekdays").optString(d.getDayOfWeek().getValue() - 1),
+      "day", String.valueOf(d.getDayOfMonth()), "month", p.optJSONArray("months").optString(d.getMonthValue() - 1));
+    return day.replace(' ', '\u00a0');
+  }
+
+  /** A date range in [lang] as desk-core joins one (t.range: "Thu 21 Jan–Wed 27 Jan", "чт, 21 янв – ср, 27 янв"). */
+  static String rangeIn (String lang, int from, int to) {
+    return tIn(lang, "range", "from", dayIn(lang, from), "to", dayIn(lang, to));
   }
 
   private static void seedAsks (boolean forged) throws JSONException {
@@ -473,9 +523,8 @@ public final class DemoCircles {
         ownDay(d1) + ": вечер (18:00–23:00; у собеседника 18:00–23:00) — в основном свободно."), true, false, null, now - 3 * 3600000L, forged);
     addCard("ak_TOMASWHERE000002", AS_TOMAS, TOMAS, WORK, "Will you be around in the office in " + new SimpleDateFormat("MMMM", Locale.ENGLISH).format(new Date(now + d2 * 86400000L)) + "?", "en", "Europe/Berlin",
       part(0, "whereabouts", day(d2), day(d2 + 6), "country", "draft", null),
-      "Alex is away in Marvelia, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".",
-      own("Alex is away in Marvelia, " + dayWords(d2) + " – " + dayWords(d2 + 6) + ".",
-        OWNER + " в поездке: Marvelia, " + ownDay(d2) + " – " + ownDay(d2 + 6) + "."), true, false, null, now - 5 * 3600000L, false);
+      tIn("en", "trip.country", "owner", OWNER, "country", "Marvelia", "from", dayWords(d2), "to", dayWords(d2 + 6)),
+      t("trip.country", "owner", OWNER, "country", "Marvelia", "from", ownDay(d2), "to", ownDay(d2 + 6)), true, false, null, now - 5 * 3600000L, false);
     addCard("ak_DANAPLANS0000003", AS_DANA, DANA, CLOSE, "What are your plans around " + dayWords(d3) + "? Morning or afternoon better for a call?", "en", "Europe/Lisbon",
       part(0, "plans", day(d3), day(d3), "free_busy_day", "no_draft", "policy_precision"),
       null, null, true, false, m("person", DANA, "intent", "plans", "contour", null, "precision", "segments", "was", "free_busy_day", "once_ok", true), now - 2 * 3600000L, false);
@@ -484,8 +533,8 @@ public final class DemoCircles {
       // his own statement, quoted as he wrote it (in his language) inside the frame desk-core renders: the body in the
       // asker's language when desk-core has a pack for it, else in his (render.body_lang, §6.2: no Spanish pack, so
       // Ines reads his language), the preview in his
-      own("From Alex: «" + statement() + "»", OWNER + " пишет: «" + statement() + "»"),
-      own("From Alex: «" + statement() + "»", OWNER + " пишет: «" + statement() + "»"),
+      t("quote.statement", "owner", OWNER, "text", statement()),
+      t("quote.statement", "owner", OWNER, "text", statement()),
       false, true, null, now - 30 * 60000L, false);
   }
 
@@ -512,7 +561,7 @@ public final class DemoCircles {
     Map<String, Object> card = m("v", 1L, "k", "card", "id", "cd_" + ask.substring(3), "ask", ask, "channel", "link", "asker", asker, "person", person, "circle", circle,
       "question", m("ask", askObj, "ask_sha256", askSha, "assertion", assertion),
       "parse", parse, "parts", l(part),
-      "body", draft ? m("kind", "template", "text", body, "lang", lang, "preview", preview, "preview_lang", "en") : null,
+      "body", draft ? m("kind", "template", "text", body, "lang", lang, "preview", preview, "preview_lang", ownerLang()) : null,
       "flag", flag, "device", "confirmed", "first", !receipt, "widen", widen,
       "risk", receipt ? l() : l(m("code", "first_ask", "dates", l(), "blocking", false)),
       "ready", draft && receipt, "ready_reason", draft ? (receipt ? "ready" : "first_ask") : "no_draft", "state", "open",
@@ -521,7 +570,7 @@ public final class DemoCircles {
     if (forged) {
       // the demo's forged card: its body changed after desk-core signed it (the app must refuse it)
       Map<String, Object> changed = new LinkedHashMap<>(card);
-      changed.put("body", m("kind", "template", "text", "Alex is free all week.", "lang", lang, "preview", "You are free all week.", "preview_lang", "en"));
+      changed.put("body", m("kind", "template", "text", "Alex is free all week.", "lang", lang, "preview", own("You are free all week.", "Вы свободны всю неделю."), "preview_lang", ownerLang()));
       signed.put("obj", changed);
       card = changed;
     }
@@ -919,10 +968,10 @@ public final class DemoCircles {
     JSONArray qs = new JSONArray();
     if (genesis != null && !cards.isEmpty()) {
       Map<String, Object> trip = m("trip", "tr_lisbon2q", "sha", Proto.hx("demo-trip".getBytes(StandardCharsets.UTF_8)), "contours", l("ct_tr6vp4jc"));
-      Map<String, Object> q = m("v", 1L, "kind", "trip", "text", own("Is this a trip: Port Ostrin, " + dayWords(38) + " – " + dayWords(44) + "?", "Это поездка? Port Ostrin, " + ownDay(38) + " – " + ownDay(44)),
-        "detail", own("From 3 events in your calendar.", "По трём событиям в вашем календаре."),
-        "answers", l(m("id", "yes", "label", own("Yes, a trip", "Да, поездка"), "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, false))),
-          m("id", "no", "label", own("No", "Нет"), "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, true)))));
+      Map<String, Object> q = m("v", 1L, "kind", "trip", "text", t("digest.trip", "place", "Port Ostrin", "from", ownDay(38), "to", ownDay(44)),
+        "detail", Plural.word(k -> "lang".equals(k) ? ownerLang() : pack(ownerLang()).optJSONObject("t").optString(k, null), "digest.trip_detail", 3).replace("{count}", "3"),
+        "answers", l(m("id", "yes", "label", t("digest.trip_yes"), "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, false))),
+          m("id", "no", "label", t("digest.trip_no"), "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, true)))));
       String sealed = Seal.seal(Seal.pub(scalar("audit-seed")), "digest", Dcbor.encode(q));
       Map<String, Object> item = m("v", 1L, "k", "digest", "id", "dq_trip1", "kind", "trip", "seq", 7L, "sealed_sha256", Proto.hx(Proto.unb64u(sealed)));
       qs.put(new JSONObject().put("id", "dq_trip1").put("from", "day-signer").put("item", Dcbor.toJson(signedObj("day-signer", "digest", item))).put("sealed", sealed));
@@ -948,17 +997,21 @@ public final class DemoCircles {
 
   /**
    * Today's automatic answers as desk-core keeps them (API.md AutoSummary): counts in clear, who got what in one part
-   * per release run sealed to the audit key (purpose digest). Invented: the 09:00 run told Tomas Vell about Tuesday
-   * afternoon; the 13:00 run told Ines Ortega about Saturday evening, and Dana Kirsch's ask about today fell back.
+   * per release run sealed to the audit key (purpose digest). Invented: the 09:00 run told Tomas Vell (English) that
+   * Alex is mostly free in two days; the 13:00 run told Ines Ortega (Spanish: no pack, so the owner's language,
+   * render.body_lang) that he is busy in five, and Dana Kirsch's ask about today fell back. Bodies are rendered with
+   * the asker's pack and previews with the owner's, as render.json's en-body/ru-preview cases do.
    */
   static JSONObject autoSummary (String today) throws JSONException {
     Map<String, Object> morning = m("v", 1L, "k", "auto_summary", "day", today,
-      "sent", l(m("ask", "ak_AUTOTOMAS00000001", "person", TOMAS, "intent", "availability", "body", "Alex is free on Tuesday afternoon.",
-        "preview", own("Alex is free on Tuesday afternoon.", "Alex свободен во вторник днём."))),
+      "sent", l(m("ask", "ak_AUTOTOMAS00000001", "person", TOMAS, "intent", "availability",
+        "body", tIn("en", "avail.free", "owner", OWNER, "dates", dayWords(2)),
+        "preview", t("avail.free", "owner", OWNER, "dates", ownDay(2)))),
       "fell_back", l());
     Map<String, Object> noon = m("v", 1L, "k", "auto_summary", "day", today,
-      "sent", l(m("ask", "ak_AUTOINES000000001", "person", INES, "intent", "plans", "body", "Alex has plans on Saturday evening.",
-        "preview", own("Alex has plans on Saturday evening.", "У Alex планы на вечер субботы."))),
+      "sent", l(m("ask", "ak_AUTOINES000000001", "person", INES, "intent", "plans",
+        "body", t("avail.busy", "owner", OWNER, "dates", ownDay(5)),
+        "preview", t("avail.busy", "owner", OWNER, "dates", ownDay(5)))),
       "fell_back", l(m("ask", "ak_AUTODANA00000001", "person", DANA, "reason", "today")));
     String pub = Seal.pub(scalar("audit-seed"));
     return new JSONObject().put("day", today).put("sent", 2).put("fell_back", 1)
@@ -1075,9 +1128,13 @@ public final class DemoCircles {
           .put("line", words().optString("line.invite." + state).replace("{date}", day)));
         String pubKey = askerPubs.get(a.id);
         for (Map.Entry<String, String> c : a.creds.entrySet()) {
+          // Tomas' passkey may have been copied (invented: desk-gate refused a sign-in two hours ago), flagged until the
+          // device is revoked or he is invited again (PROTOCOL.md §15 cred_count)
+          boolean copied = AS_TOMAS.equals(a.id) && !"revoked".equals(c.getValue()) && log.askersOf(pe).size() == 1;
           devices.put(new JSONObject().put("asker", a.id).put("cred_sha256", c.getKey()).put("cred_pub", pubKey == null ? JSONObject.NULL : pubKey)
             .put("state", c.getValue()).put("registered_at", System.currentTimeMillis() - (AS_DANA2.equals(a.id) ? 1 : 3) * 86400000L)
-            .put("line", words().optString("line.device." + c.getValue(), c.getValue())));
+            .put("copied_at", copied ? (Object) (System.currentTimeMillis() - 2 * 3600000L) : JSONObject.NULL)
+            .put("line", copied ? words().optString("line.device.copied") : words().optString("line.device." + c.getValue(), c.getValue())));
         }
       }
       people.put(new JSONObject().put("id", pe).put("circle", log.circleOf(pe) == null ? JSONObject.NULL : log.circleOf(pe)).put("registry_id", JSONObject.NULL)

@@ -105,7 +105,7 @@ public class CardRulesTest {
     assertTrue(held.ok());
     assertTrue(held.held());
     assertFalse(held.ready);
-    assertEquals("held", held.readyCode);
+    assertEquals("check_held", held.readyCode);
     assertFalse(held.sendableInOneTap());
   }
 
@@ -351,14 +351,7 @@ public class CardRulesTest {
       JSONObject counts = digest.getJSONObject("counts");
       Map<String, Integer> want = new LinkedHashMap<>();
       for (String k : List.of("ready", "no_draft", "review", "held")) want.put(k, counts.getInt(k));
-      if ("held".equals(state)) {
-        // desk-core works its ready_reason out without the draft check, so its digest counts the card the checker
-        // held as ready; the app holds it (no Send), and the row says so: the one card moves from ready to held
-        want.put("ready", want.get("ready") - 1);
-        want.put("held", want.get("held") + 1);
-        assertEquals(state, want, DigestGroups.digestCounts(by));
-        continue;
-      }
+      if ("held".equals(state)) assertTrue(state + " " + by, by.get(DigestGroups.HELD) > 0);    // check_held: held, as desk-core counts it
       assertEquals(state, want, DigestGroups.digestCounts(by));
       List<String> lines = new ArrayList<>();
       JSONArray dl = digest.getJSONArray("lines");
@@ -376,7 +369,7 @@ public class CardRulesTest {
     assertEquals(1, DigestGroups.count(List.of(q), ask -> false).values().stream().mapToInt(Integer::intValue).sum());
   }
 
-  /** Every readiness the card can come to is in desk-core's table (or is the app's name for one that is). */
+  /** Every readiness the card can come to is in desk-core's table. */
   @Test public void everyReadinessHasItsGroup () throws Exception {
     String src = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/java/me/jagajaga/suslik/core/circles/AskCard.java")), java.nio.charset.StandardCharsets.UTF_8);
     java.util.regex.Matcher m = java.util.regex.Pattern.compile("readyCode = \"([a-z_]+)\"").matcher(src);
@@ -384,10 +377,10 @@ public class CardRulesTest {
     int n = 0;
     for (; m.find(); n++) {
       String code = m.group(1);
-      assertTrue(code + " has no group", reasons.has(code) || "held".equals(code));
+      assertTrue(code + " has no group", reasons.has(code));
     }
     assertTrue(n > 10);
-    assertEquals("held", DigestGroups.group("held"));
+    assertEquals("held", DigestGroups.group("check_held"));
     assertEquals("held", DigestGroups.group("suspended"));
     assertEquals("review", DigestGroups.group("no_approval"));
     assertEquals("needs_answer", DigestGroups.group("no_draft"));
@@ -655,5 +648,21 @@ public class CardRulesTest {
     } catch (Chains.ChainException e) {
       assertTrue(e.getMessage(), e.getMessage().contains("pinned"));
     }
+  }
+
+  // the card's line no longer names the person (it is on his card); the confirm before signing does (e7800330)
+  @Test public void rememberConfirmNamesThePersonTheCardLineDoesNot () {
+    java.util.Map<String, Object> wd = new java.util.HashMap<>();
+    wd.put("intent", "availability");
+    wd.put("precision", "segments");
+    wd.put("was", "free_busy_day");
+    CircleWords en = CircleWords.of("en"), ru = CircleWords.of("ru");
+    assertEquals("Remember for Dana: " + en.intent("availability") + " as “" + en.precision("segments") + "”", Circles.widenConfirm(wd, en, "Dana", null));
+    assertEquals("Dana: запомнить " + ru.intent("availability") + " — «" + ru.precision("segments") + "»", Circles.widenConfirm(wd, ru, "Dana", null));
+    assertFalse(Circles.widenLine(wd, en, "Dana", null).contains("Dana"));
+    assertFalse(Circles.widenLine(wd, ru, "Dana", null).contains("Dana"));
+    java.util.Map<String, Object> contour = new java.util.HashMap<>();
+    contour.put("contour", "c_work");
+    assertEquals("Share more: also things from “Work”", Circles.widenConfirm(contour, en, "Dana", "Work"));
   }
 }

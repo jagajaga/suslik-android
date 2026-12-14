@@ -12,7 +12,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,12 +26,6 @@ import java.util.function.Predicate;
  */
 public final class DigestGroups {
   public static final String READY = "ready", HELD = "held", NEEDS_ANSWER = "needs_answer", REVIEW = "review";
-
-  /**
-   * The app's own name for a readiness desk-core names otherwise: a card the checker held ([AskCard#held]) is
-   * desk-core's hold.
-   */
-  private static final Map<String, String> SAME_AS = Collections.singletonMap("held", "hold");
 
   /** Each group's digest line (core_words lines.&lt;id&gt;) and its count in the digest's counts, in the digest's order. */
   private static final String[][] LINES = {{NEEDS_ANSWER, "no_draft"}, {REVIEW, "review"}, {HELD, "held"}};
@@ -60,9 +53,8 @@ public final class DigestGroups {
 
   /** The group [readyCode] (a card's ready_reason, or [AskCard#readyCode]) counts in. */
   public static String group (String readyCode) {
-    String code = SAME_AS.containsKey(readyCode) ? SAME_AS.get(readyCode) : readyCode;
     JSONObject reasons = table().optJSONObject("reasons");
-    String g = reasons == null || code == null ? null : reasons.optString(code, null);
+    String g = reasons == null || readyCode == null ? null : reasons.optString(readyCode, null);
     return g != null ? g : REVIEW;
   }
 

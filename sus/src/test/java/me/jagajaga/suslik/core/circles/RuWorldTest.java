@@ -31,7 +31,8 @@ import static org.junit.Assert.assertTrue;
  * and from the app's own words, has no Latin word left once what may stay in another language is taken out. That is
  * worked out from the data, never listed by hand: people's and the owner's names, what askers wrote (their questions,
  * earlier ones too), the answers that go to an asker in another language, and place names. The owner's own quotes are
- * his words, typed in his language: a preview quoting them is checked whole.
+ * his words, typed in his language: a preview quoting them is checked whole. An answer that may stay in the asker's
+ * language may stay only in its own row: a preview row ("На вашем языке") that repeats it is caught.
  * Circle names are the owner's own words, and the previews, translations and digest questions are made for him: those
  * must be Russian.
  */
@@ -51,8 +52,11 @@ public class RuWorldTest {
 
   private static final Pattern LATIN_WORD = Pattern.compile("\\p{IsLatin}{2,}");
 
-  /** The visible texts the Asks screen shows in [state], each with where it comes from; [allowed] gets what may stay. */
-  static Map<String, String> screen (String state, Set<String> allowed) throws Exception {
+  /**
+   * The visible texts the Asks screen shows in [state], each with where it comes from; [allowed] gets what may stay
+   * anywhere, [mine] what may stay in one row only (an answer in the asker's language, in its body row).
+   */
+  static Map<String, String> screen (String state, Set<String> allowed, Map<String, String> mine) throws Exception {
     assertTrue(DemoCircles.setState(state));
     CircleLog log = new CircleLog(DemoCircles.fingerprint());
     log.merge(AsksFlowTest.get(Circles.LOGS));
@@ -87,7 +91,8 @@ public class RuWorldTest {
       AutoSummary s = AutoSummary.open((Map<String, Object>) Dcbor.fromJson(sum.toString()), Proto.unhex(DemoCircles.auditSeedHex()));
       for (Map<String, Object> x : s.sent) {
         String body = (String) x.get("body"), preview = x.get("preview") instanceof String ? (String) x.get("preview") : null;
-        allowed.add(body);
+        shown.put("summary " + x.get("ask") + " body", body);
+        mine.put("summary " + x.get("ask") + " body", body);
         shown.put("summary " + x.get("ask") + " in his language", preview != null ? preview : body);
       }
     }
@@ -104,7 +109,7 @@ public class RuWorldTest {
         String body = String.valueOf(c.body().get("text"));
         shown.put(id + " body", body);
         // the answer goes to the asker in theirs when desk-core has words for it, else in the owner's (§6.2)
-        if (!"ru".equals(askLang) && DemoCircles.coreWords().has(askLang)) allowed.add(body);
+        if (!"ru".equals(askLang) && DemoCircles.coreWords().has(askLang)) mine.put(id + " body", body);
       }
       if (c.preview() != null) shown.put(id + " preview", c.preview());
       for (Map<String, Object> t : c.translations()) shown.put(id + " translation", String.valueOf(t.get("text")));
@@ -119,8 +124,14 @@ public class RuWorldTest {
 
   /** What is left of [text] once everything [allowed] is taken out. */
   static String rest (String text, Set<String> allowed) {
+    return rest(text, allowed, null);
+  }
+
+  /** What is left of [text] once everything [allowed], and [own] (what its row alone may keep), is taken out. */
+  static String rest (String text, Set<String> allowed, String own) {
     String r = text;
     List<String> longestFirst = new ArrayList<>(allowed);
+    if (own != null) longestFirst.add(own);
     longestFirst.sort((x, y) -> y.length() - x.length());
     for (String s : longestFirst) if (s != null && !s.isEmpty()) r = r.replace(s, " ");
     return r;
@@ -129,12 +140,13 @@ public class RuWorldTest {
   @Test public void aRussianOwnersAsksScreenIsRussian () throws Exception {
     for (String state : List.of("ready", "suspended", "no_approval", "held")) {
       Set<String> allowed = new LinkedHashSet<>();
-      Map<String, String> shown = screen(state, allowed);
+      Map<String, String> mine = new LinkedHashMap<>();
+      Map<String, String> shown = screen(state, allowed, mine);
       List<String> latin = new ArrayList<>();
       for (Map.Entry<String, String> e : shown.entrySet()) {
         String text = e.getValue();
         if (text == null || text.isEmpty()) continue;
-        Matcher m = LATIN_WORD.matcher(rest(text, allowed));
+        Matcher m = LATIN_WORD.matcher(rest(text, allowed, mine.get(e.getKey())));
         if (m.find()) latin.add(e.getKey() + ": " + text);
       }
       assertEquals(state + ": shown in Latin to a Russian owner", List.of(), latin);
@@ -145,10 +157,11 @@ public class RuWorldTest {
   @Test public void theCheckCatchesAnEnglishWorld () throws Exception {
     Locale.setDefault(Locale.ENGLISH);
     Set<String> allowed = new LinkedHashSet<>();
-    Map<String, String> shown = screen("ready", allowed);
+    Map<String, String> mine = new LinkedHashMap<>();
+    Map<String, String> shown = screen("ready", allowed, mine);
     Set<String> caught = new LinkedHashSet<>(), raw = new LinkedHashSet<>();
     for (Map.Entry<String, String> e : shown.entrySet())
-      if (e.getValue() != null && LATIN_WORD.matcher(rest(e.getValue(), allowed)).find()) {
+      if (e.getValue() != null && LATIN_WORD.matcher(rest(e.getValue(), allowed, mine.get(e.getKey()))).find()) {
         raw.add(e.getKey());
         caught.add(e.getKey().replaceAll("^ak_[A-Z0-9]+ ", "card ").replaceAll(" \\d+", ""));
       }
@@ -158,5 +171,6 @@ public class RuWorldTest {
     for (String k : List.of("ak_DANAAVAIL00000001 body", "ak_TOMASWHERE000002 body")) assertTrue(k + " stays: " + raw, !raw.contains(k));
     assertTrue("the Spanish asker's answer is the owner's language: " + raw, raw.contains("ak_INESBOOK0000004 body"));
     assertTrue("today's automatic answers are in the check: " + shown.keySet(), shown.keySet().stream().anyMatch(k -> k.startsWith("summary ")));
+    assertTrue("an English answer to an English asker stays in its own row: " + raw, !raw.contains("summary ak_AUTOTOMAS00000001 body"));
   }
 }

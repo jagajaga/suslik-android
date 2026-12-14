@@ -177,7 +177,6 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       queued -> w("willSendOnline")
       decided != null -> decided["line"] as? String
       c.state() == "changed" -> w("askChanged")
-      c.held() -> w("held") ?: cw.ready(c.readyCode, person)
       else -> cw.ready(c.readyCode, person)
     }
     val head = listOfNotNull(person, circle).joinToString(" · ")
@@ -284,7 +283,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       return refusedWrite(null)
     }
     val shown = AskCard.widenShown(leaf, c.widen())
-    val line = Circles.widenLine(shown, cw, personName(shown["person"] as? String), null) ?: return
+    val line = Circles.widenConfirm(shown, cw, personName(shown["person"] as? String), null) ?: return
     confirm(line, w("remember") ?: return, R.drawable.baseline_add_24) {
       sendOne(c, AskCard.Send().apply { widenLeaf = leaf })
     }
