@@ -13,6 +13,8 @@ kotlinx-serialization = "1.13.0"
 androidx-multidex = "2.0.1"
 androidx-annotation = "1.11.0"
 androidx-biometric = "1.4.0"
+# Circles: X-Wing (ML-KEM-768 + X25519) sealing and Argon2id recovery (sus/…/core/circles)
+bouncycastle = "1.83"
 androidx-collection = "1.7.0"
 androidx-interpolator = "1.0.0"
 
@@ -131,6 +133,7 @@ google-play-services-base-legacy = "17.6.0" # 18.0.0+ requires minSdk 21
 
 
 [libraries]
+bouncycastle-prov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
 desugaring = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugaring" }
 androidx-multidex = { module = "androidx.multidex:multidex", version.ref = "androidx-multidex" }
 

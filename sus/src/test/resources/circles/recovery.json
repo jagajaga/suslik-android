@@ -1,0 +1,51 @@
+{
+  "about": "Recovery blob (frontdesk/PROTOCOL.md \u00a76): out = Argon2id(code bytes, blob.salt, t, m KiB, p=1, 64); out[0:32] the recovery X-Wing seed (recovery_pub = its public key), out[32:64] the blob key; ct = AES-256-GCM(blob key, nonce, dcbor({recovery_approver, audit_seeds, pins: {fingerprint}}), aad 'suslik-recovery-blob-v1'). Written by the Android app's tests from proto.py + argon2-cffi; all values invented.",
+  "cases": [
+    {
+      "name": "small",
+      "t": 3,
+      "m_kib": 1024,
+      "code": "FXSF3L2RBP44P5KIKTFF2XUVYM",
+      "out_hex": "b6bb6286e29728608b3187406ffbc6b5a35cb581cabbdbe2d1d2deb7551747c499af2ce421a72f9e43be9b2f60d2e89f810be692cfbb005b2e15ff5065bc8b76",
+      "recovery_pub_sha256": "be4c17d2815ce8bcfde1bed2554feeb68fb1f7b0d2eb6b8edbfcec9d4cfc4eff",
+      "blob": {
+        "v": 1,
+        "salt": "s9Ov8-ci6aYbCy2s8zDYYA",
+        "nonce": "zKvXnaNCC1IjADLa",
+        "ct": "7k6Ivj-ICgl4oE8r5h04xQ-Yxh9LGH2Img1jCbiedF1fQEUMOHylySPnyRl2tA_DVJ4Gg6PVTWxIT_ikN4A7a4zbw4U3sgSfD-NlaCgOIclLOzn0C-Hm_fWzTsiQR4v274MfigraCoOOAKWynhJ5gGPu1MjNTMUnG29HFsq9A5CN42YSshhfjfGqTil2h_EC0Wd9U4Qc_OJuz7SuVqP2c32fUvKTL1-cG4M1VaD-qCZw4TwvIRlZ9wiJEnSuFM2rFrYfhE-hy38VlhuiLk4L_NA4_JSnrcxPjqn5ckgbIcUnKgshGwbQ6eNKy6ri0uDn7YJw1xcAbv98uE5DW7guA3LXGPkQ14YE"
+      },
+      "plain": {
+        "pins": {
+          "fingerprint": "ce2d1fc66237fd905aff10af3fdbe986d78e7e27e435638cd4f6250b944b5dcd"
+        },
+        "audit_seeds": [
+          "a054cdab99e1633735e5fea3a85abbe71fce1348c5049223eb2b0122ae461af3"
+        ],
+        "recovery_approver": "8d1fcb85e108be3fc8d8d9e916a528474cfe673ddd05ec7ad70e788f1220f6a8"
+      }
+    },
+    {
+      "name": "protocol",
+      "t": 3,
+      "m_kib": 262144,
+      "code": "P73GHG7FFNM3AWOQNLANHFRE5I",
+      "out_hex": "58fad2330fa00a869c3e463815ee50973b43869902718c295d707b483e6254f1b5e0109abfc65d4ab451939696eb0cfb0da3fdbc7a5c8e1c399b36c1d53eff59",
+      "recovery_pub_sha256": "33537a42bf02e26df9ffeb087b687738f116e81239c2e5d4241512ceb7448010",
+      "blob": {
+        "v": 1,
+        "salt": "ryYy82fR0A-gPMpCtLWwbQ",
+        "nonce": "Rm8loJje6dqBY_dY",
+        "ct": "_dwNqLGGMG65QyRktUY7IcmacCER8VUNDOXp3b3B0jeZBC2-gWAJmJqJGpnI8NUfiL1j6AXM6_UjibLZ2eqc6bZG-MsUMEIXi5AyTOQVZjW_Ga187vpMKBvBxOE0vOwcNtulhS6QGi6wNbVLddCZkNrfI_oFroYpRUbd7JkG_NHvxg4T3bUSSJGzd8vUpAG2bK1zvCghfNspxJ19JCLbH6Tf_QMyMebWW6Q0sKuk2lN8ZKEBhW0ngkvGTBElhm30M8BoNHDUhZ1MaGQONmLomIwbyqsWz7-KOhlm523PsS1yWSeb3g2NgXcV_Ny3PJT_EKURWR-uSgIE_RHEWjBs_W2qNnV0a23F"
+      },
+      "plain": {
+        "pins": {
+          "fingerprint": "df4a0ba5685c7c8a4e7b93b38f7e8d2ae6e7f7ff6b753be83e4fe93370f68f02"
+        },
+        "audit_seeds": [
+          "51e13ffa6e1a7969470bda6756b5c502124d6583d44e9d0ab768fef3ab86b26f"
+        ],
+        "recovery_approver": "e54d0ab8823ad104ebe3bfedb86685bb0b1211559bd68db9270e3afd7a501e14"
+      }
+    }
+  ]
+}

@@ -25,6 +25,7 @@ see `NOTICE`).
 * [AndroidX](https://developer.android.com/jetpack/androidx): basic Android components, CameraX, WorkManager, WebKit, Biometric
 * [Google Play services](https://developers.google.com/android/guides/releases) (base only) and [Firebase Messaging](https://firebase.google.com/support/release-notes/android): Google push (no Analytics)
 * [OkHttp](https://github.com/square/okhttp): HTTP and WebSocket (also the `sus` engine and `meetingsync/core`)
+* [Bouncy Castle](https://www.bouncycastle.org/): ML-KEM, X25519, SHA-3 and Argon2id for circles' sealing and recovery code (the `sus` engine)
 * [Transcoder](https://github.com/natario1/Transcoder): video compression on old Android versions
 * [ReLinker](https://github.com/KeepSafe/ReLinker): loading native libraries on old Android versions
 * [Konfetti](https://github.com/DanielMartinus/Konfetti): confetti animation
