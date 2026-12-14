@@ -88,6 +88,15 @@ object SusDemoLinks {
       activity.navigation().navigateTo(c)
       return true
     }
+    // demo-circles-show-<state>: that state, then its screen (enrol: setting circles up; forged, empty: Asks).
+    if (page.startsWith("demo-circles-show-")) {
+      val state = page.removePrefix("demo-circles-show-")
+      if (!me.jagajaga.suslik.core.circles.DemoCircles.setState(state)) return false
+      val tdlib = activity.currentTdlib()
+      activity.navigation().navigateTo(if (state == "enrol") me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
+        else me.jagajaga.suslik.circles.SusAsksController(activity, tdlib))
+      return true
+    }
     if (page.startsWith("demo-circles-")) return me.jagajaga.suslik.core.circles.DemoCircles.setState(page.removePrefix("demo-circles-"))
     if (page.startsWith("demo-contours-")) return me.jagajaga.suslik.core.DemoContours.setState(page.removePrefix("demo-contours-"))
     // feature: memory.page
