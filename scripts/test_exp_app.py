@@ -289,7 +289,8 @@ class Sync(unittest.TestCase):
         text = read(".github", "workflows", "experimental-sync.yml")
         run = code(text)
         self.assertIn("if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request' && "
-                      "github.repository == 'jagajaga/suslik-android' && (github.event_name == 'schedule' || github.actor == 'jagajaga')", text)
+                      "github.repository == 'jagajaga/suslik-android' && (github.event_name == 'schedule' || github.event_name == 'push' || "
+                      "github.actor == 'jagajaga')", text)
         self.assertIn("git merge --no-edit", run)
         self.assertIn("origin/spike", run)
         pushes = [p.strip() for p in re.findall(r"(?m)^\s*git push[^\n]*", run)]
@@ -299,6 +300,23 @@ class Sync(unittest.TestCase):
         self.assertIn("schedule:", text)
         self.assertIn("workflow_dispatch:", text)
         self.assertIn("gh issue create", run)
+
+    def test_a_push_to_spike_syncs_but_waits_until_spike_has_waited(self):
+        # GitHub's schedules fire hours late or not at all, so a push to spike keeps experimental going; a push merges
+        # only once spike's oldest commit that experimental lacks is MIN_LAG_HOURS old (one Exp build a day, not one per
+        # push), and a manual or scheduled run merges at once.
+        text = read(".github", "workflows", "experimental-sync.yml")
+        on = text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+        self.assertRegex(on, r"(?m)^  push:\n    branches: \[spike\]$")
+        self.assertIn("MIN_LAG_HOURS: ${{ github.event_name == 'push' && '20' || '' }}", text)
+        run = code(text)
+        gate = run.index('if [ -n "$MIN_LAG_HOURS" ]')
+        self.assertLess(run.index("git merge-base --is-ancestor origin/spike HEAD"), gate)
+        self.assertLess(gate, run.index("git merge --no-edit"))
+        self.assertIn("git log --reverse --format=%ct HEAD..origin/spike | head -1", run)
+        self.assertIn('echo "result=waiting"', run)
+        # waiting is not a merge: an open conflict issue stays open
+        self.assertIn("if: steps.merge.outputs.result == 'merged' || steps.merge.outputs.result == 'current'", text)
 
     def test_safety_job_runs_this_guard(self):
         self.assertIn("scripts/test_exp_app.py", trj.block("safety"))
