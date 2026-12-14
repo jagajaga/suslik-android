@@ -26,7 +26,7 @@ public class SusSyncGuardTest {
   /** The indicator's words, English and Russian, as a screen would write them in a string literal. */
   private static final String[] WORDS = {
     "\"Updating…\"", "\"Updating...\"", "\"Couldn't update", "Couldn\\'t update", "\"Offline ·", "Offline · updated", "hasn't been saved",
-    "didn't answer in", "\"Обновление…\"", "\"Не удалось обновить\"", "\"Не удалось обновить ·", "\"Нет сети ·", "обновлено только что",
+    "didn't answer in", "\"Обновление…\"", "\"Не удалось обновить\"", "\"Не удалось обновить ·", "\"Нет сети ·", "\"Нет связи ·", "Нет связи · обновлено", "обновлено только что",
     "ещё не сохранена",
   };
 
@@ -81,5 +81,7 @@ public class SusSyncGuardTest {
     String sync = read(APP.resolve("me/jagajaga/suslik/cache/SusSync.kt"));
     for (String w : WORDS) assertTrue("SusSync words it itself: " + w, !sync.contains(w));
     assertTrue(sync.contains("Freshness.offline(") && sync.contains("Freshness.updating(") && sync.contains("Freshness.couldNotUpdate("));
+    // Retry in the phone's language each time the capsule shows, not only the language it was built in
+    assertTrue(sync.substring(sync.indexOf("private fun show()")).contains("action.text = Freshness.retry()"));
   }
 }

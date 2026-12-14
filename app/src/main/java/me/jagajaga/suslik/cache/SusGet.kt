@@ -65,7 +65,7 @@ object SusGet {
   private fun fetch(owner: ViewController<*>, sync: SusSync?, path: String, saved: SusCache.Entry?, onAnswer: (String, Boolean) -> Unit, onFailure: (Problem) -> Unit) {
     val client = runCatching { TdlibManager.instance().current().client() }.getOrNull()
     if (client == null) {
-      if (saved == null) onFailure(Problem(Freshness.Failure.SERVER, 0, "Not signed in"))
+      if (saved == null) onFailure(Problem(Freshness.Failure.SERVER, 0, Freshness.notSignedIn()))
       return
     }
     client.send(SusFunctions.ApiGet(path, saved?.etag)) { r ->

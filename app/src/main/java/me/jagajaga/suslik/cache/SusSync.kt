@@ -257,6 +257,7 @@ class SusSync(private val owner: ViewController<*>, private val screen: String) 
       else -> Freshness.updating()
     }
     // Offline has no Retry: the screen asks again by itself when the network is back.
+    action.text = Freshness.retry() // in the phone's language now (it can change while the screen lives)
     action.visibility = if (failed) View.VISIBLE else View.GONE
     view.contentDescription = "sync · " + text.text + if (failed) " · " + action.text else ""
     view.isClickable = failed
