@@ -203,14 +203,28 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   private fun sendOne(c: AskCard, s: AskCard.Send?) {
     val heads = ha() ?: return refusedWrite(null)
     val send = s ?: AskCard.Send()
-    val leaves = c.leaves(send, heads)
+    // a Remember that is not this card's (or a second widening) is refused here, before anything is signed
+    val leaves = try { c.leaves(send, heads) } catch (e: me.jagajaga.suslik.core.circles.ProtoException) { return refusedWrite(null) }
     signed(w("send") ?: "", Circles.decideOp(leaves), leaves, "POST", Circles.DECISIONS, c.ask()) { json -> decided(json) }
   }
 
+  /**
+   * Remember: what is remembered is read from the widen leaf about to be signed, not from the card, and he confirms it;
+   * a leaf that is not this card's is refused before anything is signed (AskCard.checkWiden).
+   */
   private fun remember(c: AskCard) {
     val l = SusCirclesStore.log(context()) ?: return
-    val s = AskCard.Send().apply { widenLeaf = c.widenLeaf(l, false) }
-    sendOne(c, s)
+    val leaf = c.widenLeaf(l, false) ?: return
+    try {
+      c.checkWiden(leaf)
+    } catch (e: me.jagajaga.suslik.core.circles.ProtoException) {
+      return refusedWrite(null)
+    }
+    val shown = AskCard.widenShown(leaf, c.widen())
+    val line = Circles.widenLine(shown, cw, personName(shown["person"] as? String), null) ?: return
+    confirm(line, w("remember") ?: return, R.drawable.baseline_add_24) {
+      sendOne(c, AskCard.Send().apply { widenLeaf = leaf })
+    }
   }
 
   private fun sendOnce(c: AskCard) {
@@ -218,7 +232,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val heads = ha() ?: return
     val s = AskCard.Send().apply { widenLeaf = c.widenLeaf(l, true) }
     // "Send at this precision once" needs the server (a re-export follows): refused offline
-    val leaves = c.leaves(s, heads)
+    val leaves = try { c.leaves(s, heads) } catch (e: me.jagajaga.suslik.core.circles.ProtoException) { return refusedWrite(null) }
     signed(w("sendAtPrecisionOnce") ?: "", Circles.decideOp(leaves), leaves, "POST", Circles.DECISIONS, c.ask(), needsServer = true) { json -> decided(json) }
   }
 

@@ -540,10 +540,49 @@ public final class AskCard {
     }
     if (s.parts != null) sender.put("parts", s.parts);
     if (blocking()) sender.put("flagged", true);
-    if (s.widenLeaf != null) sender.put("widen", Proto.hex(Proto.leafHash(s.widenLeaf)));
+    if (s.widenLeaf != null) {
+      checkWiden(s.widenLeaf);
+      sender.put("widen", Proto.hex(Proto.leafHash(s.widenLeaf)));
+    }
     List<Map<String, Object>> out = new ArrayList<>(Arrays.asList(page, sender));
     if (s.widenLeaf != null) out.add(s.widenLeaf);
     if (s.substituteLeaf != null) out.add(s.substituteLeaf);
+    // a Remember is one widening, about this card: never a second one riding along
+    int widens = 0;
+    for (Map<String, Object> l : out) if (WIDEN_OP.equals(l.get("op"))) widens++;
+    if (widens != (s.widenLeaf != null ? 1 : 0)) throw new ProtoException("wrong_widen: a decision carries " + widens + " widenings");
+    return out;
+  }
+
+  static final String WIDEN_OP = "policy.widen";
+
+  /**
+   * A Remember leaf may be signed with this card only when it is this card's: a release policy.widen whose person is the
+   * card's person, whose from_ask is the card's ask, and whose obj names that person (the servers refuse a mismatch with
+   * wrong_widen, but a fold would still record the widening, so the app refuses first).
+   */
+  public void checkWiden (Map<String, Object> leaf) {
+    Map<String, Object> body = map(leaf.get("body"));
+    String person = person(), obj = str(leaf, "obj");
+    if (!WIDEN_OP.equals(leaf.get("op")) || !"release".equals(leaf.get("chain")) || person == null || ask() == null
+      || !person.equals(body.get("person")) || !ask().equals(body.get("from_ask")) || obj == null || !obj.startsWith("widen:" + person + ":")) {
+      throw new ProtoException("wrong_widen: the Remember is not this card's (" + body.get("person") + ", " + body.get("from_ask") + ")");
+    }
+  }
+
+  /**
+   * What a Remember shows him, read from the leaf he is about to sign (never from the card): its person, and its
+   * intent or contour, precision and once; with the card's current precision ("was") beside it for the line.
+   */
+  public static Map<String, Object> widenShown (Map<String, Object> leaf, Map<String, Object> cardWiden) {
+    Map<String, Object> body = map(leaf.get("body"));
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("person", body.get("person"));
+    if (body.get("contour") instanceof String) out.put("contour", body.get("contour"));
+    else out.put("intent", body.get("intent"));
+    out.put("precision", body.get("precision"));
+    out.put("once", body.get("once"));
+    if (cardWiden != null) out.put("was", cardWiden.get("was"));
     return out;
   }
 

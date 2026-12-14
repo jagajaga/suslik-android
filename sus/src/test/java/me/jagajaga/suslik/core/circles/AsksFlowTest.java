@@ -174,6 +174,70 @@ public class AsksFlowTest {
     assertEquals(1, log.widenings("pe_dana2kir").size());
   }
 
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> withBody (Map<String, Object> leaf, String key, Object value) {
+    Map<String, Object> l = new java.util.LinkedHashMap<>(leaf);
+    Map<String, Object> b = new java.util.LinkedHashMap<>((Map<String, Object>) leaf.get("body"));
+    b.put(key, value);
+    l.put("body", b);
+    return l;
+  }
+
+  private static void refused (AskCard c, AskCard.Send s, String why) {
+    try {
+      c.leaves(s, "h");
+      fail(why + " was signed");
+    } catch (ProtoException e) {
+      assertTrue(e.getMessage(), e.getMessage().startsWith("wrong_widen"));
+    }
+  }
+
+  // (1) a Remember shows what its leaf says, not what the card says
+  @Test public void aRememberShowsWhatItsLeafSigns () throws Exception {
+    AskCard plans = card(cards(), "ak_DANAPLANS0000003");
+    Map<String, Object> leaf = plans.widenLeaf(log, false);
+    Map<String, Object> shown = AskCard.widenShown(leaf, plans.widen());
+    assertEquals(plans.person(), shown.get("person"));
+    assertEquals(((Map<?, ?>) leaf.get("body")).get("intent"), shown.get("intent"));
+    Map<String, Object> other = withBody(withBody(leaf, "person", "pe_someone9"), "intent", "whereabouts");
+    Map<String, Object> shownOther = AskCard.widenShown(other, plans.widen());
+    assertEquals("pe_someone9", shownOther.get("person"));
+    assertEquals("whereabouts", shownOther.get("intent"));
+  }
+
+  // (2) a Remember about another person or another ask is never signed
+  @Test public void aRememberThatIsNotThisCardsIsRefused () throws Exception {
+    AskCard plans = card(cards(), "ak_DANAPLANS0000003");
+    Map<String, Object> leaf = plans.widenLeaf(log, false);
+    AskCard.Send s = new AskCard.Send();
+    s.widenLeaf = withBody(leaf, "person", "pe_tomas7ve");
+    refused(plans, s, "another person's widening");
+    s.widenLeaf = withBody(leaf, "from_ask", "ak_TOMASWHERE000002");
+    refused(plans, s, "a widening from another ask");
+    Map<String, Object> otherObj = new java.util.LinkedHashMap<>(leaf);
+    otherObj.put("obj", "widen:pe_tomas7ve:plans");
+    s.widenLeaf = otherObj;
+    refused(plans, s, "a widening of another person's object");
+    s.widenLeaf = leaf;
+    assertEquals(3, plans.leaves(s, "h").size());
+  }
+
+  // (3) exactly one widening rides on a Remember
+  @Test public void aDecisionCarriesExactlyOneWidening () throws Exception {
+    AskCard plans = card(cards(), "ak_DANAPLANS0000003");
+    AskCard.Send s = new AskCard.Send();
+    s.widenLeaf = plans.widenLeaf(log, false);
+    s.substituteLeaf = plans.widenLeaf(log, true);
+    refused(plans, s, "a second widening");
+    AskCard.Send none = new AskCard.Send();
+    none.substituteLeaf = plans.widenLeaf(log, false);
+    refused(plans, none, "a widening without a Remember");
+    AskCard.Send one = new AskCard.Send();
+    one.widenLeaf = plans.widenLeaf(log, false);
+    long widens = plans.leaves(one, "h").stream().filter(l -> "policy.widen".equals(l.get("op"))).count();
+    assertEquals(1, widens);
+  }
+
   @Test public void anOfflineDecisionIsQueuedWithItsKeyAndSentLater () throws Exception {
     AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
     List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"));

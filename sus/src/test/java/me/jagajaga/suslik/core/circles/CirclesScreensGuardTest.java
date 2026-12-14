@@ -295,6 +295,15 @@ public class CirclesScreensGuardTest {
     }
   }
 
+  // Remember shows what its leaf says and is checked before he confirms it
+  @Test public void rememberShowsItsLeaf () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    String r = asks.substring(asks.indexOf("private fun remember("), asks.indexOf("private fun sendOnce("));
+    assertTrue("the leaf is checked", r.contains("c.checkWiden(leaf)"));
+    assertTrue("what is shown is the leaf's", r.contains("AskCard.widenShown(leaf,") && !r.contains("widenLine(c.widen()"));
+    assertTrue("he confirms it before it is signed", r.indexOf("confirm(") < r.indexOf("sendOne("));
+  }
+
   @Test public void theScanSeesWhatItBans () {
     assertFalse(ownWords("x.kt", "addNote(\"Nothing to check here.\")").isEmpty());
     assertFalse(ownWords("x.kt", "button(R.id.x, 0, \"Save\")").isEmpty());
