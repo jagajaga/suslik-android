@@ -117,15 +117,14 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   }
 
   /**
-   * The demo's capture of Remove device offline: this phone's own key removed with the demo network down, signed
-   * without its prompt, so the shot shows the refusal. False until the page has its answer.
+   * The demo's capture of Remove device offline: this phone's own key removed once the page is up and the demo's
+   * network is down (the app's own offline check: refused before anything is signed). False until the page has its answer.
    */
   fun demoRemoveOffline(): Boolean {
     val l = SusCirclesStore.log(context()) ?: return false
     if (answer == null) return false
     val ap = l.state().approvers.values.firstOrNull { it.kind == "hardware" } ?: return false
-    me.jagajaga.suslik.core.FakeBackend.setNetwork("offline")
-    SusApproverKey.demoSignNext = true
+    me.jagajaga.suslik.settings.SusDemo.setNet(context(), "offline")
     removeDevice(l, ap)
     return true
   }

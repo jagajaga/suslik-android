@@ -416,7 +416,14 @@ public class CirclesScreensGuardTest {
     assertTrue("an approver change could be queued (pass needsServer = true):\n" + String.join("\n", queued), queued.isEmpty());
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
     String signed = store.substring(store.indexOf("fun signed("));
-    int at = signed.indexOf("val atSend = needsServer || Circles.signedAtSend(op, leaves)");
+    int at = signed.indexOf("val atSend = needsServer || Circles.signedAtSend(op, leaves as List<Map<String, Any>>)");
+    // offline it is refused before it is signed (no prompt for a change that cannot go), as the app's other actions are
+    int pre = signed.indexOf("if (atSend && !me.jagajaga.suslik.cache.SusNet.online()) return refused(GatewayError(0, \"\", \"offline\"))");
+    assertTrue("refused offline before signing", at >= 0 && pre > at && pre < signed.indexOf("SusApproverKey.sign("));
+    // and the refusal does not reload the page, which offline only adds the refresh capsule under the toast
+    String refusedWrite = code(read(DIR.resolve("SusCirclesBase.kt")));
+    refusedWrite = refusedWrite.substring(refusedWrite.indexOf("fun refusedWrite("), refusedWrite.indexOf("fun signed("));
+    assertTrue("no reload after an offline refusal", refusedWrite.contains("Circles.unreachable(e.status, e.message) -> return needsServer()"));
     assertTrue("the store decides by the op too", at >= 0 && at < signed.indexOf("Circles.Write(method, path, body, about, direct, atSend)")
       && at < signed.indexOf("if (atSend) {") && signed.indexOf("if (atSend) {") < signed.indexOf("queue(ctx).add(w)"));
     // a queue an older version left: its approver changes dropped as it loads, saved, logged, and said once on screen

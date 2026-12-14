@@ -85,7 +85,7 @@ object SusDemoLinks {
     // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, menu (Asks
     // under the open side menu, its badge), circle, auto,
     // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), invite, approvers,
-    // approversOffline (Remove device refused offline), enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
+    // approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
     // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
     // everyone), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
@@ -131,14 +131,20 @@ object SusDemoLinks {
           me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana, links[dana] ?: links.values.firstOrNull())
         }
         "approvers" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
-        // Remove device on this phone's key with the network down: its refusal ("needs a connection"), then back online
+        // the page opened with no network: what the phone saved, under the app's "Offline · updated …" (back online later)
+        "approversOpenedOffline" -> {
+          me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, "offline")
+          org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, "normal") }, 10_000)
+          me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
+        }
+        // Remove device on this phone's key once the network went down: its refusal ("needs your server"), then back online
         "approversOffline" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib).also { c ->
           var tries = 0
           fun tap() {
             if (c.isDestroyed) return
             if (c.demoRemoveOffline()) {
               android.util.Log.i("Suslik", "remove offline: true")
-              org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.core.FakeBackend.setNetwork("normal") }, 1500)
+              org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, "normal") }, 1500)
             } else if (++tries < 20) org.thunderdog.challegram.tool.UI.post({ tap() }, 500) else android.util.Log.i("Suslik", "remove offline: false")
           }
           // late enough that the capture (3 s after the link, then its dump) lands inside the toast's 3.5 s

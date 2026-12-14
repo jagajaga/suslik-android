@@ -367,6 +367,11 @@ object SusCirclesStore {
     val l = log(ctx)
     val key = SusApproverKey.keyId()
     if (l == null || !l.verified() || key == null) return refused(null)
+    // an approver change is never queued: it goes now or is refused (Circles.signedAtSend)
+    @Suppress("UNCHECKED_CAST")
+    val atSend = needsServer || Circles.signedAtSend(op, leaves as List<Map<String, Any>>)
+    // what must go now is refused offline before it is signed, as the app's other server-only actions are (SusNet)
+    if (atSend && !me.jagajaga.suslik.cache.SusNet.online()) return refused(GatewayError(0, "", "offline"))
     // a suspended device signs only stop.all, asker.revoke and asker.suspend: anything else is refused before signing
     @Suppress("UNCHECKED_CAST")
     if (suspended(ctx) && !Circles.suspendedMaySign(op, leaves as List<Map<String, Any>>)) return refused(null)
@@ -380,8 +385,6 @@ object SusCirclesStore {
       if (sig == null) return@sign
       @Suppress("UNCHECKED_CAST")
       val body = Circles.body(prepared.signed(sig), extra as Map<String, Any>?)
-      // an approver change is never queued: it goes now or is refused (Circles.signedAtSend)
-      val atSend = needsServer || Circles.signedAtSend(op, leaves)
       val w = Circles.Write(method, path, body, about, direct, atSend)
       if (atSend) {
         send(tdlib, method, path, body, w.idem) { json, e ->

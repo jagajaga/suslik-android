@@ -171,17 +171,8 @@ object SusApproverKey {
    * Signs [message] (the envelope's bytes: label ‖ C ‖ heads.approvers ‖ root) right after the owner's fingerprint,
    * face or passcode. [done] gets the raw r‖s signature, or null when he cancelled or it failed (already said).
    */
-  /** Demo only: the next [sign] skips its sheet (a capture of what follows it). */
-  @Volatile
-  var demoSignNext = false
-
   fun sign(c: ViewController<*>, title: String, what: String, message: ByteArray, done: (ByteArray?) -> Unit) {
     if (SusDemo.isActive) {
-      // a capture that needs what comes after the prompt (demoRemoveOffline): signed as if tapped
-      if (demoSignNext) {
-        demoSignNext = false
-        return done(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), message)))
-      }
       // the demo's stand-in for the prompt: the app's own option sheet, tapped like the real one
       c.showOptions("$title\n$what", intArrayOf(R.id.btn_suslikSecureTouch, R.id.btn_cancel),
         arrayOf(title, c.context().getString(R.string.Cancel)),

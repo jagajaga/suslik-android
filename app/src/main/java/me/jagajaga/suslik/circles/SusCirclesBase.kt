@@ -199,7 +199,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     if (isDestroyed) return
     when {
       e == null -> SusCirclesStore.banner(context(), answer?.optJSONObject("words"))?.let { UI.showToast(it, Toast.LENGTH_LONG) }
-      Circles.unreachable(e.status, e.message) -> needsServer()
+      // nothing changed on the server: no reload, which offline would only add "Couldn't update" under the toast
+      Circles.unreachable(e.status, e.message) -> return needsServer()
       // signed more than 10 minutes from the server's clock: how far off this device is
       e.code == "clock" && e.serverTime > 0 -> UI.showToast(Circles.clockLine(e.serverTime, System.currentTimeMillis(),
         cw.get("clock.ahead").orEmpty(), cw.get("clock.behind").orEmpty()), Toast.LENGTH_LONG)
