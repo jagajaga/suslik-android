@@ -122,7 +122,8 @@ public final class DemoCircles {
   /**
    * ready (an enrolled world with asks), enrol (no genesis yet), forged (one card's signature broken), empty (no asks),
    * stopped (ready, a confirmed trip, then Stop all release), held (ready, Dana's card with a held draft check),
-   * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), off (404).
+   * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), no_approval (ready, Dana's
+   * card not ready until a standard answer to her is approved), off (404).
    */
   public static synchronized boolean setState (String s) {
     switch (s) {
@@ -148,6 +149,15 @@ public final class DemoCircles {
         reset("ready");
         try {
           seedSuspended();
+        } catch (Exception e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
+      case "no_approval":
+        enabled = true;
+        reset("ready");
+        try {
+          redraft("ak_DANAAVAIL00000001", card -> card.put("ready_reason", "no_approval"));
         } catch (Exception e) {
           throw new IllegalStateException(e);
         }
@@ -364,12 +374,18 @@ public final class DemoCircles {
   /** Tomas suspended on the askers chain, and his card as desk-core holds it then: no body, not ready, "suspended". */
   private static void seedSuspended () throws Exception {
     sign(l3(Circles.suspend(log(), AS_TOMAS, true)), null);
-    String ask = "ak_TOMASWHERE000002";
+    redraft("ak_TOMASWHERE000002", card -> {
+      card.put("body", null);
+      card.put("ready_reason", "suspended");
+    });
+  }
+
+  /** [ask]'s card as desk-core redrafts it: [change] made, not ready, signed again. */
+  private static void redraft (String ask, java.util.function.Consumer<Map<String, Object>> change) throws JSONException {
     JSONObject item = cards.get(ask);
     Map<String, Object> card = new LinkedHashMap<>(Dcbor.map(Dcbor.map(Dcbor.fromJsonValue(item.get("card")), "card").get("obj"), "card"));
-    card.put("body", null);
+    change.accept(card);
     card.put("ready", false);
-    card.put("ready_reason", "suspended");
     item.put("card", Dcbor.toJson(signedObj("desk-core", "card", card)));
     item.put("card_sha256", Proto.dhash(card));
   }

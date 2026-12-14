@@ -148,10 +148,13 @@ public class CirclesScreensGuardTest {
   @Test public void aSuspendedAskersCardSaysWhy () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("the status line is the ready word", asks.contains("else -> cw.ready(c.readyCode, person)"));
-    assertTrue("the reason row names the suspension", asks.contains("if (c.readyCode == \"suspended\" && c.parts().none { it[\"status\"] != \"draft\" && it[\"reason\"] == \"suspended\" })")
-      && asks.contains("cw.reason(\"suspended\", person)"));
+    assertTrue("suspended and no_approval hold the whole card", asks.contains("private val HELD_WHOLE = setOf(\"suspended\", \"no_approval\")"));
+    String rows = asks.replaceAll("\\s+", " ");
+    assertTrue("the reason row says why once, unless a part or the status line already does",
+      rows.contains("if (c.readyCode in HELD_WHOLE && c.parts().none { it[\"status\"] != \"draft\" && it[\"reason\"] == c.readyCode }) { val why = cw.reason(c.readyCode, person) if (why != status) rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, why, null, SusMemoryRows.GREY) }"));
     String words = new String(Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/words.json")), java.nio.charset.StandardCharsets.UTF_8);
-    for (String k : new String[] {"\"ready.suspended\"", "\"reason.suspended\""}) assertEquals(k + " in en and ru", 2, words.split(k, -1).length - 1);
+    for (String k : new String[] {"\"ready.suspended\"", "\"reason.suspended\"", "\"ready.no_approval\"", "\"reason.no_approval\""})
+      assertEquals(k + " in en and ru", 2, words.split(k, -1).length - 1);
   }
 
   @Test public void aHeldVerdictIsConfirmedOnlyOnItsOwnScreen () throws IOException {
@@ -311,9 +314,9 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core e474e811,
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core 7fe49800,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "f8bc6390f436cc70712753e2e060a21026900035e85bb2ea75227d14e9b18c65";
+  static final String CORE_WORDS_SHA256 = "cc4bbb41bcc9998f3ae937c3b457e1fb6132f1bc6d54b16d2b3c33793173739c";
 
   @Test public void theServerWordsAreVendoredAsTheyAre () throws Exception {
     byte[] b = Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/core_words.json"));

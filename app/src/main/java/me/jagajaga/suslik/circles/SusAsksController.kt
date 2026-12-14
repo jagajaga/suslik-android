@@ -32,6 +32,9 @@ internal object SusAsksCards {
   var words: JSONObject? = null
 }
 
+/** Ready codes that hold a whole card, not a part: the card says why in a reason row (PROTOCOL.md 8.4). */
+private val HELD_WHOLE = setOf("suspended", "no_approval")
+
 /**
  * Asks (docs/CIRCLES.md §8.1, §8.3–§8.5, §15.1), a section next to Inbox; push kind `asks` and suslik://asks open it.
  * On top, the digest: "Send N ready" (a sheet listing every ready text and its recipient, above one Send and one
@@ -153,9 +156,12 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, cw.intent(p["intent"] as? String ?: "other").orEmpty(),
         cw.reason(p["reason"] as? String ?: "other", person), SusMemoryRows.GREY)
     }
-    // a suspended asker's card has no body and may have no part that says why: say it once, the way a hold is said
-    if (c.readyCode == "suspended" && c.parts().none { it["status"] != "draft" && it["reason"] == "suspended" })
-      rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, cw.reason("suspended", person), null, SusMemoryRows.GREY)
+    // a card held as a whole (suspended, no_approval) says why once, the way a hold is said, unless a part already
+    // does or the status line above already reads the same
+    if (c.readyCode in HELD_WHOLE && c.parts().none { it["status"] != "draft" && it["reason"] == c.readyCode }) {
+      val why = cw.reason(c.readyCode, person)
+      if (why != status) rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, why, null, SusMemoryRows.GREY)
+    }
     val risks = c.risks().mapNotNull { r ->
       @Suppress("UNCHECKED_CAST")
       val dates = (r["dates"] as? List<Any>)?.map { it.toString() }.orEmpty()

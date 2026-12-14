@@ -415,6 +415,12 @@ public final class AskCard {
         return;
       }
     }
+    // desk-core's own proof store (no standard answer to this person approved yet): taken as given, since it can only
+    // hold a card back, never make one ready
+    if ("no_approval".equals(str(card, "ready_reason"))) {
+      readyCode = "no_approval";
+      return;
+    }
     ready = true;
     readyCode = "ready";
   }
