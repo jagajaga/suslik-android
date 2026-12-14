@@ -45,7 +45,35 @@ calm() {
     fi
   done
 }
-shot() { sleep 0.5; calm; adb exec-out screencap -p > "$OUT/$1.png"; dump "$OUT/$1.xml"; echo "shot $1"; }
+shot() {
+  local tb=off; sleep 0.5; calm
+  # the taskbar is looked for just before and just after the screenshot (it can come and go within seconds)
+  [ -n "${TASKBAR_CHECK:-}" ] && taskbar_on && tb=on
+  adb exec-out screencap -p > "$OUT/$1.png"
+  [ -n "${TASKBAR_CHECK:-}" ] && taskbar_on && tb=on
+  dump "$OUT/$1.xml"
+  [ -n "${TASKBAR_CHECK:-}" ] && taskbar_seen "$1" $tb
+  echo "shot $1"
+}
+# A tablet-sized screen makes the launcher draw a taskbar of the emulator's own apps (and their pictures) over the
+# bottom of every capture. The window list says whether it is on screen; a UI dump cannot (it holds the focused app's
+# window only). taskbar_seen records "on" or "off" beside the shot (<shot>.taskbar) and fails the run on "on".
+taskbar_on() { adb shell dumpsys window windows | awk '/^ *Window #[0-9]+ Window\{/ { t = ($0 ~ / u0 Taskbar\}/) } t && /isOnScreen=true/ { f = 1 } END { exit !f }'; }
+taskbar_seen() { echo "$2" > "$OUT/$1.taskbar"; [ "$2" = off ] || fail "the launcher's taskbar is on screen in $1"; }
+# For the tablet sizes the launcher goes (and with it the taskbar). SystemUI crashes once on that package change
+# (OverviewProxyService: an NPE, then a restart; it stayed up after that in the probe of 2026-12-14), so this waits
+# until the same SystemUI has been up for 20 s. The app is started by its own intents, which need no launcher.
+no_taskbar() {
+  local L=com.google.android.apps.nexuslauncher p q="" up=0
+  adb shell pm list packages -e $L | tr -d '\r' | grep -qx "package:$L" || return 0
+  adb shell pm disable-user --user 0 $L >/dev/null 2>&1
+  for _ in $(seq 1 36); do
+    sleep 5; p=$(adb shell pidof com.android.systemui | tr -d '\r')
+    if [ -n "$p" ] && [ "$p" = "$q" ]; then up=$((up + 5)); [ $up -ge 20 ] && break; else up=0; fi
+    q=$p
+  done
+  echo "launcher off for the tablet sizes (SystemUI $p up ${up} s)"; calm
+}
 tap() { local xy; xy=$(ui "$@") || { echo "::warning::not found on screen: $*"; return 1; }; adb shell input tap $xy; }
 fail() { echo "::error::$1"; FAIL=1; }
 # The device adb reaches must be the emulator this job started (SUSLIK_AVD, .github/scripts/emulator-slot.sh). The
@@ -704,6 +732,9 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
   IFS=, read -r -a SIZES <<< "${CAPTURE_SIZES:-1080x2400 420,720x1600 320}"
   [ -n "${PAGES// /}" ] && for size in "${SIZES[@]}"; do
     set -- $size
+    # smallest width in dp: 600 and over is a tablet's
+    TW=${1%%x*}; TH=${1#*x}; [ $(( (TW < TH ? TW : TH) * 160 / $2 )) -ge 600 ] && no_taskbar
+    TASKBAR_CHECK=1
     adb shell wm size "$1"; adb shell wm density "$2"; sleep 3
     for theme in light night; do
       front_link "settings/theme-$theme"; sleep 3
