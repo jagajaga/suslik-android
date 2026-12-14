@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 SMOKE = os.path.join(HERE, 'smoke.sh')
 BACKDROP = os.path.join(ROOT, 'app/src/main/java/me/jagajaga/suslik/ui/glass/GlassBackdrop.kt')
+SCRIM = os.path.join(ROOT, 'app/src/main/java/me/jagajaga/suslik/ui/glass/GlassScrim.kt')
 POPUP = os.path.join(ROOT, 'app/src/main/java/org/thunderdog/challegram/widget/PopupLayout.java')
 
 
@@ -125,6 +126,14 @@ class TheAppSaysWhenItIsIn(unittest.TestCase):
         # "in" only once the fade is done, on the frame after it is drawn
         self.assertRegex(kt, r'if \(t < 1f\) host\.postInvalidateOnAnimation\(\)\n\s*else if \(pending\) \{ pending = false; '
                              r'host\.postOnAnimation \{ logState\("in"\) \} \}')
+
+    def test_the_scrim_draws_the_copy_from_its_first_frame(self):
+        # Gated on coverage > 0, a first draw in the copy's own millisecond (coverage 0) skipped it, nothing asked for
+        # the fade's next frame, and the sheet kept the plain dim for good; on the device about one sheet in four.
+        with open(SCRIM) as f:
+            kt = f.read()
+        self.assertIn('if (snapshot.isReady) snapshot.draw(c, rect, 0f, 1f)', kt)
+        self.assertNotRegex(kt, r'if \(cov > 0f\) snapshot\.draw')
 
     def test_only_popups_that_show_their_backdrop_copy_one(self):
         # A "more" menu's BackgroundView stays at alpha 0: a copy it made was never drawn, never "in", and every shot
