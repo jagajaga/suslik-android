@@ -270,7 +270,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
       retitle()
       rebuild()
     }
-    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
+    // a title can be a name from the log (a person's page): it follows the log once it is here
+    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) { retitle(); rebuild() } }
   }
 
   companion object {

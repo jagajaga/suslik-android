@@ -775,14 +775,19 @@ public final class DemoCircles {
   static JSONObject digest () throws JSONException {
     JSONObject o = page("Today's digest", "Questions wait for your digest at 09:00 and 19:00.");
     JSONArray ready = new JSONArray();
+    int noDraft = 0;
     for (Map.Entry<String, JSONObject> e : cards.entrySet()) {
       if (e.getValue().opt("decided") instanceof JSONObject) continue;
       JSONObject card = e.getValue().getJSONObject("card").getJSONObject("obj");
       if (card.optBoolean("ready")) ready.put(card.optString("id"));
+      else if ("no_draft".equals(card.optString("ready_reason"))) noDraft++;
     }
     o.put("at", System.currentTimeMillis() / 1000 - 3600).put("next_at", System.currentTimeMillis() / 1000 + 6 * 3600).put("release_at", JSONObject.NULL);
-    o.put("ready", ready).put("counts", new JSONObject().put("ready", ready.length()).put("no_draft", 1).put("held", 0).put("expiring", 0));
-    o.put("lines", new JSONArray().put(new JSONObject().put("id", "no_draft").put("text", "1 question needs your own answer.")));
+    o.put("ready", ready).put("counts", new JSONObject().put("ready", ready.length()).put("no_draft", noDraft).put("held", 0).put("expiring", 0));
+    // the digest's lines as desk-core words them, only for what there is
+    JSONArray lines = new JSONArray();
+    if (noDraft > 0) lines.put(new JSONObject().put("id", "no_draft").put("text", words().optString("lines.no_draft").replace("{n}", Integer.toString(noDraft))));
+    o.put("lines", lines);
     o.put("expiring", new JSONArray());
     JSONArray qs = new JSONArray();
     if (genesis != null && !cards.isEmpty()) {

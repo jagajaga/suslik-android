@@ -333,12 +333,32 @@ class SusTripController(context: Context, tdlib: Tdlib, private val trip: String
       dialog.setOnDismissListener { if (picker === dialog) picker = null }
       picker = dialog
       org.thunderdog.challegram.support.ViewSupport.showDatePicker(dialog)
+      liquid(dialog)
     }
     pick(from, null) { f ->
       pick(to?.takeIf { it >= f } ?: f, f) { t ->
         from = f
         to = t
         rebuild()
+      }
+    }
+  }
+
+  /**
+   * The system picker in the app's look: the cards' rounded corners on the page's filling, and its buttons in sentence
+   * case ("Cancel", "OK") like every other button here, not Material 2's capitals.
+   */
+  private fun liquid(dialog: android.app.DatePickerDialog) {
+    val r = org.thunderdog.challegram.tool.Screen.dp(me.jagajaga.suslik.ui.glass.GlassCards.RADIUS_DP + 10f).toFloat()
+    val card = android.graphics.drawable.GradientDrawable().apply {
+      cornerRadius = r
+      setColor(org.thunderdog.challegram.theme.Theme.fillingColor())
+    }
+    dialog.window?.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(card, org.thunderdog.challegram.tool.Screen.dp(20f)))
+    for (b in intArrayOf(android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEGATIVE)) {
+      dialog.getButton(b)?.apply {
+        isAllCaps = false
+        setTextColor(org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.textNeutral))
       }
     }
   }

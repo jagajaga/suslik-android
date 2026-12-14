@@ -63,7 +63,8 @@ object SusDemoLinks {
     // feature: asks.list, circles.edit
     // The demo front desk in one of its states (core DemoCircles: ready, enrol, forged, empty, off); suslik://asks and
     // suslik://settings/circles open it.
-    // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, circle, auto,
+    // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, menu (Asks
+    // under the open side menu, its badge), circle, auto,
     // people, person, invite, approvers, enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
     // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
@@ -71,6 +72,8 @@ object SusDemoLinks {
     // a sheet or field another capture left open would sit over the next screen
     if (page.startsWith("demo-circles-open-") || page.startsWith("demo-circles-show-")) {
       for (i in 0 until 4) activity.currentPopupWindow?.hideWindow(false) ?: break
+      // and the side menu another capture ("menu") left open
+      activity.getDrawer()?.takeIf { it.isVisible }?.close(0f, null)
     }
     if (page.startsWith("demo-circles-open-")) {
       val tdlib = activity.currentTdlib()
@@ -79,6 +82,10 @@ object SusDemoLinks {
       val dana = "pe_dana2kir"
       val c: org.thunderdog.challegram.navigation.ViewController<*> = when (val screen = page.removePrefix("demo-circles-open-")) {
         "asks" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
+        // Asks with the side menu open over it: the menu's Asks badge beside the page's "{n} waiting for you"
+        "menu" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also {
+          activity.getDrawer()?.let { d -> org.thunderdog.challegram.tool.UI.post({ d.open() }, 2500) }
+        }
         "circle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_close3fr")
         "auto" -> me.jagajaga.suslik.circles.SusCircleAutoController(activity, tdlib, "tc_close3fr")
         "people" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib)
