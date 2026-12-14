@@ -355,8 +355,9 @@ public final class DemoCircles {
   }
 
   static String dayWords (int plus) {
+    // a day never breaks across lines ("Thu 21 / Jan"), as desk-core words it
     SimpleDateFormat f = new SimpleDateFormat("EEE d MMM", Locale.ENGLISH);
-    return f.format(new Date(System.currentTimeMillis() + plus * 86400000L));
+    return f.format(new Date(System.currentTimeMillis() + plus * 86400000L)).replace(' ', '\u00a0');
   }
 
   private static void seedAsks (boolean forged) throws JSONException {
@@ -659,7 +660,7 @@ public final class DemoCircles {
       appendJson(b);
       return previewAnswer().toString();
     }
-    if (p.startsWith(Circles.PEOPLE + "/") && p.endsWith("/asks")) return page("Asks and answers", "").put("items", new JSONArray()).toString();
+    if (p.startsWith(Circles.PEOPLE + "/") && p.endsWith("/asks")) return page(words().optString("title.history"), "").put("items", history()).toString();
     if (p.startsWith(Circles.ASKS + "/")) {
       String[] parts = p.substring(Circles.ASKS.length() + 1).split("/");
       if (parts.length == 2 && "undo".equals(parts[1])) {
@@ -802,6 +803,21 @@ public final class DemoCircles {
     }
     o.put("questions", qs).put("marks", new JSONArray()).put("summary", genesis != null && !cards.isEmpty() ? autoSummary(day(0)) : JSONObject.NULL);
     return o;
+  }
+
+  /** A person's past questions and answers, each sealed to the audit key (purpose history) as dCBOR {text} (invented). */
+  static JSONArray history () throws JSONException {
+    String pub = Seal.pub(scalar("audit-seed"));
+    String[][] past = {
+      {"ak_DANAHIST00000001", "Free for coffee on Saturday? · Alex's Saturday is mostly free.", "5"},
+      {"ak_DANAHIST00000002", "Are you around for the Marvelia trip planning call? · Alex is busy that afternoon.", "12"},
+    };
+    JSONArray out = new JSONArray();
+    for (String[] h : past) {
+      long at = System.currentTimeMillis() - Long.parseLong(h[2]) * 86400000L;
+      out.put(new JSONObject().put("ask", h[0]).put("at", at).put("sealed", Seal.seal(pub, "history", Dcbor.encode(m("text", h[1])))));
+    }
+    return out;
   }
 
   /**

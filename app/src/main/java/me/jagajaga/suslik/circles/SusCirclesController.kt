@@ -243,8 +243,9 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
 /** A trip's dates as days and its place: ("21 Jan – 27 Jan 2027", "Marvelia, Port Ostrin"), or null for no trip. */
 internal fun tripParts(content: String): Pair<String, String>? {
   val o = runCatching { JSONObject(content) }.getOrNull() ?: return null
-  val from = me.jagajaga.suslik.core.When.day(o.optString("from")) ?: return null
-  val to = me.jagajaga.suslik.core.When.day(o.optString("to")) ?: return null
+  // each day kept on one line ("Jan 21, 2027"): a narrow screen breaks at the dash, never inside a day
+  val from = me.jagajaga.suslik.core.When.day(o.optString("from"))?.let { me.jagajaga.suslik.core.When.unbreakable(it) } ?: return null
+  val to = me.jagajaga.suslik.core.When.day(o.optString("to"))?.let { me.jagajaga.suslik.core.When.unbreakable(it) } ?: return null
   val place = listOfNotNull(o.optString("country").ifEmpty { null }, if (o.opt("city") is String) o.optString("city") else null).joinToString(", ")
   return (if (from == to) from else "$from \u2013 $to") to place
 }

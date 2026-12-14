@@ -50,7 +50,8 @@ class SusAskersController(context: Context, tdlib: Tdlib, demoReinvited: Map<Str
     val log = SusCirclesStore.log(context())
     if (reinvited.isNotEmpty()) {
       w("sendAgain")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addCard(reinvited.map { (pe, link) -> row(R.id.btn_suslikAskersReinvited, R.drawable.baseline_link_24, personName(pe), link, SusMemoryRows.GREEN, pe) })
+      // the link's start only (its token and fingerprint are a wall of characters here): the person's page shows it whole
+      addCard(reinvited.map { (pe, link) -> row(R.id.btn_suslikAskersReinvited, R.drawable.baseline_link_24, personName(pe), link.substringBefore("&t=").removePrefix("https://") + "\u2026", SusMemoryRows.GREEN, pe) })
     } else if (log != null && a.optBoolean("can_invite", true) && log.people().any { log.askersOf(it).isNotEmpty() }) {
       w("reinviteAll")?.let {
         add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -396,10 +397,12 @@ class SusAskerHistoryController(context: Context, tdlib: Tdlib, private val pers
     val rows = ArrayList<ListItem>()
     if (items != null && seed != null) for (i in 0 until items.length()) {
       val it = items.optJSONObject(i) ?: continue
-      val opened = runCatching { String(me.jagajaga.suslik.core.circles.Seal.open(seed, "history", it.optString("sealed")), Charsets.UTF_8) }.getOrNull() ?: continue
+      // dCBOR {text} (or, from an older server, the text itself)
+      val bytes = runCatching { me.jagajaga.suslik.core.circles.Seal.open(seed, "history", it.optString("sealed")) }.getOrNull() ?: continue
+      val opened = runCatching { (me.jagajaga.suslik.core.circles.Dcbor.decode(bytes) as? Map<*, *>)?.get("text") as? String }.getOrNull() ?: String(bytes, Charsets.UTF_8)
       rows += row(R.id.btn_suslikAskerHistoryItem, R.drawable.baseline_history_24, me.jagajaga.suslik.core.circles.AskText.foreign(opened), When.day(it.optLong("at") / 1000), SusMemoryRows.GREY)
     }
-    if (rows.isEmpty()) text(a.optString("empty").ifEmpty { a.optString("text") })
+    if (rows.isEmpty()) text(a.optString("empty").ifEmpty { w("empty.history") ?: a.optString("text") })
     addCard(rows)
   }
 
