@@ -130,6 +130,21 @@ public class CirclesScreensGuardTest {
    * A suspended asker's card (PROTOCOL.md §8.4) says so the way a hold does: its status is the "suspended" ready word
    * (AskCard.workOutReady), and the reason row names it once when no part already does.
    */
+  /**
+   * A demo state that adds records (suspended) is a new world: a log kept from the one before (its file not yet gone,
+   * or a refresh begun before the reset) would not follow, and the whole page would say the log failed.
+   */
+  @Test public void aDemoResetNeverReadsTheOldWorldsLog () throws IOException {
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    String reset = store.substring(store.indexOf("fun demoReset("));
+    assertTrue("the reset marks the kept log stale", reset.substring(0, reset.indexOf("}")).contains("demoFresh = true"));
+    assertTrue("a stale kept log is not read", store.contains("val kept = if (demoFresh) null else SusCache.read(LOG_KEY)"));
+    String refresh = store.substring(store.indexOf("fun refresh("), store.indexOf("fun demoReset("));
+    assertTrue("only the current log is kept, and only then is it fresh again",
+      refresh.replaceAll("\\s+", " ").contains("if (l === log) { SusCache.write(LOG_KEY, l.toJson().toString()) demoFresh = false }"));
+    assertEquals("an old refresh's failure is not the page's", 2, refresh.split("if \\(l === log\\) logFailure = x.message", -1).length - 1);
+  }
+
   @Test public void aSuspendedAskersCardSaysWhy () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("the status line is the ready word", asks.contains("else -> cw.ready(c.readyCode, person)"));

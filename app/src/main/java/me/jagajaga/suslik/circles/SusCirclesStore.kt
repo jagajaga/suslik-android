@@ -46,6 +46,8 @@ object SusCirclesStore {
   /** The last replay failed: nothing is decided until it verifies (card.failed's words on every card). */
   var logFailure: String? = null
     private set
+  /** A demo reset since the last kept log: the kept one is not read (it is the old world's). */
+  @Volatile private var demoFresh = false
 
   private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -173,7 +175,9 @@ object SusCirclesStore {
     val fp = pinned(c) ?: return null
     log?.takeIf { it.pinned == fp }?.let { return it }
     SusCache.init(c)
-    val kept = SusCache.read(LOG_KEY)?.text?.let { runCatching { CircleLog.fromJson(JSONObject(it)) }.getOrNull() }
+    // after a demo reset the kept log is the old world's until a refresh writes the new one: SusCache.forget deletes
+    // the file on its writer thread, so a read straight after it can still find it (askers #11 "does not follow")
+    val kept = if (demoFresh) null else SusCache.read(LOG_KEY)?.text?.let { runCatching { CircleLog.fromJson(JSONObject(it)) }.getOrNull() }
     return (kept?.takeIf { it.pinned == fp } ?: CircleLog(fp)).also { log = it }
   }
 
@@ -187,14 +191,18 @@ object SusCirclesStore {
         val m = l.merge(JSONObject(json))
         behind = m.behind
         logFailure = null
-        SusCache.write(LOG_KEY, l.toJson().toString())
+        // a refresh begun before a demo reset holds the old world's log: it is not kept over the new one
+        if (l === log) {
+          SusCache.write(LOG_KEY, l.toJson().toString())
+          demoFresh = false
+        }
         done(true)
       } catch (x: Chains.ChainException) {
-        logFailure = x.message
+        if (l === log) logFailure = x.message
         android.util.Log.w("Suslik", "circles: the log does not verify: ${x.message}")
         done(false)
       } catch (x: Exception) {
-        logFailure = x.message
+        if (l === log) logFailure = x.message
         done(false)
       }
     }
@@ -202,6 +210,7 @@ object SusCirclesStore {
 
   /** The demo front desk started over (SusDemoLinks): the log kept from its last world would read as a fork. */
   fun demoReset(c: Context) {
+    demoFresh = true
     log = null
     behind = emptyList()
     logFailure = null
