@@ -2,4 +2,6 @@
 <!-- Suslik: Settings → Interface → Liquid glass (own file: no shared table to collide in). -->
 <resources>
   <item type="id" name="btn_suslikLiquidGlass" />
+  <!-- a bottom sheet whose width SheetWidth caps on wide screens -->
+  <item name="suslik_sheetWidth" type="id"/>
 </resources>

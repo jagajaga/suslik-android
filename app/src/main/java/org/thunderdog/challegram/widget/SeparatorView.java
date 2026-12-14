@@ -66,6 +66,8 @@ public class SeparatorView extends View {
   }
 
   private boolean useFilling;
+  /** Suslik: a row of a Deep glass card (GlassPages.tagRow), which paints no filling while the card is drawn. */
+  public boolean suslikClear;
 
   public void setUseFilling () {
     this.useFilling = true;
@@ -105,7 +107,9 @@ public class SeparatorView extends View {
   @Override
   protected void onDraw (Canvas c) {
     int width = getMeasuredWidth();
-    if (useFilling) {
+    // Suslik: inside a Deep glass card the rows paint nothing and the card under them shows (GlassPages.tagRow); the
+    // separator's own filling would be an opaque band beside its line, a second line on the translucent card.
+    if (useFilling && (forcedFillingColor != 0 || !suslikClear || !me.jagajaga.suslik.ui.glass.GlassPages.cardsOn())) {
       c.drawColor(forcedFillingColor != 0 ? forcedFillingColor : Theme.fillingColor());
     }
     if (forcedColor == 0) {

@@ -36,7 +36,10 @@ class GlassScrim(host: View) {
     if (!Glass.on()) return false
     val cov = snapshot.coverage()
     rect.set(0f, top.toFloat(), w.toFloat(), h.toFloat())
-    if (cov > 0f) snapshot.draw(c, rect, 0f, 1f)
+    // Whenever the copy is in, even at coverage 0: its draw schedules the fade's next frame. A first draw in the same
+    // millisecond as the copy's arrival has coverage exactly 0, and skipping it left the plain dim for good (the
+    // circles captures: the same sheet blurred in one shot and flat in another, 2026-12-14).
+    if (snapshot.isReady) snapshot.draw(c, rect, 0f, 1f)
     // Over a blur the dim only has to separate the popup from the screen: about half of Telegram X's.
     val glassDim = dim * (if (Theme.isDark()) .62f else .42f)
     val a = dim + (glassDim - dim) * cov
