@@ -78,6 +78,13 @@ public class PeersScreensGuardTest {
     assertTrue("circles lists scroll clear of the gesture bar", code("SusCirclesBase.kt").contains("override val clearsNavigationBar = true"));
   }
 
+  @Test public void aLinksInviteWaitsForThePageToSettle () throws IOException {
+    String c = code("SusPeersController.kt");
+    String pending = c.substring(c.indexOf("private fun tryPending"), c.indexOf("override fun onFocus"));
+    assertTrue("a sheet shown while the stack is locked is dropped", pending.contains("!isFocused || isStackLocked"));
+    assertTrue("tried again once the page is on screen", c.contains("override fun onFocus() {\n    super.onFocus()\n    tryPending()"));
+  }
+
   @Test public void theRevocationIsKeptCheckedAndSentUnchangedBehindAConfirmation () throws IOException {
     String c = code("SusPeersController.kt");
     String keep = c.substring(c.indexOf("private fun keepRevocation"), c.indexOf("private fun revoke"));

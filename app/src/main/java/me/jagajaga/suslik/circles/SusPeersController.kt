@@ -299,11 +299,20 @@ class SusPeersController(context: Context, tdlib: Tdlib) : SusPeersBase(context,
     }
   }
 
+  /**
+   * A link's invite, once the log is verified and the page is on screen: while the page is still sliding in, the
+   * navigation stack is locked and Telegram X drops the "whose Suslik" sheet without a word, so it waits for [onFocus].
+   */
   private fun tryPending() {
     val code = pendingCode ?: return
-    if (log()?.verified() != true) return
+    if (log()?.verified() != true || !isFocused || isStackLocked) return
     pendingCode = null
     UI.post { if (!isDestroyed) accept(code) }
+  }
+
+  override fun onFocus() {
+    super.onFocus()
+    tryPending()
   }
 
   companion object {
