@@ -415,7 +415,7 @@ public class CirclesVectorsTest {
       recs.computeIfAbsent(s(m(Dcbor.decode(raw)).get("chain")), k -> new ArrayList<>()).add(raw);
     }
     Chains.State st = Chains.verify(Proto.unhex(s(v.get("genesis_hex"))), recs, null);
-    int decisions = 0;
+    int decisions = 0, batchCases = 0;
     for (Object o : l(v.get("cases"))) {
       Map<String, Object> c = m(o);
       String name = s(c.get("name")), code = s(c.get("code"));
@@ -437,10 +437,19 @@ public class CirclesVectorsTest {
         String text = s(m(sl.get("body")).get("text"));
         // a body the sender passes is already in canonical form (the hidden-character refusal is the server's)
         if (!"canonical_format".equals(code)) assertEquals(name, text, Canonical.form(text));
-        assertEquals(name, AskCard.bodySha(text), sl.get("body_sha256"));
+        // an owner body is the whole answer; an added sentence follows the template body, so it hashes on its own
+        if ("owner".equals(sl.get("kind"))) assertEquals(name, AskCard.bodySha(text), sl.get("body_sha256"));
+      }
+      // the batch op: what the sender refuses there (an owner body, a held second step) the app never batches
+      if (Circles.DECIDE.equals(env.get("op"))) {
+        List<Map<String, Object>> mine = java.util.Arrays.asList(m(page.get("leaf")), sl);
+        if ("ok".equals(code)) assertTrue(name, Circles.batchable(mine));
+        if ("not_alone".equals(code) || "held".equals(code)) assertFalse(name, Circles.batchable(mine));
+        batchCases++;
       }
     }
     assertTrue("no decisions in the vectors", decisions > 10);
+    assertTrue("no batch cases in the vectors", batchCases >= 3);
     // the app's own template decision has exactly the fields of the sender's "ok" one
     Map<String, Object> ok = m(m(m(l(v.get("cases")).get(0)).get("item")).get("decision"));
     DemoCircles.setState("ready");
