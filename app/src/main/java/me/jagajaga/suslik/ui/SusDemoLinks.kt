@@ -133,11 +133,15 @@ object SusDemoLinks {
       if (!me.jagajaga.suslik.core.circles.DemoCircles.setState(state)) return false
       me.jagajaga.suslik.circles.SusCirclesStore.demoReset(activity)
       val tdlib = activity.currentTdlib()
-      activity.navigation().navigateTo(when {
-        state == "enrol" && !settings -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
-        state == "stopped" || settings -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
-        else -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
-      })
+      // the new state's log is read and verified first: a page opened before it would show the old world for the
+      // seconds the slow emulator takes (Settings without Stop all release in the stopped capture)
+      me.jagajaga.suslik.circles.SusCirclesStore.refresh(activity, tdlib) {
+        activity.navigation().navigateTo(when {
+          state == "enrol" && !settings -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
+          state == "stopped" || settings -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
+          else -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
+        })
+      }
       return true
     }
     if (page.startsWith("demo-circles-")) return me.jagajaga.suslik.core.circles.DemoCircles.setState(page.removePrefix("demo-circles-"))
