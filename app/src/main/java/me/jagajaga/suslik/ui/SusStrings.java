@@ -445,7 +445,7 @@ public final class SusStrings {
     "If your server is taken over",
     "Keep a revocation on this phone",
     "Your server signs a statement that revokes your Suslik and seals it so only this phone can open it. If the server is ever taken over, this phone sends it to your connected Susliks without the server.",
-    "This server was taken over: revoke my Suslik",
+    "Revoke my Suslik",
     "Kept on this phone. It goes straight to the %d Susliks this phone knows. They close every connection with yours, and you pair again from a new Suslik.",
     "Revoke your Suslik? Every connected Suslik closes its connections with yours. This cannot be undone.",
     "Revoke",
