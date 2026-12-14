@@ -544,7 +544,9 @@ public final class DemoCircles {
       {"recoveryTypeBack", "Type the code back"}, {"devices", "Devices"}, {"history", "Asks and answers"}, {"asks", "Asks"},
       {"componentsMismatch", "The server's keys don't match the code. Don't continue."}, {"recover", "Use my recovery code"},
       {"stopAll", "Stop all release"}, {"liftStop", "Release again"}, {"addTrip", "Add a trip"}, {"tripFormat", "2027-03-04 \u2013 2027-03-09, Marvelia, Port Ostrin"},
-      {"isThisATrip", "Is this a trip?"}, {"delete", "Delete"}
+      {"isThisATrip", "Is this a trip?"}, {"delete", "Delete"},
+      {"held", "Held"}, {"namesSomeone", "Names someone else"}, {"touches", "Touches: {contours}"}, {"confirmHeld", "Send anyway"},
+      {"checkFailed", "Could not check; try again"}
     };
     JSONObject o = new JSONObject();
     for (String[] kv : w) o.put(kv[0], kv[1]);

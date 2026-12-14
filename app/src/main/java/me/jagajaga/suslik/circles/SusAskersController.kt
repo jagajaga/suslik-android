@@ -352,7 +352,8 @@ class SusAskPreviewController(context: Context, tdlib: Tdlib, private val previe
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    text(preview.optString("text"))
+    // the answer's own line, unless it is the "nothing is sent" note the page ends with anyway
+    preview.optString("text").takeIf { it != w("previewNothingSent") }?.let { text(it) }
     val item = JSONObject().put("card", preview.optJSONObject("card") ?: return@buildList)
     val c = me.jagajaga.suslik.core.circles.AskCard.verify(item, SusCirclesStore.log(context()), SusCirclesStore.keys(context()), System.currentTimeMillis(), SusCirclesStore.today())
     if (!c.ok()) {

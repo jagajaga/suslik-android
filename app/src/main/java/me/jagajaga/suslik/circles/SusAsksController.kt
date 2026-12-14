@@ -327,7 +327,7 @@ class SusAsksBatchController(context: Context, tdlib: Tdlib, private val batch: 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     for (c in batch) {
-      addCard(listOf(row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, c.bodyText(), personName(c.person()), SusMemoryRows.BLUE, c)))
+      addCard(listOf(row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, c.bodyText(), w("askerWillSee", "person" to personName(c.person())), SusMemoryRows.BLUE, c)))
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     }
     w("send")?.let { addCard(listOf(button(R.id.btn_suslikAsksBatchSend, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN))) }
@@ -483,7 +483,7 @@ class SusAskHeldController(
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, card.questionText(), null)))
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    addCard(listOf(row(R.id.btn_suslikAsksBody, R.drawable.baseline_description_24, text, personName(card.person()), SusMemoryRows.GREY)))
+    addCard(listOf(row(R.id.btn_suslikAsksBody, R.drawable.baseline_description_24, text, w("askerWillSee", "person" to personName(card.person())), SusMemoryRows.GREY)))
     val reasons = ArrayList<ListItem>()
     val names = held.names()
     if (names.isNotEmpty()) w("namesSomeone")?.let { reasons += row(R.id.btn_suslikAskHeldReason, R.drawable.baseline_person_24, it, names.joinToString(", "), SusMemoryRows.AMBER) }

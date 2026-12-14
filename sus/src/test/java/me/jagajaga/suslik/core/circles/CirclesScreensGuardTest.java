@@ -161,6 +161,18 @@ public class CirclesScreensGuardTest {
     assertEquals("На вашем языке", ru.get("label.inYourLanguage"));
   }
 
+  // the demo answers every word a screen asks for: a key it lacks leaves that control out of the captures unseen
+  @Test public void theDemoWordsEveryControl () throws Exception {
+    org.json.JSONObject words = DemoCircles.words();
+    Pattern key = Pattern.compile("(?<![.\\w])w\\(\"([a-z][A-Za-z0-9.]*)\"");
+    List<String> missing = new ArrayList<>();
+    for (Path p : screens()) {
+      Matcher m = key.matcher(code(read(p)));
+      while (m.find()) if (!words.has(m.group(1)) && !missing.contains(m.group(1))) missing.add(m.group(1));
+    }
+    assertTrue("the demo's words lack " + missing, missing.isEmpty());
+  }
+
   @Test public void theScanSeesWhatItBans () {
     assertFalse(ownWords("x.kt", "addNote(\"Nothing to check here.\")").isEmpty());
     assertFalse(ownWords("x.kt", "button(R.id.x, 0, \"Save\")").isEmpty());
