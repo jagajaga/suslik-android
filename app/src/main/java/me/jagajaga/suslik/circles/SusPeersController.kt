@@ -55,7 +55,9 @@ class SusPeersController(context: Context, tdlib: Tdlib) : SusPeersBase(context,
     val connect = ArrayList<ListItem>()
     invite?.let { (link, expires) ->
       connect += qrRow(R.id.btn_suslikPeersQr, link)
-      connect += row(R.id.btn_suslikPeersLink, R.drawable.baseline_link_24, link, s(SusStrings.PEERS_COPY_LINK), SusMemoryRows.GREEN, link)
+      // the link in full is a long code: the row says what it is, its start and the server it goes through
+      val shown = link.substringAfter("://").substringBefore('#') + "#" + link.substringAfter('#').take(10) + "…"
+      connect += row(R.id.btn_suslikPeersLink, R.drawable.baseline_link_24, s(SusStrings.PEERS_COPY_LINK), shown, SusMemoryRows.GREEN, link)
     } ?: run { connect += button(R.id.btn_suslikPeersConnect, R.drawable.baseline_person_add_24, s(SusStrings.PEERS_CONNECT), SusMemoryRows.GREEN) }
     connect += button(R.id.btn_suslikPeersScan, R.drawable.xt3000_baseline_qrcode_scan_24, s(SusStrings.PEERS_SCAN))
     addCard(connect)
@@ -78,7 +80,7 @@ class SusPeersController(context: Context, tdlib: Tdlib) : SusPeersBase(context,
     }
     if (answer != null) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-      addHeader(s(SusStrings.PEERS_TITLE))
+      addHeader(s(SusStrings.PEERS_LIST))
       if (rows.isEmpty()) text(s(SusStrings.PEERS_EMPTY)) else addCard(rows)
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(listOf(button(R.id.btn_suslikPeersAskedByMe, R.drawable.baseline_history_24, s(SusStrings.ASKED_BY_ME))))

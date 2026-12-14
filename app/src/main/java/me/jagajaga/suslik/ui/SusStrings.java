@@ -139,7 +139,8 @@ public final class SusStrings {
     REVOKE_SENT = 297,
     REVOKE_NO_KEY = 298,
     REVOKE_BAD = 299,
-    REVOKE_NONE = 300;
+    REVOKE_NONE = 300,
+    PEERS_LIST = 301;
 
   private static final String[] STRINGS = {
     "Sign in",
@@ -447,6 +448,7 @@ public final class SusStrings {
     "This phone has no key to keep a revocation with.",
     "The server sent something that is not your Suslik's revocation. Nothing was kept.",
     "This phone knows no connected Susliks to send it to.",
+    "Your connections",
   };
 
   public static String get (int id) {

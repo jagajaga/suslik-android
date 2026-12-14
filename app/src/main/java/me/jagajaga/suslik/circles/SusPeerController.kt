@@ -70,8 +70,8 @@ class SusPeerController(context: Context, tdlib: Tdlib, private val fp: String) 
       rows += row(R.id.btn_suslikPeerSafety, R.drawable.baseline_security_24, sn.lines().joinToString("\n"),
         s(if (verified) SusStrings.PEERS_VERIFIED else SusStrings.PEERS_UNVERIFIED), if (verified) SusMemoryRows.GREEN else SusMemoryRows.AMBER)
       if (showQr) rows += qrRow(R.id.btn_suslikPeerQr, sn.qr())
-      else rows += button(R.id.btn_suslikPeerShowQr, R.drawable.xt3000_baseline_qrcode_scan_24, s(SusStrings.SAFETY_SHOW_QR))
-      rows += button(R.id.btn_suslikPeerScan, R.drawable.baseline_fingerprint_24, s(SusStrings.SAFETY_SCAN))
+      else rows += button(R.id.btn_suslikPeerShowQr, R.drawable.baseline_visibility_24, s(SusStrings.SAFETY_SHOW_QR))
+      rows += button(R.id.btn_suslikPeerScan, R.drawable.xt3000_baseline_qrcode_scan_24, s(SusStrings.SAFETY_SCAN))
       scanned?.let { m ->
         rows += row(R.id.btn_suslikPeerScanned, if (m == Peers.QrMatch.MATCH) R.drawable.baseline_check_circle_24 else R.drawable.baseline_error_24,
           s(when (m) {
@@ -171,7 +171,11 @@ class SusPeerAskController(context: Context, tdlib: Tdlib, private val fp: Strin
       text(s(SusStrings.PEER_ASK_UNBOUND), true)
       return@buildList
     }
-    addCard(listOf(row(R.id.btn_suslikPeerAskTo, R.drawable.baseline_group_24, peerName(fp), s(SusStrings.PEER_KEY, Peers.shortFp(fp)), SusMemoryRows.PURPLE)))
+    // the peer's tile as on Connected Susliks: green once verified
+    val a = answer?.optJSONArray("peers")
+    val verified = a != null && (0 until a.length()).any { a.optJSONObject(it)?.let { p -> p.optString("fp") == fp && p.optBoolean("verified") } == true }
+    addCard(listOf(row(R.id.btn_suslikPeerAskTo, R.drawable.baseline_group_24, peerName(fp), s(SusStrings.PEER_KEY, Peers.shortFp(fp)),
+      if (verified) SusMemoryRows.GREEN else SusMemoryRows.AMBER)))
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOf(
       row(R.id.btn_suslikPeerAskText, R.drawable.baseline_edit_24, question.ifEmpty { s(SusStrings.PEER_ASK_TEXT) },
@@ -211,7 +215,7 @@ class SusPeerAskController(context: Context, tdlib: Tdlib, private val fp: Strin
   }
 
   override fun load() {
-    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
+    loadWithLog(Peers.PEERS) { }
     rebuild()
   }
 }
