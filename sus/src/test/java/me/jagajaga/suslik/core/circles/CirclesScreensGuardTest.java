@@ -304,6 +304,13 @@ public class CirclesScreensGuardTest {
     assertTrue("he confirms it before it is signed", r.indexOf("confirm(") < r.indexOf("sendOne("));
   }
 
+  // a device row comes from Circles.deviceRow: its fingerprint never in the title
+  @Test public void aDeviceRowIsTheOneFunctions () throws IOException {
+    String askers = code(read(DIR.resolve("SusAskersController.kt")));
+    assertTrue("the person page's device rows", askers.contains("Circles.deviceRow(w(\"device.passkey\")"));
+    for (Path p : screens()) assertFalse(p.getFileName() + " shows a key hash itself", code(read(p)).contains("\"cred_sha256\").take("));
+  }
+
   @Test public void theScanSeesWhatItBans () {
     assertFalse(ownWords("x.kt", "addNote(\"Nothing to check here.\")").isEmpty());
     assertFalse(ownWords("x.kt", "button(R.id.x, 0, \"Save\")").isEmpty());

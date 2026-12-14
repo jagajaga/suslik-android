@@ -223,6 +223,8 @@ public final class DemoCircles {
   static final String DANA = "pe_dana2kir", TOMAS = "pe_tomas7ve", INES = "pe_ines4ort";
   static final String CLOSE = "tc_close3fr", WORK = "tc_work5col";
   static final String AS_DANA = "as_dana2kir", AS_TOMAS = "as_tomas7ve", AS_INES = "as_ines4ort";
+  /** Dana's second device (a laptop, invented): registered yesterday, its code not typed yet. */
+  static final String AS_DANA2 = "as_dana2lap";
 
   static Map<String, Object> m (Object... kv) {
     return Circles.m(kv);
@@ -323,15 +325,15 @@ public final class DemoCircles {
     log = log();
     List<Map<String, Object>> b = new ArrayList<>();
     long exp = System.currentTimeMillis() + 5L * 86400000;
-    for (String[] p : new String[][] {{AS_DANA, DANA}, {AS_TOMAS, TOMAS}, {AS_INES, INES}}) {
+    for (String[] p : new String[][] {{AS_DANA, DANA}, {AS_TOMAS, TOMAS}, {AS_INES, INES}, {AS_DANA2, DANA}}) {
       b.add(Circles.change(log, "askers", "asker.invite", p[0], m("asker", p[0], "person", p[1], "token_sha256", Proto.hx(p[0].getBytes(StandardCharsets.UTF_8)), "expires_at", exp, "fingerprint", log.pinned)));
       askerPubs.put(p[0], pub("passkey:" + p[0]));
     }
     sign(b, null);
-    for (String as : new String[] {AS_DANA, AS_TOMAS, AS_INES}) {
+    for (String as : new String[] {AS_DANA, AS_TOMAS, AS_INES, AS_DANA2}) {
       log = log();
       sign(l3(Circles.pending(log, as, Proto.credHash(askerPubs.get(as)))), null);
-      if (!as.equals(AS_INES)) {
+      if (!as.equals(AS_INES) && !as.equals(AS_DANA2)) {
         log = log();
         sign(l3(Circles.confirm(log, as, Proto.credHash(askerPubs.get(as)))), null);
       }
@@ -943,7 +945,7 @@ public final class DemoCircles {
         String pubKey = askerPubs.get(a.id);
         for (Map.Entry<String, String> c : a.creds.entrySet()) {
           devices.put(new JSONObject().put("asker", a.id).put("cred_sha256", c.getKey()).put("cred_pub", pubKey == null ? JSONObject.NULL : pubKey)
-            .put("state", c.getValue()).put("registered_at", System.currentTimeMillis() - 86400000L)
+            .put("state", c.getValue()).put("registered_at", System.currentTimeMillis() - (AS_DANA2.equals(a.id) ? 1 : 3) * 86400000L)
             .put("line", words().optString("line.device." + c.getValue(), c.getValue())));
         }
       }

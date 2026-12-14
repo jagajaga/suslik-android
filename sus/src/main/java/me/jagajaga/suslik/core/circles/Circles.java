@@ -429,6 +429,36 @@ public final class Circles {
   }
 
   /** A Remember's diff in the app's words: widen.intent / widen.contour / widen.once. */
+  /**
+   * A person's device row, from one place: its title is the answer's device.passkey ("Passkey · added 11 Dec", the
+   * phone's day form, its year only when not this year), or without that word the device's state line; its detail is
+   * the state line (when the title is not it) and then the key's fingerprint. The fingerprint is never in the title:
+   * a device item has no kind yet and an iCloud Keychain passkey's AAGUID is all zero, so the date says which it is.
+   * [passkeyWord] the answer's words' device.passkey (null: not sent); [registeredAtMs] 0 when unknown.
+   */
+  public static String[] deviceRow (String passkeyWord, String stateLine, String credSha256, long registeredAtMs, long nowSeconds, me.jagajaga.suslik.core.When.Style style) {
+    String title = null;
+    if (passkeyWord != null && registeredAtMs > 0) title = passkeyWord.replace("{date}", me.jagajaga.suslik.core.When.day(registeredAtMs / 1000, nowSeconds, style));
+    String fingerprint = fingerprint(credSha256);
+    List<String> detail = new ArrayList<>();
+    if (title != null && stateLine != null && !stateLine.isEmpty()) detail.add(stateLine);
+    if (!fingerprint.isEmpty()) detail.add(fingerprint);
+    if (title == null) title = stateLine == null ? "" : stateLine;
+    return new String[] {title, String.join("\n", detail)};
+  }
+
+  /** A key's fingerprint as shown: the first 16 hex digits of its sha256, in groups of four. */
+  public static String fingerprint (String credSha256) {
+    if (credSha256 == null) return "";
+    String h = credSha256.length() > 16 ? credSha256.substring(0, 16) : credSha256;
+    StringBuilder b = new StringBuilder();
+    for (int i = 0; i < h.length(); i += 4) {
+      if (b.length() > 0) b.append('\u00a0');
+      b.append(h, i, Math.min(h.length(), i + 4));
+    }
+    return b.toString();
+  }
+
   public static String widenLine (Map<String, Object> widen, CircleWords w, String person, String contourName) {
     if (widen == null) return null;
     if (widen.get("contour") instanceof String) return w.get("widen.contour", "person", person, "contour", contourName);

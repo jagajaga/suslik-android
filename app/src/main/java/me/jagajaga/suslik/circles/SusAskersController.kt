@@ -186,7 +186,9 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       w("devices")?.let { addHeader(it) }
       addCard((0 until devices.length()).mapNotNull { devices.optJSONObject(it) }.map { d ->
         val st = d.optString("state")
-        row(R.id.btn_suslikAskerDevice, R.drawable.baseline_fingerprint_24, d.optString("line"), d.optString("cred_sha256").take(16),
+        val (title, detail) = Circles.deviceRow(w("device.passkey"), d.optString("line"), d.optString("cred_sha256"), d.optLong("registered_at"),
+          When.nowSeconds(), When.local())
+        row(R.id.btn_suslikAskerDevice, R.drawable.baseline_fingerprint_24, title, detail.ifEmpty { null },
           if (st == "confirmed") SusMemoryRows.GREEN else if (st == "revoked") SusMemoryRows.GREY else SusMemoryRows.AMBER, d)
       })
     }
