@@ -166,7 +166,9 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
   }
 
   private fun editTrip(id: String, value: String) {
-    ask(w("tripFormat")?.let { f -> (w("trips") ?: "") + "\n" + f } ?: w("addTrip") ?: return, value) { line ->
+    // the title says what this is; the typed line's example sits in the empty field
+    val title = w(if (value.isEmpty()) "addTrip" else "edit") ?: return
+    ask(title, value, w("tripFormat") ?: title) { line ->
       val content = Circles.tripContent(line) ?: return@ask false
       val c = me.jagajaga.suslik.core.circles.CircleLog.newContent(content)
       confirmTrip(id, c.key, c.value, false)

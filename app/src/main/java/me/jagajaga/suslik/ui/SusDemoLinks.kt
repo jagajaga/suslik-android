@@ -67,6 +67,10 @@ object SusDemoLinks {
     // people, person, invite, approvers, enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
     // trip (the candidate trip's sheet), addTrip (the typed trip line), reinvited (People who can ask after Re-invite
     // everyone), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
+    // a sheet or field another capture left open would sit over the next screen
+    if (page.startsWith("demo-circles-open-") || page.startsWith("demo-circles-show-")) {
+      for (i in 0 until 4) activity.currentPopupWindow?.hideWindow(false) ?: break
+    }
     if (page.startsWith("demo-circles-open-")) {
       val tdlib = activity.currentTdlib()
       me.jagajaga.suslik.core.circles.DemoCircles.setState("ready")

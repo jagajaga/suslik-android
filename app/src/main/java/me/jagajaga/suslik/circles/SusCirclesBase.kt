@@ -222,9 +222,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     if (SusCirclesStore.listener === this) SusCirclesStore.listener = null
   }
 
-  /** One line to type; [done] false keeps the field open in red. */
-  protected fun ask(title: String, value: String, done: (String) -> Boolean) {
-    openInputAlert(title, title, R.string.Save, R.string.Cancel, value, { _, typed -> done(typed.trim()) }, true)
+  /** One line to type, [hint] in the empty field; [done] false keeps the field open in red. */
+  protected fun ask(title: String, value: String, hint: String = title, done: (String) -> Boolean) {
+    openInputAlert(title, hint, R.string.Save, R.string.Cancel, value, { _, typed -> done(typed.trim()) }, true)
   }
 
   /** A GET, cache first, then the replayed log; [show] gets the answer. */
