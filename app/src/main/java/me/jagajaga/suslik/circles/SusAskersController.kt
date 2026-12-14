@@ -358,7 +358,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     // a copied passkey: revoke it, or invite the person again (either clears the flag); nothing to confirm
     if (copied(d)) {
       w("revoke")?.let { label -> options += label to { revokeDevice(log, label, asker, credSha) } }
-      (w("asker.reinvite") ?: Circles.PLACEHOLDER_REINVITE).let { label -> options += label to { invite(log) } }
+      w("asker.reinvite")?.let { label -> options += label to { invite(log) } }
       if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }
       return
     }

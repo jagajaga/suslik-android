@@ -190,8 +190,8 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   private fun stateLine(st: Circles.ApproverState?): String? {
     if (st == null) return null
     val word = when (st.state) {
-      "provisional" -> w("line.approver.provisional") ?: Circles.PLACEHOLDER_APPROVER_PROVISIONAL
-      "suspended" -> w("line.approver.suspended") ?: Circles.PLACEHOLDER_APPROVER_SUSPENDED
+      "provisional" -> w("line.approver.provisional") ?: return null
+      "suspended" -> w("line.approver.suspended") ?: return null
       else -> return null
     }
     return word.replace("{date}", if (st.until > 0) When.day(st.until / 1000) else "")

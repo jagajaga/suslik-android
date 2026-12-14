@@ -199,7 +199,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
       Circles.unreachable(e.status, e.message) -> needsServer()
       // signed more than 10 minutes from the server's clock: how far off this device is
       e.code == "clock" && e.serverTime > 0 -> UI.showToast(Circles.clockLine(e.serverTime, System.currentTimeMillis(),
-        w("clock.ahead") ?: Circles.PLACEHOLDER_CLOCK_AHEAD, w("clock.behind") ?: Circles.PLACEHOLDER_CLOCK_BEHIND), Toast.LENGTH_LONG)
+        cw.get("clock.ahead").orEmpty(), cw.get("clock.behind").orEmpty()), Toast.LENGTH_LONG)
       else -> UI.showToast(PlainReason.of(e.status, e.message), Toast.LENGTH_LONG)
     }
     load()

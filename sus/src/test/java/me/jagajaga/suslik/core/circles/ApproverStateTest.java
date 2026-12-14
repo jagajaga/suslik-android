@@ -42,7 +42,9 @@ public class ApproverStateTest {
     assertEquals("at least a minute", "1 behind", Circles.clockLine(server, server - 10000, AHEAD, BEHIND));
     assertEquals("1 ahead", Circles.clockLine(server, server, AHEAD, BEHIND));
     assertNull("no server time, no claim", Circles.clockLine(0, server, AHEAD, BEHIND));
-    assertTrue(Circles.PLACEHOLDER_CLOCK_AHEAD.contains("{minutes}") && Circles.PLACEHOLDER_CLOCK_BEHIND.contains("{minutes}"));
+    CircleWords ru = CircleWords.of("ru");
+    assertEquals("Часы этого устройства спешат на 12 мин. Включите автоматическое время и подпишите ещё раз.",
+      Circles.clockLine(server, server + 12 * 60000L, ru.get("clock.ahead"), ru.get("clock.behind")));
   }
 
   @Test public void provisionalAndSuspendedDevicesAndUntilWhen () throws Exception {

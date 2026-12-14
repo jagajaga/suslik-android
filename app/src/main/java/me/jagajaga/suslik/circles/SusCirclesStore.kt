@@ -421,11 +421,11 @@ object SusCirclesStore {
     CircleLog.DeviceState.APPROVER -> null
   }
 
-  /** "Suspended until {date}: a recovery is removing it", in the answer's [words] when they have it. */
-  fun suspendedLine(c: Context, answerWords: JSONObject?): String {
+  /** "Suspended until {date}: a recovery is removing it": the answer's line.approver.suspended, null without it. */
+  fun suspendedLine(c: Context, answerWords: JSONObject?): String? {
     val until = suspendedUntil(c)
     val day = if (until in 1 until Long.MAX_VALUE) me.jagajaga.suslik.core.When.day(until / 1000) else ""
-    return (answerWords?.optString("line.approver.suspended")?.takeIf { it.isNotBlank() } ?: Circles.PLACEHOLDER_APPROVER_SUSPENDED).replace("{date}", day)
+    return answerWords?.optString("line.approver.suspended")?.takeIf { it.isNotBlank() }?.replace("{date}", day)
   }
 
   /** The head-behind alarm (app-local), or null. */

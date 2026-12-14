@@ -229,8 +229,6 @@ public class CirclesScreensGuardTest {
       Matcher m = counted.matcher(code(read(p)));
       while (m.find()) for (String f : new String[] {"one", "other"}) if (!words.has(m.group(1) + "#" + f)) missing.add(m.group(1) + "#" + f);
     }
-    // words fd-core has not shipped yet, said with placeholders meanwhile (placeholdersGoOnceTheirWordsAreVendored)
-    for (String[] p : PLACEHOLDERS) missing.remove(p[0]);
     assertTrue("the demo's words lack " + missing, missing.isEmpty());
   }
 
@@ -338,9 +336,9 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core e7800330,
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core 89a42951,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "8255b74a7f6e87f3e3d1fc9ae49b1a8bb0757f0f8f306381e9f723ee91a4c289";
+  static final String CORE_WORDS_SHA256 = "6b86ff41464661e8777d419085f2609211a3dc9d34bf41f77a430d40061185a7";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
   // jagajaga/suslik frontdesk/lang/<lang>.json at feat/circles-core e7800330, byte for byte
@@ -360,22 +358,19 @@ public class CirclesScreensGuardTest {
     }
   }
 
-  // fd-core's next #140 push adds these words: until then the app says them with Circles' placeholders, and this fails
-  // once core_words has them (vendored), so the placeholders go and the words are pinned
-  static final String[][] PLACEHOLDERS = {
-    {"asker.reinvite", "SusAskersController.kt", "(w(\"asker.reinvite\") ?: Circles.PLACEHOLDER_REINVITE)"},
-    {"clock.ahead", "SusCirclesBase.kt", "w(\"clock.ahead\") ?: Circles.PLACEHOLDER_CLOCK_AHEAD"},
-    {"clock.behind", "SusCirclesBase.kt", "w(\"clock.behind\") ?: Circles.PLACEHOLDER_CLOCK_BEHIND"},
-    {"line.approver.provisional", "SusApproversController.kt", "w(\"line.approver.provisional\") ?: Circles.PLACEHOLDER_APPROVER_PROVISIONAL"},
-    {"line.approver.suspended", "SusApproversController.kt", "w(\"line.approver.suspended\") ?: Circles.PLACEHOLDER_APPROVER_SUSPENDED"},
-  };
-
-  @Test public void placeholdersGoOnceTheirWordsAreVendored () throws Exception {
-    for (String[] p : PLACEHOLDERS) {
-      for (String lang : new String[] {"en", "ru"})
-        assertFalse(p[0] + " is vendored in " + lang + ": drop its placeholder and pin the word", DemoCircles.coreWords().getJSONObject(lang).has(p[0]));
-      assertTrue(p[0] + " is asked for, the placeholder only as the fallback", code(read(DIR.resolve(p[1]))).contains(p[2]));
+  // the words fd-core added in 89a42951 are asked for by key, with no fallback of the app's own
+  @Test public void theCopiedClockAndApproverWordsAreTheServers () throws Exception {
+    for (String lang : new String[] {"en", "ru"}) {
+      org.json.JSONObject core = DemoCircles.coreWords().getJSONObject(lang);
+      for (String k : new String[] {"asker.reinvite", "line.approver.provisional", "line.approver.suspended"}) assertTrue(lang + " " + k, core.has(k));
+      for (String k : new String[] {"clock.ahead", "clock.behind"}) assertTrue(lang + " " + k, CircleWords.of(lang).get(k, "minutes", "3").contains("3"));
     }
+    assertTrue(code(read(DIR.resolve("SusAskersController.kt"))).contains("w(\"asker.reinvite\")?.let { label -> options += label to { invite(log) } }"));
+    String ap = code(read(DIR.resolve("SusApproversController.kt")));
+    assertTrue(ap.contains("\"provisional\" -> w(\"line.approver.provisional\") ?: return null") && ap.contains("\"suspended\" -> w(\"line.approver.suspended\") ?: return null"));
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    assertTrue(base.contains("cw.get(\"clock.ahead\").orEmpty(), cw.get(\"clock.behind\").orEmpty()"));
+    for (String f : new String[] {"SusAskersController.kt", "SusApproversController.kt", "SusCirclesBase.kt", "SusCirclesStore.kt"}) assertTrue(f, !read(DIR.resolve(f)).contains("PLACEHOLDER_"));
   }
 
   // a suspended device (a recovery is removing it) is refused anything but stop.all, asker.revoke and asker.suspend
@@ -405,7 +400,7 @@ public class CirclesScreensGuardTest {
     String dev = askers.substring(askers.indexOf("private fun device("), askers.indexOf("private fun copied("));
     String c = dev.substring(dev.indexOf("if (copied(d)) {"), dev.indexOf("when (d.optString(\"state\"))"));
     assertTrue("Revoke", c.contains("w(\"revoke\")") && c.contains("revokeDevice(log, label, asker, credSha)"));
-    assertTrue("Re-invite", c.contains("(w(\"asker.reinvite\") ?: Circles.PLACEHOLDER_REINVITE).let { label -> options += label to { invite(log) } }"));
+    assertTrue("Re-invite", c.contains("w(\"asker.reinvite\")?.let { label -> options += label to { invite(log) } }"));
     assertTrue("nothing else", c.contains("return"));
   }
 
