@@ -84,7 +84,7 @@ object SusDemoLinks {
     // suslik://settings/circles open it.
     // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, menu (Asks
     // under the open side menu, its badge), circle, auto,
-    // people, person, invite, approvers, enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
+    // people, person, tomas (Tomas' page: his passkey flagged as copied), invite, approvers, enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
     // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
     // everyone), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
@@ -113,6 +113,7 @@ object SusDemoLinks {
         "auto" -> me.jagajaga.suslik.circles.SusCircleAutoController(activity, tdlib, "tc_close3fr")
         "people" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib)
         "person" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana)
+        "tomas" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, "pe_tomas7ve")
         "invite" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, null)
         // the person page as "Can ask my Suslik" leaves it: the name field over the new link and its QR
         "link" -> me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks().let { links ->
