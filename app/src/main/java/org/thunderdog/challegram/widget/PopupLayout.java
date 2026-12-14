@@ -533,6 +533,15 @@ public class PopupLayout extends RootFrameLayout implements FactorAnimator.Targe
     return boundView;
   }
 
+  @Override
+  protected void onMeasure (int widthMeasureSpec, int heightMeasureSpec) {
+    // Suslik: a bottom sheet at most SheetWidth.MAX_DP wide and centred on a wide screen (full width on a phone)
+    if (me.jagajaga.suslik.ui.glass.SheetWidth.capped(boundView)) {
+      me.jagajaga.suslik.ui.glass.SheetWidth.fit(boundView, MeasureSpec.getSize(widthMeasureSpec));
+    }
+    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+  }
+
   public void showMoreView (MenuMoreWrapAbstract menuWrap) {
     if (menuWrap == null) {
       throw new IllegalArgumentException();

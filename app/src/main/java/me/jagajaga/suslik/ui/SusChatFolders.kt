@@ -143,6 +143,7 @@ object SusChatFolders {
     root.addView(filler, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(24f), Gravity.BOTTOM))
     root.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, h, Gravity.BOTTOM)
     if (glass) GlassSheet.apply(root, list, shadow, filler)
+    me.jagajaga.suslik.ui.glass.SheetWidth.cap(root) // the option sheets' width on a wide screen
     pop.showSimplePopupView(root, h)
     if (me.jagajaga.suslik.settings.SusDemo.isActive) {
       // Demo checks (smoke page folders): where each folder row is on screen, once the sheet has settled.
