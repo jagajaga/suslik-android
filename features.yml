@@ -278,12 +278,10 @@ features:
   - id: addons.create_chat
     title: "Add your add-on: a new chat where Suslik asks what to make, and the bot builds the add-on there"
     android: done
-    mac: missing
-    ios: missing
+    mac: done
+    ios: done
     gateway: "POST /api/v1/addons/chat"
     notes: "gateway src/addon-chat.js: the chat \"New add-on\" opens with Suslik's greeting (the apps never hold its text); open the answer's chatId"
-    mac_deferred: "jagajaga/suslik-mac#65 Mac: Add your add-on"
-    ios_deferred: "jagajaga/suslik-mac#66 iPhone: Add your add-on"
   - id: chat.stream
     title: "Live streamed replies; catch-up of replies missed while away; open-chat recheck"
     android: done
