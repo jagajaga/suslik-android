@@ -44,6 +44,8 @@ abstract class GlassBackdrop {
     private val origin = IntArray(2)
     private var capturedW = 0
     private var capturedH = 0
+    /** "backdrop <id>: copying" was logged and "in" not yet (the capture harness waits for "in", see [logState]). */
+    private var pending = false
 
     /** Copies the window now (asynchronously); [host] is redrawn when the blurred copy is ready. */
     fun capture(activity: Activity) {
@@ -57,11 +59,13 @@ abstract class GlassBackdrop {
       val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
       capturedW = w; capturedH = h
       capturing = true
+      logState("copying"); pending = true
       try {
         PixelCopy.request(activity.window, Rect(0, 0, w, h), bmp, { result ->
           capturing = false
           if (result != PixelCopy.SUCCESS) {
             android.util.Log.w("SusGlass", "snapshot: PixelCopy failed ($result)")
+            if (pending) { pending = false; logState("none") }
             return@request
           }
           Thread {
@@ -80,13 +84,24 @@ abstract class GlassBackdrop {
       } catch (e: IllegalArgumentException) {
         capturing = false
         android.util.Log.w("SusGlass", "snapshot: PixelCopy refused", e)
+        if (pending) { pending = false; logState("none") }
       }
     }
 
     fun clear() {
       bitmap?.recycle()
       bitmap = null
+      if (pending) { pending = false; logState("dropped") }
     }
+
+    /**
+     * The capture harness's signal (.github/scripts/smoke.sh, `cap`): "copying" when the window is copied, "in" on the
+     * frame after the blurred copy is drawn fully faded in, "none" when the copy failed (the plain dim stays) and
+     * "dropped" when the surface went away first. A screenshot taken between "copying" and "in" shows the plain dim or
+     * a half-faded blur, depending on when it lands.
+     */
+    private fun logState(state: String) =
+      android.util.Log.i("SusGlass", "backdrop ${Integer.toHexString(System.identityHashCode(this))}: $state")
 
     val isReady: Boolean get() = bitmap != null
 
@@ -100,6 +115,7 @@ abstract class GlassBackdrop {
       if (b.isRecycled) return
       val t = ((android.os.SystemClock.uptimeMillis() - fadeStart) / 180f).coerceIn(0f, 1f)
       if (t < 1f) host.postInvalidateOnAnimation()
+      else if (pending) { pending = false; host.postOnAnimation { logState("in") } } // the next frame: this one is drawn
       host.getLocationOnScreen(loc)
       path.reset()
       path.addRoundRect(rect, radius, radius, Path.Direction.CW)
