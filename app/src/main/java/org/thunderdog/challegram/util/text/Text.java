@@ -1531,6 +1531,12 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       int codePoint = in.codePointAt(i);
       int charCount = Character.charCount(codePoint);
       int codePointType = Character.getType(codePoint);
+      // Suslik: punctuation followed by a no-break space or a word joiner stays with what follows: a weekday with its
+      // date ("чт, 21 янв" wrapped as "чт," / "21 янв" on a Russian trip question, 2026-12-14)
+      if (i + charCount < end && isSplitterCodePointType(codePoint, codePointType, false) && me.jagajaga.suslik.core.NoBreak.joinsNext(in, i + charCount)) {
+        i += charCount;
+        continue;
+      }
       if (isSplitterCodePointType(codePoint, codePointType, true)) {
         if (i == searchStart || i + charCount == end || !isSplitterCodePoint(in.codePointAt(i + charCount), false)) {
           nextSplit = i + charCount;

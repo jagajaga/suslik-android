@@ -378,6 +378,17 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }
   }
 
+  /** The demo captures (page#copied): the copied passkey's row brought into view and tapped, Revoke and Re-invite open. */
+  fun demoTapCopied(): Boolean {
+    val log = SusCirclesStore.log(context()) ?: return false
+    val devices = me()?.optJSONArray("devices") ?: return false
+    val d = (0 until devices.length()).mapNotNull { devices.optJSONObject(it) }.firstOrNull { copied(it) } ?: return false
+    val i = adapter.items.indexOfFirst { (it.data as? Tile)?.payload === d || (it.data as? SusMemoryRows.Info)?.payload === d }
+    if (i >= 0) (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    device(log, d)
+    return true
+  }
+
   /** GET /askers flags a device whose passkey may have been copied with copied_at (null or absent: not flagged). */
   private fun copied(d: JSONObject): Boolean = d.has("copied_at") && !d.isNull("copied_at")
 

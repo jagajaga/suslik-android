@@ -910,6 +910,11 @@ object SusDemoLinks {
         val c = activity.navigation().currentStackItem as? me.jagajaga.suslik.circles.SusAsksController ?: return false
         android.util.Log.i("Suslik", "scroll held: " + c.demoScrollToHeld())
       }
+      // Tomas' page with his copied passkey's row tapped (Revoke, Re-invite): smoke's page#copied
+      "demo-scroll-copied" -> {
+        val c = activity.navigation().currentStackItem as? me.jagajaga.suslik.circles.SusAskerController ?: return false
+        android.util.Log.i("Suslik", "tap copied: " + c.demoTapCopied())
+      }
       "demo-scroll-end" -> {
         val c = activity.navigation().currentStackItem ?: return false
         val root = c.wrapUnchecked ?: return false
