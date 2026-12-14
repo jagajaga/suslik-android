@@ -105,7 +105,7 @@ public class PeersScreensGuardTest {
     assertTrue("the sent revocation's count", c.contains("s(if (one(endpoints.size)) SusStrings.REVOKE_SENT_ONE else SusStrings.REVOKE_SENT, sent, endpoints.size)"));
     assertTrue("by the one plural rule", code("SusPeersBase.kt").contains("me.jagajaga.suslik.core.circles.Plural.form(\"en\", n.toLong()) == \"one\""));
     String s = new String(Files.readAllBytes(Paths.get("../app/src/main/java/me/jagajaga/suslik/ui/SusStrings.java")), StandardCharsets.UTF_8);
-    assertTrue("one Suslik", s.contains("\"Kept on this phone. It goes straight to the %d Suslik this phone knows. It closes every"));
+    assertTrue("one Suslik, in words", s.contains("\"Kept on this phone. It goes straight to the one Suslik this phone knows. It closes every"));
     assertTrue("several Susliks", s.contains("\"Kept on this phone. It goes straight to the %d Susliks this phone knows. They close every"));
     assertFalse("never \"Susliks …: 3\"", s.contains("this phone knows: %d"));
   }

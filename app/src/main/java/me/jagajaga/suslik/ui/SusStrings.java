@@ -455,7 +455,7 @@ public final class SusStrings {
     "This phone knows no connected Susliks to send it to.",
     "Your connections",
     "Choose who it belongs to",
-    "Kept on this phone. It goes straight to the %d Suslik this phone knows. It closes every connection with yours, and you pair again from a new Suslik.",
+    "Kept on this phone. It goes straight to the one Suslik this phone knows. It closes every connection with yours, and you pair again from a new Suslik.",
     "Sent to %1$d of %2$d Suslik.",
     "The connection with %s is paused.",
     "Someone else has taken over my server",
