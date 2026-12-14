@@ -415,9 +415,13 @@ public class CirclesVectorsTest {
       recs.computeIfAbsent(s(m(Dcbor.decode(raw)).get("chain")), k -> new ArrayList<>()).add(raw);
     }
     Chains.State st = Chains.verify(Proto.unhex(s(v.get("genesis_hex"))), recs, null);
+    int decisions = 0;
     for (Object o : l(v.get("cases"))) {
       Map<String, Object> c = m(o);
       String name = s(c.get("name")), code = s(c.get("code"));
+      // phase 3's automatic answers carry no device decision: the gate checks them alone (PROTOCOL.md §10)
+      if (!(m(c.get("item")).get("decision") instanceof Map)) continue;
+      decisions++;
       Map<String, Object> d = m(m(c.get("item")).get("decision"));
       Map<String, Object> env = m(d.get("env"));
       assertEquals(name, d.get("C"), Proto.hex(Proto.commitment(env)));
@@ -436,6 +440,7 @@ public class CirclesVectorsTest {
         assertEquals(name, AskCard.bodySha(text), sl.get("body_sha256"));
       }
     }
+    assertTrue("no decisions in the vectors", decisions > 10);
     // the app's own template decision has exactly the fields of the sender's "ok" one
     Map<String, Object> ok = m(m(m(l(v.get("cases")).get(0)).get("item")).get("decision"));
     DemoCircles.setState("ready");
