@@ -759,8 +759,9 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         # The demo's server keeps namings as a real one does (a confirmed Speaker 3 stays named): pages that name
         # Speaker 3 start from the sample data.
         case "$page" in picker|speaker-match|*tab=naming|*tab=people) front_link settings/demo-naming-reset; sleep 1 ;; esac
-        # page#end: the page scrolled to its end (a long sheet's last cards), captured as <name>-end.
-        end=""; case "$page" in *'#end') page=${page%'#end'}; end=1 ;; esac
+        # page#end: the page scrolled to its end (a long sheet's last cards), captured as <name>-end; page#held: the
+        # Asks page with its first card held as a whole at the top (the app's demo-scroll-held), as <name>-held.
+        end=""; case "$page" in *'#end') page=${page%'#end'}; end=end ;; *'#held') page=${page%'#held'}; end=held ;; esac
         case "$page" in settings) front_link settings/root ;; drawer) front_link chats; sleep 3; dump "$OUT/.drw.xml"; tap "$OUT/.drw.xml" menubtn ;; meetings-select|meetings-share) front_link meetings ;; qa|qa-*|picker|naming-flow|thinking|background|skill-notice|workspace|drafts|mentions|speaker-match|cache|pinch|late-file|reply|reply-with|menus|surface-*|cards-tap|cards-pick|tables|topgap|secrets|connections|import|google-setup|setup-connect|person-dossier|mega-chat|cards-all|folders|files|forward-sheet|fav-flow|widget-swipe|widget-probe|widget-frames|widget-crash|widget-flow|widget-bot|graphs|graphs-flow|graphs-zoom|memory|memory-sources|connectors|extensions|live|selection|chipwrap|attach-plus|draft-versions|backup-destination) ;; update) front_link "settings/demo-update-server=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "${SUSLIK_TEST_SERVER:-}")"; sleep 1; front_link settings/demo-update ;; *naming-*) front_link settings/demo-naming-reset; sleep 1; front_link "$page" ;; tidy/*|*demo-tidy-*) front_link settings/demo-tidy-reset; sleep 1; front_link "$page" ;; *demo-newthread-offline) front_link settings/demo-newthread-reset; sleep 1; front_link "$page" ;; *demo-newthread-*) front_link settings/demo-newthread-reset; sleep 1; front_link "$page"; sleep 3 ;; *demo-organiser-note|*demo-organiser-failed) front_link "$page"; sleep 4 ;; *demo-organiser-tidy*) front_link "$page"; sleep 2 ;; *) front_link "$page" ;; esac
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
@@ -768,13 +769,13 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
           # Scrolled by the list's accessibility scroll action (the app's demo-scroll-end), not by swipes: a swipe
           # whose moves the busy emulator dropped landed as a tap and opened a row's dialog over this and the next
           # captures (2026-12-14). No touch is injected, so a dialog seen now is the app's own: the run stops on it.
-          front_link settings/demo-scroll-end; sleep 3
+          front_link settings/demo-scroll-$end; sleep 3
           if dump "$OUT/.end.xml" && grep -qE 'android:id/(parentPanel|alertTitle)' "$OUT/.end.xml"; then
             cp "$OUT/.end.xml" "$OUT/dialog-after-scroll-${1%%x*}-$theme-${page##*/}.xml"
             adb exec-out screencap -p > "$OUT/dialog-after-scroll-${1%%x*}-$theme-${page##*/}.png"
-            echo "::error::a dialog opened while $page scrolled to its end (dump kept)"; exit 1
+            echo "::error::a dialog opened while $page scrolled ($end) (dump kept)"; exit 1
           fi
-          sleep 2; name="$name-end"
+          sleep 2; name="$name-$end"
         fi
         case "$page" in tidy/*) name="tidy-$name" ;; esac
         case "$page" in
