@@ -156,7 +156,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   private fun more(c: AskCard) {
     val options = buildList<Pair<String, () -> Unit>> {
       if (c.item["refusal"] is Map<*, *>) w("politeNo")?.let { add(it to { politeNo(c) }) }
-      if (c.hasBody() && c.body()["kind"] == "template") w("addSentence")?.let { add(it to { navigateTo(SusAskEditController(context(), tdlib, c, answer, sentence = true)) }) }
+      if (c.hasBody() && c.body()["kind"] == "template") w("addSentence")?.let { add(it to { navigateTo(SusAskEditController(context(), tdlib, c, answer, addSentence = true)) }) }
       w("later")?.let { add(it to { UI.showToast(it, Toast.LENGTH_SHORT) }) }
       val mixed = c.parts().any { it["status"] == "draft" } && c.parts().any { it["status"] != "draft" }
       if (mixed && c.item["partial"] is Map<*, *>) w("sendPartsICan")?.let { add(it to { sendParts(c) }) }
@@ -344,18 +344,19 @@ class SusAsksBatchController(context: Context, tdlib: Tdlib, private val batch: 
 
 /**
  * Edit (§8.3): an empty editor with the draft above it for reference only, so nothing desk-core wrote slips into the
- * owner's body unseen. With [sentence] it is "Add a sentence": the draft stays the body and his sentence follows it. The text is put in its canonical form, signed as a text leaf (op draft.check) and checked by
- * draft-check (needs the server: "checking when online"); a held verdict needs a second confirmation; then the body is
- * signed on its own, never in a batch.
+ * owner's body unseen. With [addSentence] it is "Add a sentence": the draft stays the body and his sentence follows
+ * it. The text is put in its canonical form, signed as a text leaf (op draft.check) and checked by draft-check (needs
+ * the server: "checking when online"); a held verdict needs a second confirmation; then the body is signed on its own,
+ * never in a batch.
  */
 // feature: asks.decide
-class SusAskEditController(context: Context, tdlib: Tdlib, private val card: AskCard, words: JSONObject?, private val sentence: Boolean = false) : SusCirclesBase(context, tdlib) {
+class SusAskEditController(context: Context, tdlib: Tdlib, private val card: AskCard, words: JSONObject?, private val addSentence: Boolean = false) : SusCirclesBase(context, tdlib) {
   init {
     answer = words
   }
 
   override fun getId(): Int = R.id.controller_suslikAskEdit
-  override fun getName(): CharSequence = w(if (sentence) "addSentence" else "edit").orEmpty()
+  override fun getName(): CharSequence = w(if (addSentence) "addSentence" else "edit").orEmpty()
   override val pageLoads: Boolean get() = false
 
   private val field = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikAskBody, 0, w("writeOwn").orEmpty()).setStringValue("")
@@ -366,7 +367,7 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private val card: Ask
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, card.questionText(), null)))
     if (card.hasBody()) {
-      if (!sentence) w("draftAbove")?.let { text(it) }
+      if (!addSentence) w("draftAbove")?.let { text(it) }
       addCard(listOf(row(R.id.btn_suslikAsksBody, R.drawable.baseline_description_24, card.bodyText(), null, SusMemoryRows.GREY)))
     }
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -425,7 +426,7 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private val card: Ask
     }
     // Edit: the owner's body alone; Add a sentence: the template body, a blank line, his checked sentence
     val s = AskCard.Send().apply {
-      if (sentence) this.sentence = text else {
+      if (addSentence) sentence = text else {
         kind = "owner"
         ownerText = text
       }
