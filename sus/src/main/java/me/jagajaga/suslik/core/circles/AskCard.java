@@ -451,12 +451,26 @@ public final class AskCard {
     public Map<String, Object> substituteLeaf;
     /** The body and preview this send binds when they are not the card's (the partial body, the refusal). */
     public String text, preview;
+    /**
+     * "Add a sentence": the owner's canonical sentence alone (checked first, its verdict hash in [check]); the signed
+     * body is the template body, a blank line, then the sentence, and so is the preview.
+     */
+    public String sentence;
+  }
+
+  /** The text a template body becomes with [sentence] added: the body, a blank line, the sentence. */
+  public static String withSentence (String body, String sentence) {
+    return body + "\n\n" + sentence;
   }
 
   /** The page leaf and the sender leaf of this card's decision (two leaves per decision). */
   public List<Map<String, Object>> leaves (Send s, String headsApprovers) {
     String bodyText = "owner".equals(s.kind) ? s.ownerText : s.text != null ? s.text : bodyText();
     String previewText = "owner".equals(s.kind) ? s.ownerText : s.preview != null ? s.preview : preview();
+    if (s.sentence != null && !"owner".equals(s.kind)) {
+      bodyText = withSentence(bodyText, s.sentence);
+      previewText = withSentence(previewText, s.sentence);
+    }
     String bodySha = bodySha(bodyText);
     Map<String, Object> page = new LinkedHashMap<>();
     page.put("t", "decision.page");
@@ -480,7 +494,7 @@ public final class AskCard {
     if ("owner".equals(s.kind) || s.check != null) {
       // an owner-written body, or "Add a sentence" (a template decision carrying its body and the check)
       Map<String, Object> b = new LinkedHashMap<>();
-      b.put("text", "owner".equals(s.kind) ? s.ownerText : bodyText);
+      b.put("text", "owner".equals(s.kind) ? s.ownerText : s.sentence != null ? s.sentence : bodyText);
       sender.put("body", b);
       sender.put("check", s.check);
       if (s.second) sender.put("second", true);

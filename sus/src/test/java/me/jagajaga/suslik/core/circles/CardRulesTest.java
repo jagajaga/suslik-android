@@ -168,6 +168,22 @@ public class CardRulesTest {
     assertEquals(Proto.hex(Proto.leafHash(page)), sender.get("page_leaf"));
   }
 
+  @Test public void addASentenceSignsTheTemplateBodyThenTheSentence () throws Exception {
+    AskCard c = AskCard.verify(item("ak_DANAAVAIL00000001"), log, keys(null), System.currentTimeMillis(), today);
+    AskCard.Send s = new AskCard.Send();
+    s.sentence = "Bring the board game.";
+    s.check = Proto.hex(new byte[32]);
+    List<Map<String, Object>> leaves = c.leaves(s, log.heads().get("approvers"));
+    Map<String, Object> page = leaves.get(0), sender = leaves.get(1);
+    String body = c.bodyText() + "\n\nBring the board game.";
+    assertEquals(AskCard.bodySha(body), page.get("body_sha256"));
+    assertEquals(AskCard.bodySha(body), sender.get("body_sha256"));
+    assertEquals(AskCard.bodySha(c.preview() + "\n\nBring the board game."), sender.get("preview_sha256"));
+    assertEquals("template", sender.get("kind"));
+    assertEquals("Bring the board game.", Dcbor.map(sender.get("body"), "body").get("text"));
+    assertEquals(s.check, sender.get("check"));
+  }
+
   // ------------------------------------------------------------------------------------------ assertions
 
   static Map<String, Object> ask () {
