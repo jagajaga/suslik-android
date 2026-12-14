@@ -49,6 +49,7 @@ public class ActionsQueueTest {
   @After
   public void tearDown () {
     FakeBackend.setNetwork("normal");
+    FakeBackend.hangMs = 15_000;
     SusEngine.setNotifier(null);
   }
 
@@ -110,12 +111,14 @@ public class ActionsQueueTest {
     Client client = start();
     long id = signIn(client);
     String was = onServer(id).title;
-    FakeBackend.setNetwork("offline");
-    long t0 = System.currentTimeMillis();
+    // A gateway that never answers (within the hang guard): a change that waited on the server would hang here, so
+    // the three answers show it is answered at once, from the phone, whatever the machine's speed.
+    FakeBackend.hangMs = (HUNG_S + 60) * 1000L;
+    FakeBackend.setNetwork("hang");
     assertTrue(call(client, new TdApi.SetChatTitle(id, "Renamed offline")) instanceof TdApi.Ok);
     assertTrue(call(client, new TdApi.SetChatNotificationSettings(id, TdFactory.notificationSettings(true))) instanceof TdApi.Ok);
     assertTrue(call(client, new TdApi.ToggleChatIsMarkedAsUnread(id, true)) instanceof TdApi.Ok);
-    assertTrue("answered without the server", System.currentTimeMillis() - t0 < 2000);
+    FakeBackend.setNetwork("offline");
     TdApi.Chat shown = chat(client, id);
     assertEquals("Renamed offline", shown.title);
     assertTrue(TdFactory.isMuted(shown.notificationSettings));
