@@ -57,6 +57,10 @@ object SusDemoLinks {
         ?: me.jagajaga.suslik.memory.SusMemoryController.open(activity)
       return true
     }
+    // feature: contours.review, contours.edit, contours.floors
+    // The demo server's Memory ▸ Contours in one of the page's states (core DemoContours: start, proposing, proposal,
+    // floors, labelling, ready; off answers 404 like a server without circles); suslik://memory/contours opens it.
+    if (page.startsWith("demo-contours-")) return me.jagajaga.suslik.core.DemoContours.setState(page.removePrefix("demo-contours-"))
     // feature: memory.page
     // The Memory page's demo states, set without opening anything (the side menu's badge is checked first): calm
     // (importing, every source fresh: no badge), attention (importing; Telegram's import on and its backup 8 days

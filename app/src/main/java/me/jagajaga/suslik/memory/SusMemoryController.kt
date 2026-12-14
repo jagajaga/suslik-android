@@ -112,11 +112,43 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
       addHeader(MemoryHome.sourcesHeader())
       addCard(rows)
     }
+    // feature: contours.review
+    // his contours (circles phase 1), only when the server has them (a server without circles answers 404)
+    contours?.let { c ->
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(listOf(SusMemoryRows.row(R.id.btn_suslikMemoryContours, R.drawable.baseline_label_24,
+        SusMemoryRows.Info(c.title, contoursLine(c), SusMemoryRows.PURPLE))))
+    }
     // 4. everything else, behind one row
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOf(SusMemoryRows.row(R.id.btn_suslikMemoryDetails, R.drawable.baseline_bar_chart_24,
       SusMemoryRows.Info(MemoryHome.detailsTitle(), MemoryHome.detailsHint(), SusMemoryRows.GREY))))
     health.waitingNote(this)
+  }
+
+  /** The Contours row's line: the page's banner, its sorting progress while it sorts, else what the page is. */
+  private fun contoursLine(c: me.jagajaga.suslik.core.Contours.Page): String? =
+    c.banner?.text ?: c.progress?.takeIf { c.state == me.jagajaga.suslik.core.Contours.State.LABELLING }?.text ?: c.text.ifEmpty { null }
+
+  /** The kept Contours page (its row shows at once), or null: no row. */
+  private var contours: me.jagajaga.suslik.core.Contours.Page? = null
+
+  /**
+   * Whether the server has contours: GET /api/v1/contours, its copy first; a 404 (a server without circles) or 403
+   * (another account) forgets the copy and takes the row away.
+   */
+  private fun loadContours() {
+    if (contours == null) contours = SusContoursStore.keptPage(context())
+    me.jagajaga.suslik.cache.SusGet.get(this, null, me.jagajaga.suslik.core.Contours.PATH, false, { text, _ ->
+      contours = runCatching { me.jagajaga.suslik.core.Contours.parsePage(text) }.getOrNull()
+      rebuild()
+    }) { problem ->
+      if (problem.code == 404 || problem.code == 403) {
+        SusContoursStore.forget()
+        contours = null
+        rebuild()
+      }
+    }
   }
 
   /** What needs him: the sources' problems and the review kinds with something to answer (core [MemoryHome.needs]). */
@@ -182,6 +214,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
         }
       R.id.btn_suslikMemoryConnector -> (data as? Connect.Connector)?.let { setConnectorMemory(it) }
       R.id.btn_suslikMemoryConnections -> navigateTo(SusConnectionsController(context(), tdlib))
+      R.id.btn_suslikMemoryContours -> navigateTo(SusContoursController(context(), tdlib))
       R.id.btn_suslikMemoryImportRetry -> {
         importAnswer = null
         rebuild()
@@ -254,6 +287,7 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
       rebuild()
     }
     health.load(force = healthToo)
+    loadContours()
   }
 
   /** Data health answered (or failed): the badge learns it, the page shows it. */
@@ -326,7 +360,17 @@ class SusMemoryController(context: Context, tdlib: Tdlib, private var openPart: 
     when {
       part == "details" -> openDetails()
       part.startsWith("review/") -> navigateTo(SusMemoryReviewController(context(), tdlib, part.substring(7)))
+      part == "contours" || part.startsWith("contours/") -> openContours(part.removePrefix("contours").removePrefix("/"))
     }
+  }
+
+  /**
+   * suslik://memory/contours[/proposal|floors|statements|unsorted/review|<id>[/review|quote]]: the Contours page,
+   * and the screen named over it.
+   */
+  // feature: contours.review, contours.edit, contours.floors, contours.quote, statements.edit
+  private fun openContours(rest: String) {
+    navigateTo(SusContoursController(context(), tdlib, rest.ifEmpty { null }))
   }
 
   override fun onFocus() {

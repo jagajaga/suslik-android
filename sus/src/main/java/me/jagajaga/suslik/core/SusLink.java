@@ -37,6 +37,8 @@ import java.net.URLEncoder;
  *                                           graphs/health, Data health's old place, and settings/memory-import)
  *   suslik://memory/details                 Memory ▸ Details: how memory is filled, the AI limit, the numbers
  *   suslik://memory/review/<kind>           a review screen: duplicate, junk_person or bad_date
+ *   suslik://memory/contours[/…]            Memory ▸ Contours; /proposal, /floors, /statements, /unsorted/review,
+ *                                           /<contour id>[/review|/quote] open that screen over it
  *   suslik://pair?server=&lt;url&gt;&amp;code=&lt;code&gt;   pairing with a server (SusPairLink parses it; parse here returns null)
  *   https://&lt;server&gt;/pair?code=&lt;code&gt;          the pairing landing link (SusPairLink too; null here)
  * </pre>
@@ -322,6 +324,7 @@ public final class SusLink {
         if (path.isEmpty()) return memory();
         if ("details".equals(path)) return memory(path);
         if (path.startsWith("review/") && MemoryHome.REVIEW_KINDS.contains(path.substring(7))) return memory(path);
+        if (path.matches("contours(/(proposal|floors|statements|unsorted/review|ct_[a-z2-7]{8}(/(review|quote))?))?")) return memory(path);
         return null;
       }
       case "live": {

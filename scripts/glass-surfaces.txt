@@ -160,6 +160,13 @@ controller SusMemoryController glass list page (SusList → RecyclerViewControll
 controller SusMemoryDetailsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusMemoryReviewController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusSourceController glass list page (SusList → RecyclerViewController), Memory ▸ a source's setup: frosted bar, inset cards, glass header buttons
+controller SusContoursBase glass list page (SusList → RecyclerViewController), the Contours screens' base: frosted bar, inset cards, glass header buttons
+controller SusContoursController glass list page (SusContoursBase → SusList), Memory ▸ Contours: frosted bar, inset cards, glass header buttons
+controller SusContourController glass list page (SusContoursBase → SusList), Memory ▸ Contours ▸ a contour: frosted bar, inset cards, glass header buttons
+controller SusContourProposalController glass list page (SusContoursBase → SusList), the suggested contours: frosted bar, inset cards, glass header buttons
+controller SusContourReviewController glass list page (SusContoursBase → SusList), a contour's review queue and Find items to quote: frosted bar, inset cards, glass header buttons
+controller SusContourFloorsController glass list page (SusContoursBase → SusList), where things come from: frosted bar, inset cards, glass header buttons
+controller SusStatementsController glass list page (SusContoursBase → SusList), things people may know about me: frosted bar, inset cards, glass header buttons
 controller SusLiveController glass list page (SusList → RecyclerViewController): frosted bar, inset cards (status, ask, answer cards, transcript), glass header buttons
 controller SusMeetingsController glass list page (SusList → RecyclerViewController): frosted bar, inset cards, glass header buttons
 controller SusNoteController glass note page via InstantViewController: scrolls under the frosted bar, glass header buttons

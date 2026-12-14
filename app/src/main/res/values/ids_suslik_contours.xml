@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik: Memory ▸ Contours (memory/SusContours*.kt, SusStatementsController.kt; circles phase 1). -->
+<resources>
+  <item name="controller_suslikContours" type="id"/>
+  <item name="controller_suslikContour" type="id"/>
+  <item name="controller_suslikContourReview" type="id"/>
+  <item name="controller_suslikContourFloors" type="id"/>
+  <item name="controller_suslikContourProposal" type="id"/>
+  <item name="controller_suslikContourForm" type="id"/>
+  <item name="controller_suslikStatements" type="id"/>
+  <item name="btn_suslikMemoryContours" type="id"/>
+  <item name="btn_suslikContoursStep" type="id"/>
+  <item name="btn_suslikContoursAction" type="id"/>
+  <item name="btn_suslikContoursContour" type="id"/>
+  <item name="btn_suslikContoursUnsorted" type="id"/>
+  <item name="btn_suslikContoursAdd" type="id"/>
+  <item name="btn_suslikContoursLink" type="id"/>
+  <item name="btn_suslikContourConfirm" type="id"/>
+  <item name="btn_suslikContourPick" type="id"/>
+  <item name="btn_suslikContourHeader" type="id"/>
+  <item name="btn_suslikContourFlag" type="id"/>
+  <item name="btn_suslikContourShare" type="id"/>
+  <item name="btn_suslikContourReview" type="id"/>
+  <item name="btn_suslikContourQuote" type="id"/>
+  <item name="btn_suslikContourRename" type="id"/>
+  <item name="btn_suslikContourDescribe" type="id"/>
+  <item name="btn_suslikContourMerge" type="id"/>
+  <item name="btn_suslikContourSplit" type="id"/>
+  <item name="btn_suslikContourDelete" type="id"/>
+  <item name="btn_suslikContourSearch" type="id"/>
+  <item name="btn_suslikContourItem" type="id"/>
+  <item name="btn_suslikContourAnswer" type="id"/>
+  <item name="btn_suslikContourFloor" type="id"/>
+  <item name="btn_suslikStatement" type="id"/>
+  <item name="btn_suslikStatementAdd" type="id"/>
+  <item name="btn_suslikProposalContour" type="id"/>
+  <item name="btn_suslikProposalFlag" type="id"/>
+  <item name="btn_suslikProposalAdd" type="id"/>
+  <item name="btn_suslikProposalSave" type="id"/>
+  <item name="edit_suslikContourName1" type="id"/>
+  <item name="edit_suslikContourDescription1" type="id"/>
+  <item name="edit_suslikContourName2" type="id"/>
+  <item name="edit_suslikContourDescription2" type="id"/>
+  <item name="btn_suslikContourFormSave" type="id"/>
+</resources>
