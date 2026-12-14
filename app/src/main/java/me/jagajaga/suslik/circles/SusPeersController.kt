@@ -56,7 +56,7 @@ class SusPeersController(context: Context, tdlib: Tdlib) : SusPeersBase(context,
     invite?.let { (link, expires) ->
       connect += qrRow(R.id.btn_suslikPeersQr, link)
       // the link in full is a long code: the row says what it is, its start and the server it goes through
-      val shown = link.substringAfter("://").substringBefore('#') + "#" + link.substringAfter('#').take(10) + "…"
+      val shown = link.substringAfter("://").substringBefore('#') + "#" + link.substringAfter('#').take(12) + "…"
       connect += row(R.id.btn_suslikPeersLink, R.drawable.baseline_link_24, s(SusStrings.PEERS_COPY_LINK), shown, SusMemoryRows.GREEN, link)
     } ?: run { connect += button(R.id.btn_suslikPeersConnect, R.drawable.baseline_person_add_24, s(SusStrings.PEERS_CONNECT), SusMemoryRows.GREEN) }
     connect += button(R.id.btn_suslikPeersScan, R.drawable.xt3000_baseline_qrcode_scan_24, s(SusStrings.PEERS_SCAN))
