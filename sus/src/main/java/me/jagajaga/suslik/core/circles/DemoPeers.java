@@ -98,7 +98,7 @@ public final class DemoPeers {
         cards.add(card("moved-" + dana.fp, "endpoint.moved", dana.group, dana.fp, now - 26L * 3600, new JSONObject()));
         long ms = System.currentTimeMillis();
         outgoing.add(ask("op_DEMO0001", dana.fp, DemoCircles.DANA, ms - 26L * 3600000, ms / 1000 - 26L * 3600, "answered", ms - 20L * 3600000,
-          "Are you around Lisbon in the first week of March?", "Yes, from the 2nd. Let's meet on the 4th!"));
+          "Are you around Port Ostrin in the first week of March?", "Yes, from the 2nd. Let's meet on the 4th!"));
         outgoing.add(ask("op_DEMO0002", tomas.fp, DemoCircles.TOMAS, ms - 3L * 3600000, ms / 1000 - 3L * 3600, "waiting", 0,
           "Is the team offsite still on the 14th?", null));
         outgoing.add(ask("op_DEMO0003", dana.fp, DemoCircles.DANA, ms - 5L * 60000, ms / 1000 + 20L * 60, "queued", 0,
