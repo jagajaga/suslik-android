@@ -30,6 +30,14 @@ import static org.junit.Assert.assertTrue;
 public class ApproverStateTest {
   static final String AHEAD = "{minutes} ahead", BEHIND = "{minutes} behind";
 
+  @Test public void approverChangesAreSignedAtSend () {
+    for (String op : new String[] { "approver.add", "approver.revoke", "component.add", "recovery.rotate", "recovery.cancel" })
+      assertTrue(op, Circles.signedAtSend(op));
+    for (String op : new String[] { "decide", "narrow", "asker.revoke", "asker.invite", "stop.all", "contours.set", "approvers", "" })
+      assertFalse(op, Circles.signedAtSend(op));
+    assertFalse(Circles.signedAtSend(null));
+  }
+
   @Test public void aClockRefusalSaysHowFarOffThisDeviceIs () {
     GatewayError e = GatewayError.of(422, "{\"error\": \"signed more than 10 minutes from the server's clock: check this device's time, then sign again\", \"code\": \"clock\", \"server_time\": 1795620000000}");
     assertEquals("clock", e.code);

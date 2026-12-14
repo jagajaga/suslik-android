@@ -392,6 +392,35 @@ public class CirclesScreensGuardTest {
     assertTrue("the clock refusal says how far off", base.contains("e.code == \"clock\" && e.serverTime > 0 -> UI.showToast(Circles.clockLine(e.serverTime, System.currentTimeMillis(),"));
   }
 
+  // an approver change (approver.*, recovery.*, component.*) never reaches circles-queue: every screen that signs one
+  // says needsServer = true, and the store sends one at once (or refuses it) even if a screen forgets
+  @Test public void anApproverChangeIsNeverQueued () throws IOException {
+    Pattern call = Pattern.compile("\\bsigned\\(\\s*[^,]*,\\s*\"((?:approver|recovery|component)\\.[a-z_]+)\"");
+    List<String> queued = new ArrayList<>();
+    int seen = 0;
+    for (Path p : screens()) {
+      String src = code(read(p));
+      Matcher m = call.matcher(src);
+      while (m.find()) {
+        int open = src.indexOf('(', m.start()), depth = 0, end = open;
+        for (; end < src.length(); end++) {
+          char ch = src.charAt(end);
+          if (ch == '(') depth++;
+          else if (ch == ')' && --depth == 0) break;
+        }
+        seen++;
+        if (!src.substring(open, end).contains("needsServer = true")) queued.add(p.getFileName() + ": " + m.group(1));
+      }
+    }
+    assertTrue("the screens sign Remove device and Cancel recovery", seen >= 3);
+    assertTrue("an approver change could be queued (pass needsServer = true):\n" + String.join("\n", queued), queued.isEmpty());
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    String signed = store.substring(store.indexOf("fun signed("));
+    int at = signed.indexOf("val atSend = needsServer || Circles.signedAtSend(op)");
+    assertTrue("the store decides by the op too", at >= 0 && at < signed.indexOf("Circles.Write(method, path, body, about, direct, atSend)")
+      && at < signed.indexOf("if (atSend) {") && signed.indexOf("if (atSend) {") < signed.indexOf("queue(ctx).add(w)"));
+  }
+
   // a device GET /askers flags as copied (copied_at) is red and offers Revoke (red) and Re-invite, nothing to confirm,
   // in the app's item-menu sheet headed by the device it acts on: its row's title and its state line
   @Test public void aCopiedDeviceOffersRevokeAndReinvite () throws IOException {

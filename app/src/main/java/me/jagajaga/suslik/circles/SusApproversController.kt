@@ -90,7 +90,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
       R.id.btn_suslikApproversKey -> (payload(v.tag as? ListItem) as? me.jagajaga.suslik.core.circles.Chains.Approver)?.takeIf { it.kind == "hardware" && mayApprove() }?.let { ap ->
         val l = log ?: return
         confirm(l.approverName(ap.key) ?: ap.key.take(8), w("removeDevice") ?: return, R.drawable.baseline_delete_24) {
-          signed(w("removeDevice") ?: "", "approver.revoke", listOf(Enrolment.revokeLeaf(l, ap.key)), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key, direct = true)
+          signed(w("removeDevice") ?: "", "approver.revoke", listOf(Enrolment.revokeLeaf(l, ap.key)), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key, direct = true, needsServer = true)
         }
       }
       R.id.btn_suslikApproversRotate -> ask(w("recoveryCode") ?: return, "") { typed -> rotate(typed); true }
@@ -98,7 +98,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
         val l = log ?: return
         val seq = answer?.optJSONObject("rotation")?.optLong("seq") ?: return
         signed(w("cancelRotation") ?: "", "recovery.cancel", listOf(Circles.change(l, "approvers", "recovery.cancel", "recovery", mapOf("seq" to seq))),
-          "POST", Circles.RECOVERY + "/cancel", "recovery")
+          "POST", Circles.RECOVERY + "/cancel", "recovery", needsServer = true)
       }
       R.id.btn_suslikApproversCode -> {
         val r = newCode ?: return

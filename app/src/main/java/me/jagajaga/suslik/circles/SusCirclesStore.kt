@@ -363,8 +363,10 @@ object SusCirclesStore {
       if (sig == null) return@sign
       @Suppress("UNCHECKED_CAST")
       val body = Circles.body(prepared.signed(sig), extra as Map<String, Any>?)
-      val w = Circles.Write(method, path, body, about, direct, needsServer)
-      if (needsServer) {
+      // an approver change is never queued: it goes now or is refused (Circles.signedAtSend)
+      val atSend = needsServer || Circles.signedAtSend(op)
+      val w = Circles.Write(method, path, body, about, direct, atSend)
+      if (atSend) {
         send(tdlib, method, path, body, w.idem) { json, e ->
           if (json != null) {
             if (direct) postDirect(ctx, body)

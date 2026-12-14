@@ -76,6 +76,14 @@ public final class Circles {
    */
   public static final java.util.Set<String> SUSPENDED_OPS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(java.util.Arrays.asList("stop.all", "asker.revoke", "asker.suspend")));
 
+  /**
+   * Approver changes (approver.*, recovery.*, component.*): signed when they are sent and never queued, since desk-core
+   * takes one only within minutes of its own clock and after the newest approvers record. Offline they are refused.
+   */
+  public static boolean signedAtSend (String op) {
+    return op != null && (op.startsWith("approver.") || op.startsWith("recovery.") || op.startsWith("component."));
+  }
+
   /** Whether a suspended device may sign [op] with [leaves]: the op and every leaf's are among [SUSPENDED_OPS]. */
   public static boolean suspendedMaySign (String op, List<Map<String, Object>> leaves) {
     if (!SUSPENDED_OPS.contains(op)) return false;
