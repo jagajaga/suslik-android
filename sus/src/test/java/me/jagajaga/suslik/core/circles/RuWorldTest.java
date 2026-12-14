@@ -30,7 +30,8 @@ import static org.junit.Assert.assertTrue;
  * A Russian owner's Asks screen reads in Russian: every text it shows, from the demo's answers as a server sends them
  * and from the app's own words, has no Latin word left once what may stay in another language is taken out. That is
  * worked out from the data, never listed by hand: people's and the owner's names, what askers wrote (their questions,
- * earlier ones too), the answers that go to an asker in another language, the owner's own quotes, and place names.
+ * earlier ones too), the answers that go to an asker in another language, and place names. The owner's own quotes are
+ * his words, typed in his language: a preview quoting them is checked whole.
  * Circle names are the owner's own words, and the previews, translations and digest questions are made for him: those
  * must be Russian.
  */
@@ -49,7 +50,6 @@ public class RuWorldTest {
   }
 
   private static final Pattern LATIN_WORD = Pattern.compile("\\p{IsLatin}{2,}");
-  private static final Pattern QUOTE = Pattern.compile("«[^»]*»");
 
   /** The visible texts the Asks screen shows in [state], each with where it comes from; [allowed] gets what may stay. */
   static Map<String, String> screen (String state, Set<String> allowed) throws Exception {
@@ -105,13 +105,13 @@ public class RuWorldTest {
     return shown;
   }
 
-  /** What is left of [text] once everything [allowed] and the owner's quotes are taken out. */
+  /** What is left of [text] once everything [allowed] is taken out. */
   static String rest (String text, Set<String> allowed) {
     String r = text;
     List<String> longestFirst = new ArrayList<>(allowed);
     longestFirst.sort((x, y) -> y.length() - x.length());
     for (String s : longestFirst) if (s != null && !s.isEmpty()) r = r.replace(s, " ");
-    return QUOTE.matcher(r).replaceAll(" ");
+    return r;
   }
 
   @Test public void aRussianOwnersAsksScreenIsRussian () throws Exception {

@@ -444,6 +444,11 @@ public final class DemoCircles {
     return "ru".equals(ownerLang()) ? ru : en;
   }
 
+  /** The statement the owner marked to share (invented), as he typed it. */
+  static String statement () {
+    return own("Anything by Ilse Varnholm for a long train ride.", "Что-нибудь Ильзе Варнхольм — для долгой дороги в поезде.");
+  }
+
   /** A day in the owner's language as desk-core renders it for him (frontdesk/lang t.date: "Sun 20 Dec", "вс, 20 дек"). */
   static String ownDay (int plus) {
     if (!"ru".equals(ownerLang())) return dayWords(plus);
@@ -476,8 +481,10 @@ public final class DemoCircles {
       null, null, true, false, m("person", DANA, "intent", "plans", "contour", null, "precision", "segments", "was", "free_busy_day", "once_ok", true), now - 2 * 3600000L, false);
     addCard("ak_INESBOOK0000004", AS_INES, INES, CLOSE, "¿Me recomiendas un libro para el tren?", "es", "Europe/Madrid",
       part(0, "recommendation", null, null, "quotable", "draft", null),
-      "From Alex: «Anything by Ilse Varnholm for a long train ride.»",
-      own("From you: «Anything by Ilse Varnholm for a long train ride.»", OWNER + " пишет: «Anything by Ilse Varnholm for a long train ride.»"),
+      // his own statement, quoted as he wrote it (in his language) inside the frame desk-core renders: the asker's
+      // language for the body (desk-core has no Spanish pack yet, so English), his for the preview
+      "From Alex: «" + statement() + "»",
+      own("From you: «" + statement() + "»", OWNER + " пишет: «" + statement() + "»"),
       false, true, null, now - 30 * 60000L, false);
   }
 
