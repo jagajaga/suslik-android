@@ -82,9 +82,13 @@ object SusDemoLinks {
       val dana = "pe_dana2kir"
       val c: org.thunderdog.challegram.navigation.ViewController<*> = when (val screen = page.removePrefix("demo-circles-open-")) {
         "asks" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
-        // Asks with the side menu open over it: the menu's Asks badge beside the page's "{n} waiting for you"
-        "menu" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also {
+        // Asks with the side menu open over it: the menu's Asks badge beside the page's "{n} waiting for you". Opened
+        // as the side menu opens it (a top-level section): only those pages have the menu, so a pushed page kept it shut.
+        "menu" -> {
+          val asks = me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
+          SusDrawer.openSection(activity, asks)
           activity.getDrawer()?.let { d -> org.thunderdog.challegram.tool.UI.post({ d.open() }, 2500) }
+          return true
         }
         "circle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_close3fr")
         "auto" -> me.jagajaga.suslik.circles.SusCircleAutoController(activity, tdlib, "tc_close3fr")
