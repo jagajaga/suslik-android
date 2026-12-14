@@ -994,11 +994,11 @@ public final class DemoCircles {
     for (Map<String, Object> b : latest.values()) {
       if (Boolean.TRUE.equals(b.get("deleted"))) continue;
       String text = contentText((String) b.get("sha"));
-      out.put(new JSONObject().put("id", b.get("trip")).put("sha", b.get("sha")).put("state", "confirmed").put("line", text == null ? "A trip" : Circles.tripLine(text)));
+      out.put(new JSONObject().put("id", b.get("trip")).put("sha", b.get("sha")).put("state", "confirmed").put("line", words().optString("line.trip.confirmed")));
     }
     if (candidateTrip != null && !latest.containsKey(candidateTrip)) {
       out.put(new JSONObject().put("id", candidateTrip).put("sha", candidateSha).put("state", "candidate")
-        .put("line", Circles.tripLine(contentText(candidateSha)) + " (from your calendar)"));
+        .put("line", words().optString("isThisATrip")));
     }
     return out;
   }
@@ -1011,11 +1011,14 @@ public final class DemoCircles {
     o.put("delivery", "slots").put("send_now_line", "Send now shows people when you answered.");
     o.put("urgent", new JSONArray().put(CLOSE));
     o.put("wording", new JSONArray());
-    o.put("calendars", new JSONArray().put(new JSONObject().put("id", "cal_home").put("class", "mine").put("line", "Personal")));
+    // the server words each calendar's, trip's and the asker address's line (core words); empty: none read yet
+    JSONArray cals = new JSONArray();
+    if (!"empty".equals(state)) cals.put(new JSONObject().put("id", "cal_home").put("class", "mine").put("line", words().optString("mine")));
+    o.put("calendars", cals);
     o.put("segments", new JSONObject().put("tz", "Europe/Lisbon").put("days", new JSONArray()));
     o.put("trips", trips());
     o.put("budgets", new JSONObject());
-    o.put("asker_host", new JSONObject().put("name", HOST).put("can_set", false).put("line", "Set on your server."));
+    o.put("asker_host", new JSONObject().put("name", HOST).put("can_set", false).put("line", words().optString("line.askerHost").replace("{host}", HOST)));
     o.put("auto_explainer", new JSONObject().put("title", "Answer automatically").put("text", "An automatic answer is marked as automatic on the asker's page, so an answer that waits for you tells them something stopped it."));
     return o;
   }

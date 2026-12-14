@@ -67,6 +67,8 @@
   <item name="btn_suslikCirclesDigest" type="id"/>
   <item name="btn_suslikCirclesEnrol" type="id"/>
   <item name="btn_suslikCirclesHost" type="id"/>
+  <item name="btn_suslikCirclesCalendarsNone" type="id"/>
+  <item name="btn_suslikCirclesTripsNone" type="id"/>
   <item name="btn_suslikCirclesInvite" type="id"/>
   <item name="btn_suslikCirclesName" type="id"/>
   <item name="btn_suslikCirclesNew" type="id"/>

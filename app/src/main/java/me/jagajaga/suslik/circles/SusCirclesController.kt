@@ -78,12 +78,15 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     if (trips != null) for (i in 0 until trips.length()) {
       val t = trips.optJSONObject(i) ?: continue
       val candidate = t.optString("state") == "candidate"
-      // the dates as days ("21 Jan – 27 Jan"), the place under them; the server's line when the content is not here
+      // the dates as days ("21 Jan – 27 Jan"), the place and the server's line ("Confirmed trip") under them; the line
+      // alone when the content is not here
       val trip = log.text(t.optString("sha"))?.let { tripParts(it) }
-      val title = trip?.first ?: t.optString("line")
-      val lines = listOfNotNull(trip?.second, if (candidate) w("isThisATrip") else null).joinToString("\n").ifEmpty { null }
+      val state = t.optString("line").ifEmpty { null } ?: w(if (candidate) "isThisATrip" else "line.trip.confirmed")
+      val title = trip?.first ?: state ?: ""
+      val lines = listOfNotNull(trip?.second, if (trip != null) state else null).joinToString("\n").ifEmpty { null }
       tripRows += row(R.id.btn_suslikCirclesTrip, R.drawable.baseline_flight_24, title, lines, if (candidate) SusMemoryRows.AMBER else SusMemoryRows.GREEN, t)
     }
+    if (tripRows.isEmpty()) w("empty.trips")?.let { tripRows += row(R.id.btn_suslikCirclesTripsNone, R.drawable.baseline_flight_24, it, null, SusMemoryRows.GREY) }
     w("addTrip")?.let { tripRows += button(R.id.btn_suslikCirclesTripAdd, R.drawable.baseline_add_24, it) }
     if (tripRows.isNotEmpty()) {
       w("trips")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -95,10 +98,13 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     w("quietHours")?.let { prefs += row(R.id.btn_suslikCirclesQuiet, R.drawable.baseline_notifications_off_24, it, s.optJSONObject("quiet")?.let { q -> q.optString("from") + "–" + q.optString("to") }, SusMemoryRows.BLUE) }
     w("delivery")?.let { prefs += row(R.id.btn_suslikCirclesDelivery, R.drawable.baseline_send_24, it, s.optString("send_now_line"), SusMemoryRows.BLUE) }
     val cals = s.optJSONArray("calendars")
-    if (cals != null && cals.length() > 0) w("calendars")?.let { label ->
-      prefs += row(R.id.btn_suslikCirclesCalendars, R.drawable.baseline_access_time_24, label, (0 until cals.length()).mapNotNull { cals.optJSONObject(it)?.optString("line") }.joinToString("\n"), SusMemoryRows.BLUE)
+    // none read yet: the row says so (empty.calendars) and opens nothing
+    w("calendars")?.let { label ->
+      val lines = (0 until (cals?.length() ?: 0)).mapNotNull { cals?.optJSONObject(it)?.optString("line") }.joinToString("\n")
+      prefs += if (lines.isNotEmpty()) row(R.id.btn_suslikCirclesCalendars, R.drawable.baseline_access_time_24, label, lines, SusMemoryRows.BLUE)
+        else row(R.id.btn_suslikCirclesCalendarsNone, R.drawable.baseline_access_time_24, label, w("empty.calendars"), SusMemoryRows.GREY)
     }
-    s.optJSONObject("asker_host")?.let { h -> w("askerHost")?.let { prefs += row(R.id.btn_suslikCirclesHost, R.drawable.baseline_link_24, it, listOfNotNull(h.optString("name").takeIf { n -> n.isNotEmpty() && h.opt("name") is String }, h.optString("line")).joinToString("\n"), SusMemoryRows.GREY) } }
+    s.optJSONObject("asker_host")?.let { h -> w("askerHost")?.let { prefs += row(R.id.btn_suslikCirclesHost, R.drawable.baseline_link_24, it, hostLine(h), SusMemoryRows.GREY) } }
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(prefs)
   }
@@ -238,6 +244,11 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
   }
 }
+
+
+/** The asker address's row: the server's line ("Invite links open on {host}", filled), or the bare host without it. */
+internal fun hostLine(h: JSONObject): String? =
+  h.optString("line").ifEmpty { null } ?: h.optString("name").takeIf { it.isNotEmpty() && h.opt("name") is String }
 
 
 /** A trip's dates as days and its place: ("21 Jan – 27 Jan 2027", "Marvelia, Port Ostrin"), or null for no trip. */

@@ -125,15 +125,17 @@ object SusDemoLinks {
       return true
     }
     // demo-circles-show-<state>: that state, then its screen (enrol: setting circles up; stopped: Settings ▸ Circles;
-    // forged, empty, held: Asks).
+    // forged, empty, held: Asks); demo-circles-show-<state>-settings: that state's Settings ▸ Circles (empty: no trips
+    // and no calendars yet).
     if (page.startsWith("demo-circles-show-")) {
-      val state = page.removePrefix("demo-circles-show-")
+      val settings = page.endsWith("-settings")
+      val state = page.removePrefix("demo-circles-show-").removeSuffix("-settings")
       if (!me.jagajaga.suslik.core.circles.DemoCircles.setState(state)) return false
       me.jagajaga.suslik.circles.SusCirclesStore.demoReset(activity)
       val tdlib = activity.currentTdlib()
-      activity.navigation().navigateTo(when (state) {
-        "enrol" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
-        "stopped" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
+      activity.navigation().navigateTo(when {
+        state == "enrol" && !settings -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
+        state == "stopped" || settings -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
         else -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
       })
       return true

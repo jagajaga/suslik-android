@@ -266,9 +266,9 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core eeefb9dc,
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core 3695bb2c,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them
-  static final String CORE_WORDS_SHA256 = "14896ed4d3c01b06dbd71b888b2799124b3b1f4af56933d601d03b558380859e";
+  static final String CORE_WORDS_SHA256 = "c47b08703f78a5425c2b7a354929a2e4d30a3176a9302757ec720a679c9d09c1";
 
   @Test public void theServerWordsAreVendoredAsTheyAre () throws Exception {
     byte[] b = Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/core_words.json"));
