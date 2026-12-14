@@ -95,7 +95,6 @@ public final class DemoPeers {
       leaves.add(Peers.askerPeer(log, "as_tomaspeer", DemoCircles.TOMAS, tomas.fp));
       try {
         cards.add(card("paired-" + mira.fp, "paired", mira.group, mira.fp, now - 2L * 3600, new JSONObject().put("peer", mira.fp)));
-        cards.add(card("moved-" + dana.fp, "endpoint.moved", dana.group, dana.fp, now - 26L * 3600, new JSONObject()));
         long ms = System.currentTimeMillis();
         outgoing.add(ask("op_DEMO0001", dana.fp, DemoCircles.DANA, ms - 26L * 3600000, ms / 1000 - 26L * 3600, "answered", ms - 20L * 3600000,
           "Are you around Port Ostrin in the first week of March?", "Yes, from the 2nd. Let's meet on the 4th!"));

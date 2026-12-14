@@ -129,7 +129,9 @@ class SusPeersController(context: Context, tdlib: Tdlib) : SusPeersBase(context,
     }
     chips += SusChipsView.Chip(R.drawable.baseline_close_24, s(SusStrings.CARD_DISMISS)) to { dismiss(c) }
     val at = c.optLong("at").takeIf { it > 0 }?.let { When.`when`(it) }
-    return listOf(row(R.id.btn_suslikPeersCard, R.drawable.baseline_info_24, line, at, tile, c), chipsRow(R.id.btn_suslikPeersCardChips, Chips(chips)))
+    // a new one says which Suslik it is, its address over the time, as the Mac's card does
+    val detail = if (kind == "paired") listOfNotNull(peerHost(peer), at).joinToString("\n").ifEmpty { null } else at
+    return listOf(row(R.id.btn_suslikPeersCard, R.drawable.baseline_info_24, line, detail, tile, c), chipsRow(R.id.btn_suslikPeersCardChips, Chips(chips)))
   }
 
   override fun onClick(v: View) {

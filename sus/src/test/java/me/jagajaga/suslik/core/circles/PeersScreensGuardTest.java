@@ -73,6 +73,8 @@ public class PeersScreensGuardTest {
     String peer = code("SusPeerController.kt");
     String safety = peer.substring(peer.indexOf("btn_suslikPeerSafety"), peer.indexOf("btn_suslikPeerShowQr"));
     assertTrue("the key beside the safety number", safety.contains("key"));
+    String card = list.substring(list.indexOf("private fun cardRows"), list.indexOf("override fun onClick"));
+    assertTrue("a new connected Suslik's card names its address", card.contains("if (kind == \"paired\") listOfNotNull(peerHost(peer), at)"));
     assertTrue("circles lists scroll clear of the gesture bar", code("SusCirclesBase.kt").contains("override val clearsNavigationBar = true"));
   }
 
