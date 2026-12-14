@@ -65,7 +65,8 @@ object SusDemoLinks {
     // suslik://settings/circles open it.
     // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, circle, auto,
     // people, person, invite, approvers, enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
-    // trip (the candidate trip's sheet), addTrip (the typed trip line), reinvited (People who can ask after Re-invite
+    // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
+    // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
     // everyone), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
     // a sheet or field another capture left open would sit over the next screen
     if (page.startsWith("demo-circles-open-") || page.startsWith("demo-circles-show-")) {
@@ -86,7 +87,7 @@ object SusDemoLinks {
         "approvers" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
         "enrol" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
         "settings" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
-        "trip", "addTrip" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
+        "trip", "addTrip", "editTrip" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
         "history" -> me.jagajaga.suslik.circles.SusAskerHistoryController(activity, tdlib, dana)
         "reinvited" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks())
         "batch", "edit", "preview", "held" -> {

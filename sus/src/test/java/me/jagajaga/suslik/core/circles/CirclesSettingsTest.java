@@ -52,6 +52,20 @@ public class CirclesSettingsTest {
     assertEquals(stop.hash, lifted.body().get("stop"));
   }
 
+  /** The trip page's fields: two days from the date pickers, a country, a city or none. */
+  @Test public void aTripIsPickedOnItsPage () throws Exception {
+    JSONObject o = new JSONObject(Circles.tripContent("2027-03-04", "2027-03-09", " Marvelia ", " "));
+    assertEquals("2027-03-04", o.getString("from"));
+    assertEquals("2027-03-09", o.getString("to"));
+    assertEquals("Marvelia", o.getString("country"));
+    assertTrue(o.isNull("city"));
+    assertEquals("Port Ostrin", new JSONObject(Circles.tripContent("2027-03-04", "2027-03-04", "Marvelia", "Port Ostrin")).getString("city"));
+    assertNull("ends before it starts", Circles.tripContent("2027-03-09", "2027-03-04", "Marvelia", null));
+    assertNull("no country", Circles.tripContent("2027-03-04", "2027-03-09", " ", "Port Ostrin"));
+    assertNull("not a day", Circles.tripContent("2027-02-30", "2027-03-09", "Marvelia", null));
+    assertNull(Circles.tripContent(null, "2027-03-09", "Marvelia", null));
+  }
+
   @Test public void aTripIsTypedAsOneLine () throws Exception {
     String c = Circles.tripContent("2027-03-04 – 2027-03-09, Marvelia, Port Ostrin");
     JSONObject o = new JSONObject(c);

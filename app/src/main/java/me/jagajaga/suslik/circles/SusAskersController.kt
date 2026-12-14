@@ -361,7 +361,7 @@ class SusAskPreviewController(context: Context, tdlib: Tdlib, private val previe
     }
     val rows = ArrayList<ListItem>()
     rows += foreign(R.id.btn_suslikAsksQuestionText, c.questionText(), null)
-    if (c.hasBody()) rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, c.bodyText(), c.preview(), SusMemoryRows.BLUE)
+    rows += answerRows(c, personName(c.person()))
     for (p in c.parts()) if (p["status"] != "draft") rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24,
       cw.intent(p["intent"] as? String ?: "other").orEmpty(), cw.reason(p["reason"] as? String ?: "other", personName(c.person())), SusMemoryRows.GREY)
     addCard(rows)

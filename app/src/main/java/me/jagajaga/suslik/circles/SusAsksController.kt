@@ -119,7 +119,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     rows += row(R.id.btn_suslikAsksCard, R.drawable.baseline_person_24, head, status, if (c.ready) SusMemoryRows.GREEN else SusMemoryRows.AMBER, c)
     rows += foreign(R.id.btn_suslikAsksQuestionText, c.questionText(), c.translations().firstOrNull()?.get("text") as? String, c)
     if (c.noAi()) cw.get("card.no_ai", "person", person)?.let { rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY) }
-    if (c.hasBody()) rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, c.bodyText(), c.preview().takeIf { it != c.bodyText() }, SusMemoryRows.BLUE, c)
+    rows += answerRows(c, person, c)
     for (p in c.parts()) {
       if (p["status"] == "draft") continue
       rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, cw.intent(p["intent"] as? String ?: "other").orEmpty(),

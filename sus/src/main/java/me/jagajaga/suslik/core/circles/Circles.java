@@ -229,10 +229,30 @@ public final class Circles {
    */
   public static String tripContent (String line) {
     java.util.regex.Matcher mt = TRIP.matcher(line == null ? "" : line);
-    if (!mt.matches() || mt.group(2).compareTo(mt.group(1)) < 0) return null;
+    if (!mt.matches()) return null;
+    return tripContent(mt.group(1), mt.group(2), mt.group(3), mt.group(4));
+  }
+
+  private static final java.util.regex.Pattern DAY = java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+  /**
+   * A trip picked on its page (the dates from the date pickers, the place typed) as its content: JSON text {from, to,
+   * country, city}; null when a date is not a day, it ends before it starts, or there is no country. A blank city is
+   * none.
+   */
+  public static String tripContent (String from, String to, String country, String city) {
+    if (from == null || to == null || !DAY.matcher(from).matches() || !DAY.matcher(to).matches() || to.compareTo(from) < 0) return null;
     try {
-      return new org.json.JSONObject().put("from", mt.group(1)).put("to", mt.group(2)).put("country", mt.group(3))
-        .put("city", mt.group(4) == null ? org.json.JSONObject.NULL : mt.group(4)).toString();
+      java.time.LocalDate.parse(from);
+      java.time.LocalDate.parse(to);
+    } catch (java.time.format.DateTimeParseException e) {
+      return null;
+    }
+    String c = country == null ? "" : country.trim(), t = city == null ? "" : city.trim();
+    if (c.isEmpty()) return null;
+    try {
+      return new org.json.JSONObject().put("from", from).put("to", to).put("country", c)
+        .put("city", t.isEmpty() ? org.json.JSONObject.NULL : t).toString();
     } catch (org.json.JSONException e) {
       return null;
     }

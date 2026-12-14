@@ -54,6 +54,11 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   protected abstract fun load()
 
+  companion object {
+    /** The widest a circles list gets (a tablet): its cards in the middle. */
+    const val MAX_WIDTH_DP = 720f
+  }
+
   /** The answer's own sentence (a note), or a red one. */
   protected fun MutableList<ListItem>.text(s: String?, warning: Boolean = false) {
     if (!s.isNullOrBlank()) addNote(s, if (warning) ColorId.textNegative else 0)
@@ -85,6 +90,20 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     is SusMemoryRows.Info -> d.payload
     is Toggle -> d.payload
     else -> null
+  }
+
+  /**
+   * A card's answer, each line labelled under it as the Mac labels it: what the asker will see ("Dana will see this"),
+   * then the machine translation he reads when it differs. None without a body.
+   */
+  protected fun answerRows(c: me.jagajaga.suslik.core.circles.AskCard, person: String, payload: Any? = null): List<ListItem> {
+    if (!c.hasBody()) return emptyList()
+    val rows = ArrayList<ListItem>()
+    rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, c.bodyText(), w("askerWillSee", "person" to person), SusMemoryRows.BLUE, payload)
+    c.preview()?.takeIf { it.isNotBlank() && it != c.bodyText() }?.let {
+      rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_translate_24, it, cw.get("card.translation"), SusMemoryRows.GREY, payload)
+    }
+    return rows
   }
 
   /** A switch row. */
@@ -198,8 +217,28 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   override fun getName(): CharSequence = answer?.optString("title").orEmpty()
 
   override fun onReady() {
-    getRecyclerView().itemAnimator = null
+    val rv = getRecyclerView()
+    rv.itemAnimator = null
+    fit(rv)
+    rv.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) fit(v as androidx.recyclerview.widget.RecyclerView) }
     load()
+  }
+
+  /**
+   * The list's own room: on a tablet its cards keep to [MAX_WIDTH_DP] in the middle (lines the width of the screen are
+   * hard to read), and its end scrolls clear of the gesture bar and the freshness capsule over it (edge to edge).
+   */
+  private fun fit(rv: androidx.recyclerview.widget.RecyclerView) {
+    val apply = { v: View ->
+      val list = v as androidx.recyclerview.widget.RecyclerView
+      val nav = androidx.core.view.ViewCompat.getRootWindowInsets(list)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+      val side = maxOf(0, (list.width - org.thunderdog.challegram.tool.Screen.dp(MAX_WIDTH_DP)) / 2)
+      val bottom = nav + org.thunderdog.challegram.tool.Screen.dp(me.jagajaga.suslik.cache.SusSync.HEIGHT_DP + 32f)
+      list.clipToPadding = false
+      if (list.paddingLeft != side || list.paddingRight != side || list.paddingBottom != bottom) list.setPadding(side, list.paddingTop, side, bottom)
+    }
+    if (rv.isAttachedToWindow && rv.width > 0) apply(rv)
+    rv.post { if (!isDestroyed) apply(rv) }
   }
 
   private var focusedOnce = false
