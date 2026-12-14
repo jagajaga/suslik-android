@@ -546,7 +546,7 @@ public final class DemoCircles {
       {"stopAll", "Stop all release"}, {"liftStop", "Release again"}, {"addTrip", "Add a trip"}, {"tripFormat", "2027-03-04 \u2013 2027-03-09, Marvelia, Port Ostrin"},
       {"isThisATrip", "Is this a trip?"}, {"delete", "Delete"},
       {"held", "Held"}, {"namesSomeone", "Names someone else"}, {"touches", "Touches: {contours}"}, {"confirmHeld", "Send anyway"},
-      {"checkFailed", "Could not check; try again"}
+      {"checkFailed", "Could not check; try again"}, {"summary.line", "{n} answers went automatically today"}
     };
     JSONObject o = new JSONObject();
     for (String[] kv : w) o.put(kv[0], kv[1]);
@@ -805,8 +805,25 @@ public final class DemoCircles {
       Map<String, Object> item = m("v", 1L, "k", "digest", "id", "dq_trip1", "kind", "trip", "seq", 7L, "sealed_sha256", Proto.hx(Proto.unb64u(sealed)));
       qs.put(new JSONObject().put("id", "dq_trip1").put("from", "day-signer").put("item", Dcbor.toJson(signedObj("day-signer", "digest", item))).put("sealed", sealed));
     }
-    o.put("questions", qs).put("marks", new JSONArray()).put("summary", JSONObject.NULL);
+    o.put("questions", qs).put("marks", new JSONArray()).put("summary", genesis != null && !cards.isEmpty() ? autoSummary(day(0)) : JSONObject.NULL);
     return o;
+  }
+
+  /**
+   * Today's automatic answers as desk-core keeps them (API.md AutoSummary): counts in clear, who got what in one part
+   * per release run sealed to the audit key (purpose digest). Invented: the 09:00 run told Tomas Vell about Tuesday
+   * afternoon; the 13:00 run told Ines Ortega about Saturday evening, and Dana Kirsch's ask about today fell back.
+   */
+  static JSONObject autoSummary (String today) throws JSONException {
+    Map<String, Object> morning = m("v", 1L, "k", "auto_summary", "day", today,
+      "sent", l(m("ask", "ak_AUTOTOMAS00000001", "person", TOMAS, "intent", "availability", "body", "Alex is free on Tuesday afternoon.")),
+      "fell_back", l());
+    Map<String, Object> noon = m("v", 1L, "k", "auto_summary", "day", today,
+      "sent", l(m("ask", "ak_AUTOINES000000001", "person", INES, "intent", "plans", "body", "Alex has plans on Saturday evening.")),
+      "fell_back", l(m("ask", "ak_AUTODANA00000001", "person", DANA, "reason", "today")));
+    String pub = Seal.pub(scalar("audit-seed"));
+    return new JSONObject().put("day", today).put("sent", 2).put("fell_back", 1)
+      .put("sealed", new JSONArray().put(Seal.seal(pub, AutoSummary.PURPOSE, Dcbor.encode(morning))).put(Seal.seal(pub, AutoSummary.PURPOSE, Dcbor.encode(noon))));
   }
 
   static Object decisions (JSONObject b) throws JSONException, Chains.ChainException {

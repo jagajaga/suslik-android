@@ -92,8 +92,29 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
         SusChipsView.Chip(0, ans["label"] as? String ?: "") to { answerQuestion(id, ans) }
       }))
     }
-    d.optJSONObject("summary")?.let { s -> rows += row(R.id.btn_suslikAsksSummary, R.drawable.baseline_bar_chart_24, w("dailySummary") ?: s.optString("line"), s.optString("line"), SusMemoryRows.PURPLE) }
+    // phase 3: what went out automatically today and what fell back to him, opened from the sealed parts (§6, digest)
+    d.optJSONObject("summary")?.let { s -> summaryRow(s)?.let { rows += it } }
     addCard(rows)
+  }
+
+  /** The day's automatic answers: the count, then each one sent ("Tomas Vell · Availability: …") and each that fell back. */
+  private fun summaryRow(s: JSONObject): ListItem? {
+    val title = w("dailySummary") ?: return null
+    @Suppress("UNCHECKED_CAST")
+    val map = me.jagajaga.suslik.core.circles.Dcbor.fromJson(s.toString()) as? Map<String, Any> ?: return null
+    val sum = me.jagajaga.suslik.core.circles.AutoSummary.open(map, SusApproverKey.auditSeed(context()))
+    val lines = buildList {
+      w("summary.line", "n" to sum.sentCount.toString())?.let { add(it) }
+      for (x in sum.sent) {
+        val who = personName(x["person"] as String)
+        add(who + " · " + cw.intent(x["intent"] as String).orEmpty() + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(x["body"] as String))
+      }
+      for (x in sum.fellBack) {
+        val who = personName(x["person"] as String)
+        add(who + ": " + cw.reason(x["reason"] as String, who).orEmpty())
+      }
+    }
+    return row(R.id.btn_suslikAsksSummary, R.drawable.baseline_bar_chart_24, title, lines.joinToString("\n").ifEmpty { null }, SusMemoryRows.PURPLE)
   }
 
   private fun cardRows(c: AskCard): List<ListItem> {
