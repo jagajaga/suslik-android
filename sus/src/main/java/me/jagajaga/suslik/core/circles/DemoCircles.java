@@ -519,38 +519,28 @@ public final class DemoCircles {
   }
 
   static JSONObject words () throws JSONException {
-    String[][] w = {
-      {"send", "Send"}, {"sendReady", "Send {n} ready"}, {"edit", "Edit"}, {"deny", "Deny"}, {"remember", "Remember"}, {"more", "More"},
-      {"politeNo", "Send a polite no"}, {"later", "Later"}, {"undo", "Undo"}, {"adjust", "Adjust"}, {"addSentence", "Add a sentence"},
-      {"writeOwn", "Write my own"}, {"draftAbove", "The draft, for reference"}, {"sendPartsICan", "Send the parts I can answer"},
-      {"sendAtPrecisionOnce", "Send at this detail once"}, {"dismissNoDraft", "Dismiss all without a draft"}, {"releaseHold", "Release hold"},
-      {"revoke", "Revoke"}, {"review", "Review"}, {"checking", "Checking when online"}, {"willSendOnline", "Will send when you are online"},
-      {"decideAgain", "Decide again"}, {"askChanged", "This ask changed"}, {"expiresTomorrow", "Expires tomorrow"},
-      {"answerSeenOn", "{person} sees 'No answer' on {date}"}, {"askerWillSee", "{person} will see this"}, {"invite", "Invite"},
-      {"inviteNew", "Invite someone new"}, {"canAsk", "Can ask my Suslik"}, {"sendAgain", "Send again"}, {"link", "Copy link"}, {"qr", "Show QR"},
-      {"typeCode", "Type the code they read out"}, {"confirmDevice", "Confirm device"}, {"cannotConfirm", "This device can't confirm"},
-      {"reinviteAll", "Re-invite everyone"}, {"circle", "Circle"}, {"noCircle", "No circle"}, {"members", "Members"}, {"policy", "What they can ask"},
-      {"whatTheyCanAsk", "What they can ask"}, {"whereFrom", "Where trips and quotes may come from"}, {"presets", "Presets"}, {"urgent", "Urgent"},
-      {"budgets", "Budgets"}, {"widenings", "Widenings"}, {"preview", "Try it"}, {"previewAsk", "What would {person} get for…?"},
-      {"previewNothingSent", "Nothing is sent and nothing counts."}, {"approvers", "Approving devices"}, {"addDevice", "Add a device"},
-      {"removeDevice", "Remove"}, {"recoveryCode", "Recovery code"}, {"newRecoveryCode", "New recovery code"}, {"cancelRotation", "Cancel the new code"},
-      {"displayName", "Name people see"}, {"digestTimes", "Digest times"}, {"quietHours", "Quiet hours"}, {"delivery", "Delivery"}, {"wording", "Wording"},
-      {"calendars", "Calendars"}, {"segments", "Parts of the day"}, {"trips", "Trips"}, {"tripLeadDays", "Days before a trip"}, {"askerHost", "Asker page address"},
-      {"autoSwitch", "Answer automatically"}, {"autoRecommended", "Recommended after 20 unedited sends in a row"}, {"learnedFrom", "Filled in from your answers"},
-      {"dailySummary", "Today's automatic answers"}, {"save", "Save"}, {"cancel", "Cancel"}, {"confirm", "Confirm"}, {"done", "Done"},
-      {"needsServer", "This needs your server. Try again when you are online."}, {"offline", "Offline"}, {"unverified", "Unverified"},
-      {"askedBy", "Asked by"}, {"people", "People who can ask"}, {"circles", "Circles"}, {"newCircle", "New circle"}, {"name", "Name"},
-      {"scan", "Scan the QR in the terminal"}, {"enrol", "Set up circles"}, {"recoveryShown", "Write this code down. It is shown once."},
-      {"recoveryTypeBack", "Type the code back"}, {"devices", "Devices"}, {"history", "Asks and answers"}, {"asks", "Asks"},
-      {"componentsMismatch", "The server's keys don't match the code. Don't continue."}, {"recover", "Use my recovery code"},
-      {"stopAll", "Stop all release"}, {"liftStop", "Release again"}, {"addTrip", "Add a trip"}, {"tripFormat", "2027-03-04 \u2013 2027-03-09, Marvelia, Port Ostrin"},
-      {"isThisATrip", "Is this a trip?"}, {"delete", "Delete"},
-      {"held", "Held"}, {"namesSomeone", "Names someone else"}, {"touches", "Touches: {contours}"}, {"confirmHeld", "Send anyway"},
-      {"checkFailed", "Could not check; try again"}, {"summary.line", "{n} answers went automatically today"}
-    };
-    JSONObject o = new JSONObject();
-    for (String[] kv : w) o.put(kv[0], kv[1]);
-    return o;
+    // desk-core's own words (frontdesk/core_words.json, vendored byte for byte), so the demo words every screen as the
+    // server does: a control whose key it lacks is missing in the captures as it would be in his app
+    return coreWords().getJSONObject("en");
+  }
+
+  private static volatile JSONObject coreWords;
+
+  static JSONObject coreWords () throws JSONException {
+    JSONObject w = coreWords;
+    if (w != null) return w;
+    try (java.io.InputStream in = DemoCircles.class.getClassLoader().getResourceAsStream("circles/core_words.json")) {
+      if (in == null) throw new IllegalStateException("desk-core's words are not in the build");
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      byte[] buf = new byte[8192];
+      int n;
+      while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+      w = new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+    } catch (java.io.IOException e) {
+      throw new IllegalStateException(e);
+    }
+    coreWords = w;
+    return w;
   }
 
   /** The owner-written body the demo's held check is for (invented). */
@@ -922,13 +912,18 @@ public final class DemoCircles {
     for (String pe : log.people()) {
       JSONArray invites = new JSONArray(), devices = new JSONArray();
       for (CircleLog.Asker a : log.askersOf(pe)) {
-        invites.put(new JSONObject().put("asker", a.id).put("state", a.revoked ? "revoked" : a.creds.isEmpty() ? "not_opened" : "used").put("expires_at", a.expiresAt)
-          .put("line", a.creds.isEmpty() ? "Not opened yet" : "Used"));
+        // opened: the first device registered from the link (a day ago, invented); used once one is confirmed
+        long openedAt = System.currentTimeMillis() - 86400000L;
+        String state = a.revoked ? "revoked" : a.creds.isEmpty() ? "not_opened" : a.creds.containsValue("confirmed") ? "used" : "awaiting_confirmation";
+        String day = java.time.Instant.ofEpochMilli(openedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString();
+        invites.put(new JSONObject().put("asker", a.id).put("state", state).put("expires_at", a.expiresAt)
+          .put("opened_at", a.creds.isEmpty() ? JSONObject.NULL : openedAt)
+          .put("line", words().optString("line.invite." + state).replace("{date}", day)));
         String pubKey = askerPubs.get(a.id);
         for (Map.Entry<String, String> c : a.creds.entrySet()) {
           devices.put(new JSONObject().put("asker", a.id).put("cred_sha256", c.getKey()).put("cred_pub", pubKey == null ? JSONObject.NULL : pubKey)
             .put("state", c.getValue()).put("registered_at", System.currentTimeMillis() - 86400000L)
-            .put("line", "confirmed".equals(c.getValue()) ? "Confirmed" : "pending".equals(c.getValue()) ? "Waiting for the code" : "Removed"));
+            .put("line", words().optString("line.device." + c.getValue(), c.getValue())));
         }
       }
       people.put(new JSONObject().put("id", pe).put("circle", log.circleOf(pe) == null ? JSONObject.NULL : log.circleOf(pe)).put("registry_id", JSONObject.NULL)

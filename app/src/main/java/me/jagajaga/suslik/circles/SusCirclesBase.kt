@@ -96,7 +96,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     val rows = ArrayList<ListItem>()
     rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, c.bodyText(), w("askerWillSee", "person" to person), SusMemoryRows.BLUE, payload)
     c.preview()?.takeIf { it.isNotBlank() && it != c.bodyText() }?.let {
-      rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_translate_24, it, cw.get("label.inYourLanguage"), SusMemoryRows.GREY, payload)
+      rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_translate_24, it, w("label.inYourLanguage"), SusMemoryRows.GREY, payload)
     }
     return rows
   }
@@ -113,7 +113,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    */
   protected fun foreign(id: Int, text: String, translation: String?, payload: Any? = null): ListItem {
     val shown = me.jagajaga.suslik.core.circles.AskText.foreign(text)
-    val lines = translation?.let { cw.get("label.machineTranslation") + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(it) }
+    // a translation is never shown unlabelled: without the word it stays out
+    val lines = translation?.let { t -> w("label.machineTranslation")?.let { it + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(t) } }
     return row(id, R.drawable.baseline_format_quote_close_24, shown, lines, SusMemoryRows.GREY, payload)
   }
 

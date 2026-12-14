@@ -59,26 +59,10 @@ public final class CircleWords {
     if (!langs.containsKey(l)) l = "en";
     Map<String, String> m = new LinkedHashMap<>();
     for (Map.Entry<String, Object> e : ((Map<String, Object>) langs.get(l)).entrySet()) m.put(e.getKey(), (String) e.getValue());
-    // words asked of fd-core and not yet in the vendored file: the file's own entry wins once it is re-vendored
-    for (Map.Entry<String, String[]> e : PENDING.entrySet()) m.putIfAbsent(e.getKey(), "ru".equals(l) ? e.getValue()[1] : e.getValue()[0]);
     return new CircleWords(l, Collections.unmodifiableMap(m));
   }
 
-  /**
-   * TODO(fd-core words.json: label.inYourLanguage, label.machineTranslation): drop each entry once the vendored file
-   * has its key. The card's preview is the same answer rendered in his own language (bound by preview_sha256, §15),
-   * not a translation; "Machine translation" labels only desk-llm's translation of someone else's question.
-   * Values: English, Russian.
-   */
-  static final Map<String, String[]> PENDING;
-  static {
-    Map<String, String[]> p = new LinkedHashMap<>();
-    p.put("label.inYourLanguage", new String[] {"In your language", "На вашем языке"});
-    p.put("label.machineTranslation", new String[] {"Machine translation", "Машинный перевод"});
-    PENDING = Collections.unmodifiableMap(p);
-  }
-
-  /** Every key it has (the vendored file's, plus any [PENDING] fallback): the guards compare it with the file. */
+  /** Every key it has: the guards compare it with the vendored file (a word of the app's own would show here). */
   java.util.Set<String> keys () {
     return words.keySet();
   }

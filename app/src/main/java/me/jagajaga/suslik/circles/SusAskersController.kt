@@ -168,7 +168,8 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     val rows = ArrayList<ListItem>()
     val invites = p?.optJSONArray("invites")
     if (invites != null) for (i in 0 until invites.length()) invites.optJSONObject(i)?.let { inv ->
-      rows += row(R.id.btn_suslikAskerInvite, R.drawable.baseline_link_24, inv.optString("line"), inv.optLong("expires_at").takeIf { it > 0 }?.let { When.day(it / 1000) }, SusMemoryRows.BLUE, inv)
+      rows += row(R.id.btn_suslikAskerInvite, R.drawable.baseline_link_24, inviteLine(inv), inv.optLong("expires_at").takeIf { it > 0 && inv.optString("state") == "not_opened" }?.let { When.day(it / 1000) },
+        if (inv.optString("state") == "used") SusMemoryRows.GREEN else SusMemoryRows.BLUE, inv)
     }
     link?.let { l ->
       rows += row(R.id.btn_suslikAskerLink, R.drawable.baseline_link_24, l, w("link"), SusMemoryRows.GREEN, l)
@@ -191,8 +192,15 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOfNotNull(
       w("history")?.let { button(R.id.btn_suslikAskerHistory, R.drawable.baseline_history_24, it) },
-      w("revoke")?.let { button(R.id.btn_suslikAskerRevoke, R.drawable.baseline_delete_24, it, SusMemoryRows.RED) },
+      w("removePerson")?.let { button(R.id.btn_suslikAskerRevoke, R.drawable.baseline_delete_24, it, SusMemoryRows.RED) },
     ))
+  }
+
+  /** An invite's state in the answer's words, its {date} the day the first device registered from it (opened_at). */
+  private fun inviteLine(inv: JSONObject): String {
+    val opened = inv.optLong("opened_at").takeIf { it > 0 }?.let { When.day(it / 1000) }
+    return w("line.invite." + inv.optString("state"), "date" to opened.orEmpty())?.takeIf { opened != null || !it.contains("{date}") }
+      ?: inv.optString("line")
   }
 
   override fun onClick(v: View) {
@@ -228,8 +236,8 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
         val pe = person ?: return
         val askers = log.askersOf(pe).filter { !it.revoked }
         if (askers.isEmpty()) return
-        confirm(personName(pe), w("revoke") ?: return, R.drawable.baseline_delete_24) {
-          signed(w("revoke") ?: "", "asker.revoke", askers.map { Circles.revoke(log, it.id, null) }, "DELETE", Circles.ASKERS + "/" + askers.first().id, pe, direct = true)
+        confirm(personName(pe), w("removePerson") ?: return, R.drawable.baseline_delete_24) {
+          signed(w("removePerson") ?: "", "asker.revoke", askers.map { Circles.revoke(log, it.id, null) }, "DELETE", Circles.ASKERS + "/" + askers.first().id, pe, direct = true)
         }
       }
     }
@@ -302,7 +310,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       } }
       "pending", "nonce_sent" -> w("typeCode")?.let { label -> options += label to { typeCode(log, asker, credSha, credPub) } }
     }
-    w("revoke")?.let { label -> options += label to {
+    w("removeDevice")?.let { label -> options += label to {
       signed(label, "asker.revoke", listOf(Circles.revoke(log, asker, credSha)), "DELETE", Circles.ASKERS + "/" + asker + "?device=" + credSha, asker, direct = true)
     } }
     if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }

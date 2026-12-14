@@ -37,7 +37,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     val log = SusCirclesStore.log(context())
     if (st.optString("genesis") != "done" || SusCirclesStore.pinned(context()) == null || log?.verified() != true) {
       text(st.optString("text"))
-      addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, w("enrol") ?: st.optString("title"), SusMemoryRows.GREEN)))
+      addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, w("scan") ?: st.optString("title"), SusMemoryRows.GREEN)))
       return@buildList
     }
     banners()
@@ -51,7 +51,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
         (listOf(members.joinToString(", ")) + policy).filter { it.isNotEmpty() }.joinToString("\n"), if (log.circleUrgent(c)) SusMemoryRows.AMBER else SusMemoryRows.BLUE, c)
     }
     w("newCircle")?.let { rows += button(R.id.btn_suslikCirclesNew, R.drawable.baseline_add_24, it) }
-    w("circles")?.let { addHeader(it) }
+    w("title.circles")?.let { addHeader(it) }
     addCard(rows)
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOfNotNull(

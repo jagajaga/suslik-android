@@ -75,10 +75,19 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     }
   }
 
+  /** How many wait for him ("3 waiting for you"), none yet, or all answered: open cards not decided nor queued. */
+  private fun asksLine(): String? {
+    if (cards.isEmpty()) return w("line.asks.none")
+    val queue = SusCirclesStore.queue(context())
+    val waiting = cards.count { it.state() == "open" && it.item["decided"] !is Map<*, *> && !queue.waiting(it.ask()) }
+    return if (waiting == 0) w("line.asks.allClear") else w("line.asks", "n" to waiting.toString())
+  }
+
   private fun MutableList<ListItem>.digestCard(d: JSONObject) {
     val rows = ArrayList<ListItem>()
     val ready = cards.filter { it.ok() && it.ready }
-    rows += row(R.id.btn_suslikAsksDigest, R.drawable.baseline_inbox_24, d.optString("title"), d.optString("text"), SusMemoryRows.BLUE)
+    rows += row(R.id.btn_suslikAsksDigest, R.drawable.baseline_inbox_24, d.optString("title"),
+      listOfNotNull(d.optString("text").ifEmpty { null }, asksLine()).joinToString("\n").ifEmpty { null }, SusMemoryRows.BLUE)
     if (ready.isNotEmpty()) w("sendReady", "n" to ready.size.toString())?.let { rows += button(R.id.btn_suslikAsksSendReady, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN) }
     val lines = d.optJSONArray("lines")
     if (lines != null) for (i in 0 until lines.length()) lines.optJSONObject(i)?.optString("text")?.takeIf { it.isNotEmpty() }?.let {
