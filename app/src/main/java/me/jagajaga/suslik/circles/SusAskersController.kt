@@ -52,7 +52,7 @@ class SusAskersController(context: Context, tdlib: Tdlib, demoReinvited: Map<Str
     if (reinvited.isNotEmpty()) {
       w("sendAgain")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       // the link's start only (its token and fingerprint are a wall of characters here): the person's page shows it whole
-      addCard(reinvited.map { (pe, link) -> row(R.id.btn_suslikAskersReinvited, R.drawable.baseline_link_24, personName(pe), link.substringBefore("&t=").removePrefix("https://") + "\u2026", SusMemoryRows.GREEN, pe) })
+      addCard(reinvited.map { (pe, link) -> row(R.id.btn_suslikAskersReinvited, R.drawable.baseline_link_24, personName(pe), linkStart(link), SusMemoryRows.GREEN, pe) })
     } else if (log != null && a.optBoolean("can_invite", true) && log.people().any { log.askersOf(it).isNotEmpty() }) {
       w("reinviteAll")?.let {
         add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -139,7 +139,14 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
   /** The link as it goes out: the one made, with the name field as it reads now. */
   private fun shown(l: String): String = Circles.withName(l, linkName.stringValue)
 
-  private fun linkRow(l: String): ListItem = row(R.id.btn_suslikAskerLink, R.drawable.baseline_link_24, shown(l), w("link"), SusMemoryRows.GREEN, shown(l))
+  /**
+   * The link's row: its start (host and asker id), as on People who can ask; the rest is a wall of characters the text
+   * layout can only break mid-token, and the QR under it and a tap (copy) carry it whole.
+   */
+  private fun linkRow(l: String): ListItem = row(R.id.btn_suslikAskerLink, R.drawable.baseline_link_24, linkStart(l), w("link"), SusMemoryRows.GREEN, shown(l))
+
+  /** Whether he typed in the name field: until then it follows his display name (the log can come after the page). */
+  private var nameEdited = false
 
   private fun me(): JSONObject? {
     val ps = answer?.optJSONArray("people") ?: return null
@@ -198,6 +205,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     // over the link and its QR, the name they carry: the field once its words are here (invite.name_label), its note
     // right under it; the link carries the name either way
     if (link != null) w("invite.name_label")?.let { label ->
+      if (!nameEdited) linkName.setStringValue(SusCirclesStore.inviteName(context()))
       linkName.setString(label)
       addCard(listOf(linkName))
       w("invite.name_note")?.let { addNote(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -278,6 +286,8 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
   override fun onText(id: Int, item: ListItem, text: String) {
     super.onText(id, item, text)
     if (id != R.id.edit_suslikAskerLinkName) return
+    // the list binding the field calls this with the value it already has: only his typing counts as an edit
+    if (text != SusCirclesStore.inviteName(context())) nameEdited = true
     // called also while the list binds the field: the rows change after that layout, not inside it
     getRecyclerView().post {
       val l = link ?: return@post
@@ -454,3 +464,6 @@ class SusAskerHistoryController(context: Context, tdlib: Tdlib, private val pers
   override fun onClick(v: View) {}
   override fun load() = loadWithLog(Circles.PEOPLE + "/" + person + "/asks") {}
 }
+
+/** An invite link's start for a row: host and asker id, then an ellipsis (its token, fingerprint and name are in the QR). */
+internal fun linkStart(link: String): String = link.substringBefore("&t=").removePrefix("https://") + "\u2026"

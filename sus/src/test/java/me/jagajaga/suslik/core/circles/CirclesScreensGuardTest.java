@@ -336,12 +336,14 @@ public class CirclesScreensGuardTest {
     String person = askers.substring(askers.indexOf("class SusAskerController"));
     String card = person.substring(person.indexOf("link?.let { l ->"), person.indexOf("addCard(rows)"));
     assertTrue("the field sits over the link's card, worded by the server, its note right under it",
-      card.replaceAll("\\s+", " ").contains("if (link != null) w(\"invite.name_label\")?.let { label -> linkName.setString(label) addCard(listOf(linkName)) w(\"invite.name_note\")?.let { addNote(it) }"));
+      card.replaceAll("\\s+", " ").contains("linkName.setString(label) addCard(listOf(linkName)) w(\"invite.name_note\")?.let { addNote(it) }") && card.contains("if (link != null) w(\"invite.name_label\")?.let { label ->"));
     assertTrue("the link row and the QR show the link with the name", card.contains("rows += linkRow(l)") && card.contains("qrRow(R.id.btn_suslikAskerQr, shown(l))"));
     assertTrue("the field starts with the owner's name", person.contains(".setStringValue(SusCirclesStore.inviteName(context))"));
     assertTrue("shown is the made link with the field's name", person.contains("Circles.withName(l, linkName.stringValue)"));
-    assertTrue("the link row shows and copies the link with the name",
-      person.contains("linkRow(l: String): ListItem = row(R.id.btn_suslikAskerLink, R.drawable.baseline_link_24, shown(l), w(\"link\"), SusMemoryRows.GREEN, shown(l))"));
+    assertTrue("the link row shows the link's start and copies the link with the name",
+      person.contains("linkRow(l: String): ListItem = row(R.id.btn_suslikAskerLink, R.drawable.baseline_link_24, linkStart(l), w(\"link\"), SusMemoryRows.GREEN, shown(l))"));
+    assertTrue("the field follows his display name until he types", person.contains("if (!nameEdited) linkName.setStringValue(SusCirclesStore.inviteName(context()))")
+      && person.contains("if (text != SusCirclesStore.inviteName(context())) nameEdited = true"));
     String onText = person.substring(person.indexOf("override fun onText("), person.indexOf("private fun pickCircle("));
     assertTrue("an edit changes the link row and the QR in place", onText.contains("adapter.setItem(it, linkRow(l))") && onText.contains("adapter.setItem(it, qrRow(R.id.btn_suslikAskerQr, shown(l)))"));
     assertFalse("an edit rebuilds nothing (the field keeps its focus) and signs nothing", onText.contains("rebuild()") || onText.contains("load()") || onText.contains("signed("));
