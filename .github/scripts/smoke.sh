@@ -750,15 +750,15 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
         sleep 3
         name=${page##*/}; name=${name//\?tab=/-}; name=${name%%.md}; name=${name//%20/-}
         if [ -n "$end" ]; then
-          # A swipe whose moves the busy emulator drops lands as a tap where it began (a row's dialog opened over
-          # this capture and stayed over the next pages, 2026-12-14): the moves are slower, and a dialog a swipe
-          # opened is closed and the swipe made again.
-          for _ in 1 2 3 4; do
-            adb shell input swipe $((${1%%x*} / 2)) $((${1#*x} * 80 / 100)) $((${1%%x*} / 2)) $((${1#*x} * 20 / 100)) 600; sleep 1
-            if dump "$OUT/.end.xml" && grep -qE 'android:id/(parentPanel|alertTitle)' "$OUT/.end.xml"; then
-              echo "::warning::a swipe on $page landed as a tap: its dialog closed"; adb shell input keyevent 4; sleep 1
-            fi
-          done
+          # Scrolled by the list's accessibility scroll action (the app's demo-scroll-end), not by swipes: a swipe
+          # whose moves the busy emulator dropped landed as a tap and opened a row's dialog over this and the next
+          # captures (2026-12-14). No touch is injected, so a dialog seen now is the app's own: the run stops on it.
+          front_link settings/demo-scroll-end; sleep 3
+          if dump "$OUT/.end.xml" && grep -qE 'android:id/(parentPanel|alertTitle)' "$OUT/.end.xml"; then
+            cp "$OUT/.end.xml" "$OUT/dialog-after-scroll-${1%%x*}-$theme-${page##*/}.xml"
+            adb exec-out screencap -p > "$OUT/dialog-after-scroll-${1%%x*}-$theme-${page##*/}.png"
+            echo "::error::a dialog opened while $page scrolled to its end (dump kept)"; exit 1
+          fi
           sleep 2; name="$name-end"
         fi
         case "$page" in tidy/*) name="tidy-$name" ;; esac
