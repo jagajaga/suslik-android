@@ -167,6 +167,7 @@ object SusDrawer {
   fun onShow(context: BaseActivity, adapter: SettingsAdapter?) {
     adapter ?: return
     shown = java.lang.ref.WeakReference(adapter)
+    syncAsksRow(adapter)
     refreshRows(adapter)
     me.jagajaga.suslik.memory.SusMemoryBadge.refresh(context, context.currentTdlib())
     // feature: asks.list
@@ -182,6 +183,18 @@ object SusDrawer {
         }
       }
     }
+  }
+
+  /**
+   * The menu's rows are made once, when it is first built: Asks comes (or goes) here once circles is known to this
+   * server (its title kept from the first Asks answer), right after Inbox.
+   */
+  // feature: asks.list
+  private fun syncAsksRow(adapter: SettingsAdapter) {
+    val want = asksItem()
+    val at = adapter.indexOfViewById(R.id.btn_suslikAsks)
+    if (want != null && at < 0) adapter.indexOfViewById(R.id.btn_suslikInbox).takeIf { it >= 0 }?.let { adapter.addItem(it + 1, want) }
+    else if (want == null && at >= 0) adapter.removeItem(at)
   }
 
   private fun refreshRows(adapter: SettingsAdapter) {

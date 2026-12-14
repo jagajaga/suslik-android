@@ -324,6 +324,10 @@ public class CirclesScreensGuardTest {
     assertTrue("the badge is kept from AsksCount", store.contains("AsksCount.of("));
     String drawer = code(read(DIR.resolve("../ui/SusDrawer.kt")));
     assertTrue("the side menu's badge is the kept count", drawer.contains("R.id.btn_suslikAsks -> UI.getContext()?.let { me.jagajaga.suslik.circles.SusCirclesStore.asksWaiting(it) }"));
+    // the menu is built once: Asks joins it when it opens, once circles is known here, right after Inbox
+    String onShow = drawer.substring(drawer.indexOf("fun onShow("), drawer.indexOf("private fun refreshRows("));
+    assertTrue("the menu syncs its Asks row as it opens", onShow.contains("syncAsksRow(adapter)"));
+    assertTrue("Asks goes in after Inbox", onShow.contains("adapter.indexOfViewById(R.id.btn_suslikInbox).takeIf { it >= 0 }?.let { adapter.addItem(it + 1, want) }"));
     for (Path p : screens()) {
       String c = code(read(p));
       assertFalse(p.getFileName() + " counts waiting asks itself", c.contains("\"line.asks\""));
