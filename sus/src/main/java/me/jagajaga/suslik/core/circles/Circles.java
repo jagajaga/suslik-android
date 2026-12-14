@@ -30,6 +30,11 @@ public final class Circles {
   public static final String ASKS = "/api/v1/asks";
   public static final String DIGEST = ASKS + "/digest";
   public static final String DECISIONS = ASKS + "/decisions";
+  /**
+   * A decision's op: one card is asks.decide1 (Send, Edit's owner body, Adjust, a change leaf such as Remember); more
+   * than one is a batch, asks.decide, of plain sends only. Both sign under "suslik-decide-v1".
+   */
+  public static final String DECIDE1 = "asks.decide1", DECIDE = "asks.decide";
   public static final String DISMISS = ASKS + "/dismiss";
   public static final String TRUST_CIRCLES = "/api/v1/trust-circles";
   public static final String PEOPLE = "/api/v1/circles/people";
@@ -224,10 +229,30 @@ public final class Circles {
    */
   public static String tripContent (String line) {
     java.util.regex.Matcher mt = TRIP.matcher(line == null ? "" : line);
-    if (!mt.matches() || mt.group(2).compareTo(mt.group(1)) < 0) return null;
+    if (!mt.matches()) return null;
+    return tripContent(mt.group(1), mt.group(2), mt.group(3), mt.group(4));
+  }
+
+  private static final java.util.regex.Pattern DAY = java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+  /**
+   * A trip picked on its page (the dates from the date pickers, the place typed) as its content: JSON text {from, to,
+   * country, city}; null when a date is not a day, it ends before it starts, or there is no country. A blank city is
+   * none.
+   */
+  public static String tripContent (String from, String to, String country, String city) {
+    if (from == null || to == null || !DAY.matcher(from).matches() || !DAY.matcher(to).matches() || to.compareTo(from) < 0) return null;
     try {
-      return new org.json.JSONObject().put("from", mt.group(1)).put("to", mt.group(2)).put("country", mt.group(3))
-        .put("city", mt.group(4) == null ? org.json.JSONObject.NULL : mt.group(4)).toString();
+      java.time.LocalDate.parse(from);
+      java.time.LocalDate.parse(to);
+    } catch (java.time.format.DateTimeParseException e) {
+      return null;
+    }
+    String c = country == null ? "" : country.trim(), t = city == null ? "" : city.trim();
+    if (c.isEmpty()) return null;
+    try {
+      return new org.json.JSONObject().put("from", from).put("to", to).put("country", c)
+        .put("city", t.isEmpty() ? org.json.JSONObject.NULL : t).toString();
     } catch (org.json.JSONException e) {
       return null;
     }
@@ -340,6 +365,32 @@ public final class Circles {
   // ------------------------------------------------------------------------------------------ text leaves
 
   /** {t: "text", salt, sha256}: an owner signature over one text that is no record (op preview or draft.check). */
+  /**
+   * The op for a decision's [leaves], by how many cards they decide (their decision.sender leaves): one is asks.decide1;
+   * a batch is asks.decide and must carry no change leaf and no owner-written body (the servers refuse both under it).
+   */
+  public static String decideOp (List<Map<String, Object>> leaves) {
+    int cards = 0;
+    for (Map<String, Object> leaf : leaves) if ("decision.sender".equals(leaf.get("t"))) cards++;
+    if (cards == 0) throw new ProtoException("a decision decides at least one card");
+    if (cards == 1) return DECIDE1;
+    if (!batchable(leaves)) throw new ProtoException("a batch carries plain sends only: no change leaf, no owner body");
+    return DECIDE;
+  }
+
+  /**
+   * Whether [leaves] may go under asks.decide: decision leaves only, none of them an owner-written body, a body with
+   * its check, or a held verdict's confirmation (second).
+   */
+  public static boolean batchable (List<Map<String, Object>> leaves) {
+    for (Map<String, Object> leaf : leaves) {
+      Object t = leaf.get("t");
+      if (!"decision.page".equals(t) && !"decision.sender".equals(t)) return false;
+      if ("owner".equals(leaf.get("kind")) || leaf.containsKey("body") || leaf.containsKey("check") || leaf.containsKey("second")) return false;
+    }
+    return true;
+  }
+
   public static Map<String, Object> textLeaf (String sha256) {
     Proto.unhex32(sha256);
     return m("t", "text", "salt", Proto.salt(), "sha256", sha256);
@@ -378,6 +429,36 @@ public final class Circles {
   }
 
   /** A Remember's diff in the app's words: widen.intent / widen.contour / widen.once. */
+  /**
+   * A person's device row, from one place: its title is the answer's device.passkey ("Passkey · added 11 Dec", the
+   * phone's day form, its year only when not this year), or without that word the device's state line; its detail is
+   * the state line (when the title is not it) and then the key's fingerprint. The fingerprint is never in the title:
+   * a device item has no kind yet and an iCloud Keychain passkey's AAGUID is all zero, so the date says which it is.
+   * [passkeyWord] the answer's words' device.passkey (null: not sent); [registeredAtMs] 0 when unknown.
+   */
+  public static String[] deviceRow (String passkeyWord, String stateLine, String credSha256, long registeredAtMs, long nowSeconds, me.jagajaga.suslik.core.When.Style style) {
+    String title = null;
+    if (passkeyWord != null && registeredAtMs > 0) title = passkeyWord.replace("{date}", me.jagajaga.suslik.core.When.day(registeredAtMs / 1000, nowSeconds, style));
+    String fingerprint = fingerprint(credSha256);
+    List<String> detail = new ArrayList<>();
+    if (title != null && stateLine != null && !stateLine.isEmpty()) detail.add(stateLine);
+    if (!fingerprint.isEmpty()) detail.add(fingerprint);
+    if (title == null) title = stateLine == null ? "" : stateLine;
+    return new String[] {title, String.join("\n", detail)};
+  }
+
+  /** A key's fingerprint as shown: the first 16 hex digits of its sha256, in groups of four. */
+  public static String fingerprint (String credSha256) {
+    if (credSha256 == null) return "";
+    String h = credSha256.length() > 16 ? credSha256.substring(0, 16) : credSha256;
+    StringBuilder b = new StringBuilder();
+    for (int i = 0; i < h.length(); i += 4) {
+      if (b.length() > 0) b.append('\u00a0');
+      b.append(h, i, Math.min(h.length(), i + 4));
+    }
+    return b.toString();
+  }
+
   public static String widenLine (Map<String, Object> widen, CircleWords w, String person, String contourName) {
     if (widen == null) return null;
     if (widen.get("contour") instanceof String) return w.get("widen.contour", "person", person, "contour", contourName);

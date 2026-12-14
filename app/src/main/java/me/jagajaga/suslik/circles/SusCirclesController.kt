@@ -13,6 +13,7 @@ import me.jagajaga.suslik.settings.addHeader
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
 
 /**
@@ -23,7 +24,7 @@ import org.thunderdog.challegram.ui.ListItem
  * host; trips (confirm, edit, add) and Stop all release. Each Save is one signed change (POST /api/v1/circles/changes).
  */
 // feature: circles.edit, circles.settings, circles.calendars, circles.trips, circles.stop_all, askers.list, approvers.manage
-class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
+class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen: String? = null) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikCircles
 
   private var state: JSONObject? = null
@@ -34,9 +35,9 @@ class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(cont
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val st = state ?: return@buildList
     val log = SusCirclesStore.log(context())
-    if (st.optString("genesis") != "done" || SusCirclesStore.pinned(context()) == null || log?.verified() != true) {
+    if (!setUp() || log == null) {
       text(st.optString("text"))
-      addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, w("enrol") ?: st.optString("title"), SusMemoryRows.GREEN)))
+      w("enrol")?.let { addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN))) }
       return@buildList
     }
     banners()
@@ -50,7 +51,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(cont
         (listOf(members.joinToString(", ")) + policy).filter { it.isNotEmpty() }.joinToString("\n"), if (log.circleUrgent(c)) SusMemoryRows.AMBER else SusMemoryRows.BLUE, c)
     }
     w("newCircle")?.let { rows += button(R.id.btn_suslikCirclesNew, R.drawable.baseline_add_24, it) }
-    w("circles")?.let { addHeader(it) }
+    w("title.circles")?.let { addHeader(it) }
     addCard(rows)
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOfNotNull(
@@ -77,9 +78,15 @@ class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(cont
     if (trips != null) for (i in 0 until trips.length()) {
       val t = trips.optJSONObject(i) ?: continue
       val candidate = t.optString("state") == "candidate"
-      tripRows += row(R.id.btn_suslikCirclesTrip, R.drawable.baseline_flight_24, t.optString("line"), if (candidate) w("isThisATrip") else null,
-        if (candidate) SusMemoryRows.AMBER else SusMemoryRows.GREEN, t)
+      // the dates as days ("21 Jan – 27 Jan"), the place and the server's line ("Confirmed trip") under them; the line
+      // alone when the content is not here
+      val trip = log.text(t.optString("sha"))?.let { tripParts(it) }
+      val state = t.optString("line").ifEmpty { null } ?: w(if (candidate) "isThisATrip" else "line.trip.confirmed")
+      val title = trip?.first ?: state ?: ""
+      val lines = listOfNotNull(trip?.second, if (trip != null) state else null).joinToString("\n").ifEmpty { null }
+      tripRows += row(R.id.btn_suslikCirclesTrip, R.drawable.baseline_flight_24, title, lines, if (candidate) SusMemoryRows.AMBER else SusMemoryRows.GREEN, t)
     }
+    if (tripRows.isEmpty()) w("empty.trips")?.let { tripRows += row(R.id.btn_suslikCirclesTripsNone, R.drawable.baseline_flight_24, it, null, SusMemoryRows.GREY) }
     w("addTrip")?.let { tripRows += button(R.id.btn_suslikCirclesTripAdd, R.drawable.baseline_add_24, it) }
     if (tripRows.isNotEmpty()) {
       w("trips")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -91,10 +98,13 @@ class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(cont
     w("quietHours")?.let { prefs += row(R.id.btn_suslikCirclesQuiet, R.drawable.baseline_notifications_off_24, it, s.optJSONObject("quiet")?.let { q -> q.optString("from") + "–" + q.optString("to") }, SusMemoryRows.BLUE) }
     w("delivery")?.let { prefs += row(R.id.btn_suslikCirclesDelivery, R.drawable.baseline_send_24, it, s.optString("send_now_line"), SusMemoryRows.BLUE) }
     val cals = s.optJSONArray("calendars")
-    if (cals != null && cals.length() > 0) w("calendars")?.let { label ->
-      prefs += row(R.id.btn_suslikCirclesCalendars, R.drawable.baseline_access_time_24, label, (0 until cals.length()).mapNotNull { cals.optJSONObject(it)?.optString("line") }.joinToString("\n"), SusMemoryRows.BLUE)
+    // none read yet: the row says so (empty.calendars) and opens nothing
+    w("calendars")?.let { label ->
+      val lines = (0 until (cals?.length() ?: 0)).mapNotNull { cals?.optJSONObject(it)?.optString("line") }.joinToString("\n")
+      prefs += if (lines.isNotEmpty()) row(R.id.btn_suslikCirclesCalendars, R.drawable.baseline_access_time_24, label, lines, SusMemoryRows.BLUE)
+        else row(R.id.btn_suslikCirclesCalendarsNone, R.drawable.baseline_access_time_24, label, w("empty.calendars"), SusMemoryRows.GREY)
     }
-    s.optJSONObject("asker_host")?.let { h -> w("askerHost")?.let { prefs += row(R.id.btn_suslikCirclesHost, R.drawable.baseline_link_24, it, listOfNotNull(h.optString("name").takeIf { n -> n.isNotEmpty() && h.opt("name") is String }, h.optString("line")).joinToString("\n"), SusMemoryRows.GREY) } }
+    s.optJSONObject("asker_host")?.let { h -> w("askerHost")?.let { prefs += row(R.id.btn_suslikCirclesHost, R.drawable.baseline_link_24, it, hostLine(h), SusMemoryRows.GREY) } }
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(prefs)
   }
@@ -148,30 +158,20 @@ class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(cont
         if (log != null) change(Circles.liftStop(log, hash))
       }
       R.id.btn_suslikCirclesTrip -> (payload(item) as? JSONObject)?.let { trip(it) }
-      R.id.btn_suslikCirclesTripAdd -> editTrip(Circles.newId("tr_"), "")
+      R.id.btn_suslikCirclesTripAdd -> navigateTo(SusTripController(context(), tdlib, Circles.newId("tr_"), null, answer))
     }
   }
 
-  /** A trip: confirm a candidate, edit it (dates, country, city, typed as one line), or delete it; each a signed trip.confirm. */
+  /** A trip: confirm a candidate, edit it on its page (dates, country, city), or delete it; each a signed trip.confirm. */
   private fun trip(t: JSONObject) {
     val id = t.optString("id")
     val sha = t.optString("sha")
     val actions = ArrayList<Pair<String, () -> Unit>>()
     if (t.optString("state") == "candidate") w("confirm")?.let { actions += it to { confirmTrip(id, sha, null, false) } }
-    w("edit")?.let { actions += it to { editTrip(id, SusCirclesStore.log(context())?.text(sha)?.let { c -> Circles.tripLine(c) }.orEmpty()) } }
+    w("edit")?.let { actions += it to { navigateTo(SusTripController(context(), tdlib, id, sha, answer)) } }
     w("delete")?.let { actions += it to { confirmTrip(id, sha, null, true) } }
     if (actions.isEmpty()) return
     choose(actions.map { it.first }) { i -> actions[i].second() }
-  }
-
-  private fun editTrip(id: String, value: String) {
-    ask(w("tripFormat")?.let { f -> (w("trips") ?: "") + "\n" + f } ?: w("addTrip") ?: return, value) { line ->
-      val content = Circles.tripContent(line) ?: return@ask false
-      val c = me.jagajaga.suslik.core.circles.CircleLog.newContent(content)
-      confirmTrip(id, c.key, c.value, false)
-      SusCirclesStore.log(context())?.putContent(c.key, content)
-      true
-    }
   }
 
   /** trip.confirm with the contours its last record named (none for a new trip): who receives it follows the policies. */
@@ -199,9 +199,37 @@ class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(cont
     }
   }
 
+  private fun candidate(trips: org.json.JSONArray?): JSONObject? =
+    (0 until (trips?.length() ?: 0)).mapNotNull { trips?.optJSONObject(it) }.firstOrNull { it.optString("state") == "candidate" }
+
+  /** The demo's captures (SusDemoLinks), once: the candidate trip's sheet ("trip"), a new trip's page with its first-day
+   *  picker ("addTrip"), the candidate's page ("editTrip"). */
+  private fun demoSheet() {
+    val open = demoOpen ?: return
+    demoOpen = null
+    UI.post({
+      if (isDestroyed) return@post
+      val trips = settings?.optJSONArray("trips")
+      when (open) {
+        "trip" -> candidate(trips)?.let { trip(it) }
+        "addTrip" -> navigateTo(SusTripController(context(), tdlib, Circles.newId("tr_"), null, answer))
+        "editTrip" -> candidate(trips)?.let { navigateTo(SusTripController(context(), tdlib, it.optString("id"), it.optString("sha"), answer)) }
+      }
+    }, 800)
+  }
+
   private fun change(leaf: Map<String, Any?>) {
     signed(w("save") ?: "", leaf["op"] as String, listOf(leaf), "POST", Circles.CHANGES, leaf["obj"] as String)
   }
+
+  /** Circles is set up here: the genesis done, its key pinned, the log verified (else the page is the state screen). */
+  private fun setUp(): Boolean {
+    val st = state ?: return false
+    return st.optString("genesis") == "done" && SusCirclesStore.pinned(context()) != null && SusCirclesStore.log(context())?.verified() == true
+  }
+
+  /** The state screen's title (title.state) until circles is set up, then the settings answer's own. */
+  override fun getName(): CharSequence = (if (state != null && !setUp()) w("title.state") else null) ?: super.getName()
 
   override fun load() {
     api("GET", Circles.STATE) { o ->
@@ -212,7 +240,152 @@ class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(cont
       retitle()
       rebuild()
     }
-    api("GET", Circles.SETTINGS) { o -> settings = o; answer = o; retitle(); rebuild() }
+    api("GET", Circles.SETTINGS) { o -> settings = o; answer = o; retitle(); rebuild(); demoSheet() }
     SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
   }
+}
+
+
+/** The asker address's row: the server's line ("Invite links open on {host}", filled), or the bare host without it. */
+internal fun hostLine(h: JSONObject): String? =
+  h.optString("line").ifEmpty { null } ?: h.optString("name").takeIf { it.isNotEmpty() && h.opt("name") is String }
+
+
+/** A trip's dates as days and its place: ("21 Jan – 27 Jan 2027", "Marvelia, Port Ostrin"), or null for no trip. */
+internal fun tripParts(content: String): Pair<String, String>? {
+  val o = runCatching { JSONObject(content) }.getOrNull() ?: return null
+  // each day kept on one line ("Jan 21, 2027"): a narrow screen breaks at the dash, never inside a day
+  val from = me.jagajaga.suslik.core.When.day(o.optString("from"))?.let { me.jagajaga.suslik.core.When.unbreakable(it) } ?: return null
+  val to = me.jagajaga.suslik.core.When.day(o.optString("to"))?.let { me.jagajaga.suslik.core.When.unbreakable(it) } ?: return null
+  val place = listOfNotNull(o.optString("country").ifEmpty { null }, if (o.opt("city") is String) o.optString("city") else null).joinToString(", ")
+  return (if (from == to) from else "$from \u2013 $to") to place
+}
+
+/**
+ * Add a trip, or edit one: its days from the date pickers (the first, then the last; a new trip asks for them at
+ * once), the country and the city typed; Save signs one trip.confirm with the content row. Delete stays on the trip's
+ * sheet in Settings ▸ Circles.
+ */
+// feature: circles.trips
+class SusTripController(context: Context, tdlib: Tdlib, private val trip: String, sha: String?, words: JSONObject?) : SusCirclesBase(context, tdlib) {
+  init {
+    answer = words
+  }
+
+  private val existing = sha != null
+  private val start = sha?.let { SusCirclesStore.log(context)?.text(it) }?.let { runCatching { JSONObject(it) }.getOrNull() }
+  private var from: String? = start?.optString("from")?.ifEmpty { null }
+  private var to: String? = start?.optString("to")?.ifEmpty { null }
+  private val country = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikTripCountry, 0, cw.get("precision.country").orEmpty())
+    .setStringValue(start?.optString("country").orEmpty())
+  private val city = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikTripCity, 0, cw.get("precision.city").orEmpty())
+    .setStringValue((start?.opt("city") as? String).orEmpty())
+
+  override fun getId(): Int = R.id.controller_suslikTrip
+  override fun getName(): CharSequence = w(if (existing) "edit" else "addTrip").orEmpty()
+  override val pageLoads: Boolean get() = false
+
+  /** The days as he reads them ("4 Mar – 9 Mar"), or null before he picked them. */
+  private fun days(): String? = tripParts(JSONObject().put("from", from ?: "").put("to", to ?: "").put("country", "").toString())?.first
+
+  override fun items(): List<ListItem> = buildList {
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(listOf(row(R.id.btn_suslikTripDays, R.drawable.baseline_date_range_24, days() ?: getName().toString(), null, SusMemoryRows.BLUE)))
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(listOf(country, city))
+    w("save")?.let { save ->
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(listOf(button(R.id.btn_suslikTripSave, R.drawable.baseline_check_24, save, SusMemoryRows.GREEN)))
+    }
+  }
+
+  private var asked = false
+
+  override fun onFocus() {
+    super.onFocus()
+    // a new trip starts with its days
+    if (!existing && !asked) {
+      asked = true
+      UI.post({ if (!isDestroyed && from == null) pickDays() }, 300)
+    }
+  }
+
+  override fun onClick(v: View) {
+    when (v.id) {
+      R.id.btn_suslikTripDays -> pickDays()
+      R.id.btn_suslikTripSave -> save()
+    }
+  }
+
+  /** The picker on screen: it goes when the page does (a page pushed over it must not sit under a calendar). */
+  private var picker: android.app.Dialog? = null
+
+  override fun onBlur() {
+    super.onBlur()
+    picker?.dismiss()
+    picker = null
+  }
+
+  override fun destroy() {
+    picker?.dismiss()
+    picker = null
+    super.destroy()
+  }
+
+  /** The first day, then the last (never before the first): the system's date pickers in the app's dialog theme. */
+  private fun pickDays() {
+    fun pick(day: String?, min: String?, then: (String) -> Unit) {
+      val d = day?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() } ?: java.time.LocalDate.now()
+      val dialog = android.app.DatePickerDialog(context(), org.thunderdog.challegram.theme.Theme.dialogTheme(), { _, y, m, dd ->
+        then(java.time.LocalDate.of(y, m + 1, dd).toString())
+      }, d.year, d.monthValue - 1, d.dayOfMonth)
+      min?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }?.let {
+        dialog.datePicker.minDate = it.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+      }
+      dialog.setOnDismissListener { if (picker === dialog) picker = null }
+      picker = dialog
+      org.thunderdog.challegram.support.ViewSupport.showDatePicker(dialog)
+      liquid(dialog)
+    }
+    pick(from, null) { f ->
+      pick(to?.takeIf { it >= f } ?: f, f) { t ->
+        from = f
+        to = t
+        rebuild()
+      }
+    }
+  }
+
+  /**
+   * The system picker in the app's look: the cards' rounded corners on the page's filling, and its buttons in sentence
+   * case ("Cancel", "OK") like every other button here, not Material 2's capitals.
+   */
+  private fun liquid(dialog: android.app.DatePickerDialog) {
+    val card = me.jagajaga.suslik.ui.glass.GlassCards.card(me.jagajaga.suslik.ui.glass.GlassCards.RADIUS_DP + 10f)
+    dialog.window?.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(card, org.thunderdog.challegram.tool.Screen.dp(20f)))
+    // the picker's coloured header is square: the window's rounded outline clips it
+    dialog.window?.decorView?.clipToOutline = true
+    for (b in intArrayOf(android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEGATIVE)) {
+      dialog.getButton(b)?.apply {
+        isAllCaps = false
+        setTextColor(org.thunderdog.challegram.theme.Theme.getColor(org.thunderdog.challegram.theme.ColorId.textNeutral))
+      }
+    }
+  }
+
+  private fun save() {
+    val log = SusCirclesStore.log(context()) ?: return
+    // no days, no country, or the last day before the first: nothing is signed; without days the pickers ask again
+    val content = Circles.tripContent(from, to, country.stringValue, city.stringValue)
+    if (content == null) {
+      if (from == null) pickDays()
+      return
+    }
+    val c = me.jagajaga.suslik.core.circles.CircleLog.newContent(content)
+    log.putContent(c.key, content)
+    signed(w("save") ?: "", "trip.confirm", listOf(Circles.tripConfirm(log, trip, c.key, false)), "POST", Circles.CHANGES, "trip:$trip",
+      extra = mapOf("content" to mapOf(c.key to c.value))) { navigateBack() }
+  }
+
+  override fun load() {}
 }

@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -118,6 +119,196 @@ public class CirclesScreensGuardTest {
       assertFalse(p.getFileName() + " reads a name from an answer (names come from the verified changes records)",
         c.contains("optJSONObject(\"names\")") || c.contains("[\"names\"]"));
     }
+  }
+
+  /**
+   * Held checks (spec #94): the Send chip is AskCard.sendableInOneTap (never a held card), "Send N ready" takes ready,
+   * unheld cards only, every decision's op comes from Circles.decideOp, and only the held screen confirms a held
+   * verdict, after marking its reason shown in the rows it draws.
+   */
+  @Test public void aHeldVerdictIsConfirmedOnlyOnItsOwnScreen () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("the Send chip asks the card", asks.contains("if (c.sendableInOneTap()) w(\"send\")"));
+    String batch = asks.substring(asks.indexOf("class SusAsksBatchController"), asks.indexOf("class SusAskEditController"));
+    assertTrue("a batch leaves held cards out", batch.contains("it.ready && !it.signsAlone() && !it.held()"));
+    for (Path p : screens()) {
+      String c = code(read(p));
+      assertFalse(p.getFileName() + " names a decision op itself (Circles.decideOp picks it)", c.contains("\"asks.decide"));
+    }
+    int at = asks.indexOf("class SusAskHeldController");
+    assertTrue("the held screen exists", at >= 0);
+    String before = asks.substring(0, at), held = asks.substring(at);
+    assertFalse("only the held screen confirms a held verdict", before.contains("confirmHeld(") || before.contains("second = true"));
+    String items = held.substring(held.indexOf("override fun items()"), held.indexOf("override fun onClick("));
+    assertTrue("the held screen draws the reasons, then marks them shown", items.indexOf("addCard(reasons)") >= 0
+      && items.indexOf("addCard(reasons)") < items.indexOf("held.shown()"));
+    assertTrue("its button confirms", held.substring(held.indexOf("override fun onClick(")).contains("send.confirmHeld(held)"));
+  }
+
+  // feature: asks.list
+  @Test public void thePreviewIsLabelledInHisLanguageNotATranslation () throws Exception {
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    String rows = base.substring(base.indexOf("fun answerRows("), base.indexOf("class Toggle"));
+    assertTrue("what the asker sees is labelled so", rows.contains("w(\"askerWillSee\""));
+    assertTrue("the preview is the answer in his language", rows.contains("w(\"label.inYourLanguage\")"));
+    assertFalse("the preview is no translation", rows.contains("achineTranslation") || rows.contains("card.translation"));
+    String foreign = base.substring(base.indexOf("fun foreign("));
+    assertTrue("a question's translation is labelled as one", foreign.substring(0, foreign.indexOf("\n  }")).contains("w(\"label.machineTranslation\")"));
+    for (Path p : screens()) assertFalse(p.getFileName() + " labels with card.translation", code(read(p)).contains("\"card.translation\""));
+    for (String lang : new String[] {"en", "ru"}) for (String k : new String[] {"label.inYourLanguage", "label.machineTranslation"})
+      assertTrue(lang + " desk-core words " + k, DemoCircles.coreWords().getJSONObject(lang).has(k));
+  }
+
+  // the demo answers every word a screen asks for: a key it lacks leaves that control out of the captures unseen
+  @Test public void theDemoWordsEveryControl () throws Exception {
+    org.json.JSONObject words = DemoCircles.words();
+    Pattern key = Pattern.compile("(?<![.\\w])w\\(\"([a-z][A-Za-z0-9.]*)\"");
+    List<String> missing = new ArrayList<>();
+    for (Path p : screens()) {
+      Matcher m = key.matcher(code(read(p)));
+      // a key ending in "." is a prefix the screen completes from a state ("line.invite." + state): each state is checked below
+      while (m.find()) if (!m.group(1).endsWith(".") && !words.has(m.group(1)) && !missing.contains(m.group(1))) missing.add(m.group(1));
+    }
+    for (String st : new String[] {"not_opened", "used", "awaiting_confirmation", "expired", "revoked"}) if (!words.has("line.invite." + st)) missing.add("line.invite." + st);
+    assertTrue("the demo's words lack " + missing, missing.isEmpty());
+  }
+
+  // every app-local word a screen reads is in the vendored words.json
+  @Test public void everyLocalWordIsVendored () throws Exception {
+    java.util.Map<String, Object> langs = Dcbor.map(CircleWords.all().get("langs"), "langs");
+    Pattern key = Pattern.compile("\\bcw\\.get\\(\"([a-z][A-Za-z0-9._]*)\"");
+    List<String> missing = new ArrayList<>();
+    for (Path p : screens()) {
+      Matcher m = key.matcher(code(read(p)));
+      while (m.find()) {
+        String k = m.group(1);
+        for (String lang : langs.keySet())
+          if (!Dcbor.map(langs.get(lang), lang).containsKey(k) && !missing.contains(lang + ":" + k)) missing.add(lang + ":" + k);
+      }
+    }
+    assertTrue("words.json lacks " + missing, missing.isEmpty());
+  }
+
+  /**
+   * The words the app has that the vendored file lacks, one line each with what to do: a word served in any language
+   * ([served]: language → keys) or read by a screen ([screenKeys]) that the file ([vendored]: language → words) lacks,
+   * and a [pending] fallback the file already has.
+   */
+  static List<String> findUnvendoredWords (java.util.Map<String, java.util.Map<String, Object>> vendored, java.util.Map<String, java.util.Set<String>> served,
+                                           java.util.Set<String> screenKeys, java.util.Set<String> pending) {
+    java.util.Set<String> left = new java.util.TreeSet<>();
+    for (java.util.Map.Entry<String, java.util.Map<String, Object>> lang : vendored.entrySet()) {
+      for (String k : served.getOrDefault(lang.getKey(), java.util.Collections.emptySet())) if (!lang.getValue().containsKey(k)) left.add(k);
+      for (String k : screenKeys) if (!lang.getValue().containsKey(k)) left.add(k);
+    }
+    List<String> lines = new ArrayList<>();
+    for (String k : left) lines.add(k + " is not in the vendored words.json yet: re-vendor once fd-core adds it, then delete the app's own copy");
+    for (String k : new java.util.TreeSet<>(pending)) if (!left.contains(k)) lines.add(k + " is in the vendored words.json now: delete the app's own copy");
+    return lines;
+  }
+
+  /** Fails with every line [findUnvendoredWords] found. */
+  static void requireVendored (List<String> found) {
+    assertTrue(String.join("\n", found), found.isEmpty());
+  }
+
+  // the local fallbacks are a bridge, not a place for words: the build is red while the app has any word the vendored
+  // file lacks, however it got there (a fallback list or anything else)
+  @Test public void noLocalFallbackWordsAreLeft () throws Exception {
+    java.util.Map<String, Object> langs = Dcbor.map(CircleWords.all().get("langs"), "langs");
+    java.util.Map<String, java.util.Map<String, Object>> vendored = new java.util.LinkedHashMap<>();
+    java.util.Map<String, java.util.Set<String>> served = new java.util.LinkedHashMap<>();
+    for (String lang : langs.keySet()) {
+      vendored.put(lang, Dcbor.map(langs.get(lang), lang));
+      served.put(lang, CircleWords.of(lang).keys());
+    }
+    java.util.Set<String> screenKeys = new java.util.TreeSet<>();
+    Pattern key = Pattern.compile("\\bcw\\.get\\(\"([a-z][A-Za-z0-9._]*)\"");
+    for (Path p : screens()) {
+      Matcher m = key.matcher(code(read(p)));
+      while (m.find()) screenKeys.add(m.group(1));
+    }
+    requireVendored(findUnvendoredWords(vendored, served, screenKeys, java.util.Collections.emptySet()));
+  }
+
+  // the guard above, on fixtures: it fails naming a missing word, asks to drop a vendored fallback, passes a clean set
+  @Test public void theUnvendoredWordsGuardSeesWhatItBans () {
+    java.util.Map<String, java.util.Map<String, Object>> file = new java.util.LinkedHashMap<>();
+    file.put("en", new java.util.HashMap<>(java.util.Map.of("a.one", "One", "a.two", "Two")));
+    file.put("ru", new java.util.HashMap<>(java.util.Map.of("a.one", "Один", "a.two", "Два")));
+    java.util.Map<String, java.util.Set<String>> clean = java.util.Map.of("en", java.util.Set.of("a.one", "a.two"), "ru", java.util.Set.of("a.one", "a.two"));
+    // (1) a word the file lacks, bridged by a fallback: fails, naming that key
+    java.util.Map<String, java.util.Set<String>> bridged = java.util.Map.of("en", java.util.Set.of("a.one", "a.two", "b.new"), "ru", java.util.Set.of("a.one", "a.two", "b.new"));
+    List<String> missing = findUnvendoredWords(file, bridged, java.util.Set.of("a.one", "b.new"), java.util.Set.of("b.new"));
+    assertEquals(List.of("b.new is not in the vendored words.json yet: re-vendor once fd-core adds it, then delete the app's own copy"), missing);
+    try {
+      requireVendored(missing);
+      throw new IllegalStateException("a missing word passed");
+    } catch (AssertionError e) {
+      assertTrue(e.getMessage(), e.getMessage().contains("b.new is not in the vendored words.json yet"));
+    }
+    // a word served (a fallback no screen reads yet) that the file lacks: fails too
+    assertEquals(List.of("b.new is not in the vendored words.json yet: re-vendor once fd-core adds it, then delete the app's own copy"),
+      findUnvendoredWords(file, bridged, java.util.Set.of("a.one"), java.util.Set.of()));
+    // a screen reading a word the file lacks, with no fallback at all: fails too
+    assertEquals(1, findUnvendoredWords(file, clean, java.util.Set.of("c.read"), java.util.Set.of()).size());
+    // (2) a fallback the file already has: delete the app's own copy
+    List<String> stale = findUnvendoredWords(file, clean, java.util.Set.of("a.one"), java.util.Set.of("a.two"));
+    assertEquals(List.of("a.two is in the vendored words.json now: delete the app's own copy"), stale);
+    try {
+      requireVendored(stale);
+      throw new IllegalStateException("a stale fallback passed");
+    } catch (AssertionError e) {
+      assertTrue(e.getMessage(), e.getMessage().contains("delete the app's own copy"));
+    }
+    // (3) clean: nothing
+    assertEquals(List.of(), findUnvendoredWords(file, clean, java.util.Set.of("a.one", "a.two"), java.util.Set.of()));
+    requireVendored(List.of());
+  }
+
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core 3695bb2c,
+  // byte for byte: re-vendor it with its sha256 here when fd-core changes them
+  static final String CORE_WORDS_SHA256 = "c47b08703f78a5425c2b7a354929a2e4d30a3176a9302757ec720a679c9d09c1";
+
+  @Test public void theServerWordsAreVendoredAsTheyAre () throws Exception {
+    byte[] b = Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/core_words.json"));
+    assertEquals(CORE_WORDS_SHA256, Proto.hx(b));
+    org.json.JSONObject en = DemoCircles.coreWords().getJSONObject("en"), ru = DemoCircles.coreWords().getJSONObject("ru");
+    java.util.Set<String> missing = new java.util.TreeSet<>();
+    for (java.util.Iterator<String> it = en.keys(); it.hasNext(); ) { String k = it.next(); if (!ru.has(k)) missing.add("ru:" + k); }
+    for (java.util.Iterator<String> it = ru.keys(); it.hasNext(); ) { String k = it.next(); if (!en.has(k)) missing.add("en:" + k); }
+    assertTrue("each language has every word: " + missing, missing.isEmpty());
+  }
+
+  // the side menu's Asks badge and the Asks page's line are one count (AsksCount), never two
+  @Test public void theAsksBadgeAndLineAreOneCount () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    String line = asks.substring(asks.indexOf("private fun asksLine()"), asks.indexOf("private fun MutableList<ListItem>.digestCard"));
+    assertTrue("the line is AsksCount's", line.contains("SusCirclesStore.keepAsksWaiting(") && line.contains(".line {"));
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    assertTrue("the badge is kept from AsksCount", store.contains("AsksCount.of("));
+    String drawer = code(read(DIR.resolve("../ui/SusDrawer.kt")));
+    assertTrue("the side menu's badge is the kept count", drawer.contains("R.id.btn_suslikAsks -> UI.getContext()?.let { me.jagajaga.suslik.circles.SusCirclesStore.asksWaiting(it) }"));
+    for (Path p : screens()) {
+      String c = code(read(p));
+      assertFalse(p.getFileName() + " counts waiting asks itself", c.contains("\"line.asks\""));
+    }
+  }
+
+  // Remember shows what its leaf says and is checked before he confirms it
+  @Test public void rememberShowsItsLeaf () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    String r = asks.substring(asks.indexOf("private fun remember("), asks.indexOf("private fun sendOnce("));
+    assertTrue("the leaf is checked", r.contains("c.checkWiden(leaf)"));
+    assertTrue("what is shown is the leaf's", r.contains("AskCard.widenShown(leaf,") && !r.contains("widenLine(c.widen()"));
+    assertTrue("he confirms it before it is signed", r.indexOf("confirm(") < r.indexOf("sendOne("));
+  }
+
+  // a device row comes from Circles.deviceRow: its fingerprint never in the title
+  @Test public void aDeviceRowIsTheOneFunctions () throws IOException {
+    String askers = code(read(DIR.resolve("SusAskersController.kt")));
+    assertTrue("the person page's device rows", askers.contains("Circles.deviceRow(w(\"device.passkey\")"));
+    for (Path p : screens()) assertFalse(p.getFileName() + " shows a key hash itself", code(read(p)).contains("\"cred_sha256\").take("));
   }
 
   @Test public void theScanSeesWhatItBans () {

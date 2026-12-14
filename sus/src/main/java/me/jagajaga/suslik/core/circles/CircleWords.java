@@ -62,6 +62,11 @@ public final class CircleWords {
     return new CircleWords(l, Collections.unmodifiableMap(m));
   }
 
+  /** Every key it has: the guards compare it with the vendored file (a word of the app's own would show here). */
+  java.util.Set<String> keys () {
+    return words.keySet();
+  }
+
   public boolean has (String key) {
     return words.containsKey(key);
   }

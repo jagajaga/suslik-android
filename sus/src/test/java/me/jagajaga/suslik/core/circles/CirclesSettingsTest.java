@@ -52,6 +52,20 @@ public class CirclesSettingsTest {
     assertEquals(stop.hash, lifted.body().get("stop"));
   }
 
+  /** The trip page's fields: two days from the date pickers, a country, a city or none. */
+  @Test public void aTripIsPickedOnItsPage () throws Exception {
+    JSONObject o = new JSONObject(Circles.tripContent("2027-03-04", "2027-03-09", " Marvelia ", " "));
+    assertEquals("2027-03-04", o.getString("from"));
+    assertEquals("2027-03-09", o.getString("to"));
+    assertEquals("Marvelia", o.getString("country"));
+    assertTrue(o.isNull("city"));
+    assertEquals("Port Ostrin", new JSONObject(Circles.tripContent("2027-03-04", "2027-03-04", "Marvelia", "Port Ostrin")).getString("city"));
+    assertNull("ends before it starts", Circles.tripContent("2027-03-09", "2027-03-04", "Marvelia", null));
+    assertNull("no country", Circles.tripContent("2027-03-04", "2027-03-09", " ", "Port Ostrin"));
+    assertNull("not a day", Circles.tripContent("2027-02-30", "2027-03-09", "Marvelia", null));
+    assertNull(Circles.tripContent(null, "2027-03-09", "Marvelia", null));
+  }
+
   @Test public void aTripIsTypedAsOneLine () throws Exception {
     String c = Circles.tripContent("2027-03-04 – 2027-03-09, Marvelia, Port Ostrin");
     JSONObject o = new JSONObject(c);
@@ -88,7 +102,7 @@ public class CirclesSettingsTest {
     extra.put("content", rows);
     assertTrue(post(Circles.CHANGES, "trip.confirm", Collections.singletonList(Circles.tripConfirm(log, id, row.getKey(), false)), extra) instanceof String);
     assertEquals(text, log.text(row.getKey()));
-    assertEquals("2027-05-01 – 2027-05-03, Velmora, Castrel", trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "confirmed").getString("line"));
+    assertEquals("Confirmed trip", trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "confirmed").getString("line"));
     assertEquals(1L, log.state().version("release", "trip:" + id) - 1);
     assertTrue(post(Circles.CHANGES, "trip.confirm", Collections.singletonList(Circles.tripConfirm(log, id, row.getKey(), true)), null) instanceof String);
     assertEquals(0, AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips").length());
@@ -109,6 +123,40 @@ public class CirclesSettingsTest {
     assertTrue(String.valueOf(r), r instanceof String);
     assertEquals(log.pinned, new JSONObject((String) r).getString("fingerprint"));
     for (int i = 0; i < people.size(); i++) assertEquals(people.get(i), log.askers().get(invites.get(i).asker).person);
+  }
+
+  /** Settings' lines are the core words, as the server writes them: a calendar's class, a trip's state, the asker
+   *  address filled with its host; the empty world has no calendars and no trips (the app shows empty.*). */
+  @Test public void theSettingsLinesAreTheCoreWords () throws Exception {
+    org.json.JSONObject words = DemoCircles.words();
+    assertTrue(DemoCircles.setState("ready"));
+    JSONObject s = AsksFlowTest.get(Circles.SETTINGS);
+    assertEquals(words.getString("mine"), s.getJSONArray("calendars").getJSONObject(0).getString("line"));
+    assertEquals(words.getString("isThisATrip"), trip(s.getJSONArray("trips"), "candidate").getString("line"));
+    assertEquals("Invite links open on " + DemoCircles.HOST, s.getJSONObject("asker_host").getString("line"));
+    for (String k : new String[] {"empty.calendars", "empty.trips", "line.trip.confirmed", "line.askerHost", "device.passkey"})
+      assertTrue(k, words.has(k));
+    assertTrue(DemoCircles.setState("empty"));
+    s = AsksFlowTest.get(Circles.SETTINGS);
+    assertEquals(0, s.getJSONArray("calendars").length());
+    assertEquals(0, s.getJSONArray("trips").length());
+    assertTrue(DemoCircles.setState("ready"));
+  }
+
+  /** The captures' stopped world: a confirmed trip and Stop all release, verified; and Re-invite everyone's links. */
+  @Test public void theCapturesStoppedWorldAndReinviteLinks () throws Exception {
+    assertTrue(DemoCircles.setState("stopped"));
+    CircleLog l = new CircleLog(DemoCircles.fingerprint());
+    l.merge(AsksFlowTest.get(Circles.LOGS));
+    assertTrue(l.verified());
+    assertEquals("stop.all", l.state().latest("release", "stop").op());
+    JSONObject conf = trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "confirmed");
+    assertEquals("Confirmed trip", conf.getString("line"));
+    assertNotNull(trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "candidate"));
+    Map<String, String> links = DemoCircles.reinviteLinks();
+    assertEquals(3, links.size());
+    for (String link : links.values()) assertTrue(link, link.contains(DemoCircles.HOST) && link.contains(l.pinned));
+    DemoCircles.setState("ready");
   }
 
   @Test public void theCapturesCardsVerify () throws Exception {

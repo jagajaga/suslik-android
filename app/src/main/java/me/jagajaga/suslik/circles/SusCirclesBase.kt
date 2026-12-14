@@ -89,6 +89,20 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     else -> null
   }
 
+  /**
+   * A card's answer, each line labelled under it: what the asker will see ("Dana will see this"), then the same answer
+   * in his own language when it differs ("In your language": the preview is no translation, §15). None without a body.
+   */
+  protected fun answerRows(c: me.jagajaga.suslik.core.circles.AskCard, person: String, payload: Any? = null): List<ListItem> {
+    if (!c.hasBody()) return emptyList()
+    val rows = ArrayList<ListItem>()
+    rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, c.bodyText(), w("askerWillSee", "person" to person), SusMemoryRows.BLUE, payload)
+    c.preview()?.takeIf { it.isNotBlank() && it != c.bodyText() }?.let {
+      rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_translate_24, it, w("label.inYourLanguage"), SusMemoryRows.GREY, payload)
+    }
+    return rows
+  }
+
   /** A switch row. */
   protected class Toggle(val on: Boolean, val tile: Int, val payload: Any? = null)
 
@@ -101,7 +115,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    */
   protected fun foreign(id: Int, text: String, translation: String?, payload: Any? = null): ListItem {
     val shown = me.jagajaga.suslik.core.circles.AskText.foreign(text)
-    val lines = translation?.let { cw.get("card.translation") + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(it) }
+    // a translation is never shown unlabelled: without the word it stays out
+    val lines = translation?.let { t -> w("label.machineTranslation")?.let { it + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(t) } }
     return row(id, R.drawable.baseline_format_quote_close_24, shown, lines, SusMemoryRows.GREY, payload)
   }
 
@@ -200,8 +215,28 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   override fun getName(): CharSequence = answer?.optString("title").orEmpty()
 
   override fun onReady() {
-    getRecyclerView().itemAnimator = null
+    val rv = getRecyclerView()
+    rv.itemAnimator = null
+    fit(rv)
+    rv.addOnLayoutChangeListener { v, left, _, right, _, oldLeft, _, oldRight, _ -> if (right - left != oldRight - oldLeft) fit(v as androidx.recyclerview.widget.RecyclerView) }
     load()
+  }
+
+  /**
+   * The list's own room: on a tablet its cards keep to [MAX_WIDTH_DP] in the middle (lines the width of the screen are
+   * hard to read), and its end scrolls clear of the gesture bar and the freshness capsule over it (edge to edge).
+   */
+  private fun fit(rv: androidx.recyclerview.widget.RecyclerView) {
+    val apply = { v: View ->
+      val list = v as androidx.recyclerview.widget.RecyclerView
+      val nav = androidx.core.view.ViewCompat.getRootWindowInsets(list)?.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+      val side = maxOf(0, (list.width - org.thunderdog.challegram.tool.Screen.dp(MAX_WIDTH_DP)) / 2)
+      val bottom = nav + org.thunderdog.challegram.tool.Screen.dp(me.jagajaga.suslik.cache.SusSync.HEIGHT_DP + 32f)
+      list.clipToPadding = false
+      if (list.paddingLeft != side || list.paddingRight != side || list.paddingBottom != bottom) list.setPadding(side, list.paddingTop, side, bottom)
+    }
+    if (rv.isAttachedToWindow && rv.width > 0) apply(rv)
+    rv.post { if (!isDestroyed) apply(rv) }
   }
 
   private var focusedOnce = false
@@ -224,9 +259,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     if (SusCirclesStore.listener === this) SusCirclesStore.listener = null
   }
 
-  /** One line to type; [done] false keeps the field open in red. */
-  protected fun ask(title: String, value: String, done: (String) -> Boolean) {
-    openInputAlert(title, title, R.string.Save, R.string.Cancel, value, { _, typed -> done(typed.trim()) }, true)
+  /** One line to type, [hint] in the empty field; [done] false keeps the field open in red. */
+  protected fun ask(title: String, value: String, hint: String = title, done: (String) -> Boolean) {
+    openInputAlert(title, hint, R.string.Save, R.string.Cancel, value, { _, typed -> done(typed.trim()) }, true)
   }
 
   /** A GET, cache first, then the replayed log; [show] gets the answer. */
@@ -237,11 +272,15 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
       retitle()
       rebuild()
     }
-    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
+    // a title can be a name from the log (a person's page): it follows the log once it is here
+    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) { retitle(); rebuild() } }
   }
 
   companion object {
     const val ROW_CHIPS = ListItem.TYPE_CUSTOM - 1
     const val ROW_QR = ListItem.TYPE_CUSTOM - 2
+
+    /** The widest a circles list gets (a tablet): its cards in the middle. */
+    const val MAX_WIDTH_DP = 720f
   }
 }
