@@ -37,6 +37,7 @@ import me.jagajaga.suslik.secure.note
 import me.jagajaga.suslik.secure.valued
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.addCard
+import me.jagajaga.suslik.ui.SusAddonChat
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.core.Lang
@@ -516,13 +517,16 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
       // every other one in use keeps its old row (his own, one the server does not list): none is ever dropped
       val old = ExtensionSheet.oldInUse(o).map { inUseRow(it) }
       // Your add-ons: the programs the assistant wrote for him in chat, above his connectors, with the add-ons waiting
-      // for his approval; only once he has one (until then an add-on's proposal waits under Your connectors).
+      // for his approval once he has one (until then an add-on's proposal waits under Your connectors); the last row
+      // starts a new one in a new chat.
       val addons = Addons.of(m)
       val proposals = m?.proposals.orEmpty().filter { addons.isEmpty() || Addons.section(it) == Addons.Section.CONNECTORS }
-      if (addons.isNotEmpty()) {
+      if (m != null) {
         add(header("Your add-ons"))
-        addCard(addons.map { addonRow(it) } + Addons.proposals(m).map { proposalRow(it) })
-        add(note("Small programs the assistant wrote for you in chat. Each runs sealed off, on its own schedule."))
+        // feature: addons.create_chat
+        addCard(addons.map { addonRow(it) } + (if (addons.isNotEmpty()) Addons.proposals(m).map { proposalRow(it) } else emptyList()) +
+          addAddonRow())
+        add(note("Small programs the assistant writes for you in chat. Each runs sealed off, on its own schedule."))
       }
       add(header("Your connectors"))
       addCard(catalogue.orEmpty() + old + proposals.map { proposalRow(it) } + m?.custom.orEmpty().map { customRow(it) } + addServiceRow())
@@ -551,6 +555,11 @@ class SusConnectionsController(context: Context, tdlib: Tdlib) : SusConnectPage(
     if (v.id == R.id.btn_suslikImportHistory) { navigateTo(SusImportController(context(), tdlib)); return }
     if (v.id == R.id.btn_suslikConnectTailnetSignIn) { navigateTo(SusConnectionController(context(), tdlib, "tailnet", start = true)); return }
     if (v.id == R.id.btn_suslikMoreAdd) { navigateTo(SusConnectorsController(context(), tdlib)); return }
+    // feature: addons.create_chat
+    if (v.id == R.id.btn_suslikAddonCreate) {
+      if (unreachable != null) explainOffline() else SusAddonChat.start(this)
+      return
+    }
     if (openMore(item)) return
     val c = item.data as? Connect.Connection ?: return
     openConnection(c)

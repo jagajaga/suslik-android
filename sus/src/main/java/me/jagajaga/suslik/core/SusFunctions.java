@@ -340,6 +340,27 @@ public final class SusFunctions {
   }
 
   /**
+   * "Add your add-on" (feature addons.create_chat, core/AddonChat): POST /api/v1/addons/chat. The server makes a chat
+   * and greets him in it; the chat is in the chat list before the answer comes back (the list is read again when the
+   * live event has not brought it yet). Returns {"chatId": n} as TdApi.Text; a failure's message is GatewayError.wire.
+   * Needs the server: never queued.
+   */
+  public static final class CreateAddonChat extends TdApi.Function<TdApi.Text> {
+    public static final int CONSTRUCTOR = 0x5a5a0045;
+    /** Made once per tap, sent as the Idempotency-Key header: a tap sent twice makes one chat. */
+    public String clientKey;
+
+    public CreateAddonChat (String clientKey) {
+      this.clientKey = clientKey;
+    }
+
+    @Override
+    public int getConstructor () {
+      return CONSTRUCTOR;
+    }
+  }
+
+  /**
    * "Continue in new chat" from the message [messageId] (Telegram X's id) of [chatId] (feature chats.new_thread,
    * core/NewThread): POST /api/v1/chats/:id/continue with [clientKey] as its Idempotency-Key. The new chat is in the
    * chat list before the answer comes back (from the answer itself, not only the live event). Returns the gateway's
