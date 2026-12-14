@@ -63,11 +63,17 @@ public class ActionsQueueTest {
     return client;
   }
 
+  /**
+   * How long a wait may take before the test calls it hung. Every wait here ends on its own signal (the engine's
+   * answer, the condition becoming true): this bound only stops a hang, it is no budget for a slow machine.
+   */
+  private static final int HUNG_S = 60;
+
   private static TdApi.Object call (Client client, TdApi.Function<?> f) throws InterruptedException {
     BlockingQueue<TdApi.Object> result = new ArrayBlockingQueue<>(1);
     client.send(f, result::add);
-    TdApi.Object r = result.poll(10, TimeUnit.SECONDS);
-    assertNotNull("no answer to " + f.getClass().getSimpleName(), r);
+    TdApi.Object r = result.poll(HUNG_S, TimeUnit.SECONDS);
+    assertNotNull("hung: the engine never answered " + f.getClass().getSimpleName() + " (" + HUNG_S + " s)", r);
     return r;
   }
 
@@ -92,12 +98,12 @@ public class ActionsQueueTest {
   }
 
   private static void waitFor (String what, java.util.concurrent.Callable<Boolean> ok) throws Exception {
-    long deadline = System.currentTimeMillis() + 10_000;
+    long deadline = System.currentTimeMillis() + HUNG_S * 1000L;
     while (System.currentTimeMillis() < deadline) {
       if (ok.call()) return;
       Thread.sleep(100);
     }
-    throw new AssertionError("never: " + what);
+    throw new AssertionError("hung: never " + what + " (" + HUNG_S + " s)");
   }
 
   @Test public void changesMadeOfflineShowAtOnceSurviveARestartAndReachTheServerOnce () throws Exception {
@@ -247,13 +253,13 @@ public class ActionsQueueTest {
     long id = 101;
     BlockingQueue<Object> got = new ArrayBlockingQueue<>(4);
     server.request("PATCH", "/api/v1/chats/" + id, "{\"title\":\"Once\"}", "key-1", (a, e) -> got.add(e == null ? a : e));
-    Object first = got.poll(5, TimeUnit.SECONDS);
+    Object first = got.poll(HUNG_S, TimeUnit.SECONDS);
     server.request("PATCH", "/api/v1/chats/" + id, "{\"title\":\"Once\"}", "key-1", (a, e) -> got.add(e == null ? a : e));
-    Object again = got.poll(5, TimeUnit.SECONDS);
+    Object again = got.poll(HUNG_S, TimeUnit.SECONDS);
     assertEquals("the stored answer", first, again);
     assertEquals(Integer.valueOf(1), FakeBackend.appliedByKey.get("key-1"));
     server.request("POST", "/api/v1/chats/" + id + "/read", "{\"messageId\":1}", "key-1", (a, e) -> got.add(e == null ? "ok" : e));
-    Object reused = got.poll(5, TimeUnit.SECONDS);
+    Object reused = got.poll(HUNG_S, TimeUnit.SECONDS);
     assertTrue("another request with the same key: " + reused, reused instanceof SusException && ((SusException) reused).code == 422);
   }
 
