@@ -378,7 +378,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }
   }
 
-  /** The demo captures (page#copied): the copied passkey's row brought into view and tapped, Revoke and Re-invite open. */
+  /** The demo captures (demo-circles-open-tomasCopied): the copied passkey's row brought into view and tapped, Revoke and Re-invite open. */
   fun demoTapCopied(): Boolean {
     val log = SusCirclesStore.log(context()) ?: return false
     val devices = me()?.optJSONArray("devices") ?: return false

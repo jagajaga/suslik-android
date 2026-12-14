@@ -84,7 +84,7 @@ object SusDemoLinks {
     // suslik://settings/circles open it.
     // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, menu (Asks
     // under the open side menu, its badge), circle, auto,
-    // people, person, tomas (Tomas' page: his passkey flagged as copied), invite, approvers, enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
+    // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), invite, approvers, enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
     // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
     // everyone), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
@@ -114,6 +114,16 @@ object SusDemoLinks {
         "people" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib)
         "person" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana)
         "tomas" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, "pe_tomas7ve")
+        // Tomas' page with his copied passkey's row tapped once the page has its devices: Revoke and Re-invite
+        "tomasCopied" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, "pe_tomas7ve").also { c ->
+          var tries = 0
+          fun tap() {
+            if (c.isDestroyed) return
+            if (c.demoTapCopied()) android.util.Log.i("Suslik", "tap copied: true")
+            else if (++tries < 20) org.thunderdog.challegram.tool.UI.post({ tap() }, 500) else android.util.Log.i("Suslik", "tap copied: false")
+          }
+          org.thunderdog.challegram.tool.UI.post({ tap() }, 1500)
+        }
         "invite" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, null)
         // the person page as "Can ask my Suslik" leaves it: the name field over the new link and its QR
         "link" -> me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks().let { links ->
@@ -909,11 +919,6 @@ object SusDemoLinks {
       "demo-scroll-held" -> {
         val c = activity.navigation().currentStackItem as? me.jagajaga.suslik.circles.SusAsksController ?: return false
         android.util.Log.i("Suslik", "scroll held: " + c.demoScrollToHeld())
-      }
-      // Tomas' page with his copied passkey's row tapped (Revoke, Re-invite): smoke's page#copied
-      "demo-scroll-copied" -> {
-        val c = activity.navigation().currentStackItem as? me.jagajaga.suslik.circles.SusAskerController ?: return false
-        android.util.Log.i("Suslik", "tap copied: " + c.demoTapCopied())
       }
       "demo-scroll-end" -> {
         val c = activity.navigation().currentStackItem ?: return false
