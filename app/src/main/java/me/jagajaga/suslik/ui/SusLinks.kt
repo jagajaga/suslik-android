@@ -136,6 +136,8 @@ object SusLinks {
       SusLink.Kind.WORKSPACE -> me.jagajaga.suslik.notes.SusNotes.openWorkspace(activity, link.id)
       // feature: asks.list
       SusLink.Kind.ASKS -> SusDrawer.onClick(activity, org.thunderdog.challegram.R.id.btn_suslikAsks)
+      // feature: peers.pair
+      SusLink.Kind.PEER -> me.jagajaga.suslik.circles.SusPeersController.open(activity, link.id)
       SusLink.Kind.SETTINGS -> me.jagajaga.suslik.settings.SusSettingsLinks.open(activity, me.jagajaga.suslik.core.Find.settingsPage(link.id))
       SusLink.Kind.MAP -> me.jagajaga.suslik.map.SusMapController.open(activity, link)
       SusLink.Kind.FAVOURITES -> SusDrawer.onClick(activity, org.thunderdog.challegram.R.id.btn_suslikFavourites)

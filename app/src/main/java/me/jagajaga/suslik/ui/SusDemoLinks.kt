@@ -97,6 +97,9 @@ object SusDemoLinks {
         else me.jagajaga.suslik.circles.SusAsksController(activity, tdlib))
       return true
     }
+    // feature: peers.rejoin
+    // The demo's Connected Susliks after a restore (core DemoPeers): paused connections and a peer asking to rejoin.
+    if (page == "demo-peers-restored") { me.jagajaga.suslik.core.circles.DemoPeers.restored(); return true }
     if (page.startsWith("demo-circles-")) return me.jagajaga.suslik.core.circles.DemoCircles.setState(page.removePrefix("demo-circles-"))
     if (page.startsWith("demo-contours-")) return me.jagajaga.suslik.core.DemoContours.setState(page.removePrefix("demo-contours-"))
     // feature: memory.page

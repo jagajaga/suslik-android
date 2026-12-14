@@ -59,6 +59,12 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     SusCirclesStore.logFailure?.let { text(cw.get("card.failed"), true) }
     val a = answer ?: return@buildList
     a.optJSONObject("banner")?.let { text(it.optString("text"), it.optString("tone") == "warning") }
+    // feature: asks.outgoing
+    // Asks ▸ Asked by me: his own questions to other Susliks, on a server with federation
+    if (SusPeersStore.present(context())) {
+      addCard(listOf(button(R.id.btn_suslikAsksAskedByMe, R.drawable.baseline_history_24, me.jagajaga.suslik.ui.SusStrings.get(me.jagajaga.suslik.ui.SusStrings.ASKED_BY_ME))))
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    }
     digest?.let { d -> digestCard(d) }
     if (cards.isEmpty()) text(a.optString("empty"))
     for (c in cards) {
@@ -260,6 +266,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     when (v.id) {
       R.id.btn_suslikAsksSendReady -> navigateTo(SusAsksBatchController(context(), tdlib, cards.filter { it.ok() && it.ready }, answer))
       R.id.btn_suslikAsksCollapsed -> {}
+      R.id.btn_suslikAsksAskedByMe -> navigateTo(SusAskedByMeController(context(), tdlib))
     }
   }
 

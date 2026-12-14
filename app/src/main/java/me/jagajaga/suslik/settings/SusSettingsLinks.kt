@@ -78,6 +78,9 @@ object SusSettingsLinks {
       "secure", "secrets" -> me.jagajaga.suslik.secure.SusSecretsController(activity, tdlib)
       // feature: circles.edit
       "circles" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
+      // feature: peers.pair, asks.outgoing
+      "peers" -> me.jagajaga.suslik.circles.SusPeersController(activity, tdlib)
+      "asked-by-me" -> me.jagajaga.suslik.circles.SusAskedByMeController(activity, tdlib)
       "backups" -> SusBackupsController(activity, tdlib) // feature: settings.backups
       "secrets-keys" -> me.jagajaga.suslik.secure.SusSecretKeysController(activity, tdlib)
       // One key's page, e.g. suslik://settings/secrets-key-OPENAI_API_KEY (the name only; nothing secret in a link).

@@ -30,6 +30,7 @@ import java.net.URLEncoder;
  *   suslik://map[/person/&lt;id&gt;|/meeting/&lt;id&gt;]  the meetings map (one person's, or centred on a meeting)
  *   suslik://inbox[/&lt;id&gt;]                     the inbox, or one notification in it
  *   suslik://asks                           Asks: questions people asked his Suslik (circles; push kind asks)
+ *   suslik://peer#&lt;code&gt;, ?c=&lt;code&gt;        another owner's invite to connect Susliks (also suslik-exp://)
  *   suslik://favourites                     the starred messages
  *   suslik://view/<table|code>?d=<base64url>  a table or code block at full width (Markdown.viewLink)
  *   suslik://settings[/&lt;page&gt;]                 Settings, or one of its pages
@@ -48,7 +49,7 @@ import java.net.URLEncoder;
 public final class SusLink {
   public static final String SCHEME = "suslik";
 
-  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, WORKSPACE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE, GRAPHS, LIVE, MEMORY, TIDY, ASKS }
+  public enum Kind { CHATS, CHAT, MEETING, PEOPLE, PERSON, NOTE, WORKSPACE, INBOX, SETTINGS, MAP, FAVOURITES, VIEW, SKILL, NEW_CHAT, FOLDER, NEW_FOLDER, FILES, FILE, GRAPHS, LIVE, MEMORY, TIDY, ASKS, PEER }
 
   public final Kind kind;
   /** CHAT: the chat; 0 otherwise. */
@@ -130,6 +131,9 @@ public final class SusLink {
   public static SusLink memory () { return new SusLink(Kind.MEMORY, 0, 0, null); }
 
   public static SusLink asks () { return new SusLink(Kind.ASKS, 0, 0, null); }
+
+  /** Another owner's Suslik invite (circles phase 4): its code, which stays in the fragment. */
+  public static SusLink peer (String code) { return new SusLink(Kind.PEER, 0, 0, code); }
   /** A part of Memory: "details", or "review/<kind>" (a review screen, {@link MemoryHome#REVIEW_KINDS}). */
   public static SusLink memory (String part) { return new SusLink(Kind.MEMORY, 0, 0, part); }
   /**
@@ -173,6 +177,8 @@ public final class SusLink {
       case NEW_FOLDER: return SCHEME + "://folder/new";
       case FOLDER: return SCHEME + "://folder/" + id;
       case TIDY: return SCHEME + "://tidy/" + id;
+      case ASKS: return SCHEME + "://asks";
+      case PEER: return SCHEME + "://peer#" + id;
       case FILES: return SCHEME + "://files";
       case FILE: return SCHEME + "://file/" + enc(id, false);
       case PEOPLE: return SCHEME + "://people" + (id != null ? "/" + enc(id, false) : "");
@@ -222,6 +228,12 @@ public final class SusLink {
   /** Parses a suslik:// link; null for anything else or anything malformed. */
   public static SusLink parse (String uri) {
     if (uri == null) return null;
+    // An invite to connect another owner's Suslik: suslik://peer#<code> (iPhone, Mac), suslik://peer?c=<code> (the
+    // landing page's Android intent), or Suslik Exp's suslik-exp:// (me.jagajaga.suslik.core.circles.Peers.codeOf).
+    if (uri.regionMatches(true, 0, SCHEME + "://peer", 0, SCHEME.length() + 7) || uri.regionMatches(true, 0, "suslik-exp://peer", 0, 17)) {
+      String code = me.jagajaga.suslik.core.circles.Peers.codeOf(uri);
+      return code == null ? null : peer(code);
+    }
     String prefix = SCHEME + "://";
     if (!uri.regionMatches(true, 0, prefix, 0, prefix.length())) return null;
     String rest = uri.substring(prefix.length());

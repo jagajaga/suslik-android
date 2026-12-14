@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Suslik: circles phase 4 (circles/SusPeer*.kt): Settings ▸ Connected Susliks, a Suslik and its safety number, Ask their Suslik, Asks ▸ Asked by me. -->
+<resources>
+  <item name="btn_suslikAskedAnswer" type="id"/>
+  <item name="btn_suslikAskedPeer" type="id"/>
+  <item name="btn_suslikAskedText" type="id"/>
+  <item name="btn_suslikAskerAskPeer" type="id"/>
+  <item name="btn_suslikAsksAskedByMe" type="id"/>
+  <item name="btn_suslikPeerAbout" type="id"/>
+  <item name="btn_suslikPeerAsk" type="id"/>
+  <item name="btn_suslikPeerAskOwnerOnly" type="id"/>
+  <item name="btn_suslikPeerAskSend" type="id"/>
+  <item name="btn_suslikPeerAskText" type="id"/>
+  <item name="btn_suslikPeerAskTo" type="id"/>
+  <item name="btn_suslikPeerMatches" type="id"/>
+  <item name="btn_suslikPeerQr" type="id"/>
+  <item name="btn_suslikPeerRemove" type="id"/>
+  <item name="btn_suslikPeerSafety" type="id"/>
+  <item name="btn_suslikPeerScan" type="id"/>
+  <item name="btn_suslikPeerScanned" type="id"/>
+  <item name="btn_suslikPeerShowQr" type="id"/>
+  <item name="btn_suslikPeerWhose" type="id"/>
+  <item name="btn_suslikPeersAskedByMe" type="id"/>
+  <item name="btn_suslikPeersCard" type="id"/>
+  <item name="btn_suslikPeersCardChips" type="id"/>
+  <item name="btn_suslikPeersConnect" type="id"/>
+  <item name="btn_suslikPeersLink" type="id"/>
+  <item name="btn_suslikPeersPeer" type="id"/>
+  <item name="btn_suslikPeersQr" type="id"/>
+  <item name="btn_suslikPeersRevocationKeep" type="id"/>
+  <item name="btn_suslikPeersRevoke" type="id"/>
+  <item name="btn_suslikPeersScan" type="id"/>
+  <item name="btn_suslikPeersSettings" type="id"/>
+  <item name="controller_suslikAskedByMe" type="id"/>
+  <item name="controller_suslikPeer" type="id"/>
+  <item name="controller_suslikPeerAsk" type="id"/>
+  <item name="controller_suslikPeers" type="id"/>
+</resources>
