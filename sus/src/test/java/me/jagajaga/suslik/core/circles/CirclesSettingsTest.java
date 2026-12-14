@@ -131,7 +131,7 @@ public class CirclesSettingsTest {
     org.json.JSONObject words = DemoCircles.words();
     assertTrue(DemoCircles.setState("ready"));
     JSONObject s = AsksFlowTest.get(Circles.SETTINGS);
-    assertEquals(words.getString("mine"), s.getJSONArray("calendars").getJSONObject(0).getString("line"));
+    assertEquals(words.getString("calendar.mine"), s.getJSONArray("calendars").getJSONObject(0).getString("line"));
     assertEquals(words.getString("isThisATrip"), trip(s.getJSONArray("trips"), "candidate").getString("line"));
     assertEquals("Invite links open on " + DemoCircles.HOST, s.getJSONObject("asker_host").getString("line"));
     for (String k : new String[] {"empty.calendars", "empty.trips", "line.trip.confirmed", "line.askerHost", "device.passkey"})

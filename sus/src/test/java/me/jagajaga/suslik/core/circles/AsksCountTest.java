@@ -20,9 +20,11 @@ import static org.junit.Assert.assertEquals;
 /** The Asks badge and the Asks line are one count: open, undecided, not queued asks, whatever their readiness. */
 // feature: asks.list
 public class AsksCountTest {
-  private static final Map<String, String> WORDS = new HashMap<>();
+  private static final JSONObject WORDS = new JSONObject();
   static {
-    WORDS.put("line.asks", "{n} waiting for you");
+    WORDS.put("lang", "en");
+    WORDS.put("line.asks#one", "{n} waiting for you");
+    WORDS.put("line.asks#other", "{n} waiting for you");
     WORDS.put("line.asks.none", "No questions yet");
     WORDS.put("line.asks.allClear", "All answered");
   }
@@ -40,7 +42,7 @@ public class AsksCountTest {
 
   /** The number the line shows, or -1 for none / all clear. */
   private static int lineNumber (AsksCount c) {
-    String l = c.line(WORDS::get);
+    String l = c.line(WORDS);
     return l.endsWith(" waiting for you") ? Integer.parseInt(l.substring(0, l.indexOf(' '))) : -1;
   }
 
@@ -56,19 +58,19 @@ public class AsksCountTest {
     AsksCount c = AsksCount.of(cards, List.of("ak_peer1", "ak_peer2", "ak_ready"), queued::contains);
     assertEquals(4, badge(c));
     assertEquals(badge(c), lineNumber(c));
-    assertEquals("4 waiting for you", c.line(WORDS::get));
+    assertEquals("4 waiting for you", c.line(WORDS));
   }
 
   @Test public void noAskAtAllSaysNone () {
     AsksCount c = AsksCount.of(Collections.emptyList(), Collections.emptyList(), a -> false);
     assertEquals(0, badge(c));
-    assertEquals("No questions yet", c.line(WORDS::get));
+    assertEquals("No questions yet", c.line(WORDS));
   }
 
   @Test public void nothingWaitingSaysAllClear () throws Exception {
     AsksCount c = AsksCount.of(List.of(card("ak_1", "open", true), card("ak_2", "sent", false)), Collections.emptyList(), a -> false);
     assertEquals(0, badge(c));
-    assertEquals("All answered", c.line(WORDS::get));
+    assertEquals("All answered", c.line(WORDS));
   }
 
   @Test public void aQueuedPeerAskDoesNotWait () throws Exception {

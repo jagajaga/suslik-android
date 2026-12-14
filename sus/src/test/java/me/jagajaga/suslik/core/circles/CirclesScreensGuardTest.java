@@ -170,7 +170,24 @@ public class CirclesScreensGuardTest {
       while (m.find()) if (!m.group(1).endsWith(".") && !words.has(m.group(1)) && !missing.contains(m.group(1))) missing.add(m.group(1));
     }
     for (String st : new String[] {"not_opened", "used", "awaiting_confirmation", "expired", "revoked"}) if (!words.has("line.invite." + st)) missing.add("line.invite." + st);
+    // a counted word (wn) is read by its plural forms only
+    Pattern counted = Pattern.compile("(?<![.\\w])wn\\(\"([a-z][A-Za-z0-9.]*)\"");
+    for (Path p : screens()) {
+      Matcher m = counted.matcher(code(read(p)));
+      while (m.find()) for (String f : new String[] {"one", "other"}) if (!words.has(m.group(1) + "#" + f)) missing.add(m.group(1) + "#" + f);
+    }
     assertTrue("the demo's words lack " + missing, missing.isEmpty());
+  }
+
+  // a count is put into a word only by Plural (its form, then {n}): no screen or engine code fills {n} itself
+  @Test public void countsAreFilledOnlyByPlural () throws Exception {
+    List<Path> files = new ArrayList<>(screens());
+    try (Stream<Path> s = Files.list(java.nio.file.Paths.get("src/main/java/me/jagajaga/suslik/core/circles"))) {
+      s.filter(p -> !p.getFileName().toString().equals("Plural.java")).forEach(files::add);
+    }
+    List<String> fills = new ArrayList<>();
+    for (Path p : files) if (read(p).contains("\"{n}\"")) fills.add(p.getFileName().toString());
+    assertEquals("{n} filled outside Plural", List.of(), fills);
   }
 
   // every app-local word a screen reads is in the vendored words.json
@@ -266,17 +283,35 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core 3695bb2c,
-  // byte for byte: re-vendor it with its sha256 here when fd-core changes them
-  static final String CORE_WORDS_SHA256 = "c47b08703f78a5425c2b7a354929a2e4d30a3176a9302757ec720a679c9d09c1";
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core 43ee6082,
+  // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
+  static final String CORE_WORDS_SHA256 = "007075ee4e541b058b1d13d16e3d612911793b22cf17049fa1731a8bcda0724c";
 
   @Test public void theServerWordsAreVendoredAsTheyAre () throws Exception {
     byte[] b = Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/core_words.json"));
     assertEquals(CORE_WORDS_SHA256, Proto.hx(b));
     org.json.JSONObject en = DemoCircles.coreWords().getJSONObject("en"), ru = DemoCircles.coreWords().getJSONObject("ru");
     java.util.Set<String> missing = new java.util.TreeSet<>();
-    for (java.util.Iterator<String> it = en.keys(); it.hasNext(); ) { String k = it.next(); if (!ru.has(k)) missing.add("ru:" + k); }
-    for (java.util.Iterator<String> it = ru.keys(); it.hasNext(); ) { String k = it.next(); if (!en.has(k)) missing.add("en:" + k); }
+    // the same words in each language; a counted word ("<key>#<form>") with each of its language's forms
+    java.util.Map<String, String[]> forms = java.util.Map.of("en", new String[] {"one", "other"}, "ru", new String[] {"one", "few", "many", "other"});
+    java.util.Map<String, java.util.Set<String>> bare = new java.util.HashMap<>();
+    for (String lang : forms.keySet()) {
+      org.json.JSONObject w = DemoCircles.coreWords().getJSONObject(lang);
+      assertEquals(lang + " words say their language", lang, w.optString("lang"));
+      java.util.Set<String> keys = new java.util.TreeSet<>();
+      for (java.util.Iterator<String> it = w.keys(); it.hasNext(); ) {
+        String k = it.next();
+        if (k.contains("#")) {
+          String base = k.substring(0, k.indexOf('#'));
+          keys.add(base);
+          assertFalse(lang + ": a counted word has no bare key: " + base, w.has(base));
+          for (String f : forms.get(lang)) if (!w.has(base + "#" + f)) missing.add(lang + ":" + base + "#" + f);
+        } else keys.add(k);
+      }
+      bare.put(lang, keys);
+    }
+    for (String k : bare.get("en")) if (!bare.get("ru").contains(k)) missing.add("ru:" + k);
+    for (String k : bare.get("ru")) if (!bare.get("en").contains(k)) missing.add("en:" + k);
     assertTrue("each language has every word: " + missing, missing.isEmpty());
   }
 
@@ -284,7 +319,7 @@ public class CirclesScreensGuardTest {
   @Test public void theAsksBadgeAndLineAreOneCount () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     String line = asks.substring(asks.indexOf("private fun asksLine()"), asks.indexOf("private fun MutableList<ListItem>.digestCard"));
-    assertTrue("the line is AsksCount's", line.contains("SusCirclesStore.keepAsksWaiting(") && line.contains(".line {"));
+    assertTrue("the line is AsksCount's", line.contains("SusCirclesStore.keepAsksWaiting(") && line.contains(".line("));
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
     assertTrue("the badge is kept from AsksCount", store.contains("AsksCount.of("));
     String drawer = code(read(DIR.resolve("../ui/SusDrawer.kt")));

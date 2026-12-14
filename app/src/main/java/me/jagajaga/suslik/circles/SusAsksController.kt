@@ -78,7 +78,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   /** How many wait for him ("3 waiting for you"), none yet, or all answered: the side menu's badge, counted the same way. */
   private fun asksLine(): String? {
     val a = answer ?: return null
-    return SusCirclesStore.keepAsksWaiting(context(), a, cards).line { w(it) }
+    return SusCirclesStore.keepAsksWaiting(context(), a, cards).line(answer?.optJSONObject("words"))
   }
 
   private fun MutableList<ListItem>.digestCard(d: JSONObject) {
@@ -86,7 +86,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val ready = cards.filter { it.ok() && it.ready }
     rows += row(R.id.btn_suslikAsksDigest, R.drawable.baseline_inbox_24, d.optString("title"),
       listOfNotNull(d.optString("text").ifEmpty { null }, asksLine()).joinToString("\n").ifEmpty { null }, SusMemoryRows.BLUE)
-    if (ready.isNotEmpty()) w("sendReady", "n" to ready.size.toString())?.let { rows += button(R.id.btn_suslikAsksSendReady, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN) }
+    if (ready.isNotEmpty()) wn("sendReady", ready.size)?.let { rows += button(R.id.btn_suslikAsksSendReady, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN) }
     val lines = d.optJSONArray("lines")
     if (lines != null) for (i in 0 until lines.length()) lines.optJSONObject(i)?.optString("text")?.takeIf { it.isNotEmpty() }?.let {
       rows += row(R.id.btn_suslikAsksDigestLine, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY)
@@ -111,7 +111,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val map = me.jagajaga.suslik.core.circles.Dcbor.fromJson(s.toString()) as? Map<String, Any> ?: return null
     val sum = me.jagajaga.suslik.core.circles.AutoSummary.open(map, SusApproverKey.auditSeed(context()))
     val lines = buildList {
-      w("summary.line", "n" to sum.sentCount.toString())?.let { add(it) }
+      wn("summary.line", sum.sentCount)?.let { add(it) }
       for (x in sum.sent) {
         val who = personName(x["person"] as String)
         add(who + " · " + cw.intent(x["intent"] as String).orEmpty() + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(x["body"] as String))
@@ -365,7 +365,7 @@ class SusAsksBatchController(context: Context, tdlib: Tdlib, private val batch: 
   }
 
   override fun getId(): Int = R.id.controller_suslikAsksBatch
-  override fun getName(): CharSequence = w("sendReady", "n" to batch.size.toString()).orEmpty()
+  override fun getName(): CharSequence = wn("sendReady", batch.size).orEmpty()
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))

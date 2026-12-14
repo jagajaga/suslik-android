@@ -40,9 +40,13 @@ public final class Plural {
 
   /** [words]' form of [key] for [n] in the words' own "lang", with {n} filled; null when they have no such form. */
   public static String word (JSONObject words, String key, long n) {
-    if (words == null) return null;
-    String lang = words.optString("lang", "");
-    String s = words.optString(key + "#" + form(lang.isEmpty() ? null : lang, n), "");
-    return s.isEmpty() ? null : s.replace("{n}", Long.toString(n));
+    return words == null ? null : word(k -> words.optString(k, null), key, n);
+  }
+
+  /** The same over any lookup of words by key (the app's own words.json: [CircleWords]). */
+  public static String word (java.util.function.Function<String, String> words, String key, long n) {
+    String lang = words.apply("lang");
+    String s = words.apply(key + "#" + form(lang == null || lang.isEmpty() ? null : lang, n));
+    return s == null || s.isEmpty() ? null : s.replace("{n}", Long.toString(n));
   }
 }

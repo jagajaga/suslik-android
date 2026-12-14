@@ -6,12 +6,32 @@ package me.jagajaga.suslik.core.circles;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.json.JSONObject;
 import org.junit.Test;
 
 /** The one plural rule (CLDR cardinal, en and ru) at the counts where the forms turn. */
 public class PluralTest {
+  // jagajaga/suslik frontdesk/plural_vectors.json at feat/circles-core 43ee6082 (with core_words.json), byte for byte
+  static final String VECTORS_SHA256 = "3644d2285359eed4e40a214366de458dd744f92c78a119309d584676f2752373";
+
+  /** Every reader gives the shared vectors' forms: {lang: {n: form}}. */
+  @Test public void theSharedVectorsHold () throws Exception {
+    byte[] b = java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/test/resources/circles/plural_vectors.json"));
+    assertEquals(VECTORS_SHA256, Proto.hx(b));
+    JSONObject v = new JSONObject(new String(b, java.nio.charset.StandardCharsets.UTF_8));
+    int n = 0;
+    for (String lang : new String[] {"en", "ru"}) {
+      JSONObject cases = v.getJSONObject(lang);
+      for (String k : cases.keySet()) {
+        assertEquals(lang + " " + k, cases.getString(k), Plural.form(lang, Long.parseLong(k)));
+        n++;
+      }
+    }
+    assertEquals("both languages' cases", 30, n);
+  }
+
   @Test public void englishIsOneOnlyForOne () {
     long[] n = {0, 1, 2, 5, 11, 21, 22, 25};
     String[] f = {"other", "one", "other", "other", "other", "other", "other", "other"};
@@ -29,6 +49,17 @@ public class PluralTest {
     assertEquals("1 answer", Plural.word(w, "x", 1));
     assertEquals("2 answers", Plural.word(w, "x", 2));
     assertNull("no bare key is read", Plural.word(new JSONObject().put("lang", "en").put("x", "{n} answers"), "x", 2));
+  }
+
+  /** The app's own counted words (a risk line's days) take their plural form in their own language. */
+  @Test public void theAppsOwnCountedWordsTakeTheirForm () {
+    assertEquals("1 day changed since Dana was last told", CircleWords.of("en").risk("told_changed", "Dana", "", "", 1));
+    assertEquals("3 days changed since Dana was last told", CircleWords.of("en").risk("told_changed", "Dana", "", "", 3));
+    assertTrue(CircleWords.of("ru").risk("told_changed", "Дана", "", "", 1).startsWith("1 день изменился"));
+    assertTrue(CircleWords.of("ru").risk("told_changed", "Дана", "", "", 3).startsWith("3 дня изменились"));
+    assertTrue(CircleWords.of("ru").risk("told_changed", "Дана", "", "", 5).startsWith("5 дней изменились"));
+    assertEquals("About today", CircleWords.of("en").risk("today", "Dana", "", "", 0));
+    assertNull("a code with no word shows no line", CircleWords.of("en").risk("no_such_code", "Dana", "", "", 2));
   }
 
   /** The language is the words' own: ru words take ru's forms; none, or one not known, takes "other", logged once. */

@@ -802,7 +802,7 @@ public final class DemoCircles {
     o.put("ready", ready).put("counts", new JSONObject().put("ready", ready.length()).put("no_draft", noDraft).put("held", 0).put("expiring", 0));
     // the digest's lines as desk-core words them, only for what there is
     JSONArray lines = new JSONArray();
-    if (noDraft > 0) lines.put(new JSONObject().put("id", "no_draft").put("text", words().optString("lines.no_draft").replace("{n}", Integer.toString(noDraft))));
+    if (noDraft > 0) lines.put(new JSONObject().put("id", "no_draft").put("text", Plural.word(words(), "lines.no_draft", noDraft)));
     o.put("lines", lines);
     o.put("expiring", new JSONArray());
     JSONArray qs = new JSONArray();
@@ -1026,7 +1026,7 @@ public final class DemoCircles {
     o.put("wording", new JSONArray());
     // the server words each calendar's, trip's and the asker address's line (core words); empty: none read yet
     JSONArray cals = new JSONArray();
-    if (!"empty".equals(state)) cals.put(new JSONObject().put("id", "cal_home").put("class", "mine").put("line", words().optString("mine")));
+    if (!"empty".equals(state)) cals.put(new JSONObject().put("id", "cal_home").put("class", "mine").put("line", words().optString("calendar.mine")));
     o.put("calendars", cals);
     o.put("segments", new JSONObject().put("tz", "Europe/Lisbon").put("days", new JSONArray()));
     o.put("trips", trips());

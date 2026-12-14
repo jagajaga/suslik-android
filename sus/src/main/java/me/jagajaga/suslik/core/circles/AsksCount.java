@@ -10,7 +10,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -46,11 +45,11 @@ public final class AsksCount {
     return new AsksCount(waiting.size(), all.size());
   }
 
-  /** The page's line in the answer's [words] (a key's text, or null when the answer has none). */
-  public String line (Function<String, String> words) {
-    if (total == 0) return words.apply("line.asks.none");
-    if (waiting == 0) return words.apply("line.asks.allClear");
-    String w = words.apply("line.asks");
-    return w == null ? null : w.replace("{n}", Integer.toString(waiting));
+  /** The page's line in the answer's [words] (its text, or null when the answer has none); the count by [Plural]. */
+  public String line (org.json.JSONObject words) {
+    if (words == null) return null;
+    if (total == 0) return words.optString("line.asks.none", null);
+    if (waiting == 0) return words.optString("line.asks.allClear", null);
+    return Plural.word(words, "line.asks", waiting);
   }
 }

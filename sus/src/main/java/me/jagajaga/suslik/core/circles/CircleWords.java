@@ -100,9 +100,11 @@ public final class CircleWords {
     return w != null ? w : get("ready.no_draft", "person", person);
   }
 
-  /** A risk line, or null for a code with no word (shown as no line). */
+  /** A risk line, or null for a code with no word (shown as no line); a counted one in its plural form ([Plural]). */
   public String risk (String code, String person, String from, String to, int n) {
-    return get("risk." + code, "person", person, "from", from, "to", to, "n", Integer.toString(n));
+    String w = words.containsKey("risk." + code) ? words.get("risk." + code) : Plural.word(words::get, "risk." + code, n);
+    if (w == null) return null;
+    return w.replace("{person}", person == null ? "" : person).replace("{from}", from == null ? "" : from).replace("{to}", to == null ? "" : to);
   }
 
   public String component (String name) {

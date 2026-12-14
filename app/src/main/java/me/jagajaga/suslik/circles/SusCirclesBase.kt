@@ -47,6 +47,13 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     return s
   }
 
+  /** A counted word ("<key>#<form>", the form by [me.jagajaga.suslik.core.circles.Plural]) with {n} and [args] filled. */
+  protected fun wn(key: String, n: Int, vararg args: Pair<String, String>): String? {
+    var s = me.jagajaga.suslik.core.circles.Plural.word(answer?.optJSONObject("words"), key, n.toLong()) ?: return null
+    for ((k, v) in args) s = s.replace("{$k}", v)
+    return s
+  }
+
   /** A name from the verified log, else the app-local "Unverified". */
   protected fun personName(id: String?): String = id?.let { SusCirclesStore.log(context())?.personName(it) } ?: cw.get("card.unverified_name").orEmpty()
 
