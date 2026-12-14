@@ -173,6 +173,101 @@ public class CirclesScreensGuardTest {
     assertTrue("the demo's words lack " + missing, missing.isEmpty());
   }
 
+  // every app-local word a screen reads is in the vendored words.json (CircleWords.PENDING bridges only the words
+  // fd-core has yet to add, and goes once they are re-vendored)
+  @Test public void everyLocalWordIsVendored () throws Exception {
+    java.util.Map<String, Object> langs = Dcbor.map(CircleWords.all().get("langs"), "langs");
+    Pattern key = Pattern.compile("\\bcw\\.get\\(\"([a-z][A-Za-z0-9._]*)\"");
+    List<String> missing = new ArrayList<>();
+    for (Path p : screens()) {
+      Matcher m = key.matcher(code(read(p)));
+      while (m.find()) {
+        String k = m.group(1);
+        if (CircleWords.PENDING.containsKey(k)) continue;
+        for (String lang : langs.keySet())
+          if (!Dcbor.map(langs.get(lang), lang).containsKey(k) && !missing.contains(lang + ":" + k)) missing.add(lang + ":" + k);
+      }
+    }
+    assertTrue("words.json lacks " + missing, missing.isEmpty());
+  }
+
+  /**
+   * The words the app has that the vendored file lacks, one line each with what to do: a word served in any language
+   * ([served]: language → keys) or read by a screen ([screenKeys]) that the file ([vendored]: language → words) lacks,
+   * and a [pending] fallback the file already has.
+   */
+  static List<String> findUnvendoredWords (java.util.Map<String, java.util.Map<String, Object>> vendored, java.util.Map<String, java.util.Set<String>> served,
+                                           java.util.Set<String> screenKeys, java.util.Set<String> pending) {
+    java.util.Set<String> left = new java.util.TreeSet<>();
+    for (java.util.Map.Entry<String, java.util.Map<String, Object>> lang : vendored.entrySet()) {
+      for (String k : served.getOrDefault(lang.getKey(), java.util.Collections.emptySet())) if (!lang.getValue().containsKey(k)) left.add(k);
+      for (String k : screenKeys) if (!lang.getValue().containsKey(k)) left.add(k);
+    }
+    List<String> lines = new ArrayList<>();
+    for (String k : left) lines.add(k + " is not in the vendored words.json yet: re-vendor once fd-core adds it, then delete it from CircleWords.PENDING");
+    for (String k : new java.util.TreeSet<>(pending)) if (!left.contains(k)) lines.add(k + " is in the vendored words.json now: delete it from CircleWords.PENDING");
+    return lines;
+  }
+
+  /** Fails with every line [findUnvendoredWords] found. */
+  static void requireVendored (List<String> found) {
+    assertTrue(String.join("\n", found), found.isEmpty());
+  }
+
+  // the local fallbacks are a bridge, not a place for words: the build is red while the app has any word the vendored
+  // file lacks, however it got there (CircleWords.PENDING or anything else)
+  @Test public void noLocalFallbackWordsAreLeft () throws Exception {
+    java.util.Map<String, Object> langs = Dcbor.map(CircleWords.all().get("langs"), "langs");
+    java.util.Map<String, java.util.Map<String, Object>> vendored = new java.util.LinkedHashMap<>();
+    java.util.Map<String, java.util.Set<String>> served = new java.util.LinkedHashMap<>();
+    for (String lang : langs.keySet()) {
+      vendored.put(lang, Dcbor.map(langs.get(lang), lang));
+      served.put(lang, CircleWords.of(lang).keys());
+    }
+    java.util.Set<String> screenKeys = new java.util.TreeSet<>();
+    Pattern key = Pattern.compile("\\bcw\\.get\\(\"([a-z][A-Za-z0-9._]*)\"");
+    for (Path p : screens()) {
+      Matcher m = key.matcher(code(read(p)));
+      while (m.find()) screenKeys.add(m.group(1));
+    }
+    requireVendored(findUnvendoredWords(vendored, served, screenKeys, CircleWords.PENDING.keySet()));
+  }
+
+  // the guard above, on fixtures: it fails naming a missing word, asks to drop a vendored fallback, passes a clean set
+  @Test public void theUnvendoredWordsGuardSeesWhatItBans () {
+    java.util.Map<String, java.util.Map<String, Object>> file = new java.util.LinkedHashMap<>();
+    file.put("en", new java.util.HashMap<>(java.util.Map.of("a.one", "One", "a.two", "Two")));
+    file.put("ru", new java.util.HashMap<>(java.util.Map.of("a.one", "Один", "a.two", "Два")));
+    java.util.Map<String, java.util.Set<String>> clean = java.util.Map.of("en", java.util.Set.of("a.one", "a.two"), "ru", java.util.Set.of("a.one", "a.two"));
+    // (1) a word the file lacks, bridged by a fallback: fails, naming that key
+    java.util.Map<String, java.util.Set<String>> bridged = java.util.Map.of("en", java.util.Set.of("a.one", "a.two", "b.new"), "ru", java.util.Set.of("a.one", "a.two", "b.new"));
+    List<String> missing = findUnvendoredWords(file, bridged, java.util.Set.of("a.one", "b.new"), java.util.Set.of("b.new"));
+    assertEquals(List.of("b.new is not in the vendored words.json yet: re-vendor once fd-core adds it, then delete it from CircleWords.PENDING"), missing);
+    try {
+      requireVendored(missing);
+      throw new IllegalStateException("a missing word passed");
+    } catch (AssertionError e) {
+      assertTrue(e.getMessage(), e.getMessage().contains("b.new is not in the vendored words.json yet"));
+    }
+    // a word served (a fallback no screen reads yet) that the file lacks: fails too
+    assertEquals(List.of("b.new is not in the vendored words.json yet: re-vendor once fd-core adds it, then delete it from CircleWords.PENDING"),
+      findUnvendoredWords(file, bridged, java.util.Set.of("a.one"), java.util.Set.of()));
+    // a screen reading a word the file lacks, with no fallback at all: fails too
+    assertEquals(1, findUnvendoredWords(file, clean, java.util.Set.of("c.read"), java.util.Set.of()).size());
+    // (2) a fallback the file already has: delete it from PENDING
+    List<String> stale = findUnvendoredWords(file, clean, java.util.Set.of("a.one"), java.util.Set.of("a.two"));
+    assertEquals(List.of("a.two is in the vendored words.json now: delete it from CircleWords.PENDING"), stale);
+    try {
+      requireVendored(stale);
+      throw new IllegalStateException("a stale fallback passed");
+    } catch (AssertionError e) {
+      assertTrue(e.getMessage(), e.getMessage().contains("delete it from CircleWords.PENDING"));
+    }
+    // (3) clean: nothing
+    assertEquals(List.of(), findUnvendoredWords(file, clean, java.util.Set.of("a.one", "a.two"), java.util.Set.of()));
+    requireVendored(List.of());
+  }
+
   @Test public void theScanSeesWhatItBans () {
     assertFalse(ownWords("x.kt", "addNote(\"Nothing to check here.\")").isEmpty());
     assertFalse(ownWords("x.kt", "button(R.id.x, 0, \"Save\")").isEmpty());

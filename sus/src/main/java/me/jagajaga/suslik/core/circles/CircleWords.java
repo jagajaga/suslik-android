@@ -78,6 +78,11 @@ public final class CircleWords {
     PENDING = Collections.unmodifiableMap(p);
   }
 
+  /** Every key it has (the vendored file's, plus any [PENDING] fallback): the guards compare it with the file. */
+  java.util.Set<String> keys () {
+    return words.keySet();
+  }
+
   public boolean has (String key) {
     return words.containsKey(key);
   }
