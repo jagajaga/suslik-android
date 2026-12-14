@@ -727,6 +727,21 @@ print("\n".join(sorted(sys.stdin.read().splitlines(),key=k)))')
   case "$PAGES" in *" uploads "*) UPLOADS=1; PAGES=$(echo " $PAGES " | sed 's/ uploads / /g') ;; *) UPLOADS="" ;; esac
   # "pair" ran at sign-in (the setup links, above), not as a page.
   case "$PAGES" in *" pair "*) PAGES=$(echo " $PAGES " | sed 's/ pair / /g') ;; esac
+  # "invite-name-vectors": the front desk's shared invite-name vectors (the branch's vectors/invite_name.json) run
+  # through the phone's own ICU grapheme clusters (the app's demo-invite-name-vectors); the verdict goes to
+  # invite-name-vectors.txt. A case that differs is reported, never edited: the vectors are the front desk's.
+  case "$PAGES" in *" invite-name-vectors "*)
+    PAGES=$(echo " $PAGES " | sed 's/ invite-name-vectors / /g')
+    v="$OUT/invite_name.json"; d="/sdcard/Android/data/$PKG/files"
+    if curl -fsSL --retry 3 "https://raw.githubusercontent.com/${GITHUB_REPOSITORY:-jagajaga/suslik-android}/${BRANCH:-experimental}/sus/src/test/resources/circles/vectors/invite_name.json" -o "$v"; then
+      adb shell mkdir -p "$d"; adb push "$v" "$d/invite_name.json" >/dev/null
+      front_link settings/demo-invite-name-vectors; sleep 3
+      adb logcat -d -s Suslik:I | grep "invite name" > "$OUT/invite-name-vectors.txt"
+      verdict=$(grep "invite name vectors:" "$OUT/invite-name-vectors.txt" | tail -1)
+      echo "invite name: ${verdict:-no verdict in the log}"
+      case "$verdict" in *": 0 differ") ;; *) echo "::warning::invite name vectors on the phone's ICU: ${verdict:-no verdict}" ;; esac
+    else echo "::warning::invite name vectors: cannot fetch the branch's invite_name.json"; fi ;;
+  esac
   lang=en   # the app is English only
   # CAPTURE_SIZES: "WxH density" pairs, comma-separated (emulator.yml's sizes; e.g. a tablet's "1600x2560 320").
   IFS=, read -r -a SIZES <<< "${CAPTURE_SIZES:-1080x2400 420,720x1600 320}"
