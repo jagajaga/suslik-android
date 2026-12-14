@@ -153,7 +153,7 @@ object SusDemoLinks {
             activity.navigation().navigateTo(c)
             org.thunderdog.challegram.tool.UI.post({
               if (gen == circlesGen) android.util.Log.i("Suslik", "opened offline: loaded ${c.demoLoaded()}, remove ${!c.isDestroyed && c.demoRemoveOffline()}")
-            }, 1200)
+            }, 2600) // about 3.7 s after the link, as approversOffline taps: the capture lands inside the toast's 3.5 s
             org.thunderdog.challegram.tool.UI.post({ if (gen == circlesGen) me.jagajaga.suslik.settings.SusDemo.setNet(ctx, "normal") }, 12_000)
           }
           org.thunderdog.challegram.tool.UI.post({ reopen() }, 700)
