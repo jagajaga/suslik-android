@@ -102,6 +102,9 @@ abstract class SusPeersBase(context: Context, tdlib: Tdlib) : SusCirclesBase(con
   protected fun log(): CircleLog? = SusCirclesStore.log(context())
 
   /** "Dana Kirsch's Suslik" from the verified binding; else its address, as the peers list gives it; else "A Suslik". */
+  /** English's plural rule (SusStrings are English): "one" for 1, "other" for any other count. */
+  protected fun one(n: Int): Boolean = me.jagajaga.suslik.core.circles.Plural.form("en", n.toLong()) == "one"
+
   protected fun peerName(fp: String?): String {
     val person = fp?.let { Peers.binding(log(), it)?.person } ?: return peerHost(fp) ?: s(SusStrings.PEER_UNNAMED)
     return s(SusStrings.PEER_OF, personName(person))

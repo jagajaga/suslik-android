@@ -98,7 +98,8 @@ class SusPeersController(context: Context, tdlib: Tdlib) : SusPeersBase(context,
       text(s(SusStrings.REVOKE_KEEP_HINT))
     } else {
       addCard(listOf(button(R.id.btn_suslikPeersRevoke, R.drawable.baseline_report_24, s(SusStrings.REVOKE_ACTION), SusMemoryRows.RED)))
-      text(s(SusStrings.REVOKE_HINT, SusPeersStore.endpoints(context()).size))
+      val known = SusPeersStore.endpoints(context()).size
+      text(s(if (one(known)) SusStrings.REVOKE_HINT_ONE else SusStrings.REVOKE_HINT, known))
     }
   }
 
@@ -115,11 +116,12 @@ class SusPeersController(context: Context, tdlib: Tdlib) : SusPeersBase(context,
       "rejoin" -> {
         val group = c.optString("group")
         if (peer != null && group.isNotEmpty()) chips += SusChipsView.Chip(R.drawable.baseline_group_24, s(SusStrings.CARD_REJOIN_ACCEPT)) to { acceptRejoin(c, group, peer) }
-        s(SusStrings.CARD_REJOIN, peer?.let { Peers.binding(log(), it)?.person }?.let { personName(it) } ?: peerName(peer)) to SusMemoryRows.AMBER
+        s(SusStrings.CARD_REJOIN, peerName(peer)) to SusMemoryRows.AMBER
       }
       "restored", "quarantined" -> {
         chips += SusChipsView.Chip(R.drawable.baseline_group_24, s(SusStrings.CARD_REJOIN_DO)) to { rejoin(c) }
-        s(if (kind == "restored") SusStrings.CARD_RESTORED else SusStrings.CARD_QUARANTINED) to SusMemoryRows.RED
+        (if (kind == "restored") s(SusStrings.CARD_RESTORED)
+        else peer?.let { s(SusStrings.CARD_QUARANTINED_WHO, peerName(it)) } ?: s(SusStrings.CARD_QUARANTINED)) to SusMemoryRows.RED
       }
       "removed" -> s(SusStrings.CARD_REMOVED) to SusMemoryRows.GREY
       "epoch_mismatch" -> s(SusStrings.CARD_EPOCH) to SusMemoryRows.GREY
@@ -236,7 +238,7 @@ class SusPeersController(context: Context, tdlib: Tdlib) : SusPeersBase(context,
 
   /** The hub's side: a restored peer asks to rejoin; after checking with its owner, peer.add {group, peer}. */
   private fun acceptRejoin(c: JSONObject, group: String, peer: String) {
-    confirm(s(SusStrings.CARD_REJOIN, Peers.binding(log(), peer)?.person?.let { personName(it) } ?: peerName(peer)),
+    confirm(s(SusStrings.CARD_REJOIN, peerName(peer)),
       s(SusStrings.CARD_REJOIN_ACCEPT), R.drawable.baseline_group_24) {
       val l = log() ?: return@confirm
       val leaf = runCatching { Peers.add(l, group, peer) }.getOrNull() ?: return@confirm
@@ -280,7 +282,7 @@ class SusPeersController(context: Context, tdlib: Tdlib) : SusPeersBase(context,
     val endpoints = SusPeersStore.endpoints(context())
     if (endpoints.isEmpty()) return UI.showToast(s(SusStrings.REVOKE_NONE), Toast.LENGTH_LONG)
     confirm(s(SusStrings.REVOKE_CONFIRM), s(SusStrings.REVOKE_DO), R.drawable.baseline_report_24) {
-      SusPeersStore.sendRevocation(endpoints, notice) { sent -> UI.showToast(s(SusStrings.REVOKE_SENT, sent, endpoints.size), Toast.LENGTH_LONG) }
+      SusPeersStore.sendRevocation(endpoints, notice) { sent -> UI.showToast(s(if (one(endpoints.size)) SusStrings.REVOKE_SENT_ONE else SusStrings.REVOKE_SENT, sent, endpoints.size), Toast.LENGTH_LONG) }
     }
   }
 

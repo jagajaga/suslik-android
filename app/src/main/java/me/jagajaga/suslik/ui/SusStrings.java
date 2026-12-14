@@ -141,7 +141,10 @@ public final class SusStrings {
     REVOKE_BAD = 299,
     REVOKE_NONE = 300,
     PEERS_LIST = 301,
-    PEER_CHOOSE_WHOSE = 302;
+    PEER_CHOOSE_WHOSE = 302,
+    REVOKE_HINT_ONE = 303,
+    REVOKE_SENT_ONE = 304,
+    CARD_QUARANTINED_WHO = 305;
 
   private static final String[] STRINGS = {
     "Sign in",
@@ -427,9 +430,9 @@ public final class SusStrings {
     "Closed without an answer",
     "Their answer",
     "New connected Suslik",
-    "%s's Suslik was restored and asks to rejoin. Check with them before you let it.",
+    "%s was restored and asks to rejoin. Check with its owner first.",
     "Let it rejoin",
-    "Your server was restored. Your connections are paused until you rejoin them.",
+    "Your server was restored. Connections are paused until you rejoin.",
     "A connection is paused.",
     "Rejoin",
     "A Suslik removed a connection with yours.",
@@ -442,7 +445,7 @@ public final class SusStrings {
     "Keep a revocation on this phone",
     "Your server signs a statement that revokes your Suslik and seals it so only this phone can open it. If the server is ever taken over, this phone sends it to your connected Susliks without the server.",
     "This server was taken over: revoke my Suslik",
-    "Kept on this phone. It goes straight to the Susliks this phone knows: %d. They close every connection with yours, and you pair again from a new Suslik.",
+    "Kept on this phone. It goes straight to the %d Susliks this phone knows. They close every connection with yours, and you pair again from a new Suslik.",
     "Revoke your Suslik? Every connected Suslik closes its connections with yours. This cannot be undone.",
     "Revoke",
     "Sent to %1$d of %2$d Susliks.",
@@ -451,6 +454,9 @@ public final class SusStrings {
     "This phone knows no connected Susliks to send it to.",
     "Your connections",
     "Choose who it belongs to",
+    "Kept on this phone. It goes straight to the %d Suslik this phone knows. It closes every connection with yours, and you pair again from a new Suslik.",
+    "Sent to %1$d of %2$d Suslik.",
+    "The connection with %s is paused.",
   };
 
   public static String get (int id) {

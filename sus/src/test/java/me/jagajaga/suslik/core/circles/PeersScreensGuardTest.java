@@ -98,4 +98,15 @@ public class PeersScreensGuardTest {
     assertFalse("never through the gateway", send.contains("SusApi") || send.contains("api(") || send.contains("sessionServer"));
     assertTrue("sealed by the keystore beside the approver key", base.contains("SusApproverKey.keepSecret(c, \"revocation\""));
   }
+
+  @Test public void aCountOfSusliksTakesItsPluralForm () throws IOException {
+    String c = code("SusPeersController.kt");
+    assertTrue("the kept revocation's count", c.contains("s(if (one(known)) SusStrings.REVOKE_HINT_ONE else SusStrings.REVOKE_HINT, known)"));
+    assertTrue("the sent revocation's count", c.contains("s(if (one(endpoints.size)) SusStrings.REVOKE_SENT_ONE else SusStrings.REVOKE_SENT, sent, endpoints.size)"));
+    assertTrue("by the one plural rule", code("SusPeersBase.kt").contains("me.jagajaga.suslik.core.circles.Plural.form(\"en\", n.toLong()) == \"one\""));
+    String s = new String(Files.readAllBytes(Paths.get("../app/src/main/java/me/jagajaga/suslik/ui/SusStrings.java")), StandardCharsets.UTF_8);
+    assertTrue("one Suslik", s.contains("\"Kept on this phone. It goes straight to the %d Suslik this phone knows. It closes every"));
+    assertTrue("several Susliks", s.contains("\"Kept on this phone. It goes straight to the %d Susliks this phone knows. They close every"));
+    assertFalse("never \"Susliks …: 3\"", s.contains("this phone knows: %d"));
+  }
 }
