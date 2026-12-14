@@ -63,6 +63,30 @@ object SusDemoLinks {
     // feature: asks.list, circles.edit
     // The demo front desk in one of its states (core DemoCircles: ready, enrol, forged, empty, off); suslik://asks and
     // suslik://settings/circles open it.
+    // demo-circles-open-<screen>: one circles screen straight away (the captures): circle, auto, people, person, invite,
+    // approvers, enrol, batch (Send N ready), edit (Dana's card).
+    if (page.startsWith("demo-circles-open-")) {
+      val tdlib = activity.currentTdlib()
+      val c: org.thunderdog.challegram.navigation.ViewController<*> = when (page.removePrefix("demo-circles-open-")) {
+        "circle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_close3fr")
+        "auto" -> me.jagajaga.suslik.circles.SusCircleAutoController(activity, tdlib, "tc_close3fr")
+        "people" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib)
+        "person" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, "pe_dana2kir")
+        "invite" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, null)
+        "approvers" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
+        "enrol" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
+        "batch", "edit" -> {
+          val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date())
+          val cards = me.jagajaga.suslik.core.circles.DemoCircles.verifiedCards(today)
+          val words = me.jagajaga.suslik.core.circles.DemoCircles.asksWords()
+          if (page.endsWith("batch")) me.jagajaga.suslik.circles.SusAsksBatchController(activity, tdlib, cards.filter { it.ready }, words)
+          else me.jagajaga.suslik.circles.SusAskEditController(activity, tdlib, cards.firstOrNull { it.ask() == "ak_DANAAVAIL00000001" } ?: return false, words)
+        }
+        else -> return false
+      }
+      activity.navigation().navigateTo(c)
+      return true
+    }
     if (page.startsWith("demo-circles-")) return me.jagajaga.suslik.core.circles.DemoCircles.setState(page.removePrefix("demo-circles-"))
     if (page.startsWith("demo-contours-")) return me.jagajaga.suslik.core.DemoContours.setState(page.removePrefix("demo-contours-"))
     // feature: memory.page

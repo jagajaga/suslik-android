@@ -110,4 +110,11 @@ public class CirclesSettingsTest {
     assertEquals(log.pinned, new JSONObject((String) r).getString("fingerprint"));
     for (int i = 0; i < people.size(); i++) assertEquals(people.get(i), log.askers().get(invites.get(i).asker).person);
   }
+
+  @Test public void theCapturesCardsVerify () throws Exception {
+    List<AskCard> cards = DemoCircles.verifiedCards(new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date()));
+    assertEquals(4, cards.size());
+    for (AskCard c : cards) assertTrue(c.ask() + " " + c.failure, c.ok());
+    assertNotNull(DemoCircles.asksWords());
+  }
 }

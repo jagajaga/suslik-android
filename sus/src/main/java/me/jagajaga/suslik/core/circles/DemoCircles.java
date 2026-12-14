@@ -210,6 +210,43 @@ public final class DemoCircles {
     return new ArrayList<>(java.util.Arrays.asList(v));
   }
 
+  /**
+   * The demo's open cards as the app verifies them, with the passkeys the askers answer lists and the words of the
+   * Asks answer (the captures open the batch sheet and the editor straight from a link).
+   */
+  public static synchronized List<AskCard> verifiedCards (String today) throws JSONException {
+    if (genesis == null) return new ArrayList<>();
+    CircleLog l = log();
+    JSONObject askers = new JSONObject((String) answer("GET", Circles.ASKERS, null));
+    Map<String, List<String>> pubs = new LinkedHashMap<>();
+    JSONArray people = askers.getJSONArray("people");
+    for (int i = 0; i < people.length(); i++) {
+      JSONArray d = people.getJSONObject(i).getJSONArray("devices");
+      for (int j = 0; j < d.length(); j++) {
+        JSONObject o = d.getJSONObject(j);
+        if (o.opt("cred_pub") instanceof String) pubs.computeIfAbsent(o.getString("asker"), k -> new ArrayList<>()).add(o.getString("cred_pub"));
+      }
+    }
+    AskCard.Keys keys = new AskCard.Keys() {
+      @Override public String askerHost () {
+        return HOST;
+      }
+
+      @Override public List<String> credPubs (String asker) {
+        List<String> p = pubs.get(asker);
+        return p == null ? new ArrayList<>() : p;
+      }
+    };
+    JSONArray a = new JSONObject((String) answer("GET", Circles.ASKS, null)).getJSONArray("cards");
+    List<AskCard> out = new ArrayList<>();
+    for (int i = 0; i < a.length(); i++) out.add(AskCard.verify(a.getJSONObject(i), l, keys, System.currentTimeMillis(), today));
+    return out;
+  }
+
+  public static JSONObject asksWords () throws JSONException {
+    return new JSONObject((String) answer("GET", Circles.ASKS, null)).optJSONObject("words");
+  }
+
   private static CircleLog log () {
     CircleLog log = new CircleLog(fingerprint());
     try {
