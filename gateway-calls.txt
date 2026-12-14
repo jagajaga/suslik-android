@@ -2,6 +2,7 @@
 # service behind the gateway's proxy is /api/v1/meetings/<its path>). scripts/check-features.sh checks it against the
 # registry: each is a gateway route; none belongs only to features missing here; every feature done here calls one.
 # Add the route when the app starts calling it, remove it when it stops. The comment says where.
+POST /api/v1/addons/chat                                       # core/SusEngine.java:3674
 GET /api/v1/approvers                                          # app/circles/SusApproversController.kt
 POST /api/v1/approvers                                         # app/circles/SusApproversController.kt (add), app/circles/SusCirclesEnrolController.kt (recover)
 DELETE /api/v1/approvers/:id                                   # app/circles/SusApproversController.kt (remove)

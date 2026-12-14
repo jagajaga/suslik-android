@@ -87,7 +87,7 @@ Where this app stands (generated from `features.yml` by `scripts/docs_check.py -
 <!-- generated:features -->
 | App | done | partial | missing | not here on purpose |
 |---|---|---|---|---|
-| Android | 191 | 4 | 2 | 12 |
+| Android | 192 | 4 | 2 | 12 |
 
 **Android: 6 gaps**, each with its issue:
 
