@@ -82,9 +82,13 @@ object SusDemoLinks {
       val dana = "pe_dana2kir"
       val c: org.thunderdog.challegram.navigation.ViewController<*> = when (val screen = page.removePrefix("demo-circles-open-")) {
         "asks" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
-        // Asks with the side menu open over it: the menu's Asks badge beside the page's "{n} waiting for you"
-        "menu" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib).also {
+        // Asks with the side menu open over it: the menu's Asks badge beside the page's "{n} waiting for you". Opened
+        // as the side menu opens it (a top-level section): only those pages have the menu, so a pushed page kept it shut.
+        "menu" -> {
+          val asks = me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
+          SusDrawer.openSection(activity, asks)
           activity.getDrawer()?.let { d -> org.thunderdog.challegram.tool.UI.post({ d.open() }, 2500) }
+          return true
         }
         "circle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_close3fr")
         "auto" -> me.jagajaga.suslik.circles.SusCircleAutoController(activity, tdlib, "tc_close3fr")
@@ -133,11 +137,15 @@ object SusDemoLinks {
       if (!me.jagajaga.suslik.core.circles.DemoCircles.setState(state)) return false
       me.jagajaga.suslik.circles.SusCirclesStore.demoReset(activity)
       val tdlib = activity.currentTdlib()
-      activity.navigation().navigateTo(when {
-        state == "enrol" && !settings -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
-        state == "stopped" || settings -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
-        else -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
-      })
+      // the new state's log is read and verified first: a page opened before it would show the old world for the
+      // seconds the slow emulator takes (Settings without Stop all release in the stopped capture)
+      me.jagajaga.suslik.circles.SusCirclesStore.refresh(activity, tdlib) {
+        activity.navigation().navigateTo(when {
+          state == "enrol" && !settings -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
+          state == "stopped" || settings -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
+          else -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
+        })
+      }
       return true
     }
     // feature: peers.rejoin
@@ -864,6 +872,29 @@ object SusDemoLinks {
           }
           android.util.Log.i("Suslik", "top gap ${c.javaClass.simpleName}: first $first header $headerBottom (pad ${list.paddingTop}, can scroll up ${list.canScrollVertically(-1)})")
         }, 1500)
+      }
+      // The page on screen scrolled to its end by its list's accessibility scroll action, as a screen reader scrolls
+      // (smoke's page#end captures): no touch is injected, so a dropped motion event can never land as a tap on a row.
+      "demo-scroll-end" -> {
+        val c = activity.navigation().currentStackItem ?: return false
+        val root = c.wrapUnchecked ?: return false
+        val lists = ArrayList<androidx.recyclerview.widget.RecyclerView>()
+        fun walk(v: android.view.View) {
+          if (v is androidx.recyclerview.widget.RecyclerView && v.isShown) lists.add(v)
+          if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(root)
+        val list = lists.maxByOrNull { it.width.toLong() * it.height } ?: return false
+        var steps = 0
+        fun step() {
+          if (steps < 40 && list.canScrollVertically(1) && list.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null)) {
+            steps++
+            list.postDelayed({ step() }, 150)
+          } else {
+            android.util.Log.i("Suslik", "scroll end ${c.javaClass.simpleName}: $steps steps, at the end: ${!list.canScrollVertically(1)}")
+          }
+        }
+        step()
       }
       "demo-tables-bottom" -> { // the newest message, as a chat opens
         val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false

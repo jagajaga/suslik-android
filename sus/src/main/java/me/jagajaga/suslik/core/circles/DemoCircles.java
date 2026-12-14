@@ -157,14 +157,23 @@ public final class DemoCircles {
   }
 
   public static synchronized String fingerprint () {
+    seed();
     return genesis == null ? null : Proto.fingerprint(genesis);
   }
 
-  static {
-    reset("ready");
+  /**
+   * The ready world is made on first use, not when the class loads: the demo server routes every request past
+   * [answer] (a sign-in too), and making it (keys, signatures, seals) took over a second, longer on a busy machine,
+   * so a sign-in waited for circles nobody had asked for.
+   */
+  private static boolean seeded;
+
+  private static synchronized void seed () {
+    if (!seeded) reset("ready");
   }
 
   static synchronized void reset (String s) {
+    seeded = true;
     state = s;
     records.clear();
     for (String c : Proto.CHAINS) records.put(c, new ArrayList<>());
@@ -240,6 +249,7 @@ public final class DemoCircles {
    * Asks answer (the captures open the batch sheet and the editor straight from a link).
    */
   public static synchronized List<AskCard> verifiedCards (String today) throws JSONException {
+    seed();
     if (genesis == null) return new ArrayList<>();
     CircleLog l = log();
     JSONObject askers = new JSONObject((String) answer("GET", Circles.ASKERS, null));
@@ -516,6 +526,7 @@ public final class DemoCircles {
       || p.startsWith(Circles.ASKERS) || p.equals(Circles.LOGS) || p.equals(Circles.SETTINGS) || p.equals(Circles.NARROW) || DemoPeers.ours(p);
     if (!ours) return null;
     if (!enabled) return new SusException(404, "Not found");
+    seed();
     try {
       JSONObject b = body == null || body.isEmpty() ? new JSONObject() : new JSONObject(body);
       if (genesis == null && !p.equals(Circles.STATE) && !p.equals(Circles.GENESIS)) return error(409, "Set up circles first.", "no_genesis");
@@ -581,6 +592,7 @@ public final class DemoCircles {
 
   /** The links Re-invite everyone makes, person → link, for the captures (made here, not signed: nothing is sent). */
   public static synchronized Map<String, String> reinviteLinks () {
+    seed();
     CircleLog log = log();
     long exp = System.currentTimeMillis() + 7L * 86400000;
     Map<String, String> links = new LinkedHashMap<>();
@@ -590,8 +602,9 @@ public final class DemoCircles {
 
   /** A preview's answer for the captures: the first card, drafted as if for the question he typed. */
   public static synchronized JSONObject previewAnswer () throws JSONException {
+    seed();
     JSONObject item = cards.values().iterator().hasNext() ? cards.values().iterator().next() : null;
-    return page("What would they get?", "Nothing is sent and nothing counts.").put("card", item == null ? JSONObject.NULL : item.get("card"));
+    return page("What would they get?", words().optString("text.preview")).put("card", item == null ? JSONObject.NULL : item.get("card"));
   }
 
   static JSONObject page (String title, String text) throws JSONException {
