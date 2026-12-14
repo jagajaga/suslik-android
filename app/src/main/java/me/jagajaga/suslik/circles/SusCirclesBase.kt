@@ -54,11 +54,6 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   protected abstract fun load()
 
-  companion object {
-    /** The widest a circles list gets (a tablet): its cards in the middle. */
-    const val MAX_WIDTH_DP = 720f
-  }
-
   /** The answer's own sentence (a note), or a red one. */
   protected fun MutableList<ListItem>.text(s: String?, warning: Boolean = false) {
     if (!s.isNullOrBlank()) addNote(s, if (warning) ColorId.textNegative else 0)
@@ -220,7 +215,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     val rv = getRecyclerView()
     rv.itemAnimator = null
     fit(rv)
-    rv.addOnLayoutChangeListener { v, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) fit(v as androidx.recyclerview.widget.RecyclerView) }
+    rv.addOnLayoutChangeListener { v, left, _, right, _, oldLeft, _, oldRight, _ -> if (right - left != oldRight - oldLeft) fit(v as androidx.recyclerview.widget.RecyclerView) }
     load()
   }
 
@@ -280,5 +275,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   companion object {
     const val ROW_CHIPS = ListItem.TYPE_CUSTOM - 1
     const val ROW_QR = ListItem.TYPE_CUSTOM - 2
+
+    /** The widest a circles list gets (a tablet): its cards in the middle. */
+    const val MAX_WIDTH_DP = 720f
   }
 }

@@ -258,7 +258,7 @@ class SusTripController(context: Context, tdlib: Tdlib, private val trip: String
   private val country = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikTripCountry, 0, cw.get("precision.country").orEmpty())
     .setStringValue(start?.optString("country").orEmpty())
   private val city = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikTripCity, 0, cw.get("precision.city").orEmpty())
-    .setStringValue(if (start?.opt("city") is String) start.optString("city") else "")
+    .setStringValue((start?.opt("city") as? String).orEmpty())
 
   override fun getId(): Int = R.id.controller_suslikTrip
   override fun getName(): CharSequence = w(if (existing) "edit" else "addTrip").orEmpty()
@@ -337,7 +337,11 @@ class SusTripController(context: Context, tdlib: Tdlib, private val trip: String
   private fun save() {
     val log = SusCirclesStore.log(context()) ?: return
     // no days, no country, or the last day before the first: nothing is signed; without days the pickers ask again
-    val content = Circles.tripContent(from, to, country.stringValue, city.stringValue) ?: return if (from == null) pickDays() else Unit
+    val content = Circles.tripContent(from, to, country.stringValue, city.stringValue)
+    if (content == null) {
+      if (from == null) pickDays()
+      return
+    }
     val c = me.jagajaga.suslik.core.circles.CircleLog.newContent(content)
     log.putContent(c.key, content)
     signed(w("save") ?: "", "trip.confirm", listOf(Circles.tripConfirm(log, trip, c.key, false)), "POST", Circles.CHANGES, "trip:$trip",
