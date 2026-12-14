@@ -9,6 +9,7 @@ import android.text.InputType
 import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.core.ActionStatus
+import me.jagajaga.suslik.core.AddonChat
 import me.jagajaga.suslik.core.Connect
 import me.jagajaga.suslik.ui.SusFollow
 import me.jagajaga.suslik.core.MemorySources
@@ -113,6 +114,9 @@ internal fun askRow(): ListItem =
 
 /** "+ Add a service": the last row of Your connectors, opening the catalog. */
 internal fun addServiceRow(): ListItem = action(R.id.btn_suslikMoreAdd, R.drawable.baseline_add_24, "Add a service")
+
+/** Your add-ons' last row: a new chat in which the assistant makes one (feature addons.create_chat). */
+internal fun addAddonRow(): ListItem = action(R.id.btn_suslikAddonCreate, R.drawable.baseline_add_24, AddonChat.label())
 
 /** What the Your connectors and catalog rows show, to redraw only when it changes. */
 internal fun moreSignature(m: Connect.More?): String = m?.let {

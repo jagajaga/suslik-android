@@ -666,6 +666,9 @@ public final class SusEngine implements Client.Engine {
       case SusFunctions.ContinueChat.CONSTRUCTOR:
         continueChat(p, (SusFunctions.ContinueChat) f);
         return;
+      case SusFunctions.CreateAddonChat.CONSTRUCTOR:
+        createAddonChat(p);
+        return;
       case SusFunctions.OrganiserArchive.CONSTRUCTOR:
         organiserArchive(p, (SusFunctions.OrganiserArchive) f);
         return;
@@ -3654,6 +3657,37 @@ public final class SusEngine implements Client.Engine {
       applyChat(info);
       emitUnreadCounts();
       reply(p, tdChat(chats.get(info.id)));
+    }));
+  }
+
+  /**
+   * "Add your add-on" (core/AddonChat): the gateway makes the chat and greets him in it. Its answer names the chat
+   * only, so the reply waits for the chat list when the live event has not brought the chat yet: the screen opens a
+   * chat the engine has.
+   */
+  private void createAddonChat (Pending p) {
+    if (backend == null || !isReady()) {
+      reply(p, new TdApi.Error(401, "Not signed in"));
+      return;
+    }
+    SusBackend b = backend;
+    b.request("POST", AddonChat.PATH, "{}", null, onThread((json, error) -> {
+      if (error != null) {
+        reply(p, new TdApi.Error(error.code, GatewayError.wire(error)));
+        return;
+      }
+      long id = AddonChat.chatId(json);
+      log("addon chat: made %d", id);
+      if (id == 0) {
+        reply(p, new TdApi.Error(500, AddonChat.unreadable()));
+        return;
+      }
+      if (chats.containsKey(id) || backend != b) {
+        reply(p, new TdApi.Text(AddonChat.answer(id)));
+        return;
+      }
+      afterNextRefresh.add(() -> reply(p, new TdApi.Text(AddonChat.answer(id))));
+      if (!chatsLoading) refreshChats();
     }));
   }
 

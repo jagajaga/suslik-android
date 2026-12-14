@@ -416,6 +416,11 @@ public final class FakeBackend implements SusBackend {
     }
   }
 
+  /** The demo server's "Add your add-on" chat (the gateway's POST /api/v1/addons/chat): its name and its greeting. */
+  static final String DEMO_ADDON_TITLE = "New add-on";
+  static final String DEMO_ADDON_GREETING =
+    "Hey! Describe what you want, and I'll make it an add-on: maybe a new connection, maybe a new function.";
+
   private DemoNewThread demoNewThread;
 
   /** "Continue in new chat" on the demo server (DemoNewThread). */
@@ -1217,6 +1222,13 @@ public final class FakeBackend implements SusBackend {
     if (path != null && path.startsWith(Secrets.BASE)) { // the Secrets screens call DemoSecrets directly (SecretsClient)
       SecretsClient.Reply r = DemoSecrets.INSTANCE.send(method, path, json);
       later(() -> callback.onResult(r.ok() ? r.text() : null, r.ok() ? null : new SusException(r.status, r.text())));
+      return;
+    }
+    if ("POST".equals(method) && AddonChat.PATH.equals(path)) { // "Add your add-on": the gateway's new chat, greeted
+      if (unreachable(callback)) return;
+      SusModel.ChatInfo chat = addCombinedChat(DEMO_ADDON_TITLE, DEMO_ADDON_GREETING, java.util.Collections.emptyList());
+      String answer = "{\"chatId\":\"" + chat.id + "\"}";
+      later(() -> callback.onResult(answer, null));
       return;
     }
     Object continued = newThread().route(method, path, json);
