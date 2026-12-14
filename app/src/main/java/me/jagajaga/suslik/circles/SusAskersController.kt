@@ -189,16 +189,20 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
         if (inv.optString("state") == "used") SusMemoryRows.GREEN else SusMemoryRows.BLUE, inv)
     }
     link?.let { l ->
-      // the name field shows once its words are here (invite.name_label); the link carries the name either way
-      w("invite.name_label")?.let { linkName.setString(it); rows += linkName }
       rows += linkRow(l)
       if (showQr) rows += qrRow(R.id.btn_suslikAskerQr, shown(l)) else w("qr")?.let { rows += button(R.id.btn_suslikAskerShowQr, R.drawable.xt3000_baseline_qrcode_scan_24, it) }
     }
     (if (invites == null || invites.length() == 0) w("canAsk") else w("sendAgain"))?.let { rows += button(R.id.btn_suslikAskerCanAsk, R.drawable.baseline_person_add_24, it, SusMemoryRows.GREEN) }
     if (a.optBoolean("can_invite", true).not()) a.optString("invite_refused").takeIf { it.isNotEmpty() }?.let { rows += row(R.id.btn_suslikAskerRefused, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY) }
     w("canAsk")?.let { addHeader(it) }
+    // over the link and its QR, the name they carry: the field once its words are here (invite.name_label), its note
+    // right under it; the link carries the name either way
+    if (link != null) w("invite.name_label")?.let { label ->
+      linkName.setString(label)
+      addCard(listOf(linkName))
+      w("invite.name_note")?.let { addNote(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    }
     addCard(rows)
-    if (link != null && w("invite.name_label") != null) w("invite.name_note")?.let { addNote(it) }
     // devices: confirm by the code they read out; revoke
     val devices = p?.optJSONArray("devices")
     if (devices != null && devices.length() > 0) {

@@ -335,7 +335,8 @@ public class CirclesScreensGuardTest {
     String askers = code(read(DIR.resolve("SusAskersController.kt")));
     String person = askers.substring(askers.indexOf("class SusAskerController"));
     String card = person.substring(person.indexOf("link?.let { l ->"), person.indexOf("addCard(rows)"));
-    assertTrue("the field is in the link's card, worded by the server", card.contains("w(\"invite.name_label\")?.let { linkName.setString(it); rows += linkName }"));
+    assertTrue("the field sits over the link's card, worded by the server, its note right under it",
+      card.replaceAll("\\s+", " ").contains("if (link != null) w(\"invite.name_label\")?.let { label -> linkName.setString(label) addCard(listOf(linkName)) w(\"invite.name_note\")?.let { addNote(it) }"));
     assertTrue("the link row and the QR show the link with the name", card.contains("rows += linkRow(l)") && card.contains("qrRow(R.id.btn_suslikAskerQr, shown(l))"));
     assertTrue("the field starts with the owner's name", person.contains(".setStringValue(SusCirclesStore.inviteName(context))"));
     assertTrue("shown is the made link with the field's name", person.contains("Circles.withName(l, linkName.stringValue)"));
