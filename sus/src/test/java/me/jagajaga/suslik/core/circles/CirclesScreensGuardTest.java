@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -142,6 +143,22 @@ public class CirclesScreensGuardTest {
     assertTrue("the held screen draws the reasons, then marks them shown", items.indexOf("addCard(reasons)") >= 0
       && items.indexOf("addCard(reasons)") < items.indexOf("held.shown()"));
     assertTrue("its button confirms", held.substring(held.indexOf("override fun onClick(")).contains("send.confirmHeld(held)"));
+  }
+
+  // feature: asks.list
+  @Test public void thePreviewIsLabelledInHisLanguageNotATranslation () throws IOException {
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    String rows = base.substring(base.indexOf("fun answerRows("), base.indexOf("class Toggle"));
+    assertTrue("what the asker sees is labelled so", rows.contains("w(\"askerWillSee\""));
+    assertTrue("the preview is the answer in his language", rows.contains("cw.get(\"label.inYourLanguage\")"));
+    assertFalse("the preview is no translation", rows.contains("achineTranslation") || rows.contains("card.translation"));
+    String foreign = base.substring(base.indexOf("fun foreign("));
+    assertTrue("a question's translation is labelled as one", foreign.substring(0, foreign.indexOf("\n  }")).contains("cw.get(\"label.machineTranslation\")"));
+    for (Path p : screens()) assertFalse(p.getFileName() + " labels with card.translation", code(read(p)).contains("\"card.translation\""));
+    CircleWords en = CircleWords.of("en"), ru = CircleWords.of("ru");
+    assertEquals("In your language", en.get("label.inYourLanguage"));
+    assertEquals("Machine translation", en.get("label.machineTranslation"));
+    assertEquals("На вашем языке", ru.get("label.inYourLanguage"));
   }
 
   @Test public void theScanSeesWhatItBans () {

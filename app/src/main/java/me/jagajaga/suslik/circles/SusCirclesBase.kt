@@ -88,15 +88,15 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   }
 
   /**
-   * A card's answer, each line labelled under it as the Mac labels it: what the asker will see ("Dana will see this"),
-   * then the machine translation he reads when it differs. None without a body.
+   * A card's answer, each line labelled under it: what the asker will see ("Dana will see this"), then the same answer
+   * in his own language when it differs ("In your language": the preview is no translation, §15). None without a body.
    */
   protected fun answerRows(c: me.jagajaga.suslik.core.circles.AskCard, person: String, payload: Any? = null): List<ListItem> {
     if (!c.hasBody()) return emptyList()
     val rows = ArrayList<ListItem>()
     rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, c.bodyText(), w("askerWillSee", "person" to person), SusMemoryRows.BLUE, payload)
     c.preview()?.takeIf { it.isNotBlank() && it != c.bodyText() }?.let {
-      rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_translate_24, it, cw.get("card.translation"), SusMemoryRows.GREY, payload)
+      rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_translate_24, it, cw.get("label.inYourLanguage"), SusMemoryRows.GREY, payload)
     }
     return rows
   }
@@ -113,7 +113,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    */
   protected fun foreign(id: Int, text: String, translation: String?, payload: Any? = null): ListItem {
     val shown = me.jagajaga.suslik.core.circles.AskText.foreign(text)
-    val lines = translation?.let { cw.get("card.translation") + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(it) }
+    val lines = translation?.let { cw.get("label.machineTranslation") + ": " + me.jagajaga.suslik.core.circles.AskText.foreign(it) }
     return row(id, R.drawable.baseline_format_quote_close_24, shown, lines, SusMemoryRows.GREY, payload)
   }
 
