@@ -4,7 +4,12 @@
  */
 package me.jagajaga.suslik.core.circles;
 
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The digest's calendar, trip, new-event and lapsed-mark questions (docs/CIRCLES.md §8.5, §15.2; suslik docs/API.md
@@ -45,6 +50,54 @@ public final class Digest {
       throw new ProtoException("not a digest question");
     }
     return q;
+  }
+
+  /**
+   * The question kinds desk-core's digest builds (desk_digest.py at e7800330): only these render from a server's answer.
+   * A trip, a new event or a kind the app does not know renders nothing: no card, no chips, no dead button.
+   */
+  public static final Set<String> SERVER_KINDS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList("calendar", "seen", "lapsed")));
+
+  /** The demo's own trip question (core DemoCircles), shown only while the demo answers, never from a server. */
+  public static final Set<String> DEMO_KINDS = Collections.unmodifiableSet(new HashSet<>(Collections.singletonList("trip")));
+
+  /**
+   * Whether an opened question is shown: its signed kind and its sealed kind agree, and desk-core builds it; the demo's
+   * own kinds only when [demo] (the app's demo front desk answers, no server does).
+   */
+  public static boolean shown (Map<String, Object> obj, Map<String, Object> q, boolean demo) {
+    Object kind = obj == null ? null : obj.get("kind");
+    if (!(kind instanceof String) || !kind.equals(q.get("kind"))) return false;
+    return SERVER_KINDS.contains(kind) || demo && DEMO_KINDS.contains(kind);
+  }
+
+  /** What tells the app the newest seq it saw from a signer. */
+  public interface Seqs {
+    long last (String signer);
+  }
+
+  /**
+   * The digest's questions ({id, item, sealed}) the Asks screen shows, by id: each verified, opened with [auditSeed]
+   * and of a kind it may show ([shown]); any other is left out whole.
+   */
+  public static Map<String, Map<String, Object>> openAll (CircleLog log, org.json.JSONArray questions, byte[] auditSeed, Seqs seqs, boolean demo) {
+    Map<String, Map<String, Object>> out = new LinkedHashMap<>();
+    if (questions == null) return out;
+    for (int i = 0; i < questions.length(); i++) {
+      org.json.JSONObject q = questions.optJSONObject(i);
+      if (q == null) continue;
+      try {
+        Map<String, Object> item = Dcbor.map(Dcbor.fromJsonValue(q.getJSONObject("item")), "item");
+        String sealed = q.getString("sealed");
+        if (!(item.get("by") instanceof String) || !verify(log, item, sealed, seqs.last((String) item.get("by")))) continue;
+        Map<String, Object> opened = open(auditSeed, sealed);
+        if (!shown(AskCard.map(item.get("obj")), opened, demo)) continue;
+        out.put(q.getString("id"), opened);
+      } catch (Exception e) {
+        // a question that does not check out (Android's JSONException is checked) is not shown
+      }
+    }
+    return out;
   }
 
   /** The change leaf the chosen answer signs: exactly its `change`, at the base_version the app's log gives. */

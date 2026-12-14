@@ -39,7 +39,7 @@ private val HELD_WHOLE = setOf("suspended", "no_approval")
 /**
  * Asks (docs/CIRCLES.md §8.1, §8.3–§8.5, §15.1), a section next to Inbox; push kind `asks` and suslik://asks open it.
  * On top, the digest: "Send N ready" (a sheet listing every ready text and its recipient, above one Send and one
- * biometric), its lines, and the calendar and trip questions it carries sealed, opened with this device's audit key.
+ * biometric), its lines, and the questions it carries sealed (the kinds desk-core builds), opened with this device's audit key.
  * Below, one card per ask, each verified before it is shown ([AskCard]): the question in the fixed "someone else's
  * words" component (with a machine translation inside it, labelled), the person and circle from the verified log, the
  * outgoing body and the owner-language preview exactly as signed, the parts without a draft and why, risk lines and
@@ -113,10 +113,11 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val ready = cards.filter { it.ok() && it.ready }
     rows += row(R.id.btn_suslikAsksDigest, R.drawable.baseline_inbox_24, d.optString("title"),
       listOfNotNull(d.optString("text").ifEmpty { null }, asksLine()).joinToString("\n").ifEmpty { null }, SusMemoryRows.BLUE)
-    if (ready.isNotEmpty()) wn("sendReady", ready.size)?.let { rows += button(R.id.btn_suslikAsksSendReady, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN) }
+    if (mayApprove() && ready.isNotEmpty()) wn("sendReady", ready.size)?.let { rows += button(R.id.btn_suslikAsksSendReady, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN) }
     for (line in digestLines(d)) rows += row(R.id.btn_suslikAsksDigestLine, R.drawable.baseline_info_24, line, null, SusMemoryRows.GREY)
     for ((id, q) in opened) {
       rows += row(R.id.btn_suslikAsksQuestion, R.drawable.baseline_help_outline_24, q["text"] as? String ?: "", q["detail"] as? String, SusMemoryRows.AMBER)
+      if (!mayApprove()) continue
       @Suppress("UNCHECKED_CAST")
       val answers = (q["answers"] as? List<Any>)?.mapNotNull { it as? Map<String, Any> }.orEmpty()
       rows += chipsRow(R.id.btn_suslikAsksQuestionChips, Chips(answers.map { ans ->
@@ -210,7 +211,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       val when_ = (p["at"] as? Long)?.let { When.day(it / 1000) }
       rows += row(R.id.btn_suslikAsksPrevious, R.drawable.baseline_history_24, q, listOfNotNull(p["body"] as? String, when_).joinToString("\n").ifEmpty { null }, SusMemoryRows.GREY)
     }
-    if (!queued && c.state() == "open" && decided == null) rows += chipsRow(R.id.btn_suslikAsksChips, Chips(actions(c)))
+    if (mayApprove() && !queued && c.state() == "open" && decided == null) rows += chipsRow(R.id.btn_suslikAsksChips, Chips(actions(c)))
     if (decided != null && decided["state"] == "queued") w("undo")?.let { u -> rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_undo_24, u) to { undo(c) }))) }
     return rows
   }
@@ -405,14 +406,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val log = SusCirclesStore.log(context()) ?: return
     val seed = SusApproverKey.auditSeed(context()) ?: return
     opened.clear()
-    for (i in 0 until qs.length()) {
-      val q = qs.optJSONObject(i) ?: continue
-      runCatching {
-        val item = Dcbor.map(Dcbor.fromJsonValue(q.getJSONObject("item")), "item")
-        if (!Digest.verify(log, item, q.getString("sealed"), SusCirclesStore.lastDigestSeq(context(), item["by"] as String))) return@runCatching
-        opened[q.getString("id")] = Digest.open(seed, q.getString("sealed"))
-      }
-    }
+    // only the kinds desk-core builds (calendar, seen, lapsed); the demo's own trip question only in the demo
+    opened.putAll(Digest.openAll(log, qs, seed, { by -> SusCirclesStore.lastDigestSeq(context(), by) }, SusDemo.isActive))
   }
 }
 

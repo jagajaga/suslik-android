@@ -7,6 +7,7 @@ package me.jagajaga.suslik.circles
 import android.content.Context
 import android.view.View
 import android.widget.Toast
+import me.jagajaga.suslik.core.When
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.Dcbor
 import me.jagajaga.suslik.core.circles.Enrolment
@@ -53,8 +54,17 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
       val rows = log.state().approvers.values.filter { !it.revoked() }.map { ap ->
         // its signed name; the recovery key in the server's words; an unnamed device by its key id
         val name = log.approverName(ap.key) ?: (if (ap.kind == "recovery") w("recoveryCode") else null) ?: ap.key.take(8)
+        // provisional (added with the recovery code, 72 h) or suspended (a recovery is removing it), as the answer says
+        val st = Circles.approverState(a, ap.key)
+        val line = stateLine(st)
         row(R.id.btn_suslikApproversKey, if (ap.kind == "recovery") R.drawable.baseline_vpn_key_24 else R.drawable.baseline_fingerprint_24,
-          name, listOfNotNull(ap.key.take(8), if (ap.key == me) "✓" else null).joinToString(" "), if (ap.key == me) SusMemoryRows.GREEN else SusMemoryRows.BLUE, ap)
+          name, listOfNotNull(line, listOfNotNull(ap.key.take(8), if (ap.key == me) "✓" else null).joinToString(" ")).joinToString("\n"),
+          when {
+            st?.state == "suspended" -> SusMemoryRows.RED
+            st?.state == "provisional" -> SusMemoryRows.AMBER
+            ap.key == me -> SusMemoryRows.GREEN
+            else -> SusMemoryRows.BLUE
+          }, ap)
       }
       w("approvers")?.let { addHeader(it) }
       addCard(rows)
@@ -63,6 +73,8 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(listOf(qrRow(R.id.btn_suslikApproversQr, q)))
     }
+    // a suspended device approves nothing here: adding, removing and recovery are hidden
+    if (!mayApprove()) return@buildList
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOfNotNull(
       w("addDevice")?.let { button(R.id.btn_suslikApproversAdd, R.drawable.xt3000_baseline_qrcode_scan_24, it, SusMemoryRows.GREEN) },
@@ -75,7 +87,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     val log = SusCirclesStore.log(context())
     when (v.id) {
       R.id.btn_suslikApproversAdd -> addDevice(v)
-      R.id.btn_suslikApproversKey -> (payload(v.tag as? ListItem) as? me.jagajaga.suslik.core.circles.Chains.Approver)?.takeIf { it.kind == "hardware" }?.let { ap ->
+      R.id.btn_suslikApproversKey -> (payload(v.tag as? ListItem) as? me.jagajaga.suslik.core.circles.Chains.Approver)?.takeIf { it.kind == "hardware" && mayApprove() }?.let { ap ->
         val l = log ?: return
         confirm(l.approverName(ap.key) ?: ap.key.take(8), w("removeDevice") ?: return, R.drawable.baseline_delete_24) {
           signed(w("removeDevice") ?: "", "approver.revoke", listOf(Enrolment.revokeLeaf(l, ap.key)), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key, direct = true)
@@ -174,7 +186,18 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     }
   }
 
-  override fun load() = loadWithLog(Circles.APPROVERS) {}
+  /** A device's state line: line.approver.provisional / .suspended with the day it ends, or null when it is active. */
+  private fun stateLine(st: Circles.ApproverState?): String? {
+    if (st == null) return null
+    val word = when (st.state) {
+      "provisional" -> w("line.approver.provisional") ?: Circles.PLACEHOLDER_APPROVER_PROVISIONAL
+      "suspended" -> w("line.approver.suspended") ?: Circles.PLACEHOLDER_APPROVER_SUSPENDED
+      else -> return null
+    }
+    return word.replace("{date}", if (st.until > 0) When.day(st.until / 1000) else "")
+  }
+
+  override fun load() = loadWithLog(Circles.APPROVERS) { a -> SusCirclesStore.keepApprovers(context(), a) }
 
   companion object {
     /** Recovery's derivation cost, for the code's screen (its wording is the server's). */

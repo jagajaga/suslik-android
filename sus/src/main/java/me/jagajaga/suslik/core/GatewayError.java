@@ -16,11 +16,18 @@ public final class GatewayError {
   public final int status;
   public final String message;
   public final String code;
+  /** The server's clock (ms) a "clock" refusal carries (server_time), 0 without one. */
+  public final long serverTime;
 
   public GatewayError (int status, String message, String code) {
+    this(status, message, code, 0);
+  }
+
+  public GatewayError (int status, String message, String code, long serverTime) {
     this.status = status;
     this.message = message == null ? "" : message;
     this.code = code == null ? "" : code;
+    this.serverTime = serverTime;
   }
 
   /** The engine's message for a failure: the gateway's JSON error answer, or {"error": message} without one. */
@@ -44,7 +51,7 @@ public final class GatewayError {
       try {
         JSONObject o = new JSONObject(text);
         String message = o.isNull("error") ? o.optString("detail", "") : o.optString("error", "");
-        return new GatewayError(status, message, o.isNull("code") ? "" : o.optString("code", ""));
+        return new GatewayError(status, message, o.isNull("code") ? "" : o.optString("code", ""), o.optLong("server_time", 0));
       } catch (JSONException ignored) { }
     }
     return new GatewayError(status, text, "");

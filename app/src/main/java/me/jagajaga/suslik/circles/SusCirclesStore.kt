@@ -169,6 +169,21 @@ object SusCirclesStore {
 
   val words: CircleWords get() = CircleWords.of(java.util.Locale.getDefault().toLanguageTag())
 
+  /**
+   * This device's state from the last approvers answer (GET /v1/approvers): while a recovery is removing it, it is
+   * suspended until the revocation's effective_at, and may sign only [Circles.SUSPENDED_OPS].
+   */
+  fun keepApprovers(c: Context, answer: JSONObject) {
+    val st = Circles.approverState(answer, SusApproverKey.keyId())
+    val until = if (st?.state == "suspended") (if (st.until > 0) st.until else Long.MAX_VALUE) else 0L
+    prefs(c).edit().putLong("suspended_until", until).apply()
+  }
+
+  /** Until when (ms) this device is suspended; 0 when it is not, or no longer. */
+  fun suspendedUntil(c: Context): Long = prefs(c).getLong("suspended_until", 0L).takeIf { it > System.currentTimeMillis() } ?: 0L
+
+  fun suspended(c: Context): Boolean = suspendedUntil(c) > 0
+
   // ---------------------------------------------------------------- the log
 
   fun log(c: Context): CircleLog? {
@@ -196,6 +211,8 @@ object SusCirclesStore {
           SusCache.write(LOG_KEY, l.toJson().toString())
           demoFresh = false
         }
+        // this device's approver state (suspended while a recovery removes it), for what it may sign
+        send(tdlib, "GET", Circles.APPROVERS, null, null) { a, _ -> a?.let { runCatching { keepApprovers(c, JSONObject(it)) } } }
         done(true)
       } catch (x: Chains.ChainException) {
         if (l === log) logFailure = x.message
@@ -333,6 +350,9 @@ object SusCirclesStore {
     val l = log(ctx)
     val key = SusApproverKey.keyId()
     if (l == null || !l.verified() || key == null) return refused(null)
+    // a suspended device signs only stop.all, asker.revoke and asker.suspend: anything else is refused before signing
+    @Suppress("UNCHECKED_CAST")
+    if (suspended(ctx) && !Circles.suspendedMaySign(op, leaves as List<Map<String, Any>>)) return refused(null)
     val prepared = try {
       @Suppress("UNCHECKED_CAST")
       Circles.prepare(l, op, key, SusApproverKey.nextCounter(ctx, l.maxCounter(key)), leaves as List<Map<String, Any>>)
@@ -390,7 +410,7 @@ object SusCirclesStore {
     ?: CircleLog.DeviceState.NO_GENESIS
 
   /** The banner for that state (app-local words), or null when this device approves. */
-  fun banner(c: Context): String? = when (deviceState(c)) {
+  fun banner(c: Context, words: JSONObject? = null): String? = if (suspended(c)) suspendedLine(c, words) else when (deviceState(c)) {
     CircleLog.DeviceState.NO_GENESIS -> words.get("banner.no_genesis")
     CircleLog.DeviceState.NOT_APPROVER -> words.get("banner.not_approver")
     CircleLog.DeviceState.PROVISIONAL -> words.get("banner.provisional")
@@ -399,6 +419,13 @@ object SusCirclesStore {
       words.get("banner.rotation_pending", "date", me.jagajaga.suslik.core.When.day(it.effectiveMs / 1000))
     }
     CircleLog.DeviceState.APPROVER -> null
+  }
+
+  /** "Suspended until {date}: a recovery is removing it", in the answer's [words] when they have it. */
+  fun suspendedLine(c: Context, words: JSONObject?): String {
+    val until = suspendedUntil(c)
+    val day = if (until in 1 until Long.MAX_VALUE) me.jagajaga.suslik.core.When.day(until / 1000) else ""
+    return (words?.optString("line.approver.suspended")?.takeIf { it.isNotBlank() } ?: Circles.PLACEHOLDER_APPROVER_SUSPENDED).replace("{date}", day)
   }
 
   /** The head-behind alarm (app-local), or null. */

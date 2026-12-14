@@ -70,6 +70,77 @@ public final class Circles {
     return Proto.prepare(Proto.newEnv(op, System.currentTimeMillis(), keyId, ctr, heads(log)), leaves, null);
   }
 
+  /**
+   * What a suspended device may still sign while a recovery is removing it (PROTOCOL.md: GET /v1/approvers state
+   * suspended): stop everything, revoke or suspend an asker. Anything else is refused before it is signed.
+   */
+  public static final java.util.Set<String> SUSPENDED_OPS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(java.util.Arrays.asList("stop.all", "asker.revoke", "asker.suspend")));
+
+  /** Whether a suspended device may sign [op] with [leaves]: the op and every leaf's are among [SUSPENDED_OPS]. */
+  public static boolean suspendedMaySign (String op, List<Map<String, Object>> leaves) {
+    if (!SUSPENDED_OPS.contains(op)) return false;
+    for (Map<String, Object> l : leaves) if (!"change".equals(l.get("t")) || !SUSPENDED_OPS.contains(l.get("op"))) return false;
+    return true;
+  }
+
+  /*
+   * Words fd-core adds in its next #140 push, used until they are vendored (CirclesScreensGuardTest fails once
+   * core_words has them, so these go then).
+   */
+  public static final String PLACEHOLDER_REINVITE = "Re-invite";
+  public static final String PLACEHOLDER_CLOCK_AHEAD = "This device's clock is {minutes} min ahead of the server's. Set the time automatically, then sign again.";
+  public static final String PLACEHOLDER_CLOCK_BEHIND = "This device's clock is {minutes} min behind the server's. Set the time automatically, then sign again.";
+  public static final String PLACEHOLDER_APPROVER_PROVISIONAL = "Added with the recovery code: can't remove other devices until {date}";
+  public static final String PLACEHOLDER_APPROVER_SUSPENDED = "Suspended until {date}: a recovery is removing it";
+
+  /**
+   * A "clock" refusal (422: signed more than 10 minutes from the server's clock) in words that say how far off this
+   * device is: [ahead] or [behind] with {minutes}, rounded and at least 1. Null without the server's time.
+   */
+  public static String clockLine (long serverTimeMs, long nowMs, String ahead, String behind) {
+    if (serverTimeMs <= 0) return null;
+    long diff = nowMs - serverTimeMs;
+    long minutes = Math.max(1, Math.round(Math.abs(diff) / 60000.0));
+    return (diff >= 0 ? ahead : behind).replace("{minutes}", String.valueOf(minutes));
+  }
+
+  /** An approver's state as GET /v1/approvers gives it, and until when (ms, 0 when not provisional or suspended). */
+  public static final class ApproverState {
+    public final String state;
+    public final long until;
+
+    ApproverState (String state, long until) {
+      this.state = state;
+      this.until = until;
+    }
+  }
+
+  /**
+   * [key]'s state in the approvers answer: provisional until its provisional_until (added with the recovery code, 72 h),
+   * suspended until the effective_at of the waiting revocation that names it; null when the answer does not list it.
+   */
+  public static ApproverState approverState (org.json.JSONObject answer, String key) {
+    if (answer == null || key == null) return null;
+    org.json.JSONArray a = answer.optJSONArray("approvers");
+    if (a == null) return null;
+    for (int i = 0; i < a.length(); i++) {
+      org.json.JSONObject ap = a.optJSONObject(i);
+      if (ap == null || !key.equals(ap.optString("key"))) continue;
+      String state = ap.optString("state");
+      long until = 0;
+      if ("provisional".equals(state)) until = ap.optLong("provisional_until", 0);
+      if ("suspended".equals(state)) {
+        org.json.JSONArray r = answer.optJSONArray("revocations");
+        for (int j = 0; r != null && j < r.length(); j++) {
+          org.json.JSONObject x = r.optJSONObject(j);
+          if (x != null && key.equals(x.optString("key"))) until = Math.max(until, x.optLong("effective_at", 0));
+        }
+      }
+      return new ApproverState(state, until);
+    }
+    return null;
+  }
+
   /** A request the app sends (or queues): method, path, JSON body, and the Idempotency-Key it keeps on every try. */
   public static final class Write {
     public final String method, path, body, idem;

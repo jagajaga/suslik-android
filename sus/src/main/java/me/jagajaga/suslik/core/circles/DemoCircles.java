@@ -430,7 +430,7 @@ public final class DemoCircles {
   /**
    * The owner's language: the phone's when desk-core has words for it (a server answers in its owner's), else English.
    * What the owner typed himself (circle names, his devices) and what desk-core renders for him (previews, digest
-   * questions) are in it; what askers wrote, and answers to them, stay in theirs.
+   * questions, the demo's trip question too) are in it; what askers wrote, and answers to them, stay in theirs.
    */
   static String ownerLang () {
     String lang = Locale.getDefault().getLanguage();
@@ -966,6 +966,9 @@ public final class DemoCircles {
     o.put("lines", lines);
     o.put("expiring", new JSONArray());
     JSONArray qs = new JSONArray();
+    // the trip question is the demo's own: desk-core's digest (desk_digest.py at e7800330) builds only calendar, seen
+    // and lapsed questions so far. Its words are the pack's digest.trip*, the question's shape the sealed digest item's;
+    // nothing here says desk-core sends one.
     if (genesis != null && !cards.isEmpty()) {
       Map<String, Object> trip = m("trip", "tr_lisbon2q", "sha", Proto.hx("demo-trip".getBytes(StandardCharsets.UTF_8)), "contours", l("ct_tr6vp4jc"));
       Map<String, Object> q = m("v", 1L, "kind", "trip", "text", t("digest.trip", "place", "Port Ostrin", "from", ownDay(38), "to", ownDay(44)),

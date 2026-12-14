@@ -66,10 +66,13 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     if (!s.isNullOrBlank()) addNote(s, if (warning) ColorId.textNegative else 0)
   }
 
+  /** False while this device is suspended (a recovery is removing it): no approve action is offered. */
+  protected fun mayApprove(): Boolean = !SusCirclesStore.suspended(context())
+
   /** The approver banner and the head-behind alarm, app-local, above everything else. */
   protected fun MutableList<ListItem>.banners() {
     SusCirclesStore.alarm()?.let { (title, text) -> addNote("$title. $text", ColorId.textNegative) }
-    SusCirclesStore.banner(context())?.let { addNote(it, 0) }
+    SusCirclesStore.banner(context(), answer?.optJSONObject("words"))?.let { addNote(it, 0) }
   }
 
   /**
@@ -192,8 +195,11 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected open fun refusedWrite(e: GatewayError?) {
     if (isDestroyed) return
     when {
-      e == null -> SusCirclesStore.banner(context())?.let { UI.showToast(it, Toast.LENGTH_LONG) }
+      e == null -> SusCirclesStore.banner(context(), answer?.optJSONObject("words"))?.let { UI.showToast(it, Toast.LENGTH_LONG) }
       Circles.unreachable(e.status, e.message) -> needsServer()
+      // signed more than 10 minutes from the server's clock: how far off this device is
+      e.code == "clock" && e.serverTime > 0 -> UI.showToast(Circles.clockLine(e.serverTime, System.currentTimeMillis(),
+        w("clock.ahead") ?: Circles.PLACEHOLDER_CLOCK_AHEAD, w("clock.behind") ?: Circles.PLACEHOLDER_CLOCK_BEHIND), Toast.LENGTH_LONG)
       else -> UI.showToast(PlainReason.of(e.status, e.message), Toast.LENGTH_LONG)
     }
     load()
