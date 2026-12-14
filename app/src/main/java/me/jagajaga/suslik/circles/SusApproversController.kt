@@ -89,9 +89,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
       R.id.btn_suslikApproversAdd -> addDevice(v)
       R.id.btn_suslikApproversKey -> (payload(v.tag as? ListItem) as? me.jagajaga.suslik.core.circles.Chains.Approver)?.takeIf { it.kind == "hardware" && mayApprove() }?.let { ap ->
         val l = log ?: return
-        confirm(l.approverName(ap.key) ?: ap.key.take(8), w("removeDevice") ?: return, R.drawable.baseline_delete_24) {
-          signed(w("removeDevice") ?: "", "approver.revoke", listOf(Enrolment.revokeLeaf(l, ap.key)), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key, direct = true, needsServer = true)
-        }
+        confirm(l.approverName(ap.key) ?: ap.key.take(8), w("removeDevice") ?: return, R.drawable.baseline_delete_24) { removeDevice(l, ap) }
       }
       R.id.btn_suslikApproversRotate -> ask(w("recoveryCode") ?: return, "") { typed -> rotate(typed); true }
       R.id.btn_suslikApproversCancel -> {
@@ -113,6 +111,25 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   }
 
   /** "Add a device": the new device's code, scanned from its QR or typed. */
+  /** Remove device: signed now and sent at once, never queued (an approver change); offline it is refused. */
+  private fun removeDevice(l: me.jagajaga.suslik.core.circles.CircleLog, ap: me.jagajaga.suslik.core.circles.Chains.Approver) {
+    signed(w("removeDevice") ?: "", "approver.revoke", listOf(Enrolment.revokeLeaf(l, ap.key)), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key, direct = true, needsServer = true)
+  }
+
+  /**
+   * The demo's capture of Remove device offline: this phone's own key removed with the demo network down, signed
+   * without its prompt, so the shot shows the refusal. False until the page has its answer.
+   */
+  fun demoRemoveOffline(): Boolean {
+    val l = SusCirclesStore.log(context()) ?: return false
+    if (answer == null) return false
+    val ap = l.state().approvers.values.firstOrNull { it.kind == "hardware" } ?: return false
+    me.jagajaga.suslik.core.FakeBackend.setNetwork("offline")
+    SusApproverKey.demoSignNext = true
+    removeDevice(l, ap)
+    return true
+  }
+
   private fun addDevice(v: View) {
     val options = listOfNotNull(w("scan")?.let { it to { SusQr.scan(this, v) { text -> addCode(text) } } },
       w("typeCode")?.let { it to { ask(it, "") { typed -> runCatching { Enrolment.parseDeviceCode(typed) }.isSuccess.also { ok -> if (ok) addCode(typed) } } } })

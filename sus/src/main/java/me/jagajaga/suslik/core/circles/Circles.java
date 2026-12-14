@@ -77,11 +77,24 @@ public final class Circles {
   public static final java.util.Set<String> SUSPENDED_OPS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(java.util.Arrays.asList("stop.all", "asker.revoke", "asker.suspend")));
 
   /**
-   * Approver changes (approver.*, recovery.*, component.*): signed when they are sent and never queued, since desk-core
-   * takes one only within minutes of its own clock and after the newest approvers record. Offline they are refused.
+   * An approver change: an approver.*, recovery.* or component.* op, or any leaf on the approvers chain whatever its
+   * op. Signed when it is sent and never queued, since desk-core takes one only within minutes of its own clock and
+   * after the newest approvers record; offline it is refused. The one signing path (SusCirclesStore.signed) asks this.
    */
-  public static boolean signedAtSend (String op) {
-    return op != null && (op.startsWith("approver.") || op.startsWith("recovery.") || op.startsWith("component."));
+  public static boolean signedAtSend (String op, List<? extends Map<String, ?>> leaves) {
+    if (approverOp(op)) return true;
+    if (leaves != null) for (Map<String, ?> l : leaves) if (approverLeaf(l.get("chain"), l.get("op"))) return true;
+    return false;
+  }
+
+  static boolean approverOp (Object op) {
+    if (!(op instanceof String)) return false;
+    String o = (String) op;
+    return o.startsWith("approver.") || o.startsWith("recovery.") || o.startsWith("component.");
+  }
+
+  static boolean approverLeaf (Object chain, Object op) {
+    return "approvers".equals(chain) || approverOp(op);
   }
 
   /** Whether a suspended device may sign [op] with [leaves]: the op and every leaf's are among [SUSPENDED_OPS]. */
@@ -169,6 +182,28 @@ public final class Circles {
       this.direct = direct;
       this.needsServer = needsServer;
       this.idem = idem;
+    }
+
+    /**
+     * An approver change ({@link #signedAtSend} over the envelope's op and its leaves): never kept in the queue, and
+     * dropped from a queue an older app version left.
+     */
+    public boolean approverChange () {
+      if (body == null) return false;
+      try {
+        JSONObject b = new JSONObject(body);
+        JSONObject env = b.optJSONObject("env");
+        if (env != null && approverOp(env.opt("op"))) return true;
+        JSONArray ls = b.optJSONArray("leaves");
+        for (int i = 0; ls != null && i < ls.length(); i++) {
+          JSONObject item = ls.optJSONObject(i);
+          JSONObject leaf = item == null ? null : item.optJSONObject("leaf");
+          if (leaf != null && approverLeaf(leaf.opt("chain"), leaf.opt("op"))) return true;
+        }
+      } catch (JSONException e) {
+        return false;
+      }
+      return false;
     }
 
     JSONObject json () throws JSONException {
@@ -636,11 +671,19 @@ public final class Circles {
       return a.toString();
     }
 
-    /** Keeps [w]; false for what needs the server (never queued: refused offline instead). */
+    /** Keeps [w]; false for what needs the server or is an approver change (never queued: refused offline instead). */
     public boolean add (Write w) {
-      if (w.needsServer) return false;
+      if (w.needsServer || w.approverChange()) return false;
       items.add(w);
       return true;
+    }
+
+    /** Drops every approver change an older app version queued (signed then, stale now) and returns them. */
+    public List<Write> dropApproverChanges () {
+      List<Write> gone = new ArrayList<>();
+      for (Write w : items) if (w.approverChange()) gone.add(w);
+      items.removeAll(gone);
+      return gone;
     }
 
     public List<Write> items () {

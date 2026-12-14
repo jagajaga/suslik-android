@@ -30,12 +30,69 @@ import static org.junit.Assert.assertTrue;
 public class ApproverStateTest {
   static final String AHEAD = "{minutes} ahead", BEHIND = "{minutes} behind";
 
+  static Map<String, Object> leaf (String chain, String op) {
+    Map<String, Object> l = new java.util.LinkedHashMap<>();
+    l.put("t", "change");
+    l.put("chain", chain);
+    l.put("op", op);
+    return l;
+  }
+
   @Test public void approverChangesAreSignedAtSend () {
     for (String op : new String[] { "approver.add", "approver.revoke", "component.add", "recovery.rotate", "recovery.cancel" })
-      assertTrue(op, Circles.signedAtSend(op));
+      assertTrue(op, Circles.signedAtSend(op, java.util.Collections.emptyList()));
     for (String op : new String[] { "decide", "narrow", "asker.revoke", "asker.invite", "stop.all", "contours.set", "approvers", "" })
-      assertFalse(op, Circles.signedAtSend(op));
-    assertFalse(Circles.signedAtSend(null));
+      assertFalse(op, Circles.signedAtSend(op, java.util.Collections.singletonList(leaf("release", op))));
+    assertFalse(Circles.signedAtSend(null, null));
+    // whatever the envelope's op: a leaf on the approvers chain, or a leaf with an approver op on another chain
+    assertTrue("a leaf on the approvers chain", Circles.signedAtSend("change", java.util.Arrays.asList(leaf("release", "contours.set"), leaf("approvers", "threshold.set"))));
+    assertTrue("a leaf whose op is one", Circles.signedAtSend("change", java.util.Collections.singletonList(leaf("changes", "component.add"))));
+  }
+
+  static String body (String envOp, String... chainOps) throws Exception {
+    org.json.JSONArray ls = new org.json.JSONArray();
+    for (int i = 0; i + 1 < chainOps.length; i += 2)
+      ls.put(new org.json.JSONObject().put("leaf", new org.json.JSONObject().put("t", "change").put("chain", chainOps[i]).put("op", chainOps[i + 1])).put("index", i / 2));
+    return new org.json.JSONObject().put("env", new org.json.JSONObject().put("op", envOp).put("ts", 1L)).put("leaves", ls).put("sig", "x").toString();
+  }
+
+  @Test public void theQueueKeepsNoApproverChange () throws Exception {
+    Circles.Write revoke = new Circles.Write("DELETE", "/approvers/k1", body("approver.revoke", "approvers", "approver.revoke"), "k1", true, false);
+    Circles.Write cancel = new Circles.Write("POST", "/recovery/cancel", body("recovery.cancel", "approvers", "recovery.cancel"), "recovery", false, false);
+    Circles.Write byLeaf = new Circles.Write("POST", "/x", body("change", "release", "contours.set", "approvers", "threshold.set"), "x", false, false);
+    Circles.Write byLeafOp = new Circles.Write("POST", "/x", body("change", "changes", "component.add"), "x", false, false);
+    Circles.Write byEnv = new Circles.Write("POST", "/components", body("component.add"), "c", false, false);
+    Circles.Write decide = new Circles.Write("POST", "/decisions", body("decide", "asks", "decide"), "as_1", false, false);
+    Circles.Write deny = new Circles.Write("POST", "/deny", null, "as_2", false, false);
+    Circles.Write junk = new Circles.Write("POST", "/y", "not json", "as_3", false, false);
+    for (Circles.Write w : new Circles.Write[] { revoke, cancel, byLeaf, byLeafOp, byEnv }) assertTrue(w.path, w.approverChange());
+    for (Circles.Write w : new Circles.Write[] { decide, deny, junk }) assertFalse(w.path, w.approverChange());
+    Circles.Queue q = new Circles.Queue();
+    for (Circles.Write w : new Circles.Write[] { revoke, cancel, byLeaf, byLeafOp }) assertFalse("never queued: " + w.path, q.add(w));
+    assertTrue(q.add(decide));
+    assertEquals(1, q.items().size());
+  }
+
+  @Test public void anOldQueuesApproverChangesAreDropped () throws Exception {
+    // a queue an older version saved, approver changes among the rest
+    org.json.JSONArray saved = new org.json.JSONArray();
+    String[][] rows = { { "/decisions", body("decide", "asks", "decide") }, { "/approvers/k1", body("approver.revoke", "approvers", "approver.revoke") },
+      { "/narrow", body("narrow", "asks", "narrow") }, { "/recovery/cancel", body("recovery.cancel", "approvers", "recovery.cancel") } };
+    for (String[] r : rows) saved.put(new org.json.JSONObject().put("method", "POST").put("path", r[0]).put("body", r[1]).put("about", "a")
+      .put("direct", false).put("needsServer", false).put("idem", "i" + r[0]));
+    Circles.Queue q = Circles.Queue.parse(saved.toString());
+    assertEquals(4, q.items().size());
+    List<Circles.Write> gone = q.dropApproverChanges();
+    assertEquals(java.util.Arrays.asList("/approvers/k1", "/recovery/cancel"), paths(gone));
+    assertEquals("the rest kept, in order", java.util.Arrays.asList("/decisions", "/narrow"), paths(q.items()));
+    assertTrue("nothing left to drop", q.dropApproverChanges().isEmpty());
+    assertFalse(q.toJson().contains("approver.revoke"));
+  }
+
+  static List<String> paths (List<Circles.Write> ws) {
+    List<String> out = new java.util.ArrayList<>();
+    for (Circles.Write w : ws) out.add(w.path);
+    return out;
   }
 
   @Test public void aClockRefusalSaysHowFarOffThisDeviceIs () {

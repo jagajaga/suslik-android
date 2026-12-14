@@ -416,9 +416,19 @@ public class CirclesScreensGuardTest {
     assertTrue("an approver change could be queued (pass needsServer = true):\n" + String.join("\n", queued), queued.isEmpty());
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
     String signed = store.substring(store.indexOf("fun signed("));
-    int at = signed.indexOf("val atSend = needsServer || Circles.signedAtSend(op)");
+    int at = signed.indexOf("val atSend = needsServer || Circles.signedAtSend(op, leaves)");
     assertTrue("the store decides by the op too", at >= 0 && at < signed.indexOf("Circles.Write(method, path, body, about, direct, atSend)")
       && at < signed.indexOf("if (atSend) {") && signed.indexOf("if (atSend) {") < signed.indexOf("queue(ctx).add(w)"));
+    // a queue an older version left: its approver changes dropped as it loads, saved, logged, and said once on screen
+    String load = store.substring(store.indexOf("fun queue(c: Context)"), store.indexOf("fun takeDroppedApprover("));
+    int drop = load.indexOf("val gone = q.dropApproverChanges()");
+    assertTrue("dropped as it loads", drop >= 0 && load.indexOf("queue = q") < drop);
+    assertTrue("saved and logged", load.indexOf("saveQueue()", drop) > drop && load.indexOf("android.util.Log.w(\"Suslik\", \"circles queue: dropped", drop) > drop
+      && load.contains("droppedApprover += gone.size") && store.contains("return droppedApprover.also { droppedApprover = 0 }"));
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    String banners = base.substring(base.indexOf("fun MutableList<ListItem>.banners()"));
+    assertTrue("said once, in the answer's words", banners.contains("if (answer != null && SusCirclesStore.takeDroppedApprover(context()) > 0)")
+      && banners.contains("listOfNotNull(w(\"result.refused\"), w(\"needsServer\")).joinToString(\"\\n\")"));
   }
 
   // a device GET /askers flags as copied (copied_at) is red and offers Revoke (red) and Re-invite, nothing to confirm,

@@ -73,6 +73,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected fun MutableList<ListItem>.banners() {
     SusCirclesStore.alarm()?.let { (title, text) -> addNote("$title. $text", ColorId.textNegative) }
     SusCirclesStore.banner(context(), answer?.optJSONObject("words"))?.let { addNote(it, 0) }
+    // an approver change an older version had queued was dropped: say it was not sent, once, in the answer's words
+    if (answer != null && SusCirclesStore.takeDroppedApprover(context()) > 0)
+      listOfNotNull(w("result.refused"), w("needsServer")).joinToString("\n").takeIf { it.isNotEmpty() }?.let { UI.showToast(it, Toast.LENGTH_LONG) }
   }
 
   /**

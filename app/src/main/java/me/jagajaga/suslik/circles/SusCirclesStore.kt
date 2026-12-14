@@ -287,7 +287,24 @@ object SusCirclesStore {
 
   fun queue(c: Context): Circles.Queue {
     SusCache.init(c)
-    return queue ?: Circles.Queue.parse(SusCache.read(QUEUE_KEY)?.text).also { queue = it }
+    return queue ?: Circles.Queue.parse(SusCache.read(QUEUE_KEY)?.text).also { q ->
+      queue = q
+      // an approver change an older version queued: signed then, refused by desk-core now (its clock and ts rules)
+      val gone = q.dropApproverChanges()
+      if (gone.isNotEmpty()) {
+        droppedApprover += gone.size
+        saveQueue()
+        android.util.Log.w("Suslik", "circles queue: dropped ${gone.size} approver change(s) queued by an older version: " + gone.joinToString { it.method + " " + it.path })
+      }
+    }
+  }
+
+  private var droppedApprover = 0
+
+  /** How many queued approver changes [queue] dropped since the last call (a screen says "Not sent" once). */
+  fun takeDroppedApprover(c: Context): Int {
+    queue(c)
+    return droppedApprover.also { droppedApprover = 0 }
   }
 
   private fun saveQueue() {
@@ -364,7 +381,7 @@ object SusCirclesStore {
       @Suppress("UNCHECKED_CAST")
       val body = Circles.body(prepared.signed(sig), extra as Map<String, Any>?)
       // an approver change is never queued: it goes now or is refused (Circles.signedAtSend)
-      val atSend = needsServer || Circles.signedAtSend(op)
+      val atSend = needsServer || Circles.signedAtSend(op, leaves)
       val w = Circles.Write(method, path, body, about, direct, atSend)
       if (atSend) {
         send(tdlib, method, path, body, w.idem) { json, e ->

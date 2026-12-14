@@ -84,7 +84,8 @@ object SusDemoLinks {
     // suslik://settings/circles open it.
     // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, menu (Asks
     // under the open side menu, its badge), circle, auto,
-    // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), invite, approvers, enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
+    // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), invite, approvers,
+    // approversOffline (Remove device refused offline), enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
     // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
     // everyone), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
@@ -130,6 +131,18 @@ object SusDemoLinks {
           me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana, links[dana] ?: links.values.firstOrNull())
         }
         "approvers" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
+        // Remove device on this phone's key with the network down: its refusal ("needs a connection"), then back online
+        "approversOffline" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib).also { c ->
+          var tries = 0
+          fun tap() {
+            if (c.isDestroyed) return
+            if (c.demoRemoveOffline()) {
+              android.util.Log.i("Suslik", "remove offline: true")
+              org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.core.FakeBackend.setNetwork("normal") }, 1500)
+            } else if (++tries < 20) org.thunderdog.challegram.tool.UI.post({ tap() }, 500) else android.util.Log.i("Suslik", "remove offline: false")
+          }
+          org.thunderdog.challegram.tool.UI.post({ tap() }, 1000)
+        }
         "enrol" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
         "settings" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
         "trip", "addTrip", "editTrip" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
