@@ -461,6 +461,38 @@ public class CardRulesTest {
     assertEquals("decision.page", page.get("t"));
     assertEquals("decision.sender", sender.get("t"));
     assertEquals(Proto.hex(Proto.leafHash(page)), sender.get("page_leaf"));
+    assertEquals(Circles.PAGE_KEYS, page.keySet());
+    assertEquals(c.ask(), page.get("ask"));
+    assertEquals(Circles.DECIDE1, Circles.decideOp(leaves));
+  }
+
+  /** Before signing, a page leaf about another card, without its ask, or with another key is refused (M3). */
+  @Test public void aPageLeafAboutAnotherCardIsRefusedBeforeSigning () throws Exception {
+    AskCard c = verify(item("ak_DANAAVAIL00000001"), null);
+    String heads = log.heads().get("approvers");
+    List<Map<String, Object>> leaves = c.leaves(new AskCard.Send(), heads);
+    for (String how : List.of("other ask", "no ask", "extra key")) {
+      Map<String, Object> page = new LinkedHashMap<>(leaves.get(0)), sender = new LinkedHashMap<>(leaves.get(1));
+      if ("other ask".equals(how)) page.put("ask", "ak_TOMASWHERE000002");
+      if ("no ask".equals(how)) page.remove("ask");
+      if ("extra key".equals(how)) page.put("n", 0L);
+      sender.put("page_leaf", Proto.hex(Proto.leafHash(page)));    // even naming the altered page
+      try {
+        Circles.decideOp(List.of(page, sender));
+        fail(how + " was signed");
+      } catch (ProtoException expected) {
+        // refused
+      }
+    }
+    // and a sender naming no page of its own write
+    Map<String, Object> sender = new LinkedHashMap<>(leaves.get(1));
+    sender.put("page_leaf", Proto.hex(new byte[32]));
+    try {
+      Circles.decideOp(List.of(leaves.get(0), sender));
+      fail("a sender naming no page of its write was signed");
+    } catch (ProtoException expected) {
+      // refused
+    }
   }
 
   /**

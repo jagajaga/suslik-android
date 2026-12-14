@@ -961,6 +961,11 @@ public final class DemoCircles {
     List<Map<String, Object>> sent = new ArrayList<>();
     for (Object o : Dcbor.list(wire.get("leaves"), "leaves")) sent.add(Dcbor.map(Dcbor.map(o, "a leaf").get("leaf"), "leaf"));
     Object op = Dcbor.map(wire.get("env"), "env").get("op");
+    try {
+      Circles.checkPages(sent);    // desk-core and the senders refuse a page leaf without its ask, or about another
+    } catch (ProtoException e) {
+      return error(400, "This decision does not name its question.", "bad_leaf");
+    }
     String want;
     try {
       want = Circles.decideOp(sent);

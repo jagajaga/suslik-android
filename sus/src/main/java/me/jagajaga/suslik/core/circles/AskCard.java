@@ -519,6 +519,22 @@ public final class AskCard {
     return body + "\n\n" + sentence;
   }
 
+  /**
+   * A decision's page leaf (PROTOCOL.md §3), exactly {t, salt, ask, ask_sha256, body_sha256, to, heads_approvers}: [ask]
+   * names the card decided, so a gate cannot attach the owner's answer to a later identical ask from the same asker.
+   */
+  public static Map<String, Object> pageLeaf (String salt, String ask, Object askSha256, String bodySha256, Object to, String headsApprovers) {
+    Map<String, Object> page = new LinkedHashMap<>();
+    page.put("t", "decision.page");
+    page.put("salt", salt);
+    page.put("ask", ask);
+    page.put("ask_sha256", askSha256);
+    page.put("body_sha256", bodySha256);
+    page.put("to", to);
+    page.put("heads_approvers", headsApprovers);
+    return page;
+  }
+
   /** The page leaf and the sender leaf of this card's decision (two leaves per decision). */
   public List<Map<String, Object>> leaves (Send s, String headsApprovers) {
     String bodyText = "owner".equals(s.kind) ? s.ownerText : s.text != null ? s.text : bodyText();
@@ -528,13 +544,7 @@ public final class AskCard {
       previewText = withSentence(previewText, s.sentence);
     }
     String bodySha = bodySha(bodyText);
-    Map<String, Object> page = new LinkedHashMap<>();
-    page.put("t", "decision.page");
-    page.put("salt", Proto.salt());
-    page.put("ask_sha256", question().get("ask_sha256"));
-    page.put("body_sha256", bodySha);
-    page.put("to", to());
-    page.put("heads_approvers", headsApprovers);
+    Map<String, Object> page = pageLeaf(Proto.salt(), ask(), question().get("ask_sha256"), bodySha, to(), headsApprovers);
     Map<String, Object> sender = new LinkedHashMap<>();
     sender.put("t", "decision.sender");
     sender.put("salt", Proto.salt());

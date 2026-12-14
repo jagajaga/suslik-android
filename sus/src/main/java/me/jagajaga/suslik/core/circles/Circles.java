@@ -388,12 +388,38 @@ public final class Circles {
    * a batch is asks.decide and must carry no change leaf and no owner-written body (the servers refuse both under it).
    */
   public static String decideOp (List<Map<String, Object>> leaves) {
+    checkPages(leaves);
     int cards = 0;
     for (Map<String, Object> leaf : leaves) if ("decision.sender".equals(leaf.get("t"))) cards++;
     if (cards == 0) throw new ProtoException("a decision decides at least one card");
     if (cards == 1) return DECIDE1;
     if (!batchable(leaves)) throw new ProtoException("a batch carries plain sends only: no change leaf, no owner body");
     return DECIDE;
+  }
+
+  /** The keys of a decision's page leaf, no more and no fewer (PROTOCOL.md §3; the senders, the gate and the page refuse any other). */
+  public static final java.util.Set<String> PAGE_KEYS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(
+    java.util.Arrays.asList("t", "salt", "ask", "ask_sha256", "body_sha256", "to", "heads_approvers")));
+
+  /**
+   * Before signing: every page leaf has exactly [PAGE_KEYS], and every sender leaf names a page leaf of the same write
+   * (page_leaf) about its own ask, with the same ask_sha256. A page leaf naming another card is refused.
+   */
+  public static void checkPages (List<Map<String, Object>> leaves) {
+    Map<String, Map<String, Object>> pages = new java.util.HashMap<>();
+    for (Map<String, Object> leaf : leaves) {
+      if (!"decision.page".equals(leaf.get("t"))) continue;
+      if (!leaf.keySet().equals(PAGE_KEYS)) throw new ProtoException("a decision page leaf has exactly " + PAGE_KEYS + ", not " + leaf.keySet());
+      if (!(leaf.get("ask") instanceof String)) throw new ProtoException("a decision page leaf names its ask");
+      pages.put(Proto.hex(Proto.leafHash(leaf)), leaf);
+    }
+    for (Map<String, Object> leaf : leaves) {
+      if (!"decision.sender".equals(leaf.get("t"))) continue;
+      Map<String, Object> page = pages.get(leaf.get("page_leaf"));
+      if (page == null) throw new ProtoException("a decision's sender leaf names a page leaf of its own write");
+      if (!page.get("ask").equals(leaf.get("ask")) || !java.util.Objects.equals(page.get("ask_sha256"), leaf.get("ask_sha256")))
+        throw new ProtoException("a decision's page leaf is about another ask");
+    }
   }
 
   /**

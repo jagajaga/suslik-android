@@ -154,6 +154,24 @@ public class CirclesVectorsTest {
     }
   }
 
+  /** The app's page leaf builder makes every decision page leaf of envelope.json byte for byte, from its fields. */
+  @Test public void theAppsPageLeafIsTheVectors () throws IOException {
+    int n = 0;
+    for (Object o : l(vec("envelope.json").get("cases"))) {
+      for (Object lo : l(m(o).get("leaves"))) {
+        Map<String, Object> leaf = m(m(lo).get("leaf"));
+        if (!"decision.page".equals(leaf.get("t"))) continue;
+        assertEquals(Circles.PAGE_KEYS, leaf.keySet());
+        Map<String, Object> mine = AskCard.pageLeaf(s(leaf.get("salt")), s(leaf.get("ask")), leaf.get("ask_sha256"), s(leaf.get("body_sha256")),
+          leaf.get("to"), s(leaf.get("heads_approvers")));
+        assertArrayEquals(Dcbor.encode(leaf), Dcbor.encode(mine));
+        assertEquals(m(lo).get("leaf_hash"), Proto.hex(Proto.leafHash(mine)));
+        n++;
+      }
+    }
+    assertTrue("envelope.json has decision page leaves", n >= 2);
+  }
+
   @Test public void theAppsOwnEnvelopeVerifiesThroughEveryLeafAndHidesTheBatchSize () throws IOException {
     Map<String, Object> k = m(l(vec("keys.json").get("keys")).get(0));
     PrivateKey priv = Proto.privFromScalar(Proto.unhex(s(k.get("priv_scalar_hex"))));
