@@ -115,9 +115,10 @@ abstract class SusPeersBase(context: Context, tdlib: Tdlib) : SusCirclesBase(con
 
   override fun refusedWrite(e: GatewayError?) {
     if (isDestroyed) return
+    val offline = e != null && (Circles.unreachable(e.status, e.message) || e.status == 502 || e.status == 503)
     when {
       e == null -> SusCirclesStore.banner(context())?.let { UI.showToast(it, Toast.LENGTH_LONG) }
-      Circles.unreachable(e.status, e.message) || e.status == 502 || e.status == 503 -> UI.showToast(s(SusStrings.PEERS_NEEDS_SERVER), Toast.LENGTH_LONG)
+      offline -> UI.showToast(s(SusStrings.PEERS_NEEDS_SERVER), Toast.LENGTH_LONG)
       else -> UI.showToast(PlainReason.of(e.status, e.message), Toast.LENGTH_LONG)
     }
     load()
