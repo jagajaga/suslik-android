@@ -427,9 +427,8 @@ object SusCirclesStore {
   /** The day the owner is on, YYYY-MM-DD, for "no part about today". */
   fun today(): String = me.jagajaga.suslik.core.When.today()
 
-  /** The device's approver state from the chain (the banner), with this device's key. */
-  fun deviceState(c: Context): CircleLog.DeviceState = log(c)?.deviceState(SusApproverKey.keyId(), System.currentTimeMillis())
-    ?: CircleLog.DeviceState.NO_GENESIS
+  /** The device's approver state (the banner): its pin and its kept log, with this device's key; never a fetch. */
+  fun deviceState(c: Context): CircleLog.DeviceState = Circles.deviceState(pinned(c), log(c), SusApproverKey.keyId(), System.currentTimeMillis())
 
   /** The banner for that state (app-local words), or null when this device approves. */
   fun banner(c: Context, answerWords: JSONObject? = null): String? = if (suspended(c)) suspendedLine(c, answerWords) else when (deviceState(c)) {
@@ -440,7 +439,7 @@ object SusCirclesStore {
     CircleLog.DeviceState.ROTATION_PENDING -> log(c)?.state()?.pendingRotations?.lastOrNull()?.let {
       words.get("banner.rotation_pending", "date", me.jagajaga.suslik.core.When.day(it.effectiveMs / 1000))
     }
-    CircleLog.DeviceState.APPROVER -> null
+    CircleLog.DeviceState.APPROVER, CircleLog.DeviceState.UNKNOWN -> null
   }
 
   /** "Suspended until {date}: a recovery is removing it": the answer's line.approver.suspended, null without it. */

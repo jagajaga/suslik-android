@@ -131,11 +131,26 @@ object SusDemoLinks {
           me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana, links[dana] ?: links.values.firstOrNull())
         }
         "approvers" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
-        // the page opened with no network: what the phone saved, under the app's "Offline · updated …" (back online later)
+        // an enrolled phone that had the page online opens it again with no network: its kept list under the app's
+        // "Offline · updated …", then Remove device tapped there (its toast with the bar); back online later
         "approversOpenedOffline" -> {
-          me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, "offline")
-          org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, "normal") }, 10_000)
-          me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
+          val ctx = activity.applicationContext
+          val online = me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
+          activity.navigation().navigateTo(online)
+          var tries = 0
+          fun reopen() {
+            if (online.isDestroyed) return
+            if (!online.demoLoaded()) { if (++tries < 20) org.thunderdog.challegram.tool.UI.post({ reopen() }, 250); return }
+            me.jagajaga.suslik.settings.SusDemo.setNet(ctx, "offline")
+            val c = me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
+            activity.navigation().navigateTo(c)
+            org.thunderdog.challegram.tool.UI.post({
+              android.util.Log.i("Suslik", "opened offline: loaded ${c.demoLoaded()}, remove ${!c.isDestroyed && c.demoRemoveOffline()}")
+            }, 2200)
+            org.thunderdog.challegram.tool.UI.post({ me.jagajaga.suslik.settings.SusDemo.setNet(ctx, "normal") }, 12_000)
+          }
+          org.thunderdog.challegram.tool.UI.post({ reopen() }, 700)
+          return true
         }
         // Remove device on this phone's key once the network went down: its refusal ("needs your server"), then back online
         "approversOffline" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib).also { c ->

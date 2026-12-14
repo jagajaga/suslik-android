@@ -95,6 +95,27 @@ public class ApproverStateTest {
     return out;
   }
 
+  // an enrolled phone opened with no network: its kept log gives the list and the state; only a phone that never pinned
+  // a genesis is "set up circles first", and a log not known yet is no banner at all
+  @Test public void anEnrolledPhoneOpenedOfflineShowsItsKeptList () throws Exception {
+    DemoCircles.setState("ready");
+    String fp = DemoCircles.fingerprint();
+    CircleLog online = new CircleLog(fp);
+    online.merge(AsksFlowTest.get(Circles.LOGS));
+    CircleLog kept = CircleLog.fromJson(new JSONObject(online.toJson().toString())); // the phone's copy, read offline
+    String me = Proto.keyId(DemoCircles.devicePub());
+    long now = System.currentTimeMillis();
+    assertEquals(CircleLog.DeviceState.APPROVER, Circles.deviceState(fp, kept, me, now));
+    List<String> rows = new java.util.ArrayList<>();
+    for (Chains.Approver a : kept.state().approvers.values()) if (!a.revoked()) rows.add(a.kind + (a.key.equals(me) ? " (this phone)" : ""));
+    assertEquals(Arrays.asList("hardware (this phone)", "recovery"), rows.stream().sorted().collect(java.util.stream.Collectors.toList()));
+    // nothing kept and nothing fetched: not known yet, never the setup line
+    assertEquals(CircleLog.DeviceState.UNKNOWN, Circles.deviceState(fp, new CircleLog(fp), me, now));
+    assertEquals(CircleLog.DeviceState.UNKNOWN, Circles.deviceState(fp, null, me, now));
+    assertEquals(CircleLog.DeviceState.NO_GENESIS, Circles.deviceState(null, kept, me, now));
+    assertEquals("another phone's key", CircleLog.DeviceState.NOT_APPROVER, Circles.deviceState(fp, kept, "k_someone_else", now));
+  }
+
   @Test public void aClockRefusalSaysHowFarOffThisDeviceIs () {
     GatewayError e = GatewayError.of(422, "{\"error\": \"signed more than 10 minutes from the server's clock: check this device's time, then sign again\", \"code\": \"clock\", \"server_time\": 1795620000000}");
     assertEquals("clock", e.code);

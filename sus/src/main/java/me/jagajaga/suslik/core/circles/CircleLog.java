@@ -442,7 +442,8 @@ public final class CircleLog {
   // ------------------------------------------------------------------------------------------ this device
 
   /** This device's approver state, worked out from the chain (§15.2 "the approver-state banner"). */
-  public enum DeviceState { NO_GENESIS, NOT_APPROVER, APPROVER, PROVISIONAL, REVOKED, ROTATION_PENDING }
+  /** UNKNOWN: an enrolled phone whose log is not known yet (nothing kept and no network): no banner, never NO_GENESIS. */
+  public enum DeviceState { NO_GENESIS, NOT_APPROVER, APPROVER, PROVISIONAL, REVOKED, ROTATION_PENDING, UNKNOWN }
 
   public static final long PROVISIONAL_MS = 72L * 3600 * 1000;
 

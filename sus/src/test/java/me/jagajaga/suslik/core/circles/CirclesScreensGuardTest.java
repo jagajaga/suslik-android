@@ -438,6 +438,19 @@ public class CirclesScreensGuardTest {
       && banners.contains("listOfNotNull(w(\"result.refused\"), w(\"needsServer\")).joinToString(\"\\n\")"));
   }
 
+  // the banner and the approvers list come from what the phone holds (its pin, its kept log), never from a fetch:
+  // an enrolled phone opened offline shows its list, never "set up circles first"
+  @Test public void enrolmentIsThePhonesOwn () throws IOException {
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    assertTrue("decided from the pin and the kept log", store.contains("fun deviceState(c: Context): CircleLog.DeviceState = Circles.deviceState(pinned(c), log(c), SusApproverKey.keyId(), System.currentTimeMillis())"));
+    assertTrue("a log not known yet has no banner", store.contains("CircleLog.DeviceState.APPROVER, CircleLog.DeviceState.UNKNOWN -> null"));
+    String log = store.substring(store.indexOf("fun log(c: Context): CircleLog?"), store.indexOf("fun refresh(c: Context"));
+    assertTrue("the log is the kept copy", log.contains("SusCache.read(LOG_KEY)") && !log.contains("send("));
+    String ap = code(read(DIR.resolve("SusApproversController.kt")));
+    String items = ap.substring(ap.indexOf("override fun items()"), ap.indexOf("override fun onClick("));
+    assertTrue("the list is the kept log's", items.contains("val log = SusCirclesStore.log(context())") && items.contains("if (log?.verified() == true) {"));
+  }
+
   // a device GET /askers flags as copied (copied_at) is red and offers Revoke (red) and Re-invite, nothing to confirm,
   // in the app's item-menu sheet headed by the device it acts on: its row's title and its state line
   @Test public void aCopiedDeviceOffersRevokeAndReinvite () throws IOException {

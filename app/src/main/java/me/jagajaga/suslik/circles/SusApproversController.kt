@@ -120,6 +120,9 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
    * The demo's capture of Remove device offline: this phone's own key removed once the page is up and the demo's
    * network is down (the app's own offline check: refused before anything is signed). False until the page has its answer.
    */
+  /** The demo's captures: the page has its answer and the replayed log (what the phone keeps for an offline open). */
+  fun demoLoaded(): Boolean = answer != null && SusCirclesStore.log(context())?.verified() == true
+
   fun demoRemoveOffline(): Boolean {
     val l = SusCirclesStore.log(context()) ?: return false
     if (answer == null) return false

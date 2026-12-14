@@ -77,6 +77,17 @@ public final class Circles {
   public static final java.util.Set<String> SUSPENDED_OPS = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(java.util.Arrays.asList("stop.all", "asker.revoke", "asker.suspend")));
 
   /**
+   * This phone's approver state, from what it holds itself: the genesis it pinned when it enrolled ([pinned]; null: it
+   * never did) and its replayed log, kept on the phone ([log]). Enrolment never depends on a fetch: an enrolled phone
+   * whose log is not known yet (nothing kept, no network) is UNKNOWN, never "set up circles first".
+   */
+  public static CircleLog.DeviceState deviceState (String pinned, CircleLog log, String keyId, long nowMs) {
+    if (pinned == null) return CircleLog.DeviceState.NO_GENESIS;
+    if (log == null || !log.verified()) return CircleLog.DeviceState.UNKNOWN;
+    return log.deviceState(keyId, nowMs);
+  }
+
+  /**
    * An approver change: an approver.*, recovery.* or component.* op, or any leaf on the approvers chain whatever its
    * op. Signed when it is sent and never queued, since desk-core takes one only within minutes of its own clock and
    * after the newest approvers record; offline it is refused. The one signing path (SusCirclesStore.signed) asks this.
