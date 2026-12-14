@@ -312,6 +312,30 @@ abstract class SusList(context: Context, tdlib: Tdlib) : RecyclerViewController<
     }
   }
 
+  /**
+   * A deliberate confirmation for what cannot be undone: [question] over one switch ([switchLabel], off) and [action]
+   * in red, which cannot be pressed until the switch is on (disabled, and refused if pressed anyway); [then] runs only
+   * with the switch on. The pick sheets' look, its rows described for TalkBack.
+   */
+  protected fun confirmWithSwitch(question: String, switchLabel: String, action: String, then: () -> Unit) {
+    val id = R.id.btn_suslikConfirmSwitch
+    val switch = ListItem(ListItem.TYPE_CHECKBOX_OPTION, id, 0, switchLabel, id, false)
+    fun on(adapter: SettingsAdapter?) = adapter?.checkIntResults?.get(id) == id
+    fun arm(button: android.widget.TextView?, on: Boolean) {
+      button ?: return
+      button.isEnabled = on
+      button.alpha = if (on) 1f else .4f
+    }
+    val wrap = showSettings(org.thunderdog.challegram.navigation.SettingsWrapBuilder(id).addHeaderItem(question).setRawItems(listOf(switch))
+      .setSaveStr(action).setSaveColorId(org.thunderdog.challegram.theme.ColorId.textNegative)
+      .setSettingProcessor { item, view, _ -> describeOption(view, item.string.toString(), radio = false) }
+      .setOnSettingItemClick { _, _, _, done, adapter, _ -> arm(done, on(adapter)) }
+      .setOnActionButtonClick { w, _, isCancel -> !isCancel && !on(w.adapter) }
+      .setIntDelegate { _, result -> if (result.get(id) == id) then() })
+    arm(wrap?.doneButton, false)
+    describeHeader(wrap, question)
+  }
+
   /** A red confirmation ("Sign out" / "Delete" + Cancel). */
   protected fun confirm(question: String, action: String, icon: Int, then: () -> Unit) {
     showOptions(question, intArrayOf(R.id.btn_delete, R.id.btn_cancel), arrayOf(action, Lang.getString(R.string.Cancel)),

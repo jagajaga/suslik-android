@@ -276,12 +276,15 @@ class SusPeersController(context: Context, tdlib: Tdlib) : SusPeersBase(context,
     }
   }
 
-  /** "This server was taken over": behind a confirmation, the kept notice goes, unchanged, to each peer's /notice. */
+  /**
+   * "This server was taken over": behind a confirmation whose Revoke works only once "Someone else has taken over my
+   * server" is switched on (as on the Mac and iPhone), the kept notice goes, unchanged, to each peer's /notice.
+   */
   private fun revoke() {
     val notice = SusPeersStore.revocation(context()) ?: return
     val endpoints = SusPeersStore.endpoints(context())
     if (endpoints.isEmpty()) return UI.showToast(s(SusStrings.REVOKE_NONE), Toast.LENGTH_LONG)
-    confirm(s(SusStrings.REVOKE_CONFIRM), s(SusStrings.REVOKE_DO), R.drawable.baseline_report_24) {
+    confirmWithSwitch(s(SusStrings.REVOKE_CONFIRM), s(SusStrings.REVOKE_SWITCH), s(SusStrings.REVOKE_DO)) {
       SusPeersStore.sendRevocation(endpoints, notice) { sent -> UI.showToast(s(if (one(endpoints.size)) SusStrings.REVOKE_SENT_ONE else SusStrings.REVOKE_SENT, sent, endpoints.size), Toast.LENGTH_LONG) }
     }
   }

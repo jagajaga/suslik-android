@@ -20,10 +20,12 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * The circles and Connected Susliks screens (app/…/circles) open their dialogs only through the app's shared ones:
- * SusList's option sheet (choose, confirm, showOptions: the signing sheet), its pick sheets (pickOne, pickMany) and
- * SusCirclesBase's one input dialog (ask). None builds a sheet of its own (showSettings, a SettingsWrapBuilder, a
+ * SusList's option sheet (choose, confirm, showOptions: the signing sheet), its pick sheets (pickOne, pickMany,
+ * confirmWithSwitch) and SusCirclesBase's one input dialog (ask). None builds a sheet of its own (showSettings, a SettingsWrapBuilder, a
  * PopupLayout, an AlertDialog), and the pick sheets' drawn rows are described for TalkBack and the UI dump: each
  * option says its name as a radio button or check box, checked or not, and the question on top says itself.
+ * Revoking (irreversible, told to every connected Suslik) needs one deliberate step, as on the Mac and iPhone: its
+ * Revoke cannot be pressed until "Someone else has taken over my server" is switched on.
  * Read from the sources (run from sus/).
  */
 // feature: peers.pair, circles.edit
@@ -59,7 +61,7 @@ public class CirclesDialogsGuardTest {
       }
     }
     assertTrue("the circles screens are there", files > 10);
-    assertEquals("a circles screen builds its own dialog instead of SusList's choose/confirm/pickOne/pickMany or ask", List.of(), bad);
+    assertEquals("a circles screen builds its own dialog instead of SusList's choose/confirm/pickOne/pickMany/confirmWithSwitch or ask", List.of(), bad);
     assertEquals("SusCirclesBase.ask is its one input dialog", 1, count(read(DIR.resolve("SusCirclesBase.kt")), "openInputAlert("));
   }
 
@@ -86,5 +88,28 @@ public class CirclesDialogsGuardTest {
     String base = read(DIR.resolve("SusPeersBase.kt"));
     int at = base.indexOf("protected fun pickPerson(");
     assertTrue(base.substring(at, base.indexOf("\n  }\n", at)).contains("pickOne(s(SusStrings.PEER_PICK_PERSON), titles, -1)"));
+  }
+
+  @Test public void revokeCannotBePressedWhileTheSwitchIsOff () throws IOException {
+    String peers = read(DIR.resolve("SusPeersController.kt"));
+    int at = peers.indexOf("private fun revoke()");
+    String revoke = peers.substring(at, peers.indexOf("\n  }\n", at));
+    assertTrue("Revoke is behind the switch", revoke.contains("confirmWithSwitch(s(SusStrings.REVOKE_CONFIRM), s(SusStrings.REVOKE_SWITCH), s(SusStrings.REVOKE_DO)) {"));
+    assertTrue("and only there", !revoke.contains("confirm(") || revoke.indexOf("confirm(") > revoke.indexOf("confirmWithSwitch("));
+    assertTrue("the notice goes only from inside it", revoke.indexOf("sendRevocation(") > revoke.indexOf("confirmWithSwitch("));
+
+    String l = read(LIST);
+    at = l.indexOf("protected fun confirmWithSwitch(");
+    String c = l.substring(at, l.indexOf("\n  }\n", at));
+    assertTrue("the switch starts off", c.contains("ListItem(ListItem.TYPE_CHECKBOX_OPTION, id, 0, switchLabel, id, false)"));
+    assertTrue("the action starts disabled", c.contains("arm(wrap?.doneButton, false)"));
+    assertTrue("disabled means not pressable", c.contains("button.isEnabled = on"));
+    assertTrue("the switch arms it", c.contains(".setOnSettingItemClick { _, _, _, done, adapter, _ -> arm(done, on(adapter)) }"));
+    assertTrue("pressed anyway while off, it is refused", c.contains(".setOnActionButtonClick { w, _, isCancel -> !isCancel && !on(w.adapter) }"));
+    assertTrue("and the action runs only with the switch on", c.contains(".setIntDelegate { _, result -> if (result.get(id) == id) then() }"));
+    assertTrue("on is the switch's own result", c.contains("fun on(adapter: SettingsAdapter?) = adapter?.checkIntResults?.get(id) == id"));
+
+    String strings = new String(Files.readAllBytes(Paths.get("../app/src/main/java/me/jagajaga/suslik/ui/SusStrings.java")), StandardCharsets.UTF_8);
+    assertTrue("the Mac's words", strings.contains("\"Someone else has taken over my server\","));
   }
 }

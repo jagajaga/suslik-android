@@ -144,7 +144,8 @@ public final class SusStrings {
     PEER_CHOOSE_WHOSE = 302,
     REVOKE_HINT_ONE = 303,
     REVOKE_SENT_ONE = 304,
-    CARD_QUARANTINED_WHO = 305;
+    CARD_QUARANTINED_WHO = 305,
+    REVOKE_SWITCH = 306;
 
   private static final String[] STRINGS = {
     "Sign in",
@@ -457,6 +458,7 @@ public final class SusStrings {
     "Kept on this phone. It goes straight to the %d Suslik this phone knows. It closes every connection with yours, and you pair again from a new Suslik.",
     "Sent to %1$d of %2$d Suslik.",
     "The connection with %s is paused.",
+    "Someone else has taken over my server",
   };
 
   public static String get (int id) {
