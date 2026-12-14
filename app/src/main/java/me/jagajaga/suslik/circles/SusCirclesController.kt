@@ -13,6 +13,7 @@ import me.jagajaga.suslik.settings.addHeader
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.tool.UI
 import org.thunderdog.challegram.ui.ListItem
 
 /**
@@ -23,7 +24,7 @@ import org.thunderdog.challegram.ui.ListItem
  * host; trips (confirm, edit, add) and Stop all release. Each Save is one signed change (POST /api/v1/circles/changes).
  */
 // feature: circles.edit, circles.settings, circles.calendars, circles.trips, circles.stop_all, askers.list, approvers.manage
-class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
+class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen: String? = null) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikCircles
 
   private var state: JSONObject? = null
@@ -199,6 +200,20 @@ class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(cont
     }
   }
 
+  /** The demo's captures (SusDemoLinks): the candidate trip's sheet ("trip") or the typed trip line ("addTrip"), once. */
+  private fun demoSheet() {
+    val open = demoOpen ?: return
+    demoOpen = null
+    UI.post({
+      if (isDestroyed) return@post
+      val trips = settings?.optJSONArray("trips")
+      when (open) {
+        "trip" -> (0 until (trips?.length() ?: 0)).mapNotNull { trips?.optJSONObject(it) }.firstOrNull { it.optString("state") == "candidate" }?.let { trip(it) }
+        "addTrip" -> editTrip(Circles.newId("tr_"), "")
+      }
+    }, 800)
+  }
+
   private fun change(leaf: Map<String, Any?>) {
     signed(w("save") ?: "", leaf["op"] as String, listOf(leaf), "POST", Circles.CHANGES, leaf["obj"] as String)
   }
@@ -212,7 +227,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib) : SusCirclesBase(cont
       retitle()
       rebuild()
     }
-    api("GET", Circles.SETTINGS) { o -> settings = o; answer = o; retitle(); rebuild() }
+    api("GET", Circles.SETTINGS) { o -> settings = o; answer = o; retitle(); rebuild(); demoSheet() }
     SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
   }
 }

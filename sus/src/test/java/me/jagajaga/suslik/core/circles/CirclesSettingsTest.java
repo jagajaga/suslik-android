@@ -111,6 +111,22 @@ public class CirclesSettingsTest {
     for (int i = 0; i < people.size(); i++) assertEquals(people.get(i), log.askers().get(invites.get(i).asker).person);
   }
 
+  /** The captures' stopped world: a confirmed trip and Stop all release, verified; and Re-invite everyone's links. */
+  @Test public void theCapturesStoppedWorldAndReinviteLinks () throws Exception {
+    assertTrue(DemoCircles.setState("stopped"));
+    CircleLog l = new CircleLog(DemoCircles.fingerprint());
+    l.merge(AsksFlowTest.get(Circles.LOGS));
+    assertTrue(l.verified());
+    assertEquals("stop.all", l.state().latest("release", "stop").op());
+    JSONObject conf = trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "confirmed");
+    assertTrue(conf.getString("line"), conf.getString("line").endsWith(", Velmora, Castrel"));
+    assertNotNull(trip(AsksFlowTest.get(Circles.SETTINGS).getJSONArray("trips"), "candidate"));
+    Map<String, String> links = DemoCircles.reinviteLinks();
+    assertEquals(3, links.size());
+    for (String link : links.values()) assertTrue(link, link.contains(DemoCircles.HOST) && link.contains(l.pinned));
+    DemoCircles.setState("ready");
+  }
+
   @Test public void theCapturesCardsVerify () throws Exception {
     List<AskCard> cards = DemoCircles.verifiedCards(new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date()));
     assertEquals(4, cards.size());

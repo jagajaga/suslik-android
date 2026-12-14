@@ -119,7 +119,10 @@ public final class DemoCircles {
     enabled = on;
   }
 
-  /** ready (an enrolled world with asks), enrol (no genesis yet), forged (one card's signature broken), empty (no asks), off (404). */
+  /**
+   * ready (an enrolled world with asks), enrol (no genesis yet), forged (one card's signature broken), empty (no asks),
+   * stopped (ready, a confirmed trip, then Stop all release), off (404).
+   */
   public static synchronized boolean setState (String s) {
     switch (s) {
       case "off":
@@ -128,6 +131,15 @@ public final class DemoCircles {
       case "ready": case "enrol": case "forged": case "empty":
         enabled = true;
         reset(s);
+        return true;
+      case "stopped":
+        enabled = true;
+        reset("ready");
+        try {
+          seedStopped();
+        } catch (Exception e) {
+          throw new IllegalStateException(e);
+        }
         return true;
       default:
         return false;
@@ -529,6 +541,21 @@ public final class DemoCircles {
     return o;
   }
 
+  /** The links Re-invite everyone makes, person → link, for the captures (made here, not signed: nothing is sent). */
+  public static synchronized Map<String, String> reinviteLinks () {
+    CircleLog log = log();
+    long exp = System.currentTimeMillis() + 7L * 86400000;
+    Map<String, String> links = new LinkedHashMap<>();
+    for (String pe : log.people()) if (!log.askersOf(pe).isEmpty()) links.put(pe, Circles.invite(log, pe, exp).link(HOST, log.pinned));
+    return links;
+  }
+
+  /** A preview's answer for the captures: the first card, drafted as if for the question he typed. */
+  public static synchronized JSONObject previewAnswer () throws JSONException {
+    JSONObject item = cards.values().iterator().hasNext() ? cards.values().iterator().next() : null;
+    return page("What would they get?", "Nothing is sent and nothing counts.").put("card", item == null ? JSONObject.NULL : item.get("card"));
+  }
+
   static JSONObject page (String title, String text) throws JSONException {
     return new JSONObject().put("title", title).put("text", text).put("words", words());
   }
@@ -612,8 +639,7 @@ public final class DemoCircles {
     }
     if (p.startsWith(Circles.PEOPLE + "/") && p.endsWith("/preview")) {
       appendJson(b);
-      JSONObject item = cards.values().iterator().hasNext() ? cards.values().iterator().next() : null;
-      return page("What would they get?", "Nothing is sent and nothing counts.").put("card", item == null ? JSONObject.NULL : item.get("card")).toString();
+      return previewAnswer().toString();
     }
     if (p.startsWith(Circles.PEOPLE + "/") && p.endsWith("/asks")) return page("Asks and answers", "").put("items", new JSONArray()).toString();
     if (p.startsWith(Circles.ASKS + "/")) {
@@ -863,6 +889,14 @@ public final class DemoCircles {
     Map.Entry<String, Map<String, Object>> c = CircleLog.newContent(Circles.tripContent(day(38) + " \u2013 " + day(44) + ", Marvelia, Port Ostrin"));
     content.put(c.getKey(), Proto.b64u(Dcbor.encode(c.getValue())));
     candidateSha = c.getKey();
+  }
+
+  /** The stopped state: a trip he confirmed (invented: a long weekend in Velmora), then Stop all release. */
+  private static void seedStopped () throws Chains.ChainException {
+    Map<String, String> rows = new HashMap<>();
+    String sha = row(rows, Circles.tripContent(day(12) + " \u2013 " + day(15) + ", Velmora, Castrel"));
+    sign(l3(Circles.tripConfirm(log(), "tr_VELM0RA1", sha, false)), rows);
+    sign(l3(Circles.stopAll(log())), null);
   }
 
   private static String contentText (String sha) {

@@ -25,7 +25,7 @@ import org.thunderdog.challegram.ui.ListItem
  * only in its own records included, each opening the same person page; and "Invite someone new".
  */
 // feature: askers.list, askers.invite, askers.reinvite
-class SusAskersController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
+class SusAskersController(context: Context, tdlib: Tdlib, demoReinvited: Map<String, String>? = null) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikAskers
 
   override fun items(): List<ListItem> = buildList {
@@ -59,8 +59,11 @@ class SusAskersController(context: Context, tdlib: Tdlib) : SusCirclesBase(conte
     }
   }
 
-  /** The links "Re-invite everyone" made, person → link: shown here and on each person's page while this screen lives. */
-  private val reinvited = LinkedHashMap<String, String>()
+  /**
+   * The links "Re-invite everyone" made, person → link: shown here and on each person's page while this screen lives
+   * (the demo's captures start with them made: SusDemoLinks).
+   */
+  private val reinvited = LinkedHashMap<String, String>(demoReinvited.orEmpty())
 
   private fun reinviteAll() {
     val log = SusCirclesStore.log(context()) ?: return

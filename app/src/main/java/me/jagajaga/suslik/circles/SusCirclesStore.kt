@@ -147,6 +147,15 @@ object SusCirclesStore {
     }
   }
 
+  /** The demo front desk started over (SusDemoLinks): the log kept from its last world would read as a fork. */
+  fun demoReset(c: Context) {
+    log = null
+    behind = emptyList()
+    logFailure = null
+    SusCache.init(c)
+    SusCache.forget(LOG_KEY)
+  }
+
   /** Forgets everything circles kept (this server has no circles, or another account signed in). */
   fun forget(c: Context) {
     log = null
