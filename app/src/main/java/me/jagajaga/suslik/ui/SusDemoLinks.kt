@@ -866,6 +866,29 @@ object SusDemoLinks {
           android.util.Log.i("Suslik", "top gap ${c.javaClass.simpleName}: first $first header $headerBottom (pad ${list.paddingTop}, can scroll up ${list.canScrollVertically(-1)})")
         }, 1500)
       }
+      // The page on screen scrolled to its end by its list's accessibility scroll action, as a screen reader scrolls
+      // (smoke's page#end captures): no touch is injected, so a dropped motion event can never land as a tap on a row.
+      "demo-scroll-end" -> {
+        val c = activity.navigation().currentStackItem ?: return false
+        val root = c.wrapUnchecked ?: return false
+        val lists = ArrayList<androidx.recyclerview.widget.RecyclerView>()
+        fun walk(v: android.view.View) {
+          if (v is androidx.recyclerview.widget.RecyclerView && v.isShown) lists.add(v)
+          if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(root)
+        val list = lists.maxByOrNull { it.width.toLong() * it.height } ?: return false
+        var steps = 0
+        fun step() {
+          if (steps < 40 && list.canScrollVertically(1) && list.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null)) {
+            steps++
+            list.postDelayed({ step() }, 150)
+          } else {
+            android.util.Log.i("Suslik", "scroll end ${c.javaClass.simpleName}: $steps steps, at the end: ${!list.canScrollVertically(1)}")
+          }
+        }
+        step()
+      }
       "demo-tables-bottom" -> { // the newest message, as a chat opens
         val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
         c.manager.layoutManager.scrollToPosition(0)
