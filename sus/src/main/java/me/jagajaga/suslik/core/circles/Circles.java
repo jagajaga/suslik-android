@@ -324,14 +324,27 @@ public final class Circles {
       this.leaf = leaf;
     }
 
-    /** https://&lt;host&gt;/#i=&lt;asker&gt;&amp;t=&lt;token&gt;&amp;f=&lt;fingerprint&gt;: the fragment never reaches a server. */
-    public String link (String host, String fingerprint) {
-      return inviteLink(host, asker, token, fingerprint);
+    /**
+     * https://&lt;host&gt;/#i=&lt;asker&gt;&amp;t=&lt;token&gt;&amp;f=&lt;fingerprint&gt;[&amp;n=&lt;name&gt;]: the fragment
+     * never reaches a server. The owner's [name] is the link's word only, outside the signed asker.invite: changing it
+     * re-signs nothing.
+     */
+    public String link (String host, String fingerprint, String name) {
+      return inviteLink(host, asker, token, fingerprint, name);
     }
   }
 
-  public static String inviteLink (String host, String asker, byte[] token, String fingerprint) {
-    return "https://" + host + "/#i=" + asker + "&t=" + Proto.b64u(token) + "&f=" + fingerprint;
+  /** The invite link; {@code n} (InviteName.field: cleaned, base64url) only when the cleaned [name] is not empty. */
+  public static String inviteLink (String host, String asker, byte[] token, String fingerprint, String name) {
+    return withName("https://" + host + "/#i=" + asker + "&t=" + Proto.b64u(token) + "&f=" + fingerprint, name);
+  }
+
+  /** An invite link with its name field for [name] in place of any it had (none when the cleaned name is empty). */
+  public static String withName (String link, String name) {
+    int at = link.indexOf("&n=");
+    String base = at < 0 ? link : link.substring(0, at);
+    String n = InviteName.field(name);
+    return n == null ? base : base + "&n=" + n;
   }
 
   public static Invite invite (CircleLog log, String person, long expiresAtMs) {

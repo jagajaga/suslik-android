@@ -49,6 +49,35 @@ object SusCirclesStore {
 
   private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+  init {
+    inviteClusters()
+  }
+
+  /** The invite link's name is cut on ICU's extended grapheme clusters, the rule the page and the Mac app use. */
+  fun inviteClusters() {
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) me.jagajaga.suslik.core.circles.InviteName.clusters = java.util.function.Function { s -> icuClusters(s) }
+  }
+
+  @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.N)
+  private fun icuClusters(s: String): IntArray {
+    val g = android.icu.text.BreakIterator.getCharacterInstance()
+    g.setText(s)
+    val ends = ArrayList<Int>()
+    var e = g.next()
+    while (e != android.icu.text.BreakIterator.DONE) { ends += e; e = g.next() }
+    return ends.toIntArray()
+  }
+
+  /** The owner's name from the last settings answer (owner_name): the invite link's name before the log has his. */
+  fun ownerName(c: Context): String? = prefs(c).getString("owner_name", null)
+
+  fun keepOwnerName(c: Context, name: String?) {
+    if (!name.isNullOrEmpty()) prefs(c).edit().putString("owner_name", name).apply()
+  }
+
+  /** What the invite link's name starts with: the signed owner.name, else the settings answer's. */
+  fun inviteName(c: Context): String = me.jagajaga.suslik.core.circles.InviteName.prefill(log(c), ownerName(c))
+
   /** The pinned genesis fingerprint, or null before this device enrolled (or learnt it from a device that had). */
   fun pinned(c: Context): String? = if (SusDemo.isActive) me.jagajaga.suslik.core.circles.DemoCircles.fingerprint() else prefs(c).getString("pinned", null)
 

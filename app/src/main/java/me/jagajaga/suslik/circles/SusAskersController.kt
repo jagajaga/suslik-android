@@ -13,6 +13,7 @@ import me.jagajaga.suslik.core.circles.Proto
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.addCard
 import me.jagajaga.suslik.settings.addHeader
+import me.jagajaga.suslik.settings.addNote
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.navigation.ViewController
@@ -82,7 +83,9 @@ class SusAskersController(context: Context, tdlib: Tdlib, demoReinvited: Map<Str
         }
         val h = o?.optString("host")?.ifEmpty { null } ?: host
         reinvited.clear()
-        for ((pe, inv) in invites) reinvited[pe] = inv.link(h, log.pinned)
+        // the owner's name goes in every link as it is: no question per person
+        val name = SusCirclesStore.inviteName(context())
+        for ((pe, inv) in invites) reinvited[pe] = inv.link(h, log.pinned, name)
         load()
       }
     }
@@ -124,6 +127,19 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
   /** The invite made on this screen: its link stays here while it is unused ("Send again"). */
   private var link: String? = madeLink
   private var showQr = madeLink != null
+
+  /**
+   * The owner's name the link carries (its n), next to the link and its QR: his display name to start with; an edit
+   * changes the link and the QR in place. It is the link's word only, outside the signed asker.invite: nothing is
+   * signed again.
+   */
+  private val linkName = ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING, R.id.edit_suslikAskerLinkName, 0, "")
+    .setStringValue(SusCirclesStore.inviteName(context))
+
+  /** The link as it goes out: the one made, with the name field as it reads now. */
+  private fun shown(l: String): String = Circles.withName(l, linkName.stringValue)
+
+  private fun linkRow(l: String): ListItem = row(R.id.btn_suslikAskerLink, R.drawable.baseline_link_24, shown(l), w("link"), SusMemoryRows.GREEN, shown(l))
 
   private fun me(): JSONObject? {
     val ps = answer?.optJSONArray("people") ?: return null
@@ -173,13 +189,16 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
         if (inv.optString("state") == "used") SusMemoryRows.GREEN else SusMemoryRows.BLUE, inv)
     }
     link?.let { l ->
-      rows += row(R.id.btn_suslikAskerLink, R.drawable.baseline_link_24, l, w("link"), SusMemoryRows.GREEN, l)
-      if (showQr) rows += qrRow(R.id.btn_suslikAskerQr, l) else w("qr")?.let { rows += button(R.id.btn_suslikAskerShowQr, R.drawable.xt3000_baseline_qrcode_scan_24, it) }
+      // the name field shows once its words are here (invite.name_label); the link carries the name either way
+      w("invite.name_label")?.let { linkName.setString(it); rows += linkName }
+      rows += linkRow(l)
+      if (showQr) rows += qrRow(R.id.btn_suslikAskerQr, shown(l)) else w("qr")?.let { rows += button(R.id.btn_suslikAskerShowQr, R.drawable.xt3000_baseline_qrcode_scan_24, it) }
     }
     (if (invites == null || invites.length() == 0) w("canAsk") else w("sendAgain"))?.let { rows += button(R.id.btn_suslikAskerCanAsk, R.drawable.baseline_person_add_24, it, SusMemoryRows.GREEN) }
     if (a.optBoolean("can_invite", true).not()) a.optString("invite_refused").takeIf { it.isNotEmpty() }?.let { rows += row(R.id.btn_suslikAskerRefused, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY) }
     w("canAsk")?.let { addHeader(it) }
     addCard(rows)
+    if (link != null && w("invite.name_label") != null) w("invite.name_note")?.let { addNote(it) }
     // devices: confirm by the code they read out; revoke
     val devices = p?.optJSONArray("devices")
     if (devices != null && devices.length() > 0) {
@@ -246,6 +265,24 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     }
   }
 
+  override fun editRow(item: ListItem, edit: org.thunderdog.challegram.widget.MaterialEditTextGroup) {
+    super.editRow(item, edit)
+    if (item.id == R.id.edit_suslikAskerLinkName) edit.editText.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME or android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+  }
+
+  /** The name edited: the link row and the QR follow in place (a rebuild would take the field's focus and keyboard). */
+  override fun onText(id: Int, item: ListItem, text: String) {
+    super.onText(id, item, text)
+    if (id != R.id.edit_suslikAskerLinkName) return
+    // called also while the list binds the field: the rows change after that layout, not inside it
+    getRecyclerView().post {
+      val l = link ?: return@post
+      if (!ready) return@post
+      adapter.indexOfViewById(R.id.btn_suslikAskerLink).takeIf { it >= 0 }?.let { adapter.setItem(it, linkRow(l)) }
+      adapter.indexOfViewById(R.id.btn_suslikAskerQr).takeIf { it >= 0 }?.let { adapter.setItem(it, qrRow(R.id.btn_suslikAskerQr, shown(l))) }
+    }
+  }
+
   private fun pickCircle(log: me.jagajaga.suslik.core.circles.CircleLog, picked: (String?) -> Unit) {
     val ids = log.circles()
     val titles = ids.map { circleName(it).orEmpty() } + listOfNotNull(w("noCircle"))
@@ -286,7 +323,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
         UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
         return@signed
       }
-      link = inv.link(h, log.pinned)
+      link = inv.link(h, log.pinned, linkName.stringValue)
       showQr = true
       load()
     }

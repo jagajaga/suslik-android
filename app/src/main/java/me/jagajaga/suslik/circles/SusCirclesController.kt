@@ -240,7 +240,14 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       retitle()
       rebuild()
     }
-    api("GET", Circles.SETTINGS) { o -> settings = o; answer = o; retitle(); rebuild(); demoSheet() }
+    api("GET", Circles.SETTINGS) { o ->
+      settings = o
+      answer = o
+      SusCirclesStore.keepOwnerName(context(), o.optJSONObject("owner_name")?.optString("value"))
+      retitle()
+      rebuild()
+      demoSheet()
+    }
     SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
   }
 }

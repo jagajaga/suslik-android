@@ -22,6 +22,7 @@
   <item name="btn_suslikAskerHistoryItem" type="id"/>
   <item name="btn_suslikAskerInvite" type="id"/>
   <item name="btn_suslikAskerLink" type="id"/>
+  <item name="edit_suslikAskerLinkName" type="id"/>
   <item name="btn_suslikAskerNew" type="id"/>
   <item name="btn_suslikAskerPolicy" type="id"/>
   <item name="btn_suslikAskerPreview" type="id"/>

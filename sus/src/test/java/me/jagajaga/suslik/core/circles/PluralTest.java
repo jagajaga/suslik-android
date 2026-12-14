@@ -13,7 +13,7 @@ import org.junit.Test;
 
 /** The one plural rule (CLDR cardinal, en and ru) at the counts where the forms turn. */
 public class PluralTest {
-  // jagajaga/suslik frontdesk/plural_vectors.json at feat/circles-core 43ee6082 (with core_words.json), byte for byte
+  // jagajaga/suslik frontdesk/plural_vectors.json at feat/circles-core f43e0404 (unchanged since 43ee6082) (with core_words.json), byte for byte
   static final String VECTORS_SHA256 = "3644d2285359eed4e40a214366de458dd744f92c78a119309d584676f2752373";
 
   /** Every reader gives the shared vectors' forms: {lang: {n: form}}. */
@@ -55,9 +55,9 @@ public class PluralTest {
   @Test public void theAppsOwnCountedWordsTakeTheirForm () {
     assertEquals("1 day changed since Dana was last told", CircleWords.of("en").risk("told_changed", "Dana", "", "", 1));
     assertEquals("3 days changed since Dana was last told", CircleWords.of("en").risk("told_changed", "Dana", "", "", 3));
-    assertTrue(CircleWords.of("ru").risk("told_changed", "Дана", "", "", 1).startsWith("1 день изменился"));
-    assertTrue(CircleWords.of("ru").risk("told_changed", "Дана", "", "", 3).startsWith("3 дня изменились"));
-    assertTrue(CircleWords.of("ru").risk("told_changed", "Дана", "", "", 5).startsWith("5 дней изменились"));
+    assertEquals("Дана: 1 день изменился с последнего сообщения", CircleWords.of("ru").risk("told_changed", "Дана", "", "", 1));
+    assertEquals("Дана: 3 дня изменились с последнего сообщения", CircleWords.of("ru").risk("told_changed", "Дана", "", "", 3));
+    assertEquals("Дана: 5 дней изменились с последнего сообщения", CircleWords.of("ru").risk("told_changed", "Дана", "", "", 5));
     assertEquals("About today", CircleWords.of("en").risk("today", "Dana", "", "", 0));
     assertNull("a code with no word shows no line", CircleWords.of("en").risk("no_such_code", "Dana", "", "", 2));
   }

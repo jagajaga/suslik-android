@@ -576,7 +576,7 @@ public final class DemoCircles {
     CircleLog log = log();
     long exp = System.currentTimeMillis() + 7L * 86400000;
     Map<String, String> links = new LinkedHashMap<>();
-    for (String pe : log.people()) if (!log.askersOf(pe).isEmpty()) links.put(pe, Circles.invite(log, pe, exp).link(HOST, log.pinned));
+    for (String pe : log.people()) if (!log.askersOf(pe).isEmpty()) links.put(pe, Circles.invite(log, pe, exp).link(HOST, log.pinned, InviteName.prefill(log, OWNER)));
     return links;
   }
 

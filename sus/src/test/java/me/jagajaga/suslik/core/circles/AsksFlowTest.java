@@ -376,7 +376,7 @@ public class AsksFlowTest {
   @Test public void inviteAndCommitBeforeRevealConfirmation () throws Exception {
     Circles.Invite inv = Circles.invite(log, "pe_dana2kir", System.currentTimeMillis() + 7 * 86400000L);
     assertTrue(post("POST", Circles.INVITES, Circles.body(sign("asker.invite", Collections.singletonList(inv.leaf), 107), null)) instanceof String);
-    String link = inv.link(DemoCircles.HOST, log.pinned);
+    String link = inv.link(DemoCircles.HOST, log.pinned, null);
     assertTrue(link.startsWith("https://" + DemoCircles.HOST + "/#i=" + inv.asker + "&t="));
     assertTrue(link.endsWith("&f=" + log.pinned));
     log.merge(get(Circles.LOGS + "?since=" + log.since()));

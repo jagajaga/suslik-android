@@ -95,6 +95,10 @@ object SusDemoLinks {
         "people" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib)
         "person" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana)
         "invite" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, null)
+        // the person page as "Can ask my Suslik" leaves it: the name field over the new link and its QR
+        "link" -> me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks().let { links ->
+          me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana, links[dana] ?: links.values.firstOrNull())
+        }
         "approvers" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
         "enrol" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
         "settings" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
@@ -872,6 +876,15 @@ object SusDemoLinks {
       }
       // The page on screen scrolled to its end by its list's accessibility scroll action, as a screen reader scrolls
       // (smoke's page#end captures): no touch is injected, so a dropped motion event can never land as a tap on a row.
+      // The shared invite-name vectors (smoke pushes vectors/invite_name.json to the app's external files) run through
+      // the phone's own ICU grapheme clusters: smoke reads the verdict from the log.
+      "demo-invite-name-vectors" -> {
+        me.jagajaga.suslik.circles.SusCirclesStore.inviteClusters()
+        val f = java.io.File(activity.getExternalFilesDir(null), "invite_name.json")
+        val diff = runCatching { me.jagajaga.suslik.core.circles.InviteName.differences(org.json.JSONObject(f.readText())) }
+        diff.getOrNull()?.forEach { android.util.Log.i("Suslik", "invite name differs: $it") }
+        android.util.Log.i("Suslik", "invite name vectors: " + (diff.getOrNull()?.let { "${it.size} differ" } ?: "unread (${diff.exceptionOrNull()?.javaClass?.simpleName})"))
+      }
       "demo-scroll-end" -> {
         val c = activity.navigation().currentStackItem ?: return false
         val root = c.wrapUnchecked ?: return false

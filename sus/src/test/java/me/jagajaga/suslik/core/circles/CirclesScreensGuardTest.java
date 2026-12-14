@@ -283,9 +283,9 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core 43ee6082,
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core f43e0404,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "007075ee4e541b058b1d13d16e3d612911793b22cf17049fa1731a8bcda0724c";
+  static final String CORE_WORDS_SHA256 = "7a35e68d80906d0632b561300538e86892da000444914195dd0ee7c2d13793e4";
 
   @Test public void theServerWordsAreVendoredAsTheyAre () throws Exception {
     byte[] b = Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/core_words.json"));
@@ -328,6 +328,29 @@ public class CirclesScreensGuardTest {
       String c = code(read(p));
       assertFalse(p.getFileName() + " counts waiting asks itself", c.contains("\"line.asks\""));
     }
+  }
+
+  // the invite link's owner name (n): a field next to the link and its QR, which follow it in place; every link has it
+  @Test public void theInviteNameSitsWithTheLinkAndReachesIt () throws IOException {
+    String askers = code(read(DIR.resolve("SusAskersController.kt")));
+    String person = askers.substring(askers.indexOf("class SusAskerController"));
+    String card = person.substring(person.indexOf("link?.let { l ->"), person.indexOf("addCard(rows)"));
+    assertTrue("the field is in the link's card, worded by the server", card.contains("w(\"invite.name_label\")?.let { linkName.setString(it); rows += linkName }"));
+    assertTrue("the link row and the QR show the link with the name", card.contains("rows += linkRow(l)") && card.contains("qrRow(R.id.btn_suslikAskerQr, shown(l))"));
+    assertTrue("the field starts with the owner's name", person.contains(".setStringValue(SusCirclesStore.inviteName(context))"));
+    assertTrue("shown is the made link with the field's name", person.contains("Circles.withName(l, linkName.stringValue)"));
+    assertTrue("the link row shows and copies the link with the name",
+      person.contains("linkRow(l: String): ListItem = row(R.id.btn_suslikAskerLink, R.drawable.baseline_link_24, shown(l), w(\"link\"), SusMemoryRows.GREEN, shown(l))"));
+    String onText = person.substring(person.indexOf("override fun onText("), person.indexOf("private fun pickCircle("));
+    assertTrue("an edit changes the link row and the QR in place", onText.contains("adapter.setItem(it, linkRow(l))") && onText.contains("adapter.setItem(it, qrRow(R.id.btn_suslikAskerQr, shown(l)))"));
+    assertFalse("an edit rebuilds nothing (the field keeps its focus) and signs nothing", onText.contains("rebuild()") || onText.contains("load()") || onText.contains("signed("));
+    assertTrue("a new invite's link has the name", person.contains("link = inv.link(h, log.pinned, linkName.stringValue)"));
+    assertTrue("Re-invite everyone's links have it, unasked", askers.contains("val name = SusCirclesStore.inviteName(context())") && askers.contains("inv.link(h, log.pinned, name)"));
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    assertTrue("the prefill is InviteName's", store.contains("InviteName.prefill(log(c), ownerName(c))"));
+    assertTrue("the cut is ICU's clusters", store.contains("InviteName.clusters = ") && store.contains("android.icu.text.BreakIterator.getCharacterInstance()"));
+    String settings = code(read(DIR.resolve("SusCirclesController.kt")));
+    assertTrue("the settings answer's owner name is kept", settings.contains("SusCirclesStore.keepOwnerName(context(), o.optJSONObject(\"owner_name\")?.optString(\"value\"))"));
   }
 
   // Remember shows what its leaf says and is checked before he confirms it
