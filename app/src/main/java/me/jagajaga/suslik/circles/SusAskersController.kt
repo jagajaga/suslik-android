@@ -50,7 +50,8 @@ class SusAskersController(context: Context, tdlib: Tdlib, demoReinvited: Map<Str
     // after a reset or a changed address: one new invite per person who had one, each link shown on their page
     val log = SusCirclesStore.log(context())
     if (reinvited.isNotEmpty()) {
-      w("sendAgain")?.let { addHeader(it) } ?: add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      // desk-core's words have no heading for it (sendAgain left them in #140): the card stands on its own
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       // the link's start only (its token and fingerprint are a wall of characters here): the person's page shows it whole
       addCard(reinvited.map { (pe, link) -> row(R.id.btn_suslikAskersReinvited, R.drawable.baseline_link_24, personName(pe), linkStart(link), SusMemoryRows.GREEN, pe) })
     } else if (log != null && a.optBoolean("can_invite", true) && log.people().any { log.askersOf(it).isNotEmpty() }) {

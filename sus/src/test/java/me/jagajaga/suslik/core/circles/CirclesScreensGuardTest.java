@@ -336,9 +336,9 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at feat/circles-core 89a42951,
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at experimental 95ac6d99,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "6b86ff41464661e8777d419085f2609211a3dc9d34bf41f77a430d40061185a7";
+  static final String CORE_WORDS_SHA256 = "ba573deddea217af6b69c927b0c93a31959b53cbf4fc66d9f848863b4602746e";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
   // jagajaga/suslik frontdesk/lang/<lang>.json at feat/circles-core e7800330, byte for byte
