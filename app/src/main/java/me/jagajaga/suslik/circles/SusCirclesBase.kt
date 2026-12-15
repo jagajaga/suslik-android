@@ -201,7 +201,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
       e == null -> SusCirclesStore.banner(context(), answer?.optJSONObject("words"))?.let { UI.showToast(it, Toast.LENGTH_LONG) }
       // nothing changed on the server: no reload, which offline would only add "Couldn't update" under the toast
       Circles.unreachable(e.status, e.message) -> return needsServer()
-      // signed more than 10 minutes from the server's clock: how far off this device is
+      // a refusal desk-core words itself in the owner's language (clock, ts_order, person_has_asker): its own words
+      Circles.refusalWords(e) != null -> UI.showToast(Circles.refusalWords(e), Toast.LENGTH_LONG)
+      // a clock refusal without words: how far off this device is
       e.code == "clock" && e.serverTime > 0 -> UI.showToast(Circles.clockLine(e.serverTime, System.currentTimeMillis(),
         cw.get("clock.ahead").orEmpty(), cw.get("clock.behind").orEmpty()), Toast.LENGTH_LONG)
       else -> UI.showToast(PlainReason.of(e.status, e.message), Toast.LENGTH_LONG)
@@ -223,6 +225,10 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   }
 
   override fun refused(w: Circles.Write, e: GatewayError) = refusedWrite(e)
+
+  override fun resign(w: Circles.Write) {
+    if (!isDestroyed) SusCirclesStore.resignQueued(this, tdlib, w, answer?.optString("title").orEmpty())
+  }
 
   /** Retitled once the answer came (the title is the answer's). */
   protected fun retitle() {

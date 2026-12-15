@@ -187,15 +187,20 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
           val r = Enrolment.rotation(log, Dcbor.map(st.genesis["components"], "components"), contents.auditSeeds)
           val recoveryKey = Proto.privFromScalar(contents.recoveryApprover)
           val recId = Proto.keyId(Proto.pubOfScalar(contents.recoveryApprover))
-          val prepared = Circles.prepare(log, "recovery.rotate", recId, log.maxCounter(recId) + 1, listOf(r.leaf))
-          val body = Circles.body(prepared.signed(Proto.unb64u(Proto.signRaw(recoveryKey, prepared.message))), mapOf<String, Any>("blob" to Proto.b64u(r.material.blobBytes)))
-          r to body
+          // signed now, and again for its one retry at the server's time or the current heads (SusCirclesStore.sendAtOnce)
+          var ctr = log.maxCounter(recId)                  // a new counter for each signature, the retry's too
+          val signAt = { ts: Long ->
+            val prepared = Circles.prepare(log, "recovery.rotate", recId, ++ctr, listOf(r.leaf), ts)
+            Circles.body(prepared.signed(Proto.unb64u(Proto.signRaw(recoveryKey, prepared.message))), mapOf<String, Any>("blob" to Proto.b64u(r.material.blobBytes)))
+          }
+          Triple(r, signAt, signAt(System.currentTimeMillis()))
         }
         UI.post {
           if (isDestroyed) return@post
-          val (r, body) = result.getOrNull() ?: return@post UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
-          SusCirclesStore.send(tdlib, "POST", Circles.RECOVERY + "/rotate", body, java.util.UUID.randomUUID().toString()) { ok, err ->
-            if (ok == null) return@send refusedWrite(err)
+          val (r, signAt, body) = result.getOrNull() ?: return@post UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+          SusCirclesStore.sendAtOnce(tdlib, "POST", Circles.RECOVERY + "/rotate", body, signAt, { k -> SusCirclesStore.refresh(context(), tdlib, k) },
+            { runCatching { Circles.heads(log) }.getOrNull() }, false, false) { ok, err ->
+            if (ok == null) return@sendAtOnce refusedWrite(err)
             SusApproverKey.keepAuditSeed(context(), r.material.auditSeed)
             newCode = r
             rebuild()

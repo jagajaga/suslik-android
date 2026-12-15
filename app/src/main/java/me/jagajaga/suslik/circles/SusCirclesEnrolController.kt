@@ -267,14 +267,22 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
             val expected = (rot?.body()?.get("blob_sha256") ?: st.genesis["blob_sha256"]) as String
             val contents = Enrolment.recover(codeBytes, Proto.unb64u(blob.getString("blob")), expected, st.genesis, st.effectiveRecoveryPub(System.currentTimeMillis()))
             val recId = Proto.keyId(Proto.pubOfScalar(contents.recoveryApprover))
-            val prepared = Circles.prepare(log, "approver.add", recId, log.maxCounter(recId) + 1, listOf(Enrolment.addLeaf(log, pub)))
-            Triple(log.pinned, contents, Circles.body(prepared.signed(Proto.unb64u(Proto.signRaw(Proto.privFromScalar(contents.recoveryApprover), prepared.message))), null))
+            val leaf = Enrolment.addLeaf(log, pub)
+            // signed now, and again at the server's time for its one clock retry (SusCirclesStore.sendAtOnce); this log
+            // is the one fetched here, so a 409 heads is shown, never signed again against it
+            var ctr = log.maxCounter(recId)                // a new counter for each signature, the retry's too
+            val signAt = { ts: Long ->
+              val prepared = Circles.prepare(log, "approver.add", recId, ++ctr, listOf(leaf), ts)
+              Circles.body(prepared.signed(Proto.unb64u(Proto.signRaw(Proto.privFromScalar(contents.recoveryApprover), prepared.message))), null)
+            }
+            Triple(log.pinned, contents, signAt)
           }
           UI.post {
             if (isDestroyed) return@post
-            val (fp, contents, body) = result.getOrNull() ?: return@post UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
-            SusCirclesStore.send(tdlib, "POST", Circles.APPROVERS, body, java.util.UUID.randomUUID().toString()) { ok, e ->
-              if (ok == null) return@send refusedWrite(e)
+            val (fp, contents, signAt) = result.getOrNull() ?: return@post UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+            val body = runCatching { signAt(System.currentTimeMillis()) }.getOrNull() ?: return@post UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+            SusCirclesStore.sendAtOnce(tdlib, "POST", Circles.APPROVERS, body, signAt, null, { null }, false, false) { ok, e ->
+              if (ok == null) return@sendAtOnce refusedWrite(e)
               SusCirclesStore.pin(context(), fp)
               SusApproverKey.keepAuditSeed(context(), contents.auditSeed())
               SusCirclesStore.refresh(context(), tdlib) { navigateBack() }

@@ -315,6 +315,8 @@ object SusCirclesStore {
   interface Listener {
     fun sent(w: Circles.Write, json: String)
     fun refused(w: Circles.Write, e: GatewayError)
+    /** A queued write a 409 `heads` refused waits to be signed again at the current heads ([resignQueued]). */
+    fun resign(w: Circles.Write)
   }
 
   var listener: Listener? = null
@@ -324,15 +326,51 @@ object SusCirclesStore {
     val q = queue(c)
     if (flushing) return
     val next = q.first() ?: return
+    // it waits for its new signature at the current heads: an open screen asks for it (a biometric), once a session
+    if (next.resign) {
+      if (resignAsked.add(next.idem)) listener?.resign(next)
+      return
+    }
     flushing = true
     send(tdlib, next.method, next.path, next.body, next.idem) { json, e ->
       flushing = false
       if (json == null && e != null && Circles.unreachable(e.status, e.message)) return@send
+      // a decision queued from before a restore: signed again once at the current heads; a queued change is never
+      // signed again for its clock (only one sent at once is: atOnce false)
+      if (json == null && Circles.retry(e, false, false, next.resigned) == Circles.Retry.HEADS) {
+        q.replace(next, next.needsResign())
+        saveQueue()
+        return@send flush(c, tdlib)
+      }
       q.done(next)
       saveQueue()
       if (json != null) listener?.sent(next, json) else if (e != null) listener?.refused(next, e)
       if (next.direct) postDirect(c, next.body)
       flush(c, tdlib)
+    }
+  }
+
+  private val resignAsked = HashSet<String>()
+
+  /**
+   * Signs a queued write again at the current heads, after a 409 `heads` (its one retry): the log is replayed first,
+   * so the heads are the ones this phone verified; the leaves and what rides beside them stay. Then what waits is sent.
+   */
+  fun resignQueued(c: ViewController<*>, tdlib: Tdlib, w: Circles.Write, title: String) {
+    val ctx = c.context()
+    refresh(ctx, tdlib) { ok ->
+      val l = log(ctx)
+      val key = SusApproverKey.keyId()
+      if (!ok || l == null || !l.verified() || key == null) return@refresh
+      val prepared = runCatching {
+        Circles.prepare(l, Circles.opOf(w.body), key, SusApproverKey.nextCounter(ctx, l.maxCounter(key)), Circles.leavesOf(w.body))
+      }.getOrNull() ?: return@refresh
+      SusApproverKey.sign(c, title, title, prepared.message) { sig ->
+        if (sig == null) return@sign
+        val body = Circles.body(prepared.signed(sig), Circles.extraOf(w.body))
+        if (queue(ctx).replace(w, w.resignedAs(body))) saveQueue()
+        flush(ctx, tdlib)
+      }
     }
   }
 
@@ -375,6 +413,8 @@ object SusCirclesStore {
     // a suspended device signs only stop.all, asker.revoke and asker.suspend: anything else is refused before signing
     @Suppress("UNCHECKED_CAST")
     if (suspended(ctx) && !Circles.suspendedMaySign(op, leaves as List<Map<String, Any>>)) return refused(null)
+    @Suppress("UNCHECKED_CAST")
+    if (atSend) return signAndSend(c, tdlib, Sending(title, what, op, leaves as List<Map<String, Any>>, extra, method, path, direct, refused, done), null, false, false)
     val prepared = try {
       @Suppress("UNCHECKED_CAST")
       Circles.prepare(l, op, key, SusApproverKey.nextCounter(ctx, l.maxCounter(key)), leaves as List<Map<String, Any>>)
@@ -385,20 +425,82 @@ object SusCirclesStore {
       if (sig == null) return@sign
       @Suppress("UNCHECKED_CAST")
       val body = Circles.body(prepared.signed(sig), extra as Map<String, Any>?)
-      val w = Circles.Write(method, path, body, about, direct, atSend)
-      if (atSend) {
-        send(tdlib, method, path, body, w.idem) { json, e ->
-          if (json != null) {
-            if (direct) postDirect(ctx, body)
-            refresh(ctx, tdlib) { done(json) }
-          } else refused(e)
-        }
-        return@sign
-      }
+      val w = Circles.Write(method, path, body, about, direct, false)
       queue(ctx).add(w)
       saveQueue()
       done(null)
       flush(ctx, tdlib)
+    }
+  }
+
+  /** A change signed at send time: what it is, to sign it again for its one retry. */
+  class Sending(
+    val title: String, val what: String, val op: String, val leaves: List<Map<String, Any>>, val extra: Map<String, Any?>?,
+    val method: String, val path: String, val direct: Boolean, val refused: (GatewayError?) -> Unit, val done: (String?) -> Unit,
+  )
+
+  /**
+   * Signs [s] (at [tsMs], else now) and sends it at once. A refusal gets one retry, never two ([Circles.retry]): a 422
+   * `clock` signs again at the server's time, a 409 `heads` replays the log and signs again at the heads it returned
+   * once they are the ones this phone verified. Each is a new signature, so it may ask for a second biometric. After
+   * it, a refusal is shown in the server's words.
+   */
+  fun signAndSend(c: ViewController<*>, tdlib: Tdlib, s: Sending, tsMs: Long?, clockTried: Boolean, headsTried: Boolean) {
+    val ctx = c.context()
+    val l = log(ctx)
+    val key = SusApproverKey.keyId()
+    if (l == null || !l.verified() || key == null) return s.refused(null)
+    val prepared = try {
+      Circles.prepare(l, s.op, key, SusApproverKey.nextCounter(ctx, l.maxCounter(key)), s.leaves, tsMs ?: System.currentTimeMillis())
+    } catch (e: Exception) {
+      return s.refused(null)
+    }
+    SusApproverKey.sign(c, s.title, s.what, prepared.message) { sig ->
+      if (sig == null) return@sign
+      @Suppress("UNCHECKED_CAST")
+      val body = Circles.body(prepared.signed(sig), s.extra as Map<String, Any>?)
+      send(tdlib, s.method, s.path, body, java.util.UUID.randomUUID().toString()) { json, e ->
+        if (json != null) {
+          if (s.direct) postDirect(ctx, body)
+          return@send refresh(ctx, tdlib) { s.done(json) }
+        }
+        val refusedAt = android.os.SystemClock.elapsedRealtime()
+        when (Circles.retry(e, true, clockTried, headsTried)) {
+          Circles.Retry.CLOCK -> signAndSend(c, tdlib, s, Circles.retryTs(e!!.serverTime, refusedAt, android.os.SystemClock.elapsedRealtime()), true, headsTried)
+          Circles.Retry.HEADS -> refresh(ctx, tdlib) {
+            val now = log(ctx)?.let { runCatching { Circles.heads(it) }.getOrNull() }
+            if (Circles.headsAre(e!!.heads, now)) signAndSend(c, tdlib, s, null, clockTried, true) else s.refused(e)
+          }
+          else -> s.refused(e)
+        }
+      }
+    }
+  }
+
+  /**
+   * Sends a change the recovery key signed (no biometric: a rotation, a recovered device's add) at once, with the same
+   * one retry, never two: a 422 `clock` is signed again at the server's time by [signAt]; a 409 `heads`, when [replay]
+   * brings the log [signAt] signs against up to date, is signed again at the heads it returned.
+   */
+  fun sendAtOnce(
+    tdlib: Tdlib, method: String, path: String, body: String, signAt: (Long) -> String, replay: ((((Boolean) -> Unit)) -> Unit)?,
+    heads: () -> Map<String, String>?, clockTried: Boolean, headsTried: Boolean, done: (String?, GatewayError?) -> Unit,
+  ) {
+    send(tdlib, method, path, body, java.util.UUID.randomUUID().toString()) { json, e ->
+      if (json != null) return@send done(json, null)
+      val refusedAt = android.os.SystemClock.elapsedRealtime()
+      when (Circles.retry(e, true, clockTried, headsTried || replay == null)) {
+        Circles.Retry.CLOCK -> {
+          val again = runCatching { signAt(Circles.retryTs(e!!.serverTime, refusedAt, android.os.SystemClock.elapsedRealtime())) }.getOrNull()
+            ?: return@send done(null, e)
+          sendAtOnce(tdlib, method, path, again, signAt, replay, heads, true, headsTried, done)
+        }
+        Circles.Retry.HEADS -> replay!!.invoke { _ ->
+          val again = if (Circles.headsAre(e!!.heads, heads())) runCatching { signAt(System.currentTimeMillis()) }.getOrNull() else null
+          if (again == null) done(null, e) else sendAtOnce(tdlib, method, path, again, signAt, replay, heads, clockTried, true, done)
+        }
+        else -> done(null, e)
+      }
     }
   }
 

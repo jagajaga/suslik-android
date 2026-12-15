@@ -424,8 +424,9 @@ public class CirclesScreensGuardTest {
     String refusedWrite = code(read(DIR.resolve("SusCirclesBase.kt")));
     refusedWrite = refusedWrite.substring(refusedWrite.indexOf("fun refusedWrite("), refusedWrite.indexOf("fun signed("));
     assertTrue("no reload after an offline refusal", refusedWrite.contains("Circles.unreachable(e.status, e.message) -> return needsServer()"));
-    assertTrue("the store decides by the op too", at >= 0 && at < signed.indexOf("Circles.Write(method, path, body, about, direct, atSend)")
-      && at < signed.indexOf("if (atSend) {") && signed.indexOf("if (atSend) {") < signed.indexOf("queue(ctx).add(w)"));
+    int now = signed.indexOf("if (atSend) return signAndSend(");
+    assertTrue("the store decides by the op too", at >= 0 && at < now && now < signed.indexOf("queue(ctx).add(w)")
+      && signed.contains("Circles.Write(method, path, body, about, direct, false)"));
     // a queue an older version left: its approver changes dropped as it loads, saved, logged, and said once on screen
     String load = store.substring(store.indexOf("fun queue(c: Context)"), store.indexOf("fun takeDroppedApprover("));
     int drop = load.indexOf("val gone = q.dropApproverChanges()");
@@ -436,6 +437,47 @@ public class CirclesScreensGuardTest {
     String banners = base.substring(base.indexOf("fun MutableList<ListItem>.banners()"));
     assertTrue("said once, in the answer's words", banners.contains("if (answer != null && SusCirclesStore.takeDroppedApprover(context()) > 0)")
       && banners.contains("listOfNotNull(w(\"result.refused\"), w(\"needsServer\")).joinToString(\"\\n\")"));
+  }
+
+  // #140's client rules: a change sent at once gets one retry, never two (a 422 clock signed again at the server's time,
+  // a 409 heads signed again at the heads it returned once the log is replayed); a queued one is never signed again for
+  // its clock, but a 409 heads re-signs it once at the current heads; every recovery-key send takes the same path
+  @Test public void aRefusedChangeIsSignedAgainOnceNeverTwice () throws IOException {
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    String once = store.substring(store.indexOf("fun signAndSend("), store.indexOf("fun sendAtOnce("));
+    assertTrue("a change sent at once asks for its retry with what it already tried", once.contains("when (Circles.retry(e, true, clockTried, headsTried)) {"));
+    assertTrue("the clock retry signs at the server's time and spends it", once.contains(
+      "Circles.Retry.CLOCK -> signAndSend(c, tdlib, s, Circles.retryTs(e!!.serverTime, refusedAt, android.os.SystemClock.elapsedRealtime()), true, headsTried)"));
+    assertTrue("the heads retry replays first, checks the heads and spends it", once.contains("Circles.Retry.HEADS -> refresh(ctx, tdlib) {")
+      && once.contains("if (Circles.headsAre(e!!.heads, now)) signAndSend(c, tdlib, s, null, clockTried, true) else s.refused(e)"));
+    assertTrue("anything else is shown", once.contains("else -> s.refused(e)"));
+    String flush = store.substring(store.indexOf("fun flush("), store.indexOf("fun resignQueued("));
+    assertTrue("a queued write: never a clock retry, one heads retry", flush.contains("Circles.retry(e, false, false, next.resigned) == Circles.Retry.HEADS")
+      && flush.contains("q.replace(next, next.needsResign())"));
+    assertTrue("it waits for its new signature, asked once a session", flush.indexOf("if (next.resign) {") < flush.indexOf("send(tdlib, next.method")
+      && flush.contains("if (resignAsked.add(next.idem)) listener?.resign(next)"));
+    String resign = store.substring(store.indexOf("fun resignQueued("), store.indexOf("fun postDirect("));
+    assertTrue("signed again after a replay, once", resign.indexOf("refresh(ctx, tdlib) { ok ->") < resign.indexOf("SusApproverKey.sign(")
+      && resign.contains("queue(ctx).replace(w, w.resignedAs(body))"));
+    String atOnce = store.substring(store.indexOf("fun sendAtOnce("), store.indexOf("fun signContours("));
+    assertTrue("the recovery-key path: the same rule", atOnce.contains("when (Circles.retry(e, true, clockTried, headsTried || replay == null)) {")
+      && atOnce.contains("sendAtOnce(tdlib, method, path, again, signAt, replay, heads, true, headsTried, done)")
+      && atOnce.contains("sendAtOnce(tdlib, method, path, again, signAt, replay, heads, clockTried, true, done)"));
+    String approvers = code(read(DIR.resolve("SusApproversController.kt"))), enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt")));
+    assertTrue("a rotation goes through it", approvers.contains("SusCirclesStore.sendAtOnce(tdlib, \"POST\", Circles.RECOVERY + \"/rotate\", body, signAt,"));
+    assertTrue("a recovered device's add goes through it", enrol.contains("SusCirclesStore.sendAtOnce(tdlib, \"POST\", Circles.APPROVERS, body, signAt, null, { null }, false, false)"));
+    for (String src : new String[] {approvers, enrol}) {
+      assertFalse("no recovery-key change sent without its retry", src.contains("send(tdlib, \"POST\", Circles.RECOVERY + \"/rotate\", body,")
+        || src.contains("send(tdlib, \"POST\", Circles.APPROVERS, body,"));
+      assertFalse("each signature its own counter", src.contains("log.maxCounter(recId) + 1"));
+    }
+    // the server's own words for what it words itself, before any generic reason
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    String refused = base.substring(base.indexOf("fun refusedWrite("), base.indexOf("fun signed("));
+    int words = refused.indexOf("Circles.refusalWords(e) != null -> UI.showToast(Circles.refusalWords(e), Toast.LENGTH_LONG)");
+    assertTrue("the server's words first", words > 0 && words < refused.indexOf("e.code == \"clock\" && e.serverTime > 0") && words < refused.indexOf("PlainReason.of("));
+    assertTrue("a screen re-signs what waits", base.contains("override fun resign(w: Circles.Write) {")
+      && base.contains("SusCirclesStore.resignQueued(this, tdlib, w, answer?.optString(\"title\").orEmpty())"));
   }
 
   // the banner and the approvers list come from what the phone holds (its pin, its kept log), never from a fetch:

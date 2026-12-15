@@ -67,7 +67,12 @@ public final class Circles {
   }
 
   public static Proto.Prepared prepare (CircleLog log, String op, String keyId, long ctr, List<Map<String, Object>> leaves) {
-    return Proto.prepare(Proto.newEnv(op, System.currentTimeMillis(), keyId, ctr, heads(log)), leaves, null);
+    return prepare(log, op, keyId, ctr, leaves, System.currentTimeMillis());
+  }
+
+  /** The same at [tsMs]: the one clock retry signs at the server's time ({@link #retryTs}). */
+  public static Proto.Prepared prepare (CircleLog log, String op, String keyId, long ctr, List<Map<String, Object>> leaves, long tsMs) {
+    return Proto.prepare(Proto.newEnv(op, tsMs, keyId, ctr, heads(log)), leaves, null);
   }
 
   /**
@@ -88,9 +93,10 @@ public final class Circles {
   }
 
   /**
-   * An approver change: an approver.*, recovery.* or component.* op, or any leaf on the approvers chain whatever its
-   * op. Signed when it is sent and never queued, since desk-core takes one only within minutes of its own clock and
-   * after the newest approvers record; offline it is refused. The one signing path (SusCirclesStore.signed) asks this.
+   * An approver change (an approver.*, recovery.* or component.* op, or any leaf on the approvers chain whatever its
+   * op) or a heads.accept. Signed when it is sent and never queued, since desk-core takes one only within 30 seconds
+   * before its own clock and 2 seconds after it, and after the newest approvers record; offline it is refused. The one
+   * signing path (SusCirclesStore.signed) asks this.
    */
   public static boolean signedAtSend (String op, List<? extends Map<String, ?>> leaves) {
     if (approverOp(op)) return true;
@@ -101,7 +107,77 @@ public final class Circles {
   static boolean approverOp (Object op) {
     if (!(op instanceof String)) return false;
     String o = (String) op;
-    return o.startsWith("approver.") || o.startsWith("recovery.") || o.startsWith("component.");
+    return o.startsWith("approver.") || o.startsWith("recovery.") || o.startsWith("component.") || HEADS_ACCEPT.equals(o);
+  }
+
+  public static final String HEADS_ACCEPT = "heads.accept";
+
+  // ------------------------------------------------------------------------------------------ one retry
+
+  /** What a refused signed write does next: nothing (its refusal is shown), or one new signature. */
+  public enum Retry {
+    /** Show the refusal. */
+    NONE,
+    /** 422 clock: sign again once at a time based on the server's (server_time), only a change sent at once. */
+    CLOCK,
+    /** 409 heads with the current heads: replay the log, check them, sign again once at them. */
+    HEADS
+  }
+
+  /**
+   * One retry, never two (PROTOCOL.md; the circles API, "Refusals of a signed write"). A 422 `clock` with the
+   * server's time is signed again once, and only for a change sent at once ([atOnce]): never one from the queue. A 409
+   * `heads` that names the current heads is signed again once at them, a queued decision included. [clockTried] and
+   * [headsTried]: that retry was already made for this change; a second refusal is shown, never retried.
+   */
+  public static Retry retry (me.jagajaga.suslik.core.GatewayError e, boolean atOnce, boolean clockTried, boolean headsTried) {
+    if (e == null) return Retry.NONE;
+    if (e.status == 422 && "clock".equals(e.code) && e.serverTime > 0 && atOnce && !clockTried) return Retry.CLOCK;
+    if (e.status == 409 && "heads".equals(e.code) && !e.heads.isEmpty() && !headsTried) return Retry.HEADS;
+    return Retry.NONE;
+  }
+
+  /**
+   * The env.ts of the one clock retry: the server's time when it refused ([serverTime]), plus what passed here since
+   * that answer came ([refusedAt] to [now], this device's own elapsed time, never its wall clock).
+   */
+  public static long retryTs (long serverTime, long refusedAt, long now) {
+    return serverTime + Math.max(0, now - refusedAt);
+  }
+
+  /** Whether the heads a 409 `heads` returned are the ones this phone's own replay now has (else nothing is signed). */
+  public static boolean headsAre (Map<String, String> returned, Map<String, String> replayed) {
+    return returned != null && !returned.isEmpty() && returned.equals(replayed);
+  }
+
+  /** The codes whose refusal desk-core words itself in the owner's language (`error`): shown as they are. */
+  public static final java.util.Set<String> SERVER_WORDED = java.util.Collections.unmodifiableSet(new java.util.HashSet<>(
+    java.util.Arrays.asList("clock", "ts_order", "person_has_asker")));
+
+  /** The server's own words for a refusal it words itself ([SERVER_WORDED]), or null. */
+  public static String refusalWords (me.jagajaga.suslik.core.GatewayError e) {
+    if (e == null || !SERVER_WORDED.contains(e.code) || e.message.trim().isEmpty()) return null;
+    return e.message.trim();
+  }
+
+  /** The change leaves a signed body carries ({env, leaves: [{leaf, index, path}], sig, …}), to sign them again. */
+  public static List<Map<String, Object>> leavesOf (String body) {
+    Map<String, Object> b = Dcbor.map(Dcbor.fromJson(body), "a signed body");
+    List<Map<String, Object>> out = new ArrayList<>();
+    for (Object o : Dcbor.list(b.get("leaves"), "leaves")) out.add(Dcbor.map(Dcbor.map(o, "a leaf item").get("leaf"), "a leaf"));
+    return out;
+  }
+
+  /** The envelope's op of a signed body. */
+  public static String opOf (String body) {
+    return Dcbor.str(Dcbor.map(Dcbor.map(Dcbor.fromJson(body), "a signed body").get("env"), "env").get("op"), "op");
+  }
+
+  /** What rides beside the envelope in a signed body (content rows, a blob, a text): kept when it is signed again. */
+  public static Map<String, Object> extraOf (String body) {
+    Map<String, Object> b = new LinkedHashMap<>(Dcbor.map(Dcbor.fromJson(body), "a signed body"));
+    b.keySet().removeAll(java.util.Arrays.asList("env", "leaves", "sig"));
+    return b;
   }
 
   static boolean approverLeaf (Object chain, Object op) {
@@ -180,12 +256,16 @@ public final class Circles {
     public final boolean direct;
     /** Only once the server is reachable: refused offline with words.needsServer (§15.4). */
     public final boolean needsServer;
+    /** A 409 `heads` refused it: it waits at the head of the queue until it is signed again at the current heads. */
+    public final boolean resign;
+    /** It was signed again once already (its one retry): another refusal is shown, never retried. */
+    public final boolean resigned;
 
     public Write (String method, String path, String body, String about, boolean direct, boolean needsServer) {
-      this(method, path, body, about, direct, needsServer, java.util.UUID.randomUUID().toString());
+      this(method, path, body, about, direct, needsServer, java.util.UUID.randomUUID().toString(), false, false);
     }
 
-    Write (String method, String path, String body, String about, boolean direct, boolean needsServer, String idem) {
+    Write (String method, String path, String body, String about, boolean direct, boolean needsServer, String idem, boolean resign, boolean resigned) {
       this.method = method;
       this.path = path;
       this.body = body;
@@ -193,6 +273,18 @@ public final class Circles {
       this.direct = direct;
       this.needsServer = needsServer;
       this.idem = idem;
+      this.resign = resign;
+      this.resigned = resigned;
+    }
+
+    /** The same write, waiting to be signed again at the current heads. */
+    public Write needsResign () {
+      return new Write(method, path, body, about, direct, needsServer, idem, true, resigned);
+    }
+
+    /** The same write signed again ([newBody]: a new envelope, so a new Idempotency-Key): its one retry is spent. */
+    public Write resignedAs (String newBody) {
+      return new Write(method, path, newBody, about, direct, needsServer, java.util.UUID.randomUUID().toString(), false, true);
     }
 
     /**
@@ -219,12 +311,12 @@ public final class Circles {
 
     JSONObject json () throws JSONException {
       return new JSONObject().put("method", method).put("path", path).put("body", body).put("about", about)
-        .put("direct", direct).put("needsServer", needsServer).put("idem", idem);
+        .put("direct", direct).put("needsServer", needsServer).put("idem", idem).put("resign", resign).put("resigned", resigned);
     }
 
     static Write of (JSONObject o) {
       return new Write(o.optString("method"), o.optString("path"), o.optString("body"), o.optString("about"),
-        o.optBoolean("direct"), o.optBoolean("needsServer"), o.optString("idem"));
+        o.optBoolean("direct"), o.optBoolean("needsServer"), o.optString("idem"), o.optBoolean("resign"), o.optBoolean("resigned"));
     }
 
     @Override public String toString () {
@@ -707,6 +799,14 @@ public final class Circles {
 
     public void done (Write w) {
       items.remove(w);
+    }
+
+    /** Puts [now] where [was] waits (a write marked for, or given, its new signature); false when [was] is gone. */
+    public boolean replace (Write was, Write now) {
+      int i = items.indexOf(was);
+      if (i < 0) return false;
+      items.set(i, now);
+      return true;
     }
 
     public int size () {
