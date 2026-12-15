@@ -6,10 +6,15 @@ name: Experimental up to date
 # refused, and the next run tries again). Then it starts ci.yml on experimental, which builds, gates and releases Suslik
 # Exp (exp-<version>): a push made with the run's own token starts no workflow, a manual run does. When spike does not
 # merge cleanly, nothing is pushed and an issue lists the files (one issue, kept open until a merge goes through).
+# Also on a push to spike, which merges only once spike's oldest commit that experimental lacks is 20 hours old
+# (MIN_LAG_HOURS), so a busy day makes one Exp build, not one per push. The push is what keeps it going: GitHub fires
+# this repository's schedules hours late or not at all (the 05:20 one never ran from 13 Dec; none fired on 14 Dec).
 # By hand: gh workflow run experimental-sync.yml
 on:
   schedule:
     - cron: '20 5 * * *'
+  push:
+    branches: [spike]
   workflow_dispatch:
 
 permissions:
@@ -23,7 +28,7 @@ jobs:
   sync:
     name: Merge spike into experimental
     # This repository only, never a fork's copy of it; by hand only by the owner (the schedule runs as the owner too).
-    if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request' && github.repository == 'jagajaga/suslik-android' && (github.event_name == 'schedule' || github.actor == 'jagajaga')
+    if: github.repository_owner == 'jagajaga' && github.event_name != 'pull_request' && github.repository == 'jagajaga/suslik-android' && (github.event_name == 'schedule' || github.event_name == 'push' || github.actor == 'jagajaga')
     runs-on: [self-hosted, suslik-linux]
     timeout-minutes: 10
     permissions:
@@ -34,6 +39,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
       TITLE: 'experimental: spike does not merge cleanly'
+      MIN_LAG_HOURS: ${{ github.event_name == 'push' && '20' || '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -49,6 +55,16 @@ jobs:
             echo "experimental has every commit of spike" | tee -a "$GITHUB_STEP_SUMMARY"
             echo "result=current" >> "$GITHUB_OUTPUT"
             exit 0
+          fi
+          if [ -n "$MIN_LAG_HOURS" ]; then
+            # committer time: when the commit reached spike (a squash merge's own time)
+            oldest=$(git log --reverse --format=%ct HEAD..origin/spike | head -1)
+            lag=$(( $(date +%s) - oldest ))
+            if [ "$lag" -lt $(( MIN_LAG_HOURS * 3600 )) ]; then
+              echo "spike's oldest commit that experimental lacks is $((lag / 60)) min old, under $MIN_LAG_HOURS h: a later push, run or the schedule merges it" | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "result=waiting" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -66,7 +82,7 @@ jobs:
         if: steps.merge.outputs.result == 'merged'
         run: gh workflow run ci.yml --ref experimental
       - name: A merge went through, so the conflict issue is done
-        if: steps.merge.outputs.result != 'conflict'
+        if: steps.merge.outputs.result == 'merged' || steps.merge.outputs.result == 'current'
         run: |
           for n in $(gh issue list --state open --search "in:title \"$TITLE\"" --json number,title --jq ".[] | select(.title == env.TITLE) | .number"); do
             gh issue close "$n" --comment "spike merges into experimental again ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."

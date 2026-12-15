@@ -475,6 +475,7 @@ object SusVoiceProgress {
       root.layoutParams = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM)
       me.jagajaga.suslik.ui.glass.GlassSheet.apply(root, list, shadow, filler) // liquid: a floating glass card
       popup = pop
+      me.jagajaga.suslik.ui.glass.SheetWidth.cap(root) // the option sheets' width on a wide screen
       pop.showSimplePopupView(root, minOf(Screen.dp(560f), Screen.currentHeight() * 17 / 20))
     }
   }

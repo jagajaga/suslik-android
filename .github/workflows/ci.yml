@@ -101,6 +101,8 @@ jobs:
         run: python3 scripts/docs_check.py && python3 scripts/test_docs_check.py
       - name: The emulator harness taps what the screen shows (.github/scripts/ui.py)
         run: python3 .github/scripts/test_ui.py
+      - name: Every harness screenshot waits for a sheet's blurred backdrop (.github/scripts/smoke.sh cap)
+        run: python3 .github/scripts/test_capture.py
       - name: The gate reads its own run's APK; CI's drafts are filled or deleted, and cleaned up (.github/scripts/drafts.py)
         run: python3 .github/scripts/test_drafts.py
       - name: gitleaks (pinned, checksum-verified)

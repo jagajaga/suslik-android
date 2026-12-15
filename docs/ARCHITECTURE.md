@@ -574,8 +574,9 @@ run by the safety guards).
   `releases/latest/download/suslik.apk`, the stable one. The server's `/.well-known/assetlinks.json` names the same
   release certificate (link handling and passkeys). A hung app fails the gate, so it is never released.
 - Suslik Exp, the experimental app: the branch `experimental` is `spike` plus experimental features, merged up from
-  `spike` every morning by `experimental-sync.yml` (a merge or a fast-forward, never a force push; a conflict opens an
-  issue). Its pushes build `-PsuslikApp=exp` (`app/build.gradle.kts`): a separate app installed next to Suslik, with
+  `spike` by `experimental-sync.yml` every morning, by hand, and on a push to `spike` once spike's oldest commit that
+  experimental lacks is 20 hours old (GitHub fires the schedule late or not at all; a merge or a fast-forward, never a
+  force push; a conflict opens an issue). Its pushes build `-PsuslikApp=exp` (`app/build.gradle.kts`): a separate app installed next to Suslik, with
   Suslik's application id plus `.exp` (its own data; every provider authority is `${applicationId}.…`, checked by
   `scripts/manifest_check.py`), the name "Suslik Exp" and the launcher icon with an orange EXP badge
   (`app/src/exp/res`, drawn by `scripts/exp-icon.py`), signed with the same key. Every branch build makes it too. It is
@@ -601,7 +602,7 @@ is out of date):
 | `dependency-submission.yml` | push, workflow_dispatch, schedule | Submits the Gradle dependency graph of spike to GitHub, so Dependabot alerts (and Dependabot's security updates) cover the libraries the app builds with. |
 | `drafts.yml` | schedule, delete, workflow_dispatch | Deletes CI's temporary draft releases (emulator-apk-&lt;branch>, captures-&lt;branch>[-&lt;tag>]) so they do not pile up: a branch's drafts as soon as the branch is deleted, the rest once they are a day old … |
 | `emulator.yml` | workflow_dispatch | Runs the arm64 APK of a branch's newest build-server run (draft release "emulator-apk-&lt;branch>") on an x86_64 emulator with ARM translation (KVM, on the CI build server's runners), in the offline … |
-| `experimental-sync.yml` | schedule, workflow_dispatch | Merges spike into experimental (the branch of Suslik Exp, the separate experimental app: spike plus experimental features) every morning and by hand, so the experimental app never falls behind Suslik. |
+| `experimental-sync.yml` | schedule, push, workflow_dispatch | Merges spike into experimental (the branch of Suslik Exp, the separate experimental app: spike plus experimental features) every morning and by hand, so the experimental app never falls behind Suslik. |
 | `promote.yml` | workflow_dispatch | Makes an existing prerelease (the upstream channel: every gated build ci.yml releases) the stable release: a full release marked latest, so .../releases/latest/download/suslik.apk and every server on … |
 <!-- /generated:workflows -->
 
