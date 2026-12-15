@@ -23,7 +23,8 @@ import org.thunderdog.challegram.ui.ListItem
  * each with the contours it belongs to and when he last changed it. Add one (the sentence, then its contours), and a
  * tap on one offers edit, its contours and delete. Every change is queued (drawn at once, sent with its
  * Idempotency-Key now or when the server can be reached); the server refuses a sentence that names someone else
- * (400 `names_someone`), and its own sentence says so. In phase 1 statements have no receivers and release nothing.
+ * (400 `names_someone`), and its own sentence says so. In phase 1 statements have no receivers and release nothing;
+ * with circles, "Who may be told" signs a statement.mark with the circles he ticks.
  */
 // feature: statements.edit
 class SusStatementsController(context: Context, tdlib: Tdlib) : SusContoursBase(context, tdlib) {
@@ -63,11 +64,19 @@ class SusStatementsController(context: Context, tdlib: Tdlib) : SusContoursBase(
         val options = listOfNotNull(
           w(Contours.W_EDIT)?.let { it to { edit(x) } },
           w(Contours.W_CONTOURS)?.let { it to { pickContours(it, s.contours, x.contours) { ids -> if (ids.isNotEmpty()) send(Contours.editStatement(x.id, null, ids)) } } },
+          whoMayKnowLabel()?.let { it to { whoMayKnow(x) } },
           w(Contours.W_DELETE)?.let { it to { send(Contours.deleteStatement(x.id)) } },
         )
         choose(options.map { it.first }) { i -> options[i].second() }
       }
     }
+  }
+
+  /** statement.mark: its text as a salted content row, its contours, and the circles he ticks. */
+  private fun whoMayKnow(x: Contours.Statement) {
+    val row = me.jagajaga.suslik.core.circles.CircleLog.newContent(x.text)
+    whoMayKnow("statement:" + x.id, { l, circles -> me.jagajaga.suslik.core.circles.Circles.statementMark(l, x.id, row.key, x.contours, circles, emptyList()) },
+      mapOf("content" to mapOf(row.key to row.value)))
   }
 
   private fun edit(x: Contours.Statement) {

@@ -119,23 +119,26 @@ class GlassCards private constructor(
      */
     @JvmStatic fun asCard(v: View) {
       if (!Glass.on()) return
-      v.background = object : android.graphics.drawable.Drawable() {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        override fun draw(c: Canvas) {
-          p.color = Theme.fillingColor()
-          val r = Glass.dp(RADIUS_DP)
-          c.drawRoundRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat(), r, r, p)
-        }
-        override fun setAlpha(alpha: Int) {}
-        override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
-        @Deprecated("Deprecated in Java")
-        override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
-        override fun getOutline(outline: android.graphics.Outline) {
-          outline.setRoundRect(bounds, Glass.dp(RADIUS_DP))
-          outline.alpha = 0f
-        }
-      }
+      v.background = card(RADIUS_DP)
       v.clipToOutline = true
+    }
+
+    /** The cards' surface as a drawable: the rows' colour with [radiusDp] corners (a system dialog's window, a card). */
+    @JvmStatic fun card(radiusDp: Float): android.graphics.drawable.Drawable = object : android.graphics.drawable.Drawable() {
+      private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+      override fun draw(c: Canvas) {
+        p.color = Theme.fillingColor()
+        val r = Glass.dp(radiusDp)
+        c.drawRoundRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.bottom.toFloat(), r, r, p)
+      }
+      override fun setAlpha(alpha: Int) {}
+      override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
+      @Deprecated("Deprecated in Java")
+      override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+      override fun getOutline(outline: android.graphics.Outline) {
+        outline.setRoundRect(bounds, Glass.dp(radiusDp))
+        outline.alpha = 0f
+      }
     }
 
     /**

@@ -29,7 +29,7 @@ interface SusSection {
  */
 object SusDrawer {
   @JvmStatic
-  fun items(): List<ListItem> = listOf(
+  fun items(): List<ListItem> = listOfNotNull(
     item(R.id.btn_suslikChats, R.drawable.baseline_chat_bubble_24, "Chats"),
     item(R.id.btn_suslikMeetings, R.drawable.baseline_graphic_eq_24, SusStrings.get(SusStrings.MEETINGS)),
     item(R.id.btn_suslikPeople, R.drawable.baseline_group_24, SusStrings.get(SusStrings.PEOPLE)),
@@ -39,9 +39,19 @@ object SusDrawer {
     item(R.id.btn_suslikMemory, R.drawable.baseline_psychology_24, me.jagajaga.suslik.core.MemoryPage.title()),
     item(R.id.btn_suslikNotes, R.drawable.baseline_description_24, SusStrings.get(SusStrings.NOTES)),
     item(R.id.btn_suslikInbox, R.drawable.baseline_inbox_24, SusStrings.get(SusStrings.INBOX)),
+    // feature: asks.list
+    // Asks (circles), next to Inbox, only on a server with circles; its title is the server's (the kept Asks answer)
+    asksItem(),
     item(R.id.btn_suslikFavourites, R.drawable.baseline_star_border_24, SusStrings.get(SusStrings.FAVOURITES)),
     item(R.id.btn_suslikFiles, R.drawable.baseline_folder_24, "Files"),
   )
+
+  private fun asksItem(): ListItem? {
+    val c = org.thunderdog.challegram.tool.UI.getContext() ?: return null
+    if (!me.jagajaga.suslik.circles.SusCirclesStore.present(c)) return null
+    val title = me.jagajaga.suslik.circles.SusCirclesStore.asksTitle(c) ?: return null
+    return item(R.id.btn_suslikAsks, R.drawable.baseline_forum_24, title)
+  }
 
   private fun item(id: Int, icon: Int, title: String) = ListItem(ListItem.TYPE_DRAWER_ITEM, id, icon, title, false)
 
@@ -56,6 +66,7 @@ object SusDrawer {
       R.id.btn_suslikMemory -> openSection(context, me.jagajaga.suslik.memory.SusMemoryController(context, context.currentTdlib()))
       R.id.btn_suslikNotes -> me.jagajaga.suslik.notes.SusNotes.open(context, null)
       R.id.btn_suslikInbox -> openSection(context, me.jagajaga.suslik.inbox.SusInboxController(context, context.currentTdlib()))
+      R.id.btn_suslikAsks -> openSection(context, me.jagajaga.suslik.circles.SusAsksController(context, context.currentTdlib()))
       R.id.btn_suslikFavourites -> openSection(context, me.jagajaga.suslik.favourites.SusFavouritesController(context, context.currentTdlib()))
       R.id.btn_suslikFiles -> openSection(context, me.jagajaga.suslik.files.SusFilesController(context, context.currentTdlib()))
       else -> return false
@@ -122,10 +133,12 @@ object SusDrawer {
 
   private var inboxUnread = 0
 
-  /** Our rows' counters: Inbox's unread count; Memory's "!" (Telegram X's failed-message mark) when it needs him. */
+  /** Our rows' counters: Inbox's unread count, the asks waiting; Memory's "!" (Telegram X's failed-message mark) when it needs him. */
   @JvmStatic
   fun unreadCount(id: Int): Int = when (id) {
     R.id.btn_suslikInbox -> inboxUnread
+    // the asks waiting for him, counted as the Asks page's line counts them (AsksCount)
+    R.id.btn_suslikAsks -> UI.getContext()?.let { me.jagajaga.suslik.circles.SusCirclesStore.asksWaiting(it) } ?: 0
     R.id.btn_suslikMemory -> if (me.jagajaga.suslik.memory.SusMemoryBadge.isOn) org.thunderdog.challegram.telegram.Tdlib.CHAT_FAILED else 0
     else -> 0
   }
@@ -144,6 +157,9 @@ object SusDrawer {
     me.jagajaga.suslik.memory.SusMemoryBadge.listen {
       shown?.get()?.let { a -> a.indexOfViewById(R.id.btn_suslikMemory).takeIf { it >= 0 }?.let { a.notifyItemChanged(it) } }
     }
+    me.jagajaga.suslik.circles.SusCirclesStore.asksWaitingListeners += {
+      shown?.get()?.let { a -> a.indexOfViewById(R.id.btn_suslikAsks).takeIf { it >= 0 }?.let { a.notifyItemChanged(it) } }
+    }
   }
 
   /** The menu is about to show: highlight the current section, refresh the inbox count and Memory's badge. */
@@ -151,8 +167,11 @@ object SusDrawer {
   fun onShow(context: BaseActivity, adapter: SettingsAdapter?) {
     adapter ?: return
     shown = java.lang.ref.WeakReference(adapter)
+    syncAsksRow(adapter)
     refreshRows(adapter)
     me.jagajaga.suslik.memory.SusMemoryBadge.refresh(context, context.currentTdlib())
+    // feature: asks.list
+    me.jagajaga.suslik.circles.SusCirclesStore.probe(context) {}
     SusApi.call("GET", "/api/v1/inbox", null) { json, _ ->
       val n = json?.let { runCatching { JSONObject(it).getJSONArray("items") }.getOrNull() }?.let { a ->
         (0 until a.length()).count { !a.getJSONObject(it).optBoolean("read") }
@@ -166,8 +185,20 @@ object SusDrawer {
     }
   }
 
+  /**
+   * The menu's rows are made once, when it is first built: Asks comes (or goes) here once circles is known to this
+   * server (its title kept from the first Asks answer), right after Inbox.
+   */
+  // feature: asks.list
+  private fun syncAsksRow(adapter: SettingsAdapter) {
+    val want = asksItem()
+    val at = adapter.indexOfViewById(R.id.btn_suslikAsks)
+    if (want != null && at < 0) adapter.indexOfViewById(R.id.btn_suslikInbox).takeIf { it >= 0 }?.let { adapter.addItem(it + 1, want) }
+    else if (want == null && at >= 0) adapter.removeItem(at)
+  }
+
   private fun refreshRows(adapter: SettingsAdapter) {
-    for (id in intArrayOf(R.id.btn_suslikChats, R.id.btn_suslikMeetings, R.id.btn_suslikPeople, R.id.btn_suslikGraphs, R.id.btn_suslikMemory, R.id.btn_suslikNotes, R.id.btn_suslikInbox, R.id.btn_settings)) {
+    for (id in intArrayOf(R.id.btn_suslikChats, R.id.btn_suslikMeetings, R.id.btn_suslikPeople, R.id.btn_suslikGraphs, R.id.btn_suslikMemory, R.id.btn_suslikNotes, R.id.btn_suslikInbox, R.id.btn_suslikAsks, R.id.btn_settings)) {
       adapter.indexOfViewById(id).takeIf { it >= 0 }?.let { adapter.notifyItemChanged(it) }
     }
   }

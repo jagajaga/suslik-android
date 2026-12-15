@@ -995,6 +995,8 @@ dependencies {
     libs.androidx.exifinterface.latest
   )
   implementation(libs.androidx.biometric)
+  // Circles: invite links and device keys as QR codes (circles/SusQr.kt)
+  implementation(libs.qrcodegen)
   flavorImplementation(
     libs.androidx.palette.legacy,
     libs.androidx.palette.legacy,

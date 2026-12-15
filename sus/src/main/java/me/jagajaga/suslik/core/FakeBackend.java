@@ -1127,6 +1127,14 @@ public final class FakeBackend implements SusBackend {
       later(() -> callback.onResult(null, new SusException(0, "Network error: Failed to connect")));
       return;
     }
+    Object circles = me.jagajaga.suslik.core.circles.DemoCircles.answer(method, path, json);
+    if (circles != null) {
+      later(() -> {
+        if (circles instanceof SusException) callback.onResult(null, (SusException) circles);
+        else callback.onResult((String) circles, null);
+      });
+      return;
+    }
     Object contours = DemoContours.answer(method, path, json);
     if (contours != null) {
       later(() -> {

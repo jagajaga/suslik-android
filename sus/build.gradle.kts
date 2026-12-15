@@ -10,6 +10,8 @@ dependencies {
   api(project(":tdlib"))
   implementation(libs.androidx.annotation)
   implementation(libs.okhttp.latest)
+  // Circles (core/circles): ML-KEM-768 and X25519 for X-Wing sealing, SHA-3/SHAKE, Argon2id for the recovery code.
+  implementation(libs.bouncycastle.prov)
   testImplementation(libs.junit)
   testImplementation("org.json:json:20260814")
   // Unicode transliteration for the demo search's tests (the app uses android.icu, the same ICU).

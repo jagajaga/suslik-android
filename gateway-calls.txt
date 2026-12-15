@@ -3,6 +3,26 @@
 # registry: each is a gateway route; none belongs only to features missing here; every feature done here calls one.
 # Add the route when the app starts calling it, remove it when it stops. The comment says where.
 POST /api/v1/addons/chat                                       # core/SusEngine.java:3674
+GET /api/v1/approvers                                          # app/circles/SusApproversController.kt
+POST /api/v1/approvers                                         # app/circles/SusApproversController.kt (add), app/circles/SusCirclesEnrolController.kt (recover)
+DELETE /api/v1/approvers/:id                                   # app/circles/SusApproversController.kt (remove)
+GET /api/v1/approvers/recovery                                 # app/circles/SusApproversController.kt, app/circles/SusCirclesEnrolController.kt
+POST /api/v1/approvers/recovery/cancel                         # app/circles/SusApproversController.kt
+POST /api/v1/approvers/recovery/rotate                         # app/circles/SusApproversController.kt (rotate)
+GET /api/v1/askers                                             # app/circles/SusAskersController.kt, app/circles/SusAsksController.kt
+DELETE /api/v1/askers/:id                                      # app/circles/SusAskersController.kt (revoke)
+POST /api/v1/askers/:id/confirm                                # app/circles/SusAskersController.kt (typeCode)
+POST /api/v1/askers/:id/nonce                                  # app/circles/SusAskersController.kt (device)
+POST /api/v1/askers/invites                                    # app/circles/SusAskersController.kt (invite)
+POST /api/v1/askers/reinvite-all                              # app/circles/SusAskersController.kt (reinviteAll)
+GET /api/v1/asks                                               # app/circles/SusAsksController.kt
+GET /api/v1/asks/:id/check                                     # app/circles/SusAsksController.kt (SusAskEditController)
+POST /api/v1/asks/:id/check                                    # app/circles/SusAsksController.kt (SusAskEditController)
+POST /api/v1/asks/:id/release-hold                             # app/circles/SusAsksController.kt (releaseHold)
+POST /api/v1/asks/:id/undo                                     # app/circles/SusAsksController.kt (undo)
+POST /api/v1/asks/decisions                                    # app/circles/SusAsksController.kt
+GET /api/v1/asks/digest                                        # app/circles/SusAsksController.kt
+POST /api/v1/asks/dismiss                                      # app/circles/SusAsksController.kt (dismiss)
 POST /api/v1/auth/login                                        # core/GatewayBackend.java:261
 POST /api/v1/auth/logout                                       # core/GatewayBackend.java:1004
 POST /api/v1/auth/passkey/options                              # core/SusEngine.java:1636
@@ -29,6 +49,14 @@ POST /api/v1/chats/:id/read                                    # core/GatewayBac
 GET /api/v1/chats/:id/widgets/:widgetId                        # core/SusEngine.java:1149
 POST /api/v1/chats/:id/widgets/:widgetId/result                # core/SusEngine.java:1167
 POST /api/v1/chats/merge                                       # app/ui/SusChatMerge.kt:36
+GET /api/v1/circles-settings                                   # app/circles/SusCirclesController.kt
+POST /api/v1/circles/changes                                   # core/circles/Circles.java (CHANGES), app/circles/SusCirclesController.kt, app/circles/SusAsksController.kt
+GET /api/v1/circles/genesis                                    # app/circles/SusCirclesEnrolController.kt
+POST /api/v1/circles/genesis                                   # app/circles/SusCirclesEnrolController.kt
+POST /api/v1/circles/people                                    # app/circles/SusAskersController.kt (create)
+GET /api/v1/circles/people/:id/asks                            # app/circles/SusAskersController.kt (history)
+POST /api/v1/circles/people/:id/preview                        # app/circles/SusAskersController.kt (preview)
+GET /api/v1/circles/state                                      # app/circles/SusCirclesStore.kt (probe), app/circles/SusCirclesController.kt
 GET /api/v1/connect                                            # app/connect/SusConnect.kt:131
 DELETE /api/v1/connect/:id/login                               # app/connect/SusConnections.kt:1270 ($cid), app/connect/SusGoogleSetup.kt:687 (google), app/connect/SusWhatsappPhone.kt:283 (whatsapp)
 GET /api/v1/connect/:id/login                                  # app/connect/SusConnections.kt:659 ($cid), app/connect/SusWhatsappPhone.kt:88 (whatsapp)
@@ -121,6 +149,7 @@ POST /api/v1/inbox/:id/open                                    # app/inbox/SusIn
 POST /api/v1/inbox/:id/read                                    # app/inbox/SusInboxController.kt:274, app/inbox/SusInboxController.kt:295
 POST /api/v1/inbox/:id/reply                                   # app/notify/SusNotificationActions.kt:194
 GET /api/v1/live                                               # app/live/SusLiveSocket.kt:23 (websocket)
+GET /api/v1/logs                                               # app/circles/SusCirclesStore.kt (refresh)
 GET /api/v1/me                                                 # core/SusEngine.java:1431, app/settings/SusSettingsController.kt:201, app/ui/SusDrawer.kt:183
 GET /api/v1/meetings/v1/people                                 # ms/ServerApi.kt:373 (searchPeople), app/people/PeopleData.kt:82, app/people/PeopleData.kt:102
 GET /api/v1/meetings/v1/people/:pid                            # ms/ServerApi.kt:379 (personCard), app/people/PeopleData.kt:123, app/people/PeopleData.kt:126
@@ -213,6 +242,14 @@ POST /api/v1/tidy/hints/:chatId/continue                       # core/Tidy.java:
 POST /api/v1/tidy/hints/:chatId/dismiss                        # core/Tidy.java:705, app/ui/SusTidy.kt:603
 POST /api/v1/tidy/jobs/:id/dismiss                             # core/Tidy.java:479, app/ui/SusTidy.kt:447
 POST /api/v1/tidy/jobs/:id/retry                               # core/Tidy.java:475, app/ui/SusTidy.kt:414
+GET /api/v1/trust-circles                                      # app/circles/SusCircleController.kt
+POST /api/v1/trust-circles                                     # app/circles/SusCirclesController.kt (new circle)
+DELETE /api/v1/trust-circles/:id                               # app/circles/SusCircleController.kt (delete)
+PATCH /api/v1/trust-circles/:id                                # app/circles/SusCircleController.kt (name, urgent)
+GET /api/v1/trust-circles/:id/auto                             # app/circles/SusCircleController.kt (SusCircleAutoController)
+PUT /api/v1/trust-circles/:id/auto                             # app/circles/SusCircleController.kt (SusCircleAutoController)
+PUT /api/v1/trust-circles/:id/members                          # app/circles/SusCircleController.kt
+PUT /api/v1/trust-circles/:id/policy                           # app/circles/SusCircleController.kt
 POST /api/v1/tts                                               # app/ui/SusReadAloud.kt:252 (via gatewayPlayer, POST at :111)
 POST /api/v1/tts/preview                                       # app/ui/SusReadAloud.kt:79 (via gatewayPlayer, POST at :111)
 GET /api/v1/tts/voices                                         # app/settings/SusReadAloudController.kt:79
@@ -224,3 +261,4 @@ GET /api/v1/uploads/:id                                        # core/GatewayBac
 PATCH /api/v1/uploads/:id                                      # core/GatewayBackend.java:571
 GET /app/suslik.apk                                            # app/ui/SusUpdater.java:212, app/ui/SusUpdater.java:383 (core/UpdateDownload.java:195)
 GET /app/version.json                                          # app/ui/SusUpdater.java:202
+POST asker:/v1/narrow                                          # app/circles/SusCirclesStore.kt (postDirect: a decision while the server is down)

@@ -77,6 +77,12 @@ class SusContourReviewController(context: Context, tdlib: Tdlib, private val con
           if (marked) on = setOf(chips.size)
           chips += SusChipsView.Chip(R.drawable.baseline_format_quote_close_24, label) to { answer(i, if (marked) Contours.UNQUOTE else Contours.QUOTE, null) }
         }
+        // quote.mark: who may be told a fact he marked (circles), bound to sha256 of its text
+        if (marked) whoMayKnowLabel()?.let { label ->
+          chips += SusChipsView.Chip(R.drawable.baseline_group_24, label) to {
+            whoMayKnow("quote:" + i.ref, { l, circles -> me.jagajaga.suslik.core.circles.Circles.quoteMark(l, i.ref, i.text, i.contours.map { it.id }, circles, emptyList()) }, null)
+          }
+        }
       }
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(listOfNotNull(card, chips.takeIf { it.isNotEmpty() }?.let { chipsRow(R.id.btn_suslikContourAnswer, Chips(it, on)) }))

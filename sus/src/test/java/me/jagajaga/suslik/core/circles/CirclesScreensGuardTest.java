@@ -1,0 +1,613 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core.circles;
+
+import org.junit.Test;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * The circles screens (app/…/circles) are a thin client with deliberate exceptions (docs/CIRCLES.md §15.2): every word
+ * is the answer's (`words`, `title`, `text`, `line`) or an app-local word from words.json (CircleWords), never a sentence
+ * of their own; their rows are the Memory page's and the app's chips, with no colours, text views or paints of their
+ * own; the approver key is its own keystore key, apart from the step-up key; a queued signed write keeps its
+ * Idempotency-Key on every try; and every card is verified before it is shown. Read from the sources (run from sus/).
+ */
+// feature: asks.list, circles.edit, askers.list, approvers.manage
+public class CirclesScreensGuardTest {
+  static final Path DIR = Paths.get("../app/src/main/java/me/jagajaga/suslik/circles");
+
+  static List<Path> screens () throws IOException {
+    assertTrue("run from sus/: " + DIR.toAbsolutePath(), Files.isDirectory(DIR));
+    try (Stream<Path> s = Files.list(DIR)) {
+      return s.filter(p -> p.getFileName().toString().endsWith(".kt")).sorted().collect(Collectors.toList());
+    }
+  }
+
+  static String code (String src) {
+    // drop comments: // … and /* … */ (KDoc says what screens do, in words, by design)
+    return src.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("(?m)//.*$", "");
+  }
+
+  static boolean isProse (String t) {
+    String s = t.trim();
+    // a CamelCase identifier (a keystore provider's name) is not a word on screen
+    return !s.isEmpty() && (s.contains(" ") || s.matches("[A-Z][a-z].*")) && !s.matches("[a-z0-9_./:-]+") && !s.matches("[A-Z][a-z]+([A-Z][a-z]+)+");
+  }
+
+  static List<String> ownWords (String path, String src) {
+    List<String> out = new ArrayList<>();
+    String[] lines = code(src).split("\n", -1);
+    Pattern lit = Pattern.compile("\"((?:[^\"\\\\$]|\\\\.)*)\"");
+    for (int i = 0; i < lines.length; i++) {
+      if (lines[i].contains("Log.")) continue;
+      Matcher m = lit.matcher(lines[i]);
+      while (m.find()) {
+        String t = m.group(1);
+        if (isProse(t) && t.matches("(?s).*[A-Za-z].*")) out.add(path + ":" + (i + 1) + " \"" + t + "\"");
+      }
+    }
+    return out;
+  }
+
+  static final Pattern OWN_LOOK = Pattern.compile("0x[Ff][Ff][0-9A-Fa-f]{6}|Color\\.(rgb|argb|parseColor)|\\bTextView\\(|\\bPaints\\.|setTextSize\\(|\\bnew Paint\\(|\\bPaint\\(\\)");
+
+  static String read (Path p) throws IOException {
+    return new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
+  }
+
+  @Test public void noWordsOfTheirOwn () throws IOException {
+    List<String> found = new ArrayList<>();
+    for (Path p : screens()) found.addAll(ownWords(p.getFileName().toString(), read(p)));
+    assertTrue("a circles screen words something itself (use the answer's words or CircleWords):\n" + String.join("\n", found), found.isEmpty());
+  }
+
+  @Test public void noLookOfTheirOwn () throws IOException {
+    List<String> found = new ArrayList<>();
+    for (Path p : screens()) {
+      String[] lines = code(read(p)).split("\n", -1);
+      for (int i = 0; i < lines.length; i++) if (OWN_LOOK.matcher(lines[i]).find()) found.add(p.getFileName() + ":" + (i + 1) + " " + lines[i].trim());
+    }
+    assertTrue("a circles screen styles itself (SusMemoryRows' rows and tiles, SusList's cards, SusChipsView):\n" + String.join("\n", found), found.isEmpty());
+  }
+
+  @Test public void theApproverKeyIsNotTheStepUpKey () throws IOException {
+    String approver = read(DIR.resolve("SusApproverKey.kt"));
+    String stepUp = read(Paths.get("../app/src/main/java/me/jagajaga/suslik/secure/SusPhoneKey.kt"));
+    Matcher a = Pattern.compile("ALIAS = \"([^\"]+)\"").matcher(approver), s = Pattern.compile("ALIAS = \"([^\"]+)\"").matcher(stepUp);
+    assertTrue(a.find() && s.find());
+    assertFalse("the approver key must be its own keystore key", a.group(1).equals(s.group(1)));
+    assertTrue("every signature asks for the user (timeout 0)", approver.contains("setUserAuthenticationParameters(0,"));
+    assertTrue(approver.contains("setUserAuthenticationRequired(true)"));
+  }
+
+  @Test public void aQueuedWriteKeepsItsKey () throws IOException {
+    String store = read(DIR.resolve("SusCirclesStore.kt"));
+    String flush = store.substring(store.indexOf("fun flush("), store.indexOf("fun postDirect("));
+    assertTrue("flush sends each write with the Idempotency-Key it was kept with", flush.contains("next.idem"));
+    assertFalse("flush never makes a new key for a kept write", flush.contains("randomUUID"));
+  }
+
+  @Test public void everyCardIsVerifiedBeforeItIsShown () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("cards come only from AskCard.verify", asks.contains("AskCard.verify("));
+    assertFalse("no card is drawn from the answer's JSON directly", asks.contains("optJSONObject(\"card\")"));
+    assertTrue("a failed card offers only Deny", asks.contains("if (!c.ok())"));
+    String preview = code(read(DIR.resolve("SusAskersController.kt")));
+    assertTrue("a preview's card is verified too", preview.contains("AskCard.verify("));
+  }
+
+  @Test public void namesComeFromTheVerifiedLog () throws IOException {
+    for (Path p : screens()) {
+      String c = code(read(p));
+      assertFalse(p.getFileName() + " reads a name from an answer (names come from the verified changes records)",
+        c.contains("optJSONObject(\"names\")") || c.contains("[\"names\"]"));
+    }
+  }
+
+  /**
+   * Held checks (spec #94): the Send chip is AskCard.sendableInOneTap (never a held card), "Send N ready" takes ready,
+   * unheld cards only, every decision's op comes from Circles.decideOp, and only the held screen confirms a held
+   * verdict, after marking its reason shown in the rows it draws.
+   */
+  /**
+   * A suspended asker's card (PROTOCOL.md §8.4) says so the way a hold does: its status is the "suspended" ready word
+   * (AskCard.workOutReady), and the reason row names it once when no part already does.
+   */
+  /**
+   * A demo state that adds records (suspended) is a new world: a log kept from the one before (its file not yet gone,
+   * or a refresh begun before the reset) would not follow, and the whole page would say the log failed.
+   */
+  @Test public void aDemoResetNeverReadsTheOldWorldsLog () throws IOException {
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    String reset = store.substring(store.indexOf("fun demoReset("));
+    assertTrue("the reset marks the kept log stale", reset.substring(0, reset.indexOf("}")).contains("demoFresh = true"));
+    assertTrue("a stale kept log is not read", store.contains("val kept = if (demoFresh) null else SusCache.read(LOG_KEY)"));
+    String refresh = store.substring(store.indexOf("fun refresh("), store.indexOf("fun demoReset("));
+    assertTrue("only the current log is kept, and only then is it fresh again",
+      refresh.replaceAll("\\s+", " ").contains("if (l === log) { SusCache.write(LOG_KEY, l.toJson().toString()) demoFresh = false }"));
+    assertEquals("an old refresh's failure is not the page's", 2, refresh.split("if \\(l === log\\) logFailure = x.message", -1).length - 1);
+  }
+
+  @Test public void aSuspendedAskersCardSaysWhy () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("More lifts the suspension the card says answers wait for",
+      asks.contains("if (c.readyCode == \"suspended\") w(\"liftSuspension\")?.let { add(it to { liftSuspension(c) }) }")
+      && asks.replaceAll("\\s+", " ").contains("signed(w(\"liftSuspension\").orEmpty(), \"asker.suspend\", listOf(Circles.suspend(log, c.asker(), false)), \"POST\", Circles.CHANGES, c.asker())"));
+    String summary = asks.substring(asks.indexOf("private fun summaryRows("), asks.indexOf("private fun cardRows(")).replaceAll("\\s+", " ");
+    assertTrue("the answers that fell back are listed only under their own count, a row each",
+      summary.contains("if (sum.fellBack.isNotEmpty()) wn(\"summary.fell_back\", sum.fellBackCount)?.let { label -> rows += row(R.id.btn_suslikAsksSummaryLine, R.drawable.baseline_info_24, label, null, SusMemoryRows.GREY) for (x in sum.fellBack) {")
+      && summary.indexOf("for (x in sum.fellBack)") > summary.indexOf("wn(\"summary.fell_back\""));
+    assertTrue("each answer that went is a row of its own, under the count",
+      summary.contains("rows += row(R.id.btn_suslikAsksSummary, R.drawable.baseline_bar_chart_24, title, wn(\"summary.line\", sum.sentCount), SusMemoryRows.PURPLE) for (x in sum.sent) {")
+      && !summary.contains("joinToString"));
+    assertTrue("an answer that went shows his-language preview under it when it differs, as a card does",
+      summary.contains("(x[\"preview\"] as? String)?.takeIf { it.isNotBlank() && it != body }?.let { rows += row(R.id.btn_suslikAsksSummaryLine, R.drawable.baseline_translate_24, it, w(\"label.inYourLanguage\"), SusMemoryRows.GREY) }"));
+    assertTrue("the summary is a card of its own", asks.replaceAll("\\s+", " ").contains("d.optJSONObject(\"summary\")?.let { s -> addCard(summaryRows(s)) }"));
+    assertTrue("the status line is the ready word", asks.contains("else -> cw.ready(c.readyCode, person)"));
+    assertTrue("suspended and no_approval hold the whole card", asks.contains("private val HELD_WHOLE = setOf(\"suspended\", \"no_approval\")"));
+    String rows = asks.replaceAll("\\s+", " ");
+    assertTrue("the reason row says why once, unless a part or the status line already does",
+      rows.contains("if (c.readyCode in HELD_WHOLE && c.parts().none { it[\"status\"] != \"draft\" && it[\"reason\"] == c.readyCode }) { val why = cw.reason(c.readyCode, person) if (why != status) rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, why, null, SusMemoryRows.GREY) }"));
+    String words = new String(Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/words.json")), java.nio.charset.StandardCharsets.UTF_8);
+    for (String k : new String[] {"\"ready.suspended\"", "\"reason.suspended\"", "\"ready.no_approval\"", "\"reason.no_approval\""})
+      assertEquals(k + " in en and ru", 2, words.split(k, -1).length - 1);
+  }
+
+  /** The Asks row counts its grouped lines from the verified cards by desk-core's table (CardRulesTest pins the counts). */
+  @Test public void theAsksRowGroupsByTheDigestsTable () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt"))).replaceAll("\\s+", " ");
+    assertTrue("the digest card's lines are digestLines", asks.contains("for (line in digestLines(d)) rows += row(R.id.btn_suslikAsksDigestLine"));
+    assertTrue("the grouped lines come from the cards", asks.contains("if (whole && DigestGroups.grouped(l.optString(\"id\"))) continue")
+      && asks.contains("out += DigestGroups.lines(DigestGroups.count(cards) { queue.waiting(it) }, a?.optJSONObject(\"words\"))"));
+    assertFalse("no other place reads the digest's lines", asks.replace("val lines = d.optJSONArray(\"lines\")", "").contains("optJSONArray(\"lines\")"));
+  }
+
+  @Test public void aHeldVerdictIsConfirmedOnlyOnItsOwnScreen () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("the Send chip asks the card", asks.contains("if (c.sendableInOneTap()) w(\"send\")"));
+    String batch = asks.substring(asks.indexOf("class SusAsksBatchController"), asks.indexOf("class SusAskEditController"));
+    assertTrue("a batch leaves held cards out", batch.contains("it.ready && !it.signsAlone() && !it.held()"));
+    for (Path p : screens()) {
+      String c = code(read(p));
+      assertFalse(p.getFileName() + " names a decision op itself (Circles.decideOp picks it)", c.contains("\"asks.decide"));
+    }
+    int at = asks.indexOf("class SusAskHeldController");
+    assertTrue("the held screen exists", at >= 0);
+    String before = asks.substring(0, at), held = asks.substring(at);
+    assertFalse("only the held screen confirms a held verdict", before.contains("confirmHeld(") || before.contains("second = true"));
+    String items = held.substring(held.indexOf("override fun items()"), held.indexOf("override fun onClick("));
+    assertTrue("the held screen draws the reasons, then marks them shown", items.indexOf("addCard(reasons)") >= 0
+      && items.indexOf("addCard(reasons)") < items.indexOf("held.shown()"));
+    assertTrue("its button confirms", held.substring(held.indexOf("override fun onClick(")).contains("send.confirmHeld(held)"));
+  }
+
+  // feature: asks.list
+  @Test public void thePreviewIsLabelledInHisLanguageNotATranslation () throws Exception {
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    String rows = base.substring(base.indexOf("fun answerRows("), base.indexOf("class Toggle"));
+    assertTrue("what the asker sees is labelled so", rows.contains("w(\"askerWillSee\""));
+    assertTrue("the preview is the answer in his language", rows.contains("w(\"label.inYourLanguage\")"));
+    assertFalse("the preview is no translation", rows.contains("achineTranslation") || rows.contains("card.translation"));
+    String foreign = base.substring(base.indexOf("fun foreign("));
+    assertTrue("a question's translation is labelled as one", foreign.substring(0, foreign.indexOf("\n  }")).contains("w(\"label.machineTranslation\")"));
+    for (Path p : screens()) assertFalse(p.getFileName() + " labels with card.translation", code(read(p)).contains("\"card.translation\""));
+    for (String lang : new String[] {"en", "ru"}) for (String k : new String[] {"label.inYourLanguage", "label.machineTranslation"})
+      assertTrue(lang + " desk-core words " + k, DemoCircles.coreWords().getJSONObject(lang).has(k));
+  }
+
+  // the demo answers every word a screen asks for: a key it lacks leaves that control out of the captures unseen
+  @Test public void theDemoWordsEveryControl () throws Exception {
+    org.json.JSONObject words = DemoCircles.words();
+    Pattern key = Pattern.compile("(?<![.\\w])w\\(\"([a-z][A-Za-z0-9.]*)\"");
+    List<String> missing = new ArrayList<>();
+    for (Path p : screens()) {
+      Matcher m = key.matcher(code(read(p)));
+      // a key ending in "." is a prefix the screen completes from a state ("line.invite." + state): each state is checked below
+      while (m.find()) if (!m.group(1).endsWith(".") && !words.has(m.group(1)) && !missing.contains(m.group(1))) missing.add(m.group(1));
+    }
+    for (String st : new String[] {"not_opened", "used", "awaiting_confirmation", "expired", "revoked"}) if (!words.has("line.invite." + st)) missing.add("line.invite." + st);
+    // a counted word (wn) is read by its plural forms only
+    Pattern counted = Pattern.compile("(?<![.\\w])wn\\(\"([a-z][A-Za-z0-9.]*)\"");
+    for (Path p : screens()) {
+      Matcher m = counted.matcher(code(read(p)));
+      while (m.find()) for (String f : new String[] {"one", "other"}) if (!words.has(m.group(1) + "#" + f)) missing.add(m.group(1) + "#" + f);
+    }
+    assertTrue("the demo's words lack " + missing, missing.isEmpty());
+  }
+
+  // a count is put into a word only by Plural (its form, then {n}): no screen or engine code fills {n} itself
+  @Test public void countsAreFilledOnlyByPlural () throws Exception {
+    List<Path> files = new ArrayList<>(screens());
+    try (Stream<Path> s = Files.list(java.nio.file.Paths.get("src/main/java/me/jagajaga/suslik/core/circles"))) {
+      s.filter(p -> !p.getFileName().toString().equals("Plural.java")).forEach(files::add);
+    }
+    List<String> fills = new ArrayList<>();
+    for (Path p : files) if (read(p).contains("\"{n}\"")) fills.add(p.getFileName().toString());
+    assertEquals("{n} filled outside Plural", List.of(), fills);
+  }
+
+  // every app-local word a screen reads is in the vendored words.json
+  @Test public void everyLocalWordIsVendored () throws Exception {
+    java.util.Map<String, Object> langs = Dcbor.map(CircleWords.all().get("langs"), "langs");
+    Pattern key = Pattern.compile("\\bcw\\.get\\(\"([a-z][A-Za-z0-9._]*)\"");
+    List<String> missing = new ArrayList<>();
+    for (Path p : screens()) {
+      Matcher m = key.matcher(code(read(p)));
+      while (m.find()) {
+        String k = m.group(1);
+        for (String lang : langs.keySet())
+          if (!Dcbor.map(langs.get(lang), lang).containsKey(k) && !missing.contains(lang + ":" + k)) missing.add(lang + ":" + k);
+      }
+    }
+    assertTrue("words.json lacks " + missing, missing.isEmpty());
+  }
+
+  /**
+   * The words the app has that the vendored file lacks, one line each with what to do: a word served in any language
+   * ([served]: language → keys) or read by a screen ([screenKeys]) that the file ([vendored]: language → words) lacks,
+   * and a [pending] fallback the file already has.
+   */
+  static List<String> findUnvendoredWords (java.util.Map<String, java.util.Map<String, Object>> vendored, java.util.Map<String, java.util.Set<String>> served,
+                                           java.util.Set<String> screenKeys, java.util.Set<String> pending) {
+    java.util.Set<String> left = new java.util.TreeSet<>();
+    for (java.util.Map.Entry<String, java.util.Map<String, Object>> lang : vendored.entrySet()) {
+      for (String k : served.getOrDefault(lang.getKey(), java.util.Collections.emptySet())) if (!lang.getValue().containsKey(k)) left.add(k);
+      for (String k : screenKeys) if (!lang.getValue().containsKey(k)) left.add(k);
+    }
+    List<String> lines = new ArrayList<>();
+    for (String k : left) lines.add(k + " is not in the vendored words.json yet: re-vendor once fd-core adds it, then delete the app's own copy");
+    for (String k : new java.util.TreeSet<>(pending)) if (!left.contains(k)) lines.add(k + " is in the vendored words.json now: delete the app's own copy");
+    return lines;
+  }
+
+  /** Fails with every line [findUnvendoredWords] found. */
+  static void requireVendored (List<String> found) {
+    assertTrue(String.join("\n", found), found.isEmpty());
+  }
+
+  // the local fallbacks are a bridge, not a place for words: the build is red while the app has any word the vendored
+  // file lacks, however it got there (a fallback list or anything else)
+  @Test public void noLocalFallbackWordsAreLeft () throws Exception {
+    java.util.Map<String, Object> langs = Dcbor.map(CircleWords.all().get("langs"), "langs");
+    java.util.Map<String, java.util.Map<String, Object>> vendored = new java.util.LinkedHashMap<>();
+    java.util.Map<String, java.util.Set<String>> served = new java.util.LinkedHashMap<>();
+    for (String lang : langs.keySet()) {
+      vendored.put(lang, Dcbor.map(langs.get(lang), lang));
+      served.put(lang, CircleWords.of(lang).keys());
+    }
+    java.util.Set<String> screenKeys = new java.util.TreeSet<>();
+    Pattern key = Pattern.compile("\\bcw\\.get\\(\"([a-z][A-Za-z0-9._]*)\"");
+    for (Path p : screens()) {
+      Matcher m = key.matcher(code(read(p)));
+      while (m.find()) screenKeys.add(m.group(1));
+    }
+    requireVendored(findUnvendoredWords(vendored, served, screenKeys, java.util.Collections.emptySet()));
+  }
+
+  // the guard above, on fixtures: it fails naming a missing word, asks to drop a vendored fallback, passes a clean set
+  @Test public void theUnvendoredWordsGuardSeesWhatItBans () {
+    java.util.Map<String, java.util.Map<String, Object>> file = new java.util.LinkedHashMap<>();
+    file.put("en", new java.util.HashMap<>(java.util.Map.of("a.one", "One", "a.two", "Two")));
+    file.put("ru", new java.util.HashMap<>(java.util.Map.of("a.one", "Один", "a.two", "Два")));
+    java.util.Map<String, java.util.Set<String>> clean = java.util.Map.of("en", java.util.Set.of("a.one", "a.two"), "ru", java.util.Set.of("a.one", "a.two"));
+    // (1) a word the file lacks, bridged by a fallback: fails, naming that key
+    java.util.Map<String, java.util.Set<String>> bridged = java.util.Map.of("en", java.util.Set.of("a.one", "a.two", "b.new"), "ru", java.util.Set.of("a.one", "a.two", "b.new"));
+    List<String> missing = findUnvendoredWords(file, bridged, java.util.Set.of("a.one", "b.new"), java.util.Set.of("b.new"));
+    assertEquals(List.of("b.new is not in the vendored words.json yet: re-vendor once fd-core adds it, then delete the app's own copy"), missing);
+    try {
+      requireVendored(missing);
+      throw new IllegalStateException("a missing word passed");
+    } catch (AssertionError e) {
+      assertTrue(e.getMessage(), e.getMessage().contains("b.new is not in the vendored words.json yet"));
+    }
+    // a word served (a fallback no screen reads yet) that the file lacks: fails too
+    assertEquals(List.of("b.new is not in the vendored words.json yet: re-vendor once fd-core adds it, then delete the app's own copy"),
+      findUnvendoredWords(file, bridged, java.util.Set.of("a.one"), java.util.Set.of()));
+    // a screen reading a word the file lacks, with no fallback at all: fails too
+    assertEquals(1, findUnvendoredWords(file, clean, java.util.Set.of("c.read"), java.util.Set.of()).size());
+    // (2) a fallback the file already has: delete the app's own copy
+    List<String> stale = findUnvendoredWords(file, clean, java.util.Set.of("a.one"), java.util.Set.of("a.two"));
+    assertEquals(List.of("a.two is in the vendored words.json now: delete the app's own copy"), stale);
+    try {
+      requireVendored(stale);
+      throw new IllegalStateException("a stale fallback passed");
+    } catch (AssertionError e) {
+      assertTrue(e.getMessage(), e.getMessage().contains("delete the app's own copy"));
+    }
+    // (3) clean: nothing
+    assertEquals(List.of(), findUnvendoredWords(file, clean, java.util.Set.of("a.one", "a.two"), java.util.Set.of()));
+    requireVendored(List.of());
+  }
+
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at experimental 95ac6d99,
+  // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
+  static final String CORE_WORDS_SHA256 = "ba573deddea217af6b69c927b0c93a31959b53cbf4fc66d9f848863b4602746e";
+
+  // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
+  // jagajaga/suslik frontdesk/lang/<lang>.json at feat/circles-core e7800330, byte for byte
+  static final java.util.Map<String, String> LANG_PACK_SHA256 = java.util.Map.of(
+    "en", "4ababa2fe79af4b59552e34f1d76fb97d9e8ea945a8d281eed934c028dd42b77",
+    "ru", "781a36ea2568ce45070de0092823bf0eaa1c15f3d535b438b834e69c8f3d9827");
+
+  @Test public void theLanguagePacksAreVendoredAsTheyAre () throws Exception {
+    java.util.Set<String> found = new java.util.TreeSet<>();
+    try (java.util.stream.Stream<java.nio.file.Path> s = Files.list(java.nio.file.Paths.get("src/main/resources/circles/lang"))) {
+      s.forEach(f -> found.add(f.getFileName().toString().replace(".json", "")));
+    }
+    assertEquals("a pack for each language of core_words", new java.util.TreeSet<>(LANG_PACK_SHA256.keySet()), found);
+    for (java.util.Map.Entry<String, String> e : LANG_PACK_SHA256.entrySet()) {
+      assertEquals(e.getKey(), e.getValue(), Proto.hx(Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/lang/" + e.getKey() + ".json"))));
+      assertTrue(e.getKey(), DemoCircles.coreWords().has(e.getKey()));
+    }
+  }
+
+  // the words fd-core added in 89a42951 are asked for by key, with no fallback of the app's own
+  @Test public void theCopiedClockAndApproverWordsAreTheServers () throws Exception {
+    for (String lang : new String[] {"en", "ru"}) {
+      org.json.JSONObject core = DemoCircles.coreWords().getJSONObject(lang);
+      for (String k : new String[] {"asker.reinvite", "line.approver.provisional", "line.approver.suspended"}) assertTrue(lang + " " + k, core.has(k));
+      for (String k : new String[] {"clock.ahead", "clock.behind"}) assertTrue(lang + " " + k, CircleWords.of(lang).get(k, "minutes", "3").contains("3"));
+    }
+    assertTrue(code(read(DIR.resolve("SusAskersController.kt"))).contains("w(\"asker.reinvite\")?.let { label -> options += DeviceAction("));
+    String ap = code(read(DIR.resolve("SusApproversController.kt")));
+    assertTrue(ap.contains("\"provisional\" -> w(\"line.approver.provisional\") ?: return null") && ap.contains("\"suspended\" -> w(\"line.approver.suspended\") ?: return null"));
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    assertTrue(base.contains("cw.get(\"clock.ahead\").orEmpty(), cw.get(\"clock.behind\").orEmpty()"));
+    for (String f : new String[] {"SusAskersController.kt", "SusApproversController.kt", "SusCirclesBase.kt", "SusCirclesStore.kt"}) assertTrue(f, !read(DIR.resolve(f)).contains("PLACEHOLDER_"));
+  }
+
+  // a suspended device (a recovery is removing it) is refused anything but stop.all, asker.revoke and asker.suspend
+  // before it signs, and offers no approve action
+  @Test public void aSuspendedDeviceApprovesNothing () throws IOException {
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    String signed = store.substring(store.indexOf("fun signed("));
+    int check = signed.indexOf("if (suspended(ctx) && !Circles.suspendedMaySign(op, leaves as List<Map<String, Any>>)) return refused(null)");
+    assertTrue("refused before signing", check >= 0 && check < signed.indexOf("Circles.prepare("));
+    assertTrue("kept from every approvers answer", store.contains("keepApprovers(c, JSONObject(it))") && code(read(DIR.resolve("SusApproversController.kt"))).contains("SusCirclesStore.keepApprovers(context(), a)"));
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue("no card actions", asks.contains("if (mayApprove() && !queued && c.state() == \"open\""));
+    assertTrue("no Send N ready", asks.contains("if (mayApprove() && ready.isNotEmpty())"));
+    assertTrue("no digest answers", asks.contains("if (!mayApprove()) continue"));
+    String ap = code(read(DIR.resolve("SusApproversController.kt")));
+    int hide = ap.indexOf("if (!mayApprove()) return@buildList");
+    assertTrue("no add, remove or recovery", hide >= 0 && hide < ap.indexOf("w(\"addDevice\")?.let { button(") && ap.contains("it.kind == \"hardware\" && mayApprove()"));
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    assertTrue("the clock refusal says how far off", base.contains("e.code == \"clock\" && e.serverTime > 0 -> UI.showToast(Circles.clockLine(e.serverTime, System.currentTimeMillis(),"));
+  }
+
+  // an approver change (approver.*, recovery.*, component.*) never reaches circles-queue: every screen that signs one
+  // says needsServer = true, and the store sends one at once (or refuses it) even if a screen forgets
+  @Test public void anApproverChangeIsNeverQueued () throws IOException {
+    Pattern call = Pattern.compile("\\bsigned\\(\\s*[^,]*,\\s*\"((?:approver|recovery|component)\\.[a-z_]+)\"");
+    List<String> queued = new ArrayList<>();
+    int seen = 0;
+    for (Path p : screens()) {
+      String src = code(read(p));
+      Matcher m = call.matcher(src);
+      while (m.find()) {
+        int open = src.indexOf('(', m.start()), depth = 0, end = open;
+        for (; end < src.length(); end++) {
+          char ch = src.charAt(end);
+          if (ch == '(') depth++;
+          else if (ch == ')' && --depth == 0) break;
+        }
+        seen++;
+        if (!src.substring(open, end).contains("needsServer = true")) queued.add(p.getFileName() + ": " + m.group(1));
+      }
+    }
+    assertTrue("the screens sign Remove device and Cancel recovery", seen >= 3);
+    assertTrue("an approver change could be queued (pass needsServer = true):\n" + String.join("\n", queued), queued.isEmpty());
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    String signed = store.substring(store.indexOf("fun signed("));
+    int at = signed.indexOf("val atSend = needsServer || Circles.signedAtSend(op, leaves as List<Map<String, Any>>)");
+    // offline it is refused before it is signed (no prompt for a change that cannot go), as the app's other actions are
+    int pre = signed.indexOf("if (atSend && !me.jagajaga.suslik.cache.SusNet.online()) return refused(GatewayError(0, \"\", \"offline\"))");
+    assertTrue("refused offline before signing", at >= 0 && pre > at && pre < signed.indexOf("SusApproverKey.sign("));
+    // and the refusal does not reload the page, which offline only adds the refresh capsule under the toast
+    String refusedWrite = code(read(DIR.resolve("SusCirclesBase.kt")));
+    refusedWrite = refusedWrite.substring(refusedWrite.indexOf("fun refusedWrite("), refusedWrite.indexOf("fun signed("));
+    assertTrue("no reload after an offline refusal", refusedWrite.contains("Circles.unreachable(e.status, e.message) -> return needsServer()"));
+    int now = signed.indexOf("if (atSend) return signAndSend(");
+    assertTrue("the store decides by the op too", at >= 0 && at < now && now < signed.indexOf("queue(ctx).add(w)")
+      && signed.contains("Circles.Write(method, path, body, about, direct, false)"));
+    // a queue an older version left: its approver changes dropped as it loads, saved, logged, and said once on screen
+    String load = store.substring(store.indexOf("fun queue(c: Context)"), store.indexOf("fun takeDroppedApprover("));
+    int drop = load.indexOf("val gone = q.dropApproverChanges()");
+    assertTrue("dropped as it loads", drop >= 0 && load.indexOf("queue = q") < drop);
+    assertTrue("saved and logged", load.indexOf("saveQueue()", drop) > drop && load.indexOf("android.util.Log.w(\"Suslik\", \"circles queue: dropped", drop) > drop
+      && load.contains("droppedApprover += gone.size") && store.contains("return droppedApprover.also { droppedApprover = 0 }"));
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    String banners = base.substring(base.indexOf("fun MutableList<ListItem>.banners()"));
+    assertTrue("said once, in the answer's words", banners.contains("if (answer != null && SusCirclesStore.takeDroppedApprover(context()) > 0)")
+      && banners.contains("listOfNotNull(w(\"result.refused\"), w(\"needsServer\")).joinToString(\"\\n\")"));
+  }
+
+  // #140's client rules: a change sent at once gets one retry, never two (a 422 clock signed again at the server's time,
+  // a 409 heads signed again at the heads it returned once the log is replayed); a queued one is never signed again for
+  // its clock, but a 409 heads re-signs it once at the current heads; every recovery-key send takes the same path
+  @Test public void aRefusedChangeIsSignedAgainOnceNeverTwice () throws IOException {
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    String once = store.substring(store.indexOf("fun signAndSend("), store.indexOf("fun sendAtOnce("));
+    assertTrue("a change sent at once asks for its retry with what it already tried", once.contains("when (Circles.retry(e, true, clockTried, headsTried)) {"));
+    assertTrue("the clock retry signs at the server's time and spends it", once.contains(
+      "Circles.Retry.CLOCK -> signAndSend(c, tdlib, s, Circles.retryTs(e!!.serverTime, refusedAt, android.os.SystemClock.elapsedRealtime()), true, headsTried)"));
+    assertTrue("the heads retry replays first, checks the heads and spends it", once.contains("Circles.Retry.HEADS -> refresh(ctx, tdlib) {")
+      && once.contains("if (Circles.headsAre(e!!.heads, now)) signAndSend(c, tdlib, s, null, clockTried, true) else s.refused(e)"));
+    assertTrue("anything else is shown", once.contains("else -> s.refused(e)"));
+    String flush = store.substring(store.indexOf("fun flush("), store.indexOf("fun resignQueued("));
+    assertTrue("a queued write: never a clock retry, one heads retry", flush.contains("Circles.retry(e, false, false, next.resigned) == Circles.Retry.HEADS")
+      && flush.contains("q.replace(next, next.needsResign())"));
+    assertTrue("it waits for its new signature, asked once a session", flush.indexOf("if (next.resign) {") < flush.indexOf("send(tdlib, next.method")
+      && flush.contains("if (resignAsked.add(next.idem)) listener?.resign(next)"));
+    String resign = store.substring(store.indexOf("fun resignQueued("), store.indexOf("fun postDirect("));
+    assertTrue("signed again after a replay, once", resign.indexOf("refresh(ctx, tdlib) { ok ->") < resign.indexOf("SusApproverKey.sign(")
+      && resign.contains("queue(ctx).replace(w, w.resignedAs(body))"));
+    String atOnce = store.substring(store.indexOf("fun sendAtOnce("), store.indexOf("fun signContours("));
+    assertTrue("the recovery-key path: the same rule", atOnce.contains("when (Circles.retry(e, true, clockTried, headsTried || replay == null)) {")
+      && atOnce.contains("sendAtOnce(tdlib, method, path, again, signAt, replay, heads, true, headsTried, done)")
+      && atOnce.contains("sendAtOnce(tdlib, method, path, again, signAt, replay, heads, clockTried, true, done)"));
+    String approvers = code(read(DIR.resolve("SusApproversController.kt"))), enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt")));
+    assertTrue("a rotation goes through it", approvers.contains("SusCirclesStore.sendAtOnce(tdlib, \"POST\", Circles.RECOVERY + \"/rotate\", body, signAt,"));
+    assertTrue("a recovered device's add goes through it", enrol.contains("SusCirclesStore.sendAtOnce(tdlib, \"POST\", Circles.APPROVERS, body, signAt, null, { null }, false, false)"));
+    for (String src : new String[] {approvers, enrol}) {
+      assertFalse("no recovery-key change sent without its retry", src.contains("send(tdlib, \"POST\", Circles.RECOVERY + \"/rotate\", body,")
+        || src.contains("send(tdlib, \"POST\", Circles.APPROVERS, body,"));
+      assertFalse("each signature its own counter", src.contains("log.maxCounter(recId) + 1"));
+    }
+    // the server's own words for what it words itself, before any generic reason
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    String refused = base.substring(base.indexOf("fun refusedWrite("), base.indexOf("fun signed("));
+    int words = refused.indexOf("Circles.refusalWords(e) != null -> UI.showToast(Circles.refusalWords(e), Toast.LENGTH_LONG)");
+    assertTrue("the server's words first", words > 0 && words < refused.indexOf("e.code == \"clock\" && e.serverTime > 0") && words < refused.indexOf("PlainReason.of("));
+    assertTrue("a screen re-signs what waits", base.contains("override fun resign(w: Circles.Write) {")
+      && base.contains("SusCirclesStore.resignQueued(this, tdlib, w, answer?.optString(\"title\").orEmpty())"));
+  }
+
+  // the banner and the approvers list come from what the phone holds (its pin, its kept log), never from a fetch:
+  // an enrolled phone opened offline shows its list, never "set up circles first"
+  @Test public void enrolmentIsThePhonesOwn () throws IOException {
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    assertTrue("decided from the pin and the kept log", store.contains("fun deviceState(c: Context): CircleLog.DeviceState = Circles.deviceState(pinned(c), log(c), SusApproverKey.keyId(), System.currentTimeMillis())"));
+    assertTrue("a log not known yet has no banner", store.contains("CircleLog.DeviceState.APPROVER, CircleLog.DeviceState.UNKNOWN -> null"));
+    String log = store.substring(store.indexOf("fun log(c: Context): CircleLog?"), store.indexOf("fun refresh(c: Context"));
+    assertTrue("the log is the kept copy", log.contains("SusCache.read(LOG_KEY)") && !log.contains("send("));
+    String ap = code(read(DIR.resolve("SusApproversController.kt")));
+    String items = ap.substring(ap.indexOf("override fun items()"), ap.indexOf("override fun onClick("));
+    assertTrue("the list is the kept log's", items.contains("val log = SusCirclesStore.log(context())") && items.contains("if (log?.verified() == true) {"));
+  }
+
+  // a device GET /askers flags as copied (copied_at) is red and offers Revoke (red) and Re-invite, nothing to confirm,
+  // in the app's item-menu sheet headed by the device it acts on: its row's title and its state line
+  @Test public void aCopiedDeviceOffersRevokeAndReinvite () throws IOException {
+    String askers = code(read(DIR.resolve("SusAskersController.kt")));
+    assertTrue("flagged by copied_at", askers.contains("d.has(\"copied_at\") && !d.isNull(\"copied_at\")"));
+    assertTrue("red whatever its state", askers.contains("if (copied(d)) SusMemoryRows.RED else"));
+    String dev = askers.substring(askers.indexOf("private fun device("), askers.indexOf("private fun copied("));
+    String c = dev.substring(dev.indexOf("if (copied(d)) {"), dev.indexOf("} else {"));
+    assertTrue("Revoke, red", c.contains("w(\"revoke\")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceRevoke, label, ViewController.OptionColor.RED, R.drawable.baseline_delete_24) { revokeDevice(log, label, asker, credSha) } }"));
+    assertTrue("Re-invite", c.contains("w(\"asker.reinvite\")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceReinvite, label, ViewController.OptionColor.NORMAL, R.drawable.baseline_person_add_24) { invite(log) } }"));
+    assertTrue("nothing else", c.split("options \\+=", -1).length == 3);
+    assertTrue("headed by the row's title and its state line", dev.contains("val header = listOf(title, d.optString(\"line\"))") && dev.contains("showOptions(header, "));
+    assertTrue("the colours are passed", dev.contains("options.map { it.color }.toIntArray()"));
+    assertTrue("not a bare list", !dev.contains("choose("));
+  }
+
+  @Test public void theServerWordsAreVendoredAsTheyAre () throws Exception {
+    byte[] b = Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/core_words.json"));
+    assertEquals(CORE_WORDS_SHA256, Proto.hx(b));
+    org.json.JSONObject en = DemoCircles.coreWords().getJSONObject("en"), ru = DemoCircles.coreWords().getJSONObject("ru");
+    java.util.Set<String> missing = new java.util.TreeSet<>();
+    // the same words in each language; a counted word ("<key>#<form>") with each of its language's forms
+    java.util.Map<String, String[]> forms = java.util.Map.of("en", new String[] {"one", "other"}, "ru", new String[] {"one", "few", "many", "other"});
+    java.util.Map<String, java.util.Set<String>> bare = new java.util.HashMap<>();
+    for (String lang : forms.keySet()) {
+      org.json.JSONObject w = DemoCircles.coreWords().getJSONObject(lang);
+      assertEquals(lang + " words say their language", lang, w.optString("lang"));
+      java.util.Set<String> keys = new java.util.TreeSet<>();
+      for (java.util.Iterator<String> it = w.keys(); it.hasNext(); ) {
+        String k = it.next();
+        if (k.contains("#")) {
+          String base = k.substring(0, k.indexOf('#'));
+          keys.add(base);
+          assertFalse(lang + ": a counted word has no bare key: " + base, w.has(base));
+          for (String f : forms.get(lang)) if (!w.has(base + "#" + f)) missing.add(lang + ":" + base + "#" + f);
+        } else keys.add(k);
+      }
+      bare.put(lang, keys);
+    }
+    for (String k : bare.get("en")) if (!bare.get("ru").contains(k)) missing.add("ru:" + k);
+    for (String k : bare.get("ru")) if (!bare.get("en").contains(k)) missing.add("en:" + k);
+    assertTrue("each language has every word: " + missing, missing.isEmpty());
+  }
+
+  // the side menu's Asks badge and the Asks page's line are one count (AsksCount), never two
+  @Test public void theAsksBadgeAndLineAreOneCount () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    String line = asks.substring(asks.indexOf("private fun asksLine()"), asks.indexOf("private fun MutableList<ListItem>.digestCard"));
+    assertTrue("the line is AsksCount's", line.contains("SusCirclesStore.keepAsksWaiting(") && line.contains(".line("));
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    assertTrue("the badge is kept from AsksCount", store.contains("AsksCount.of("));
+    String drawer = code(read(DIR.resolve("../ui/SusDrawer.kt")));
+    assertTrue("the side menu's badge is the kept count", drawer.contains("R.id.btn_suslikAsks -> UI.getContext()?.let { me.jagajaga.suslik.circles.SusCirclesStore.asksWaiting(it) }"));
+    // the menu is built once: Asks joins it when it opens, once circles is known here, right after Inbox
+    String onShow = drawer.substring(drawer.indexOf("fun onShow("), drawer.indexOf("private fun refreshRows("));
+    assertTrue("the menu syncs its Asks row as it opens", onShow.contains("syncAsksRow(adapter)"));
+    assertTrue("Asks goes in after Inbox", onShow.contains("adapter.indexOfViewById(R.id.btn_suslikInbox).takeIf { it >= 0 }?.let { adapter.addItem(it + 1, want) }"));
+    for (Path p : screens()) {
+      String c = code(read(p));
+      assertFalse(p.getFileName() + " counts waiting asks itself", c.contains("\"line.asks\""));
+    }
+  }
+
+  // the invite link's owner name (n): a field next to the link and its QR, which follow it in place; every link has it
+  @Test public void theInviteNameSitsWithTheLinkAndReachesIt () throws IOException {
+    String askers = code(read(DIR.resolve("SusAskersController.kt")));
+    String person = askers.substring(askers.indexOf("class SusAskerController"));
+    String card = person.substring(person.indexOf("link?.let { l ->"), person.indexOf("addCard(rows)"));
+    assertTrue("the field sits over the link's card, worded by the server, its note right under it",
+      card.replaceAll("\\s+", " ").contains("linkName.setString(label) addCard(listOf(linkName)) w(\"invite.name_note\")?.let { addNote(it) }") && card.contains("if (link != null) w(\"invite.name_label\")?.let { label ->"));
+    assertTrue("the link row and the QR show the link with the name", card.contains("rows += linkRow(l)") && card.contains("qrRow(R.id.btn_suslikAskerQr, shown(l))"));
+    assertTrue("the field starts with the owner's name", person.contains(".setStringValue(SusCirclesStore.inviteName(context))"));
+    assertTrue("shown is the made link with the field's name", person.contains("Circles.withName(l, linkName.stringValue)"));
+    assertTrue("the link row shows the link's start and copies the link with the name",
+      person.contains("linkRow(l: String): ListItem = row(R.id.btn_suslikAskerLink, R.drawable.baseline_link_24, linkStart(l), w(\"link\"), SusMemoryRows.GREEN, shown(l))"));
+    assertTrue("the row shows the host only (a longer token wraps on a phone)",
+      read(DIR.resolve("SusAskersController.kt")).contains("fun linkStart(link: String): String = link.removePrefix(\"https://\").substringBefore(\"/#\") + \"/\\u2026\""));
+    assertTrue("the field follows his display name until he types", person.contains("if (!nameEdited) linkName.setStringValue(SusCirclesStore.inviteName(context()))")
+      && person.contains("if (text != SusCirclesStore.inviteName(context())) nameEdited = true"));
+    String onText = person.substring(person.indexOf("override fun onText("), person.indexOf("private fun pickCircle("));
+    assertTrue("an edit changes the link row and the QR in place", onText.contains("adapter.setItem(it, linkRow(l))") && onText.contains("adapter.setItem(it, qrRow(R.id.btn_suslikAskerQr, shown(l)))"));
+    assertFalse("an edit rebuilds nothing (the field keeps its focus) and signs nothing", onText.contains("rebuild()") || onText.contains("load()") || onText.contains("signed("));
+    assertTrue("a new invite's link has the name", person.contains("link = inv.link(h, log.pinned, linkName.stringValue)"));
+    assertTrue("Re-invite everyone's links have it, unasked", askers.contains("val name = SusCirclesStore.inviteName(context())") && askers.contains("inv.link(h, log.pinned, name)"));
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    assertTrue("the prefill is InviteName's", store.contains("InviteName.prefill(log(c), ownerName(c))"));
+    assertTrue("the cut is ICU's clusters", store.contains("InviteName.clusters = ") && store.contains("android.icu.text.BreakIterator.getCharacterInstance()"));
+    String settings = code(read(DIR.resolve("SusCirclesController.kt")));
+    assertTrue("the settings answer's owner name is kept", settings.contains("SusCirclesStore.keepOwnerName(context(), o.optJSONObject(\"owner_name\")?.optString(\"value\"))"));
+  }
+
+  // Remember shows what its leaf says and is checked before he confirms it
+  @Test public void rememberShowsItsLeaf () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    String r = asks.substring(asks.indexOf("private fun remember("), asks.indexOf("private fun sendOnce("));
+    assertTrue("the leaf is checked", r.contains("c.checkWiden(leaf)"));
+    assertTrue("what is shown is the leaf's", r.contains("AskCard.widenShown(leaf,") && !r.contains("(c.widen()"));
+    assertTrue("in widen.confirm's words, which name the person", r.contains("Circles.widenConfirm(shown,"));
+    assertTrue("he confirms it before it is signed", r.indexOf("confirm(") < r.indexOf("sendOne("));
+  }
+
+  // a device row comes from Circles.deviceRow: its fingerprint never in the title
+  @Test public void aDeviceRowIsTheOneFunctions () throws IOException {
+    String askers = code(read(DIR.resolve("SusAskersController.kt")));
+    assertTrue("the person page's device rows", askers.contains("Circles.deviceRow(w(\"device.passkey\")"));
+    for (Path p : screens()) assertFalse(p.getFileName() + " shows a key hash itself", code(read(p)).contains("\"cred_sha256\").take("));
+  }
+
+  @Test public void theScanSeesWhatItBans () {
+    assertFalse(ownWords("x.kt", "addNote(\"Nothing to check here.\")").isEmpty());
+    assertFalse(ownWords("x.kt", "button(R.id.x, 0, \"Save\")").isEmpty());
+    assertTrue(ownWords("x.kt", "w(\"sendReady\", \"n\" to n)").isEmpty());
+    assertTrue(ownWords("x.kt", "joinToString(\" · \")").isEmpty());
+    assertTrue(ownWords("x.kt", "// Send the ready ones").isEmpty());
+    assertTrue(ownWords("x.kt", "KeyStore.getInstance(\"AndroidKeyStore\")").isEmpty());
+    assertTrue(OWN_LOOK.matcher("val c = 0xFF22B3A0.toInt()").find());
+  }
+}

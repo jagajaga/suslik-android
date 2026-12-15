@@ -639,7 +639,7 @@ public final class DemoContours {
   static JSONObject words () throws JSONException {
     return new JSONObject().put("save", "Save").put("cancel", "Cancel").put("rename", "Rename").put("merge", "Merge into…")
       .put("split", "Split in two").put("delete", "Delete").put("right", "Right").put("moveTo", "Move to…").put("also", "Also…")
-      .put("quote", "May be quoted").put("unquote", "Not quoted").put("addContour", "Add a contour").put("name", "Name")
+      .put("quote", "May be quoted").put("unquote", "Not quoted").put("whoMayKnow", "Who may be told").put("addContour", "Add a contour").put("name", "Name")
       .put("description", "Description").put("needsServer", "This needs your server online.").put("review", "Check items")
       .put("search", "Search facts").put("neverOut", "Never leaves").put("quotableOk", "May be quoted")
       .put("addStatement", "Add a sentence").put("edit", "Edit").put("contours", "Contours")

@@ -77,7 +77,8 @@ object GlassPages {
     val f = DeepGlass.family() ?: return
     val count = parent.childCount
     if (count == 0) return
-    val l = margin; val r = parent.width - margin
+    // inside the list's side padding (a page capped to a width centres its list with it)
+    val l = parent.paddingLeft + margin; val r = parent.width - parent.paddingRight - margin
     val adapter = parent.adapter ?: return
     val offscreen = radius * 2f + Glass.dp(40f)
     var start = Float.NaN

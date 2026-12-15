@@ -90,6 +90,12 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       }
       add(ListItem(ListItem.TYPE_SEPARATOR))
       add(row(R.id.btn_suslikSecure, R.drawable.baseline_security_24, me.jagajaga.suslik.secure.SusSecretsController.title()))
+      // feature: circles.edit
+      // Settings ▸ Circles, only on a server with circles (GET /api/v1/circles/state answers; its title is the server's)
+      me.jagajaga.suslik.circles.SusCirclesStore.circlesTitle(context())?.takeIf { me.jagajaga.suslik.circles.SusCirclesStore.present(context()) }?.let { t ->
+        add(ListItem(ListItem.TYPE_SEPARATOR))
+        add(row(R.id.btn_suslikCirclesSettings, R.drawable.baseline_group_24, t))
+      }
       // feature: settings.backups
       // only on a server that sends a backup summary
       if (connections && me.jagajaga.suslik.connect.SusConnect.overview?.backup != null) {
@@ -223,6 +229,8 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
     api("GET", "/api/v1/passkeys") { j -> passkeys = j.optJSONArray("passkeys")?.length() ?: 0; refresh(R.id.btn_suslikPasskeys) }
     SusTelegramMirror.load(context(), tdlib, null) // so Interface → Chats knows whether to offer the Telegram copy
     api("GET", "/api/v1/devices") { j -> devices = j.optJSONArray("devices")?.length() ?: 0; refresh(R.id.btn_suslikDevices) }
+    // feature: circles.edit
+    if (owner) me.jagajaga.suslik.circles.SusCirclesStore.probe(context()) { changed -> if (changed && !isDestroyed) UI.post { rebuild() } }
     if (owner) me.jagajaga.suslik.secure.SusSecrets.loadSelfadmin(null) { j ->
       if (isDestroyed || j == null) return@loadSelfadmin
       secureWaiting = j.optJSONArray("pending")?.length() ?: 0
@@ -264,6 +272,7 @@ class SusSettingsController(context: Context, tdlib: Tdlib) : SusList(context, t
       })
       R.id.btn_suslikMeetingSettings -> navigateTo(SusMeetingSettingsController(context(), tdlib))
       R.id.btn_suslikSecure -> navigateTo(me.jagajaga.suslik.secure.SusSecretsController(context(), tdlib))
+      R.id.btn_suslikCirclesSettings -> navigateTo(me.jagajaga.suslik.circles.SusCirclesController(context(), tdlib))
       R.id.btn_suslikBackups -> navigateTo(SusBackupsController(context(), tdlib))
       R.id.btn_suslikConnections -> navigateTo(me.jagajaga.suslik.connect.SusConnectionsController(context(), tdlib))
       R.id.btn_suslikReadAloud -> navigateTo(SusReadAloudController(context(), tdlib))

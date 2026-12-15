@@ -4,6 +4,8 @@
  */
 package me.jagajaga.suslik.core;
 
+import org.json.JSONObject;
+
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -43,46 +45,125 @@ public final class Freshness {
     return Failure.OFFLINE;
   }
 
+  // ------------------------------------------------------------------------------------------ the words
+
+  /**
+   * The component's words in [lang] (a language tag, "ru-RU" → "ru"), from the resource freshness/words.json; English
+   * when it has no pack for the language. Nothing here words anything itself (FreshnessWordsTest).
+   */
+  public static final class Words {
+    private final JSONObject w;
+    public final String lang;
+
+    private Words (String lang, JSONObject w) {
+      this.lang = lang;
+      this.w = w;
+    }
+
+    /** [key]'s word with each {name} of [kv] (name, value, …) filled. */
+    public String get (String key, Object... kv) {
+      String s = w.optString(key, null);
+      if (s == null) throw new IllegalStateException("freshness words have no " + key + " in " + lang);
+      for (int i = 0; i + 1 < kv.length; i += 2) s = s.replace("{" + kv[i] + "}", String.valueOf(kv[i + 1]));
+      return s;
+    }
+
+    /** [key]'s counted word for [n] ("<key>#<form>", circles Plural), {n} filled. */
+    public String count (String key, long n) {
+      String s = me.jagajaga.suslik.core.circles.Plural.word(k -> w.optString(k, null), key, n);
+      if (s == null) throw new IllegalStateException("freshness words have no " + key + " for " + n + " in " + lang);
+      return s;
+    }
+  }
+
+  private static volatile JSONObject all;
+
+  private static JSONObject all () {
+    JSONObject a = all;
+    if (a != null) return a;
+    try (java.io.InputStream in = Freshness.class.getClassLoader().getResourceAsStream("freshness/words.json")) {
+      if (in == null) throw new IllegalStateException("the freshness words are not in the build");
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      byte[] buf = new byte[8192];
+      int n;
+      while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+      a = new JSONObject(new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8)).getJSONObject("langs");
+    } catch (Exception e) { // Android's JSONException is checked
+      throw new IllegalStateException(e);
+    }
+    all = a;
+    return a;
+  }
+
+  public static Words words (String lang) {
+    String l = lang == null ? "en" : lang.toLowerCase(Locale.ROOT);
+    int dash = l.indexOf('-');
+    if (dash > 0) l = l.substring(0, dash);
+    JSONObject langs = all();
+    if (!langs.has(l)) l = "en";
+    return new Words(l, langs.optJSONObject(l));
+  }
+
+  /** The words in the phone's language. */
+  public static Words words () {
+    return words(Locale.getDefault().getLanguage());
+  }
+
   public static String updating () {
-    return "Updating…";
+    return words().get("updating");
   }
 
   public static String couldNotUpdate () {
-    return "Couldn't update";
+    return words().get("couldNotUpdate");
   }
 
   public static String retry () {
-    return "Retry";
+    return words().get("retry");
   }
 
   public static String tryAgain () {
-    return "Try Again";
+    return words().get("tryAgain");
   }
 
   /** "Offline · updated 5 min ago"; [savedAt] 0 (unknown): "Offline". */
   public static String offline (long savedAt, long now) {
-    String head = "Offline";
-    if (savedAt <= 0) return head;
-    return head + " · updated " + age(savedAt, now);
+    Words w = words();
+    return savedAt <= 0 ? w.get("offline") : w.get("offlineUpdated", "age", age(w, savedAt, now));
   }
 
-  /** "just now", "5 min ago", "3 h ago", "1 day ago", "12 days ago" ([When#ago]); [then], [now] in milliseconds. */
+  /** "just now", "5 min ago", "3 h ago", "1 day ago", "12 days ago"; [then], [now] in milliseconds. */
   public static String age (long then, long now) {
-    return When.ago(then / 1000L, now / 1000L);
+    return age(words(), then, now);
+  }
+
+  static String age (Words w, long then, long now) {
+    long s = Math.max(0, now / 1000L - then / 1000L);
+    if (s < 60) return w.get("age.now");
+    long m = s / 60;
+    if (m < 60) return w.get("age.min", "n", m);
+    long h = m / 60;
+    if (h < 24) return w.get("age.h", "n", h);
+    return w.count("age.day", h / 24);
+  }
+
+  /** "Not signed in": a page asked before there is an account to ask with. */
+  public static String notSignedIn () {
+    return words().get("notSignedIn");
   }
 
 
   /** A page with nothing saved whose load failed: what it says instead of a spinner. */
   public static String nothingSaved (Failure f, String serverMessage) {
+    Words w = words();
     switch (f) {
       case OFFLINE:
-        return "You're offline. This page hasn't been saved on this device yet.";
+        return w.get("nothingSaved.offline");
       case TIMEOUT:
-        return "The server didn't answer in " + READ_TIMEOUT_S + " s.";
+        return w.get("nothingSaved.timeout", "s", READ_TIMEOUT_S);
       case UNREACHABLE:
-        return "Couldn't reach the server.";
+        return w.get("nothingSaved.unreachable");
       default:
-        return serverMessage != null && !serverMessage.isEmpty() ? serverMessage : "Couldn't load.";
+        return serverMessage != null && !serverMessage.isEmpty() ? serverMessage : w.get("nothingSaved.server");
     }
   }
 
@@ -148,15 +229,14 @@ public final class Freshness {
    * engine's name for it ("title", "archived", "muted", "markedUnread", "read", or the app's request key).
    */
   public static String refused (String what, String serverMessage) {
-    String thing;
     String w = what == null ? "" : what;
     if (w.equals(SusEngine.ORGANISER_REFUSED) && serverMessage != null && !serverMessage.isEmpty()) return serverMessage; // a whole sentence
-    if (w.equals("title")) thing = "The chat's name was not changed";
-    else if (w.equals("archived")) thing = "The archive was not changed";
-    else if (w.equals("muted")) thing = "The chat's sound was not changed";
-    else if (w.equals("markedUnread")) thing = "The unread mark was not changed";
-    else if (w.startsWith("inbox:")) thing = "The Inbox was not changed";
-    else thing = "The change was not saved";
-    return serverMessage != null && !serverMessage.isEmpty() ? thing + ": " + serverMessage : thing + ".";
+    String key;
+    if (w.equals("title") || w.equals("archived") || w.equals("muted") || w.equals("markedUnread")) key = w;
+    else if (w.startsWith("inbox:")) key = "inbox";
+    else key = "other";
+    Words words = words();
+    String thing = words.get("refused." + key);
+    return serverMessage != null && !serverMessage.isEmpty() ? words.get("refused.because", "thing", thing, "reason", serverMessage) : words.get("refused.alone", "thing", thing);
   }
 }

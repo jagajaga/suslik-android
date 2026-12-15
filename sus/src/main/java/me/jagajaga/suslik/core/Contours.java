@@ -45,7 +45,7 @@ public final class Contours {
 
   /** The keys of [Words] the screens use (the server words each; a missing key leaves its button out). */
   public static final String W_SAVE = "save", W_CANCEL = "cancel", W_RENAME = "rename", W_MERGE = "merge", W_SPLIT = "split",
-    W_DELETE = "delete", W_RIGHT = "right", W_MOVE_TO = "moveTo", W_ALSO = "also", W_QUOTE = "quote", W_UNQUOTE = "unquote",
+    W_DELETE = "delete", W_RIGHT = "right", W_MOVE_TO = "moveTo", W_ALSO = "also", W_QUOTE = "quote", W_UNQUOTE = "unquote", W_WHO_MAY_KNOW = "whoMayKnow",
     W_ADD_CONTOUR = "addContour", W_NAME = "name", W_DESCRIPTION = "description", W_NEEDS_SERVER = "needsServer",
     // not named in the contract's list (its "…"): reported to the server's author
     W_REVIEW = "review", W_SEARCH = "search", W_NEVER_OUT = "neverOut", W_QUOTABLE_OK = "quotableOk",
@@ -419,6 +419,11 @@ public final class Contours {
 
   public static final class Named {
     public final String id, name;
+
+    /** A named id for a pick list (the circles a statement may reach use the contour picker). */
+    public static Named of (String id, String name) {
+      return new Named(id, name);
+    }
 
     Named (String id, String name) {
       this.id = id;

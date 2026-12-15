@@ -74,7 +74,7 @@ abstract class SusContoursBase(context: Context, tdlib: Tdlib) : SusList(context
     SusContoursStore.now(tdlib, r) { json, error, body, unreachable ->
       if (isDestroyed) return@now
       when {
-        json != null -> then(json)
+        json != null -> { then(json); signContoursAfter(r) }
         unreachable -> needsServer()
         error != null -> refused(r, error, body)
       }
@@ -142,6 +142,46 @@ abstract class SusContoursBase(context: Context, tdlib: Tdlib) : SusList(context
 
   override fun answered(r: Contours.Request, json: String) {
     if (!isDestroyed) load()
+    signContoursAfter(r)
+  }
+
+  /**
+   * Circles phase 2: after a change to the contours themselves (not a label or a floor), the release path needs a
+   * signed contours.set with every contour's flags as they are now (me.jagajaga.suslik.circles.SusCirclesStore).
+   */
+  // feature: contours.edit
+  protected fun signContoursAfter(r: Contours.Request) {
+    if (r.method == "GET" || r.path == Contours.LABELS || r.path == Contours.FLOORS || r.path.startsWith(Contours.STATEMENTS) || r.path == Contours.PREVIEW) return
+    if (!r.path.startsWith(Contours.PATH)) return
+    me.jagajaga.suslik.circles.SusCirclesStore.signContours(this, tdlib, SusContoursStore.keptPage(context()))
+  }
+
+  /**
+   * Circles phase 2: "Who may be told" for a statement or a quotable fact, only on a device that approves with a
+   * verified log (and once the server's words carry the label).
+   */
+  // feature: statements.edit, contours.quote
+  protected fun whoMayKnowLabel(): String? = w(Contours.W_WHO_MAY_KNOW)?.takeIf {
+    me.jagajaga.suslik.circles.SusCirclesStore.log(context())?.verified() == true &&
+      me.jagajaga.suslik.circles.SusCirclesStore.deviceState(context()) == me.jagajaga.suslik.core.circles.CircleLog.DeviceState.APPROVER
+  }
+
+  /**
+   * The circles that may be told [obj] (statement:<st> or quote:<key>), ticked as its newest mark has them; Save signs
+   * the mark [leafFor] builds (statement.mark / quote.mark), with [extra] (a content row) beside it.
+   */
+  protected fun whoMayKnow(obj: String, leafFor: (me.jagajaga.suslik.core.circles.CircleLog, List<String>) -> Map<String, Any?>, extra: Map<String, Any?>?) {
+    val l = me.jagajaga.suslik.circles.SusCirclesStore.log(context()) ?: return
+    val label = whoMayKnowLabel() ?: return
+    val circles = l.circles().map { Contours.Named.of(it, l.circleName(it) ?: it) }
+    val receivers = l.state().latest("release", obj)?.body()?.get("receivers") as? Map<*, *>
+    val ticked = (receivers?.get("circles") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
+    pickContours(label, circles, ticked) { ids ->
+      val leaf = leafFor(l, ids)
+      me.jagajaga.suslik.circles.SusCirclesStore.signed(this, tdlib, w(Contours.W_SAVE) ?: label, label, leaf["op"] as String, listOf(leaf), extra,
+        "POST", me.jagajaga.suslik.core.circles.Circles.CHANGES, obj, false, false,
+        { e -> if (e != null) UI.showToast(PlainReason.of(e.status, e.message), Toast.LENGTH_LONG) }) { if (!isDestroyed) rebuild() }
+    }
   }
 
   /** Rows are the Memory page's rows. */

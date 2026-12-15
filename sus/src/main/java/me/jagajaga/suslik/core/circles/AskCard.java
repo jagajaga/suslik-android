@@ -1,0 +1,698 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core.circles;
+
+import org.json.JSONObject;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * One ask's card as the owner's app sees it (docs/CIRCLES.md §8.2–§8.4, §15.2; PROTOCOL.md §10; suslik docs/API.md
+ * "Asks"). The app verifies every card and refuses one that fails: desk-core's signature (kind `card`) against the
+ * genesis' desk-core key; the question's canonical ask against its asker assertion, under a credential the askers chain
+ * accepts for that asker; the parse against desk-llm-proxy's key and the same ask; the flag statement against the day
+ * signer's; the receipt against desk-gate's. It then works out "ready" itself from those signed inputs, whatever the
+ * card's `ready` says, and builds the decision leaves from the exact card it verified.
+ */
+public final class AskCard {
+  public static final Set<String> QUOTE_INTENTS = Proto.set("recommendation", "preference", "status");
+  /** Intents whose answer reads the day table: the flag statement must say "no flag" for them. */
+  public static final Set<String> DAY_INTENTS = Proto.set("availability", "plans", "meeting_request");
+
+  /** Why a card is refused (shown as card.failed, never with the card's own words). */
+  public enum Failure { NONE, UPDATE, CARD_SIGNATURE, QUESTION, ASSERTION, PARSE, FLAG, RECEIPT, NO_LOG }
+
+  public final Map<String, Object> item;
+  public final Map<String, Object> card;
+  public final String cardSha;
+  public Failure failure = Failure.NONE;
+  public String failureDetail = "";
+  /** The credential (its key hash) whose assertion carried the question. */
+  public String credSha;
+  public boolean ready;
+  /** The app's ready code (words ready.&lt;code&gt;). */
+  public String readyCode = "no_draft";
+  public boolean receiptVerified, flagVerified, parseVerified, deviceConfirmed;
+
+  private AskCard (Map<String, Object> item, Map<String, Object> card, String cardSha) {
+    this.item = item;
+    this.card = card;
+    this.cardSha = cardSha;
+  }
+
+  public boolean ok () {
+    return failure == Failure.NONE;
+  }
+
+  // ------------------------------------------------------------------------------------------ fields
+
+  public String id () {
+    return str(card, "id");
+  }
+
+  public String ask () {
+    return str(card, "ask");
+  }
+
+  public String person () {
+    return str(card, "person");
+  }
+
+  public String asker () {
+    return str(card, "asker");
+  }
+
+  public String circle () {
+    return str(card, "circle");
+  }
+
+  public String state () {
+    return str(card, "state");
+  }
+
+  public Map<String, Object> question () {
+    return map(card.get("question"));
+  }
+
+  public Map<String, Object> askObj () {
+    return map(question().get("ask"));
+  }
+
+  public String questionText () {
+    return str(askObj(), "text");
+  }
+
+  public boolean ownerOnly () {
+    return Boolean.TRUE.equals(askObj().get("owner_only"));
+  }
+
+  public Map<String, Object> body () {
+    return map(card.get("body"));
+  }
+
+  public boolean hasBody () {
+    return card.get("body") instanceof Map;
+  }
+
+  /**
+   * Whether this card's last draft check came back held (the item's `check`, PROTOCOL.md §10): it is never ready, never
+   * in a batch and never sent in one tap; only Edit's second step, after the held reason was shown, may confirm it.
+   */
+  public boolean held () {
+    if (!(item.get("check") instanceof Map)) return false;
+    Map<String, Object> check = map(item.get("check"));
+    if (!(check.get("verdict") instanceof Map)) return false;
+    Map<String, Object> v = map(check.get("verdict"));
+    return v.get("obj") instanceof Map && "held".equals(map(v.get("obj")).get("class"));
+  }
+
+  /** The Send chip: an open, verified card whose body answers every part, and not held (nor its asker suspended). */
+  public boolean sendableInOneTap () {
+    if (!ok() || !"open".equals(state()) || !hasBody() || held() || "suspended".equals(readyCode)) return false;
+    for (Map<String, Object> p : parts()) if (!"draft".equals(p.get("status"))) return false;
+    return true;
+  }
+
+  public String bodyText () {
+    return str(body(), "text");
+  }
+
+  public String preview () {
+    return str(body(), "preview");
+  }
+
+  @SuppressWarnings("unchecked")
+  public List<Map<String, Object>> parts () {
+    List<Map<String, Object>> out = new ArrayList<>();
+    if (card.get("parts") instanceof List) for (Object o : (List<Object>) card.get("parts")) if (o instanceof Map) out.add((Map<String, Object>) o);
+    return out;
+  }
+
+  @SuppressWarnings("unchecked")
+  public List<Map<String, Object>> risks () {
+    List<Map<String, Object>> out = new ArrayList<>();
+    if (card.get("risk") instanceof List) for (Object o : (List<Object>) card.get("risk")) if (o instanceof Map) out.add((Map<String, Object>) o);
+    return out;
+  }
+
+  public Map<String, Object> widen () {
+    return card.get("widen") instanceof Map ? map(card.get("widen")) : null;
+  }
+
+  public boolean blocking () {
+    for (Map<String, Object> r : risks()) if (Boolean.TRUE.equals(r.get("blocking"))) return true;
+    return false;
+  }
+
+  /** The translations desk-llm-proxy signed (machine output, shown inside the "someone else's words" component). */
+  @SuppressWarnings("unchecked")
+  public List<Map<String, Object>> translations () {
+    Object p = card.get("parse");
+    if (!parseVerified || !(p instanceof Map)) return Collections.emptyList();
+    Object t = map(map(p).get("obj")).get("translations");
+    List<Map<String, Object>> out = new ArrayList<>();
+    if (t instanceof List) for (Object o : (List<Object>) t) if (o instanceof Map) out.add((Map<String, Object>) o);
+    return out;
+  }
+
+  /** "No AI reads this": the card has no parse, and the owner picks the intent himself (a parse.substitute leaf). */
+  public boolean noAi () {
+    return card.get("parse") == null;
+  }
+
+  static String str (Map<String, Object> m, String k) {
+    Object v = m == null ? null : m.get(k);
+    return v instanceof String ? (String) v : "";
+  }
+
+  @SuppressWarnings("unchecked")
+  static Map<String, Object> map (Object o) {
+    return o instanceof Map ? (Map<String, Object>) o : Collections.emptyMap();
+  }
+
+  // ------------------------------------------------------------------------------------------ verifying
+
+  /** Where the app looks up what it needs to verify a card. */
+  public interface Keys {
+    /** The asker host (origin and RP ID of every assertion), or null when not known. */
+    String askerHost ();
+
+    /** The credential public keys the server says the asker has (GET /api/v1/askers devices[].cred_pub). */
+    List<String> credPubs (String asker);
+  }
+
+  /**
+   * Parses a CardItem (GET /api/v1/asks cards[]) and verifies it against [log] (the app's own replay). [today] is the
+   * owner's day, YYYY-MM-DD, for "no part about today".
+   */
+  @SuppressWarnings("unchecked")
+  public static AskCard verify (JSONObject itemJson, CircleLog log, Keys keys, long nowMs, String today) {
+    Map<String, Object> item;
+    try {
+      item = Dcbor.map(Dcbor.fromJsonValue(itemJson), "a card item");
+    } catch (ProtoException e) {
+      AskCard bad = new AskCard(Collections.emptyMap(), Collections.emptyMap(), "");
+      bad.failure = Failure.CARD_SIGNATURE;
+      return bad;
+    }
+    Map<String, Object> signed = map(item.get("card"));
+    Map<String, Object> card = map(signed.get("obj"));
+    String sha = "";
+    try {
+      sha = Proto.dhash(card);
+    } catch (ProtoException e) {
+      // refused below
+    }
+    AskCard c = new AskCard(item, card, sha);
+    c.check(signed, log, keys, nowMs);
+    if (c.ok()) c.workOutReady(log, today);
+    return c;
+  }
+
+  /** A component's key the app pinned: from the genesis, or a later component.add it saw enrolled; never an unpinned one. */
+  static String key (Chains.State st, String component) {
+    return st.unpinnedComponents.contains(component) ? null : st.components.get(component);
+  }
+
+  private void fail (Failure f, String detail) {
+    if (failure == Failure.NONE) {
+      failure = f;
+      failureDetail = detail;
+    }
+  }
+
+  private void check (Map<String, Object> signed, CircleLog log, Keys keys, long nowMs) {
+    if (log == null || !log.verified()) {
+      fail(Failure.NO_LOG, "no verified log");
+      return;
+    }
+    Chains.State st = log.state();
+    if (!Long.valueOf(Proto.VERSION).equals(card.get("v")) || !"card".equals(card.get("k"))) {
+      fail(card.get("v") instanceof Long && (Long) card.get("v") > Proto.VERSION ? Failure.UPDATE : Failure.CARD_SIGNATURE, "version");
+      return;
+    }
+    String deskCore = key(st, "desk-core");
+    if (deskCore == null || !"desk-core".equals(signed.get("by"))
+      || !Proto.componentVerify(deskCore, "desk-core", "card", card, str(signed, "sig"))) {
+      fail(Failure.CARD_SIGNATURE, "card");
+      return;
+    }
+    String itemSha = str(item, "card_sha256");
+    if (!itemSha.isEmpty() && !itemSha.equals(cardSha)) {
+      fail(Failure.CARD_SIGNATURE, "card_sha256");
+      return;
+    }
+    // the question: its canonical ask, under an assertion from a credential the askers chain accepts for this asker
+    Map<String, Object> q = question();
+    String askSha;
+    try {
+      askSha = Proto.askSha256(askObj());
+    } catch (ProtoException e) {
+      fail(Failure.QUESTION, "ask");
+      return;
+    }
+    if (!askSha.equals(q.get("ask_sha256"))) {
+      fail(Failure.QUESTION, "ask_sha256");
+      return;
+    }
+    if (!"preview".equals(ask())) {
+      CircleLog.Asker a = log.askers().get(asker());
+      if (a == null || a.person == null || !a.person.equals(person())) {
+        fail(Failure.ASSERTION, "asker");
+        return;
+      }
+      String found = null;
+      String why = "credential";
+      for (String pub : keys.credPubs(asker())) {
+        String h;
+        try {
+          h = Proto.credHash(pub);
+        } catch (ProtoException e) {
+          continue;
+        }
+        if (!a.accepts(h)) continue;
+        try {
+          Assertion.check(map(q.get("assertion")), askObj(), pub, keys.askerHost(), nowMs);
+          found = h;
+          break;
+        } catch (Assertion.Refused r) {
+          why = r.code;
+        }
+      }
+      if (found == null) {
+        fail(Failure.ASSERTION, why);
+        return;
+      }
+      credSha = found;
+      deviceConfirmed = a.confirmed(found);   // a suspension holds the answers, not the devices (PROTOCOL.md §8.4)
+    }
+    // the parse: desk-llm-proxy's, over this very ask
+    if (card.get("parse") instanceof Map) {
+      Map<String, Object> p = map(card.get("parse"));
+      String proxy = key(st, "desk-llm-proxy");
+      Map<String, Object> po = map(p.get("obj"));
+      if (proxy == null || !"desk-llm-proxy".equals(p.get("by")) || !Proto.componentVerify(proxy, "desk-llm-proxy", "parse", po, str(p, "sig"))
+        || !askSha.equals(po.get("ask_sha256"))) {
+        fail(Failure.PARSE, "parse");
+        return;
+      }
+      parseVerified = true;
+    }
+    if (card.get("flag") instanceof Map) {
+      Map<String, Object> f = map(card.get("flag"));
+      String signer = key(st, "day-signer");
+      Map<String, Object> fo = map(f.get("obj"));
+      if (signer == null || !"day-signer".equals(f.get("by")) || !Proto.componentVerify(signer, "day-signer", "flags", fo, str(f, "sig"))
+        || !person().equals(fo.get("person"))) {
+        fail(Failure.FLAG, "flag");
+        return;
+      }
+      flagVerified = true;
+    }
+    if (item.get("receipt") instanceof Map) {
+      Map<String, Object> r = map(item.get("receipt"));
+      String gate = key(st, "desk-gate");
+      Map<String, Object> ro = map(r.get("obj"));
+      if (gate != null && "desk-gate".equals(r.get("by")) && Proto.componentVerify(gate, "desk-gate", "receipt", ro, str(r, "sig"))
+        && person().equals(ro.get("person"))) {
+        receiptVerified = true;
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------ ready (§8.4, §15.2)
+
+  @SuppressWarnings("unchecked")
+  private void workOutReady (CircleLog log, String today) {
+    ready = false;
+    if (!"open".equals(state())) {
+      readyCode = "no_draft";
+      return;
+    }
+    // a suspended asker still asks, but its answers wait until the owner lifts it: held, the way a hold is
+    if (suspended(log)) {
+      readyCode = "suspended";
+      return;
+    }
+    if (held()) {
+      readyCode = "check_held";
+      return;
+    }
+    if (ownerOnly()) {
+      readyCode = "owner_only";
+      return;
+    }
+    List<Map<String, Object>> parts = parts();
+    for (Map<String, Object> p : parts) {
+      String reason = str(p, "reason");
+      if ("hold".equals(reason) || "suspended".equals(reason) || "over_budget".equals(reason) || "unconfirmed".equals(reason) || "stale".equals(reason)) {
+        readyCode = reason;
+        return;
+      }
+    }
+    boolean allDraft = !parts.isEmpty() && hasBody() && "template".equals(body().get("kind"));
+    for (Map<String, Object> p : parts) if (!"draft".equals(p.get("status"))) allDraft = false;
+    if (!allDraft) {
+      readyCode = "no_draft";
+      return;
+    }
+    // the parse: every part's range lies inside what desk-llm-proxy signed for this ask
+    if (!parseVerified) {
+      readyCode = "no_draft";
+      return;
+    }
+    List<Object> parsed = Collections.emptyList();
+    Object pp = map(map(map(card.get("parse")).get("obj")).get("parse")).get("asks");
+    if (pp instanceof List) parsed = (List<Object>) pp;
+    boolean dayIntent = false;
+    for (Map<String, Object> p : parts) {
+      long n = p.get("n") instanceof Long ? (Long) p.get("n") : -1;   // 0-based (suslik docs/API.md)
+      if (n < 0 || n >= parsed.size()) {
+        readyCode = "no_draft";
+        return;
+      }
+      Map<String, Object> asked = map(parsed.get((int) n));
+      if (!str(asked, "intent").equals(str(p, "intent")) || !inside(map(p.get("range")), map(asked.get("range")))) {
+        readyCode = "no_draft";
+        return;
+      }
+      if (DAY_INTENTS.contains(str(p, "intent"))) dayIntent = true;
+    }
+    if (blocking() || (dayIntent && !(flagVerified && Boolean.FALSE.equals(map(map(card.get("flag")).get("obj")).get("flag"))))) {
+      readyCode = "blocking";
+      return;
+    }
+    for (Map<String, Object> p : parts) {
+      Map<String, Object> r = map(p.get("range"));
+      if ("today".equals(p.get("reason")) || (!r.isEmpty() && str(r, "from").compareTo(today) <= 0 && str(r, "to").compareTo(today) >= 0)) {
+        readyCode = "today";
+        return;
+      }
+    }
+    if (!receiptVerified) {
+      readyCode = "first_ask";
+      return;
+    }
+    if (!deviceConfirmed) {
+      readyCode = "unconfirmed";
+      return;
+    }
+    Map<String, Object> policy = log.policy(log.circleOf(person()));
+    boolean quotesAuto = policy != null && Boolean.TRUE.equals(policy.get("quotes_auto"));
+    for (Map<String, Object> p : parts) {
+      if (QUOTE_INTENTS.contains(str(p, "intent")) && !quotesAuto) {
+        readyCode = "quote";
+        return;
+      }
+    }
+    // desk-core's own proof store (no standard answer to this person approved yet): taken as given, since it can only
+    // hold a card back, never make one ready
+    if ("no_approval".equals(str(card, "ready_reason"))) {
+      readyCode = "no_approval";
+      return;
+    }
+    ready = true;
+    readyCode = "ready";
+  }
+
+  /** Whether the log has this card's asker suspended (`asker.suspend` with `on: true`); a part held for it is a part's reason. */
+  public boolean suspended (CircleLog log) {
+    CircleLog.Asker a = log == null ? null : log.askers().get(asker());
+    return a != null && a.suspended;
+  }
+
+  static boolean inside (Map<String, Object> r, Map<String, Object> outer) {
+    if (r.isEmpty()) return true;
+    if (outer.isEmpty()) return false;
+    return str(r, "from").compareTo(str(outer, "from")) >= 0 && str(r, "to").compareTo(str(outer, "to")) <= 0;
+  }
+
+  /**
+   * Whether he may tick this card into a batch although it is not ready: only when its first answered ask is the sole
+   * reason and its template draft is unedited (§8.4).
+   */
+  public boolean mayTickFirst () {
+    return ok() && "first_ask".equals(readyCode);
+  }
+
+  /** A card whose blocking flag fired is always signed alone (§8.4). */
+  public boolean signsAlone () {
+    return blocking();
+  }
+
+  // ------------------------------------------------------------------------------------------ the decision leaves
+
+  /** hex(sha256(UTF-8 text)): a text leaf's sha256 for op draft.check, and quote.mark's fact hash. */
+  public static String textSha (String text) {
+    return Proto.hx(text.getBytes(StandardCharsets.UTF_8));
+  }
+
+  /** A body's or a preview's hash on the decision leaves: dhash({"text": T}) (jagajaga/suslik#126). */
+  public static String bodySha (String text) {
+    Map<String, Object> m = new LinkedHashMap<>();
+    m.put("text", text == null ? "" : text);
+    return Proto.dhash(m);
+  }
+
+  /** The decision's `check`: dhash(verdict.obj). */
+  public static String checkSha (Map<String, Object> verdictObj) {
+    return Proto.dhash(verdictObj);
+  }
+
+  public Map<String, Object> to () {
+    Map<String, Object> to = new LinkedHashMap<>();
+    to.put("channel", card.get("channel") instanceof String ? card.get("channel") : "link");
+    to.put("asker", asker());
+    to.put("person", person());
+    return to;
+  }
+
+  /** What a send decides: the template as shown, or an owner-written body with its verdict, or a narrowing of parts. */
+  public static final class Send {
+    public String kind = "template";
+    /** kind owner: the canonical body the server answered, and hex sha256(dCBOR(verdict obj)). */
+    public String ownerText, check;
+    /** A held verdict confirmed in a second step: set only by {@link #confirmHeld}, never in a batch. */
+    private boolean second;
+
+    public boolean second () {
+      return second;
+    }
+
+    /**
+     * The owner confirmed [held] after its screen showed him why it was held ({@link Held#shown}): this send's body is
+     * the one that verdict checked, so it may go with `second: true`.
+     */
+    public void confirmHeld (Held held) {
+      if (held == null || !held.wasShown()) throw new IllegalStateException("a held verdict is confirmed only after its reason was shown");
+      if (!"held".equals(held.verdict.get("class"))) throw new IllegalStateException("only a held verdict needs a second step");
+      if (check == null || !check.equals(checkSha(held.verdict))) throw new IllegalStateException("the confirmation is for another check");
+      second = true;
+    }
+    /** "Send the parts I can answer" and Adjust: [{n, precision?, range?}], narrowing only. */
+    public List<Object> parts;
+    /** Remember / "Send at this precision once": the change leaf it carries (single card only). */
+    public Map<String, Object> widenLeaf;
+    /** "No AI reads this": the parse.substitute change leaf (single card only). */
+    public Map<String, Object> substituteLeaf;
+    /** The body and preview this send binds when they are not the card's (the partial body, the refusal). */
+    public String text, preview;
+    /**
+     * "Add a sentence": the owner's canonical sentence alone (checked first, its verdict hash in [check]); the signed
+     * body is the template body, a blank line, then the sentence, and so is the preview.
+     */
+    public String sentence;
+  }
+
+  /** The text a template body becomes with [sentence] added: the body, a blank line, the sentence. */
+  public static String withSentence (String body, String sentence) {
+    return body + "\n\n" + sentence;
+  }
+
+  /**
+   * A decision's page leaf (PROTOCOL.md §3), exactly {t, salt, ask, ask_sha256, body_sha256, to, heads_approvers}: [ask]
+   * names the card decided, so a gate cannot attach the owner's answer to a later identical ask from the same asker.
+   */
+  public static Map<String, Object> pageLeaf (String salt, String ask, Object askSha256, String bodySha256, Object to, String headsApprovers) {
+    Map<String, Object> page = new LinkedHashMap<>();
+    page.put("t", "decision.page");
+    page.put("salt", salt);
+    page.put("ask", ask);
+    page.put("ask_sha256", askSha256);
+    page.put("body_sha256", bodySha256);
+    page.put("to", to);
+    page.put("heads_approvers", headsApprovers);
+    return page;
+  }
+
+  /** The page leaf and the sender leaf of this card's decision (two leaves per decision). */
+  public List<Map<String, Object>> leaves (Send s, String headsApprovers) {
+    String bodyText = "owner".equals(s.kind) ? s.ownerText : s.text != null ? s.text : bodyText();
+    String previewText = "owner".equals(s.kind) ? s.ownerText : s.preview != null ? s.preview : preview();
+    if (s.sentence != null && !"owner".equals(s.kind)) {
+      bodyText = withSentence(bodyText, s.sentence);
+      previewText = withSentence(previewText, s.sentence);
+    }
+    String bodySha = bodySha(bodyText);
+    Map<String, Object> page = pageLeaf(Proto.salt(), ask(), question().get("ask_sha256"), bodySha, to(), headsApprovers);
+    Map<String, Object> sender = new LinkedHashMap<>();
+    sender.put("t", "decision.sender");
+    sender.put("salt", Proto.salt());
+    sender.put("ask", ask());
+    sender.put("ask_sha256", question().get("ask_sha256"));
+    sender.put("do", "send");
+    sender.put("kind", s.kind);
+    sender.put("card_sha256", cardSha);
+    sender.put("to", to());
+    sender.put("body_sha256", bodySha);
+    sender.put("preview_sha256", bodySha(previewText));
+    sender.put("page_leaf", Proto.hex(Proto.leafHash(page)));
+    if ("owner".equals(s.kind) || s.check != null) {
+      // an owner-written body, or "Add a sentence" (a template decision carrying its body and the check)
+      Map<String, Object> b = new LinkedHashMap<>();
+      b.put("text", "owner".equals(s.kind) ? s.ownerText : s.sentence != null ? s.sentence : bodyText);
+      sender.put("body", b);
+      sender.put("check", s.check);
+      if (s.second) sender.put("second", true);
+    }
+    if (s.parts != null) sender.put("parts", s.parts);
+    if (blocking()) sender.put("flagged", true);
+    if (s.widenLeaf != null) {
+      checkWiden(s.widenLeaf);
+      sender.put("widen", Proto.hex(Proto.leafHash(s.widenLeaf)));
+    }
+    List<Map<String, Object>> out = new ArrayList<>(Arrays.asList(page, sender));
+    if (s.widenLeaf != null) out.add(s.widenLeaf);
+    if (s.substituteLeaf != null) out.add(s.substituteLeaf);
+    // a Remember is one widening, about this card: never a second one riding along
+    int widens = 0;
+    for (Map<String, Object> l : out) if (WIDEN_OP.equals(l.get("op"))) widens++;
+    if (widens != (s.widenLeaf != null ? 1 : 0)) throw new ProtoException("wrong_widen: a decision carries " + widens + " widenings");
+    return out;
+  }
+
+  static final String WIDEN_OP = "policy.widen";
+
+  /**
+   * A Remember leaf may be signed with this card only when it is this card's: a release policy.widen whose person is the
+   * card's person, whose from_ask is the card's ask, and whose obj names that person (the servers refuse a mismatch with
+   * wrong_widen, but a fold would still record the widening, so the app refuses first).
+   */
+  public void checkWiden (Map<String, Object> leaf) {
+    Map<String, Object> body = map(leaf.get("body"));
+    String person = person(), obj = str(leaf, "obj");
+    if (!WIDEN_OP.equals(leaf.get("op")) || !"release".equals(leaf.get("chain")) || person == null || ask() == null
+      || !person.equals(body.get("person")) || !ask().equals(body.get("from_ask")) || obj == null || !obj.startsWith("widen:" + person + ":")) {
+      throw new ProtoException("wrong_widen: the Remember is not this card's (" + body.get("person") + ", " + body.get("from_ask") + ")");
+    }
+  }
+
+  /**
+   * What a Remember shows him, read from the leaf he is about to sign (never from the card): its person, and its
+   * intent or contour, precision and once; with the card's current precision ("was") beside it for the line.
+   */
+  public static Map<String, Object> widenShown (Map<String, Object> leaf, Map<String, Object> cardWiden) {
+    Map<String, Object> body = map(leaf.get("body"));
+    Map<String, Object> out = new LinkedHashMap<>();
+    out.put("person", body.get("person"));
+    if (body.get("contour") instanceof String) out.put("contour", body.get("contour"));
+    else out.put("intent", body.get("intent"));
+    out.put("precision", body.get("precision"));
+    out.put("once", body.get("once"));
+    if (cardWiden != null) out.put("was", cardWiden.get("was"));
+    return out;
+  }
+
+  /** The Remember change leaf for this card's structured `widen` ([once]: "Send at this precision once"). */
+  public Map<String, Object> widenLeaf (CircleLog log, boolean once) {
+    Map<String, Object> w = widen();
+    if (w == null) return null;
+    Object contour = w.get("contour");
+    String obj = "widen:" + person() + ":" + (contour instanceof String ? contour : str(w, "intent"));
+    Map<String, Object> body = new LinkedHashMap<>();
+    body.put("person", person());
+    body.put("intent", contour instanceof String ? null : w.get("intent"));
+    body.put("contour", contour instanceof String ? contour : null);
+    body.put("precision", w.get("precision"));
+    body.put("from_ask", ask());
+    body.put("once", once);
+    body.put("void", false);
+    return Proto.changeLeaf("release", "policy.widen", obj, log.version("release", obj), body);
+  }
+
+  /** Every ask id a list of verified cards covers, for checks that no decision is moved to another asker. */
+  public static Set<String> asks (List<AskCard> cards) {
+    Set<String> out = new HashSet<>();
+    for (AskCard c : cards) out.add(c.ask());
+    return out;
+  }
+
+  /**
+   * A held verdict and its opened detail (PROTOCOL.md §10: sealed to the audit key, purpose `verdict`): names it
+   * found, the contours it touches, how many notes, and whether hidden events are involved. Its screen marks it
+   * shown once the reason is on screen; only then can a send confirm it.
+   */
+  public static final class Held {
+    public final Map<String, Object> verdict;
+    /** The opened detail, or null when it does not open on this device (the screen then says only that it was held). */
+    public final Map<String, Object> detail;
+    private boolean shown;
+
+    public Held (Map<String, Object> verdict, Map<String, Object> detail) {
+      this.verdict = verdict;
+      this.detail = detail;
+    }
+
+    /** Opens [verdict]'s sealed detail with the audit seed; the detail is null when it does not open. */
+    public static Held open (Map<String, Object> verdict, byte[] auditSeed) {
+      Map<String, Object> d = null;
+      if (auditSeed != null && verdict.get("detail") instanceof String) {
+        try {
+          d = Dcbor.map(Dcbor.decode(Seal.open(auditSeed, "verdict", (String) verdict.get("detail"))), "a verdict's detail");
+        } catch (RuntimeException e) {
+          d = null;
+        }
+      }
+      return new Held(verdict, d);
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<String> names () {
+      return detail != null && detail.get("names") instanceof List ? strings((List<Object>) detail.get("names")) : Collections.emptyList();
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<String> contours () {
+      return detail != null && detail.get("contours") instanceof List ? strings((List<Object>) detail.get("contours")) : Collections.emptyList();
+    }
+
+    public boolean hidden () {
+      return detail != null && Boolean.TRUE.equals(detail.get("hidden"));
+    }
+
+    private static List<String> strings (List<Object> l) {
+      List<String> out = new ArrayList<>();
+      for (Object o : l) if (o instanceof String) out.add((String) o);
+      return out;
+    }
+
+    /** The held reason is on screen. */
+    public void shown () {
+      shown = true;
+    }
+
+    public boolean wasShown () {
+      return shown;
+    }
+  }
+}

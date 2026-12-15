@@ -1,0 +1,188 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.circles
+
+import android.content.Context
+import android.view.View
+import me.jagajaga.suslik.core.circles.Circles
+import me.jagajaga.suslik.memory.SusMemoryRows
+import me.jagajaga.suslik.settings.addCard
+import me.jagajaga.suslik.settings.addHeader
+import org.json.JSONArray
+import org.json.JSONObject
+import org.thunderdog.challegram.R
+import org.thunderdog.challegram.telegram.Tdlib
+import org.thunderdog.challegram.ui.ListItem
+
+/**
+ * One circle (docs/CIRCLES.md §6, §15.1): its name and whether it is urgent, its members, and its policy in two parts:
+ * what its people can ask (each intent at a precision, in the app's own words for those ids) and which contours trips
+ * and quotes may come from (a `never_out` contour can never be ticked). Server-generated presets fill the policy in.
+ * Each Save is one signed change. Phase 3: "Answer automatically" opens the per-intent switches.
+ */
+// feature: circles.edit
+class SusCircleController(context: Context, tdlib: Tdlib, private val circle: String) : SusCirclesBase(context, tdlib) {
+  override fun getId(): Int = R.id.controller_suslikCircle
+  override fun getName(): CharSequence = circleName(circle).orEmpty()
+
+  override fun items(): List<ListItem> = buildList {
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    val a = answer ?: return@buildList
+    val log = SusCirclesStore.log(context()) ?: return@buildList
+    banners()
+    text(a.optString("text"))
+    addCard(listOfNotNull(
+      w("name")?.let { row(R.id.btn_suslikCircleName, R.drawable.baseline_label_24, it, circleName(circle), SusMemoryRows.BLUE) },
+      w("urgent")?.let { toggle(R.id.btn_suslikCircleUrgent, R.drawable.baseline_notifications_24, it, Toggle(log.circleUrgent(circle), SusMemoryRows.AMBER)) },
+    ))
+    w("members")?.let { addHeader(it) }
+    val members = log.members(circle)
+    addCard(members.map { p -> row(R.id.btn_suslikCircleMember, R.drawable.baseline_person_24, personName(p), null, SusMemoryRows.PURPLE, p) } +
+      listOfNotNull(w("members")?.let { button(R.id.btn_suslikCircleMembers, R.drawable.baseline_person_add_24, it) }))
+    // what they can ask: every intent at its precision, in the app's words
+    w("whatTheyCanAsk")?.let { addHeader(it) }
+    val policy = log.policy(circle)
+    val intents = Circles.intents(policy)
+    val rows = ArrayList<ListItem>()
+    for (i in intentsOf(a)) {
+      val id = i.optString("id")
+      rows += row(R.id.btn_suslikCircleIntent, R.drawable.baseline_help_outline_24, cw.intent(id).orEmpty(), cw.precision(intents[id] ?: "none"),
+        if (intents.containsKey(id)) SusMemoryRows.GREEN else SusMemoryRows.GREY, i)
+    }
+    addCard(rows)
+    // where trips and quotes may come from
+    w("whereFrom")?.let { addHeader(it) }
+    val allowed = Circles.contours(policy)
+    val cs = a.optJSONArray("contours") ?: JSONArray()
+    addCard((0 until cs.length()).mapNotNull { cs.optJSONObject(it) }.map { c ->
+      val never = c.optBoolean("never_out")
+      toggle(R.id.btn_suslikCircleContour, if (never) R.drawable.baseline_lock_24 else R.drawable.baseline_label_24, c.optString("name").ifEmpty { c.optString("id") },
+        Toggle(!never && c.optString("id") in allowed, if (never) SusMemoryRows.GREY else SusMemoryRows.GREEN, c))
+    })
+    val presets = a.optJSONArray("presets")
+    if (presets != null && presets.length() > 0) {
+      w("presets")?.let { addHeader(it) }
+      addCard((0 until presets.length()).mapNotNull { presets.optJSONObject(it) }.map { p -> row(R.id.btn_suslikCirclePreset, R.drawable.baseline_check_24, p.optString("line"), null, SusMemoryRows.BLUE, p) })
+    }
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(listOfNotNull(
+      w("autoSwitch")?.let { button(R.id.btn_suslikCircleAuto, R.drawable.baseline_flash_auto_24, it, SusMemoryRows.PURPLE) },
+      w("delete")?.let { button(R.id.btn_suslikCircleDelete, R.drawable.baseline_delete_24, it, SusMemoryRows.RED) },
+    ))
+  }
+
+  private fun intentsOf(a: JSONObject): List<JSONObject> = (a.optJSONArray("intents") ?: JSONArray()).let { arr -> (0 until arr.length()).mapNotNull { arr.optJSONObject(it) } }
+
+  /** The policy as signed, with one thing changed, as a new policy.set. */
+  private fun savePolicy(intents: Map<String, String>? = null, contours: List<String>? = null) {
+    val log = SusCirclesStore.log(context()) ?: return
+    val p = log.policy(circle)
+    val leaf = Circles.policy(log, circle, contours ?: Circles.contours(p), intents ?: Circles.intents(p),
+      (p?.get("trip_lead_days") as? Long) ?: 3L, p?.get("quotes_auto") == true)
+    signed(w("save") ?: "", "policy.set", listOf(leaf), "PUT", Circles.TRUST_CIRCLES + "/" + circle + "/policy", circle)
+  }
+
+  override fun onClick(v: View) {
+    val item = v.tag as? ListItem
+    val log = SusCirclesStore.log(context()) ?: return
+    when (v.id) {
+      R.id.btn_suslikCircleName -> ask(w("name") ?: return, circleName(circle).orEmpty()) { name ->
+        if (name.isEmpty()) return@ask false
+        val n = Circles.circleName(log, circle, name, log.circleUrgent(circle))
+        signed(w("save") ?: name, "circle.name", listOf(n.leaf), "PATCH", Circles.TRUST_CIRCLES + "/" + circle, circle, extra = mapOf("content" to mapOf(n.hash to n.row)))
+        log.putContent(n.hash, name)
+        true
+      }
+      R.id.btn_suslikCircleUrgent -> {
+        val name = circleName(circle) ?: return
+        val n = Circles.circleName(log, circle, name, !log.circleUrgent(circle))
+        signed(w("save") ?: name, "circle.name", listOf(n.leaf), "PATCH", Circles.TRUST_CIRCLES + "/" + circle, circle, extra = mapOf("content" to mapOf(n.hash to n.row)))
+      }
+      R.id.btn_suslikCircleIntent -> (payload(item) as? JSONObject)?.let { i ->
+        val id = i.optString("id")
+        val ps = i.optJSONArray("precisions") ?: return
+        val options = (0 until ps.length()).map { ps.optString(it) }
+        val current = Circles.intents(log.policy(circle))[id] ?: "none"
+        pickOne(cw.intent(id).orEmpty(), options.map { cw.precision(it).orEmpty() }, options.indexOf(current)) { k ->
+          val next = LinkedHashMap(Circles.intents(log.policy(circle)))
+          next[id] = options[k]
+          savePolicy(intents = next)
+        }
+      }
+      R.id.btn_suslikCircleContour -> (payload(item) as? JSONObject)?.takeIf { !it.optBoolean("never_out") }?.let { c ->
+        val now = Circles.contours(log.policy(circle)).toMutableList()
+        val id = c.optString("id")
+        if (id in now) now.remove(id) else now.add(id)
+        savePolicy(contours = now)
+      }
+      R.id.btn_suslikCirclePreset -> (payload(item) as? JSONObject)?.optJSONObject("policy")?.let { p ->
+        val intents = LinkedHashMap<String, String>()
+        p.optJSONObject("intents")?.let { o -> o.keys().forEach { k -> intents[k] = o.optString(k) } }
+        val cs = p.optJSONArray("contours")?.let { arr -> (0 until arr.length()).map { arr.optString(it) } } ?: emptyList()
+        savePolicy(intents, cs)
+      }
+      R.id.btn_suslikCircleMembers -> {
+        val people = log.people()
+        val names = people.map { personName(it) }
+        val group = R.id.btn_suslikContourPick
+        val ticked = log.members(circle)
+        val items = names.mapIndexed { i, n -> ListItem(ListItem.TYPE_CHECKBOX_OPTION, i + 1, 0, n, i + 1, people[i] in ticked) }
+        val b = org.thunderdog.challegram.navigation.SettingsWrapBuilder(group).addHeaderItem(w("members") ?: "").setRawItems(items)
+          .setAllowResize(items.size > 8).setIntDelegate { _, result ->
+            val chosen = people.filterIndexed { i, _ -> result.get(i + 1) == i + 1 }
+            signed(w("save") ?: "", "circle.members", listOf(Circles.members(log, circle, chosen)), "PUT", Circles.TRUST_CIRCLES + "/" + circle + "/members", circle)
+          }
+        w("save")?.let { b.setSaveStr(it) }
+        w("cancel")?.let { b.setCancelStr(it) }
+        showSettings(b)
+      }
+      R.id.btn_suslikCircleMember -> (payload(item) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
+      R.id.btn_suslikCircleAuto -> navigateTo(SusCircleAutoController(context(), tdlib, circle))
+      R.id.btn_suslikCircleDelete -> confirm(circleName(circle).orEmpty(), w("delete") ?: return, R.drawable.baseline_delete_24) {
+        signed(w("delete") ?: "", "circle.delete", listOf(Circles.circleDelete(log, circle)), "DELETE", Circles.TRUST_CIRCLES + "/" + circle, circle) { navigateBack() }
+      }
+    }
+  }
+
+  override fun load() = loadWithLog(Circles.TRUST_CIRCLES) {}
+}
+
+/**
+ * Phase 3: "Answer automatically" for one circle (§7.2, §19): a switch per kind of question, off by default, only for
+ * template intents (quote intents can never be switched on). Beside each, the server's line with the recommendation
+ * ("≥ 20 unedited sends in a row", never a lock), and above them the server's explanation of what an automatic answer
+ * tells the asker. Switching off also goes on the direct path.
+ */
+// feature: circles.edit
+class SusCircleAutoController(context: Context, tdlib: Tdlib, private val circle: String) : SusCirclesBase(context, tdlib) {
+  override fun getId(): Int = R.id.controller_suslikCircleAuto
+
+  override fun items(): List<ListItem> = buildList {
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    val a = answer ?: return@buildList
+    banners()
+    text(a.optString("explainer"))
+    val rows = a.optJSONArray("rows") ?: return@buildList
+    addCard((0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.flatMap { r ->
+      val allowed = r.optBoolean("allowed")
+      listOf(toggle(R.id.btn_suslikCircleAutoRow, R.drawable.baseline_flash_auto_24, cw.intent(r.optString("intent")).orEmpty(),
+        Toggle(r.optBoolean("on"), if (!allowed) SusMemoryRows.GREY else if (r.optBoolean("recommended")) SusMemoryRows.GREEN else SusMemoryRows.AMBER, r)),
+        row(R.id.btn_suslikCircleAutoLine, R.drawable.baseline_info_24, r.optString("line"), if (r.optBoolean("recommended")) w("autoRecommended") else null, SusMemoryRows.GREY))
+    })
+    text(a.optString("text"))
+  }
+
+  override fun onClick(v: View) {
+    if (v.id != R.id.btn_suslikCircleAutoRow) return
+    val r = payload(v.tag as? ListItem) as? JSONObject ?: return
+    if (!r.optBoolean("allowed")) return
+    val log = SusCirclesStore.log(context()) ?: return
+    val on = !r.optBoolean("on")
+    signed(w("save") ?: "", "auto_switch.set", listOf(Circles.autoSwitch(log, circle, r.optString("intent"), on)), "PUT",
+      Circles.TRUST_CIRCLES + "/" + circle + "/auto", circle, direct = !on)
+  }
+
+  override fun load() = loadWithLog(Circles.TRUST_CIRCLES + "/" + circle + "/auto") {}
+}

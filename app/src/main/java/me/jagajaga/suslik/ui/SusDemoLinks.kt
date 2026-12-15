@@ -17,6 +17,28 @@ import org.thunderdog.challegram.R
 object SusDemoLinks {
   fun open(activity: MainActivity, page: String): Boolean {
     if (!me.jagajaga.suslik.settings.SusDemo.isActive) return false
+    // demo-circles-…-ru: the same circles page in Russian (the demo answers with desk-core's ru words, as a server does
+    // for a Russian phone, and the app reads its ru card words); any other circles page is back in the phone's language
+    if (page.startsWith("demo-circles-open-") || page.startsWith("demo-circles-show-")) {
+      val ru = page.endsWith("-ru")
+      demoLocale(ru)
+      if (ru) return openPage(activity, page.removeSuffix("-ru"))
+    }
+    return openPage(activity, page)
+  }
+
+  private var phoneLocale: java.util.Locale? = null
+
+  /** Which circles demo page is open: a page's delayed steps run only while it is the newest. */
+  private var circlesGen = 0
+
+  private fun demoLocale(ru: Boolean) {
+    val phone = phoneLocale ?: java.util.Locale.getDefault().also { phoneLocale = it }
+    java.util.Locale.setDefault(if (ru) java.util.Locale("ru", "RU") else phone)
+    SusTime.demoLocale = if (ru) java.util.Locale("ru", "RU") else null
+  }
+
+  private fun openPage(activity: MainActivity, page: String): Boolean {
     if (TidyDemo.open(activity, page)) return true // feature: chats.folders.tidy
     if (NewThreadDemo.open(activity, page)) return true // feature: chats.new_thread
     if (OrganiserDemo.open(activity, page)) return true // feature: chats.organiser
@@ -60,6 +82,149 @@ object SusDemoLinks {
     // feature: contours.review, contours.edit, contours.floors
     // The demo server's Memory ▸ Contours in one of the page's states (core DemoContours: start, proposing, proposal,
     // floors, labelling, ready; off answers 404 like a server without circles); suslik://memory/contours opens it.
+    // feature: asks.list, circles.edit
+    // The demo front desk in one of its states (core DemoCircles: ready, enrol, forged, empty, off); suslik://asks and
+    // suslik://settings/circles open it.
+    // demo-circles-open-<screen>: one circles screen straight away, in the ready world (the captures): asks, menu (Asks
+    // under the open side menu, its badge), circle, auto,
+    // people, person, tomas (Tomas' page: his passkey flagged as copied), tomasCopied (its row tapped), invite, approvers,
+    // approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
+    // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
+    // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
+    // everyone), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
+    // a sheet or field another capture left open would sit over the next screen
+    if (page.startsWith("demo-circles-open-") || page.startsWith("demo-circles-show-")) {
+      for (i in 0 until 4) activity.currentPopupWindow?.hideWindow(false) ?: break
+      // and the side menu another capture ("menu") left open
+      activity.getDrawer()?.takeIf { it.isVisible }?.close(0f, null)
+    }
+    if (page.startsWith("demo-circles-open-")) {
+      val tdlib = activity.currentTdlib()
+      // each page starts online: an offline capture before it may not have put the network back yet, and its timers
+      // (the tap, the way back online) are for its own page only
+      val gen = ++circlesGen
+      if (me.jagajaga.suslik.settings.SusDemo.net(activity.applicationContext) != "normal") me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, "normal")
+      me.jagajaga.suslik.core.circles.DemoCircles.setState("ready")
+      me.jagajaga.suslik.circles.SusCirclesStore.demoReset(activity)
+      val dana = "pe_dana2kir"
+      val c: org.thunderdog.challegram.navigation.ViewController<*> = when (val screen = page.removePrefix("demo-circles-open-")) {
+        "asks" -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
+        // Asks with the side menu open over it: the menu's Asks badge beside the page's "{n} waiting for you". Opened
+        // as the side menu opens it (a top-level section): only those pages have the menu, so a pushed page kept it shut.
+        "menu" -> {
+          val asks = me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
+          SusDrawer.openSection(activity, asks)
+          activity.getDrawer()?.let { d -> org.thunderdog.challegram.tool.UI.post({ d.open() }, 2500) }
+          return true
+        }
+        "circle" -> me.jagajaga.suslik.circles.SusCircleController(activity, tdlib, "tc_close3fr")
+        "auto" -> me.jagajaga.suslik.circles.SusCircleAutoController(activity, tdlib, "tc_close3fr")
+        "people" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib)
+        "person" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana)
+        "tomas" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, "pe_tomas7ve")
+        // Tomas' page with his copied passkey's row tapped once the page has its devices: Revoke and Re-invite
+        "tomasCopied" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, "pe_tomas7ve").also { c ->
+          var tries = 0
+          fun tap() {
+            if (c.isDestroyed) return
+            if (c.demoTapCopied()) android.util.Log.i("Suslik", "tap copied: true")
+            else if (++tries < 20) org.thunderdog.challegram.tool.UI.post({ tap() }, 500) else android.util.Log.i("Suslik", "tap copied: false")
+          }
+          org.thunderdog.challegram.tool.UI.post({ tap() }, 1500)
+        }
+        "invite" -> me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, null)
+        // the person page as "Can ask my Suslik" leaves it: the name field over the new link and its QR
+        "link" -> me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks().let { links ->
+          me.jagajaga.suslik.circles.SusAskerController(activity, tdlib, dana, links[dana] ?: links.values.firstOrNull())
+        }
+        "approvers" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
+        // an enrolled phone that had the page online opens it again with no network: its kept list under the app's
+        // "Offline · updated …", then Remove device tapped there (its toast with the bar); back online later
+        "approversOpenedOffline" -> {
+          val ctx = activity.applicationContext
+          val online = me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
+          activity.navigation().navigateTo(online)
+          var tries = 0
+          fun reopen() {
+            if (online.isDestroyed || gen != circlesGen) return
+            if (!online.demoLoaded()) { if (++tries < 20) org.thunderdog.challegram.tool.UI.post({ reopen() }, 250); return }
+            me.jagajaga.suslik.settings.SusDemo.setNet(ctx, "offline")
+            val c = me.jagajaga.suslik.circles.SusApproversController(activity, tdlib)
+            activity.navigation().navigateTo(c)
+            org.thunderdog.challegram.tool.UI.post({
+              if (gen == circlesGen) android.util.Log.i("Suslik", "opened offline: loaded ${c.demoLoaded()}, remove ${!c.isDestroyed && c.demoRemoveOffline()}")
+            }, 2600) // about 3.7 s after the link, as approversOffline taps: the capture lands inside the toast's 3.5 s
+            org.thunderdog.challegram.tool.UI.post({ if (gen == circlesGen) me.jagajaga.suslik.settings.SusDemo.setNet(ctx, "normal") }, 12_000)
+          }
+          org.thunderdog.challegram.tool.UI.post({ reopen() }, 700)
+          return true
+        }
+        // Remove device on this phone's key once the network went down: its refusal ("needs your server"), then back online
+        "approversOffline" -> me.jagajaga.suslik.circles.SusApproversController(activity, tdlib).also { c ->
+          var tries = 0
+          fun tap() {
+            if (c.isDestroyed || gen != circlesGen) return
+            if (c.demoRemoveOffline()) {
+              android.util.Log.i("Suslik", "remove offline: true")
+              org.thunderdog.challegram.tool.UI.post({ if (gen == circlesGen) me.jagajaga.suslik.settings.SusDemo.setNet(activity.applicationContext, "normal") }, 1500)
+            } else if (++tries < 20) org.thunderdog.challegram.tool.UI.post({ tap() }, 500) else android.util.Log.i("Suslik", "remove offline: false")
+          }
+          // late enough that the capture (3 s after the link, then its dump) lands inside the toast's 3.5 s
+          org.thunderdog.challegram.tool.UI.post({ tap() }, 3500)
+        }
+        "enrol" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
+        "settings" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
+        "trip", "addTrip", "editTrip" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
+        "history" -> me.jagajaga.suslik.circles.SusAskerHistoryController(activity, tdlib, dana)
+        "reinvited" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks())
+        "batch", "edit", "preview", "held" -> {
+          val today = me.jagajaga.suslik.core.When.today()
+          val cards = me.jagajaga.suslik.core.circles.DemoCircles.verifiedCards(today)
+          val words = me.jagajaga.suslik.core.circles.DemoCircles.asksAnswer()
+          when (screen) {
+            "batch" -> me.jagajaga.suslik.circles.SusAsksBatchController(activity, tdlib, cards.filter { it.ready }, words)
+            "edit" -> me.jagajaga.suslik.circles.SusAskEditController(activity, tdlib, cards.firstOrNull { it.ask() == "ak_DANAAVAIL00000001" } ?: return false, words)
+            "held" -> {
+              val dana = cards.firstOrNull { it.ask() == "ak_DANAAVAIL00000001" } ?: return false
+              val text = me.jagajaga.suslik.core.circles.DemoCircles.HELD_TEXT
+              val verdict = me.jagajaga.suslik.core.circles.DemoCircles.heldVerdict(text)
+              val send = me.jagajaga.suslik.core.circles.AskCard.Send().apply {
+                kind = "owner"
+                ownerText = text
+                check = me.jagajaga.suslik.core.circles.AskCard.checkSha(verdict)
+              }
+              val held = me.jagajaga.suslik.core.circles.AskCard.Held.open(verdict, me.jagajaga.suslik.circles.SusApproverKey.auditSeed(activity))
+              me.jagajaga.suslik.circles.SusAskHeldController(activity, tdlib, dana, words, text, send, held)
+            }
+            else -> me.jagajaga.suslik.circles.SusAskPreviewController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.previewAnswer(), words)
+          }
+        }
+        else -> return false
+      }
+      activity.navigation().navigateTo(c)
+      return true
+    }
+    // demo-circles-show-<state>: that state, then its screen (enrol: setting circles up; stopped: Settings ▸ Circles;
+    // forged, empty, held: Asks); demo-circles-show-<state>-settings: that state's Settings ▸ Circles (empty: no trips
+    // and no calendars yet).
+    if (page.startsWith("demo-circles-show-")) {
+      val settings = page.endsWith("-settings")
+      val state = page.removePrefix("demo-circles-show-").removeSuffix("-settings")
+      if (!me.jagajaga.suslik.core.circles.DemoCircles.setState(state)) return false
+      me.jagajaga.suslik.circles.SusCirclesStore.demoReset(activity)
+      val tdlib = activity.currentTdlib()
+      // the new state's log is read and verified first: a page opened before it would show the old world for the
+      // seconds the slow emulator takes (Settings without Stop all release in the stopped capture)
+      me.jagajaga.suslik.circles.SusCirclesStore.refresh(activity, tdlib) {
+        activity.navigation().navigateTo(when {
+          state == "enrol" && !settings -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
+          state == "stopped" || settings -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
+          else -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
+        })
+      }
+      return true
+    }
+    if (page.startsWith("demo-circles-")) return me.jagajaga.suslik.core.circles.DemoCircles.setState(page.removePrefix("demo-circles-"))
     if (page.startsWith("demo-contours-")) return me.jagajaga.suslik.core.DemoContours.setState(page.removePrefix("demo-contours-"))
     // feature: memory.page
     // The Memory page's demo states, set without opening anything (the side menu's badge is checked first): calm
@@ -780,6 +945,43 @@ object SusDemoLinks {
           }
           android.util.Log.i("Suslik", "top gap ${c.javaClass.simpleName}: first $first header $headerBottom (pad ${list.paddingTop}, can scroll up ${list.canScrollVertically(-1)})")
         }, 1500)
+      }
+      // The page on screen scrolled to its end by its list's accessibility scroll action, as a screen reader scrolls
+      // (smoke's page#end captures): no touch is injected, so a dropped motion event can never land as a tap on a row.
+      // The shared invite-name vectors (smoke pushes vectors/invite_name.json to the app's external files) run through
+      // the phone's own ICU grapheme clusters: smoke reads the verdict from the log.
+      "demo-invite-name-vectors" -> {
+        me.jagajaga.suslik.circles.SusCirclesStore.inviteClusters()
+        val f = java.io.File(activity.getExternalFilesDir(null), "invite_name.json")
+        val diff = runCatching { me.jagajaga.suslik.core.circles.InviteName.differences(org.json.JSONObject(f.readText())) }
+        diff.getOrNull()?.forEach { android.util.Log.i("Suslik", "invite name differs: $it") }
+        android.util.Log.i("Suslik", "invite name vectors: " + (diff.getOrNull()?.let { "${it.size} differ" } ?: "unread (${diff.exceptionOrNull()?.javaClass?.simpleName})"))
+      }
+      // the Asks page with its first card held as a whole (suspended, no_approval) at the top: smoke's page#held
+      "demo-scroll-held" -> {
+        val c = activity.navigation().currentStackItem as? me.jagajaga.suslik.circles.SusAsksController ?: return false
+        android.util.Log.i("Suslik", "scroll held: " + c.demoScrollToHeld())
+      }
+      "demo-scroll-end" -> {
+        val c = activity.navigation().currentStackItem ?: return false
+        val root = c.wrapUnchecked ?: return false
+        val lists = ArrayList<androidx.recyclerview.widget.RecyclerView>()
+        fun walk(v: android.view.View) {
+          if (v is androidx.recyclerview.widget.RecyclerView && v.isShown) lists.add(v)
+          if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(root)
+        val list = lists.maxByOrNull { it.width.toLong() * it.height } ?: return false
+        var steps = 0
+        fun step() {
+          if (steps < 40 && list.canScrollVertically(1) && list.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, null)) {
+            steps++
+            list.postDelayed({ step() }, 150)
+          } else {
+            android.util.Log.i("Suslik", "scroll end ${c.javaClass.simpleName}: $steps steps, at the end: ${!list.canScrollVertically(1)}")
+          }
+        }
+        step()
       }
       "demo-tables-bottom" -> { // the newest message, as a chat opens
         val c = activity.navigation().currentStackItem as? org.thunderdog.challegram.ui.MessagesController ?: return false
