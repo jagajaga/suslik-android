@@ -22,6 +22,12 @@ public final class Chains {
 
   public static final int MAX_RECORDS = 1_000_000;
   public static final long RECOVERY_DELAY_MS = 24L * 3600 * 1000;
+  /** Provisional devices; a recovery-key revocation of a seasoned device waits this long. */
+  public static final long APPROVER_WAIT_MS = 72L * 3600 * 1000;
+  /** An approvers record may be signed this much before the newest one (env.ts never goes back further). */
+  public static final long APPROVER_BACK_MS = 5 * 1000;
+  /** What a suspended device may still sign. */
+  static final java.util.Set<String> SUSPENDED_MAY = Proto.set("stop.all", "asker.revoke", "asker.suspend");
   static final java.util.Set<String> RECORD_KEYS = Proto.set("v", "chain", "seq", "prev", "env", "leaf", "index", "path", "sig");
   static final java.util.Set<String> CHANGE_KEYS = Proto.set("t", "salt", "chain", "op", "obj", "base_version", "body");
 
@@ -31,18 +37,44 @@ public final class Chains {
     }
   }
 
+  /** approverRule refuses an approvers-chain change; {@code code} is the reason a route answers with. */
+  public static final class ApproverRefused extends ChainException {
+    public final String code;
+
+    ApproverRefused (String code, String message) {
+      super(message);
+      this.code = code;
+    }
+  }
+
+  /**
+   * A change a suspended device may still sign: stop.all, asker.revoke, or asker.suspend that suspends ({@code on} is
+   * exactly true; {@code on: false} lifts a suspension, a widening). Never an approvers change.
+   */
+  public static boolean narrows (String chain, Object op, Object body) {
+    if ("approvers".equals(chain) || !(op instanceof String) || !SUSPENDED_MAY.contains(op)) return false;
+    return !"asker.suspend".equals(op) || body instanceof Map && Boolean.TRUE.equals(((Map<?, ?>) body).get("on"));
+  }
+
   public static final class Approver {
     public final String key, pub, kind;
     /** The approvers seq that added it; 0 = the genesis. */
     public final long added;
     /** The approvers seq of its revocation, or -1. */
     public long revokedAt = -1;
+    /** When it was enrolled: the time its approver.add took effect (the genesis's ts). */
+    public final long addedMs;
+    /** Added through recovery: until then it revokes no older approver and cancels nothing (0: not provisional). */
+    public long provisionalUntil;
+    /** When it last revoked another approver, or null. */
+    public Long lastRevokeMs;
 
-    Approver (String key, String pub, String kind, long added) {
+    Approver (String key, String pub, String kind, long added, long addedMs) {
       this.key = key;
       this.pub = pub;
       this.kind = kind;
       this.added = added;
+      this.addedMs = addedMs;
     }
 
     public boolean revoked () {
@@ -93,7 +125,9 @@ public final class Chains {
   public static final class Rotation {
     public final long seq, effectiveMs;
     public final String recoveryPub, auditPub, old, newKey, newPub;
-    public boolean cancelled, settled;
+    /** The approvers seq of the recovery.cancel that cancelled it, or null. */
+    public Long cancelled;
+    public boolean settled;
 
     Rotation (long seq, long effectiveMs, String recoveryPub, String auditPub, String old, String newKey, String newPub) {
       this.seq = seq;
@@ -106,6 +140,30 @@ public final class Chains {
     }
   }
 
+  /** A recovery-key revocation of a seasoned device, waiting {@link #APPROVER_WAIT_MS}; its target is suspended. */
+  public static final class Revocation {
+    public final long seq, effectiveMs;
+    public final String target, by;
+    /** The approvers seq of the recovery.cancel that cancelled it, or null. */
+    public Long cancelled;
+    public boolean settled;
+
+    Revocation (long seq, String target, String by, long effectiveMs) {
+      this.seq = seq;
+      this.target = target;
+      this.by = by;
+      this.effectiveMs = effectiveMs;
+    }
+  }
+
+  /** What an approvers change does (approverRule): at once or waiting, provisional until, what it cancels. */
+  static final class Rule {
+    boolean atOnce = true;
+    long effectiveMs;
+    long provisionalUntil;
+    String cancels;
+  }
+
   /** What a verified replay knows. */
   public static final class State {
     public final Map<String, Object> genesis;
@@ -116,6 +174,9 @@ public final class Chains {
     public final List<String> unpinnedComponents = new ArrayList<>();
     public String recoveryPub, auditPub;
     public final List<Rotation> pendingRotations = new ArrayList<>();
+    public final List<Revocation> pendingRevocations = new ArrayList<>();
+    /** The newest env.ts on the approvers chain (null before its first record): when each of its records takes effect. */
+    public Long approversTs;
     public final Map<String, List<Record>> records = new LinkedHashMap<>();
     public final Map<String, String> heads = new LinkedHashMap<>();
     public final Map<String, Map<String, Long>> positions = new HashMap<>();
@@ -131,12 +192,52 @@ public final class Chains {
       return records.get(chain).size();
     }
 
-    /** Valid at an approvers position: added at or before it, not revoked at or before it. -1 = now. */
+    /**
+     * When an approvers change signed at [ts] takes effect: the newest time the chain has seen, its own included. A
+     * record dated up to {@link #APPROVER_BACK_MS} earlier never un-settles or re-orders anything.
+     */
+    public long approversAt (long ts) {
+      return approversTs == null ? ts : Math.max(ts, approversTs);
+    }
+
+    /** Valid at an approvers position (-1 = now), and not suspended there. */
     public boolean keyValid (String key, long atApproversSeq) {
+      return keyValid(key, atApproversSeq, false);
+    }
+
+    /**
+     * Valid at an approvers position: added at or before it, not revoked at or before it, and not suspended there (a
+     * pending recovery-key revocation), unless what it signs only narrows ({@link #narrows}). -1 = now.
+     */
+    public boolean keyValid (String key, long atApproversSeq, boolean narrowing) {
       Approver a = approvers.get(key);
       if (a == null) return false;
       long pos = atApproversSeq < 0 ? seq("approvers") : atApproversSeq;
-      return a.added <= pos && (a.revokedAt < 0 || a.revokedAt > pos);
+      return a.added <= pos && (a.revokedAt < 0 || a.revokedAt > pos) && (narrowing || !suspended(key, pos));
+    }
+
+    /** A recovery-key revocation of this key is pending at that approvers position (-1 = now), not cancelled there. */
+    public boolean suspended (String key, long atApproversSeq) {
+      long pos = atApproversSeq < 0 ? seq("approvers") : atApproversSeq;
+      for (Revocation r : pendingRevocations) {
+        if (r.target.equals(key) && r.seq <= pos && (r.cancelled == null || r.cancelled > pos)) return true;
+      }
+      return false;
+    }
+
+    /**
+     * A recovery-key revocation of this key, or a rotation away from it, not cancelled and due by [atMs]: from its due
+     * time the key signs nothing on any chain, whatever approvers record comes after.
+     */
+    public boolean removedBy (String key, long atMs) {
+      for (Rotation r : pendingRotations) if (r.old.equals(key) && r.cancelled == null && r.effectiveMs <= atMs) return true;
+      for (Revocation r : pendingRevocations) if (r.target.equals(key) && r.cancelled == null && r.effectiveMs <= atMs) return true;
+      return false;
+    }
+
+    public boolean provisional (String key, long atMs) {
+      Approver a = approvers.get(key);
+      return a != null && a.provisionalUntil > atMs;
     }
 
     public long approversSeqOf (String head) throws ChainException {
@@ -180,7 +281,7 @@ public final class Chains {
     /** The newest recovery public key whose rotation has taken effect; never one still pending. */
     public String effectiveRecoveryPub (long nowMs) {
       String pub = recoveryPub;
-      for (Rotation r : pendingRotations) if (!r.cancelled && r.effectiveMs <= nowMs) pub = r.recoveryPub;
+      for (Rotation r : pendingRotations) if (r.cancelled == null && r.effectiveMs <= nowMs) pub = r.recoveryPub;
       return pub;
     }
 
@@ -280,7 +381,7 @@ public final class Chains {
     st.auditPub = (String) g.get("audit_pub");
     for (Object o : (List<Object>) g.get("approvers")) {
       Map<String, Object> a = (Map<String, Object>) o;
-      st.approvers.put((String) a.get("key"), new Approver((String) a.get("key"), (String) a.get("pub"), (String) a.get("kind"), 0));
+      st.approvers.put((String) a.get("key"), new Approver((String) a.get("key"), (String) a.get("pub"), (String) a.get("kind"), 0, (Long) g.get("ts")));
     }
     for (Map.Entry<String, Object> e : ((Map<String, Object>) g.get("components")).entrySet()) st.components.put(e.getKey(), (String) e.getValue());
     Map<String, Map<Long, String>> ctrEnv = new HashMap<>();
@@ -307,11 +408,26 @@ public final class Chains {
         if (!pos.containsKey((String) heads.get(chain))) throw new ChainException(chain + " #" + i + " was signed against a head this chain never had");
         Long ap = st.positions.get("approvers").get((String) heads.get("approvers"));
         if (ap == null) throw new ChainException(chain + " #" + i + " was signed against an approvers head the chain never had");
+        long ts = Dcbor.num(env.get("ts"), "ts"), at = ts;
+        if (chain.equals("approvers")) {
+          if (st.approversTs != null && ts < st.approversTs - APPROVER_BACK_MS) {
+            throw new ChainException("approvers #" + i + " is signed more than 5 seconds before the newest approvers record (env.ts goes back)");
+          }
+          st.approversTs = at = st.approversAt(ts);
+          settleBy(st, at, i);                    // what had taken effect by the time this record was signed
+        }
         String key = (String) env.get("key");
         Approver signer = st.approvers.get(key);
-        if (signer == null || !st.keyValid(key, ap)) throw new ChainException(chain + " #" + i + " is not signed by a valid approver");
-        if (signer.revoked() && signer.revokedAt <= acknowledged(st, chain)) throw new ChainException(chain + " #" + i + " is signed by a key revoked before it");
         Map<String, Object> leaf = (Map<String, Object>) r.get("leaf");
+        // valid where the signer stood, and not revoked anywhere this chain has already acknowledged; a suspended
+        // signer only narrows
+        boolean narrowing = narrows(chain, leaf.get("op"), leaf.get("body"));
+        if (signer == null || !st.keyValid(key, ap, narrowing)) throw new ChainException(chain + " #" + i + " is not signed by a valid approver");
+        long acked = acknowledged(st, chain);
+        if (signer.revoked() && signer.revokedAt <= acked) throw new ChainException(chain + " #" + i + " is signed by a key revoked before it");
+        if (!narrowing && st.suspended(key, acked)) throw new ChainException(chain + " #" + i + " is signed by a key suspended before it");
+        // a waited revocation or a rotation is in effect at its due time, on every chain
+        if (st.removedBy(key, at)) throw new ChainException(chain + " #" + i + " is signed after its key was removed");
         if (!Proto.verifyLeaf(env, leaf, (Long) r.get("index"), (List<Object>) r.get("path"), (String) r.get("sig"), signer.pub)) {
           throw new ChainException(chain + " #" + i + ": the signature does not verify");
         }
@@ -326,7 +442,8 @@ public final class Chains {
         if (base != st.version(chain, (String) leaf.get("obj"))) throw new ChainException(chain + " #" + i + " is stale (base_version)");
         st.versions.put(vk, base + 1);
         Record rec = new Record(chain, i, Proto.recordHash(r), (String) r.get("prev"), env, leaf, (Long) r.get("index"), (List<Object>) r.get("path"), (String) r.get("sig"));
-        if (chain.equals("approvers")) applyApprover(st, rec, published);
+        // signed in a batch of decisions (asks.decide): it stays on the chain, and no reader applies it
+        if (chain.equals("approvers") && !Circles.DECIDE.equals(env.get("op"))) applyApprover(st, rec, published);
         st.records.get(chain).add(rec);
         st.heads.put(chain, rec.hash);
         pos.put(rec.hash, i);
@@ -345,11 +462,107 @@ public final class Chains {
     return best;
   }
 
+  /** A hardware approver enrolled more than {@link #APPROVER_WAIT_MS} before [atMs]. */
+  static boolean seasoned (Approver a, long atMs) {
+    return "hardware".equals(a.kind) && atMs - a.addedMs > APPROVER_WAIT_MS;
+  }
+
+  /** Revoked, or gone by [atMs] through a rotation or a recovery-key revocation that had taken effect. */
+  static boolean removed (State st, String key, long atMs) {
+    Approver a = st.approvers.get(key);
+    return a == null || a.revoked() || st.removedBy(key, atMs);
+  }
+
+  /**
+   * The approvers chain's rules for one change signed by [key] at [ts] (docs/CIRCLES.md §8.2; frontdesk/chains.py
+   * approver_rule, as a reader applies it: no clock, every time rule judged at the change's time, read as
+   * {@link State#approversAt}). vectors/approvers-fold.json pins every rule. Throws {@link ApproverRefused} with the
+   * code desk-core answers with.
+   */
+  static Rule approverRule (State st, String key, String op, Map<String, Object> body, long ts) throws ApproverRefused {
+    if (body == null) throw new ApproverRefused("bad_body", "a change body is a map");
+    if (st.approversTs != null && ts < st.approversTs - APPROVER_BACK_MS) {
+      throw new ApproverRefused("ts_order", "signed before the last approvers change");
+    }
+    long at = st.approversAt(ts);
+    return judge(st, key, op, body, at, at);
+  }
+
+  /** approverRule's rules judged at [t]; the times the change records (a wait's due time, a provisional end) count from [signed]. */
+  static Rule judge (State st, String key, String op, Map<String, Object> body, long t, long signed) throws ApproverRefused {
+    Approver s = st.approvers.get(key);
+    if (s == null || removed(st, key, t)) throw new ApproverRefused("not_approver", "the signer is not an approver");
+    if (st.suspended(key, -1)) throw new ApproverRefused("suspended", "a device whose revocation is pending signs no approvers change");
+    Rule out = new Rule();
+    switch (op) {
+      case "approver.add":
+        if ("recovery".equals(s.kind)) out.provisionalUntil = signed + APPROVER_WAIT_MS;
+        else if (s.provisionalUntil > t) out.provisionalUntil = s.provisionalUntil;   // a provisional device's device stays provisional
+        return out;
+      case "approver.revoke": {
+        Object k = body.get("key");
+        Approver x = k instanceof String ? st.approvers.get(k) : null;
+        if (x == null || removed(st, x.key, t)) throw new ApproverRefused("unknown_key", "revokes an unknown key");
+        if ("recovery".equals(x.kind)) throw new ApproverRefused("recovery_approver", "the recovery approver is replaced only by recovery.rotate");
+        // a device added through recovery revokes no older approver for 72 hours, whatever is pending
+        if (s.provisionalUntil > t && x.added < s.added) throw new ApproverRefused("provisional", "a device added through recovery revokes no older approver for 72 hours");
+        for (Revocation r : st.pendingRevocations) {
+          if (r.target.equals(x.key) && r.cancelled == null) {
+            if ("recovery".equals(s.kind)) throw new ApproverRefused("pending", "its revocation is already pending");
+            return out;                                     // a device revokes it at once
+          }
+        }
+        if ("recovery".equals(s.kind) && seasoned(x, t) && !(x.lastRevokeMs != null && t - x.lastRevokeMs < APPROVER_WAIT_MS)) {
+          out.atOnce = false;
+          out.effectiveMs = signed + APPROVER_WAIT_MS;
+        }
+        return out;
+      }
+      case "recovery.rotate":
+        if (!"recovery".equals(s.kind)) throw new ApproverRefused("not_recovery", "a rotation is signed with the old recovery key");
+        for (Rotation r : st.pendingRotations) {
+          if (r.cancelled == null && r.effectiveMs > t) throw new ApproverRefused("rotation_pending", "another rotation is pending: the first in the chain wins");
+        }
+        return out;
+      case "recovery.cancel": {
+        if (s.provisionalUntil > t) throw new ApproverRefused("provisional", "a device added through recovery cancels nothing for 72 hours");
+        Object seq = body.get("seq");
+        if (!(seq instanceof Long)) throw new ApproverRefused("bad_cancel", "a cancel names a pending change by its seq, an integer");
+        Rotation rot = null;
+        Revocation rev = null;
+        for (Rotation r : st.pendingRotations) if (r.seq == (Long) seq) { rot = r; break; }
+        for (Revocation r : st.pendingRevocations) if (r.seq == (Long) seq) { rev = r; break; }
+        Long cancelled = rot != null ? rot.cancelled : rev != null ? rev.cancelled : null;
+        long due = rot != null ? rot.effectiveMs : rev != null ? rev.effectiveMs : 0;
+        if (rot == null && rev == null || cancelled != null || due <= t) throw new ApproverRefused("bad_cancel", "nothing pending to cancel");
+        if (rot != null) {                                  // a device, never the recovery key
+          if (!"hardware".equals(s.kind)) throw new ApproverRefused("bad_cancel", "a rotation is cancelled by a device, never by the recovery key");
+          out.cancels = "rotation";
+          return out;
+        }
+        if (!seasoned(s, t)) throw new ApproverRefused("not_seasoned", "a revocation is cancelled by a device enrolled more than 72 hours ago");
+        out.cancels = "revocation";
+        return out;
+      }
+      default:
+        return out;
+    }
+  }
+
   static void applyApprover (State st, Record rec, Published published) throws ChainException {
     String op = rec.op();
     Map<String, Object> b = rec.body();
     long i = rec.seq;
     Approver signer = st.approvers.get(rec.signer());
+    Rule rule = null;
+    if (op.equals("approver.add") || op.equals("approver.revoke") || op.equals("recovery.rotate") || op.equals("recovery.cancel")) {
+      try {
+        rule = approverRule(st, signer.key, op, b, rec.ts());
+      } catch (ApproverRefused e) {
+        throw new ChainException("approvers #" + i + ": " + e.getMessage());
+      }
+    }
+    long at = st.approversAt(rec.ts());                    // when it takes effect (verify has counted this record)
     try {
       switch (op) {
         case "approver.add": {
@@ -361,20 +574,26 @@ public final class Chains {
             throw new ChainException("approvers #" + i + ": a bad approver.add");
           }
           Proto.loadPub((String) pub);
-          st.approvers.put((String) key, new Approver((String) key, (String) pub, "hardware", i));
+          Approver a = new Approver((String) key, (String) pub, "hardware", i, at);
+          a.provisionalUntil = rule.provisionalUntil;
+          st.approvers.put((String) key, a);
           break;
         }
         case "approver.revoke": {
           Approver target = st.approvers.get(b.get("key"));
-          if (target == null || target.revoked()) throw new ChainException("approvers #" + i + ": revokes an unknown key");
-          if ("recovery".equals(target.kind)) throw new ChainException("approvers #" + i + ": the recovery approver is replaced only by recovery.rotate");
-          target.revokedAt = i;
+          signer.lastRevokeMs = at;
+          if (rule.atOnce) {
+            target.revokedAt = i;                           // a device may retire itself
+            for (Revocation r : st.pendingRevocations) if (r.target.equals(target.key) && r.cancelled == null) r.settled = true;
+          } else {
+            st.pendingRevocations.add(new Revocation(i, target.key, signer.key, rule.effectiveMs));
+          }
           break;
         }
         case "component.add": {
           Object name = b.get("name"), pub = b.get("pub");
-          if (!(name instanceof String) || !Proto.COMPONENTS.contains(name)) throw new ChainException("approvers #" + i + ": unknown component");
-          Proto.loadPub(Dcbor.str(pub, "pub"));
+          if (!(name instanceof String) || !Proto.COMPONENTS.contains(name) || !(pub instanceof String)) throw new ChainException("approvers #" + i + ": unknown component");
+          Proto.loadPub((String) pub);
           String seen = published == null ? null : published.pub((String) name);
           if (seen != null && !seen.equals(pub)) throw new ChainException("approvers #" + i + ": " + name + "'s key is not the one it published");
           if (seen == null && !pub.equals(st.components.get(name))) st.unpinnedComponents.add((String) name);
@@ -382,10 +601,9 @@ public final class Chains {
           break;
         }
         case "recovery.rotate": {
-          if (!"recovery".equals(signer.kind)) throw new ChainException("approvers #" + i + ": a rotation is signed with the old recovery key");
           Map<String, Object> nw = b.get("new") instanceof Map ? Dcbor.map(b.get("new"), "new") : Collections.emptyMap();
           Object nk = nw.get("key"), np = nw.get("pub");
-          if (!(np instanceof String) || !Proto.keyId((String) np).equals(nk) || st.approvers.containsKey(nk)) {
+          if (!(nk instanceof String) || !(np instanceof String) || !Proto.keyId((String) np).equals(nk) || st.approvers.containsKey(nk)) {
             throw new ChainException("approvers #" + i + ": a bad new recovery key");
           }
           for (String k : new String[] {"recovery_pub", "audit_pub"}) {
@@ -393,15 +611,17 @@ public final class Chains {
               throw new ChainException("approvers #" + i + ": " + k + " is not an X-Wing key");
             }
           }
-          st.pendingRotations.add(new Rotation(i, rec.ts() + RECOVERY_DELAY_MS, (String) b.get("recovery_pub"), (String) b.get("audit_pub"),
+          st.pendingRotations.add(new Rotation(i, at + RECOVERY_DELAY_MS, (String) b.get("recovery_pub"), (String) b.get("audit_pub"),
             signer.key, (String) nk, (String) np));
           break;
         }
         case "recovery.cancel": {
-          Rotation target = null;
-          for (Rotation r : st.pendingRotations) if (Long.valueOf(r.seq).equals(b.get("seq"))) target = r;
-          if (target == null || !"hardware".equals(signer.kind)) throw new ChainException("approvers #" + i + ": a bad cancel");
-          target.cancelled = true;
+          long seq = (Long) b.get("seq");
+          if ("rotation".equals(rule.cancels)) {
+            for (Rotation r : st.pendingRotations) if (r.seq == seq) { r.cancelled = i; break; }
+          } else {
+            for (Revocation r : st.pendingRevocations) if (r.seq == seq) { r.cancelled = i; break; }
+          }
           break;
         }
         default:
@@ -412,17 +632,35 @@ public final class Chains {
     }
   }
 
-  /** Rotations whose day has passed: the old recovery key is revoked and the new one takes its place. */
-  public static void settleRotations (State st, long nowMs) {
+  /**
+   * Rotations whose day, and recovery-key revocations whose 72 hours, had passed by [nowMs]: the old recovery key and
+   * each target are revoked at approvers position [atSeq] (null: at the record that began it), and the new recovery
+   * key takes its place.
+   */
+  static void settleBy (State st, long nowMs, Long atSeq) {
     for (Rotation r : st.pendingRotations) {
-      if (r.cancelled || r.effectiveMs > nowMs || r.settled) continue;
+      if (r.cancelled != null || r.effectiveMs > nowMs || r.settled) continue;
       Approver old = st.approvers.get(r.old);
-      if (old != null && !old.revoked()) old.revokedAt = r.seq;
-      st.approvers.put(r.newKey, new Approver(r.newKey, r.newPub, "recovery", r.seq));
+      if (old != null && !old.revoked()) old.revokedAt = atSeq == null ? r.seq : atSeq;
+      st.approvers.put(r.newKey, new Approver(r.newKey, r.newPub, "recovery", r.seq, r.effectiveMs));
       st.recoveryPub = r.recoveryPub;
       st.auditPub = r.auditPub;
       r.settled = true;
     }
+    for (Revocation r : st.pendingRevocations) {
+      if (r.cancelled != null || r.effectiveMs > nowMs || r.settled) continue;
+      Approver t = st.approvers.get(r.target);
+      if (t != null && !t.revoked()) t.revokedAt = atSeq == null ? r.seq : atSeq;
+      r.settled = true;
+    }
+  }
+
+  /**
+   * After verify: rotations and recovery-key revocations whose wait has passed by [nowMs] take effect, from the
+   * record that began them. (On replay, verify settles what had passed by each approvers record's own time.)
+   */
+  public static void settleRotations (State st, long nowMs) {
+    settleBy(st, nowMs, null);
   }
 
   // ------------------------------------------------------------------------------------------ the app's head check

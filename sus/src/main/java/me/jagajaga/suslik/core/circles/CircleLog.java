@@ -452,12 +452,9 @@ public final class CircleLog {
     Chains.Approver a = keyId == null ? null : state.approvers.get(keyId);
     if (a == null) return DeviceState.NOT_APPROVER;
     if (a.revoked()) return DeviceState.REVOKED;
-    if (a.added > 0) {
-      Chains.Record add = state.records.get("approvers").get((int) a.added - 1);
-      Chains.Approver by = state.approvers.get(add.signer());
-      if (by != null && "recovery".equals(by.kind) && add.ts() + PROVISIONAL_MS > nowMs) return DeviceState.PROVISIONAL;
-    }
-    for (Chains.Rotation r : state.pendingRotations) if (!r.cancelled && !r.settled && r.effectiveMs > nowMs) return DeviceState.ROTATION_PENDING;
+    // added through recovery (or by a device that was): provisional until the chain says, 72 hours from its add
+    if (state.provisional(keyId, nowMs)) return DeviceState.PROVISIONAL;
+    for (Chains.Rotation r : state.pendingRotations) if (r.cancelled == null && !r.settled && r.effectiveMs > nowMs) return DeviceState.ROTATION_PENDING;
     return DeviceState.APPROVER;
   }
 
