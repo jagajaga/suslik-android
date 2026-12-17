@@ -297,6 +297,12 @@ public class SigningTest {
     CircleWords cw = CircleWords.of("en");
     Map<String, Object> b = Dcbor.map(s.widenLeaf.get("body"), "body");
     assertTrue(lines.toString(), lines.contains(cw.get("widen.confirm", "person", "Dana Kirsch", "intent", cw.intent((String) b.get("intent")), "precision", cw.precision((String) b.get("precision")))));
+    // at this detail once: it says it is for this answer only, never that it is remembered
+    s.widenLeaf = c.widenLeaf(log, true);
+    lines = texts(TestLog.signing(log).decision(c, s));
+    b = Dcbor.map(s.widenLeaf.get("body"), "body");
+    assertEquals(true, b.get("once"));
+    assertEquals(cw.get("widen.once", "intent", cw.intent((String) b.get("intent")), "precision", cw.precision((String) b.get("precision"))), lines.get(lines.size() - 1));
     // a contour: under its signed name or not at all
     Map<String, Object> from = DemoCircles.m("person", DemoCircles.DANA, "intent", null, "contour", TRAVEL, "precision", null, "from_ask", c.ask(), "once", false, "void", false);
     s.widenLeaf = Proto.changeLeaf("release", "policy.widen", "widen:" + DemoCircles.DANA + ":" + TRAVEL, 0, from);

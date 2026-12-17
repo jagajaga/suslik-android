@@ -1,0 +1,129 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core.circles;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static me.jagajaga.suslik.core.circles.DemoCircles.m;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+/**
+ * Recovery over a real chain and real blobs (a genesis of this app's own, a rotation, a cancelled one): only the blob in
+ * force at that moment opens, only with its own code, and only when it pins the genesis this device is served.
+ */
+public class RecoveryWorldTest {
+  // feature: approvers.recovery
+
+  private static final long HOUR = 3600_000L;
+  private static final int T = 1, M = 8;   // Argon2id at a test's cost
+
+  private final long t0 = System.currentTimeMillis() - 10 * 24 * HOUR;
+  /** When a rotation here was signed: the log settles one by the real clock, so its day has to be still running. */
+  private final long at = System.currentTimeMillis() - 2 * HOUR;
+  private final Enrolment.Material first = Enrolment.material(T, M);
+  private Map<String, Object> genesis;
+  private CircleLog log;
+
+  @Before public void world () throws Exception {
+    genesis = Enrolment.bundle(Proto.random(16), DemoCircles.devicePub(), first, DemoCircles.components(), t0);
+    log = served(genesis);
+  }
+
+  private static CircleLog served (Map<String, Object> genesis) throws Exception {
+    CircleLog l = new CircleLog(Enrolment.fingerprint(genesis));
+    l.merge(new JSONObject().put("genesis", Proto.b64u(Dcbor.encode(genesis))));
+    assertTrue(l.verified());
+    return l;
+  }
+
+  /** [leaf] signed by the key [scalar] at [ts], served as the approvers chain's next record. */
+  private void sign (byte[] scalar, Map<String, Object> leaf, long ts) throws Exception {
+    String key = Proto.keyId(Proto.pubOfScalar(scalar));
+    Proto.Prepared p = Circles.prepare(log, (String) leaf.get("op"), key, log.maxCounter(key) + 1, Collections.singletonList(leaf), ts);
+    Map<String, Object> wire = p.signed(Proto.unb64u(Proto.signRaw(Proto.privFromScalar(scalar), p.message)));
+    Map<String, Object> item = Dcbor.map(Dcbor.list(wire.get("leaves"), "leaves").get(0), "a leaf");
+    long seq = log.state().records.get("approvers").size() + 1L;
+    Map<String, Object> rec = m("v", 1L, "chain", "approvers", "seq", seq, "prev", log.heads().get("approvers"), "env", wire.get("env"), "leaf", item.get("leaf"),
+      "index", item.get("index"), "path", item.get("path"), "sig", wire.get("sig"));
+    log.merge(new JSONObject().put("genesis", Proto.b64u(Dcbor.encode(genesis))).put("records", new JSONObject().put("approvers", new JSONArray().put(Proto.b64u(Dcbor.encode(rec)))))
+      .put("from", new JSONObject().put("approvers", seq)));
+  }
+
+  private String open (Enrolment.Material with, byte[] blob, long now, boolean here) {
+    try {
+      Recovery.Contents c = Enrolment.opened(with.recoveryCode, blob, log.state(), now, here, T, M);
+      assertArrayEquals(with.recoveryApprover, c.recoveryApprover);
+      return "ok";
+    } catch (Enrolment.PinException e) {
+      return e.code;
+    } catch (ProtoException e) {
+      return e.getMessage();
+    }
+  }
+
+  private static final String NOT_IN_FORCE = "the recovery blob is not the one in force";
+
+  @Test public void onlyTheGenesisBlobAndItsCode () {
+    assertEquals("ok", open(first, first.blobBytes, t0 + HOUR, false));
+    byte[] other = Enrolment.bundle(Proto.random(16), DemoCircles.devicePub(), Enrolment.material(T, M), DemoCircles.components(), t0).toString().getBytes();
+    assertEquals("the hash comes first", NOT_IN_FORCE, open(first, other, t0 + HOUR, false));
+    try {
+      Enrolment.opened(Recovery.newCode(), first.blobBytes, log.state(), t0 + HOUR, false, T, M);
+      fail("another code opened it");
+    } catch (ProtoException expected) { /* refused */ }
+  }
+
+  @Test public void aRotationTakesOverAfterItsDay () throws Exception {
+    Enrolment.Rotation r = Enrolment.rotation(log, Collections.singletonList(first.auditSeed), Enrolment.material(T, M));
+    sign(first.recoveryApprover, r.leaf, at);
+    assertEquals("its 24 hours are not over: the old code still opens the old blob", "ok", open(first, first.blobBytes, at + 23 * HOUR, false));
+    assertEquals(NOT_IN_FORCE, open(r.material, r.material.blobBytes, at + 23 * HOUR, false));
+    assertEquals("then the new one, which pins the same genesis under its own recovery key", "ok", open(r.material, r.material.blobBytes, at + 25 * HOUR, false));
+    assertEquals(NOT_IN_FORCE, open(first, first.blobBytes, at + 25 * HOUR, false));
+    List<byte[]> seeds = Enrolment.opened(r.material.recoveryCode, r.material.blobBytes, log.state(), at + 25 * HOUR, false, T, M).auditSeeds;
+    assertEquals("and both audit seeds", Arrays.asList(Proto.hex(first.auditSeed), Proto.hex(r.material.auditSeed)), Arrays.asList(Proto.hex(seeds.get(0)), Proto.hex(seeds.get(1))));
+  }
+
+  @Test public void aCancelledRotationNeverDoes () throws Exception {
+    Enrolment.Rotation r = Enrolment.rotation(log, Collections.singletonList(first.auditSeed), Enrolment.material(T, M));
+    sign(first.recoveryApprover, r.leaf, at);
+    Map<String, Object> cancel = Circles.change(log, "approvers", "recovery.cancel", "recovery", m("seq", 1L));
+    sign(DemoCircles.scalar("phone"), cancel, at + HOUR);
+    assertEquals("ok", open(first, first.blobBytes, at + 25 * HOUR, false));
+    assertEquals(NOT_IN_FORCE, open(r.material, r.material.blobBytes, at + 25 * HOUR, false));
+  }
+
+  /** A blob from before the genesis was pinned: a new device refuses it, the one that made this genesis may rotate away from it. */
+  @Test public void aBlobWithoutTheGenesisPinIsOnlyForTheDeviceThatMadeIt () throws Exception {
+    Map<String, Object> pins = m("components", Enrolment.componentsHash(DemoCircles.components()), "recovery_pub", first.derived.recoveryPub());
+    byte[] old = Dcbor.encode(Recovery.seal(first.derived, first.blobSalt, new Recovery.Contents(first.recoveryApprover, Collections.singletonList(first.auditSeed), pins)));
+    genesis = new LinkedHashMap<>(genesis);
+    genesis.put("blob_sha256", Proto.hx(old));
+    log = served(genesis);
+    assertEquals("pins", open(first, old, t0 + HOUR, false));
+    assertEquals("ok", open(first, old, t0 + HOUR, true));
+    // but one that pins another genesis is refused there too
+    pins = new LinkedHashMap<>(pins);
+    pins.put("genesis", Proto.hx(Proto.ascii("another")));
+    byte[] foreign = Dcbor.encode(Recovery.seal(first.derived, first.blobSalt, new Recovery.Contents(first.recoveryApprover, Collections.singletonList(first.auditSeed), pins)));
+    genesis = new LinkedHashMap<>(genesis);
+    genesis.put("blob_sha256", Proto.hx(foreign));
+    log = served(genesis);
+    assertEquals("genesis", open(first, foreign, t0 + HOUR, true));
+    assertEquals("genesis", open(first, foreign, t0 + HOUR, false));
+  }
+}
