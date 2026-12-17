@@ -217,6 +217,8 @@ def choices():
     for x in adb("logcat", "-d", "-v", "epoch", "-s", "Suslik:I").splitlines():
         if "menus option|" in x:
             p = x.split("menus option|", 1)[1].split("|")
+            if len(p) < 5 or not all(v.lstrip("-").isdigit() for v in p[1:5]):
+                continue                                         # a line of the sheet's own text
             rows.append((p[0], (int(p[1]) + int(p[3])) / 2, (int(p[2]) + int(p[4])) / 2))
         elif "menus options end" in x:
             out, rows = (float(x.split()[0]), rows), []
@@ -307,19 +309,19 @@ def sign(name, sheet=None):
                 raise Missing(f"{name}: what is signed stands on a sheet first", "the prompt came at once")
             return seen
         stand_in = choices() if MODE == "demo" else None
-        if stand_in:                                            # the demo's prompt: a sheet of choices, its first row signs
+        if stand_in:                                            # the demo's prompt: a sheet of choices, the one over Cancel signs
             USED[0] = stand_in[0]
-            tap(*stand_in[1][0][1:])
+            tap(*[x for x, after in zip(stand_in[1], stand_in[1][1:]) if after[0] == "Cancel"][0][1:])
             time.sleep(1)
             seen.append("prompt")
             continue
         if popups and "sheet" not in seen and popups != before:
             before = popups
-            time.sleep(1.4)
+            time.sleep(1.4 if MODE != "demo" else 3)
             if windows()[1] and not (MODE == "demo" and choices()):
                 seen.append("sheet")
                 shot(STEP + "-sheet")
-                tap(W * 0.75, H - H * 0.04)
+                tap(W * 0.91, H * 0.944)
                 time.sleep(0.8)
             continue
         time.sleep(0.5)
@@ -597,7 +599,7 @@ def questions():
 
 def calendars():
     """Every question about his calendars on Asks, answered as its first button says."""
-    done, end = 0, time.time() + 45 * 60
+    done, end = 0, time.time() + (45 * 60 if MODE != "demo" else 200)
     while time.time() < end:
         asks()
         ns = dump()
@@ -620,8 +622,8 @@ def calendars():
             continue
         if done and "Mine" not in labels(ns):
             return done
-        time.sleep(45)
-    raise Missing("questions about his calendars on Asks", f"{done} answered in 45 minutes")
+        time.sleep(45 if MODE != "demo" else 3)
+    raise Missing("questions about his calendars on Asks", f"{done} answered in time")
 
 
 def card(text, top=0.2):
@@ -658,7 +660,7 @@ def ready(text, button, secs):
             there = " / ".join(mask(n.said) for n in ns if n.said and not n.said.startswith("chips|"))[:300] + " / buttons: " + ", ".join(c)
         except Missing as e:
             there = e.there
-        time.sleep(30)
+        time.sleep(30 if MODE != "demo" else 3)
     raise Missing(f"a card \"{text}\" with {button}", there)
 
 
@@ -695,6 +697,22 @@ def undo():
     time.sleep(0.5)
     sign("taking it back")
     ready(text, "Send", 180)                                        # the card comes back, to be answered again
+
+
+def demo_questions():
+    """The demo's own cards that can be sent in one tap: two of them, by their text."""
+    out = {}
+    asks()
+    for _ in range(14):
+        ns = dump()
+        for i, n in enumerate(ns):
+            row = next((m for m in ns[i:] if m.id in ("btn_suslikAsksChips", "btn_suslikAsksCard")), None)
+            if n.id == "btn_suslikAsksQuestionText" and row is not None and "Send" in chips(ns, row) and not any(n.said[:24] == t[:24] for _, t in out.values()):
+                out["after_tomorrow" if out else "tomorrow"] = "", n.said
+        if len(out) == 2:
+            return out
+        swipe(0.7, 0.4)
+    raise Missing("two cards with Send", f"{len(out)}")
 
 
 def polite_no():
@@ -766,23 +784,72 @@ def second_device():
     o = wait("the new device is told which set-up it joined", 60, lambda: (lambda d: d if d.get("pins") else None)(must("GET", "/device")), 3)
     if o["state"] != "added" or o["pins"] != "good":
         raise Missing("the second device added, with the right set-up's number", f"{o['state']}, {o['pins']}")
-    LEFT["its keys"] = o.get("audit_keys")
-    return had
+
+
+def rows_of_devices():
+    """(this phone's row or None, the other devices' rows) of Approving devices; the recovery code's row is neither."""
+    ks = on_screen(dump(), "btn_suslikApproversKey")
+    return next((n for n in ks if "\u2713" in n.said), None), [n for n in ks if "\u2713" not in n.said and "ecovery" not in n.said]
+
+
+def remove_itself():
+    approvers()
+    mine, _ = rows_of_devices()
+    if not mine:
+        raise Missing("this phone's own row", labels(dump()))
+    before = must("GET", "/device").get("audit_keys")
+    tap(*mine.at)
+    menu("Remove device")
+    sign("removing this phone")
+    o = wait("the chain has it, signed by this phone", 60, lambda: (lambda d: d if d.get("removed_by_itself") else None)(must("GET", "/device")), 3)
+    if o.get("old_key_wrapped") or o.get("audit_keys") != before + 1:
+        raise Missing("a new audit key for the other device alone", f"{before} keys before, {o.get('audit_keys')} after; this phone's old key got one: {o.get('old_key_wrapped')}")
+    circles()
+    wait("the way back in on Settings, Circles", 40, lambda: on_screen(dump(), "btn_suslikCirclesEnrol"), 3)
+    if not any("was removed" in n.said for n in dump()):
+        print("::warning::the screen dump has no line that this phone was removed: look at the picture")
+
+
+def join_again():
+    circles()
+    press("btn_suslikCirclesEnrol", secs=40)
+    press("btn_suslikEnrolNewDevice", secs=30)
+    n = wait("this phone's code", 40, lambda: on_screen(dump(), "btn_suslikEnrolCode"))[0]
+    code = secret(re.match(r"[A-Z2-7 ]+", n.said)[0].strip())
+    o = must("POST", "/device/add", {"code": code}, 120)
+    if not o.get("new_pub") or not o.get("new_agree") or (o.get("seeds") or 0) < 2:
+        raise Missing("two new keys, and every audit key given", f"new {o.get('new_pub')}, {o.get('new_agree')}; {o.get('seeds')} audit keys")
+    wait("the page leaves by itself", 60, lambda: not on_screen(dump(), "btn_suslikEnrolCode"), 3)
+    approvers()
+    wait("this phone among the devices", 40, lambda: rows_of_devices()[0], 3)
+
+
+def works_again():
+    circles()
+    press("btn_suslikCirclesCircle", "Close friends", secs=30)
+    for _ in range(2):                                               # on, and off again
+        press("btn_suslikCircleUrgent", secs=30)
+        sign("a change after joining again")
+        time.sleep(3)
+    person("Dana")
+    press("btn_suslikAskerHistory")
+    return wait("what was asked before the removal, opened", 60, lambda: on_screen(dump(), "btn_suslikAskerHistoryItem", "Alex free"), 3)[0].said
 
 
 def remove_device():
     approvers()
-    rows = [n for n in on_screen(dump(), "btn_suslikApproversKey") if "✓" not in n.said and "ecovery" not in n.said]
+    had, keys = len(on_screen(dump(), "btn_suslikApproversKey")), must("GET", "/device").get("audit_keys")
+    _, rows = rows_of_devices()
     if not rows:
         raise Missing("the second device's row", labels(dump()))
     tap(*rows[-1].at)
     menu("Remove device")
     sign("removing it")
     approvers()
-    wait("it is gone from the list", 60, lambda: len(on_screen(dump(), "btn_suslikApproversKey")) == LEFT["second device"], 4)
+    wait("it is gone from the list", 60, lambda: len(on_screen(dump(), "btn_suslikApproversKey")) == had - 1, 4)
     o = must("GET", "/device")
-    if o["state"] != "removed" or o.get("audit_keys") != LEFT["its keys"]:
-        raise Missing("removed, with no new key", f"{o['state']}, {LEFT['its keys']} keys before and {o.get('audit_keys')} after")
+    if o["state"] != "removed" or o.get("audit_keys") != keys:
+        raise Missing("removed, with no new key", f"{o['state']}, {keys} keys before and {o.get('audit_keys')} after")
 
 
 def new_code():
@@ -831,7 +898,10 @@ def main():
         for name, want, fn, needs in (
             ("circle", "a new circle on the page", circle, ()), ("may ask", "its ready choice, read on a sheet and signed", may_ask, ("circle",)),
             ("someone", "Dana in that circle", someone, ("circle",)), ("invite", "a link that is copied by a tap", invite, ("someone",)),
-            ("stop all", "one card that says so", stop_all, ()), ("release again", "the card gone", release_again, ("stop all",))):
+            ("stop all", "one card that says so", stop_all, ()), ("release again", "the card gone", release_again, ("stop all",)),
+            ("calendars", "its questions answered", calendars, ()), ("questions", "two cards that can be sent", demo_questions, ()),
+            ("send", "an answer on its way", lambda: answer("tomorrow", 60), ("questions",)), ("undo", "an answer taken back, its card there again", undo, ("questions",)),
+            ("preview", "a drafted answer, nothing sent", preview, ())):
             step(name, want, fn, needs)
         return
     step("set-up", "the typed code, the recovery code typed back, the same number on both sides", set_up, ("pair",))
@@ -844,9 +914,6 @@ def main():
     step("accept", "her device there, with no code yet", accept, ("invite",))
     step("confirm", "her code typed, her device confirmed", confirm, ("accept",))
     step("questions", "four questions asked", questions, ("confirm",))
-    step("second device", "a second device that approves", second_device, ("set-up",))
-    step("remove device", "that device gone", remove_device, ("second device",))
-    step("new recovery code", "a new code, typed back", new_code, ("set-up",))
     step("polite no", "a polite no, read on a sheet", polite_no, ("questions",))
     step("calendars", "his calendars sorted on Asks", calendars, ("set-up",))
     step("preview", "a drafted answer, nothing sent", preview, ("calendars", "confirm"))
@@ -856,6 +923,14 @@ def main():
     step("stop all", "one card that says so", stop_all, ("set-up",))
     step("release again", "the card gone", release_again, ("stop all",))
     sent = [k for k, s in (("tomorrow", "send"), ("full", "send three days"), ("other", "polite no")) if s in LEFT]
+    # last of the taps, while the answers are under way: a fault here costs nothing before it
+    step("second device", "a second device that approves", second_device, ("set-up",))
+    if os.environ.get("RIG_ITSELF", "1") == "1":
+        step("remove itself", "this phone removed by itself, and offered the way back", remove_itself, ("second device",))
+        step("join again", "added by the other device, with new keys", join_again, ("remove itself",))
+        step("works again", "a change signed, the old questions still readable", works_again, ("join again", "questions"))
+    step("remove device", "the second device gone", remove_device, ("second device",))
+    step("new recovery code", "a new code, typed back", new_code, ("set-up",))
     if sent:
         got = step("arrived", "every answer on her page, taken by its own check", lambda: arrived(sent, 75 * 60), ("questions",))
         for k, t in (got or {}).items():
