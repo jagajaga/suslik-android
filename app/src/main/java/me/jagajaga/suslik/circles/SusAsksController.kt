@@ -226,7 +226,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val drafted = if (answered) mine?.drafted == true else true
     if (!answered) rows += answerRows(c, person, c)
     else if (mine != null) rows += answerRows(mine, person, c)
-    else cw.get("answer.elsewhere")?.let { rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY, c) }
+    else cw.get("answer.notHere", "device", cw.get(if (UI.isTablet()) "answer.onTablet" else "answer.onPhone"))?.let { rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY, c) }
     if (drafted) rows += leftOutRows(c, mine)
     if (c.open() && !queued && SusCirclesStore.ownTexts(context()).has(c.ask(), now())) said("own.notSent")?.let { rows += row(R.id.btn_suslikAsksOwn, R.drawable.baseline_edit_24, it, null, SusMemoryRows.AMBER) }
     // a card held as a whole (suspended, no_approval) says why once, the way a hold is said, unless a part already

@@ -937,7 +937,13 @@ public class CirclesScreensGuardTest {
     assertTrue("answered: on its way, or its decision waits here", rows.contains("val answered = c.answered() || SignedAnswers.deciding(c, waiting)")
       && rows.contains("val drafted = if (answered) mine?.drafted == true else true"));
     assertTrue("the draft, what he signed, or one plain line", rows.contains("if (!answered) rows += answerRows(c, person, c) else if (mine != null) rows += answerRows(mine, person, c)"
-      + " else cw.get(\"answer.elsewhere\")?.let { rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY, c) }"));
+      + " else cw.get(\"answer.notHere\", \"device\", cw.get(if (UI.isTablet()) \"answer.onTablet\" else \"answer.onPhone\"))?.let { rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY, c) }"));
+    String[][] here = {{"en", "Answered. The text isn't on this phone.", "Answered. The text isn't on this tablet."}, {"ru", "Ответ дан. Текста нет на этом телефоне.", "Ответ дан. Текста нет на этом планшете."}};
+    for (String[] l : here) {
+      CircleWords w = CircleWords.of(l[0]);
+      assertEquals(l[1], w.get("answer.notHere", "device", w.get("answer.onPhone")));
+      assertEquals(l[2], w.get("answer.notHere", "device", w.get("answer.onTablet")));
+    }
     for (String draft : new String[] {"if (drafted) rows += leftOutRows(c, mine)", "if (drafted && c.readyCode in HELD_WHOLE", "if (drafted) warningRow(c, person)", "c.risks().filter { drafted && ",
       "if (drafted) c.widen()?.let", "if (drafted) (c.item[\"learned\"]"}) assertTrue("only with the draft: " + draft, rows.contains(draft));
     // each of them stands there once: none is drawn a second time without its condition
