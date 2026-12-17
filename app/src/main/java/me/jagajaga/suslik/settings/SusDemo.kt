@@ -22,6 +22,12 @@ object SusDemo {
 
   val isActive: Boolean get() = SusEngine.sessionServer() == FakeBackend.DEMO_URL
 
+  /**
+   * Whether the app says where its chips and menu rows are, for a check's real taps: in the demo, and in a trial run
+   * against a real server once a computer on adb asked for it (`setprop log.tag.SuslikTaps DEBUG`, which no app can do).
+   */
+  fun saysTaps(): Boolean = isActive || android.util.Log.isLoggable("SuslikTaps", android.util.Log.DEBUG)
+
   /** The demo never watches a real folder; the switch only shows its state. */
   fun setUploading(context: Context, on: Boolean) {
     context.getSharedPreferences("suslik_meetings", Context.MODE_PRIVATE).edit().putBoolean("upload", on).apply()

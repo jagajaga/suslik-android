@@ -145,9 +145,9 @@ class SusChipsView(context: Context) : View(context) {
     demoBounds()
   }
 
-  /** Demo only: where each chip is, for the CI checks' real taps (chips are drawn on a canvas, not in the UI dump). */
+  /** For the checks only ([SusDemo.saysTaps]): where each chip is, for their real taps (chips are drawn on a canvas, not in the UI dump). */
   private fun demoBounds() {
-    if (me.jagajaga.suslik.settings.SusDemo.isActive) {
+    if (me.jagajaga.suslik.settings.SusDemo.saysTaps()) {
       val d = "chips|" + chips.indices.joinToString("|") { i -> chips[i].label + ":" + bounds[i].left.toInt() + "," + bounds[i].right.toInt() + "," + bounds[i].top.toInt() + "," + bounds[i].bottom.toInt() } + "|selected=" + selected
       if (contentDescription?.toString() != d) contentDescription = d
     }
