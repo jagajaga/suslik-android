@@ -17,7 +17,6 @@ import me.jagajaga.suslik.core.circles.DigestGroups
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusDemo
-import me.jagajaga.suslik.settings.addCard
 import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.ui.SusChipsView
 import me.jagajaga.suslik.ui.SusSection

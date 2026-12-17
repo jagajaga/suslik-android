@@ -261,12 +261,17 @@ public final class Circles {
     public final Map<String, String> resignAt;
     /** It was signed again once already (its one retry): another refusal is shown, never retried. */
     public final boolean resigned;
+    /** A 409 `stale` refused it, and it only takes something away: it waits to be signed again at the version its object has now. */
+    public final boolean stale;
+    /** That was done once already: another `stale` is shown. */
+    public final boolean staleTried;
 
     public Write (String method, String path, String body, String about, String shown) {
-      this(method, path, body, about, shown, java.util.UUID.randomUUID().toString(), null, false);
+      this(method, path, body, about, shown, java.util.UUID.randomUUID().toString(), null, false, false, false);
     }
 
-    private Write (String method, String path, String body, String about, String shown, String idem, Map<String, String> resignAt, boolean resigned) {
+    private Write (String method, String path, String body, String about, String shown, String idem, Map<String, String> resignAt, boolean resigned,
+                   boolean stale, boolean staleTried) {
       this.method = method;
       this.path = path;
       this.body = body;
@@ -275,20 +280,52 @@ public final class Circles {
       this.idem = idem;
       this.resignAt = resignAt;
       this.resigned = resigned;
+      this.stale = stale;
+      this.staleTried = staleTried;
     }
 
     public boolean resign () {
-      return resignAt != null;
+      return resignAt != null || stale;
     }
 
     /** The same write, waiting to be signed again: the server refused it at [heads], which it names. */
     public Write needsResign (Map<String, String> heads) {
-      return new Write(method, path, body, about, shown, idem, new LinkedHashMap<>(heads), resigned);
+      return new Write(method, path, body, about, shown, idem, new LinkedHashMap<>(heads), resigned, false, staleTried);
+    }
+
+    /**
+     * Whether a 409 `stale` of it is answered with one new signature: the "on" it takes back reached the server first
+     * and its answer was lost, so this was signed at an older version and nothing is off there. Only what means the
+     * same whatever came before it, never a policy: that could widen what is newer.
+     */
+    public boolean retriesStale (me.jagajaga.suslik.core.GatewayError e) {
+      if (e == null || e.status != 409 || !"stale".equals(e.code) || staleTried || !takesAway()) return false;
+      try {
+        for (JSONObject l : leaves(new JSONObject(body))) if (!STALE_OPS.contains(l.opt("op"))) return false;
+      } catch (JSONException x) {
+        return false;
+      }
+      return true;
+    }
+
+    /** The same write, waiting for that signature. */
+    public Write needsVersion () {
+      return new Write(method, path, body, about, shown, idem, null, resigned, true, staleTried);
+    }
+
+    /** Whether [log] already has all it does as the newest of each object (its own answer was lost, or another device did it). */
+    public boolean alreadyIn (CircleLog log) {
+      List<Map<String, Object>> ls = leavesOf(body);
+      for (Map<String, Object> l : ls) {
+        Chains.Record r = log.state() == null ? null : log.state().latest((String) l.get("chain"), (String) l.get("obj"));
+        if (r == null || !l.get("op").equals(r.op()) || !l.get("body").equals(r.body())) return false;
+      }
+      return !ls.isEmpty();
     }
 
     /** The same write signed again ([newBody]: a new envelope, so a new Idempotency-Key): its one retry is spent. */
     public Write resignedAs (String newBody) {
-      return new Write(method, path, newBody, about, shown, java.util.UUID.randomUUID().toString(), null, true);
+      return new Write(method, path, newBody, about, shown, java.util.UUID.randomUUID().toString(), null, resigned || !stale, false, staleTried || stale);
     }
 
     /**
@@ -369,7 +406,7 @@ public final class Circles {
 
     JSONObject json () throws JSONException {
       JSONObject o = new JSONObject().put("method", method).put("path", path).put("body", body).put("about", about).put("shown", shown)
-        .put("idem", idem).put("resigned", resigned);
+        .put("idem", idem).put("resigned", resigned).put("stale", stale).put("staleTried", staleTried);
       if (resignAt != null) o.put("resignAt", new JSONObject(resignAt));
       return o;
     }
@@ -386,7 +423,7 @@ public final class Circles {
         }
       }
       return new Write(o.optString("method"), o.optString("path"), o.optString("body"), o.optString("about"), o.optString("shown"),
-        o.optString("idem"), at, o.optBoolean("resigned"));
+        o.optString("idem"), at, o.optBoolean("resigned"), o.optBoolean("stale"), o.optBoolean("staleTried"));
     }
 
     @Override public String toString () {
@@ -396,6 +433,25 @@ public final class Circles {
 
   /** What desk-gate takes on its direct path (frontdesk/gate.py NARROW_OPS): only what takes something away. */
   private static final java.util.Set<String> NARROW_OPS = Proto.set("asker.revoke", "approver.revoke", "auto_switch.set", "stop.all", "asks.undo");
+
+  /** What is signed again once after a 409 `stale` ({@link Write#retriesStale}). */
+  private static final java.util.Set<String> STALE_OPS = Proto.set("stop.all", "asker.revoke", "auto_switch.set", "asker.suspend");
+
+  /**
+   * [leaves] at the versions [log] has now, after a 409 `stale`; null when the log has nothing newer than they were
+   * signed at: then the server refused something else, and nothing is signed.
+   */
+  static List<Map<String, Object>> atNewVersions (List<Map<String, Object>> leaves, CircleLog log) {
+    boolean newer = false;
+    List<Map<String, Object>> out = new ArrayList<>();
+    for (Map<String, Object> l : leaves) {
+      String chain = (String) l.get("chain"), obj = (String) l.get("obj");
+      long now = log.version(chain, obj);
+      newer |= now > Dcbor.num(l.get("base_version"), "base_version");
+      out.add(Proto.changeLeaf(chain, (String) l.get("op"), obj, now, Dcbor.map(l.get("body"), "body")));
+    }
+    return newer ? out : null;
+  }
 
   private static boolean narrowing (Object t, Object op, Object on) {
     return "change".equals(t) && op instanceof String && NARROW_OPS.contains(op) && (!"auto_switch.set".equals(op) || Boolean.FALSE.equals(on));
@@ -895,6 +951,16 @@ public final class Circles {
    */
   public static boolean refuses (me.jagajaga.suslik.core.GatewayError e) {
     return e != null && e.status >= 400 && e.status < 500 && e.status != 401 && e.status != 429 && !unreachable(e.status, e.message);
+  }
+
+  /**
+   * Whether [e] says the server has not taken the write: it never left the phone (no address, no connection), or was
+   * turned away unread (401, 429). Any other failure leaves that open.
+   */
+  static boolean notReached (me.jagajaga.suslik.core.GatewayError e) {
+    if (e == null) return false;
+    String m = e.message.toLowerCase(java.util.Locale.ROOT);
+    return e.status == 401 || e.status == 429 || e.status == 0 && (m.contains("unable to resolve host") || m.contains("failed to connect"));
   }
 
   /** Lost connection (not a refusal): the write stays queued. */

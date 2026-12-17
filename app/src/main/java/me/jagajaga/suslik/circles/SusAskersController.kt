@@ -11,7 +11,6 @@ import me.jagajaga.suslik.core.When
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.Proto
 import me.jagajaga.suslik.memory.SusMemoryRows
-import me.jagajaga.suslik.settings.addCard
 import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.settings.addNote
 import org.json.JSONObject

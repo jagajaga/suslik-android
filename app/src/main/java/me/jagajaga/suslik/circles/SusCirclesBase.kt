@@ -106,31 +106,57 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   /**
    * What was switched off and who has it (§8.2): each narrowing on its way, "not sent yet" until the server or the asker
    * page confirms it, then which of them did; and, while this device does not know the asker page's address, that only
-   * the server was asked.
+   * the server was asked. One the server refused stays until he has read it (Done). With them what else he signed and is
+   * not going through, each with Discard, and what is not sent any more.
    */
   private fun MutableList<ListItem>.narrowings() {
     showsNarrowings = true
     val box = SusCirclesStore.outbox(context()) ?: return
     val list = box.narrowings()
-    // a decision that waited out its 24 hours: it says what was not sent
+    // a decision that waited out its 24 hours, or what he took back when it may have reached the server already
     val ended = box.ended().mapNotNull { e ->
-      w("result.refused")?.let { row(R.id.btn_suslikCirclesNarrow, R.drawable.baseline_error_24, e.shown.replace("\n", " · "), it, SusMemoryRows.RED) }
+      val why = if (e.expired) w("queue.expired") ?: w("result.refused") else w("queue.taken_back") ?: w("decided.undone")
+      why?.let { row(R.id.btn_suslikCirclesNarrow, R.drawable.baseline_error_24, oneLine(e.shown), it, if (e.expired) SusMemoryRows.RED else SusMemoryRows.AMBER) }
     }
-    if (list.isEmpty() && ended.isEmpty()) return
+    val held = box.held().flatMap { write ->
+      listOfNotNull(
+        row(R.id.btn_suslikCirclesNarrow, R.drawable.baseline_schedule_24, oneLine(write.shown), w("narrow.waiting") ?: w("willSendOnline"), SusMemoryRows.AMBER),
+        w("queue.discard")?.let { chipsRow(R.id.btn_suslikCirclesNarrowChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_delete_24, it) to { discard(box, write) }))) },
+      )
+    }
+    if (list.isEmpty() && ended.isEmpty() && held.isEmpty()) return
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    addCard(ended + list.map { n ->
+    addCard(ended + held + list.flatMap { n ->
+      val refused = n.serverRefused()
       val has = listOfNotNull(
         w("narrow.server").takeIf { n.server() == Outbox.Way.CONFIRMED },
-        w("narrow.page").takeIf { n.page() == Outbox.Way.CONFIRMED },
+        (w("narrow.server_refused").takeIf { refused } ?: w("narrow.page")).takeIf { n.page() == Outbox.Way.CONFIRMED },
         (w("narrow.waiting") ?: w("willSendOnline")).takeIf { n.notSentYet() },
         // both ways refused it: it is not in force anywhere
         w("result.refused").takeIf { n.server() != Outbox.Way.CONFIRMED && n.page() != Outbox.Way.CONFIRMED && !n.notSentYet() },
         w("narrow.no_page").takeIf { box.noHost() && n.page() == Outbox.Way.WAITING },
       )
-      val sure = n.server() == Outbox.Way.CONFIRMED || n.page() == Outbox.Way.CONFIRMED
-      row(R.id.btn_suslikCirclesNarrow, if (sure) R.drawable.baseline_check_24 else if (n.notSentYet()) R.drawable.baseline_schedule_24 else R.drawable.baseline_error_24,
-        n.shown.replace("\n", " · "), has.joinToString("\n").ifEmpty { null }, if (sure) SusMemoryRows.GREEN else if (n.notSentYet()) SusMemoryRows.AMBER else SusMemoryRows.RED)
+      val somewhere = n.server() == Outbox.Way.CONFIRMED || n.page() == Outbox.Way.CONFIRMED
+      val (icon, tile) = when {
+        refused && somewhere -> R.drawable.baseline_warning_24 to SusMemoryRows.AMBER
+        somewhere -> R.drawable.baseline_check_24 to SusMemoryRows.GREEN
+        n.notSentYet() -> R.drawable.baseline_schedule_24 to SusMemoryRows.AMBER
+        else -> R.drawable.baseline_error_24 to SusMemoryRows.RED
+      }
+      listOfNotNull(
+        row(R.id.btn_suslikCirclesNarrow, icon, oneLine(n.shown), has.joinToString("\n").ifEmpty { null }, tile),
+        if (refused) w("done")?.let { chipsRow(R.id.btn_suslikCirclesNarrowChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, it) to { box.dismiss(n) }))) } else null,
+      )
     })
+  }
+
+  /** The lines he signed, as a row's title. */
+  private fun oneLine(shown: String) = shown.replace("\n", " · ")
+
+  /** Not sent any more: a digest question it answered may be asked again, and the page shows what it was about as it was. */
+  private fun discard(box: Outbox, write: Circles.Write) {
+    if (box.discard(write)) SusCirclesStore.askAgain(context(), write)
+    load()
   }
 
   /**
@@ -197,6 +223,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected class Chips(val chips: List<Pair<SusChipsView.Chip, () -> Unit>>)
 
   protected fun chipsRow(id: Int, chips: Chips): ListItem = ListItem(ROW_CHIPS, id).setData(chips)
+
+  /** A card of this screen: the chips stand right under what they act on, with no line between. */
+  protected fun MutableList<ListItem>.addCard(rows: List<ListItem>) = addCard(rows) { it.viewType == ROW_CHIPS }
 
   /** A QR code row: the code drawn from [text] (an invite link, a device key, the pins), on the card's filling. */
   protected fun qrRow(id: Int, text: String): ListItem = ListItem(ROW_QR, id).setData(QrText(text))

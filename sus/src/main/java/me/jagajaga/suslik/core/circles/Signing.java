@@ -123,9 +123,15 @@ public final class Signing {
 
   /**
    * The same for a write that waited, from what it was signed as and the lines kept with it; refused when the heads the
-   * server named are not places in this device's own replay, or when nothing says what it does.
+   * server named are not places in this device's own replay, or when nothing says what it does. One refused as `stale`
+   * is signed at the versions the verified log has, never at what the server says they are.
    */
   public static Approved again (Circles.Write w, CircleLog log) {
+    if (w.stale) {
+      List<Map<String, Object>> now = Circles.atNewVersions(Circles.leavesOf(w.body), log);
+      if (now == null) throw new Refused("stale", "the log has nothing newer than it was signed at");
+      return new Approved(Circles.opOf(w.body), now, null, one(w.shown, null));
+    }
     if (w.resignAt == null || !log.knows(w.resignAt)) throw new Refused("heads", "the server named heads this log does not have");
     Map<String, Object> extra = Circles.extraOf(w.body);
     return new Approved(Circles.opOf(w.body), Circles.rebound(Circles.leavesOf(w.body), Circles.heads(log).get("approvers")),

@@ -584,7 +584,7 @@ object SusCirclesStore {
       val body = Circles.body(prepared!!.signed(sig), s.a.extra)
       val n = if (Circles.narrows(s.a.leaves)) outbox(ctx)?.direct(narrowing, body, s.a.text(), s.about) else null
       send(tdlib, s.method, s.path, body, java.util.UUID.randomUUID().toString()) { json, e ->
-        n?.let { outbox(ctx)?.atOnce(it, json != null) }
+        n?.let { outbox(ctx)?.atOnce(it, json != null, e) }
         if (json != null) return@send refresh(ctx, tdlib) { s.done(json) }
         val refusedAt = android.os.SystemClock.elapsedRealtime()
         when (Circles.retry(e, true, clockTried, headsTried)) {
@@ -601,9 +601,10 @@ object SusCirclesStore {
   }
 
   /**
-   * Signs a queued write again at the current heads, after a 409 `heads` (its one retry): the log is replayed first, and
-   * the heads the server named must be ones this phone verified ([Signing.again]); the changes and what he read of them
-   * stay. He reads them again: it can be hours later.
+   * Signs a queued write again, after a 409 `heads` at the current heads, or after a 409 `stale` at the version its
+   * object has now (each its one retry): the log is replayed first, and the heads the server named must be ones this
+   * phone verified ([Signing.again]); the changes and what he read of them stay. He reads them again: it can be hours
+   * later. A stale one the log already has is done without a signature.
    */
   fun resignQueued(c: ViewController<*>, tdlib: Tdlib, w: Circles.Write, title: String) {
     val ctx = c.context()
@@ -612,9 +613,10 @@ object SusCirclesStore {
       val l = log(ctx)
       val key = SusApproverKey.keyId()
       if (!ok || l == null || !l.verified() || key == null || c.isDestroyed) return@refresh box.putOff(w)
+      if (w.stale && w.alreadyIn(l)) return@refresh box.done(w)
       val a = try { Signing.again(w, l) } catch (e: RuntimeException) {
         android.util.Log.w("Suslik", "circles: $w not signed again: ${e.message}")
-        return@refresh box.drop(w, GatewayError(409, "heads", ""))
+        return@refresh box.drop(w, GatewayError(409, "", if (w.stale) "stale" else "heads"))
       }
       var prepared: Proto.Prepared? = null
       approve(c, title, title, a, Read.FITS, { prepare(ctx, l, key, a, System.currentTimeMillis())?.also { prepared = it }?.message }, { box.putOff(w) }) { sig ->
