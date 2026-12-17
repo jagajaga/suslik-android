@@ -192,7 +192,7 @@ public final class Digest {
     for (int i = 0; i < items.size(); i++) {
       List<Object> it = Dcbor.list(items.get(i), "an item");
       Map<String, Object> e = Dcbor.map(entries.get(i), "an entry");
-      if (it.size() != 3 || !ids.add(Dcbor.str(it.get(0), "an event id")) || !e.keySet().equals(Proto.set("item", "kind", "label", "date", "time", "title")) || !it.equals(e.get("item"))) {
+      if (it.size() != 3 || "".equals(it.get(0)) || !ids.add(Dcbor.str(it.get(0), "an event id")) || !e.keySet().equals(Proto.set("item", "kind", "label", "date", "time", "title")) || !it.equals(e.get("item"))) {
         throw new ProtoException("bad_digest: an item without its entry");
       }
       boolean removed = Dcbor.str(it.get(1), "updated").isEmpty() && Dcbor.str(it.get(2), "event_sha").isEmpty();

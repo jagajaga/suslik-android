@@ -81,6 +81,10 @@ public class DigestKindsTest {
     assertEquals("another component's kind is not a question, and is said", "[] 3", shown(o) + " " + o.failed);
     o = open(new Digest.Memory(), question("day-signer", "calendar", 1, seen()));
     assertEquals("another kind sealed than signed", "[] 1", shown(o) + " " + o.failed);
+    Map<String, Object> lies = calendar(CAL, "Rowing");
+    lies.put("kind", "seen");
+    o = open(new Digest.Memory(), question("day-signer", "calendar", 1, lies));
+    assertEquals("the sealed question calls itself another kind", "[] 1", shown(o) + " " + o.failed);
     o = open(new Digest.Memory(), question("day-signer", "event", 1, m("v", 1L)));
     assertEquals("a kind a newer server asks: nothing is wrong with it", "[] 0", shown(o) + " " + o.failed);
   }
@@ -144,6 +148,16 @@ public class DigestKindsTest {
     return memory.calendar(CAL2) != null;
   }
 
+  /** The demo's forged world (the captures): one question fails, the other is still asked. */
+  @Test public void theForgedWorldHasOneQuestionThatFails () throws Exception {
+    assertEquals(true, DemoCircles.setState("forged"));
+    log = new CircleLog(DemoCircles.fingerprint());
+    log.merge(AsksFlowTest.get(Circles.LOGS));
+    Digest.Opened o = Digest.openAll(log, AsksFlowTest.get(Circles.DIGEST).getJSONArray("questions"), seed, new Digest.Memory());
+    DemoCircles.setState("ready");
+    assertEquals("[seen 9] 1", shown(o) + " " + o.failed);
+  }
+
   /** One new event under [title], as "Seen all" asks about it. */
   static Map<String, Object> seen (String title) {
     java.util.List<Object> item = Arrays.asList("ev_1", "2027-01-05T10:00:00Z", Proto.hx(Proto.ascii("ev_1")));
@@ -163,11 +177,14 @@ public class DigestKindsTest {
   /** A component's signature counts only as its own: another's valid one, under either name, is refused. */
   @Test public void aSignatureIsItsOwnComponentsOnly () throws Exception {
     JSONObject card = AsksFlowTest.get(Circles.ASKS).getJSONArray("cards").getJSONObject(0);
-    assertEquals(null, AskCard.verify(card, log, new AsksFlowTest().keys(), System.currentTimeMillis(), "2027-01-11").failure);
+    assertEquals(AskCard.Failure.NONE, AskCard.verify(card, log, new AsksFlowTest().keys(), System.currentTimeMillis(), "2027-01-11").failure);
     Map<String, Object> obj = AskCard.map(Dcbor.map(Dcbor.fromJsonValue(card.getJSONObject("card")), "card").get("obj"));
     Map<String, Object> verdict = DemoCircles.heldVerdict("Text");
     String sha = (String) verdict.get("body_sha256");
     assertEquals(verdict, AskCard.verdict(log, DemoCircles.signedObj("draft-check", "verdict", verdict), sha));
+    Map<String, Object> renamed = new java.util.LinkedHashMap<>(DemoCircles.signedObj("draft-check", "verdict", verdict));
+    renamed.put("by", "desk-gate");
+    assertEquals("draft-check's own, called another's", null, AskCard.verdict(log, renamed, sha));
     for (String other : new String[] {"desk-gate", "day-signer", "desk-export"}) for (String as : new String[] {other, "desk-core", "draft-check"}) {
       JSONObject c = new JSONObject(card.toString());
       Map<String, Object> signed = new java.util.LinkedHashMap<>(DemoCircles.signedObj(other, "card", obj));

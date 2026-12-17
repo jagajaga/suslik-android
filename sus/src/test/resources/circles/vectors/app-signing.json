@@ -4094,6 +4094,52 @@
    },
    {
     "code": "ok",
+    "from": "day-signer",
+    "name": "a title of 200 characters, each two UTF-16 units and four bytes",
+    "ok": true,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "items": [
+          [
+           "ev_1",
+           "2027-01-10T09:00:00Z",
+           "abababababababababababababababababababababababababababababababab"
+          ]
+         ]
+        },
+        "chain": "changes",
+        "obj": "seen",
+        "op": "calendar.seen"
+       },
+       "id": "seen_all",
+       "label": "Seen all"
+      }
+     ],
+     "detail": "Tue 12 Jan 10:00 \u00b7 \ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3",
+     "entries": [
+      {
+       "date": "Tue 12 Jan",
+       "item": [
+        "ev_1",
+        "2027-01-10T09:00:00Z",
+        "abababababababababababababababababababababababababababababababab"
+       ],
+       "kind": "new",
+       "label": "new",
+       "time": "10:00",
+       "title": "\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3\ud83d\udea3"
+      }
+     ],
+     "kind": "seen",
+     "text": "Calendar changes since you last looked: 1",
+     "v": 1
+    }
+   },
+   {
+    "code": "ok",
     "from": "desk-export",
     "name": "a lapsed quote, withdrawn",
     "ok": true,
@@ -4978,6 +5024,150 @@
      ],
      "kind": "seen",
      "text": "Calendar changes since you last looked: 3",
+     "v": 1
+    }
+   },
+   {
+    "code": "change",
+    "from": "day-signer",
+    "name": "a calendar's class under another op",
+    "ok": false,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "calendar": "c62827ab0fcdc308623e7a2cba15e70e6dbe991b9dea6e89285e7390e18558a5",
+         "class": "mine"
+        },
+        "chain": "changes",
+        "obj": "calendar:c62827ab0fcdc308623e7a2cba15e70e6dbe991b9dea6e89285e7390e18558a5",
+        "op": "calendar.home"
+       },
+       "id": "mine",
+       "label": "Mine"
+      }
+     ],
+     "detail": "",
+     "kind": "calendar",
+     "name": "Home",
+     "text": "Is this your calendar? Home",
+     "v": 1
+    }
+   },
+   {
+    "code": "change",
+    "from": "day-signer",
+    "name": "Seen all under another op",
+    "ok": false,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "items": [
+          [
+           "ev_1",
+           "2027-01-10T09:00:00Z",
+           "abababababababababababababababababababababababababababababababab"
+          ],
+          [
+           "ev_2",
+           "2027-01-11T08:00:00Z",
+           "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+          ],
+          [
+           "ev_3",
+           "",
+           ""
+          ]
+         ]
+        },
+        "chain": "changes",
+        "obj": "seen",
+        "op": "calendar.classify"
+       },
+       "id": "seen_all",
+       "label": "Seen all"
+      }
+     ],
+     "detail": "Tue 12 Jan 10:00 \u00b7 Dentist\nTue 12 Jan all day \u00b7 Lunch with Kim\nWed 13 Jan 14:00 \u00b7 removed from the calendar",
+     "entries": [
+      {
+       "date": "Tue 12 Jan",
+       "item": [
+        "ev_1",
+        "2027-01-10T09:00:00Z",
+        "abababababababababababababababababababababababababababababababab"
+       ],
+       "kind": "new",
+       "label": "new",
+       "time": "10:00",
+       "title": "Dentist"
+      },
+      {
+       "date": "Tue 12 Jan",
+       "item": [
+        "ev_2",
+        "2027-01-11T08:00:00Z",
+        "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+       ],
+       "kind": "changed",
+       "label": "changed",
+       "time": "all day",
+       "title": "Lunch with Kim"
+      },
+      {
+       "date": "Wed 13 Jan",
+       "item": [
+        "ev_3",
+        "",
+        ""
+       ],
+       "kind": "removed",
+       "label": "removed from the calendar",
+       "time": "14:00",
+       "title": null
+      }
+     ],
+     "kind": "seen",
+     "text": "Calendar changes since you last looked: 3",
+     "v": 1
+    }
+   },
+   {
+    "code": "change",
+    "from": "desk-export",
+    "name": "a lapsed quote under another op",
+    "ok": false,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "contours": [
+          "ct_open"
+         ],
+         "key": "edge:u1",
+         "receivers": {
+          "circles": [
+           "tc_friends"
+          ],
+          "people": []
+         },
+         "sha256": null
+        },
+        "chain": "release",
+        "obj": "quote:edge:u1",
+        "op": "statement.mark"
+       },
+       "id": "withdraw",
+       "label": "OK"
+      }
+     ],
+     "detail": "",
+     "kind": "lapsed",
+     "text": "A quote no longer matches its fact and stopped: edge:u1",
      "v": 1
     }
    },
@@ -10152,7 +10342,53 @@
          "items": [
           [
            "ev_1",
-           ""
+           "2027-01-10T09:00:00Z"
+          ]
+         ]
+        },
+        "chain": "changes",
+        "obj": "seen",
+        "op": "calendar.seen"
+       },
+       "id": "seen_all",
+       "label": "Seen all"
+      }
+     ],
+     "detail": "Tue 12 Jan 10:00 \u00b7 Dentist",
+     "entries": [
+      {
+       "date": "Tue 12 Jan",
+       "item": [
+        "ev_1",
+        "2027-01-10T09:00:00Z"
+       ],
+       "kind": "new",
+       "label": "new",
+       "time": "10:00",
+       "title": "Dentist"
+      }
+     ],
+     "kind": "seen",
+     "text": "Calendar changes since you last looked: 1",
+     "v": 1
+    }
+   },
+   {
+    "code": "body",
+    "from": "day-signer",
+    "name": "Seen all with an item of four fields",
+    "ok": false,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "items": [
+          [
+           "ev_1",
+           "2027-01-10T09:00:00Z",
+           "abababababababababababababababababababababababababababababababab",
+           "x"
           ]
          ]
         },
@@ -10171,6 +10407,99 @@
        "item": [
         "ev_1",
         "2027-01-10T09:00:00Z",
+        "abababababababababababababababababababababababababababababababab",
+        "x"
+       ],
+       "kind": "new",
+       "label": "new",
+       "time": "10:00",
+       "title": "Dentist"
+      }
+     ],
+     "kind": "seen",
+     "text": "Calendar changes since you last looked: 1",
+     "v": 1
+    }
+   },
+   {
+    "code": "body",
+    "from": "day-signer",
+    "name": "Seen all with an item whose event id is empty",
+    "ok": false,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "items": [
+          [
+           "",
+           "2027-01-10T09:00:00Z",
+           "abababababababababababababababababababababababababababababababab"
+          ]
+         ]
+        },
+        "chain": "changes",
+        "obj": "seen",
+        "op": "calendar.seen"
+       },
+       "id": "seen_all",
+       "label": "Seen all"
+      }
+     ],
+     "detail": "Tue 12 Jan 10:00 \u00b7 Dentist",
+     "entries": [
+      {
+       "date": "Tue 12 Jan",
+       "item": [
+        "",
+        "2027-01-10T09:00:00Z",
+        "abababababababababababababababababababababababababababababababab"
+       ],
+       "kind": "new",
+       "label": "new",
+       "time": "10:00",
+       "title": "Dentist"
+      }
+     ],
+     "kind": "seen",
+     "text": "Calendar changes since you last looked: 1",
+     "v": 1
+    }
+   },
+   {
+    "code": "body",
+    "from": "day-signer",
+    "name": "Seen all with an item whose version is a number",
+    "ok": false,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "items": [
+          [
+           "ev_1",
+           1,
+           "abababababababababababababababababababababababababababababababab"
+          ]
+         ]
+        },
+        "chain": "changes",
+        "obj": "seen",
+        "op": "calendar.seen"
+       },
+       "id": "seen_all",
+       "label": "Seen all"
+      }
+     ],
+     "detail": "Tue 12 Jan 10:00 \u00b7 Dentist",
+     "entries": [
+      {
+       "date": "Tue 12 Jan",
+       "item": [
+        "ev_1",
+        1,
         "abababababababababababababababababababababababababababababababab"
        ],
        "kind": "new",
@@ -10240,6 +10569,248 @@
            "tc_friends"
           ],
           "people": []
+         },
+         "sha256": null
+        },
+        "chain": "release",
+        "obj": "quote:edge:u1",
+        "op": "quote.mark"
+       },
+       "id": "withdraw",
+       "label": "OK"
+      }
+     ],
+     "detail": "",
+     "kind": "lapsed",
+     "text": "A quote no longer matches its fact and stopped: edge:u1",
+     "v": 1
+    }
+   },
+   {
+    "code": "body",
+    "from": "desk-export",
+    "name": "a lapsed quote whose contours are one text",
+    "ok": false,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "contours": "ct_open",
+         "key": "edge:u1",
+         "receivers": {
+          "circles": [
+           "tc_friends"
+          ],
+          "people": []
+         },
+         "sha256": null
+        },
+        "chain": "release",
+        "obj": "quote:edge:u1",
+        "op": "quote.mark"
+       },
+       "id": "withdraw",
+       "label": "OK"
+      }
+     ],
+     "detail": "",
+     "kind": "lapsed",
+     "text": "A quote no longer matches its fact and stopped: edge:u1",
+     "v": 1
+    }
+   },
+   {
+    "code": "body",
+    "from": "desk-export",
+    "name": "a lapsed quote with a contour that is not a text",
+    "ok": false,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "contours": [
+          "ct_open",
+          1
+         ],
+         "key": "edge:u1",
+         "receivers": {
+          "circles": [
+           "tc_friends"
+          ],
+          "people": []
+         },
+         "sha256": null
+        },
+        "chain": "release",
+        "obj": "quote:edge:u1",
+        "op": "quote.mark"
+       },
+       "id": "withdraw",
+       "label": "OK"
+      }
+     ],
+     "detail": "",
+     "kind": "lapsed",
+     "text": "A quote no longer matches its fact and stopped: edge:u1",
+     "v": 1
+    }
+   },
+   {
+    "code": "body",
+    "from": "desk-export",
+    "name": "a lapsed quote without receivers",
+    "ok": false,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "contours": [
+          "ct_open"
+         ],
+         "key": "edge:u1",
+         "receivers": null,
+         "sha256": null
+        },
+        "chain": "release",
+        "obj": "quote:edge:u1",
+        "op": "quote.mark"
+       },
+       "id": "withdraw",
+       "label": "OK"
+      }
+     ],
+     "detail": "",
+     "kind": "lapsed",
+     "text": "A quote no longer matches its fact and stopped: edge:u1",
+     "v": 1
+    }
+   },
+   {
+    "code": "body",
+    "from": "desk-export",
+    "name": "a lapsed quote whose receivers name no people field",
+    "ok": false,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "contours": [
+          "ct_open"
+         ],
+         "key": "edge:u1",
+         "receivers": {
+          "circles": [
+           "tc_friends"
+          ]
+         },
+         "sha256": null
+        },
+        "chain": "release",
+        "obj": "quote:edge:u1",
+        "op": "quote.mark"
+       },
+       "id": "withdraw",
+       "label": "OK"
+      }
+     ],
+     "detail": "",
+     "kind": "lapsed",
+     "text": "A quote no longer matches its fact and stopped: edge:u1",
+     "v": 1
+    }
+   },
+   {
+    "code": "body",
+    "from": "desk-export",
+    "name": "a lapsed quote whose receivers have one field more",
+    "ok": false,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "contours": [
+          "ct_open"
+         ],
+         "key": "edge:u1",
+         "receivers": {
+          "all": true,
+          "circles": [
+           "tc_friends"
+          ],
+          "people": []
+         },
+         "sha256": null
+        },
+        "chain": "release",
+        "obj": "quote:edge:u1",
+        "op": "quote.mark"
+       },
+       "id": "withdraw",
+       "label": "OK"
+      }
+     ],
+     "detail": "",
+     "kind": "lapsed",
+     "text": "A quote no longer matches its fact and stopped: edge:u1",
+     "v": 1
+    }
+   },
+   {
+    "code": "body",
+    "from": "desk-export",
+    "name": "a lapsed quote whose receiving circles are one text",
+    "ok": false,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "contours": [
+          "ct_open"
+         ],
+         "key": "edge:u1",
+         "receivers": {
+          "circles": "tc_friends",
+          "people": []
+         },
+         "sha256": null
+        },
+        "chain": "release",
+        "obj": "quote:edge:u1",
+        "op": "quote.mark"
+       },
+       "id": "withdraw",
+       "label": "OK"
+      }
+     ],
+     "detail": "",
+     "kind": "lapsed",
+     "text": "A quote no longer matches its fact and stopped: edge:u1",
+     "v": 1
+    }
+   },
+   {
+    "code": "body",
+    "from": "desk-export",
+    "name": "a lapsed quote whose receiving people are one text",
+    "ok": false,
+    "question": {
+     "answers": [
+      {
+       "change": {
+        "body": {
+         "contours": [
+          "ct_open"
+         ],
+         "key": "edge:u1",
+         "receivers": {
+          "circles": [],
+          "people": "pe_dana"
          },
          "sha256": null
         },
@@ -11207,6 +11778,336 @@
     "opened": null,
     "sealed": "fa4MO48WMtW4qRTuWlE1cWqRnodGTW1Rl2N9t-wiBg7axlo8UrZ5MUT7epH-CADt7rAyzd6JvDFa5xEqHfdxqFIVJVvSyp33vf8I-waq-oM3QA5WTlYExyDwpHNJVMx8AyJeXoTrpQy20iPHDrN4Z2SEyN1x0P7cxnjHd1PjroFzxp9WB2szWvzo5KYt4PNFe-pYF-6OhbPSlAyOGiJINNZdxCbNzRM0m44TPKXL6UBboQnDbNpB6AOufNCLUQi2QH6mrcP-viOck7ZrBcwF4Wf5uYgFj-vPPMx0RlPzzfQX-0lTBP0WQ55uq89tNNAzL9Mb6HpbazTMvRm2-_YArwD9EGmSvaUytxxIydI-0cQT5r0zodFO3SN5dFxWKG8HkJjBlNjrF3R47sPKSMBpxhr05b8xcyjTzaLviQOYRXoqOADTFRHjuWZf5GtY8QCG9M6acVR2dxUZKYE8BZdpy60E6m5grYxbLJs2GExtqsWH9YrCD8Qn4ESEtapyaUjVmO6x4MCDUH2KvtTBXJ1zVGRxax5sAkDgoO7YiEtpP5QsPEJjXMZ2kujlU-MQuzn61LqXNvMJvJ4zNCXY5Hzm0zQ5Yj6T39JMANmnrujnyEg8g8s7UEuGauatMTzD0jEOZ0v_AIWqb5VJ6DG3wiYrjT3o8pdIS4PcokK8OnZr8dYEufWdA70yw6ZjVJPVvp-qMjLmsmk6j37CfBtKdfiV8a2dfu07yzpXBX6xtzKqWjeIna17SMlp3NyUtXIPHB4k4rJKk7tgEAOZic6pxeJeKlDZv0kRA1NPIW_DtPED18EAt_jTjtmLCuN9Q3YEHV3VP6ZVlxY1BGYeNYP5_-4U-GTvYEhhbxjPJbIpyKBerrLXrxTUgd4WNnHwQB2A9YiWM040aR1thN4c4sHDkv1m1b1sXg1-M3g1MwPjv5nYlZfs3kPyZ1JT0QVwPqxlPS-OjEiD8Ub6AFlrMLRhHjg_9YT2foEN47T4fSKIo9jPRlZiM3bcM7-H_bkdxykecaosE1BuRhMNfTwOevNm5OKaYD0Wmw5KXtgF5ZtKpbyOAK5_mC3pcVvzefujWamFps5VkVwGgEgmVnGaBpT7g4LC3fFhNQTLR3thqws765XwjVxaNUEk14p-4z0rr6OmHMnMuqNrVO-310-KdB4_r_pjmXNLU0AszjOye_eSTbFUU8voKifIOTA0uzN1izZvM1yZwHZUMn2_H3Nay3WwjzbAUfAIAVODWkZRqXKX_Jid3rxp6DmpBiCuyg7D039e4fzZQjRDzBBQ2mctJjD7RFgcLMFc3DZGiVP76O9EY-j92znh7QYWCcTMBnFBiaonykm3RiGuLa1yWOPI5PlULBVXgdUklXqbSBPkSuqp-ztQtkFaC2gg_Df5e5vjDOw0suRlvrAVVzEfd_2fv4cqLy1okYlPgXutVuwLiDpTzL2sxBNzW9RImrGp3iCCNrMQTKSRKz-PJkSO7fGTjJalHJwPOBR20bjjI0fbbQB6qNWzbKYW5kzgq62oDl6iEgUgjZ48r9ehq1thhBodNKe3FntKYsn91732w7K7oAKghd_X5Q_udbYg7QtBGhZi3EXQ00geipa77VI0UslewX5PsjPo9B92OiiR2hzbgtKRLOhC2giMlil8tvfhigvKnM-MMgO8HGuSg7HeTwknCfLAzrY5jpkmvzYJX4YKCiGaR5nEJbfz07GynqkHUUQh2fyzaX5NJ8i8ZJcA_hg3V5Scn7scTHRO_SmMBnADkyPcpcmQ5Bh9wM6MMQh08kyyZl8pXi95EWF5rA6ItTE8WBnFtAGgN6uVrJs3B6pciwavEpb7PF8F-SW8lqyy-Jz0W_9UOvlIjWhvirbNcO7X9qPdmGsPaAPntxQEhhZCg6X5b_EHDE5E8mjiRlZjama3m990oXkJjM-PPxwS1995KsoCnvW4tGbg6ZV51TBFLS_SuZkxyijzyRbbNGR1sZY7Y5WMlFSvgZk8698w0_gBaMMOZ5LxVGxcAGWs2FJ70lVk1kwf2s8qFLaG0ugaxOY5My5uCQ4dZ3fIHNJEdO_EIjK9SNbLMjVx1cEMZb1rZUfyGcwJRluA0sontiofIEBzc8S5AN38EEk96MQzHmK32-N954pfptyZPVNoTJ48iRGvcGZjGnyGVmbqLz688I6uDYwgg_Xm65EwOi0TW1tOtNWFMcpvl2dicR92Ih7T_tysZuKECRwWHIuv_rXG8AieKkYynjTwNwO7XdWTBmjY2Bj3kKr50jI1kpHaiWrURtkJGIq4vdT3xz1I9I9lBB6y1JDApaIByPcFrE7ssDqbaP-aiLuOFnNfDkI6YSY4yvNg1swA4wFiEK4YMusEHFj_P_RECq_pGO6FZru1CfwlVycqR4AY_Kyj6errEQOmERzV3MpMnlZDjInUuPMRnFzazbu_E-G8EcU3zO44lfnWB--8vn7kGo73sXO8cnedDKKxRicRSsIFgWHORr9_wqTCbKxnh4DEg8VC3s9QQDCUFty8AYamSA5f9eMLwDiy5hMAwQqxtKuMEUhMOvLx-ALEznOhE_1CQ1OXfFQU6016_Ir2mFTrTqx5exoywlcZQZRPIEnijOxNj3JRwT9X_8j90Qbu_oKxIPFsoBaWilZOWRq05Vi58SyIb8VxFhaEH-lsr0OWS3HnCpujo4f0WP2tL_W3Y9AnI8suVghS5MFpYl-VoGUaE8G6aXMTyuUzfe3qEPF92rqjY7ZFKIrlFbKY4YhIlDertijklyzT8_BXDsJylzLixKC4E6vYxR4j0AqQQA94Xh6QX44l-Di-isuyXlbpSlcc23ZvQ0182n1E9VTxCWZL4AJkNEyKYVR588gshWDZTKZiDJ1XoiE",
     "served": true
+   },
+   {
+    "code": "signature",
+    "in": "GET /api/v1/asks, items[].card",
+    "item": {
+     "by": "desk-core",
+     "obj": {
+      "ask": "ak_1",
+      "asker": "as_dana",
+      "body": {
+       "kind": "template",
+       "lang": "ru",
+       "preview": "Tue 12 Jan: busy all day.\nWed 13 Jan: Alex's morning busy; Alex's afternoon mostly free; Alex's evening mostly free.\nThu 14 Jan: away all day.",
+       "preview_lang": "en",
+       "text": "\u0432\u0442, 12 \u044f\u043d\u0432: \u0437\u0430\u043d\u044f\u0442\u043e \u0432\u0435\u0441\u044c \u0434\u0435\u043d\u044c.\n\u0441\u0440, 13 \u044f\u043d\u0432: \u0443\u0442\u0440\u043e \u2014 \u0437\u0430\u043d\u044f\u0442\u043e; \u0434\u0435\u043d\u044c \u2014 \u0432 \u043e\u0441\u043d\u043e\u0432\u043d\u043e\u043c \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u043e; \u0432\u0435\u0447\u0435\u0440 \u2014 \u0432 \u043e\u0441\u043d\u043e\u0432\u043d\u043e\u043c \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u043e.\n\u0447\u0442, 14 \u044f\u043d\u0432: \u0432 \u043e\u0442\u044a\u0435\u0437\u0434\u0435 \u0432\u0435\u0441\u044c \u0434\u0435\u043d\u044c."
+      },
+      "channel": "link",
+      "circle": "tc_friends",
+      "device": "confirmed",
+      "expires_at": 1800090000000,
+      "export_seq": 1,
+      "first": true,
+      "flag": {
+       "by": "day-signer",
+       "obj": {
+        "auto": true,
+        "export_seq": 1,
+        "flag": false,
+        "from": "2027-01-12",
+        "heads": {
+         "approvers": "b8aea749d4fd37471d82a8db3876aaecc57af4c4d1b8149b6b5525b1a19f383f",
+         "askers": "9f8830a6f176a7f501dc97297ed196d0484639dd3cf5471a80143828d54dad5d",
+         "changes": "5c1e3653eae1948f8213414c50300ce391144b45c195ad05338d8cc1145f82c5",
+         "release": "aa2ee441333cf61b996e359152e9496fe4d0301f524b85a3537663acbe225f8e"
+        },
+        "k": "flags",
+        "not_after": 1799665200000,
+        "person": "pe_dana",
+        "to": "2027-01-14",
+        "v": 1
+       },
+       "sig": "iKo2QE6sPusaDXEzC86gww6eJ0VVKOxto3UZD9By4DK275J5mcvBEpxSk-QFIqTMb5YQwapJrM_ooZuG0IZ3fg"
+      },
+      "heads": {
+       "approvers": "b8aea749d4fd37471d82a8db3876aaecc57af4c4d1b8149b6b5525b1a19f383f",
+       "askers": "9f8830a6f176a7f501dc97297ed196d0484639dd3cf5471a80143828d54dad5d",
+       "changes": "5c1e3653eae1948f8213414c50300ce391144b45c195ad05338d8cc1145f82c5",
+       "release": "aa2ee441333cf61b996e359152e9496fe4d0301f524b85a3537663acbe225f8e"
+      },
+      "id": "cd_ns0TMAT0bHBNR_e2",
+      "k": "card",
+      "parse": {
+       "by": "desk-llm-proxy",
+       "obj": {
+        "ask_lang": null,
+        "ask_sha256": "6d1b3a7f27515e28f75094ed6109885856042a4c53dec58c2a485d1cc4dd0a2f",
+        "ask_tz": null,
+        "asker": null,
+        "at": 1799658000000,
+        "cred_sha256": null,
+        "k": "parse",
+        "model": "stand-in",
+        "parse": {
+         "about": "owner",
+         "asks": [
+          {
+           "intent": "availability",
+           "range": {
+            "from": "2027-01-12",
+            "to": "2027-01-14"
+           },
+           "slot": null,
+           "topic": null
+          }
+         ],
+         "lang": "ru"
+        },
+        "translations": [],
+        "v": 1
+       },
+       "sig": "uOAvEDHKabslOC-Lk3fo24T421JKjJNbL1gf4UJj2HvwpNdbpbcxj1rtKXC6Nq4acQLWg9oNeuPZnJfuFGP6LA"
+      },
+      "parts": [
+       {
+        "intent": "availability",
+        "n": 0,
+        "precision": "segments",
+        "quotes": [],
+        "range": {
+         "from": "2027-01-12",
+         "to": "2027-01-14"
+        },
+        "reason": "ok",
+        "rows": [
+         "d:pe_dana:2027-01-12",
+         "d:pe_dana:2027-01-13",
+         "d:pe_dana:2027-01-14"
+        ],
+        "slot": null,
+        "status": "draft"
+       }
+      ],
+      "person": "pe_dana",
+      "question": {
+       "ask": {
+        "lang": "ru",
+        "owner_only": false,
+        "text": "Are you around next week?",
+        "tz": "UTC"
+       },
+       "ask_sha256": "6d1b3a7f27515e28f75094ed6109885856042a4c53dec58c2a485d1cc4dd0a2f",
+       "assertion": null
+      },
+      "ready": false,
+      "ready_reason": "first_ask",
+      "received_at": 1799650800000,
+      "risk": [
+       {
+        "blocking": false,
+        "code": "first_ask",
+        "dates": []
+       },
+       {
+        "blocking": false,
+        "code": "union",
+        "dates": [
+         "2027-01-14",
+         "2027-01-14"
+        ]
+       }
+      ],
+      "state": "open",
+      "v": 1,
+      "widen": null
+     },
+     "sig": "Cu24EnOjbsFN-ygKvhJoPAAFG66G-_UYAL_NzvuULrQrVsU6ypbCSDwtPep4ApGlYG-PfPza4uIWhiqbbs7_Tg"
+    },
+    "kind": "card",
+    "name": "a card with a broken signature",
+    "ok": false,
+    "opened": null,
+    "sealed": null,
+    "served": true
+   },
+   {
+    "code": "signature",
+    "in": "GET /api/v1/asks, items[].card",
+    "item": {
+     "by": "draft-check",
+     "obj": {
+      "ask": "ak_1",
+      "asker": "as_dana",
+      "body": {
+       "kind": "template",
+       "lang": "ru",
+       "preview": "Tue 12 Jan: busy all day.\nWed 13 Jan: Alex's morning busy; Alex's afternoon mostly free; Alex's evening mostly free.\nThu 14 Jan: away all day.",
+       "preview_lang": "en",
+       "text": "\u0432\u0442, 12 \u044f\u043d\u0432: \u0437\u0430\u043d\u044f\u0442\u043e \u0432\u0435\u0441\u044c \u0434\u0435\u043d\u044c.\n\u0441\u0440, 13 \u044f\u043d\u0432: \u0443\u0442\u0440\u043e \u2014 \u0437\u0430\u043d\u044f\u0442\u043e; \u0434\u0435\u043d\u044c \u2014 \u0432 \u043e\u0441\u043d\u043e\u0432\u043d\u043e\u043c \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u043e; \u0432\u0435\u0447\u0435\u0440 \u2014 \u0432 \u043e\u0441\u043d\u043e\u0432\u043d\u043e\u043c \u0441\u0432\u043e\u0431\u043e\u0434\u043d\u043e.\n\u0447\u0442, 14 \u044f\u043d\u0432: \u0432 \u043e\u0442\u044a\u0435\u0437\u0434\u0435 \u0432\u0435\u0441\u044c \u0434\u0435\u043d\u044c."
+      },
+      "channel": "link",
+      "circle": "tc_friends",
+      "device": "confirmed",
+      "expires_at": 1800090000000,
+      "export_seq": 1,
+      "first": true,
+      "flag": {
+       "by": "day-signer",
+       "obj": {
+        "auto": true,
+        "export_seq": 1,
+        "flag": false,
+        "from": "2027-01-12",
+        "heads": {
+         "approvers": "b8aea749d4fd37471d82a8db3876aaecc57af4c4d1b8149b6b5525b1a19f383f",
+         "askers": "9f8830a6f176a7f501dc97297ed196d0484639dd3cf5471a80143828d54dad5d",
+         "changes": "5c1e3653eae1948f8213414c50300ce391144b45c195ad05338d8cc1145f82c5",
+         "release": "aa2ee441333cf61b996e359152e9496fe4d0301f524b85a3537663acbe225f8e"
+        },
+        "k": "flags",
+        "not_after": 1799665200000,
+        "person": "pe_dana",
+        "to": "2027-01-14",
+        "v": 1
+       },
+       "sig": "iKo2QE6sPusaDXEzC86gww6eJ0VVKOxto3UZD9By4DK275J5mcvBEpxSk-QFIqTMb5YQwapJrM_ooZuG0IZ3fg"
+      },
+      "heads": {
+       "approvers": "b8aea749d4fd37471d82a8db3876aaecc57af4c4d1b8149b6b5525b1a19f383f",
+       "askers": "9f8830a6f176a7f501dc97297ed196d0484639dd3cf5471a80143828d54dad5d",
+       "changes": "5c1e3653eae1948f8213414c50300ce391144b45c195ad05338d8cc1145f82c5",
+       "release": "aa2ee441333cf61b996e359152e9496fe4d0301f524b85a3537663acbe225f8e"
+      },
+      "id": "cd_ns0TMAT0bHBNR_e2",
+      "k": "card",
+      "parse": {
+       "by": "desk-llm-proxy",
+       "obj": {
+        "ask_lang": null,
+        "ask_sha256": "6d1b3a7f27515e28f75094ed6109885856042a4c53dec58c2a485d1cc4dd0a2f",
+        "ask_tz": null,
+        "asker": null,
+        "at": 1799658000000,
+        "cred_sha256": null,
+        "k": "parse",
+        "model": "stand-in",
+        "parse": {
+         "about": "owner",
+         "asks": [
+          {
+           "intent": "availability",
+           "range": {
+            "from": "2027-01-12",
+            "to": "2027-01-14"
+           },
+           "slot": null,
+           "topic": null
+          }
+         ],
+         "lang": "ru"
+        },
+        "translations": [],
+        "v": 1
+       },
+       "sig": "uOAvEDHKabslOC-Lk3fo24T421JKjJNbL1gf4UJj2HvwpNdbpbcxj1rtKXC6Nq4acQLWg9oNeuPZnJfuFGP6LA"
+      },
+      "parts": [
+       {
+        "intent": "availability",
+        "n": 0,
+        "precision": "segments",
+        "quotes": [],
+        "range": {
+         "from": "2027-01-12",
+         "to": "2027-01-14"
+        },
+        "reason": "ok",
+        "rows": [
+         "d:pe_dana:2027-01-12",
+         "d:pe_dana:2027-01-13",
+         "d:pe_dana:2027-01-14"
+        ],
+        "slot": null,
+        "status": "draft"
+       }
+      ],
+      "person": "pe_dana",
+      "question": {
+       "ask": {
+        "lang": "ru",
+        "owner_only": false,
+        "text": "Are you around next week?",
+        "tz": "UTC"
+       },
+       "ask_sha256": "6d1b3a7f27515e28f75094ed6109885856042a4c53dec58c2a485d1cc4dd0a2f",
+       "assertion": null
+      },
+      "ready": false,
+      "ready_reason": "first_ask",
+      "received_at": 1799650800000,
+      "risk": [
+       {
+        "blocking": false,
+        "code": "first_ask",
+        "dates": []
+       },
+       {
+        "blocking": false,
+        "code": "union",
+        "dates": [
+         "2027-01-14",
+         "2027-01-14"
+        ]
+       }
+      ],
+      "state": "open",
+      "v": 1,
+      "widen": null
+     },
+     "sig": "1GusS0_iCfwo4LKJnyWtVPygklAUlnwzP3PAOI8IEsFdZ7obZ2Rf2SjQz2hicaEaTba_4lqw2vJtYa4s2-dMdw"
+    },
+    "kind": "card",
+    "name": "a card draft-check signed as itself",
+    "ok": false,
+    "opened": null,
+    "sealed": null,
+    "served": true
+   },
+   {
+    "code": "signature",
+    "in": "GET /api/v1/asks/:id/check, verdict",
+    "item": {
+     "by": "draft-check",
+     "obj": {
+      "at": 1799658000000,
+      "body_sha256": "3864fffe1bc4548e7e3b55020c0327925474d6ed7fe8c706fc67bea964225d84",
+      "class": "held",
+      "detail": "OFN-bZQ881mXFDY_aL0bFwoz2tSZ_0FnnNzWKuJNwE3LQnPXrw6aGRNK8r3SqcoxJy_bazOTpZLLqXwRQ27FtcmrZ_s0ub4UtIjDm9JNiFIbMFRiIA9GP_evC0QKrflrLVeldOzGmjHGgn3nmBDjUxqlDostt7FYmRu-6Nfn3jrV-rszvFk7DO-dabjzhSK0EWn9KsBlGwpf_kmHRR0lNno1s8ueEnbftqfxKUy7lD-wYkN06o6RGVm6-EEnzzYxMZFmCeWLWMkFG-wDzrO860sZNg1NNsd8eSR0RuvanxvrWjO3sJJ8tBwaYslUhFuk4YEZFnnU7QhNU9lQt3q31VRX-64FqYOIzYHXN1L-0xv8R1Xzrto620SbTp_2WZtydoaHUc0Ahtsc30YAsJPplyu0gRNuaw7TPLcQPwn0bjkrCxkGhnJVYvgRd6_QQXhRVoImLD_KnZ_FxWip_SsOxiJ8Qf9YAs8NL0JX7tV7O6qFGKy66fmTgvgObFQDJ2RdJf8an3k0w5_tS3fzkww8YeQAS_P1k86cyJSs99R9EqEJ7D5P2WfDWjPBOsddIsNSOnZZIJjPNYsx4BfFPyoYkfZwugUDa5LhHpd0JAX-TmAH64J2CEOef63PgMdLIfojSH3OY_Ucds8EkbQFBUJoxJn0GNGvLULNGGvpztbAh8TDfJFI0bH-bu8rD98DNVvDfR3oZ9fisECKDsW9uLfvALPPpZ98ObmqjhSfT9wK49cQsmwPEy3LwHh1O0vF47KRnpFko5kuHSfUjMgyN3VxoI9fSWvtO5DYp4ZspVRcQJ7HCBxW077W7csayM7KYt5hlF1RBgwbu5wWpiv-X5oFazqqST2WWG1bthSofNYKhKKlBVqqfc2SA47gqJSgrOAXqku_3SORWvoz68e3fCXyVorrAaaqEfI09JVo2C1loeeGf2_ZT1KUBhT5bacWxS-mfjSwclVLt8fcoryl27uw6ncAqMYfN68liYTThgWDaFF6aK1g24Pniez44KMS9Y1ruOWId39xCEpiCZjyP3cI8KVvxtBp_uesMRUhPzNIIwVIhprRsBophOBbFFRQYlmulEHfeuTonruI0KCUgQWcnM4qFf2fiZWP7xck83NZUSl1I6wEBj9VMVEb7AATr-BZ16gwkpdqqK7pklJajkojCrenPeUMl1LNsvKT6-q5SoIR6zF_mgpCYAdiQMjfkPRZPw7ZosDp-ZEDTnc3QJ7CJ9SF3CEp5JH7jd2QzHFIYN0nQzkLfO-JFHhEtDxDSB5iS7w-Duk_chZ6CLKQQFqxIni_ePQEwiAUCiuJAoTPjMENF9CByUFaXhcx3Psv1SHzx9qI9zEZNkJRmcIO9P-J8UxU2CDoYelU4YjEBbNJnOgDWqesLoxO22iKZy-RHlXIo_67QcsCAOVxLV_rElYZuug2dcBaOCiLTOKW7i1J35cw7JeqRLwrHD_Tpf_fH2SpaiRIOUvom6Ut0wEzhTDuYFPafLXwGDbUl3p11fBwNVx5oY7xvYayGmVhJ82c3iLWPOa7shBncmKGraWC9q6zwMJBBUHRf3HkzFguIEF83IANEtSGB9L68sAm2RE",
+      "k": "verdict",
+      "v": 1
+     },
+     "sig": "t-NRS8HO5vWXO_7vl-V9hiqb51k_AA3opDcaJpKYKaBpQt7hDk7jotwhGH4d_1XsVmikzXoAuaTc0nF0nedQEw"
+    },
+    "kind": "verdict",
+    "name": "a verdict with a broken signature",
+    "ok": false,
+    "opened": null,
+    "sealed": null,
+    "served": true
+   },
+   {
+    "code": "signature",
+    "in": "GET /api/v1/asks/:id/check, verdict",
+    "item": {
+     "by": "desk-core",
+     "obj": {
+      "at": 1799658000000,
+      "body_sha256": "3864fffe1bc4548e7e3b55020c0327925474d6ed7fe8c706fc67bea964225d84",
+      "class": "held",
+      "detail": "OFN-bZQ881mXFDY_aL0bFwoz2tSZ_0FnnNzWKuJNwE3LQnPXrw6aGRNK8r3SqcoxJy_bazOTpZLLqXwRQ27FtcmrZ_s0ub4UtIjDm9JNiFIbMFRiIA9GP_evC0QKrflrLVeldOzGmjHGgn3nmBDjUxqlDostt7FYmRu-6Nfn3jrV-rszvFk7DO-dabjzhSK0EWn9KsBlGwpf_kmHRR0lNno1s8ueEnbftqfxKUy7lD-wYkN06o6RGVm6-EEnzzYxMZFmCeWLWMkFG-wDzrO860sZNg1NNsd8eSR0RuvanxvrWjO3sJJ8tBwaYslUhFuk4YEZFnnU7QhNU9lQt3q31VRX-64FqYOIzYHXN1L-0xv8R1Xzrto620SbTp_2WZtydoaHUc0Ahtsc30YAsJPplyu0gRNuaw7TPLcQPwn0bjkrCxkGhnJVYvgRd6_QQXhRVoImLD_KnZ_FxWip_SsOxiJ8Qf9YAs8NL0JX7tV7O6qFGKy66fmTgvgObFQDJ2RdJf8an3k0w5_tS3fzkww8YeQAS_P1k86cyJSs99R9EqEJ7D5P2WfDWjPBOsddIsNSOnZZIJjPNYsx4BfFPyoYkfZwugUDa5LhHpd0JAX-TmAH64J2CEOef63PgMdLIfojSH3OY_Ucds8EkbQFBUJoxJn0GNGvLULNGGvpztbAh8TDfJFI0bH-bu8rD98DNVvDfR3oZ9fisECKDsW9uLfvALPPpZ98ObmqjhSfT9wK49cQsmwPEy3LwHh1O0vF47KRnpFko5kuHSfUjMgyN3VxoI9fSWvtO5DYp4ZspVRcQJ7HCBxW077W7csayM7KYt5hlF1RBgwbu5wWpiv-X5oFazqqST2WWG1bthSofNYKhKKlBVqqfc2SA47gqJSgrOAXqku_3SORWvoz68e3fCXyVorrAaaqEfI09JVo2C1loeeGf2_ZT1KUBhT5bacWxS-mfjSwclVLt8fcoryl27uw6ncAqMYfN68liYTThgWDaFF6aK1g24Pniez44KMS9Y1ruOWId39xCEpiCZjyP3cI8KVvxtBp_uesMRUhPzNIIwVIhprRsBophOBbFFRQYlmulEHfeuTonruI0KCUgQWcnM4qFf2fiZWP7xck83NZUSl1I6wEBj9VMVEb7AATr-BZ16gwkpdqqK7pklJajkojCrenPeUMl1LNsvKT6-q5SoIR6zF_mgpCYAdiQMjfkPRZPw7ZosDp-ZEDTnc3QJ7CJ9SF3CEp5JH7jd2QzHFIYN0nQzkLfO-JFHhEtDxDSB5iS7w-Duk_chZ6CLKQQFqxIni_ePQEwiAUCiuJAoTPjMENF9CByUFaXhcx3Psv1SHzx9qI9zEZNkJRmcIO9P-J8UxU2CDoYelU4YjEBbNJnOgDWqesLoxO22iKZy-RHlXIo_67QcsCAOVxLV_rElYZuug2dcBaOCiLTOKW7i1J35cw7JeqRLwrHD_Tpf_fH2SpaiRIOUvom6Ut0wEzhTDuYFPafLXwGDbUl3p11fBwNVx5oY7xvYayGmVhJ82c3iLWPOa7shBncmKGraWC9q6zwMJBBUHRf3HkzFguIEF83IANEtSGB9L68sAm2RE",
+      "k": "verdict",
+      "v": 1
+     },
+     "sig": "EqyBCTvN3gpRFRKvsdwhroBK1b8aFYLpLnkehFDIYOZdt2mwg30mxSBIjFPLUTKUnauhT9ax6oH8O9M2Yu4OEg"
+    },
+    "kind": "verdict",
+    "name": "a verdict desk-core signed as itself",
+    "ok": false,
+    "opened": null,
+    "sealed": null,
+    "served": true
    }
   ],
   "components": {
@@ -11494,6 +12395,30 @@
     "pins": {
      "components": "e8ef1396f7c8a0fb50e5535c97e9130cb37afba1652e51cf385004efe7f92ba6",
      "recovery_pub": "-VMbDPxVFcnItTNFnfe02OzJTdwrEKyv4UdcKIATzumAuugNhwMrAHpnC2KyTiaTnVVxeHUQX5dsIrXCqzXG0RFfaaJklpNQ0GLH4mgWnRGWnnkT53TE1Rq7mtBJITcwD1GvWyVQcvkco_FR6sWpXlQnt8Y8l8U7Hjg8VBmaGIWOYXaoP_aRApOjjxNytrWI8fFmZpqllTKTa9eFEBJjTAyudiYkEhNu8Owr-tOJply7A-aDQ0KYC6dNzMAlF0RuHeA_NYRDCgYoH_QZ5TTPeGJpbpwqR0K71LSyZvcSqCaObKxrvhYMOkeTIeEwCiWf5zBz53K4XfYk9IOBOKsN-zMOJtl4YDipi1Q_DOXBAKNEDLBhaSVJylOUbtWWWhMEAqt7A4HCUHZfh6uqLDAWGDAlD9Zxs3s1BwdPIXmMXTGxcbeLcgCNZ3kLDQN41EoAdoKCoJsXn0oU2JAzWTOAJnkR5gnHamPCU1PGT0QzR9ZjQ4AJFLB05JQfKwwcMjdiYse_oxGm2LepgtZd0YCIopmJn_cGG_BAOVWiSRkbf1ZlWrC7pshpvOCLoNtogCVySaIvJwgD75QpnhBbE2qzGpNZ9hVxXjGKq1o3F1KhbynAX0mKOVjM_7eV-iKo69ikIxoM5Gp-sMQzcdNs9iMdX-zGu3odOvPA9UQU88EGYUpwcdiHHsteVJgv5AyT64suICZ4snOHbtdfmztLJcsCRNVvP-ObpKu9yGedn9IIsSRz8va2V2F7oxWRiqU61hi1QkSCynVMN2UxF_WlR0yw1BlO0RIecpiJklEYTLwbqAeYbdcyszLC-4oKUZqY9Ugr25oSH8FbhgAugVAzHioeJBKUhahAvhyiliAgevmJr9mtjELJX5wxeCiOKfqMB6XBTBBc8GedxzpCzHyRl2vA8IMVYTCqpmuAN3WcnuC54AUD89dN1-RdJ8qXwxSxuxa9DssP18fJiJFJaJBHJLRKXXVGU6Z9PBQ7DreZAcF_LNe5CpRm8zVVxwgiRiheC4NlMwDPVLpJFOV9B7y7f8UOehUyZ8iucmgdi5NZkWRxKwgQHVYExCtFahyaFTaVfrtPC8Mkb5NzA4adnbI0SOmmVsUVOBOXQAabTVivPvufw8bJF8U1PtgSikoy4dcHBPfK5YU6zAWIsfqxsmQrWqOD06FtWEM3xAshZFtUMAePTIozFfZwuAd9e0dTytuXXUNyf5xtl9ERYCTFCDZYJJpDY4VcNFMAEehzEXJwxGPAVWYgVgKf4JPMgSiYQEuc-tCpe6d-B4cwIPImABK7lOopHpNa85iWh1rKAeZ8pMokM0drADUOnkVm5olGQiCt7thQt4qrHFHEP0y6XRwMyaK5a-GdDhJkrnOW4GwOLIecZPOrEIljADxL6Rs5AUwqo6cSpohJypYUabEmzwk4FgphFSpiKseYuPR6q6gYJ2QzEdS9nRIlobIlxAOVb4KlqIU1zRy7CwS2SULD4bZ3wpovV1lrTDFBMbEarTCNIYFoE7c2uPU-TuBU0VsWALMWROHCvEzzCKV6iLhjm2JGAzXi6tQZwKi2H-oNSYF3mS7nKuIFbQRargAptliGjcWyAAKnpsh7dlJvtRaU5iag9I_gQQ"
+    }
+   },
+   {
+    "chain": "as enrolled",
+    "code": "pins",
+    "derived_recovery_pub": "-VMbDPxVFcnItTNFnfe02OzJTdwrEKyv4UdcKIATzumAuugNhwMrAHpnC2KyTiaTnVVxeHUQX5dsIrXCqzXG0RFfaaJklpNQ0GLH4mgWnRGWnnkT53TE1Rq7mtBJITcwD1GvWyVQcvkco_FR6sWpXlQnt8Y8l8U7Hjg8VBmaGIWOYXaoP_aRApOjjxNytrWI8fFmZpqllTKTa9eFEBJjTAyudiYkEhNu8Owr-tOJply7A-aDQ0KYC6dNzMAlF0RuHeA_NYRDCgYoH_QZ5TTPeGJpbpwqR0K71LSyZvcSqCaObKxrvhYMOkeTIeEwCiWf5zBz53K4XfYk9IOBOKsN-zMOJtl4YDipi1Q_DOXBAKNEDLBhaSVJylOUbtWWWhMEAqt7A4HCUHZfh6uqLDAWGDAlD9Zxs3s1BwdPIXmMXTGxcbeLcgCNZ3kLDQN41EoAdoKCoJsXn0oU2JAzWTOAJnkR5gnHamPCU1PGT0QzR9ZjQ4AJFLB05JQfKwwcMjdiYse_oxGm2LepgtZd0YCIopmJn_cGG_BAOVWiSRkbf1ZlWrC7pshpvOCLoNtogCVySaIvJwgD75QpnhBbE2qzGpNZ9hVxXjGKq1o3F1KhbynAX0mKOVjM_7eV-iKo69ikIxoM5Gp-sMQzcdNs9iMdX-zGu3odOvPA9UQU88EGYUpwcdiHHsteVJgv5AyT64suICZ4snOHbtdfmztLJcsCRNVvP-ObpKu9yGedn9IIsSRz8va2V2F7oxWRiqU61hi1QkSCynVMN2UxF_WlR0yw1BlO0RIecpiJklEYTLwbqAeYbdcyszLC-4oKUZqY9Ugr25oSH8FbhgAugVAzHioeJBKUhahAvhyiliAgevmJr9mtjELJX5wxeCiOKfqMB6XBTBBc8GedxzpCzHyRl2vA8IMVYTCqpmuAN3WcnuC54AUD89dN1-RdJ8qXwxSxuxa9DssP18fJiJFJaJBHJLRKXXVGU6Z9PBQ7DreZAcF_LNe5CpRm8zVVxwgiRiheC4NlMwDPVLpJFOV9B7y7f8UOehUyZ8iucmgdi5NZkWRxKwgQHVYExCtFahyaFTaVfrtPC8Mkb5NzA4adnbI0SOmmVsUVOBOXQAabTVivPvufw8bJF8U1PtgSikoy4dcHBPfK5YU6zAWIsfqxsmQrWqOD06FtWEM3xAshZFtUMAePTIozFfZwuAd9e0dTytuXXUNyf5xtl9ERYCTFCDZYJJpDY4VcNFMAEehzEXJwxGPAVWYgVgKf4JPMgSiYQEuc-tCpe6d-B4cwIPImABK7lOopHpNa85iWh1rKAeZ8pMokM0drADUOnkVm5olGQiCt7thQt4qrHFHEP0y6XRwMyaK5a-GdDhJkrnOW4GwOLIecZPOrEIljADxL6Rs5AUwqo6cSpohJypYUabEmzwk4FgphFSpiKseYuPR6q6gYJ2QzEdS9nRIlobIlxAOVb4KlqIU1zRy7CwS2SULD4bZ3wpovV1lrTDFBMbEarTCNIYFoE7c2uPU-TuBU0VsWALMWROHCvEzzCKV6iLhjm2JGAzXi6tQZwKi2H-oNSYF3mS7nKuIFbQRargAptliGjcWyAAKnpsh7dlJvtRaU5iag9I_gQQ",
+    "name": "a blob without its components pin",
+    "now": 1799658000000,
+    "ok": false,
+    "pins": {
+     "genesis": "e300deefe31f9bf4eee2cf8369287c7311f26fe910937fee3c3547ba0fd3f932",
+     "recovery_pub": "-VMbDPxVFcnItTNFnfe02OzJTdwrEKyv4UdcKIATzumAuugNhwMrAHpnC2KyTiaTnVVxeHUQX5dsIrXCqzXG0RFfaaJklpNQ0GLH4mgWnRGWnnkT53TE1Rq7mtBJITcwD1GvWyVQcvkco_FR6sWpXlQnt8Y8l8U7Hjg8VBmaGIWOYXaoP_aRApOjjxNytrWI8fFmZpqllTKTa9eFEBJjTAyudiYkEhNu8Owr-tOJply7A-aDQ0KYC6dNzMAlF0RuHeA_NYRDCgYoH_QZ5TTPeGJpbpwqR0K71LSyZvcSqCaObKxrvhYMOkeTIeEwCiWf5zBz53K4XfYk9IOBOKsN-zMOJtl4YDipi1Q_DOXBAKNEDLBhaSVJylOUbtWWWhMEAqt7A4HCUHZfh6uqLDAWGDAlD9Zxs3s1BwdPIXmMXTGxcbeLcgCNZ3kLDQN41EoAdoKCoJsXn0oU2JAzWTOAJnkR5gnHamPCU1PGT0QzR9ZjQ4AJFLB05JQfKwwcMjdiYse_oxGm2LepgtZd0YCIopmJn_cGG_BAOVWiSRkbf1ZlWrC7pshpvOCLoNtogCVySaIvJwgD75QpnhBbE2qzGpNZ9hVxXjGKq1o3F1KhbynAX0mKOVjM_7eV-iKo69ikIxoM5Gp-sMQzcdNs9iMdX-zGu3odOvPA9UQU88EGYUpwcdiHHsteVJgv5AyT64suICZ4snOHbtdfmztLJcsCRNVvP-ObpKu9yGedn9IIsSRz8va2V2F7oxWRiqU61hi1QkSCynVMN2UxF_WlR0yw1BlO0RIecpiJklEYTLwbqAeYbdcyszLC-4oKUZqY9Ugr25oSH8FbhgAugVAzHioeJBKUhahAvhyiliAgevmJr9mtjELJX5wxeCiOKfqMB6XBTBBc8GedxzpCzHyRl2vA8IMVYTCqpmuAN3WcnuC54AUD89dN1-RdJ8qXwxSxuxa9DssP18fJiJFJaJBHJLRKXXVGU6Z9PBQ7DreZAcF_LNe5CpRm8zVVxwgiRiheC4NlMwDPVLpJFOV9B7y7f8UOehUyZ8iucmgdi5NZkWRxKwgQHVYExCtFahyaFTaVfrtPC8Mkb5NzA4adnbI0SOmmVsUVOBOXQAabTVivPvufw8bJF8U1PtgSikoy4dcHBPfK5YU6zAWIsfqxsmQrWqOD06FtWEM3xAshZFtUMAePTIozFfZwuAd9e0dTytuXXUNyf5xtl9ERYCTFCDZYJJpDY4VcNFMAEehzEXJwxGPAVWYgVgKf4JPMgSiYQEuc-tCpe6d-B4cwIPImABK7lOopHpNa85iWh1rKAeZ8pMokM0drADUOnkVm5olGQiCt7thQt4qrHFHEP0y6XRwMyaK5a-GdDhJkrnOW4GwOLIecZPOrEIljADxL6Rs5AUwqo6cSpohJypYUabEmzwk4FgphFSpiKseYuPR6q6gYJ2QzEdS9nRIlobIlxAOVb4KlqIU1zRy7CwS2SULD4bZ3wpovV1lrTDFBMbEarTCNIYFoE7c2uPU-TuBU0VsWALMWROHCvEzzCKV6iLhjm2JGAzXi6tQZwKi2H-oNSYF3mS7nKuIFbQRargAptliGjcWyAAKnpsh7dlJvtRaU5iag9I_gQQ"
+    }
+   },
+   {
+    "chain": "as enrolled",
+    "code": "pins",
+    "derived_recovery_pub": "-VMbDPxVFcnItTNFnfe02OzJTdwrEKyv4UdcKIATzumAuugNhwMrAHpnC2KyTiaTnVVxeHUQX5dsIrXCqzXG0RFfaaJklpNQ0GLH4mgWnRGWnnkT53TE1Rq7mtBJITcwD1GvWyVQcvkco_FR6sWpXlQnt8Y8l8U7Hjg8VBmaGIWOYXaoP_aRApOjjxNytrWI8fFmZpqllTKTa9eFEBJjTAyudiYkEhNu8Owr-tOJply7A-aDQ0KYC6dNzMAlF0RuHeA_NYRDCgYoH_QZ5TTPeGJpbpwqR0K71LSyZvcSqCaObKxrvhYMOkeTIeEwCiWf5zBz53K4XfYk9IOBOKsN-zMOJtl4YDipi1Q_DOXBAKNEDLBhaSVJylOUbtWWWhMEAqt7A4HCUHZfh6uqLDAWGDAlD9Zxs3s1BwdPIXmMXTGxcbeLcgCNZ3kLDQN41EoAdoKCoJsXn0oU2JAzWTOAJnkR5gnHamPCU1PGT0QzR9ZjQ4AJFLB05JQfKwwcMjdiYse_oxGm2LepgtZd0YCIopmJn_cGG_BAOVWiSRkbf1ZlWrC7pshpvOCLoNtogCVySaIvJwgD75QpnhBbE2qzGpNZ9hVxXjGKq1o3F1KhbynAX0mKOVjM_7eV-iKo69ikIxoM5Gp-sMQzcdNs9iMdX-zGu3odOvPA9UQU88EGYUpwcdiHHsteVJgv5AyT64suICZ4snOHbtdfmztLJcsCRNVvP-ObpKu9yGedn9IIsSRz8va2V2F7oxWRiqU61hi1QkSCynVMN2UxF_WlR0yw1BlO0RIecpiJklEYTLwbqAeYbdcyszLC-4oKUZqY9Ugr25oSH8FbhgAugVAzHioeJBKUhahAvhyiliAgevmJr9mtjELJX5wxeCiOKfqMB6XBTBBc8GedxzpCzHyRl2vA8IMVYTCqpmuAN3WcnuC54AUD89dN1-RdJ8qXwxSxuxa9DssP18fJiJFJaJBHJLRKXXVGU6Z9PBQ7DreZAcF_LNe5CpRm8zVVxwgiRiheC4NlMwDPVLpJFOV9B7y7f8UOehUyZ8iucmgdi5NZkWRxKwgQHVYExCtFahyaFTaVfrtPC8Mkb5NzA4adnbI0SOmmVsUVOBOXQAabTVivPvufw8bJF8U1PtgSikoy4dcHBPfK5YU6zAWIsfqxsmQrWqOD06FtWEM3xAshZFtUMAePTIozFfZwuAd9e0dTytuXXUNyf5xtl9ERYCTFCDZYJJpDY4VcNFMAEehzEXJwxGPAVWYgVgKf4JPMgSiYQEuc-tCpe6d-B4cwIPImABK7lOopHpNa85iWh1rKAeZ8pMokM0drADUOnkVm5olGQiCt7thQt4qrHFHEP0y6XRwMyaK5a-GdDhJkrnOW4GwOLIecZPOrEIljADxL6Rs5AUwqo6cSpohJypYUabEmzwk4FgphFSpiKseYuPR6q6gYJ2QzEdS9nRIlobIlxAOVb4KlqIU1zRy7CwS2SULD4bZ3wpovV1lrTDFBMbEarTCNIYFoE7c2uPU-TuBU0VsWALMWROHCvEzzCKV6iLhjm2JGAzXi6tQZwKi2H-oNSYF3mS7nKuIFbQRargAptliGjcWyAAKnpsh7dlJvtRaU5iag9I_gQQ",
+    "name": "a blob without its recovery_pub pin",
+    "now": 1799658000000,
+    "ok": false,
+    "pins": {
+     "components": "e8ef1396f7c8a0fb50e5535c97e9130cb37afba1652e51cf385004efe7f92ba6",
+     "genesis": "e300deefe31f9bf4eee2cf8369287c7311f26fe910937fee3c3547ba0fd3f932"
     }
    },
    {

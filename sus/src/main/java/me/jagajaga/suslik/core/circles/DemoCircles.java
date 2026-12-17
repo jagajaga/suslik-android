@@ -121,8 +121,12 @@ public final class DemoCircles {
     enabled = on;
   }
 
+  /** The world is the forged one ([setState]). */
+  private static boolean forged;
+
   /**
-   * ready (an enrolled world with asks), enrol (no genesis yet), forged (one card's signature broken), empty (no asks),
+   * ready (an enrolled world with asks), enrol (no genesis yet), forged (one card's signature broken, and one
+   * digest question not the one its signer sealed), empty (no asks),
    * stopped (ready, a confirmed trip, then Stop all release), held (ready, Dana's card with a held draft check),
    * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), no_approval (ready, Dana's
    * card not ready until a standard answer to her is approved), off (404).
@@ -223,7 +227,8 @@ public final class DemoCircles {
     try {
       anchor(defaultBundle());
       seedWorld();
-      if (!"empty".equals(s)) seedAsks("forged".equals(s));
+      forged = "forged".equals(s);
+      if (!"empty".equals(s)) seedAsks(forged);
       if (!"empty".equals(s)) seedTrip();
     } catch (Exception e) {
       throw new IllegalStateException(e);
@@ -975,7 +980,11 @@ public final class DemoCircles {
     // he last looked ("Seen all"), until he answers each
     if (genesis != null && !cards.isEmpty()) {
       CircleLog log = log();
-      if (log.state().latest("changes", "calendar:" + ROWING) == null) qs.put(question(8, calendarQuestion()));
+      if (log.state().latest("changes", "calendar:" + ROWING) == null) {
+        JSONObject q = question(8, calendarQuestion());
+        if (forged) q.put("sealed", question(8, seenQuestion()).get("sealed"));
+        qs.put(q);
+      }
       if (log.state().latest("changes", "seen") == null) qs.put(question(9, seenQuestion()));
     }
     o.put("questions", qs).put("marks", new JSONArray()).put("summary", genesis != null && !cards.isEmpty() ? autoSummary(day(0)) : JSONObject.NULL);
