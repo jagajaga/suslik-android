@@ -1278,7 +1278,38 @@ public final class DemoCircles {
     o.put("fingerprint", genesis == null ? JSONObject.NULL : fingerprint());
     o.put("short_fingerprint", genesis == null ? JSONObject.NULL : Proto.shortFingerprint(fingerprint()));
     o.put("asker_host", HOST).put("can_invite", true).put("invite_refused", JSONObject.NULL).put("approver", JSONObject.NULL);
-    return o.put("readers", readers());
+    return o.put("readers", readers()).put("jobs", jobs());
+  }
+
+  /** The scheduled jobs (frontdesk/core_readers.py jobs); in the state "hold" the calendar's has not finished for too long. */
+  private static JSONArray jobs () throws JSONException {
+    String job = onHold.isEmpty() ? "ok" : "late";
+    return new JSONArray().put(new JSONObject().put("job", "calendar-horizon").put("state", job).put("name", words().getString("job.calendar-horizon"))
+      .put("line", "ok".equals(job) ? JSONObject.NULL : words().getString("job.state.late")));
+  }
+
+  /** The questions of [person] that came under their hold ({@link #seedHold}) and were not released; a hold is the person's, so none means no hold. */
+  private static JSONArray heldAsks (String person) throws JSONException {
+    JSONArray out = new JSONArray();
+    for (String ask : onHold.keySet()) {
+      if (!cards.containsKey(ask)) continue;
+      JSONObject card = cards.get(ask).getJSONObject("card").getJSONObject("obj");
+      if (person.equals(card.getString("person")) && "hold".equals(card.optString("ready_reason"))) out.put(ask);
+    }
+    return out;
+  }
+
+  /** Of one person's held questions only the first is a card; the others are one line without their text (frontdesk/core_routes.py asks). */
+  private static JSONArray collapsed () throws JSONException {
+    JSONArray out = new JSONArray();
+    for (String person : log().people()) {
+      JSONArray asks = heldAsks(person);
+      if (asks.length() == 0) continue;
+      asks.put("ak_HELDMORE0000001").put("ak_HELDMORE0000002");
+      out.put(new JSONObject().put("person", person).put("count", asks.length()).put("asks", asks).put("held", true)
+        .put("line", Plural.word(words(), "collapsed.line", asks.length() - 1)));
+    }
+    return out;
   }
 
   /** The state "behind": the asker page stands one change back, and the calendar signer waits for a signature. */
@@ -1372,7 +1403,7 @@ public final class DemoCircles {
       boolean decided = item.opt("decided") instanceof JSONObject;
       if (decided == closed) a.put(item);
     }
-    o.put("cards", a).put("collapsed", new JSONArray()).put("cursor", JSONObject.NULL).put("updated", System.currentTimeMillis() / 1000);
+    o.put("cards", a).put("collapsed", closed ? new JSONArray() : collapsed()).put("cursor", JSONObject.NULL).put("updated", System.currentTimeMillis() / 1000);
     o.put("banner", JSONObject.NULL);
     return o;
   }
@@ -1609,7 +1640,7 @@ public final class DemoCircles {
       }
       people.put(new JSONObject().put("id", pe).put("circle", log.circleOf(pe) == null ? JSONObject.NULL : log.circleOf(pe)).put("registry_id", JSONObject.NULL)
         .put("names", new JSONObject().put("person", "")).put("widenings", new JSONArray()).put("invites", invites).put("devices", devices)
-        .put("budgets", JSONObject.NULL).put("held", false).put("summary", new JSONObject().put("released_days", 3).put("released_trips", 0).put("line", words().optString("line.summary").replace("{days}", "3").replace("{trips}", "0"))));
+        .put("budgets", JSONObject.NULL).put("held", heldAsks(pe).length() > 0).put("summary", new JSONObject().put("released_days", 3).put("released_trips", 0).put("line", words().optString("line.summary").replace("{days}", "3").replace("{trips}", "0"))));
     }
     return o.put("people", people);
   }

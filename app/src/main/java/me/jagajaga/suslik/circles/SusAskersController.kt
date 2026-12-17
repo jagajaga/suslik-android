@@ -164,7 +164,10 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       return@buildList
     }
     val circle = log.circleOf(pe)
-    addCard(listOfNotNull(w("circle")?.let { row(R.id.btn_suslikAskerCircle, R.drawable.baseline_group_24, it, circleName(circle) ?: w("noCircle"), SusMemoryRows.BLUE) }))
+    addCard(listOfNotNull(
+      if (me()?.optBoolean("held") == true) cw.get("hold.line")?.let { row(R.id.btn_suslikAskerHeld, R.drawable.baseline_warning_24, it, null, SusMemoryRows.AMBER) } else null,
+      w("circle")?.let { row(R.id.btn_suslikAskerCircle, R.drawable.baseline_group_24, it, circleName(circle) ?: w("noCircle"), SusMemoryRows.BLUE) },
+    ))
     // the policy, in the app's own words, then the widenings he signed
     // one row per allowed intent, its precision under it, as the circle's page shows them
     val intents = Circles.intents(log.policy(circle)).filterValues { it != "none" }

@@ -978,6 +978,17 @@ public class CirclesScreensGuardTest {
     assertTrue("the record it always was", asks.contains("save(w(\"releaseHold\") ?: \"\", Save.releaseHold(l, c.ask(), c.person()))"));
   }
 
+  /** What the server says besides the cards is said on the page it belongs to: a person's other questions, their hold, a late job. */
+  // feature: asks.list, people.asks_history, circles.settings
+  @Test public void whatHoldsAnswersBackIsSaid () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt"))), person = code(read(DIR.resolve("SusAskersController.kt"))), page = code(read(DIR.resolve("SusCirclesController.kt")));
+    assertTrue("their other questions open, as they came", asks.contains("R.id.btn_suslikAsksCollapsed -> ((payload(v.tag as? ListItem) as? JSONObject)?.opt(\"person\") as? String)?.let { navigateTo(SusAskerHistoryController(context(), tdlib, it)) }"));
+    assertTrue("on hold, first on their page", person.contains("addCard(listOfNotNull(\n      if (me()?.optBoolean(\"held\") == true) cw.get(\"hold.line\")?.let { row("));
+    String late = page.substring(page.indexOf("private fun MutableList<ListItem>.lateJobs("), page.indexOf("private var othersSignedIn"));
+    assertTrue("only a late one, in the server's words", late.contains(".filter { it.optString(\"state\") == \"late\" }") && late.contains("if (late.isEmpty()) return") && late.contains("it.optString(\"name\"), line(it, \"line\")"));
+    assertTrue(page.contains("    lateJobs(st.optJSONArray(\"jobs\"))\n"));
+  }
+
   /** Every way he answers keeps its text on this phone, once it is signed; the server's word that it took it is kept with or without a screen. */
   // feature: asks.decide
   @Test public void everyAnswerHeSignsIsKept () throws IOException {

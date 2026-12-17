@@ -49,6 +49,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     }
     banners()
     lostDevices(log)
+    lateJobs(st.optJSONArray("jobs"))
     contourNames(circles?.optJSONArray("contours"))
     text(line(settings, "text"))
     // this phone is no approver (no key, the old one stopped working, or it was removed): it can be added from here
@@ -121,6 +122,14 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     s.optJSONObject("asker_host")?.let { h -> w("askerHost")?.let { prefs += row(R.id.btn_suslikCirclesHost, R.drawable.baseline_link_24, it, hostLine(h), SusMemoryRows.GREY) } }
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(prefs)
+  }
+
+  /** The server's scheduled jobs that have not finished for too long, each in the server's words: answers may wait for one. */
+  private fun MutableList<ListItem>.lateJobs(jobs: org.json.JSONArray?) {
+    val late = (0 until (jobs?.length() ?: 0)).mapNotNull { jobs?.optJSONObject(it) }.filter { it.optString("state") == "late" }
+    if (late.isEmpty()) return
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(late.map { row(R.id.btn_suslikCirclesLate, R.drawable.baseline_access_time_24, it.optString("name"), line(it, "line"), SusMemoryRows.AMBER) })
   }
 
   /** Another device than this one is signed in, by the server's list: asked for only when there is a lost device to ask about. */

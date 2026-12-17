@@ -241,6 +241,12 @@ public class CardRulesTest {
       assertEquals("over budget keeps its own words", CircleWords.of(lang).get("ready.over_budget"), CircleWords.of(lang).ready(verify(item(held[1][0]), null), "Tomas"));
     // released, each is read and drafted; the other person's stays held
     AskCard dana = verify(item(held[0][0]), null);
+    assertEquals("only the one who is on hold", Collections.singletonList(dana.person()), heldPeople());
+    JSONArray more = DemoCircles.asksAnswer(false).getJSONArray("collapsed");
+    assertEquals(1, more.length());
+    assertEquals(dana.person(), more.getJSONObject(0).getString("person"));
+    assertEquals("{person} sent 2 more", more.getJSONObject(0).getString("line"));
+    assertEquals("late", DemoCircles.stateAnswer().getJSONArray("jobs").getJSONObject(0).getString("state"));
     Save s = Save.releaseHold(log, dana.ask(), dana.person());
     AsksFlowTest t = new AsksFlowTest();
     t.log = log;
@@ -250,7 +256,16 @@ public class CardRulesTest {
     AskCard free = verify(item(held[0][0]), null);
     assertTrue(free.hasBody() && !free.holdToRelease());
     assertNotEquals("hold", free.readyCode);
+    assertEquals(Collections.emptyList(), heldPeople());
+    assertEquals(0, DemoCircles.asksAnswer(false).getJSONArray("collapsed").length());
     assertTrue(verify(item(held[1][0]), null).holdToRelease());
+  }
+
+  private static List<String> heldPeople () throws Exception {
+    List<String> out = new ArrayList<>();
+    JSONArray people = DemoCircles.askersAnswer().getJSONArray("people");
+    for (int i = 0; i < people.length(); i++) if (people.getJSONObject(i).getBoolean("held")) out.add(people.getJSONObject(i).getString("id"));
+    return out;
   }
 
   /** A hold that came after the question was read: its parts say it, as before, and the card's own reason alone is enough to hold it. */

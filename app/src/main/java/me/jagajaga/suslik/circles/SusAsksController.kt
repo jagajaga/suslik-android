@@ -382,7 +382,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     when (v.id) {
       R.id.btn_suslikAsksSendReady -> navigateTo(SusAsksBatchController(context(), tdlib, together(), answer))
       R.id.btn_suslikAsksUnset -> SusOwnerHomeController.missing(context())?.let { navigateTo(SusOwnerHomeController(context(), tdlib, it)) }
-      R.id.btn_suslikAsksCollapsed -> {}
+      // the server sends no card for them; their history has each question as it came
+      R.id.btn_suslikAsksCollapsed -> ((payload(v.tag as? ListItem) as? JSONObject)?.opt("person") as? String)?.let { navigateTo(SusAskerHistoryController(context(), tdlib, it)) }
     }
   }
 
