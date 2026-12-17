@@ -215,6 +215,14 @@ public class SigningTest {
     assertFalse("nor is one beside another change", Circles.narrows(Arrays.asList(Circles.stopAll(log), Circles.setting(log, "quiet", DemoCircles.m("from", "22:00", "to", "07:00")))));
   }
 
+  @Test public void aStopStops () {
+    for (Map<String, Object> body : Arrays.asList(DemoCircles.m("on", false), DemoCircles.m("on", true, "until", 1L), DemoCircles.m())) {
+      Map<String, Object> leaf = new HashMap<>(Circles.stopAll(log));
+      leaf.put("body", body);
+      refused(Signing.WRONG_CHANGE, body.toString(), () -> TestLog.signing(log).change(leaf));
+    }
+  }
+
   @Test public void aQuoteIsMarkedByItsOwnText () {
     String text = "Alex likes Ilse Varnholm.";
     Map<String, Object> leaf = Circles.quoteMark(log, "edge:1", text, Collections.singletonList(FAMILY), Collections.singletonList(DemoCircles.CLOSE), Collections.singletonList(DemoCircles.TOMAS));

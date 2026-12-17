@@ -81,6 +81,7 @@ public class ContourNamesTest {
     Signing.Approved a = signing().change(ContourNames.OP, s.leaves, s.extra(), null);
     List<String> lines = SigningTest.texts(a);
     assertTrue(lines.toString(), lines.get(0).contains(n.waiting.get(0).name) && lines.get(1).contains("Tastes"));
+    assertTrue("and the name it takes the place of", lines.get(0).contains(n.waiting.get(0).signed));
     take(a, s);
     for (ContourNames.Waiting w : n.waiting) assertEquals(w.name, log.contourName(w.id));
     assertTrue("nothing waits now", new ContourNames(log, listed(), null, NONE).waiting.isEmpty());
@@ -94,7 +95,10 @@ public class ContourNamesTest {
     assertEquals("the names first: desk-core takes the envelope's op from its first leaf", ContourNames.OP, s.leaves.get(0).get("op"));
     assertEquals("contours.set", s.leaves.get(s.leaves.size() - 1).get("op"));
     Map<String, Object> travel = log.contours().get(SigningTest.TRAVEL);
-    take(signing().change(ContourNames.OP, s.leaves, s.extra(), null), s);
+    Signing.Approved a = signing().change(ContourNames.OP, s.leaves, s.extra(), null);
+    List<String> lines = SigningTest.texts(a);
+    assertEquals("the list calls it by the name signed beside it " + lines, 2, lines.stream().filter(l -> l.startsWith("Money: ")).count());
+    take(a, s);
     assertEquals("every contour he signed stays", had + 1, log.contours().size());
     assertEquals(travel, log.contours().get(SigningTest.TRAVEL));
     assertEquals(Boolean.TRUE, log.contours().get(MONEY).get("never_out"));

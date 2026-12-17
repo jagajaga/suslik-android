@@ -107,6 +107,8 @@ public class CardDaysTest {
     assertTrue(c.signsAlone(now));
     assertTrue("it can still be sent, alone", c.sendableInOneTap(now));
     assertArrayEquals(new String[] {from, to}, c.warnedDays(now));
+    AskCard short1 = t.verify(with(DANA, null, "flag", true, "not_after", now + 60_000L), null);
+    assertEquals("the page looks again when a warning runs out too", now + 60_000L, short1.daysUntil(now));
     List<Map<String, Object>> leaves = c.leaves(new AskCard.Send(), "h", now);
     assertEquals(true, leaves.get(1).get("flagged"));
     assertEquals(Circles.DECIDE1, Circles.decideOp(leaves));

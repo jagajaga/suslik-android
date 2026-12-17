@@ -513,7 +513,7 @@ public class CirclesScreensGuardTest {
     assertTrue("a rotation goes through it", approvers.contains("SusCirclesStore.sendAtOnce(tdlib, \"POST\", Circles.RECOVERY + \"/rotate\", body, r.signAt,"));
     // he has the new code before it is the one: nothing is signed while it is made and shown, only once he typed it back
     String rotate = approvers.substring(approvers.indexOf("fun rotate("), approvers.indexOf("private fun send("));
-    assertTrue(rotate.contains("Enrolment.rotation(") && rotate.contains("newCode = result.getOrNull()") && !rotate.contains("sendAtOnce(") && !rotate.contains("signAt("));
+    assertTrue(rotate.contains("Enrolment.rotation(") && rotate.contains("newCode = result.getOrNull()") && !rotate.contains("sendAtOnce(") && !rotate.contains("signAt(") && !rotate.replace("SusCirclesStore.send(", "").contains("send("));
     String back = approvers.substring(approvers.indexOf("R.id.btn_suslikApproversCode -> {"), approvers.indexOf("private fun newAuditSeed("));
     assertTrue("only the code shown", back.contains("if (!Enrolment.typedBack(r.made.material.recoveryCode, typed)) return@askCode false") && back.indexOf("typedBack(") < back.indexOf("send(r)"));
     assertEquals("nowhere else", approvers.indexOf("send(r)"), approvers.lastIndexOf("send(r)"));

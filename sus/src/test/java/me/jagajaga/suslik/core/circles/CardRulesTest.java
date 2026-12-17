@@ -158,6 +158,9 @@ public class CardRulesTest {
     } catch (IllegalStateException expected) { /* refused */ }
     assertFalse(s.second());
     assertFalse(dana.leaves(s, log.heads().get("approvers"), System.currentTimeMillis()).get(1).containsKey("second"));
+    AskCard.Held unread = AskCard.Held.open(verdict, Collections.emptyList());
+    unread.shown();
+    assertFalse("a reason this device cannot read was not shown", unread.wasShown());
     held.shown();
     // another check's confirmation, or a verdict that was not held, confirms nothing
     AskCard.Send other = new AskCard.Send();
