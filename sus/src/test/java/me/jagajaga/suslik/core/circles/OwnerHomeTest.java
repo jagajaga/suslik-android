@@ -198,7 +198,7 @@ public class OwnerHomeTest {
     Save s = OwnerHome.save(log, "Alex Kern", "en", "Europe/Lisbon");
     assertEquals("the name he has is not signed again", "home.set", s.op());
     assertEquals(1, s.leaves.size());
-    CircleLog set = world("home");
+    CircleLog set = world("ready");
     assertFalse(OwnerHome.needsName(set, none));
     assertFalse(OwnerHome.needsZone(set, none));
   }

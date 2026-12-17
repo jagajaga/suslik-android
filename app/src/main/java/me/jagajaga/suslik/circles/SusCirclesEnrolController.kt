@@ -268,7 +268,9 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     SusCirclesStore.refresh(context(), tdlib) {
       if (isDestroyed) return@refresh
       if (SusCirclesStore.keyMissing(context())) w("audit_key.missing")?.let { UI.showToast(it, Toast.LENGTH_LONG) }
-      navigateBack()
+      // no answer is drafted before these two are signed: the set-up's last step, which takes this page's place
+      if (SusOwnerHomeController.needed(context())) navigateTo(SusOwnerHomeController(context(), tdlib, SusOwnerHomeController.Ask.BOTH))
+      else navigateBack()
     }
   }
 

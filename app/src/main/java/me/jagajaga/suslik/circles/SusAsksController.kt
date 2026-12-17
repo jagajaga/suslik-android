@@ -66,6 +66,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     SusCirclesStore.logFailure?.let { text(cw.get("card.failed"), true) }
     val a = answer ?: return@buildList
     a.optJSONObject("banner")?.let { text(line(it, "text"), it.optString("tone") == "warning") }
+    unset()
     digest?.let { d -> digestCard(d) }
     if (cards.isEmpty()) text(line(a, "empty"))
     for (c in cards) {
@@ -79,6 +80,16 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
         row(R.id.btn_suslikAsksCollapsed, R.drawable.baseline_group_24, line(o, "line", "person" to personName(o.optString("person"))).orEmpty(), null, SusMemoryRows.AMBER, o)
       })
     }
+  }
+
+  /** His name or his home time zone is not signed: nothing is drafted until it is, so each is said here with the page that asks for it. */
+  private fun MutableList<ListItem>.unset() {
+    val ask = SusOwnerHomeController.missing(context()) ?: return
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(listOfNotNull(
+      said("displayName")?.takeIf { ask != SusOwnerHomeController.Ask.ZONE }?.let { row(R.id.btn_suslikAsksUnset, R.drawable.baseline_person_24, it, said("displayName.unset"), SusMemoryRows.AMBER) },
+      said("homeTimeZone")?.takeIf { ask != SusOwnerHomeController.Ask.NAME }?.let { row(R.id.btn_suslikAsksUnset, R.drawable.baseline_public_24, it, said("homeTimeZone.unset"), SusMemoryRows.AMBER) },
+    ))
   }
 
   /** How many wait for him ("3 waiting for you"), none yet, or all answered: the side menu's badge, counted the same way. */
@@ -354,6 +365,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   override fun onClick(v: View) {
     when (v.id) {
       R.id.btn_suslikAsksSendReady -> navigateTo(SusAsksBatchController(context(), tdlib, together(), answer))
+      R.id.btn_suslikAsksUnset -> SusOwnerHomeController.missing(context())?.let { navigateTo(SusOwnerHomeController(context(), tdlib, it)) }
       R.id.btn_suslikAsksCollapsed -> {}
     }
   }

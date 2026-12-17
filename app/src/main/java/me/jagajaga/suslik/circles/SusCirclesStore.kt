@@ -304,6 +304,7 @@ object SusCirclesStore {
     keepPresent(c, false)
     own = null
     server(c)?.let { ownFile(c, it).delete() }
+    SusCirclesEnrolController.forgetSetUp(c)
   }
 
   // ---------------------------------------------------------------- the audit keys (PROTOCOL.md §14)

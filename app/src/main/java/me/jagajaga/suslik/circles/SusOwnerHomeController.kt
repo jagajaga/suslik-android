@@ -134,6 +134,11 @@ class SusOwnerHomeController(context: Context, tdlib: Tdlib, private val ask: As
 
   override fun load() = loadWithLog(Circles.SETTINGS) { }
 
+  override fun onFocus() {
+    super.onFocus()
+    destroyStackItemByIdExcludingLast(R.id.controller_suslikCirclesEnrol)   // Back leaves the set-up, which is done
+  }
+
   companion object {
     /** Whether something is missing that no answer is drafted without, and this phone may sign it. */
     fun needed(c: Context): Boolean = missing(c) != null
@@ -158,14 +163,19 @@ internal object Zones {
   /** Two names of one zone ("Asia/Calcutta", "Asia/Kolkata"). */
   fun same(a: String, b: String?): Boolean = a == b || b != null && canonical(a) == canonical(b)
 
-  private fun canonical(zone: String): String = android.icu.util.TimeZone.getCanonicalID(zone) ?: zone
+  /** The system's own names of zones, from Android 7 on; before it a zone goes by its id. */
+  private fun named() = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N
+
+  private fun canonical(zone: String): String = if (named()) android.icu.util.TimeZone.getCanonicalID(zone) ?: zone else zone
 
   fun city(zone: String, lang: String): String =
     // the system's data goes by its own canonical id, the list by the tz database's
-    android.icu.text.TimeZoneNames.getInstance(android.icu.util.ULocale(lang)).getExemplarLocationName(canonical(zone))?.takeIf { it.isNotBlank() } ?: OwnerHome.city(zone)
+    if (!named()) OwnerHome.city(zone)
+    else android.icu.text.TimeZoneNames.getInstance(android.icu.util.ULocale(lang)).getExemplarLocationName(canonical(zone))?.takeIf { it.isNotBlank() } ?: OwnerHome.city(zone)
 
   fun offset(zone: String, lang: String): String {
     val ms = java.util.TimeZone.getTimeZone(zone).getOffset(System.currentTimeMillis())
+    if (!named()) return java.text.SimpleDateFormat("ZZZZ", java.util.Locale(lang)).apply { timeZone = java.util.TimeZone.getTimeZone(zone) }.format(java.util.Date())
     return android.icu.text.TimeZoneFormat.getInstance(android.icu.util.ULocale(lang)).formatOffsetShortLocalizedGMT(ms)
   }
 
