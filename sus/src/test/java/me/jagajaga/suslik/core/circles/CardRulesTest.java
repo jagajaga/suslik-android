@@ -536,6 +536,42 @@ public class CardRulesTest {
     assertEquals("quote", c.readyCode);
   }
 
+  /** A field desk-llm-proxy adds to its parse later (the time the question was asked) is taken as signed, and only as signed. */
+  @Test public void aParseWithTheTimeItWasAskedVerifiesOnlyAsSigned () throws Exception {
+    for (String ask : new String[] {"ak_DANAAVAIL00000001", "ak_TOMASWHERE000002"}) {
+      JSONObject it = item(ask);
+      AskCard before = verify(it, null);
+      assertTrue(before.ok() && before.parseVerified);
+      Map<String, Object> card = obj(it);
+      Map<String, Object> po = sub(sub(card, "parse"), "obj");
+      assertFalse("the app does not know the field yet", po.containsKey("asked_at"));
+      po.put("asked_at", 1797519420000L);
+      Map<String, Object> signed = DemoCircles.signedObj("desk-llm-proxy", "parse", po);
+      card.put("parse", signed);
+      AskCard c = verify(resigned(it, card), null);
+      assertTrue(c.failure + " " + c.failureDetail, c.ok());
+      assertTrue(c.parseVerified);
+      assertEquals("nothing else about the card changes", before.readyCode, c.readyCode);
+      assertEquals(before.ready, c.ready);
+      assertEquals(before.sendableInOneTap(System.currentTimeMillis()), c.sendableInOneTap(System.currentTimeMillis()));
+      // changed, taken out or put in after desk-llm-proxy signed: refused, though desk-core signed the card around it
+      Map<String, Object> changed = new LinkedHashMap<>(po), without = new LinkedHashMap<>(po);
+      changed.put("asked_at", 1797519420001L);
+      without.remove("asked_at");
+      for (Map<String, Object> wrong : List.of(changed, without)) {
+        Map<String, Object> parse = new LinkedHashMap<>(signed);
+        parse.put("obj", wrong);
+        card.put("parse", parse);
+        AskCard bad = verify(resigned(it, card), null);
+        assertFalse(bad.ok());
+        assertEquals(AskCard.Failure.PARSE, bad.failure);
+      }
+      Map<String, Object> old = obj(it);
+      sub(sub(old, "parse"), "obj").put("asked_at", 1797519420000L);
+      assertEquals("put into a parse signed without it", AskCard.Failure.PARSE, verify(resigned(it, old), null).failure);
+    }
+  }
+
   @Test public void theSenderLeafNamesItsPageLeaf () throws Exception {
     AskCard c = AskCard.verify(item("ak_DANAAVAIL00000001"), log, keys(null), System.currentTimeMillis(), today);
     List<Map<String, Object>> leaves = c.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
