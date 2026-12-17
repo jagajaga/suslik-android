@@ -23,7 +23,6 @@ import java.util.Map;
  * the blob and the genesis carry them), and the fingerprint of every bundle sent, since the answer to one may be lost.
  * After a day nothing of it is used.
  */
-// feature: approvers.manage, approvers.recovery
 public final class SetUp {
   public static final long KEPT_MS = 24L * 3600_000;
   /** The genesis this app makes: 2 names each device's key-agreement key by hash. A server that does not say takes the old one. */

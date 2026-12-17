@@ -27,7 +27,6 @@ import java.util.TimeZone;
  * docs/CIRCLES.md §7.4). Read from this device's verified log, and written as one Save with only what changes. The
  * zone is always his own choice: the phone's is offered, never taken.
  */
-// feature: circles.settings
 public final class OwnerHome {
   private OwnerHome () { }
 

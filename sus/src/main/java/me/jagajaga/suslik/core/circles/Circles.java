@@ -971,7 +971,6 @@ public final class Circles {
     return m.appendTail(out).toString();
   }
 
-  /** Undo is there until the answer has gone (queued, or held while its asker is suspended), whatever is known of when. */
   /** Whether an answer of [intent] is made from what a contour holds: where he is (his trips) and what he said (quotes). */
   public static boolean needsContours (String intent) {
     return "whereabouts".equals(intent) || AskCard.QUOTE_INTENTS.contains(intent);
@@ -1017,6 +1016,7 @@ public final class Circles {
     return out;
   }
 
+  /** Undo is there until the answer has gone (queued, or held while its asker is suspended), whatever is known of when. */
   public static boolean undoable (Map<String, Object> decided) {
     return "queued".equals(decided.get("state")) || "suspended".equals(decided.get("state"));
   }

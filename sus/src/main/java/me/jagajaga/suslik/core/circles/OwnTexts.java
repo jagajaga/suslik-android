@@ -17,7 +17,6 @@ import java.util.Map;
  * left, a card drafted again or a refusal never costs him his words. It goes 8 days after his last edit (an ask lives 7),
  * or once his answer is sent or the ask denied.
  */
-// feature: asks.decide
 public final class OwnTexts {
   public static final long KEPT_MS = 8L * 24 * 3600_000;
 

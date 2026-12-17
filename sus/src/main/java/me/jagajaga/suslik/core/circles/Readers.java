@@ -19,7 +19,6 @@ import java.util.Map;
  * the key he pinned, says which records it has taken, and is compared with the newest this phone has verified. A mark's
  * age says nothing: one whose chains did not change is not signed again.
  */
-// feature: circles.edit
 public final class Readers {
   public static final String GATE = "desk-gate";
   /** Always listed: one that is missing has not started, and never passes for healthy. */

@@ -23,7 +23,6 @@ import me.jagajaga.suslik.core.Contours;
  * signed name until he confirms the new one. A contour that is in no contours.set yet brings that list with it, in the
  * same envelope: desk-core takes a name only for a contour he signed.
  */
-// feature: circles.edit
 public final class ContourNames {
   public static final String OP = "contour.name";
 

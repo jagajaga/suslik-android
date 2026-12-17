@@ -18,7 +18,6 @@ import me.jagajaga.suslik.core.Contours;
  * is its first leaf's), and the content rows beside them. Made here and not in a screen, so the tests and the replay
  * against the real server post the very lists the app does. {@link Signing} then makes the lines he reads.
  */
-// feature: circles.edit, askers.list, circles.settings, circles.trips, circles.stop_all
 public final class Save {
   public final String method, path, about;
   public final List<Map<String, Object>> leaves;
