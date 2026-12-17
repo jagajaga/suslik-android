@@ -913,6 +913,14 @@ public class CirclesScreensGuardTest {
     assertTrue("the parts he left out, not the draft's", base.contains("if (signed == null) it[\"status\"] != \"draft\" else signed.leftOut.contains(it[\"n\"] as? Long)"));
   }
 
+  /** A notice about somebody's question has no Reply: what he types there goes to his own Suslik, never to the one who asked. */
+  // feature: asks.list
+  @Test public void aNoticeAboutAQuestionHasNoReply () throws IOException {
+    String inbox = code(read(Paths.get("../app/src/main/java/me/jagajaga/suslik/inbox/SusInbox.kt")));
+    assertTrue(inbox.contains("if (item.kind != \"asks\") b.addAction(SusNotificationActions.inboxReply(context, item.id, nid))"));
+    assertEquals("the one place that offers it", 2, inbox.split("inboxReply\\(", -1).length);
+  }
+
   /** A person on hold: the card says so and why in one line, and More releases it by the existing record, whichever way the card says it. */
   // feature: asks.release_hold
   @Test public void aHeldPersonsCardSaysWhyAndOffersTheRelease () throws IOException {

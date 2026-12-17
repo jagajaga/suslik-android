@@ -133,7 +133,8 @@ object SusInbox {
     if (text.isNotEmpty()) b.setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
     // Android shows three buttons: the bot's own first, then Reply.
     item.actions.take(2).forEach { (actionId, label) -> b.addAction(SusNotificationActions.inboxAction(context, item.id, actionId, label, nid)) }
-    b.addAction(SusNotificationActions.inboxReply(context, item.id, nid))
+    // a reply goes into his chat with Suslik: under somebody's question it would read as an answer to them, which it is not
+    if (item.kind != "asks") b.addAction(SusNotificationActions.inboxReply(context, item.id, nid))
     try {
       nm.notify(NOTIFICATION_TAG, nid, b.build())
     } catch (e: RuntimeException) {
