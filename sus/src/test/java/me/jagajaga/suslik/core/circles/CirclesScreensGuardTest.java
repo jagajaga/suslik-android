@@ -609,12 +609,18 @@ public class CirclesScreensGuardTest {
   }
 
   // the set-up's code is on his own terminal; "the code they read out" is another person's device
-  @Test public void theSetUpAsksForHisTerminalsCode () throws IOException {
+  @Test public void eachCodeIsNamedByWhereItIs () throws IOException {
     String enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt")));
     assertFalse(enrol.contains("\"typeCode\""));
     assertTrue(enrol.contains("askCode(cw.get(\"genesis.typeCode\")"));
     assertEquals("Type the code from your terminal", CircleWords.of("en").get("genesis.typeCode"));
     assertEquals("Введите код из терминала", CircleWords.of("ru").get("genesis.typeCode"));
+    // "Add a device": the code is on his own other device
+    String devices = code(read(DIR.resolve("SusApproversController.kt")));
+    assertFalse(devices.contains("\"typeCode\""));
+    assertTrue(devices.contains("cw.get(\"device.typeCode\")?.let { it to { askCode(it)"));
+    assertEquals("Type the code from the other device", CircleWords.of("en").get("device.typeCode"));
+    assertEquals("Введите код с другого устройства", CircleWords.of("ru").get("device.typeCode"));
   }
 
   // a field kept over a rebuild takes its label from the words there are now: the phone's copy may be in his last language

@@ -209,7 +209,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   /** "Add a device": the new device's code, scanned from its QR or typed. */
   private fun addDevice(v: View) {
     val options = listOfNotNull(w("scan")?.let { it to { SusQr.scan(this, v) { text -> addCode(text) } } },
-      w("typeCode")?.let { it to { askCode(it) { typed -> runCatching { Enrolment.parseDeviceCode(typed) }.isSuccess.also { ok -> if (ok) addCode(typed) } } } })
+      cw.get("device.typeCode")?.let { it to { askCode(it) { typed -> runCatching { Enrolment.parseDeviceCode(typed) }.isSuccess.also { ok -> if (ok) addCode(typed) } } } })
     if (options.size == 1) options[0].second() else if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }
   }
 
