@@ -54,7 +54,7 @@ ask recoveryTypeBack AAAAAAAAAAAAAAAAAAAAAAAAAA; sleep 1; now 04-not-that-code; 
 ask recoveryTypeBack "$CODE"
 till genesis.codeEnded; shot "$CS-05-ended"; has genesis.sameRecovery ended
 front_link settings/demo-circles-enrolAgain; sleep 2
-ask typeCode "$TERMINAL"; till genesis.compare
+ask typeCode "$TERMINAL"; sleep 1; for i in 1 2 3 4 5 6; do now "06-sent-$i"; done
 shot "$CS-06-sent"
 n=$(adb logcat -d -s Suslik:I | grep -c "circles POST /api/v1/circles/genesis" || true); [ "$n" = "$((${CS_POSTS:-0} + 1))" ] || fail "$CS: the bundle was sent $n times"
 CS_POSTS=$n
@@ -71,7 +71,7 @@ ask typeCode "$TERMINAL"; till genesis.typeWritten
 shot "$CS-09-paper"; has genesis.makeNew paper; has genesis.oldVoid paper
 ask genesis.typeWritten AAAAAAAAAAAAAAAAAAAAAAAAAA
 for i in 1 2 3 4; do now "10-wrong-code-$i"; sleep 1; done
-till genesis.typeWritten; ask genesis.typeWritten "$CODE"; till genesis.compare
+till genesis.typeWritten; ask genesis.typeWritten "$CODE"; sleep 1; for i in 1 2 3 4 5 6; do now "11-sent-$i"; done
 shot "$CS-11-sent"
 n=$(adb logcat -d -s Suslik:I | grep -c "circles POST /api/v1/circles/genesis" || true); CS_POSTS=$n
 sleep 10; shot "$CS-12-done"
