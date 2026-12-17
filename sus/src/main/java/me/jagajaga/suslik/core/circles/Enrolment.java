@@ -115,16 +115,15 @@ public final class Enrolment {
   }
 
   /**
-   * The keys [code] gives with [salt], for a set-up begun before (the code typed from his paper): with the audit key
-   * this device kept when a bundle went out, or a new one, and always a new recovery approver, which is never kept.
+   * The keys [code] gives with [salt], for a set-up begun before (the code typed from his paper): the audit key and the
+   * recovery approver are new, since neither was ever his to write down.
    */
-  static Material material (byte[] code, byte[] salt, byte[] auditSeed, int t, int mKib) {
-    return new Material(code, salt, auditSeed != null ? auditSeed : Proto.random(32), newScalar(), Recovery.derived(code, salt, t, mKib));
+  static Material material (byte[] code, byte[] salt, int t, int mKib) {
+    return new Material(code, salt, Proto.random(32), newScalar(), Recovery.derived(code, salt, t, mKib));
   }
 
   static Material material (int t, int mKib) {
-    byte[] code = Recovery.newCode(), salt = Proto.random(16);
-    return new Material(code, salt, Proto.random(32), newScalar(), Recovery.derived(code, salt, t, mKib));
+    return material(Recovery.newCode(), Proto.random(16), t, mKib);
   }
 
   /**

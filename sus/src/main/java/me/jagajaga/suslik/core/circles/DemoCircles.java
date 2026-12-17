@@ -205,6 +205,8 @@ public final class DemoCircles {
       case "off":
         enabled = false;
         return true;
+      case "enrolEnded": case "enrolAgain":
+        return enrolRun("enrolAgain".equals(s));
       case "ready": case "enrol": case "forged": case "empty":
         enabled = true;
         reset(s);
@@ -1219,7 +1221,7 @@ public final class DemoCircles {
     }
     JSONObject o = screen("state").put("text", words().optString("text.genesis." + (genesis != null ? "done" : genesisState)));
     String st = genesis != null ? "done" : genesisState;
-    o.put("state", st).put("path", "terminal").put("session", "waiting".equals(st) || "received".equals(st) ? "es_demo" : JSONObject.NULL);
+    o.put("form", SetUp.FORM).put("state", st).put("path", "terminal").put("session", "waiting".equals(st) || "received".equals(st) ? "es_demo" : JSONObject.NULL);
     boolean comps = "waiting".equals(st) || "received".equals(st);
     o.put("components", comps ? Dcbor.toJson(components()) : JSONObject.NULL);
     o.put("components_mac", comps ? Enrolment.componentsMac(enrolSecret(), components()) : JSONObject.NULL);
@@ -1615,5 +1617,14 @@ public final class DemoCircles {
     } finally {
       unnamed = false;
     }
+  }
+
+  /** The set-up's terminal (nothing else changes): its code has run out (enrolEnded), or it was started again (enrolAgain). */
+  private static boolean enrolRun (boolean waits) {
+    seed();
+    if (genesis != null) return false;
+    genesisState = waits ? "waiting" : "expired";
+    pendingBundle = null;
+    return true;
   }
 }

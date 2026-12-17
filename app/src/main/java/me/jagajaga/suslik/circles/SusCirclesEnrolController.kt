@@ -7,13 +7,16 @@ package me.jagajaga.suslik.circles
 import android.content.Context
 import android.view.View
 import android.widget.Toast
+import me.jagajaga.suslik.core.PlainReason
 import me.jagajaga.suslik.core.circles.AuditKeys
 import me.jagajaga.suslik.core.circles.CircleLog
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.Dcbor
 import me.jagajaga.suslik.core.circles.Enrolment
 import me.jagajaga.suslik.core.circles.Proto
+import me.jagajaga.suslik.core.circles.SetUp
 import me.jagajaga.suslik.memory.SusMemoryRows
+import me.jagajaga.suslik.settings.SusDemo
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.Tdlib
@@ -27,48 +30,64 @@ import org.thunderdog.challegram.ui.ListItem
  * shell): the trust-on-first-use warning first. Then this device makes its approver key (keystore, biometric on every
  * use), the audit key, the recovery code (shown once and typed back), the recovery approver key and the blob (Argon2id,
  * off the main thread), sends the bundle under one HMAC, shows the fingerprint to compare with the terminal's, and pins
- * the genesis once the server's fingerprint is its own. Also: this device as a new approver of an enrolled server
- * (its own QR, then the pins from the enrolled device), and recovery with the code.
+ * the genesis once the server's fingerprint is its own. Which step it is at, and what a terminal code that ran out, a
+ * refusal, a lost answer or a restart of the app changes, is core's [SetUp]; this page shows it. Also: this device as a
+ * new approver of an enrolled server (its own QR, then the pins from the enrolled device), and recovery with the code.
  */
 // feature: approvers.manage, approvers.recovery
 class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikCirclesEnrol
   override fun codeShown(): Boolean = true
 
-  private enum class Step { START, TOFU, MAKING, CODE, SENT, DONE, NEW_DEVICE }
-
-  private var step = Step.START
-  private var genesis: JSONObject? = null
-  private var code: Enrolment.Code? = null
-  private var material: Enrolment.Material? = null
-  private var bundle: Map<String, Any>? = null
-  private var bundleAt = 0L
-  private var signBundle: ((Long) -> Map<String, Any>)? = null
-  /** This device's key-agreement key, which the bundle names by hash. */
-  private var agreePubs: Map<String, Any>? = null
-  private val poll = Runnable { if (!isDestroyed && step == Step.SENT) pollGenesis() }
+  /** The first set-up on this device: where it is, and what it needs next. */
+  private val setUp = SetUp(object : SetUp.Keep {
+    override fun read(): String? = kept(context()).getString(KEPT, null)
+    override fun write(json: String?): Boolean = kept(context()).edit().putString(KEPT, json).commit()
+    override fun auditSeed(seed: ByteArray): Boolean = SusCirclesStore.keepAuditSeed(context(), seed)
+  }, System.currentTimeMillis())
+  /** Something of it is on its way (the keys being made, an answer): nothing else is started meanwhile. */
+  private var busy = false
+  private val poll = Runnable { if (!isDestroyed && setUp.step() == SetUp.Step.SENT) look() }
   /** This device as a new approver: the one-time secret it shows (PROTOCOL.md §14). */
   private var deviceSecret: ByteArray? = null
-  private val pinsPoll = Runnable { if (!isDestroyed && step == Step.NEW_DEVICE) pollPins() }
+  private val pinsPoll = Runnable { if (!isDestroyed && deviceSecret != null) pollPins() }
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    val g = genesis ?: return@buildList
-    when (step) {
-      Step.START -> {
-        text(line(g, "text"))
+    if (answer == null) return@buildList
+    deviceSecret?.let { secret ->
+      addCard(listOf(qrRow(R.id.btn_suslikEnrolQr, Enrolment.deviceQr(secret)),
+        row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(Proto.typedCode(secret)),
+          SusApproverKey.publicKey()?.let { Proto.shortFingerprint(Proto.hx(Proto.unb64u(it))) }, SusMemoryRows.BLUE)))
+      add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+      addCard(listOfNotNull(w("scan")?.let { button(R.id.btn_suslikEnrolScanPins, R.drawable.xt3000_baseline_qrcode_scan_24, it, SusMemoryRows.GREEN) }))
+      return@buildList
+    }
+    val g = setUp.genesis()
+    val state = g.optString("state")
+    if (busy && setUp.step() in setOf(SetUp.Step.MAKING, SetUp.Step.PAPER, SetUp.Step.READY)) {
+      add(ListItem(ListItem.TYPE_PROGRESS))
+      return@buildList
+    }
+    when (setUp.step()) {
+      SetUp.Step.START, SetUp.Step.ENDED -> {
+        text(if (setUp.codeEnded()) cw.get("genesis.codeEnded") else line(g, "text"))
+        if (setUp.hasCode() && state != "done") text(cw.get("genesis.sameRecovery"))
         val rows = ArrayList<ListItem>()
-        if (g.optString("state") == "waiting") {
+        // what he sees may be a run that is over: the code he scans is checked against the state as it is then
+        if (if (g.optString("path") == "app") state == "waiting" else state != "done") {
           w("scan")?.let { rows += button(R.id.btn_suslikEnrolScan, R.drawable.xt3000_baseline_qrcode_scan_24, it, SusMemoryRows.GREEN) }
           w("typeCode")?.let { rows += button(R.id.btn_suslikEnrolType, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.BLUE) }
         }
-        if (g.optString("state") == "done" || SusCirclesStore.pinned(context()) == null) {
+        if (state == "done" || !setUp.hasCode() && SusCirclesStore.pinned(context()) == null) {
           w("addDevice")?.let { rows += button(R.id.btn_suslikEnrolNewDevice, R.drawable.baseline_fingerprint_24, it, SusMemoryRows.PURPLE) }
           w("recover")?.let { rows += button(R.id.btn_suslikEnrolRecover, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.AMBER) }
         }
         addCard(rows)
       }
-      Step.TOFU -> {
+      SetUp.Step.UPDATE_SERVER -> text(cw.get("genesis.updateServer"), true)
+      SetUp.Step.UPDATE_APP -> text(cw.get("genesis.updateApp"), true)
+      SetUp.Step.TOFU -> {
         addCard(listOf(row(R.id.btn_suslikEnrolTofu, R.drawable.baseline_warning_24, cw.get("tofu.title").orEmpty(), cw.get("tofu.text"), SusMemoryRows.RED)))
         add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
         addCard(listOfNotNull(
@@ -76,24 +95,24 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
           cw.get("tofu.terminal")?.let { button(R.id.btn_suslikEnrolTofuTerminal, R.drawable.baseline_cancel_24, it, SusMemoryRows.BLUE) },
         ))
       }
-      Step.MAKING -> text(line(g, "text"))
-      Step.CODE -> material?.let { m ->
-        w("recoveryShown")?.let { text(it, true) }
-        addCard(listOf(row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(m.typedCode()), w("recoveryTypeBack"), SusMemoryRows.AMBER)))
+      SetUp.Step.PAPER -> {
+        addCard(listOfNotNull(
+          cw.get("genesis.typeWritten")?.let { button(R.id.btn_suslikEnrolPaper, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN) },
+          cw.get("genesis.makeNew")?.let { row(R.id.btn_suslikEnrolMakeNew, R.drawable.baseline_autorenew_24, it, cw.get("genesis.oldVoid"), SusMemoryRows.AMBER) },
+        ))
       }
-      Step.SENT -> bundle?.let { b ->
-        val fp = Enrolment.fingerprint(b)
-        addCard(listOf(row(R.id.btn_suslikEnrolFingerprint, R.drawable.baseline_fingerprint_24, Proto.shortFingerprint(fp), cw.get("genesis.compare"), SusMemoryRows.BLUE)))
+      SetUp.Step.CODE -> {
+        w("recoveryShown")?.let { text(it, true) }
+        addCard(listOf(row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(setUp.code().orEmpty()), w("recoveryTypeBack"), SusMemoryRows.AMBER)))
+      }
+      // what he typed is right and the server has not got it yet: one tap sends it, with nothing to type again
+      SetUp.Step.READY -> addCard(listOfNotNull(w("send")?.let { button(R.id.btn_suslikEnrolSend, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN) }))
+      SetUp.Step.SENT -> {
+        addCard(listOf(row(R.id.btn_suslikEnrolFingerprint, R.drawable.baseline_fingerprint_24, Proto.shortFingerprint(setUp.fingerprint().orEmpty()), cw.get("genesis.compare"), SusMemoryRows.BLUE)))
         text(line(g, "text"))
       }
-      Step.DONE -> text(line(g, "text"))
-      Step.NEW_DEVICE -> deviceSecret?.let { secret ->
-        addCard(listOf(qrRow(R.id.btn_suslikEnrolQr, Enrolment.deviceQr(secret)),
-          row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(Proto.typedCode(secret)),
-            SusApproverKey.publicKey()?.let { Proto.shortFingerprint(Proto.hx(Proto.unb64u(it))) }, SusMemoryRows.BLUE)))
-        add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-        addCard(listOfNotNull(w("scan")?.let { button(R.id.btn_suslikEnrolScanPins, R.drawable.xt3000_baseline_qrcode_scan_24, it, SusMemoryRows.GREEN) }))
-      }
+      SetUp.Step.DONE -> text(line(g, "text"))
+      SetUp.Step.MAKING -> {}
     }
   }
 
@@ -101,108 +120,159 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     when (v.id) {
       R.id.btn_suslikEnrolScan -> SusQr.scan(this, v) { text -> took(text) }
       R.id.btn_suslikEnrolType -> askCode(w("typeCode") ?: return) { typed -> runCatching { Enrolment.parse(typed) }.isSuccess.also { ok -> if (ok) took(typed) } }
-      R.id.btn_suslikEnrolTofuContinue -> {
-        val secret = genesis?.optString("tofu_secret")?.let { runCatching { Proto.unb64u(it) }.getOrNull() } ?: return
-        make(Enrolment.parse(Proto.typedCode(secret)), true)
-      }
-      R.id.btn_suslikEnrolTofuTerminal -> { step = Step.START; rebuild() }
-      R.id.btn_suslikEnrolCode -> {
-        if (step != Step.CODE) return
-        val m = material ?: return
-        askCode(w("recoveryTypeBack") ?: return) { typed ->
-          if (!Enrolment.typedBack(m.recoveryCode, typed)) return@askCode false
-          sendBundle()
-          true
-        }
-      }
+      R.id.btn_suslikEnrolTofuContinue -> fresh { setUp.trust() }
+      R.id.btn_suslikEnrolTofuTerminal -> { setUp.decline(); rebuild() }
+      R.id.btn_suslikEnrolPaper -> askCode(cw.get("genesis.typeWritten") ?: return) { typed -> runCatching { Proto.untypedCode(typed) }.isSuccess.also { ok -> if (ok) fromPaper(typed) } }
+      R.id.btn_suslikEnrolMakeNew -> fresh { setUp.makeNew() }
+      R.id.btn_suslikEnrolCode -> if (setUp.step() == SetUp.Step.CODE) askCode(w("recoveryTypeBack") ?: return) { typed -> setUp.typedBack(typed).also { ok -> if (ok) next() } }
+      R.id.btn_suslikEnrolSend -> next()
       R.id.btn_suslikEnrolNewDevice -> newDevice()
       R.id.btn_suslikEnrolScanPins -> SusQr.scan(this, v) { text -> pins(text) }
       R.id.btn_suslikEnrolRecover -> askCode(w("recover") ?: return) { typed -> recover(typed); true }
     }
   }
 
-  /** The terminal's QR or code: the components the server shows must match it, or the flow stops (genesis.mismatch). */
-  private fun took(text: String) {
-    val c = runCatching { Enrolment.parse(text) }.getOrNull() ?: return
-    make(c, false)
+  // ---------------------------------------------------------------- the first set-up
+
+  /** Shows the step it is at, and does what that step needs of this phone. */
+  private fun next() {
+    if (setUp.takeMismatch()) UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+    UI.removePendingRunnable(poll)
+    when (setUp.step()) {
+      SetUp.Step.MAKING -> make()
+      SetUp.Step.READY -> send()
+      SetUp.Step.SENT -> UI.post(poll, 2000)
+      SetUp.Step.DONE -> finish()
+      else -> {}
+    }
+    rebuild()
   }
 
-  private fun make(c: Enrolment.Code, tofu: Boolean) {
-    val g = genesis ?: return
-    val comps = g.optJSONObject("components")?.let { Dcbor.map(Dcbor.fromJsonValue(it), "components") }
-    if (comps == null || (!tofu && !Enrolment.componentsMatch(c, comps, g.opt("components_mac") as? String))) {
-      UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
-      step = Step.START
-      rebuild()
-      return
+  /** The state as the server has it now; [done] false when it did not say. */
+  private fun state(done: (Boolean) -> Unit) {
+    SusCirclesStore.send(tdlib, "GET", Circles.GENESIS, null, null) { json, _ ->
+      if (isDestroyed) return@send
+      val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
+      if (o != null) {
+        answer = o
+        setUp.answered(o)
+      }
+      done(o != null)
     }
-    val pub = SusApproverKey.ensure() ?: return UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
-    val agree = SusApproverKey.agreePub(context()) ?: return UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
-    code = c
-    step = Step.MAKING
+  }
+
+  /** A choice made on the state as it is now: the page may have been open for long. */
+  private fun fresh(choose: () -> Unit) {
+    if (busy) return
+    busy = true
+    state { known ->
+      busy = false
+      if (!known) return@state needsServer()
+      choose()
+      next()
+    }
+  }
+
+  /** While the terminal has the bundle: what became of it. */
+  private fun look() = state { next() }
+
+  /** The terminal's QR or code, checked against the state as it is now: the one on screen may be of a run that is over. */
+  private fun took(text: String) {
+    val c = runCatching { Enrolment.parse(text) }.getOrNull() ?: return
+    if (busy) return
+    busy = true
+    SusCirclesStore.send(tdlib, "GET", Circles.GENESIS, null, null) { json, e ->
+      if (isDestroyed) return@send
+      busy = false
+      val o = json?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@send refusedWrite(e)
+      answer = o
+      setUp.took(c, o)
+      next()
+    }
+  }
+
+  private fun make() = keys({ Enrolment.material() }) { m -> setUp.made(m, System.currentTimeMillis()) }
+
+  private fun fromPaper(typed: String) = keys({ setUp.fromPaper(typed) }) { m ->
+    if (m == null) UI.showToast(cw.get("genesis.wrongCode").orEmpty(), Toast.LENGTH_LONG) else setUp.written(m)
+  }
+
+  /** Argon2id takes a phone a second or more: off the main thread. */
+  private fun <T> keys(derive: () -> T, done: (T) -> Unit) {
+    if (busy) return
+    busy = true
     rebuild()
     Thread {
-      val m = Enrolment.material()
+      val m = derive()
       UI.post {
         if (isDestroyed) return@post
-        material = m
-        // made again when it is sent: writing the code down takes longer than the server takes a bundle's time for
-        bundle = null
-        signBundle = { ts -> Enrolment.bundle(c.secret, pub, agree, m, comps, ts) }
-        agreePubs = Enrolment.agreePubs(pub, agree)
-        step = Step.CODE
-        rebuild()
+        busy = false
+        done(m)
+        next()
       }
     }.start()
   }
 
-  /** How long one bundle is sent again as it is: well inside the 10 minutes the server takes its time for. */
-  private val BUNDLE_FRESH_MS = 5 * 60_000L
-
-  /** Sends the bundle made at [ts]; a 422 `clock` (this phone's is off) makes it once more at the server's time. */
-  private fun sendBundle(ts: Long = System.currentTimeMillis(), clockTried: Boolean = false) {
-    // the same one again while it is fresh: an answer that was lost may have been to this very bundle
-    val b = bundle?.takeIf { !clockTried && ts - bundleAt in 0 until BUNDLE_FRESH_MS } ?: signBundle?.invoke(ts) ?: return
-    if (b !== bundle) bundleAt = ts
-    bundle = b
-    val m = material ?: return
-    val body = JSONObject().put("session", genesis?.opt("session")).put("bundle", Dcbor.toJson(b)).put("blob", Proto.b64u(m.blobBytes)).put("agree_pubs", JSONObject(agreePubs.orEmpty())).toString()
-    SusCirclesStore.send(tdlib, "POST", Circles.GENESIS, body, java.util.UUID.randomUUID().toString()) { json, e ->
-      if (json == null) return@send if (!clockTried && e?.code == "clock" && e.serverTime > 0) sendBundle(e.serverTime, true) else refusedWrite(e)
-      genesis = JSONObject(json)
-      step = Step.SENT
-      rebuild()
-      UI.post(poll, 2000)
+  /** Asks for the state first (the terminal's code may have run out, or the bundle be there already), then sends the bundle. */
+  private fun send() {
+    if (busy) return
+    busy = true
+    rebuild()
+    state { known ->
+      if (!known || setUp.step() != SetUp.Step.READY) {
+        busy = false
+        if (!known) needsServer()
+        return@state if (known) next() else rebuild()
+      }
+      post(System.currentTimeMillis(), false)
     }
   }
 
-  /** Every 2 s while shown, until done; then the fingerprint must be this device's own before it pins anything. */
-  private fun pollGenesis() {
-    SusCirclesStore.send(tdlib, "GET", Circles.GENESIS, null, null) { json, _ ->
+  /** The bundle made at [ts]; a 422 `clock` (this phone's is off) makes it once more at the server's time. */
+  private fun post(ts: Long, clockTried: Boolean) {
+    val pub = SusApproverKey.ensure()
+    val agree = pub?.let { SusApproverKey.agreePub(context()) }
+    val body = agree?.let { setUp.post(pub, it, ts, clockTried) }
+    if (body == null) {
+      busy = false
+      UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
+      return rebuild()
+    }
+    SusCirclesStore.send(tdlib, "POST", Circles.GENESIS, body, java.util.UUID.randomUUID().toString()) { json, e ->
       if (isDestroyed) return@send
-      val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
-      if (o != null) genesis = o
-      when (o?.optString("state")) {
-        "done" -> finish(o)
-        "refused", "expired" -> { step = Step.START; load() }
-        else -> UI.post(poll, 2000)
+      json?.let { runCatching { JSONObject(it) }.getOrNull() }?.let { o ->
+        busy = false
+        answer = o
+        setUp.answered(o)
+        return@send next()
+      }
+      if (!clockTried && e?.code == "clock" && e.serverTime > 0) return@send post(e.serverTime, true)
+      // the answer may be lost and the bundle there all the same: the state says
+      state { known ->
+        busy = false
+        if (setUp.step() != SetUp.Step.READY) return@state next()
+        if (known && e != null && !Circles.unreachable(e.status, e.message)) UI.showToast(Circles.refusalWords(e) ?: PlainReason.of(e.status, e.message), Toast.LENGTH_LONG)
+        else needsServer()
+        rebuild()
       }
     }
   }
 
-  private fun finish(o: JSONObject) {
-    val b = bundle ?: return
-    val m = material ?: return
-    if (!Enrolment.sameGenesis(b, o.optString("fingerprint"))) {
-      UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
-      return
+  /** The server's genesis is the one this device sent: pinned, and nothing of the set-up stays. */
+  private fun finish() {
+    val fp = setUp.fingerprint() ?: return
+    if (busy) return
+    busy = true
+    SusCirclesStore.pin(context(), fp)
+    setUp.finished()
+    SusCirclesStore.refresh(context(), tdlib) {
+      if (isDestroyed) return@refresh
+      if (SusCirclesStore.keyMissing(context())) w("audit_key.missing")?.let { UI.showToast(it, Toast.LENGTH_LONG) }
+      navigateBack()
     }
-    SusCirclesStore.pin(context(), Enrolment.fingerprint(b))
-    SusApproverKey.keepAuditSeeds(context(), listOf(m.auditSeed))
-    material = null      // the recovery code is never kept
-    step = Step.DONE
-    SusCirclesStore.refresh(context(), tdlib) { navigateBack() }
   }
+
+  // ---------------------------------------------------------------- another device, and recovery
 
   /**
    * This device as a new approver (PROTOCOL.md §14): its approver key and agreement key posted as a pending entry
@@ -218,7 +288,6 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     SusCirclesStore.send(tdlib, "POST", Circles.APPROVERS + "/pending", body, java.util.UUID.randomUUID().toString()) { json, e ->
       if (json == null) return@send refusedWrite(e)
       deviceSecret = secret
-      step = Step.NEW_DEVICE
       rebuild()
       UI.post(pinsPoll, 3000)
     }
@@ -304,10 +373,15 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
   }
 
   override fun load() {
+    if (deviceSecret != null) return
     api("GET", Circles.GENESIS, cache = false) { o ->
-      genesis = o
       answer = o
-      if (step == Step.START && o.optString("path") == "app" && o.optString("state") == "waiting") step = Step.TOFU
+      // an answer under way says where it is itself
+      if (!busy) {
+        setUp.answered(o)
+        // coming back to the page sends nothing by itself
+        if (setUp.step() != SetUp.Step.READY) next()
+      }
       retitle()
       rebuild()
     }
@@ -317,7 +391,19 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     super.destroy()
     UI.removePendingRunnable(poll)
     UI.removePendingRunnable(pinsPoll)
-    material = null
+    setUp.close()
     deviceSecret = null
+  }
+
+  companion object {
+    private const val KEPT = "begun"
+
+    /** Apart from the other circles preferences: nothing here opens or signs anything ([SetUp]). */
+    private fun kept(c: Context) = c.getSharedPreferences(if (SusDemo.isActive) "suslik_circles_setup_demo" else "suslik_circles_setup", Context.MODE_PRIVATE)
+
+    /** He left circles on this server: a set-up begun here is over. */
+    fun forgetSetUp(c: Context) {
+      kept(c).edit().clear().apply()
+    }
   }
 }
