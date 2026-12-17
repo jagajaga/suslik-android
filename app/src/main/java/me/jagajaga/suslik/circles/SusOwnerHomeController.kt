@@ -217,7 +217,7 @@ class SusTimeZoneController(context: Context, tdlib: Tdlib, words: JSONObject?, 
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val top = if (query.isEmpty()) listOfNotNull(
       phone?.let { p -> cw.get("homeTimeZone.phone")?.let { zone(p, it, Zones.line(p, cw.lang)) } },
-      now?.takeIf { it != phone }?.let { zone(it, Zones.city(it, cw.lang), Zones.line(it, cw.lang)) },
+      now?.takeIf { it != phone }?.let { if (OwnerHome.known(it)) zone(it to Zones.city(it, cw.lang)) else zone(it, Zones.city(it, cw.lang), it) },
     ) else emptyList()
     if (top.isNotEmpty()) {
       addCard(top)
