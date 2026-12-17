@@ -57,6 +57,9 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     return Circles.filled(template(key), *fill(args))
   }
 
+  /** [w], else the word kept here: for what only this app knows of (a write that waits, a text of his it keeps). */
+  protected fun said(key: String, vararg args: Pair<String, String>): String? = w(key, *args) ?: cw.said(key, *fill(args))
+
   /** A word as the server sent it, {placeholders} and all: only for what fills it itself ([Circles.deviceRow]). */
   protected fun template(key: String): String? = answer?.optJSONObject("words")?.optString(key)?.takeIf { it.isNotBlank() }
 
@@ -104,7 +107,26 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     // an approver change an older version had queued was dropped: say it was not sent, once, in the answer's words
     if (answer != null && SusCirclesStore.takeDroppedApprover(context()) > 0)
       listOfNotNull(w("result.refused"), w("needsServer")).joinToString("\n").takeIf { it.isNotEmpty() }?.let { UI.showToast(it, Toast.LENGTH_LONG) }
+    stopped()
     narrowings()
+  }
+
+  /** "Stop all release" holds: said on top with the one button that ends it, which is not there while the stop itself is still on its way. */
+  private fun MutableList<ListItem>.stopped() {
+    if (!SusCirclesStore.stopHolds(context())) return
+    val lift = w("liftStop")?.takeIf { mayApprove() && SusCirclesStore.outbox(context())?.stopping() != true }
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(listOfNotNull(
+      row(R.id.btn_suslikCirclesStopped, R.drawable.baseline_block_24, said("stop.on").orEmpty(), said("stop.detail"), SusMemoryRows.RED),
+      lift?.let { chipsRow(R.id.btn_suslikCirclesStoppedChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_undo_24, it) to { liftStops(it) }))) },
+    ))
+  }
+
+  /** Every stop at once, now or not at all: a lift that waited would let answers out when he no longer expects it. */
+  private fun liftStops(title: String) {
+    val log = SusCirclesStore.log(context()) ?: return
+    val direct = SusCirclesStore.outbox(context())?.pageStops().orEmpty()
+    save(title, Save.liftStops(log, direct) ?: return load(), needsServer = true, beside = Signing.Beside().stops(direct))
   }
 
   // ---------------------------------------------------------------- the contours' names that wait for his signature
@@ -184,13 +206,13 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     val list = box.narrowings()
     // a decision that waited out its 24 hours, or what he took back when it may have reached the server already
     val ended = box.ended().mapNotNull { e ->
-      val why = if (e.expired) w("queue.expired") ?: w("result.refused") else w("queue.taken_back") ?: w("decided.undone")
+      val why = said(if (e.expired) "queue.expired" else "queue.taken_back")
       why?.let { row(R.id.btn_suslikCirclesNarrow, R.drawable.baseline_error_24, oneLine(e.shown), it, if (e.expired) SusMemoryRows.RED else SusMemoryRows.AMBER) }
     }
     val held = box.held().flatMap { write ->
       listOfNotNull(
-        row(R.id.btn_suslikCirclesNarrow, R.drawable.baseline_schedule_24, oneLine(write.shown), w("narrow.waiting") ?: w("willSendOnline"), SusMemoryRows.AMBER),
-        w("queue.discard")?.let { chipsRow(R.id.btn_suslikCirclesNarrowChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_delete_24, it) to { discard(box, write) }))) },
+        row(R.id.btn_suslikCirclesNarrow, R.drawable.baseline_schedule_24, oneLine(write.shown), said(if (box.failing(write)) "write.stuck" else "narrow.waiting"), if (box.failing(write)) SusMemoryRows.RED else SusMemoryRows.AMBER),
+        said("queue.discard")?.let { chipsRow(R.id.btn_suslikCirclesNarrowChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_delete_24, it) to { discard(box, write) }))) },
       )
     }
     if (list.isEmpty() && ended.isEmpty() && held.isEmpty()) return
@@ -262,6 +284,11 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
       rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_translate_24, it, w("label.inYourLanguage"), SusMemoryRows.GREY, payload)
     }
     return rows
+  }
+
+  /** The days the day signer's statement warns about, in red above the buttons: it is sent alone, with his eyes on it. */
+  protected fun warningRow(c: me.jagajaga.suslik.core.circles.AskCard, person: String): ListItem? = c.warnedDays(System.currentTimeMillis())?.let { days ->
+    row(R.id.btn_suslikAsksRisk, R.drawable.baseline_warning_24, Signing.warning(cw, c, person, days), null, SusMemoryRows.RED, negative = true)
   }
 
   /** Every asked part [c]'s own text leaves out, and why: what Send signs says it too. */
@@ -402,6 +429,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   }
 
   override fun sent(w: Circles.Write, json: String) {
+    SusCirclesStore.sayUnsent(context(), w, json)
     if (!isDestroyed) SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) load() }
   }
 

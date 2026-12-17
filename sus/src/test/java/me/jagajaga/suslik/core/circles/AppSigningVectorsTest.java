@@ -135,7 +135,7 @@ public class AppSigningVectorsTest {
         log.merge(answer);
       }
       Map<String, Object> leaf = what.equals("person") ? Circles.invite(log, id, 1).leaf
-        : Circles.policy(log, what.equals("circle") ? id : DemoCircles.WORK, what.equals("circle") ? Collections.emptyList() : Arrays.asList("ct_wk3mm8qa", id),
+        : Circles.policy(log, what.equals("circle") ? id : DemoCircles.WORK, what.equals("circle") ? Collections.emptyList() : Arrays.asList("ct_tr6vp4jc", id),
           Collections.singletonMap("availability", "free_busy_day"), 3, false);
       String name = c.get("name") + ", of a " + what;
       try {

@@ -218,7 +218,7 @@ public class SigningTest {
   @Test public void aQuoteIsMarkedByItsOwnText () {
     String text = "Alex likes Ilse Varnholm.";
     Map<String, Object> leaf = Circles.quoteMark(log, "edge:1", text, Collections.singletonList(FAMILY), Collections.singletonList(DemoCircles.CLOSE), Collections.singletonList(DemoCircles.TOMAS));
-    assertEquals(Arrays.asList(text, "Close friends: Circle", "Tomas Vell: People", "Family: Where trips and quotes may come from"),
+    assertEquals(Arrays.asList(text, "Close friends: Circle", "Tomas Vell: People", "Home: Where trips and quotes may come from"),
       texts(TestLog.signing(log).change("quote.mark", Collections.singletonList(leaf), null, new Signing.Beside().text(text))));
     refused(Signing.UNSIGNED_NAME, "another text", () -> TestLog.signing(log).change("quote.mark", Collections.singletonList(leaf), null, new Signing.Beside().text("Alex likes lunch.")));
     Map<String, Object> from = Circles.quoteMark(log, "edge:1", text, Collections.singletonList(TASTES), Collections.singletonList(DemoCircles.CLOSE), Collections.emptyList());
@@ -357,7 +357,7 @@ public class SigningTest {
     AskCard c = card("ak_DANAAVAIL00000001");
     Signing.Approved a = TestLog.signing(log).decision(c, new AskCard.Send());
     TestLog.append(log, Circles.change(log, "approvers", "approver.add", "approver:" + Proto.keyId(DemoCircles.pub("other")),
-      DemoCircles.m("key", Proto.keyId(DemoCircles.pub("other")), "pub", DemoCircles.pub("other"), "kind", "hardware")));
+      DemoCircles.m("key", Proto.keyId(DemoCircles.pub("other")), "pub", DemoCircles.pub("other"), "kind", "hardware", "agree_sha256", Proto.hex(Proto.sha256(Proto.ascii("agree"))), "wraps_sha256", Proto.hex(Proto.sha256(Proto.ascii("wraps"))))));
     Signing.Approved b = Signing.again(a, log);
     assertEquals(a.text(), b.text());
     assertEquals(log.heads().get("approvers"), b.leaves.get(0).get("heads_approvers"));

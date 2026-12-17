@@ -392,6 +392,16 @@ public final class Circles {
       return out;
     }
 
+    /** The leaf hash of the stop.all [body] signs, or null: what a lift.stop names while no chain has it. */
+    static String stopLeaf (String body) {
+      try {
+        for (JSONObject l : leaves(new JSONObject(body))) if ("change".equals(l.opt("t")) && "stop.all".equals(l.opt("op"))) return Proto.hex(Proto.leafHash(Dcbor.map(Dcbor.fromJsonValue(l), "leaf")));
+      } catch (JSONException | ProtoException e) {
+        // not a signed write
+      }
+      return null;
+    }
+
     private static List<JSONObject> leaves (JSONObject b) {
       List<JSONObject> out = new ArrayList<>();
       JSONArray ls = b.optJSONArray("leaves");
@@ -595,10 +605,18 @@ public final class Circles {
     return change(log, "release", "stop.all", "stop", m("on", true));
   }
 
-  /** lift.stop: names the stop.all record it lifts by its hash. */
-  public static Map<String, Object> liftStop (CircleLog log, String stopRecordHash) {
-    Proto.unhex32(stopRecordHash);
-    return change(log, "release", "lift.stop", "stop", m("stop", stopRecordHash));
+  /**
+   * One lift.stop for each of [stops] ({@link CircleLog#stops(java.util.Collection)}), for one envelope: they share their
+   * object, so each is at the version after the last.
+   */
+  public static List<Map<String, Object>> liftStops (CircleLog log, List<String> stops) {
+    List<Map<String, Object>> out = new ArrayList<>();
+    long version = log.version("release", "stop");
+    for (String stop : stops) {
+      Proto.unhex32(stop);
+      out.add(Proto.changeLeaf("release", "lift.stop", "stop", version++, m("stop", stop)));
+    }
+    return out;
   }
 
   /**
@@ -954,6 +972,51 @@ public final class Circles {
   }
 
   /** Undo is there until the answer has gone (queued, or held while its asker is suspended), whatever is known of when. */
+  /** Whether an answer of [intent] is made from what a contour holds: where he is (his trips) and what he said (quotes). */
+  public static boolean needsContours (String intent) {
+    return "whereabouts".equals(intent) || AskCard.QUOTE_INTENTS.contains(intent);
+  }
+
+  /** A precision that tells his travel, which is known from trips only. */
+  public static boolean needsTrips (String precision) {
+    return precision.contains("travel");
+  }
+
+  /** What of a preset's [policy] works without any contour, or null when nothing does or it is about contours. */
+  public static JSONObject withoutContours (JSONObject policy) {
+    JSONArray cs = policy.optJSONArray("contours");
+    JSONObject intents = policy.optJSONObject("intents");
+    if (cs != null && cs.length() > 0 || intents == null) return null;
+    try {
+      JSONObject left = new JSONObject();
+      for (java.util.Iterator<String> i = intents.keys(); i.hasNext(); ) {
+        String id = i.next(), precision = intents.optString(id);
+        if (!needsContours(id) && !needsTrips(precision) && !"none".equals(precision)) left.put(id, precision);
+      }
+      return left.length() == 0 ? null : new JSONObject(policy.toString()).put("intents", left).put("quotes_auto", false);
+    } catch (JSONException e) {
+      return null;
+    }
+  }
+
+  /**
+   * What the server did not take of a decision it answered 200 ({results: [{ask, state, code}]}): each ask whose state is
+   * anything but `queued`, with that state. Its card and his own text stay, and he is told.
+   */
+  public static Map<String, String> unsent (String json) {
+    Map<String, String> out = new LinkedHashMap<>();
+    try {
+      org.json.JSONArray a = new org.json.JSONObject(json).optJSONArray("results");
+      for (int i = 0; a != null && i < a.length(); i++) {
+        org.json.JSONObject r = a.optJSONObject(i);
+        if (r != null && !"queued".equals(r.optString("state"))) out.put(r.optString("ask"), r.optString("state"));
+      }
+    } catch (Exception e) {
+      // an answer that says nothing of any ask: the page reads the cards again anyway
+    }
+    return out;
+  }
+
   public static boolean undoable (Map<String, Object> decided) {
     return "queued".equals(decided.get("state")) || "suspended".equals(decided.get("state"));
   }

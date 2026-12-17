@@ -292,6 +292,8 @@ object SusCirclesStore {
       prefs(c).edit().remove("digest_demo").remove("keys_read_demo").remove("agree_pubs_demo").apply()
       outbox?.takeIf { it.first == "demo" }?.let { outbox = null }
       outboxFile(c, "demo").delete()
+      own = null
+      ownFile(c, "demo").delete()
     }
   }
 
@@ -300,6 +302,8 @@ object SusCirclesStore {
     log = null
     SusCache.forget(LOG_KEY)
     keepPresent(c, false)
+    own = null
+    server(c)?.let { ownFile(c, it).delete() }
   }
 
   // ---------------------------------------------------------------- the audit keys (PROTOCOL.md §14)
@@ -441,7 +445,9 @@ object SusCirclesStore {
 
   /** With no circles screen open: a refusal is said all the same; a new signature waits until he opens one. */
   private val unattended = object : Listener {
-    override fun sent(w: Circles.Write, json: String) {}
+    override fun sent(w: Circles.Write, json: String) {
+      starter?.let { sayUnsent(it, w, json) }
+    }
     override fun refused(w: Circles.Write, e: GatewayError) {
       starter?.let { askAgain(it, w) }
       UI.showToast(Circles.refusalWords(e) ?: me.jagajaga.suslik.core.PlainReason.of(e.status, e.message), android.widget.Toast.LENGTH_LONG)
@@ -512,6 +518,48 @@ object SusCirclesStore {
     return o
   }
 
+  /** Answers the server took note of and does not send (the ask changed, or it was refused): he is told, and his card and text stay. */
+  fun sayUnsent(c: Context, w: Circles.Write, json: String) {
+    if (w.path != Circles.DECISIONS) return
+    Circles.unsent(json).values.map { if (it == "changed") "result.changed" else "result.refused" }.distinct().mapNotNull { word(c, it) ?: words.said(it) }
+      .takeIf { it.isNotEmpty() }?.let { UI.showToast(it.joinToString("\n"), android.widget.Toast.LENGTH_LONG) }
+  }
+
+  // ---------------------------------------------------------------- his own texts, not sent yet
+
+  private var own: Pair<String, me.jagajaga.suslik.core.circles.OwnTexts>? = null
+
+  private fun ownFile(c: Context, server: String) = java.io.File(c.filesDir, "circles-own-$server.json")
+
+  /** What he typed for the asks of the server he is signed in to. */
+  fun ownTexts(c: Context): me.jagajaga.suslik.core.circles.OwnTexts {
+    val server = server(c).orEmpty()
+    own?.takeIf { it.first == server }?.let { return it.second }
+    val kept = runCatching { android.util.AtomicFile(ownFile(c, server)).readFully().toString(Charsets.UTF_8) }.getOrNull()
+    return me.jagajaga.suslik.core.circles.OwnTexts.read(kept).also { own = server to it }
+  }
+
+  fun keepOwnTexts(c: Context) {
+    val (server, texts) = own ?: return
+    val file = android.util.AtomicFile(ownFile(c, server))
+    try {
+      val out = file.startWrite()
+      try {
+        out.write(texts.json().toByteArray())
+        file.finishWrite(out)
+      } catch (e: java.io.IOException) {
+        file.failWrite(out)
+        throw e
+      }
+    } catch (e: java.io.IOException) {
+      android.util.Log.e("Suslik", "circles: his text could not be kept", e)
+    }
+  }
+
+  fun dropOwnTexts(c: Context, ask: String) {
+    if (ownTexts(c).drop(ask)) keepOwnTexts(c)
+  }
+
   /** Whether something about [about] (an ask, a person) waits to be sent. */
   fun waiting(c: Context, about: String): Boolean = outbox(c)?.waiting(about) == true
 
@@ -569,6 +617,9 @@ object SusCirclesStore {
   private val page by lazy { okhttp3.OkHttpClient.Builder().followRedirects(false).callTimeout(30, java.util.concurrent.TimeUnit.SECONDS).build() }
 
   // ---------------------------------------------------------------- signing
+
+  /** A stop of his holds, at the server or only at the asker page: no answer goes out. */
+  fun stopHolds(c: Context): Boolean = log(c)?.takeIf { it.verified() }?.stops(outbox(c)?.pageStops().orEmpty()).orEmpty().isNotEmpty()
 
   /** How a signature's lines are read: on the page he taps, or on a sheet of their own first. */
   enum class Read {
@@ -628,6 +679,11 @@ object SusCirclesStore {
     val l = log(ctx)
     val key = SusApproverKey.keyId()
     if (l == null || !l.verified() || key == null) return refused(null)
+    // the senders refuse every answer while a stop holds, and one kept for later would come as a surprise
+    if (a.op == Circles.DECIDE && stopHolds(ctx)) {
+      words.get("stop.detail")?.let { UI.showToast(it, android.widget.Toast.LENGTH_LONG) }
+      return stopped()
+    }
     // an approver change is never queued: it goes now or is refused (Circles.signedAtSend)
     val atSend = needsServer || Circles.signedAtSend(a.op, a.leaves)
     // what must go now is refused offline before it is signed, as the app's other server-only actions are (SusNet)

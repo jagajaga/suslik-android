@@ -185,6 +185,9 @@ public final class Outbox {
   private final Set<String> asked = new HashSet<>(), putOff = new HashSet<>();
   /** The writes the server failed on since the last retry: they let a narrowing pass. */
   private final Set<String> failed = new HashSet<>();
+  /** How often in a row the server failed on a write. */
+  private final Map<String, Integer> tries = new HashMap<>();
+  static final int STUCK_TRIES = 3;
   private final List<Ended> ended = new ArrayList<>();
   /**
    * Those on their way when he took them back or discarded them: the server may still take one. With what
@@ -198,6 +201,8 @@ public final class Outbox {
   private int dropped;
   /** The sign-in the server answered 401 to: not tried again before {@link #signedIn}, or another one. */
   private String signedOut;
+  /** The leaf hashes of the stops the asker page confirmed: each holds there until a lift names it, also one the server never recorded. */
+  private final Set<String> pageStops = new java.util.LinkedHashSet<>();
 
   public Outbox (Disk disk, Net net, Clock clock) {
     this.disk = disk;
@@ -233,6 +238,8 @@ public final class Outbox {
         for (int j = 0; as != null && j < as.length(); j++) about.add(as.getString(j));
         ended.add(new Ended(e.getString("shown"), e.optBoolean("expired"), about, e.optLong("seenAt")));
       }
+      JSONArray ps = o == null ? null : o.optJSONArray("pageStops");
+      for (int i = 0; ps != null && i < ps.length(); i++) pageStops.add(ps.getString(i));
       JSONArray rs = o == null ? null : o.optJSONArray("reached");
       // an older version did not say which: any of them may have
       if (rs == null) for (Circles.Write w : items) reached.add(w.idem);
@@ -263,10 +270,21 @@ public final class Outbox {
       }
       for (Narrowing n : narrowings) ns.put(n.json());
       for (Ended e : ended) es.put(new JSONObject().put("shown", e.shown).put("expired", e.expired).put("about", new JSONArray(e.about)).put("seenAt", e.seenAt));
-      disk.write(new JSONObject().put("writes", a).put("narrowings", ns).put("ended", es).put("reached", rs).toString());
+      disk.write(new JSONObject().put("writes", a).put("narrowings", ns).put("ended", es).put("reached", rs).put("pageStops", new JSONArray(pageStops)).toString());
     } catch (JSONException e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  /** The stops the asker page has from here ({@link CircleLog#stops(java.util.Collection)} says which still hold). */
+  public Set<String> pageStops () {
+    return Collections.unmodifiableSet(pageStops);
+  }
+
+  /** A stop that is still on its way to the server: there is nothing to lift yet that would stay lifted. */
+  public boolean stopping () {
+    for (Circles.Write w : items) if (Circles.Write.stopLeaf(w.body) != null) return true;
+    return false;
   }
 
   public void listener (Listener l) {
@@ -287,6 +305,11 @@ public final class Outbox {
   public boolean waiting (String about) {
     for (Circles.Write w : items) if (w.about != null && w.about.contains(about)) return true;
     return false;
+  }
+
+  /** The server failed on [w] at each of its last {@link #STUCK_TRIES} tries: waiting alone will not help, he may discard it. */
+  public boolean failing (Circles.Write w) {
+    return tries.getOrDefault(w.idem, 0) >= STUCK_TRIES;
   }
 
   /**
@@ -321,6 +344,7 @@ public final class Outbox {
   }
 
   private void forget (Circles.Write w) {
+    tries.remove(w.idem);
     failed.remove(w.idem);
     asked.remove(w.idem);
     putOff.remove(w.idem);
@@ -542,6 +566,7 @@ public final class Outbox {
         // it answered, so it is there: a narrowing behind this one is tried now
         if (e != null && e.status != 0) {
           failed.add(w.idem);
+          if (tries.merge(w.idem, 1, Integer::sum) == STUCK_TRIES && listener != null) listener.moved();
           server();
         }
         return;
@@ -603,7 +628,11 @@ public final class Outbox {
           return;
         }
         if (n.body.equals(body)) n.pageDue = false;   // else it was signed again meanwhile: the new one still goes
-        if (json != null) n.page = Way.CONFIRMED;
+        if (json != null) {
+          n.page = Way.CONFIRMED;
+          String stop = Circles.Write.stopLeaf(body);
+          if (stop != null) pageStops.add(stop);
+        }
         else if (n.page != Way.CONFIRMED) n.page = Way.REFUSED;
         moved(n);
         page();

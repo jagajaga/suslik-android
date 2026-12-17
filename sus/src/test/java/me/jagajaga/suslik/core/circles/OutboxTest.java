@@ -275,6 +275,45 @@ public class OutboxTest {
     assertEquals(Outbox.Way.REFUSED, n.server());
   }
 
+  /** The server fails on one change each time: after three tries that is said, the rest keep their order, and he can let it go. */
+  @Test public void aChangeTheServerAlwaysFailsOnIsSaidAndCanBeLetGo () {
+    Outbox o = phone.open();
+    Circles.Write bad = write("circle.name", "c1"), next = write("person.name", "p1");
+    o.add(bad);
+    o.add(next);
+    for (int i = 1; i <= 3; i++) {
+      assertFalse("after " + (i - 1), o.failing(bad));
+      int moved = phone.moved;
+      phone.serverSays(null, status(500));
+      assertTrue("nothing overtakes it", phone.server.isEmpty());
+      if (i == 3) assertTrue("the page is told", phone.moved > moved);
+      if (i < 3) phone.pass(Outbox.LAST_RETRY_MS);
+    }
+    assertTrue(o.failing(bad));
+    assertFalse(o.failing(next));
+    assertEquals("both are shown", Arrays.asList(bad, next), o.held());
+    // Stop all goes past it at once
+    o.add(write("stop.all", "stop"));
+    assertEquals("stop", phone.serverGot().about);
+    phone.serverSays("{}", null);
+    assertTrue(o.discard(bad));
+    assertFalse(o.failing(bad));
+    assertEquals("p1", phone.serverGot().about);
+    phone.serverSays("{}", null);
+    assertTrue(o.items().isEmpty());
+  }
+
+  @Test public void noNetworkIsNotTheServerFailing () {
+    Outbox o = phone.open();
+    Circles.Write w = write("circle.name", "c1");
+    o.add(w);
+    for (int i = 0; i < 5; i++) {
+      phone.serverSays(null, NO_NETWORK);
+      phone.pass(Outbox.LAST_RETRY_MS);
+    }
+    assertFalse(o.failing(w));
+  }
+
   /**
    * Both posts of a device's removal leave at once. When the chain has it before the asker page's copy comes, the page
    * no longer knows the key and refuses (400): the device is out, so the post is over, and nothing is said.
@@ -283,12 +322,12 @@ public class OutboxTest {
     for (boolean pageFirst : new boolean[] {false, true}) {
       phone = new Phone();
       Outbox o = phone.open();
-      o.add(write("approver.revoke", "k1"));
+      Outbox.Narrowing n = o.direct(null, body("approver.revoke", null), "approver.revoke line", "k1");
       GatewayError unknown = GatewayError.of(400, "{\"error\": \"refused\"}");
       if (pageFirst) phone.pageSays(null, unknown);
-      phone.serverSays("{}", null);
+      o.atOnce(n, true, null);
       if (!pageFirst) phone.pageSays(null, unknown);
-      Outbox.Narrowing n = o.narrowings().get(0);
+      assertEquals(Collections.singletonList(n), o.narrowings());
       assertEquals(Outbox.Way.CONFIRMED, n.server());
       assertFalse("nothing to wait for", n.notSentYet());
       assertFalse("and nothing to warn of", n.serverRefused());
@@ -299,6 +338,26 @@ public class OutboxTest {
       o.wake();
       assertTrue("gone with the others", o.narrowings().isEmpty());
     }
+  }
+
+  /** A stop the page took holds there even when the server refuses it: it is kept, across a restart, until a lift names it. */
+  @Test public void aStopThePageTookIsKept () {
+    Outbox o = phone.open();
+    assertFalse(o.stopping());
+    Map<String, Object> leaf = Proto.changeLeaf("release", "stop.all", "stop", 7, DemoCircles.m("on", true));
+    String hash = Proto.hex(Proto.leafHash(leaf));
+    Map<String, Object> signed = DemoCircles.m("env", DemoCircles.m("op", "stop.all"), "leaves", Collections.singletonList(DemoCircles.m("leaf", leaf, "index", 0L, "path", Collections.emptyList())), "sig", "c2ln");
+    o.add(new Circles.Write("POST", Circles.CHANGES, Circles.body(signed, null), "stop", "Stop all release"));
+    assertTrue("nothing to lift yet", o.stopping());
+    assertTrue(o.pageStops().isEmpty());
+    phone.pageSays("{}", null);
+    assertEquals(Collections.singleton(hash), o.pageStops());
+    phone.serverSays(null, GatewayError.of(422, "{\"error\": \"x\", \"code\": \"refused\"}"));
+    assertFalse("the server is done with it", o.stopping());
+    assertEquals(Collections.singleton(hash), phone.open().pageStops());
+    o.add(write("asker.revoke", "dana"));
+    phone.pageSays("{}", null);
+    assertEquals("no other narrowing is a stop", Collections.singleton(hash), o.pageStops());
   }
 
   @Test public void itSurvivesTheAppBeingKilledAndGoesOutWithoutATap () {

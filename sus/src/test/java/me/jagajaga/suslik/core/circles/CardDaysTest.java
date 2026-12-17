@@ -200,6 +200,120 @@ public class CardDaysTest {
     return t.verify(it, null);
   }
 
+  /** "Send N ready": only open, ready cards whose days are clear now, whatever they were when the page opened. */
+  @Test public void onlyClearCardsGoTogether () throws Exception {
+    AskCard c = t.verify(with(DANA, null, "not_after", now + 60_000L), null);
+    assertTrue(c.goesTogether(now));
+    assertFalse("its statement ran out on screen", c.goesTogether(now + 60_000L));
+    assertFalse(t.verify(with(DANA, null, "flag", true), null).goesTogether(now));
+    assertTrue(decided("undone").goesTogether(now));
+    for (String state : new String[] {"queued", "undoing", "suspended", "sent"}) assertFalse(state, decided(state).goesTogether(now));
+  }
+
+  /** A card drafted again that reads the same needs no second look; any other does. */
+  @Test public void theSameDraftAgainIsNoChange () throws Exception {
+    AskCard c = t.verify(CardRulesTest.item(DANA), null);
+    AskCard again = t.verify(with(DANA, null, "export_seq", 99L), null);
+    assertFalse("another card", c.cardSha.equals(again.cardSha));
+    assertTrue(c.sameDraft(again, now));
+    assertFalse("now with a warning", c.sameDraft(t.verify(with(DANA, null, "flag", true), null), now));
+    assertFalse("now being checked", c.sameDraft(t.verify(with(DANA, null, (Object[]) null), null), now));
+    AskCard warned = t.verify(with(DANA, null, "flag", true), null);
+    assertFalse("about other days", warned.sameDraft(t.verify(with(DANA, null, "flag", true, "to", "2099-12-31"), null), now));
+    for (String what : new String[] {"text", "preview", "none", "part"}) {
+      JSONObject it = CardRulesTest.item(DANA);
+      Map<String, Object> card = CardRulesTest.obj(it);
+      Map<String, Object> body = new LinkedHashMap<>(AskCard.map(card.get("body")));
+      if (what.equals("part")) {
+        List<Object> parts = new ArrayList<>(Dcbor.list(card.get("parts"), "parts"));
+        Map<String, Object> p = new LinkedHashMap<>(AskCard.map(parts.get(0)));
+        p.put("reason", "hold");
+        parts.set(0, p);
+        card.put("parts", parts);
+      } else if (what.equals("none")) card.put("body", null);
+      else {
+        body.put(what, "Something else.");
+        card.put("body", body);
+      }
+      assertFalse(what, c.sameDraft(t.verify(CardRulesTest.resigned(it, card), null), now));
+    }
+  }
+
+  /** What he reads before the fingerprint has the warning too, and a draft without its word is not signed. */
+  @Test public void thePromptSaysTheWarning () throws Exception {
+    AskCard c = t.verify(with(DANA, null, "flag", true, "from", "2020-01-01", "to", "2099-12-31"), null);
+    List<String> lines = new ArrayList<>();
+    for (Signing.Line l : TestLog.signing(t.log).decision(c, new AskCard.Send()).lines) lines.add(l.title);
+    String want = CircleWords.of("en").get("risk.blocking_run", "from", me.jagajaga.suslik.core.When.day("2020-01-01"), "to", me.jagajaga.suslik.core.When.day("2099-12-31"));
+    assertTrue(lines + "", lines.contains(want));
+    lines.clear();
+    for (Signing.Line l : TestLog.signing(t.log).decision(t.verify(CardRulesTest.item(DANA), null), new AskCard.Send()).lines) lines.add(l.title);
+    assertFalse(lines + "", lines.stream().anyMatch(x -> x.startsWith("Something on these days")));
+  }
+
+  @Test public void aReasonThisVersionDoesNotKnowLeavesHisOwnWords () throws Exception {
+    for (String lang : new String[] {"en", "ru"}) {
+      CircleWords cw = CircleWords.of(lang);
+      assertEquals(cw.get("ready.no_draft"), cw.reason("made_up_later", "Dana"));
+      assertEquals(cw.get("ready.no_draft"), cw.ready("made_up_later", "Dana"));
+    }
+    JSONObject it = CardRulesTest.item(DANA);
+    Map<String, Object> card = CardRulesTest.obj(it);
+    List<Object> parts = new ArrayList<>(Dcbor.list(card.get("parts"), "parts"));
+    Map<String, Object> p = new LinkedHashMap<>(AskCard.map(parts.get(0)));
+    p.put("status", "none");
+    p.put("reason", "made_up_later");
+    parts.set(0, p);
+    card.put("parts", parts);
+    card.put("body", null);
+    card.put("flag", null);
+    AskCard c = t.verify(CardRulesTest.resigned(it, card), null);
+    assertTrue("shown, not hidden", c.ok() && c.open());
+    assertEquals("no_draft", c.readyCode);
+    AskCard.Send own = new AskCard.Send();
+    own.kind = "owner";
+    own.ownerText = "I will tell you on Monday.";
+    own.check = "c0";
+    assertEquals(2, c.leaves(own, "h", now).size());
+  }
+
+  /** A 200 can still say no: every result but `queued` is an answer that does not go. */
+  /** A question the model did not read yet, or never will: said as that, never as the asker's wish for no AI. */
+  @Test public void aQuestionNobodyReadSaysSo () throws Exception {
+    for (String code : new String[] {"unread", "unreadable", "owner_only"}) {
+      JSONObject it = CardRulesTest.item(DANA);
+      Map<String, Object> card = CardRulesTest.obj(it);
+      card.put("parse", null);
+      card.put("parts", new ArrayList<>());
+      card.put("body", null);
+      card.put("flag", null);
+      card.put("risk", new ArrayList<>());
+      card.put("ready", false);
+      card.put("ready_reason", code);
+      AskCard c = t.verify(CardRulesTest.resigned(it, card), null);
+      assertTrue(code + " " + c.failure + " " + c.failureDetail, c.ok());
+      assertFalse("only the asker's own choice", c.noAi());
+      assertFalse(c.ready);
+      assertFalse(c.sendableInOneTap(now));
+      if ("owner_only".equals(code)) continue;   // his ask did not choose it: not said on desk-core's word alone
+      assertEquals(code, c.readyCode);
+      assertEquals(CircleWords.of("en").get("ready." + code), CircleWords.of("en").ready(c.readyCode, "Dana"));
+      assertEquals(DigestGroups.NEEDS_ANSWER, DigestGroups.group(c.readyCode));
+      AskCard.Send own = new AskCard.Send();
+      own.kind = "owner";
+      own.ownerText = "I will tell you on Monday.";
+      own.check = "c0";
+      assertEquals("his own words go", "owner", sender(c, own, now).get("kind"));
+    }
+  }
+
+  @Test public void aDecisionsResultsAreRead () {
+    assertTrue(Circles.unsent("{\"results\": [{\"ask\": \"ak_A\", \"state\": \"queued\"}]}").isEmpty());
+    Map<String, String> no = Circles.unsent("{\"results\": [{\"ask\": \"ak_A\", \"state\": \"queued\"}, {\"ask\": \"ak_B\", \"state\": \"changed\", \"code\": \"stale_card\"}, {\"ask\": \"ak_C\", \"state\": \"refused\"}, {\"ask\": \"ak_D\"}]}");
+    assertEquals("{ak_B=changed, ak_C=refused, ak_D=}", no.toString());
+    for (String odd : new String[] {null, "", "{}", "{\"results\": null}"}) assertTrue(Circles.unsent(odd).isEmpty());
+  }
+
   @Test public void theDemosCardsHaveTheirStatements () throws Exception {
     JSONArray a = AsksFlowTest.get(Circles.ASKS).getJSONArray("cards");
     for (int i = 0; i < a.length(); i++) {

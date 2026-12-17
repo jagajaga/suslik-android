@@ -68,10 +68,8 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       w("approvers")?.let { row(R.id.btn_suslikCirclesApprovers, R.drawable.baseline_fingerprint_24, it, log.state().validKeys().keys.mapNotNull { k -> log.approverName(k) }.joinToString(", "), SusMemoryRows.BLUE) },
       w("recoveryCode")?.let { button(R.id.btn_suslikCirclesRecovery, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.AMBER) },
     ))
-    // Stop all release: a narrowing, so it also goes straight to the asker page; lifting it is an ordinary change
-    // (one lift ends one stop, so the button stays while another of them stands)
-    val stop = log.stops().lastOrNull()
-    val stopRow = if (stop != null) w("liftStop")?.let { button(R.id.btn_suslikCirclesLiftStop, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN, stop) }
+    // Stop all release: a narrowing, so it also goes straight to the asker page; while one holds, the card on top lifts it
+    val stopRow = if (SusCirclesStore.stopHolds(context())) null
       else w("stopAll")?.let { button(R.id.btn_suslikCirclesStopAll, R.drawable.baseline_block_24, it, SusMemoryRows.RED) }
     if (stopRow != null) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -150,10 +148,6 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       R.id.btn_suslikCirclesCalendars -> calendars()
       R.id.btn_suslikCirclesStopAll -> if (log != null) {
         save(w("stopAll") ?: return, Save.change(Circles.stopAll(log), "stop"))
-      }
-      R.id.btn_suslikCirclesLiftStop -> {
-        val hash = payload(item) as? String ?: return
-        if (log != null) change(Circles.liftStop(log, hash))
       }
       R.id.btn_suslikCirclesTrip -> (payload(item) as? JSONObject)?.let { trip(it) }
       R.id.btn_suslikCirclesTripAdd -> navigateTo(SusTripController(context(), tdlib, Circles.newId("tr_"), null, answer))

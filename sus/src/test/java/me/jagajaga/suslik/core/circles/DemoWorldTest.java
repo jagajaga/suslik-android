@@ -69,7 +69,7 @@ public class DemoWorldTest {
     assertTrue("the same cards in the same order", new org.json.JSONArray(asks).similar(AsksFlowTest.get(Circles.ASKS).getJSONArray("cards")));
     assertEquals("what the app kept still belongs to it", 0, fresh);
     // a change signed before the restart, over the log the app kept, is taken after it: no fork, no counter used twice
-    assertTrue(send(log, Circles.CHANGES, "lift.stop", Collections.singletonList(Circles.liftStop(log, log.state().latest("release", "stop").hash))) instanceof String);
+    assertTrue(send(log, Circles.CHANGES, "lift.stop", Circles.liftStops(log, Collections.singletonList(log.state().latest("release", "stop").hash))) instanceof String);
     log.merge(AsksFlowTest.get(Circles.LOGS + "?since=" + log.since()));
     assertTrue(log.verified());
   }

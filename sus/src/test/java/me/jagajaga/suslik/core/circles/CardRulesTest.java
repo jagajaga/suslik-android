@@ -362,9 +362,10 @@ public class CardRulesTest {
     }
     // a decided ask, or one whose decision waits in the queue, no longer counts
     assertTrue(DemoCircles.setState("ready"));
-    JSONObject decided = new JSONObject(item("ak_TOMASWHERE000002").toString()).put("decided", new JSONObject().put("at", 1));
-    AskCard d = verify(decided, null), q = verify(item("ak_DANAAVAIL00000001"), null);
+    JSONObject decided = new JSONObject(item("ak_TOMASWHERE000002").toString()).put("decided", new JSONObject().put("at", 1).put("state", "queued"));
+    AskCard d = verify(decided, null), back = verify(new JSONObject(decided.toString()).put("decided", new JSONObject().put("at", 1).put("state", "undone")), null), q = verify(item("ak_DANAAVAIL00000001"), null);
     assertEquals(Map.of("ready", 0, "held", 0, "needs_answer", 0, "review", 0), DigestGroups.count(List.of(d), ask -> false));
+    assertEquals("one he took back waits for him again", 1, DigestGroups.count(List.of(back), ask -> false).values().stream().mapToInt(Integer::intValue).sum());
     assertEquals(Map.of("ready", 0, "held", 0, "needs_answer", 0, "review", 0), DigestGroups.count(List.of(q), ask -> true));
     assertEquals(1, DigestGroups.count(List.of(q), ask -> false).values().stream().mapToInt(Integer::intValue).sum());
   }
@@ -377,7 +378,8 @@ public class CardRulesTest {
     int n = 0;
     for (; m.find(); n++) {
       String code = m.group(1);
-      assertTrue(code + " has no group", reasons.has(code));
+      // drafted again since it was checked: only this phone can tell, and it counts as review
+      assertTrue(code + " has no group", reasons.has(code) || "checked_again".equals(code) && "review".equals(DigestGroups.group(code)));
     }
     assertTrue(n > 10);
     assertEquals("held", DigestGroups.group("check_held"));

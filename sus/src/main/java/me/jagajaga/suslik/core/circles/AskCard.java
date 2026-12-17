@@ -217,6 +217,32 @@ public final class AskCard {
     return "open".equals(state()) && !answered(item.get("decided"));
   }
 
+  /** Whether it may go in one batch ("Send N ready"): open, ready, its days clear, its check not held. */
+  public boolean goesTogether (long nowMs) {
+    Days d = days(nowMs);
+    return ok() && open() && ready && !held() && (d == Days.CLEAR || d == Days.NONE);
+  }
+
+  /** An answer is on its way, waits to go, or has gone. */
+  public boolean answered () {
+    return answered(item.get("decided"));
+  }
+
+  /**
+   * Whether [other], the same ask's card drafted again, has what he read here: the same text in both languages, the same
+   * parts and the same warning. Then nothing he does needs a second look, and only what he signs names the newer card.
+   */
+  public boolean sameDraft (AskCard other, long nowMs) {
+    return ok() && other.ok() && hasBody() == other.hasBody() && (!hasBody() || bodyText().equals(other.bodyText()) && String.valueOf(preview()).equals(String.valueOf(other.preview())))
+      && said(parts()).equals(said(other.parts())) && days(nowMs) == other.days(nowMs) && Arrays.equals(warnedDays(nowMs), other.warnedDays(nowMs));
+  }
+
+  private static List<Object> said (List<Map<String, Object>> parts) {
+    List<Object> out = new ArrayList<>();
+    for (Map<String, Object> p : parts) for (String k : new String[] {"n", "intent", "status", "reason", "range", "slot"}) out.add(p.get(k));
+    return out;
+  }
+
   static final Set<String> ANSWERED = Proto.set("queued", "undoing", "suspended", "sent");
 
   static boolean answered (Object decided) {
@@ -234,9 +260,9 @@ public final class AskCard {
     return out;
   }
 
-  /** "No AI reads this": the card has no parse, and the owner picks the intent himself (a parse.substitute leaf). */
+  /** "No AI reads this", as the asker chose: a card without a parse alone may only not be read yet. */
   public boolean noAi () {
-    return card.get("parse") == null;
+    return ownerOnly();
   }
 
   static String str (Map<String, Object> m, String k) {
@@ -431,6 +457,11 @@ public final class AskCard {
     }
     boolean allDraft = !parts.isEmpty() && hasBody() && "template".equals(body().get("kind"));
     for (Map<String, Object> p : parts) if (!"draft".equals(p.get("status"))) allDraft = false;
+    if (card.get("parse") == null && ("unread".equals(str(card, "ready_reason")) || "unreadable".equals(str(card, "ready_reason")))) {
+      // the model was out of reach: asked again by itself, or not any more
+      readyCode = str(card, "ready_reason");
+      return;
+    }
     if (!allDraft) {
       readyCode = "no_draft";
       return;
@@ -822,15 +853,20 @@ public final class AskCard {
       return detail != null && (detail.get("hidden") instanceof Long && (Long) detail.get("hidden") > 0 || Boolean.TRUE.equals(detail.get("hidden")));
     }
 
+    /** Whether there is a reason he can read here: without one nothing confirms it. */
+    public boolean readable () {
+      return !names().isEmpty() || !contours().isEmpty() || hidden();
+    }
+
     private static List<String> strings (List<Object> l) {
       List<String> out = new ArrayList<>();
       for (Object o : l) if (o instanceof String) out.add((String) o);
       return out;
     }
 
-    /** The held reason is on screen. */
+    /** The held reason is on screen, when there is one to show. */
     public void shown () {
-      shown = true;
+      shown = readable();
     }
 
     public boolean wasShown () {

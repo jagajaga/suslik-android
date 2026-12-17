@@ -144,7 +144,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     val remake = SusCirclesStore.Remake { again, nowMs, ready ->
       val l = SusCirclesStore.log(context())
       val st = l?.state()
-      if (st == null) ready(Result.failure(IllegalStateException("no verified log")))
+      if (st == null) ready(Result.failure(IllegalStateException()))
       else SusCirclesStore.agreePubs(context(), tdlib, st.wrapDevices(op, what, "", nowMs), again) { agree ->
         ready(runCatching { make(l, agree, nowMs).let { SusCirclesStore.signing(context(), answer).change(op, listOf(it.leaf), it.beside, null) } })
       }

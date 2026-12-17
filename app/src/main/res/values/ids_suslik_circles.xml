@@ -17,6 +17,7 @@
   <item name="btn_suslikAskHeldReason" type="id"/>
   <item name="btn_suslikSignLine" type="id"/>
   <item name="btn_suslikCirclesNarrow" type="id"/>
+  <item name="btn_suslikAsksOwn" type="id"/>
   <item name="btn_suslikCirclesNarrowChips" type="id"/>
   <item name="btn_suslikAskerCanAsk" type="id"/>
   <item name="btn_suslikAskerCircle" type="id"/>
@@ -109,7 +110,8 @@
   <item name="edit_suslikAskBody" type="id"/>
   <item name="btn_suslikCirclesSettings" type="id"/>
   <item name="btn_suslikCirclesStopAll" type="id"/>
-  <item name="btn_suslikCirclesLiftStop" type="id"/>
+  <item name="btn_suslikCirclesStopped" type="id"/>
+  <item name="btn_suslikCirclesStoppedChips" type="id"/>
   <item name="btn_suslikCirclesTrip" type="id"/>
   <item name="btn_suslikCirclesTripAdd" type="id"/>
   <item name="btn_suslikAskersReinvite" type="id"/>

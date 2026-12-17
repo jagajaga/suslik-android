@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The owner's app's own replay of the four chains (GET /api/v1/logs; docs/CIRCLES.md §8.2, §15.2): the records and
@@ -279,6 +280,22 @@ public final class CircleLog {
       if ("stop.all".equals(r.op())) out.add(r.hash);
       else if ("lift.stop".equals(r.op())) out.remove(r.body().get("stop"));
     }
+    return out;
+  }
+
+  /**
+   * {@link #stops} and those only the asker page has, by what a lift.stop names. [direct]: the leaf hashes of the stops
+   * the page confirmed ({@link Outbox#pageStops}). One this log has too is the log's; one a lift has named is over.
+   */
+  public List<String> stops (java.util.Collection<String> direct) {
+    List<String> out = stops();
+    Set<String> known = new java.util.HashSet<>();
+    if (state != null) for (Chains.Record r : state.records.get("release")) {
+      if (Circles.DECIDE.equals(r.env.get("op"))) continue;
+      if ("stop.all".equals(r.op())) known.add(Proto.hex(Proto.leafHash(r.leaf)));
+      else if ("lift.stop".equals(r.op())) known.add(String.valueOf(r.body().get("stop")));
+    }
+    for (String leaf : direct) if (known.add(leaf)) out.add(leaf);
     return out;
   }
 

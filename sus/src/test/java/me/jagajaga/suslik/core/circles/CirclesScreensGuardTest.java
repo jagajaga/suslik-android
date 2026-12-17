@@ -152,7 +152,7 @@ public class CirclesScreensGuardTest {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("More lifts the suspension the card says answers wait for",
       asks.contains("if (c.readyCode == \"suspended\") w(\"liftSuspension\")?.let { add(it to { liftSuspension(c) }) }")
-      && asks.replaceAll("\\s+", " ").contains("signedChange(w(\"liftSuspension\").orEmpty(), listOf(Circles.suspend(log, c.asker(), false)), \"POST\", Circles.CHANGES, c.asker())"));
+      && asks.replaceAll("\\s+", " ").contains("save(w(\"liftSuspension\").orEmpty(), Save.change(Circles.suspend(log, c.asker(), false), c.asker()))"));
     String summary = asks.substring(asks.indexOf("private fun summaryRows("), asks.indexOf("private fun cardRows(")).replaceAll("\\s+", " ");
     assertTrue("the answers that fell back are listed only under their own count, a row each",
       summary.contains("if (sum.fellBack.isNotEmpty()) wn(\"summary.fell_back\", sum.fellBackCount)?.let { label -> rows += row(R.id.btn_suslikAsksSummaryLine, R.drawable.baseline_info_24, label, null, SusMemoryRows.GREY) for (x in sum.fellBack) {")
@@ -184,9 +184,9 @@ public class CirclesScreensGuardTest {
 
   @Test public void aHeldVerdictIsConfirmedOnlyOnItsOwnScreen () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
-    assertTrue("the Send chip asks the card", asks.contains("if (c.sendableInOneTap()) w(\"send\")"));
+    assertTrue("the Send chip asks the card", asks.contains("if (c.sendableInOneTap(now())) w(\"send\")"));
     String batch = asks.substring(asks.indexOf("class SusAsksBatchController"), asks.indexOf("class SusAskEditController"));
-    assertTrue("a batch leaves held cards out", batch.contains("it.ready && !it.signsAlone() && !it.held()"));
+    assertTrue("a batch leaves held cards out", batch.contains("batch.filter { it.goesTogether(System.currentTimeMillis()) }"));
     for (Path p : screens()) {
       String c = code(read(p));
       assertFalse(p.getFileName() + " names a decision op itself (Circles.decideOp picks it)", c.contains("\"asks.decide"));
@@ -232,6 +232,8 @@ public class CirclesScreensGuardTest {
       Matcher m = counted.matcher(code(read(p)));
       while (m.find()) for (String f : new String[] {"one", "other"}) if (!words.has(m.group(1) + "#" + f)) missing.add(m.group(1) + "#" + f);
     }
+    // the server that takes contour names sends these; on one that does not, what needs them is not offered
+    missing.removeIf(k -> k.startsWith("contour.name."));
     assertTrue("the demo's words lack " + missing, missing.isEmpty());
   }
 
@@ -291,8 +293,11 @@ public class CirclesScreensGuardTest {
     java.util.Map<String, Object> langs = Dcbor.map(CircleWords.all().get("langs"), "langs");
     java.util.Map<String, java.util.Map<String, Object>> vendored = new java.util.LinkedHashMap<>();
     java.util.Map<String, java.util.Set<String>> served = new java.util.LinkedHashMap<>();
+    java.util.Map<String, Object> pending = Dcbor.map(CircleWords.pending().get("langs"), "langs");   // agreed, and gone once vendored (PendingWordsTest)
     for (String lang : langs.keySet()) {
-      vendored.put(lang, Dcbor.map(langs.get(lang), lang));
+      java.util.Map<String, Object> known = new java.util.HashMap<>(Dcbor.map(langs.get(lang), lang));
+      known.putAll(Dcbor.map(pending.get(lang), lang));
+      vendored.put(lang, known);
       served.put(lang, CircleWords.of(lang).keys());
     }
     java.util.Set<String> screenKeys = new java.util.TreeSet<>();
@@ -386,7 +391,7 @@ public class CirclesScreensGuardTest {
     assertTrue("refused before signing", check >= 0 && check < signed.indexOf("signAndSend(") && check < signed.indexOf("approve(c,"));
     assertTrue("kept from every approvers answer", store.contains("keepApprovers(c, JSONObject(it))") && code(read(DIR.resolve("SusApproversController.kt"))).contains("SusCirclesStore.keepApprovers(context(), a)"));
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
-    assertTrue("no card actions", asks.contains("if (mayApprove() && !queued && c.state() == \"open\""));
+    assertTrue("no card actions", asks.contains("if (mayApprove() && !queued && c.open()) rows += chipsRow("));
     assertTrue("no Send N ready", asks.contains("if (mayApprove() && ready.isNotEmpty())"));
     assertTrue("no digest answers", asks.contains("if (mayApprove()) rows += chipsRow(R.id.btn_suslikAsksQuestionChips,"));
     String ap = code(read(DIR.resolve("SusApproversController.kt")));
@@ -440,6 +445,21 @@ public class CirclesScreensGuardTest {
       && banners.contains("listOfNotNull(w(\"result.refused\"), w(\"needsServer\")).joinToString(\"\\n\")"));
   }
 
+  /** "Stop all release" holds: every page of Asks and Circles says so on top, with the one button that ends it. */
+  @Test public void aStopIsSaidAndLifted () throws IOException {
+    String base = code(read(DIR.resolve("SusCirclesBase.kt"))), asks = code(read(DIR.resolve("SusAsksController.kt"))), store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    String banners = base.substring(base.indexOf("fun MutableList<ListItem>.banners()"));
+    assertTrue(banners.indexOf("stopped()") >= 0 && banners.indexOf("stopped()") < banners.indexOf("narrowings()"));
+    for (String f : new String[] {"SusAsksController.kt", "SusCirclesController.kt", "SusCircleController.kt", "SusAskersController.kt", "SusApproversController.kt"})
+      assertTrue(f, code(read(DIR.resolve(f))).contains("banners()"));
+    assertTrue("not while the stop itself is on its way", base.contains("w(\"liftStop\")?.takeIf { mayApprove() && SusCirclesStore.outbox(context())?.stopping() != true }"));
+    assertTrue("at once or not at all, every stop", base.contains("save(title, Save.liftStops(log, direct) ?: return load(), needsServer = true, beside = Signing.Beside().stops(direct))"));
+    assertTrue("no answer is signed meanwhile", store.contains("if (a.op == Circles.DECIDE && stopHolds(ctx))"));
+    assertTrue("pale, and deaf", asks.contains("SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off)") && asks.contains("SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off)"));
+    assertTrue(asks.contains("if (SusCirclesStore.stopHolds(context())) emptyList() else cards"));
+    assertTrue(code(read(DIR.resolve("../ui/SusChipsView.kt"))).contains("takeIf { chips.getOrNull(it)?.off != true } ?: -1"));
+  }
+
   /** What is on its way, refused or not sent (Outbox has the rules, OutboxTest): each with its own words, and its one button. */
   @Test public void whatIsNotDoneSaysSoWithItsButton () throws Exception {
     String base = code(read(DIR.resolve("SusCirclesBase.kt")));
@@ -448,9 +468,9 @@ public class CirclesScreensGuardTest {
     assertTrue("amber, never the green tick", rows.contains("refused && somewhere -> R.drawable.baseline_warning_24 to SusMemoryRows.AMBER")
       && rows.indexOf("refused && somewhere ->") < rows.indexOf("somewhere -> R.drawable.baseline_check_24 to SusMemoryRows.GREEN"));
     assertTrue("until he has read it", rows.contains("if (refused) w(\"done\")?.let {") && rows.contains("{ box.dismiss(n) }"));
-    assertTrue("what waits can be discarded", rows.contains("box.held().flatMap { write ->") && rows.contains("w(\"queue.discard\")?.let {") && rows.contains("{ discard(box, write) }"));
+    assertTrue("what waits can be discarded", rows.contains("box.held().flatMap { write ->") && rows.contains("said(\"queue.discard\")?.let {") && rows.contains("said(if (box.failing(write)) \"write.stuck\" else \"narrow.waiting\")") && rows.contains("{ discard(box, write) }"));
     assertTrue("and what it answered may be asked again", rows.contains("if (box.discard(write)) SusCirclesStore.askAgain(context(), write)"));
-    assertTrue("expired, or taken back", rows.contains("if (e.expired) w(\"queue.expired\") ?: w(\"result.refused\") else w(\"queue.taken_back\") ?: w(\"decided.undone\")"));
+    assertTrue("expired, or taken back", rows.contains("said(if (e.expired) \"queue.expired\" else \"queue.taken_back\")"));
     assertTrue("the chips stand under their row", base.contains("addCard(rows) { it.viewType == ROW_CHIPS }"));
     assertTrue("a change sent at once says why it failed", code(read(DIR.resolve("SusCirclesStore.kt"))).contains("atOnce(it, json != null, e)"));
   }
@@ -697,7 +717,7 @@ public class CirclesScreensGuardTest {
   // Undo is there for an answer not out yet, with or without a time; its line comes whole from Circles.decidedLine
   @Test public void undoNeedsNoTime () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
-    assertTrue(asks.contains("if (decided != null && Circles.undoable(decided)) w(\"undo\")") && asks.contains("decided != null -> Circles.decidedLine(decided)"));
+    assertTrue(asks.contains("if (decided != null && Circles.undoable(decided)) w(\"undo\")") && asks.contains("c.answered() -> Circles.decidedLine(decided!!)"));
     for (Path p : screens()) assertFalse(p.getFileName() + " reads slot_at itself", code(read(p)).contains("slot_at"));
   }
 

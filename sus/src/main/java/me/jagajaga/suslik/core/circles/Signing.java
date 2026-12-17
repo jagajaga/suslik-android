@@ -11,6 +11,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -292,6 +293,13 @@ public final class Signing {
     private final Map<String, String> texts = new HashMap<>();
     private final Map<String, String> calendars = new HashMap<>();
     private final Map<String, String> asks = new HashMap<>();
+    private final Set<String> stops = new HashSet<>();
+
+    /** The stops only the asker page may have ({@link Outbox#pageStops}), for lift.stop. */
+    public Beside stops (Collection<String> direct) {
+      stops.addAll(direct);
+      return this;
+    }
 
     /** A fact's text, for quote.mark: found by its own hash, so another text never stands in for it. */
     public Beside text (String text) {
@@ -328,6 +336,8 @@ public final class Signing {
       lines.addAll(lines(leaf, rows, used, made, b));
     }
     if (approvers) lines.addAll(wraps(op, leaves, extra));
+    // however many stops hold, it is one thing he does
+    if ("lift.stop".equals(op)) lines = new ArrayList<>(lines.subList(0, 1));
     // desk-core takes an envelope's op from its first change
     if (!op.equals(leaves.get(0).get("op"))) throw new Refused(WRONG_CHANGE, op + " without its own change");
     if (!used.equals(rows.keySet())) throw new Refused(NO_LINE, "a text beside the change that nothing names");
@@ -454,8 +464,12 @@ public final class Signing {
         return out;
       }
       case "stop.all":
-        return one(word("stopAll"), null);
+        if (!b.equals(Circles.m("on", true))) throw new Refused(WRONG_CHANGE, "a stop that stops nothing");
+        return one(word("stopAll"), cw.get("stop.detail"));
       case "lift.stop":
+        exact(b, "stop");
+        // the asker page takes the hash of any narrowing: one that is no stop would lift a removal
+        if (!log.stops(beside.stops).contains(b.get("stop"))) throw new Refused(WRONG_CHANGE, "a lift of what is no stop");
         return one(word("liftStop"), null);
       case "asks.undo":
         exact(b, "ask");
@@ -728,6 +742,14 @@ public final class Signing {
     return new Approved(Circles.decideOp(leaves), leaves, null, lines);
   }
 
+  /** The warning a draft goes under: the days the day signer's statement names. */
+  public static String warning (CircleWords cw, AskCard card, String who, String[] days) {
+    String from = me.jagajaga.suslik.core.When.day(days[0]), to = me.jagajaga.suslik.core.When.day(days[1]);
+    String line = cw.risk("blocking_run", who, from, to, 1);
+    if (line == null || from == null || to == null) throw new Refused(NO_LINE, "no word for its warning");
+    return line;
+  }
+
   /** What [send] of [card] sends, in lines. */
   public List<Line> decisionLines (AskCard card, AskCard.Send send) {
     String who = person(card.person(), true);
@@ -735,6 +757,8 @@ public final class Signing {
     if (!AskText.readable(t[0]) || !AskText.line(t[1]).isEmpty() && !AskText.readable(t[1])) throw new Refused(NO_LINE, "a text that does not read as it is");
     List<Line> out = one(t[0], word("askerWillSee", "person", who));
     if (!AskText.line(t[1]).isEmpty() && !t[1].equals(t[0])) out.add(new Line(t[1], word("label.inYourLanguage")));
+    String[] warned = "template".equals(send.kind) ? card.warnedDays(now) : null;
+    if (warned != null) out.add(new Line(warning(cw, card, person(card.person(), true), warned), null));
     for (Map<String, Object> p : card.leftOut(send)) {
       out.add(new Line(cw.intent(AskCard.str(p, "intent")), word("leftOut")));
     }

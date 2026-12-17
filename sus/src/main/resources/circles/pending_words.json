@@ -2,6 +2,7 @@
  "about": "Words agreed with desk-core and the Mac app that the vendored words.json and core_words.json do not have yet. Each goes from here once they do (PendingWordsTest).",
  "langs": {
   "en": {
+   "circle.elsewhere": "{person} is in “{circle}”. You can change that on their page.",
    "circle.leaves": "{person} leaves “{circle}”",
    "circle.nameFirst": "Confirm this circle's name first",
    "days.checkedAgain": "The days in this answer are being checked again. You can send it once that's done.",
@@ -14,9 +15,12 @@
    "genesis.oldVoid": "With a new code, the one you wrote down is void.",
    "genesis.sameRecovery": "The recovery code you wrote down stays the same.",
    "genesis.typeWritten": "Type the recovery code you wrote down.",
+   "genesis.updateApp": "Update this app first, then set up circles.",
+   "genesis.updateServer": "Update your Suslik server first, then set up circles.",
    "genesis.wrongCode": "This isn't the code you were shown. Check it and type it again.",
    "held.unlabelled": "It touches something in your memory that isn't cleared to leave, or has no label yet",
    "held.unreadable": "The reason can't be read on this device. Write it differently, or answer on a device that can read it.",
+   "homeTimeZone.phone": "This phone's time zone",
    "job.calendar-horizon": "Calendar",
    "job.desk-dirty": "Check for new work",
    "job.desk-export": "List of quotes",
@@ -44,11 +48,12 @@
    "reader.why.unreachable": "It doesn't answer right now.",
    "reader.why.waiting": "It lost track of your signed changes and waits for your signature. Until then it lets nothing out.",
    "ready.none": "No answers can go together right now. Each draft says why: look at them one at a time.",
-   "reason.beyond_calendar": "This is further ahead than the calendar Suslik can see",
-   "risk.blocking_run": "Something on these days is hidden, new, not sorted yet or can't be read right now: {from}–{to}",
+   "stop.detail": "No answer goes out until you choose “Release again”.",
+   "stop.on": "Stop all release is on",
    "write.stuck": "Your server keeps failing on this change. The ones after it are waiting."
   },
   "ru": {
+   "circle.elsewhere": "{person}: в круге «{circle}». Изменить это можно на странице этого человека.",
    "circle.leaves": "{person}: больше не в круге «{circle}»",
    "circle.nameFirst": "Сначала подтвердите название этого круга",
    "days.checkedAgain": "Дни в этом ответе проверяются ещё раз. Отправить можно будет, когда проверка закончится.",
@@ -61,9 +66,12 @@
    "genesis.oldVoid": "С новым кодом записанный раньше перестанет действовать.",
    "genesis.sameRecovery": "Записанный вами код восстановления остаётся прежним.",
    "genesis.typeWritten": "Введите код восстановления, который вы записали.",
+   "genesis.updateApp": "Сначала обновите приложение, потом настройте круги.",
+   "genesis.updateServer": "Сначала обновите сервер Suslik, потом настройте круги.",
    "genesis.wrongCode": "Это не тот код, который вам показали. Проверьте и введите ещё раз.",
    "held.unlabelled": "Затрагивает что-то из вашей памяти, что не разрешено отправлять или ещё не помечено",
    "held.unreadable": "Причину нельзя прочитать на этом устройстве. Напишите иначе или ответьте с устройства, где её видно.",
+   "homeTimeZone.phone": "Часовой пояс этого телефона",
    "job.calendar-horizon": "Календарь",
    "job.desk-dirty": "Проверка новых дел",
    "job.desk-export": "Список цитат",
@@ -91,8 +99,8 @@
    "reader.why.unreachable": "Сейчас нет ответа.",
    "reader.why.waiting": "Потеряно место в подписанных вами изменениях, нужна ваша подпись. До неё ничего не уйдёт.",
    "ready.none": "Сейчас отправить ответы вместе нельзя. На каждом черновике написано почему: просмотрите их по одному.",
-   "reason.beyond_calendar": "Это дальше, чем Suslik видит ваш календарь",
-   "risk.blocking_run": "В эти дни есть что-то скрытое, новое, ещё не разобранное или то, что сейчас не удаётся прочитать: {from}–{to}",
+   "stop.detail": "Ни один ответ не уйдёт, пока вы не нажмёте «Отвечать снова».",
+   "stop.on": "Все ответы остановлены",
    "write.stuck": "Сервер не может обработать это изменение. Следующие ждут."
   }
  }

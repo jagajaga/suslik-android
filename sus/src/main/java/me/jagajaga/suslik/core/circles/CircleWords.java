@@ -17,7 +17,7 @@ import java.util.Map;
  * and precision ids, reason, ready and risk codes, component names), the approver-state banner, "this card failed
  * verification", the head-behind alarm and the trust-on-first-use warning. Read from jagajaga/suslik's
  * frontdesk/vectors/words.json, shipped unchanged as the resource circles/words.json (CirclesVectorsTest pins the copy).
- * A reason or ready code with no entry shows reason.other / ready.no_draft; a risk code with no entry shows no line;
+ * A reason or ready code with no entry shows ready.no_draft; a risk code with no entry shows no line;
  * no word is ever made up for a code.
  */
 public final class CircleWords {
@@ -89,6 +89,21 @@ public final class CircleWords {
     return w;
   }
 
+  /**
+   * The word for something only the app knows of (a change it could not send, a text it keeps): {@link #get}, else
+   * desk-core's own word as it is vendored here, for a server that does not send that one.
+   */
+  public String said (String key, String... args) {
+    String own = get(key, args);
+    if (own != null) return own;
+    Map<String, Object> core = coreWords;
+    if (core == null) coreWords = core = read("circles/core_words.json");
+    Object w = Dcbor.map(core.get(lang), lang).get(key);
+    return w instanceof String ? Circles.filled((String) w, args) : null;
+  }
+
+  private static volatile Map<String, Object> coreWords;
+
   public String intent (String id) {
     String w = get("intent." + id);
     return w != null ? w : get("intent.other");
@@ -106,13 +121,15 @@ public final class CircleWords {
     return w != null ? w : get("precision.none");
   }
 
-  /** A part's reason: its word, else reason.other. */
+  /** A part's reason: its word; for a code this version does not know, only what is true of every part without a draft: he can write the answer himself. */
   public String reason (String code, String person) {
     String w = get("reason." + code, "person", person);
-    return w != null ? w : get("reason.other", "person", person);
+    return w != null ? w : get("ready.no_draft", "person", person);
   }
 
   public String ready (String code, String person) {
+    if ("checking".equals(code)) return get("days.checking");
+    if ("checked_again".equals(code)) return get("days.checkedAgain");
     String w = get("ready." + code, "person", person);
     return w != null ? w : get("ready.no_draft", "person", person);
   }

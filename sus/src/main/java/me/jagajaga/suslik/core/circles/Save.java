@@ -86,7 +86,28 @@ public final class Save {
     return of("PUT", circle(id) + "/policy", id, leaf);
   }
 
+  /**
+   * "Release again": every stop that holds, the asker page's own too ([direct], {@link Outbox#pageStops}), in one save.
+   * Null when none does.
+   */
+  public static Save liftStops (CircleLog log, java.util.Collection<String> direct) {
+    List<String> stops = log.stops(direct);
+    return stops.isEmpty() ? null : new Save("POST", Circles.CHANGES, "stop", Circles.liftStops(log, stops));
+  }
+
+  /** Those who are in another circle than [id]: a person is in one only, and moves on their own page ({@link #movePerson}). */
+  public static Map<String, String> elsewhere (CircleLog log, String id) {
+    Map<String, String> out = new LinkedHashMap<>();
+    for (String p : log.people()) {
+      String in = log.circleOf(p);
+      if (in != null && !in.equals(id)) out.put(p, in);
+    }
+    return out;
+  }
+
+  /** A circle's list. Never with somebody of another circle: the senders would count them in two, and send nothing. */
   public static Save members (CircleLog log, String id, List<String> people) {
+    for (String p : elsewhere(log, id).keySet()) if (people.contains(p)) throw new IllegalArgumentException(p + " is in another circle");
     return of("PUT", circle(id) + "/members", id, Circles.members(log, id, people));
   }
 

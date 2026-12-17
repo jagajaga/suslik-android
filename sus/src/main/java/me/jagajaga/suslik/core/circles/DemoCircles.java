@@ -428,6 +428,7 @@ public final class DemoCircles {
     wrapFiles.clear();
     ctr = 0;
     polls = 0;
+    behind = false;
     pendingBundle = null;
     pendingPins = null;
     pendingDevice = null;
@@ -833,7 +834,7 @@ public final class DemoCircles {
       "translations", translate ? l(m("lang", ownerLang(), "text", own("Can you recommend me a book for the train?", "Посоветуешь книгу в поезд?"))) : l(), "model", "demo", "at", at + 1000);
     Map<String, Object> parse = signedObj("desk-llm-proxy", "parse", parseObj);
     Map<String, Object> flag = range.isEmpty() ? null : signedObj("day-signer", "flags", m("v", 1L, "k", "flags", "person", person,
-      "from", range.get("from"), "to", range.get("to"), "flag", false, "export_seq", 41L, "heads", m(), "not_after", at + 7200000L));
+      "from", range.get("from"), "to", range.get("to"), "flag", false, "export_seq", 41L, "heads", m(), "not_after", System.currentTimeMillis() + 7200000L));
     Map<String, Object> card = m("v", 1L, "k", "card", "id", "cd_" + ask.substring(3), "ask", ask, "channel", "link", "asker", asker, "person", person, "circle", circle,
       "question", m("ask", askObj, "ask_sha256", askSha, "assertion", assertion),
       "parse", parse, "parts", parts,
