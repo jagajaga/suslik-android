@@ -31,8 +31,8 @@ import org.thunderdog.challegram.ui.ListItem
  * its words are the answer's `words` (a key the server does not send leaves its control out), except the app-local
  * words of spec §15.2 ([cw], from words.json); names come from the device's own verified log, never from an answer; it
  * draws the phone's copy first and asks the server behind it; its rows are the Memory page's ([SusMemoryRows]) and the
- * app's action chips ([SusChipsView]), with no styling of its own. What it signs is made by core [Signing] only ([signing], [signed]): the lines he reads come from
- * the change itself, and one without its lines is not signed.
+ * app's action chips ([SusChipsView]), with no styling of its own. What it signs is made by core [Signing] only
+ * ([signed]): the lines he reads come from the change itself, and one without its lines is not signed.
  */
 // feature: asks.list, circles.edit, askers.list
 abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context, tdlib), SusCirclesStore.Listener {

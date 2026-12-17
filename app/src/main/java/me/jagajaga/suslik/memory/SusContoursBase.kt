@@ -185,7 +185,8 @@ abstract class SusContoursBase(context: Context, tdlib: Tdlib) : SusList(context
       } catch (e: RuntimeException) {
         return@pickContours store.sayRefused(context(), e)
       }
-      store.signed(this, tdlib, w(Contours.W_SAVE) ?: label, label, a, "POST", me.jagajaga.suslik.core.circles.Circles.CHANGES, obj, store.Read.FITS, false,
+      store.signed(this, tdlib, w(Contours.W_SAVE) ?: label, label, a, "POST", me.jagajaga.suslik.core.circles.Circles.CHANGES, obj,
+        me.jagajaga.suslik.circles.SusCirclesStore.Read.FITS, false,
         { e -> if (e != null) UI.showToast(PlainReason.of(e.status, e.message), Toast.LENGTH_LONG) }, {}) { if (!isDestroyed) rebuild() }
     }
   }

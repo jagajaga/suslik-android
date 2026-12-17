@@ -102,7 +102,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
       R.id.btn_suslikApproversCode -> {
         val r = newCode ?: return
         askCode(w("recoveryTypeBack") ?: return) { typed ->
-          if (!Enrolment.typedBack(r.material.recoveryCode, typed)) return@ask false
+          if (!Enrolment.typedBack(r.material.recoveryCode, typed)) return@askCode false
           newCode = null
           rebuild()
           true

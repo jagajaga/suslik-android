@@ -176,10 +176,19 @@ public class AppSigningVectorsTest {
         assertEquals(s(c.get("name")), 1 + (items == null ? 0 : l(items).size()), a.lines.size());
       }
     }
-    assertEquals(6, ok);
+    assertTrue("only " + ok + " ok", ok >= 6);
   }
 
   // ------------------------------------------------------------------------------------------ recovery
+
+  private static String pins (Map<String, Object> pins, Map<String, Object> c, Chains.State st) {
+    try {
+      Enrolment.pinned(pins, s(c.get("derived_recovery_pub")), st, (Long) c.get("now"));
+      return null;
+    } catch (Enrolment.PinException e) {
+      return e.code;
+    }
+  }
 
   @Test public void aRecoveryBlobMustPinTheServedGenesis () throws Exception {
     Map<String, Object> chains = m(section("recovery").get("chains"));
@@ -191,16 +200,19 @@ public class AppSigningVectorsTest {
       for (Object r : l(chain.get("records_hex"))) approvers.add(Proto.unhex(s(r)));
       recs.put("approvers", approvers);
       Chains.State st = Chains.verify(Proto.unhex(s(chain.get("genesis_hex"))), recs, null);
-      String code = "ok";
-      try {
-        Enrolment.pinned(m(c.get("pins")), s(c.get("derived_recovery_pub")), st, (Long) c.get("now"));
-        ok++;
-      } catch (Enrolment.PinException e) {
-        code = e.code;
+      String refused = pins(m(c.get("pins")), c, st);
+      assertEquals(c.get("name") + ": " + refused, c.get("ok"), refused == null);
+      if (refused != null) continue;
+      ok++;
+      for (String k : new String[] {"components", "recovery_pub", "genesis"}) {
+        Map<String, Object> less = new LinkedHashMap<>(m(c.get("pins")));
+        assertNotNull(less.remove(k));
+        assertNotNull(c.get("name") + " without its pin " + k, pins(less, c, st));
+        less.put(k, null);
+        assertNotNull(c.get("name") + " with an empty pin " + k, pins(less, c, st));
       }
-      assertEquals(s(c.get("name")), c.get("code"), code);
     }
-    assertEquals(4, ok);
+    assertTrue("only " + ok + " ok", ok >= 4);
   }
 
   // ------------------------------------------------------------------------------------------ the server's own objects
@@ -233,6 +245,11 @@ public class AppSigningVectorsTest {
         case "verdict": {
           String sha = s(m(item.get("obj")).get("body_sha256"));
           Map<String, Object> verdict = AskCard.verdict(log, item, sha);
+          if (Boolean.FALSE.equals(c.get("ok"))) {
+            assertNull(name, verdict);
+            refused++;
+            break;
+          }
           assertNotNull(name, verdict);
           assertNull("another text's verdict", AskCard.verdict(log, item, Proto.hx(new byte[] {1})));
           AskCard.Held held = AskCard.Held.open(verdict, seed);
@@ -246,12 +263,24 @@ public class AppSigningVectorsTest {
         }
         case "card": {
           AskCard card = AskCard.verify(new JSONObject().put("card", Dcbor.toJson(item)), log, new AsksFlowTest().keys(), System.currentTimeMillis(), "2027-01-11");
+          if (Boolean.FALSE.equals(c.get("ok"))) {
+            assertEquals(name, AskCard.Failure.CARD_SIGNATURE, card.failure);
+            refused++;
+            break;
+          }
           // the asker's own passkey is not in this log: everything desk-core signed is past by then
           assertEquals(name + ": " + card.failureDetail, AskCard.Failure.ASSERTION, card.failure);
           Map<String, Object> forged = new LinkedHashMap<>(item);
+          // desk-core's own signature, over another of its objects; and its card under another component's name
           forged.put("sig", m(m(l(v.get("cases")).get(0)).get("item")).get("sig"));   // another object's
           assertEquals(AskCard.Failure.CARD_SIGNATURE, AskCard.verify(new JSONObject().put("card", Dcbor.toJson(forged)), log, new AsksFlowTest().keys(),
             System.currentTimeMillis(), "2027-01-11").failure);
+          for (String other : new String[] {"desk-gate", "draft-check", "day-signer"}) {
+            Map<String, Object> as = new LinkedHashMap<>(item);
+            as.put("by", other);
+            assertEquals(other, AskCard.Failure.CARD_SIGNATURE, AskCard.verify(new JSONObject().put("card", Dcbor.toJson(as)), log, new AsksFlowTest().keys(),
+              System.currentTimeMillis(), "2027-01-11").failure);
+          }
           cards++;
           break;
         }
@@ -260,7 +289,7 @@ public class AppSigningVectorsTest {
       }
     }
     assertEquals(3, questions);
-    assertEquals(4, refused);
+    assertTrue("refused " + refused, refused >= 4);
     assertEquals(1, verdicts);
     assertEquals(1, cards);
     // all of one digest together

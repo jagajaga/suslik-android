@@ -143,4 +143,40 @@ public class DigestKindsTest {
     open(memory, q);
     return memory.calendar(CAL2) != null;
   }
+
+  /** One new event under [title], as "Seen all" asks about it. */
+  static Map<String, Object> seen (String title) {
+    java.util.List<Object> item = Arrays.asList("ev_1", "2027-01-05T10:00:00Z", Proto.hx(Proto.ascii("ev_1")));
+    return m("v", 1L, "kind", "seen", "text", "Changes: 1", "detail", "", "entries",
+      Collections.singletonList(m("item", item, "kind", "new", "label", "New", "date", "11 Jan", "time", "10:00", "title", title)),
+      "answers", Collections.singletonList(answer("changes", "calendar.seen", "seen", m("items", Collections.singletonList(item)))));
+  }
+
+  @Test public void aTitleIsCountedInCharactersNotInHalves () throws Exception {
+    String rocket = new String(Character.toChars(0x1f680));
+    Digest.Opened o = open(new Digest.Memory(), question("day-signer", "seen", 1, seen(rocket.repeat(200))));
+    assertEquals("200 emoji fit", "[seen 1] 0", shown(o) + " " + o.failed);
+    o = open(new Digest.Memory(), question("day-signer", "seen", 1, seen(rocket.repeat(201))));
+    assertEquals("201 do not", "[] 1", shown(o) + " " + o.failed);
+  }
+
+  /** A component's signature counts only as its own: another's valid one, under either name, is refused. */
+  @Test public void aSignatureIsItsOwnComponentsOnly () throws Exception {
+    JSONObject card = AsksFlowTest.get(Circles.ASKS).getJSONArray("cards").getJSONObject(0);
+    assertEquals(null, AskCard.verify(card, log, new AsksFlowTest().keys(), System.currentTimeMillis(), "2027-01-11").failure);
+    Map<String, Object> obj = AskCard.map(Dcbor.map(Dcbor.fromJsonValue(card.getJSONObject("card")), "card").get("obj"));
+    Map<String, Object> verdict = DemoCircles.heldVerdict("Text");
+    String sha = (String) verdict.get("body_sha256");
+    assertEquals(verdict, AskCard.verdict(log, DemoCircles.signedObj("draft-check", "verdict", verdict), sha));
+    for (String other : new String[] {"desk-gate", "day-signer", "desk-export"}) for (String as : new String[] {other, "desk-core", "draft-check"}) {
+      JSONObject c = new JSONObject(card.toString());
+      Map<String, Object> signed = new java.util.LinkedHashMap<>(DemoCircles.signedObj(other, "card", obj));
+      signed.put("by", as);
+      c.put("card", Dcbor.toJson(signed));
+      assertEquals(other + " as " + as, AskCard.Failure.CARD_SIGNATURE, AskCard.verify(c, log, new AsksFlowTest().keys(), System.currentTimeMillis(), "2027-01-11").failure);
+      signed = new java.util.LinkedHashMap<>(DemoCircles.signedObj(other, "verdict", verdict));
+      signed.put("by", as);
+      assertEquals(other + " as " + as, null, AskCard.verdict(log, signed, sha));
+    }
+  }
 }

@@ -106,7 +106,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
         if (step != Step.CODE) return
         val m = material ?: return
         askCode(w("recoveryTypeBack") ?: return) { typed ->
-          if (!Enrolment.typedBack(m.recoveryCode, typed)) return@ask false
+          if (!Enrolment.typedBack(m.recoveryCode, typed)) return@askCode false
           sendBundle()
           true
         }

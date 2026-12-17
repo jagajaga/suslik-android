@@ -632,7 +632,10 @@ public class CirclesScreensGuardTest {
     // and the asker page gets it over TLS, from no redirect
     assertTrue("over TLS only", read(DIR.resolve("SusCirclesStore.kt")).contains(".url(\"https://$host${Circles.NARROW}\")"));
     assertTrue("nothing signed is sent on", store.contains("followRedirects(false)"));
-    for (Path p : screens()) assertFalse(p.getFileName() + " sends the queue itself", !p.endsWith("SusCirclesStore.kt") && Pattern.compile("outbox\\([^)]*\\)+\\??\\.(wake|flush)").matcher(code(read(p))).find());
+    // a screen that opens is there to ask for a signature that waits
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    String focus = base.substring(base.indexOf("override fun onFocus("), base.indexOf("override fun onBlur("));
+    assertTrue(focus.indexOf("SusCirclesStore.listener = this") > 0 && focus.indexOf("SusCirclesStore.listener = this") < focus.indexOf("outbox(context())?.wake()"));
   }
 
   // a recovery or device code gives the front desk away: no screenshot, no keyboard memory
