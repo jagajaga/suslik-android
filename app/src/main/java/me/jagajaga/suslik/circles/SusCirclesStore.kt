@@ -363,15 +363,25 @@ object SusCirclesStore {
 
   private var outbox: Pair<String, Outbox>? = null
 
-  /** Whose writes these are: the demo's, or this server's (a new sign-in on it keeps them); null before one is known. */
-  private fun server(): String? = if (SusDemo.isActive) "demo" else me.jagajaga.suslik.core.SusEngine.signIn()?.server?.let { Proto.hx(it.toByteArray()).take(16) }
+  /** The server he is signed in to (the demo's is its own), null signed out. */
+  private fun current(): String? = if (SusDemo.isActive) "demo" else me.jagajaga.suslik.core.SusEngine.signIn()?.server?.let { Proto.hx(it.toByteArray()).take(16) }
+
+  /**
+   * Whose writes these are: this server's (a new sign-in on it keeps them), or, signed out, the last one's: what narrows
+   * still goes to the asker page, which needs no sign-in. Null before one was known.
+   */
+  private fun server(c: Context): String? {
+    val now = current() ?: return prefs(c).getString("outbox_server", null)
+    if (!SusDemo.isActive && prefs(c).getString("outbox_server", null) != now) prefs(c).edit().putString("outbox_server", now).apply()
+    return now
+  }
 
   /** A file of its own in the app's files, not the page cache, which is trimmed. */
   private fun outboxFile(c: Context, server: String) = java.io.File(c.filesDir, "circles-outbox-$server.json")
 
   /** This server's [Outbox], or null before the app knows its sign-in. */
   fun outbox(c: Context): Outbox? {
-    val server = server() ?: return null
+    val server = server(c) ?: return null
     outbox?.takeIf { it.first == server }?.let { return it.second }
     val app = c.applicationContext
     SusCache.init(app)
@@ -395,11 +405,10 @@ object SusCirclesStore {
         }
       }
     }, object : Outbox.Net {
-      override fun server(w: Circles.Write, reply: Outbox.Reply) {
-        // another server's sign-in is the current one now: this waits for its own
-        if (server() != server) return reply.done(null, null)
-        call(w.method, w.path, w.body, w.idem) { json, e -> reply.done(json, e) }
-      }
+      // another server's sign-in is the current one now: this waits for its own. The login stays in memory
+      override fun signIn(): String? = if (current() != server) null else if (SusDemo.isActive) server else me.jagajaga.suslik.core.SusEngine.signIn()?.token
+
+      override fun server(w: Circles.Write, reply: Outbox.Reply) = call(w.method, w.path, w.body, w.idem) { json, e -> reply.done(json, e) }
 
       override fun host(): String? = host(app)
 
@@ -432,26 +441,19 @@ object SusCirclesStore {
       started = true
       UI.addStateListener(foreground)
       me.jagajaga.suslik.cache.SusNet.whenBack(::wake)
+      me.jagajaga.suslik.core.SusEngine.onEverySignIn(::wake)   // a cold start knows its own only once the engine is ready
     }
     starter = app
     wake()
   }
 
   private var started = false
-  private var awaiting = false
   private var starter: Context? = null
   private val foreground = UI.StateListener { state -> if (state == UI.State.RESUMED) wake() }
 
   private fun wake() {
     val app = starter ?: return
-    UI.post {
-      val box = outbox(app)
-      if (box != null) box.wake()
-      else if (!awaiting) {
-        awaiting = true   // a cold start learns its sign-in only once the engine is ready
-        me.jagajaga.suslik.core.SusEngine.onSignInPublished { UI.post { awaiting = false; outbox(app)?.wake() } }
-      }
-    }
+    UI.post { outbox(app)?.wake() }
   }
 
   /** The direct narrowing path: the same signed envelope to desk-gate's /v1/narrow on the asker host, without the server. */

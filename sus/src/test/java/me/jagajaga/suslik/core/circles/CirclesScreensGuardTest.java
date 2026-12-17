@@ -625,7 +625,9 @@ public class CirclesScreensGuardTest {
     assertTrue("coming back, and the network", start.contains("UI.addStateListener(foreground)") && start.contains("me.jagajaga.suslik.cache.SusNet.whenBack(::wake)"));
     assertTrue("as it starts", start.trim().endsWith("wake()\n  }"));
     assertTrue(store.contains("UI.StateListener { state -> if (state == UI.State.RESUMED) wake() }"));
-    assertTrue("a cold start waits for its sign-in", store.contains("SusEngine.onSignInPublished { UI.post { awaiting = false; outbox(app)?.wake() } }"));
+    assertTrue("a cold start waits for its sign-in", start.contains("me.jagajaga.suslik.core.SusEngine.onEverySignIn(::wake)") && store.contains("UI.post { outbox(app)?.wake() }"));
+    assertTrue("a sign-in is told by its login", store.contains("override fun signIn(): String? = if (current() != server) null else if (SusDemo.isActive) server else me.jagajaga.suslik.core.SusEngine.signIn()?.token"));
+    assertTrue("signed out, the last server's queue still goes to the asker page", store.contains("val now = current() ?: return prefs(c).getString(\"outbox_server\", null)") && store.contains("val server = server(c) ?: return null"));
     assertTrue("the app calls it once", read(Paths.get("../app/src/main/java/org/thunderdog/challegram/MainActivity.java")).contains("SusCirclesStore.start("));
     assertTrue("kept in the app's files, synced, not in the trimmed page cache", store.contains("java.io.File(c.filesDir, \"circles-outbox-$server.json\")")
       && store.contains("android.util.AtomicFile(") && store.contains("file.finishWrite(out)") && !store.contains("SusCache.write(OLD_QUEUE_KEY"));

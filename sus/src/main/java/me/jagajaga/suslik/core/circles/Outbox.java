@@ -21,7 +21,8 @@ import java.util.Set;
  * it is answered: at once, when the app starts, when he comes back to it, when the network is back, and again on its own
  * in between, so none needs a second tap. The server gets them oldest first, each with one Idempotency-Key on every try;
  * only a refusal ends one ({@link Circles#refuses}): a server in trouble has refused nothing. One that must be signed
- * again, or that the server fails on, holds the others back, but never a narrowing. A decision ends by itself once it is
+ * again, or that the server fails on, holds the others back, but never a narrowing. A 401 is about the sign-in, not the
+ * write: everything waits for another sign-in, and the server is not asked again before there is one. A decision ends by itself once it is
  * too old to be taken ({@link Circles.Write#tooOld}), and {@link #ended} says it was not sent.
  *
  * A narrowing (Stop all, a revocation, an undo, an automatic switch off) also goes straight to desk-gate on the asker
@@ -44,6 +45,9 @@ public final class Outbox {
   }
 
   public interface Net {
+    /** Which sign-in the server would be asked under now, or null with none (signed out, or at another server). */
+    String signIn ();
+
     void server (Circles.Write w, Reply reply);
 
     /** The asker host, or null while this device does not know it. */
@@ -158,6 +162,8 @@ public final class Outbox {
   private final Set<String> failed = new HashSet<>();
   private final List<Ended> ended = new ArrayList<>();
   private int dropped;
+  /** The sign-in the server answered 401 to: only another one is tried. */
+  private String signedOut;
 
   public Outbox (Disk disk, Net net, Clock clock) {
     this.disk = disk;
@@ -358,6 +364,8 @@ public final class Outbox {
 
   private void server () {
     if (expire() && listener != null) listener.moved();
+    String by = net.signIn();
+    if (by == null || by.equals(signedOut)) return;
     if (listener != null) for (Circles.Write w : new ArrayList<>(items)) if (w.resign() && !asked.contains(w.idem) && listener.resign(w)) asked.add(w.idem);
     if (sending != null) return;
     Circles.Write w = next();
@@ -368,6 +376,11 @@ public final class Outbox {
     sending = w;
     net.server(w, (json, e) -> {
       sending = null;
+      if (json == null && e != null && e.status == 401) {
+        signedOut = by;
+        server();   // he may have signed in again meanwhile
+        return;
+      }
       if (json == null && !Circles.refuses(e)) {
         serverRetry.later(this::again);
         // it answered, so it is there: a narrowing behind this one is tried now

@@ -36,6 +36,8 @@ public class OutboxTest {
     String file;
     long now = 1_000_000;
     String host = "ask.example";
+    /** The sign-in the server knows him by; null signed out. */
+    String login = "first";
     final List<String> log = new ArrayList<>();
     final List<Object[]> timers = new ArrayList<>(), server = new ArrayList<>(), page = new ArrayList<>();
     boolean asksNow = true;
@@ -49,7 +51,12 @@ public class OutboxTest {
       file = json;
     }
 
+    @Override public String signIn () {
+      return login;
+    }
+
     @Override public void server (Circles.Write w, Outbox.Reply reply) {
+      assertTrue("never asked while signed out", login != null);
       assertTrue("on disk before it is sent", file != null && file.contains(w.idem));
       log.add("server " + w.about);
       server.add(new Object[] {w, reply});
@@ -364,7 +371,7 @@ public class OutboxTest {
       assertEquals("sent w", phone.log.get(phone.log.size() - 1));
       assertTrue(o.items().isEmpty());
     }
-    for (int code : new int[] {400, 401, 403, 404, 409, 410, 413, 422}) {
+    for (int code : new int[] {400, 403, 404, 409, 410, 413, 422}) {
       phone = new Phone();
       Outbox o = phone.open();
       o.add(write("stop.all", "w"));
@@ -375,6 +382,86 @@ public class OutboxTest {
       assertFalse(code + " ends the direct way too", o.narrowings().get(0).notSentYet());
     }
     assertFalse("the first try is still running there", Circles.refuses(new GatewayError(409, "idempotency_in_progress", "idempotency_in_progress")));
+  }
+
+  /**
+   * A 401 ends his sign-in, not what he signed: it stays, "not sent yet", the server is asked again only under another
+   * sign-in, however long that takes and whatever else happens, and then everything goes in the order it was signed.
+   */
+  @Test public void anEndedSignInKeepsWhatWaits () {
+    for (boolean stop : new boolean[] {true, false}) for (boolean closed : new boolean[] {true, false}) {
+      phone = new Phone();
+      phone.host = null;
+      Outbox o = phone.open();
+      Circles.Write w = stop ? write("stop.all", "w") : decision("w", phone.now);
+      o.add(w);
+      o.add(write("settings.set", "s1"));
+      phone.serverSays(null, status(401));
+      assertTrue(phone.server.isEmpty());
+      assertTrue("kept on disk", phone.file.contains(w.idem));
+      if (stop) assertTrue(o.narrowings().get(0).notSentYet());
+      // the same sign-in is not tried again: not by time, by coming back, by the network or by another change
+      phone.pass(Outbox.LAST_RETRY_MS * 3);
+      o.wake();
+      o.add(write("owner.name", "s2"));
+      phone.login = null;
+      o.wake();
+      phone.pass(Outbox.LAST_RETRY_MS * 3);
+      assertTrue(phone.server.isEmpty());
+      if (closed) {
+        phone.timers.clear();
+        o = phone.open();
+        o.wake();
+        assertTrue("opened signed out", phone.server.isEmpty());
+      }
+      phone.login = "second";
+      o.wake();
+      assertEquals("the same write, the same key", w.idem, phone.serverGot().idem);
+      phone.serverSays("{}", null);
+      phone.serverSays("{}", null);
+      phone.serverSays("{}", null);
+      assertEquals(Arrays.asList("sent w", "sent s1", "sent s2"), sent());
+      assertTrue(o.items().isEmpty());
+    }
+  }
+
+  private List<String> sent () {
+    List<String> out = new ArrayList<>();
+    for (String l : phone.log) if (l.startsWith("sent ")) out.add(l);
+    return out;
+  }
+
+  /** The 401 of the old sign-in comes after the new one: the new one is tried at once. */
+  @Test public void aLate401DoesNotHoldTheNewSignIn () {
+    Outbox o = phone.open();
+    o.add(write("stop.all", "stop"));
+    phone.login = "second";
+    phone.serverSays(null, status(401));
+    assertEquals("stop", phone.serverGot().about);
+    phone.serverSays(null, status(401));
+    assertTrue("and turned away too, it waits", phone.server.isEmpty());
+    assertTrue(o.narrowings().get(0).notSentYet());
+  }
+
+  /** The asker page knows no sign-in: a 401 there is a failed try, and it goes on while he is signed out. */
+  @Test public void a401FromThePageIsOnlyAFailedTry () {
+    for (boolean closed : new boolean[] {true, false}) {
+      phone = new Phone();
+      Outbox o = phone.open();
+      o.add(write("stop.all", "stop"));
+      phone.serverSays(null, status(401));
+      phone.login = null;
+      phone.pageSays(null, status(401));
+      assertEquals(Outbox.Way.WAITING, o.narrowings().get(0).page());
+      if (closed) {
+        phone.timers.clear();
+        o = phone.open();
+        o.wake();
+      } else phone.pass(Outbox.LAST_RETRY_MS);
+      phone.pageSays("{}", null);
+      assertEquals(Outbox.Way.CONFIRMED, o.narrowings().get(0).page());
+      assertEquals("his server has still to get it", 1, o.items().size());
+    }
   }
 
   /** One the server fails on every time: a narrowing behind it goes at once, both ways; the others keep their order. */
@@ -441,6 +528,22 @@ public class OutboxTest {
     phone.now += 1;
     assertTrue("seen, then gone", o.ended().isEmpty());
     assertTrue(phone.open().ended().isEmpty());
+  }
+
+  /** A batch has the same day; one on its way to the server as its day ends is the server's to answer. */
+  @Test public void aBatchHasTheSameDayAndOneBeingSentIsNotUnsent () {
+    long day = 24 * 3600_000L;
+    Outbox o = phone.open();
+    o.add(decision("ak_1", phone.now));
+    o.add(new Circles.Write("POST", Circles.DECISIONS, decision("ak_2,ak_3", phone.now).body.replace("asks.decide1", "asks.decide"), "ak_2,ak_3", "batch line"));
+    phone.now += day;
+    List<Outbox.Ended> ended = o.ended();
+    assertEquals(1, ended.size());
+    assertEquals("batch line", ended.get(0).shown);
+    assertTrue("still on its way", o.waiting("ak_1"));
+    phone.serverSays("{}", null);
+    assertTrue(phone.log.contains("sent ak_1"));
+    assertEquals("only the batch was not sent", 1, o.ended().size());
   }
 
   // ------------------------------------------------------------------------------------------ signed again

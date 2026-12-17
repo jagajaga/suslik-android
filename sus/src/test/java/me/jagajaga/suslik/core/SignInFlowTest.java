@@ -176,6 +176,20 @@ public class SignInFlowTest {
     assertNull("once each", decided.poll(300, TimeUnit.MILLISECONDS));
   }
 
+  /** What waits for a sign-in (circles: a signed change the old one was turned away with) hears of each new one. */
+  @Test public void everySignInIsTold () throws Exception {
+    signingOutForgetsTheSignIn();
+    BlockingQueue<String> told = new ArrayBlockingQueue<>(20);
+    SusEngine.onEverySignIn(() -> told.offer(SusEngine.signIn().token));
+    assertNull("nothing yet", told.poll(200, TimeUnit.MILLISECONDS));
+    startWith(savedSession());
+    assertNotNull(told.poll(10, TimeUnit.SECONDS));
+    signingOutForgetsTheSignIn();
+    told.clear();
+    startWith(savedSession());
+    assertNotNull("and of the next one", told.poll(10, TimeUnit.SECONDS));
+  }
+
   @Test public void signingOutForgetsTheSignIn () throws Exception {
     startWith(savedSession());
     assertNotNull(awaitOwner());

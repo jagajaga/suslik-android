@@ -1700,6 +1700,7 @@ public final class SusEngine implements Client.Engine {
       waiting = new java.util.ArrayList<>(signInWaiters);
       signInWaiters.clear();
     }
+    waiting.addAll(signInListeners);
     for (Runnable r : waiting) {
       try {
         r.run();
@@ -1707,6 +1708,13 @@ public final class SusEngine implements Client.Engine {
         log("sign-in listener failed: %s", t);
       }
     }
+  }
+
+  private static final java.util.List<Runnable> signInListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+  /** Runs [r] (on the engine's thread) each time a sign-in is published, for as long as the app runs: a new one too. */
+  public static void onEverySignIn (Runnable r) {
+    signInListeners.add(r);
   }
 
   private static final java.util.List<Runnable> signInWaiters = new java.util.ArrayList<>();

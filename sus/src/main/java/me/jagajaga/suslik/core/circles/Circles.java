@@ -866,11 +866,11 @@ public final class Circles {
   }
 
   /**
-   * Whether [e] refuses a signed write, so it is over: a 4xx, except 408 and 429 (later) and the 409 of a first try still
-   * running there. No answer, a 5xx or anything else refuses nothing: the write is kept and tried again.
+   * Whether [e] refuses a signed write, so it is over: a 4xx, except 401 (his sign-in ended, not the write), 408 and 429
+   * (later) and the 409 of a first try still running there. No answer, a 5xx or anything else refuses nothing: the write is kept and tried again.
    */
   public static boolean refuses (me.jagajaga.suslik.core.GatewayError e) {
-    return e != null && e.status >= 400 && e.status < 500 && e.status != 429 && !unreachable(e.status, e.message);
+    return e != null && e.status >= 400 && e.status < 500 && e.status != 401 && e.status != 429 && !unreachable(e.status, e.message);
   }
 
   /** Lost connection (not a refusal): the write stays queued. */
