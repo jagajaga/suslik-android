@@ -225,6 +225,19 @@ public final class AskCard {
     return ok() && open() && ready && !held() && daysChecked(nowMs);
   }
 
+  /** Nobody read it: it came over budget or under a hold, and is read and drafted only once the owner lets it through. */
+  private boolean heldUnread () {
+    return parts().isEmpty() && ("hold".equals(str(card, "ready_reason")) || "over_budget".equals(str(card, "ready_reason")));
+  }
+
+  /** Whether "Release hold" lets this question through: its person is on hold, or it was never read for being over budget. */
+  public boolean holdToRelease () {
+    if (!open()) return false;
+    if (heldUnread() || "hold".equals(str(card, "ready_reason"))) return true;
+    for (Map<String, Object> p : parts()) if ("hold".equals(p.get("reason"))) return true;
+    return false;
+  }
+
   /** An answer is on its way, waits to go, or has gone. */
   public boolean answered () {
     return answered(item.get("decided"));
@@ -440,6 +453,11 @@ public final class AskCard {
     // a suspended asker still asks, but its answers wait until the owner lifts it: held, the way a hold is
     if (suspended(log)) {
       readyCode = "suspended";
+      return;
+    }
+    // a question that came while its person is on hold, or over budget, is never read: no part says it, only the card does
+    if (heldUnread() || "hold".equals(str(card, "ready_reason"))) {
+      readyCode = str(card, "ready_reason");
       return;
     }
     if (held()) {

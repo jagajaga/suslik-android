@@ -77,7 +77,7 @@ public class UnfilledWordsTest {
     Set<String> filled = new TreeSet<>();
     for (String lang : new String[] {"en", "ru"}) {
       Locale.setDefault(Locale.forLanguageTag(lang));
-      for (String state : new String[] {"ready", "held", "suspended", "no_approval", "stopped", "empty"}) {
+      for (String state : new String[] {"ready", "held", "suspended", "no_approval", "hold", "stopped", "empty"}) {
         assertTrue(DemoCircles.setState(state));
         for (String path : new String[] {Circles.ASKS, Circles.ASKS + "?state=open", Circles.DIGEST, Circles.ASKERS, Circles.TRUST_CIRCLES, Circles.SETTINGS, Circles.APPROVERS, Circles.STATE}) {
           JSONObject a = AsksFlowTest.get(path);

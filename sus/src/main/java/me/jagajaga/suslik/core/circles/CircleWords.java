@@ -127,9 +127,18 @@ public final class CircleWords {
     return w != null ? w : get("ready.no_draft", "person", person);
   }
 
+  /**
+   * [c]'s ready line. A hold with no part is its person's: the question came under it and nobody read it. On a question that
+   * was read it can be "Stop all release" too, so nothing more is said there.
+   */
+  public String ready (AskCard c, String person) {
+    return "hold".equals(c.readyCode) && c.parts().isEmpty() ? get("hold.many") : ready(c.readyCode, person);
+  }
+
   public String ready (String code, String person) {
     if ("checking".equals(code)) return get("days.checking");
     if ("checked_again".equals(code)) return get("days.checkedAgain");
+    if ("hold".equals(code)) return get("hold.line");
     String w = get("ready." + code, "person", person);
     return w != null ? w : get("ready.no_draft", "person", person);
   }

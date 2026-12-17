@@ -22,6 +22,7 @@ import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -215,6 +216,87 @@ public class CardRulesTest {
 
   // ------------------------------------------------------------------------------------------ suspended askers (§8.4)
 
+  /** A question that came while its person is on hold or over budget: desk-core has it read by nobody, so no part says why. */
+  @Test public void aQuestionThatCameHeldSaysSoAndCanBeReleased () throws Exception {
+    assertTrue(DemoCircles.setState("hold"));
+    log = new CircleLog(DemoCircles.fingerprint());
+    log.merge(AsksFlowTest.get(Circles.LOGS));
+    long now = System.currentTimeMillis();
+    String[][] held = {{"ak_DANAAVAIL00000001", "hold"}, {"ak_TOMASWHERE000002", "over_budget"}};
+    for (String[] x : held) {
+      AskCard c = verify(item(x[0]), null);
+      assertTrue(c.failure + " " + c.failureDetail, c.ok() && c.open());
+      assertTrue("as desk-core signs it", c.parts().isEmpty() && !c.hasBody());
+      assertEquals(x[1], c.readyCode);
+      assertEquals(DigestGroups.HELD, DigestGroups.group(c.readyCode));
+      assertFalse(c.ready || c.sendableInOneTap(now) || c.goesTogether(now));
+      assertTrue(c.holdToRelease());
+      for (String lang : new String[] {"en", "ru"}) assertNotEquals(CircleWords.of(lang).get("ready.no_draft"), CircleWords.of(lang).ready(c.readyCode, "Dana"));
+      // once answered there is nothing left to release on it
+      assertFalse(verify(item(x[0]).put("decided", new JSONObject().put("state", "queued")), null).holdToRelease());
+    }
+    assertEquals("On hold: many questions in a short time", CircleWords.of("en").ready(verify(item(held[0][0]), null), "Dana"));
+    assertEquals("Задержано: много вопросов за короткое время", CircleWords.of("ru").ready(verify(item(held[0][0]), null), "Dana"));
+    for (String lang : new String[] {"en", "ru"})
+      assertEquals("over budget keeps its own words", CircleWords.of(lang).get("ready.over_budget"), CircleWords.of(lang).ready(verify(item(held[1][0]), null), "Tomas"));
+    // released, each is read and drafted; the other person's stays held
+    AskCard dana = verify(item(held[0][0]), null);
+    Save s = Save.releaseHold(log, dana.ask(), dana.person());
+    AsksFlowTest t = new AsksFlowTest();
+    t.log = log;
+    Object r = AsksFlowTest.post(s.method, s.path, Circles.body(t.sign("hold.lift", s.leaves, 700), s.extra()));
+    assertTrue(String.valueOf(r), r instanceof String);
+    assertEquals("[\"" + held[0][0] + "\"]", new JSONObject((String) r).getJSONArray("released").toString());
+    AskCard free = verify(item(held[0][0]), null);
+    assertTrue(free.hasBody() && !free.holdToRelease());
+    assertNotEquals("hold", free.readyCode);
+    assertTrue(verify(item(held[1][0]), null).holdToRelease());
+  }
+
+  /** A hold that came after the question was read: its parts say it, as before, and the card's own reason alone is enough to hold it. */
+  @Test public void aQuestionReadBeforeTheHoldIsHeldToo () throws Exception {
+    for (String by : new String[] {"parts", "card", "both"}) {
+      JSONObject it = item("ak_DANAAVAIL00000001");
+      Map<String, Object> card = obj(it);
+      if (!"card".equals(by)) {
+        List<Object> parts = new ArrayList<>();
+        for (Object o : (List<?>) card.get("parts")) {
+          Map<String, Object> p = new LinkedHashMap<>(Dcbor.map(o, "part"));
+          p.put("status", "no_draft");
+          p.put("reason", "hold");
+          parts.add(p);
+        }
+        card.put("parts", parts);
+        card.put("body", null);
+        card.put("flag", null);
+      }
+      if (!"parts".equals(by)) card.put("ready_reason", "hold");
+      AskCard c = verify(resigned(it, card), null);
+      assertTrue(by + " " + c.failure + " " + c.failureDetail, c.ok());
+      assertFalse(c.parts().isEmpty());
+      assertEquals(by, "hold", c.readyCode);
+      assertFalse(by, c.ready || c.goesTogether(System.currentTimeMillis()));
+      assertTrue(by, c.holdToRelease());
+      // it can be "Stop all release" as well: no reason is claimed
+      assertEquals(by, "On hold", CircleWords.of("en").ready(c, "Dana"));
+      assertEquals(by, "Задержано", CircleWords.of("ru").ready(c, "Dana"));
+    }
+    // over its budget of days a read question has its reason in a part, and lifting a hold would not draft it
+    JSONObject it = item("ak_DANAAVAIL00000001");
+    Map<String, Object> card = obj(it);
+    Map<String, Object> p = new LinkedHashMap<>(Dcbor.map(((List<?>) card.get("parts")).get(0), "part"));
+    p.put("status", "no_draft");
+    p.put("reason", "over_budget");
+    card.put("parts", new ArrayList<>(java.util.Arrays.asList(p)));
+    card.put("body", null);
+    card.put("flag", null);
+    card.put("ready_reason", "over_budget");
+    AskCard c = verify(resigned(it, card), null);
+    assertEquals("over_budget", c.readyCode);
+    assertFalse(c.holdToRelease());
+    assertFalse("a question nobody holds", verify(item("ak_DANAAVAIL00000001"), null).holdToRelease());
+  }
+
   /** The demo's suspended state: Tomas' card as desk-core holds it, no body and "suspended", his device still confirmed. */
   @Test public void aSuspendedAskersCardIsHeldAndItsDeviceStaysConfirmed () throws Exception {
     AskCard plain = verify(item("ak_TOMASWHERE000002"), null);
@@ -333,7 +415,7 @@ public class CardRulesTest {
    * row's counts and lines are the digest's, and after a lift too.
    */
   @Test public void theAsksRowIsTheDigestsCounts () throws Exception {
-    for (String state : List.of("ready", "held", "suspended", "no_approval", "lift")) {
+    for (String state : List.of("ready", "held", "suspended", "no_approval", "hold", "lift")) {
       assertTrue(DemoCircles.setState("lift".equals(state) ? "suspended" : state));
       log = new CircleLog(DemoCircles.fingerprint());
       log.merge(AsksFlowTest.get(Circles.LOGS));

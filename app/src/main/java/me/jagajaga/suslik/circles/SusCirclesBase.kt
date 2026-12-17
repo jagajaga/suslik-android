@@ -310,7 +310,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   /** Every asked part [c]'s own text leaves out, or [signed] when he signed less of it, and why: what Send signs says it too. */
   protected fun leftOutRows(c: me.jagajaga.suslik.core.circles.AskCard, signed: SignedAnswers.Answer? = null): List<ListItem> = c.parts().filter { if (signed == null) it["status"] != "draft" else signed.leftOut.contains(it["n"] as? Long) }.map { p ->
     row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, cw.intent(p["intent"] as? String ?: "other").orEmpty(),
-      cw.reason(p["reason"] as? String ?: "other", personName(c.person())), SusMemoryRows.GREY)
+      // a hold is the whole card's: its status line says it once
+      if (c.readyCode == "hold" && p["reason"] == "hold") null else cw.reason(p["reason"] as? String ?: "other", personName(c.person())), SusMemoryRows.GREY)
   }
 
   /** A switch row. */

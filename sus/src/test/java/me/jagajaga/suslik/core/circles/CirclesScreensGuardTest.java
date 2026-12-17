@@ -163,7 +163,7 @@ public class CirclesScreensGuardTest {
     assertTrue("an answer that went shows his-language preview under it when it differs, as a card does",
       summary.contains("(x[\"preview\"] as? String)?.takeIf { it.isNotBlank() && it != body }?.let { rows += row(R.id.btn_suslikAsksSummaryLine, R.drawable.baseline_translate_24, it, w(\"label.inYourLanguage\"), SusMemoryRows.GREY) }"));
     assertTrue("the summary is a card of its own", asks.replaceAll("\\s+", " ").contains("d.optJSONObject(\"summary\")?.let { s -> addCard(summaryRows(s)) }"));
-    assertTrue("the status line is the ready word", asks.contains("else -> cw.ready(c.readyCode, person)"));
+    assertTrue("the status line is the ready word", asks.contains("else -> cw.ready(c, person)"));
     assertTrue("suspended and no_approval hold the whole card", asks.contains("private val HELD_WHOLE = setOf(\"suspended\", \"no_approval\")"));
     String rows = asks.replaceAll("\\s+", " ");
     assertTrue("the reason row says why once, unless a part or the status line already does",
@@ -819,6 +819,17 @@ public class CirclesScreensGuardTest {
     String base = code(read(DIR.resolve("SusCirclesBase.kt"))).replaceAll("\\s+", " ");
     assertTrue("his text under the same label, with its own preview", base.contains("List<ListItem> = textRows(a.text, a.preview, person, payload)"));
     assertTrue("the parts he left out, not the draft's", base.contains("if (signed == null) it[\"status\"] != \"draft\" else signed.leftOut.contains(it[\"n\"] as? Long)"));
+  }
+
+  /** A person on hold: the card says so and why in one line, and More releases it by the existing record, whichever way the card says it. */
+  // feature: asks.release_hold
+  @Test public void aHeldPersonsCardSaysWhyAndOffersTheRelease () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt"))).replaceAll("\\s+", " ");
+    String base = code(read(DIR.resolve("SusCirclesBase.kt"))).replaceAll("\\s+", " ");
+    assertTrue("the hold is said once, on top", base.contains("if (c.readyCode == \"hold\" && p[\"reason\"] == \"hold\") null else cw.reason(p[\"reason\"]"));
+    assertTrue(asks.contains("if (c.holdToRelease()) w(\"releaseHold\")?.let { add(it to { releaseHold(c) }) }"));
+    assertFalse("core says when", asks.contains("== \"hold\" })"));
+    assertTrue("the record it always was", asks.contains("save(w(\"releaseHold\") ?: \"\", Save.releaseHold(l, c.ask(), c.person()))"));
   }
 
   /** Every way he answers keeps its text on this phone, once it is signed; the server's word that it took it is kept with or without a screen. */

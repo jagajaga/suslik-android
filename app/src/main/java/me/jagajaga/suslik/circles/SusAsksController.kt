@@ -210,7 +210,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       queued -> w("willSendOnline")
       c.answered() -> Circles.decidedLine(decided!!)
       c.state() == "changed" -> w("askChanged")
-      else -> cw.ready(c.readyCode, person)
+      else -> cw.ready(c, person)
     }.let { line ->
       // an answer that came back unsent, or that he took back: what became of it, then what the card waits for now
       if (queued || c.answered() || decided == null) line else listOfNotNull(Circles.decidedLine(decided), line).joinToString("\n").ifEmpty { null }
@@ -283,7 +283,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       w("later")?.let { add(it to { UI.showToast(it, Toast.LENGTH_SHORT) }) }
       val mixed = c.parts().any { it["status"] == "draft" } && c.parts().any { it["status"] != "draft" }
       if (on && mixed && c.partial() != null && c.daysChecked(now())) w("sendPartsICan")?.let { add(it to { sendParts(c) }) }
-      if (c.parts().any { it["reason"] == "hold" }) w("releaseHold")?.let { add(it to { releaseHold(c) }) }
+      if (c.holdToRelease()) w("releaseHold")?.let { add(it to { releaseHold(c) }) }
       // lifting the suspension the card says answers wait for
       if (c.readyCode == "suspended") w("liftSuspension")?.let { add(it to { liftSuspension(c) }) }
     }

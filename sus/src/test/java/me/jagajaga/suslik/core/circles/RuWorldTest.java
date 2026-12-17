@@ -138,7 +138,7 @@ public class RuWorldTest {
   }
 
   @Test public void aRussianOwnersAsksScreenIsRussian () throws Exception {
-    for (String state : List.of("ready", "suspended", "no_approval", "held")) {
+    for (String state : List.of("ready", "suspended", "no_approval", "held", "hold")) {
       Set<String> allowed = new LinkedHashSet<>();
       Map<String, String> mine = new LinkedHashMap<>();
       Map<String, String> shown = screen(state, allowed, mine);

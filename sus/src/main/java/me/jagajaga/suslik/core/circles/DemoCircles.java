@@ -46,6 +46,8 @@ public final class DemoCircles {
   private static final Map<String, JSONObject> cards = new LinkedHashMap<>();
   /** The cards a suspension held, as they were: lifting it drafts them again (PROTOCOL.md 8.4). */
   private static final Map<String, JSONObject> heldBySuspension = new LinkedHashMap<>();
+  /** Cards as they are once the hold of their person is released. */
+  private static final Map<String, JSONObject> onHold = new LinkedHashMap<>();
   private static final Map<String, String> askerPubs = new HashMap<>();
   private static final Map<String, Long> nonces = new HashMap<>();
   private static final Map<String, Long> counters = new HashMap<>();
@@ -192,7 +194,7 @@ public final class DemoCircles {
    * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), no_approval (ready, Dana's
    * card not ready until a standard answer to her is approved), parts (ready, and Dana's question in two parts, one of
    * them without a draft: "Send the parts I can answer"), unnamed (ready, with neither his name nor his home time zone
-   * signed), days (ready: Dana's answer tells days the day signer warns of, and Tomas' days are not checked yet), unread
+   * signed), hold (ready: Dana is on hold and Tomas over budget, and desk-core had neither question read), days (ready: Dana's answer tells days the day signer warns of, and Tomas' days are not checked yet), unread
    * (ready: nobody could read Dana's question yet), nonames (ready, on a server that takes no contour names yet), failing
    * (ready, and desk-core fails on every change), removed (ready, this phone no approver any more), off (404; the world stays as it is).
    */
@@ -278,6 +280,15 @@ public final class DemoCircles {
             });
             redraft("ak_TOMASWHERE000002", card -> card.put("flag", null));
           }
+        } catch (JSONException e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
+      case "hold":
+        enabled = true;
+        reset("ready");
+        try {
+          seedHold();
         } catch (JSONException e) {
           throw new IllegalStateException(e);
         }
@@ -375,7 +386,7 @@ public final class DemoCircles {
       JSONObject o = new JSONObject().put("build", build).put("lang", ownerLang()).put("at", madeAt).put("state", state).put("forged", forged)
         .put("genesis", genesis == null ? JSONObject.NULL : Proto.b64u(genesis)).put("genesisState", genesisState)
         .put("bundle", pendingBundle == null ? JSONObject.NULL : Dcbor.toJson(pendingBundle))
-        .put("records", recs).put("content", new JSONObject(content)).put("cards", pairs(cards)).put("held", pairs(heldBySuspension))
+        .put("records", recs).put("content", new JSONObject(content)).put("cards", pairs(cards)).put("held", pairs(heldBySuspension)).put("on_hold", pairs(onHold))
         .put("askerPubs", new JSONObject(askerPubs)).put("counters", new JSONObject(counters)).put("ctr", ctr)
         .put("agreeFiles", new JSONObject(agreeFiles)).put("wrapFiles", pairs(wrapFiles)).put("seeds", new JSONArray(hex(deviceSeeds)))
         .put("device", pendingDevice == null ? JSONObject.NULL : pendingDevice).put("pins", pendingPins == null ? JSONObject.NULL : pendingPins)
@@ -422,6 +433,7 @@ public final class DemoCircles {
       strings(o.getJSONObject("askerPubs"), askerPubs);
       unpair(o.getJSONArray("cards"), cards);
       unpair(o.getJSONArray("held"), heldBySuspension);
+      unpair(o.optJSONArray("on_hold") == null ? new JSONArray() : o.getJSONArray("on_hold"), onHold);
       JSONObject cs = o.getJSONObject("counters");
       for (java.util.Iterator<String> i = cs.keys(); i.hasNext(); ) {
         String k = i.next();
@@ -469,6 +481,7 @@ public final class DemoCircles {
   private static void clear () {
     records.clear();
     heldBySuspension.clear();
+    onHold.clear();
     content.clear();
     candidateTrip = null;
     candidateSha = null;
@@ -686,6 +699,33 @@ public final class DemoCircles {
       card.put("body", null);
       card.put("ready_reason", "suspended");
     });
+  }
+
+  /** Two questions that came held, as desk-core signs them: never read, so with no part, and only ready_reason says why. */
+  private static void seedHold () throws JSONException {
+    for (String[] x : new String[][] {{"ak_DANAAVAIL00000001", "hold"}, {"ak_TOMASWHERE000002", "over_budget"}}) {
+      onHold.put(x[0], new JSONObject(cards.get(x[0]).toString()));
+      redraft(x[0], card -> {
+        for (String k : new String[] {"parse", "body", "flag", "widen"}) card.put(k, null);
+        card.put("parts", l());
+        card.put("ready_reason", x[1]);
+      });
+    }
+  }
+
+  /** The hold of [person] is released: their questions are read and drafted. */
+  private static JSONArray released (String person) throws JSONException {
+    JSONArray out = new JSONArray();
+    for (java.util.Iterator<Map.Entry<String, JSONObject>> i = onHold.entrySet().iterator(); i.hasNext(); ) {
+      Map.Entry<String, JSONObject> e = i.next();
+      if (!person.equals(e.getValue().getJSONObject("card").getJSONObject("obj").getString("person"))) continue;
+      if (cards.containsKey(e.getKey())) {
+        cards.put(e.getKey(), e.getValue());
+        out.put(e.getKey());
+      }
+      i.remove();
+    }
+    return out;
   }
 
   /** Another device was added, and this phone removed itself: the chain takes its key no more. */
@@ -1202,8 +1242,8 @@ public final class DemoCircles {
         return item == null ? error(404, "No such ask.", "not_found") : item.toString();
       }
       if (parts.length == 2 && "release-hold".equals(parts[1])) {
-        appendJson(b);
-        return new JSONObject().put("person", DANA).put("released", new JSONArray()).put("applied", applied()).put("words", words()).toString();
+        String person = (String) Dcbor.map(appendJson(b).get(0).get("body"), "body").get("person");
+        return new JSONObject().put("person", person).put("released", released(person)).put("applied", applied()).put("words", words()).toString();
       }
       if (parts.length == 2 && "check".equals(parts[1])) {
         if ("POST".equals(method)) {
