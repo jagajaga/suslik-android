@@ -17,6 +17,7 @@ import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.Digest
 import me.jagajaga.suslik.core.circles.Outbox
 import me.jagajaga.suslik.core.circles.Proto
+import me.jagajaga.suslik.core.circles.SignedAnswers
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.settings.SusDemo
 import okhttp3.MediaType.Companion.toMediaType
@@ -294,6 +295,8 @@ object SusCirclesStore {
       outboxFile(c, "demo").delete()
       own = null
       ownFile(c, "demo").delete()
+      answersSigned = null
+      signedFile(c, "demo").delete()
       SusCirclesEnrolController.forgetSetUp(c)
     }
   }
@@ -304,7 +307,8 @@ object SusCirclesStore {
     SusCache.forget(LOG_KEY)
     keepPresent(c, false)
     own = null
-    server(c)?.let { ownFile(c, it).delete() }
+    answersSigned = null
+    server(c)?.let { ownFile(c, it).delete(); signedFile(c, it).delete() }
     SusCirclesEnrolController.forgetSetUp(c)
   }
 
@@ -523,6 +527,7 @@ object SusCirclesStore {
   /** Answers the server took note of and does not send (the ask changed, or it was refused): he is told, and his card and text stay. */
   fun sayUnsent(c: Context, w: Circles.Write, json: String) {
     if (w.path != Circles.DECISIONS) return
+    if (signedAnswers(c).answered(w, json)) keepSignedAnswers(c)
     Circles.unsent(json).values.map { if (it == "changed") "result.changed" else "result.refused" }.distinct().mapNotNull { word(c, it) ?: words.said(it) }
       .takeIf { it.isNotEmpty() }?.let { UI.showToast(it.joinToString("\n"), android.widget.Toast.LENGTH_LONG) }
   }
@@ -543,11 +548,15 @@ object SusCirclesStore {
 
   fun keepOwnTexts(c: Context) {
     val (server, texts) = own ?: return
-    val file = android.util.AtomicFile(ownFile(c, server))
+    keepText(ownFile(c, server), texts.json())
+  }
+
+  private fun keepText(at: java.io.File, json: String) {
+    val file = android.util.AtomicFile(at)
     try {
       val out = file.startWrite()
       try {
-        out.write(texts.json().toByteArray())
+        out.write(json.toByteArray())
         file.finishWrite(out)
       } catch (e: java.io.IOException) {
         file.failWrite(out)
@@ -560,6 +569,32 @@ object SusCirclesStore {
 
   fun dropOwnTexts(c: Context, ask: String) {
     if (ownTexts(c).drop(ask)) keepOwnTexts(c)
+  }
+
+  // ---------------------------------------------------------------- what he signed as each answer
+
+  private var answersSigned: Pair<String, SignedAnswers>? = null
+
+  private fun signedFile(c: Context, server: String) = java.io.File(c.filesDir, "circles-signed-$server.json")
+
+  /** The answers he signed on this phone for the asks of the server he is signed in to. */
+  fun signedAnswers(c: Context): SignedAnswers {
+    val server = server(c).orEmpty()
+    answersSigned?.takeIf { it.first == server }?.let { return it.second }
+    val kept = runCatching { android.util.AtomicFile(signedFile(c, server)).readFully().toString(Charsets.UTF_8) }.getOrNull()
+    return SignedAnswers.read(kept).also { answersSigned = server to it }
+  }
+
+  private fun keepSignedAnswers(c: Context) {
+    val (server, answers) = answersSigned ?: return
+    keepText(signedFile(c, server), answers.json())
+  }
+
+  /** He signed [sends], each on its card of [cards]: their cards show it from now on, for the server's list has only the draft. */
+  fun keepSigned(c: Context, cards: List<AskCard>, sends: List<AskCard.Send>) {
+    val now = System.currentTimeMillis()
+    cards.forEachIndexed { i, card -> signedAnswers(c).put(card, sends[i], now) }
+    keepSignedAnswers(c)
   }
 
   /** Whether something about [about] (an ask, a person) waits to be sent. */

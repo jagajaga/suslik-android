@@ -2,6 +2,7 @@
  "about": "Words agreed with desk-core and the Mac app that the vendored words.json and core_words.json do not have yet. Each goes from here once they do (PendingWordsTest).",
  "langs": {
   "en": {
+   "answer.elsewhere": "Answered. The text isn't on this phone.",
    "circle.elsewhere": "{person} is in “{circle}”. You can change that on their page.",
    "contour.name.confirm": "Confirm name",
    "contour.name.confirmAll": "Confirm all names",
@@ -31,6 +32,7 @@
    "write.stuck": "Your server keeps failing on this change. The ones after it are waiting."
   },
   "ru": {
+   "answer.elsewhere": "Ответ дан. Текста нет на этом телефоне.",
    "circle.elsewhere": "{person}: в круге «{circle}». Изменить это можно на странице этого человека.",
    "contour.name.confirm": "Подтвердить название",
    "contour.name.confirmAll": "Подтвердить все названия",

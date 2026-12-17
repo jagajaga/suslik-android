@@ -16,6 +16,7 @@ import me.jagajaga.suslik.core.circles.ContourNames
 import me.jagajaga.suslik.core.circles.Outbox
 import me.jagajaga.suslik.core.circles.Readers
 import me.jagajaga.suslik.core.circles.Save
+import me.jagajaga.suslik.core.circles.SignedAnswers
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusList
@@ -286,11 +287,16 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    * A card's answer, each line labelled under it: what the asker will see ("Dana will see this"), then the same answer
    * in his own language when it differs ("In your language": the preview is no translation, §15). None without a body.
    */
-  protected fun answerRows(c: me.jagajaga.suslik.core.circles.AskCard, person: String, payload: Any? = null): List<ListItem> {
-    if (!c.hasBody()) return emptyList()
+  protected fun answerRows(c: me.jagajaga.suslik.core.circles.AskCard, person: String, payload: Any? = null): List<ListItem> =
+    if (c.hasBody()) textRows(c.bodyText(), c.preview(), person, payload) else emptyList()
+
+  /** The same for an answer he signed: what goes out, whatever the draft says. */
+  protected fun answerRows(a: SignedAnswers.Answer, person: String, payload: Any? = null): List<ListItem> = textRows(a.text, a.preview, person, payload)
+
+  private fun textRows(text: String, preview: String?, person: String, payload: Any?): List<ListItem> {
     val rows = ArrayList<ListItem>()
-    rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, c.bodyText(), w("askerWillSee", "person" to person), SusMemoryRows.BLUE, payload)
-    c.preview()?.takeIf { it.isNotBlank() && it != c.bodyText() }?.let {
+    rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, text, w("askerWillSee", "person" to person), SusMemoryRows.BLUE, payload)
+    preview?.takeIf { it.isNotBlank() && it != text }?.let {
       rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_translate_24, it, w("label.inYourLanguage"), SusMemoryRows.GREY, payload)
     }
     return rows
@@ -301,8 +307,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     row(R.id.btn_suslikAsksRisk, R.drawable.baseline_warning_24, Signing.warning(cw, c, person, days), null, SusMemoryRows.RED, negative = true)
   }
 
-  /** Every asked part [c]'s own text leaves out, and why: what Send signs says it too. */
-  protected fun leftOutRows(c: me.jagajaga.suslik.core.circles.AskCard): List<ListItem> = c.parts().filter { it["status"] != "draft" }.map { p ->
+  /** Every asked part [c]'s own text leaves out, or [signed] when he signed less of it, and why: what Send signs says it too. */
+  protected fun leftOutRows(c: me.jagajaga.suslik.core.circles.AskCard, signed: SignedAnswers.Answer? = null): List<ListItem> = c.parts().filter { if (signed == null) it["status"] != "draft" else signed.leftOut.contains(it["n"] as? Long) }.map { p ->
     row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, cw.intent(p["intent"] as? String ?: "other").orEmpty(),
       cw.reason(p["reason"] as? String ?: "other", personName(c.person())), SusMemoryRows.GREY)
   }

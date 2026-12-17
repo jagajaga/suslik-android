@@ -167,7 +167,7 @@ public class CirclesScreensGuardTest {
     assertTrue("suspended and no_approval hold the whole card", asks.contains("private val HELD_WHOLE = setOf(\"suspended\", \"no_approval\")"));
     String rows = asks.replaceAll("\\s+", " ");
     assertTrue("the reason row says why once, unless a part or the status line already does",
-      rows.contains("if (c.readyCode in HELD_WHOLE && c.parts().none { it[\"status\"] != \"draft\" && it[\"reason\"] == c.readyCode }) { val why = cw.reason(c.readyCode, person) if (why != status) rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, why, null, SusMemoryRows.GREY) }"));
+      rows.contains("if (drafted && c.readyCode in HELD_WHOLE && c.parts().none { it[\"status\"] != \"draft\" && it[\"reason\"] == c.readyCode }) { val why = cw.reason(c.readyCode, person) if (why != status) rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, why, null, SusMemoryRows.GREY) }"));
     String words = new String(Files.readAllBytes(java.nio.file.Paths.get("src/main/resources/circles/words.json")), java.nio.charset.StandardCharsets.UTF_8);
     for (String k : new String[] {"\"ready.suspended\"", "\"reason.suspended\"", "\"ready.no_approval\"", "\"reason.no_approval\""})
       assertEquals(k + " in en and ru", 2, words.split(k, -1).length - 1);
@@ -799,6 +799,48 @@ public class CirclesScreensGuardTest {
     String askers = code(read(DIR.resolve("SusAskersController.kt")));
     assertTrue("the person page's device rows", askers.contains("Circles.deviceRow(template(\"device.passkey\")"));
     for (Path p : screens()) assertFalse(p.getFileName() + " shows a key hash itself", code(read(p)).contains("\"cred_sha256\").take("));
+  }
+
+  /** Once he answered, a card shows what he signed or says that this phone does not know it: nothing of the draft stands there as his answer. */
+  // feature: asks.decide
+  @Test public void anAnsweredCardShowsWhatHeSigned () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    String rows = asks.substring(asks.indexOf("private fun cardRows("), asks.indexOf("private fun actions(")).replaceAll("\\s+", " ");
+    assertTrue("answered: on its way, or its decision waits here", rows.contains("val answered = c.answered() || SignedAnswers.deciding(c, waiting)")
+      && rows.contains("val drafted = if (answered) mine?.drafted == true else true"));
+    assertTrue("the draft, what he signed, or one plain line", rows.contains("if (!answered) rows += answerRows(c, person, c) else if (mine != null) rows += answerRows(mine, person, c)"
+      + " else cw.get(\"answer.elsewhere\")?.let { rows += row(R.id.btn_suslikAsksBody, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY, c) }"));
+    for (String draft : new String[] {"if (drafted) rows += leftOutRows(c, mine)", "if (drafted && c.readyCode in HELD_WHOLE", "if (drafted) warningRow(c, person)", "c.risks().filter { drafted && ",
+      "if (drafted) c.widen()?.let", "if (drafted) (c.item[\"learned\"]"}) assertTrue("only with the draft: " + draft, rows.contains(draft));
+    // each of them stands there once: none is drawn a second time without its condition
+    for (String once : new String[] {"answerRows(c,", "leftOutRows(", "warningRow(", "c.risks()", "c.widen()", "\"learned\""}) assertEquals(once, 2, rows.split(Pattern.quote(once), -1).length);
+    assertFalse("the draft's text is drawn by answerRows alone", rows.contains("c.bodyText()") || rows.contains("c.preview()"));
+    for (Path p : screens()) assertFalse(p.getFileName() + " offers the draft's days to a calendar", code(read(p)).contains("calendar.add") || code(read(p)).contains("CalendarContract"));
+    String base = code(read(DIR.resolve("SusCirclesBase.kt"))).replaceAll("\\s+", " ");
+    assertTrue("his text under the same label, with its own preview", base.contains("List<ListItem> = textRows(a.text, a.preview, person, payload)"));
+    assertTrue("the parts he left out, not the draft's", base.contains("if (signed == null) it[\"status\"] != \"draft\" else signed.leftOut.contains(it[\"n\"] as? Long)"));
+  }
+
+  /** Every way he answers keeps its text on this phone, once it is signed; the server's word that it took it is kept with or without a screen. */
+  // feature: asks.decide
+  @Test public void everyAnswerHeSignsIsKept () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt"))).replaceAll("\\s+", " ");
+    String[] ways = asks.split("\"POST\", Circles\\.DECISIONS,", -1);
+    assertEquals("Send, the sheet, the batch, his own words, the held page", 6, ways.length);
+    for (int i = 1; i < ways.length; i++) {
+      String done = ways[i].substring(ways[i].indexOf("done = {"), ways[i].indexOf("it.decision"));
+      assertTrue(i + ": " + done, done.contains("SusCirclesStore.keepSigned(context(), ") || done.contains("decided(json, c, "));
+    }
+    assertTrue("Send signs the draft", asks.contains("decided(json, c, AskCard.Send()) }) { it.decision(c, AskCard.Send()) }"));
+    assertTrue("the sheet's own text", asks.contains("decided(json, c, send) }) { it.decision(c, send) }"));
+    assertTrue("before the card is drawn again", asks.contains("private fun decided(json: String?, c: AskCard, send: AskCard.Send) { SusCirclesStore.keepSigned(context(), listOf(c), listOf(send))"));
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    String said = store.substring(store.indexOf("fun sayUnsent("), store.indexOf("private var own:"));
+    assertTrue(said.contains("if (signedAnswers(c).answered(w, json)) keepSignedAnswers(c)"));
+    assertTrue("with no screen", store.contains("starter?.let { sayUnsent(it, w, json) }"));
+    assertTrue("on one", code(read(DIR.resolve("SusCirclesBase.kt"))).contains("SusCirclesStore.sayUnsent(context(), w, json)"));
+    assertTrue("in the app's files, gone with the account", store.contains("java.io.File(c.filesDir, \"circles-signed-$server.json\")")
+      && store.contains("server(c)?.let { ownFile(c, it).delete(); signedFile(c, it).delete() }") && store.split("answersSigned = null", -1).length == 3);
   }
 
   @Test public void theScanSeesWhatItBans () {
