@@ -453,6 +453,26 @@ public class CirclesScreensGuardTest {
     }
   }
 
+  // a removed device is still signed in: he is asked about it at once, and can tell the sign-ins apart
+  @Test public void aRemovedDeviceIsOfferedToBeSignedOut () throws IOException {
+    String ap = code(read(DIR.resolve("SusApproversController.kt")));
+    String remove = ap.substring(ap.indexOf("private fun removeDevice("), ap.indexOf("private fun offerSignOut("));
+    int here = remove.indexOf("val here = ap.key == SusApproverKey.keyId()");
+    assertTrue("which device, before its key is gone", here >= 0 && here < remove.indexOf("approverChange("));
+    assertTrue("once the removal is done", remove.contains("ap.key, done = { load(); offerSignOut(here) }, seen = seen) {"));
+    String offer = ap.substring(ap.indexOf("private fun offerSignOut("), ap.indexOf("private fun keepDevice("));
+    int own = offer.indexOf("if (here) {"), out = offer.indexOf("{ tdlib.signOut() }"), list = offer.indexOf("SusCirclesStore.send(tdlib, \"GET\", \"/api/v1/devices\"");
+    assertTrue("this phone signs out here, after he says so", own >= 0 && own < out && out < list
+      && offer.contains("if (!SusDemo.isActive) confirm(said(\"device.signOutHere\") ?: return, said(\"asker.sign_out\") ?: return, R.drawable.baseline_logout_24) { tdlib.signOut() }\n      return\n"));
+    assertTrue("nothing to ask when no other device is signed in", offer.contains("if (isDestroyed || !SignIns.others(json)) return@send"));
+    assertTrue(offer.contains("showOptions(said(\"device.signOutRemoved\")") && offer.contains("if (id == R.id.btn_suslikDevices) navigateTo(SusDevicesController(context(), tdlib))"));
+    for (String lang : new String[] {"en", "ru"}) for (String key : new String[] {"device.signOutHere", "device.signOutRemoved", "device.signOutChoose", "asker.sign_out"})
+      assertFalse(lang + " " + key, CircleWords.of(lang).said(key) == null);
+    String rows = code(read(DIR.resolve("../settings/SusAccountPages.kt")));
+    assertTrue("every row says all that is known of its device", rows.contains("SignIns.name(d, str(SusStrings.UNNAMED_DEVICE))")
+      && rows.contains("SignIns.line(d, str(SusStrings.THIS_DEVICE), str(SusStrings.ADDED), str(SusStrings.LAST_SEEN), When.nowSeconds(), When.local())"));
+  }
+
   // a device the recovery code is removing can be kept from a device that may say so, and from no other
   @Test public void aRemovalWithTheRecoveryCodeCanBeStopped () throws IOException {
     String ap = code(read(DIR.resolve("SusApproversController.kt")));
@@ -479,7 +499,7 @@ public class CirclesScreensGuardTest {
     String change = ap.substring(ap.indexOf("private fun approverChange("), ap.indexOf("private fun removeDevice("));
     assertTrue("all four at once, and wrapped anew for their retry", change.contains("needsServer = true, remake = remake,"));
     assertTrue("a device he was not shown is named, also in the first prompt", change.contains("Signing.Beside().devices(seen)")
-      && ap.contains("shown = listed.mapTo(HashSet()) { it.key }") && ap.contains("val seen = shown\n") && ap.contains("{ removeDevice(ap, seen) }") && ap.contains("ap.key, seen = seen) {"));
+      && ap.contains("shown = listed.mapTo(HashSet()) { it.key }") && ap.contains("val seen = shown\n") && ap.contains("{ removeDevice(ap, seen) }") && ap.contains("offerSignOut(here) }, seen = seen) {"));
     assertEquals("signed nowhere else", 1, ap.split(" signed\\(", -1).length - 1);
     // a seed only this device knows is kept before anything that names its public half is signed
     for (String fn : new String[] {"private fun removeDevice(", "R.id.btn_suslikApproversCancel -> {"}) {

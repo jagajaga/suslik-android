@@ -7,6 +7,8 @@ package me.jagajaga.suslik.settings
 import android.content.Context
 import android.net.Uri
 import android.view.View
+import me.jagajaga.suslik.core.When
+import me.jagajaga.suslik.core.circles.SignIns
 import me.jagajaga.suslik.ui.SusPasskeys
 import me.jagajaga.suslik.ui.SusStrings
 import org.json.JSONArray
@@ -18,7 +20,7 @@ import org.thunderdog.challegram.telegram.Tdlib
 import org.thunderdog.challegram.theme.ColorId
 import org.thunderdog.challegram.ui.ListItem
 
-private fun date(unixSeconds: Long): String = if (unixSeconds <= 0) "" else me.jagajaga.suslik.core.When.`when`(unixSeconds)
+private fun date(unixSeconds: Long): String = if (unixSeconds <= 0) "" else When.`when`(unixSeconds)
 
 private fun JSONArray?.objects(): List<JSONObject> = (0 until (this?.length() ?: 0)).mapNotNull { this!!.optJSONObject(it) }
 
@@ -75,10 +77,9 @@ class SusDevicesController(context: Context, tdlib: Tdlib) : SusList(context, td
     add(ListItem(ListItem.TYPE_SHADOW_TOP))
     devices.forEachIndexed { i, d ->
       if (i > 0) add(ListItem(ListItem.TYPE_SEPARATOR))
-      val current = d.optBoolean("current")
-      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikDeviceEntry, R.drawable.baseline_devices_other_24, d.optString("name", "Android"), false)
-        .setStringValue(if (current) str(SusStrings.THIS_DEVICE) else str(SusStrings.LAST_SEEN) + date(d.optLong("last_seen_at")))
-        .setLongId(if (current) -1 else d.optLong("id")))
+      add(ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_suslikDeviceEntry, R.drawable.baseline_devices_other_24, SignIns.name(d, str(SusStrings.UNNAMED_DEVICE)), false)
+        .setStringValue(SignIns.line(d, str(SusStrings.THIS_DEVICE), str(SusStrings.ADDED), str(SusStrings.LAST_SEEN), When.nowSeconds(), When.local()))
+        .setLongId(if (d.optBoolean("current")) -1 else d.optLong("id")))
     }
     add(ListItem(ListItem.TYPE_SHADOW_BOTTOM))
   }
