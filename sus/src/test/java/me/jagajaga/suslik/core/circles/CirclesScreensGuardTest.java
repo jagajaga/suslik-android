@@ -595,6 +595,36 @@ public class CirclesScreensGuardTest {
 
   // the banner and the approvers list come from what the phone holds (its pin, its kept log), never from a fetch:
   // an enrolled phone opened offline shows its list, never "set up circles first"
+  // before circles is set up its page is the state alone: the server refuses the rest, and that is no failed refresh
+  // ("Couldn't update" stood under "not set up yet" when the phone still had the settings of an earlier run)
+  @Test public void notSetUpIsNoFailedRefresh () throws IOException {
+    String circles = code(read(DIR.resolve("SusCirclesController.kt")));
+    assertTrue(circles.contains("override fun wanted(path: String): Boolean = path == Circles.STATE || state?.optString(\"genesis\") == \"done\""));
+    String state = circles.substring(circles.indexOf("api(\"GET\", Circles.STATE)"), circles.indexOf("private fun loadSettings()"));
+    assertTrue("what is shown already goes too", state.indexOf("state = o") >= 0 && state.indexOf("state = o") < state.indexOf("sync.dropUnwanted()"));
+    String list = code(read(DIR.resolve("../settings/SusList.kt"))), sync = code(read(DIR.resolve("../cache/SusSync.kt")));
+    assertTrue(list.contains("SusSync(this, syncName, ::wanted)"));
+    assertTrue("with nothing saved neither", list.contains("if (!wanted(path)) sync.dropUnwanted()"));
+    assertTrue(sync.contains("if (!wanted(key)) return dropUnwanted()"));
+  }
+
+  // the set-up's code is on his own terminal; "the code they read out" is another person's device
+  @Test public void theSetUpAsksForHisTerminalsCode () throws IOException {
+    String enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt")));
+    assertFalse(enrol.contains("\"typeCode\""));
+    assertTrue(enrol.contains("askCode(cw.get(\"genesis.typeCode\")"));
+    assertEquals("Type the code from your terminal", CircleWords.of("en").get("genesis.typeCode"));
+    assertEquals("Введите код из терминала", CircleWords.of("ru").get("genesis.typeCode"));
+  }
+
+  // a field kept over a rebuild takes its label from the words there are now: the phone's copy may be in his last language
+  @Test public void aKeptFieldsLabelFollowsTheWords () throws IOException {
+    String items = code(read(DIR.resolve("SusOwnerHomeController.kt")));
+    items = items.substring(items.indexOf("override fun items()"), items.indexOf("private fun saveRow()"));
+    int label = items.indexOf("name.setString(w(\"displayName\")");
+    assertTrue(label >= 0 && label < items.indexOf("addCard(listOf(name))"));
+  }
+
   @Test public void enrolmentIsThePhonesOwn () throws IOException {
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
     assertTrue("decided from the pin and the kept log", store.contains("fun deviceState(c: Context): CircleLog.DeviceState = Circles.deviceState(pinned(c), log(c), SusApproverKey.keyId(), System.currentTimeMillis())"));

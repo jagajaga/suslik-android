@@ -41,7 +41,7 @@ import org.thunderdog.challegram.tool.UI
  * ([me.jagajaga.suslik.core.Freshness] has the words). SusSyncGuardTest fails if a screen words these itself.
  */
 // feature: cache.offline
-class SusSync(private val owner: ViewController<*>, private val screen: String) {
+class SusSync(private val owner: ViewController<*>, private val screen: String, private val wanted: (String) -> Boolean = { true }) {
   companion object {
     const val SLOW_MS = 1000L
     const val HEIGHT_DP = 40f
@@ -179,11 +179,17 @@ class SusSync(private val owner: ViewController<*>, private val screen: String) 
 
   /** [key]'s refresh failed with [failure]; [again] asks it again (Retry). */
   fun failed(key: String, failure: Freshness.Failure, savedAt: Long, again: () -> Unit) {
+    if (!wanted(key)) return dropUnwanted()
     val prior = runs[key]
     val at = if (savedAt > 0) savedAt else prior?.savedAt ?: 0L
     runs[key] = Run(if (failure == Freshness.Failure.OFFLINE) State.OFFLINE else State.FAILED, at, again)
     android.util.Log.w("Suslik", "sync $screen: $key failed ($failure), showing saved")
     show()
+  }
+
+  /** What the page does not show any more ([wanted]) is not waited for, and its failure is not said. */
+  fun dropUnwanted() {
+    if (runs.keys.removeAll { !wanted(it) }) show()
   }
 
   /** Nothing saved and the load failed: [message] in the middle of the page, with Try Again ([again]). */

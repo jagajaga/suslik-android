@@ -243,10 +243,14 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
   /** The state screen's title (title.state) until circles is set up, then the settings answer's own. */
   override fun getName(): CharSequence = (if (state != null && !setUp()) w("title.state") else null) ?: super.getName()
 
+  /** Before circles is set up only its state is on the page. The phone's copy may say it was set up on an earlier run. */
+  override fun wanted(path: String): Boolean = path == Circles.STATE || state?.optString("genesis") == "done"
+
   override fun load() {
     var asked = false
     api("GET", Circles.STATE) { o ->
       state = o
+      sync.dropUnwanted()
       if (settings == null) answer = o
       SusCirclesStore.keepPresent(context(), true)
       SusCirclesStore.keepHost(context(), o.optString("asker_host").takeIf { o.opt("asker_host") is String })
