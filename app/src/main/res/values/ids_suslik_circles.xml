@@ -5,6 +5,7 @@
   <item name="btn_suslikApproversAdd" type="id"/>
   <item name="btn_suslikApproversCancel" type="id"/>
   <item name="btn_suslikApproversCode" type="id"/>
+  <item name="btn_suslikApproversKeep" type="id"/>
   <item name="btn_suslikApproversKey" type="id"/>
   <item name="btn_suslikApproversQr" type="id"/>
   <item name="btn_suslikApproversRotate" type="id"/>

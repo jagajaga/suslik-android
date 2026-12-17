@@ -154,6 +154,14 @@ public final class Signing {
     return w;
   }
 
+  /** The answer's word, else the app's own for it ({@link CircleWords#said}). */
+  private String said (String key) {
+    String w = words == null ? null : Circles.filled(words.get(key));
+    if (w == null) w = cw.said(key);
+    if (w == null) throw new Refused(NO_WORDS, key);
+    return w;
+  }
+
   private String unverified (String hint) {
     String mark = cw.get("card.unverified_name");
     String h = AskText.line(hint);
@@ -537,7 +545,13 @@ public final class Signing {
         exact(b, "key", "audit_pub", "wraps_sha256");
         return one(device((String) b.get("key")), word("removeDevice"));
       case "recovery.cancel":
-        // a rotation's: a recovery that is removing a device has no button here
+        // a removal's sets no audit key; a rotation's does
+        if (!b.containsKey("audit_pub")) {
+          exact(b, "seq", "wraps_sha256");
+          for (Chains.Revocation r : log.state().pendingRevocations)
+            if (Long.valueOf(r.seq).equals(b.get("seq")) && r.cancelled == null) return one(device(r.target), said("keepDevice"));
+          throw new Refused(WRONG_CHANGE, "no removal waits there");
+        }
         exact(b, "seq", "audit_pub", "wraps_sha256");
         return one(word("newRecoveryCode"), word("cancelRotation"));
       case "policy.widen":

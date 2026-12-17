@@ -19,6 +19,7 @@ import me.jagajaga.suslik.core.circles.Recovery
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.addHeader
+import me.jagajaga.suslik.ui.SusChipsView
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.Tdlib
@@ -70,20 +71,23 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     if (log?.verified() == true) {
       val listed = log.state().approvers.values.filter { !it.revoked() }
       shown = listed.mapTo(HashSet()) { it.key }
-      val rows = listed.map { ap ->
+      val rows = listed.flatMap { ap ->
         // its signed name; the recovery key in the server's words; an unnamed device by its key id
         val name = if (ap.kind == "recovery") log.approverName(ap.key) ?: w("recoveryCode") ?: ap.key.take(8) else deviceName(log, ap.key)
         // provisional (added with the recovery code, 72 h) or suspended (a recovery is removing it), as the answer says
         val st = Circles.approverState(a, ap.key)
         val line = stateLine(st)
-        row(R.id.btn_suslikApproversKey, if (ap.kind == "recovery") R.drawable.baseline_vpn_key_24 else R.drawable.baseline_fingerprint_24,
+        val keep = if (me != null && mayApprove()) Chains.stoppableRemoval(log.state(), ap.key, me, System.currentTimeMillis()) else null
+        listOfNotNull(row(R.id.btn_suslikApproversKey, if (ap.kind == "recovery") R.drawable.baseline_vpn_key_24 else R.drawable.baseline_fingerprint_24,
           name, listOfNotNull(line, listOfNotNull(ap.key.take(8), if (ap.key == me) "✓" else null).joinToString(" ")).joinToString("\n"),
           when {
             st?.state == "suspended" -> SusMemoryRows.RED
             st?.state == "provisional" -> SusMemoryRows.AMBER
             ap.key == me -> SusMemoryRows.GREEN
             else -> SusMemoryRows.BLUE
-          }, ap)
+          }, ap), keep?.let { seq ->
+            said("keepDevice")?.let { chipsRow(R.id.btn_suslikApproversKeep, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, it) to { keepDevice(it, seq) }))) }
+          })
       }
       w("approvers")?.let { addHeader(it) }
       addCard(rows)
@@ -175,6 +179,16 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
       AuditKeys.revoke(l, ap.key, agree, SusCirclesStore.auditSeeds(context()), seed, now)
     }
   }
+
+  /**
+   * Stops a removal the recovery code began: the device signs again and gets the audit keys it missed. No new one is
+   * set. Signed now and sent at once, as [removeDevice].
+   */
+  // feature: approvers.recovery
+  private fun keepDevice(title: String, seq: Long) =
+    approverChange(title, "recovery.cancel", mapOf("seq" to seq), "POST", Circles.RECOVERY + "/cancel", "recovery") { l, agree, now ->
+      AuditKeys.cancel(l, seq, agree, SusCirclesStore.auditSeeds(context()), ByteArray(0), now)
+    }
 
   /** The demo's captures: the page has its answer and the replayed log (what the phone keeps for an offline open). */
   fun demoLoaded(): Boolean = answer != null && SusCirclesStore.log(context())?.verified() == true

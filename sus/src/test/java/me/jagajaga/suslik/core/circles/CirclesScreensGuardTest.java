@@ -453,6 +453,16 @@ public class CirclesScreensGuardTest {
     }
   }
 
+  // a device the recovery code is removing can be kept from a device that may say so, and from no other
+  @Test public void aRemovalWithTheRecoveryCodeCanBeStopped () throws IOException {
+    String ap = code(read(DIR.resolve("SusApproversController.kt")));
+    assertTrue("only where the rules allow it", ap.contains("val keep = if (me != null && mayApprove()) Chains.stoppableRemoval(log.state(), ap.key, me, System.currentTimeMillis()) else null"));
+    assertTrue(ap.contains("keep?.let { seq ->") && ap.contains("to { keepDevice(it, seq) }"));
+    String fn = ap.substring(ap.indexOf("private fun keepDevice("), ap.indexOf("fun demoLoaded("));
+    assertTrue("signed now, sent at once, made again for its retry", fn.contains("approverChange(title, \"recovery.cancel\", mapOf(\"seq\" to seq), \"POST\", Circles.RECOVERY + \"/cancel\", \"recovery\")") && fn.contains("AuditKeys.cancel(l, seq, agree,"));
+    assertFalse("it sets no audit key, so none is kept", fn.contains("newAuditSeed("));
+  }
+
   // an approver change (approver.*, recovery.*, component.*) never reaches circles-queue: every screen that signs one
   // says needsServer = true, and the store sends one at once (or refuses it) even if a screen forgets
   @Test public void anApproverChangeIsNeverQueued () throws IOException {
@@ -465,9 +475,9 @@ public class CirclesScreensGuardTest {
     }
     assertEquals("each carries wraps, so none is signed without them", 0, seen);
     String ap = code(read(DIR.resolve("SusApproversController.kt")));
-    assertEquals("Add device, Remove device and Cancel recovery", 4, ap.split("approverChange\\(", -1).length - 1);
+    assertEquals("Add device, Remove device, Keep this device and Cancel recovery", 5, ap.split("approverChange\\(", -1).length - 1);
     String change = ap.substring(ap.indexOf("private fun approverChange("), ap.indexOf("private fun removeDevice("));
-    assertTrue("all three at once, and wrapped anew for their retry", change.contains("needsServer = true, remake = remake,"));
+    assertTrue("all four at once, and wrapped anew for their retry", change.contains("needsServer = true, remake = remake,"));
     assertTrue("a device he was not shown is named, also in the first prompt", change.contains("Signing.Beside().devices(seen)")
       && ap.contains("shown = listed.mapTo(HashSet()) { it.key }") && ap.contains("val seen = shown\n") && ap.contains("{ removeDevice(ap, seen) }") && ap.contains("ap.key, seen = seen) {"));
     assertEquals("signed nowhere else", 1, ap.split(" signed\\(", -1).length - 1);
@@ -799,7 +809,7 @@ public class CirclesScreensGuardTest {
   // Undo is there for an answer not out yet, with or without a time; its line comes whole from Circles.decidedLine
   @Test public void undoNeedsNoTime () throws IOException {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
-    assertTrue(asks.contains("if (decided != null && Circles.undoable(decided)) w(\"undo\")") && asks.contains("c.answered() -> Circles.decidedLine(decided!!)"));
+    assertTrue(asks.contains("if (mayApprove() && decided != null && Circles.undoable(decided)) w(\"undo\")") && asks.contains("c.answered() -> Circles.decidedLine(decided!!)"));
     for (Path p : screens()) assertFalse(p.getFileName() + " reads slot_at itself", code(read(p)).contains("slot_at"));
   }
 

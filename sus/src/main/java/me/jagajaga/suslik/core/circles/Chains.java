@@ -566,6 +566,21 @@ public final class Chains {
   }
 
   /**
+   * The waiting removal of the device [target] (the recovery code began it) that [key] may stop at [atMs], as the seq
+   * that names it in a recovery.cancel; null when none waits, or the rules would refuse it from this key.
+   */
+  public static Long stoppableRemoval (State st, String target, String key, long atMs) {
+    for (Revocation r : st.pendingRevocations) {
+      if (!r.target.equals(target)) continue;
+      try {
+        approverRule(st, key, "recovery.cancel", Circles.m("seq", r.seq), atMs);
+        return r.seq;
+      } catch (ApproverRefused e) { /* over, cancelled, or not this key's to cancel */ }
+    }
+    return null;
+  }
+
+  /**
    * The approvers chain's rules for one change signed by [key] at [ts] (docs/CIRCLES.md §8.2; frontdesk/chains.py
    * approver_rule, as a reader applies it: no clock, every time rule judged at the change's time, read as
    * {@link State#approversAt}). vectors/approvers-fold.json pins every rule. Throws {@link ApproverRefused} with the
