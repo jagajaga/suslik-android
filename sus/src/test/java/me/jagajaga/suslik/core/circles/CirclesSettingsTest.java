@@ -52,6 +52,22 @@ public class CirclesSettingsTest {
     assertEquals(stop.hash, lifted.body().get("stop"));
   }
 
+  /** Two of his devices each stopped everything: lifting one leaves the other, and the page keeps its button. */
+  @Test public void everyStopIsLiftedOnItsOwn () throws Exception {
+    assertEquals(Collections.emptyList(), log.stops());
+    List<String> made = new ArrayList<>();
+    for (int i = 0; i < 2; i++) {
+      assertTrue(post(Circles.CHANGES, "stop.all", Collections.singletonList(Circles.stopAll(log)), null) instanceof String);
+      made.add(log.state().latest("release", "stop").hash);
+    }
+    assertEquals(made, log.stops());
+    assertTrue(post(Circles.CHANGES, "lift.stop", Collections.singletonList(Circles.liftStop(log, made.get(1))), null) instanceof String);
+    assertEquals("lift.stop", log.state().latest("release", "stop").op());
+    assertEquals("the first still holds", made.subList(0, 1), log.stops());
+    assertTrue(post(Circles.CHANGES, "lift.stop", Collections.singletonList(Circles.liftStop(log, made.get(0))), null) instanceof String);
+    assertEquals(Collections.emptyList(), log.stops());
+  }
+
   /** The trip page's fields: two days from the date pickers, a country, a city or none. */
   @Test public void aTripIsPickedOnItsPage () throws Exception {
     JSONObject o = new JSONObject(Circles.tripContent("2027-03-04", "2027-03-09", " Marvelia ", " "));
