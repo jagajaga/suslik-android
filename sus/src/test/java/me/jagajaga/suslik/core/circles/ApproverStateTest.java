@@ -57,17 +57,18 @@ public class ApproverStateTest {
   }
 
   @Test public void theQueueKeepsNoApproverChange () throws Exception {
-    Circles.Write revoke = new Circles.Write("DELETE", "/approvers/k1", body("approver.revoke", "approvers", "approver.revoke"), "k1", true, false);
-    Circles.Write cancel = new Circles.Write("POST", "/recovery/cancel", body("recovery.cancel", "approvers", "recovery.cancel"), "recovery", false, false);
-    Circles.Write byLeaf = new Circles.Write("POST", "/x", body("change", "release", "contours.set", "approvers", "threshold.set"), "x", false, false);
-    Circles.Write byLeafOp = new Circles.Write("POST", "/x", body("change", "changes", "component.add"), "x", false, false);
-    Circles.Write byEnv = new Circles.Write("POST", "/components", body("component.add"), "c", false, false);
-    Circles.Write decide = new Circles.Write("POST", "/decisions", body("decide", "asks", "decide"), "as_1", false, false);
-    Circles.Write deny = new Circles.Write("POST", "/deny", null, "as_2", false, false);
-    Circles.Write junk = new Circles.Write("POST", "/y", "not json", "as_3", false, false);
+    Circles.Write revoke = new Circles.Write("DELETE", "/approvers/k1", body("approver.revoke", "approvers", "approver.revoke"), "k1", "");
+    Circles.Write cancel = new Circles.Write("POST", "/recovery/cancel", body("recovery.cancel", "approvers", "recovery.cancel"), "recovery", "");
+    Circles.Write byLeaf = new Circles.Write("POST", "/x", body("change", "release", "contours.set", "approvers", "threshold.set"), "x", "");
+    Circles.Write byLeafOp = new Circles.Write("POST", "/x", body("change", "changes", "component.add"), "x", "");
+    Circles.Write byEnv = new Circles.Write("POST", "/components", body("component.add"), "c", "");
+    Circles.Write decide = new Circles.Write("POST", "/decisions", body("decide", "asks", "decide"), "as_1", "");
+    Circles.Write deny = new Circles.Write("POST", "/deny", null, "as_2", "");
+    Circles.Write junk = new Circles.Write("POST", "/y", "not json", "as_3", "");
     for (Circles.Write w : new Circles.Write[] { revoke, cancel, byLeaf, byLeafOp, byEnv }) assertTrue(w.path, w.approverChange());
     for (Circles.Write w : new Circles.Write[] { decide, deny, junk }) assertFalse(w.path, w.approverChange());
-    Circles.Queue q = new Circles.Queue();
+    OutboxTest.Phone phone = new OutboxTest.Phone();
+    Outbox q = phone.open();
     for (Circles.Write w : new Circles.Write[] { revoke, cancel, byLeaf, byLeafOp }) assertFalse("never queued: " + w.path, q.add(w));
     assertTrue(q.add(decide));
     assertEquals(1, q.items().size());
@@ -80,13 +81,13 @@ public class ApproverStateTest {
       { "/narrow", body("narrow", "asks", "narrow") }, { "/recovery/cancel", body("recovery.cancel", "approvers", "recovery.cancel") } };
     for (String[] r : rows) saved.put(new org.json.JSONObject().put("method", "POST").put("path", r[0]).put("body", r[1]).put("about", "a")
       .put("direct", false).put("needsServer", false).put("idem", "i" + r[0]));
-    Circles.Queue q = Circles.Queue.parse(saved.toString());
-    assertEquals(4, q.items().size());
-    List<Circles.Write> gone = q.dropApproverChanges();
-    assertEquals(java.util.Arrays.asList("/approvers/k1", "/recovery/cancel"), paths(gone));
+    OutboxTest.Phone phone = new OutboxTest.Phone();
+    phone.file = saved.toString();
+    Outbox q = phone.open();
     assertEquals("the rest kept, in order", java.util.Arrays.asList("/decisions", "/narrow"), paths(q.items()));
-    assertTrue("nothing left to drop", q.dropApproverChanges().isEmpty());
-    assertFalse(q.toJson().contains("approver.revoke"));
+    assertEquals("two dropped, and said", 2, q.takeDropped());
+    assertEquals("nothing left to drop", 0, phone.open().takeDropped());
+    assertFalse(phone.file.contains("approver.revoke"));
   }
 
   static List<String> paths (List<Circles.Write> ws) {
@@ -160,7 +161,12 @@ public class ApproverStateTest {
   }
 
   @Test public void aSuspendedDeviceSignsOnlyStopRevokeAndSuspend () {
-    for (String op : Arrays.asList("stop.all", "asker.revoke", "asker.suspend")) assertTrue(op, Circles.suspendedMaySign(op, Collections.singletonList(leaf(op))));
+    Map<String, Object> suspend = Proto.changeLeaf("askers", "asker.suspend", "as_1", 0, DemoCircles.m("asker", "as_1", "on", true)),
+      lift = Proto.changeLeaf("askers", "asker.suspend", "as_1", 0, DemoCircles.m("asker", "as_1", "on", false));
+    assertTrue(Circles.suspendedMaySign("stop.all", Collections.singletonList(Proto.changeLeaf("release", "stop.all", "stop", 0, DemoCircles.m("on", true)))));
+    assertTrue(Circles.suspendedMaySign("asker.revoke", Collections.singletonList(Proto.changeLeaf("askers", "asker.revoke", "as_1", 0, DemoCircles.m("asker", "as_1", "cred_sha256", null)))));
+    assertTrue(Circles.suspendedMaySign("asker.suspend", Collections.singletonList(suspend)));
+    assertFalse("lifting a suspension", Circles.suspendedMaySign("asker.suspend", Collections.singletonList(lift)));
     for (String op : Arrays.asList("approver.add", "approver.revoke", "asker.invite", "policy.widen", "trip.confirm", "recovery.cancel"))
       assertFalse(op, Circles.suspendedMaySign(op, Collections.singletonList(leaf(op))));
     assertFalse("another leaf in the envelope", Circles.suspendedMaySign("asker.revoke", Arrays.asList(leaf("asker.revoke"), leaf("asker.invite"))));

@@ -121,8 +121,12 @@ public final class DemoCircles {
     enabled = on;
   }
 
+  /** The world is the forged one ([setState]). */
+  private static boolean forged;
+
   /**
-   * ready (an enrolled world with asks), enrol (no genesis yet), forged (one card's signature broken), empty (no asks),
+   * ready (an enrolled world with asks), enrol (no genesis yet), forged (one card's signature broken, and one
+   * digest question not the one its signer sealed), empty (no asks),
    * stopped (ready, a confirmed trip, then Stop all release), held (ready, Dana's card with a held draft check),
    * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), no_approval (ready, Dana's
    * card not ready until a standard answer to her is approved), off (404).
@@ -223,7 +227,8 @@ public final class DemoCircles {
     try {
       anchor(defaultBundle());
       seedWorld();
-      if (!"empty".equals(s)) seedAsks("forged".equals(s));
+      forged = "forged".equals(s);
+      if (!"empty".equals(s)) seedAsks(forged);
       if (!"empty".equals(s)) seedTrip();
     } catch (Exception e) {
       throw new IllegalStateException(e);
@@ -344,6 +349,10 @@ public final class DemoCircles {
     a.add(Circles.change(log, "changes", "person.name", "person:" + DANA, m("person", DANA, "name_sha", row(rows, "Dana Kirsch"))));
     a.add(Circles.change(log, "changes", "person.name", "person:" + TOMAS, m("person", TOMAS, "name_sha", row(rows, "Tomas Vell"))));
     a.add(Circles.change(log, "changes", "person.name", "person:" + INES, m("person", INES, "name_sha", row(rows, "Ines Ortega"))));
+    // the contours' names he signed; the others are the server's own names, shown as unverified
+    for (String[] c : new String[][] {{"ct_tr6vp4jc", "Travel"}, {"ct_fa2lk6xe", "Family"}, {"ct_wk3mm8qa", own("Work", "Работа")}}) {
+      a.add(Circles.change(log, "changes", "contour.name", "contour:" + c[0], m("contour", c[0], "name_sha", row(rows, c[1]))));
+    }
     Map<String, String> close = new LinkedHashMap<>();
     close.put("availability", "segments");
     close.put("whereabouts", "city");
@@ -581,6 +590,7 @@ public final class DemoCircles {
     item.put("previous", "ak_DANAPLANS0000003".equals(ask) ? new JSONObject().put("ask", "ak_DANAOLD000000009").put("question", "Free for coffee on Saturday?").put("body", "Alex's Saturday is mostly free.").put("at", at - 9L * 86400000) : JSONObject.NULL);
     item.put("receipt", receipt ? Dcbor.toJson(signedObj("desk-gate", "receipt", m("v", 1L, "k", "receipt", "ask", "ak_OLD" + asker.substring(3), "person", person, "asker", asker, "released_days", 1L, "at", at - 10L * 86400000))) : JSONObject.NULL);
     item.put("learned", JSONObject.NULL);
+    item.put("refusal", new JSONObject().put("text", tIn("en", "refusal", "owner", OWNER)).put("preview", t("refusal", "owner", OWNER)));
     item.put("names", new JSONObject().put("person", "").put("circle", ""));
     item.put("decided", JSONObject.NULL);
     cards.put(ask, item);
@@ -713,7 +723,7 @@ public final class DemoCircles {
    * touches Family (invented), as desk draft-check's would.
    */
   public static Map<String, Object> heldVerdict (String text) {
-    Map<String, Object> detail = m("names", l("Ines Ortega"), "contours", l("ct_fa2lk6xe"), "touched", 2L, "hidden", false);
+    Map<String, Object> detail = m("names", l("Ines Ortega"), "contours", l("ct_fa2lk6xe"), "touched", 2L, "hidden", 0L);
     return m("v", 1L, "k", "verdict", "body_sha256", AskCard.bodySha(text), "class", "held",
       "detail", Seal.seal(Seal.pub(scalar("audit-seed")), "verdict", Dcbor.encode(detail)), "at", System.currentTimeMillis());
   }
@@ -966,34 +976,70 @@ public final class DemoCircles {
     o.put("lines", lines);
     o.put("expiring", new JSONArray());
     JSONArray qs = new JSONArray();
-    // the trip question is the demo's own: desk-core's digest (desk_digest.py at e7800330) builds only calendar, seen
-    // and lapsed questions so far. Its words are the pack's digest.trip*, the question's shape the sealed digest item's;
-    // nothing here says desk-core sends one.
+    // the day signer's questions, as desk_digest.py builds them: one calendar it has no class for, and the changes since
+    // he last looked ("Seen all"), until he answers each
     if (genesis != null && !cards.isEmpty()) {
-      Map<String, Object> trip = m("trip", "tr_lisbon2q", "sha", Proto.hx("demo-trip".getBytes(StandardCharsets.UTF_8)), "contours", l("ct_tr6vp4jc"));
-      Map<String, Object> q = m("v", 1L, "kind", "trip", "text", t("digest.trip", "place", "Port Ostrin", "from", ownDay(38), "to", ownDay(44)),
-        "detail", Plural.word(k -> "lang".equals(k) ? ownerLang() : pack(ownerLang()).optJSONObject("t").optString(k, null), "digest.trip_detail", 3).replace("{count}", "3"),
-        "answers", l(m("id", "yes", "label", t("digest.trip_yes"), "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, false))),
-          m("id", "no", "label", t("digest.trip_no"), "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_lisbon2q", "body", withDeleted(trip, true)))));
-      String sealed = Seal.seal(Seal.pub(scalar("audit-seed")), "digest", Dcbor.encode(q));
-      Map<String, Object> item = m("v", 1L, "k", "digest", "id", "dq_trip1", "kind", "trip", "seq", 7L, "sealed_sha256", Proto.hx(Proto.unb64u(sealed)));
-      qs.put(new JSONObject().put("id", "dq_trip1").put("from", "day-signer").put("item", Dcbor.toJson(signedObj("day-signer", "digest", item))).put("sealed", sealed));
+      CircleLog log = log();
+      if (log.state().latest("changes", "calendar:" + ROWING) == null) {
+        JSONObject q = question(8, calendarQuestion());
+        if (forged) q.put("sealed", question(8, seenQuestion()).get("sealed"));
+        qs.put(q);
+      }
+      if (log.state().latest("changes", "seen") == null) qs.put(question(9, seenQuestion()));
     }
     o.put("questions", qs).put("marks", new JSONArray()).put("summary", genesis != null && !cards.isEmpty() ? autoSummary(day(0)) : JSONObject.NULL);
     return o;
   }
 
-  /** A person's past questions and answers, each sealed to the audit key (purpose history) as dCBOR {text} (invented). */
+  /** The demo's calendars as the server names them in public: the hash of their id. The second has no class yet. */
+  static final String HOME = Proto.hx(Proto.ascii("cal_home")), ROWING = Proto.hx(Proto.ascii("cal_rowing"));
+
+  private static JSONObject question (long seq, Map<String, Object> q) throws JSONException {
+    String sealed = Seal.seal(Seal.pub(scalar("audit-seed")), "digest", Dcbor.encode(q)), id = Proto.dhash(q).substring(0, 32);
+    Map<String, Object> item = m("v", 1L, "k", "digest", "id", id, "kind", q.get("kind"), "seq", seq, "sealed_sha256", Proto.hx(Proto.ascii(sealed)));
+    return new JSONObject().put("id", id).put("from", "day-signer").put("item", Dcbor.toJson(signedObj("day-signer", "digest", item))).put("sealed", sealed);
+  }
+
+  private static Map<String, Object> calendarQuestion () {
+    String name = own("Rowing club", "Гребной клуб");
+    List<Object> answers = l();
+    for (String cls : new String[] {"mine", "shared", "not_mine"}) {
+      answers.add(m("id", cls, "label", t("digest." + cls), "change", m("chain", "changes", "op", "calendar.classify", "obj", "calendar:" + ROWING, "body", m("calendar", ROWING, "class", cls))));
+    }
+    return m("v", 1L, "kind", "calendar", "text", t("digest.calendar", "name", name), "detail", t("digest.calendar_detail", "account", own("home", "дом"), "events", "4"), "answers", answers, "name", name);
+  }
+
+  private static Map<String, Object> seenQuestion () {
+    String[][] changes = {   // invented: a lunch that left the calendar, a dentist moved, a dinner new
+      {"ev_lunch", "removed", "2", "14:00", null}, {"ev_dentist", "changed", "3", "11:00", own("Dentist", "Стоматолог")}, {"ev_dinner", "new", "4", "19:00", own("Dinner with Ines", "Ужин с Инес")},
+    };
+    List<Object> items = l(), entries = l();
+    StringBuilder detail = new StringBuilder();
+    for (String[] c : changes) {
+      boolean removed = "removed".equals(c[1]);
+      List<Object> it = l(c[0], removed ? "" : "2026-12-10T08:00:00Z", removed ? "" : Proto.hx(Proto.ascii(c[0])));
+      String date = ownDay(Integer.parseInt(c[2])), label = t("digest." + c[1]);
+      items.add(it);
+      entries.add(m("item", it, "kind", c[1], "label", label, "date", date, "time", c[3], "title", c[4]));
+      detail.append(detail.length() == 0 ? "" : "\n").append(t("digest.seen_line", "date", date, "when", c[3], "title", removed ? "(" + label + ")" : c[4]));
+    }
+    return m("v", 1L, "kind", "seen", "text", t("digest.seen", "count", String.valueOf(changes.length)), "detail", detail.toString(), "answers",
+      l(m("id", "seen_all", "label", t("digest.seen_all"), "change", m("chain", "changes", "op", "calendar.seen", "obj", "seen", "body", m("items", items)))), "entries", entries);
+  }
+
+  /** A person's past questions and answers as desk-core's audit rows, each sealed to the audit key (purpose audit; invented). */
   static JSONArray history () throws JSONException {
     String pub = Seal.pub(scalar("audit-seed"));
-    String[][] past = {
-      {"ak_DANAHIST00000001", "Free for coffee on Saturday? · Alex's Saturday is mostly free.", "5"},
-      {"ak_DANAHIST00000002", "Are you around for the Marvelia trip planning call? · Alex is busy that afternoon.", "12"},
+    Object[][] past = {
+      {"ak_DANAHIST00000001", 5L, m("auto", "Alex's Saturday is mostly free.")},
+      {"ak_DANAHIST00000001", 5L, m("question", "Free for coffee on Saturday?")},
+      {"ak_DANAHIST00000002", 12L, m("do", "owner", "body", "Busy that afternoon. Friday?")},
+      {"ak_DANAHIST00000002", 12L, m("question", "Are you around for the Marvelia trip planning call?")},
     };
     JSONArray out = new JSONArray();
-    for (String[] h : past) {
-      long at = System.currentTimeMillis() - Long.parseLong(h[2]) * 86400000L;
-      out.put(new JSONObject().put("ask", h[0]).put("at", at).put("sealed", Seal.seal(pub, "history", Dcbor.encode(m("text", h[1])))));
+    for (Object[] h : past) {
+      long at = System.currentTimeMillis() - (Long) h[1] * 86400000L;
+      out.put(new JSONObject().put("ask", h[0]).put("at", at).put("sealed", Seal.seal(pub, "audit", Dcbor.encode(h[2]))));
     }
     return out;
   }
@@ -1055,17 +1101,10 @@ public final class DemoCircles {
         results.put(r.put("state", "changed").put("code", "stale_card").put("slot_at", JSONObject.NULL).put("line", "This ask changed. Decide again."));
         continue;
       }
-      long slot = (System.currentTimeMillis() / 1800000 + 1) * 1800000 + 7 * 60000;
-      item.put("decided", new JSONObject().put("state", "queued").put("slot_at", slot).put("line", "Goes at the next slot."));
-      results.put(r.put("state", "queued").put("code", JSONObject.NULL).put("slot_at", slot).put("line", "Goes at the next slot."));
+      item.put("decided", new JSONObject().put("state", "queued").put("slot_at", JSONObject.NULL).put("line", words().getString("decided.queued.untimed")));
+      results.put(r.put("state", "queued").put("code", JSONObject.NULL).put("slot_at", JSONObject.NULL));   // when it goes is the gate's to say, later
     }
     return new JSONObject().put("results", results).put("applied", applied()).put("words", words());
-  }
-
-  static Map<String, Object> withDeleted (Map<String, Object> m, boolean deleted) {
-    Map<String, Object> out = new LinkedHashMap<>(m);
-    out.put("deleted", deleted);
-    return out;
   }
 
   static JSONObject approvers () throws JSONException {
@@ -1101,14 +1140,17 @@ public final class DemoCircles {
       .put(new JSONObject().put("id", "recommendation").put("precisions", new JSONArray().put("none").put("quotable")))
       .put(new JSONObject().put("id", "preference").put("precisions", new JSONArray().put("none").put("quotable")))
       .put(new JSONObject().put("id", "status").put("precisions", new JSONArray().put("none").put("quotable"))));
+    // desk-core's presets: generated from the contours and the intents, with no line of their own
     o.put("presets", new JSONArray()
-      .put(new JSONObject().put("id", "p1").put("line", "Free or busy by day, and the country you are in").put("policy", new JSONObject()
-        .put("contours", new JSONArray()).put("intents", new JSONObject().put("availability", "free_busy_day").put("whereabouts", "country"))
-        .put("trip_lead_days", 3).put("quotes_auto", false))));
+      .put(new JSONObject().put("id", "p1").put("line", "").put("policy", new JSONObject().put("contours", new JSONArray())
+        .put("intents", new JSONObject().put("availability", "free_busy_day").put("whereabouts", "country")).put("trip_lead_days", 3).put("quotes_auto", false)))
+      .put(new JSONObject().put("id", "p2").put("line", "").put("policy", new JSONObject().put("contours", new JSONArray().put("ct_tr6vp4jc").put("ct_fa2lk6xe"))
+        .put("intents", new JSONObject().put("availability", "free_busy_travel_day").put("whereabouts", "city")).put("trip_lead_days", 3).put("quotes_auto", false))));
     o.put("contours", new JSONArray()
       .put(new JSONObject().put("id", "ct_tr6vp4jc").put("name", "Travel").put("never_out", false).put("quotable_ok", true))
       .put(new JSONObject().put("id", "ct_fa2lk6xe").put("name", "Family").put("never_out", false).put("quotable_ok", true))
       .put(new JSONObject().put("id", "ct_wk3mm8qa").put("name", own("Work", "Работа")).put("never_out", false).put("quotable_ok", false))
+      .put(new JSONObject().put("id", "ct_ts3gu7ko").put("name", "Tastes").put("never_out", false).put("quotable_ok", true))
       .put(new JSONObject().put("id", "ct_hl9qq2zd").put("name", "Health").put("never_out", true).put("quotable_ok", false)));
     o.put("versions", new JSONObject());
     return o;
@@ -1125,10 +1167,9 @@ public final class DemoCircles {
         // opened: the first device registered from the link (a day ago, invented); used once one is confirmed
         long openedAt = System.currentTimeMillis() - 86400000L;
         String state = a.revoked ? "revoked" : a.creds.isEmpty() ? "not_opened" : a.creds.containsValue("confirmed") ? "used" : "awaiting_confirmation";
-        String day = java.time.Instant.ofEpochMilli(openedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString();
         invites.put(new JSONObject().put("asker", a.id).put("state", state).put("expires_at", a.expiresAt)
           .put("opened_at", a.creds.isEmpty() ? JSONObject.NULL : openedAt)
-          .put("line", words().optString("line.invite." + state).replace("{date}", day)));
+          .put("line", words().optString("line.invite." + state)));   // {date} is the app's to fill, as desk-core leaves it
         String pubKey = askerPubs.get(a.id);
         for (Map.Entry<String, String> c : a.creds.entrySet()) {
           // Tomas' passkey may have been copied (invented: desk-gate refused a sign-in two hours ago), flagged until the
@@ -1210,12 +1251,16 @@ public final class DemoCircles {
     o.put("owner_name", new JSONObject().put("value", OWNER));
     o.put("digest", new JSONObject().put("times", new JSONArray().put("09:00").put("19:00")));
     o.put("quiet", new JSONObject().put("from", "22:00").put("to", "08:00"));
-    o.put("delivery", "slots").put("send_now_line", "Send now shows people when you answered.");
+    o.put("delivery", "slots").put("send_now_line", words().getString("delivery.nowUnavailable"));
     o.put("urgent", new JSONArray().put(CLOSE));
     o.put("wording", new JSONArray());
     // the server words each calendar's, trip's and the asker address's line (core words); empty: none read yet
     JSONArray cals = new JSONArray();
-    if (!"empty".equals(state)) cals.put(new JSONObject().put("id", "cal_home").put("class", "mine").put("line", words().optString("calendar.mine")));
+    if (!"empty".equals(state)) {
+      cals.put(new JSONObject().put("id", HOME).put("class", "mine").put("line", words().optString("calendar.mine")));
+      Chains.Record c = log().state().latest("changes", "calendar:" + ROWING);
+      if (c != null) cals.put(new JSONObject().put("id", ROWING).put("class", c.body().get("class")).put("line", words().optString("calendar." + c.body().get("class"))));
+    }
     o.put("calendars", cals);
     o.put("segments", new JSONObject().put("tz", "Europe/Lisbon").put("days", new JSONArray()));
     o.put("trips", trips());

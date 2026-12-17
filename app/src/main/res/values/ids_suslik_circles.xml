@@ -15,6 +15,8 @@
   <item name="edit_suslikTripCountry" type="id"/>
   <item name="edit_suslikTripCity" type="id"/>
   <item name="btn_suslikAskHeldReason" type="id"/>
+  <item name="btn_suslikSignLine" type="id"/>
+  <item name="btn_suslikCirclesNarrow" type="id"/>
   <item name="btn_suslikAskerCanAsk" type="id"/>
   <item name="btn_suslikAskerCircle" type="id"/>
   <item name="btn_suslikAskerDevice" type="id"/>

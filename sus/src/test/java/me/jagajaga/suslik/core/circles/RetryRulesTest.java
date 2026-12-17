@@ -90,7 +90,7 @@ public class RetryRulesTest {
     assertEquals("never before it", 1795620000000L, Circles.retryTs(1795620000000L, 1000, 900));
   }
 
-  @Test public void aQueuedWriteIsSignedAgainOnceAndKeepsWhatRidesBeside () {
+  @Test public void aQueuedWriteIsSignedAgainOnceAndKeepsWhatRidesBeside () throws Exception {
     Map<String, Object> leaf = Proto.changeLeaf("release", "asks.decide1", "ak_X", 0, new LinkedHashMap<>());
     Map<String, Object> item = new LinkedHashMap<>();
     item.put("leaf", leaf);
@@ -109,18 +109,14 @@ public class RetryRulesTest {
     assertEquals("asks.decide1", Circles.opOf(body));
     assertEquals(extra, Circles.extraOf(body));
 
-    Circles.Queue q = new Circles.Queue();
-    Circles.Write w = new Circles.Write("POST", "/api/v1/circles/asks/decide", body, "ak_X", false, false);
-    assertTrue(q.add(w));
-    Circles.Write waiting = w.needsResign();
-    assertTrue(q.replace(w, waiting));
-    Circles.Queue kept = Circles.Queue.parse(q.toJson());
-    assertTrue("it waits for its new signature, across a restart", kept.first().resign);
-    assertFalse(kept.first().resigned);
-    Circles.Write again = kept.first().resignedAs("{\"new\": 1}");
-    assertTrue(kept.replace(kept.first(), again));
-    Circles.Write k2 = Circles.Queue.parse(kept.toJson()).first();
-    assertFalse("sent again", k2.resign);
+    Circles.Write w = new Circles.Write("POST", "/api/v1/circles/asks/decide", body, "ak_X", "Free on Tuesday.");
+    Circles.Write kept = Circles.Write.of(w.needsResign(HEADS).json());
+    assertTrue("it waits for its new signature, across a restart", kept.resign());
+    assertEquals("with the heads the server named, and what he signed", HEADS, kept.resignAt);
+    assertEquals("Free on Tuesday.", kept.shown);
+    assertFalse(kept.resigned);
+    Circles.Write k2 = Circles.Write.of(kept.resignedAs("{\"new\": 1}").json());
+    assertFalse("sent again", k2.resign());
     assertTrue("its one retry is spent, across a restart", k2.resigned);
     assertNotEquals("a new envelope, a new Idempotency-Key", w.idem, k2.idem);
     assertEquals("{\"new\": 1}", k2.body);
@@ -136,11 +132,12 @@ public class RetryRulesTest {
     assertTrue("by its leaf too", Circles.signedAtSend("asks.decide1", leaves));
     assertFalse("a release change is not", Circles.signedAtSend("contours.set", Arrays.asList(Proto.changeLeaf("release", "contours.set", "contours", 0, new LinkedHashMap<>()))));
     String body = "{\"env\": {\"op\": \"heads.accept\"}, \"leaves\": [{\"leaf\": {\"chain\": \"release\", \"op\": \"heads.accept\"}}], \"sig\": \"x\"}";
-    Circles.Queue q = new Circles.Queue();
-    assertFalse("never queued", q.add(new Circles.Write("POST", "/api/v1/circles/changes", body, "heads", false, false)));
-    Circles.Queue old = Circles.Queue.parse("[{\"method\": \"POST\", \"path\": \"/api/v1/circles/changes\", \"body\": " + org.json.JSONObject.quote(body) + ", \"idem\": \"i\"}]");
-    assertEquals("one an older version queued is dropped", 1, old.dropApproverChanges().size());
-    assertEquals(0, old.size());
+    OutboxTest.Phone phone = new OutboxTest.Phone();
+    assertFalse("never queued", phone.open().add(new Circles.Write("POST", "/api/v1/circles/changes", body, "heads", "")));
+    phone.file = "[{\"method\": \"POST\", \"path\": \"/api/v1/circles/changes\", \"body\": " + org.json.JSONObject.quote(body) + ", \"idem\": \"i\"}]";
+    Outbox old = phone.open();
+    assertEquals("one an older version queued is dropped", 1, old.takeDropped());
+    assertEquals(0, old.items().size());
   }
 
   @Test public void desksOwnWordsAreShownAsTheyAre () {

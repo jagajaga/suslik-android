@@ -167,46 +167,58 @@ object SusApproverKey {
   fun canSign(c: ViewController<*>): Boolean = SusDemo.isActive ||
     BiometricManager.from(c.context()).canAuthenticate(BIOMETRIC_STRONG or DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
 
+  /** Why there is no signature: he cancelled, this phone's key is gone for good, or the phone could not. */
+  enum class Stop { CANCELLED, KEY_GONE, FAILED }
+
   /**
    * Signs [message] (the envelope's bytes: label ‖ C ‖ heads.approvers ‖ root) right after the owner's fingerprint,
-   * face or passcode. [done] gets the raw r‖s signature, or null when he cancelled or it failed (already said).
+   * face or passcode, the prompt saying [lines]: what he signs ("" when he has just read it on a sheet or a page). [done]
+   * gets the raw r‖s signature; without one, [stopped] says why.
    */
-  fun sign(c: ViewController<*>, title: String, what: String, message: ByteArray, done: (ByteArray?) -> Unit) {
+  fun sign(c: ViewController<*>, title: String, what: String, lines: String, message: ByteArray, stopped: (Stop) -> Unit, done: (ByteArray) -> Unit) {
     if (SusDemo.isActive) {
       // the demo's stand-in for the prompt: the app's own option sheet, tapped like the real one
-      c.showOptions("$title\n$what", intArrayOf(R.id.btn_suslikSecureTouch, R.id.btn_cancel),
+      var picked = false
+      val sheet = c.showOptions(listOf(title, what, lines).filter { it.isNotEmpty() }.joinToString("\n"), intArrayOf(R.id.btn_suslikSecureTouch, R.id.btn_cancel),
         arrayOf(title, c.context().getString(R.string.Cancel)),
         intArrayOf(ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL),
         intArrayOf(R.drawable.baseline_fingerprint_24, R.drawable.baseline_cancel_24)) { _, id ->
-        done(if (id == R.id.btn_suslikSecureTouch) Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), message)) else null)
+        picked = true
+        if (id == R.id.btn_suslikSecureTouch) done(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), message))) else stopped(Stop.CANCELLED)
         true
       }
+      if (sheet == null) return stopped(Stop.FAILED)
+      sheet.setDismissListener { if (!picked) stopped(Stop.CANCELLED) }   // tapped away, as Back on the real prompt
       return
     }
-    val activity = c.context() as? FragmentActivity ?: return done(null)
+    val activity = c.context() as? FragmentActivity ?: return stopped(Stop.FAILED)
     val signature = try {
       Signature.getInstance("SHA256withECDSA").apply { initSign(store().getKey(ALIAS, null) as PrivateKey) }
-    } catch (e: KeyPermanentlyInvalidatedException) { // fingerprints or the lock changed: this key is gone for good
-      return done(null)
+    } catch (e: KeyPermanentlyInvalidatedException) {
+      // the fingerprints or the lock changed: this key is gone for good, and the next one made here is another device
+      runCatching { store().deleteEntry(ALIAS) }
+      return stopped(Stop.KEY_GONE)
     } catch (e: Exception) {
-      return done(null)
+      android.util.Log.w("Suslik", "circles: no approver key to sign with", e)
+      return stopped(Stop.FAILED)
     }
     val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
       override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-        val s = result.cryptoObject?.signature ?: return done(null)
-        done(runCatching { s.update(message); Proto.derToRaw(s.sign()) }.getOrNull())
+        val sig = runCatching { result.cryptoObject!!.signature!!.let { s -> s.update(message); Proto.derToRaw(s.sign()) } }.getOrNull()
+        if (sig != null) done(sig) else stopped(Stop.FAILED)
       }
 
       override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-        if (errorCode != BiometricPrompt.ERROR_USER_CANCELED && errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON && errorCode != BiometricPrompt.ERROR_CANCELED) {
-          UI.showToast(errString.toString(), Toast.LENGTH_LONG)
-        }
-        done(null)
+        val cancelled = errorCode == BiometricPrompt.ERROR_USER_CANCELED || errorCode == BiometricPrompt.ERROR_NEGATIVE_BUTTON || errorCode == BiometricPrompt.ERROR_CANCELED
+        // the system's own reason (too many tries, no screen lock), then that nothing was signed
+        if (!cancelled) UI.showToast(errString.toString(), Toast.LENGTH_LONG)
+        stopped(if (cancelled) Stop.CANCELLED else Stop.FAILED)
       }
     })
     val info = BiometricPrompt.PromptInfo.Builder()
-      .setTitle(title)
+      .setTitle(title.ifEmpty { what })
       .setSubtitle(what)
+      .setDescription(lines)
       .setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)
       .setConfirmationRequired(true)
     prompt.authenticate(info.build(), BiometricPrompt.CryptoObject(signature))

@@ -33,6 +33,7 @@ import org.thunderdog.challegram.ui.ListItem
 // feature: approvers.manage, approvers.recovery
 class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikCirclesEnrol
+  override fun codeShown(): Boolean = true
 
   private enum class Step { START, TOFU, MAKING, CODE, SENT, DONE, NEW_DEVICE }
 
@@ -51,7 +52,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     val g = genesis ?: return@buildList
     when (step) {
       Step.START -> {
-        text(g.optString("text"))
+        text(line(g, "text"))
         val rows = ArrayList<ListItem>()
         if (g.optString("state") == "waiting") {
           w("scan")?.let { rows += button(R.id.btn_suslikEnrolScan, R.drawable.xt3000_baseline_qrcode_scan_24, it, SusMemoryRows.GREEN) }
@@ -71,7 +72,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
           cw.get("tofu.terminal")?.let { button(R.id.btn_suslikEnrolTofuTerminal, R.drawable.baseline_cancel_24, it, SusMemoryRows.BLUE) },
         ))
       }
-      Step.MAKING -> text(g.optString("text"))
+      Step.MAKING -> text(line(g, "text"))
       Step.CODE -> material?.let { m ->
         w("recoveryShown")?.let { text(it, true) }
         addCard(listOf(row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(m.typedCode()), w("recoveryTypeBack"), SusMemoryRows.AMBER)))
@@ -79,9 +80,9 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
       Step.SENT -> bundle?.let { b ->
         val fp = Enrolment.fingerprint(b)
         addCard(listOf(row(R.id.btn_suslikEnrolFingerprint, R.drawable.baseline_fingerprint_24, Proto.shortFingerprint(fp), cw.get("genesis.compare"), SusMemoryRows.BLUE)))
-        text(g.optString("text"))
+        text(line(g, "text"))
       }
-      Step.DONE -> text(g.optString("text"))
+      Step.DONE -> text(line(g, "text"))
       Step.NEW_DEVICE -> deviceSecret?.let { secret ->
         addCard(listOf(qrRow(R.id.btn_suslikEnrolQr, Enrolment.deviceQr(secret)),
           row(R.id.btn_suslikEnrolCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(Proto.typedCode(secret)),
@@ -95,7 +96,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
   override fun onClick(v: View) {
     when (v.id) {
       R.id.btn_suslikEnrolScan -> SusQr.scan(this, v) { text -> took(text) }
-      R.id.btn_suslikEnrolType -> ask(w("typeCode") ?: return, "") { typed -> runCatching { Enrolment.parse(typed) }.isSuccess.also { ok -> if (ok) took(typed) } }
+      R.id.btn_suslikEnrolType -> askCode(w("typeCode") ?: return) { typed -> runCatching { Enrolment.parse(typed) }.isSuccess.also { ok -> if (ok) took(typed) } }
       R.id.btn_suslikEnrolTofuContinue -> {
         val secret = genesis?.optString("tofu_secret")?.let { runCatching { Proto.unb64u(it) }.getOrNull() } ?: return
         make(Enrolment.parse(Proto.typedCode(secret)), true)
@@ -104,15 +105,15 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
       R.id.btn_suslikEnrolCode -> {
         if (step != Step.CODE) return
         val m = material ?: return
-        ask(w("recoveryTypeBack") ?: return, "") { typed ->
-          if (!Enrolment.typedBack(m.recoveryCode, typed)) return@ask false
+        askCode(w("recoveryTypeBack") ?: return) { typed ->
+          if (!Enrolment.typedBack(m.recoveryCode, typed)) return@askCode false
           sendBundle()
           true
         }
       }
       R.id.btn_suslikEnrolNewDevice -> newDevice()
       R.id.btn_suslikEnrolScanPins -> SusQr.scan(this, v) { text -> pins(text) }
-      R.id.btn_suslikEnrolRecover -> ask(w("recover") ?: return, "") { typed -> recover(typed); true }
+      R.id.btn_suslikEnrolRecover -> askCode(w("recover") ?: return) { typed -> recover(typed); true }
     }
   }
 
@@ -136,7 +137,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     step = Step.MAKING
     rebuild()
     Thread {
-      val m = Enrolment.material(comps)
+      val m = Enrolment.material()
       UI.post {
         if (isDestroyed) return@post
         material = m
@@ -195,9 +196,11 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
    */
   private fun newDevice() {
     val pub = SusApproverKey.ensure() ?: return UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
-    val agree = SusApproverKey.agreePub()
+    // without its agreement key (Android 11 and older have none) this phone could never be given the audit key: it is not
+    // offered to the other device at all, and says so
+    val agree = SusApproverKey.agreePub() ?: return UI.showToast(w("cannotConfirm") ?: cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
     val secret = Proto.random(16)
-    val body = JSONObject().put("pub", pub).put("agree_pub", agree ?: JSONObject.NULL).put("mac", Enrolment.pendingMac(secret, pub, agree)).toString()
+    val body = JSONObject().put("pub", pub).put("agree_pub", agree).put("mac", Enrolment.pendingMac(secret, pub, agree)).toString()
     SusCirclesStore.send(tdlib, "POST", Circles.APPROVERS + "/pending", body, java.util.UUID.randomUUID().toString()) { json, e ->
       if (json == null) return@send refusedWrite(e)
       deviceSecret = secret
@@ -263,9 +266,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
             val log = CircleLog(Proto.fingerprint(g))
             log.merge(logs)
             val st = log.state()
-            val rot = st.records["approvers"]!!.lastOrNull { it.op() == "recovery.rotate" }
-            val expected = (rot?.body()?.get("blob_sha256") ?: st.genesis["blob_sha256"]) as String
-            val contents = Enrolment.recover(codeBytes, Proto.unb64u(blob.getString("blob")), expected, st.genesis, st.effectiveRecoveryPub(System.currentTimeMillis()))
+            val contents = Enrolment.recover(codeBytes, Proto.unb64u(blob.getString("blob")), st, System.currentTimeMillis())
             val recId = Proto.keyId(Proto.pubOfScalar(contents.recoveryApprover))
             val leaf = Enrolment.addLeaf(log, pub)
             // signed now, and again at the server's time for its one clock retry (SusCirclesStore.sendAtOnce); this log

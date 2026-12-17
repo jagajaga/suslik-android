@@ -232,6 +232,17 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   with a line saying it needs the server). Demo: sus `DemoMemorySources` (a neutral real-shaped answer joined with the
   demo's data health), `settings/demo-memory-source-<id>`, `settings/demo-memory-sources-offline|online`; smoke page
   `memory-sources`. Tests: `MemorySourcesTest`, `MemorySourcesQueueTest`.
+- What circles signs (`circles/`, sus `core/circles`): the app signs only what it shows. `Signing` alone turns a change,
+  a digest answer or a decision into the lines he reads, and alone makes what `SusCirclesStore.signed` accepts; a change
+  with no line, another change than its button's, or a grant under a name the signed log does not have is refused. What
+  fits the fingerprint prompt stands in it, the rest on a sheet first (`SusSignSheet`). `Outbox` keeps a signed change in
+  the app's files before it is first sent and sends it at launch, on return and when the network is back, until the
+  server takes it or refuses it (a 4xx; a server in trouble refuses nothing, and a 401 waits for the next sign-in); a decision ends unsent after
+  24 hours, and a change he takes back (on, then off) as soon as he does; a narrowing
+  (Stop all, a revocation, Undo, an automatic switch off) also goes straight to the asker page at the same moment, and
+  the screen says which of the two has it. A server word with a {placeholder} nobody filled is never shown
+  (`Circles.filled`). Tests: `AppSigningVectorsTest` (the server's own signed and sealed objects), `SigningTest`,
+  `OutboxTest`, `UnfilledWordsTest`, `CirclesScreensGuardTest`.
 - Memory ▸ Contours (circles phase 1; `memory/SusContoursController` and the `SusContour*` screens, sus `Contours`,
   `ContoursQueue`; features `contours.review`, `contours.edit`, `contours.floors`, `contours.quote`, `statements.edit`):
   a row on the Memory page only while GET /api/v1/contours answers (a 404, a server without circles, forgets the copy

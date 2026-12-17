@@ -123,6 +123,7 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
 
     Log.i("MainActivity.onCreate");
     me.jagajaga.suslik.ui.SusTime.install(this); // Suslik: times in the phone's zone, locale and 12/24 hours
+    me.jagajaga.suslik.circles.SusCirclesStore.start(this); // Suslik: a signed change that waits (Stop all) is sent without a tap
     me.jagajaga.suslik.ui.glass.Glass.watchFrames(this); // Suslik: frame times logged; a hang pauses the frosted bar
 
     handler = new Handler(Looper.getMainLooper());

@@ -23,10 +23,10 @@ import javax.crypto.spec.SecretKeySpec;
  * 26 base32 characters, shown once and never stored. Argon2id(the 16 code bytes, blob.salt, t = 3, m = 256 MiB, p = 1,
  * 64 bytes) gives the recovery X-Wing seed ([0:32]) and the blob key ([32:64]). The blob, kept on the server as
  * anchor/recovery-blob.cbor, is {v, salt, nonce, ct}: AES-256-GCM under the blob key of dCBOR({recovery_approver: hex
- * P-256 scalar, audit_seeds: [hex], pins: {components, recovery_pub}}), aad "suslik-recovery-blob-v1": the pins are
- * hex(sha256(dCBOR(components))) and the recovery X-Wing key (the genesis' own fingerprint cannot be inside a blob whose
- * hash the genesis carries). A gateway cannot forge it:
- * only the code gives its key.
+ * P-256 scalar, audit_seeds: [hex], pins: {components, recovery_pub, genesis}}), aad "suslik-recovery-blob-v1". The pins:
+ * hex(sha256(dCBOR(the genesis' own components))), the recovery X-Wing key this very code gives, and the genesis as far as
+ * a blob whose hash the genesis carries can name it ({@link Enrolment#genesisPin}). A gateway cannot forge it: only the
+ * code gives its key.
  */
 public final class Recovery {
   private Recovery () { }
@@ -60,14 +60,13 @@ public final class Recovery {
   public static final class Contents {
     public final byte[] recoveryApprover;
     public final List<byte[]> auditSeeds;
-    /** The pins: the components hash and the recovery public key. */
-    public final String components, recoveryPub;
+    /** {components, recovery_pub, genesis} as the blob has them: nothing is trusted before {@link Enrolment#pinned} checks them. */
+    public final Map<String, Object> pins;
 
-    public Contents (byte[] recoveryApprover, List<byte[]> auditSeeds, String components, String recoveryPub) {
+    public Contents (byte[] recoveryApprover, List<byte[]> auditSeeds, Map<String, Object> pins) {
       this.recoveryApprover = recoveryApprover;
       this.auditSeeds = auditSeeds;
-      this.components = components;
-      this.recoveryPub = recoveryPub;
+      this.pins = pins;
     }
 
     /** The newest audit seed (a rotation appends). */
@@ -105,10 +104,7 @@ public final class Recovery {
     List<Object> seeds = new ArrayList<>();
     for (byte[] s : c.auditSeeds) seeds.add(Proto.hex(s));
     pt.put("audit_seeds", seeds);
-    Map<String, Object> pins = new LinkedHashMap<>();
-    pins.put("components", c.components);
-    pins.put("recovery_pub", c.recoveryPub);
-    pt.put("pins", pins);
+    pt.put("pins", c.pins);
     byte[] nonce = Proto.random(12);
     Map<String, Object> blob = new LinkedHashMap<>();
     blob.put("v", (long) Proto.VERSION);
@@ -142,11 +138,7 @@ public final class Recovery {
     List<byte[]> seeds = new ArrayList<>();
     for (Object s : Dcbor.list(m.get("audit_seeds"), "audit_seeds")) seeds.add(Proto.unhex32(Dcbor.str(s, "an audit seed")));
     if (seeds.isEmpty()) throw new ProtoException("the blob has no audit seed");
-    Map<String, Object> pins = Dcbor.map(m.get("pins"), "pins");
-    if (!pins.keySet().equals(Proto.set("components", "recovery_pub"))) throw new ProtoException("the blob's pins are {components, recovery_pub}");
-    String comps = Dcbor.str(pins.get("components"), "the pinned components");
-    Proto.unhex32(comps);
-    return new Contents(scalar, seeds, comps, Dcbor.str(pins.get("recovery_pub"), "the pinned recovery key"));
+    return new Contents(scalar, seeds, Dcbor.map(m.get("pins"), "pins"));
   }
 
   private static byte[] gcm (boolean encrypt, byte[] key, byte[] nonce, byte[] in) {
