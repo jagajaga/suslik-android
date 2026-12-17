@@ -42,6 +42,8 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   private var showing: String? = null
   /** A new recovery code, shown until he has typed it back and the rotation that makes it the one is taken. */
   private var newCode: Rotating? = null
+  /** The devices the page shows now: one that came since is named before he signs a change of them. */
+  private var shown: Set<String> = emptySet()
 
   /**
    * A rotation made but not sent: [signAt] signs it with the old recovery key, at a time, with a new counter each time and
@@ -65,7 +67,9 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     }
     val me = SusApproverKey.keyId()
     if (log?.verified() == true) {
-      val rows = log.state().approvers.values.filter { !it.revoked() }.map { ap ->
+      val listed = log.state().approvers.values.filter { !it.revoked() }
+      shown = listed.mapTo(HashSet()) { it.key }
+      val rows = listed.map { ap ->
         // its signed name; the recovery key in the server's words; an unnamed device by its key id
         val name = if (ap.kind == "recovery") log.approverName(ap.key) ?: w("recoveryCode") ?: ap.key.take(8) else deviceName(log, ap.key)
         // provisional (added with the recovery code, 72 h) or suspended (a recovery is removing it), as the answer says
@@ -103,7 +107,8 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
       R.id.btn_suslikApproversAdd -> addDevice(v)
       R.id.btn_suslikApproversKey -> (payload(v.tag as? ListItem) as? Chains.Approver)?.takeIf { it.kind == "hardware" && mayApprove() }?.let { ap ->
         val l = log ?: return
-        confirm(deviceName(l, ap.key), w("removeDevice") ?: return, R.drawable.baseline_delete_24) { removeDevice(ap) }
+        val seen = shown
+        confirm(deviceName(l, ap.key), w("removeDevice") ?: return, R.drawable.baseline_delete_24) { removeDevice(ap, seen) }
       }
       R.id.btn_suslikApproversRotate -> askCode(w("recoveryCode") ?: return) { typed -> rotate(typed); true }
       R.id.btn_suslikApproversCancel -> {
@@ -134,10 +139,11 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   /**
    * Signs an approvers change with the wraps it carries and sends it at once, never queued: [make] wraps for the devices
    * the log has, with their keys as far as they are known ([op] on [what] says for whom). It is made again for its retry,
-   * since a device can come or go meanwhile. A device left without the new key is named in the lines he reads.
+   * since a device can come or go meanwhile. A device left without the new key is named in the lines he reads, and so is
+   * one that came after the page showed him [seen]: it stays, and gets the new key too.
    */
   private fun approverChange(
-    title: String, op: String, what: Map<String, Any>, method: String, path: String, about: String, done: () -> Unit = { load() },
+    title: String, op: String, what: Map<String, Any>, method: String, path: String, about: String, done: () -> Unit = { load() }, seen: Set<String> = shown,
     make: (CircleLog, Map<String, String>, Long) -> AuditKeys.Change,
   ) {
     if (changing) return
@@ -146,7 +152,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
       val st = l?.state()
       if (st == null) ready(Result.failure(IllegalStateException()))
       else SusCirclesStore.agreePubs(context(), tdlib, st.wrapDevices(op, what, "", nowMs), again) { agree ->
-        ready(runCatching { make(l, agree, nowMs).let { SusCirclesStore.signing(context(), answer).change(op, listOf(it.leaf), it.beside, null) } })
+        ready(runCatching { make(l, agree, nowMs).let { SusCirclesStore.signing(context(), answer).change(op, listOf(it.leaf), it.beside, Signing.Beside().devices(seen)) } })
       }
     }
     changing = true
@@ -162,9 +168,9 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   }
 
   /** Remove device: signed now and sent at once, never queued (an approver change); offline it is refused. */
-  private fun removeDevice(ap: Chains.Approver) {
+  private fun removeDevice(ap: Chains.Approver, seen: Set<String> = shown) {
     val seed = newAuditSeed()
-    approverChange(w("removeDevice") ?: "", "approver.revoke", mapOf("key" to ap.key), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key) { l, agree, now ->
+    approverChange(w("removeDevice") ?: "", "approver.revoke", mapOf("key" to ap.key), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key, seen = seen) { l, agree, now ->
       AuditKeys.revoke(l, ap.key, agree, SusCirclesStore.auditSeeds(context()), seed, now)
     }
   }

@@ -681,7 +681,7 @@ object SusCirclesStore {
     val key = SusApproverKey.keyId()
     if (l == null || !l.verified() || key == null) return refused(null)
     // the senders refuse every answer while a stop holds, and one kept for later would come as a surprise
-    if (a.op == Circles.DECIDE && stopHolds(ctx)) {
+    if ((a.op == Circles.DECIDE || a.op == Circles.DECIDE1) && stopHolds(ctx)) {
       words.get("stop.detail")?.let { UI.showToast(it, android.widget.Toast.LENGTH_LONG) }
       return stopped()
     }
@@ -718,8 +718,8 @@ object SusCirclesStore {
     val title: String, val what: String, val a: Signing.Approved, val method: String, val path: String, val about: String, val read: Read, val remake: Remake?,
     val refused: (GatewayError?) -> Unit, val stopped: () -> Unit, val done: (String?) -> Unit,
   ) {
-    /** The same to be signed again as [again]: he read the lines when he gave the first signature, unless they changed. */
-    fun again(again: Signing.Approved) = Sending(title, what, again, method, path, about, if (again.text() == a.text()) Read.ON_PAGE else read, remake, refused, stopped, done)
+    /** The same to be signed again as [again]: he read the lines when he gave the first signature; others than those stand on a sheet first. */
+    fun again(again: Signing.Approved) = Sending(title, what, again, method, path, about, if (again.text() == a.text()) Read.ON_PAGE else Read.SHEET, remake, refused, stopped, done)
   }
 
   /**

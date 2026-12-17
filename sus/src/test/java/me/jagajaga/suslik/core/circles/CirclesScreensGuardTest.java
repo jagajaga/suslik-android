@@ -417,6 +417,8 @@ public class CirclesScreensGuardTest {
     assertEquals("Add device, Remove device and Cancel recovery", 4, ap.split("approverChange\\(", -1).length - 1);
     String change = ap.substring(ap.indexOf("private fun approverChange("), ap.indexOf("private fun removeDevice("));
     assertTrue("all three at once, and wrapped anew for their retry", change.contains("needsServer = true, remake = remake,"));
+    assertTrue("a device he was not shown is named, also in the first prompt", change.contains("Signing.Beside().devices(seen)")
+      && ap.contains("shown = listed.mapTo(HashSet()) { it.key }") && ap.contains("val seen = shown\n") && ap.contains("{ removeDevice(ap, seen) }") && ap.contains("ap.key, seen = seen) {"));
     assertEquals("signed nowhere else", 1, ap.split(" signed\\(", -1).length - 1);
     // a seed only this device knows is kept before anything that names its public half is signed
     for (String fn : new String[] {"private fun removeDevice(", "R.id.btn_suslikApproversCancel -> {"}) {
@@ -454,8 +456,10 @@ public class CirclesScreensGuardTest {
     for (String f : new String[] {"SusAsksController.kt", "SusCirclesController.kt", "SusCircleController.kt", "SusAskersController.kt", "SusApproversController.kt"})
       assertTrue(f, code(read(DIR.resolve(f))).contains("banners()"));
     assertTrue("not while the stop itself is on its way", base.contains("w(\"liftStop\")?.takeIf { mayApprove() && SusCirclesStore.outbox(context())?.stopping() != true }"));
+    assertTrue("several stops are one row, and one in force does not read as the button", base.contains("val list = box.rows(SusCirclesStore.log(context()))")
+      && base.contains("val title = if (n.stop() == null) null else if (somewhere) said(\"stop.on\") else w(\"stopAll\")") && base.contains("title ?: oneLine(n.shown)"));
     assertTrue("at once or not at all, every stop", base.contains("save(title, Save.liftStops(log, direct) ?: return load(), needsServer = true, beside = Signing.Beside().stops(direct))"));
-    assertTrue("no answer is signed meanwhile", store.contains("if (a.op == Circles.DECIDE && stopHolds(ctx))"));
+    assertTrue("no answer is signed meanwhile", store.contains("if ((a.op == Circles.DECIDE || a.op == Circles.DECIDE1) && stopHolds(ctx))"));
     assertTrue("pale, and deaf", asks.contains("SusChipsView.Chip(R.drawable.baseline_send_24, it, off = off)") && asks.contains("SusChipsView.Chip(R.drawable.baseline_edit_24, it, off = off)"));
     assertTrue(asks.contains("if (SusCirclesStore.stopHolds(context())) emptyList() else cards"));
     assertTrue(code(read(DIR.resolve("../ui/SusChipsView.kt"))).contains("takeIf { chips.getOrNull(it)?.off != true } ?: -1"));
@@ -491,7 +495,7 @@ public class CirclesScreensGuardTest {
       && once.contains("signAndSend(c, tdlib, s.again(it), n, clock, clockTried, true, wrapsTried) } ?: s.refused(e)"));
     assertTrue("wraps for other devices: the log and the keys read again, then spent", once.contains("s.remake!!.make(true, clock())")
       && once.contains("if (!ok) return@refresh s.refused(e)") && once.contains("signAndSend(c, tdlib, s.again(it), n, clock, clockTried, headsTried, true) } ?: s.refused(e)"));
-    assertTrue("other lines than he read are shown again", store.contains("if (again.text() == a.text()) Read.ON_PAGE else read"));
+    assertTrue("other lines than he read are shown again", store.contains("if (again.text() == a.text()) Read.ON_PAGE else Read.SHEET"));
     assertTrue("the asker page takes the envelope alone", once.contains("direct(narrowing, Circles.body(signed, null), s.a.text(), s.about)"));
     assertTrue("anything else is shown", once.contains("else -> s.refused(e)"));
     // a queued write: OutboxTest has its rules (never a clock retry, one heads retry); here, its new signature

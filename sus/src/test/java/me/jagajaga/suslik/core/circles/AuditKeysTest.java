@@ -246,6 +246,27 @@ public class AuditKeysTest {
     assertTrue("named without the word too: " + lines, lines.get(lines.size() - 1).startsWith(tablet.substring(0, 8)));
   }
 
+  /** A device that came after he opened the page stays and gets the new key: he reads its name before he signs. */
+  @Test public void aDeviceHeWasNotShownIsNamed () throws Exception {
+    addTablet();
+    AuditKeys.Change out = AuditKeys.revoke(log, phone, served(), DemoCircles.auditSeeds(), Proto.random(32), System.currentTimeMillis());
+    Signing s = TestLog.signing(log);
+    int lines = s.change("approver.revoke", Collections.singletonList(out.leaf), out.beside, null).lines.size();
+    for (List<String> shown : Arrays.asList(Arrays.asList(phone, tablet), Collections.singletonList(phone))) {
+      List<Signing.Line> read = s.change("approver.revoke", Collections.singletonList(out.leaf), out.beside, new Signing.Beside().devices(shown)).lines;
+      assertEquals(shown + "", lines + 2 - shown.size(), read.size());
+      if (shown.size() == 1) {
+        assertEquals(tablet.substring(0, 8), read.get(lines).title);
+        assertEquals(TestLog.words().get("line.device.registered"), read.get(lines).detail);
+      }
+    }
+    // one that is out already is no news
+    AuditKeys.Change first = AuditKeys.revoke(log, tablet, served(), DemoCircles.auditSeeds(), Proto.random(32), System.currentTimeMillis());
+    assertTrue(send("DELETE", Circles.APPROVERS + "/" + tablet, first, first.beside) instanceof String);
+    AuditKeys.Change next = AuditKeys.revoke(log, phone, served(), DemoCircles.auditSeeds(), Proto.random(32), System.currentTimeMillis());
+    assertEquals(1, TestLog.signing(log).change("approver.revoke", Collections.singletonList(next.leaf), next.beside, new Signing.Beside().devices(Collections.singletonList(phone))).lines.size());
+  }
+
   @Test public void onlyTheFilesTheChangeNamesGoWithIt () throws Exception {
     addTablet();
     long now = System.currentTimeMillis();

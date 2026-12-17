@@ -295,6 +295,16 @@ public final class Signing {
     private final Map<String, String> calendars = new HashMap<>();
     private final Map<String, String> asks = new HashMap<>();
     private final Set<String> stops = new HashSet<>();
+    private Set<String> devices;
+
+    /**
+     * The approving devices (their key ids) the page showed him before this change of them: each that came since is named in
+     * a line of its own, as it stays and is given what the others are.
+     */
+    public Beside devices (Collection<String> shown) {
+      devices = new HashSet<>(shown);
+      return this;
+    }
 
     /** The stops only the asker page may have ({@link Outbox#pageStops}), for lift.stop. */
     public Beside stops (Collection<String> direct) {
@@ -336,7 +346,7 @@ public final class Signing {
       if (!"change".equals(leaf.get("t")) || !may.contains(leaf.get("op"))) throw new Refused(WRONG_CHANGE, op + " carries " + leaf.get("op"));
       lines.addAll(lines(leaf, rows, used, made, b));
     }
-    if (approvers) lines.addAll(wraps(op, leaves, extra));
+    if (approvers) lines.addAll(wraps(op, leaves, extra, b.devices));
     // however many stops hold, it is one thing he does
     if ("lift.stop".equals(op)) lines = new ArrayList<>(lines.subList(0, 1));
     // desk-core takes an envelope's op from its first change
@@ -345,8 +355,11 @@ public final class Signing {
     return new Approved(op, leaves, extra, lines);
   }
 
-  /** The device keys and wraps beside an approvers change, checked against it; a line for each device left without the new audit key. */
-  private List<Line> wraps (String op, List<Map<String, Object>> leaves, Map<String, Object> files) {
+  /**
+   * The device keys and wraps beside an approvers change, checked against it; a line for each device left without the new
+   * audit key, and for each that is not among those he was [shown].
+   */
+  private List<Line> wraps (String op, List<Map<String, Object>> leaves, Map<String, Object> files, Set<String> shown) {
     if (leaves.size() != 1) throw new Refused(WRONG_CHANGE, "one approvers change at a time");
     List<String> out;
     try {
@@ -359,6 +372,9 @@ public final class Signing {
       String said = words == null ? null : Circles.filled(words.get("audit_key.left_out"), "device", device(key));
       // a device is removed even where the word is missing
       lines.add(said == null ? new Line(device(key), cw.precision("none")) : new Line(said, null));
+    }
+    if (shown != null) for (Chains.Approver a : log.state().approvers.values()) {
+      if ("hardware".equals(a.kind) && !a.revoked() && !shown.contains(a.key)) lines.add(new Line(device(a.key), word("line.device.registered")));
     }
     return lines;
   }
