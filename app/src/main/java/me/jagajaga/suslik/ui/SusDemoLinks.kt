@@ -91,7 +91,7 @@ object SusDemoLinks {
     // approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
     // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
-    // everyone), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
+    // everyone), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
     // a sheet or field another capture left open would sit over the next screen
     if (page.startsWith("demo-circles-open-") || page.startsWith("demo-circles-show-")) {
       for (i in 0 until 4) activity.currentPopupWindow?.hideWindow(false) ?: break
@@ -174,6 +174,13 @@ object SusDemoLinks {
         }
         "enrol" -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
         "settings" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
+        // the set-up's last step: his name and home time zone, neither signed yet; and the zones' list
+        "ownerHome" -> {
+          me.jagajaga.suslik.core.circles.DemoCircles.setState("unnamed")
+          me.jagajaga.suslik.circles.SusCirclesStore.demoReset(activity)
+          me.jagajaga.suslik.circles.SusOwnerHomeController(activity, tdlib, me.jagajaga.suslik.circles.SusOwnerHomeController.Ask.BOTH)
+        }
+        "timeZone" -> me.jagajaga.suslik.circles.SusTimeZoneController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.asksAnswer(), "Europe/Lisbon")
         "trip", "addTrip", "editTrip" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
         "history" -> me.jagajaga.suslik.circles.SusAskerHistoryController(activity, tdlib, dana)
         "reinvited" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks())

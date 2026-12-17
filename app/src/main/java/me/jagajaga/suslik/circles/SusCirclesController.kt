@@ -8,6 +8,7 @@ import android.content.Context
 import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.core.circles.Circles
+import me.jagajaga.suslik.core.circles.OwnerHome
 import me.jagajaga.suslik.core.circles.Save
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
@@ -26,7 +27,7 @@ import org.thunderdog.challegram.ui.ListItem
  * host; trips (confirm, edit, add) and Stop all release. Each Save is one signed change (POST /api/v1/circles/changes).
  */
 // feature: circles.edit, circles.settings, circles.calendars, circles.trips, circles.stop_all, askers.list, approvers.manage
-class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen: String? = null) : SusCirclesBase(context, tdlib) {
+class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen: String? = null) : SusOwnerPage(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikCircles
 
   private var state: JSONObject? = null
@@ -99,7 +100,11 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       addCard(tripRows)
     }
     val prefs = ArrayList<ListItem>()
-    w("displayName")?.let { prefs += row(R.id.btn_suslikCirclesName, R.drawable.baseline_person_24, it, log.ownerName() ?: s.optJSONObject("owner_name")?.optString("value"), SusMemoryRows.BLUE) }
+    // no answer is drafted without these two: amber, and what waits for them, until he signed one
+    val name = log.ownerName()
+    w("displayName")?.let { prefs += row(R.id.btn_suslikCirclesName, R.drawable.baseline_person_24, it, name ?: w("displayName.unset") ?: cw.get("displayName.unset"), if (name == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE) }
+    val home = OwnerHome.zone(log)
+    w("homeTimeZone")?.let { prefs += row(R.id.btn_suslikCirclesHome, R.drawable.baseline_public_24, it, home?.let { z -> Zones.line(z, cw.lang) } ?: w("homeTimeZone.unset"), if (home == null) SusMemoryRows.AMBER else SusMemoryRows.BLUE) }
     w("digestTimes")?.let { prefs += row(R.id.btn_suslikCirclesDigest, R.drawable.baseline_access_time_24, it, s.optJSONObject("digest")?.optJSONArray("times")?.let { a -> (0 until a.length()).joinToString(", ") { i -> a.optString(i) } }, SusMemoryRows.BLUE) }
     w("quietHours")?.let { prefs += row(R.id.btn_suslikCirclesQuiet, R.drawable.baseline_notifications_off_24, it, s.optJSONObject("quiet")?.let { q -> q.optString("from") + "–" + q.optString("to") }, SusMemoryRows.BLUE) }
     w("delivery")?.let { prefs += row(R.id.btn_suslikCirclesDelivery, R.drawable.baseline_send_24, it, line(s, "send_now_line"), SusMemoryRows.BLUE) }
@@ -131,10 +136,11 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       R.id.btn_suslikCirclesInvite -> SusAskersController.inviteNew(this, tdlib)
       R.id.btn_suslikCirclesApprovers, R.id.btn_suslikCirclesRecovery -> navigateTo(SusApproversController(context(), tdlib))
       R.id.btn_suslikCirclesName -> ask(w("displayName") ?: return, log?.ownerName().orEmpty(), needed = true) { name ->
-        if (name.isEmpty() || log == null) return@ask false
-        change(Circles.ownerName(log, name, java.util.Locale.getDefault().language))
+        if (OwnerHome.name(name).isEmpty()) return@ask false
+        saveOwner(name, null) { load() }
         true
       }
+      R.id.btn_suslikCirclesHome -> navigateTo(SusTimeZoneController(context(), tdlib, answer, log?.let { OwnerHome.zone(it) }))
       R.id.btn_suslikCirclesDigest -> ask(w("digestTimes") ?: return, "") { times ->
         val list = times.split(',', ' ').map { it.trim() }.filter { it.matches(Regex("\\d{2}:\\d{2}")) }
         if (list.isEmpty() || log == null) return@ask false
