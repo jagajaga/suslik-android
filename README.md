@@ -87,12 +87,20 @@ Where this app stands (generated from `features.yml` by `scripts/docs_check.py -
 <!-- generated:features -->
 | App | done | partial | missing | not here on purpose |
 |---|---|---|---|---|
-| Android | 192 | 4 | 2 | 12 |
+| Android | 191 | 5 | 9 | 12 |
 
-**Android: 6 gaps**, each with its issue:
+**Android: 14 gaps**, each with its issue:
 
+- `asks.outgoing` missing (jagajaga/suslik-android#52)
 - `auth.pair.show_code` missing (jagajaga/suslik-android#25)
 - `chats.auto_rename` missing (jagajaga/suslik-android#23)
+- `peers.ask` missing (jagajaga/suslik-android#52)
+- `peers.pair` missing (jagajaga/suslik-android#52)
+- `peers.rejoin` missing (jagajaga/suslik-android#52)
+- `peers.remove` missing (jagajaga/suslik-android#52)
+- `peers.revoke` missing (jagajaga/suslik-android#52)
+- `peers.verify` missing (jagajaga/suslik-android#52)
+- `asks.decide` partial (jagajaga/suslik-android#53)
 - `chat.inspector` partial (jagajaga/suslik-android#26)
 - `chat.selection.document` partial (jagajaga/suslik-android#26)
 - `connect.extensions` partial (jagajaga/suslik-android#25)

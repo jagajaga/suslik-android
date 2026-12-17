@@ -468,7 +468,7 @@ object SusCirclesStore {
 
       override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
         val code = response.use { it.code }
-        UI.post { if (code in 200..299) reply.done("{}", null) else reply.done(null, GatewayError(code, "HTTP $code", "")) }
+        UI.post { if (code in 200..299) reply.done("{}", null) else reply.done(null, GatewayError(code, "", "")) }
       }
     })
   }
