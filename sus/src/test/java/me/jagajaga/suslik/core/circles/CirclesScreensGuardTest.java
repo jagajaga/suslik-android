@@ -963,7 +963,11 @@ public class CirclesScreensGuardTest {
     String asks = code(read(DIR.resolve("SusAsksController.kt"))).replaceAll("\\s+", " ");
     String base = code(read(DIR.resolve("SusCirclesBase.kt"))).replaceAll("\\s+", " ");
     assertTrue("the hold is said once, on top", base.contains("if (c.readyCode == \"hold\" && p[\"reason\"] == \"hold\") null else cw.reason(p[\"reason\"]"));
-    assertTrue(asks.contains("if (c.holdToRelease()) w(\"releaseHold\")?.let { add(it to { releaseHold(c) }) }"));
+    String more = asks.substring(asks.indexOf("private fun more("), asks.indexOf("fun demoScrollToHeld("));
+    int release = more.indexOf("if (held) w(\"releaseHold\")?.let { add(it to { releaseHold(c) }) }"), later = more.indexOf("w(\"later\")"), no = more.indexOf("if (held) no?.let { add(it) }");
+    assertTrue("core says when", more.contains("val held = c.holdToRelease()"));
+    assertTrue("release, later, a polite no", release >= 0 && release < later && later < no);
+    assertTrue("any other card's no comes first", more.indexOf("if (!held) no?.let { add(it) }") > release && more.indexOf("if (!held) no?.let { add(it) }") < later);
     assertFalse("core says when", asks.contains("== \"hold\" })"));
     assertTrue("the record it always was", asks.contains("save(w(\"releaseHold\") ?: \"\", Save.releaseHold(l, c.ask(), c.person()))"));
   }

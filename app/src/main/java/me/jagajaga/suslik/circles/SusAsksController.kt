@@ -277,13 +277,17 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   private fun more(c: AskCard) {
     val on = !SusCirclesStore.stopHolds(context())
+    val held = c.holdToRelease()
+    val no = if (on && c.refusal() != null) w("politeNo")?.let { it to { politeNo(c) } } else null
     val options = buildList<Pair<String, () -> Unit>> {
-      if (on && c.refusal() != null) w("politeNo")?.let { add(it to { politeNo(c) }) }
+      // on a held card the release is what he most often wants, and a no the least
+      if (held) w("releaseHold")?.let { add(it to { releaseHold(c) }) }
+      if (!held) no?.let { add(it) }
       if (on && c.hasBody() && c.body()["kind"] == "template" && c.daysChecked(now())) w("addSentence")?.let { add(it to { navigateTo(SusAskEditController(context(), tdlib, c, answer, addSentence = true)) }) }
       w("later")?.let { add(it to { UI.showToast(it, Toast.LENGTH_SHORT) }) }
       val mixed = c.parts().any { it["status"] == "draft" } && c.parts().any { it["status"] != "draft" }
       if (on && mixed && c.partial() != null && c.daysChecked(now())) w("sendPartsICan")?.let { add(it to { sendParts(c) }) }
-      if (c.holdToRelease()) w("releaseHold")?.let { add(it to { releaseHold(c) }) }
+      if (held) no?.let { add(it) }
       // lifting the suspension the card says answers wait for
       if (c.readyCode == "suspended") w("liftSuspension")?.let { add(it to { liftSuspension(c) }) }
     }
