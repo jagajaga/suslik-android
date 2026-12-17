@@ -280,16 +280,41 @@ public class CardDaysTest {
     assertFalse("another asker", c.sameDraft(undrafted(DANA, DemoCircles.AS_TOMAS, DemoCircles.TOMAS, "Lunch on Friday?"), now));
   }
 
+  /** One day is written once, and as the answer above it has it: desk-core's own words and dash, in his language. */
+  @Test public void aWarningsDaysReadAsTheAnswersDo () throws Exception {
+    CircleWords en = CircleWords.of("en"), ru = CircleWords.of("ru");
+    assertEquals("Wed 23 Dec", en.days("2026-12-23", "2026-12-23").replace('\u00a0', ' '));
+    assertEquals("ср, 23 дек", ru.days("2026-12-23", "2026-12-23").replace('\u00a0', ' '));
+    assertEquals("Wed 23 Dec–Fri 25 Dec", en.days("2026-12-23", "2026-12-25").replace('\u00a0', ' '));
+    assertEquals("ср, 23 дек – пт, 25 дек", ru.days("2026-12-23", "2026-12-25").replace('\u00a0', ' '));
+    assertEquals("a day never breaks over two lines", "Wed\u00a023\u00a0Dec", en.days("2026-12-23", "2026-12-23"));
+    for (String none : new String[] {null, "", "soon"}) {
+      assertNull(en.days(none, "2026-12-23"));
+      assertNull(en.days("2026-12-23", none));
+    }
+    for (String code : new String[] {"blocking_run", "cross_reader", "union"}) for (CircleWords cw : new CircleWords[] {en, ru}) {
+      String one = cw.risk(code, "Dana", "2026-12-23", "2026-12-23", 1), two = cw.risk(code, "Dana", "2026-12-23", "2026-12-25", 3);
+      assertTrue(one, one.endsWith(" " + cw.days("2026-12-23", "2026-12-23")) && !one.contains("{"));
+      assertTrue(two, two.endsWith(" " + cw.days("2026-12-23", "2026-12-25")) && !two.contains("{"));
+    }
+    String today = java.time.LocalDate.now().toString(), body = en.days(today, today).replace('\u00a0', ' ');
+    assertEquals("the form of the demo's answers, which are desk-core's", DemoCircles.dayWords(0).replace('\u00a0', ' '), body);
+  }
+
   /** What he reads before the fingerprint has the warning too, and a draft without its word is not signed. */
   @Test public void thePromptSaysTheWarning () throws Exception {
     AskCard c = t.verify(with(DANA, null, "flag", true, "from", "2020-01-01", "to", "2099-12-31"), null);
     List<String> lines = new ArrayList<>();
     for (Signing.Line l : TestLog.signing(t.log).decision(c, new AskCard.Send()).lines) lines.add(l.title);
-    String want = CircleWords.of("en").get("risk.blocking_run", "from", me.jagajaga.suslik.core.When.day("2020-01-01"), "to", me.jagajaga.suslik.core.When.day("2099-12-31"));
+    String want = CircleWords.of("en").get("risk.blocking_run", "from", "Wed\u00a01\u00a0Jan", "to", "Thu\u00a031\u00a0Dec");
     assertTrue(lines + "", lines.contains(want));
     lines.clear();
     for (Signing.Line l : TestLog.signing(t.log).decision(t.verify(CardRulesTest.item(DANA), null), new AskCard.Send()).lines) lines.add(l.title);
     assertFalse(lines + "", lines.stream().anyMatch(x -> x.startsWith("Something on these days")));
+    try {
+      Signing.warning(CircleWords.of("en"), c, "Dana", new String[] {"2026-12-23", "soon"});
+      fail("a warning that can't name its days");
+    } catch (Signing.Refused e) { assertEquals(Signing.NO_LINE, e.code); }
   }
 
   @Test public void aReasonThisVersionDoesNotKnowLeavesHisOwnWords () throws Exception {

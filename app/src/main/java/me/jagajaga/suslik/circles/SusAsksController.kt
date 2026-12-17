@@ -239,7 +239,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     if (drafted) warningRow(c, person)?.let { rows += it }
     val risks = c.risks().filter { drafted && it["code"] != "blocking_run" }.mapNotNull { r ->
       @Suppress("UNCHECKED_CAST")
-      val dates = (r["dates"] as? List<Any>)?.map { When.day(it.toString()) ?: it.toString() }.orEmpty()
+      val dates = (r["dates"] as? List<Any>)?.map { it.toString() }.orEmpty()
       cw.risk(r["code"] as? String ?: "", person, dates.firstOrNull().orEmpty(), dates.lastOrNull().orEmpty(), dates.size)
     }
     if (risks.isNotEmpty()) rows += row(R.id.btn_suslikAsksRisk, R.drawable.baseline_warning_24, risks.first(), risks.drop(1).joinToString("\n").ifEmpty { null }, SusMemoryRows.RED)

@@ -143,11 +143,36 @@ public final class CircleWords {
     return w != null ? w : get("ready.no_draft", "person", person);
   }
 
-  /** A risk line, or null for a code with no word (shown as no line); a counted one in its plural form ([Plural]). */
+  /**
+   * The days [from]..[to] (YYYY-MM-DD) as desk-core writes them into the answer on the same card ("Wed 23 Dec",
+   * "Wed 23 Dec–Fri 25 Dec"; its date.* words): one day once. Null when either is no day.
+   */
+  public String days (String from, String to) {
+    String a = day(from), b = day(to);
+    if (a == null || b == null) return null;
+    return a.equals(b) ? a : said("date.range", "from", a, "to", b);
+  }
+
+  private String day (String iso) {
+    java.time.LocalDate d;
+    try {
+      d = java.time.LocalDate.parse(iso);
+    } catch (java.time.format.DateTimeParseException | NullPointerException e) {
+      return null;
+    }
+    String w = said("date.weekday_day", "weekday", said("date.weekday." + d.getDayOfWeek().getValue()), "day", String.valueOf(d.getDayOfMonth()), "month", said("date.month." + d.getMonthValue()));
+    return w == null ? null : me.jagajaga.suslik.core.When.unbreakable(w);
+  }
+
+  /**
+   * A risk line, or null for a code with no word (shown as no line); a counted one in its plural form ([Plural]). Its
+   * days ([from]..[to], YYYY-MM-DD) read as {@link #days} has them, the whole "{from}–{to}" of the word.
+   */
   public String risk (String code, String person, String from, String to, int n) {
     String w = words.containsKey("risk." + code) ? words.get("risk." + code) : Plural.word(words::get, "risk." + code, n);
     if (w == null) return null;
-    return w.replace("{person}", person == null ? "" : person).replace("{from}", from == null ? "" : from).replace("{to}", to == null ? "" : to);
+    String days = days(from, to);
+    return w.replace("{from}–{to}", days == null ? "" : days).replace("{person}", person == null ? "" : person);
   }
 
   public String component (String name) {

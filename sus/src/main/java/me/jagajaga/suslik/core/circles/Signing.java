@@ -786,9 +786,8 @@ public final class Signing {
 
   /** The warning a draft goes under: the days the day signer's statement names. */
   public static String warning (CircleWords cw, AskCard card, String who, String[] days) {
-    String from = me.jagajaga.suslik.core.When.day(days[0]), to = me.jagajaga.suslik.core.When.day(days[1]);
-    String line = cw.risk("blocking_run", who, from, to, 1);
-    if (line == null || from == null || to == null) throw new Refused(NO_LINE, "no word for its warning");
+    String line = cw.risk("blocking_run", who, days[0], days[1], 1);
+    if (line == null || cw.days(days[0], days[1]) == null) throw new Refused(NO_LINE, "no word for its warning");
     return line;
   }
 
