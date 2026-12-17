@@ -206,7 +206,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     (0 until (trips?.length() ?: 0)).mapNotNull { trips?.optJSONObject(it) }.firstOrNull { it.optString("state") == "candidate" }
 
   /** The demo's captures (SusDemoLinks), once: the candidate trip's sheet ("trip"), a new trip's page with its first-day
-   *  picker ("addTrip"), the candidate's page ("editTrip"). */
+   *  picker ("addTrip"), the candidate's page ("editTrip"), or this page down at his name and zone ("settingsHome"). */
   private fun demoSheet() {
     val open = demoOpen ?: return
     demoOpen = null
@@ -216,9 +216,18 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       when (open) {
         "trip" -> candidate(trips)?.let { trip(it) }
         "addTrip" -> navigateTo(SusTripController(context(), tdlib, Circles.newId("tr_"), null, answer))
+        "settingsHome" -> showHome(0)
         "editTrip" -> candidate(trips)?.let { navigateTo(SusTripController(context(), tdlib, it.optString("id"), it.optString("sha"), answer)) }
       }
     }, 800)
+  }
+
+  /** His name and home time zone, far down the page, brought to its top once their rows are there. */
+  private fun showHome(tries: Int) {
+    if (isDestroyed) return
+    val i = if (ready) adapter.indexOfViewById(R.id.btn_suslikCirclesName) else -1
+    if (i >= 0) (getRecyclerView().layoutManager as? androidx.recyclerview.widget.LinearLayoutManager)?.scrollToPositionWithOffset(i, org.thunderdog.challegram.tool.Screen.dp(12f))
+    else if (tries < 20) UI.post({ showHome(tries + 1) }, 500)
   }
 
   private fun change(leaf: Map<String, Any?>, beside: Signing.Beside? = null) {

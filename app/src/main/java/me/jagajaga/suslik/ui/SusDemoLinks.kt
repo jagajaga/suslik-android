@@ -91,7 +91,7 @@ object SusDemoLinks {
     // approversOffline (Remove device refused offline), approversOpenedOffline (the page with no network), enrol, batch (Send N ready), edit (Dana's card), settings (Settings ▸ Circles),
     // trip (the candidate trip's sheet), addTrip (a new trip: its page under the first-day
     // picker), editTrip (the candidate trip's page), reinvited (People who can ask after Re-invite
-    // everyone), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
+    // everyone), settingsHome (Settings ▸ Circles down at his name and zone; -in-unnamed: neither signed yet), ownerHome (the set-up's last step), timeZone (its list), history (Dana's asks and answers), preview (What would Dana get?), held (Edit's held check, its second step).
     // members (the circle's list to tick), editChanged (his text, and the draft that changed under it), heldUnreadable (a
     // check whose reason this device can't read), stuck (a change the server keeps failing on). With -in-<state> a screen
     // opens in that state: demo-circles-open-circle-in-nonames.
@@ -195,7 +195,7 @@ object SusDemoLinks {
           me.jagajaga.suslik.circles.SusOwnerHomeController(activity, tdlib, me.jagajaga.suslik.circles.SusOwnerHomeController.Ask.BOTH)
         }
         "timeZone" -> me.jagajaga.suslik.circles.SusTimeZoneController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.asksAnswer(), "Europe/Lisbon")
-        "trip", "addTrip", "editTrip" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
+        "trip", "addTrip", "editTrip", "settingsHome" -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib, screen)
         "history" -> me.jagajaga.suslik.circles.SusAskerHistoryController(activity, tdlib, dana)
         "reinvited" -> me.jagajaga.suslik.circles.SusAskersController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.reinviteLinks())
         "batch", "edit", "editChanged", "preview", "held", "heldUnreadable" -> {
