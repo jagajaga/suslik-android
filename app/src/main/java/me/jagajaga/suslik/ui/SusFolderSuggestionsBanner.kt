@@ -314,7 +314,7 @@ object SusFolderSuggestionsBanner {
         mode == MODE_IMPORT -> R.drawable.baseline_history_24
         mode == MODE_ARCHIVING -> R.drawable.baseline_error_24
         mode == MODE_NOTE || mode == MODE_UNDO -> R.drawable.baseline_undo_24
-        mode == MODE_ORGANISER -> R.drawable.baseline_archive_24
+        mode == MODE_ORGANISER -> if (preview!!.items.isEmpty()) R.drawable.baseline_folder_24 else R.drawable.baseline_archive_24
         mode == MODE_ACTIVITY && activity!!.failed > 0 -> R.drawable.baseline_error_24
         mode == MODE_ACTIVITY -> R.drawable.baseline_check_circle_24
         else -> R.drawable.baseline_star_24

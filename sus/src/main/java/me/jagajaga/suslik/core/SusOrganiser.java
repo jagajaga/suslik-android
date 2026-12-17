@@ -491,7 +491,7 @@ public final class SusOrganiser {
     int n = p.count > 0 ? p.count : p.items.size();
     if (!p.text.isEmpty()) out.add(p.text);
     if (p.items.isEmpty() && p.folders != null) {
-      if (!p.folders.text.isEmpty()) out.add(Character.toUpperCase(p.folders.text.charAt(0)) + p.folders.text.substring(1));
+      if (p.folders.after < p.folders.before) out.add("Tidy " + p.folders.before + " folders into " + p.folders.after);
       out.add("Tidy your folders");
       return out;
     }

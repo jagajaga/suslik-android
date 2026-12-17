@@ -40,7 +40,7 @@ public class OrganiserFoldersTest {
     assertEquals("24 chats · was Trips · with Golvik, Hotels", p.folders.rows.get(0).line());
     assertEquals("Cabin", p.folders.rows.get(1).name());
     assertEquals("1 chat · yours, stays as it is", p.folders.rows.get(1).line());
-    assertEquals(Arrays.asList("Suslik can tidy your folders: 10 folders become 3", "10 folders become 3", "Tidy your folders"), SusOrganiser.previewLabels(p));
+    assertEquals(Arrays.asList("Suslik can tidy your folders: 10 folders become 3", "Tidy 10 folders into 3", "Tidy your folders"), SusOrganiser.previewLabels(p));
     assertNull("nothing in it: not offered", view("[]", "null").offer());
     assertNull("no folders named: no folder part", view("[]", "{\"before\":2,\"after\":1,\"rows\":[]}").offer());
   }
