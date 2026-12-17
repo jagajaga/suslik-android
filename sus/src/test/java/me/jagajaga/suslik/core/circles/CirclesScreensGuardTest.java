@@ -467,7 +467,13 @@ public class CirclesScreensGuardTest {
       && atOnce.contains("sendAtOnce(tdlib, method, path, again, signAt, replay, heads, true, headsTried, done)")
       && atOnce.contains("sendAtOnce(tdlib, method, path, again, signAt, replay, heads, clockTried, true, done)"));
     String approvers = code(read(DIR.resolve("SusApproversController.kt"))), enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt")));
-    assertTrue("a rotation goes through it", approvers.contains("SusCirclesStore.sendAtOnce(tdlib, \"POST\", Circles.RECOVERY + \"/rotate\", body, signAt,"));
+    assertTrue("a rotation goes through it", approvers.contains("SusCirclesStore.sendAtOnce(tdlib, \"POST\", Circles.RECOVERY + \"/rotate\", body, r.signAt,"));
+    // he has the new code before it is the one: nothing is signed while it is made and shown, only once he typed it back
+    String rotate = approvers.substring(approvers.indexOf("fun rotate("), approvers.indexOf("private fun send("));
+    assertTrue(rotate.contains("Enrolment.rotation(") && rotate.contains("newCode = result.getOrNull()") && !rotate.contains("sendAtOnce(") && !rotate.contains("signAt("));
+    String back = approvers.substring(approvers.indexOf("R.id.btn_suslikApproversCode -> {"), approvers.indexOf("fun removeDevice("));
+    assertTrue("only the code shown", back.contains("if (!Enrolment.typedBack(r.made.material.recoveryCode, typed)) return@askCode false") && back.indexOf("typedBack(") < back.indexOf("send(r)"));
+    assertEquals("nowhere else", approvers.indexOf("send(r)"), approvers.lastIndexOf("send(r)"));
     assertTrue("a recovered device's add goes through it", enrol.contains("SusCirclesStore.sendAtOnce(tdlib, \"POST\", Circles.APPROVERS, body, signAt, null, { null }, false, false)"));
     for (String src : new String[] {approvers, enrol}) {
       assertFalse("no recovery-key change sent without its retry", src.contains("send(tdlib, \"POST\", Circles.RECOVERY + \"/rotate\", body,")

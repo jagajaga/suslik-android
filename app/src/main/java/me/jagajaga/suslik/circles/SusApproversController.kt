@@ -26,7 +26,8 @@ import org.thunderdog.challegram.ui.ListItem
  * chain holds (this device marked), adding a device both ways (scan the new device's QR here, or show this device's
  * own QR for an enrolled one to scan, then take the pins from it, never from the server), removing one (also on the
  * direct path), and "New recovery code", which needs the current code: it derives the old recovery approver key,
- * makes a new code, recovery key, audit key and blob, and signs recovery.rotate with the OLD recovery key.
+ * makes a new code, recovery key, audit key and blob, shows the new code, and only once he has typed it back signs
+ * recovery.rotate with the OLD recovery key: before that nothing is sent and the old code stays the one that works.
  */
 // feature: approvers.manage, approvers.recovery
 class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
@@ -35,8 +36,13 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
 
   /** The pins QR shown after this device added a new one; or this device's own key QR while it waits to be added. */
   private var showing: String? = null
-  /** A new recovery code, shown once until typed back. */
-  private var newCode: Enrolment.Rotation? = null
+  /** A new recovery code, shown until he has typed it back and the rotation that makes it the one is taken. */
+  private var newCode: Rotating? = null
+
+  /** A rotation made but not sent: [signAt] signs it with the old recovery key, at a time, with a new counter each time. */
+  private class Rotating(val made: Enrolment.Rotation, val signAt: (Long) -> String) {
+    var sending = false
+  }
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
@@ -46,7 +52,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     text(line(a, "text"))
     newCode?.let { r ->
       w("recoveryShown")?.let { text(it, true) }
-      addCard(listOf(row(R.id.btn_suslikApproversCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(r.material.typedCode()), w("recoveryTypeBack"), SusMemoryRows.AMBER)))
+      addCard(listOf(row(R.id.btn_suslikApproversCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(r.made.material.typedCode()), w("recoveryTypeBack"), SusMemoryRows.AMBER)))
       return@buildList
     }
     val me = SusApproverKey.keyId()
@@ -101,9 +107,8 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
       R.id.btn_suslikApproversCode -> {
         val r = newCode ?: return
         askCode(w("recoveryTypeBack") ?: return) { typed ->
-          if (!Enrolment.typedBack(r.material.recoveryCode, typed)) return@askCode false
-          newCode = null
-          rebuild()
+          if (!Enrolment.typedBack(r.made.material.recoveryCode, typed)) return@askCode false
+          send(r)
           true
         }
       }
@@ -173,8 +178,8 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   }
 
   /**
-   * "New recovery code": the current code opens the blob (Argon2id, off the main thread), its recovery approver key
-   * signs recovery.rotate (no biometric: that key lives only in the blob), and the new code is shown once.
+   * "New recovery code": the current code opens the blob (Argon2id, off the main thread) and gives its recovery approver
+   * key, the new keys are made, and the new code is shown. Nothing is signed or sent yet ([send]).
    */
   private fun rotate(typed: String) {
     val log = SusCirclesStore.log(context()) ?: return
@@ -195,21 +200,52 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
             val prepared = Circles.prepare(log, "recovery.rotate", recId, ++ctr, listOf(r.leaf), ts)
             Circles.body(prepared.signed(Proto.unb64u(Proto.signRaw(recoveryKey, prepared.message))), mapOf<String, Any>("blob" to Proto.b64u(r.material.blobBytes)))
           }
-          Triple(r, signAt, signAt(System.currentTimeMillis()))
+          Rotating(r, signAt)
         }
         UI.post {
           if (isDestroyed) return@post
-          val (r, signAt, body) = result.getOrNull() ?: return@post UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
-          SusCirclesStore.sendAtOnce(tdlib, "POST", Circles.RECOVERY + "/rotate", body, signAt, { k -> SusCirclesStore.refresh(context(), tdlib, k) },
-            { runCatching { Circles.heads(log) }.getOrNull() }, false, false) { ok, err ->
-            if (ok == null) return@sendAtOnce refusedWrite(err)
-            SusApproverKey.keepAuditSeed(context(), r.material.auditSeed)
-            newCode = r
-            rebuild()
-          }
+          newCode = result.getOrNull() ?: return@post UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+          rebuild()
         }
       }.start()
     }
+  }
+
+  /**
+   * He typed the new code back: the rotation is signed by the old recovery key (no biometric: that key lives only in the
+   * blob) and sent. Refused, the new code is worth nothing and goes off the screen. With no answer it stays, to be typed
+   * again: the log says whether the rotation was taken after all.
+   */
+  private fun send(r: Rotating) {
+    if (r.sending) return
+    val log = SusCirclesStore.log(context()) ?: return
+    val body = runCatching { r.signAt(System.currentTimeMillis()) }.getOrNull() ?: return UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+    r.sending = true
+    SusCirclesStore.sendAtOnce(tdlib, "POST", Circles.RECOVERY + "/rotate", body, r.signAt, { k -> SusCirclesStore.refresh(context(), tdlib, k) },
+      { runCatching { Circles.heads(log) }.getOrNull() }, false, false) { ok, err ->
+      if (ok != null) return@sendAtOnce rotated(r)
+      SusCirclesStore.refresh(context(), tdlib) {
+        r.sending = false
+        if (Enrolment.taken(r.made, log.state())) return@refresh rotated(r)
+        if (isDestroyed) return@refresh
+        if (Circles.refuses(err)) newCode = null
+        rebuild()
+        refusedWrite(err)
+      }
+    }
+  }
+
+  private fun rotated(r: Rotating) {
+    SusApproverKey.keepAuditSeed(context(), r.made.material.auditSeed)
+    if (isDestroyed) return
+    newCode = null
+    rebuild()
+    load()
+  }
+
+  override fun destroy() {
+    super.destroy()
+    newCode = null   // the code and the keys behind it are never kept
   }
 
   /** A device's state line: line.approver.provisional / .suspended with the day it ends, or null when it is active. */

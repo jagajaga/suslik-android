@@ -18,6 +18,7 @@ import java.util.Map;
 import static me.jagajaga.suslik.core.circles.DemoCircles.m;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -89,7 +90,10 @@ public class RecoveryWorldTest {
 
   @Test public void aRotationTakesOverAfterItsDay () throws Exception {
     Enrolment.Rotation r = Enrolment.rotation(log, Collections.singletonList(first.auditSeed), Enrolment.material(T, M));
+    assertFalse(Enrolment.taken(r, log.state()));
     sign(first.recoveryApprover, r.leaf, at);
+    assertTrue("in the log, its answer may have been lost", Enrolment.taken(r, log.state()));
+    assertFalse("another one is not", Enrolment.taken(Enrolment.rotation(log, Collections.singletonList(first.auditSeed), Enrolment.material(T, M)), log.state()));
     assertEquals("its 24 hours are not over: the old code still opens the old blob", "ok", open(first, first.blobBytes, at + 23 * HOUR, false));
     assertEquals(NOT_IN_FORCE, open(r.material, r.material.blobBytes, at + 23 * HOUR, false));
     assertEquals("then the new one, which pins the same genesis under its own recovery key", "ok", open(r.material, r.material.blobBytes, at + 25 * HOUR, false));
@@ -105,6 +109,7 @@ public class RecoveryWorldTest {
     sign(DemoCircles.scalar("phone"), cancel, at + HOUR);
     assertEquals("ok", open(first, first.blobBytes, at + 25 * HOUR, false));
     assertEquals(NOT_IN_FORCE, open(r.material, r.material.blobBytes, at + 25 * HOUR, false));
+    assertFalse("its code is worth nothing", Enrolment.taken(r, log.state()));
   }
 
   /** A blob from before the genesis was pinned: a new device refuses it, the one that made this genesis may rotate away from it. */
