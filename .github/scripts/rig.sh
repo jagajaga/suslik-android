@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # The trial run: the app as the owner gets it, tapped through circles against a server beside this job (rig.py says what
 # it does). CAPTURE_PAGES says which parts: "pair" (connects the app and stops), "demo" (the same taps on the app's own
-# demo, with no server), else all of them.
+# demo, with no server), "cards" (two people with questions, one of them on hold; then it waits), else all of them.
 set -u
 APK=$1; OUT=$2; HERE=$(cd "$(dirname "$0")" && pwd)
 eval "$(sed -n '/^mkdir -p/,/^shot 01-login/p' "$HERE/smoke.sh" | grep -v '^HERE=')"
 LIVE=$!
 . "$HERE/rig-trust.sh"
 W=$(mktemp -d "$RUNNER_TEMP/rig.XXXX"); chmod 700 "$W"
-case "${CAPTURE_PAGES:-all}" in pair) PART=pair ;; demo) PART=demo ;; *) PART=all ;; esac
+case "${CAPTURE_PAGES:-all}" in pair) PART=pair ;; demo) PART=demo ;; cards) PART=cards ;; *) PART=all ;; esac
 if [ $PART != demo ]; then
   # the server's files: the newest token beside this runner's own folder, and its authority
   for _ in $(seq "${RIG_WAIT:-120}"); do

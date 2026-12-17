@@ -1,12 +1,12 @@
 """The trial run's taps: pairs the app with a server, sets circles up, invites a person, answers her questions.
 
-rig.py pair|demo|all <package> <out> <private folder>    the private folder holds the server's token (none for demo)
+rig.py pair|demo|all|cards <package> <out> <private folder>    the private folder holds the server's token (none for demo)
 rig.py scrub <package> <out> <private folder>            takes every secret of the run out of <out>
 
 Each step is one line, "ok" or "FAIL", with what was expected and what was there, and a screenshot; a step that fails does
 not stop the ones that can go on without it. Codes, links and the token stand in no line, and screen dumps stay in the
 private folder. The server's other side (the terminal, the asker's phone) is a control server on this machine."""
-import json, os, re, struct, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request, zlib
+import json, os, re, signal, struct, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request, zlib
 import xml.etree.ElementTree as ET
 
 MODE, PKG, OUT, PRIV = sys.argv[1:5]
@@ -229,6 +229,7 @@ def menu(label, secs=10):
     """Taps [label] in the sheet of choices that has just come."""
     when, rows = wait(f"the choices with \"{label}\"", secs, choices)
     USED[0] = when
+    time.sleep(0.7)                                              # the sheet slides in: until then a tap meets another line
     for name, x, y in rows:
         if name == label:
             tap(x, y)
@@ -676,6 +677,18 @@ def questions():
         ask("Dana", k)
 
 
+def days():
+    """Three days or ranges: a fourth within 24 hours puts her on hold."""
+    for k in ("tomorrow", "after_tomorrow", "full"):
+        ask("Dana", k)
+
+
+def five_questions():
+    """The fifth puts Robin on hold; no more than three different days."""
+    for k in ("tomorrow", "after_tomorrow", "full", "tomorrow", "after_tomorrow"):
+        ask("Robin", k)
+
+
 def calendars():
     """Every question about his calendars on Asks, answered as its first button says."""
     done, end = 0, time.time() + (45 * 60 if MODE != "demo" else 200)
@@ -1073,7 +1086,7 @@ def notice():
         if i is None:
             sh("cmd statusbar collapse")
             return None
-        return next((n for n in ns[i:] if n.id in ("title", "text", "big_text") and n.said.strip()), None)
+        return next((n for n in ns[i:] if n.id in ("title", "text", "big_text", "notification_title") and n.said.strip()), None)
     n = wait("a notice of it in the shade", 240, there, 10)
     print(f"  the notice: {mask(n.said)[:120]}")
     tap(*n.at)
@@ -1161,8 +1174,14 @@ def main():
     step("invite", "a link that is copied by a tap", invite, ("someone",))
     step("accept", "her device there, with no code yet", accept, ("invite",))
     step("confirm", "her code typed, her device confirmed", confirm, ("accept",))
-    step("questions", "three questions asked", questions, ("confirm",))
+    step("questions", "three questions asked", days if MODE == "cards" else questions, ("confirm",))
     step("second person", "Robin invited and confirmed like Dana", second_person, ("circle",))
+    if MODE == "cards":                                          # then whoever started it looks at the cards by hand
+        step("five questions", "Robin's fifth within the hour asked", five_questions, ("second person",))
+        step("calendars", "his calendars sorted on Asks", calendars, ("set-up",))
+        print("held for the cards", flush=True)
+        os.kill(os.getpid(), signal.SIGSTOP)
+        return
     step("polite no", "a polite no, read on a sheet", polite_no, ("questions",))
     step("calendars", "his calendars sorted on Asks", calendars, ("set-up",))
     step("send", "the answer about tomorrow on its way", lambda: answer("tomorrow"), ("questions", "calendars"))
