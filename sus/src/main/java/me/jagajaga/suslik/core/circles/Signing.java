@@ -308,7 +308,8 @@ public final class Signing {
   public Approved change (String op, List<Map<String, Object>> leaves, Map<String, Object> extra, Beside beside) {
     Set<String> may = CARRIES.get(op);
     if (may == null || leaves == null || leaves.isEmpty()) throw new Refused(WRONG_CHANGE, op);
-    Map<String, String> rows = rows(extra);
+    boolean approvers = "approvers".equals(leaves.get(0).get("chain"));
+    Map<String, String> rows = rows(approvers ? null : extra);
     Set<String> used = new HashSet<>();
     Beside b = beside == null ? new Beside() : beside;
     List<Line> lines = new ArrayList<>();
@@ -318,10 +319,35 @@ public final class Signing {
       if (!"change".equals(leaf.get("t")) || !may.contains(leaf.get("op"))) throw new Refused(WRONG_CHANGE, op + " carries " + leaf.get("op"));
       lines.addAll(lines(leaf, rows, used, made, b));
     }
+    if (approvers) lines.addAll(wraps(op, leaves, extra));
     // desk-core takes an envelope's op from its first change
     if (!op.equals(leaves.get(0).get("op"))) throw new Refused(WRONG_CHANGE, op + " without its own change");
     if (!used.equals(rows.keySet())) throw new Refused(NO_LINE, "a text beside the change that nothing names");
     return new Approved(op, leaves, extra, lines);
+  }
+
+  /** The device keys and wraps beside an approvers change, checked against it; a line for each device left without the new audit key. */
+  private List<Line> wraps (String op, List<Map<String, Object>> leaves, Map<String, Object> files) {
+    if (leaves.size() != 1) throw new Refused(WRONG_CHANGE, "one approvers change at a time");
+    List<String> out;
+    try {
+      out = AuditKeys.check(log.state(), op, Dcbor.map(leaves.get(0).get("body"), "body"), "", files, System.currentTimeMillis());
+    } catch (ProtoException e) {
+      throw new Refused(WRONG_CHANGE, e.getMessage());
+    }
+    List<Line> lines = new ArrayList<>();
+    for (String key : out) {
+      String said = words == null ? null : Circles.filled(words.get("audit_key.left_out"), "device", device(key));
+      // a device is removed even where the word is missing
+      lines.add(said == null ? new Line(device(key), cw.precision("none")) : new Line(said, null));
+    }
+    return lines;
+  }
+
+  /** A device by its signed name, or by the start of its key id. */
+  private String device (String key) {
+    String name = blankToNull(log.approverName(key));
+    return name == null ? key.substring(0, Math.min(8, key.length())) : name;
   }
 
   public Approved change (Map<String, Object> leaf) {
@@ -445,15 +471,15 @@ public final class Signing {
         if (!Boolean.FALSE.equals(b.get("on"))) throw new Refused(NO_LINE, "a suspension has no button here");
         return one(askerPerson(b.get("asker"), true), word("liftSuspension"));
       case "approver.add":
+        exact(b, "key", "pub", "kind", "agree_sha256", "wraps_sha256");
         if (!Proto.keyId((String) b.get("pub")).equals(b.get("key")) || !"hardware".equals(b.get("kind"))) throw new Refused(WRONG_CHANGE, "another key");
         return one(Proto.shortFingerprint(Proto.hx(Proto.unb64u((String) b.get("pub")))), word("addDevice"));
-      case "approver.revoke": {
-        exact(b, "key");
-        String key = (String) b.get("key"), name = blankToNull(log.approverName(key));
-        return one(name == null ? key.substring(0, Math.min(8, key.length())) : name, word("removeDevice"));
-      }
+      case "approver.revoke":
+        exact(b, "key", "audit_pub", "wraps_sha256");
+        return one(device((String) b.get("key")), word("removeDevice"));
       case "recovery.cancel":
-        exact(b, "seq");
+        // a rotation's: a recovery that is removing a device has no button here
+        exact(b, "seq", "audit_pub", "wraps_sha256");
         return one(word("newRecoveryCode"), word("cancelRotation"));
       case "policy.widen":
         // outside a card only taking one back: a widening is signed with the card it is about (decisions)

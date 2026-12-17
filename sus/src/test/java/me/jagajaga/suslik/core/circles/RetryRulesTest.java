@@ -85,6 +85,17 @@ public class RetryRulesTest {
     assertFalse(Circles.headsAre(new LinkedHashMap<>(), new LinkedHashMap<>()));
   }
 
+  @Test public void wrapsForOtherDevicesAreMadeAgainOnce () {
+    GatewayError wraps = GatewayError.of(422, "{\"error\": \"The devices changed meanwhile.\", \"code\": \"bad_wraps\"}");
+    assertEquals(Circles.Retry.WRAPS, Circles.retry(wraps, true, false, false, false));
+    assertEquals("after the other retries too", Circles.Retry.WRAPS, Circles.retry(wraps, true, true, true, false));
+    assertEquals("once", Circles.Retry.NONE, Circles.retry(wraps, true, false, false, true));
+    assertEquals("only for a change that carries any", Circles.Retry.NONE, Circles.retry(wraps, true, false, false));
+    assertEquals("never from the queue", Circles.Retry.NONE, Circles.retry(wraps, false, false, false, false));
+    assertEquals("a clock refusal is still the clock's", Circles.Retry.CLOCK, Circles.retry(clock(), true, false, false, false));
+    assertEquals("and old heads are still heads", Circles.Retry.HEADS, Circles.retry(headsRefusal(), true, false, false, false));
+  }
+
   @Test public void theClockRetrySignsAtTheServersTime () {
     assertEquals("the server's time plus what passed here since its answer", 1795620000250L, Circles.retryTs(1795620000000L, 1000, 1250));
     assertEquals("never before it", 1795620000000L, Circles.retryTs(1795620000000L, 1000, 900));

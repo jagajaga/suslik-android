@@ -721,12 +721,12 @@ public final class AskCard {
       this.detail = detail;
     }
 
-    /** Opens [verdict]'s sealed detail with the audit seed; the detail is null when it does not open. */
-    public static Held open (Map<String, Object> verdict, byte[] auditSeed) {
+    /** Opens [verdict]'s sealed detail with the audit seeds; the detail is null when it does not open. */
+    public static Held open (Map<String, Object> verdict, List<byte[]> auditSeeds) {
       Map<String, Object> d = null;
-      if (auditSeed != null && verdict.get("detail") instanceof String) {
+      if (verdict.get("detail") instanceof String) {
         try {
-          d = Dcbor.map(Dcbor.decode(Seal.open(auditSeed, "verdict", (String) verdict.get("detail"))), "a verdict's detail");
+          d = Dcbor.map(Dcbor.decode(Seal.openAny(auditSeeds, "verdict", (String) verdict.get("detail"))), "a verdict's detail");
         } catch (RuntimeException e) {
           d = null;
         }

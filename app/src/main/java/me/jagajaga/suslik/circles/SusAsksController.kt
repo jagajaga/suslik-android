@@ -146,7 +146,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val title = w("dailySummary") ?: return emptyList()
     @Suppress("UNCHECKED_CAST")
     val map = me.jagajaga.suslik.core.circles.Dcbor.fromJson(s.toString()) as? Map<String, Any> ?: return emptyList()
-    val sum = me.jagajaga.suslik.core.circles.AutoSummary.open(map, SusApproverKey.auditSeed(context()))
+    val sum = me.jagajaga.suslik.core.circles.AutoSummary.open(map, SusCirclesStore.auditSeeds(context()))
     val rows = ArrayList<ListItem>()
     rows += row(R.id.btn_suslikAsksSummary, R.drawable.baseline_bar_chart_24, title, wn("summary.line", sum.sentCount), SusMemoryRows.PURPLE)
     for (x in sum.sent) {
@@ -370,7 +370,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   private fun openQuestions(d: JSONObject) {
     // only the kinds each signer asks (calendar, seen, lapsed)
-    opened = Digest.openAll(SusCirclesStore.log(context()), d.optJSONArray("questions"), SusApproverKey.auditSeed(context()),
+    opened = Digest.openAll(SusCirclesStore.log(context()), d.optJSONArray("questions"), SusCirclesStore.auditSeeds(context()),
       SusCirclesStore.digestMemory(context()))
     SusCirclesStore.keepDigestMemory(context())
   }
@@ -509,7 +509,7 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private val card: Ask
       "held" -> {
         checking = false
         rebuild()
-        navigateTo(SusAskHeldController(context(), tdlib, card, answer, text, s, AskCard.Held.open(obj, SusApproverKey.auditSeed(context()))))
+        navigateTo(SusAskHeldController(context(), tdlib, card, answer, text, s, AskCard.Held.open(obj, SusCirclesStore.auditSeeds(context()))))
       }
       else -> { checking = false; UI.showToast(w("checkFailed") ?: "", Toast.LENGTH_LONG); rebuild() }
     }

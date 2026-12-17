@@ -95,6 +95,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected fun MutableList<ListItem>.banners() {
     SusCirclesStore.alarm()?.let { (title, text) -> addNote("$title. $text", ColorId.textNegative) }
     SusCirclesStore.banner(context(), answer?.optJSONObject("words"))?.let { addNote(it, 0) }
+    if (SusCirclesStore.keyMissing(context())) (w("audit_key.missing") ?: SusCirclesStore.word(context(), "audit_key.missing"))?.let { addNote(it, ColorId.textNegative) }
     // an approver change an older version had queued was dropped: say it was not sent, once, in the answer's words
     if (answer != null && SusCirclesStore.takeDroppedApprover(context()) > 0)
       listOfNotNull(w("result.refused"), w("needsServer")).joinToString("\n").takeIf { it.isNotEmpty() }?.let { UI.showToast(it, Toast.LENGTH_LONG) }
@@ -308,21 +309,21 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
    */
   protected fun signed(
     title: String, method: String, path: String, about: String, needsServer: Boolean = false, read: SusCirclesStore.Read = SusCirclesStore.Read.FITS,
-    stopped: () -> Unit = {}, done: (String?) -> Unit = { load() }, make: (Signing) -> Signing.Approved,
+    stopped: () -> Unit = {}, remake: SusCirclesStore.Remake? = null, done: (String?) -> Unit = { load() }, make: (Signing) -> Signing.Approved,
   ) {
     val a = try { make(SusCirclesStore.signing(context(), answer)) } catch (e: RuntimeException) {
       stopped()
       return SusCirclesStore.sayRefused(context(), e)
     }
     SusCirclesStore.signed(this, tdlib, title, answer?.optString("title").orEmpty(), a, method, path, about, read, needsServer,
-      { e -> if (!isDestroyed) { stopped(); refusedWrite(e) } }, { if (!isDestroyed) stopped() }) { json -> if (!isDestroyed) done(json) }
+      { e -> if (!isDestroyed) { stopped(); refusedWrite(e) } }, { if (!isDestroyed) stopped() }, remake) { json -> if (!isDestroyed) done(json) }
   }
 
   /** The usual [signed]: one change (or several leaves of one kind) under [op], posted to [path]. */
   protected fun signedChange(
     title: String, leaves: List<Map<String, Any?>>, method: String, path: String, about: String, extra: Map<String, Any?>? = null,
     needsServer: Boolean = false, read: SusCirclesStore.Read = SusCirclesStore.Read.FITS, beside: Signing.Beside? = null, done: (String?) -> Unit = { load() },
-  ) = signed(title, method, path, about, needsServer, read, {}, done) { s -> s.change(leaves.first()["op"] as String, leaves, extra, beside) }
+  ) = signed(title, method, path, about, needsServer, read, {}, null, done) { s -> s.change(leaves.first()["op"] as String, leaves, extra, beside) }
 
   override fun sent(w: Circles.Write, json: String) {
     if (!isDestroyed) SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) load() }

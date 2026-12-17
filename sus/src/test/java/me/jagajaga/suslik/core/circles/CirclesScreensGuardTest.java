@@ -402,11 +402,24 @@ public class CirclesScreensGuardTest {
     List<String> queued = new ArrayList<>();
     int seen = 0;
     for (Path p : screens()) for (String call : calls(code(read(p)), "signedChange(")) {
-      if (!call.contains("Enrolment.") && !Pattern.compile("\"(approver|recovery|component)\\.").matcher(call).find()) continue;
+      if (!call.contains("AuditKeys.") && !Pattern.compile("\"(approver|recovery|component)\\.").matcher(call).find()) continue;
       seen++;
       if (!call.contains("needsServer = true")) queued.add(p.getFileName() + ": " + call);
     }
-    assertEquals("the screens sign Add device, Remove device and Cancel recovery", 3, seen);
+    assertEquals("each carries wraps, so none is signed without them", 0, seen);
+    String ap = code(read(DIR.resolve("SusApproversController.kt")));
+    assertEquals("Add device, Remove device and Cancel recovery", 4, ap.split("approverChange\\(", -1).length - 1);
+    String change = ap.substring(ap.indexOf("private fun approverChange("), ap.indexOf("private fun removeDevice("));
+    assertTrue("all three at once, and wrapped anew for their retry", change.contains("needsServer = true, remake = remake,"));
+    assertEquals("signed nowhere else", 1, ap.split(" signed\\(", -1).length - 1);
+    // a seed only this device knows is kept before anything that names its public half is signed
+    for (String fn : new String[] {"private fun removeDevice(", "R.id.btn_suslikApproversCancel -> {"}) {
+      String one = ap.substring(ap.indexOf(fn));
+      assertTrue(fn, one.indexOf("newAuditSeed()") > 0 && one.indexOf("newAuditSeed()") < one.indexOf("approverChange("));
+    }
+    assertTrue(ap.contains("Proto.random(32).also { SusCirclesStore.keepAuditSeed(context(), it) }"));
+    String rotation = ap.substring(ap.indexOf("private fun send(r: Rotating)"));
+    assertTrue("a new code's too", rotation.indexOf("keepAuditSeed(") > 0 && rotation.indexOf("keepAuditSeed(") < rotation.indexOf("sendAtOnce("));
     assertTrue("an approver change could be queued (pass needsServer = true):\n" + String.join("\n", queued), queued.isEmpty());
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
     String signed = store.substring(store.indexOf("fun signed("), store.indexOf("private fun prepare("));
@@ -448,12 +461,17 @@ public class CirclesScreensGuardTest {
   @Test public void aRefusedChangeIsSignedAgainOnceNeverTwice () throws IOException {
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
     String once = store.substring(store.indexOf("private fun signAndSend("), store.indexOf("fun resignQueued("));
-    assertTrue("a change sent at once asks for its retry with what it already tried", once.contains("when (Circles.retry(e, true, clockTried, headsTried)) {"));
+    assertTrue("a change sent at once asks for its retry with what it already tried", once.contains("when (Circles.retry(e, true, clockTried, headsTried, wrapsTried || s.remake == null)) {"));
     assertTrue("the clock retry signs at the server's time and spends it", once.contains(
-      "Circles.Retry.CLOCK -> signAndSend(c, tdlib, s, n, Circles.retryTs(e!!.serverTime, refusedAt, android.os.SystemClock.elapsedRealtime()), true, headsTried)"));
+      "Circles.Retry.CLOCK -> signAndSend(c, tdlib, s.again(s.a), n, serverClock(e!!, refusedAt), true, headsTried, wrapsTried)"));
+    assertTrue("which goes on from its answer", store.contains("= { Circles.retryTs(e.serverTime, refusedAt, android.os.SystemClock.elapsedRealtime()) }"));
     assertTrue("the heads retry replays first, checks the heads against its own and spends it", once.contains("Circles.Retry.HEADS -> refresh(ctx, tdlib) {")
       && once.contains("it.verified() && Circles.headsAre(e!!.heads, Circles.heads(it))") && once.contains("Signing.again(s.a, now)")
-      && once.contains("if (again != null) signAndSend(") && once.contains("n, null, clockTried, true)") && once.contains("else s.refused(e)"));
+      && once.contains("signAndSend(c, tdlib, s.again(it), n, clock, clockTried, true, wrapsTried) } ?: s.refused(e)"));
+    assertTrue("wraps for other devices: the log and the keys read again, then spent", once.contains("s.remake!!.make(true, clock())")
+      && once.contains("if (!ok) return@refresh s.refused(e)") && once.contains("signAndSend(c, tdlib, s.again(it), n, clock, clockTried, headsTried, true) } ?: s.refused(e)"));
+    assertTrue("other lines than he read are shown again", store.contains("if (again.text() == a.text()) Read.ON_PAGE else read"));
+    assertTrue("the asker page takes the envelope alone", once.contains("direct(narrowing, Circles.body(signed, null), s.a.text(), s.about)"));
     assertTrue("anything else is shown", once.contains("else -> s.refused(e)"));
     // a queued write: OutboxTest has its rules (never a clock retry, one heads retry); here, its new signature
     String resign = store.substring(store.indexOf("fun resignQueued("), store.indexOf("fun sendAtOnce("));
@@ -463,18 +481,18 @@ public class CirclesScreensGuardTest {
     assertTrue("what the log has already is not signed again", resign.contains("if (w.stale && w.alreadyIn(l)) return@refresh box.done(w)") && resign.indexOf("box.done(w)") < resign.indexOf("Signing.again(w, l)"));
     assertTrue("put off, it stays", resign.contains("{ box.putOff(w) }) { sig ->") && resign.contains("box.resigned(w, Circles.body(prepared!!.signed(sig), a.extra))"));
     String atOnce = store.substring(store.indexOf("fun sendAtOnce("), store.indexOf("fun signContours("));
-    assertTrue("the recovery-key path: the same rule", atOnce.contains("when (Circles.retry(e, true, clockTried, headsTried || replay == null)) {")
-      && atOnce.contains("sendAtOnce(tdlib, method, path, again, signAt, replay, heads, true, headsTried, done)")
-      && atOnce.contains("sendAtOnce(tdlib, method, path, again, signAt, replay, heads, clockTried, true, done)"));
+    assertTrue("the recovery-key path: the same rule", atOnce.contains("when (Circles.retry(e, true, clockTried, headsTried || replay == null, wrapsTried || replay == null)) {")
+      && atOnce.contains("again(serverClock(e!!, refusedAt), true, headsTried, wrapsTried)") && atOnce.contains("again(clock, clockTried, true, wrapsTried)")
+      && atOnce.contains("if (ok) again(clock, clockTried, headsTried, true)"));
     String approvers = code(read(DIR.resolve("SusApproversController.kt"))), enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt")));
     assertTrue("a rotation goes through it", approvers.contains("SusCirclesStore.sendAtOnce(tdlib, \"POST\", Circles.RECOVERY + \"/rotate\", body, r.signAt,"));
     // he has the new code before it is the one: nothing is signed while it is made and shown, only once he typed it back
     String rotate = approvers.substring(approvers.indexOf("fun rotate("), approvers.indexOf("private fun send("));
     assertTrue(rotate.contains("Enrolment.rotation(") && rotate.contains("newCode = result.getOrNull()") && !rotate.contains("sendAtOnce(") && !rotate.contains("signAt("));
-    String back = approvers.substring(approvers.indexOf("R.id.btn_suslikApproversCode -> {"), approvers.indexOf("fun removeDevice("));
+    String back = approvers.substring(approvers.indexOf("R.id.btn_suslikApproversCode -> {"), approvers.indexOf("private fun newAuditSeed("));
     assertTrue("only the code shown", back.contains("if (!Enrolment.typedBack(r.made.material.recoveryCode, typed)) return@askCode false") && back.indexOf("typedBack(") < back.indexOf("send(r)"));
     assertEquals("nowhere else", approvers.indexOf("send(r)"), approvers.lastIndexOf("send(r)"));
-    assertTrue("a recovered device's add goes through it", enrol.contains("SusCirclesStore.sendAtOnce(tdlib, \"POST\", Circles.APPROVERS, body, signAt, null, { null }, false, false)"));
+    assertTrue("a recovered device's add goes through it", enrol.contains("SusCirclesStore.sendAtOnce(tdlib, \"POST\", Circles.APPROVERS, body, signAt, null, { null })"));
     for (String src : new String[] {approvers, enrol}) {
       assertFalse("no recovery-key change sent without its retry", src.contains("send(tdlib, \"POST\", Circles.RECOVERY + \"/rotate\", body,")
         || src.contains("send(tdlib, \"POST\", Circles.APPROVERS, body,"));

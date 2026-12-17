@@ -149,7 +149,7 @@ public class CardRulesTest {
     s.kind = "owner";
     s.ownerText = DemoCircles.HELD_TEXT;
     s.check = AskCard.checkSha(verdict);
-    AskCard.Held held = AskCard.Held.open(verdict, Proto.unhex(DemoCircles.auditSeedHex()));
+    AskCard.Held held = AskCard.Held.open(verdict, DemoCircles.auditSeeds());
     assertEquals(Collections.singletonList("Ines Ortega"), held.names());
     assertEquals(Collections.singletonList("ct_fa2lk6xe"), held.contours());
     try {
@@ -594,9 +594,9 @@ public class CardRulesTest {
     byte[] secret = Enrolment.parseDeviceCode(Proto.groupedCode(DemoCircles.newDeviceCode()));
     JSONObject p = AsksFlowTest.get(Circles.APPROVERS + "/pending").getJSONObject("pending");
     assertTrue(Enrolment.macOk(Enrolment.pendingMac(secret, p.getString("pub"), p.getString("agree_pub")), p.getString("mac")));
-    Map<String, Object> add = Enrolment.addLeaf(log, p.getString("pub"), null);
-    Proto.Prepared pa = Circles.prepare(log, "approver.add", Proto.keyId(DemoCircles.devicePub()), 300, Collections.singletonList(add));
-    assertTrue(AsksFlowTest.post("POST", Circles.APPROVERS, Circles.body(pa.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), pa.message))), null)) instanceof String);
+    AuditKeys.Change add = AuditKeys.add(log, p.getString("pub"), p.getString("agree_pub"), DemoCircles.auditSeeds());
+    Proto.Prepared pa = Circles.prepare(log, "approver.add", Proto.keyId(DemoCircles.devicePub()), 300, Collections.singletonList(add.leaf));
+    assertTrue(AsksFlowTest.post("POST", Circles.APPROVERS, Circles.body(pa.signed(Proto.unb64u(Proto.signRaw(DemoCircles.deviceKey(), pa.message))), add.beside)) instanceof String);
     JSONObject logs = AsksFlowTest.get(Circles.LOGS);
     log.merge(logs);
     byte[] g = Proto.unb64u(logs.getString("genesis"));
