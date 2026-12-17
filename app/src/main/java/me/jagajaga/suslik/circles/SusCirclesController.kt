@@ -67,8 +67,9 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       w("recoveryCode")?.let { button(R.id.btn_suslikCirclesRecovery, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.AMBER) },
     ))
     // Stop all release: a narrowing, so it also goes straight to the asker page; lifting it is an ordinary change
-    val stop = log.state().latest("release", "stop")
-    val stopRow = if (stop?.op() == "stop.all") w("liftStop")?.let { button(R.id.btn_suslikCirclesLiftStop, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN, stop.hash) }
+    // (one lift ends one stop, so the button stays while another of them stands)
+    val stop = log.stops().lastOrNull()
+    val stopRow = if (stop != null) w("liftStop")?.let { button(R.id.btn_suslikCirclesLiftStop, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN, stop) }
       else w("stopAll")?.let { button(R.id.btn_suslikCirclesStopAll, R.drawable.baseline_block_24, it, SusMemoryRows.RED) }
     if (stopRow != null) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))

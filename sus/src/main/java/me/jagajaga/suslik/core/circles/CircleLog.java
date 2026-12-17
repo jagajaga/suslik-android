@@ -251,6 +251,20 @@ public final class CircleLog {
     return true;
   }
 
+  /**
+   * The stop.all records that still hold, oldest first: each until a lift.stop names it. Two can stand at once (two of his
+   * devices), and one lift ends one: they share their object, so a second lift is signed once the first is in.
+   */
+  public List<String> stops () {
+    List<String> out = new ArrayList<>();
+    if (state != null) for (Chains.Record r : state.records.get("release")) {
+      if (Circles.DECIDE.equals(r.env.get("op"))) continue;   // no reader applies a change signed in a batch of decisions
+      if ("stop.all".equals(r.op())) out.add(r.hash);
+      else if ("lift.stop".equals(r.op())) out.remove(r.body().get("stop"));
+    }
+    return out;
+  }
+
   public long version (String chain, String obj) {
     return state == null ? 0 : state.version(chain, obj);
   }
