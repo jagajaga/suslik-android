@@ -96,8 +96,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     if (!s.isNullOrBlank()) addNote(s, if (warning) ColorId.textNegative else 0)
   }
 
-  /** False while this device is suspended (a recovery is removing it): no approve action is offered. */
-  protected fun mayApprove(): Boolean = !SusCirclesStore.suspended(context())
+  /** False once this device was removed, and while it is suspended (a recovery is removing it): no approve action is offered. */
+  protected fun mayApprove(): Boolean = !SusCirclesStore.suspended(context()) && !SusCirclesStore.removed(context())
 
   /** The approver banner and the head-behind alarm, app-local, above everything else. */
   protected fun MutableList<ListItem>.banners() {
@@ -404,6 +404,8 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
       e == null -> SusCirclesStore.banner(context(), answer?.optJSONObject("words"))?.let { UI.showToast(it, Toast.LENGTH_LONG) }
       // nothing changed on the server: no reload, which offline would only add "Couldn't update" under the toast
       Circles.unreachable(e.status, e.message) -> return needsServer()
+      // this device approves nothing any more: in his language, never the server's line for a log
+      Circles.notApprover(e) -> UI.showToast(SusCirclesStore.notApproverLine(context(), e), Toast.LENGTH_LONG)
       // a refusal desk-core words itself in the owner's language (clock, ts_order, person_has_asker): its own words
       Circles.refusalWords(e) != null -> UI.showToast(Circles.refusalWords(e), Toast.LENGTH_LONG)
       // a clock refusal without words: how far off this device is

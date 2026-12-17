@@ -56,6 +56,13 @@ public class ApproverStateTest {
     return new org.json.JSONObject().put("env", new org.json.JSONObject().put("op", envOp).put("ts", 1L)).put("leaves", ls).put("sig", "x").toString();
   }
 
+  @Test public void onlyTheRefusalOfAKeyThatApprovesNothingIsOne () {
+    assertTrue(Circles.notApprover(GatewayError.of(403, "{\"error\": \"not signed by a valid approver\", \"code\": \"not_approver\"}")));
+    assertFalse("suspended has its own words", Circles.notApprover(GatewayError.of(403, "{\"error\": \"x\", \"code\": \"suspended\"}")));
+    assertTrue("of an approver change", Circles.notApprover(GatewayError.of(422, "{\"error\": \"x\", \"code\": \"not_approver\"}")));
+    assertFalse(Circles.notApprover(null));
+  }
+
   @Test public void theQueueKeepsNoApproverChange () throws Exception {
     Circles.Write revoke = new Circles.Write("DELETE", "/approvers/k1", body("approver.revoke", "approvers", "approver.revoke"), "k1", "");
     Circles.Write cancel = new Circles.Write("POST", "/recovery/cancel", body("recovery.cancel", "approvers", "recovery.cancel"), "recovery", "");

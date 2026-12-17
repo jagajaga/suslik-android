@@ -165,6 +165,7 @@ public class DemoWorldTest {
     log.merge(AsksFlowTest.get(Circles.LOGS));
     assertEquals(CircleLog.DeviceState.REVOKED, log.deviceState(Proto.keyId(DemoCircles.devicePub()), System.currentTimeMillis()));
     assertFalse(log.state().validKeys().containsKey(Proto.keyId(DemoCircles.devicePub())));
+    assertEquals("by its own record, at any time", CircleLog.DeviceState.REVOKED, log.deviceState(Proto.keyId(DemoCircles.devicePub()), 0));
     assertTrue("the device added before stays", log.state().validKeys().containsKey(Proto.keyId(DemoCircles.inventedPending().getString("pub"))));
   }
 }

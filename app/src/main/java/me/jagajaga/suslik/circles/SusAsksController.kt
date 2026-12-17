@@ -199,7 +199,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     if (!c.ok()) {
       val why = if (c.failure == AskCard.Failure.UPDATE) cw.get("card.update") else cw.get("card.failed")
       rows += row(R.id.btn_suslikAsksCard, R.drawable.baseline_error_24, why.orEmpty(), null, SusMemoryRows.RED, c, negative = true)
-      w("deny")?.let { deny -> rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_close_24, deny) to { dismiss(listOf(c)) }))) }
+      if (mayApprove()) w("deny")?.let { deny -> rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_close_24, deny) to { dismiss(listOf(c)) }))) }
       return rows
     }
     val circle = circleName(SusCirclesStore.log(context())?.circleOf(c.person()))
@@ -258,7 +258,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     if (decided != null && Circles.undoable(decided)) Readers.holding(SusCirclesStore.readers)?.let { Readers.line(it, cw) }?.let {
       rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_warning_24, it, null, SusMemoryRows.RED)
     }
-    if (decided != null && Circles.undoable(decided)) w("undo")?.let { u -> rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_undo_24, u) to { undo(c) }))) }
+    if (mayApprove() && decided != null && Circles.undoable(decided)) w("undo")?.let { u -> rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_undo_24, u) to { undo(c) }))) }
     return rows
   }
 
@@ -334,6 +334,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   /** Deny is unsigned: it sends nothing and only dismisses; offline it waits in the queue like any narrowing. */
   private fun dismiss(cs: List<AskCard>) {
+    // it has no signature to refuse it by: a confirmation that stood open while the device was removed ends here
+    if (!mayApprove()) return refusedWrite(null)
     val body = JSONObject().put("asks", org.json.JSONArray(cs.map { it.ask() })).toString()
     val w = Circles.Write("POST", Circles.DISMISS, body, cs.joinToString(",") { it.ask() }, "")
     SusCirclesStore.outbox(context())?.add(w) ?: return

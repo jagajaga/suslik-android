@@ -18,6 +18,7 @@ import static me.jagajaga.suslik.core.circles.CirclesVectorsTest.m;
 import static me.jagajaga.suslik.core.circles.CirclesVectorsTest.s;
 import static me.jagajaga.suslik.core.circles.CirclesVectorsTest.vec;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -74,6 +75,29 @@ public class ApproversFoldTest {
     }
     assertEquals("every step as the fold says", "", String.join("\n", wrong));
     assertTrue("records taken and refused on replay both", taken > 50 && refused > 10);
+  }
+
+  // a recovery's removal falls due by the clock: the phone it names approves nothing from then on, with no later record
+  // and no answer from the server to say so
+  @Test public void aRemovalThatFellDueEndsTheApprover () throws Exception {
+    Map<String, Object> v = vec("approvers-fold.json");
+    byte[] genesis = Proto.unhex(s(v.get("genesis_hex")));
+    Map<String, Object> published = m(v.get("published"));
+    Map<String, List<byte[]>> accepted = new HashMap<>();
+    int due = 0;
+    for (Object o : l(v.get("steps"))) {
+      Map<String, Object> step = m(o);
+      if (!"accepted".equals(step.get("verdict"))) continue;
+      accepted.computeIfAbsent(s(step.get("chain")), k -> new ArrayList<>()).add(Proto.unhex(s(step.get("record_hex"))));
+      Chains.State st = Chains.verify(genesis, accepted, c -> (String) published.get(c));
+      for (Chains.Revocation r : st.pendingRevocations) {
+        if (r.cancelled != null || r.settled || st.approvers.get(r.target).revoked()) continue;
+        due++;
+        assertNotEquals("not before it is due", CircleLog.DeviceState.REVOKED, CircleLog.deviceState(st, r.target, r.effectiveMs - 1));
+        assertEquals("from then on", CircleLog.DeviceState.REVOKED, CircleLog.deviceState(st, r.target, r.effectiveMs));
+      }
+    }
+    assertTrue("the fold has such removals", due > 0);
   }
 
   /** The settled state at [now], as approvers-fold.json names it (frontdesk/release_vectors.py approvers_view). */

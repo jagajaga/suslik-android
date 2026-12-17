@@ -424,6 +424,35 @@ public class CirclesScreensGuardTest {
     assertTrue("the clock refusal says how far off", base.contains("e.code == \"clock\" && e.serverTime > 0 -> UI.showToast(Circles.clockLine(e.serverTime, System.currentTimeMillis(),"));
   }
 
+  // a removed phone offers nothing to approve, signs and keeps nothing, and says it was removed in his language
+  @Test public void aRemovedDeviceApprovesNothing () throws IOException {
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue(base.contains("fun mayApprove(): Boolean = !SusCirclesStore.suspended(context()) && !SusCirclesStore.removed(context())"));
+    assertTrue("by its own log", store.contains("fun removed(c: Context): Boolean = deviceState(c) == CircleLog.DeviceState.REVOKED"));
+    String signed = store.substring(store.indexOf("fun signed("), store.indexOf("private fun prepare("));
+    int gate = signed.indexOf("if (removed(ctx)) return refused(null)");
+    assertTrue("before anything is signed, sent or kept", gate >= 0 && gate < signed.indexOf("SusNet.online()") && gate < signed.indexOf("signAndSend(") && gate < signed.indexOf("approve(c,") && gate < signed.indexOf("box.add("));
+    String again = store.substring(store.indexOf("fun resignQueued("), store.indexOf("fun sendAtOnce("));
+    int dropped = again.indexOf("if (removed(ctx)) return@refresh box.drop(w, GatewayError(403, \"\", \"not_approver\"))");
+    assertTrue("nor signed again", dropped >= 0 && dropped < again.indexOf("approve(c,"));
+    assertTrue("no Deny on a card that failed", asks.contains("if (mayApprove()) w(\"deny\")?.let { deny -> rows +="));
+    assertTrue("no Undo", asks.contains("if (mayApprove() && decided != null && Circles.undoable(decided)) w(\"undo\")"));
+    String dismiss = asks.substring(asks.indexOf("private fun dismiss("));
+    int denies = dismiss.indexOf("if (!mayApprove()) return refusedWrite(null)");
+    assertTrue("Deny has no signature to refuse it by", denies >= 0 && denies < dismiss.indexOf("?.add(w)"));
+    String refused = base.substring(base.indexOf("fun refusedWrite("), base.indexOf("fun signed("));
+    int says = refused.indexOf("Circles.notApprover(e) -> UI.showToast(SusCirclesStore.notApproverLine(context(), e), Toast.LENGTH_LONG)");
+    assertTrue("his words, not the server's line", says >= 0 && says < refused.indexOf("PlainReason.of("));
+    assertTrue(store.contains("else -> words.get(\"banner.revoked\")"));
+    for (String way : new String[] {"unattended = object : Listener", "fun signContours("}) {
+      String part = store.substring(store.indexOf(way));
+      int own = part.indexOf("notApproverLine("), server = part.indexOf("PlainReason.of(");
+      assertTrue(way, own >= 0 && own < server);
+    }
+  }
+
   // an approver change (approver.*, recovery.*, component.*) never reaches circles-queue: every screen that signs one
   // says needsServer = true, and the store sends one at once (or refuses it) even if a screen forgets
   @Test public void anApproverChangeIsNeverQueued () throws IOException {
