@@ -59,6 +59,22 @@ public final class CircleLog {
     }
   }
 
+  /** chain:seq → when a record came that this phone did not have while it was running; not kept. */
+  private final Map<String, Long> arrived = new HashMap<>();
+
+  /** When [chain]'s record [seq] came here, or, for one kept from before, when it was signed (never later than it came). */
+  long arrivedAt (String chain, long seq) {
+    Long at = arrived.get(chain + ":" + seq);
+    if (at != null) return at;
+    Object ts = state.records.get(chain).get((int) seq - 1).env.get("ts");
+    return ts instanceof Long ? (Long) ts : 0;
+  }
+
+  /** The head [chain] had at [seq] (0: the genesis). */
+  String headAt (String chain, long seq) {
+    return seq == 0 ? state.fingerprint : state.records.get(chain).get((int) seq - 1).hash;
+  }
+
   /** The `since` query for the next GET /api/v1/logs: approvers:3,askers:0,… */
   public String since () {
     StringBuilder sb = new StringBuilder();
@@ -121,6 +137,7 @@ public final class CircleLog {
       }
     }
     List<String> behind = Chains.behind(st, seenSeqs, seenHeads);
+    if (state != null) for (String c : Proto.CHAINS) for (int i = records.get(c).size(); i < next.get(c).size(); i++) arrived.put(c + ":" + (i + 1), System.currentTimeMillis());
     this.genesis = g;
     records.clear();
     records.putAll(next);
@@ -296,6 +313,17 @@ public final class CircleLog {
   public String contourName (String contour) {
     Chains.Record r = latest("changes", "contour:" + contour);
     return r == null || !"contour.name".equals(r.op()) || !contour.equals(r.body().get("contour")) ? null : text((String) r.body().get("name_sha"));
+  }
+
+  /** The contours of the newest contours.set, each with its flags as he signed them (contour id → its row); none before the first. */
+  public Map<String, Map<String, Object>> contours () {
+    Map<String, Map<String, Object>> out = new LinkedHashMap<>();
+    Chains.Record r = latest("release", "contours");
+    if (r != null && r.body().get("contours") instanceof List) for (Object o : (List<?>) r.body().get("contours")) {
+      Map<String, Object> c = Dcbor.map(o, "a contour");
+      out.put((String) c.get("id"), c);
+    }
+    return out;
   }
 
   public boolean circleUrgent (String circle) {

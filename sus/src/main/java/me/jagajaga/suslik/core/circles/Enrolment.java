@@ -114,6 +114,14 @@ public final class Enrolment {
     return material(Recovery.T, Recovery.M_KIB);
   }
 
+  /**
+   * The keys [code] gives with [salt], for a set-up begun before (the code typed from his paper): with the audit key
+   * this device kept when a bundle went out, or a new one, and always a new recovery approver, which is never kept.
+   */
+  static Material material (byte[] code, byte[] salt, byte[] auditSeed, int t, int mKib) {
+    return new Material(code, salt, auditSeed != null ? auditSeed : Proto.random(32), newScalar(), Recovery.derived(code, salt, t, mKib));
+  }
+
   static Material material (int t, int mKib) {
     byte[] code = Recovery.newCode(), salt = Proto.random(16);
     return new Material(code, salt, Proto.random(32), newScalar(), Recovery.derived(code, salt, t, mKib));
@@ -159,6 +167,7 @@ public final class Enrolment {
     b.put("ts", tsMs);
     // 128 random bits that commit ts: the fingerprint and the asker page see C, not when circles was set up
     b.put("salt", Proto.b64u(Proto.random(16)));
+    m.blob = null;   // made again at a later time, the blob names the genesis it goes with: the same code, a new nonce
     seal(m, java.util.Collections.singletonList(m.auditSeed), b);
     b.put("blob_sha256", Proto.hx(m.blobBytes));
     b.put("hmac", "");

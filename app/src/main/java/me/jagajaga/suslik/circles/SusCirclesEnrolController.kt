@@ -42,6 +42,8 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
   private var code: Enrolment.Code? = null
   private var material: Enrolment.Material? = null
   private var bundle: Map<String, Any>? = null
+  private var bundleAt = 0L
+  private var signBundle: ((Long) -> Map<String, Any>)? = null
   /** This device's key-agreement key, which the bundle names by hash. */
   private var agreePubs: Map<String, Any>? = null
   private val poll = Runnable { if (!isDestroyed && step == Step.SENT) pollGenesis() }
@@ -144,7 +146,9 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
       UI.post {
         if (isDestroyed) return@post
         material = m
-        bundle = Enrolment.bundle(c.secret, pub, agree, m, comps, System.currentTimeMillis())
+        // made again when it is sent: writing the code down takes longer than the server takes a bundle's time for
+        bundle = null
+        signBundle = { ts -> Enrolment.bundle(c.secret, pub, agree, m, comps, ts) }
         agreePubs = Enrolment.agreePubs(pub, agree)
         step = Step.CODE
         rebuild()
@@ -152,12 +156,19 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     }.start()
   }
 
-  private fun sendBundle() {
-    val b = bundle ?: return
+  /** How long one bundle is sent again as it is: well inside the 10 minutes the server takes its time for. */
+  private val BUNDLE_FRESH_MS = 5 * 60_000L
+
+  /** Sends the bundle made at [ts]; a 422 `clock` (this phone's is off) makes it once more at the server's time. */
+  private fun sendBundle(ts: Long = System.currentTimeMillis(), clockTried: Boolean = false) {
+    // the same one again while it is fresh: an answer that was lost may have been to this very bundle
+    val b = bundle?.takeIf { !clockTried && ts - bundleAt in 0 until BUNDLE_FRESH_MS } ?: signBundle?.invoke(ts) ?: return
+    if (b !== bundle) bundleAt = ts
+    bundle = b
     val m = material ?: return
     val body = JSONObject().put("session", genesis?.opt("session")).put("bundle", Dcbor.toJson(b)).put("blob", Proto.b64u(m.blobBytes)).put("agree_pubs", JSONObject(agreePubs.orEmpty())).toString()
     SusCirclesStore.send(tdlib, "POST", Circles.GENESIS, body, java.util.UUID.randomUUID().toString()) { json, e ->
-      if (json == null) return@send refusedWrite(e)
+      if (json == null) return@send if (!clockTried && e?.code == "clock" && e.serverTime > 0) sendBundle(e.serverTime, true) else refusedWrite(e)
       genesis = JSONObject(json)
       step = Step.SENT
       rebuild()

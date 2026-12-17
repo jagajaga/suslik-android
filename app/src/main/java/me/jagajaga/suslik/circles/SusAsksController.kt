@@ -14,6 +14,8 @@ import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.Dcbor
 import me.jagajaga.suslik.core.circles.Digest
 import me.jagajaga.suslik.core.circles.DigestGroups
+import me.jagajaga.suslik.core.circles.Readers
+import me.jagajaga.suslik.core.circles.Save
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusDemo
@@ -217,6 +219,10 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       rows += row(R.id.btn_suslikAsksPrevious, R.drawable.baseline_history_24, q, listOfNotNull(p["body"] as? String, when_).joinToString("\n").ifEmpty { null }, SusMemoryRows.GREY)
     }
     if (mayApprove() && !queued && c.state() == "open" && decided == null) rows += chipsRow(R.id.btn_suslikAsksChips, Chips(actions(c)))
+    // approved and not gone: the part of the server that sends it is behind, so this is why it waits
+    if (decided != null && Circles.undoable(decided)) Readers.holding(SusCirclesStore.readers)?.let { Readers.line(it, cw) }?.let {
+      rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_warning_24, it, null, SusMemoryRows.RED)
+    }
     if (decided != null && Circles.undoable(decided)) w("undo")?.let { u -> rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_undo_24, u) to { undo(c) }))) }
     return rows
   }
@@ -262,7 +268,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   /** asker.suspend {on: false}: desk-core drafts the person's open asks again (PROTOCOL.md 8.4). */
   private fun liftSuspension(c: AskCard) {
     val log = SusCirclesStore.log(context()) ?: return
-    signedChange(w("liftSuspension").orEmpty(), listOf(Circles.suspend(log, c.asker(), false)), "POST", Circles.CHANGES, c.asker())
+    save(w("liftSuspension").orEmpty(), Save.change(Circles.suspend(log, c.asker(), false), c.asker()))
   }
 
   // ---------------------------------------------------------------- deciding
@@ -300,13 +306,13 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   private fun undo(c: AskCard) {
     val l = SusCirclesStore.log(context()) ?: return
-    signedChange(w("undo") ?: "", listOf(Circles.undo(l, c.ask())), "POST", Circles.ASKS + "/" + c.ask() + "/undo", c.ask(),
+    save(w("undo") ?: "", Save.undo(l, c.ask()),
       beside = Signing.Beside().ask(c.ask(), c.questionText()))
   }
 
   private fun releaseHold(c: AskCard) {
     val l = SusCirclesStore.log(context()) ?: return
-    signedChange(w("releaseHold") ?: "", listOf(Circles.holdLift(l, c.person())), "POST", Circles.ASKS + "/" + c.ask() + "/release-hold", c.person())
+    save(w("releaseHold") ?: "", Save.releaseHold(l, c.ask(), c.person()))
   }
 
   private fun decided(json: String?) {

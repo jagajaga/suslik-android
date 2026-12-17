@@ -10,6 +10,7 @@ import android.widget.Toast
 import me.jagajaga.suslik.core.When
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.Proto
+import me.jagajaga.suslik.core.circles.Save
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.addHeader
 import me.jagajaga.suslik.settings.addNote
@@ -70,16 +71,14 @@ class SusAskersController(context: Context, tdlib: Tdlib, demoReinvited: Map<Str
   private fun reinviteAll() {
     val log = SusCirclesStore.log(context()) ?: return
     val host = SusCirclesStore.host(context()) ?: return needsServer()
-    val people = log.people().filter { log.askersOf(it).isNotEmpty() }
-    if (people.isEmpty()) return
-    val exp = System.currentTimeMillis() + 7L * 86400000
-    val invites = people.map { it to Circles.invite(log, it, exp) }
+    val invites = Save.invites(log, System.currentTimeMillis() + 7L * 86400000)
+    if (invites.isEmpty()) return
     choose(listOf(w("reinviteAll") ?: return)) {
-      signedChange(w("reinviteAll") ?: "", invites.map { it.second.leaf }, "POST", Circles.REINVITE_ALL, "", needsServer = true) { json ->
+      save(w("reinviteAll") ?: "", Save.reinviteAll(invites), needsServer = true) { json ->
         val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
         if (o != null && o.optString("fingerprint").isNotEmpty() && o.optString("fingerprint") != log.pinned) {
           UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
-          return@signedChange
+          return@save
         }
         val h = o?.optString("host")?.ifEmpty { null } ?: host
         reinvited.clear()
@@ -245,22 +244,18 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     val item = v.tag as? ListItem
     val log = SusCirclesStore.log(context()) ?: return
     when (v.id) {
-      R.id.btn_suslikAskerNew -> ask(w("name") ?: return, "") { name ->
+      R.id.btn_suslikAskerNew -> ask(w("name") ?: return, "", needed = true) { name ->
         if (name.isEmpty()) return@ask false
         pickCircle(log) { circle -> create(name, circle) }
         true
       }
       R.id.btn_suslikAskerCircle -> pickCircle(log) { circle ->
         val pe = person ?: return@pickCircle
-        val leaves = ArrayList<Map<String, Any?>>()
         // moving a person to another circle voids their widenings (listed on this page first)
-        log.circleOf(pe)?.let { old -> leaves += Circles.members(log, old, log.members(old) - pe) }
-        circle?.let { leaves += Circles.members(log, it, log.members(it) + pe) }
-        leaves += log.widenings(pe).map { Circles.unwiden(log, it) }
-        if (leaves.isNotEmpty()) signedChange(w("save") ?: "", leaves, "POST", Circles.CHANGES, pe)
+        Save.movePerson(log, pe, circle)?.let { save(w("save") ?: "", it) }
       }
       R.id.btn_suslikAskerWidening -> (payload(item) as? me.jagajaga.suslik.core.circles.Chains.Record)?.let { r ->
-        signedChange(w("revoke") ?: "", listOf(Circles.unwiden(log, r)), "POST", Circles.CHANGES, person.orEmpty())
+        save(w("revoke") ?: "", Save.change(Circles.unwiden(log, r), person.orEmpty()))
       }
       R.id.btn_suslikAskerCanAsk -> invite(log)
       R.id.btn_suslikAskerShowQr -> { showQr = true; rebuild() }
@@ -272,10 +267,9 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       R.id.btn_suslikAskerHistory -> person?.let { navigateTo(SusAskerHistoryController(context(), tdlib, it)) }
       R.id.btn_suslikAskerRevoke -> {
         val pe = person ?: return
-        val askers = log.askersOf(pe).filter { !it.revoked }
-        if (askers.isEmpty()) return
+        val remove = Save.removePerson(log, pe) ?: return
         confirm(personName(pe), w("removePerson") ?: return, R.drawable.baseline_delete_24) {
-          signedChange(w("removePerson") ?: "", askers.map { Circles.revoke(log, it.id, null) }, "DELETE", Circles.ASKERS + "/" + askers.first().id, pe)
+          save(w("removePerson") ?: "", remove)
         }
       }
     }
@@ -313,11 +307,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
   private fun create(name: String, circle: String?) {
     val log = SusCirclesStore.log(context()) ?: return
     val id = Circles.newId("pe_")
-    val n = Circles.personName(log, id, name)
-    val leaves = ArrayList<Map<String, Any?>>(listOf(n.leaf))
-    circle?.let { leaves += Circles.members(log, it, log.members(it) + id) }
-    log.putContent(n.hash, name)
-    signedChange(w("save") ?: name, leaves, "POST", Circles.PEOPLE, id, extra = mapOf("content" to mapOf(n.hash to n.row))) {
+    save(w("save") ?: name, Save.newPerson(log, id, name, circle)) {
       person = id
       retitle()
       load()
@@ -333,13 +323,13 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       return
     }
     val inv = Circles.invite(log, pe, System.currentTimeMillis() + 7L * 86400000)
-    signedChange(w("invite") ?: "", listOf(inv.leaf), "POST", Circles.INVITES, pe, needsServer = true) { json ->
+    save(w("invite") ?: "", Save.invite(pe, inv), needsServer = true) { json ->
       val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
       val h = o?.optString("host")?.ifEmpty { null } ?: host
       // the fingerprint the server names must be the one this device pinned; the link carries ours
       if (o != null && o.optString("fingerprint").isNotEmpty() && o.optString("fingerprint") != log.pinned) {
         UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
-        return@signedChange
+        return@save
       }
       link = inv.link(h, log.pinned, linkName.stringValue)
       showQr = true
@@ -372,12 +362,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       when (d.optString("state")) {
         "registered" -> w("confirmDevice")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceConfirm, label, ViewController.OptionColor.NORMAL, R.drawable.baseline_check_circle_24) {
           if (credPub == null || Proto.credHash(credPub) != credSha) UI.showToast(w("cannotConfirm").orEmpty(), Toast.LENGTH_LONG)
-          else {
-            val pending = Circles.pending(log, asker, credSha)
-            val nonce = Proto.b64u(Proto.random(8))
-            val n = Circles.nonce(log, asker, credSha, nonce, System.currentTimeMillis(), log.version("askers", asker) + 1)
-            signedChange(label, listOf(pending, n), "POST", Circles.ASKERS + "/" + asker + "/nonce", asker)
-          }
+          else save(label, Save.sendCode(log, asker, credSha, System.currentTimeMillis()))
         } }
         "pending", "nonce_sent" -> w("typeCode")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceCode, label, ViewController.OptionColor.NORMAL, R.drawable.baseline_keyboard_24) { typeCode(log, asker, credSha, credPub) } }
       }
@@ -409,7 +394,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
   private fun copied(d: JSONObject): Boolean = d.has("copied_at") && !d.isNull("copied_at")
 
   private fun revokeDevice(log: me.jagajaga.suslik.core.circles.CircleLog, label: String, asker: String, credSha: String) {
-    signedChange(label, listOf(Circles.revoke(log, asker, credSha)), "DELETE", Circles.ASKERS + "/" + asker + "?device=" + credSha, asker)
+    save(label, Save.removeDevice(log, asker, credSha))
   }
 
   private fun typeCode(log: me.jagajaga.suslik.core.circles.CircleLog, asker: String, credSha: String, credPub: String?) {
@@ -421,7 +406,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     ask(w("typeCode") ?: return, "") { typed ->
       val code = typed.filter { it.isDigit() }
       if (code != Proto.confirmationCode(credPub, asker, nonce)) return@ask false
-      signedChange(w("confirmDevice") ?: "", listOf(Circles.confirm(log, asker, credSha)), "POST", Circles.ASKERS + "/" + asker + "/confirm", asker)
+      save(w("confirmDevice") ?: "", Save.confirmDevice(log, asker, credSha))
       true
     }
   }

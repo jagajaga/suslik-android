@@ -238,6 +238,11 @@ public final class DemoCircles {
           throw new IllegalStateException(e);
         }
         return true;
+      case "behind":
+        enabled = true;
+        reset("ready");
+        behind = true;
+        return true;
       case "parts":
         enabled = true;
         reset("ready");
@@ -559,6 +564,13 @@ public final class DemoCircles {
     return c.getKey();
   }
 
+  /** The contours: {id, the name in Memory, the name he signed or null, its flag}. */
+  private static String[][] contours () {
+    String work = own("Work", "Работа"), health = own("Health", "Здоровье"), travel = own("Travel", "Поездки");
+    return new String[][] {{"ct_tr6vp4jc", travel, travel, "quotable_ok"}, {"ct_fa2lk6xe", own("Family", "Семья"), own("Home", "Дом"), "quotable_ok"},
+      {"ct_wb5tq2ny", work, work, ""}, {"ct_ts3gu7ko", own("Tastes", "Вкусы"), null, "quotable_ok"}, {"ct_hq4mzk2a", health, health, "never_out"}};
+  }
+
   private static void seedWorld () throws Chains.ChainException {
     Map<String, String> rows = new HashMap<>();
     CircleLog log = log();
@@ -570,10 +582,13 @@ public final class DemoCircles {
     a.add(Circles.change(log, "changes", "person.name", "person:" + DANA, m("person", DANA, "name_sha", row(rows, "Dana Kirsch"))));
     a.add(Circles.change(log, "changes", "person.name", "person:" + TOMAS, m("person", TOMAS, "name_sha", row(rows, "Tomas Vell"))));
     a.add(Circles.change(log, "changes", "person.name", "person:" + INES, m("person", INES, "name_sha", row(rows, "Ines Ortega"))));
-    // the contours' names he signed; the others are the server's own names, shown as unverified
-    for (String[] c : new String[][] {{"ct_tr6vp4jc", "Travel"}, {"ct_fa2lk6xe", "Family"}, {"ct_wk3mm8qa", own("Work", "Работа")}}) {
-      a.add(Circles.change(log, "changes", "contour.name", "contour:" + c[0], m("contour", c[0], "name_sha", row(rows, c[1]))));
+    // the contours he signed, with the names he signed for them: one has none yet, one was renamed in Memory since
+    List<Map<String, Object>> contours = new ArrayList<>();
+    for (String[] c : contours()) {
+      contours.add(m("id", c[0], "version", 1L, "never_out", "never_out".equals(c[3]), "quotable_ok", "quotable_ok".equals(c[3]), "separate_storage", false, "deleted", false));
+      if (c[2] != null) a.add(Circles.change(log, "changes", "contour.name", "contour:" + c[0], m("contour", c[0], "name_sha", row(rows, c[2]))));
     }
+    a.add(Circles.contoursSet(log, contours));
     Map<String, String> close = new LinkedHashMap<>();
     close.put("availability", "segments");
     close.put("whereabouts", "city");
@@ -583,7 +598,7 @@ public final class DemoCircles {
     Map<String, String> work = new LinkedHashMap<>();
     work.put("availability", "free_busy_day");
     work.put("whereabouts", "country");
-    a.add(Circles.policy(log, WORK, l2("ct_wk3mm8qa"), work, 3, false));
+    a.add(Circles.policy(log, WORK, l2("ct_wb5tq2ny"), work, 3, false));
     a.add(Circles.members(log, CLOSE, l2(DANA, INES)));
     a.add(Circles.members(log, WORK, l2(TOMAS)));
     sign(a, rows);
@@ -805,7 +820,12 @@ public final class DemoCircles {
     for (Object o : parts) {
       Map<String, Object> p = Dcbor.map(o, "a part");
       asks.add(m("intent", p.get("intent"), "range", p.get("range"), "slot", null, "topic", null));
-      if (range.isEmpty() && p.get("range") != null) range = Dcbor.map(p.get("range"), "range");
+      if (p.get("range") != null) {
+        Map<String, Object> r = Dcbor.map(p.get("range"), "range");
+        String from = (String) range.get("from"), to = (String) range.get("to");
+        range = m("from", from == null || ((String) r.get("from")).compareTo(from) < 0 ? r.get("from") : from,
+          "to", to == null || ((String) r.get("to")).compareTo(to) > 0 ? r.get("to") : to);
+      }
       draft &= "draft".equals(p.get("status"));
     }
     Map<String, Object> parseObj = m("v", 1L, "k", "parse", "ask_sha256", askSha,
@@ -1139,7 +1159,32 @@ public final class DemoCircles {
     o.put("fingerprint", genesis == null ? JSONObject.NULL : fingerprint());
     o.put("short_fingerprint", genesis == null ? JSONObject.NULL : Proto.shortFingerprint(fingerprint()));
     o.put("asker_host", HOST).put("can_invite", true).put("invite_refused", JSONObject.NULL).put("approver", JSONObject.NULL);
-    return o;
+    return o.put("readers", readers());
+  }
+
+  /** The state "behind": the asker page stands one change back, and the calendar signer waits for a signature. */
+  private static boolean behind;
+
+  /** Every part that reads the signed records, each with the mark it signs of what it has taken. */
+  private static JSONArray readers () throws JSONException {
+    JSONArray out = new JSONArray();
+    if (genesis == null) return out;
+    Chains.State st = log().state();
+    for (String r : new String[] {"desk-gate", "day-signer", "desk-export", "draft-check"}) {
+      boolean gate = "desk-gate".equals(r), waits = behind && "day-signer".equals(r);
+      Map<String, Object> seqs = m(), heads = m();
+      for (String c : Proto.CHAINS) {
+        if (gate && "changes".equals(c)) continue;     // the asker page never sees the names
+        long seq = st.seq(c) - (behind && gate && "release".equals(c) ? 1 : 0);
+        seqs.put(c, seq);
+        heads.put(c, seq == 0 ? st.fingerprint : st.records.get(c).get((int) seq - 1).hash);
+      }
+      Map<String, Object> mark = m("v", 1L, "k", "mark", "reader", r, "seqs", seqs, "heads", heads, "at", System.currentTimeMillis());
+      out.put(new JSONObject().put("reader", r).put("name", r).put("state", waits ? "waiting" : "ok").put("since", JSONObject.NULL).put("why", JSONObject.NULL)
+        .put("mark", waits ? JSONObject.NULL : Dcbor.toJson(signedObj(r, "mark", mark)))
+        .put("late_after_s", "draft-check".equals(r) ? JSONObject.NULL : gate ? behind ? 0 : 60 : "day-signer".equals(r) ? 300 : 1200));
+    }
+    return out;
   }
 
   private static Object genesisRoute (String method, JSONObject b) throws JSONException {
@@ -1406,12 +1451,13 @@ public final class DemoCircles {
         .put("intents", new JSONObject().put("availability", "free_busy_day").put("whereabouts", "country")).put("trip_lead_days", 3).put("quotes_auto", false)))
       .put(new JSONObject().put("id", "p2").put("line", "").put("policy", new JSONObject().put("contours", new JSONArray().put("ct_tr6vp4jc").put("ct_fa2lk6xe"))
         .put("intents", new JSONObject().put("availability", "free_busy_travel_day").put("whereabouts", "city")).put("trip_lead_days", 3).put("quotes_auto", false))));
-    o.put("contours", new JSONArray()
-      .put(new JSONObject().put("id", "ct_tr6vp4jc").put("name", "Travel").put("never_out", false).put("quotable_ok", true))
-      .put(new JSONObject().put("id", "ct_fa2lk6xe").put("name", "Family").put("never_out", false).put("quotable_ok", true))
-      .put(new JSONObject().put("id", "ct_wk3mm8qa").put("name", own("Work", "Работа")).put("never_out", false).put("quotable_ok", false))
-      .put(new JSONObject().put("id", "ct_ts3gu7ko").put("name", "Tastes").put("never_out", false).put("quotable_ok", true))
-      .put(new JSONObject().put("id", "ct_hl9qq2zd").put("name", "Health").put("never_out", true).put("quotable_ok", false)));
+    JSONArray contours = new JSONArray();
+    for (String[] c : contours()) {
+      Chains.Record named = log.state().latest("changes", "contour:" + c[0]);
+      contours.put(new JSONObject().put("id", c[0]).put("never_out", "never_out".equals(c[3])).put("quotable_ok", "quotable_ok".equals(c[3]))
+        .put("name_sha", named == null ? JSONObject.NULL : named.body().get("name_sha")).put("unsigned_name", c[1]));
+    }
+    o.put("contours", contours);
     o.put("versions", new JSONObject());
     return o;
   }

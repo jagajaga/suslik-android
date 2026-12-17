@@ -118,4 +118,6 @@
   <item name="btn_suslikDeviceCode" type="id"/>
   <item name="btn_suslikDeviceRevoke" type="id"/>
   <item name="btn_suslikDeviceReinvite" type="id"/>
+  <item name="btn_suslikContourName" type="id"/>
+  <item name="btn_suslikContourNameChips" type="id"/>
 </resources>

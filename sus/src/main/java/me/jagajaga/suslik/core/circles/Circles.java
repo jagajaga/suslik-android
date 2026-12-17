@@ -540,6 +540,11 @@ public final class Circles {
     return new Named(change(log, "changes", "circle.name", "circle:" + circle, m("circle", circle, "name_sha", c.getKey(), "urgent", urgent)), c.getKey(), c.getValue());
   }
 
+  public static Named contourName (CircleLog log, String contour, String name) {
+    Map.Entry<String, Map<String, Object>> c = CircleLog.newContent(name);
+    return new Named(change(log, "changes", "contour.name", "contour:" + contour, m("contour", contour, "name_sha", c.getKey())), c.getKey(), c.getValue());
+  }
+
   public static Map<String, Object> members (CircleLog log, String circle, List<String> people) {
     return change(log, "release", "circle.members", "members:" + circle, m("circle", circle, "people", new ArrayList<Object>(people)));
   }
@@ -658,7 +663,7 @@ public final class Circles {
     }
   }
 
-  /** heads.min after every signed change (on the direct path too), naming the newest record of each chain. */
+  /** heads.min, naming the newest record of each chain. Nothing sends one yet; only {@link #headsAccept} is made from it. */
   public static Map<String, Object> headsMin (CircleLog log) {
     Map<String, Object> heads = new LinkedHashMap<>(), seqs = new LinkedHashMap<>();
     for (String c : Proto.CHAINS) {

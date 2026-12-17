@@ -100,12 +100,19 @@ public final class Signing {
   private final Words words;
   /** The server's own contour names (never signed): shown only marked unverified. */
   private final Map<String, String> contourHints = new HashMap<>();
+  private long now = System.currentTimeMillis();
 
   public Signing (CircleLog log, CircleWords cw, Words words) {
     if (log == null || !log.verified()) throw new Refused("no_log", "no verified log");
     this.log = log;
     this.cw = cw;
     this.words = words;
+  }
+
+  /** The time a card's signed statements are read at (the tests' vectors are of another year). */
+  Signing at (long ms) {
+    now = ms;
+    return this;
   }
 
   public Signing contourHints (Map<String, String> names) {
@@ -275,6 +282,7 @@ public final class Signing {
     m.put("circle.name", Proto.set("circle.name", "policy.set"));             // a new circle comes with its empty policy
     m.put("circle.members", Proto.set("circle.members", "policy.widen"));     // moving a person voids what was remembered
     m.put("person.name", Proto.set("person.name", "circle.members"));         // a new person, put in a circle
+    m.put("contour.name", Proto.set("contour.name", "contours.set"));         // a contour he names for the first time joins the list
     m.put("asker.pending", Proto.set("asker.pending", "asker.nonce"));        // the device recorded first, then its code
     CARRIES = Collections.unmodifiableMap(m);
   }
@@ -420,6 +428,15 @@ public final class Signing {
         made.put("person:" + b.get("person"), name);
         return one(name, word("name"));
       }
+      case "contour.name": {
+        exact(b, "contour", "name_sha");
+        String text = textOf(b.get("name_sha"), rows, used), name = signed(text, "the contour's name");
+        // nothing is hidden in it: what he reads is the very text that is signed
+        if (!name.equals(text)) throw new Refused(NO_LINE, "a contour's name that does not read as it is");
+        String was = blankToNull(log.contourName((String) b.get("contour")));
+        made.put("contour:" + b.get("contour"), name);
+        return one(name, was == null || was.equals(name) ? word("name") : word("contour.name.renamed", "name", name, "old", was));
+      }
       case "owner.name":
         exact(b, "name", "lang");
         return one(signed((String) b.get("name"), "his name"), word("displayName"));
@@ -493,7 +510,7 @@ public final class Signing {
         return one(named, word(calendarWord((String) b.get("class"))));
       }
       case "contours.set":
-        return contoursSet(leaf, b);
+        return contoursSet(b, made);
       case "statement.mark":
       case "quote.mark":
         return mark(leaf, b, rows, used, beside);
@@ -544,14 +561,9 @@ public final class Signing {
     }
   }
 
-  private List<Line> contoursSet (Map<String, Object> leaf, Map<String, Object> b) {
+  private List<Line> contoursSet (Map<String, Object> b, Map<String, String> made) {
     exact(b, "contours");
-    Map<Object, Map<String, Object>> had = new HashMap<>();
-    Chains.Record last = latest(leaf);
-    if (last != null && last.body().get("contours") instanceof List) for (Object o : (List<?>) last.body().get("contours")) {
-      Map<String, Object> c = Dcbor.map(o, "a contour");
-      had.put(c.get("id"), c);
-    }
+    Map<String, Map<String, Object>> had = log.contours();
     List<Line> out = new ArrayList<>();
     for (Object o : Dcbor.list(b.get("contours"), "contours")) {
       Map<String, Object> c = Dcbor.map(o, "a contour"), was = had.get(c.get("id"));
@@ -562,7 +574,8 @@ public final class Signing {
         || Boolean.TRUE.equals(was.get("deleted")) && !Boolean.TRUE.equals(c.get("deleted")));
       List<String> flags = new ArrayList<>();
       for (String f : new String[] {"never_out", "quotable_ok", "separate_storage", "deleted"}) if (Boolean.TRUE.equals(c.get(f))) flags.add(word("contour." + f));
-      out.add(new Line(contour(c.get("id"), looser), String.join(", ", flags)));
+      String named = made.get("contour:" + c.get("id"));
+      out.add(new Line(named != null ? named : contour(c.get("id"), looser), String.join(", ", flags)));
     }
     return out;
   }
@@ -709,7 +722,7 @@ public final class Signing {
     List<Map<String, Object>> leaves = new ArrayList<>();
     List<Line> lines = new ArrayList<>();
     for (int i = 0; i < cards.size(); i++) {
-      leaves.addAll(cards.get(i).leaves(sends.get(i), heads));
+      leaves.addAll(cards.get(i).leaves(sends.get(i), heads, now));
       lines.addAll(decisionLines(cards.get(i), sends.get(i)));
     }
     return new Approved(Circles.decideOp(leaves), leaves, null, lines);
