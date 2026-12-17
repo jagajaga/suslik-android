@@ -150,7 +150,7 @@ public class AsksFlowTest {
     List<AskCard> cs = cards();
     List<Map<String, Object>> leaves = new ArrayList<>();
     String ha = log.heads().get("approvers");
-    for (AskCard c : cs) if (c.ready) leaves.addAll(c.leaves(new AskCard.Send(), ha));
+    for (AskCard c : cs) if (c.ready) leaves.addAll(c.leaves(new AskCard.Send(), ha, System.currentTimeMillis()));
     assertEquals(4, leaves.size());
     Object r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.decideOp(leaves), leaves, 100), null));
     assertTrue(String.valueOf(r), r instanceof String);
@@ -167,7 +167,7 @@ public class AsksFlowTest {
     AskCard plans = card(cards(), "ak_DANAPLANS0000003");
     AskCard.Send s = new AskCard.Send();
     s.widenLeaf = plans.widenLeaf(log, false);
-    List<Map<String, Object>> leaves = plans.leaves(s, log.heads().get("approvers"));
+    List<Map<String, Object>> leaves = plans.leaves(s, log.heads().get("approvers"), System.currentTimeMillis());
     assertEquals(3, leaves.size());
     assertEquals(Proto.hex(Proto.leafHash(leaves.get(2))), leaves.get(1).get("widen"));
     Object r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.decideOp(leaves), leaves, 101), null));
@@ -187,7 +187,7 @@ public class AsksFlowTest {
 
   private static void refused (AskCard c, AskCard.Send s, String why) {
     try {
-      c.leaves(s, "h");
+      c.leaves(s, "h", System.currentTimeMillis());
       fail(why + " was signed");
     } catch (ProtoException e) {
       assertTrue(e.getMessage(), e.getMessage().startsWith("wrong_widen"));
@@ -221,7 +221,7 @@ public class AsksFlowTest {
     s.widenLeaf = otherObj;
     refused(plans, s, "a widening of another person's object");
     s.widenLeaf = leaf;
-    assertEquals(3, plans.leaves(s, "h").size());
+    assertEquals(3, plans.leaves(s, "h", System.currentTimeMillis()).size());
   }
 
   // (3) exactly one widening rides on a Remember
@@ -236,13 +236,13 @@ public class AsksFlowTest {
     refused(plans, none, "a widening without a Remember");
     AskCard.Send one = new AskCard.Send();
     one.widenLeaf = plans.widenLeaf(log, false);
-    long widens = plans.leaves(one, "h").stream().filter(l -> "policy.widen".equals(l.get("op"))).count();
+    long widens = plans.leaves(one, "h", System.currentTimeMillis()).stream().filter(l -> "policy.widen".equals(l.get("op"))).count();
     assertEquals(1, widens);
   }
 
   @Test public void anOfflineDecisionIsQueuedWithItsKeyAndSentLater () throws Exception {
     AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
-    List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"));
+    List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
     Map<String, Object> signed = sign(Circles.decideOp(leaves), leaves, 102);
     OutboxTest.Phone phone = new OutboxTest.Phone();
     Outbox q = phone.open();
@@ -271,7 +271,7 @@ public class AsksFlowTest {
 
   @Test public void aBatchWithAChangeLeafOrAForgedSignatureIsRefusedByTheChains () throws Exception {
     AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
-    List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"));
+    List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
     Map<String, Object> signed = sign(Circles.decideOp(leaves), leaves, 105);
     signed.put("sig", Proto.b64u(Proto.random(64)));
     Object r = post("POST", Circles.DECISIONS, Circles.body(signed, null));
@@ -282,14 +282,14 @@ public class AsksFlowTest {
   /** The op by card count: one card under the batch op, or a batch under asks.decide1, is refused (code batch_op). */
   @Test public void aDecisionUnderTheWrongOpIsRefused () throws Exception {
     AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
-    List<Map<String, Object>> one = dana.leaves(new AskCard.Send(), log.heads().get("approvers"));
+    List<Map<String, Object>> one = dana.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
     assertEquals(Circles.DECIDE1, Circles.decideOp(one));
     Object r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.DECIDE, one, 106), null));
     assertTrue(r instanceof SusException);
     assertEquals(400, ((SusException) r).code);
     List<Map<String, Object>> two = new ArrayList<>();
     String ha = log.heads().get("approvers");
-    for (AskCard c : cards()) if (c.ready) two.addAll(c.leaves(new AskCard.Send(), ha));
+    for (AskCard c : cards()) if (c.ready) two.addAll(c.leaves(new AskCard.Send(), ha, System.currentTimeMillis()));
     assertEquals(Circles.DECIDE, Circles.decideOp(two));
     r = post("POST", Circles.DECISIONS, Circles.body(sign(Circles.DECIDE1, two, 107), null));
     assertTrue(r instanceof SusException);

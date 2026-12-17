@@ -7,11 +7,15 @@ package me.jagajaga.suslik.circles
 import android.content.Context
 import android.view.View
 import android.widget.Toast
+import me.jagajaga.suslik.core.Contours
 import me.jagajaga.suslik.core.GatewayError
 import me.jagajaga.suslik.core.PlainReason
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.CircleWords
+import me.jagajaga.suslik.core.circles.ContourNames
 import me.jagajaga.suslik.core.circles.Outbox
+import me.jagajaga.suslik.core.circles.Readers
+import me.jagajaga.suslik.core.circles.Save
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusList
@@ -94,12 +98,76 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   /** The approver banner and the head-behind alarm, app-local, above everything else. */
   protected fun MutableList<ListItem>.banners() {
     SusCirclesStore.alarm()?.let { (title, text) -> addNote("$title. $text", ColorId.textNegative) }
+    for (p in SusCirclesStore.readers) Readers.line(p, cw)?.let { addNote(it, ColorId.textNegative) }
     SusCirclesStore.banner(context(), answer?.optJSONObject("words"))?.let { addNote(it, 0) }
     if (SusCirclesStore.keyMissing(context())) (w("audit_key.missing") ?: SusCirclesStore.word(context(), "audit_key.missing"))?.let { addNote(it, ColorId.textNegative) }
     // an approver change an older version had queued was dropped: say it was not sent, once, in the answer's words
     if (answer != null && SusCirclesStore.takeDroppedApprover(context()) > 0)
       listOfNotNull(w("result.refused"), w("needsServer")).joinToString("\n").takeIf { it.isNotEmpty() }?.let { UI.showToast(it, Toast.LENGTH_LONG) }
     narrowings()
+  }
+
+  // ---------------------------------------------------------------- the contours' names that wait for his signature
+
+  private var contourPage: Contours.Page? = null
+
+  /** Memory's contours, for one that is in no signed list yet: asked quietly, and without them only the signed ones are offered. */
+  protected fun loadContours() {
+    if (!mayConfirmNames()) return
+    me.jagajaga.suslik.cache.SusGet.get(this, null, Contours.PATH, false, { text, _ ->
+      if (!isDestroyed) {
+        contourPage = runCatching { Contours.parsePage(text) }.getOrNull()
+        rebuild()
+      }
+    }) { }
+  }
+
+  private fun mayConfirmNames() = mayApprove() && SusCirclesStore.deviceState(context()) == me.jagajaga.suslik.core.circles.CircleLog.DeviceState.APPROVER
+
+  /**
+   * A circle takes a contour only under a name he signed, so the names that wait are confirmed here: each as it will
+   * read, the one it takes the place of, and one save for all of them. [listed]: the trust circles' `contours`. Nothing
+   * without every word of it (a server that does not take the names yet).
+   */
+  protected fun MutableList<ListItem>.contourNames(listed: org.json.JSONArray?) {
+    if (listed == null || !mayConfirmNames()) return
+    val log = SusCirclesStore.log(context())?.takeIf { it.verified() } ?: return
+    val says = w("contour.name.text") ?: return
+    val unsigned = w("contour.name.unsigned") ?: return
+    val one = w("contour.name.confirm") ?: return
+    val all = w("contour.name.confirmAll") ?: return
+    val names = ContourNames(log, listed, contourPage?.takeIf { it.state == Contours.State.READY }?.contours, ContourNames.going(SusCirclesStore.outbox(context())?.held().orEmpty()))
+    if (names.waiting.isEmpty()) return
+    val single = names.waiting.size == 1
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(names.waiting.flatMap { n ->
+      val lock = n.neverOut() || (0 until listed.length()).any { i -> listed.optJSONObject(i)?.let { it.optString("id") == n.id && it.optBoolean("never_out") } == true }
+      listOfNotNull(
+        row(R.id.btn_suslikContourName, if (lock) R.drawable.baseline_lock_24 else R.drawable.baseline_label_24, n.name,
+          n.signed?.let { w("contour.name.renamed", "name" to n.name, "old" to it) } ?: unsigned, SusMemoryRows.AMBER),
+        // a contour that joins the list is signed with it, so then every name goes in one save
+        if (single || names.addsToList()) null
+        else chipsRow(R.id.btn_suslikContourNameChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, one) to { confirmNames(one, names, listOf(n)) }))),
+      )
+    } + (if (single) one else all).let { label ->
+      chipsRow(R.id.btn_suslikContourNameChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_check_24, label) to { confirmNames(label, names, names.waiting) })))
+    })
+    text(says)
+  }
+
+  private fun confirmNames(title: String, names: ContourNames, chosen: List<ContourNames.Waiting>) {
+    val log = SusCirclesStore.log(context()) ?: return
+    val save = names.save(chosen)
+    val a = try {
+      SusCirclesStore.contourSigning(context(), answer, contourPage).change(ContourNames.OP, save.leaves, save.extra(), null)
+    } catch (e: RuntimeException) {
+      return SusCirclesStore.sayRefused(context(), e)
+    }
+    SusCirclesStore.signed(this, tdlib, title, answer?.optString("title").orEmpty(), a, save.method, save.path, save.about, SusCirclesStore.Read.FITS, false,
+      { e -> refusedWrite(e) }, {}) {
+      save.texts.forEach { (hash, text) -> log.putContent(hash, text) }
+      if (!isDestroyed) load()
+    }
   }
 
   private var showsNarrowings = false
@@ -325,6 +393,14 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     needsServer: Boolean = false, read: SusCirclesStore.Read = SusCirclesStore.Read.FITS, beside: Signing.Beside? = null, done: (String?) -> Unit = { load() },
   ) = signed(title, method, path, about, needsServer, read, {}, null, done) { s -> s.change(leaves.first()["op"] as String, leaves, extra, beside) }
 
+  /** Signs and sends a [Save] core made: its route, leaves and content; the names it signs are in this phone's log at once. */
+  protected fun save(
+    title: String, s: Save, needsServer: Boolean = false, read: SusCirclesStore.Read = SusCirclesStore.Read.FITS, beside: Signing.Beside? = null, done: (String?) -> Unit = { load() },
+  ) {
+    SusCirclesStore.log(context())?.let { log -> s.texts.forEach { (hash, text) -> log.putContent(hash, text) } }
+    signedChange(title, s.leaves, s.method, s.path, s.about, s.extra(), needsServer, read, beside, done)
+  }
+
   override fun sent(w: Circles.Write, json: String) {
     if (!isDestroyed) SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) load() }
   }
@@ -397,9 +473,23 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     if (SusCirclesStore.listener === this) SusCirclesStore.listener = null
   }
 
-  /** One line to type, [hint] in the empty field; [done] false keeps the field open in red. */
-  protected fun ask(title: String, value: String, hint: String = title, done: (String) -> Boolean) {
-    openInputAlert(title, hint, R.string.Save, R.string.Cancel, value, { _, typed -> done(typed.trim()) }, true)
+  /** One line to type, [hint] in the empty field; [done] false keeps the field open in red. [needed]: Save is grey while nothing is typed. */
+  protected fun ask(title: String, value: String, hint: String = title, needed: Boolean = false, done: (String) -> Boolean) {
+    val field = openInputAlert(title, hint, R.string.Save, R.string.Cancel, value, { _, typed -> done(typed.trim()) }, true)
+    if (!needed || field == null) return
+    val allow = {
+      field.rootView.findViewById<View>(android.R.id.button1)?.let { save ->
+        save.isEnabled = field.text.isNotBlank()
+        save.alpha = if (save.isEnabled) 1f else 0.4f
+      }
+      Unit
+    }
+    field.post { allow() }
+    field.editText.addTextChangedListener(object : android.text.TextWatcher {
+      override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+      override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+      override fun afterTextChanged(s: android.text.Editable?) = allow()
+    })
   }
 
   /** A recovery or device code to type: kept from the keyboard's memory, autofill and screenshots, its dialog's window too. */

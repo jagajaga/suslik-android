@@ -1,0 +1,210 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core.circles;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The days a draft tells (docs/CIRCLES.md §8.4): only the day signer's statement says whether they may go, how, or not
+ * yet; desk-core's `risk` never does. And which asks still wait for him: the ones whose answer is not on its way.
+ */
+// feature: asks.list, asks.decide
+public class CardDaysTest {
+  private static final String DANA = "ak_DANAAVAIL00000001", TOMAS = "ak_TOMASWHERE000002";
+
+  private final CardRulesTest t = new CardRulesTest();
+  private final long now = System.currentTimeMillis();
+  private String from, to;
+
+  @Before public void world () throws Exception {
+    t.world();
+    Map<String, Object> f = flag(CardRulesTest.obj(CardRulesTest.item(DANA)));
+    from = (String) f.get("from");
+    to = (String) f.get("to");
+  }
+
+  private static Map<String, Object> flag (Map<String, Object> card) {
+    return new LinkedHashMap<>(AskCard.map(AskCard.map(card.get("flag")).get("obj")));
+  }
+
+  /** [ask]'s card with the day signer's statement changed by [k], [v]…; a null statement is none at all. */
+  private JSONObject with (String ask, Object risk, Object... kv) throws Exception {
+    JSONObject it = CardRulesTest.item(ask);
+    Map<String, Object> card = CardRulesTest.obj(it);
+    if (kv == null) card.put("flag", null);
+    else {
+      Map<String, Object> f = flag(card);
+      for (int i = 0; i < kv.length; i += 2) f.put((String) kv[i], kv[i + 1]);
+      card.put("flag", DemoCircles.signedObj("day-signer", "flags", f));
+    }
+    if (risk != null) card.put("risk", risk);
+    return CardRulesTest.resigned(it, card);
+  }
+
+  private static List<Object> risk (String code, boolean blocking) {
+    return new ArrayList<>(Collections.singletonList(DemoCircles.m("code", code, "dates", new ArrayList<>(), "blocking", blocking)));
+  }
+
+  private static Map<String, Object> sender (AskCard c, AskCard.Send s, long at) {
+    return c.leaves(s, "h", at).get(1);
+  }
+
+  private static void unchecked (AskCard c, long at) {
+    assertFalse(c.sendableInOneTap(at));
+    for (AskCard.Send s : Arrays.asList(new AskCard.Send(), c.partial())) {
+      if (s == null) continue;
+      try {
+        sender(c, s, at);
+        fail("a draft whose days nobody vouches for was signed");
+      } catch (ProtoException e) {
+        assertTrue(e.getMessage(), e.getMessage().startsWith("days_unchecked"));
+      }
+    }
+    // his own words and a polite no tell nothing of them
+    AskCard.Send own = new AskCard.Send();
+    own.kind = "owner";
+    own.ownerText = "I will tell you on Monday.";
+    own.check = "c0";
+    assertFalse(sender(c, own, at).containsKey("flagged"));
+    if (c.refusal() != null) assertFalse(sender(c, c.refusal(), at).containsKey("flagged"));
+  }
+
+  @Test public void aClearStatementSendsItAndNamesNoFlag () throws Exception {
+    AskCard c = t.verify(CardRulesTest.item(DANA), null);
+    assertEquals(AskCard.Days.CLEAR, c.days(now));
+    assertTrue(c.ready);
+    assertFalse(c.signsAlone(now));
+    assertNull(c.warnedDays(now));
+    assertFalse(sender(c, new AskCard.Send(), now).containsKey("flagged"));
+  }
+
+  @Test public void aWarnedOneGoesAloneUnderItsWarning () throws Exception {
+    AskCard c = t.verify(with(DANA, null, "flag", true), null);
+    assertEquals(AskCard.Days.WARNED, c.days(now));
+    assertFalse(c.ready);
+    assertEquals("blocking", c.readyCode);
+    assertTrue(c.signsAlone(now));
+    assertTrue("it can still be sent, alone", c.sendableInOneTap(now));
+    assertArrayEquals(new String[] {from, to}, c.warnedDays(now));
+    List<Map<String, Object>> leaves = c.leaves(new AskCard.Send(), "h", now);
+    assertEquals(true, leaves.get(1).get("flagged"));
+    assertEquals(Circles.DECIDE1, Circles.decideOp(leaves));
+    // the warning is about the statement's days, also when they reach past the card's
+    AskCard wide = t.verify(with(DANA, null, "flag", true, "from", "2020-01-01", "to", "2099-12-31"), null);
+    assertArrayEquals(new String[] {"2020-01-01", "2099-12-31"}, wide.warnedDays(now));
+  }
+
+  /** desk-core may be wrong either way: what counts is what the sender checks, the day signer's own statement. */
+  @Test public void theStatementWinsOverTheCardsRisk () throws Exception {
+    AskCard clear = t.verify(with(DANA, risk("blocking_run", true)), null);
+    assertTrue(clear.ready);
+    assertFalse(clear.signsAlone(now));
+    assertFalse(sender(clear, new AskCard.Send(), now).containsKey("flagged"));
+    AskCard warned = t.verify(with(DANA, risk("blocking_run", false), "flag", true), null);
+    assertFalse(warned.ready);
+    assertEquals(true, sender(warned, new AskCard.Send(), now).get("flagged"));
+    AskCard none = t.verify(with(DANA, new ArrayList<>(), (Object[]) null), null);
+    unchecked(none, now);
+  }
+
+  @Test public void noStatementOverAllItsDaysIsStillBeingChecked () throws Exception {
+    List<JSONObject> cards = new ArrayList<>();
+    cards.add(with(DANA, null, (Object[]) null));
+    cards.add(with(DANA, null, "from", "2099-01-01", "to", "2099-12-31"));
+    cards.add(with(DANA, null, "from", "2020-01-01", "to", "2020-12-31"));
+    cards.add(with(DANA, null, "flag", "false"));
+    for (JSONObject it : cards) {
+      AskCard c = t.verify(it, null);
+      assertTrue("no failed check", c.ok());
+      assertEquals(AskCard.Days.CHECKING, c.days(now));
+      assertEquals("checking", c.readyCode);
+      unchecked(c, now);
+    }
+    // one that is another person's, or signed by another key, is a failed check
+    assertEquals(AskCard.Failure.FLAG, t.verify(with(DANA, null, "person", DemoCircles.TOMAS), null).failure);
+  }
+
+  @Test public void anEndedStatementStopsItAlsoWhileItIsOnScreen () throws Exception {
+    AskCard c = t.verify(with(DANA, null, "not_after", now + 60_000L), null);
+    assertTrue(c.ready);
+    assertEquals(now + 60_000L, c.daysUntil(now));
+    assertEquals(AskCard.Days.CHECKED_AGAIN, c.days(now + 60_000L));
+    assertEquals(0, c.daysUntil(now + 60_000L));
+    unchecked(c, now + 60_000L);
+    AskCard late = t.verify(with(DANA, null, "flag", true, "not_after", now - 1), null);
+    assertEquals("checked_again", late.readyCode);
+    unchecked(late, now);
+  }
+
+  @Test public void whereHeIsTellsDaysToo () throws Exception {
+    AskCard c = t.verify(CardRulesTest.item(TOMAS), null);
+    assertEquals(AskCard.Days.CLEAR, c.days(now));
+    unchecked(t.verify(with(TOMAS, null, (Object[]) null), null), now);
+  }
+
+  /** No receipt says that an answer of his ever reached them: the card's own risk says whether it is their first. */
+  @Test public void withoutAReceiptItIsNeverReady () throws Exception {
+    JSONObject it = new JSONObject(CardRulesTest.item(DANA).toString());
+    it.put("receipt", JSONObject.NULL);
+    assertEquals("blocking", t.verify(it, null).readyCode);
+    JSONObject first = with(DANA, risk("first_ask", false));
+    first.put("receipt", JSONObject.NULL);
+    AskCard c = t.verify(first, null);
+    assertEquals("first_ask", c.readyCode);
+    assertFalse(c.ready);
+  }
+
+  // ------------------------------------------------------------------------------------------ what still waits for him
+
+  @Test public void anAnswerThatCameBackWaitsForHimAgain () throws Exception {
+    for (String state : new String[] {"undone", "changed", "expired", "refused", "denied", "new one"}) {
+      AskCard c = decided(state);
+      assertTrue(state, c.open());
+      assertTrue(state, c.ready);
+      assertTrue(state, c.sendableInOneTap(now));
+      assertEquals(state, 1, AsksCount.of(Collections.singletonList(c), Collections.emptyList(), a -> false).waiting);
+      assertEquals(state, 1, (int) DigestGroups.count(Collections.singletonList(c), a -> false).get(DigestGroups.READY));
+    }
+    for (String state : new String[] {"queued", "undoing", "suspended", "sent"}) {
+      AskCard c = decided(state);
+      assertFalse(state, c.open());
+      assertFalse(state, c.ready);
+      assertFalse(state, c.sendableInOneTap(now));
+      assertEquals(state, 0, AsksCount.of(Collections.singletonList(c), Collections.emptyList(), a -> false).waiting);
+      for (int n : DigestGroups.count(Collections.singletonList(c), a -> false).values()) assertEquals(state, 0, n);
+    }
+  }
+
+  private AskCard decided (String state) throws Exception {
+    JSONObject it = new JSONObject(CardRulesTest.item(DANA).toString());
+    it.put("decided", new JSONObject().put("state", state).put("slot_at", JSONObject.NULL).put("line", "a line"));
+    return t.verify(it, null);
+  }
+
+  @Test public void theDemosCardsHaveTheirStatements () throws Exception {
+    JSONArray a = AsksFlowTest.get(Circles.ASKS).getJSONArray("cards");
+    for (int i = 0; i < a.length(); i++) {
+      AskCard c = t.verify(a.getJSONObject(i), null);
+      if (c.ok()) assertTrue(c.ask(), c.daysChecked(now));
+    }
+  }
+}

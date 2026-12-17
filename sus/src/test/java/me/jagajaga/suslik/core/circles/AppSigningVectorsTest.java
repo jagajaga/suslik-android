@@ -84,7 +84,7 @@ public class AppSigningVectorsTest {
       }
       // the two strings on screen are the two the leaf binds
       String[] texts = card.texts(send);
-      Map<String, Object> sender = card.leaves(send, "h").get(1), mine = new LinkedHashMap<>();
+      Map<String, Object> sender = card.leaves(send, "h", System.currentTimeMillis()).get(1), mine = new LinkedHashMap<>();
       assertEquals(s(c.get("name")), AskCard.bodySha(texts[0]), sender.get("body_sha256"));
       assertEquals(s(c.get("name")), AskCard.bodySha(texts[1]), sender.get("preview_sha256"));
       for (String k : new String[] {"kind", "parts", "body", "body_sha256", "preview_sha256"}) if (sender.containsKey(k)) mine.put(k, sender.get(k));

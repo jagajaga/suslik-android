@@ -99,27 +99,27 @@ public class CardRulesTest {
   @Test public void aHeldCardIsNeverReadyNorSentInOneTap () throws Exception {
     AskCard plain = verify(item("ak_DANAAVAIL00000001"), null);
     assertTrue(plain.ready);
-    assertTrue(plain.sendableInOneTap());
+    assertTrue(plain.sendableInOneTap(System.currentTimeMillis()));
     assertTrue(DemoCircles.setState("held"));
     AskCard held = verify(item("ak_DANAAVAIL00000001"), null);
     assertTrue(held.ok());
     assertTrue(held.held());
     assertFalse(held.ready);
     assertEquals("check_held", held.readyCode);
-    assertFalse(held.sendableInOneTap());
+    assertFalse(held.sendableInOneTap(System.currentTimeMillis()));
   }
 
   /** A batch (asks.decide) is plain sends: a change leaf, an owner body, a body with its check, or second refuse it. */
   @Test public void aBatchNeverCarriesAChangeLeafAnOwnerBodyOrASecondStep () throws Exception {
     String ha = log.heads().get("approvers");
     AskCard dana = verify(item("ak_DANAAVAIL00000001"), null), tomas = verify(item("ak_TOMASWHERE000002"), null);
-    List<Map<String, Object>> one = dana.leaves(new AskCard.Send(), ha);
+    List<Map<String, Object>> one = dana.leaves(new AskCard.Send(), ha, System.currentTimeMillis());
     assertEquals(Circles.DECIDE1, Circles.decideOp(one));
     // both ops sign under "suslik-decide-v1"
     assertTrue(Arrays.equals(Proto.LABEL_DECIDE, Proto.labelFor(Circles.DECIDE1)));
     assertTrue(Arrays.equals(Proto.LABEL_DECIDE, Proto.labelFor(Circles.DECIDE)));
     List<Map<String, Object>> two = new ArrayList<>(one);
-    two.addAll(tomas.leaves(new AskCard.Send(), ha));
+    two.addAll(tomas.leaves(new AskCard.Send(), ha, System.currentTimeMillis()));
     assertEquals(Circles.DECIDE, Circles.decideOp(two));
     // each of these refuses the batch on its own
     List<java.util.function.Consumer<List<Map<String, Object>>>> spoil = new ArrayList<>();
@@ -157,7 +157,7 @@ public class CardRulesTest {
       fail("confirmed before the reason was shown");
     } catch (IllegalStateException expected) { /* refused */ }
     assertFalse(s.second());
-    assertFalse(dana.leaves(s, log.heads().get("approvers")).get(1).containsKey("second"));
+    assertFalse(dana.leaves(s, log.heads().get("approvers"), System.currentTimeMillis()).get(1).containsKey("second"));
     held.shown();
     // another check's confirmation, or a verdict that was not held, confirms nothing
     AskCard.Send other = new AskCard.Send();
@@ -179,7 +179,7 @@ public class CardRulesTest {
     } catch (IllegalStateException expected) { /* refused */ }
     s.confirmHeld(held);
     assertTrue(s.second());
-    List<Map<String, Object>> leaves = dana.leaves(s, log.heads().get("approvers"));
+    List<Map<String, Object>> leaves = dana.leaves(s, log.heads().get("approvers"), System.currentTimeMillis());
     assertEquals(Boolean.TRUE, leaves.get(1).get("second"));
     assertEquals(Circles.DECIDE1, Circles.decideOp(leaves));
   }
@@ -225,7 +225,7 @@ public class CardRulesTest {
     assertFalse(c.hasBody());
     assertFalse(c.ready);
     assertEquals("suspended", c.readyCode);
-    assertFalse(c.sendableInOneTap());
+    assertFalse(c.sendableInOneTap(System.currentTimeMillis()));
     // the others are as they were
     assertTrue(verify(item("ak_DANAAVAIL00000001"), null).ready);
     // lifting it (asker.suspend on: false, posted as a change) drafts his card again
@@ -266,7 +266,7 @@ public class CardRulesTest {
     assertTrue(c.deviceConfirmed);
     assertFalse(c.ready);
     assertEquals("suspended", c.readyCode);
-    assertFalse(c.sendableInOneTap());
+    assertFalse(c.sendableInOneTap(System.currentTimeMillis()));
     Map<String, Object> noOn = new LinkedHashMap<>();
     noOn.put("asker", DemoCircles.AS_TOMAS);
     suspendRecord(noOn, ++ctr);
@@ -307,7 +307,7 @@ public class CardRulesTest {
     assertTrue(c.failure + " " + c.failureDetail, c.ok());
     assertFalse(c.ready);
     assertEquals("no_approval", c.readyCode);
-    assertTrue(c.sendableInOneTap());
+    assertTrue(c.sendableInOneTap(System.currentTimeMillis()));
     assertTrue(verify(item("ak_TOMASWHERE000002"), null).ready);
     // a card the app already holds keeps its own reason
     JSONObject it = item("ak_INESBOOK0000004");
@@ -449,7 +449,7 @@ public class CardRulesTest {
 
   @Test public void theSenderLeafNamesItsPageLeaf () throws Exception {
     AskCard c = AskCard.verify(item("ak_DANAAVAIL00000001"), log, keys(null), System.currentTimeMillis(), today);
-    List<Map<String, Object>> leaves = c.leaves(new AskCard.Send(), log.heads().get("approvers"));
+    List<Map<String, Object>> leaves = c.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
     Map<String, Object> page = leaves.get(0), sender = leaves.get(1);
     assertEquals("decision.page", page.get("t"));
     assertEquals("decision.sender", sender.get("t"));
@@ -463,7 +463,7 @@ public class CardRulesTest {
   @Test public void aPageLeafAboutAnotherCardIsRefusedBeforeSigning () throws Exception {
     AskCard c = verify(item("ak_DANAAVAIL00000001"), null);
     String heads = log.heads().get("approvers");
-    List<Map<String, Object>> leaves = c.leaves(new AskCard.Send(), heads);
+    List<Map<String, Object>> leaves = c.leaves(new AskCard.Send(), heads, System.currentTimeMillis());
     for (String how : List.of("other ask", "no ask", "extra key")) {
       Map<String, Object> page = new LinkedHashMap<>(leaves.get(0)), sender = new LinkedHashMap<>(leaves.get(1));
       if ("other ask".equals(how)) page.put("ask", "ak_TOMASWHERE000002");
@@ -503,7 +503,7 @@ public class CardRulesTest {
     to.put("channel", "group");
     to.put("asker", c.asker());
     to.put("person", c.person());
-    for (Map<String, Object> leaf : c.leaves(new AskCard.Send(), log.heads().get("approvers"))) assertEquals(to, leaf.get("to"));
+    for (Map<String, Object> leaf : c.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis())) assertEquals(to, leaf.get("to"));
   }
 
   @Test public void addASentenceSignsTheTemplateBodyThenTheSentence () throws Exception {
@@ -511,7 +511,7 @@ public class CardRulesTest {
     AskCard.Send s = new AskCard.Send();
     s.sentence = "Bring the board game.";
     s.check = Proto.hex(new byte[32]);
-    List<Map<String, Object>> leaves = c.leaves(s, log.heads().get("approvers"));
+    List<Map<String, Object>> leaves = c.leaves(s, log.heads().get("approvers"), System.currentTimeMillis());
     Map<String, Object> page = leaves.get(0), sender = leaves.get(1);
     String body = c.bodyText() + "\n\nBring the board game.";
     assertEquals(AskCard.bodySha(body), page.get("body_sha256"));

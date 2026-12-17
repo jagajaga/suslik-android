@@ -67,7 +67,7 @@ public final class DigestGroups {
     org.json.JSONArray groups = table().optJSONArray("groups");
     if (groups != null) for (int i = 0; i < groups.length(); i++) by.put(groups.optString(i), 0);
     for (AskCard c : cards) {
-      if (c.item.get("decided") instanceof Map || (c.state() != null && !"open".equals(c.state()))) continue;
+      if (AskCard.answered(c.item.get("decided")) || (c.state() != null && !"open".equals(c.state()))) continue;
       String ask = c.ask() != null ? c.ask() : c.item.get("ask") instanceof String ? (String) c.item.get("ask") : null;
       if (ask != null && queued.test(ask)) continue;
       by.merge(group(c.readyCode), 1, Integer::sum);

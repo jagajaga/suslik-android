@@ -29,7 +29,7 @@ import static org.junit.Assert.fail;
  */
 // feature: asks.decide, circles.edit, circles.stop_all
 public class SigningTest {
-  static final String TRAVEL = "ct_tr6vp4jc", FAMILY = "ct_fa2lk6xe", WORKS = "ct_wk3mm8qa", TASTES = "ct_ts3gu7ko";
+  static final String TRAVEL = "ct_tr6vp4jc", FAMILY = "ct_fa2lk6xe", WORKS = "ct_wb5tq2ny", TASTES = "ct_ts3gu7ko";
   CircleLog log;
 
   @Before public void world () throws Exception {
@@ -445,5 +445,39 @@ public class SigningTest {
     for (java.lang.reflect.Constructor<?> c : Signing.Approved.class.getDeclaredConstructors())
       assertTrue("private", java.lang.reflect.Modifier.isPrivate(c.getModifiers()) || c.isSynthetic());
     refused("no_log", "without a verified log", () -> new Signing(new CircleLog(log.pinned), CircleWords.of("en"), TestLog.words()::get));
+  }
+
+  /** Switching "urgent" signs the circle's name again: without a signed name on the phone there is nothing to sign. */
+  @Test public void urgentIsNeverSignedUnderAPlaceholder () {
+    Save s = Save.urgent(log, DemoCircles.CLOSE, true);
+    assertTrue("the name as it is signed now", s.texts.containsValue(log.circleName(DemoCircles.CLOSE)));
+    assertEquals(Boolean.TRUE, Dcbor.map(s.leaves.get(0).get("body"), "body").get("urgent"));
+    CircleLog bare = new CircleLog(log.pinned);          // the chains are not here yet, so no name is
+    assertNull(bare.circleName(DemoCircles.CLOSE));
+    assertNull(Save.urgent(bare, DemoCircles.CLOSE, true));
+  }
+
+  /**
+   * The demo counts versions as desk-core does: a leaf names the stored version plus the envelope's earlier leaves of the
+   * same object; a stale first leaf, a gap or a version named twice refuses the whole envelope.
+   */
+  @Test public void theDemoCountsTheLeavesOfAnEnvelope () throws Exception {
+    String obj = "settings:digest";
+    long v = log.version("changes", obj);
+    for (long[] wrong : new long[][] {{v + 1, v + 2}, {v, v}, {v, v + 2}, {v - 1, v}, {v, v - 1}}) {
+      if (wrong[0] < 0 || wrong[1] < 0) continue;
+      try {
+        TestLog.append(log, times(wrong[0], "08:00"), times(wrong[1], "09:00"));
+        fail("taken at versions " + Arrays.toString(wrong) + " over " + v);
+      } catch (Chains.ChainException expected) { /* the whole envelope */ }
+      log.merge(AsksFlowTest.get(Circles.LOGS));
+      assertEquals("nothing of a refused envelope stays", v, log.version("changes", obj));
+    }
+    TestLog.append(log, times(v, "08:00"), times(v + 1, "09:00"));
+    assertEquals(v + 2, log.version("changes", obj));
+  }
+
+  private static Map<String, Object> times (long version, String at) {
+    return Proto.changeLeaf("changes", "settings.set", "settings:digest", version, DemoCircles.m("key", "digest", "value", DemoCircles.m("times", Collections.singletonList(at))));
   }
 }

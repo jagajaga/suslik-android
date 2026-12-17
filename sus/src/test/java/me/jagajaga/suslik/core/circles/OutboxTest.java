@@ -275,6 +275,32 @@ public class OutboxTest {
     assertEquals(Outbox.Way.REFUSED, n.server());
   }
 
+  /**
+   * Both posts of a device's removal leave at once. When the chain has it before the asker page's copy comes, the page
+   * no longer knows the key and refuses (400): the device is out, so the post is over, and nothing is said.
+   */
+  @Test public void aPageThatNoLongerKnowsTheRemovedDeviceIsDone () {
+    for (boolean pageFirst : new boolean[] {false, true}) {
+      phone = new Phone();
+      Outbox o = phone.open();
+      o.add(write("approver.revoke", "k1"));
+      GatewayError unknown = GatewayError.of(400, "{\"error\": \"refused\"}");
+      if (pageFirst) phone.pageSays(null, unknown);
+      phone.serverSays("{}", null);
+      if (!pageFirst) phone.pageSays(null, unknown);
+      Outbox.Narrowing n = o.narrowings().get(0);
+      assertEquals(Outbox.Way.CONFIRMED, n.server());
+      assertFalse("nothing to wait for", n.notSentYet());
+      assertFalse("and nothing to warn of", n.serverRefused());
+      phone.pass(Outbox.LAST_RETRY_MS * 3);
+      o.wake();
+      assertTrue("never posted there again", phone.page.isEmpty());
+      phone.pass(Outbox.SHOWN_MS + 1);
+      o.wake();
+      assertTrue("gone with the others", o.narrowings().isEmpty());
+    }
+  }
+
   @Test public void itSurvivesTheAppBeingKilledAndGoesOutWithoutATap () {
     Outbox o = phone.open();
     o.add(write("stop.all", "stop"));

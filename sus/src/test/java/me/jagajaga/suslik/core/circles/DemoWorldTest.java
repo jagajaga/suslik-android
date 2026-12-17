@@ -143,7 +143,7 @@ public class DemoWorldTest {
     assertEquals(DemoCircles.PARTS, c.ask());
     assertTrue(c.failure + " " + c.failureDetail, c.ok());
     assertFalse(c.ready);
-    assertFalse(c.sendableInOneTap());
+    assertFalse(c.sendableInOneTap(System.currentTimeMillis()));
     assertFalse("desk-core gives a card with an undrafted part no body", c.hasBody());
     AskCard.Send s = c.partial();
     assertEquals(1, c.leftOut(s).size());

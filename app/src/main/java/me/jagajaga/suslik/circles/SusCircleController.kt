@@ -9,6 +9,7 @@ import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.Dcbor
+import me.jagajaga.suslik.core.circles.Save
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.addHeader
 import org.json.JSONArray
@@ -34,10 +35,15 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
     val a = answer ?: return@buildList
     val log = SusCirclesStore.log(context()) ?: return@buildList
     banners()
+    contourNames(a.optJSONArray("contours"))
     text(line(a, "text"))
     addCard(listOfNotNull(
       w("name")?.let { row(R.id.btn_suslikCircleName, R.drawable.baseline_label_24, it, circleName(circle), SusMemoryRows.BLUE) },
-      w("urgent")?.let { toggle(R.id.btn_suslikCircleUrgent, R.drawable.baseline_notifications_24, it, Toggle(log.circleUrgent(circle), SusMemoryRows.AMBER)) },
+      // switching it signs the circle's name again, so without a signed name there is nothing to switch
+      w("urgent")?.let {
+        if (Save.urgent(log, circle, true) == null) row(R.id.btn_suslikCircleUrgent, R.drawable.baseline_notifications_24, it, w("circle.nameFirst"), SusMemoryRows.GREY)
+        else toggle(R.id.btn_suslikCircleUrgent, R.drawable.baseline_notifications_24, it, Toggle(log.circleUrgent(circle), SusMemoryRows.AMBER))
+      },
     ))
     w("members")?.let { addHeader(it) }
     val members = log.members(circle)
@@ -89,25 +95,19 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
     val p = log.policy(circle)
     val leaf = Circles.policy(log, circle, contours ?: Circles.contours(p), intents ?: Circles.intents(p),
       tripLeadDays ?: (p?.get("trip_lead_days") as? Long) ?: 3L, quotesAuto ?: (p?.get("quotes_auto") == true))
-    signedChange(w("save") ?: "", listOf(leaf), "PUT", Circles.TRUST_CIRCLES + "/" + circle + "/policy", circle, read = read)
+    save(w("save") ?: "", Save.policy(circle, leaf), read = read)
   }
 
   override fun onClick(v: View) {
     val item = v.tag as? ListItem
     val log = SusCirclesStore.log(context()) ?: return
     when (v.id) {
-      R.id.btn_suslikCircleName -> ask(w("name") ?: return, circleName(circle).orEmpty()) { name ->
+      R.id.btn_suslikCircleName -> ask(w("name") ?: return, log.circleName(circle).orEmpty(), needed = true) { name ->
         if (name.isEmpty()) return@ask false
-        val n = Circles.circleName(log, circle, name, log.circleUrgent(circle))
-        signedChange(w("save") ?: name, listOf(n.leaf), "PATCH", Circles.TRUST_CIRCLES + "/" + circle, circle, extra = mapOf("content" to mapOf(n.hash to n.row)))
-        log.putContent(n.hash, name)
+        save(w("save") ?: name, Save.renameCircle(log, circle, name))
         true
       }
-      R.id.btn_suslikCircleUrgent -> {
-        val name = circleName(circle) ?: return
-        val n = Circles.circleName(log, circle, name, !log.circleUrgent(circle))
-        signedChange(w("save") ?: name, listOf(n.leaf), "PATCH", Circles.TRUST_CIRCLES + "/" + circle, circle, extra = mapOf("content" to mapOf(n.hash to n.row)))
-      }
+      R.id.btn_suslikCircleUrgent -> Save.urgent(log, circle, !log.circleUrgent(circle))?.let { save(w("save") ?: "", it) }
       R.id.btn_suslikCircleIntent -> (payload(item) as? JSONObject)?.let { i ->
         val id = i.optString("id")
         val ps = i.optJSONArray("precisions") ?: return
@@ -142,7 +142,7 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
         val b = org.thunderdog.challegram.navigation.SettingsWrapBuilder(group).addHeaderItem(w("members") ?: "").setRawItems(items)
           .setAllowResize(items.size > 8).setIntDelegate { _, result ->
             val chosen = people.filterIndexed { i, _ -> result.get(i + 1) == i + 1 }
-            signedChange(w("save") ?: "", listOf(Circles.members(log, circle, chosen)), "PUT", Circles.TRUST_CIRCLES + "/" + circle + "/members", circle)
+            save(w("save") ?: "", Save.members(log, circle, chosen))
           }
         w("save")?.let { b.setSaveStr(it) }
         w("cancel")?.let { b.setCancelStr(it) }
@@ -151,12 +151,15 @@ class SusCircleController(context: Context, tdlib: Tdlib, private val circle: St
       R.id.btn_suslikCircleMember -> (payload(item) as? String)?.let { navigateTo(SusAskerController(context(), tdlib, it)) }
       R.id.btn_suslikCircleAuto -> navigateTo(SusCircleAutoController(context(), tdlib, circle))
       R.id.btn_suslikCircleDelete -> confirm(circleName(circle).orEmpty(), w("delete") ?: return, R.drawable.baseline_delete_24) {
-        signedChange(w("delete") ?: "", listOf(Circles.circleDelete(log, circle)), "DELETE", Circles.TRUST_CIRCLES + "/" + circle, circle) { navigateBack() }
+        save(w("delete") ?: "", Save.deleteCircle(log, circle)) { navigateBack() }
       }
     }
   }
 
-  override fun load() = loadWithLog(Circles.TRUST_CIRCLES) {}
+  override fun load() {
+    loadWithLog(Circles.TRUST_CIRCLES) {}
+    loadContours()
+  }
 }
 
 /**
@@ -190,8 +193,7 @@ class SusCircleAutoController(context: Context, tdlib: Tdlib, private val circle
     if (!r.optBoolean("allowed")) return
     val log = SusCirclesStore.log(context()) ?: return
     val on = !r.optBoolean("on")
-    signedChange(w("save") ?: "", listOf(Circles.autoSwitch(log, circle, r.optString("intent"), on)), "PUT",
-      Circles.TRUST_CIRCLES + "/" + circle + "/auto", circle)
+    save(w("save") ?: "", Save.auto(log, circle, r.optString("intent"), on))
   }
 
   override fun load() = loadWithLog(Circles.TRUST_CIRCLES + "/" + circle + "/auto") {}

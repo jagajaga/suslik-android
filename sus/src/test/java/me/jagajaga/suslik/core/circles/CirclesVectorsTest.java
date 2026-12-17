@@ -475,7 +475,7 @@ public class CirclesVectorsTest {
     log.merge(AsksFlowTest.get(Circles.LOGS));
     AskCard card = AskCard.verify(CardRulesTest.item("ak_DANAAVAIL00000001"), log, new AsksFlowTest().keys(), System.currentTimeMillis(),
       new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date()));
-    List<Map<String, Object>> mine = card.leaves(new AskCard.Send(), log.heads().get("approvers"));
+    List<Map<String, Object>> mine = card.leaves(new AskCard.Send(), log.heads().get("approvers"), System.currentTimeMillis());
     assertEquals(new java.util.TreeSet<>(m(m(ok.get("page")).get("leaf")).keySet()), new java.util.TreeSet<>(mine.get(0).keySet()));
     assertEquals(new java.util.TreeSet<>(m(m(ok.get("sender")).get("leaf")).keySet()), new java.util.TreeSet<>(mine.get(1).keySet()));
   }

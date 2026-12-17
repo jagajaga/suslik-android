@@ -47,6 +47,9 @@ object SusCirclesStore {
   private var log: CircleLog? = null
   /** The chains that went behind what this device saw at the last refresh (heads.behind), empty when none. */
   var behind: List<String> = emptyList()
+
+  /** The server's parts that are not where this phone is, at the last refresh ([me.jagajaga.suslik.core.circles.Readers]). */
+  var readers: List<me.jagajaga.suslik.core.circles.Readers.Problem> = emptyList()
     private set
   /** The last replay failed: nothing is decided until it verifies (card.failed's words on every card). */
   var logFailure: String? = null
@@ -254,6 +257,14 @@ object SusCirclesStore {
         }
         // this device's approver state (suspended while a recovery removes it), for what it may sign
         send(tdlib, "GET", Circles.APPROVERS, null, null) { a, _ -> a?.let { runCatching { keepApprovers(c, JSONObject(it)) } } }
+        // whether every part of the server has what this phone verified: at every refresh, not only after a change of his
+        send(tdlib, "GET", Circles.STATE, null, null) { s, _ ->
+          val now = s?.let { runCatching { me.jagajaga.suslik.core.circles.Readers.problems(l, JSONObject(it), System.currentTimeMillis()) }.getOrNull() } ?: return@send
+          if (l !== log) return@send
+          val changed = readers.map { Triple(it.reader, it.kind, it.why) } != now.map { Triple(it.reader, it.kind, it.why) }
+          readers = now
+          if (changed) listener?.moved()
+        }
         // a new audit key comes with the chain that names it: read before anything sealed to it is opened
         learnKeys(c, tdlib, false) { done(true) }
       } catch (x: Chains.ChainException) {
@@ -272,6 +283,7 @@ object SusCirclesStore {
     demoFresh = true
     log = null
     behind = emptyList()
+    readers = emptyList()
     logFailure = null
     SusCache.init(c)
     SusCache.forget(LOG_KEY)
@@ -761,22 +773,21 @@ object SusCirclesStore {
     val ctx = c.context()
     val l = log(ctx) ?: return
     if (page == null || !l.verified() || deviceState(ctx) != me.jagajaga.suslik.core.circles.CircleLog.DeviceState.APPROVER) return
-    val list = page.contours.map { k ->
-      mapOf<String, Any>("id" to k.id, "version" to k.version.toLong(), "never_out" to (k.flag(me.jagajaga.suslik.core.Contours.NEVER_OUT)?.on == true),
-        "quotable_ok" to (k.flag(me.jagajaga.suslik.core.Contours.QUOTABLE_OK)?.on == true), "separate_storage" to false, "deleted" to false)
-    }
-    val leaf = Circles.contoursSet(l, list)
-    val now = l.state().latest("release", "contours")?.body()?.get("contours")
-    if (now == leaf["body"].let { (it as Map<*, *>)["contours"] }) return
+    val s = me.jagajaga.suslik.core.circles.Save.contours(l, page.contours) ?: return
     // each contour's row: its signed name, or the page's marked unverified (only while nothing gets looser), and its flags
     val a = try {
-      Signing(l, words) { k -> page.words.get(CONTOUR_FLAGS[k] ?: k) ?: word(ctx, k) }.contourHints(page.contours.associate { it.id to it.name }).change(leaf)
+      contourSigning(ctx, null, page).change(s.op(), s.leaves, s.extra(), null)
     } catch (e: RuntimeException) {
       return sayRefused(ctx, e)
     }
     signed(c, tdlib, page.words.get(me.jagajaga.suslik.core.Contours.W_SAVE) ?: page.title, page.title, a,
-      "POST", Circles.CHANGES, "contours", Read.FITS, false, { e -> e?.let { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(it.status, it.message), android.widget.Toast.LENGTH_LONG) } }, {}) { }
+      s.method, s.path, s.about, Read.FITS, false, { e -> e?.let { UI.showToast(me.jagajaga.suslik.core.PlainReason.of(it.status, it.message), android.widget.Toast.LENGTH_LONG) } }, {}) { }
   }
+
+  /** [signing] for the contours' list: their names and flags are the Contours page's words, the rest [answer]'s. */
+  fun contourSigning(c: Context, answer: JSONObject?, page: me.jagajaga.suslik.core.Contours.Page?): Signing = Signing(log(c), words) { k ->
+    page?.words?.get(CONTOUR_FLAGS[k] ?: k) ?: answer?.optJSONObject("words")?.optString(k)?.takeIf { it.isNotBlank() } ?: word(c, k)
+  }.contourHints(page?.contours?.associate { it.id to it.name })
 
   /** The Contours page's words for a contour's flags. */
   private val CONTOUR_FLAGS = mapOf("contour.never_out" to me.jagajaga.suslik.core.Contours.W_NEVER_OUT,
