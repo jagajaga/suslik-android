@@ -540,7 +540,7 @@ public class OutboxTest {
 
   /** The "on" was on its way when he took it back: it is not sent again, and said to be unsent unless it was taken. */
   @Test public void whatWasOnItsWayIsNotSentAgain () {
-    for (GatewayError e : new GatewayError[] {status(500), NO_NETWORK, null}) {
+    for (GatewayError e : new GatewayError[] {status(500), NO_NETWORK, status(403), null}) {
       String json = e == null ? "{}" : null;
       phone = new Phone();
       Outbox o = phone.open();
@@ -548,8 +548,9 @@ public class OutboxTest {
       o.add(auto(false, "close"));
       assertEquals(Collections.singletonList("on close"), shown(o.ended()));
       phone.serverSays(json, e);
-      assertEquals("taken, or never there: nothing to say", e != null && e.status == 500 ? 1 : 0, o.ended().size());
+      assertEquals("taken, refused, or never there: nothing to say", e != null && e.status == 500 ? 1 : 0, o.ended().size());
       assertEquals(json != null, phone.log.contains("sent on close"));
+      assertFalse("he took it back: its refusal is not his to read", phone.log.toString().contains("refused on close"));
       assertEquals("off close", phone.serverGot().about);
       phone.serverSays("{}", null);
       phone.pass(Outbox.LAST_RETRY_MS);
