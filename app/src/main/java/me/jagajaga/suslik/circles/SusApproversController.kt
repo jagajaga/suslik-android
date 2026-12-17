@@ -16,6 +16,7 @@ import me.jagajaga.suslik.core.circles.Dcbor
 import me.jagajaga.suslik.core.circles.Enrolment
 import me.jagajaga.suslik.core.circles.Proto
 import me.jagajaga.suslik.core.circles.Recovery
+import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.addHeader
 import org.json.JSONObject
