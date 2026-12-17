@@ -44,9 +44,9 @@ TERMINAL=$(python3 -I -c 'import hashlib
 n = int.from_bytes(hashlib.sha256(b"suslik-demo-circles:enrol").digest()[:16], "big") << 2
 print("".join("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[n >> 5 * (25 - i) & 31] for i in range(26)))')
 
-front_link "settings/demo-circles-show-enrol$ru"; till typeCode
+front_link "settings/demo-circles-show-enrol$ru"; till genesis.typeCode
 shot "$CS-01-start"; hasnt genesis.sameRecovery start
-ask typeCode "$TERMINAL" 02-typing; sleep 1; now 02-making
+ask genesis.typeCode "$TERMINAL" 02-typing; sleep 1; now 02-making
 till recoveryShown; shot "$CS-03-code"
 CODE=$(cu code -) || fail "$CS: no recovery code on screen"
 front_link settings/demo-circles-enrolEnded; sleep 2
@@ -54,20 +54,22 @@ ask recoveryTypeBack AAAAAAAAAAAAAAAAAAAAAAAAAA; sleep 1; now 04-not-that-code; 
 ask recoveryTypeBack "$CODE"
 till genesis.codeEnded; shot "$CS-05-ended"; has genesis.sameRecovery ended
 front_link settings/demo-circles-enrolAgain; sleep 2
-ask typeCode "$TERMINAL"; sleep 1; for i in 1 2 3 4 5 6; do now "06-sent-$i"; done
+ask genesis.typeCode "$TERMINAL"; sleep 1; for i in 1 2 3 4 5 6; do now "06-sent-$i"; done
 shot "$CS-06-sent"
 n=$(adb logcat -d -s Suslik:I | grep -c "circles POST /api/v1/circles/genesis" || true); [ "$n" = "$((${CS_POSTS:-0} + 1))" ] || fail "$CS: the bundle was sent $n times"
 CS_POSTS=$n
-sleep 10; shot "$CS-07-done"
+sleep 10; shot "$CS-07-done"; has displayName done
 
 # the page closed with the code on paper: back over Settings > Circles, whose button must be there before the set-up
-front_link "settings/demo-circles-show-enrol$ru"; till typeCode
-ask typeCode "$TERMINAL"; till recoveryShown
+front_link "settings/demo-circles-show-enrol$ru"; till genesis.typeCode
+ask genesis.typeCode "$TERMINAL"; till recoveryShown
 CODE=$(cu code -) || fail "$CS: no recovery code on screen (second)"
 adb shell input keyevent 4; sleep 2
-front_link settings/circles; till enrol; shot "$CS-08-circles"; taprow enrol
+front_link settings/circles; till enrol; sleep 8; shot "$CS-08-circles"
+! adb logcat -d -s Suslik | tail -40 | grep -q "sync circles: failed shown" || fail "$CS: Circles says it couldn't update before the set-up"
+taprow enrol
 till genesis.sameRecovery; shot "$CS-08-enrol"; hasnt recoveryShown back
-ask typeCode "$TERMINAL"; till genesis.typeWritten
+ask genesis.typeCode "$TERMINAL"; till genesis.typeWritten
 shot "$CS-09-paper"; has genesis.makeNew paper; has genesis.oldVoid paper
 ask genesis.typeWritten AAAAAAAAAAAAAAAAAAAAAAAAAA
 for i in 1 2 3 4; do now "10-wrong-code-$i"; sleep 1; done
@@ -79,7 +81,7 @@ sleep 10; shot "$CS-12-done"
 # a server that takes another genesis than this app makes: said on opening, with no code to scan
 for s in enrolOldServer:genesis.updateServer enrolNewServer:genesis.updateApp; do
   front_link "settings/demo-circles-show-${s%%:*}$ru"; sleep 6
-  shot "$CS-13-${s%%:*}"; has "${s#*:}" "${s%%:*}"; hasnt typeCode "${s%%:*}"
+  shot "$CS-13-${s%%:*}"; has "${s#*:}" "${s%%:*}"; hasnt genesis.typeCode "${s%%:*}"
 done
 
 # a phone he removed: it says so, and offers the way back in
