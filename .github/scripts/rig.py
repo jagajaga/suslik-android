@@ -569,11 +569,11 @@ def may_ask():
     return n.said
 
 
-def someone():
+def someone(name="Dana"):
     circles()
     press("btn_suslikCirclesInvite", secs=30)
     press("btn_suslikAskerNew")
-    dialog("Dana")
+    dialog(name)
     menu("Close friends")
     sign("a new person")
     wait("her page, with Invite", 30, lambda: on_screen(dump(), "btn_suslikAskerCircle"))
@@ -600,17 +600,17 @@ def invite():
     return url
 
 
-def accept():
-    o = must("POST", "/asker/accept", {"link": LEFT["invite"], "name": "Dana"}, 120)
+def accept(name="Dana", url=None):
+    o = must("POST", "/asker/accept", {"link": url or LEFT["invite"], "name": name}, 120)
     if o.get("device") != "registered" or o.get("code"):
         raise Missing("a new device with no code yet", f"{o.get('device')}, code {'there' if o.get('code') else 'not there'}")
 
 
-def device(state, secs=90):
-    """Dana's device row once it says [state]."""
+def device(state, secs=90, name="Dana"):
+    """The person's device row once it says [state]."""
     end = time.time() + secs
     while True:
-        person("Dana")
+        person(name)
         n = find("btn_suslikAskerDevice", secs=15)
         if state in n.said:
             return n
@@ -619,29 +619,42 @@ def device(state, secs=90):
         time.sleep(4)
 
 
-def confirm():
-    n = device("New device")
+def confirm(name="Dana"):
+    n = device("New device", name=name)
     tap(*n.at)
     menu("Confirm device")
-    sign("a code for her device")
-    code = wait("the code on her page", 90, lambda: must("GET", "/asker?name=Dana").get("code"), 3)
+    sign("a code for the device")
+    code = wait("the code on the asker's page", 90, lambda: must("GET", f"/asker?name={name}").get("code"), 3)
     secret(code)
-    n = device("ode")                                               # "Waiting for the code", "Code sent to them"
+    n = device("ode", name=name)                                    # "Waiting for the code", "Code sent to them"
     tap(*n.at)
     menu("Type the code they read out")
     dialog(code.replace(" ", ""))
-    sign("her device")
-    wait("her page says confirmed", 120, lambda: must("GET", "/asker?name=Dana").get("device") == "confirmed", 4)
-    device("Confirmed")
+    sign("the device")
+    wait("the asker's page says confirmed", 120, lambda: must("GET", f"/asker?name={name}").get("device") == "confirmed", 4)
+    device("Confirmed", name=name)
+
+
+def second_person():
+    someone("Robin")
+    accept("Robin", invite())
+    confirm("Robin")
+
+
+def ask(name, key):
+    """One question; (its id, its words). At most four an hour from one person: the fifth puts the person on hold."""
+    o = must("POST", "/asker/ask", {"name": name, "key": key}, 90)
+    ASKED.setdefault(name, {})[key] = o["ask"], o["text"]
+    return o["text"]
+
+
+ASKED = {}
 
 
 def questions():
     """Early: an answer takes 10 to 70 minutes."""
-    out = {}
-    for k in ("tomorrow", "after_tomorrow", "full", "other"):
-        o = must("POST", "/asker/ask", {"name": "Dana", "key": k}, 90)
-        out[k] = o["ask"], o["text"]
-    return out
+    for k in ("tomorrow", "after_tomorrow", "other"):
+        ask("Dana", k)
 
 
 def calendars():
@@ -673,82 +686,172 @@ def calendars():
     raise Missing("questions about his calendars on Asks", f"{done} answered in time")
 
 
-def card(text, top=0.2):
-    """The card with this question, its text near the top: (its nodes, its buttons)."""
-    n = find("btn_suslikAsksQuestionText", text[:24], secs=20)
-    if n.y1 > H * (top + 0.15):
-        swipe(min(0.85, n.y1 / H), max(0.15, min(0.85, n.y1 / H) - (n.y1 / H - top)), 900)
-    for _ in range(5):
-        ns = dump()
-        i = next((k for k, m in enumerate(ns) if m.id == "btn_suslikAsksQuestionText" and text[:24].lower() in m.said.lower()), None)
-        if i is None:
-            swipe(0.35, 0.5)
-            continue
-        rest = ns[i:]
-        stop = next((k for k, m in enumerate(rest[1:], 1) if m.id == "btn_suslikAsksCard"), len(rest))
-        head = [m for m in ns[:i] if m.id == "btn_suslikAsksCard"][-1:]
-        row = next((m for m in rest[:stop] if m.id == "btn_suslikAsksChips"), None)
-        if row and row.y2 < H * 0.95:
-            return head + rest[:stop], chips(ns, row)
-        swipe(0.6, 0.45)
-    return head + rest[:stop] if i is not None else [], {}
+def spot(ns, text, who, headless=False):
+    """Where on the page this person's card with this question is: its question's place in [ns], or None."""
+    for i, n in enumerate(ns):
+        if n.id == "btn_suslikAsksQuestionText" and text[:24].lower() in n.said.lower():
+            head = next((m for m in reversed(ns[:i]) if m.id == "btn_suslikAsksCard"), None)
+            if who is None or (who in head.said if head else headless):
+                return i
+    return None
 
 
-def ready(text, button, secs):
+def card(text, who=None):
+    """The card with this question, near the top of the page: (its nodes, the first saying who and what became of it; its buttons)."""
+    for turn in range(2):
+        last = None
+        for _ in range(22):
+            ns = dump()
+            i = spot(ns, text, who)
+            if i is not None:
+                y = min(0.85, ns[i].y1 / H)
+                if y > 0.4:
+                    swipe(y, y - min(y - 0.15, y - 0.28), 900)
+                head, part, c = [], [], {}
+                for _ in range(5):
+                    ns = dump()
+                    i = spot(ns, text, who, headless=True)
+                    if i is None:
+                        swipe(0.35, 0.45)
+                        continue
+                    head = [m for m in ns[:i] if m.id == "btn_suslikAsksCard"][-1:] or head
+                    rest = ns[i:]
+                    stop = next((k for k, m in enumerate(rest[1:], 1) if m.id == "btn_suslikAsksCard"), len(rest))
+                    part += [m for m in rest[:stop] if m.said not in [x.said for x in part]]
+                    row = next((m for m in rest[:stop] if m.id == "btn_suslikAsksChips"), None)
+                    if row and row.y2 < H * 0.95:
+                        c = chips(ns, row)
+                        break
+                    if stop < len(rest):                             # the next card begins: this one has no buttons
+                        break
+                    swipe(0.6, 0.45)
+                return head + part, c
+            now = [(n.id, n.said, n.y1) for n in ns]
+            if now == last:
+                break
+            last = now
+            swipe(0.7, 0.42)
+        if turn == 0:
+            for _ in range(10):
+                swipe(0.3, 0.85, 200)
+    raise Missing(f"a card \"{text}\"" + (f" from {who}" if who else ""), labels(dump()))
+
+
+def words(ns):
+    """A card's lines, for this script's own lines."""
+    return " / ".join(mask(n.said) for n in ns if n.said and not n.said.startswith("chips|"))[:400]
+
+
+def ready(text, button, secs, who=None):
     """Waits until the card of this question offers the button."""
     end = time.time() + secs
     there = ""
     while time.time() < end:
         asks()
         try:
-            ns, c = card(text)
+            ns, c = card(text, who)
             if button in c:
                 return ns, c
-            there = " / ".join(mask(n.said) for n in ns if n.said and not n.said.startswith("chips|"))[:300] + " / buttons: " + ", ".join(c)
+            there = words(ns) + " / buttons: " + ", ".join(c)
         except Missing as e:
             there = e.there
         time.sleep(30 if MODE != "demo" else 3)
     raise Missing(f"a card \"{text}\" with {button}", there)
 
 
-def answer(key, secs=40 * 60):
-    _, text = LEFT["questions"][key]
-    ns, c = ready(text, "Send", secs)
-    shot(STEP + "-card")
+ON_ITS_WAY = ("Will send", "Will go out", "Waiting for", "Sent")
+
+
+def send(text, secs=25 * 60, who=None):
+    """The card's Send, signed; what the card says then."""
+    ns, c = ready(text, "Send", secs, who)
+    shot(f"{STEP}-card-{who or ''}")
+    print(f"  the card: {words(ns)}")
     tap(*c["Send"])
     time.sleep(0.5)
     sign("an answer")
-    return said(text, ("Will send", "Will go out", "Waiting for", "Sent"))
+    return said(text, ON_ITS_WAY, who=who)
 
 
-def said(text, any_of, secs=90):
+def answer(key):
+    return send(ASKED["Dana"][key][1], 60 if MODE == "demo" else 25 * 60, None if MODE == "demo" else "Dana")
+
+
+def said(text, any_of, secs=90, who=None):
     end = time.time() + secs
     while True:
         asks()
-        ns, _ = card(text)
+        ns, _ = card(text, who)
         line = " ".join(n.said for n in ns[:1])
         if any(a in line for a in any_of):
+            print(f"  it says: {mask(line)}")
             return line
         if time.time() > end:
             raise Missing(" or ".join(any_of), line)
         time.sleep(5)
 
 
+def due(line):
+    """Minutes from now until the time a card's line names (the phone's zone is this clock's: no summer time now)."""
+    m = re.search(r"(\d{1,2})[:.](\d\d)(?:\s*([AaPp])\.?[Mm])?", line)
+    if not m:
+        return None
+    h = int(m[1]) % 12 + (12 if m[3].lower() == "p" else 0) if m[3] else int(m[1])
+    now = time.gmtime()
+    return (h * 60 + int(m[2]) - now.tm_hour * 60 - now.tm_min + 720) % 1440 - 720
+
+
+def new_events():
+    """Two answers about a day that is free, and then a day-long event on it: the one not gone yet comes back."""
+    for who in ("Dana", "Robin"):
+        ask(who, "sixth")
+    text = ASKED["Dana"]["sixth"][1]
+    left = {}
+    for who in ("Dana", "Robin"):
+        left[who] = due(send(text, 10 * 60, who))
+        print(f"  [{at()}] {who}'s answer goes in {left[who]} min", flush=True)
+    turn = must("POST", "/calendar", {"full_day": True}).get("seen_by_the_server_in_min")
+    print(f"  [{at()}] a day-long event is there; the server looks in {turn} min", flush=True)
+    late = [w for w, m in left.items() if m is None or m > turn + 1]
+    if not late:
+        raise Missing("an answer that is due after the server looks again", f"in {left} min, and the server looks in {turn}")
+    time.sleep(max(0, turn * 60 - 30))
+    t = time.time() + 30
+    for who in late:
+        end = time.time() + 12 * 60
+        while True:
+            asks()
+            ns, c = card(text, who)
+            if not any(a in ns[0].said for a in ON_ITS_WAY):
+                break
+            if time.time() > end:
+                raise Missing(f"{who}'s card back, with a warning", words(ns))
+            time.sleep(10)
+        print(f"  [{at()}] {who}'s card is back {(time.time() - t) / 60:.1f} min after the server's turn: {words(ns)} / buttons: {', '.join(c)}", flush=True)
+        shot(f"{STEP}-back-{who}")
+    for who in late:
+        ns, c = ready(text, "Send" if "Send" in c else "Edit", 120, who)
+        if "Send" not in c:
+            raise Missing(f"Send on {who}'s card, with its warning read", words(ns) + " / buttons: " + ", ".join(c))
+        send(text, 120, who)
+
+
 def undo():
-    _, text = LEFT["questions"]["after_tomorrow"]
+    _, text = ASKED["Dana"]["after_tomorrow"]
+    who = None if MODE == "demo" else "Dana"
     answer("after_tomorrow")
-    ns, c = card(text)
+    ns, c = card(text, who)
     if "Undo" not in c:
         raise Missing("Undo before its time", ", ".join(c))
     tap(*c["Undo"])
     time.sleep(0.5)
     sign("taking it back")
-    ready(text, "Send", 180)                                        # the card comes back, to be answered again
+    ready(text, "Send", 180, who)                                   # the card comes back, to be answered again
 
 
 def demo_questions():
     """The demo's own cards that can be sent in one tap: two of them, by their text."""
-    out = {}
+    out = ASKED.setdefault("Dana", {})
     asks()
     for _ in range(14):
         ns = dump()
@@ -757,18 +860,18 @@ def demo_questions():
             if n.id == "btn_suslikAsksQuestionText" and row is not None and "Send" in chips(ns, row) and not any(n.said[:24] == t[:24] for _, t in out.values()):
                 out["after_tomorrow" if out else "tomorrow"] = "", n.said
         if len(out) == 2:
-            return out
+            return
         swipe(0.7, 0.4)
     raise Missing("two cards with Send", f"{len(out)}")
 
 
 def polite_no():
-    _, text = LEFT["questions"]["other"]
-    ns, c = ready(text, "More", 600)
+    _, text = ASKED["Dana"]["other"]
+    ns, c = ready(text, "More", 600, "Dana")
     tap(*c["More"])
     menu("Send a polite no")
     sign("a polite no", sheet=True)
-    return said(text, ("Will send", "Will go out", "Waiting for", "Sent"))
+    return said(text, ON_ITS_WAY, who="Dana")
 
 
 def preview():
@@ -931,15 +1034,14 @@ def new_build():
 
 
 def notice():
-    """Her next question, in a circle he wants told at once: its notice, tapped."""
+    """Robin's next question, in a circle he wants told at once: its notice, tapped."""
     circles()
     press("btn_suslikCirclesCircle", "Close friends", secs=30)
     press("btn_suslikCircleUrgent", secs=30)
     sign("tell me at once")
     time.sleep(3)
     sh("input keyevent 3")
-    o = must("POST", "/asker/ask", {"name": "Dana", "key": "sixth"}, 90)
-    LEFT["asked last"] = o["text"]
+    ask("Robin", "where")
 
     def there():
         sh(f"cmd jobscheduler run -f {PKG} 7101")
@@ -953,7 +1055,7 @@ def notice():
             sh("cmd statusbar collapse")
             return None
         return next((n for n in ns[i:] if n.id in ("title", "text", "big_text") and n.said.strip()), None)
-    n = wait("a notice of hers in the shade", 240, there, 10)
+    n = wait("a notice of it in the shade", 240, there, 10)
     print(f"  the notice: {mask(n.said)[:120]}")
     tap(*n.at)
     time.sleep(4)
@@ -962,43 +1064,46 @@ def notice():
 
 
 def hold():
-    """More than four questions in an hour: the card says why it waits, and he can let it through and answer."""
-    for k in ("sixth", "outside", "where", "sixth", "outside"):
-        text = must("POST", "/asker/ask", {"name": "Dana", "key": k}, 90)["text"]
-        try:
-            ns, c = ready(text, "Release hold", 90)
+    """More than four questions in an hour from Robin: the card says why it waits, and he can let it through and answer."""
+    there = ""
+    for k in ("outside", "full", "tomorrow", "after_tomorrow", "sixth"):
+        text = ask("Robin", k)
+        time.sleep(20)
+        asks()
+        ns, c = card(text, "Robin")
+        there = words(ns) + " / buttons: " + ", ".join(c)
+        if "hold" in there.lower():
             break
-        except Missing as e:
-            there = e.there
     else:
-        raise Missing("a card that says she is on hold, with a button to let her through", there)
+        raise Missing("a card that says Robin is on hold", there)
     shot(STEP + "-card")
-    print("  the card: " + " / ".join(mask(n.said) for n in ns if n.said and not n.said.startswith("chips|"))[:300] + " / buttons: " + ", ".join(c))
-    tap(*c["Release hold"])
-    time.sleep(0.5)
-    sign("letting her through")
-    ns, c = ready(text, "Send", 300)
-    shot(STEP + "-after")
-    tap(*c["Send"])
-    time.sleep(0.5)
-    sign("the answer after the hold")
-    return said(text, ("Will send", "Will go out", "Waiting for", "Sent"))
+    print(f"  after {len(ASKED['Robin'])} questions, the card: {there}")
+    if "Send" in c:
+        raise Missing("no Send while on hold", there)
+    tap(*c["More"])
+    when, rows = wait("the choices under More", 10, choices)
+    shot(STEP + "-more")
+    print("  under More: " + " / ".join(mask(n) for n, _, _ in rows))
+    menu("Release hold")
+    sign("letting Robin through")
+    tomorrow = ASKED["Robin"].get("full", ("", text))[1]
+    return send(tomorrow, 300, "Robin")
 
 
-def arrived(keys, secs):
-    """Her page has an answer to each, and its own check takes it."""
-    ids = {LEFT["questions"][k][0]: k for k in keys}
+def arrived(want, secs):
+    """The pages have an answer to each of [want], (name, key), and their own check takes it."""
+    ids = {ASKED[n][k][0]: f"{n}: {k}" for n, k in want}
     end = time.time() + secs
     while True:
-        seen = {x["ask"]: x for x in must("GET", "/asker/asks?name=Dana", timeout=90)["asks"] if x["ask"] in ids}
+        seen = {x["ask"]: x for n in sorted({n for n, _ in want}) for x in must("GET", f"/asker/asks?name={n}", timeout=90)["asks"] if x["ask"] in ids}
         bad = [f"{ids[i]}: {x['verdict']}" for i, x in seen.items() if x.get("verdict")]
         if bad:
-            raise Missing("answers her page takes", "; ".join(bad))
+            raise Missing("answers their pages take", "; ".join(bad))
         have = [ids[i] for i, x in seen.items() if x["page"].get("state") == "answered" and x.get("verdict") == ""]
-        if len(have) == len(keys):
+        if len(have) == len(want):
             return {ids[i]: x["page"]["answer"]["body"]["text"] for i, x in seen.items()}
         if time.time() > end:
-            raise Missing("every answer on her page", f"{', '.join(have) or 'none'} of {', '.join(keys)}")
+            raise Missing("every answer on their pages", f"{', '.join(have) or 'none'} of {', '.join(ids.values())}")
         time.sleep(60)
 
 
@@ -1021,7 +1126,7 @@ def main():
             ("someone", "Dana in that circle", someone, ("circle",)), ("invite", "a link that is copied by a tap", invite, ("someone",)),
             ("stop all", "one card that says so", stop_all, ()), ("release again", "the card gone", release_again, ("stop all",)),
             ("calendars", "its questions answered", calendars, ()), ("questions", "two cards that can be sent", demo_questions, ()),
-            ("send", "an answer on its way", lambda: answer("tomorrow", 60), ("questions",)), ("undo", "an answer taken back, its card there again", undo, ("questions",)),
+            ("send", "an answer on its way", lambda: answer("tomorrow"), ("questions",)), ("undo", "an answer taken back, its card there again", undo, ("questions",)),
             ("preview", "a drafted answer, nothing sent", preview, ())):
             step(name, want, fn, needs)
         return
@@ -1034,17 +1139,25 @@ def main():
     step("invite", "a link that is copied by a tap", invite, ("someone",))
     step("accept", "her device there, with no code yet", accept, ("invite",))
     step("confirm", "her code typed, her device confirmed", confirm, ("accept",))
-    step("questions", "four questions asked", questions, ("confirm",))
+    step("questions", "three questions asked", questions, ("confirm",))
+    step("second person", "Robin invited and confirmed like Dana", second_person, ("circle",))
     step("polite no", "a polite no, read on a sheet", polite_no, ("questions",))
     step("calendars", "his calendars sorted on Asks", calendars, ("set-up",))
-    step("preview", "a drafted answer, nothing sent", preview, ("calendars", "confirm"))
     step("send", "the answer about tomorrow on its way", lambda: answer("tomorrow"), ("questions", "calendars"))
+    step("new events", "an answer whose day filled up meanwhile comes back with a warning, and can be sent", new_events, ("second person", "calendars"))
     step("undo", "an answer taken back, its card there again", undo, ("questions", "calendars"))
-    step("send three days", "the answer about three days on its way", lambda: answer("full"), ("questions", "calendars"))
+    step("preview", "a drafted answer, nothing sent", preview, ("calendars", "confirm"))
     step("stop all", "one card that says so", stop_all, ("set-up",))
     step("release again", "the card gone", release_again, ("stop all",))
-    sent = [k for k, s in (("tomorrow", "send"), ("full", "send three days"), ("other", "polite no")) if s in LEFT]
-    # last of the taps, while the answers are under way: a fault here costs nothing before it
+    step("new build", "the link to Asks opens it", new_build, ("set-up",))
+    step("notice", "a notice that opens Asks", notice, ("new build", "second person"))
+    step("hold", "it says why Robin waits; let through, then answered", hold, ("second person", "calendars"))
+    sent = [(n, k) for n, k, st in (("Dana", "tomorrow", "send"), ("Dana", "other", "polite no"), ("Dana", "sixth", "new events"), ("Robin", "sixth", "new events")) if st in LEFT]
+    if sent:
+        got = step("arrived", "every answer on their pages, taken by the pages' own check", lambda: arrived(sent, max(300, min(75 * 60, T0 + 125 * 60 - time.time()))))
+        for k, t in (got or {}).items():
+            print(f"  {k}: {mask(t)}")
+    # the devices last: answers signed with a removed device's key that have not gone come back to their cards
     step("second device", "a second device that approves", second_device, ("set-up",))
     if os.environ.get("RIG_ITSELF", "1") == "1":
         step("remove itself", "this phone removed by itself, and offered the way back", remove_itself, ("second device",))
@@ -1052,21 +1165,13 @@ def main():
         step("works again", "a change signed, the old questions still readable", works_again, ("join again", "questions"))
     step("remove device", "the second device gone", remove_device, ("second device",))
     step("new recovery code", "a new code, typed back", new_code, ("set-up",))
-    step("new build", "the link to Asks opens it", new_build, ("set-up",))
-    step("notice", "a notice that opens Asks", notice, ("new build", "confirm"))
-    step("hold", "it says why she waits; let through, then answered", hold, ("confirm", "calendars"))
-    if sent:
-        got = step("arrived", "every answer on her page, taken by its own check", lambda: arrived(sent, 75 * 60), ("questions",))
-        for k, t in (got or {}).items():
-            print(f"  {k}: {mask(t)}")
 
 
 try:
     TOKEN = "" if MODE == "demo" else secret(open(os.path.join(PRIV, "token"), encoding="ascii").read().strip())
     main()
 finally:
-    if MODE == "all":
-        print("the server told that this is over:", call("POST", "/done", {})[0])
+    # the server stays up: another round may be needed, and whoever started this run ends it
     print("\nTHE LIST")
     for name, how, want, there in RESULTS:
         print(f"{how:10} {name}: expected {want}" + (f"; there: {there}" if there else ""))
