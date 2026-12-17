@@ -856,6 +856,12 @@ object SusCirclesStore {
   /** The device's approver state (the banner): its pin and its kept log, with this device's key; never a fetch. */
   fun deviceState(c: Context): CircleLog.DeviceState = Circles.deviceState(pinned(c), log(c), SusApproverKey.keyId(), System.currentTimeMillis())
 
+  /**
+   * The approver key this phone joins with: a new one once its own verified log says the old one was removed, since the
+   * chain takes a key only once. Never because the server says so.
+   */
+  fun joiningKey(c: Context): String? = SusApproverKey.ensure(deviceState(c) == CircleLog.DeviceState.REVOKED)
+
   /** The banner for that state (app-local words), or null when this device approves. */
   fun banner(c: Context, answerWords: JSONObject? = null): String? = if (suspended(c)) suspendedLine(c, answerWords) else when (deviceState(c)) {
     CircleLog.DeviceState.NO_GENESIS -> words.get("banner.no_genesis")

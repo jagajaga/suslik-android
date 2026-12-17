@@ -546,6 +546,15 @@ public class CirclesScreensGuardTest {
     // a genesis is pinned only once something he holds has proved it: his own set-up's fingerprint, the pins QR or their mac, the recovery code
     String enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt")));
     assertEquals("one pin for each proof", 4, enrol.split("SusCirclesStore\\.pin\\(", -1).length);
+    // the chain takes a key once: a removed phone joins with a new one, by its own log, and keeps the audit keys it has
+    assertTrue(store.contains("fun joiningKey(c: Context): String? = SusApproverKey.ensure(deviceState(c) == CircleLog.DeviceState.REVOKED)"));
+    assertEquals("every way in asks for that key", 4, enrol.split("SusCirclesStore\\.joiningKey\\(context\\(\\)\\)", -1).length);
+    for (Path p : screens()) if (!p.endsWith("SusCirclesStore.kt")) assertFalse(p.getFileName() + " makes a key itself", code(read(p)).contains("SusApproverKey.ensure("));
+    String key = code(read(DIR.resolve("SusApproverKey.kt")));
+    assertTrue(key.contains("if (removed && !SusDemo.isActive && runCatching { store().deleteEntry(ALIAS) }.isFailure) return null"));
+    assertFalse("the audit keys are never dropped", key.contains("remove(\"audit_seeds\")"));
+    assertTrue("a removed phone finds the way back in", code(read(DIR.resolve("SusCirclesController.kt"))).contains(
+      "if (SusCirclesStore.deviceState(context()) in setOf(CircleLog.DeviceState.NOT_APPROVER, CircleLog.DeviceState.REVOKED)) w(\"addDevice\")"));
     String recover = enrol.substring(enrol.indexOf("private fun recover("));
     assertTrue("the code first, then the pin", recover.indexOf("Enrolment.joining(") > 0 && recover.indexOf("Enrolment.joining(") < recover.indexOf("SusCirclesStore.pin("));
     assertTrue("a device the chain has signs nothing", recover.contains("join.add?.let") && recover.contains("if (signAt == null) return@post joined()"));

@@ -60,8 +60,12 @@ object SusApproverKey {
 
   fun keyId(): String? = publicKey()?.let { Proto.keyId(it) }
 
-  /** Makes the approver key when there is none; null when the phone cannot (no screen lock). */
-  fun ensure(): String? {
+  /**
+   * Makes the approver key when there is none, or a new one in place of one that was [removed]; null when the phone cannot
+   * (no screen lock). The audit keys stay whatever becomes of it: they open what was sealed before.
+   */
+  fun ensure(removed: Boolean): String? {
+    if (removed && !SusDemo.isActive && runCatching { store().deleteEntry(ALIAS) }.isFailure) return null
     publicKey()?.let { return it }
     fun make(strongBox: Boolean) {
       val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
@@ -85,12 +89,6 @@ object SusApproverKey {
       return null
     }
     return publicKey()
-  }
-
-  /** Drops the approver key, its key-agreement key and the audit keys (this device was removed, or circles was reset on the host). */
-  fun forget(c: Context) {
-    if (!SusDemo.isActive) runCatching { store().deleteEntry(ALIAS) }
-    prefs(c).edit().remove("audit_seeds").remove("agree").remove("agree_for").remove("ctr").apply()
   }
 
   // ---------------------------------------------------------------- the key-agreement key

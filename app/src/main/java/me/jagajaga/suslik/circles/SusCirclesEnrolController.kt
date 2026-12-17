@@ -231,7 +231,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
 
   /** The bundle made at [ts]; a 422 `clock` (this phone's is off) makes it once more at the server's time. */
   private fun post(ts: Long, clockTried: Boolean) {
-    val pub = SusApproverKey.ensure()
+    val pub = SusCirclesStore.joiningKey(context())
     val agree = pub?.let { SusApproverKey.agreePub(context()) }
     val body = agree?.let { setUp.post(pub, it, ts, clockTried) }
     if (body == null) {
@@ -283,7 +283,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
    * the pins back under the same secret, which this device checks before it pins anything.
    */
   private fun newDevice() {
-    val pub = SusApproverKey.ensure() ?: return UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
+    val pub = SusCirclesStore.joiningKey(context()) ?: return UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
     // without its agreement key this phone could never be given an audit key: it is not offered to the other device, and says so
     val agree = SusApproverKey.agreePub(context()) ?: return UI.showToast(w("cannotConfirm") ?: cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
     val secret = Proto.random(16)
@@ -335,7 +335,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
    */
   private fun recover(typed: String) {
     val codeBytes = runCatching { Proto.untypedCode(typed) }.getOrNull() ?: return
-    val pub = SusApproverKey.ensure() ?: return UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
+    val pub = SusCirclesStore.joiningKey(context()) ?: return UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
     val agree = SusApproverKey.agreePub(context()) ?: return UI.showToast(w("cannotConfirm") ?: cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
     if (busy) return
     busy = true

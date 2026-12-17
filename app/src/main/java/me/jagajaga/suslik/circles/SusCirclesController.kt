@@ -7,6 +7,7 @@ package me.jagajaga.suslik.circles
 import android.content.Context
 import android.view.View
 import android.widget.Toast
+import me.jagajaga.suslik.core.circles.CircleLog
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.OwnerHome
 import me.jagajaga.suslik.core.circles.Save
@@ -46,8 +47,8 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     banners()
     contourNames(circles?.optJSONArray("contours"))
     text(line(settings, "text"))
-    // this phone has no approver key (none was made, or the old one stopped working): it can be added again from here
-    if (SusApproverKey.keyId() == null) w("addDevice")?.let { addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN))) }
+    // this phone is no approver (no key, the old one stopped working, or it was removed): it can be added from here
+    if (SusCirclesStore.deviceState(context()) in setOf(CircleLog.DeviceState.NOT_APPROVER, CircleLog.DeviceState.REVOKED)) w("addDevice")?.let { addCard(listOf(button(R.id.btn_suslikCirclesEnrol, R.drawable.baseline_vpn_key_24, it, SusMemoryRows.GREEN))) }
     // the circles, from the verified log
     val rows = ArrayList<ListItem>()
     for (c in log.circles()) {
