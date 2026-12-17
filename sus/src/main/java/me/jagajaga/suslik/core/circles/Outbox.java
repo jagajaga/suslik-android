@@ -12,8 +12,10 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -22,8 +24,10 @@ import java.util.Set;
  * in between, so none needs a second tap. The server gets them oldest first, each with one Idempotency-Key on every try;
  * only a refusal ends one ({@link Circles#refuses}): a server in trouble has refused nothing. One that must be signed
  * again, or that the server fails on, holds the others back, but never a narrowing. A 401 is about the sign-in, not the
- * write: everything waits for another sign-in, and the server is not asked again before there is one. A decision ends by itself once it is
- * too old to be taken ({@link Circles.Write#tooOld}), and {@link #ended} says it was not sent.
+ * write: everything waits for the next sign-in, and the server is not asked again before there is one.
+ *
+ * Two kinds of write end unsent, and {@link #ended} says so: a decision too old to be taken ({@link
+ * Circles.Write#tooOld}), and a change he has since taken back with a narrowing of the same thing ({@link #add}).
  *
  * A narrowing (Stop all, a revocation, an undo, an automatic switch off) also goes straight to desk-gate on the asker
  * host, at the same moment. The two ways do not wait for each other, each tries again on its own, and {@link Narrowing}
@@ -129,7 +133,7 @@ public final class Outbox {
     }
   }
 
-  /** A decision that was never sent: its 24 hours passed first. */
+  /** What was not sent in the end: a decision whose 24 hours passed, or what a later narrowing took back. */
   public static final class Ended {
     /** What it would have done, in the lines he signed. */
     public final String shown;
@@ -141,6 +145,8 @@ public final class Outbox {
     }
   }
 
+  /** How long a narrowing waits for an answer to the write before it: then it goes too, whatever that one does. */
+  static final long HANG_MS = 8_000;
   static final long FIRST_RETRY_MS = 5_000, LAST_RETRY_MS = 5 * 60_000;
   /** How long a finished narrowing still says which way has it. */
   static final long SHOWN_MS = 10 * 60_000;
@@ -154,15 +160,20 @@ public final class Outbox {
   private final List<Narrowing> narrowings = new ArrayList<>();
   private Listener listener;
 
+  /** The write whose answer the next one waits for. */
   private Circles.Write sending;
+  /** Every write on its way: one that hangs is no longer waited for, and not sent twice. */
+  private final Set<String> flying = new HashSet<>();
   private final Set<String> posting = new HashSet<>();
   private final Retry serverRetry = new Retry(), pageRetry = new Retry();
   private final Set<String> asked = new HashSet<>(), putOff = new HashSet<>();
   /** The writes the server failed on since the last retry: they let a narrowing pass. */
   private final Set<String> failed = new HashSet<>();
   private final List<Ended> ended = new ArrayList<>();
+  /** Those of {@link #ended} that were on their way when he took them back: the server may still have taken one. */
+  private final Map<String, Ended> takenBack = new HashMap<>();
   private int dropped;
-  /** The sign-in the server answered 401 to: only another one is tried. */
+  /** The sign-in the server answered 401 to: not tried again before {@link #signedIn}, or another one. */
   private String signedOut;
 
   public Outbox (Disk disk, Net net, Clock clock) {
@@ -246,7 +257,7 @@ public final class Outbox {
     return Collections.unmodifiableList(new ArrayList<>(narrowings));
   }
 
-  /** The decisions that ended unsent, for a screen that shows them: kept until one has, and a while longer. */
+  /** What ended unsent, for a screen that shows them: kept until one has, and a while longer. */
   public List<Ended> ended () {
     expire();
     long now = clock.now();
@@ -263,7 +274,7 @@ public final class Outbox {
   private boolean expire () {
     long now = clock.now();
     boolean any = false;
-    for (Circles.Write w : new ArrayList<>(items)) if (w != sending && w.tooOld(now)) {
+    for (Circles.Write w : new ArrayList<>(items)) if (!flying.contains(w.idem) && w.tooOld(now)) {
       items.remove(w);
       ended.add(new Ended(w.shown, 0));
       any = true;
@@ -281,9 +292,21 @@ public final class Outbox {
 
   // ------------------------------------------------------------------------------------------ sending
 
-  /** Keeps [w] on disk and sends it; a narrowing goes both ways. False for an approver change, which is never kept. */
+  /**
+   * Keeps [w] on disk and sends it; a narrowing goes both ways. False for an approver change, which is never kept.
+   *
+   * A narrowing, or a suspension, is his last word on what it is about: a change of the same object still waiting here (on, then off) ends
+   * unsent. Both were signed at the version the log had, so the server takes only the first it gets: sent in order, it
+   * would take the "on" and refuse the "off". One already on its way is not sent a second time.
+   */
   public boolean add (Circles.Write w) {
     if (w.approverChange()) return false;
+    if (w.takesAway()) for (Circles.Write was : new ArrayList<>(items)) if (!was.takesAway() && !Collections.disjoint(was.objects(), w.objects())) {
+      items.remove(was);
+      Ended e = new Ended(was.shown, 0);
+      ended.add(e);
+      if (flying.contains(was.idem)) takenBack.put(was.idem, e);
+    }
     items.add(w);
     if (w.narrows()) narrowings.add(new Narrowing(w.idem, w.shown, w.about, w.body));
     save();
@@ -338,6 +361,12 @@ public final class Outbox {
     putOff.add(w.idem);
   }
 
+  /** A sign-in was published (the app started, he signed in, the server named his account): the server may be asked again. */
+  public void signedIn () {
+    signedOut = null;
+    wake();
+  }
+
   /** The app started, he came back to it, or the network is back: everything that waits is tried now. */
   public void wake () {
     serverRetry.reset();
@@ -356,8 +385,8 @@ public final class Outbox {
   private Circles.Write next () {
     boolean held = false;
     for (Circles.Write w : items) {
-      if (w.resign() || failed.contains(w.idem)) held = true;
-      else if (!held || w.narrows()) return w;
+      if (w.resign() || failed.contains(w.idem) || flying.contains(w.idem)) held = true;
+      else if (!held || w.takesAway()) return w;
     }
     return null;
   }
@@ -374,8 +403,24 @@ public final class Outbox {
       return;
     }
     sending = w;
-    net.server(w, (json, e) -> {
+    flying.add(w.idem);
+    clock.after(HANG_MS, () -> {
+      if (sending != w) return;
       sending = null;
+      server();
+    });
+    net.server(w, (json, e) -> {
+      if (sending == w) sending = null;
+      flying.remove(w.idem);
+      Ended back = takenBack.remove(w.idem);
+      if (back != null) {
+        if (json != null) {
+          ended.remove(back);
+          over(w, json, null);
+        }
+        server();
+        return;
+      }
       if (json == null && e != null && e.status == 401) {
         signedOut = by;
         server();   // he may have signed in again meanwhile

@@ -238,7 +238,7 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   fits the fingerprint prompt stands in it, the rest on a sheet first (`SusSignSheet`). `Outbox` keeps a signed change in
   the app's files before it is first sent and sends it at launch, on return and when the network is back, until the
   server takes it or refuses it (a 4xx; a server in trouble refuses nothing, and a 401 waits for the next sign-in); a decision ends unsent after
-  24 hours; a narrowing
+  24 hours, and a change he takes back (on, then off) as soon as he does; a narrowing
   (Stop all, a revocation, Undo, an automatic switch off) also goes straight to the asker page at the same moment, and
   the screen says which of the two has it. A server word with a {placeholder} nobody filled is never shown
   (`Circles.filled`). Tests: `AppSigningVectorsTest` (the server's own signed and sealed objects), `SigningTest`,

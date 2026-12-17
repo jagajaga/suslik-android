@@ -441,7 +441,8 @@ object SusCirclesStore {
       started = true
       UI.addStateListener(foreground)
       me.jagajaga.suslik.cache.SusNet.whenBack(::wake)
-      me.jagajaga.suslik.core.SusEngine.onEverySignIn(::wake)   // a cold start knows its own only once the engine is ready
+      // a cold start knows its sign-in only once the engine is ready; a new one sends what the old one was turned away with
+      me.jagajaga.suslik.core.SusEngine.onEverySignIn { UI.post { outbox(app)?.signedIn() } }
     }
     starter = app
     wake()

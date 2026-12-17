@@ -310,17 +310,40 @@ public final class Circles {
 
     /** Whether it only narrows, so it also goes straight to desk-gate ({@link #narrowing}). */
     public boolean narrows () {
+      return every(false);
+    }
+
+    /** Whether it only takes something away: what {@link #narrows}, and a suspension, which desk-gate's direct path does not take. */
+    public boolean takesAway () {
+      return every(true);
+    }
+
+    private boolean every (boolean orSuspends) {
       if (body == null) return false;
       try {
         List<JSONObject> ls = leaves(new JSONObject(body));
         for (JSONObject l : ls) {
           JSONObject b = l.optJSONObject("body");
-          if (!narrowing(l.opt("t"), l.opt("op"), b == null ? null : b.opt("on"))) return false;
+          Object on = b == null ? null : b.opt("on");
+          if (orSuspends && "change".equals(l.opt("t")) && "asker.suspend".equals(l.opt("op")) && Boolean.TRUE.equals(on)) continue;
+          if (!narrowing(l.opt("t"), l.opt("op"), on)) return false;
         }
         return !ls.isEmpty();
       } catch (JSONException e) {
         return false;
       }
+    }
+
+    /** The objects its change leaves are about, as the chains count their versions ("release:stop"). */
+    java.util.Set<String> objects () {
+      java.util.Set<String> out = new java.util.HashSet<>();
+      if (body == null) return out;
+      try {
+        for (JSONObject l : leaves(new JSONObject(body))) if ("change".equals(l.opt("t"))) out.add(l.opt("chain") + ":" + l.opt("obj"));
+      } catch (JSONException e) {
+        // not a signed write: about nothing
+      }
+      return out;
     }
 
     private static List<JSONObject> leaves (JSONObject b) {
@@ -867,7 +890,8 @@ public final class Circles {
 
   /**
    * Whether [e] refuses a signed write, so it is over: a 4xx, except 401 (his sign-in ended, not the write), 408 and 429
-   * (later) and the 409 of a first try still running there. No answer, a 5xx or anything else refuses nothing: the write is kept and tried again.
+   * (later) and the 409 of a first try still running there. No answer, a 5xx or anything else refuses nothing: the write
+   * is kept and tried again.
    */
   public static boolean refuses (me.jagajaga.suslik.core.GatewayError e) {
     return e != null && e.status >= 400 && e.status < 500 && e.status != 401 && e.status != 429 && !unreachable(e.status, e.message);

@@ -133,7 +133,7 @@ public class OutboxTest {
 
   static String body (String op, Object on) {
     Map<String, Object> b = on == null ? DemoCircles.m() : DemoCircles.m("on", on);
-    Map<String, Object> leaf = Proto.changeLeaf(op.startsWith("approver") ? "approvers" : "release", op, "x", 0, b);
+    Map<String, Object> leaf = Proto.changeLeaf(op.startsWith("approver") ? "approvers" : "release", op, op, 0, b);
     Map<String, Object> signed = DemoCircles.m("env", DemoCircles.m("op", op), "leaves", Collections.singletonList(DemoCircles.m("leaf", leaf, "index", 0L, "path", Collections.emptyList())), "sig", "c2ln" + op);
     return Circles.body(signed, null);
   }
@@ -423,6 +423,125 @@ public class OutboxTest {
       assertEquals(Arrays.asList("sent w", "sent s1", "sent s2"), sent());
       assertTrue(o.items().isEmpty());
     }
+  }
+
+  /** The app's engine answers "not signed in" while it starts: the same sign-in, once published, sends what waits. */
+  @Test public void aPublishedSignInIsAskedAgain () {
+    Outbox o = phone.open();
+    o.add(write("stop.all", "stop"));
+    phone.serverSays(null, status(401));
+    o.wake();
+    assertTrue(phone.server.isEmpty());
+    o.signedIn();
+    assertEquals("stop", phone.serverGot().about);
+  }
+
+  private static Circles.Write auto (boolean on, String circle) {
+    return new Circles.Write("POST", "/x", body("auto_switch.set", on).replace("\"obj\":\"auto_switch.set\"", "\"obj\":\"auto:" + circle + "\""), (on ? "on " : "off ") + circle, (on ? "on " : "off ") + circle);
+  }
+
+  private static List<String> shown (List<Outbox.Ended> ended) {
+    List<String> out = new ArrayList<>();
+    for (Outbox.Ended e : ended) out.add(e.shown);
+    return out;
+  }
+
+  /**
+   * On, then off, before the server took either: off is his last word. Both name the version the log had, so a server
+   * that took the "on" would refuse the "off": the "on" ends here, said, and never goes, whatever it waited for.
+   */
+  @Test public void whatHeTakesBackIsNeverSent () {
+    for (String why : new String[] {"failing", "no network", "a new signature", "its turn"}) for (boolean closed : new boolean[] {true, false}) {
+      phone = new Phone();
+      Outbox o = phone.open();
+      if (why.equals("its turn")) o.add(write("settings.set", "s1"));
+      Circles.Write on = auto(true, "close"), other = auto(true, "work");
+      o.add(on);
+      o.add(other);
+      phone.serverSays(null, why.equals("a new signature") ? HEADS : why.equals("no network") ? null : status(500));
+      if (closed) {
+        phone.timers.clear();
+        o = phone.open();
+      }
+      o.add(auto(false, "close"));
+      assertFalse(why + ": off the disk", phone.file.contains(on.idem));
+      assertEquals(why, Collections.singletonList("on close"), shown(o.ended()));
+      if (closed) {
+        phone.timers.clear();
+        phone.server.clear();
+        phone.page.clear();
+        o = phone.open();
+        assertEquals("still said", Collections.singletonList("on close"), shown(o.ended()));
+      }
+      phone.log.clear();
+      for (int i = 0; i < 6; i++) {
+        o.wake();
+        while (!phone.server.isEmpty()) phone.serverSays("{}", null);
+        phone.pass(Outbox.LAST_RETRY_MS);
+      }
+      assertFalse(why + ": " + phone.log, phone.log.contains("server on close"));
+      assertTrue(why + ": " + phone.log, phone.log.contains("sent off close"));
+      assertTrue("another circle's is its own: " + phone.log, phone.log.contains("sent on work"));
+    }
+  }
+
+  /** The end of a suspension, then suspended again: the same, and the server alone is told. */
+  @Test public void aSuspensionTakesItsEndBack () {
+    Outbox o = phone.open();
+    o.add(new Circles.Write("POST", "/x", body("asker.suspend", false), "lift", "lift"));
+    phone.serverSays(null, status(500));
+    Circles.Write s = new Circles.Write("POST", "/x", body("asker.suspend", true), "suspend", "suspend");
+    assertTrue(s.takesAway());
+    assertFalse("desk-gate's direct path does not take it", s.narrows());
+    o.add(s);
+    assertEquals(Collections.singletonList("lift"), shown(o.ended()));
+    assertEquals("suspend", phone.serverGot().about);
+    assertTrue(phone.page.isEmpty());
+    phone.serverSays(null, status(500));
+    // and the other way round nothing ends: lifting it is not his to lose, the server decides in order
+    o.add(new Circles.Write("POST", "/x", body("asker.suspend", false), "again", "again"));
+    assertEquals(1, o.ended().size());
+    assertEquals(2, o.items().size());
+  }
+
+  /** The "on" was on its way when he took it back: it is not sent again, and said to be unsent unless it was taken. */
+  @Test public void whatWasOnItsWayIsNotSentAgain () {
+    for (String json : new String[] {null, "{}"}) {
+      phone = new Phone();
+      Outbox o = phone.open();
+      o.add(auto(true, "close"));
+      o.add(auto(false, "close"));
+      assertEquals(Collections.singletonList("on close"), shown(o.ended()));
+      phone.serverSays(json, json == null ? status(500) : null);
+      assertEquals(json == null ? 1 : 0, o.ended().size());
+      assertEquals(json != null, phone.log.contains("sent on close"));
+      assertEquals("off close", phone.serverGot().about);
+      phone.serverSays("{}", null);
+      phone.pass(Outbox.LAST_RETRY_MS);
+      o.wake();
+      assertTrue(phone.server.isEmpty());
+      assertEquals(1, Collections.frequency(phone.log, "server on close"));
+    }
+  }
+
+  /** A request that hangs holds a narrowing for a few seconds only; nothing is sent twice meanwhile, and the rest waits. */
+  @Test public void aHangingWriteHoldsANarrowingForSecondsOnly () {
+    Outbox o = phone.open();
+    o.add(write("settings.set", "s1"));
+    o.add(write("owner.name", "s2"));
+    o.add(write("stop.all", "stop"));
+    phone.pass(Outbox.HANG_MS - 1);
+    assertEquals(1, phone.server.size());
+    phone.pass(1);
+    assertEquals(Arrays.asList("server s1", "page ask.example", "server stop"), phone.log);
+    o.wake();
+    assertEquals("s1 is still on its way", 2, phone.server.size());
+    Object[] hanging = phone.server.remove(0);
+    phone.serverSays("{}", null);
+    assertTrue("s2 waits for s1", phone.server.isEmpty());
+    ((Outbox.Reply) hanging[1]).done("{}", null);
+    assertEquals(Arrays.asList("sent stop", "sent s1"), sent());
+    assertEquals("s2", phone.serverGot().about);
   }
 
   private List<String> sent () {
