@@ -44,6 +44,23 @@ public class SusLinkTest {
     }
   }
 
+  /** A link that arrives is kept by its address, so a kind without one closes the app (SusLinks.keep). */
+  @Test
+  public void everyKindHasItsAddress () {
+    SusLink[] one = {
+      SusLink.chats(), SusLink.chat(9, 3), SusLink.meeting("r1"), SusLink.people("voices"), SusLink.person("p 1", "notes"),
+      SusLink.note("a b.md"), SusLink.workspace("a b.md"), SusLink.inbox("n5"), SusLink.settings("circles"), SusLink.map(),
+      SusLink.favourites(), SusLink.skill("tidy-up", 5), SusLink.newChat(), SusLink.folder(3), SusLink.newFolder(),
+      SusLink.files(), SusLink.file("f1"), SusLink.graphs("circles", null), SusLink.live("start"), SusLink.memory("details"),
+      SusLink.tidy(3), SusLink.asks(), SusLink.view("code", "e30")};
+    java.util.EnumSet<SusLink.Kind> left = java.util.EnumSet.allOf(SusLink.Kind.class);
+    for (SusLink l : one) {
+      left.remove(l.kind);
+      assertEquals(l.toUri(), l, SusLink.parse(l.toUri()));
+    }
+    assertEquals("kinds without an example here", java.util.EnumSet.noneOf(SusLink.Kind.class), left);
+  }
+
   @Test
   public void rejectsWhatIsNotOurs () {
     assertNull(SusLink.parse(null));
