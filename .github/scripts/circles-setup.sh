@@ -57,3 +57,9 @@ taprow genesis.typeWritten; typein AAAAAAAAAAAAAAAAAAAAAAAAAA; sleep 3; now 10-w
 sleep 4; taprow genesis.typeWritten; typein "$CODE"; sleep 5
 shot "$CS-11-sent"
 sleep 8; shot "$CS-12-done"
+
+# a server that takes another genesis than this app makes: said on opening, with no code to scan
+for s in enrolOldServer:genesis.updateServer enrolNewServer:genesis.updateApp; do
+  front_link "settings/demo-circles-show-${s%%:*}$ru"; sleep 6
+  shot "$CS-13-${s%%:*}"; has "${s#*:}" "${s%%:*}"; hasnt typeCode "${s%%:*}"
+done
