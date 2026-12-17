@@ -224,7 +224,7 @@ class SusTimeZoneController(context: Context, tdlib: Tdlib, words: JSONObject?, 
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     }
     val found = zones.filter { if (query.isEmpty()) !Zones.same(it.first, phone) && it.first != now else OwnerHome.matches(it.first, it.second, query) }
-    if (found.isEmpty()) add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, R.string.NothingFound))
+    if (found.isEmpty()) add(ListItem(ListItem.TYPE_DESCRIPTION_CENTERED, 0, 0, R.string.NothingFound))
     else addCard(found.map { zone(it) })
   }
 
