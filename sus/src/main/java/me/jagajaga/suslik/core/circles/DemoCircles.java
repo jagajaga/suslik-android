@@ -29,7 +29,8 @@ import java.util.TimeZone;
  * its askers, and the demo device's approver key, so the app verifies the demo's cards, records and receipts exactly as
  * a real server's. It verifies every signed write the app sends against its chains (a forged, stale or replayed one is
  * refused) and appends the records, like desk-core. The captures pick a state by link
- * (suslik://settings/demo-circles-&lt;state&gt;): ready, enrol, forged, empty, off.
+ * (suslik://settings/demo-circles-&lt;state&gt;): ready, enrol, forged, empty, off. The app keeps the world in a file
+ * ({@link #setStorage}): what was signed is still there after a restart, as on a server.
  */
 public final class DemoCircles {
   private DemoCircles () { }
@@ -129,9 +130,16 @@ public final class DemoCircles {
    * digest question not the one its signer sealed), empty (no asks),
    * stopped (ready, a confirmed trip, then Stop all release), held (ready, Dana's card with a held draft check),
    * suspended (ready, Tomas suspended: his card held with no body, as desk-core redrafts it), no_approval (ready, Dana's
-   * card not ready until a standard answer to her is approved), off (404).
+   * card not ready until a standard answer to her is approved), parts (ready, and Dana's question in two parts, one of
+   * them without a draft: "Send the parts I can answer"), off (404; the world stays as it is).
    */
   public static synchronized boolean setState (String s) {
+    if (!make(s)) return false;
+    if (!"off".equals(s)) save();
+    return true;
+  }
+
+  private static boolean make (String s) {
     switch (s) {
       case "off":
         enabled = false;
@@ -170,6 +178,15 @@ public final class DemoCircles {
           throw new IllegalStateException(e);
         }
         return true;
+      case "parts":
+        enabled = true;
+        reset("ready");
+        try {
+          seedParts();
+        } catch (JSONException e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
       case "stopped":
         enabled = true;
         reset("ready");
@@ -197,15 +214,132 @@ public final class DemoCircles {
   private static boolean seeded;
 
   private static synchronized void seed () {
-    if (!seeded) reset("ready");
+    if (seeded) return;
+    if (load()) {
+      seeded = true;
+      return;
+    }
+    reset("ready");
+    save();
   }
 
-  static synchronized void reset (String s) {
-    seeded = true;
-    state = s;
+  // ------------------------------------------------------------------------------------------ kept between two starts
+
+  /** How long a kept world is used: its days and expiries are counted from when it was made. */
+  static final long KEPT_MS = 24L * 3600_000;
+
+  private static java.io.File storage;
+  private static String build = "";
+  private static Runnable onFresh;
+  private static long madeAt;
+
+  /**
+   * Keeps the world in [file] from now on, so the app started again finds the records it signed. A world of another
+   * [build] or another language, or one older than {@link #KEPT_MS}, is made anew; [fresh] runs whenever one is (what the
+   * app kept of the last one belongs to no history any more). With no file the world lasts as long as the process.
+   */
+  public static synchronized void setStorage (java.io.File file, String build, Runnable fresh) {
+    storage = file;
+    DemoCircles.build = build;
+    onFresh = fresh;
+    seeded = false;
+  }
+
+  private static void save () {
+    if (storage == null) return;
+    try {
+      JSONObject recs = new JSONObject();
+      for (Map.Entry<String, List<byte[]>> e : records.entrySet()) {
+        JSONArray a = new JSONArray();
+        for (byte[] raw : e.getValue()) a.put(Proto.b64u(raw));
+        recs.put(e.getKey(), a);
+      }
+      JSONObject o = new JSONObject().put("build", build).put("lang", ownerLang()).put("at", madeAt).put("state", state).put("forged", forged)
+        .put("genesis", genesis == null ? JSONObject.NULL : Proto.b64u(genesis)).put("genesisState", genesisState)
+        .put("bundle", pendingBundle == null ? JSONObject.NULL : Dcbor.toJson(pendingBundle))
+        .put("records", recs).put("content", new JSONObject(content)).put("cards", pairs(cards)).put("held", pairs(heldBySuspension))
+        .put("askerPubs", new JSONObject(askerPubs)).put("counters", new JSONObject(counters)).put("ctr", ctr)
+        .put("device", pendingDevice == null ? JSONObject.NULL : pendingDevice).put("pins", pendingPins == null ? JSONObject.NULL : pendingPins)
+        .put("trip", candidateTrip == null ? JSONObject.NULL : candidateTrip).put("tripSha", candidateSha == null ? JSONObject.NULL : candidateSha);
+      java.io.File tmp = new java.io.File(storage.getPath() + ".tmp");
+      try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+        out.write(o.toString().getBytes(StandardCharsets.UTF_8));
+      }
+      if (!tmp.renameTo(storage)) throw new java.io.IOException("not renamed");
+    } catch (JSONException | java.io.IOException e) {
+      // the demo goes on without it: the next start makes a new world
+      storage.delete();
+    }
+  }
+
+  private static boolean load () {
+    if (storage == null || !storage.isFile()) return false;
+    try (java.io.FileInputStream in = new java.io.FileInputStream(storage)) {
+      java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+      byte[] buf = new byte[8192];
+      int n;
+      while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+      JSONObject o = new JSONObject(new String(out.toByteArray(), StandardCharsets.UTF_8));
+      long age = System.currentTimeMillis() - o.getLong("at");
+      if (!build.equals(o.getString("build")) || !ownerLang().equals(o.getString("lang")) || age < 0 || age > KEPT_MS) return false;
+      byte[] g = o.isNull("genesis") ? null : Proto.unb64u(o.getString("genesis"));
+      Map<String, List<byte[]>> recs = new LinkedHashMap<>();
+      for (String c : Proto.CHAINS) {
+        JSONArray a = o.getJSONObject("records").getJSONArray(c);
+        List<byte[]> l = new ArrayList<>();
+        for (int i = 0; i < a.length(); i++) l.add(Proto.unb64u(a.getString(i)));
+        recs.put(c, l);
+      }
+      if (g != null) Chains.verify(g, recs, null);
+      clear();
+      genesis = g;
+      records.putAll(recs);
+      madeAt = o.getLong("at");
+      state = o.getString("state");
+      forged = o.getBoolean("forged");
+      genesisState = o.getString("genesisState");
+      pendingBundle = o.isNull("bundle") ? null : Dcbor.map(Dcbor.fromJsonValue(o.getJSONObject("bundle")), "bundle");
+      strings(o.getJSONObject("content"), content);
+      strings(o.getJSONObject("askerPubs"), askerPubs);
+      unpair(o.getJSONArray("cards"), cards);
+      unpair(o.getJSONArray("held"), heldBySuspension);
+      JSONObject cs = o.getJSONObject("counters");
+      for (java.util.Iterator<String> i = cs.keys(); i.hasNext(); ) {
+        String k = i.next();
+        counters.put(k, cs.getLong(k));
+      }
+      ctr = o.getLong("ctr");
+      pendingDevice = o.optJSONObject("device");
+      pendingPins = o.optJSONObject("pins");
+      candidateTrip = o.isNull("trip") ? null : o.getString("trip");
+      candidateSha = o.isNull("tripSha") ? null : o.getString("tripSha");
+      return true;
+    } catch (Exception e) {
+      return false;   // a broken copy: a new world
+    }
+  }
+
+  /** In their order, which a JSON object does not promise. */
+  private static JSONArray pairs (Map<String, JSONObject> m) {
+    JSONArray a = new JSONArray();
+    for (Map.Entry<String, JSONObject> e : m.entrySet()) a.put(new JSONArray().put(e.getKey()).put(e.getValue()));
+    return a;
+  }
+
+  private static void unpair (JSONArray a, Map<String, JSONObject> to) throws JSONException {
+    for (int i = 0; i < a.length(); i++) to.put(a.getJSONArray(i).getString(0), a.getJSONArray(i).getJSONObject(1));
+  }
+
+  private static void strings (JSONObject o, Map<String, String> to) throws JSONException {
+    for (java.util.Iterator<String> i = o.keys(); i.hasNext(); ) {
+      String k = i.next();
+      to.put(k, o.getString(k));
+    }
+  }
+
+  private static void clear () {
     records.clear();
     heldBySuspension.clear();
-    for (String c : Proto.CHAINS) records.put(c, new ArrayList<>());
     content.clear();
     candidateTrip = null;
     candidateSha = null;
@@ -220,6 +354,16 @@ public final class DemoCircles {
     pendingDevice = null;
     genesis = null;
     genesisState = "none";
+    forged = false;
+  }
+
+  static synchronized void reset (String s) {
+    clear();
+    seeded = true;
+    state = s;
+    madeAt = System.currentTimeMillis();
+    for (String c : Proto.CHAINS) records.put(c, new ArrayList<>());
+    if (onFresh != null) onFresh.run();
     if ("enrol".equals(s)) {
       genesisState = "waiting";
       return;
@@ -526,19 +670,19 @@ public final class DemoCircles {
     long now = System.currentTimeMillis();
     int d1 = 6, d2 = 38, d3 = 12;
     addCard("ak_DANAAVAIL00000001", AS_DANA, DANA, CLOSE, "Are you free on " + dayWords(d1) + " in the evening? Thinking of dinner.", "en", "Europe/Lisbon",
-      part(0, "availability", day(d1), day(d1), "segments", "draft", null),
+      l(part(0, "availability", day(d1), day(d1), "segments", "draft", null)),
       "Alex's evening on " + dayWords(d1) + " is mostly free (18:00–23:00 your time).",
       own("Alex's evening on " + dayWords(d1) + " is mostly free (18:00–23:00 your time).",
         ownDay(d1) + ": вечер (18:00–23:00; у собеседника 18:00–23:00) — в основном свободно."), true, false, null, now - 3 * 3600000L, forged);
     addCard("ak_TOMASWHERE000002", AS_TOMAS, TOMAS, WORK, "Will you be around in the office in " + new SimpleDateFormat("MMMM", Locale.ENGLISH).format(new Date(now + d2 * 86400000L)) + "?", "en", "Europe/Berlin",
-      part(0, "whereabouts", day(d2), day(d2 + 6), "country", "draft", null),
+      l(part(0, "whereabouts", day(d2), day(d2 + 6), "country", "draft", null)),
       tIn("en", "trip.country", "owner", OWNER, "country", "Marvelia", "from", dayWords(d2), "to", dayWords(d2 + 6)),
       t("trip.country", "owner", OWNER, "country", "Marvelia", "from", ownDay(d2), "to", ownDay(d2 + 6)), true, false, null, now - 5 * 3600000L, false);
     addCard("ak_DANAPLANS0000003", AS_DANA, DANA, CLOSE, "What are your plans around " + dayWords(d3) + "? Morning or afternoon better for a call?", "en", "Europe/Lisbon",
-      part(0, "plans", day(d3), day(d3), "free_busy_day", "no_draft", "policy_precision"),
+      l(part(0, "plans", day(d3), day(d3), "free_busy_day", "no_draft", "policy_precision")),
       null, null, true, false, m("person", DANA, "intent", "plans", "contour", null, "precision", "segments", "was", "free_busy_day", "once_ok", true), now - 2 * 3600000L, false);
     addCard("ak_INESBOOK0000004", AS_INES, INES, CLOSE, "¿Me recomiendas un libro para el tren?", "es", "Europe/Madrid",
-      part(0, "recommendation", null, null, "quotable", "draft", null),
+      l(part(0, "recommendation", null, null, "quotable", "draft", null)),
       // his own statement, quoted as he wrote it (in his language) inside the frame desk-core renders: the body in the
       // asker's language when desk-core has a pack for it, else in his (render.body_lang, §6.2: no Spanish pack, so
       // Ines reads his language), the preview in his
@@ -547,29 +691,55 @@ public final class DemoCircles {
       false, true, null, now - 30 * 60000L, false);
   }
 
+  static final String PARTS = "ak_DANAPARTS00000005";
+
+  /**
+   * Dana asks two things at once (invented): her free evening has a draft, the bakery matches nothing he marked to share.
+   * Such a card has no body of its own; the item's `partial` is the drafted part alone, as core_routes.py renders it.
+   */
+  private static void seedParts () throws JSONException {
+    int d = 9;
+    addCard(PARTS, AS_DANA, DANA, CLOSE, "Are you free on " + dayWords(d) + "? And do you know a good bakery near the harbour?", "en", "Europe/Lisbon",
+      l(part(0, "availability", day(d), day(d), "segments", "draft", null), part(1, "recommendation", null, null, "quotable", "no_draft", "no_match")),
+      null, null, true, false, null, System.currentTimeMillis() - 20 * 60000L, false);
+    cards.get(PARTS).put("partial", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("n", 0)))
+      .put("text", tIn("en", "avail.free", "owner", OWNER, "dates", dayWords(d))).put("preview", t("avail.free", "owner", OWNER, "dates", ownDay(d))));
+    // newest first: it stands at the top of the page
+    Map<String, JSONObject> rest = new LinkedHashMap<>(cards);
+    cards.clear();
+    cards.put(PARTS, rest.remove(PARTS));
+    cards.putAll(rest);
+  }
+
   static Map<String, Object> part (long n, String intent, String from, String to, String precision, String status, String reason) {
     return m("n", n, "intent", intent, "range", from == null ? null : m("from", from, "to", to), "slot", null, "precision", precision,
       "status", status, "reason", reason, "rows", l(), "quotes", l());
   }
 
   private static void addCard (String ask, String asker, String person, String circle, String text, String lang, String tz,
-                               Map<String, Object> part, String body, String preview, boolean receipt, boolean translate,
+                               List<Object> parts, String body, String preview, boolean receipt, boolean translate,
                                Map<String, Object> widen, long at, boolean forged) throws JSONException {
     Map<String, Object> askObj = m("text", text, "owner_only", false, "lang", lang, "tz", tz);
     String askSha = Proto.askSha256(askObj);
     Map<String, Object> assertion = Assertion.make(key("passkey:" + asker), askObj, HOST, Proto.b64u(java.util.Arrays.copyOf(Proto.sha256(ask.getBytes(StandardCharsets.UTF_8)), 16)), at);
-    List<Object> asks = l(m("intent", part.get("intent"), "range", part.get("range"), "slot", null, "topic", null));
+    List<Object> asks = l();
+    Map<String, Object> range = m();   // the days the card tells, which its flag covers
+    boolean draft = true;
+    for (Object o : parts) {
+      Map<String, Object> p = Dcbor.map(o, "a part");
+      asks.add(m("intent", p.get("intent"), "range", p.get("range"), "slot", null, "topic", null));
+      if (range.isEmpty() && p.get("range") != null) range = Dcbor.map(p.get("range"), "range");
+      draft &= "draft".equals(p.get("status"));
+    }
     Map<String, Object> parseObj = m("v", 1L, "k", "parse", "ask_sha256", askSha,
       "parse", m("asks", asks, "about", "owner", "lang", lang),
       "translations", translate ? l(m("lang", ownerLang(), "text", own("Can you recommend me a book for the train?", "Посоветуешь книгу в поезд?"))) : l(), "model", "demo", "at", at + 1000);
     Map<String, Object> parse = signedObj("desk-llm-proxy", "parse", parseObj);
-    Map<String, Object> range = Dcbor.map(part.get("range") == null ? m() : part.get("range"), "range");
     Map<String, Object> flag = range.isEmpty() ? null : signedObj("day-signer", "flags", m("v", 1L, "k", "flags", "person", person,
       "from", range.get("from"), "to", range.get("to"), "flag", false, "export_seq", 41L, "heads", m(), "not_after", at + 7200000L));
-    boolean draft = "draft".equals(part.get("status"));
     Map<String, Object> card = m("v", 1L, "k", "card", "id", "cd_" + ask.substring(3), "ask", ask, "channel", "link", "asker", asker, "person", person, "circle", circle,
       "question", m("ask", askObj, "ask_sha256", askSha, "assertion", assertion),
-      "parse", parse, "parts", l(part),
+      "parse", parse, "parts", parts,
       "body", draft ? m("kind", "template", "text", body, "lang", lang, "preview", preview, "preview_lang", ownerLang()) : null,
       "flag", flag, "device", "confirmed", "first", !receipt, "widen", widen,
       "risk", receipt ? l() : l(m("code", "first_ask", "dates", l(), "blocking", false)),
@@ -667,7 +837,10 @@ public final class DemoCircles {
     try {
       JSONObject b = body == null || body.isEmpty() ? new JSONObject() : new JSONObject(body);
       if (genesis == null && !p.equals(Circles.STATE) && !p.equals(Circles.GENESIS)) return error(409, "Set up circles first.", "no_genesis");
-      return route(method, p, path, b);
+      boolean unset = genesis == null;
+      Object r = route(method, p, path, b);
+      if (!"GET".equals(method) || unset) save();   // setting circles up moves on as it is polled
+      return r;
     } catch (Chains.ChainException e) {
       String m = e.getMessage();
       if (m.contains("stale")) return error(409, "This changed meanwhile. Look again.", "stale");

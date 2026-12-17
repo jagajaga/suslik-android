@@ -205,7 +205,7 @@ object SusDemoLinks {
       return true
     }
     // demo-circles-show-<state>: that state, then its screen (enrol: setting circles up; stopped: Settings ▸ Circles;
-    // forged, empty, held: Asks); demo-circles-show-<state>-settings: that state's Settings ▸ Circles (empty: no trips
+    // forged, empty, held, parts: Asks); demo-circles-show-<state>-settings: that state's Settings ▸ Circles (empty: no trips
     // and no calendars yet).
     if (page.startsWith("demo-circles-show-")) {
       val settings = page.endsWith("-settings")
