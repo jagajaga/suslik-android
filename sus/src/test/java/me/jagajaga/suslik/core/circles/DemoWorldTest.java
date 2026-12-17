@@ -152,4 +152,13 @@ public class DemoWorldTest {
     assertTrue(send(t.log, Circles.DECISIONS, a.op, a.leaves) instanceof String);
     for (AskCard left : t.cards()) assertNotEquals("decided", c.ask(), left.ask());
   }
+
+  @Test public void aPhoneThatWasRemovedIsNoApprover () throws Exception {
+    assertTrue(DemoCircles.setState("removed"));
+    CircleLog log = new CircleLog(DemoCircles.fingerprint());
+    log.merge(AsksFlowTest.get(Circles.LOGS));
+    assertEquals(CircleLog.DeviceState.REVOKED, log.deviceState(Proto.keyId(DemoCircles.devicePub()), System.currentTimeMillis()));
+    assertFalse(log.state().validKeys().containsKey(Proto.keyId(DemoCircles.devicePub())));
+    assertTrue("the device added before stays", log.state().validKeys().containsKey(Proto.keyId(DemoCircles.inventedPending().getString("pub"))));
+  }
 }
