@@ -422,24 +422,68 @@ def step(name, expected, fn, needs=()):
         return None
     finally:
         ns = dump()
+        if any(n.id == "button2" for n in ns):                      # a dialog over it: its picture, then the page's own
+            shot(STEP + "-dialog")
+            closed()
+            ns = dump()
         shot(STEP, hide=on_screen(ns, "btn_suslikAskerQr") + on_screen(ns, "btn_suslikAskerLink"))
+        closed_itself()
+
+
+def closed():
+    """No sheet, menu or dialog is left over the page from a step before."""
+    for _ in range(4):
+        no = on_screen(dump(), "button2")
+        if no:
+            tap(*no[0].at)
+            time.sleep(1)
+        elif windows()[1]:
+            back()
+        else:
+            return
+
+
+def closed_itself():
+    """Whether the app has closed by itself: then the stack's own lines are printed, and the app starts again."""
+    if not any("closed unexpectedly" in n.said or "had a problem" in n.said for n in dump()):
+        return False
+    print("::error::THE APP CLOSED ITSELF")
+    lines = [x.split("AndroidRuntime", 1)[1] for x in adb("logcat", "-d", "-s", "AndroidRuntime:E").splitlines() if "AndroidRuntime" in x]
+    start = max((i for i, x in enumerate(lines) if "FATAL EXCEPTION" in x), default=0)
+    for x in lines[start:start + 14]:
+        print("  " + mask(x))
+    start_app()
+    return True
+
+
+def start_app():
+    sh(f"am force-stop {PKG}")
+    sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1")
+    time.sleep(8)
+    if MODE == "demo":
+        link("suslik://demo-circles-ready")
 
 
 def circles():
     """Settings > Circles, opened anew."""
-    for _ in range(3):
-        if windows()[1]:
-            back()
+    closed()
     link("suslik://settings/circles")
     time.sleep(1.5)
 
 
 def asks():
+    """Asks, as he opens it: by the side menu."""
+    closed()
     for _ in range(3):
-        if windows()[1]:
-            back()
-    link("suslik://asks")
-    time.sleep(2.5)
+        link("suslik://chats")
+        tap(W * 0.067, H * 0.084)
+        time.sleep(1.2)
+        row = on_screen(dump(), "btn_suslikAsks")
+        if row:
+            tap(*row[0].at)
+            time.sleep(2.5)
+            return
+    raise Missing("Asks in the side menu", labels(dump()))
 
 
 def person(name):
@@ -541,10 +585,13 @@ def invite():
     press("btn_suslikAskerLink", secs=30)                           # copies it
     press("btn_suslikAskerPreview")                                 # a field to paste it into; nothing is asked
     time.sleep(1)
+    field = wait("a field to paste into", 8, lambda: [n for n in dump() if n.cls.endswith("EditText") and n.y1 > H * 0.2])[-1]
+    tap(*field.at)
+    time.sleep(0.8)
     sh("input keyevent 279")
     time.sleep(1)
     got = [n.text for n in dump() if n.cls.endswith("EditText")]
-    back(), back()
+    closed()
     url = secret(next((t for t in got if t.startswith("https://")), None))
     if not url:
         raise Missing("the copied link", "nothing to paste")
@@ -866,6 +913,78 @@ def new_code():
     LEFT["recovery"] = words
 
 
+def new_build():
+    """The build with the link to Asks mended, over the running app: what it keeps stays. Then that link."""
+    apk = os.environ.get("RIG_NEW_APK", "")
+    if apk and os.path.exists(apk):
+        out = adb("install", "-r", apk)
+        if "Success" not in out:
+            raise Missing("the new build installed over the old one", mask(out)[-200:])
+        start_app()
+        circles()
+        find("btn_suslikCirclesName", secs=60)
+    closed()
+    link("suslik://asks")
+    time.sleep(3)
+    if not on_screen(dump(), "btn_suslikAsksCard"):
+        raise Missing("Asks, opened by its link", labels(dump()))
+
+
+def notice():
+    """Her next question, in a circle he wants told at once: its notice, tapped."""
+    circles()
+    press("btn_suslikCirclesCircle", "Close friends", secs=30)
+    press("btn_suslikCircleUrgent", secs=30)
+    sign("tell me at once")
+    time.sleep(3)
+    sh("input keyevent 3")
+    o = must("POST", "/asker/ask", {"name": "Dana", "key": "sixth"}, 90)
+    LEFT["asked last"] = o["text"]
+
+    def there():
+        sh(f"cmd jobscheduler run -f {PKG} 7101")
+        time.sleep(10)
+        sh("cmd statusbar expand-notifications")
+        time.sleep(2)
+        ns = dump()
+        shot(STEP + "-shade")
+        i = next((k for k, n in enumerate(ns) if n.pkg == "com.android.systemui" and n.said.strip() == "Suslik"), None)
+        if i is None:
+            sh("cmd statusbar collapse")
+            return None
+        return next((n for n in ns[i:] if n.id in ("title", "text", "big_text") and n.said.strip()), None)
+    n = wait("a notice of hers in the shade", 240, there, 10)
+    print(f"  the notice: {mask(n.said)[:120]}")
+    tap(*n.at)
+    time.sleep(4)
+    if not on_screen(dump(), "btn_suslikAsksCard"):
+        raise Missing("Asks, opened by its notice", labels(dump()))
+
+
+def hold():
+    """More than four questions in an hour: the card says why it waits, and he can let it through and answer."""
+    for k in ("sixth", "outside", "where", "sixth", "outside"):
+        text = must("POST", "/asker/ask", {"name": "Dana", "key": k}, 90)["text"]
+        try:
+            ns, c = ready(text, "Release hold", 90)
+            break
+        except Missing as e:
+            there = e.there
+    else:
+        raise Missing("a card that says she is on hold, with a button to let her through", there)
+    shot(STEP + "-card")
+    print("  the card: " + " / ".join(mask(n.said) for n in ns if n.said and not n.said.startswith("chips|"))[:300] + " / buttons: " + ", ".join(c))
+    tap(*c["Release hold"])
+    time.sleep(0.5)
+    sign("letting her through")
+    ns, c = ready(text, "Send", 300)
+    shot(STEP + "-after")
+    tap(*c["Send"])
+    time.sleep(0.5)
+    sign("the answer after the hold")
+    return said(text, ("Will send", "Will go out", "Waiting for", "Sent"))
+
+
 def arrived(keys, secs):
     """Her page has an answer to each, and its own check takes it."""
     ids = {LEFT["questions"][k][0]: k for k in keys}
@@ -933,6 +1052,9 @@ def main():
         step("works again", "a change signed, the old questions still readable", works_again, ("join again", "questions"))
     step("remove device", "the second device gone", remove_device, ("second device",))
     step("new recovery code", "a new code, typed back", new_code, ("set-up",))
+    step("new build", "the link to Asks opens it", new_build, ("set-up",))
+    step("notice", "a notice that opens Asks", notice, ("new build", "confirm"))
+    step("hold", "it says why she waits; let through, then answered", hold, ("confirm", "calendars"))
     if sent:
         got = step("arrived", "every answer on her page, taken by its own check", lambda: arrived(sent, 75 * 60), ("questions",))
         for k, t in (got or {}).items():

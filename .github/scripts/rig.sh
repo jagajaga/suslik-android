@@ -20,13 +20,27 @@ if [ $PART != demo ]; then
   trust_ca "$W/ca.pem" || { fail "the server's authority could not be added"; exit 1; }
   adb reverse tcp:28891 tcp:28891 >/dev/null
 fi
+# a newer build of the branch, put into the draft release while this runs: for the end of the run
+if [ $PART = all ]; then
+  export RIG_NEW_APK="$W/new.apk"
+  ( T=$RIG_RELEASES; unset RIG_RELEASES
+    name="emulator-apk-$(echo "$BRANCH" | tr -c 'a-zA-Z0-9\n' '-')"
+    for _ in $(seq 60); do
+      sleep 60
+      aid=$(TOKEN=$T python3 -I "$HERE/drafts.py" asset "$name" 2>/dev/null) || continue
+      curl -fsSL --retry 2 -H "Authorization: Bearer $T" -H 'Accept: application/octet-stream' \
+        "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$aid" -o "$W/part.apk" 2>/dev/null || continue
+      cmp -s "$W/part.apk" "$APK" || { mv "$W/part.apk" "$RIG_NEW_APK"; echo "  a newer build is here"; break; }
+    done ) & FETCH=$!
+fi
+unset RIG_RELEASES
 adb shell setprop log.tag.SuslikTaps DEBUG
 adb shell svc power stayon true
 adb shell cmd alarm set-timezone Europe/Lisbon 2>/dev/null || adb shell setprop persist.sys.timezone Europe/Lisbon
 adb shell locksettings set-pin 2580 >/dev/null
 adb shell am force-stop "$PKG"; front
 python3 -I "$HERE/rig.py" $PART "$PKG" "$OUT" "$W" || FAIL=1
-kill "$LIVE" 2>/dev/null; sleep 1
+kill "$LIVE" ${FETCH:-} 2>/dev/null; sleep 1
 python3 -I "$HERE/rig.py" scrub "$PKG" "$OUT" "$W" || FAIL=1
 rm -rf "$W"
 exit $FAIL
