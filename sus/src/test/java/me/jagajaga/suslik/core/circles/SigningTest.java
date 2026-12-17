@@ -271,10 +271,10 @@ public class SigningTest {
     c.item.put("refusal", DemoCircles.m("text", "Alex can't answer this one.", "preview", "You can't answer this one."));
     AskCard.Send parts = c.partial();
     Signing.Approved a = TestLog.signing(log).decision(c, parts);
-    assertEquals(Arrays.asList("Free on Tuesday.: Dana Kirsch will see this", "You are free on Tuesday.: In your language", CircleWords.of("en").intent("whereabouts") + ": Left out"), texts(a));
+    assertEquals(Arrays.asList("Free on Tuesday. · Dana Kirsch will see this", "You are free on Tuesday. · In your language", CircleWords.of("en").intent("whereabouts") + ": Left out"), texts(a));
     // the parts ride exactly as desk-core listed them, never wrapped again
     assertEquals(Collections.singletonList(DemoCircles.m("n", 0L)), a.leaves.get(1).get("parts"));
-    assertEquals(Arrays.asList("Alex can't answer this one.: Dana Kirsch will see this", "You can't answer this one.: In your language", CircleWords.of("en").intent("whereabouts") + ": Left out"),
+    assertEquals(Arrays.asList("Alex can't answer this one. · Dana Kirsch will see this", "You can't answer this one. · In your language", CircleWords.of("en").intent("whereabouts") + ": Left out"),
       texts(TestLog.signing(log).decision(c, c.refusal())));
     c.item.put("partial", DemoCircles.m("parts", Collections.singletonList(DemoCircles.m("n", 0L, "quotes", true)), "text", "x"));
     assertEquals("a part field it does not know", null, c.partial());
@@ -380,6 +380,12 @@ public class SigningTest {
     refused("heads", "three heads", () -> Signing.again(w.needsResign(three), log));
     Circles.Write silent = new Circles.Write("POST", Circles.CHANGES, w.body, "", "");
     refused(Signing.NO_LINE, "one that does not say what it does", () -> Signing.again(silent.needsResign(log.heads()), log));
+  }
+
+  @Test public void aLineReadsAsOne () {
+    assertEquals("Where I am: The city", new Signing.Line("Where I am", "The city").text());
+    assertEquals("Alex can't answer this one. · Dana Kirsch will see this", new Signing.Line("Alex can't answer this one.", "Dana Kirsch will see this").text());
+    assertEquals("Stop all release", new Signing.Line("Stop all release", "").text());
   }
 
   @Test public void nothingElseMakesAnApproval () {

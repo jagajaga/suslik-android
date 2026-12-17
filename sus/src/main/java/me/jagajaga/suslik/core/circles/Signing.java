@@ -55,8 +55,9 @@ public final class Signing {
       this.detail = detail == null ? "" : detail;
     }
 
+    /** On one line: "Where I am: The city"; after a sentence of its own, "Alex is away. · Dana will see this". */
     public String text () {
-      return detail.isEmpty() ? title : title + ": " + detail;
+      return detail.isEmpty() ? title : title + (title.matches("(?s).*[.!?…]\\s*") ? " · " : ": ") + detail;
     }
 
     @Override public String toString () {
