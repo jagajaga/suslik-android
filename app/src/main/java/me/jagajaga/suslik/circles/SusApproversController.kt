@@ -32,6 +32,7 @@ import org.thunderdog.challegram.ui.ListItem
 // feature: approvers.manage, approvers.recovery
 class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikApprovers
+  override fun codeShown(): Boolean = true
 
   /** The pins QR shown after this device added a new one; or this device's own key QR while it waits to be added. */
   private var showing: String? = null
@@ -43,7 +44,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     val a = answer ?: return@buildList
     val log = SusCirclesStore.log(context())
     banners()
-    text(a.optString("text"))
+    text(line(a, "text"))
     newCode?.let { r ->
       w("recoveryShown")?.let { text(it, true) }
       addCard(listOf(row(R.id.btn_suslikApproversCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(r.material.typedCode()), w("recoveryTypeBack"), SusMemoryRows.AMBER)))
@@ -91,16 +92,16 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
         val l = log ?: return
         confirm(l.approverName(ap.key) ?: ap.key.take(8), w("removeDevice") ?: return, R.drawable.baseline_delete_24) { removeDevice(l, ap) }
       }
-      R.id.btn_suslikApproversRotate -> ask(w("recoveryCode") ?: return, "") { typed -> rotate(typed); true }
+      R.id.btn_suslikApproversRotate -> askCode(w("recoveryCode") ?: return) { typed -> rotate(typed); true }
       R.id.btn_suslikApproversCancel -> {
         val l = log ?: return
         val seq = answer?.optJSONObject("rotation")?.optLong("seq") ?: return
-        signed(w("cancelRotation") ?: "", "recovery.cancel", listOf(Circles.change(l, "approvers", "recovery.cancel", "recovery", mapOf("seq" to seq))),
+        signedChange(w("cancelRotation") ?: "", listOf(Circles.change(l, "approvers", "recovery.cancel", "recovery", mapOf("seq" to seq))),
           "POST", Circles.RECOVERY + "/cancel", "recovery", needsServer = true)
       }
       R.id.btn_suslikApproversCode -> {
         val r = newCode ?: return
-        ask(w("recoveryTypeBack") ?: return, "") { typed ->
+        askCode(w("recoveryTypeBack") ?: return) { typed ->
           if (!Enrolment.typedBack(r.material.recoveryCode, typed)) return@ask false
           newCode = null
           rebuild()
@@ -113,7 +114,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   /** "Add a device": the new device's code, scanned from its QR or typed. */
   /** Remove device: signed now and sent at once, never queued (an approver change); offline it is refused. */
   private fun removeDevice(l: me.jagajaga.suslik.core.circles.CircleLog, ap: me.jagajaga.suslik.core.circles.Chains.Approver) {
-    signed(w("removeDevice") ?: "", "approver.revoke", listOf(Enrolment.revokeLeaf(l, ap.key)), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key, direct = true, needsServer = true)
+    signedChange(w("removeDevice") ?: "", listOf(Enrolment.revokeLeaf(l, ap.key)), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key, needsServer = true)
   }
 
   /**
@@ -134,7 +135,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
 
   private fun addDevice(v: View) {
     val options = listOfNotNull(w("scan")?.let { it to { SusQr.scan(this, v) { text -> addCode(text) } } },
-      w("typeCode")?.let { it to { ask(it, "") { typed -> runCatching { Enrolment.parseDeviceCode(typed) }.isSuccess.also { ok -> if (ok) addCode(typed) } } } })
+      w("typeCode")?.let { it to { askCode(it) { typed -> runCatching { Enrolment.parseDeviceCode(typed) }.isSuccess.also { ok -> if (ok) addCode(typed) } } } })
     if (options.size == 1) options[0].second() else if (options.isNotEmpty()) choose(options.map { it.first }) { i -> options[i].second() }
   }
 
@@ -153,11 +154,15 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
       if (!Enrolment.macOk(Enrolment.pendingMac(secret, pub, agree), p.optString("mac")) || runCatching { Proto.loadPub(pub) }.isFailure) {
         return@send UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
       }
+      // the digest's questions and the history are sealed to the audit key: a device that could not be given it is not added
+      // (one below Android 12 has no key to give it under; this phone has none to give)
+      val seed = SusApproverKey.auditSeed(context())
+      if (agree == null || seed == null) return@send UI.showToast(w("cannotConfirm") ?: cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
       val fp = Proto.shortFingerprint(Proto.hx(Proto.unb64u(pub)))
       confirm(fp, w("addDevice") ?: return@send, R.drawable.baseline_fingerprint_24) {
-        val seed = SusApproverKey.auditSeed(context())
-        val wrap = if (agree != null && seed != null) runCatching { Enrolment.auditWrap(agree, listOf(seed)) }.getOrNull() else null
-        signed(w("addDevice") ?: "", "approver.add", listOf(Enrolment.addLeaf(log, pub, wrap)), "POST", Circles.APPROVERS, Proto.keyId(pub), needsServer = true) {
+        val wrap = runCatching { Enrolment.auditWrap(agree, listOf(seed)) }.getOrNull()
+          ?: return@confirm UI.showToast(w("cannotConfirm") ?: cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
+        signedChange(w("addDevice") ?: "", listOf(Enrolment.addLeaf(log, pub, wrap)), "POST", Circles.APPROVERS, Proto.keyId(pub), needsServer = true) {
           val pins = mapOf<String, Any>("fingerprint" to log.pinned)
           val body = JSONObject().put("pins", JSONObject(pins)).put("mac", Enrolment.pinsMac(secret, pins)).toString()
           SusCirclesStore.send(tdlib, "POST", Circles.APPROVERS + "/pending/pins", body, java.util.UUID.randomUUID().toString()) { _, _ -> }
@@ -181,10 +186,8 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
         val result = runCatching {
           val blobBytes = Proto.unb64u(o.getString("blob"))
           val st = log.state()
-          val rot = st.records["approvers"]!!.lastOrNull { it.op() == "recovery.rotate" }
-          val expected = (rot?.body()?.get("blob_sha256") ?: st.genesis["blob_sha256"]) as String
-          val contents = Enrolment.recover(code, blobBytes, expected, st.genesis, st.effectiveRecoveryPub(System.currentTimeMillis()))
-          val r = Enrolment.rotation(log, Dcbor.map(st.genesis["components"], "components"), contents.auditSeeds)
+          val contents = Enrolment.current(code, blobBytes, st, System.currentTimeMillis())
+          val r = Enrolment.rotation(log, contents.auditSeeds)
           val recoveryKey = Proto.privFromScalar(contents.recoveryApprover)
           val recId = Proto.keyId(Proto.pubOfScalar(contents.recoveryApprover))
           // signed now, and again for its one retry at the server's time or the current heads (SusCirclesStore.sendAtOnce)
@@ -214,11 +217,11 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   private fun stateLine(st: Circles.ApproverState?): String? {
     if (st == null) return null
     val word = when (st.state) {
-      "provisional" -> w("line.approver.provisional") ?: return null
-      "suspended" -> w("line.approver.suspended") ?: return null
+      "provisional" -> "line.approver.provisional"
+      "suspended" -> "line.approver.suspended"
       else -> return null
     }
-    return word.replace("{date}", if (st.until > 0) When.day(st.until / 1000) else "")
+    return if (st.until > 0) w(word, "date" to When.day(st.until / 1000)) else w(word)
   }
 
   override fun load() = loadWithLog(Circles.APPROVERS) { a -> SusCirclesStore.keepApprovers(context(), a) }

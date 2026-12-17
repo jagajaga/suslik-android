@@ -1,0 +1,426 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core.circles;
+
+import me.jagajaga.suslik.core.GatewayError;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * What he signed goes out (docs/CIRCLES.md §8.2, §15.4): on disk before it is sent, again on its own until it is
+ * answered, across a restart, in order; and a narrowing also straight to the asker host at the same moment, whatever the
+ * server or a write in front of it does, with the screen told which way has it. Nothing here calls flush: the app starts,
+ * the network comes back or time passes.
+ */
+// feature: circles.stop_all, asks.decide, approvers.manage
+public class OutboxTest {
+  /** The phone around it: a disk that outlives the app, a clock that is moved, and a network that answers as told. */
+  static final class Phone implements Outbox.Disk, Outbox.Net, Outbox.Clock, Outbox.Listener {
+    String file;
+    long now = 1_000_000;
+    String host = "ask.example";
+    final List<String> log = new ArrayList<>();
+    final List<Object[]> timers = new ArrayList<>(), server = new ArrayList<>(), page = new ArrayList<>();
+    boolean asksNow = true;
+    int moved;
+
+    @Override public String read () {
+      return file;
+    }
+
+    @Override public void write (String json) {
+      file = json;
+    }
+
+    @Override public void server (Circles.Write w, Outbox.Reply reply) {
+      assertTrue("on disk before it is sent", file != null && file.contains(w.idem));
+      log.add("server " + w.about);
+      server.add(new Object[] {w, reply});
+    }
+
+    @Override public String host () {
+      return host;
+    }
+
+    @Override public void page (String to, String body, Outbox.Reply reply) {
+      assertTrue("on disk before it is sent", file != null && file.contains(JSONObject.quote(body)));
+      log.add("page " + to);
+      page.add(new Object[] {body, reply});
+    }
+
+    @Override public long now () {
+      return now;
+    }
+
+    @Override public void after (long ms, Runnable run) {
+      timers.add(new Object[] {now + ms, run});
+    }
+
+    @Override public void sent (Circles.Write w, String json) {
+      log.add("sent " + w.about);
+    }
+
+    @Override public void refused (Circles.Write w, GatewayError e) {
+      log.add("refused " + w.about + " " + (e == null ? null : e.code));
+    }
+
+    @Override public boolean resign (Circles.Write w) {
+      log.add("resign " + w.about);
+      return asksNow;
+    }
+
+    @Override public void moved () {
+      moved++;
+    }
+
+    void pass (long ms) {
+      now += ms;
+      for (Object[] t : new ArrayList<>(timers)) if ((Long) t[0] <= now) {
+        timers.remove(t);
+        ((Runnable) t[1]).run();
+      }
+    }
+
+    Circles.Write serverGot () {
+      return (Circles.Write) server.get(0)[0];
+    }
+
+    void serverSays (String json, GatewayError e) {
+      ((Outbox.Reply) server.remove(0)[1]).done(json, e);
+    }
+
+    void pageSays (String json, GatewayError e) {
+      ((Outbox.Reply) page.remove(0)[1]).done(json, e);
+    }
+
+    Outbox open () {
+      Outbox o = new Outbox(this, this, this);
+      o.listener(this);
+      return o;
+    }
+  }
+
+  static final GatewayError HEADS = GatewayError.of(409, "{\"error\": \"x\", \"code\": \"heads\", \"heads\": {\"approvers\": \"a\", \"askers\": \"b\", \"release\": \"c\", \"changes\": \"d\"}}");
+  Phone phone;
+
+  @Before public void phone () {
+    phone = new Phone();
+  }
+
+  static String body (String op, Object on) {
+    Map<String, Object> b = on == null ? DemoCircles.m() : DemoCircles.m("on", on);
+    Map<String, Object> leaf = Proto.changeLeaf(op.startsWith("approver") ? "approvers" : "release", op, "x", 0, b);
+    Map<String, Object> signed = DemoCircles.m("env", DemoCircles.m("op", op), "leaves", Collections.singletonList(DemoCircles.m("leaf", leaf, "index", 0L, "path", Collections.emptyList())), "sig", "c2ln" + op);
+    return Circles.body(signed, null);
+  }
+
+  static Circles.Write write (String op, String about) {
+    return new Circles.Write("POST", "/api/v1/" + op, body(op, null), about, op + " line");
+  }
+
+  static GatewayError status (int code) {
+    return new GatewayError(code, "HTTP " + code, "");
+  }
+
+  // ------------------------------------------------------------------------------------------ kept and sent
+
+  @Test public void aWriteIsSentOnceUnderOneKeyUntilItIsAnswered () {
+    Outbox o = phone.open();
+    assertTrue(o.add(write("settings.set", "s1")));
+    assertTrue(o.waiting("s1"));
+    String idem = phone.serverGot().idem;
+    phone.serverSays(null, null);          // no answer
+    assertTrue("still waits", o.waiting("s1"));
+    assertTrue("not at once", phone.server.isEmpty());
+    phone.pass(Outbox.FIRST_RETRY_MS);     // nobody asks for it: time does
+    assertEquals(idem, phone.serverGot().idem);
+    phone.serverSays("{}", null);
+    assertFalse(o.waiting("s1"));
+    assertEquals(Arrays.asList("server s1", "server s1", "sent s1"), phone.log);
+    phone.pass(Outbox.LAST_RETRY_MS * 4);
+    assertTrue("never again", phone.server.isEmpty());
+  }
+
+  @Test public void whatWaitedGoesOutWhenTheAppStartsAgain () {
+    Outbox o = phone.open();
+    o.add(write("settings.set", "s1"));
+    o.add(write("owner.name", "s2"));
+    String first = phone.serverGot().idem;
+    // the app is killed with the request in the air
+    phone.server.clear();
+    phone.timers.clear();
+    phone.log.clear();
+    Outbox next = phone.open();
+    assertTrue(next.waiting("s1"));
+    next.wake();                           // what MainActivity does as it starts, whatever is on screen
+    assertEquals("the same key, so the server takes it once", first, phone.serverGot().idem);
+    phone.serverSays("{}", null);
+    phone.serverSays("{}", null);
+    assertEquals(Arrays.asList("server s1", "sent s1", "server s2", "sent s2"), phone.log);
+    assertFalse(next.waiting("s2"));
+    assertEquals(0, phone.open().items().size());
+  }
+
+  @Test public void theNetworkComingBackSendsAtOnceAndEndsTheLongWait () {
+    Outbox o = phone.open();
+    o.add(write("settings.set", "s1"));
+    for (int i = 0; i < 12; i++) {
+      phone.serverSays(null, null);
+      assertTrue("further apart, never more than five minutes", phone.server.isEmpty());
+      phone.pass(Outbox.LAST_RETRY_MS);
+      assertEquals(1, phone.server.size());
+    }
+    phone.serverSays(null, null);
+    o.wake();
+    assertEquals(1, phone.server.size());
+    phone.serverSays("{}", null);
+    phone.pass(Outbox.LAST_RETRY_MS * 2);
+    assertTrue("the old timer sends nothing more", phone.server.isEmpty());
+  }
+
+  @Test public void oneAtATimeInOrder () {
+    Outbox o = phone.open();
+    for (String s : new String[] {"s1", "s2", "s3"}) o.add(write("settings.set", s));
+    assertEquals(1, phone.server.size());
+    phone.serverSays(null, GatewayError.of(422, "{\"error\": \"no\", \"code\": \"bad\"}"));
+    phone.serverSays("{}", null);
+    phone.serverSays("{}", null);
+    assertEquals("a refusal is said and the rest goes on", Arrays.asList("server s1", "refused s1 bad", "server s2", "sent s2", "server s3", "sent s3"), phone.log);
+  }
+
+  @Test public void approverChangesAreNeverKept () {
+    Outbox o = phone.open();
+    assertFalse(o.add(write("approver.revoke", "k1")));
+    assertTrue(o.items().isEmpty());
+    assertTrue(phone.server.isEmpty());
+  }
+
+  // ------------------------------------------------------------------------------------------ a narrowing, both ways
+
+  @Test public void aNarrowingGoesBothWaysAtTheSameMoment () {
+    Outbox o = phone.open();
+    o.add(write("stop.all", "stop"));
+    assertEquals("neither way waits for the other", Arrays.asList("server stop", "page ask.example"), phone.log);
+    Outbox.Narrowing n = o.narrowings().get(0);
+    assertTrue(n.notSentYet());
+    assertEquals("stop.all line", n.shown);
+    phone.pageSays("{}", null);
+    assertEquals(Outbox.Way.CONFIRMED, n.page());
+    assertEquals(Outbox.Way.WAITING, n.server());
+    assertFalse("the page has it", n.notSentYet());
+    assertTrue("the server still has to get it", o.waiting("stop"));
+    phone.serverSays("{}", null);
+    assertEquals(Outbox.Way.CONFIRMED, n.server());
+    assertTrue(phone.moved >= 2);
+    // shown a while, then gone
+    phone.pass(Outbox.SHOWN_MS + 1);
+    assertTrue(o.narrowings().isEmpty());
+  }
+
+  @Test public void aDeadServerDoesNotHoldItBack () {
+    Outbox o = phone.open();
+    o.add(write("asker.revoke", "pe_1"));
+    for (int i = 0; i < 3; i++) {
+      phone.serverSays(null, null);
+      phone.pass(Outbox.LAST_RETRY_MS);
+    }
+    assertEquals("the page was asked once and has not answered", 1, phone.page.size());
+    phone.pageSays(null, status(503));     // a server that is starting has refused nothing
+    assertEquals(Outbox.Way.WAITING, o.narrowings().get(0).page());
+    phone.pass(Outbox.LAST_RETRY_MS);
+    phone.pageSays(null, status(429));
+    phone.pass(Outbox.LAST_RETRY_MS);
+    phone.pageSays("{}", null);
+    assertEquals(Outbox.Way.CONFIRMED, o.narrowings().get(0).page());
+    phone.pass(Outbox.LAST_RETRY_MS * 3);
+    assertTrue("confirmed once is enough", phone.page.isEmpty());
+  }
+
+  @Test public void aPageThatRefusesLeavesItToTheServer () {
+    Outbox o = phone.open();
+    o.add(write("stop.all", "stop"));
+    phone.pageSays(null, status(403));
+    Outbox.Narrowing n = o.narrowings().get(0);
+    assertEquals(Outbox.Way.REFUSED, n.page());
+    assertTrue("the server may still take it", n.notSentYet());
+    phone.serverSays(null, GatewayError.of(422, "{\"error\": \"no\", \"code\": \"bad\"}"));
+    assertFalse("over: both refused", n.notSentYet());
+    assertEquals(Outbox.Way.REFUSED, n.server());
+  }
+
+  @Test public void itSurvivesTheAppBeingKilledAndGoesOutWithoutATap () {
+    Outbox o = phone.open();
+    o.add(write("stop.all", "stop"));
+    phone.server.clear();
+    phone.page.clear();
+    phone.timers.clear();
+    phone.log.clear();
+    Outbox next = phone.open();
+    assertTrue(next.narrowings().get(0).notSentYet());
+    next.wake();
+    assertEquals(Arrays.asList("server stop", "page ask.example"), phone.log);
+  }
+
+  @Test public void itPassesAWriteThatWaitsForANewSignature () {
+    Outbox o = phone.open();
+    o.add(write("settings.set", "s1"));
+    phone.asksNow = false;
+    phone.serverSays(null, HEADS);
+    o.add(write("owner.name", "s2"));
+    assertTrue("another change waits its turn", phone.server.isEmpty());
+    o.add(write("stop.all", "stop"));
+    assertEquals("stop", phone.serverGot().about);
+    phone.serverSays("{}", null);
+    assertEquals(2, o.items().size());
+  }
+
+  @Test public void withoutAHostItSaysSoAndGoesOnceItIsKnown () {
+    phone.host = null;
+    Outbox o = phone.open();
+    assertTrue(o.noHost());
+    o.add(write("stop.all", "stop"));
+    assertEquals(Collections.singletonList("server stop"), phone.log);
+    assertEquals(Outbox.Way.WAITING, o.narrowings().get(0).page());
+    phone.host = "ask.example";
+    o.wake();
+    assertEquals(1, phone.page.size());
+  }
+
+  @Test public void onlyWhatNarrowsGoesToThePage () {
+    Outbox o = phone.open();
+    for (String op : new String[] {"settings.set", "lift.stop", "policy.set", "asker.invite", "asks.decide1"}) o.add(write(op, op));
+    o.add(new Circles.Write("POST", "/x", body("auto_switch.set", true), "on", "on"));
+    o.add(new Circles.Write("POST", "/x", null, "deny", ""));
+    assertTrue(phone.page.isEmpty());
+    for (String op : new String[] {"asker.revoke", "stop.all", "asks.undo"}) o.add(write(op, op));
+    o.add(new Circles.Write("POST", "/x", body("auto_switch.set", false), "off", "off"));
+    assertEquals(4, phone.page.size());
+    assertEquals(4, o.narrowings().size());
+  }
+
+  /** Removing an approver is sent at once by the screen itself; its direct way is this one's. */
+  @Test public void aRemovedApproverGoesStraightToThePageToo () {
+    Outbox o = phone.open();
+    Outbox.Narrowing n = o.direct(null, body("approver.revoke", null), "Pixel: Remove device", "k1");
+    assertEquals(Collections.singletonList("page ask.example"), phone.log);
+    phone.pageSays(null, null);
+    o.atOnce(n, false);
+    assertTrue("the server refused, the page still gets it", n.notSentYet());
+    phone.pass(Outbox.LAST_RETRY_MS);
+    phone.pageSays("{}", null);
+    assertEquals(Outbox.Way.CONFIRMED, n.page());
+    // killed before the server answered: not known, so never said to be there
+    Phone other = phone = new Phone();
+    other.open().direct(null, body("approver.revoke", null), "Pixel: Remove device", "k1");
+    Outbox.Narrowing kept = other.open().narrowings().get(0);
+    assertEquals(Outbox.Way.REFUSED, kept.server());
+    assertTrue(kept.notSentYet());
+  }
+
+  // ------------------------------------------------------------------------------------------ signed again
+
+  @Test public void aWriteRefusedAtOldHeadsIsAskedForOnceAndSentAgain () {
+    Outbox o = phone.open();
+    Circles.Write w = write("settings.set", "s1");
+    o.add(w);
+    phone.serverSays(null, HEADS);
+    assertEquals(Arrays.asList("server s1", "resign s1"), phone.log);
+    Circles.Write waiting = o.items().get(0);
+    assertEquals("the heads the server named are kept", "a", waiting.resignAt.get("approvers"));
+    o.wake();
+    phone.pass(Outbox.LAST_RETRY_MS);
+    assertEquals("asked once", 2, phone.log.size());
+    o.putOff(waiting);
+    o.wake();
+    assertEquals("and again when he put it off and came back", 3, phone.log.size());
+    // across a restart
+    phone.timers.clear();
+    o = phone.open();
+    o.wake();
+    assertEquals(4, phone.log.size());
+    String again = body("settings.set", true);
+    o.resigned(o.items().get(0), again);
+    assertEquals(again, phone.serverGot().body);
+    assertNotEquals("a new envelope, a new key", w.idem, phone.serverGot().idem);
+    phone.serverSays(null, HEADS);
+    assertEquals("its one retry is spent", "refused s1 heads", phone.log.get(phone.log.size() - 1));
+    assertTrue(o.items().isEmpty());
+  }
+
+  @Test public void nobodyToAskIsNotAskedAndIsTriedLater () {
+    phone.asksNow = false;
+    Outbox o = phone.open();
+    o.add(write("settings.set", "s1"));
+    phone.serverSays(null, HEADS);
+    phone.asksNow = true;
+    o.wake();
+    assertEquals(Arrays.asList("server s1", "resign s1", "resign s1"), phone.log);
+  }
+
+  /** A narrowing signed again: the page gets the new envelope too, even if it has not answered the first. */
+  @Test public void aNarrowingSignedAgainGoesBothWaysAgain () {
+    Outbox o = phone.open();
+    o.add(write("stop.all", "stop"));
+    phone.serverSays(null, HEADS);
+    String again = body("stop.all", true);
+    o.resigned(o.items().get(0), again);
+    assertEquals(again, phone.serverGot().body);
+    phone.pageSays(null, status(409));     // the first one, refused
+    assertEquals("the new one goes to the page", again, phone.page.get(0)[0]);
+    assertEquals(1, o.narrowings().size());
+    phone.pageSays("{}", null);
+    phone.serverSays("{}", null);
+    Outbox.Narrowing n = o.narrowings().get(0);
+    assertEquals(Outbox.Way.CONFIRMED, n.page());
+    assertEquals(Outbox.Way.CONFIRMED, n.server());
+  }
+
+  @Test public void oneThatCannotBeSignedAgainIsRefusedAloud () {
+    Outbox o = phone.open();
+    o.add(write("settings.set", "s1"));
+    phone.serverSays(null, HEADS);
+    o.drop(o.items().get(0), HEADS);
+    assertTrue(o.items().isEmpty());
+    assertEquals("refused s1 heads", phone.log.get(phone.log.size() - 1));
+  }
+
+  // ------------------------------------------------------------------------------------------ an older version's queue
+
+  @Test public void whatAnOlderVersionQueuedIsTakenOver () throws Exception {
+    JSONArray old = new JSONArray();
+    for (String op : new String[] {"stop.all", "approver.revoke", "settings.set"}) old.put(new JSONObject().put("method", "POST").put("path", "/" + op).put("body", body(op, null))
+      .put("about", op).put("direct", true).put("needsServer", false).put("idem", "i-" + op).put("resign", false).put("resigned", false));
+    phone.file = old.toString();
+    Outbox o = phone.open();
+    assertEquals(2, o.items().size());
+    assertEquals(1, o.takeDropped());
+    assertEquals("said once", 0, o.takeDropped());
+    assertEquals("the Stop all goes to the page as well", 1, o.narrowings().size());
+    assertTrue("in the new form from now on", phone.file.startsWith("{"));
+    o.wake();
+    assertEquals("i-stop.all", phone.serverGot().idem);
+    assertEquals(1, phone.page.size());
+  }
+
+  @Test public void aBrokenFileStartsOver () {
+    phone.file = "{\"writes\": [";
+    assertTrue(phone.open().items().isEmpty());
+  }
+}

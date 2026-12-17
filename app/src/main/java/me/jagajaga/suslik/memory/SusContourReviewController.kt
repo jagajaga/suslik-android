@@ -80,7 +80,7 @@ class SusContourReviewController(context: Context, tdlib: Tdlib, private val con
         // quote.mark: who may be told a fact he marked (circles), bound to sha256 of its text
         if (marked) whoMayKnowLabel()?.let { label ->
           chips += SusChipsView.Chip(R.drawable.baseline_group_24, label) to {
-            whoMayKnow("quote:" + i.ref, { l, circles -> me.jagajaga.suslik.core.circles.Circles.quoteMark(l, i.ref, i.text, i.contours.map { it.id }, circles, emptyList()) }, null)
+            whoMayKnow("quote:" + i.ref, i.text, { l, circles -> me.jagajaga.suslik.core.circles.Circles.quoteMark(l, i.ref, i.text, i.contours.map { it.id }, circles, emptyList()) }, null)
           }
         }
       }

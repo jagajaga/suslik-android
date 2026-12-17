@@ -75,7 +75,7 @@ class SusStatementsController(context: Context, tdlib: Tdlib) : SusContoursBase(
   /** statement.mark: its text as a salted content row, its contours, and the circles he ticks. */
   private fun whoMayKnow(x: Contours.Statement) {
     val row = me.jagajaga.suslik.core.circles.CircleLog.newContent(x.text)
-    whoMayKnow("statement:" + x.id, { l, circles -> me.jagajaga.suslik.core.circles.Circles.statementMark(l, x.id, row.key, x.contours, circles, emptyList()) },
+    whoMayKnow("statement:" + x.id, x.text, { l, circles -> me.jagajaga.suslik.core.circles.Circles.statementMark(l, x.id, row.key, x.contours, circles, emptyList()) },
       mapOf("content" to mapOf(row.key to row.value)))
   }
 

@@ -535,14 +535,63 @@ public final class AskCard {
     return page;
   }
 
+  /** What [s] sends of this card, the very strings its leaves bind: the text the asker gets, and the owner's preview. */
+  public String[] texts (Send s) {
+    if ("owner".equals(s.kind)) return new String[] {s.ownerText, s.ownerText};
+    String body = s.text != null ? s.text : bodyText(), preview = s.preview != null ? s.preview : preview();
+    if (s.sentence == null) return new String[] {body, preview};
+    return new String[] {withSentence(body, s.sentence), withSentence(preview, s.sentence)};
+  }
+
+  /** The asked parts [s] leaves unanswered: those without a draft when the card's own text goes, those [s] does not name in a partial send. */
+  public List<Map<String, Object>> leftOut (Send s) {
+    List<Map<String, Object>> out = new ArrayList<>();
+    if ("owner".equals(s.kind)) return out;   // his own words answer what they answer
+    if (s.parts == null) {
+      for (Map<String, Object> p : parts()) if (!"draft".equals(p.get("status"))) out.add(p);
+      return out;
+    }
+    Set<Object> sent = new HashSet<>();
+    for (Object p : s.parts) sent.add(map(p).get("n"));
+    for (Map<String, Object> p : parts()) if (!sent.remove(p.get("n"))) out.add(p);
+    if (!sent.isEmpty()) throw new ProtoException("bad_adjust: a part this card does not have");
+    return out;
+  }
+
+  /**
+   * "Send the parts I can answer" from the item's `partial` ({parts: [{n, precision?, range?}], text, preview}), or null
+   * when it does not read as one: the parts ride exactly as desk-core listed them.
+   */
+  public Send partial () {
+    Map<String, Object> p = map(item.get("partial"));
+    if (!(p.get("text") instanceof String) || !(p.get("parts") instanceof List)) return null;
+    Send s = new Send();
+    s.parts = new ArrayList<>();
+    for (Object o : (List<?>) p.get("parts")) {
+      if (!(map(o).get("n") instanceof Long) || !Proto.set("n", "precision", "range").containsAll(map(o).keySet())) return null;
+      s.parts.add(o);
+    }
+    if (s.parts.isEmpty()) return null;
+    s.text = (String) p.get("text");
+    s.preview = p.get("preview") instanceof String ? (String) p.get("preview") : s.text;
+    return s;
+  }
+
+  /** "Polite no" from the item's `refusal` ({text, preview}), or null when there is none. */
+  public Send refusal () {
+    Map<String, Object> r = map(item.get("refusal"));
+    if (!(r.get("text") instanceof String)) return null;
+    Send s = new Send();
+    s.kind = "refusal";
+    s.text = (String) r.get("text");
+    s.preview = r.get("preview") instanceof String ? (String) r.get("preview") : s.text;
+    return s;
+  }
+
   /** The page leaf and the sender leaf of this card's decision (two leaves per decision). */
   public List<Map<String, Object>> leaves (Send s, String headsApprovers) {
-    String bodyText = "owner".equals(s.kind) ? s.ownerText : s.text != null ? s.text : bodyText();
-    String previewText = "owner".equals(s.kind) ? s.ownerText : s.preview != null ? s.preview : preview();
-    if (s.sentence != null && !"owner".equals(s.kind)) {
-      bodyText = withSentence(bodyText, s.sentence);
-      previewText = withSentence(previewText, s.sentence);
-    }
+    String[] texts = texts(s);
+    String bodyText = texts[0], previewText = texts[1];
     String bodySha = bodySha(bodyText);
     Map<String, Object> page = pageLeaf(Proto.salt(), ask(), question().get("ask_sha256"), bodySha, to(), headsApprovers);
     Map<String, Object> sender = new LinkedHashMap<>();
@@ -583,18 +632,28 @@ public final class AskCard {
 
   static final String WIDEN_OP = "policy.widen";
 
+  private static final Set<String> WIDEN_KEYS = Proto.set("person", "intent", "contour", "precision", "from_ask", "once", "void");
+
   /**
    * A Remember leaf may be signed with this card only when it is this card's: a release policy.widen whose person is the
-   * card's person, whose from_ask is the card's ask, and whose obj names that person (the servers refuse a mismatch with
-   * wrong_widen, but a fold would still record the widening, so the app refuses first).
+   * card's person, whose from_ask is the card's ask, and whose obj names that person and what is widened. It widens an
+   * intent (with its precision) or a contour (with none), never both and never neither (docs/CIRCLES.md §8.4), so one
+   * line can say all of it.
    */
   public void checkWiden (Map<String, Object> leaf) {
     Map<String, Object> body = map(leaf.get("body"));
-    String person = person(), obj = str(leaf, "obj");
-    if (!WIDEN_OP.equals(leaf.get("op")) || !"release".equals(leaf.get("chain")) || person == null || ask() == null
-      || !person.equals(body.get("person")) || !ask().equals(body.get("from_ask")) || obj == null || !obj.startsWith("widen:" + person + ":")) {
+    String person = person();
+    if (!WIDEN_OP.equals(leaf.get("op")) || !"release".equals(leaf.get("chain")) || person.isEmpty() || ask().isEmpty()
+      || !person.equals(body.get("person")) || !ask().equals(body.get("from_ask"))) {
       throw new ProtoException("wrong_widen: the Remember is not this card's (" + body.get("person") + ", " + body.get("from_ask") + ")");
     }
+    Object intent = body.get("intent"), contour = body.get("contour");
+    if (!body.keySet().equals(WIDEN_KEYS) || "".equals(intent) || "".equals(contour) || (intent instanceof String) == (contour instanceof String)
+      || !(intent == null || intent instanceof String) || !(contour == null || contour instanceof String)
+      || (body.get("precision") instanceof String) != (intent instanceof String) || !(body.get("once") instanceof Boolean) || !Boolean.FALSE.equals(body.get("void"))) {
+      throw new ProtoException("wrong_widen: a Remember is one intent at one precision, or one contour");
+    }
+    if (!("widen:" + person + ":" + (intent instanceof String ? intent : contour)).equals(leaf.get("obj"))) throw new ProtoException("wrong_widen: " + leaf.get("obj"));
   }
 
   /**
@@ -623,7 +682,7 @@ public final class AskCard {
     body.put("person", person());
     body.put("intent", contour instanceof String ? null : w.get("intent"));
     body.put("contour", contour instanceof String ? contour : null);
-    body.put("precision", w.get("precision"));
+    body.put("precision", contour instanceof String ? null : w.get("precision"));
     body.put("from_ask", ask());
     body.put("once", once);
     body.put("void", false);
@@ -635,6 +694,15 @@ public final class AskCard {
     Set<String> out = new HashSet<>();
     for (AskCard c : cards) out.add(c.ask());
     return out;
+  }
+
+  /** draft-check's signed verdict {obj, sig, by} about the body that hashes to [bodySha], under its pinned key; null otherwise. */
+  public static Map<String, Object> verdict (CircleLog log, Map<String, Object> signed, String bodySha) {
+    if (log == null || !log.verified() || signed == null || !"draft-check".equals(signed.get("by"))) return null;
+    String pub = key(log.state(), "draft-check");
+    Map<String, Object> obj = map(signed.get("obj"));
+    if (pub == null || !bodySha.equals(obj.get("body_sha256")) || !Proto.componentVerify(pub, "draft-check", "verdict", obj, str(signed, "sig"))) return null;
+    return obj;
   }
 
   /**
@@ -677,7 +745,8 @@ public final class AskCard {
     }
 
     public boolean hidden () {
-      return detail != null && Boolean.TRUE.equals(detail.get("hidden"));
+      // draft-check counts them (frontdesk/draftcheck.py)
+      return detail != null && (detail.get("hidden") instanceof Long && (Long) detail.get("hidden") > 0 || Boolean.TRUE.equals(detail.get("hidden")));
     }
 
     private static List<String> strings (List<Object> l) {

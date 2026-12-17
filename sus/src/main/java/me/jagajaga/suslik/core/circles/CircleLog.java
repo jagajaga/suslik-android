@@ -237,6 +237,20 @@ public final class CircleLog {
     return state == null ? Collections.emptyMap() : state.heads;
   }
 
+  /**
+   * Whether every head in [heads] (the ones a 409 named) is a place in the chains this device replayed itself: the
+   * genesis or a record of that chain. One it does not know is another history, and nothing is signed for it.
+   */
+  public boolean knows (Map<String, String> heads) {
+    if (state == null || heads == null || !heads.keySet().equals(new java.util.HashSet<>(Proto.CHAINS))) return false;
+    for (String c : Proto.CHAINS) {
+      boolean found = state.fingerprint.equals(heads.get(c));
+      for (Chains.Record r : state.records.get(c)) found |= r.hash.equals(heads.get(c));
+      if (!found) return false;
+    }
+    return true;
+  }
+
   public long version (String chain, String obj) {
     return state == null ? 0 : state.version(chain, obj);
   }
@@ -259,6 +273,15 @@ public final class CircleLog {
   public String circleName (String circle) {
     Chains.Record r = latest("changes", "circle:" + circle);
     return r == null ? null : text((String) r.body().get("name_sha"));
+  }
+
+  /**
+   * A contour's signed name (changes contour.name, obj contour:&lt;ct&gt;, body {contour, name_sha}), or null: the server's
+   * own name for it is not signed, so nothing is granted from a contour under it.
+   */
+  public String contourName (String contour) {
+    Chains.Record r = latest("changes", "contour:" + contour);
+    return r == null || !"contour.name".equals(r.op()) || !contour.equals(r.body().get("contour")) ? null : text((String) r.body().get("name_sha"));
   }
 
   public boolean circleUrgent (String circle) {

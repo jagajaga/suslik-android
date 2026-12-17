@@ -1,0 +1,706 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.core.circles;
+
+import me.jagajaga.suslik.core.When;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * "The app signs only what it shows" (docs/CIRCLES.md §8.2): the one place that turns what is about to be signed into
+ * the lines he reads, one or more per signed item, and the only maker of {@link Approved}, which is all the signing path
+ * takes (SusCirclesStore.signed). A change it has no line for, a kind of change its button does not sign, a name the
+ * signed records do not have for something he grants from, or a word the server did not send: {@link Refused}, and
+ * nothing is signed. What only narrows may carry an unsigned name, marked as such, so it can always be switched off.
+ */
+public final class Signing {
+  /** Nothing is signed: [code] says why ({@link #UNSIGNED_NAME} has words of its own on screen). */
+  public static final class Refused extends RuntimeException {
+    public final String code;
+
+    Refused (String code, String detail) {
+      super(code + ": " + detail);
+      this.code = code;
+    }
+  }
+
+  /** A contour, circle or person he grants from or to has no name in the signed records. */
+  public static final String UNSIGNED_NAME = "unsigned_name";
+  /** The proposal carries a change this button does not sign, or one that is not exactly its shape. */
+  public static final String WRONG_CHANGE = "wrong_change";
+  /** An item under the signature that this app cannot put a line to. */
+  public static final String NO_LINE = "no_line";
+  /** The server's answer lacks the word for a line. */
+  public static final String NO_WORDS = "no_words";
+
+  /** One line he reads before he signs: what it is, and what becomes of it (or "" when the title says it all). */
+  public static final class Line {
+    public final String title, detail;
+
+    Line (String title, String detail) {
+      this.title = title;
+      this.detail = detail == null ? "" : detail;
+    }
+
+    public String text () {
+      return detail.isEmpty() ? title : title + ": " + detail;
+    }
+
+    @Override public String toString () {
+      return text();
+    }
+  }
+
+  /** What may be signed: the leaves, and the lines made from them. Only this class makes one. */
+  public static final class Approved {
+    public final String op;
+    public final List<Map<String, Object>> leaves;
+    /** What rides beside the envelope (content rows, a checked text), or null. */
+    public final Map<String, Object> extra;
+    public final List<Line> lines;
+
+    private Approved (String op, List<Map<String, Object>> leaves, Map<String, Object> extra, List<Line> lines) {
+      if (leaves.isEmpty() || lines.isEmpty()) throw new Refused(NO_LINE, op);
+      for (Line l : lines) if (AskText.line(l.title).isEmpty()) throw new Refused(NO_LINE, "a blank line for " + op);
+      this.op = op;
+      this.leaves = Collections.unmodifiableList(new ArrayList<>(leaves));
+      this.extra = extra;
+      this.lines = Collections.unmodifiableList(new ArrayList<>(lines));
+    }
+
+    /** Every line, one under the other: what the fingerprint prompt says he signs. */
+    public String text () {
+      StringBuilder b = new StringBuilder();
+      for (Line l : lines) b.append(b.length() == 0 ? "" : "\n").append(l.text());
+      return b.toString();
+    }
+  }
+
+  /** The answer's `words`; null for a key the server did not send. */
+  public interface Words {
+    String get (String key);
+  }
+
+  private final CircleLog log;
+  private final CircleWords cw;
+  private final Words words;
+  /** The server's own contour names (never signed): shown only marked unverified. */
+  private final Map<String, String> contourHints = new HashMap<>();
+
+  public Signing (CircleLog log, CircleWords cw, Words words) {
+    if (log == null || !log.verified()) throw new Refused("no_log", "no verified log");
+    this.log = log;
+    this.cw = cw;
+    this.words = words;
+  }
+
+  public Signing contourHints (Map<String, String> names) {
+    if (names != null) contourHints.putAll(names);
+    return this;
+  }
+
+  /**
+   * [a] to be signed again at the heads [log] has now, after a 409 `heads`: the same changes and the same lines, a
+   * decision bound to the new approvers head ({@link Circles#rebound}).
+   */
+  public static Approved again (Approved a, CircleLog log) {
+    return new Approved(a.op, Circles.rebound(a.leaves, Circles.heads(log).get("approvers")), a.extra, a.lines);
+  }
+
+  /**
+   * The same for a write that waited, from what it was signed as and the lines kept with it; refused when the heads the
+   * server named are not places in this device's own replay, or when nothing says what it does.
+   */
+  public static Approved again (Circles.Write w, CircleLog log) {
+    if (w.resignAt == null || !log.knows(w.resignAt)) throw new Refused("heads", "the server named heads this log does not have");
+    Map<String, Object> extra = Circles.extraOf(w.body);
+    return new Approved(Circles.opOf(w.body), Circles.rebound(Circles.leavesOf(w.body), Circles.heads(log).get("approvers")),
+      extra.isEmpty() ? null : extra, one(w.shown, null));
+  }
+
+  // ------------------------------------------------------------------------------------------ names
+
+  private String word (String key, String... fill) {
+    String w = words == null ? null : Circles.filled(words.get(key), fill);
+    if (w == null) throw new Refused(NO_WORDS, key);
+    return w;
+  }
+
+  private String unverified (String hint) {
+    String mark = cw.get("card.unverified_name");
+    String h = AskText.line(hint);
+    return h.isEmpty() ? mark : h + " · " + mark;
+  }
+
+  private static String blankToNull (String s) {
+    String l = AskText.line(s);
+    return l.isEmpty() ? null : l;
+  }
+
+  /** The signed name of something he grants; without one nothing is signed. */
+  private static String signed (String name, String what) {
+    String l = blankToNull(name);
+    if (l == null) throw new Refused(UNSIGNED_NAME, what);
+    return l;
+  }
+
+  private String person (Object id, boolean grants) {
+    String name = id instanceof String ? log.personName((String) id) : null;
+    return grants ? signed(name, "person " + id) : blankToNull(name) != null ? AskText.line(name) : unverified(null);
+  }
+
+  private String circle (Object id, boolean grants) {
+    String name = id instanceof String ? log.circleName((String) id) : null;
+    return grants ? signed(name, "circle " + id) : blankToNull(name) != null ? AskText.line(name) : unverified(null);
+  }
+
+  private String contour (Object id, boolean grants) {
+    String name = id instanceof String ? log.contourName((String) id) : null;
+    return grants ? signed(name, "contour " + id) : blankToNull(name) != null ? AskText.line(name) : unverified(contourHints.get(id));
+  }
+
+  /** A contour's row on a page: its signed name, or the server's marked unverified. */
+  public String contourLabel (String id) {
+    return contour(id, false);
+  }
+
+  public boolean contourSigned (String id) {
+    return blankToNull(log.contourName(id)) != null;
+  }
+
+  // ------------------------------------------------------------------------------------------ policies
+
+  /** Every intent's precisions, coarsest first (frontdesk/render.py LADDER). */
+  static final Map<String, List<String>> LADDER;
+
+  static {
+    List<String> avail = Arrays.asList("none", "free_busy_day", "free_busy_travel_day", "segments");
+    List<String> quote = Arrays.asList("none", "quotable");
+    Map<String, List<String>> m = new LinkedHashMap<>();
+    m.put("availability", avail);
+    m.put("plans", avail);
+    m.put("meeting_request", avail);
+    m.put("whereabouts", Arrays.asList("none", "country", "city"));
+    for (String q : new String[] {"recommendation", "preference", "status"}) m.put(q, quote);
+    LADDER = Collections.unmodifiableMap(m);
+  }
+
+  private static int rank (String intent, Object precision) {
+    List<String> l = LADDER.get(intent);
+    int i = l == null ? -1 : precision == null ? 0 : l.indexOf(precision);
+    if (i < 0) throw new Refused(NO_LINE, "unknown " + intent + " at " + precision);
+    return i;
+  }
+
+  private static final Set<String> POLICY_KEYS = Proto.set("circle", "contours", "intents", "trip_lead_days", "quotes_auto");
+
+  /** Whether [now] lets nobody learn more than [was] does (null: no policy yet, which allows nothing). */
+  static boolean narrows (Map<String, Object> was, Map<String, Object> now) {
+    Set<String> had = new HashSet<>(Circles.contours(was));
+    if (!had.containsAll(Circles.contours(now))) return false;
+    Map<String, String> before = Circles.intents(was);
+    for (Map.Entry<String, String> e : Circles.intents(now).entrySet()) if (rank(e.getKey(), e.getValue()) > rank(e.getKey(), before.get(e.getKey()))) return false;
+    long lead = was != null && was.get("trip_lead_days") instanceof Long ? (Long) was.get("trip_lead_days") : 0;
+    if (was != null && (Long) now.get("trip_lead_days") > lead) return false;
+    if (Boolean.TRUE.equals(now.get("quotes_auto")) && (was == null || !Boolean.TRUE.equals(was.get("quotes_auto")))) return false;
+    return true;
+  }
+
+  /**
+   * A policy.set's rows, every part of the signed body: who (the circle), each intent and its precision, each contour,
+   * the days before a trip shows, and whether quotes go without a look. A part with no row, an unknown one included,
+   * refuses the whole policy. A contour with no signed name is in it only while the policy lets nobody learn more.
+   */
+  private List<Line> policy (Map<String, Object> body, String newCircle) {
+    if (!body.keySet().equals(POLICY_KEYS) || !(body.get("circle") instanceof String) || !(body.get("contours") instanceof List)
+      || !(body.get("intents") instanceof Map) || !(body.get("trip_lead_days") instanceof Long) || !(body.get("quotes_auto") instanceof Boolean)) {
+      throw new Refused(WRONG_CHANGE, "a policy has exactly " + POLICY_KEYS);
+    }
+    String id = (String) body.get("circle");
+    boolean widens = !narrows(log.policy(id), body);
+    List<Line> out = new ArrayList<>();
+    out.add(new Line(newCircle != null ? newCircle : circle(id, widens), word("policy")));
+    Map<String, Object> intents = Dcbor.map(body.get("intents"), "intents");
+    for (Map.Entry<String, Object> e : intents.entrySet()) {
+      rank(e.getKey(), e.getValue());
+      if (!cw.has("intent." + e.getKey()) || !cw.has("precision." + e.getValue())) throw new Refused(NO_WORDS, e.getKey() + " " + e.getValue());
+      out.add(new Line(cw.intent(e.getKey()), cw.precision((String) e.getValue())));
+    }
+    if (intents.isEmpty()) out.add(new Line(word("whatTheyCanAsk"), cw.precision("none")));
+    Set<Object> seen = new HashSet<>();
+    for (Object c : (List<?>) body.get("contours")) {
+      if (!(c instanceof String) || !seen.add(c)) throw new Refused(WRONG_CHANGE, "a policy's contours are ids, each once");
+      out.add(new Line(contour(c, widens), word("whereFrom")));
+    }
+    out.add(new Line(word("tripLeadDays"), String.valueOf(body.get("trip_lead_days"))));
+    out.add(new Line(word("quotesAuto"), word(Boolean.TRUE.equals(body.get("quotes_auto")) ? "on" : "off")));
+    return out;
+  }
+
+  /** The rows a circle's policy leaf signs (a preset's too: from the policy itself, never from the server's line). */
+  public List<Line> policyLines (Map<String, Object> leaf) {
+    return policy(Dcbor.map(leaf.get("body"), "body"), null);
+  }
+
+  // ------------------------------------------------------------------------------------------ changes
+
+  /** What each button's envelope may carry beside its own op: one kind of change, with what belongs to it. */
+  private static final Map<String, Set<String>> CARRIES;
+
+  static {
+    Map<String, Set<String>> m = new HashMap<>();
+    for (String op : new String[] {"policy.set", "circle.delete", "owner.name", "settings.set", "trip.confirm", "stop.all", "lift.stop", "asks.undo",
+      "hold.lift", "auto_switch.set", "asker.invite", "asker.confirm", "asker.revoke", "asker.suspend", "approver.add", "approver.revoke",
+      "recovery.cancel", "contours.set", "statement.mark", "quote.mark", "policy.widen", "calendar.classify"}) m.put(op, Proto.set(op));
+    m.put("circle.name", Proto.set("circle.name", "policy.set"));             // a new circle comes with its empty policy
+    m.put("circle.members", Proto.set("circle.members", "policy.widen"));     // moving a person voids what was remembered
+    m.put("person.name", Proto.set("person.name", "circle.members"));         // a new person, put in a circle
+    m.put("asker.pending", Proto.set("asker.pending", "asker.nonce"));        // the device recorded first, then its code
+    CARRIES = Collections.unmodifiableMap(m);
+  }
+
+  /** What else a change's line needs, which its leaf names only by a hash or an id. */
+  public static final class Beside {
+    private final Map<String, String> texts = new HashMap<>();
+    private final Map<String, String> calendars = new HashMap<>();
+    private final Map<String, String> asks = new HashMap<>();
+
+    /** A fact's text, for quote.mark: found by its own hash, so another text never stands in for it. */
+    public Beside text (String text) {
+      texts.put(AskCard.textSha(text), text);
+      return this;
+    }
+
+    /** A calendar (its hash) as a verified digest question named it. */
+    public Beside calendar (String hash, String named) {
+      calendars.put(hash, named);
+      return this;
+    }
+
+    /** An ask's question, for Undo. */
+    public Beside ask (String ask, String question) {
+      asks.put(ask, question);
+      return this;
+    }
+  }
+
+  /** A change envelope: [leaves] under [op], [extra] beside it ({content: {hash: row}} or null). */
+  public Approved change (String op, List<Map<String, Object>> leaves, Map<String, Object> extra, Beside beside) {
+    Set<String> may = CARRIES.get(op);
+    if (may == null || leaves == null || leaves.isEmpty()) throw new Refused(WRONG_CHANGE, op);
+    Map<String, String> rows = rows(extra);
+    Set<String> used = new HashSet<>();
+    Beside b = beside == null ? new Beside() : beside;
+    List<Line> lines = new ArrayList<>();
+    // names this very envelope signs: a new circle's policy, a new person's circle
+    Map<String, String> made = new HashMap<>();
+    for (Map<String, Object> leaf : leaves) {
+      if (!"change".equals(leaf.get("t")) || !may.contains(leaf.get("op"))) throw new Refused(WRONG_CHANGE, op + " carries " + leaf.get("op"));
+      lines.addAll(lines(leaf, rows, used, made, b));
+    }
+    // desk-core takes an envelope's op from its first change
+    if (!op.equals(leaves.get(0).get("op"))) throw new Refused(WRONG_CHANGE, op + " without its own change");
+    if (!used.equals(rows.keySet())) throw new Refused(NO_LINE, "a text beside the change that nothing names");
+    return new Approved(op, leaves, extra, lines);
+  }
+
+  public Approved change (Map<String, Object> leaf) {
+    return change((String) leaf.get("op"), Collections.singletonList(leaf), null, null);
+  }
+
+  /** The content rows beside an envelope by hash, each checked against it. */
+  private static Map<String, String> rows (Map<String, Object> extra) {
+    Map<String, String> out = new LinkedHashMap<>();
+    if (extra == null) return out;
+    if (!extra.keySet().equals(Collections.singleton("content"))) throw new Refused(NO_LINE, "beside the change: " + extra.keySet());
+    for (Map.Entry<String, Object> e : Dcbor.map(extra.get("content"), "content").entrySet()) {
+      Map<String, Object> row = Dcbor.map(e.getValue(), "a row");
+      if (!row.keySet().equals(Proto.set("salt", "text")) || !(row.get("text") instanceof String) || !Proto.dhash(row).equals(e.getKey())) {
+        throw new Refused(WRONG_CHANGE, "a content row that is not its hash");
+      }
+      out.put(e.getKey(), (String) row.get("text"));
+    }
+    return out;
+  }
+
+  private String textOf (Object sha, Map<String, String> rows, Set<String> used) {
+    if (!(sha instanceof String)) return null;
+    if (rows.containsKey(sha)) {
+      used.add((String) sha);
+      return rows.get(sha);
+    }
+    return log.text((String) sha);
+  }
+
+  private static void exact (Map<String, Object> body, String... keys) {
+    if (!body.keySet().equals(Proto.set(keys))) throw new Refused(WRONG_CHANGE, "a body of " + body.keySet());
+  }
+
+  private static List<Line> one (String title, String detail) {
+    return new ArrayList<>(Collections.singletonList(new Line(title, detail)));
+  }
+
+  private Chains.Record latest (Map<String, Object> leaf) {
+    return log.state().latest((String) leaf.get("chain"), (String) leaf.get("obj"));
+  }
+
+  private String askerPerson (Object asker, boolean grants) {
+    CircleLog.Asker a = asker instanceof String ? log.askers().get(asker) : null;
+    return person(a == null ? null : a.person, grants);
+  }
+
+  /** One change leaf's lines. */
+  private List<Line> lines (Map<String, Object> leaf, Map<String, String> rows, Set<String> used, Map<String, String> made, Beside beside) {
+    Map<String, Object> b = Dcbor.map(leaf.get("body"), "body");
+    switch ((String) leaf.get("op")) {
+      case "circle.name": {
+        exact(b, "circle", "name_sha", "urgent");
+        String name = signed(textOf(b.get("name_sha"), rows, used), "the circle's new name");
+        made.put("circle:" + b.get("circle"), name);
+        List<Line> out = one(name, word("name"));
+        out.add(new Line(word("urgent"), word(Boolean.TRUE.equals(b.get("urgent")) ? "on" : "off")));
+        return out;
+      }
+      case "policy.set":
+        return policy(b, made.get("circle:" + b.get("circle")));
+      case "circle.members":
+        return members(b, made);
+      case "circle.delete":
+        exact(b, "circle");
+        return one(circle(b.get("circle"), false), word("delete"));
+      case "person.name": {
+        exact(b, "person", "name_sha");
+        String name = signed(textOf(b.get("name_sha"), rows, used), "the person's name");
+        made.put("person:" + b.get("person"), name);
+        return one(name, word("name"));
+      }
+      case "owner.name":
+        exact(b, "name", "lang");
+        return one(signed((String) b.get("name"), "his name"), word("displayName"));
+      case "settings.set":
+        return setting(b);
+      case "trip.confirm": {
+        exact(b, "trip", "sha", "contours", "deleted");
+        boolean deleted = Boolean.TRUE.equals(b.get("deleted"));
+        String text = textOf(b.get("sha"), rows, used);
+        String trip = text == null ? null : trip(text);
+        if (trip == null && !deleted) throw new Refused(NO_LINE, "a trip whose days and place are not here");
+        List<Line> out = one(trip == null ? unverified(null) : trip, word(deleted ? "delete" : "confirm"));
+        // a trip's contours only hold it back (§5.6), so an unsigned name is shown as one
+        for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, false), word("whereFrom")));
+        return out;
+      }
+      case "stop.all":
+        return one(word("stopAll"), null);
+      case "lift.stop":
+        return one(word("liftStop"), null);
+      case "asks.undo":
+        exact(b, "ask");
+        return one(word("undo"), AskText.line(beside.asks.get(b.get("ask"))));
+      case "hold.lift":
+        exact(b, "person");
+        return one(person(b.get("person"), true), word("releaseHold"));
+      case "auto_switch.set": {
+        exact(b, "circle", "intent", "on");
+        boolean on = Boolean.TRUE.equals(b.get("on"));
+        rank((String) b.get("intent"), null);
+        // off must never wait for a word
+        String state = on ? word("on") : words.get("off") == null ? cw.precision("none") : words.get("off");
+        List<Line> out = one(circle(b.get("circle"), on), word("autoSwitch"));
+        out.add(new Line(cw.intent((String) b.get("intent")), state));
+        return out;
+      }
+      case "asker.invite":
+        if (!log.pinned.equals(b.get("fingerprint"))) throw new Refused(WRONG_CHANGE, "an invite names another genesis");
+        return one(person(b.get("person"), true), word("invite"));
+      case "asker.pending":
+      case "asker.nonce":
+      case "asker.confirm":
+        return one(askerPerson(b.get("asker"), true), word("confirmDevice") + " " + Circles.fingerprint((String) b.get("cred_sha256")));
+      case "asker.revoke":
+        exact(b, "asker", "cred_sha256");
+        return one(askerPerson(b.get("asker"), false), b.get("cred_sha256") == null ? word("removePerson") : word("removeDevice") + " " + Circles.fingerprint((String) b.get("cred_sha256")));
+      case "asker.suspend":
+        exact(b, "asker", "on");
+        if (!Boolean.FALSE.equals(b.get("on"))) throw new Refused(NO_LINE, "a suspension has no button here");
+        return one(askerPerson(b.get("asker"), true), word("liftSuspension"));
+      case "approver.add":
+        if (!Proto.keyId((String) b.get("pub")).equals(b.get("key")) || !"hardware".equals(b.get("kind"))) throw new Refused(WRONG_CHANGE, "another key");
+        return one(Proto.shortFingerprint(Proto.hx(Proto.unb64u((String) b.get("pub")))), word("addDevice"));
+      case "approver.revoke": {
+        exact(b, "key");
+        String key = (String) b.get("key"), name = blankToNull(log.approverName(key));
+        return one(name == null ? key.substring(0, Math.min(8, key.length())) : name, word("removeDevice"));
+      }
+      case "recovery.cancel":
+        exact(b, "seq");
+        return one(word("newRecoveryCode"), word("cancelRotation"));
+      case "policy.widen":
+        // outside a card only taking one back: a widening is signed with the card it is about (decisions)
+        if (!Boolean.TRUE.equals(b.get("void"))) throw new Refused(WRONG_CHANGE, "a widening outside its card");
+        return one(person(b.get("person"), false), word("revoke") + ": " + (b.get("contour") instanceof String
+          ? cw.get("widen.contour", "contour", contour(b.get("contour"), false)) : cw.intent((String) b.get("intent"))));
+      case "calendar.classify": {
+        calendar(leaf);
+        String named = blankToNull(beside.calendars.get(b.get("calendar")));
+        if (named == null) throw new Refused(UNSIGNED_NAME, "no verified question named this calendar");
+        return one(named, word(calendarWord((String) b.get("class"))));
+      }
+      case "contours.set":
+        return contoursSet(leaf, b);
+      case "statement.mark":
+      case "quote.mark":
+        return mark(leaf, b, rows, used, beside);
+      default:
+        throw new Refused(NO_LINE, String.valueOf(leaf.get("op")));
+    }
+  }
+
+  private List<Line> members (Map<String, Object> b, Map<String, String> made) {
+    exact(b, "circle", "people");
+    Object id = b.get("circle");
+    List<String> had = id instanceof String ? log.members((String) id) : Collections.emptyList();
+    boolean adds = false;
+    List<Line> people = new ArrayList<>();
+    for (Object p : Dcbor.list(b.get("people"), "people")) {
+      boolean added = !had.contains(p);
+      adds |= added;
+      String name = made.get("person:" + p);
+      people.add(new Line(name != null ? name : person(p, added), word("members")));
+    }
+    for (String p : had) if (!Dcbor.list(b.get("people"), "people").contains(p)) {
+      String gone = words.get("removePerson");   // who leaves is said even without the word: taking someone out is never refused for it
+      people.add(new Line(person(p, false), gone == null ? cw.precision("none") : gone));
+    }
+    List<Line> out = one(circle(id, adds), people.isEmpty() ? cw.precision("none") : word("members"));
+    out.addAll(people);
+    return out;
+  }
+
+  private List<Line> setting (Map<String, Object> b) {
+    exact(b, "key", "value");
+    Object v = b.get("value");
+    switch (String.valueOf(b.get("key"))) {
+      case "digest": {
+        Map<String, Object> d = Dcbor.map(v, "digest");
+        exact(d, "times");
+        List<String> times = new ArrayList<>();
+        for (Object t : Dcbor.list(d.get("times"), "times")) times.add(signed((String) t, "a time"));
+        return one(word("digestTimes"), String.join(", ", times));
+      }
+      case "quiet": {
+        Map<String, Object> q = Dcbor.map(v, "quiet");
+        exact(q, "from", "to");
+        return one(word("quietHours"), AskText.line((String) q.get("from")) + "–" + AskText.line((String) q.get("to")));
+      }
+      default:
+        throw new Refused(NO_LINE, "the setting " + b.get("key"));
+    }
+  }
+
+  private List<Line> contoursSet (Map<String, Object> leaf, Map<String, Object> b) {
+    exact(b, "contours");
+    Map<Object, Map<String, Object>> had = new HashMap<>();
+    Chains.Record last = latest(leaf);
+    if (last != null && last.body().get("contours") instanceof List) for (Object o : (List<?>) last.body().get("contours")) {
+      Map<String, Object> c = Dcbor.map(o, "a contour");
+      had.put(c.get("id"), c);
+    }
+    List<Line> out = new ArrayList<>();
+    for (Object o : Dcbor.list(b.get("contours"), "contours")) {
+      Map<String, Object> c = Dcbor.map(o, "a contour"), was = had.get(c.get("id"));
+      exact(c, "id", "version", "never_out", "quotable_ok", "separate_storage", "deleted");
+      // a contour nobody was granted yet tells nobody anything; one that is here may only become stricter unsigned
+      boolean looser = was != null && (Boolean.TRUE.equals(was.get("never_out")) && !Boolean.TRUE.equals(c.get("never_out"))
+        || !Boolean.TRUE.equals(was.get("quotable_ok")) && Boolean.TRUE.equals(c.get("quotable_ok"))
+        || Boolean.TRUE.equals(was.get("deleted")) && !Boolean.TRUE.equals(c.get("deleted")));
+      List<String> flags = new ArrayList<>();
+      for (String f : new String[] {"never_out", "quotable_ok", "separate_storage", "deleted"}) if (Boolean.TRUE.equals(c.get(f))) flags.add(word("contour." + f));
+      out.add(new Line(contour(c.get("id"), looser), String.join(", ", flags)));
+    }
+    return out;
+  }
+
+  /** statement.mark and quote.mark: the text itself, then every circle and person who may be told, then its contours. */
+  private List<Line> mark (Map<String, Object> leaf, Map<String, Object> b, Map<String, String> rows, Set<String> used, Beside beside) {
+    boolean quote = "quote.mark".equals(leaf.get("op"));
+    Object sha = b.get(quote ? "sha256" : "sha");
+    if (quote) exact(b, "key", "sha256", "contours", "receivers"); else exact(b, "sha", "contours", "receivers");
+    String text = quote ? beside.texts.get(sha) : textOf(sha, rows, used);
+    List<Line> out = one(signed(text, "the text he shares"), null);
+    Map<String, Object> to = Dcbor.map(b.get("receivers"), "receivers");
+    exact(to, "circles", "people");
+    Chains.Record last = latest(leaf);
+    Map<String, Object> was = last != null && last.body().get("receivers") instanceof Map ? Dcbor.map(last.body().get("receivers"), "receivers") : Collections.emptyMap();
+    boolean grants = last == null || !java.util.Objects.equals(last.body().get(quote ? "sha256" : "sha"), sha)
+      || !java.util.Objects.equals(last.body().get("contours"), b.get("contours"));
+    for (String k : new String[] {"circles", "people"}) for (Object r : Dcbor.list(to.get(k), k)) {
+      boolean added = !(was.get(k) instanceof List) || !((List<?>) was.get(k)).contains(r);
+      grants |= added;
+    }
+    for (Object c : Dcbor.list(to.get("circles"), "circles")) out.add(new Line(circle(c, grants), word("circle")));
+    for (Object p : Dcbor.list(to.get("people"), "people")) out.add(new Line(person(p, grants), word("people")));
+    if (out.size() == 1) out.add(new Line(word("circle"), cw.precision("none")));
+    boolean told = out.size() > 1 && !(Dcbor.list(to.get("circles"), "circles").isEmpty() && Dcbor.list(to.get("people"), "people").isEmpty());
+    for (Object c : Dcbor.list(b.get("contours"), "contours")) out.add(new Line(contour(c, grants && told), word("whereFrom")));
+    return out;
+  }
+
+  /** A trip's content on one line, "21 Jan – 27 Jan, Marvelia, Port Ostrin"; null when it is not a trip. */
+  public static String trip (String content) {
+    String[] p = tripParts(content);
+    return p == null ? null : p[0] + ", " + p[1];
+  }
+
+  /** A trip's days ("21 Jan – 27 Jan 2027") and its place; null when the content is not a trip with both. */
+  public static String[] tripParts (String content) {
+    try {
+      JSONObject o = new JSONObject(content);
+      String days = days(o.optString("from"), o.optString("to"));
+      String country = AskText.line(o.optString("country")), city = o.opt("city") instanceof String ? AskText.line(o.optString("city")) : "";
+      return days == null || country.isEmpty() ? null : new String[] {days, city.isEmpty() ? country : country + ", " + city};
+    } catch (JSONException | NullPointerException e) {
+      return null;
+    }
+  }
+
+  /** The days [from]..[to] (YYYY-MM-DD) as he reads them ("21 Jan – 27 Jan 2027"), or null for no days. */
+  public static String days (String from, String to) {
+    String a = from == null ? null : When.day(from), b = to == null ? null : When.day(to);
+    if (a == null || b == null) return null;
+    // each day kept on one line: a narrow screen breaks at the dash, never inside a day
+    a = When.unbreakable(a);
+    b = When.unbreakable(b);
+    return a.equals(b) ? a : a + " – " + b;
+  }
+
+  // ------------------------------------------------------------------------------------------ the digest's questions
+
+  private static final java.util.regex.Pattern HASH = java.util.regex.Pattern.compile("[0-9a-f]{64}");
+
+  /** Throws unless [leaf] is exactly one calendar's calendar.classify. */
+  private static void calendar (Map<String, Object> leaf) {
+    Map<String, Object> b = Dcbor.map(leaf.get("body"), "body");
+    exact(b, "calendar", "class");
+    Object h = b.get("calendar");
+    if (!(h instanceof String) || !HASH.matcher((String) h).matches() || !("calendar:" + h).equals(leaf.get("obj"))
+      || !"changes".equals(leaf.get("chain")) || calendarWord(String.valueOf(b.get("class"))) == null) {
+      throw new Refused(WRONG_CHANGE, "not one calendar's class");
+    }
+  }
+
+  /** The words key of a calendar's class, or null for a class there is none of. */
+  static String calendarWord (String cls) {
+    switch (cls) {
+      case "mine": return "mine";
+      case "shared": return "shared";
+      case "not_mine": return "notMine";
+      default: return null;
+    }
+  }
+
+  /**
+   * An answer's button, worded by what it signs: never the label the question came with. Null when the answer's word
+   * did not come (its button is left out).
+   */
+  public static String answerLabel (Digest.Answer a, Words w) {
+    switch (a.op) {
+      case "calendar.classify": return w.get(calendarWord((String) a.body.get("class")));
+      case "calendar.seen": return w.get("seenAll");
+      case "quote.mark": return w.get("withdrawQuote");
+      default: return null;
+    }
+  }
+
+  /** A calendar change's row: its title (or, removed, what became of it), then its day and time. */
+  public static Line entryLine (Digest.Entry e) {
+    String when = e.date + ", " + e.time;
+    return e.title.isEmpty() ? new Line(e.label, when) : new Line(e.title, e.label + " \u00b7 " + when);
+  }
+
+  /** One tap on a digest question's answer: the change the checked question holds, and the lines it showed. */
+  public Approved answer (Digest.Question q, Digest.Answer a) {
+    if (!q.answers.contains(a)) throw new Refused(WRONG_CHANGE, "an answer of another question");
+    String label = answerLabel(a, words);
+    if (label == null) throw new Refused(NO_WORDS, a.op);
+    List<Line> lines = one(q.name.isEmpty() ? q.text : q.name, label);
+    for (Digest.Entry e : q.entries) lines.add(entryLine(e));
+    return new Approved(a.op, Collections.singletonList(Proto.changeLeaf(a.chain, a.op, a.obj, log.version(a.chain, a.obj), a.body)), null, lines);
+  }
+
+  // ------------------------------------------------------------------------------------------ texts and decisions
+
+  /** A text he wrote, signed to be checked or tried (a text leaf): the leaf must be this very text's. */
+  public Approved text (String op, Map<String, Object> leaf, Map<String, Object> extra) {
+    String text;
+    Object sha;
+    if ("draft.check".equals(op)) {
+      exact(extra, "text", "lang");
+      text = (String) extra.get("text");
+      sha = AskCard.bodySha(text);
+    } else if ("preview".equals(op)) {
+      exact(extra, "ask");
+      Map<String, Object> ask = Dcbor.map(extra.get("ask"), "ask");
+      text = (String) ask.get("text");
+      sha = Proto.askSha256(ask);
+    } else throw new Refused(WRONG_CHANGE, op);
+    if (!"text".equals(leaf.get("t")) || !sha.equals(leaf.get("sha256"))) throw new Refused(WRONG_CHANGE, "another text");
+    return new Approved(op, Collections.singletonList(leaf), extra, one(signed(text, "his text"), null));
+  }
+
+  /** One card's decision. */
+  public Approved decision (AskCard card, AskCard.Send send) {
+    return decisions(Collections.singletonList(card), Collections.singletonList(send));
+  }
+
+  /**
+   * The decisions of [cards], each with its [sends]: for each, the exact text that goes and to whom, the same in his
+   * language when it differs, every part left out, and what is remembered with it.
+   */
+  public Approved decisions (List<AskCard> cards, List<AskCard.Send> sends) {
+    if (cards.isEmpty() || cards.size() != sends.size()) throw new Refused(NO_LINE, "no card");
+    String heads = log.heads().get("approvers");
+    List<Map<String, Object>> leaves = new ArrayList<>();
+    List<Line> lines = new ArrayList<>();
+    for (int i = 0; i < cards.size(); i++) {
+      leaves.addAll(cards.get(i).leaves(sends.get(i), heads));
+      lines.addAll(decisionLines(cards.get(i), sends.get(i)));
+    }
+    return new Approved(Circles.decideOp(leaves), leaves, null, lines);
+  }
+
+  /** What [send] of [card] sends, in lines. */
+  public List<Line> decisionLines (AskCard card, AskCard.Send send) {
+    String who = person(card.person(), true);
+    String[] t = card.texts(send);
+    if (!AskText.readable(t[0]) || !AskText.line(t[1]).isEmpty() && !AskText.readable(t[1])) throw new Refused(NO_LINE, "a text that does not read as it is");
+    List<Line> out = one(t[0], word("askerWillSee", "person", who));
+    if (!AskText.line(t[1]).isEmpty() && !t[1].equals(t[0])) out.add(new Line(t[1], word("label.inYourLanguage")));
+    for (Map<String, Object> p : card.leftOut(send)) {
+      out.add(new Line(cw.intent(AskCard.str(p, "intent")), word("leftOut")));
+    }
+    if (send.substituteLeaf != null) throw new Refused(NO_LINE, "a question he sorted himself");
+    if (send.widenLeaf != null) {
+      card.checkWiden(send.widenLeaf);
+      Map<String, Object> b = Dcbor.map(send.widenLeaf.get("body"), "body");
+      boolean once = Boolean.TRUE.equals(b.get("once"));
+      if (b.get("contour") instanceof String) out.add(new Line(cw.get("widen.contour", "contour", contour(b.get("contour"), true)), who));
+      else out.add(new Line(cw.get(once ? "widen.once" : "widen.confirm", "person", who, "intent", cw.intent((String) b.get("intent")),
+        "precision", cw.precision((String) b.get("precision"))), null));
+    }
+    return out;
+  }
+}

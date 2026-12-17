@@ -84,6 +84,13 @@ public final class CircleWords {
     return w != null ? w : get("intent.other");
   }
 
+  /** Several intents in one answer ("availability,plans", as desk-core joins them): each in its own word. */
+  public String intents (String ids) {
+    java.util.Set<String> out = new java.util.LinkedHashSet<>();
+    for (String id : ids.split(",")) out.add(intent(id));
+    return String.join(", ", out);
+  }
+
   public String precision (String id) {
     String w = get("precision." + id);
     return w != null ? w : get("precision.none");

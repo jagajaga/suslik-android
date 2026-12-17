@@ -187,7 +187,8 @@ public final class Circles {
   /** Whether a suspended device may sign [op] with [leaves]: the op and every leaf's are among [SUSPENDED_OPS]. */
   public static boolean suspendedMaySign (String op, List<Map<String, Object>> leaves) {
     if (!SUSPENDED_OPS.contains(op)) return false;
-    for (Map<String, Object> l : leaves) if (!"change".equals(l.get("t")) || !SUSPENDED_OPS.contains(l.get("op"))) return false;
+    // the chain's own rule (Chains.narrows): an asker.suspend with on: false lifts one, which a suspended device may not
+    for (Map<String, Object> l : leaves) if (!"change".equals(l.get("t")) || !Chains.narrows((String) l.get("chain"), l.get("op"), l.get("body"))) return false;
     return true;
   }
 
@@ -250,41 +251,42 @@ public final class Circles {
   /** A request the app sends (or queues): method, path, JSON body, and the Idempotency-Key it keeps on every try. */
   public static final class Write {
     public final String method, path, body, idem;
-    /** What it is about (an ask, a person), for the screens' overlays and to drop a newer duplicate. */
+    /** What it is about (an ask, a person), for the screens' overlays. */
     public final String about;
-    /** Also posted on the direct narrowing path (desk-gate's /v1/narrow on the asker host). */
-    public final boolean direct;
-    /** Only once the server is reachable: refused offline with words.needsServer (§15.4). */
-    public final boolean needsServer;
-    /** A 409 `heads` refused it: it waits at the head of the queue until it is signed again at the current heads. */
-    public final boolean resign;
+    /** What it does, in the lines he signed: shown again when it must be signed again, and while it waits. Empty: unsigned. */
+    public final String shown;
+    /** A 409 `heads` refused it and named these heads: it waits to be signed again at the current ones. Null: it does not. */
+    public final Map<String, String> resignAt;
     /** It was signed again once already (its one retry): another refusal is shown, never retried. */
     public final boolean resigned;
 
-    public Write (String method, String path, String body, String about, boolean direct, boolean needsServer) {
-      this(method, path, body, about, direct, needsServer, java.util.UUID.randomUUID().toString(), false, false);
+    public Write (String method, String path, String body, String about, String shown) {
+      this(method, path, body, about, shown, java.util.UUID.randomUUID().toString(), null, false);
     }
 
-    Write (String method, String path, String body, String about, boolean direct, boolean needsServer, String idem, boolean resign, boolean resigned) {
+    private Write (String method, String path, String body, String about, String shown, String idem, Map<String, String> resignAt, boolean resigned) {
       this.method = method;
       this.path = path;
       this.body = body;
       this.about = about;
-      this.direct = direct;
-      this.needsServer = needsServer;
+      this.shown = shown == null ? "" : shown;
       this.idem = idem;
-      this.resign = resign;
+      this.resignAt = resignAt;
       this.resigned = resigned;
     }
 
-    /** The same write, waiting to be signed again at the current heads. */
-    public Write needsResign () {
-      return new Write(method, path, body, about, direct, needsServer, idem, true, resigned);
+    public boolean resign () {
+      return resignAt != null;
+    }
+
+    /** The same write, waiting to be signed again: the server refused it at [heads], which it names. */
+    public Write needsResign (Map<String, String> heads) {
+      return new Write(method, path, body, about, shown, idem, new LinkedHashMap<>(heads), resigned);
     }
 
     /** The same write signed again ([newBody]: a new envelope, so a new Idempotency-Key): its one retry is spent. */
     public Write resignedAs (String newBody) {
-      return new Write(method, path, newBody, about, direct, needsServer, java.util.UUID.randomUUID().toString(), false, true);
+      return new Write(method, path, newBody, about, shown, java.util.UUID.randomUUID().toString(), null, true);
     }
 
     /**
@@ -297,31 +299,102 @@ public final class Circles {
         JSONObject b = new JSONObject(body);
         JSONObject env = b.optJSONObject("env");
         if (env != null && approverOp(env.opt("op"))) return true;
-        JSONArray ls = b.optJSONArray("leaves");
-        for (int i = 0; ls != null && i < ls.length(); i++) {
-          JSONObject item = ls.optJSONObject(i);
-          JSONObject leaf = item == null ? null : item.optJSONObject("leaf");
-          if (leaf != null && approverLeaf(leaf.opt("chain"), leaf.opt("op"))) return true;
-        }
+        for (JSONObject leaf : leaves(b)) if (approverLeaf(leaf.opt("chain"), leaf.opt("op"))) return true;
       } catch (JSONException e) {
         return false;
       }
       return false;
     }
 
+    /** Whether it only narrows, so it also goes straight to desk-gate ({@link #narrowing}). */
+    public boolean narrows () {
+      if (body == null) return false;
+      try {
+        List<JSONObject> ls = leaves(new JSONObject(body));
+        for (JSONObject l : ls) {
+          JSONObject b = l.optJSONObject("body");
+          if (!narrowing(l.opt("t"), l.opt("op"), b == null ? null : b.opt("on"))) return false;
+        }
+        return !ls.isEmpty();
+      } catch (JSONException e) {
+        return false;
+      }
+    }
+
+    private static List<JSONObject> leaves (JSONObject b) {
+      List<JSONObject> out = new ArrayList<>();
+      JSONArray ls = b.optJSONArray("leaves");
+      for (int i = 0; ls != null && i < ls.length(); i++) {
+        JSONObject item = ls.optJSONObject(i), leaf = item == null ? null : item.optJSONObject("leaf");
+        if (leaf != null) out.add(leaf);
+      }
+      return out;
+    }
+
     JSONObject json () throws JSONException {
-      return new JSONObject().put("method", method).put("path", path).put("body", body).put("about", about)
-        .put("direct", direct).put("needsServer", needsServer).put("idem", idem).put("resign", resign).put("resigned", resigned);
+      JSONObject o = new JSONObject().put("method", method).put("path", path).put("body", body).put("about", about).put("shown", shown)
+        .put("idem", idem).put("resigned", resigned);
+      if (resignAt != null) o.put("resignAt", new JSONObject(resignAt));
+      return o;
     }
 
     static Write of (JSONObject o) {
-      return new Write(o.optString("method"), o.optString("path"), o.optString("body"), o.optString("about"),
-        o.optBoolean("direct"), o.optBoolean("needsServer"), o.optString("idem"), o.optBoolean("resign"), o.optBoolean("resigned"));
+      Map<String, String> at = null;
+      JSONObject h = o.optJSONObject("resignAt");
+      // an older version kept only that it waits: it names no heads, so it is sent once more and the answer names them
+      if (h != null) {
+        at = new LinkedHashMap<>();
+        for (java.util.Iterator<String> i = h.keys(); i.hasNext(); ) {
+          String k = i.next();
+          at.put(k, h.optString(k));
+        }
+      }
+      return new Write(o.optString("method"), o.optString("path"), o.optString("body"), o.optString("about"), o.optString("shown"),
+        o.optString("idem"), at, o.optBoolean("resigned"));
     }
 
     @Override public String toString () {
       return method + " " + path + " (" + about + ")";
     }
+  }
+
+  /** What desk-gate takes on its direct path (frontdesk/gate.py NARROW_OPS): only what takes something away. */
+  private static final java.util.Set<String> NARROW_OPS = Proto.set("asker.revoke", "approver.revoke", "auto_switch.set", "stop.all", "asks.undo");
+
+  private static boolean narrowing (Object t, Object op, Object on) {
+    return "change".equals(t) && op instanceof String && NARROW_OPS.contains(op) && (!"auto_switch.set".equals(op) || Boolean.FALSE.equals(on));
+  }
+
+  /** Whether every one of [leaves] only narrows: then the same envelope also goes straight to desk-gate, whatever screen signed it. */
+  public static boolean narrows (List<Map<String, Object>> leaves) {
+    for (Map<String, Object> l : leaves) if (!narrowing(l.get("t"), l.get("op"), AskCard.map(l.get("body")).get("on"))) return false;
+    return !leaves.isEmpty();
+  }
+
+  /**
+   * [leaves] to be signed at another approvers head: a decision's page leaf names the head its envelope is signed at
+   * (desk-core and the gate refuse another), and its sender leaf names the page leaf; everything else stays as he saw it.
+   */
+  public static List<Map<String, Object>> rebound (List<Map<String, Object>> leaves, String headsApprovers) {
+    Map<String, String> moved = new java.util.HashMap<>();
+    List<Map<String, Object>> out = new ArrayList<>();
+    for (Map<String, Object> l : leaves) {
+      if ("decision.page".equals(l.get("t"))) {
+        Map<String, Object> page = new LinkedHashMap<>(l);
+        page.put("heads_approvers", headsApprovers);
+        moved.put(Proto.hex(Proto.leafHash(l)), Proto.hex(Proto.leafHash(page)));
+        l = page;
+      }
+      out.add(l);
+    }
+    for (int i = 0; i < out.size(); i++) {
+      Map<String, Object> l = out.get(i);
+      if (!"decision.sender".equals(l.get("t")) || !moved.containsKey(l.get("page_leaf"))) continue;
+      Map<String, Object> sender = new LinkedHashMap<>(l);
+      sender.put("page_leaf", moved.get(l.get("page_leaf")));
+      out.set(i, sender);
+    }
+    return out;
   }
 
   /** The signed wire envelope as a request body, plus [extra] fields (content rows, a blob, a text). */
@@ -743,81 +816,40 @@ public final class Circles {
       "precision", w.precision(AskCard.str(widen, "precision")));
   }
 
-  // ------------------------------------------------------------------------------------------ the queue
+  /**
+   * A decided answer's line (an item's `decided` {state, slot_at, line}): desk-core's words, with the time it goes at
+   * once the gate has said ({time} in them, or after them). Until then slot_at is null and no time is shown, never one
+   * made up here, and never words with a hole in them.
+   */
+  public static String decidedLine (Map<String, Object> decided) {
+    Object slot = decided.get("slot_at");
+    return slot instanceof Long ? filled(AskCard.str(decided, "line"), "time", me.jagajaga.suslik.core.When.when((Long) slot / 1000)) : filled(AskCard.str(decided, "line"));
+  }
+
+  private static final java.util.regex.Pattern HOLE = java.util.regex.Pattern.compile("\\{[A-Za-z0-9_]+\\}");
 
   /**
-   * Signed writes that wait for the server (§15.4): decisions signed at once ("Will send when you are online"),
-   * narrowings, and the other changes; each keeps its Idempotency-Key on every try and across restarts, oldest first.
+   * A word or line of the server's as it is shown: its {placeholders} filled from [kv] (name, value, …). Null when it is
+   * blank or one is left: the control or line is left out, and words with a hole in them never reach the screen.
    */
-  public static final class Queue {
-    private final List<Write> items = new ArrayList<>();
-
-    public static Queue parse (String json) {
-      Queue q = new Queue();
-      if (json == null || json.isEmpty()) return q;
-      try {
-        JSONArray a = new JSONArray(json);
-        for (int i = 0; i < a.length(); i++) q.items.add(Write.of(a.getJSONObject(i)));
-      } catch (JSONException e) {
-        // a broken copy is dropped
-      }
-      return q;
+  public static String filled (String line, String... kv) {
+    if (line == null || line.trim().isEmpty()) return null;
+    Map<String, String> with = new LinkedHashMap<>();
+    for (int i = 0; i + 1 < kv.length; i += 2) if (kv[i + 1] != null) with.put(kv[i], kv[i + 1]);
+    // one pass: a name that itself reads "{date}" is a name, not a hole
+    java.util.regex.Matcher m = HOLE.matcher(line);
+    StringBuffer out = new StringBuffer();
+    while (m.find()) {
+      String k = m.group().substring(1, m.group().length() - 1);
+      if (!with.containsKey(k)) return null;
+      m.appendReplacement(out, java.util.regex.Matcher.quoteReplacement(with.get(k)));
     }
+    return m.appendTail(out).toString();
+  }
 
-    public String toJson () {
-      JSONArray a = new JSONArray();
-      try {
-        for (Write w : items) a.put(w.json());
-      } catch (JSONException e) {
-        throw new IllegalStateException(e);
-      }
-      return a.toString();
-    }
-
-    /** Keeps [w]; false for what needs the server or is an approver change (never queued: refused offline instead). */
-    public boolean add (Write w) {
-      if (w.needsServer || w.approverChange()) return false;
-      items.add(w);
-      return true;
-    }
-
-    /** Drops every approver change an older app version queued (signed then, stale now) and returns them. */
-    public List<Write> dropApproverChanges () {
-      List<Write> gone = new ArrayList<>();
-      for (Write w : items) if (w.approverChange()) gone.add(w);
-      items.removeAll(gone);
-      return gone;
-    }
-
-    public List<Write> items () {
-      return Collections.unmodifiableList(items);
-    }
-
-    public Write first () {
-      return items.isEmpty() ? null : items.get(0);
-    }
-
-    public void done (Write w) {
-      items.remove(w);
-    }
-
-    /** Puts [now] where [was] waits (a write marked for, or given, its new signature); false when [was] is gone. */
-    public boolean replace (Write was, Write now) {
-      int i = items.indexOf(was);
-      if (i < 0) return false;
-      items.set(i, now);
-      return true;
-    }
-
-    public int size () {
-      return items.size();
-    }
-
-    /** Whether something about [about] (an ask id, a person) waits: the card says "Will send when you are online". */
-    public boolean waiting (String about) {
-      for (Write w : items) if (w.about != null && w.about.contains(about)) return true;
-      return false;
-    }
+  /** Undo is there until the answer has gone (queued, or held while its asker is suspended), whatever is known of when. */
+  public static boolean undoable (Map<String, Object> decided) {
+    return "queued".equals(decided.get("state")) || "suspended".equals(decided.get("state"));
   }
 
   /** Lost connection (not a refusal): the write stays queued. */

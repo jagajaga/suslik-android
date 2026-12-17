@@ -14,7 +14,7 @@ import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.Dcbor
 import me.jagajaga.suslik.core.circles.Digest
 import me.jagajaga.suslik.core.circles.DigestGroups
-import me.jagajaga.suslik.core.circles.Proto
+import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
 import me.jagajaga.suslik.settings.SusDemo
 import me.jagajaga.suslik.settings.addCard
@@ -44,7 +44,7 @@ private val HELD_WHOLE = setOf("suspended", "no_approval")
  * words" component (with a machine translation inside it, labelled), the person and circle from the verified log, the
  * outgoing body and the owner-language preview exactly as signed, the parts without a draft and why, risk lines and
  * the ready line in the app's own words (ready worked out here from signed inputs), the previous ask, and Send, Edit,
- * Deny, Remember and More. A card that fails verification says so (card.failed) and offers only Deny.
+ * Deny and More. A card that fails verification says so (card.failed) and offers only Deny.
  */
 // feature: asks.list, asks.decide, asks.dismiss, asks.digest, asks.undo, asks.release_hold
 class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib), SusSection {
@@ -53,8 +53,8 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
 
   private var digest: JSONObject? = null
   private var cards: List<AskCard> = emptyList()
-  /** Opened digest questions: id → (the question, its answers). */
-  private val opened = LinkedHashMap<String, Map<String, Any>>()
+  /** The digest's questions that checked out, and how many did not. */
+  private var opened: Digest.Opened? = null
 
   override fun getName(): CharSequence = answer?.optString("title")?.takeIf { it.isNotEmpty() } ?: SusCirclesStore.asksTitle(context()).orEmpty()
 
@@ -63,9 +63,9 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     banners()
     SusCirclesStore.logFailure?.let { text(cw.get("card.failed"), true) }
     val a = answer ?: return@buildList
-    a.optJSONObject("banner")?.let { text(it.optString("text"), it.optString("tone") == "warning") }
+    a.optJSONObject("banner")?.let { text(line(it, "text"), it.optString("tone") == "warning") }
     digest?.let { d -> digestCard(d) }
-    if (cards.isEmpty()) text(a.optString("empty"))
+    if (cards.isEmpty()) text(line(a, "empty"))
     for (c in cards) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard(cardRows(c))
@@ -74,7 +74,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     if (collapsed != null && collapsed.length() > 0) {
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
       addCard((0 until collapsed.length()).mapNotNull { collapsed.optJSONObject(it) }.map { o ->
-        row(R.id.btn_suslikAsksCollapsed, R.drawable.baseline_group_24, o.optString("line"), null, SusMemoryRows.AMBER, o)
+        row(R.id.btn_suslikAsksCollapsed, R.drawable.baseline_group_24, line(o, "line", "person" to personName(o.optString("person"))).orEmpty(), null, SusMemoryRows.AMBER, o)
       })
     }
   }
@@ -99,11 +99,10 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     if (lines != null) for (i in 0 until lines.length()) {
       val l = lines.optJSONObject(i) ?: continue
       if (whole && DigestGroups.grouped(l.optString("id"))) continue
-      l.optString("text").takeIf { it.isNotEmpty() }?.let { out += it }
+      line(l, "text")?.let { out += it }
     }
     if (whole) {
-      val queue = SusCirclesStore.queue(context())
-      out += DigestGroups.lines(DigestGroups.count(cards) { queue.waiting(it) }, a?.optJSONObject("words"))
+      out += DigestGroups.lines(DigestGroups.count(cards) { SusCirclesStore.waiting(context(), it) }, a?.optJSONObject("words"))
     }
     return out
   }
@@ -112,22 +111,32 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     val rows = ArrayList<ListItem>()
     val ready = cards.filter { it.ok() && it.ready }
     rows += row(R.id.btn_suslikAsksDigest, R.drawable.baseline_inbox_24, d.optString("title"),
-      listOfNotNull(d.optString("text").ifEmpty { null }, asksLine()).joinToString("\n").ifEmpty { null }, SusMemoryRows.BLUE)
+      listOfNotNull(line(d, "text"), asksLine()).joinToString("\n").ifEmpty { null }, SusMemoryRows.BLUE)
     if (mayApprove() && ready.isNotEmpty()) wn("sendReady", ready.size)?.let { rows += button(R.id.btn_suslikAsksSendReady, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN) }
     for (line in digestLines(d)) rows += row(R.id.btn_suslikAsksDigestLine, R.drawable.baseline_info_24, line, null, SusMemoryRows.GREY)
-    for ((id, q) in opened) {
-      rows += row(R.id.btn_suslikAsksQuestion, R.drawable.baseline_help_outline_24, q["text"] as? String ?: "", q["detail"] as? String, SusMemoryRows.AMBER)
-      if (!mayApprove()) continue
-      @Suppress("UNCHECKED_CAST")
-      val answers = (q["answers"] as? List<Any>)?.mapNotNull { it as? Map<String, Any> }.orEmpty()
-      rows += chipsRow(R.id.btn_suslikAsksQuestionChips, Chips(answers.map { ans ->
-        SusChipsView.Chip(0, ans["label"] as? String ?: "") to { answerQuestion(id, ans) }
-      }))
-    }
+    // a question that did not check out is never shown as one, and its absence is said
+    opened?.takeIf { it.failed > 0 }?.let { rows += row(R.id.btn_suslikAsksQuestion, R.drawable.baseline_error_24, w("digest.unverified") ?: cw.get("card.failed").orEmpty(), null, SusMemoryRows.RED, negative = true) }
+    for (q in opened?.questions.orEmpty()) rows += questionRows(q)
     addCard(rows)
     // phase 3: what went out automatically today and what fell back to him, opened from the sealed parts (§6, digest),
     // a card of its own
     d.optJSONObject("summary")?.let { s -> addCard(summaryRows(s)) }
+  }
+
+  /**
+   * One question: its text, then everything its answer would sign, a row each ("Seen all": every calendar change), and
+   * its answers, each button worded by what it signs ([Signing.answerLabel]), never by the question.
+   */
+  private fun questionRows(q: Digest.Question): List<ListItem> {
+    val rows = ArrayList<ListItem>()
+    // a calendar's own name as the question has it, when its text does not already say it
+    val lines = listOf(q.name, if (q.entries.isEmpty()) q.detail else "").filter { it.isNotEmpty() && it !in q.text }.joinToString("\n")
+    rows += row(R.id.btn_suslikAsksQuestion, R.drawable.baseline_help_outline_24, q.text, lines.ifEmpty { null }, SusMemoryRows.AMBER)
+    for (e in q.entries) Signing.entryLine(e).let { rows += row(R.id.btn_suslikAsksQuestion, R.drawable.baseline_access_time_24, it.title, it.detail, SusMemoryRows.GREY) }
+    if (mayApprove()) rows += chipsRow(R.id.btn_suslikAsksQuestionChips, Chips(q.answers.mapNotNull { a ->
+      Signing.answerLabel(a) { key -> w(key) }?.let { SusChipsView.Chip(0, it) to { answerQuestion(q, a, it) } }
+    }))
+    return rows
   }
 
   /**
@@ -144,7 +153,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     for (x in sum.sent) {
       val who = personName(x["person"] as String)
       val body = x["body"] as String
-      rows += row(R.id.btn_suslikAsksSummaryLine, R.drawable.baseline_send_24, who + " · " + cw.intent(x["intent"] as String).orEmpty(),
+      rows += row(R.id.btn_suslikAsksSummaryLine, R.drawable.baseline_send_24, who + " · " + cw.intents(x["intent"] as String),
         me.jagajaga.suslik.core.circles.AskText.foreign(body), SusMemoryRows.GREY)
       // the same answer in his own language (desk-core's preview), as on a card, when it differs from what went
       (x["preview"] as? String)?.takeIf { it.isNotBlank() && it != body }?.let {
@@ -172,11 +181,12 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
       return rows
     }
     val circle = circleName(SusCirclesStore.log(context())?.circleOf(c.person()))
-    val queued = SusCirclesStore.queue(context()).waiting(c.ask())
-    val decided = c.item["decided"] as? Map<*, *>
+    val queued = SusCirclesStore.waiting(context(), c.ask())
+    @Suppress("UNCHECKED_CAST")
+    val decided = c.item["decided"] as? Map<String, Any?>
     val status = when {
       queued -> w("willSendOnline")
-      decided != null -> decided["line"] as? String
+      decided != null -> Circles.decidedLine(decided)
       c.state() == "changed" -> w("askChanged")
       else -> cw.ready(c.readyCode, person)
     }
@@ -185,11 +195,7 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     rows += foreign(R.id.btn_suslikAsksQuestionText, c.questionText(), c.translations().firstOrNull()?.get("text") as? String, c)
     if (c.noAi()) cw.get("card.no_ai", "person", person)?.let { rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY) }
     rows += answerRows(c, person, c)
-    for (p in c.parts()) {
-      if (p["status"] == "draft") continue
-      rows += row(R.id.btn_suslikAsksPart, R.drawable.baseline_help_outline_24, cw.intent(p["intent"] as? String ?: "other").orEmpty(),
-        cw.reason(p["reason"] as? String ?: "other", person), SusMemoryRows.GREY)
-    }
+    rows += leftOutRows(c)
     // a card held as a whole (suspended, no_approval) says why once, the way a hold is said, unless a part already
     // does or the status line above already reads the same
     if (c.readyCode in HELD_WHOLE && c.parts().none { it["status"] != "draft" && it["reason"] == c.readyCode }) {
@@ -205,35 +211,36 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     c.widen()?.let { wd ->
       Circles.widenLine(wd, cw, person, null)?.let { rows += row(R.id.btn_suslikAsksWiden, R.drawable.baseline_add_24, it, null, SusMemoryRows.PURPLE) }
     }
-    (c.item["learned"] as? Map<*, *>)?.let { l -> (l["line"] as? String)?.let { rows += row(R.id.btn_suslikAsksLearned, R.drawable.baseline_info_24, w("learnedFrom") ?: it, it, SusMemoryRows.PURPLE) } }
+    (c.item["learned"] as? Map<*, *>)?.let { l -> Circles.filled(l["line"] as? String)?.let { rows += row(R.id.btn_suslikAsksLearned, R.drawable.baseline_info_24, w("learnedFrom") ?: it, it, SusMemoryRows.PURPLE) } }
     (c.item["previous"] as? Map<*, *>)?.let { p ->
       val q = me.jagajaga.suslik.core.circles.AskText.foreign(p["question"] as? String ?: "")
       val when_ = (p["at"] as? Long)?.let { When.day(it / 1000) }
       rows += row(R.id.btn_suslikAsksPrevious, R.drawable.baseline_history_24, q, listOfNotNull(p["body"] as? String, when_).joinToString("\n").ifEmpty { null }, SusMemoryRows.GREY)
     }
     if (mayApprove() && !queued && c.state() == "open" && decided == null) rows += chipsRow(R.id.btn_suslikAsksChips, Chips(actions(c)))
-    if (decided != null && decided["state"] == "queued") w("undo")?.let { u -> rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_undo_24, u) to { undo(c) }))) }
+    if (decided != null && Circles.undoable(decided)) w("undo")?.let { u -> rows += chipsRow(R.id.btn_suslikAsksChips, Chips(listOf(SusChipsView.Chip(R.drawable.baseline_undo_24, u) to { undo(c) }))) }
     return rows
   }
 
-  /** Send, Edit, Deny, Remember (when offered), More; each only when the answer words it. */
+  /**
+   * Send, Edit, Deny, More; each only when the answer words it. "Remember" and "Send at this precision once" have no
+   * button yet (core [Signing] signs either only with every line it needs).
+   */
   private fun actions(c: AskCard): List<Pair<SusChipsView.Chip, () -> Unit>> = buildList {
     // a held card is never sent in one tap: its draft check waits for Edit's second step
-    if (c.sendableInOneTap()) w("send")?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it) to { sendOne(c, null) }) }
+    if (c.sendableInOneTap()) w("send")?.let { add(SusChipsView.Chip(R.drawable.baseline_send_24, it) to { sendOne(c) }) }
     w("edit")?.let { add(SusChipsView.Chip(R.drawable.baseline_edit_24, it) to { navigateTo(SusAskEditController(context(), tdlib, c, answer)) }) }
     w("deny")?.let { add(SusChipsView.Chip(R.drawable.baseline_close_24, it) to { deny(c) }) }
-    if (c.widen() != null) w("remember")?.let { add(SusChipsView.Chip(R.drawable.baseline_add_24, it) to { remember(c) }) }
     w("more")?.let { add(SusChipsView.Chip(R.drawable.baseline_more_horiz_24, it) to { more(c) }) }
   }
 
   private fun more(c: AskCard) {
     val options = buildList<Pair<String, () -> Unit>> {
-      if (c.item["refusal"] is Map<*, *>) w("politeNo")?.let { add(it to { politeNo(c) }) }
+      if (c.refusal() != null) w("politeNo")?.let { add(it to { politeNo(c) }) }
       if (c.hasBody() && c.body()["kind"] == "template") w("addSentence")?.let { add(it to { navigateTo(SusAskEditController(context(), tdlib, c, answer, addSentence = true)) }) }
       w("later")?.let { add(it to { UI.showToast(it, Toast.LENGTH_SHORT) }) }
       val mixed = c.parts().any { it["status"] == "draft" } && c.parts().any { it["status"] != "draft" }
-      if (mixed && c.item["partial"] is Map<*, *>) w("sendPartsICan")?.let { add(it to { sendParts(c) }) }
-      if (c.widen()?.get("once_ok") == true) w("sendAtPrecisionOnce")?.let { add(it to { sendOnce(c) }) }
+      if (mixed && c.partial() != null) w("sendPartsICan")?.let { add(it to { sendParts(c) }) }
       if (c.parts().any { it["reason"] == "hold" }) w("releaseHold")?.let { add(it to { releaseHold(c) }) }
       // lifting the suspension the card says answers wait for
       if (c.readyCode == "suspended") w("liftSuspension")?.let { add(it to { liftSuspension(c) }) }
@@ -256,69 +263,25 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   /** asker.suspend {on: false}: desk-core drafts the person's open asks again (PROTOCOL.md 8.4). */
   private fun liftSuspension(c: AskCard) {
     val log = SusCirclesStore.log(context()) ?: return
-    signed(w("liftSuspension").orEmpty(), "asker.suspend", listOf(Circles.suspend(log, c.asker(), false)), "POST", Circles.CHANGES, c.asker())
+    signedChange(w("liftSuspension").orEmpty(), listOf(Circles.suspend(log, c.asker(), false)), "POST", Circles.CHANGES, c.asker())
   }
 
   // ---------------------------------------------------------------- deciding
 
-  private fun ha(): String? = SusCirclesStore.log(context())?.heads()?.get("approvers")
+  /** Send, as the card shows it: the very text, its preview and the parts it leaves out are on the card above the button. */
+  private fun sendOne(c: AskCard) =
+    signed(w("send") ?: "", "POST", Circles.DECISIONS, c.ask(), read = SusCirclesStore.Read.ON_PAGE, done = { json -> decided(json) }) { it.decision(c, AskCard.Send()) }
 
-  private fun sendOne(c: AskCard, s: AskCard.Send?) {
-    val heads = ha() ?: return refusedWrite(null)
-    val send = s ?: AskCard.Send()
-    // a Remember that is not this card's (or a second widening) is refused here, before anything is signed
-    val leaves = try { c.leaves(send, heads) } catch (e: me.jagajaga.suslik.core.circles.ProtoException) { return refusedWrite(null) }
-    signed(w("send") ?: "", Circles.decideOp(leaves), leaves, "POST", Circles.DECISIONS, c.ask()) { json -> decided(json) }
-  }
-
-  /**
-   * Remember: what is remembered is read from the widen leaf about to be signed, not from the card, and he confirms it;
-   * a leaf that is not this card's is refused before anything is signed (AskCard.checkWiden).
-   */
-  private fun remember(c: AskCard) {
-    val l = SusCirclesStore.log(context()) ?: return
-    val leaf = c.widenLeaf(l, false) ?: return
-    try {
-      c.checkWiden(leaf)
-    } catch (e: me.jagajaga.suslik.core.circles.ProtoException) {
-      return refusedWrite(null)
-    }
-    val shown = AskCard.widenShown(leaf, c.widen())
-    val line = Circles.widenConfirm(shown, cw, personName(shown["person"] as? String), null) ?: return
-    confirm(line, w("remember") ?: return, R.drawable.baseline_add_24) {
-      sendOne(c, AskCard.Send().apply { widenLeaf = leaf })
-    }
-  }
-
-  private fun sendOnce(c: AskCard) {
-    val l = SusCirclesStore.log(context()) ?: return
-    val heads = ha() ?: return
-    val s = AskCard.Send().apply { widenLeaf = c.widenLeaf(l, true) }
-    // "Send at this precision once" needs the server (a re-export follows): refused offline
-    val leaves = try { c.leaves(s, heads) } catch (e: me.jagajaga.suslik.core.circles.ProtoException) { return refusedWrite(null) }
-    signed(w("sendAtPrecisionOnce") ?: "", Circles.decideOp(leaves), leaves, "POST", Circles.DECISIONS, c.ask(), needsServer = true) { json -> decided(json) }
-  }
+  /** "Send the parts I can answer" and "Polite no": no page shows their text, so it stands on a sheet before the fingerprint. */
+  private fun sendOther(c: AskCard, title: String, send: AskCard.Send) =
+    signed(title, "POST", Circles.DECISIONS, c.ask(), read = SusCirclesStore.Read.SHEET, done = { json -> decided(json) }) { it.decision(c, send) }
 
   private fun sendParts(c: AskCard) {
-    val partial = c.item["partial"] as? Map<*, *> ?: return
-    val s = AskCard.Send().apply {
-      parts = (partial["parts"] as? List<*>)?.map { mapOf("n" to it) } ?: return
-      text = partial["text"] as? String ?: return
-      preview = partial["preview"] as? String ?: text
-    }
-    sendOne(c, s)
+    sendOther(c, w("sendPartsICan") ?: return, c.partial() ?: return)
   }
 
   private fun politeNo(c: AskCard) {
-    val r = c.item["refusal"] as? Map<*, *> ?: return
-    val s = AskCard.Send().apply {
-      kind = "refusal"
-      text = r["text"] as? String ?: return
-      preview = r["preview"] as? String ?: text
-    }
-    val heads = ha() ?: return
-    val leaves = c.leaves(s, heads)
-    signed(w("politeNo") ?: "", Circles.decideOp(leaves), leaves, "POST", Circles.DECISIONS, c.ask()) { json -> decided(json) }
+    sendOther(c, w("politeNo") ?: return, c.refusal() ?: return)
   }
 
   private fun deny(c: AskCard) {
@@ -330,21 +293,21 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   /** Deny is unsigned: it sends nothing and only dismisses; offline it waits in the queue like any narrowing. */
   private fun dismiss(cs: List<AskCard>) {
     val body = JSONObject().put("asks", org.json.JSONArray(cs.map { it.ask() })).toString()
-    val w = Circles.Write("POST", Circles.DISMISS, body, cs.joinToString(",") { it.ask() }, false, false)
-    SusCirclesStore.queue(context()).add(w)
-    SusCirclesStore.flush(context(), tdlib)
+    val w = Circles.Write("POST", Circles.DISMISS, body, cs.joinToString(",") { it.ask() }, "")
+    SusCirclesStore.outbox(context())?.add(w) ?: return
     cards = cards.filter { it !in cs }
     rebuild()
   }
 
   private fun undo(c: AskCard) {
     val l = SusCirclesStore.log(context()) ?: return
-    signed(w("undo") ?: "", "asks.undo", listOf(Circles.undo(l, c.ask())), "POST", Circles.ASKS + "/" + c.ask() + "/undo", c.ask(), direct = true)
+    signedChange(w("undo") ?: "", listOf(Circles.undo(l, c.ask())), "POST", Circles.ASKS + "/" + c.ask() + "/undo", c.ask(),
+      beside = Signing.Beside().ask(c.ask(), c.questionText()))
   }
 
   private fun releaseHold(c: AskCard) {
     val l = SusCirclesStore.log(context()) ?: return
-    signed(w("releaseHold") ?: "", "hold.lift", listOf(Circles.holdLift(l, c.person())), "POST", Circles.ASKS + "/" + c.ask() + "/release-hold", c.person())
+    signedChange(w("releaseHold") ?: "", listOf(Circles.holdLift(l, c.person())), "POST", Circles.ASKS + "/" + c.ask() + "/release-hold", c.person())
   }
 
   private fun decided(json: String?) {
@@ -356,14 +319,14 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
     load()
   }
 
-  private fun answerQuestion(id: String, ans: Map<String, Any>) {
-    val l = SusCirclesStore.log(context()) ?: return
-    val leaf = runCatching { Digest.answerLeaf(l, ans) }.getOrNull() ?: return
-    signed(ans["label"] as? String ?: "", leaf["op"] as String, listOf(leaf), "POST", Circles.CHANGES, id) {
-      opened.remove(id)
+  /** One tap on an answer: its change, whose every line is on the question's card; the question is answered from then on. */
+  private fun answerQuestion(q: Digest.Question, a: Digest.Answer, label: String) =
+    signed(label, "POST", Circles.CHANGES, Digest.about(q), read = SusCirclesStore.Read.ON_PAGE, done = {
+      SusCirclesStore.digestMemory(context()).answer(q.topic, q.seq)
+      SusCirclesStore.keepDigestMemory(context())
+      digest?.let { openQuestions(it) }
       load()
-    }
-  }
+    }) { it.answer(q, a) }
 
   override fun onClick(v: View) {
     when (v.id) {
@@ -375,7 +338,12 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   // ---------------------------------------------------------------- loading
 
   override fun load() {
-    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) verify() }
+    SusCirclesStore.refresh(context(), tdlib) {
+      if (!isDestroyed) {
+        digest?.let { openQuestions(it) }   // checked against the log as it is now
+        verify()
+      }
+    }
     api("GET", Circles.ASKERS) { o -> SusCirclesStore.keepAskers(context(), o); verify() }
     api("GET", Circles.DIGEST) { o -> digest = o; openQuestions(o); rebuild() }
     api("GET", Circles.ASKS + "?state=open") { o ->
@@ -402,12 +370,10 @@ class SusAsksController(context: Context, tdlib: Tdlib) : SusCirclesBase(context
   }
 
   private fun openQuestions(d: JSONObject) {
-    val qs = d.optJSONArray("questions") ?: return
-    val log = SusCirclesStore.log(context()) ?: return
-    val seed = SusApproverKey.auditSeed(context()) ?: return
-    opened.clear()
-    // only the kinds desk-core builds (calendar, seen, lapsed); the demo's own trip question only in the demo
-    opened.putAll(Digest.openAll(log, qs, seed, { by -> SusCirclesStore.lastDigestSeq(context(), by) }, SusDemo.isActive))
+    // only the kinds each signer asks (calendar, seen, lapsed)
+    opened = Digest.openAll(SusCirclesStore.log(context()), d.optJSONArray("questions"), SusApproverKey.auditSeed(context()),
+      SusCirclesStore.digestMemory(context()))
+    SusCirclesStore.keepDigestMemory(context())
   }
 }
 
@@ -422,12 +388,15 @@ class SusAsksBatchController(context: Context, tdlib: Tdlib, private val batch: 
   }
 
   override fun getId(): Int = R.id.controller_suslikAsksBatch
-  override fun getName(): CharSequence = wn("sendReady", batch.size).orEmpty()
+  override fun getName(): CharSequence = wn("sendReady", sendable().size).orEmpty()
+
+  /** What Send signs, and so what the page shows: no card here may be left out unsaid. */
+  private fun sendable(): List<AskCard> = batch.filter { it.ready && !it.signsAlone() && !it.held() }
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    for (c in batch) {
-      addCard(listOf(row(R.id.btn_suslikAsksBody, R.drawable.baseline_send_24, c.bodyText(), w("askerWillSee", "person" to personName(c.person())), SusMemoryRows.BLUE, c)))
+    for (c in sendable()) {
+      addCard(answerRows(c, personName(c.person()), c) + leftOutRows(c))
       add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     }
     w("send")?.let { addCard(listOf(button(R.id.btn_suslikAsksBatchSend, R.drawable.baseline_send_24, it, SusMemoryRows.GREEN))) }
@@ -435,13 +404,12 @@ class SusAsksBatchController(context: Context, tdlib: Tdlib, private val batch: 
 
   override fun onClick(v: View) {
     if (v.id != R.id.btn_suslikAsksBatchSend) return
-    val heads = SusCirclesStore.log(context())?.heads()?.get("approvers") ?: return refusedWrite(null)
     // a batch is plain sends of ready cards: never one signed alone, never a held one (asks.decide refuses the rest)
-    val go = batch.filter { it.ready && !it.signsAlone() && !it.held() }
+    val go = sendable()
     if (go.isEmpty()) return
-    val leaves = go.flatMap { it.leaves(AskCard.Send(), heads) }
-    val op = try { Circles.decideOp(leaves) } catch (e: me.jagajaga.suslik.core.circles.ProtoException) { return refusedWrite(null) }
-    signed(w("send") ?: "", op, leaves, "POST", Circles.DECISIONS, go.joinToString(",") { it.ask() }) { navigateBack() }
+    signed(w("send") ?: "", "POST", Circles.DECISIONS, go.joinToString(",") { it.ask() }, read = SusCirclesStore.Read.ON_PAGE, done = { navigateBack() }) {
+      it.decisions(go, go.map { AskCard.Send() })
+    }
   }
 
   /** Names and heads come from the replayed log: bring it up to date. */
@@ -493,18 +461,15 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private val card: Ask
     val lang = card.askObj()["lang"] as? String ?: "en"
     checking = true
     rebuild()
-    signed(w("send") ?: "", "draft.check", listOf(Circles.textLeaf(sha)), "POST", Circles.ASKS + "/" + card.ask() + "/check", card.ask(),
-      extra = mapOf("text" to text, "lang" to lang), needsServer = true) { json ->
+    val idle = { checking = false; rebuild() }
+    signed(w("send") ?: "", "POST", Circles.ASKS + "/" + card.ask() + "/check", card.ask(), needsServer = true, read = SusCirclesStore.Read.ON_PAGE, stopped = idle, done = { json ->
       val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
       // the server's canonical form must be the text this device signed
       if (o == null || o.optString("body") != text || o.optString("body_sha256") != sha) {
-        checking = false
         UI.showToast(cw.get("card.failed").orEmpty(), Toast.LENGTH_LONG)
-        rebuild()
-        return@signed
-      }
-      poll(text, sha)
-    }
+        idle()
+      } else poll(text, sha)
+    }) { it.text("draft.check", Circles.textLeaf(sha), mapOf("text" to text, "lang" to lang)) }
   }
 
   private fun poll(text: String, sha: String) {
@@ -520,11 +485,8 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private val card: Ask
   }
 
   private fun verdict(text: String, sha: String, v: JSONObject?) {
-    val log = SusCirclesStore.log(context()) ?: return
-    val obj = v?.optJSONObject("obj")?.let { Dcbor.map(Dcbor.fromJsonValue(it), "verdict") }
-    val pub = log.state()?.components?.get("draft-check")
-    if (obj == null || pub == null || v.optString("by") != "draft-check" || obj["body_sha256"] != sha
-      || !Proto.componentVerify(pub, "draft-check", "verdict", obj, v.optString("sig"))) {
+    val obj = AskCard.verdict(SusCirclesStore.log(context()), v?.let { runCatching { Dcbor.map(Dcbor.fromJsonValue(it), "verdict") }.getOrNull() }, sha)
+    if (obj == null) {
       checking = false
       UI.showToast(cw.get("card.failed").orEmpty(), Toast.LENGTH_LONG)
       rebuild()
@@ -540,9 +502,9 @@ class SusAskEditController(context: Context, tdlib: Tdlib, private val card: Ask
     }
     when (obj["class"]) {
       "proceed" -> {
-        val heads = log.heads()["approvers"] ?: return
-        val leaves = card.leaves(s, heads)
-        signed(w("send") ?: "", Circles.decideOp(leaves), leaves, "POST", Circles.DECISIONS, card.ask()) { navigateBack() }
+        // his own words are on this page; with "Add a sentence" the whole answer is not, so it is read first
+        signed(w("send") ?: "", "POST", Circles.DECISIONS, card.ask(), read = if (addSentence) SusCirclesStore.Read.SHEET else SusCirclesStore.Read.FITS,
+          stopped = { checking = false; rebuild() }, done = { navigateBack() }) { it.decision(card, s) }
       }
       // held: its own screen shows why, and only its button confirms it (second: true)
       "held" -> {
@@ -576,18 +538,19 @@ class SusAskHeldController(
   override fun getName(): CharSequence = w("held").orEmpty()
   override val pageLoads: Boolean get() = false
 
-  /** Contour id → name (the trust circles answer), for "Touches: …". */
-  private var contourNames: Map<String, String> = emptyMap()
+  /** Contour id → the server's own name (the trust circles answer): shown marked unverified when there is no signed one. */
+  private var contourHints: Map<String, String> = emptyMap()
 
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(listOf(foreign(R.id.btn_suslikAsksQuestionText, card.questionText(), null)))
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    addCard(listOf(row(R.id.btn_suslikAsksBody, R.drawable.baseline_description_24, text, w("askerWillSee", "person" to personName(card.person())), SusMemoryRows.GREY)))
+    // the whole answer as it goes, "Add a sentence" included: the very text under the signature
+    addCard(listOf(row(R.id.btn_suslikAsksBody, R.drawable.baseline_description_24, card.texts(send)[0], w("askerWillSee", "person" to personName(card.person())), SusMemoryRows.GREY)))
     val reasons = ArrayList<ListItem>()
     val names = held.names()
     if (names.isNotEmpty()) w("namesSomeone")?.let { reasons += row(R.id.btn_suslikAskHeldReason, R.drawable.baseline_person_24, it, names.joinToString(", "), SusMemoryRows.AMBER) }
-    val contours = held.contours().mapNotNull { contourNames[it] }
+    val contours = held.contours().map { contourName(it, contourHints[it]) }
     if (contours.isNotEmpty()) w("touches", "contours" to contours.joinToString(", "))?.let { reasons += row(R.id.btn_suslikAskHeldReason, R.drawable.baseline_label_24, it, null, SusMemoryRows.AMBER) }
     if (held.hidden()) cw.get("reason.blocking", "person", personName(card.person()))?.let { reasons += row(R.id.btn_suslikAskHeldReason, R.drawable.baseline_block_24, it, null, SusMemoryRows.AMBER) }
     if (reasons.isEmpty()) w("held")?.let { reasons += row(R.id.btn_suslikAskHeldReason, R.drawable.baseline_info_24, it, null, SusMemoryRows.AMBER) }
@@ -603,21 +566,18 @@ class SusAskHeldController(
 
   override fun onClick(v: View) {
     if (v.id != R.id.btn_suslikAskHeldSend) return
-    val heads = SusCirclesStore.log(context())?.heads()?.get("approvers") ?: return refusedWrite(null)
     send.confirmHeld(held)
-    val leaves = card.leaves(send, heads)
-    signed(w("confirmHeld") ?: "", Circles.decideOp(leaves), leaves, "POST", Circles.DECISIONS, card.ask()) {
+    signed(w("confirmHeld") ?: "", "POST", Circles.DECISIONS, card.ask(), read = SusCirclesStore.Read.FITS, done = {
       destroyStackItemById(R.id.controller_suslikAskEdit)
       navigateBack()
-    }
+    }) { it.decision(card, send) }
   }
 
   override fun load() {
     SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
     api("GET", Circles.TRUST_CIRCLES) { o ->
       val cs = o.optJSONArray("contours") ?: return@api
-      // a contour without a name is left out: an id is never shown
-      contourNames = (0 until cs.length()).mapNotNull { cs.optJSONObject(it) }.filter { it.optString("name").isNotEmpty() }.associate { it.optString("id") to it.optString("name") }
+      contourHints = (0 until cs.length()).mapNotNull { cs.optJSONObject(it) }.mapNotNull { c -> contourHint(c)?.let { c.optString("id") to it } }.toMap()
       rebuild()
     }
   }

@@ -98,10 +98,13 @@ public class CirclesScreensGuardTest {
   }
 
   @Test public void aQueuedWriteKeepsItsKey () throws IOException {
-    String store = read(DIR.resolve("SusCirclesStore.kt"));
-    String flush = store.substring(store.indexOf("fun flush("), store.indexOf("fun postDirect("));
-    assertTrue("flush sends each write with the Idempotency-Key it was kept with", flush.contains("next.idem"));
-    assertFalse("flush never makes a new key for a kept write", flush.contains("randomUUID"));
+    // one place sends what waits (core Outbox, OutboxTest); the app's network passes each write on as it was kept
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    assertTrue("the Idempotency-Key it was kept with", store.contains("call(w.method, w.path, w.body, w.idem) { json, e -> reply.done(json, e) }"));
+    for (Path p : screens()) {
+      String c = code(read(p));
+      assertFalse(p.getFileName() + " keeps a queue of its own", c.contains("Circles.Queue") || c.contains("Outbox(") && !p.endsWith("SusCirclesStore.kt"));
+    }
   }
 
   @Test public void everyCardIsVerifiedBeforeItIsShown () throws IOException {
@@ -149,7 +152,7 @@ public class CirclesScreensGuardTest {
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("More lifts the suspension the card says answers wait for",
       asks.contains("if (c.readyCode == \"suspended\") w(\"liftSuspension\")?.let { add(it to { liftSuspension(c) }) }")
-      && asks.replaceAll("\\s+", " ").contains("signed(w(\"liftSuspension\").orEmpty(), \"asker.suspend\", listOf(Circles.suspend(log, c.asker(), false)), \"POST\", Circles.CHANGES, c.asker())"));
+      && asks.replaceAll("\\s+", " ").contains("signedChange(w(\"liftSuspension\").orEmpty(), listOf(Circles.suspend(log, c.asker(), false)), \"POST\", Circles.CHANGES, c.asker())"));
     String summary = asks.substring(asks.indexOf("private fun summaryRows("), asks.indexOf("private fun cardRows(")).replaceAll("\\s+", " ");
     assertTrue("the answers that fell back are listed only under their own count, a row each",
       summary.contains("if (sum.fellBack.isNotEmpty()) wn(\"summary.fell_back\", sum.fellBackCount)?.let { label -> rows += row(R.id.btn_suslikAsksSummaryLine, R.drawable.baseline_info_24, label, null, SusMemoryRows.GREY) for (x in sum.fellBack) {")
@@ -175,7 +178,7 @@ public class CirclesScreensGuardTest {
     String asks = code(read(DIR.resolve("SusAsksController.kt"))).replaceAll("\\s+", " ");
     assertTrue("the digest card's lines are digestLines", asks.contains("for (line in digestLines(d)) rows += row(R.id.btn_suslikAsksDigestLine"));
     assertTrue("the grouped lines come from the cards", asks.contains("if (whole && DigestGroups.grouped(l.optString(\"id\"))) continue")
-      && asks.contains("out += DigestGroups.lines(DigestGroups.count(cards) { queue.waiting(it) }, a?.optJSONObject(\"words\"))"));
+      && asks.contains("out += DigestGroups.lines(DigestGroups.count(cards) { SusCirclesStore.waiting(context(), it) }, a?.optJSONObject(\"words\"))"));
     assertFalse("no other place reads the digest's lines", asks.replace("val lines = d.optJSONArray(\"lines\")", "").contains("optJSONArray(\"lines\")"));
   }
 
@@ -336,15 +339,15 @@ public class CirclesScreensGuardTest {
     requireVendored(List.of());
   }
 
-  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at experimental 95ac6d99,
+  // desk-core's words (the demo's answers) are jagajaga/suslik frontdesk/core_words.json at fix/circles-core-decide-lock,
   // byte for byte: re-vendor it with its sha256 here when fd-core changes them (with plural_vectors.json, PluralTest)
-  static final String CORE_WORDS_SHA256 = "ba573deddea217af6b69c927b0c93a31959b53cbf4fc66d9f848863b4602746e";
+  static final String CORE_WORDS_SHA256 = "853287e2eaf9a57eec3cc0a463dfabd2d7a1da2b0441091ef7469bfec136345f";
 
   // desk-core's language packs (the demo renders answers, previews, days and its own trip question with them) are
-  // jagajaga/suslik frontdesk/lang/<lang>.json at feat/circles-core e7800330, byte for byte
+  // jagajaga/suslik frontdesk/lang/<lang>.json at fix/circles-core-decide-lock, byte for byte
   static final java.util.Map<String, String> LANG_PACK_SHA256 = java.util.Map.of(
-    "en", "4ababa2fe79af4b59552e34f1d76fb97d9e8ea945a8d281eed934c028dd42b77",
-    "ru", "781a36ea2568ce45070de0092823bf0eaa1c15f3d535b438b834e69c8f3d9827");
+    "en", "e7ac111a7174f4e49aad058d12a4e1b45ad5e428bf0f50de7a8c73f8ec4caef7",
+    "ru", "5f4ba12ca0e1468224a6f4f0183e8b00c6f83a7bd209cf6838a1ce429e5163e6");
 
   @Test public void theLanguagePacksAreVendoredAsTheyAre () throws Exception {
     java.util.Set<String> found = new java.util.TreeSet<>();
@@ -367,7 +370,8 @@ public class CirclesScreensGuardTest {
     }
     assertTrue(code(read(DIR.resolve("SusAskersController.kt"))).contains("w(\"asker.reinvite\")?.let { label -> options += DeviceAction("));
     String ap = code(read(DIR.resolve("SusApproversController.kt")));
-    assertTrue(ap.contains("\"provisional\" -> w(\"line.approver.provisional\") ?: return null") && ap.contains("\"suspended\" -> w(\"line.approver.suspended\") ?: return null"));
+    assertTrue(ap.contains("\"provisional\" -> \"line.approver.provisional\"") && ap.contains("\"suspended\" -> \"line.approver.suspended\"")
+      && ap.contains("return if (st.until > 0) w(word, \"date\" to When.day(st.until / 1000)) else w(word)"));
     String base = code(read(DIR.resolve("SusCirclesBase.kt")));
     assertTrue(base.contains("cw.get(\"clock.ahead\").orEmpty(), cw.get(\"clock.behind\").orEmpty()"));
     for (String f : new String[] {"SusAskersController.kt", "SusApproversController.kt", "SusCirclesBase.kt", "SusCirclesStore.kt"}) assertTrue(f, !read(DIR.resolve(f)).contains("PLACEHOLDER_"));
@@ -378,13 +382,13 @@ public class CirclesScreensGuardTest {
   @Test public void aSuspendedDeviceApprovesNothing () throws IOException {
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
     String signed = store.substring(store.indexOf("fun signed("));
-    int check = signed.indexOf("if (suspended(ctx) && !Circles.suspendedMaySign(op, leaves as List<Map<String, Any>>)) return refused(null)");
-    assertTrue("refused before signing", check >= 0 && check < signed.indexOf("Circles.prepare("));
+    int check = signed.indexOf("if (suspended(ctx) && !Circles.suspendedMaySign(a.op, a.leaves)) return refused(null)");
+    assertTrue("refused before signing", check >= 0 && check < signed.indexOf("signAndSend(") && check < signed.indexOf("approve(c,"));
     assertTrue("kept from every approvers answer", store.contains("keepApprovers(c, JSONObject(it))") && code(read(DIR.resolve("SusApproversController.kt"))).contains("SusCirclesStore.keepApprovers(context(), a)"));
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
     assertTrue("no card actions", asks.contains("if (mayApprove() && !queued && c.state() == \"open\""));
     assertTrue("no Send N ready", asks.contains("if (mayApprove() && ready.isNotEmpty())"));
-    assertTrue("no digest answers", asks.contains("if (!mayApprove()) continue"));
+    assertTrue("no digest answers", asks.contains("if (mayApprove()) rows += chipsRow(R.id.btn_suslikAsksQuestionChips,"));
     String ap = code(read(DIR.resolve("SusApproversController.kt")));
     int hide = ap.indexOf("if (!mayApprove()) return@buildList");
     assertTrue("no add, remove or recovery", hide >= 0 && hide < ap.indexOf("w(\"addDevice\")?.let { button(") && ap.contains("it.kind == \"hardware\" && mayApprove()"));
@@ -395,44 +399,28 @@ public class CirclesScreensGuardTest {
   // an approver change (approver.*, recovery.*, component.*) never reaches circles-queue: every screen that signs one
   // says needsServer = true, and the store sends one at once (or refuses it) even if a screen forgets
   @Test public void anApproverChangeIsNeverQueued () throws IOException {
-    Pattern call = Pattern.compile("\\bsigned\\(\\s*[^,]*,\\s*\"((?:approver|recovery|component)\\.[a-z_]+)\"");
     List<String> queued = new ArrayList<>();
     int seen = 0;
-    for (Path p : screens()) {
-      String src = code(read(p));
-      Matcher m = call.matcher(src);
-      while (m.find()) {
-        int open = src.indexOf('(', m.start()), depth = 0, end = open;
-        for (; end < src.length(); end++) {
-          char ch = src.charAt(end);
-          if (ch == '(') depth++;
-          else if (ch == ')' && --depth == 0) break;
-        }
-        seen++;
-        if (!src.substring(open, end).contains("needsServer = true")) queued.add(p.getFileName() + ": " + m.group(1));
-      }
+    for (Path p : screens()) for (String call : calls(code(read(p)), "signedChange(")) {
+      if (!call.contains("Enrolment.") && !Pattern.compile("\"(approver|recovery|component)\\.").matcher(call).find()) continue;
+      seen++;
+      if (!call.contains("needsServer = true")) queued.add(p.getFileName() + ": " + call);
     }
-    assertTrue("the screens sign Remove device and Cancel recovery", seen >= 3);
+    assertEquals("the screens sign Add device, Remove device and Cancel recovery", 3, seen);
     assertTrue("an approver change could be queued (pass needsServer = true):\n" + String.join("\n", queued), queued.isEmpty());
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
-    String signed = store.substring(store.indexOf("fun signed("));
-    int at = signed.indexOf("val atSend = needsServer || Circles.signedAtSend(op, leaves as List<Map<String, Any>>)");
+    String signed = store.substring(store.indexOf("fun signed("), store.indexOf("private fun prepare("));
+    int at = signed.indexOf("val atSend = needsServer || Circles.signedAtSend(a.op, a.leaves)");
     // offline it is refused before it is signed (no prompt for a change that cannot go), as the app's other actions are
     int pre = signed.indexOf("if (atSend && !me.jagajaga.suslik.cache.SusNet.online()) return refused(GatewayError(0, \"\", \"offline\"))");
-    assertTrue("refused offline before signing", at >= 0 && pre > at && pre < signed.indexOf("SusApproverKey.sign("));
+    int now = signed.indexOf("if (atSend) return signAndSend(");
+    assertTrue("refused offline before signing", at >= 0 && pre > at && pre < now);
     // and the refusal does not reload the page, which offline only adds the refresh capsule under the toast
     String refusedWrite = code(read(DIR.resolve("SusCirclesBase.kt")));
     refusedWrite = refusedWrite.substring(refusedWrite.indexOf("fun refusedWrite("), refusedWrite.indexOf("fun signed("));
     assertTrue("no reload after an offline refusal", refusedWrite.contains("Circles.unreachable(e.status, e.message) -> return needsServer()"));
-    int now = signed.indexOf("if (atSend) return signAndSend(");
-    assertTrue("the store decides by the op too", at >= 0 && at < now && now < signed.indexOf("queue(ctx).add(w)")
-      && signed.contains("Circles.Write(method, path, body, about, direct, false)"));
-    // a queue an older version left: its approver changes dropped as it loads, saved, logged, and said once on screen
-    String load = store.substring(store.indexOf("fun queue(c: Context)"), store.indexOf("fun takeDroppedApprover("));
-    int drop = load.indexOf("val gone = q.dropApproverChanges()");
-    assertTrue("dropped as it loads", drop >= 0 && load.indexOf("queue = q") < drop);
-    assertTrue("saved and logged", load.indexOf("saveQueue()", drop) > drop && load.indexOf("android.util.Log.w(\"Suslik\", \"circles queue: dropped", drop) > drop
-      && load.contains("droppedApprover += gone.size") && store.contains("return droppedApprover.also { droppedApprover = 0 }"));
+    assertTrue("the store decides by the op too, before anything is kept", now < signed.indexOf("box.add(Circles.Write("));
+    // what an older version left is dropped as it loads (OutboxTest, ApproverStateTest) and said once on screen
     String base = code(read(DIR.resolve("SusCirclesBase.kt")));
     String banners = base.substring(base.indexOf("fun MutableList<ListItem>.banners()"));
     assertTrue("said once, in the answer's words", banners.contains("if (answer != null && SusCirclesStore.takeDroppedApprover(context()) > 0)")
@@ -444,21 +432,20 @@ public class CirclesScreensGuardTest {
   // its clock, but a 409 heads re-signs it once at the current heads; every recovery-key send takes the same path
   @Test public void aRefusedChangeIsSignedAgainOnceNeverTwice () throws IOException {
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
-    String once = store.substring(store.indexOf("fun signAndSend("), store.indexOf("fun sendAtOnce("));
+    String once = store.substring(store.indexOf("private fun signAndSend("), store.indexOf("fun resignQueued("));
     assertTrue("a change sent at once asks for its retry with what it already tried", once.contains("when (Circles.retry(e, true, clockTried, headsTried)) {"));
     assertTrue("the clock retry signs at the server's time and spends it", once.contains(
-      "Circles.Retry.CLOCK -> signAndSend(c, tdlib, s, Circles.retryTs(e!!.serverTime, refusedAt, android.os.SystemClock.elapsedRealtime()), true, headsTried)"));
-    assertTrue("the heads retry replays first, checks the heads and spends it", once.contains("Circles.Retry.HEADS -> refresh(ctx, tdlib) {")
-      && once.contains("if (Circles.headsAre(e!!.heads, now)) signAndSend(c, tdlib, s, null, clockTried, true) else s.refused(e)"));
+      "Circles.Retry.CLOCK -> signAndSend(c, tdlib, s, n, Circles.retryTs(e!!.serverTime, refusedAt, android.os.SystemClock.elapsedRealtime()), true, headsTried)"));
+    assertTrue("the heads retry replays first, checks the heads against its own and spends it", once.contains("Circles.Retry.HEADS -> refresh(ctx, tdlib) {")
+      && once.contains("it.verified() && Circles.headsAre(e!!.heads, Circles.heads(it))") && once.contains("Signing.again(s.a, now)")
+      && once.contains("if (again != null) signAndSend(") && once.contains("n, null, clockTried, true)") && once.contains("else s.refused(e)"));
     assertTrue("anything else is shown", once.contains("else -> s.refused(e)"));
-    String flush = store.substring(store.indexOf("fun flush("), store.indexOf("fun resignQueued("));
-    assertTrue("a queued write: never a clock retry, one heads retry", flush.contains("Circles.retry(e, false, false, next.resigned) == Circles.Retry.HEADS")
-      && flush.contains("q.replace(next, next.needsResign())"));
-    assertTrue("it waits for its new signature, asked once a session", flush.indexOf("if (next.resign) {") < flush.indexOf("send(tdlib, next.method")
-      && flush.contains("if (resignAsked.add(next.idem)) listener?.resign(next)"));
-    String resign = store.substring(store.indexOf("fun resignQueued("), store.indexOf("fun postDirect("));
-    assertTrue("signed again after a replay, once", resign.indexOf("refresh(ctx, tdlib) { ok ->") < resign.indexOf("SusApproverKey.sign(")
-      && resign.contains("queue(ctx).replace(w, w.resignedAs(body))"));
+    // a queued write: OutboxTest has its rules (never a clock retry, one heads retry); here, its new signature
+    String resign = store.substring(store.indexOf("fun resignQueued("), store.indexOf("fun sendAtOnce("));
+    assertTrue("signed again after a replay, over what core allows", resign.indexOf("refresh(ctx, tdlib) { ok ->") >= 0
+      && resign.indexOf("refresh(ctx, tdlib) { ok ->") < resign.indexOf("Signing.again(w, l)") && resign.indexOf("Signing.again(w, l)") < resign.indexOf("approve("));
+    assertTrue("what core refuses to sign again is dropped aloud", resign.contains("return@refresh box.drop(w, GatewayError(409, \"heads\", \"\"))"));
+    assertTrue("put off, it stays", resign.contains("{ box.putOff(w) }) { sig ->") && resign.contains("box.resigned(w, Circles.body(prepared!!.signed(sig), a.extra))"));
     String atOnce = store.substring(store.indexOf("fun sendAtOnce("), store.indexOf("fun signContours("));
     assertTrue("the recovery-key path: the same rule", atOnce.contains("when (Circles.retry(e, true, clockTried, headsTried || replay == null)) {")
       && atOnce.contains("sendAtOnce(tdlib, method, path, again, signAt, replay, heads, true, headsTried, done)")
@@ -476,7 +463,7 @@ public class CirclesScreensGuardTest {
     String refused = base.substring(base.indexOf("fun refusedWrite("), base.indexOf("fun signed("));
     int words = refused.indexOf("Circles.refusalWords(e) != null -> UI.showToast(Circles.refusalWords(e), Toast.LENGTH_LONG)");
     assertTrue("the server's words first", words > 0 && words < refused.indexOf("e.code == \"clock\" && e.serverTime > 0") && words < refused.indexOf("PlainReason.of("));
-    assertTrue("a screen re-signs what waits", base.contains("override fun resign(w: Circles.Write) {")
+    assertTrue("a screen re-signs what waits", base.contains("override fun resign(w: Circles.Write): Boolean {")
       && base.contains("SusCirclesStore.resignQueued(this, tdlib, w, answer?.optString(\"title\").orEmpty())"));
   }
 
@@ -504,7 +491,7 @@ public class CirclesScreensGuardTest {
     assertTrue("Revoke, red", c.contains("w(\"revoke\")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceRevoke, label, ViewController.OptionColor.RED, R.drawable.baseline_delete_24) { revokeDevice(log, label, asker, credSha) } }"));
     assertTrue("Re-invite", c.contains("w(\"asker.reinvite\")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceReinvite, label, ViewController.OptionColor.NORMAL, R.drawable.baseline_person_add_24) { invite(log) } }"));
     assertTrue("nothing else", c.split("options \\+=", -1).length == 3);
-    assertTrue("headed by the row's title and its state line", dev.contains("val header = listOf(title, d.optString(\"line\"))") && dev.contains("showOptions(header, "));
+    assertTrue("headed by the row's title and its state line", dev.contains("val header = listOf(title, line(d, \"line\").orEmpty())") && dev.contains("showOptions(header, "));
     assertTrue("the colours are passed", dev.contains("options.map { it.color }.toIntArray()"));
     assertTrue("not a bare list", !dev.contains("choose("));
   }
@@ -584,20 +571,132 @@ public class CirclesScreensGuardTest {
     assertTrue("the settings answer's owner name is kept", settings.contains("SusCirclesStore.keepOwnerName(context(), o.optJSONObject(\"owner_name\")?.optString(\"value\"))"));
   }
 
-  // Remember shows what its leaf says and is checked before he confirms it
-  @Test public void rememberShowsItsLeaf () throws IOException {
+  // only core Signing makes what may be signed, with its lines: no screen signs a leaf, or asks for a fingerprint, itself
+  @Test public void onlyWhatHasItsLinesIsSigned () throws IOException {
+    for (Path p : screens()) {
+      String c = code(read(p)), name = p.getFileName().toString();
+      boolean store = name.equals("SusCirclesStore.kt");
+      if (!store && !name.equals("SusApproverKey.kt")) assertFalse(name + " asks for a fingerprint itself", c.contains("SusApproverKey.sign("));
+      assertFalse(name + " remembers or sends once with no button for it", c.contains("widenLeaf") || c.contains("substituteLeaf"));
+      // the recovery key's two own changes (a rotation, a recovered device's add) have their own pages
+      if (!store && !name.equals("SusApproversController.kt") && !name.equals("SusCirclesEnrolController.kt")) assertFalse(name + " prepares an envelope itself", c.contains("Circles.prepare("));
+    }
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    assertTrue("the store takes only an approval", store.contains("what: String, a: Signing.Approved, method: String"));
+    assertEquals("one place asks for the approver's fingerprint", 2, store.split("SusApproverKey\\.sign\\(", -1).length);
+    assertEquals("one place makes the envelope, from the approval's own leaves", 2, store.split("Circles\\.prepare\\(", -1).length);
+    assertTrue(store.contains("Circles.prepare(l, a.op, key, SusApproverKey.nextCounter(c, l.maxCounter(key)), a.leaves, tsMs)"));
+    String approve = store.substring(store.indexOf("private fun approve("), store.indexOf("fun signed("));
+    assertTrue("lines the prompt cannot hold stand on a sheet first", approve.contains("if (read == Read.SHEET || read == Read.FITS && !SusSignSheet.fits(a)) SusSignSheet.show(")
+      && approve.contains("if (SusSignSheet.fits(a)) a.text() else \"\""));
+    // no page shows these texts, so each is read on a sheet before the fingerprint
     String asks = code(read(DIR.resolve("SusAsksController.kt")));
-    String r = asks.substring(asks.indexOf("private fun remember("), asks.indexOf("private fun sendOnce("));
-    assertTrue("the leaf is checked", r.contains("c.checkWiden(leaf)"));
-    assertTrue("what is shown is the leaf's", r.contains("AskCard.widenShown(leaf,") && !r.contains("(c.widen()"));
-    assertTrue("in widen.confirm's words, which name the person", r.contains("Circles.widenConfirm(shown,"));
-    assertTrue("he confirms it before it is signed", r.indexOf("confirm(") < r.indexOf("sendOne("));
+    String other = asks.substring(asks.indexOf("private fun sendOther("), asks.indexOf("private fun deny("));
+    assertTrue("the parts he can answer, and a polite no", other.contains("read = SusCirclesStore.Read.SHEET") && other.contains("sendOther(c, w(\"sendPartsICan\") ?: return, c.partial() ?: return)")
+      && other.contains("sendOther(c, w(\"politeNo\") ?: return, c.refusal() ?: return)") && !other.contains("ON_PAGE"));
+    assertTrue("his sentence under the draft", asks.contains("read = if (addSentence) SusCirclesStore.Read.SHEET else SusCirclesStore.Read.FITS"));
+    for (Path p : screens()) if (!p.endsWith("SusAsksController.kt") && !p.endsWith("SusCirclesStore.kt"))
+      assertFalse(p.getFileName() + " says its page shows every line", code(read(p)).contains("Read.ON_PAGE"));
+  }
+
+  // a fingerprint he cancelled says so, and leaves nothing marked sent, queued or still checking
+  @Test public void aCancelledFingerprintIsSaidAndLeavesNothing () throws IOException {
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    String approve = store.substring(store.indexOf("private fun approve("), store.indexOf("fun signed("));
+    assertTrue("a stopped prompt is said, then told", approve.replaceAll("\\s+", " ").contains("{ why -> sayStopped(ctx, why) stopped() }, done)"));
+    assertTrue("a closed sheet too", approve.replaceAll("\\s+", " ").contains("{ sayStopped(ctx, SusApproverKey.Stop.CANCELLED) stopped() }, sign)"));
+    assertTrue("both have words", store.contains("word(c, \"sign.keyGone\")") && store.contains("word(c, \"sign.cancelled\")"));
+    String signed = store.substring(store.indexOf("fun signed("), store.indexOf("private fun prepare("));
+    assertTrue("kept only once it is signed", signed.indexOf("box.add(") > signed.indexOf("{ sig ->"));
+    String again = store.substring(store.indexOf("private fun signAndSend("), store.indexOf("fun resignQueued("));
+    assertTrue("sent only once it is signed", again.indexOf("send(tdlib, s.method") > again.indexOf("{ sig ->") && again.indexOf("{ sig ->") > 0);
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    String edit = asks.substring(asks.indexOf("class SusAskEditController"), asks.indexOf("class SusAskHeldController"));
+    assertTrue("the check is over when he stops", edit.contains("stopped = idle,") && edit.contains("val idle = { checking = false; rebuild() }")
+      && edit.contains("stopped = { checking = false; rebuild() }"));
+    String answer = asks.substring(asks.indexOf("private fun answerQuestion("), asks.indexOf("override fun onClick("));
+    assertTrue("a question is answered only once its change is signed", answer.indexOf("done = {") > 0 && answer.indexOf("done = {") < answer.indexOf(".answer(q.topic, q.seq)"));
+  }
+
+  // what waits is sent whatever is on screen: as the app starts, as he comes back to it, and as the network is back
+  @Test public void whatWaitsIsSentWithNoScreenOpen () throws IOException {
+    String store = code(read(DIR.resolve("SusCirclesStore.kt")));
+    String start = store.substring(store.indexOf("fun start("), store.indexOf("private var started"));
+    assertTrue("coming back, and the network", start.contains("UI.addStateListener(foreground)") && start.contains("me.jagajaga.suslik.cache.SusNet.whenBack(::wake)"));
+    assertTrue("as it starts", start.trim().endsWith("wake()\n  }"));
+    assertTrue(store.contains("UI.StateListener { state -> if (state == UI.State.RESUMED) wake() }"));
+    assertTrue("a cold start waits for its sign-in", store.contains("SusEngine.onSignInPublished { UI.post { awaiting = false; outbox(app)?.wake() } }"));
+    assertTrue("the app calls it once", read(Paths.get("../app/src/main/java/org/thunderdog/challegram/MainActivity.java")).contains("SusCirclesStore.start("));
+    assertTrue("kept in the app's files, synced, not in the trimmed page cache", store.contains("java.io.File(c.filesDir, \"circles-outbox-$server.json\")")
+      && store.contains("android.util.AtomicFile(") && store.contains("file.finishWrite(out)") && !store.contains("SusCache.write(OLD_QUEUE_KEY"));
+    // and the asker page gets it over TLS, from no redirect
+    assertTrue("over TLS only", read(DIR.resolve("SusCirclesStore.kt")).contains(".url(\"https://$host${Circles.NARROW}\")"));
+    assertTrue("nothing signed is sent on", store.contains("followRedirects(false)"));
+    for (Path p : screens()) assertFalse(p.getFileName() + " sends the queue itself", !p.endsWith("SusCirclesStore.kt") && Pattern.compile("outbox\\([^)]*\\)+\\??\\.(wake|flush)").matcher(code(read(p))).find());
+  }
+
+  // a recovery or device code gives the front desk away: no screenshot, no keyboard memory
+  @Test public void aCodeIsKeptFromScreenshotsAndTheKeyboard () throws IOException {
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    String ask = base.substring(base.indexOf("protected fun askCode("), base.indexOf("protected open fun codeShown("));
+    assertTrue("the field learns nothing", ask.contains("SusSecretsPage.secretField("));
+    assertTrue("its dialog's own window", ask.contains("WindowManager.LayoutParams.FLAG_SECURE"));
+    assertTrue("the page's window", base.contains("super.shouldDisallowScreenshots() || codeShown() &&"));
+    for (String f : new String[] {"SusApproversController.kt", "SusCirclesEnrolController.kt"}) {
+      String c = code(read(DIR.resolve(f)));
+      assertTrue(f, c.contains("override fun codeShown(): Boolean ="));
+      for (String call : calls(c, "ask(")) assertFalse(f + " asks for a code in a plain field: " + call, call.contains("Recovery.") || call.contains("Code"));
+    }
+  }
+
+  // Undo is there for an answer not out yet, with or without a time; its line comes whole from Circles.decidedLine
+  @Test public void undoNeedsNoTime () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    assertTrue(asks.contains("if (decided != null && Circles.undoable(decided)) w(\"undo\")") && asks.contains("decided != null -> Circles.decidedLine(decided)"));
+    for (Path p : screens()) assertFalse(p.getFileName() + " reads slot_at itself", code(read(p)).contains("slot_at"));
+  }
+
+  // a server line is shown through line() or Circles.filled, which show none with an unfilled {placeholder}
+  static final Pattern RAW_LINE = Pattern.compile("(?:optString|getString)\\(\"(?:line|text|empty)\"");
+
+  @Test public void noServerLineIsShownRaw () throws IOException {
+    List<String> raw = new ArrayList<>();
+    for (Path p : screens()) {
+      String[] lines = code(read(p)).split("\n", -1);
+      for (int i = 0; i < lines.length; i++) {
+        boolean cast = lines[i].contains("[\"line\"] as? String") && !lines[i].contains("Circles.filled(");
+        if (RAW_LINE.matcher(lines[i]).find() || cast) raw.add(p.getFileName() + ":" + (i + 1) + " " + lines[i].trim());
+      }
+    }
+    assertTrue("shown with any {placeholder} it came with (use line()):\n" + String.join("\n", raw), raw.isEmpty());
+    assertTrue("the scan sees one", RAW_LINE.matcher("text(a.optString(\"line\"))").find());
+    String base = code(read(DIR.resolve("SusCirclesBase.kt")));
+    assertTrue("words are filled the same way", base.contains("return Circles.filled(template(key), *fill(args))") && base.contains("?.let { Circles.filled(it, *fill(args)) }"));
+    List<String> templates = new ArrayList<>();
+    for (Path p : screens()) for (String c : calls(code(read(p)), "template(")) if (!c.startsWith("(key")) templates.add(c);
+    assertEquals("a raw word is only for what fills it itself", List.of("(\"device.passkey\")", "(\"device.passkey\")"), templates);
+  }
+
+  /** Each call of [name] ("signedChange(") in [src]: its text from the parenthesis to the one that closes it. */
+  static List<String> calls (String src, String name) {
+    List<String> out = new ArrayList<>();
+    for (int i = src.indexOf(name); i >= 0; i = src.indexOf(name, i + 1)) {
+      if (i > 0 && Character.isJavaIdentifierPart(src.charAt(i - 1)) || src.substring(0, i).endsWith("fun ")) continue;
+      int open = i + name.length() - 1, depth = 0, end = open;
+      for (; end < src.length(); end++) {
+        char ch = src.charAt(end);
+        if (ch == '(') depth++;
+        else if (ch == ')' && --depth == 0) break;
+      }
+      out.add(src.substring(open, Math.min(src.length(), end + 1)));
+    }
+    return out;
   }
 
   // a device row comes from Circles.deviceRow: its fingerprint never in the title
   @Test public void aDeviceRowIsTheOneFunctions () throws IOException {
     String askers = code(read(DIR.resolve("SusAskersController.kt")));
-    assertTrue("the person page's device rows", askers.contains("Circles.deviceRow(w(\"device.passkey\")"));
+    assertTrue("the person page's device rows", askers.contains("Circles.deviceRow(template(\"device.passkey\")"));
     for (Path p : screens()) assertFalse(p.getFileName() + " shows a key hash itself", code(read(p)).contains("\"cred_sha256\").take("));
   }
 

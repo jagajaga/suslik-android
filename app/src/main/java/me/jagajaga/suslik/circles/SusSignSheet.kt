@@ -1,0 +1,36 @@
+/*
+ * This file is a part of Suslik, a fork of Telegram X.
+ * Licensed under the GNU General Public License v3.0.
+ */
+package me.jagajaga.suslik.circles
+
+import me.jagajaga.suslik.core.circles.Signing
+import me.jagajaga.suslik.memory.SusMemoryRows
+import org.thunderdog.challegram.R
+import org.thunderdog.challegram.navigation.SettingsWrapBuilder
+import org.thunderdog.challegram.navigation.ViewController
+
+/**
+ * What a signature covers, read before the fingerprint (docs/CIRCLES.md §8.2, "the app signs only what it shows"): every
+ * line of core [Signing], one under the other, in Telegram X's own sheet with the Memory page's rows; its button goes on
+ * to the prompt, Cancel or a tap beside it signs nothing. A few short lines stand in the prompt itself ([fits]).
+ */
+// feature: asks.decide, circles.edit
+internal object SusSignSheet {
+  private const val PROMPT_LINES = 4
+  private const val PROMPT_CHARS = 180
+
+  /** Whether the system's prompt shows all of [a]: it cuts a longer text, or makes it scroll unseen. */
+  fun fits(a: Signing.Approved): Boolean = a.text().let { it.length <= PROMPT_CHARS && it.count { c -> c == '\n' } < PROMPT_LINES }
+
+  /** [a]'s lines under [title]; [go] on its button once the sheet is closed, [cancelled] on any other way out. */
+  fun show(c: ViewController<*>, title: String, a: Signing.Approved, cancelled: () -> Unit, go: () -> Unit) {
+    var ok = false
+    val rows = a.lines.map { SusMemoryRows.row(R.id.btn_suslikSignLine, 0, SusMemoryRows.Info(it.title, it.detail.ifEmpty { null }, 0)) }
+    val b = SettingsWrapBuilder(R.id.btn_suslikSignLine).addHeaderItem(title).setRawItems(rows).setDisableToggles(true).setSaveStr(title)
+      .setSettingProcessor { item, view, _ -> SusMemoryRows.bind(item, view) }
+      .setIntDelegate { _, _ -> ok = true }
+      .setDismissListener { if (ok) go() else cancelled() }
+    if (c.showSettings(b) == null) cancelled()
+  }
+}

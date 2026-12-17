@@ -168,9 +168,9 @@ abstract class SusContoursBase(context: Context, tdlib: Tdlib) : SusList(context
 
   /**
    * The circles that may be told [obj] (statement:<st> or quote:<key>), ticked as its newest mark has them; Save signs
-   * the mark [leafFor] builds (statement.mark / quote.mark), with [extra] (a content row) beside it.
+   * the mark [leafFor] builds (statement.mark / quote.mark) about [text], with [extra] (a content row) beside it.
    */
-  protected fun whoMayKnow(obj: String, leafFor: (me.jagajaga.suslik.core.circles.CircleLog, List<String>) -> Map<String, Any?>, extra: Map<String, Any?>?) {
+  protected fun whoMayKnow(obj: String, text: String, leafFor: (me.jagajaga.suslik.core.circles.CircleLog, List<String>) -> Map<String, Any?>, extra: Map<String, Any?>?) {
     val l = me.jagajaga.suslik.circles.SusCirclesStore.log(context()) ?: return
     val label = whoMayKnowLabel() ?: return
     val circles = l.circles().map { Contours.Named.of(it, l.circleName(it) ?: it) }
@@ -178,9 +178,15 @@ abstract class SusContoursBase(context: Context, tdlib: Tdlib) : SusList(context
     val ticked = (receivers?.get("circles") as? List<*>)?.filterIsInstance<String>() ?: emptyList()
     pickContours(label, circles, ticked) { ids ->
       val leaf = leafFor(l, ids)
-      me.jagajaga.suslik.circles.SusCirclesStore.signed(this, tdlib, w(Contours.W_SAVE) ?: label, label, leaf["op"] as String, listOf(leaf), extra,
-        "POST", me.jagajaga.suslik.core.circles.Circles.CHANGES, obj, false, false,
-        { e -> if (e != null) UI.showToast(PlainReason.of(e.status, e.message), Toast.LENGTH_LONG) }) { if (!isDestroyed) rebuild() }
+      val store = me.jagajaga.suslik.circles.SusCirclesStore
+      // the text itself, then everyone who may be told it and the contours it comes from, each under its signed name
+      val a = try {
+        store.signing(context(), null).change(leaf["op"] as String, listOf(leaf), extra, me.jagajaga.suslik.core.circles.Signing.Beside().text(text))
+      } catch (e: RuntimeException) {
+        return@pickContours store.sayRefused(context(), e)
+      }
+      store.signed(this, tdlib, w(Contours.W_SAVE) ?: label, label, a, "POST", me.jagajaga.suslik.core.circles.Circles.CHANGES, obj, store.Read.FITS, false,
+        { e -> if (e != null) UI.showToast(PlainReason.of(e.status, e.message), Toast.LENGTH_LONG) }, {}) { if (!isDestroyed) rebuild() }
     }
   }
 

@@ -33,7 +33,7 @@ class SusAskersController(context: Context, tdlib: Tdlib, demoReinvited: Map<Str
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val a = answer ?: return@buildList
     banners()
-    text(a.optString("text"))
+    text(line(a, "text"))
     val people = a.optJSONArray("people")
     val rows = ArrayList<ListItem>()
     if (people != null) for (i in 0 until people.length()) {
@@ -41,9 +41,9 @@ class SusAskersController(context: Context, tdlib: Tdlib, demoReinvited: Map<Str
       val id = p.optString("id")
       val circle = SusCirclesStore.log(context())?.circleOf(id)
       rows += row(R.id.btn_suslikAskersPerson, R.drawable.baseline_person_24, personName(id),
-        listOfNotNull(circleName(circle) ?: w("noCircle"), p.optJSONObject("summary")?.optString("line")).joinToString("\n"), SusMemoryRows.PURPLE, id)
+        listOfNotNull(circleName(circle) ?: w("noCircle"), line(p.optJSONObject("summary"), "line")).joinToString("\n"), SusMemoryRows.PURPLE, id)
     }
-    if (rows.isEmpty()) text(a.optString("empty"))
+    if (rows.isEmpty()) text(line(a, "empty"))
     w("inviteNew")?.let { rows += button(R.id.btn_suslikAskersInvite, R.drawable.baseline_person_add_24, it, SusMemoryRows.GREEN) }
     if (!a.optBoolean("can_invite", true)) text(a.optString("invite_refused"), true)
     addCard(rows)
@@ -76,11 +76,11 @@ class SusAskersController(context: Context, tdlib: Tdlib, demoReinvited: Map<Str
     val exp = System.currentTimeMillis() + 7L * 86400000
     val invites = people.map { it to Circles.invite(log, it, exp) }
     choose(listOf(w("reinviteAll") ?: return)) {
-      signed(w("reinviteAll") ?: "", "asker.invite", invites.map { it.second.leaf }, "POST", Circles.REINVITE_ALL, "", needsServer = true) { json ->
+      signedChange(w("reinviteAll") ?: "", invites.map { it.second.leaf }, "POST", Circles.REINVITE_ALL, "", needsServer = true) { json ->
         val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
         if (o != null && o.optString("fingerprint").isNotEmpty() && o.optString("fingerprint") != log.pinned) {
           UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
-          return@signed
+          return@signedChange
         }
         val h = o?.optString("host")?.ifEmpty { null } ?: host
         reinvited.clear()
@@ -183,8 +183,9 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
         val b = r.body()
         // under "Remembered for them", shaped as the policy rows above: the intent and its precision (a contour: its
         // widen.contour line); the remove icon revokes it
-        if (b["contour"] is String) row(R.id.btn_suslikAskerWidening, R.drawable.baseline_remove_circle_24,
-          cw.get("widen.contour", "contour", b["contour"] as String).orEmpty(), null, SusMemoryRows.PURPLE, r)
+        val contour = b["contour"] as? String
+        if (contour != null) row(R.id.btn_suslikAskerWidening, R.drawable.baseline_remove_circle_24,
+          cw.get("widen.contour", "contour", contourName(contour, null)).orEmpty(), null, SusMemoryRows.PURPLE, r)
         else row(R.id.btn_suslikAskerWidening, R.drawable.baseline_remove_circle_24, cw.intent(b["intent"] as? String ?: "").orEmpty(),
           cw.precision(b["precision"] as? String ?: "none"), SusMemoryRows.PURPLE, r)
       })
@@ -204,7 +205,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     }
     // a new link always signs a new asker.invite (the old token stops working): "Re-invite" once there was one
     w(Circles.inviteButtonWord(invites?.length() ?: 0))?.let { rows += button(R.id.btn_suslikAskerCanAsk, R.drawable.baseline_person_add_24, it, SusMemoryRows.GREEN) }
-    if (a.optBoolean("can_invite", true).not()) a.optString("invite_refused").takeIf { it.isNotEmpty() }?.let { rows += row(R.id.btn_suslikAskerRefused, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY) }
+    if (a.optBoolean("can_invite", true).not()) line(a, "invite_refused")?.let { rows += row(R.id.btn_suslikAskerRefused, R.drawable.baseline_info_24, it, null, SusMemoryRows.GREY) }
     w("canAsk")?.let { addHeader(it) }
     // over the link and its QR, the name they carry: the field once its words are here (invite.name_label), its note
     // right under it; the link carries the name either way
@@ -221,7 +222,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       w("devices")?.let { addHeader(it) }
       addCard((0 until devices.length()).mapNotNull { devices.optJSONObject(it) }.map { d ->
         val st = d.optString("state")
-        val (title, detail) = Circles.deviceRow(w("device.passkey"), d.optString("line"), d.optString("cred_sha256"), d.optLong("registered_at"),
+        val (title, detail) = Circles.deviceRow(template("device.passkey"), line(d, "line").orEmpty(), d.optString("cred_sha256"), d.optLong("registered_at"),
           When.nowSeconds(), When.local())
         // a passkey that may have been copied (copied_at; its line says so) is red whatever its state
         row(R.id.btn_suslikAskerDevice, R.drawable.baseline_fingerprint_24, title, detail.ifEmpty { null },
@@ -237,9 +238,8 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
 
   /** An invite's state in the answer's words, its {date} the day the first device registered from it (opened_at). */
   private fun inviteLine(inv: JSONObject): String {
-    val opened = inv.optLong("opened_at").takeIf { it > 0 }?.let { When.day(it / 1000) }
-    return w("line.invite." + inv.optString("state"), "date" to opened.orEmpty())?.takeIf { opened != null || !it.contains("{date}") }
-      ?: inv.optString("line")
+    val opened = inv.optLong("opened_at").takeIf { it > 0 }?.let { arrayOf("date" to When.day(it / 1000)) }.orEmpty()
+    return w("line.invite." + inv.optString("state"), *opened) ?: line(inv, "line", *opened).orEmpty()
   }
 
   override fun onClick(v: View) {
@@ -258,10 +258,10 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
         log.circleOf(pe)?.let { old -> leaves += Circles.members(log, old, log.members(old) - pe) }
         circle?.let { leaves += Circles.members(log, it, log.members(it) + pe) }
         leaves += log.widenings(pe).map { Circles.unwiden(log, it) }
-        if (leaves.isNotEmpty()) signed(w("save") ?: "", "circle.members", leaves, "POST", Circles.CHANGES, pe)
+        if (leaves.isNotEmpty()) signedChange(w("save") ?: "", leaves, "POST", Circles.CHANGES, pe)
       }
       R.id.btn_suslikAskerWidening -> (payload(item) as? me.jagajaga.suslik.core.circles.Chains.Record)?.let { r ->
-        signed(w("revoke") ?: "", "policy.widen", listOf(Circles.unwiden(log, r)), "POST", Circles.CHANGES, person.orEmpty())
+        signedChange(w("revoke") ?: "", listOf(Circles.unwiden(log, r)), "POST", Circles.CHANGES, person.orEmpty())
       }
       R.id.btn_suslikAskerCanAsk -> invite(log)
       R.id.btn_suslikAskerShowQr -> { showQr = true; rebuild() }
@@ -276,7 +276,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
         val askers = log.askersOf(pe).filter { !it.revoked }
         if (askers.isEmpty()) return
         confirm(personName(pe), w("removePerson") ?: return, R.drawable.baseline_delete_24) {
-          signed(w("removePerson") ?: "", "asker.revoke", askers.map { Circles.revoke(log, it.id, null) }, "DELETE", Circles.ASKERS + "/" + askers.first().id, pe, direct = true)
+          signedChange(w("removePerson") ?: "", askers.map { Circles.revoke(log, it.id, null) }, "DELETE", Circles.ASKERS + "/" + askers.first().id, pe)
         }
       }
     }
@@ -318,7 +318,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     val leaves = ArrayList<Map<String, Any?>>(listOf(n.leaf))
     circle?.let { leaves += Circles.members(log, it, log.members(it) + id) }
     log.putContent(n.hash, name)
-    signed(w("save") ?: name, "person.name", leaves, "POST", Circles.PEOPLE, id, extra = mapOf("content" to mapOf(n.hash to n.row))) {
+    signedChange(w("save") ?: name, leaves, "POST", Circles.PEOPLE, id, extra = mapOf("content" to mapOf(n.hash to n.row))) {
       person = id
       retitle()
       load()
@@ -334,13 +334,13 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       return
     }
     val inv = Circles.invite(log, pe, System.currentTimeMillis() + 7L * 86400000)
-    signed(w("invite") ?: "", "asker.invite", listOf(inv.leaf), "POST", Circles.INVITES, pe, needsServer = true) { json ->
+    signedChange(w("invite") ?: "", listOf(inv.leaf), "POST", Circles.INVITES, pe, needsServer = true) { json ->
       val o = json?.let { runCatching { JSONObject(it) }.getOrNull() }
       val h = o?.optString("host")?.ifEmpty { null } ?: host
       // the fingerprint the server names must be the one this device pinned; the link carries ours
       if (o != null && o.optString("fingerprint").isNotEmpty() && o.optString("fingerprint") != log.pinned) {
         UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
-        return@signed
+        return@signedChange
       }
       link = inv.link(h, log.pinned, linkName.stringValue)
       showQr = true
@@ -377,7 +377,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
             val pending = Circles.pending(log, asker, credSha)
             val nonce = Proto.b64u(Proto.random(8))
             val n = Circles.nonce(log, asker, credSha, nonce, System.currentTimeMillis(), log.version("askers", asker) + 1)
-            signed(label, "asker.pending", listOf(pending, n), "POST", Circles.ASKERS + "/" + asker + "/nonce", asker)
+            signedChange(label, listOf(pending, n), "POST", Circles.ASKERS + "/" + asker + "/nonce", asker)
           }
         } }
         "pending", "nonce_sent" -> w("typeCode")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceCode, label, ViewController.OptionColor.NORMAL, R.drawable.baseline_keyboard_24) { typeCode(log, asker, credSha, credPub) } }
@@ -385,9 +385,9 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
       w("removeDevice")?.let { label -> options += DeviceAction(R.id.btn_suslikDeviceRevoke, label, ViewController.OptionColor.RED, R.drawable.baseline_delete_24) { revokeDevice(log, label, asker, credSha) } }
     }
     if (options.isEmpty()) return
-    val (title, _) = Circles.deviceRow(w("device.passkey"), d.optString("line"), d.optString("cred_sha256"), d.optLong("registered_at"),
+    val (title, _) = Circles.deviceRow(template("device.passkey"), line(d, "line").orEmpty(), d.optString("cred_sha256"), d.optLong("registered_at"),
       When.nowSeconds(), When.local())
-    val header = listOf(title, d.optString("line")).filter { it.isNotEmpty() }.distinct().joinToString("\n")
+    val header = listOf(title, line(d, "line").orEmpty()).filter { it.isNotEmpty() }.distinct().joinToString("\n")
     showOptions(header, options.map { it.id }.toIntArray(), options.map { it.label }.toTypedArray(), options.map { it.color }.toIntArray(),
       options.map { it.icon }.toIntArray()) { _, id ->
       options.firstOrNull { it.id == id }?.run?.invoke()
@@ -410,7 +410,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
   private fun copied(d: JSONObject): Boolean = d.has("copied_at") && !d.isNull("copied_at")
 
   private fun revokeDevice(log: me.jagajaga.suslik.core.circles.CircleLog, label: String, asker: String, credSha: String) {
-    signed(label, "asker.revoke", listOf(Circles.revoke(log, asker, credSha)), "DELETE", Circles.ASKERS + "/" + asker + "?device=" + credSha, asker, direct = true)
+    signedChange(label, listOf(Circles.revoke(log, asker, credSha)), "DELETE", Circles.ASKERS + "/" + asker + "?device=" + credSha, asker)
   }
 
   private fun typeCode(log: me.jagajaga.suslik.core.circles.CircleLog, asker: String, credSha: String, credPub: String?) {
@@ -422,7 +422,7 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     ask(w("typeCode") ?: return, "") { typed ->
       val code = typed.filter { it.isDigit() }
       if (code != Proto.confirmationCode(credPub, asker, nonce)) return@ask false
-      signed(w("confirmDevice") ?: "", "asker.confirm", listOf(Circles.confirm(log, asker, credSha)), "POST", Circles.ASKERS + "/" + asker + "/confirm", asker)
+      signedChange(w("confirmDevice") ?: "", listOf(Circles.confirm(log, asker, credSha)), "POST", Circles.ASKERS + "/" + asker + "/confirm", asker)
       true
     }
   }
@@ -433,11 +433,9 @@ class SusAskerController(context: Context, tdlib: Tdlib, private var person: Str
     ask(w("previewAsk", "person" to personName(pe)) ?: return, "") { text ->
       if (text.isEmpty()) return@ask false
       val ask = Circles.previewAsk(text, java.util.Locale.getDefault().language, java.util.TimeZone.getDefault().id)
-      signed(w("preview") ?: "", "preview", listOf(Circles.textLeaf(Proto.askSha256(ask))), "POST", Circles.PEOPLE + "/" + pe + "/preview", pe,
-        extra = mapOf("ask" to ask), needsServer = true) { json ->
-        val o = json?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@signed
-        navigateTo(SusAskPreviewController(context(), tdlib, o, answer))
-      }
+      signed(w("preview") ?: "", "POST", Circles.PEOPLE + "/" + pe + "/preview", pe, needsServer = true, done = { json ->
+        json?.let { runCatching { JSONObject(it) }.getOrNull() }?.let { navigateTo(SusAskPreviewController(context(), tdlib, it, answer)) }
+      }) { it.text("preview", Circles.textLeaf(Proto.askSha256(ask)), mapOf("ask" to ask)) }
       true
     }
   }
@@ -458,7 +456,7 @@ class SusAskPreviewController(context: Context, tdlib: Tdlib, private val previe
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     // the answer's own line; the page ends with the "nothing is sent" note only when that line does not already say it
-    val lead = preview.optString("text").ifEmpty { null }
+    val lead = line(preview, "text")
     lead?.let { text(it) }
     val noteSaid = lead != null && w("previewNothingSent")?.let { lead.startsWith(it) } == true
     val item = JSONObject().put("card", preview.optJSONObject("card") ?: return@buildList)
@@ -491,16 +489,13 @@ class SusAskerHistoryController(context: Context, tdlib: Tdlib, private val pers
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val a = answer ?: return@buildList
     val seed = SusApproverKey.auditSeed(context())
-    val items = a.optJSONArray("items")
     val rows = ArrayList<ListItem>()
-    if (items != null && seed != null) for (i in 0 until items.length()) {
-      val it = items.optJSONObject(i) ?: continue
-      // dCBOR {text} (or, from an older server, the text itself)
-      val bytes = runCatching { me.jagajaga.suslik.core.circles.Seal.open(seed, "history", it.optString("sealed")) }.getOrNull() ?: continue
-      val opened = runCatching { (me.jagajaga.suslik.core.circles.Dcbor.decode(bytes) as? Map<*, *>)?.get("text") as? String }.getOrNull() ?: String(bytes, Charsets.UTF_8)
-      rows += row(R.id.btn_suslikAskerHistoryItem, R.drawable.baseline_history_24, me.jagajaga.suslik.core.circles.AskText.foreign(opened), When.day(it.optLong("at") / 1000), SusMemoryRows.GREY)
+    // what was asked is someone else's words, what went out is his: told apart by their icon and tile, as on a card
+    for (it in me.jagajaga.suslik.core.circles.AskHistory.open(seed, a.optJSONArray("items"))) {
+      rows += row(R.id.btn_suslikAskerHistoryItem, if (it.question) R.drawable.baseline_format_quote_close_24 else R.drawable.baseline_send_24,
+        me.jagajaga.suslik.core.circles.AskText.foreign(it.text), When.day(it.atMs / 1000), if (it.question) SusMemoryRows.GREY else SusMemoryRows.BLUE)
     }
-    if (rows.isEmpty()) text(a.optString("empty").ifEmpty { w("empty.history") ?: a.optString("text") })
+    if (rows.isEmpty()) text(line(a, "empty") ?: w("empty.history") ?: line(a, "text"))
     addCard(rows)
   }
 

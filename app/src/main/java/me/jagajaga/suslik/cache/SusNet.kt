@@ -24,6 +24,7 @@ object SusNet {
   private var app: Context? = null
   private val waiting = ArrayList<Pair<WeakReference<ViewController<*>>, () -> Unit>>()
   private var listening = false
+  private val always = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 
   // The chat list asks before any section opened SusCache: the app's context from Telegram X then.
   private fun context(): Context? = app ?: (SusCache.context ?: runCatching { UI.getContext()?.applicationContext }.getOrNull())?.also { app = it }
@@ -68,6 +69,12 @@ object SusNet {
     listen()
   }
 
+  /** [then] every time the network is back, on the main thread, as long as the app runs. */
+  fun whenBack(then: () -> Unit) {
+    always.add(then)
+    listen()
+  }
+
   /** A change made offline was refused once sent: a quiet message; the Inbox reloads what the server holds. */
   @JvmStatic
   fun refused(what: String?, message: String?) {
@@ -81,6 +88,7 @@ object SusNet {
   /** The network came back (the system's call-back, or the demo's switch). */
   @JvmStatic
   fun back() {
+    UI.post { always.forEach { it() } }
     val due = synchronized(waiting) { ArrayList(waiting).also { waiting.clear() } }
     if (due.isEmpty()) return
     android.util.Log.i("Suslik", "sync: network back, asking ${due.size} screen(s) again")

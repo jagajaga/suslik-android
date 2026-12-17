@@ -243,16 +243,18 @@ public class AsksFlowTest {
     AskCard dana = card(cards(), "ak_DANAAVAIL00000001");
     List<Map<String, Object>> leaves = dana.leaves(new AskCard.Send(), log.heads().get("approvers"));
     Map<String, Object> signed = sign(Circles.decideOp(leaves), leaves, 102);
-    Circles.Write w = new Circles.Write("POST", Circles.DECISIONS, Circles.body(signed, null), dana.ask(), false, false);
-    Circles.Queue q = new Circles.Queue();
-    assertTrue(q.add(w));
+    OutboxTest.Phone phone = new OutboxTest.Phone();
+    Outbox q = phone.open();
+    q.add(new Circles.Write("POST", Circles.DECISIONS, Circles.body(signed, null), dana.ask(), "Free on Tuesday."));
+    Circles.Write w = phone.serverGot();
+    phone.serverSays(null, null);          // offline
     assertTrue(q.waiting(dana.ask()));
-    Circles.Queue kept = Circles.Queue.parse(q.toJson());
-    assertEquals(w.idem, kept.first().idem);
-    assertEquals(w.body, kept.first().body);
-    // what needs the server is never queued
-    assertFalse(q.add(new Circles.Write("POST", Circles.INVITES, "{}", "pe_x", false, true)));
-    Object r = post(kept.first().method, kept.first().path, kept.first().body);
+    q = phone.open();                      // the app again, later
+    q.wake();
+    Circles.Write kept = (Circles.Write) phone.server.get(phone.server.size() - 1)[0];
+    assertEquals(w.idem, kept.idem);
+    assertEquals(w.body, kept.body);
+    Object r = post(kept.method, kept.path, kept.body);
     assertTrue(String.valueOf(r), r instanceof String);
   }
 
@@ -305,19 +307,23 @@ public class AsksFlowTest {
     } catch (Chains.ChainException expected) { /* refused */ }
   }
 
-  @Test public void theDigestQuestionOpensWithTheAuditKey () throws Exception {
-    JSONObject d = get(Circles.DIGEST);
-    JSONObject q = d.getJSONArray("questions").getJSONObject(0);
-    Map<String, Object> item = Dcbor.map(Dcbor.fromJsonValue(q.getJSONObject("item")), "item");
-    assertTrue(Digest.verify(log, item, q.getString("sealed"), 0));
-    assertFalse("an item not newer than the last one seen", Digest.verify(log, item, q.getString("sealed"), 7));
-    assertFalse("another sealed text", Digest.verify(log, item, Seal.seal(Seal.pub(Proto.random(32)), "digest", new byte[] {1}), 0));
-    Map<String, Object> opened = Digest.open(Proto.unhex(DemoCircles.auditSeedHex()), q.getString("sealed"));
-    assertTrue(((String) opened.get("text")).startsWith("Is this a trip"));
-    Map<String, Object> yes = Dcbor.map(Dcbor.list(opened.get("answers"), "answers").get(0), "yes");
-    Map<String, Object> leaf = Digest.answerLeaf(log, yes);
-    Object r = post("POST", Circles.CHANGES, Circles.body(sign("trip.confirm", Collections.singletonList(leaf), 110), null));
-    assertTrue(String.valueOf(r), r instanceof String);
+  /** Both of the demo's questions, opened, answered with one tap each, and gone from the next digest. */
+  @Test public void theDigestsQuestionsAreAnsweredAndGone () throws Exception {
+    byte[] seed = Proto.unhex(DemoCircles.auditSeedHex());
+    Digest.Memory memory = new Digest.Memory();
+    Digest.Opened got = Digest.openAll(log, get(Circles.DIGEST).getJSONArray("questions"), seed, memory);
+    assertEquals(0, got.failed);
+    assertEquals(2, got.questions.size());
+    long ctr = 110;
+    for (Digest.Question q : got.questions) {
+      Signing.Approved a = TestLog.signing(log).answer(q, q.answers.get(0));
+      Object r = post("POST", Circles.CHANGES, Circles.body(sign(a.op, a.leaves, ctr++), a.extra));
+      assertTrue(String.valueOf(r), r instanceof String);
+      memory.answer(q.topic, q.seq);
+      log.merge(get(Circles.LOGS + "?since=" + log.since()));
+    }
+    assertEquals("Rowing club", memory.calendar(DemoCircles.ROWING));
+    assertTrue(Digest.openAll(log, get(Circles.DIGEST).getJSONArray("questions"), seed, memory).questions.isEmpty());
   }
 
   @Test public void enrolmentFromTheTerminalQr () throws Exception {
@@ -334,7 +340,7 @@ public class AsksFlowTest {
     swapped.put("desk-core", DemoCircles.devicePub());
     assertFalse("a swapped component", Enrolment.componentsMatch(code, swapped, null));
     assertFalse("a swapped component on the typed path", Enrolment.componentsMatch(typed, swapped, g.getString("components_mac")));
-    Enrolment.Material m = Enrolment.material(comps, 1, 1024);
+    Enrolment.Material m = Enrolment.material(1, 1024);
     assertTrue(Enrolment.typedBack(m.recoveryCode, Proto.groupedCode(m.typedCode()).toLowerCase()));
     assertFalse(Enrolment.typedBack(m.recoveryCode, "AAAAAAAAAAAAAAAAAAAAAAAAAA"));
     long ts = System.currentTimeMillis();
@@ -345,7 +351,7 @@ public class AsksFlowTest {
     assertEquals(Proto.dhash(Proto.committedGenesis(bundle)), fp);
     assertNotEquals(Proto.dhash(bundle), fp);
     assertFalse(Proto.committedGenesis(bundle).containsKey("ts") || Proto.committedGenesis(bundle).containsKey("salt"));
-    assertNotEquals("another salt, another fingerprint", fp, Enrolment.fingerprint(Enrolment.bundle(code.secret, DemoCircles.devicePub(), m, comps, ts)));
+    assertNotEquals("another salt, another fingerprint", fp, Enrolment.fingerprint(Enrolment.bundle(code.secret, DemoCircles.devicePub(), Enrolment.material(1, 1024), comps, ts)));
     JSONObject post = new JSONObject().put("session", "es_demo").put("bundle", Dcbor.toJson(bundle)).put("blob", Proto.b64u(m.blobBytes));
     Object r = post("POST", Circles.GENESIS, post.toString());
     assertTrue(String.valueOf(r), r instanceof String);
@@ -356,7 +362,7 @@ public class AsksFlowTest {
     assertTrue(Enrolment.sameGenesis(bundle, get(Circles.GENESIS).getString("fingerprint")));
     // a bundle under another secret is refused
     DemoCircles.setState("enrol");
-    Map<String, Object> wrong = Enrolment.bundle(Proto.random(16), DemoCircles.devicePub(), m, comps, System.currentTimeMillis());
+    Map<String, Object> wrong = Enrolment.bundle(Proto.random(16), DemoCircles.devicePub(), Enrolment.material(1, 1024), comps, System.currentTimeMillis());
     Object refused = post("POST", Circles.GENESIS, new JSONObject().put("bundle", Dcbor.toJson(wrong)).toString());
     assertTrue(refused instanceof SusException);
   }

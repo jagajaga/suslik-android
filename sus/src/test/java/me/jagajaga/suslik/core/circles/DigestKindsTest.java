@@ -7,75 +7,140 @@ package me.jagajaga.suslik.core.circles;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.junit.Before;
 import org.junit.Test;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static me.jagajaga.suslik.core.circles.DemoCircles.m;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * From a server's digest the Asks screen shows only the question kinds desk-core builds (calendar, seen, lapsed):
- * a trip, a new event or an unknown kind, each signed and sealed as it should be, renders nothing. The demo's own trip
- * question shows only while the demo answers.
+ * Which of a digest's questions are shown: each signer's own kinds, the newest about each thing, never one he answered
+ * or an older one sent again, in this run or after a restart; and one that does not check out is counted, so the screen
+ * says that it is missing. (What a question may sign is the vectors', {@link AppSigningVectorsTest}.)
  */
 // feature: asks.digest
 public class DigestKindsTest {
-  static Map<String, Object> m (Object... kv) {
-    Map<String, Object> o = new LinkedHashMap<>();
-    for (int i = 0; i + 1 < kv.length; i += 2) o.put((String) kv[i], kv[i + 1]);
-    return o;
+  static final String CAL = Proto.hx(Proto.ascii("cal_a")), CAL2 = Proto.hx(Proto.ascii("cal_b"));
+  final byte[] seed = Proto.unhex(DemoCircles.auditSeedHex());
+  CircleLog log;
+
+  @Before public void world () throws Exception {
+    log = AppSigningVectorsTest.world();
   }
 
-  /** One question as desk-core relays it: signed by the day signer, sealed to the audit key, of [kind]. */
-  static JSONObject question (String id, String kind, long seq) throws Exception {
-    Map<String, Object> q = m("v", 1L, "kind", kind, "text", "Question " + id, "detail", "",
-      "answers", Collections.singletonList(m("id", "yes", "label", "Yes", "change", m("chain", "release", "op", "trip.confirm", "obj", "trip:tr_x", "body", m("trip", "tr_x")))));
-    String sealed = Seal.seal(Seal.pub(Proto.unhex(DemoCircles.auditSeedHex())), "digest", Dcbor.encode(q));
-    Map<String, Object> item = m("v", 1L, "k", "digest", "id", id, "kind", kind, "seq", seq, "sealed_sha256", Proto.hx(Proto.unb64u(sealed)));
-    return new JSONObject().put("id", id).put("from", "day-signer").put("item", Dcbor.toJson(DemoCircles.signedObj("day-signer", "digest", item))).put("sealed", sealed);
+  static Map<String, Object> answer (String chain, String op, String obj, Map<String, Object> body) {
+    return m("id", "a", "label", "Yes", "change", m("chain", chain, "op", op, "obj", obj, "body", body));
   }
 
-  static Map<String, Map<String, Object>> shown (List<String> kinds, boolean demo) throws Exception {
-    assertTrue(DemoCircles.setState("ready"));
-    CircleLog log = new CircleLog(DemoCircles.fingerprint());
-    log.merge(AsksFlowTest.get(Circles.LOGS));
-    JSONArray qs = new JSONArray();
-    long seq = 100;
-    for (String k : kinds) qs.put(question("dq_" + k, k, seq++));
-    return Digest.openAll(log, qs, Proto.unhex(DemoCircles.auditSeedHex()), by -> 0L, demo);
+  static Map<String, Object> calendar (String hash, String name) {
+    return m("v", 1L, "kind", "calendar", "text", "Is this your calendar? " + name, "detail", "", "name", name,
+      "answers", Collections.singletonList(answer("changes", "calendar.classify", "calendar:" + hash, m("calendar", hash, "class", "mine"))));
   }
 
-  @Test public void aServersTripEventOrUnknownQuestionRendersNothing () throws Exception {
-    List<String> kinds = Arrays.asList("calendar", "trip", "seen", "event", "mystery", "lapsed");
-    assertEquals(Arrays.asList("dq_calendar", "dq_seen", "dq_lapsed"), new java.util.ArrayList<>(shown(kinds, false).keySet()));
-    // the demo's own trip question, only while the demo answers; event and unknown kinds never
-    assertEquals(Arrays.asList("dq_calendar", "dq_trip", "dq_seen", "dq_lapsed"), new java.util.ArrayList<>(shown(kinds, true).keySet()));
+  static Map<String, Object> seen () {
+    return m("v", 1L, "kind", "seen", "text", "Changes: 0", "detail", "", "entries", Collections.emptyList(),
+      "answers", Collections.singletonList(answer("changes", "calendar.seen", "seen", m("items", Collections.emptyList()))));
   }
 
-  @Test public void aSealedKindThatIsNotTheSignedOneRendersNothing () throws Exception {
-    Map<String, Object> obj = m("kind", "calendar");
-    assertTrue(Digest.shown(obj, m("kind", "calendar"), false));
-    assertTrue(!Digest.shown(obj, m("kind", "trip"), true));
-    assertTrue(!Digest.shown(m("kind", "trip"), m("kind", "calendar"), true));
-    assertTrue(!Digest.shown(obj, m(), false));
+  static Map<String, Object> lapsed () {
+    return m("v", 1L, "kind", "lapsed", "text", "A quote stopped", "detail", "", "answers", Collections.singletonList(
+      answer("release", "quote.mark", "quote:edge:1", m("key", "edge:1", "sha256", null, "contours", Collections.emptyList(), "receivers", m("circles", Collections.emptyList(), "people", Collections.emptyList())))));
   }
 
-  // the Asks screen opens its questions only through Digest.openAll, with the demo flag, and renders only those
-  @Test public void theAsksScreenOpensQuestionsThroughTheKindFilter () throws IOException {
-    String asks = new String(Files.readAllBytes(Paths.get("../app/src/main/java/me/jagajaga/suslik/circles/SusAsksController.kt")), StandardCharsets.UTF_8);
-    String open = asks.substring(asks.indexOf("private fun openQuestions("));
-    open = open.substring(0, open.indexOf("\n  }\n"));
-    assertTrue(open.contains("Digest.openAll(log, qs, seed, { by -> SusCirclesStore.lastDigestSeq(context(), by) }, SusDemo.isActive)"));
-    assertTrue("nothing else opens a question", !open.contains("Digest.open(") && asks.split("Digest\\.open\\(", -1).length == 1);
-    assertTrue("the digest card shows what was opened", asks.contains("for ((id, q) in opened)"));
+  /** One question as desk-core relays it: signed by [by], sealed to the audit key. */
+  static JSONObject question (String by, String kind, long seq, Map<String, Object> q) throws Exception {
+    String sealed = Seal.seal(Seal.pub(Proto.unhex(DemoCircles.auditSeedHex())), "digest", Dcbor.encode(q)), id = "dq_" + kind + seq;
+    Map<String, Object> item = m("v", 1L, "k", "digest", "id", id, "kind", kind, "seq", seq, "sealed_sha256", Proto.hx(Proto.ascii(sealed)));
+    return new JSONObject().put("id", id).put("item", Dcbor.toJson(DemoCircles.signedObj(by, "digest", item))).put("sealed", sealed);
+  }
+
+  Digest.Opened open (Digest.Memory memory, JSONObject... qs) {
+    return Digest.openAll(log, new JSONArray(Arrays.asList(qs)), seed, memory);
+  }
+
+  static List<String> shown (Digest.Opened o) {
+    List<String> out = new ArrayList<>();
+    for (Digest.Question q : o.questions) out.add(q.kind + " " + q.seq);
+    return out;
+  }
+
+  @Test public void eachSignerAsksItsOwnKinds () throws Exception {
+    Digest.Opened o = open(new Digest.Memory(), question("day-signer", "calendar", 1, calendar(CAL, "Rowing")), question("day-signer", "seen", 2, seen()), question("desk-export", "lapsed", 1, lapsed()));
+    assertEquals(Arrays.asList("calendar 1", "seen 2", "lapsed 1"), shown(o));
+    assertEquals(0, o.failed);
+    o = open(new Digest.Memory(), question("desk-export", "seen", 1, seen()), question("day-signer", "lapsed", 1, lapsed()), question("desk-gate", "seen", 3, seen()));
+    assertEquals("another component's kind is not a question, and is said", "[] 3", shown(o) + " " + o.failed);
+    o = open(new Digest.Memory(), question("day-signer", "calendar", 1, seen()));
+    assertEquals("another kind sealed than signed", "[] 1", shown(o) + " " + o.failed);
+    o = open(new Digest.Memory(), question("day-signer", "event", 1, m("v", 1L)));
+    assertEquals("a kind a newer server asks: nothing is wrong with it", "[] 0", shown(o) + " " + o.failed);
+  }
+
+  @Test public void anOldQuestionNeverComesBack () throws Exception {
+    Digest.Memory memory = new Digest.Memory();
+    JSONObject old = question("day-signer", "calendar", 4, calendar(CAL, "Rowing")), now = question("day-signer", "calendar", 6, calendar(CAL, "Rowing")),
+      other = question("day-signer", "calendar", 5, calendar(CAL2, "Chess"));
+    assertEquals(Collections.singletonList("calendar 4"), shown(open(memory, old)));
+    assertEquals("shown again until it is answered", Collections.singletonList("calendar 4"), shown(open(memory, old)));
+    assertEquals("the newest about one calendar", Arrays.asList("calendar 5", "calendar 6"), shown(open(memory, old, other, now)));
+    assertEquals("sent alone later: older than one seen", "[] 0", shown(open(memory, old)) + " " + open(memory, old).failed);
+    memory.answer("calendar:" + CAL, 6);
+    assertEquals("answered", Collections.singletonList("calendar 5"), shown(open(memory, old, now, other)));
+    Digest.Memory kept = Digest.Memory.parse(memory.toJson());
+    assertEquals("after a restart too", Collections.singletonList("calendar 5"), shown(open(kept, old, now, other)));
+    assertEquals("a newer one is a new question", Arrays.asList("calendar 5", "calendar 7"), shown(open(kept, now, other, question("day-signer", "calendar", 7, calendar(CAL, "Rowing")))));
+    assertTrue("a broken copy starts over", Digest.Memory.parse("{").fresh(open(new Digest.Memory(), old).questions.get(0)));
+  }
+
+  @Test public void aRefusedAnswerIsAskedAgain () throws Exception {
+    Digest.Memory memory = new Digest.Memory();
+    JSONObject q = question("day-signer", "seen", 4, seen());
+    Digest.Question read = open(memory, q).questions.get(0);
+    memory.answer(read.topic, read.seq);
+    assertTrue(open(memory, q).questions.isEmpty());
+    Digest.refused(memory, "pe_1");
+    Digest.refused(memory, "digest:x:seen");
+    Digest.refused(memory, "digest:3:seen");
+    assertTrue("another write's refusal", open(memory, q).questions.isEmpty());
+    Digest.refused(memory, Digest.about(read));
+    assertEquals(1, open(memory, q).questions.size());
+  }
+
+  @Test public void oneThatDoesNotCheckOutIsCounted () throws Exception {
+    JSONObject good = question("day-signer", "calendar", 1, calendar(CAL, "Rowing")), seen = question("day-signer", "seen", 2, seen());
+    JSONObject swapped = new JSONObject(seen.toString()).put("sealed", good.getString("sealed")), noItem = new JSONObject().put("id", "x");
+    JSONObject forged = new JSONObject(seen.toString());
+    forged.getJSONObject("item").getJSONObject("obj").put("seq", 9);
+    Digest.Memory memory = new Digest.Memory();
+    Digest.Opened o = open(memory, good, swapped, forged, noItem);
+    assertEquals(Collections.singletonList("calendar 1"), shown(o));
+    assertEquals(3, o.failed);
+    assertTrue("a forged one leaves no trace that would hide the real one", shown(open(memory, seen)).contains("seen 2"));
+    assertEquals("without this device's audit key", 1, Digest.openAll(log, new JSONArray().put(good), Proto.random(32), new Digest.Memory()).failed);
+    // the log not read yet: not known, so nothing is said to be wrong
+    assertEquals(0, Digest.openAll(new CircleLog(log.pinned), new JSONArray().put(good), seed, new Digest.Memory()).failed);
+  }
+
+  @Test public void aCalendarKeepsTheNameItWasAskedUnder () throws Exception {
+    Digest.Memory memory = new Digest.Memory();
+    open(memory, question("day-signer", "calendar", 1, calendar(CAL, "Rowing")));
+    assertEquals("Rowing", Digest.Memory.parse(memory.toJson()).calendar(CAL));
+    assertNull(memory.calendar(CAL2));
+    assertFalse("not from one that failed", openedForged(memory));
+  }
+
+  private boolean openedForged (Digest.Memory memory) throws Exception {
+    JSONObject q = question("desk-export", "calendar", 9, calendar(CAL2, "Chess"));
+    open(memory, q);
+    return memory.calendar(CAL2) != null;
   }
 }

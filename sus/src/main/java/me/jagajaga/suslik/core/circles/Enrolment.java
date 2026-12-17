@@ -15,8 +15,8 @@ import java.util.Map;
  * docs/API.md "The state, and the genesis"). The terminal QR is {@code suslik-genesis:v1:<code>:<components hash>}; the
  * typed path checks {@code components_mac} under the secret. The app pins the components from the QR or the code, never
  * from an answer, makes the audit key, the recovery code, the recovery approver key and the recovery blob, and sends the
- * genesis bundle under one HMAC. The recovery blob pins {components hash, recovery_pub} (the genesis' own fingerprint
- * cannot be inside a blob whose hash the genesis carries); on recovery they identify the genesis.
+ * genesis bundle under one HMAC. The recovery blob pins the components, the recovery key and the genesis itself
+ * ({@link #genesisPin}); on recovery all three must be the server's, or nothing is pinned.
  */
 public final class Enrolment {
   private Enrolment () { }
@@ -109,22 +109,42 @@ public final class Enrolment {
     }
   }
 
-  /** Makes the recovery code, its keys and the blob (Argon2id at the protocol's cost: run it off the main thread). */
-  public static Material material (Map<String, Object> components) {
-    return material(components, Recovery.T, Recovery.M_KIB);
+  /** Makes the recovery code and its keys (Argon2id at the protocol's cost: run it off the main thread). */
+  public static Material material () {
+    return material(Recovery.T, Recovery.M_KIB);
   }
 
-  static Material material (Map<String, Object> components, int t, int mKib) {
+  static Material material (int t, int mKib) {
     byte[] code = Recovery.newCode(), salt = Proto.random(16);
-    Material m = new Material(code, salt, Proto.random(32), newScalar(), Recovery.derived(code, salt, t, mKib));
-    List<byte[]> seeds = new ArrayList<>();
-    seeds.add(m.auditSeed);
-    m.blob = Recovery.seal(m.derived, salt, new Recovery.Contents(m.recoveryApprover, seeds, componentsHash(components), m.derived.recoveryPub()));
-    m.blobBytes = Dcbor.encode(m.blob);
-    return m;
+    return new Material(code, salt, Proto.random(32), newScalar(), Recovery.derived(code, salt, t, mKib));
   }
 
-  /** The genesis bundle (PROTOCOL.md §4) with its HMAC under the enrolment secret (or the trust-on-first-use secret). */
+  /**
+   * The genesis as its recovery blob pins it: hex(sha256(dCBOR(the bundle without `blob_sha256` and `hmac`))), all the
+   * genesis fixes before the blob exists. Every later rotation's blob carries the same value.
+   */
+  public static String genesisPin (Map<String, Object> genesis) {
+    Map<String, Object> g = new LinkedHashMap<>(genesis);
+    g.remove("blob_sha256");
+    g.remove("hmac");
+    return Proto.dhash(g);
+  }
+
+  /** Seals [m]'s blob over [seeds] and [genesis] (whose components are the pinned ones); one material, one blob. */
+  private static void seal (Material m, List<byte[]> seeds, Map<String, Object> genesis) {
+    if (m.blob != null) throw new IllegalStateException("this recovery code has its blob already");
+    Map<String, Object> pins = new LinkedHashMap<>();
+    pins.put("components", componentsHash(Dcbor.map(genesis.get("components"), "components")));
+    pins.put("recovery_pub", m.derived.recoveryPub());
+    pins.put("genesis", genesisPin(genesis));
+    m.blob = Recovery.seal(m.derived, m.blobSalt, new Recovery.Contents(m.recoveryApprover, seeds, pins));
+    m.blobBytes = Dcbor.encode(m.blob);
+  }
+
+  /**
+   * The genesis bundle (PROTOCOL.md §4) with its HMAC under the enrolment secret (or the trust-on-first-use secret). Its
+   * order is what lets the blob pin it: every field but the blob's hash, then the blob over them, its hash, the HMAC.
+   */
   public static Map<String, Object> bundle (byte[] secret, String approverPub, Material m, Map<String, Object> components, long tsMs) {
     Map<String, Object> b = new LinkedHashMap<>();
     b.put("v", (long) Proto.VERSION);
@@ -135,10 +155,11 @@ public final class Enrolment {
     b.put("audit_pub", m.auditPub());
     b.put("recovery_pub", m.derived.recoveryPub());
     b.put("components", new LinkedHashMap<>(components));
-    b.put("blob_sha256", Proto.hx(m.blobBytes));
     b.put("ts", tsMs);
     // 128 random bits that commit ts: the fingerprint and the asker page see C, not when circles was set up
     b.put("salt", Proto.b64u(Proto.random(16)));
+    seal(m, java.util.Collections.singletonList(m.auditSeed), b);
+    b.put("blob_sha256", Proto.hx(m.blobBytes));
     b.put("hmac", "");
     b.put("hmac", Proto.genesisMac(secret, b));
     return b;
@@ -165,18 +186,60 @@ public final class Enrolment {
   // ------------------------------------------------------------------------------------------ recovery
 
   /**
-   * Recovery on a new device: the blob (its hash checked against the chain first), opened with the code. The genesis
-   * is the one whose recovery_pub is the code's own (or a later rotation's) and whose components hash the blob pins.
+   * hex(sha256) of the recovery blob in force at [nowMs]: the genesis', or the newest rotation's that has taken effect (24
+   * hours after its env.ts). One still waiting does not count, and a cancelled one never does.
    */
-  public static Recovery.Contents recover (byte[] code, byte[] blobBytes, String expectedBlobSha, Map<String, Object> genesis, String effectiveRecoveryPub) {
-    if (!Proto.hx(blobBytes).equals(expectedBlobSha)) throw new ProtoException("the recovery blob is not the one the chain names");
-    Map<String, Object> blob = Dcbor.map(Dcbor.decode(blobBytes), "the blob");
-    Recovery.Derived d = Recovery.derived(code, Recovery.blobSalt(blob));
-    Recovery.Contents c = Recovery.open(d, blob);
-    if (!d.recoveryPub().equals(effectiveRecoveryPub)) throw new ProtoException("the code is not this server's recovery code");
-    if (!c.recoveryPub.equals(d.recoveryPub()) || !c.components.equals(componentsHash(Dcbor.map(genesis.get("components"), "components")))) {
-      throw new ProtoException("the blob does not pin this genesis");
+  public static String blobInForce (Chains.State st, long nowMs) {
+    String sha = (String) st.genesis.get("blob_sha256");
+    for (Chains.Rotation r : st.pendingRotations) {
+      if (r.cancelled == null && r.effectiveMs <= nowMs) sha = (String) st.records.get("approvers").get((int) r.seq - 1).body().get("blob_sha256");
     }
+    return sha;
+  }
+
+  /** The blob's pins do not say this is the genesis it was made for: [code] says which does not. */
+  public static final class PinException extends ProtoException {
+    public final String code;
+
+    PinException (String code) {
+      super("the recovery blob's pins: " + code);
+      this.code = code;
+    }
+  }
+
+  /**
+   * A blob's [pins], opened with a code that gives [derivedPub], against the served chain replayed as [st]: exactly
+   * {components, recovery_pub, genesis}, the served genesis' components and the genesis itself, and a recovery key that is
+   * both the one in force on that chain at [nowMs] and the one this code gives. Throws {@link PinException} otherwise.
+   */
+  static void pinned (Map<String, Object> pins, String derivedPub, Chains.State st, long nowMs) {
+    if (!pins.keySet().equals(Proto.set("components", "recovery_pub", "genesis"))) throw new PinException("pins");
+    if (!componentsHash(Dcbor.map(st.genesis.get("components"), "components")).equals(pins.get("components"))) throw new PinException("components");
+    if (!genesisPin(st.genesis).equals(pins.get("genesis"))) throw new PinException("genesis");
+    Object pub = pins.get("recovery_pub");
+    if (!(pub instanceof String) || !pub.equals(st.effectiveRecoveryPub(nowMs))) throw new PinException("recovery_pub");
+    if (!pub.equals(derivedPub)) throw new PinException("code");
+  }
+
+  /** Recovery on a new device: [code] opens the blob in force, and nothing is trusted until its pins check out ({@link #pinned}). */
+  public static Recovery.Contents recover (byte[] code, byte[] blobBytes, Chains.State st, long nowMs) {
+    return opened(code, blobBytes, st, nowMs, false, Recovery.T, Recovery.M_KIB);
+  }
+
+  /** The same on a device that pinned this genesis itself, which may open a blob from before the genesis was pinned, to rotate away from it. */
+  public static Recovery.Contents current (byte[] code, byte[] blobBytes, Chains.State st, long nowMs) {
+    return opened(code, blobBytes, st, nowMs, true, Recovery.T, Recovery.M_KIB);
+  }
+
+  static Recovery.Contents opened (byte[] code, byte[] blobBytes, Chains.State st, long nowMs, boolean here, int t, int mKib) {
+    if (!Proto.hx(blobBytes).equals(blobInForce(st, nowMs))) throw new ProtoException("the recovery blob is not the one in force");
+    Map<String, Object> blob = Dcbor.map(Dcbor.decode(blobBytes), "the blob");
+    Recovery.Derived d = Recovery.derived(code, Recovery.blobSalt(blob), t, mKib);
+    Recovery.Contents c = Recovery.open(d, blob);
+    Map<String, Object> pins = new LinkedHashMap<>(c.pins);
+    // this device checked the genesis when it was made (here): a blob of before has only the other two
+    if (here) pins.putIfAbsent("genesis", genesisPin(st.genesis));
+    pinned(pins, d.recoveryPub(), st, nowMs);
     return c;
   }
 
@@ -277,12 +340,14 @@ public final class Enrolment {
     }
   }
 
-  public static Rotation rotation (CircleLog log, Map<String, Object> components, List<byte[]> oldAuditSeeds) {
-    Material m = material(components);
+  public static Rotation rotation (CircleLog log, List<byte[]> oldAuditSeeds) {
+    return rotation(log, oldAuditSeeds, material());
+  }
+
+  static Rotation rotation (CircleLog log, List<byte[]> oldAuditSeeds, Material m) {
     List<byte[]> seeds = new ArrayList<>(oldAuditSeeds);
     seeds.add(m.auditSeed);
-    m.blob = Recovery.seal(m.derived, m.blobSalt, new Recovery.Contents(m.recoveryApprover, seeds, componentsHash(components), m.derived.recoveryPub()));
-    m.blobBytes = Dcbor.encode(m.blob);
+    seal(m, seeds, log.state().genesis);
     Map<String, Object> nw = new LinkedHashMap<>();
     nw.put("key", Proto.keyId(m.recoveryApproverPub));
     nw.put("pub", m.recoveryApproverPub);
