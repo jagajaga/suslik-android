@@ -13,7 +13,9 @@ if [ $PART != demo ]; then
   # the server's files: the newest token beside this runner's own folder, and its authority
   for _ in $(seq "${RIG_WAIT:-120}"); do
     T=$(ls -t "$RUNNER_TEMP"/../../../*/_work/_temp/circles-rig/rig-token 2>/dev/null | head -1)
-    [ -n "$T" ] && break; sleep 10
+    # one that a server answers to: an earlier run may have left its own behind
+    [ -n "$T" ] && printf 'header = "X-Rig-Token: %s"\n' "$(cat "$T")" | curl -fsS -m 10 -K - -o /dev/null http://127.0.0.1:28895/status 2>/dev/null && break
+    T=; sleep 10
   done
   [ -n "$T" ] || { fail "no server to try the app against"; exit 1; }
   cp "$T" "$W/token"; cp "$(dirname "$T")/rig-ca.pem" "$W/ca.pem" || { fail "no authority beside the server's token"; exit 1; }
