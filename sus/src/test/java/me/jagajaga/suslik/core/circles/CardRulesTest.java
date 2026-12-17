@@ -23,6 +23,7 @@ import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -266,6 +267,33 @@ public class CardRulesTest {
     JSONArray people = DemoCircles.askersAnswer().getJSONArray("people");
     for (int i = 0; i < people.length(); i++) if (people.getJSONObject(i).getBoolean("held")) out.add(people.getJSONObject(i).getString("id"));
     return out;
+  }
+
+  /** A reason this version does not know: the question is there without a draft, and he can still say a polite no. */
+  @Test public void aReasonFromALaterServerLeavesThePoliteNo () throws Exception {
+    JSONObject it = item("ak_DANAAVAIL00000001");
+    Map<String, Object> card = obj(it);
+    List<Object> parts = new ArrayList<>();
+    for (Object o : (List<?>) card.get("parts")) {
+      Map<String, Object> p = new LinkedHashMap<>(Dcbor.map(o, "part"));
+      p.put("status", "no_draft");
+      p.put("reason", "made_up_later");
+      parts.add(p);
+    }
+    card.put("parts", parts);
+    card.put("body", null);
+    card.put("flag", null);
+    card.put("ready_reason", "made_up_later_too");
+    AskCard c = verify(resigned(it, card), null);
+    assertTrue(c.failure + " " + c.failureDetail, c.ok() && c.open());
+    assertEquals("no_draft", c.readyCode);
+    long now = System.currentTimeMillis();
+    assertFalse("nothing to send, alone or with others, and no hold", c.ready || c.sendableInOneTap(now) || c.goesTogether(now) || c.holdToRelease());
+    assertNotNull(c.refusal());
+    Signing.Approved no = TestLog.signing(log).decision(c, c.refusal());
+    assertEquals(Circles.DECIDE1, no.op);
+    assertTrue("what he reads is the no", no.text().contains(c.refusal().preview));
+    assertEquals("refusal", no.leaves.get(1).get("kind"));
   }
 
   /** A hold that came after the question was read: its parts say it, as before, and the card's own reason alone is enough to hold it. */

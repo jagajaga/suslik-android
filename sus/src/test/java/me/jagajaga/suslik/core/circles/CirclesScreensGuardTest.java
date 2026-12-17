@@ -963,6 +963,28 @@ public class CirclesScreensGuardTest {
     assertEquals("the one place that offers it", 2, inbox.split("inboxReply\\(", -1).length);
   }
 
+  /** The buttons of an open card go by what can be done, never by its reason: one this version does not know hides none. */
+  // feature: asks.decide, asks.dismiss
+  @Test public void anUnknownReasonHidesNoButton () throws IOException {
+    String asks = code(read(DIR.resolve("SusAsksController.kt")));
+    String buttons = asks.substring(asks.indexOf("private fun actions("), asks.indexOf("private fun more("));
+    assertFalse(buttons.contains("readyCode") || buttons.contains("reason"));
+    for (String b : new String[] {"edit", "deny", "more"}) assertTrue(b, buttons.contains("\n    w(\"" + b + "\")?.let { add("));
+    assertTrue("a polite no whenever the server has one", asks.contains("val no = if (on && c.refusal() != null) w(\"politeNo\")"));
+  }
+
+  /** Several notices about questions fold into one line of ours, which opens Asks and goes with the last of them. */
+  // feature: asks.list
+  @Test public void noticesAboutQuestionsFoldIntoOneThatOpensAsks () throws IOException {
+    String inbox = code(read(Paths.get("../app/src/main/java/me/jagajaga/suslik/inbox/SusInbox.kt"))).replaceAll("\\s+", " ");
+    assertTrue("only they", inbox.contains("if (item.kind != \"asks\") b.addAction(SusNotificationActions.inboxReply(context, item.id, nid)) else b.setGroup(ASKS_GROUP).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)"));
+    assertTrue(inbox.contains("if (item.kind == \"asks\") nm.notify(NOTIFICATION_TAG, ASKS_SUMMARY, asksSummary(context))"));
+    String line = inbox.substring(inbox.indexOf("private fun asksSummary("), inbox.indexOf("fun onArrived("));
+    assertTrue("silent: the notices make the sound", line.contains(".setGroup(ASKS_GROUP).setGroupSummary(true).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)"));
+    assertTrue("opens Asks, and the notices go with it", line.contains("SusLinks.intent(context, SusLink.asks(), SusEngine.signIn()?.id)") && line.contains(".setAutoCancel(true)"));
+    assertTrue("never left alone", inbox.contains("if (nm.activeNotifications.none { it.notification.group == ASKS_GROUP && it.id != ASKS_SUMMARY && it.id != gone }) nm.cancel(NOTIFICATION_TAG, ASKS_SUMMARY)"));
+  }
+
   /** A person on hold: the card says so and why in one line, and More releases it by the existing record, whichever way the card says it. */
   // feature: asks.release_hold
   @Test public void aHeldPersonsCardSaysWhyAndOffersTheRelease () throws IOException {

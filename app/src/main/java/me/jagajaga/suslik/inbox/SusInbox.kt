@@ -61,6 +61,10 @@ object SusInbox {
   private const val CHANNEL = "suslik_inbox"
   private const val CHANNEL_URGENT = "suslik_inbox_urgent"
 
+  /** The notices about somebody's question, in one group: folded by Android itself, its line would open the app where it last was. */
+  private const val ASKS_GROUP = "suslik.asks"
+  private const val ASKS_SUMMARY = 0x41534b53
+
   private val changes = MutableStateFlow(0)
   /** Bumped when an item arrives or changes, so an open list reloads. */
   val changed: StateFlow<Int> get() = changes
@@ -74,8 +78,22 @@ object SusInbox {
   fun notificationId(id: String) = id.hashCode()
 
   fun cancel(context: Context, id: String) {
-    context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_TAG, notificationId(id))
+    val nm = context.getSystemService(NotificationManager::class.java) ?: return
+    val gone = notificationId(id)
+    nm.cancel(NOTIFICATION_TAG, gone)
+    // the group's line does not outlive its last notice (one just cancelled can still be listed)
+    if (nm.activeNotifications.none { it.notification.group == ASKS_GROUP && it.id != ASKS_SUMMARY && it.id != gone }) nm.cancel(NOTIFICATION_TAG, ASKS_SUMMARY)
   }
+
+  /** The asks group's line: it opens Asks, and its notices go with it. They make the sound, it makes none. */
+  private fun asksSummary(context: Context): Notification = Notification.Builder(context, CHANNEL)
+    .setSmallIcon(R.drawable.suslik_notification)
+    .setContentTitle(me.jagajaga.suslik.circles.SusCirclesStore.asksTitle(context) ?: SusStrings.get(SusStrings.INBOX))
+    .setGroup(ASKS_GROUP).setGroupSummary(true).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
+    .setAutoCancel(true)
+    .setContentIntent(PendingIntent.getActivity(context, ASKS_SUMMARY, SusLinks.intent(context, SusLink.asks(), SusEngine.signIn()?.id),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+    .build()
 
   /** A new item: fetch it and show it. From the live connection (engine thread, does not block). */
   @JvmStatic
@@ -135,8 +153,10 @@ object SusInbox {
     item.actions.take(2).forEach { (actionId, label) -> b.addAction(SusNotificationActions.inboxAction(context, item.id, actionId, label, nid)) }
     // a reply goes into his chat with Suslik: under somebody's question it would read as an answer to them, which it is not
     if (item.kind != "asks") b.addAction(SusNotificationActions.inboxReply(context, item.id, nid))
+    else b.setGroup(ASKS_GROUP).setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
     try {
       nm.notify(NOTIFICATION_TAG, nid, b.build())
+      if (item.kind == "asks") nm.notify(NOTIFICATION_TAG, ASKS_SUMMARY, asksSummary(context))
     } catch (e: RuntimeException) {
       Log.w(TAG, "cannot notify: $e")
     }
