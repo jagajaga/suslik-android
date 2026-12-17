@@ -11,9 +11,12 @@ import me.jagajaga.suslik.core.circles.CircleLog
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.OwnerHome
 import me.jagajaga.suslik.core.circles.Save
+import me.jagajaga.suslik.core.circles.SignIns
 import me.jagajaga.suslik.core.circles.Signing
 import me.jagajaga.suslik.memory.SusMemoryRows
+import me.jagajaga.suslik.settings.SusDevicesController
 import me.jagajaga.suslik.settings.addHeader
+import me.jagajaga.suslik.ui.SusChipsView
 import org.json.JSONObject
 import org.thunderdog.challegram.R
 import org.thunderdog.challegram.telegram.Tdlib
@@ -45,6 +48,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
       return@buildList
     }
     banners()
+    lostDevices(log)
     contourNames(circles?.optJSONArray("contours"))
     text(line(settings, "text"))
     // this phone is no approver (no key, the old one stopped working, or it was removed): it can be added from here
@@ -117,6 +121,33 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
     s.optJSONObject("asker_host")?.let { h -> w("askerHost")?.let { prefs += row(R.id.btn_suslikCirclesHost, R.drawable.baseline_link_24, it, hostLine(h), SusMemoryRows.GREY) } }
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     addCard(prefs)
+  }
+
+  /** Another device than this one is signed in, by the server's list: asked for only when there is a lost device to ask about. */
+  private var othersSignedIn = false
+
+  /** A device his recovery code removed is the lost one, and may still be signed in: said until he goes to sign it out, or hides it. */
+  private fun MutableList<ListItem>.lostDevices(log: CircleLog) {
+    val lost = if (othersSignedIn && mayApprove()) SusCirclesStore.lostDevices(context()) else emptyList()
+    if (lost.isEmpty()) return
+    val answered = { SusCirclesStore.signOutAsked(context(), lost); rebuild() }
+    add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
+    addCard(listOf(
+      row(R.id.btn_suslikCirclesLost, R.drawable.baseline_logout_24, said("device.signOutRemoved").orEmpty(), lost.mapNotNull { log.approverName(it) }.joinToString(", ").ifEmpty { null }, SusMemoryRows.AMBER),
+      chipsRow(R.id.btn_suslikCirclesLostChips, Chips(listOf(
+        SusChipsView.Chip(R.drawable.baseline_devices_other_24, said("device.signOutChoose").orEmpty()) to { answered(); navigateTo(SusDevicesController(context(), tdlib)) },
+        SusChipsView.Chip(R.drawable.baseline_close_24, said("device.signOutHide").orEmpty()) to { answered() },
+      ))),
+    ))
+  }
+
+  override fun logCame() {
+    super.logCame()
+    if (othersSignedIn || !mayApprove() || SusCirclesStore.lostDevices(context()).isEmpty()) return
+    SusCirclesStore.send(tdlib, "GET", "/api/v1/devices", null, null) { json, _ ->
+      othersSignedIn = SignIns.others(json)
+      if (!isDestroyed && othersSignedIn) rebuild()
+    }
   }
 
   override fun onClick(v: View) {

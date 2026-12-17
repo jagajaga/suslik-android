@@ -114,6 +114,8 @@
   <item name="edit_suslikAskBody" type="id"/>
   <item name="btn_suslikCirclesSettings" type="id"/>
   <item name="btn_suslikCirclesStopAll" type="id"/>
+  <item name="btn_suslikCirclesLost" type="id"/>
+  <item name="btn_suslikCirclesLostChips" type="id"/>
   <item name="btn_suslikCirclesStopped" type="id"/>
   <item name="btn_suslikCirclesStoppedChips" type="id"/>
   <item name="btn_suslikCirclesTrip" type="id"/>

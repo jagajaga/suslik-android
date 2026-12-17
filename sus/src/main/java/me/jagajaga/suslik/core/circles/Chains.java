@@ -566,6 +566,23 @@ public final class Chains {
   }
 
   /**
+   * The devices whose removal the recovery code signed and that is in force at [atMs], in the order it signed them: the
+   * lost ones. Not one that was stopped, nor one a device removed at once meanwhile.
+   */
+  public static List<String> removedByRecovery (State st, long atMs) {
+    List<String> out = new ArrayList<>();
+    for (Record r : st.records.get("approvers")) {
+      Approver by = st.approvers.get(r.signer());
+      if (!"approver.revoke".equals(r.op()) || by == null || !"recovery".equals(by.kind)) continue;
+      Approver a = st.approvers.get(r.body().get("key"));
+      boolean on = a != null && a.revokedAt == r.seq;
+      for (Revocation w : st.pendingRevocations) on |= w.seq == r.seq && w.cancelled == null && !w.overtaken && w.effectiveMs <= atMs;
+      if (on) out.add(a.key);
+    }
+    return out;
+  }
+
+  /**
    * The waiting removal of the device [target] (the recovery code began it) that [key] may stop at [atMs], as the seq
    * that names it in a recovery.cancel; null when none waits, or the rules would refuse it from this key.
    */

@@ -574,7 +574,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   }
 
   /** The log is here: a title can follow it (a person's name, Settings once circles is set up), and so can the contours. */
-  protected fun logCame() {
+  protected open fun logCame() {
     retitle()
     if (contoursWanted && contourPage == null) loadContours()
     rebuild()

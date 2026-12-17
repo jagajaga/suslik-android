@@ -917,6 +917,18 @@ object SusCirclesStore {
   /** This device was removed, by its own verified log: it approves nothing any more. */
   fun removed(c: Context): Boolean = deviceState(c) == CircleLog.DeviceState.REVOKED
 
+  /** The devices his recovery code removed that he was not asked about yet: each may still be signed in to Suslik. */
+  fun lostDevices(c: Context): List<String> {
+    val asked = prefs(c).getString("sign_out_asked", null).orEmpty().split(' ')
+    return log(c)?.state()?.let { Chains.removedByRecovery(it, System.currentTimeMillis()) }.orEmpty().filter { it !in asked }
+  }
+
+  /** He chose a device to sign out, or hid the question: it does not come again for [keys]. */
+  fun signOutAsked(c: Context, keys: List<String>) {
+    val asked = prefs(c).getString("sign_out_asked", null).orEmpty().split(' ')
+    prefs(c).edit().putString("sign_out_asked", (asked + keys).filter { it.isNotEmpty() }.distinct().joinToString(" ")).apply()
+  }
+
   /**
    * Why the server takes nothing from this device, in his language: the banner its own log gives, or, when the log does
    * not know yet, that it was removed. Null for any other refusal.

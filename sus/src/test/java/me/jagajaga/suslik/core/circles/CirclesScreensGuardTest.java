@@ -466,11 +466,27 @@ public class CirclesScreensGuardTest {
       && offer.contains("if (!SusDemo.isActive) confirm(said(\"device.signOutHere\") ?: return, said(\"asker.sign_out\") ?: return, R.drawable.baseline_logout_24) { tdlib.signOut() }\n      return\n"));
     assertTrue("nothing to ask when no other device is signed in", offer.contains("if (isDestroyed || !SignIns.others(json)) return@send"));
     assertTrue(offer.contains("showOptions(said(\"device.signOutRemoved\")") && offer.contains("if (id == R.id.btn_suslikDevices) navigateTo(SusDevicesController(context(), tdlib))"));
-    for (String lang : new String[] {"en", "ru"}) for (String key : new String[] {"device.signOutHere", "device.signOutRemoved", "device.signOutChoose", "asker.sign_out"})
+    for (String lang : new String[] {"en", "ru"}) for (String key : new String[] {"device.signOutHere", "device.signOutRemoved", "device.signOutChoose", "device.signOutHide", "asker.sign_out"})
       assertFalse(lang + " " + key, CircleWords.of(lang).said(key) == null);
     String rows = code(read(DIR.resolve("../settings/SusAccountPages.kt")));
     assertTrue("every row says all that is known of its device", rows.contains("SignIns.name(d, str(SusStrings.UNNAMED_DEVICE))")
       && rows.contains("SignIns.line(d, str(SusStrings.THIS_DEVICE), str(SusStrings.ADDED), str(SusStrings.LAST_SEEN), When.nowSeconds(), When.local())"));
+  }
+
+  // the device his recovery code removed is the lost one: asked about once the removal is in force, until he answers
+  @Test public void aLostDeviceIsOfferedToBeSignedOut () throws IOException {
+    String store = code(read(DIR.resolve("SusCirclesStore.kt"))), page = code(read(DIR.resolve("SusCirclesController.kt")));
+    assertTrue("by the verified log", store.contains("return log(c)?.state()?.let { Chains.removedByRecovery(it, System.currentTimeMillis()) }.orEmpty().filter { it !in asked }"));
+    assertTrue("none is asked about twice", store.contains("putString(\"sign_out_asked\", (asked + keys).filter { it.isNotEmpty() }.distinct().joinToString(\" \"))"));
+    String offer = page.substring(page.indexOf("private fun MutableList<ListItem>.lostDevices("), page.indexOf("override fun onClick("));
+    assertTrue("from a device that approves, when another is signed in", offer.contains("if (othersSignedIn && mayApprove()) SusCirclesStore.lostDevices(context()) else emptyList()"));
+    assertTrue(offer.contains("val answered = { SusCirclesStore.signOutAsked(context(), lost); rebuild() }"));
+    assertTrue("he goes to sign it out", offer.contains("said(\"device.signOutChoose\").orEmpty()) to { answered(); navigateTo(SusDevicesController(context(), tdlib)) }"));
+    assertTrue("or hides it", offer.contains("said(\"device.signOutHide\").orEmpty()) to { answered() }"));
+    assertTrue("the server is asked only when there is one", offer.contains("if (othersSignedIn || !mayApprove() || SusCirclesStore.lostDevices(context()).isEmpty()) return"));
+    assertTrue(offer.contains("othersSignedIn = SignIns.others(json)"));
+    int banners = page.indexOf("    banners()\n");
+    assertTrue("on top", banners >= 0 && page.startsWith("    banners()\n    lostDevices(log)\n", banners));
   }
 
   // a device the recovery code is removing can be kept from a device that may say so, and from no other
