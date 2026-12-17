@@ -891,7 +891,9 @@ def main():
             return 1
         threading.Thread(target=keep_up, daemon=True).start()
     step("pair", "the link connects the app", pair)
-    if MODE == "pair":
+    if MODE == "pair":                                          # a server others are using: only looked at
+        step("questions there", "the ready questions", lambda: must("GET", "/questions"))
+        step("page", "Settings, Circles opens with the server's words", lambda: (circles(), wait("a row on the page", 40, lambda: on_screen(dump(), "btn_suslikCirclesEnrol")))[1], ("pair",))
         return
     if MODE == "demo":
         link("suslik://demo-circles-ready")
