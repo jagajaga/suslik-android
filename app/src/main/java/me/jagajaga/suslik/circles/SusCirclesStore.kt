@@ -294,6 +294,7 @@ object SusCirclesStore {
       outboxFile(c, "demo").delete()
       own = null
       ownFile(c, "demo").delete()
+      SusCirclesEnrolController.forgetSetUp(c)
     }
   }
 

@@ -530,7 +530,7 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
 
   /** A recovery or device code to type: kept from the keyboard's memory, autofill and screenshots, its dialog's window too. */
   protected fun askCode(title: String, done: (String) -> Boolean) {
-    val field = openInputAlert(title, title, R.string.Save, R.string.Cancel, "", { _, typed -> done(typed.trim()) }, true) ?: return
+    val field = openInputAlert(title, "", R.string.Save, R.string.Cancel, "", { _, typed -> done(typed.trim()) }, true) ?: return
     me.jagajaga.suslik.secure.SusSecretsPage.secretField(field.editText, android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
     if (me.jagajaga.suslik.settings.SusDemo.isActive) return
     val secure = {
