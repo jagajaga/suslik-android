@@ -149,6 +149,19 @@ public class CardDaysTest {
     assertEquals(AskCard.Days.CHECKING, other.days(now));
   }
 
+  /** Two things keep such a draft out of a batch, and either is enough: it is not ready, and its days are not checked. */
+  @Test public void oneStillBeingCheckedNeverGoesWithOthers () throws Exception {
+    AskCard c = t.verify(with(DANA, null, (Object[]) null), null);
+    assertEquals(AskCard.Days.CHECKING, c.days(now));
+    assertFalse(c.goesTogether(now));
+    c.ready = true;
+    assertFalse("also when something else calls it ready", c.goesTogether(now));
+    AskCard clear = t.verify(CardRulesTest.item(DANA), null);
+    assertTrue("a checked one goes", clear.goesTogether(now));
+    clear.ready = false;
+    assertFalse("but not before it is ready", clear.goesTogether(now));
+  }
+
   /** A draft that answers two ranges tells the days of both, whichever comes first. */
   @Test public void theStatementCoversEveryRange () throws Exception {
     for (String day : new String[] {"2001-01-01", "2099-01-01"}) for (boolean first : new boolean[] {true, false}) for (boolean covers : new boolean[] {true, false}) {

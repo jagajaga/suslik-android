@@ -593,8 +593,6 @@ public class CirclesScreensGuardTest {
       && base.contains("SusCirclesStore.resignQueued(this, tdlib, w, answer?.optString(\"title\").orEmpty())"));
   }
 
-  // the banner and the approvers list come from what the phone holds (its pin, its kept log), never from a fetch:
-  // an enrolled phone opened offline shows its list, never "set up circles first"
   // before circles is set up its page is the state alone: the server refuses the rest, and that is no failed refresh
   // ("Couldn't update" stood under "not set up yet" when the phone still had the settings of an earlier run)
   @Test public void notSetUpIsNoFailedRefresh () throws IOException {
@@ -631,6 +629,8 @@ public class CirclesScreensGuardTest {
     assertTrue(label >= 0 && label < items.indexOf("addCard(listOf(name))"));
   }
 
+  // the banner and the approvers list come from what the phone holds (its pin, its kept log), never from a fetch:
+  // an enrolled phone opened offline shows its list, never "set up circles first"
   @Test public void enrolmentIsThePhonesOwn () throws IOException {
     String store = code(read(DIR.resolve("SusCirclesStore.kt")));
     assertTrue("decided from the pin and the kept log", store.contains("fun deviceState(c: Context): CircleLog.DeviceState = Circles.deviceState(pinned(c), log(c), SusApproverKey.keyId(), System.currentTimeMillis())"));
