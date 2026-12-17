@@ -258,7 +258,7 @@ class SusCirclesController(context: Context, tdlib: Tdlib, private var demoOpen:
         loadSettings()
       }
     }
-    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
+    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) logCame() }
   }
 
   private fun loadSettings() {

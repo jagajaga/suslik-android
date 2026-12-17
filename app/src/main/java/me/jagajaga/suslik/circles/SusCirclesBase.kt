@@ -138,9 +138,11 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
   protected fun takesNames(): Boolean = w("contour.name.confirm") != null
 
   private var contourPage: Contours.Page? = null
+  private var contoursWanted = false
 
   /** Memory's contours, for one that is in no signed list yet: asked quietly, and without them only the signed ones are offered. */
   protected fun loadContours() {
+    contoursWanted = true   // before the log is read this device is no approver yet: asked again once it came
     if (!mayConfirmNames()) return
     me.jagajaga.suslik.cache.SusGet.get(this, null, Contours.PATH, false, { text, _ ->
       if (!isDestroyed) {
@@ -559,8 +561,14 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
       retitle()
       rebuild()
     }
-    // a title can be a name from the log (a person's page): it follows the log once it is here
-    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) { retitle(); rebuild() } }
+    SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) logCame() }
+  }
+
+  /** The log is here: a title can follow it (a person's name, Settings once circles is set up), and so can the contours. */
+  protected fun logCame() {
+    retitle()
+    if (contoursWanted && contourPage == null) loadContours()
+    rebuild()
   }
 
   companion object {

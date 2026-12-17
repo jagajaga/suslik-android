@@ -221,7 +221,7 @@ object SusDemoLinks {
                 ownerText = text
                 check = me.jagajaga.suslik.core.circles.AskCard.checkSha(verdict)
               }
-              val held = me.jagajaga.suslik.core.circles.AskCard.Held.open(verdict, if (screen == "held") me.jagajaga.suslik.circles.SusCirclesStore.auditSeeds(activity) else emptyList())
+              val held = me.jagajaga.suslik.core.circles.AskCard.Held.open(verdict, if (screen == "held") me.jagajaga.suslik.circles.SusApproverKey.auditSeeds(activity) else emptyList())
               me.jagajaga.suslik.circles.SusAskHeldController(activity, tdlib, dana, words, text, send, held)
             }
             else -> me.jagajaga.suslik.circles.SusAskPreviewController(activity, tdlib, me.jagajaga.suslik.core.circles.DemoCircles.previewAnswer(), words)
