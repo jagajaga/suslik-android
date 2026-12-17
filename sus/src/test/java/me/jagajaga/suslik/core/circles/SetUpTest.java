@@ -432,6 +432,64 @@ public class SetUpTest {
     }
   }
 
+  /**
+   * Confirmed at the terminal, and the app opened over a day later: this device is on the chain, which takes a key once,
+   * so adding it again would never do. The fingerprint it kept proves the genesis is its own.
+   */
+  @Test public void confirmedAndOpenedAfterADay () throws Exception {
+    scan(server.login());
+    String code = make();
+    s.typedBack(code);
+    send(true);
+    server.now += 5 * MIN;
+    server.terminal(true);
+    server.now += 3 * SetUp.KEPT_MS;
+    assertEquals(Step.DONE, reopen());
+    done(code);
+  }
+
+  /** The terminal still asks whether the number is the same, over a day later. */
+  @Test public void stillAtTheTerminalAfterADay () throws Exception {
+    scan(server.login());
+    String code = make();
+    s.typedBack(code);
+    send(false);
+    server.now += 2 * SetUp.KEPT_MS;
+    assertEquals(Step.SENT, reopen());
+    assertFalse("the paper no longer counts", s.hasCode());
+    finish(code);
+  }
+
+  /** Sent and not taken: after a day nothing of it stays, and the paper is void. */
+  @Test public void refusedAndOpenedAfterADay () throws Exception {
+    scan(server.login());
+    s.typedBack(make());
+    send(false);
+    server.terminal(false);
+    server.now += 2 * SetUp.KEPT_MS;
+    assertEquals(Step.START, reopen());
+    assertFalse(s.hasCode());
+    assertNull(phone.kept);
+    assertEquals(Step.MAKING, scan(server.login()));
+  }
+
+  /** A genesis the server names is not this device's for naming its key: only one it sent is, or one he proves. */
+  @Test public void aGenesisWithThisKeyThatItNeverSent () throws Exception {
+    for (long later : new long[] {0, 2 * SetUp.KEPT_MS}) {
+      server.genesis = null;
+      s = new SetUp(phone, server.now);
+      scan(server.login());
+      s.typedBack(make());
+      send(true);
+      server.genesis = Dcbor.encode(Enrolment.bundle(server.secret, PUB, AGREE, Enrolment.material(T, M), server.components, server.now));
+      server.now += later;
+      assertEquals(Step.START, reopen());
+      assertNull(s.fingerprint());
+      assertNull(phone.kept);
+    }
+    assertEquals("nor with nothing kept", Step.START, reopen());
+  }
+
   /** The phone's clock is off: the server's time dates it once more, as a new bundle. */
   @Test public void thePhonesClockIsOff () throws Exception {
     scan(server.login());

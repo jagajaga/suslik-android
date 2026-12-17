@@ -202,7 +202,8 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   /**
    * The enrolled device's side of the relay (PROTOCOL.md §14): the new device's pending entry, its mac checked under the
    * code; both key fingerprints shown to compare; approver.add signed with every audit key sealed to the new device; then
-   * the pins posted back under the same code.
+   * the pins posted back under the same code. A device the chain has already (it was added, and its app closed before the
+   * pins came) gets the pins alone: the chain takes a key once.
    */
   private fun addCode(text: String) {
     val log = SusCirclesStore.log(context()) ?: return
@@ -214,18 +215,19 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
       if (!Enrolment.macOk(Enrolment.pendingMac(secret, pub, agree), p.optString("mac")) || runCatching { Proto.loadPub(pub) }.isFailure) {
         return@send UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
       }
+      val added = {
+        val pins = mapOf<String, Any>("fingerprint" to log.pinned)
+        val body = JSONObject().put("pins", JSONObject(pins)).put("mac", Enrolment.pinsMac(secret, pins)).toString()
+        SusCirclesStore.send(tdlib, "POST", Circles.APPROVERS + "/pending/pins", body, java.util.UUID.randomUUID().toString()) { _, _ -> }
+        showing = Enrolment.pinsQr(log.pinned)
+        load()
+      }
+      if (Enrolment.onChain(log.state(), pub)) return@send added()
       // the digest's questions and the history are sealed to the audit key: a device that could not be given it is not added
       val seeds = SusCirclesStore.auditSeeds(context())
       if (seeds.isEmpty() || SusCirclesStore.keyMissing(context())) return@send UI.showToast(w("audit_key.missing") ?: cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
       val fp = Proto.shortFingerprint(Proto.hx(Proto.unb64u(pub)))
       confirm(fp, w("addDevice") ?: return@send, R.drawable.baseline_fingerprint_24) {
-        val added = {
-          val pins = mapOf<String, Any>("fingerprint" to log.pinned)
-          val body = JSONObject().put("pins", JSONObject(pins)).put("mac", Enrolment.pinsMac(secret, pins)).toString()
-          SusCirclesStore.send(tdlib, "POST", Circles.APPROVERS + "/pending/pins", body, java.util.UUID.randomUUID().toString()) { _, _ -> }
-          showing = Enrolment.pinsQr(log.pinned)
-          load()
-        }
         val key = Proto.keyId(pub)
         approverChange(w("addDevice") ?: "", "approver.add", mapOf("key" to key), "POST", Circles.APPROVERS, key, added) { l, _, _ ->
           AuditKeys.add(l, pub, agree, SusCirclesStore.auditSeeds(context()))

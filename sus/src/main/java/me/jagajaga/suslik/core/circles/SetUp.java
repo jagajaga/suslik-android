@@ -21,7 +21,8 @@ import java.util.Map;
  * The recovery code and the recovery approver key are only ever in this object, and gone with it ({@link #close}). On the
  * phone is kept what tells that code from another one, the salt and the recovery public key it gives with it (both public:
  * the blob and the genesis carry them), and the fingerprint of every bundle sent, since the answer to one may be lost.
- * After a day nothing of it is used.
+ * After a day the code on his paper no longer counts. The fingerprints stay until the server says what became of the
+ * bundles: one may have been confirmed at the terminal, and then this device is an approver that has yet to pin it.
  */
 public final class SetUp {
   public static final long KEPT_MS = 24L * 3600_000;
@@ -69,8 +70,11 @@ public final class SetUp {
     final long madeAt;
     /** Fingerprint → the terminal session it was sent to ("" on the app path), oldest first. */
     final Map<String, String> sent;
+    /** Over a day old: only for what was {@link #sent}. */
+    final boolean old;
 
-    Kept (byte[] salt, String recoveryPub, long madeAt, Map<String, String> sent) {
+    Kept (byte[] salt, String recoveryPub, long madeAt, Map<String, String> sent, boolean old) {
+      this.old = old;
       this.salt = salt;
       this.recoveryPub = recoveryPub;
       this.madeAt = madeAt;
@@ -83,11 +87,12 @@ public final class SetUp {
         JSONObject o = new JSONObject(json);
         byte[] salt = Proto.unb64u(o.getString("salt"));
         long at = o.getLong("made_at");
-        if (salt.length != 16 || o.getString("recovery_pub").isEmpty() || Math.abs(nowMs - at) > KEPT_MS) return null;
+        boolean old = Math.abs(nowMs - at) > KEPT_MS;
+        if (salt.length != 16 || o.getString("recovery_pub").isEmpty()) return null;
         Map<String, String> sent = new LinkedHashMap<>();
         JSONArray a = o.getJSONArray("sent");
         for (int i = 0; i < a.length(); i++) sent.put(a.getJSONArray(i).getString(0), a.getJSONArray(i).getString(1));
-        return new Kept(salt, o.getString("recovery_pub"), at, sent);
+        return new Kept(salt, o.getString("recovery_pub"), at, sent, old);
       } catch (JSONException | ProtoException | IllegalArgumentException e) {
         return null;
       }
@@ -107,7 +112,7 @@ public final class SetUp {
       Map<String, String> now = new LinkedHashMap<>(sent);
       now.remove(fingerprint);
       now.put(fingerprint, session);
-      return new Kept(salt, recoveryPub, madeAt, now);
+      return new Kept(salt, recoveryPub, madeAt, now, old);
     }
 
     /** The last bundle that went to [session], or null. */
@@ -156,7 +161,7 @@ public final class SetUp {
 
   /** Whether a recovery code he wrote down still counts, on paper or here. */
   public boolean hasCode () {
-    return material != null ? writtenDown : kept != null;
+    return material != null ? writtenDown : kept != null && !kept.old;
   }
 
   /** Whether the page says the terminal's code has run out, rather than the server's own line about the state. */
@@ -201,6 +206,8 @@ public final class SetUp {
         if (kept != null && kept.sentTo(sessionOf()) != null) return step = Step.SENT;
         break;
       default:
+        // a day old: the code on his paper is void, and no bundle of then waits at a terminal or was taken
+        if (kept != null && kept.old) forget();
         break;
     }
     Step other = otherForm();
@@ -319,7 +326,7 @@ public final class SetUp {
     if (step != Step.MAKING) return;
     material = m;
     writtenDown = false;
-    kept = new Kept(m.blobSalt, m.derived.recoveryPub(), nowMs, new LinkedHashMap<>());
+    kept = new Kept(m.blobSalt, m.derived.recoveryPub(), nowMs, new LinkedHashMap<>(), false);
     keep.write(kept.json());
     step = Step.CODE;
   }

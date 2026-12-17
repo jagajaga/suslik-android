@@ -4,6 +4,8 @@
  */
 package me.jagajaga.suslik.core.circles;
 
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -244,6 +246,43 @@ public final class Enrolment {
   /** The same on a device that pinned this genesis itself, which may open a blob from before the genesis was pinned, to rotate away from it. */
   public static Recovery.Contents current (byte[] code, byte[] blobBytes, Chains.State st, long nowMs) {
     return opened(code, blobBytes, st, nowMs, true, Recovery.T, Recovery.M_KIB);
+  }
+
+  /** Whether the device with the approver key [pub] is on the chain [st] already, and not removed. */
+  public static boolean onChain (Chains.State st, String pub) {
+    Chains.Approver a = st == null ? null : st.approvers.get(Proto.keyId(pub));
+    return a != null && !a.revoked();
+  }
+
+  /** What joining with the recovery code comes to, once the code has proved the genesis ({@link #recover}). */
+  public static final class Joining {
+    /** Every audit key the code gives. */
+    public final List<byte[]> seeds;
+    /** The recovery approver, which signs {@link #add}. */
+    public final byte[] approver;
+    /**
+     * approver.add for this device, or null when the chain has it already: the answer to an earlier try was lost, or it
+     * set circles up or was added and never pinned. The chain takes a key once, so what is left is to pin.
+     */
+    public final AuditKeys.Change add;
+
+    Joining (List<byte[]> seeds, byte[] approver, AuditKeys.Change add) {
+      this.seeds = seeds;
+      this.approver = approver;
+      this.add = add;
+    }
+  }
+
+  /** This device ([pub], [agreePub]) joins [log] with the recovery [code] and the recovery answer. Throws as {@link #recover} does. */
+  public static Joining joining (byte[] code, JSONObject recovery, CircleLog log, String pub, String agreePub, long nowMs) {
+    return joining(code, recovery, log, pub, agreePub, nowMs, Recovery.T, Recovery.M_KIB);
+  }
+
+  static Joining joining (byte[] code, JSONObject recovery, CircleLog log, String pub, String agreePub, long nowMs, int t, int mKib) {
+    Chains.State st = log.state();
+    Recovery.Contents c = opened(code, Proto.unb64u(recovery.optString("blob")), st, nowMs, false, t, mKib);
+    List<byte[]> seeds = AuditKeys.recovered(st, c, recovery.optJSONArray("audit_wraps"));
+    return new Joining(seeds, c.recoveryApprover, onChain(st, pub) ? null : AuditKeys.add(log, pub, agreePub, seeds));
   }
 
   static Recovery.Contents opened (byte[] code, byte[] blobBytes, Chains.State st, long nowMs, boolean here, int t, int mKib) {

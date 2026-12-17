@@ -8,7 +8,6 @@ import android.content.Context
 import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.core.PlainReason
-import me.jagajaga.suslik.core.circles.AuditKeys
 import me.jagajaga.suslik.core.circles.CircleLog
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.Dcbor
@@ -47,6 +46,8 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
   }, System.currentTimeMillis())
   /** Something of it is on its way (the keys being made, an answer): nothing else is started meanwhile. */
   private var busy = false
+  /** The recovery code is being worked through: Argon2id and up to three requests. */
+  private var recovering = false
   private val poll = Runnable { if (!isDestroyed && setUp.step() == SetUp.Step.SENT) look() }
   /** This device as a new approver: the one-time secret it shows (PROTOCOL.md §14). */
   private var deviceSecret: ByteArray? = null
@@ -65,7 +66,7 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
     }
     val g = setUp.genesis()
     val state = g.optString("state")
-    if (busy && setUp.step() in setOf(SetUp.Step.MAKING, SetUp.Step.PAPER, SetUp.Step.READY)) {
+    if (recovering || busy && setUp.step() in setOf(SetUp.Step.MAKING, SetUp.Step.PAPER, SetUp.Step.READY)) {
       add(ListItem(ListItem.TYPE_PROGRESS))
       return@buildList
     }
@@ -329,44 +330,58 @@ class SusCirclesEnrolController(context: Context, tdlib: Tdlib) : SusCirclesBase
   /**
    * Recovery on a new device: the code opens the blob the chain names; the genesis is the one whose recovery key is the
    * code's own and whose components the blob pins; its recovery approver signs approver.add for this device, with every
-   * audit key the code opens (the blob's, and those wrapped to it since) wrapped to this device's own key.
+   * audit key the code opens (the blob's, and those wrapped to it since) wrapped to this device's own key. When the
+   * chain has this device already (core [Enrolment.joining]), nothing is signed: the code has proved the genesis, and it is pinned.
    */
   private fun recover(typed: String) {
     val codeBytes = runCatching { Proto.untypedCode(typed) }.getOrNull() ?: return
     val pub = SusApproverKey.ensure() ?: return UI.showToast(cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
     val agree = SusApproverKey.agreePub(context()) ?: return UI.showToast(w("cannotConfirm") ?: cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
+    if (busy) return
+    busy = true
+    recovering = true
+    rebuild()
+    val stopped = { say: () -> Unit ->
+      busy = false
+      recovering = false
+      rebuild()
+      say()
+    }
+    val mismatch = { stopped { UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG) } }
     SusCirclesStore.send(tdlib, "GET", Circles.LOGS, null, null) { logsJson, e1 ->
-      val logs = logsJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@send refusedWrite(e1)
+      if (isDestroyed) return@send
+      val logs = logsJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@send stopped { refusedWrite(e1) }
       SusCirclesStore.send(tdlib, "GET", Circles.RECOVERY, null, null) { blobJson, e2 ->
-        val blob = blobJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@send refusedWrite(e2)
+        if (isDestroyed) return@send
+        val blob = blobJson?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@send stopped { refusedWrite(e2) }
         Thread {
           val result = runCatching {
             val g = Proto.unb64u(logs.getString("genesis"))
             val log = CircleLog(Proto.fingerprint(g))
             log.merge(logs)
-            val st = log.state()
-            val contents = Enrolment.recover(codeBytes, Proto.unb64u(blob.getString("blob")), st, System.currentTimeMillis())
-            val recId = Proto.keyId(Proto.pubOfScalar(contents.recoveryApprover))
-            val seeds = AuditKeys.recovered(st, contents, blob.optJSONArray("audit_wraps"))
-            val add = AuditKeys.add(log, pub, agree, seeds)
+            val join = Enrolment.joining(codeBytes, blob, log, pub, agree, System.currentTimeMillis())
+            val recId = Proto.keyId(Proto.pubOfScalar(join.approver))
             // signed now, and again at the server's time for its one clock retry (SusCirclesStore.sendAtOnce); this log
             // is the one fetched here, so a 409 heads is shown, never signed again against it
             var ctr = log.maxCounter(recId)                // a new counter for each signature, the retry's too
-            val signAt = { ts: Long ->
+            val signAt = join.add?.let { add -> { ts: Long ->
               val prepared = Circles.prepare(log, "approver.add", recId, ++ctr, listOf(add.leaf), ts)
-              Circles.body(prepared.signed(Proto.unb64u(Proto.signRaw(Proto.privFromScalar(contents.recoveryApprover), prepared.message))), add.beside)
-            }
-            Triple(log.pinned, seeds, signAt)
+              Circles.body(prepared.signed(Proto.unb64u(Proto.signRaw(Proto.privFromScalar(join.approver), prepared.message))), add.beside)
+            } }
+            Triple(log.pinned, join.seeds, signAt)
           }
           UI.post {
             if (isDestroyed) return@post
-            val (fp, seeds, signAt) = result.getOrNull() ?: return@post UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
-            val body = runCatching { signAt(System.currentTimeMillis()) }.getOrNull() ?: return@post UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
-            SusCirclesStore.sendAtOnce(tdlib, "POST", Circles.APPROVERS, body, signAt, null, { null }) { ok, e ->
-              if (ok == null) return@sendAtOnce refusedWrite(e)
+            val (fp, seeds, signAt) = result.getOrNull() ?: return@post mismatch()
+            val joined = {
               SusCirclesStore.pin(context(), fp)
               SusApproverKey.keepAuditSeeds(context(), seeds)
               SusCirclesStore.refresh(context(), tdlib) { navigateBack() }
+            }
+            if (signAt == null) return@post joined()
+            val body = runCatching { signAt(System.currentTimeMillis()) }.getOrNull() ?: return@post mismatch()
+            SusCirclesStore.sendAtOnce(tdlib, "POST", Circles.APPROVERS, body, signAt, null, { null }) { ok, e ->
+              if (ok != null) joined() else if (!isDestroyed) stopped { refusedWrite(e) }
             }
           }
         }.start()

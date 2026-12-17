@@ -19,6 +19,7 @@ import static me.jagajaga.suslik.core.circles.DemoCircles.m;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -96,6 +97,71 @@ public class RecoveryWorldTest {
       Enrolment.opened(Recovery.newCode(), first.blobBytes, log.state(), t0 + HOUR, false, T, M);
       fail("another code opened it");
     } catch (ProtoException expected) { /* refused */ }
+  }
+
+  private static final byte[] TABLET = DemoCircles.scalar("tablet");
+  private static final String TABLET_PUB = Proto.pubOfScalar(TABLET), TABLET_AGREE = Seal.pub(Proto.random(32));
+
+  private Enrolment.Joining joining (byte[] code, String pub, String agree) throws Exception {
+    return Enrolment.joining(code, new JSONObject().put("blob", Proto.b64u(first.blobBytes)), log, pub, agree, at + HOUR, T, M);
+  }
+
+  /** The approver.add of a recovery was taken and its answer lost: the code again finds this device there, and only pins. */
+  @Test public void recoveringAgainAfterTheAnswerWasLost () throws Exception {
+    Enrolment.Joining one = joining(first.recoveryCode, TABLET_PUB, TABLET_AGREE);
+    assertEquals("approver.add", one.add.leaf.get("op"));
+    assertArrayEquals(first.recoveryApprover, one.approver);
+    sign(one.approver, one.add.leaf, at);
+    assertTrue(Enrolment.onChain(log.state(), TABLET_PUB));
+    Map<String, Object> again = AuditKeys.add(log, TABLET_PUB, TABLET_AGREE, one.seeds).leaf;
+    try {
+      sign(one.approver, again, at + HOUR);
+      fail("the chain took the same key twice");
+    } catch (Chains.ChainException expected) { /* so a second approver.add could never finish */ }
+    Enrolment.Joining two = joining(first.recoveryCode, TABLET_PUB, TABLET_AGREE);
+    assertNull("nothing to sign", two.add);
+    assertEquals(AuditKeysTest.hex(one.seeds), AuditKeysTest.hex(two.seeds));
+  }
+
+  /** The device that set circles up, its set-up forgotten here: the code proves the genesis, and it only pins. */
+  @Test public void theDeviceThatSetItUpComesBackWithTheCode () throws Exception {
+    Enrolment.Joining j = joining(first.recoveryCode, DemoCircles.devicePub(), AGREE);
+    assertNull(j.add);
+    assertEquals(Collections.singletonList(Proto.hex(first.auditSeed)), AuditKeysTest.hex(j.seeds));
+  }
+
+  /** A removed device is not one that only has to pin. */
+  @Test public void aRemovedDeviceIsNotThere () throws Exception {
+    Enrolment.Joining j = joining(first.recoveryCode, TABLET_PUB, TABLET_AGREE);
+    sign(j.approver, j.add.leaf, at);
+    Map<String, String> stay = agree();
+    sign(DemoCircles.scalar("phone"), AuditKeys.revoke(log, Proto.keyId(TABLET_PUB), stay, j.seeds, Proto.random(32), at + HOUR).leaf, at + HOUR);
+    assertFalse(Enrolment.onChain(log.state(), TABLET_PUB));
+    assertFalse("nor one that never was", Enrolment.onChain(log.state(), Proto.pubOfScalar(Enrolment.newScalar())));
+    assertFalse(Enrolment.onChain(null, TABLET_PUB));
+  }
+
+  /** Being on the chain the server shows proves nothing: without the code for that very genesis nothing is pinned. */
+  @Test public void beingOnTheServersChainIsNoProof () throws Exception {
+    assertTrue(Enrolment.onChain(log.state(), DemoCircles.devicePub()));
+    for (byte[] code : new byte[][] {Recovery.newCode(), Enrolment.material(T, M).recoveryCode}) {
+      try {
+        joining(code, DemoCircles.devicePub(), AGREE);
+        fail("another code was taken");
+      } catch (ProtoException expected) { /* refused */ }
+    }
+    // a genesis of the server's own making, naming this device and his real blob
+    Map<String, Object> forged = Enrolment.bundle(Proto.random(16), DemoCircles.devicePub(), AGREE, Enrolment.material(T, M), DemoCircles.components(), t0);
+    forged.put("recovery_pub", first.derived.recoveryPub());
+    forged.put("blob_sha256", Proto.hx(first.blobBytes));
+    log = served(forged);
+    assertTrue(Enrolment.onChain(log.state(), DemoCircles.devicePub()));
+    try {
+      joining(first.recoveryCode, DemoCircles.devicePub(), AGREE);
+      fail("his code opened his blob under another genesis");
+    } catch (Enrolment.PinException e) {
+      assertEquals("genesis", e.code);
+    }
   }
 
   @Test public void aRotationTakesOverAfterItsDay () throws Exception {

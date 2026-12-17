@@ -543,6 +543,18 @@ public class CirclesScreensGuardTest {
     String ap = code(read(DIR.resolve("SusApproversController.kt")));
     String items = ap.substring(ap.indexOf("override fun items()"), ap.indexOf("override fun onClick("));
     assertTrue("the list is the kept log's", items.contains("val log = SusCirclesStore.log(context())") && items.contains("if (log?.verified() == true) {"));
+    // a genesis is pinned only once something he holds has proved it: his own set-up's fingerprint, the pins QR or their mac, the recovery code
+    String enrol = code(read(DIR.resolve("SusCirclesEnrolController.kt")));
+    assertEquals("one pin for each proof", 4, enrol.split("SusCirclesStore\\.pin\\(", -1).length);
+    String recover = enrol.substring(enrol.indexOf("private fun recover("));
+    assertTrue("the code first, then the pin", recover.indexOf("Enrolment.joining(") > 0 && recover.indexOf("Enrolment.joining(") < recover.indexOf("SusCirclesStore.pin("));
+    assertTrue("a device the chain has signs nothing", recover.contains("join.add?.let") && recover.contains("if (signAt == null) return@post joined()"));
+    for (Path p : screens()) if (!p.endsWith("SusCirclesEnrolController.kt") && !p.endsWith("SusCirclesStore.kt"))
+      assertFalse(p.getFileName() + " pins a genesis", code(read(p)).contains("SusCirclesStore.pin("));
+    String approvers = code(read(DIR.resolve("SusApproversController.kt")));
+    String add = approvers.substring(approvers.indexOf("private fun addCode("));
+    assertTrue("a device the chain has gets its pins, after its mac was checked, and is not added again", add.indexOf("Enrolment.macOk(") < add.indexOf("if (Enrolment.onChain(log.state(), pub)) return@send added()")
+      && add.indexOf("if (Enrolment.onChain(log.state(), pub)) return@send added()") < add.indexOf("\"approver.add\""));
   }
 
   // a device GET /askers flags as copied (copied_at) is red and offers Revoke (red) and Re-invite, nothing to confirm,
