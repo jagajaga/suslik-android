@@ -112,9 +112,13 @@ abstract class SusCirclesBase(context: Context, tdlib: Tdlib) : SusList(context,
     showsNarrowings = true
     val box = SusCirclesStore.outbox(context()) ?: return
     val list = box.narrowings()
-    if (list.isEmpty()) return
+    // a decision that waited out its 24 hours: it says what was not sent
+    val ended = box.ended().mapNotNull { e ->
+      w("result.refused")?.let { row(R.id.btn_suslikCirclesNarrow, R.drawable.baseline_error_24, e.shown.replace("\n", " · "), it, SusMemoryRows.RED) }
+    }
+    if (list.isEmpty() && ended.isEmpty()) return
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
-    addCard(list.map { n ->
+    addCard(ended + list.map { n ->
       val has = listOfNotNull(
         w("narrow.server").takeIf { n.server() == Outbox.Way.CONFIRMED },
         w("narrow.page").takeIf { n.page() == Outbox.Way.CONFIRMED },

@@ -35,6 +35,8 @@ public final class Circles {
    * than one is a batch, asks.decide, of plain sends only. Both sign under "suslik-decide-v1".
    */
   public static final String DECIDE1 = "asks.decide1", DECIDE = "asks.decide";
+  /** How long a signed decision can still be taken. */
+  static final long DECISION_MS = 24L * 3600_000;
   public static final String DISMISS = ASKS + "/dismiss";
   public static final String TRUST_CIRCLES = "/api/v1/trust-circles";
   public static final String PEOPLE = "/api/v1/circles/people";
@@ -329,6 +331,17 @@ public final class Circles {
         if (leaf != null) out.add(leaf);
       }
       return out;
+    }
+
+    /** Whether this is a decision signed 24 hours ago or more: no server takes it any longer (§8.4, "Validity and replay"). */
+    public boolean tooOld (long nowMs) {
+      if (body == null) return false;
+      try {
+        JSONObject env = new JSONObject(body).optJSONObject("env");
+        return env != null && (DECIDE1.equals(env.opt("op")) || DECIDE.equals(env.opt("op"))) && env.has("ts") && nowMs - env.getLong("ts") >= DECISION_MS;
+      } catch (JSONException e) {
+        return false;
+      }
     }
 
     JSONObject json () throws JSONException {
@@ -850,6 +863,14 @@ public final class Circles {
   /** Undo is there until the answer has gone (queued, or held while its asker is suspended), whatever is known of when. */
   public static boolean undoable (Map<String, Object> decided) {
     return "queued".equals(decided.get("state")) || "suspended".equals(decided.get("state"));
+  }
+
+  /**
+   * Whether [e] refuses a signed write, so it is over: a 4xx, except 408 and 429 (later) and the 409 of a first try still
+   * running there. No answer, a 5xx or anything else refuses nothing: the write is kept and tried again.
+   */
+  public static boolean refuses (me.jagajaga.suslik.core.GatewayError e) {
+    return e != null && e.status >= 400 && e.status < 500 && e.status != 429 && !unreachable(e.status, e.message);
   }
 
   /** Lost connection (not a refusal): the write stays queued. */

@@ -236,7 +236,8 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   a digest answer or a decision into the lines he reads, and alone makes what `SusCirclesStore.signed` accepts; a change
   with no line, another change than its button's, or a grant under a name the signed log does not have is refused. What
   fits the fingerprint prompt stands in it, the rest on a sheet first (`SusSignSheet`). `Outbox` keeps a signed change in
-  the app's files before it is first sent and sends it at launch, on return and when the network is back; a narrowing
+  the app's files before it is first sent and sends it at launch, on return and when the network is back, until the
+  server takes it or refuses it (a 4xx; a server in trouble refuses nothing); a decision ends unsent after 24 hours; a narrowing
   (Stop all, a revocation, Undo, an automatic switch off) also goes straight to the asker page at the same moment, and
   the screen says which of the two has it. A server word with a {placeholder} nobody filled is never shown
   (`Circles.filled`). Tests: `AppSigningVectorsTest` (the server's own signed and sealed objects), `SigningTest`,

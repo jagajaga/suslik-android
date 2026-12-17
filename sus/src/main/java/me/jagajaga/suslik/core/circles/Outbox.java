@@ -20,7 +20,9 @@ import java.util.Set;
  * Signed writes on their way (docs/CIRCLES.md §8.2, §15.4). Each is kept on disk before it is first sent and sent until
  * it is answered: at once, when the app starts, when he comes back to it, when the network is back, and again on its own
  * in between, so none needs a second tap. The server gets them oldest first, each with one Idempotency-Key on every try;
- * one that must be signed again holds the others back, but never a narrowing.
+ * only a refusal ends one ({@link Circles#refuses}): a server in trouble has refused nothing. One that must be signed
+ * again, or that the server fails on, holds the others back, but never a narrowing. A decision ends by itself once it is
+ * too old to be taken ({@link Circles.Write#tooOld}), and {@link #ended} says it was not sent.
  *
  * A narrowing (Stop all, a revocation, an undo, an automatic switch off) also goes straight to desk-gate on the asker
  * host, at the same moment. The two ways do not wait for each other, each tries again on its own, and {@link Narrowing}
@@ -37,7 +39,7 @@ public final class Outbox {
   }
 
   public interface Reply {
-    /** An answer ([json], error null), a refusal, or no answer ([error] with an unreachable status). */
+    /** An answer ([json], error null), a refusal, or no answer (null, or an [error] that refuses nothing). */
     void done (String json, GatewayError error);
   }
 
@@ -123,6 +125,18 @@ public final class Outbox {
     }
   }
 
+  /** A decision that was never sent: its 24 hours passed first. */
+  public static final class Ended {
+    /** What it would have done, in the lines he signed. */
+    public final String shown;
+    private long seenAt;
+
+    Ended (String shown, long seenAt) {
+      this.shown = shown;
+      this.seenAt = seenAt;
+    }
+  }
+
   static final long FIRST_RETRY_MS = 5_000, LAST_RETRY_MS = 5 * 60_000;
   /** How long a finished narrowing still says which way has it. */
   static final long SHOWN_MS = 10 * 60_000;
@@ -139,7 +153,10 @@ public final class Outbox {
   private Circles.Write sending;
   private final Set<String> posting = new HashSet<>();
   private final Retry serverRetry = new Retry(), pageRetry = new Retry();
-  private final Set<String> asked = new HashSet<>();
+  private final Set<String> asked = new HashSet<>(), putOff = new HashSet<>();
+  /** The writes the server failed on since the last retry: they let a narrowing pass. */
+  private final Set<String> failed = new HashSet<>();
+  private final List<Ended> ended = new ArrayList<>();
   private int dropped;
 
   public Outbox (Disk disk, Net net, Clock clock) {
@@ -167,6 +184,8 @@ public final class Outbox {
       }
       JSONArray ns = o == null ? null : o.optJSONArray("narrowings");
       for (int i = 0; ns != null && i < ns.length(); i++) narrowings.add(Narrowing.of(ns.getJSONObject(i)));
+      JSONArray es = o == null ? null : o.optJSONArray("ended");
+      for (int i = 0; es != null && i < es.length(); i++) ended.add(new Ended(es.getJSONObject(i).getString("shown"), es.getJSONObject(i).optLong("seenAt")));
     } catch (JSONException | IllegalArgumentException e) {
       // a broken copy: what could be read stays
     }
@@ -185,10 +204,11 @@ public final class Outbox {
 
   private void save () {
     try {
-      JSONArray a = new JSONArray(), ns = new JSONArray();
+      JSONArray a = new JSONArray(), ns = new JSONArray(), es = new JSONArray();
       for (Circles.Write w : items) a.put(w.json());
       for (Narrowing n : narrowings) ns.put(n.json());
-      disk.write(new JSONObject().put("writes", a).put("narrowings", ns).toString());
+      for (Ended e : ended) es.put(new JSONObject().put("shown", e.shown).put("seenAt", e.seenAt));
+      disk.write(new JSONObject().put("writes", a).put("narrowings", ns).put("ended", es).toString());
     } catch (JSONException e) {
       throw new IllegalStateException(e);
     }
@@ -218,6 +238,32 @@ public final class Outbox {
   public List<Narrowing> narrowings () {
     prune();
     return Collections.unmodifiableList(new ArrayList<>(narrowings));
+  }
+
+  /** The decisions that ended unsent, for a screen that shows them: kept until one has, and a while longer. */
+  public List<Ended> ended () {
+    expire();
+    long now = clock.now();
+    boolean changed = ended.removeIf(e -> e.seenAt != 0 && now - e.seenAt > SHOWN_MS);
+    for (Ended e : ended) if (e.seenAt == 0) {
+      e.seenAt = now;
+      changed = true;
+    }
+    if (changed) save();
+    return Collections.unmodifiableList(new ArrayList<>(ended));
+  }
+
+  /** Takes out the decisions too old to be taken; true when there was one. */
+  private boolean expire () {
+    long now = clock.now();
+    boolean any = false;
+    for (Circles.Write w : new ArrayList<>(items)) if (w != sending && w.tooOld(now)) {
+      items.remove(w);
+      ended.add(new Ended(w.shown, 0));
+      any = true;
+    }
+    if (any) save();
+    return any;
   }
 
   /** How many queued approver changes of an older version were dropped, said once. */
@@ -281,15 +327,18 @@ public final class Outbox {
     flush();
   }
 
-  /** He put the new signature off: it is asked for again the next time he comes back. */
+  /** He put the new signature off: it is asked for again the next time he comes back ({@link #wake}), not before. */
   public void putOff (Circles.Write w) {
-    asked.remove(w.idem);
+    putOff.add(w.idem);
   }
 
   /** The app started, he came back to it, or the network is back: everything that waits is tried now. */
   public void wake () {
     serverRetry.reset();
     pageRetry.reset();
+    failed.clear();
+    asked.removeAll(putOff);
+    putOff.clear();
     flush();
   }
 
@@ -301,22 +350,31 @@ public final class Outbox {
   private Circles.Write next () {
     boolean held = false;
     for (Circles.Write w : items) {
-      if (w.resign()) held = true;
+      if (w.resign() || failed.contains(w.idem)) held = true;
       else if (!held || w.narrows()) return w;
     }
     return null;
   }
 
   private void server () {
+    if (expire() && listener != null) listener.moved();
     if (listener != null) for (Circles.Write w : new ArrayList<>(items)) if (w.resign() && !asked.contains(w.idem) && listener.resign(w)) asked.add(w.idem);
     if (sending != null) return;
     Circles.Write w = next();
-    if (w == null) return;
+    if (w == null) {
+      if (!failed.isEmpty()) serverRetry.later(this::again);
+      return;
+    }
     sending = w;
     net.server(w, (json, e) -> {
       sending = null;
-      if (json == null && (e == null || Circles.unreachable(e.status, e.message))) {
-        serverRetry.later(this::server);
+      if (json == null && !Circles.refuses(e)) {
+        serverRetry.later(this::again);
+        // it answered, so it is there: a narrowing behind this one is tried now
+        if (e != null && e.status != 0) {
+          failed.add(w.idem);
+          server();
+        }
         return;
       }
       serverRetry.reset();
@@ -331,6 +389,12 @@ public final class Outbox {
       over(w, json, e);
       server();
     });
+  }
+
+  /** Everything that waits for the server is tried again, oldest first. */
+  private void again () {
+    failed.clear();
+    server();
   }
 
   private void over (Circles.Write w, String json, GatewayError e) {
@@ -353,8 +417,7 @@ public final class Outbox {
       String body = n.body;
       net.page(host, body, (json, e) -> {
         posting.remove(n.id);
-        // a server that is not up answers 5xx or 429: it has refused nothing
-        if (json == null && (e == null || Circles.unreachable(e.status, e.message) || e.status >= 500 || e.status == 429)) {
+        if (json == null && !Circles.refuses(e)) {
           pageRetry.later(this::page);
           return;
         }
@@ -388,17 +451,26 @@ public final class Outbox {
   private final class Retry {
     private long wait = FIRST_RETRY_MS;
     private int turn;
+    private boolean due;
 
     void reset () {
       wait = FIRST_RETRY_MS;
       turn++;
+      due = false;
     }
 
+    /** Once, however many ask for it before it comes. */
     void later (Runnable run) {
+      if (due) return;
+      due = true;
       int mine = ++turn;
       long ms = wait;
       wait = Math.min(LAST_RETRY_MS, wait * 2);
-      clock.after(ms, () -> { if (mine == turn) run.run(); });
+      clock.after(ms, () -> {
+        if (mine != turn) return;
+        due = false;
+        run.run();
+      });
     }
   }
 }

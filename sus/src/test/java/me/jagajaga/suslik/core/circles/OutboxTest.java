@@ -334,6 +334,115 @@ public class OutboxTest {
     assertTrue(kept.notSentYet());
   }
 
+  // ------------------------------------------------------------------------------------------ a server in trouble
+
+  /** A signed decision as desk-core takes it, signed at [ts]. */
+  static Circles.Write decision (String about, long ts) {
+    return new Circles.Write("POST", Circles.DECISIONS, "{\"env\": {\"op\": \"asks.decide1\", \"ts\": " + ts + "}, \"leaves\": [], \"sig\": \"" + about + "\"}", about, about + " line");
+  }
+
+  /** Whatever is not a refusal leaves the write where it is, on disk, and it goes out when the server is well again. */
+  @Test public void onlyARefusalEndsAWrite () {
+    for (int code : new int[] {0, 301, 408, 429, 500, 502, 503, 504, 520, 524, 530}) for (boolean stop : new boolean[] {true, false}) {
+      phone = new Phone();
+      phone.host = null;                    // no asker host known: the server is the only way
+      Outbox o = phone.open();
+      Circles.Write w = stop ? write("stop.all", "w") : decision("w", phone.now);
+      o.add(w);
+      phone.serverSays(null, status(code));
+      assertTrue(code + " keeps it", phone.file.contains(w.idem));
+      assertFalse(phone.log.contains("refused w null"));
+      if (stop) assertTrue("and it is not sent yet", o.narrowings().get(0).notSentYet());
+      // the app is closed in between
+      phone.timers.clear();
+      o = phone.open();
+      o.wake();
+      assertEquals(code + ": the same write, the same key", w.idem, phone.serverGot().idem);
+      phone.serverSays(null, status(code));
+      phone.pass(Outbox.LAST_RETRY_MS);
+      phone.serverSays("{}", null);
+      assertEquals("sent w", phone.log.get(phone.log.size() - 1));
+      assertTrue(o.items().isEmpty());
+    }
+    for (int code : new int[] {400, 401, 403, 404, 409, 410, 413, 422}) {
+      phone = new Phone();
+      Outbox o = phone.open();
+      o.add(write("stop.all", "w"));
+      phone.serverSays(null, status(code));
+      assertTrue(code + " ends it", o.items().isEmpty());
+      assertEquals(Outbox.Way.REFUSED, o.narrowings().get(0).server());
+      phone.pageSays(null, status(code));
+      assertFalse(code + " ends the direct way too", o.narrowings().get(0).notSentYet());
+    }
+    assertFalse("the first try is still running there", Circles.refuses(new GatewayError(409, "idempotency_in_progress", "idempotency_in_progress")));
+  }
+
+  /** One the server fails on every time: a narrowing behind it goes at once, both ways; the others keep their order. */
+  @Test public void aWriteTheServerFailsOnHoldsNoNarrowing () {
+    Outbox o = phone.open();
+    o.add(write("settings.set", "s1"));
+    o.add(write("owner.name", "s2"));
+    o.add(write("stop.all", "stop"));
+    assertEquals("the direct way waits for nothing", 1, phone.page.size());
+    phone.serverSays(null, status(500));
+    assertEquals("at once, with no wait", "stop", phone.serverGot().about);
+    phone.serverSays("{}", null);
+    assertTrue("s2 keeps its place behind s1", phone.server.isEmpty());
+    for (int i = 0; i < 3; i++) {
+      phone.pass(Outbox.LAST_RETRY_MS);
+      assertEquals(1, phone.server.size());
+      assertEquals("s1", phone.serverGot().about);
+      phone.serverSays(null, status(500));
+    }
+    phone.pass(Outbox.LAST_RETRY_MS);
+    phone.serverSays("{}", null);
+    assertEquals("s2", phone.serverGot().about);
+    phone.serverSays("{}", null);
+    assertTrue(o.items().isEmpty());
+  }
+
+  /** A network that is not there is not asked again for the next one; the oldest goes first when it is back. */
+  @Test public void withNoNetworkTheOrderStays () {
+    Outbox o = phone.open();
+    o.add(write("settings.set", "s1"));
+    o.add(write("stop.all", "stop"));
+    phone.serverSays(null, status(0));
+    assertTrue(phone.server.isEmpty());
+    o.wake();
+    assertEquals("s1", phone.serverGot().about);
+  }
+
+  /** A decision is good for 24 hours: after them it ends by itself, and says what was not sent until he has seen it. */
+  @Test public void aDecisionEndsAfterItsDay () {
+    long day = 24 * 3600_000L;
+    Outbox o = phone.open();
+    o.add(decision("ak_1", phone.now));
+    o.add(new Circles.Write("POST", "/x", decision("s1", phone.now).body.replace("asks.decide1", "settings.set"), "s1", "s1 line"));
+    phone.serverSays(null, status(500));
+    phone.timers.clear();
+    phone.now += day - 1;
+    o.wake();
+    assertTrue(o.waiting("ak_1"));
+    assertTrue(o.ended().isEmpty());
+    phone.serverSays(null, status(500));
+    int moved = phone.moved;
+    phone.pass(Outbox.FIRST_RETRY_MS);
+    assertFalse("its card is his to decide again", o.waiting("ak_1"));
+    assertTrue("the screen hears it", phone.moved > moved);
+    assertEquals("what was behind it goes", "s1", phone.serverGot().about);
+    // not seen yet: it is said however much later, and after a restart
+    phone.timers.clear();
+    phone.now += 3 * day;
+    o = phone.open();
+    assertEquals("ak_1 line", o.ended().get(0).shown);
+    assertEquals("a change has no such end", "s1", o.items().get(0).about);
+    phone.now += Outbox.SHOWN_MS;
+    assertEquals(1, o.ended().size());
+    phone.now += 1;
+    assertTrue("seen, then gone", o.ended().isEmpty());
+    assertTrue(phone.open().ended().isEmpty());
+  }
+
   // ------------------------------------------------------------------------------------------ signed again
 
   @Test public void aWriteRefusedAtOldHeadsIsAskedForOnceAndSentAgain () {
@@ -362,6 +471,24 @@ public class OutboxTest {
     phone.serverSays(null, HEADS);
     assertEquals("its one retry is spent", "refused s1 heads", phone.log.get(phone.log.size() - 1));
     assertTrue(o.items().isEmpty());
+  }
+
+  /** Put off, it is asked for again when he comes back: not because another write is tried again. */
+  @Test public void oneHePutOffIsNotAskedForByAnothersRetry () {
+    Outbox o = phone.open();
+    o.add(write("settings.set", "s1"));
+    phone.serverSays(null, HEADS);
+    o.putOff(o.items().get(0));
+    o.add(write("stop.all", "stop"));
+    for (int i = 0; i < 5; i++) {
+      phone.serverSays(null, status(500));
+      phone.pass(Outbox.LAST_RETRY_MS);
+    }
+    assertEquals(1, Collections.frequency(phone.log, "resign s1"));
+    o.wake();
+    assertEquals(2, Collections.frequency(phone.log, "resign s1"));
+    o.wake();
+    assertEquals("asked, and not answered yet", 2, Collections.frequency(phone.log, "resign s1"));
   }
 
   @Test public void nobodyToAskIsNotAskedAndIsTriedLater () {
