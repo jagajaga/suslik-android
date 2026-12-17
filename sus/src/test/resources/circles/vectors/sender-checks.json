@@ -24057,6 +24057,6273 @@
    "now": 1799668800000,
    "ok": false,
    "released_days": 0
+  },
+  {
+   "code": "ok",
+   "item": {
+    "ask": "ak_1",
+    "decision": {
+     "C": "4f95da7417c500fc17ee3c0141259ad075a2090b8ecdad273bb09a002b881e21",
+     "env": {
+      "ctr": 37,
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "id": "e6d4d8ad92148edc1cc1",
+      "key": "40d6638a4e35a5829db8fcf42298ba40",
+      "nonce": "bCIOM0RtBMOJy1Q0RzdCOA",
+      "op": "asks.decide1",
+      "salt": "t5e8kwNUYei1CfROaTvj2w",
+      "ts": 1799654400000
+     },
+     "page": {
+      "index": 0,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "heads_approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "salt": "fCxmOIxgiqwR6o483k9a7w",
+       "t": "decision.page",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "d935eb4eef35f1085524522add488252c6e4ad475e5e4b819bb72c419316f391",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sender": {
+      "index": 1,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "card_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "do": "send",
+       "flagged": true,
+       "kind": "template",
+       "page_leaf": "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "preview_sha256": "3586f3ad6faaf2be480d93694f8087cfb50572d778635e6886296b9ce28cebbd",
+       "salt": "Q8uYr55epiC_DpJwyhXe_g",
+       "t": "decision.sender",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sig": "-Wt1dwBhoY9Bng62rknVJKmtHGDXjQ7yR1Y8fhrmPAQ8Q7QcZjWeW3HiS9U123TaLowJknLTvNmEYirW_zUaJA"
+    },
+    "flag": {
+     "by": "day-signer",
+     "obj": {
+      "auto": false,
+      "export_seq": 1,
+      "flag": true,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "flags",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "to": "2027-03-11",
+      "v": 1
+     },
+     "sig": "r0OF5mW86LPXX1Baii_x-8sC7_IP7rTQCpXixmjA_jlsHdzfStzOtai4_toPFVZSz7qKhde6t5T92BvzQf2jQQ"
+    },
+    "manifest": {
+     "by": "day-signer",
+     "obj": {
+      "export_seq": 1,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "manifest",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "quote_stats": {},
+      "quotes": [],
+      "to": "2027-03-11",
+      "trips": [
+       "t:pe_dana:tr_1"
+      ],
+      "v": 1
+     },
+     "sig": "nFTbSZ3EiEd-IOZTmYncjyh8Hh9fb1TfY7nFFH9znBI9GwiSj1KYFIeVslRe9YXHDtjls4tUssCKFeDoiZXTMw"
+    },
+    "parse": {
+     "by": "desk-llm-proxy",
+     "obj": {
+      "ask_lang": null,
+      "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+      "ask_tz": null,
+      "asker": null,
+      "at": 1799658000000,
+      "cred_sha256": null,
+      "k": "parse",
+      "model": "stand-in",
+      "parse": {
+       "about": "owner",
+       "asks": [
+        {
+         "intent": "availability",
+         "range": {
+          "from": "2027-01-12",
+          "to": "2027-01-14"
+         },
+         "slot": null,
+         "topic": null
+        }
+       ],
+       "lang": "en"
+      },
+      "translations": [],
+      "v": 1
+     },
+     "sig": "4H9cmArvQHqzJk1ER7oi53BJHkBGIifRo28MPuW6IAaydfRFTYGzNtMzbIdjbREYkQMejFo2V-zwkacN0hxt4g"
+    },
+    "quotes": {},
+    "rows": [
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-11",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-11",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1799672400000,
+         1799690400000
+        ],
+        "evening": [
+         1799690400000,
+         1799708400000
+        ],
+        "morning": [
+         1799654400000,
+         1799672400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "L5YZpcu7RfMJwm5UFMyIF3rmejpCEFhGy4MhrfWrWtMKHghUO_75eMYridZIB5C6ZY4WwpcejlFvVRdq8tPkTA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-12",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-12",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "busy",
+        "evening": "busy",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799758800000,
+         1799776800000
+        ],
+        "evening": [
+         1799776800000,
+         1799794800000
+        ],
+        "morning": [
+         1799740800000,
+         1799758800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "TkQlkFtQfMBYVfEJf2mXJMlRT7ltRMcAPBoSpwChI0EdkQLalQec6jwkFNgfOiEsmW773wLXJCPooaAAKimsmg"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-13",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-13",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799845200000,
+         1799863200000
+        ],
+        "evening": [
+         1799863200000,
+         1799881200000
+        ],
+        "morning": [
+         1799827200000,
+         1799845200000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "mIYx1ydcM8ZmIG6oCagyKMO-3-4EKTpv56I_wX_rleYrWbm-Gavcq_77kj_lE-d4eIScYvdhL71c7omC4P9J9g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-14",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-14",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1799931600000,
+         1799949600000
+        ],
+        "evening": [
+         1799949600000,
+         1799967600000
+        ],
+        "morning": [
+         1799913600000,
+         1799931600000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "lB55x87VbSKmfwFc4GQdLK4r7Jxd_NAIPnh0ocwQ-em8qv3XQOx5X4RIr33BRBf1j5QCLJPImCFp8qp8qZBA8g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-15",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-15",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1800018000000,
+         1800036000000
+        ],
+        "evening": [
+         1800036000000,
+         1800054000000
+        ],
+        "morning": [
+         1800000000000,
+         1800018000000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "5JNb3jzV8T97lMayMCquhCQAfwr--vN453Jkc9WpErX7l6Tw-HI_At92YPk6_9fMbi-D6S-W2MIEfV5kQ1dxdA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-16",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-16",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800104400000,
+         1800122400000
+        ],
+        "evening": [
+         1800122400000,
+         1800140400000
+        ],
+        "morning": [
+         1800086400000,
+         1800104400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "okeEYNpujTjETqJLn5bR-PU4a7yFYvf8IZOt-JSxegviOl2hIrSpNv2tLM-VbEu0hLeUE9JbRcRX4tMrRjarEQ"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-17",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-17",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800190800000,
+         1800208800000
+        ],
+        "evening": [
+         1800208800000,
+         1800226800000
+        ],
+        "morning": [
+         1800172800000,
+         1800190800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "xTZgCMfT994RucofBhke3oZJAV-1zKu18vx3vrs4dwvSGLWUv3F-gb3VQqx0U8oMuVJvONeoUm8M9ZGkiVR2-w"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "city": null,
+       "country": "Freedonia",
+       "export_seq": 1,
+       "from": "2027-01-14",
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "t:pe_dana:tr_1",
+       "k": "trip",
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "country",
+       "record": "85d22f83b205d2605548defdf392095b507ac68c25b1878f2a86a7bcdd16cac3",
+       "to": "2027-01-15",
+       "trip": "tr_1",
+       "v": 1
+      },
+      "sig": "ZSjmXpUFkBxCmr_V9Ibdu9bpmUTDIpms8stdOYx2ixFoyr9QrAIlHX2YefPUh8f0zpHK4hBP1fgm4vTgCMsXfQ"
+     }
+    ],
+    "slot_at": 1799658000000,
+    "type": "answer",
+    "verdict": null
+   },
+   "ledger": {},
+   "name": "flags: signed alone with the flag line",
+   "now": 1799658000000,
+   "ok": true,
+   "released_days": 3
+  },
+  {
+   "code": "ok",
+   "item": {
+    "ask": "ak_1",
+    "decision": {
+     "C": "4f95da7417c500fc17ee3c0141259ad075a2090b8ecdad273bb09a002b881e21",
+     "env": {
+      "ctr": 37,
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "id": "e6d4d8ad92148edc1cc1",
+      "key": "40d6638a4e35a5829db8fcf42298ba40",
+      "nonce": "bCIOM0RtBMOJy1Q0RzdCOA",
+      "op": "asks.decide1",
+      "salt": "t5e8kwNUYei1CfROaTvj2w",
+      "ts": 1799654400000
+     },
+     "page": {
+      "index": 0,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "heads_approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "salt": "fCxmOIxgiqwR6o483k9a7w",
+       "t": "decision.page",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "d935eb4eef35f1085524522add488252c6e4ad475e5e4b819bb72c419316f391",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sender": {
+      "index": 1,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "card_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "do": "send",
+       "flagged": true,
+       "kind": "template",
+       "page_leaf": "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "preview_sha256": "3586f3ad6faaf2be480d93694f8087cfb50572d778635e6886296b9ce28cebbd",
+       "salt": "Q8uYr55epiC_DpJwyhXe_g",
+       "t": "decision.sender",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sig": "-Wt1dwBhoY9Bng62rknVJKmtHGDXjQ7yR1Y8fhrmPAQ8Q7QcZjWeW3HiS9U123TaLowJknLTvNmEYirW_zUaJA"
+    },
+    "flag": {
+     "by": "day-signer",
+     "obj": {
+      "auto": true,
+      "export_seq": 1,
+      "flag": false,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "flags",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "to": "2027-03-11",
+      "v": 1
+     },
+     "sig": "RLgaCX1HSUdNtDyGJDaDpDpFofRfnYuhhu_ZB4QC02rETtMTzP161UBAIhybDko1qkFQn-drKmXiTU4GfowZmQ"
+    },
+    "manifest": {
+     "by": "day-signer",
+     "obj": {
+      "export_seq": 1,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "manifest",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "quote_stats": {},
+      "quotes": [],
+      "to": "2027-03-11",
+      "trips": [
+       "t:pe_dana:tr_1"
+      ],
+      "v": 1
+     },
+     "sig": "nFTbSZ3EiEd-IOZTmYncjyh8Hh9fb1TfY7nFFH9znBI9GwiSj1KYFIeVslRe9YXHDtjls4tUssCKFeDoiZXTMw"
+    },
+    "parse": {
+     "by": "desk-llm-proxy",
+     "obj": {
+      "ask_lang": null,
+      "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+      "ask_tz": null,
+      "asker": null,
+      "at": 1799658000000,
+      "cred_sha256": null,
+      "k": "parse",
+      "model": "stand-in",
+      "parse": {
+       "about": "owner",
+       "asks": [
+        {
+         "intent": "availability",
+         "range": {
+          "from": "2027-01-12",
+          "to": "2027-01-14"
+         },
+         "slot": null,
+         "topic": null
+        }
+       ],
+       "lang": "en"
+      },
+      "translations": [],
+      "v": 1
+     },
+     "sig": "4H9cmArvQHqzJk1ER7oi53BJHkBGIifRo28MPuW6IAaydfRFTYGzNtMzbIdjbREYkQMejFo2V-zwkacN0hxt4g"
+    },
+    "quotes": {},
+    "rows": [
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-11",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-11",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1799672400000,
+         1799690400000
+        ],
+        "evening": [
+         1799690400000,
+         1799708400000
+        ],
+        "morning": [
+         1799654400000,
+         1799672400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "L5YZpcu7RfMJwm5UFMyIF3rmejpCEFhGy4MhrfWrWtMKHghUO_75eMYridZIB5C6ZY4WwpcejlFvVRdq8tPkTA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-12",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-12",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "busy",
+        "evening": "busy",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799758800000,
+         1799776800000
+        ],
+        "evening": [
+         1799776800000,
+         1799794800000
+        ],
+        "morning": [
+         1799740800000,
+         1799758800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "TkQlkFtQfMBYVfEJf2mXJMlRT7ltRMcAPBoSpwChI0EdkQLalQec6jwkFNgfOiEsmW773wLXJCPooaAAKimsmg"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-13",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-13",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799845200000,
+         1799863200000
+        ],
+        "evening": [
+         1799863200000,
+         1799881200000
+        ],
+        "morning": [
+         1799827200000,
+         1799845200000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "mIYx1ydcM8ZmIG6oCagyKMO-3-4EKTpv56I_wX_rleYrWbm-Gavcq_77kj_lE-d4eIScYvdhL71c7omC4P9J9g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-14",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-14",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1799931600000,
+         1799949600000
+        ],
+        "evening": [
+         1799949600000,
+         1799967600000
+        ],
+        "morning": [
+         1799913600000,
+         1799931600000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "lB55x87VbSKmfwFc4GQdLK4r7Jxd_NAIPnh0ocwQ-em8qv3XQOx5X4RIr33BRBf1j5QCLJPImCFp8qp8qZBA8g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-15",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-15",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1800018000000,
+         1800036000000
+        ],
+        "evening": [
+         1800036000000,
+         1800054000000
+        ],
+        "morning": [
+         1800000000000,
+         1800018000000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "5JNb3jzV8T97lMayMCquhCQAfwr--vN453Jkc9WpErX7l6Tw-HI_At92YPk6_9fMbi-D6S-W2MIEfV5kQ1dxdA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-16",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-16",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800104400000,
+         1800122400000
+        ],
+        "evening": [
+         1800122400000,
+         1800140400000
+        ],
+        "morning": [
+         1800086400000,
+         1800104400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "okeEYNpujTjETqJLn5bR-PU4a7yFYvf8IZOt-JSxegviOl2hIrSpNv2tLM-VbEu0hLeUE9JbRcRX4tMrRjarEQ"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-17",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-17",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800190800000,
+         1800208800000
+        ],
+        "evening": [
+         1800208800000,
+         1800226800000
+        ],
+        "morning": [
+         1800172800000,
+         1800190800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "xTZgCMfT994RucofBhke3oZJAV-1zKu18vx3vrs4dwvSGLWUv3F-gb3VQqx0U8oMuVJvONeoUm8M9ZGkiVR2-w"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "city": null,
+       "country": "Freedonia",
+       "export_seq": 1,
+       "from": "2027-01-14",
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "t:pe_dana:tr_1",
+       "k": "trip",
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "country",
+       "record": "85d22f83b205d2605548defdf392095b507ac68c25b1878f2a86a7bcdd16cac3",
+       "to": "2027-01-15",
+       "trip": "tr_1",
+       "v": 1
+      },
+      "sig": "ZSjmXpUFkBxCmr_V9Ibdu9bpmUTDIpms8stdOYx2ixFoyr9QrAIlHX2YefPUh8f0zpHK4hBP1fgm4vTgCMsXfQ"
+     }
+    ],
+    "slot_at": 1799658000000,
+    "type": "answer",
+    "verdict": null
+   },
+   "ledger": {},
+   "name": "flags: signed alone with the flag line, no longer flagged",
+   "now": 1799658000000,
+   "ok": true,
+   "released_days": 3
+  },
+  {
+   "code": "flagged",
+   "item": {
+    "ask": "ak_1",
+    "decision": {
+     "C": "c58b01043fe11632b3820fc2906384fbff703c4990ed0c7d0f1fd1d0d8a9dc7e",
+     "env": {
+      "ctr": 39,
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "id": "1cdd7a3d4e673bda4e15",
+      "key": "40d6638a4e35a5829db8fcf42298ba40",
+      "nonce": "vGdbYCtJUY7hr06qa3wcBQ",
+      "op": "asks.decide1",
+      "salt": "dX4DNuqWq_HzbRcoyLZRdw",
+      "ts": 1799654400000
+     },
+     "page": {
+      "index": 0,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "heads_approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "salt": "40WTcBWyHPQm8XyhnZAacw",
+       "t": "decision.page",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "19a15713376a042dd55010fa16cc85fd60294d3e11500a6bb6a05158b0bef8c6",
+       "bb2d7f7978828fd065ab66cb62b11cf1153b56d722267e8857ca9ab2e171a7a4",
+       "ee90a8b50b3349cea3aba2620ac04de8291759da7c55e60e0d0527e962b21623",
+       "b1884275be8f2c923181ff0a45abe68d6364ab74d4a47a0415c45db16f9ab9c5",
+       "d512fe3ac41c4b2c0e81f9823eba7cff46810f6b1b388e007ca2d36cde00bb27",
+       "c50661f3b2288d86cf8c11222b09c34656401465ab88c1b9bc1d2be23ebfecb2",
+       "6091c07e937cacbddc474a8d89f632b070c4c6be40859e19bb694b30151a71cf",
+       "6bd090c52785d85f5e7c28aab02c0c3052dfcdcb682c642cad09a230d1f7bbda"
+      ]
+     },
+     "sender": {
+      "index": 1,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "card_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "do": "send",
+       "kind": "template",
+       "page_leaf": "d3a271b2f1c543d13a3a8acf61495cb2f29efc32fee4e714d2b196030a234a2c",
+       "preview_sha256": "3586f3ad6faaf2be480d93694f8087cfb50572d778635e6886296b9ce28cebbd",
+       "salt": "a73uBBi0Q41rE8qXT2GQPA",
+       "t": "decision.sender",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "d3a271b2f1c543d13a3a8acf61495cb2f29efc32fee4e714d2b196030a234a2c",
+       "bb2d7f7978828fd065ab66cb62b11cf1153b56d722267e8857ca9ab2e171a7a4",
+       "ee90a8b50b3349cea3aba2620ac04de8291759da7c55e60e0d0527e962b21623",
+       "b1884275be8f2c923181ff0a45abe68d6364ab74d4a47a0415c45db16f9ab9c5",
+       "d512fe3ac41c4b2c0e81f9823eba7cff46810f6b1b388e007ca2d36cde00bb27",
+       "c50661f3b2288d86cf8c11222b09c34656401465ab88c1b9bc1d2be23ebfecb2",
+       "6091c07e937cacbddc474a8d89f632b070c4c6be40859e19bb694b30151a71cf",
+       "6bd090c52785d85f5e7c28aab02c0c3052dfcdcb682c642cad09a230d1f7bbda"
+      ]
+     },
+     "sig": "FQZo5AeV1efsTU6bi3-1WkKq1elX2xatRtxgWT10OOAwNU6i16GU-ICr_0suepenu9dXa5Axxcf4hg2L23iOCA"
+    },
+    "flag": {
+     "by": "day-signer",
+     "obj": {
+      "auto": false,
+      "export_seq": 1,
+      "flag": true,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "flags",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "to": "2027-03-11",
+      "v": 1
+     },
+     "sig": "r0OF5mW86LPXX1Baii_x-8sC7_IP7rTQCpXixmjA_jlsHdzfStzOtai4_toPFVZSz7qKhde6t5T92BvzQf2jQQ"
+    },
+    "manifest": {
+     "by": "day-signer",
+     "obj": {
+      "export_seq": 1,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "manifest",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "quote_stats": {},
+      "quotes": [],
+      "to": "2027-03-11",
+      "trips": [
+       "t:pe_dana:tr_1"
+      ],
+      "v": 1
+     },
+     "sig": "nFTbSZ3EiEd-IOZTmYncjyh8Hh9fb1TfY7nFFH9znBI9GwiSj1KYFIeVslRe9YXHDtjls4tUssCKFeDoiZXTMw"
+    },
+    "parse": {
+     "by": "desk-llm-proxy",
+     "obj": {
+      "ask_lang": null,
+      "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+      "ask_tz": null,
+      "asker": null,
+      "at": 1799658000000,
+      "cred_sha256": null,
+      "k": "parse",
+      "model": "stand-in",
+      "parse": {
+       "about": "owner",
+       "asks": [
+        {
+         "intent": "availability",
+         "range": {
+          "from": "2027-01-12",
+          "to": "2027-01-14"
+         },
+         "slot": null,
+         "topic": null
+        }
+       ],
+       "lang": "en"
+      },
+      "translations": [],
+      "v": 1
+     },
+     "sig": "4H9cmArvQHqzJk1ER7oi53BJHkBGIifRo28MPuW6IAaydfRFTYGzNtMzbIdjbREYkQMejFo2V-zwkacN0hxt4g"
+    },
+    "quotes": {},
+    "rows": [
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-11",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-11",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1799672400000,
+         1799690400000
+        ],
+        "evening": [
+         1799690400000,
+         1799708400000
+        ],
+        "morning": [
+         1799654400000,
+         1799672400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "L5YZpcu7RfMJwm5UFMyIF3rmejpCEFhGy4MhrfWrWtMKHghUO_75eMYridZIB5C6ZY4WwpcejlFvVRdq8tPkTA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-12",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-12",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "busy",
+        "evening": "busy",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799758800000,
+         1799776800000
+        ],
+        "evening": [
+         1799776800000,
+         1799794800000
+        ],
+        "morning": [
+         1799740800000,
+         1799758800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "TkQlkFtQfMBYVfEJf2mXJMlRT7ltRMcAPBoSpwChI0EdkQLalQec6jwkFNgfOiEsmW773wLXJCPooaAAKimsmg"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-13",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-13",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799845200000,
+         1799863200000
+        ],
+        "evening": [
+         1799863200000,
+         1799881200000
+        ],
+        "morning": [
+         1799827200000,
+         1799845200000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "mIYx1ydcM8ZmIG6oCagyKMO-3-4EKTpv56I_wX_rleYrWbm-Gavcq_77kj_lE-d4eIScYvdhL71c7omC4P9J9g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-14",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-14",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1799931600000,
+         1799949600000
+        ],
+        "evening": [
+         1799949600000,
+         1799967600000
+        ],
+        "morning": [
+         1799913600000,
+         1799931600000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "lB55x87VbSKmfwFc4GQdLK4r7Jxd_NAIPnh0ocwQ-em8qv3XQOx5X4RIr33BRBf1j5QCLJPImCFp8qp8qZBA8g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-15",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-15",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1800018000000,
+         1800036000000
+        ],
+        "evening": [
+         1800036000000,
+         1800054000000
+        ],
+        "morning": [
+         1800000000000,
+         1800018000000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "5JNb3jzV8T97lMayMCquhCQAfwr--vN453Jkc9WpErX7l6Tw-HI_At92YPk6_9fMbi-D6S-W2MIEfV5kQ1dxdA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-16",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-16",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800104400000,
+         1800122400000
+        ],
+        "evening": [
+         1800122400000,
+         1800140400000
+        ],
+        "morning": [
+         1800086400000,
+         1800104400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "okeEYNpujTjETqJLn5bR-PU4a7yFYvf8IZOt-JSxegviOl2hIrSpNv2tLM-VbEu0hLeUE9JbRcRX4tMrRjarEQ"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-17",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-17",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800190800000,
+         1800208800000
+        ],
+        "evening": [
+         1800208800000,
+         1800226800000
+        ],
+        "morning": [
+         1800172800000,
+         1800190800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "xTZgCMfT994RucofBhke3oZJAV-1zKu18vx3vrs4dwvSGLWUv3F-gb3VQqx0U8oMuVJvONeoUm8M9ZGkiVR2-w"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "city": null,
+       "country": "Freedonia",
+       "export_seq": 1,
+       "from": "2027-01-14",
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "t:pe_dana:tr_1",
+       "k": "trip",
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "country",
+       "record": "85d22f83b205d2605548defdf392095b507ac68c25b1878f2a86a7bcdd16cac3",
+       "to": "2027-01-15",
+       "trip": "tr_1",
+       "v": 1
+      },
+      "sig": "ZSjmXpUFkBxCmr_V9Ibdu9bpmUTDIpms8stdOYx2ixFoyr9QrAIlHX2YefPUh8f0zpHK4hBP1fgm4vTgCMsXfQ"
+     }
+    ],
+    "slot_at": 1799658000000,
+    "type": "answer",
+    "verdict": null
+   },
+   "ledger": {},
+   "name": "flags: flagged, signed without the flag line (or flagged since)",
+   "now": 1799658000000,
+   "ok": false,
+   "released_days": 0
+  },
+  {
+   "code": "flagged",
+   "item": {
+    "ask": "ak_1",
+    "decision": {
+     "C": "c1c27317043a4f34c7c3a99f0b3e14b2272113589776c2d6a6d4f4c07d5150a3",
+     "env": {
+      "ctr": 38,
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "id": "051f26749c8eded146ad",
+      "key": "40d6638a4e35a5829db8fcf42298ba40",
+      "nonce": "dljXv_F1lBpq_FgLPtYmsQ",
+      "op": "asks.decide",
+      "salt": "cTfOimZ-9U5aNLP10MBj8Q",
+      "ts": 1799654400000
+     },
+     "page": {
+      "index": 0,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "heads_approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "salt": "TmAEXqA2wNn8Q9BoI7wPDw",
+       "t": "decision.page",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "d527789bf5355a58579c352d22dbc84817568203529fdf1feb454b777ff4347a",
+       "107bed78496af9ea8ac7bddeb9cfc1eb2a83bb152bcea64a340a3762d6f34bac",
+       "f5d3d7d90c756fd3d4e835f7d1e571ea27a753ef4fd6dc70ccb4e470e80b1608",
+       "83e62cba3a075c2b217652e01d53a76343df811eb497d0769cbfe45b919f3ddc",
+       "69a104e28651737e7379c07719c435a73481dea508cf7f09188ff40bba46fa84",
+       "009166f179ed855c68e6b82a4ca64d91d9923d9c89eff108d2078f58f5b6018c",
+       "8d7d960b06392430beddacecca45dee1135f41b0ded94cd7e62ab672059d41a5",
+       "b8ff40fdabbaa313f8de0232fd44edae93927200e2fcc746e6ea66bffb120749"
+      ]
+     },
+     "sender": {
+      "index": 1,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "card_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "do": "send",
+       "flagged": true,
+       "kind": "template",
+       "page_leaf": "5a22c8f0c1c83dbb35aa2a0c3cbbb3076a6487d76870496200b3f6f03926ab5b",
+       "preview_sha256": "3586f3ad6faaf2be480d93694f8087cfb50572d778635e6886296b9ce28cebbd",
+       "salt": "UOEeLKtRZGl9z9V7GC8RNQ",
+       "t": "decision.sender",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "5a22c8f0c1c83dbb35aa2a0c3cbbb3076a6487d76870496200b3f6f03926ab5b",
+       "107bed78496af9ea8ac7bddeb9cfc1eb2a83bb152bcea64a340a3762d6f34bac",
+       "f5d3d7d90c756fd3d4e835f7d1e571ea27a753ef4fd6dc70ccb4e470e80b1608",
+       "83e62cba3a075c2b217652e01d53a76343df811eb497d0769cbfe45b919f3ddc",
+       "69a104e28651737e7379c07719c435a73481dea508cf7f09188ff40bba46fa84",
+       "009166f179ed855c68e6b82a4ca64d91d9923d9c89eff108d2078f58f5b6018c",
+       "8d7d960b06392430beddacecca45dee1135f41b0ded94cd7e62ab672059d41a5",
+       "b8ff40fdabbaa313f8de0232fd44edae93927200e2fcc746e6ea66bffb120749"
+      ]
+     },
+     "sig": "CQYZuEYKtoGtiU9XmCT3C2Ww5E-m8Z0xi4WdFd7DDWx52r7Znz0GBX9_GAjDgqEgjjoNGkc6nkSjOSrCS3rh1Q"
+    },
+    "flag": {
+     "by": "day-signer",
+     "obj": {
+      "auto": false,
+      "export_seq": 1,
+      "flag": true,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "flags",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "to": "2027-03-11",
+      "v": 1
+     },
+     "sig": "r0OF5mW86LPXX1Baii_x-8sC7_IP7rTQCpXixmjA_jlsHdzfStzOtai4_toPFVZSz7qKhde6t5T92BvzQf2jQQ"
+    },
+    "manifest": {
+     "by": "day-signer",
+     "obj": {
+      "export_seq": 1,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "manifest",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "quote_stats": {},
+      "quotes": [],
+      "to": "2027-03-11",
+      "trips": [
+       "t:pe_dana:tr_1"
+      ],
+      "v": 1
+     },
+     "sig": "nFTbSZ3EiEd-IOZTmYncjyh8Hh9fb1TfY7nFFH9znBI9GwiSj1KYFIeVslRe9YXHDtjls4tUssCKFeDoiZXTMw"
+    },
+    "parse": {
+     "by": "desk-llm-proxy",
+     "obj": {
+      "ask_lang": null,
+      "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+      "ask_tz": null,
+      "asker": null,
+      "at": 1799658000000,
+      "cred_sha256": null,
+      "k": "parse",
+      "model": "stand-in",
+      "parse": {
+       "about": "owner",
+       "asks": [
+        {
+         "intent": "availability",
+         "range": {
+          "from": "2027-01-12",
+          "to": "2027-01-14"
+         },
+         "slot": null,
+         "topic": null
+        }
+       ],
+       "lang": "en"
+      },
+      "translations": [],
+      "v": 1
+     },
+     "sig": "4H9cmArvQHqzJk1ER7oi53BJHkBGIifRo28MPuW6IAaydfRFTYGzNtMzbIdjbREYkQMejFo2V-zwkacN0hxt4g"
+    },
+    "quotes": {},
+    "rows": [
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-11",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-11",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1799672400000,
+         1799690400000
+        ],
+        "evening": [
+         1799690400000,
+         1799708400000
+        ],
+        "morning": [
+         1799654400000,
+         1799672400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "L5YZpcu7RfMJwm5UFMyIF3rmejpCEFhGy4MhrfWrWtMKHghUO_75eMYridZIB5C6ZY4WwpcejlFvVRdq8tPkTA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-12",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-12",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "busy",
+        "evening": "busy",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799758800000,
+         1799776800000
+        ],
+        "evening": [
+         1799776800000,
+         1799794800000
+        ],
+        "morning": [
+         1799740800000,
+         1799758800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "TkQlkFtQfMBYVfEJf2mXJMlRT7ltRMcAPBoSpwChI0EdkQLalQec6jwkFNgfOiEsmW773wLXJCPooaAAKimsmg"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-13",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-13",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799845200000,
+         1799863200000
+        ],
+        "evening": [
+         1799863200000,
+         1799881200000
+        ],
+        "morning": [
+         1799827200000,
+         1799845200000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "mIYx1ydcM8ZmIG6oCagyKMO-3-4EKTpv56I_wX_rleYrWbm-Gavcq_77kj_lE-d4eIScYvdhL71c7omC4P9J9g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-14",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-14",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1799931600000,
+         1799949600000
+        ],
+        "evening": [
+         1799949600000,
+         1799967600000
+        ],
+        "morning": [
+         1799913600000,
+         1799931600000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "lB55x87VbSKmfwFc4GQdLK4r7Jxd_NAIPnh0ocwQ-em8qv3XQOx5X4RIr33BRBf1j5QCLJPImCFp8qp8qZBA8g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-15",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-15",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1800018000000,
+         1800036000000
+        ],
+        "evening": [
+         1800036000000,
+         1800054000000
+        ],
+        "morning": [
+         1800000000000,
+         1800018000000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "5JNb3jzV8T97lMayMCquhCQAfwr--vN453Jkc9WpErX7l6Tw-HI_At92YPk6_9fMbi-D6S-W2MIEfV5kQ1dxdA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-16",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-16",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800104400000,
+         1800122400000
+        ],
+        "evening": [
+         1800122400000,
+         1800140400000
+        ],
+        "morning": [
+         1800086400000,
+         1800104400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "okeEYNpujTjETqJLn5bR-PU4a7yFYvf8IZOt-JSxegviOl2hIrSpNv2tLM-VbEu0hLeUE9JbRcRX4tMrRjarEQ"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-17",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-17",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800190800000,
+         1800208800000
+        ],
+        "evening": [
+         1800208800000,
+         1800226800000
+        ],
+        "morning": [
+         1800172800000,
+         1800190800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "xTZgCMfT994RucofBhke3oZJAV-1zKu18vx3vrs4dwvSGLWUv3F-gb3VQqx0U8oMuVJvONeoUm8M9ZGkiVR2-w"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "city": null,
+       "country": "Freedonia",
+       "export_seq": 1,
+       "from": "2027-01-14",
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "t:pe_dana:tr_1",
+       "k": "trip",
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "country",
+       "record": "85d22f83b205d2605548defdf392095b507ac68c25b1878f2a86a7bcdd16cac3",
+       "to": "2027-01-15",
+       "trip": "tr_1",
+       "v": 1
+      },
+      "sig": "ZSjmXpUFkBxCmr_V9Ibdu9bpmUTDIpms8stdOYx2ixFoyr9QrAIlHX2YefPUh8f0zpHK4hBP1fgm4vTgCMsXfQ"
+     }
+    ],
+    "slot_at": 1799658000000,
+    "type": "answer",
+    "verdict": null
+   },
+   "ledger": {},
+   "name": "flags: flagged, the flag line signed in a batch of one",
+   "now": 1799658000000,
+   "ok": false,
+   "released_days": 0
+  },
+  {
+   "code": "flagged",
+   "item": {
+    "ask": "ak_1",
+    "decision": {
+     "C": "4f95da7417c500fc17ee3c0141259ad075a2090b8ecdad273bb09a002b881e21",
+     "env": {
+      "ctr": 37,
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "id": "e6d4d8ad92148edc1cc1",
+      "key": "40d6638a4e35a5829db8fcf42298ba40",
+      "nonce": "bCIOM0RtBMOJy1Q0RzdCOA",
+      "op": "asks.decide1",
+      "salt": "t5e8kwNUYei1CfROaTvj2w",
+      "ts": 1799654400000
+     },
+     "page": {
+      "index": 0,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "heads_approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "salt": "fCxmOIxgiqwR6o483k9a7w",
+       "t": "decision.page",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "d935eb4eef35f1085524522add488252c6e4ad475e5e4b819bb72c419316f391",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sender": {
+      "index": 1,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "card_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "do": "send",
+       "flagged": true,
+       "kind": "template",
+       "page_leaf": "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "preview_sha256": "3586f3ad6faaf2be480d93694f8087cfb50572d778635e6886296b9ce28cebbd",
+       "salt": "Q8uYr55epiC_DpJwyhXe_g",
+       "t": "decision.sender",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sig": "-Wt1dwBhoY9Bng62rknVJKmtHGDXjQ7yR1Y8fhrmPAQ8Q7QcZjWeW3HiS9U123TaLowJknLTvNmEYirW_zUaJA"
+    },
+    "flag": null,
+    "manifest": {
+     "by": "day-signer",
+     "obj": {
+      "export_seq": 1,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "manifest",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "quote_stats": {},
+      "quotes": [],
+      "to": "2027-03-11",
+      "trips": [
+       "t:pe_dana:tr_1"
+      ],
+      "v": 1
+     },
+     "sig": "nFTbSZ3EiEd-IOZTmYncjyh8Hh9fb1TfY7nFFH9znBI9GwiSj1KYFIeVslRe9YXHDtjls4tUssCKFeDoiZXTMw"
+    },
+    "parse": {
+     "by": "desk-llm-proxy",
+     "obj": {
+      "ask_lang": null,
+      "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+      "ask_tz": null,
+      "asker": null,
+      "at": 1799658000000,
+      "cred_sha256": null,
+      "k": "parse",
+      "model": "stand-in",
+      "parse": {
+       "about": "owner",
+       "asks": [
+        {
+         "intent": "availability",
+         "range": {
+          "from": "2027-01-12",
+          "to": "2027-01-14"
+         },
+         "slot": null,
+         "topic": null
+        }
+       ],
+       "lang": "en"
+      },
+      "translations": [],
+      "v": 1
+     },
+     "sig": "4H9cmArvQHqzJk1ER7oi53BJHkBGIifRo28MPuW6IAaydfRFTYGzNtMzbIdjbREYkQMejFo2V-zwkacN0hxt4g"
+    },
+    "quotes": {},
+    "rows": [
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-11",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-11",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1799672400000,
+         1799690400000
+        ],
+        "evening": [
+         1799690400000,
+         1799708400000
+        ],
+        "morning": [
+         1799654400000,
+         1799672400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "L5YZpcu7RfMJwm5UFMyIF3rmejpCEFhGy4MhrfWrWtMKHghUO_75eMYridZIB5C6ZY4WwpcejlFvVRdq8tPkTA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-12",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-12",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "busy",
+        "evening": "busy",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799758800000,
+         1799776800000
+        ],
+        "evening": [
+         1799776800000,
+         1799794800000
+        ],
+        "morning": [
+         1799740800000,
+         1799758800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "TkQlkFtQfMBYVfEJf2mXJMlRT7ltRMcAPBoSpwChI0EdkQLalQec6jwkFNgfOiEsmW773wLXJCPooaAAKimsmg"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-13",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-13",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799845200000,
+         1799863200000
+        ],
+        "evening": [
+         1799863200000,
+         1799881200000
+        ],
+        "morning": [
+         1799827200000,
+         1799845200000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "mIYx1ydcM8ZmIG6oCagyKMO-3-4EKTpv56I_wX_rleYrWbm-Gavcq_77kj_lE-d4eIScYvdhL71c7omC4P9J9g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-14",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-14",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1799931600000,
+         1799949600000
+        ],
+        "evening": [
+         1799949600000,
+         1799967600000
+        ],
+        "morning": [
+         1799913600000,
+         1799931600000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "lB55x87VbSKmfwFc4GQdLK4r7Jxd_NAIPnh0ocwQ-em8qv3XQOx5X4RIr33BRBf1j5QCLJPImCFp8qp8qZBA8g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-15",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-15",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1800018000000,
+         1800036000000
+        ],
+        "evening": [
+         1800036000000,
+         1800054000000
+        ],
+        "morning": [
+         1800000000000,
+         1800018000000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "5JNb3jzV8T97lMayMCquhCQAfwr--vN453Jkc9WpErX7l6Tw-HI_At92YPk6_9fMbi-D6S-W2MIEfV5kQ1dxdA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-16",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-16",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800104400000,
+         1800122400000
+        ],
+        "evening": [
+         1800122400000,
+         1800140400000
+        ],
+        "morning": [
+         1800086400000,
+         1800104400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "okeEYNpujTjETqJLn5bR-PU4a7yFYvf8IZOt-JSxegviOl2hIrSpNv2tLM-VbEu0hLeUE9JbRcRX4tMrRjarEQ"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-17",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-17",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800190800000,
+         1800208800000
+        ],
+        "evening": [
+         1800208800000,
+         1800226800000
+        ],
+        "morning": [
+         1800172800000,
+         1800190800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "xTZgCMfT994RucofBhke3oZJAV-1zKu18vx3vrs4dwvSGLWUv3F-gb3VQqx0U8oMuVJvONeoUm8M9ZGkiVR2-w"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "city": null,
+       "country": "Freedonia",
+       "export_seq": 1,
+       "from": "2027-01-14",
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "t:pe_dana:tr_1",
+       "k": "trip",
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "country",
+       "record": "85d22f83b205d2605548defdf392095b507ac68c25b1878f2a86a7bcdd16cac3",
+       "to": "2027-01-15",
+       "trip": "tr_1",
+       "v": 1
+      },
+      "sig": "ZSjmXpUFkBxCmr_V9Ibdu9bpmUTDIpms8stdOYx2ixFoyr9QrAIlHX2YefPUh8f0zpHK4hBP1fgm4vTgCMsXfQ"
+     }
+    ],
+    "slot_at": 1799658000000,
+    "type": "answer",
+    "verdict": null
+   },
+   "ledger": {},
+   "name": "flags: the flag line signed, and no statement",
+   "now": 1799658000000,
+   "ok": false,
+   "released_days": 0
+  },
+  {
+   "code": "flagged",
+   "item": {
+    "ask": "ak_1",
+    "decision": {
+     "C": "4f95da7417c500fc17ee3c0141259ad075a2090b8ecdad273bb09a002b881e21",
+     "env": {
+      "ctr": 37,
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "id": "e6d4d8ad92148edc1cc1",
+      "key": "40d6638a4e35a5829db8fcf42298ba40",
+      "nonce": "bCIOM0RtBMOJy1Q0RzdCOA",
+      "op": "asks.decide1",
+      "salt": "t5e8kwNUYei1CfROaTvj2w",
+      "ts": 1799654400000
+     },
+     "page": {
+      "index": 0,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "heads_approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "salt": "fCxmOIxgiqwR6o483k9a7w",
+       "t": "decision.page",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "d935eb4eef35f1085524522add488252c6e4ad475e5e4b819bb72c419316f391",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sender": {
+      "index": 1,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "card_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "do": "send",
+       "flagged": true,
+       "kind": "template",
+       "page_leaf": "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "preview_sha256": "3586f3ad6faaf2be480d93694f8087cfb50572d778635e6886296b9ce28cebbd",
+       "salt": "Q8uYr55epiC_DpJwyhXe_g",
+       "t": "decision.sender",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sig": "-Wt1dwBhoY9Bng62rknVJKmtHGDXjQ7yR1Y8fhrmPAQ8Q7QcZjWeW3HiS9U123TaLowJknLTvNmEYirW_zUaJA"
+    },
+    "flag": {
+     "by": "day-signer",
+     "obj": {
+      "auto": false,
+      "export_seq": 1,
+      "flag": true,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "flags",
+      "not_after": 1799665200000,
+      "person": "pe_eve",
+      "to": "2027-03-11",
+      "v": 1
+     },
+     "sig": "k8jeru1-7XVR7SwjgXUzwYCbUqdpAJ9F3w_zoOefIGqmOBpxg6hkMnxE7K6c-oqFnxkajBtjQj9lmKZAbkI-5w"
+    },
+    "manifest": {
+     "by": "day-signer",
+     "obj": {
+      "export_seq": 1,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "manifest",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "quote_stats": {},
+      "quotes": [],
+      "to": "2027-03-11",
+      "trips": [
+       "t:pe_dana:tr_1"
+      ],
+      "v": 1
+     },
+     "sig": "nFTbSZ3EiEd-IOZTmYncjyh8Hh9fb1TfY7nFFH9znBI9GwiSj1KYFIeVslRe9YXHDtjls4tUssCKFeDoiZXTMw"
+    },
+    "parse": {
+     "by": "desk-llm-proxy",
+     "obj": {
+      "ask_lang": null,
+      "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+      "ask_tz": null,
+      "asker": null,
+      "at": 1799658000000,
+      "cred_sha256": null,
+      "k": "parse",
+      "model": "stand-in",
+      "parse": {
+       "about": "owner",
+       "asks": [
+        {
+         "intent": "availability",
+         "range": {
+          "from": "2027-01-12",
+          "to": "2027-01-14"
+         },
+         "slot": null,
+         "topic": null
+        }
+       ],
+       "lang": "en"
+      },
+      "translations": [],
+      "v": 1
+     },
+     "sig": "4H9cmArvQHqzJk1ER7oi53BJHkBGIifRo28MPuW6IAaydfRFTYGzNtMzbIdjbREYkQMejFo2V-zwkacN0hxt4g"
+    },
+    "quotes": {},
+    "rows": [
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-11",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-11",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1799672400000,
+         1799690400000
+        ],
+        "evening": [
+         1799690400000,
+         1799708400000
+        ],
+        "morning": [
+         1799654400000,
+         1799672400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "L5YZpcu7RfMJwm5UFMyIF3rmejpCEFhGy4MhrfWrWtMKHghUO_75eMYridZIB5C6ZY4WwpcejlFvVRdq8tPkTA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-12",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-12",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "busy",
+        "evening": "busy",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799758800000,
+         1799776800000
+        ],
+        "evening": [
+         1799776800000,
+         1799794800000
+        ],
+        "morning": [
+         1799740800000,
+         1799758800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "TkQlkFtQfMBYVfEJf2mXJMlRT7ltRMcAPBoSpwChI0EdkQLalQec6jwkFNgfOiEsmW773wLXJCPooaAAKimsmg"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-13",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-13",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799845200000,
+         1799863200000
+        ],
+        "evening": [
+         1799863200000,
+         1799881200000
+        ],
+        "morning": [
+         1799827200000,
+         1799845200000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "mIYx1ydcM8ZmIG6oCagyKMO-3-4EKTpv56I_wX_rleYrWbm-Gavcq_77kj_lE-d4eIScYvdhL71c7omC4P9J9g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-14",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-14",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1799931600000,
+         1799949600000
+        ],
+        "evening": [
+         1799949600000,
+         1799967600000
+        ],
+        "morning": [
+         1799913600000,
+         1799931600000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "lB55x87VbSKmfwFc4GQdLK4r7Jxd_NAIPnh0ocwQ-em8qv3XQOx5X4RIr33BRBf1j5QCLJPImCFp8qp8qZBA8g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-15",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-15",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1800018000000,
+         1800036000000
+        ],
+        "evening": [
+         1800036000000,
+         1800054000000
+        ],
+        "morning": [
+         1800000000000,
+         1800018000000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "5JNb3jzV8T97lMayMCquhCQAfwr--vN453Jkc9WpErX7l6Tw-HI_At92YPk6_9fMbi-D6S-W2MIEfV5kQ1dxdA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-16",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-16",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800104400000,
+         1800122400000
+        ],
+        "evening": [
+         1800122400000,
+         1800140400000
+        ],
+        "morning": [
+         1800086400000,
+         1800104400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "okeEYNpujTjETqJLn5bR-PU4a7yFYvf8IZOt-JSxegviOl2hIrSpNv2tLM-VbEu0hLeUE9JbRcRX4tMrRjarEQ"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-17",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-17",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800190800000,
+         1800208800000
+        ],
+        "evening": [
+         1800208800000,
+         1800226800000
+        ],
+        "morning": [
+         1800172800000,
+         1800190800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "xTZgCMfT994RucofBhke3oZJAV-1zKu18vx3vrs4dwvSGLWUv3F-gb3VQqx0U8oMuVJvONeoUm8M9ZGkiVR2-w"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "city": null,
+       "country": "Freedonia",
+       "export_seq": 1,
+       "from": "2027-01-14",
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "t:pe_dana:tr_1",
+       "k": "trip",
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "country",
+       "record": "85d22f83b205d2605548defdf392095b507ac68c25b1878f2a86a7bcdd16cac3",
+       "to": "2027-01-15",
+       "trip": "tr_1",
+       "v": 1
+      },
+      "sig": "ZSjmXpUFkBxCmr_V9Ibdu9bpmUTDIpms8stdOYx2ixFoyr9QrAIlHX2YefPUh8f0zpHK4hBP1fgm4vTgCMsXfQ"
+     }
+    ],
+    "slot_at": 1799658000000,
+    "type": "answer",
+    "verdict": null
+   },
+   "ledger": {},
+   "name": "flags: the flag line signed, a statement about another person",
+   "now": 1799658000000,
+   "ok": false,
+   "released_days": 0
+  },
+  {
+   "code": "flagged",
+   "item": {
+    "ask": "ak_1",
+    "decision": {
+     "C": "4f95da7417c500fc17ee3c0141259ad075a2090b8ecdad273bb09a002b881e21",
+     "env": {
+      "ctr": 37,
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "id": "e6d4d8ad92148edc1cc1",
+      "key": "40d6638a4e35a5829db8fcf42298ba40",
+      "nonce": "bCIOM0RtBMOJy1Q0RzdCOA",
+      "op": "asks.decide1",
+      "salt": "t5e8kwNUYei1CfROaTvj2w",
+      "ts": 1799654400000
+     },
+     "page": {
+      "index": 0,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "heads_approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "salt": "fCxmOIxgiqwR6o483k9a7w",
+       "t": "decision.page",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "d935eb4eef35f1085524522add488252c6e4ad475e5e4b819bb72c419316f391",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sender": {
+      "index": 1,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "card_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "do": "send",
+       "flagged": true,
+       "kind": "template",
+       "page_leaf": "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "preview_sha256": "3586f3ad6faaf2be480d93694f8087cfb50572d778635e6886296b9ce28cebbd",
+       "salt": "Q8uYr55epiC_DpJwyhXe_g",
+       "t": "decision.sender",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sig": "-Wt1dwBhoY9Bng62rknVJKmtHGDXjQ7yR1Y8fhrmPAQ8Q7QcZjWeW3HiS9U123TaLowJknLTvNmEYirW_zUaJA"
+    },
+    "flag": {
+     "by": "day-signer",
+     "obj": {
+      "auto": false,
+      "export_seq": 1,
+      "flag": true,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "flags",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "to": "2027-01-13",
+      "v": 1
+     },
+     "sig": "4bWSZseJiqcaZNggpGakJlkr3x8LXUHr2I26kVWiQx0ivCUDGQ9i1WFQs2MO58qMmVncbv5TK8G72j52oON16g"
+    },
+    "manifest": {
+     "by": "day-signer",
+     "obj": {
+      "export_seq": 1,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "manifest",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "quote_stats": {},
+      "quotes": [],
+      "to": "2027-03-11",
+      "trips": [
+       "t:pe_dana:tr_1"
+      ],
+      "v": 1
+     },
+     "sig": "nFTbSZ3EiEd-IOZTmYncjyh8Hh9fb1TfY7nFFH9znBI9GwiSj1KYFIeVslRe9YXHDtjls4tUssCKFeDoiZXTMw"
+    },
+    "parse": {
+     "by": "desk-llm-proxy",
+     "obj": {
+      "ask_lang": null,
+      "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+      "ask_tz": null,
+      "asker": null,
+      "at": 1799658000000,
+      "cred_sha256": null,
+      "k": "parse",
+      "model": "stand-in",
+      "parse": {
+       "about": "owner",
+       "asks": [
+        {
+         "intent": "availability",
+         "range": {
+          "from": "2027-01-12",
+          "to": "2027-01-14"
+         },
+         "slot": null,
+         "topic": null
+        }
+       ],
+       "lang": "en"
+      },
+      "translations": [],
+      "v": 1
+     },
+     "sig": "4H9cmArvQHqzJk1ER7oi53BJHkBGIifRo28MPuW6IAaydfRFTYGzNtMzbIdjbREYkQMejFo2V-zwkacN0hxt4g"
+    },
+    "quotes": {},
+    "rows": [
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-11",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-11",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1799672400000,
+         1799690400000
+        ],
+        "evening": [
+         1799690400000,
+         1799708400000
+        ],
+        "morning": [
+         1799654400000,
+         1799672400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "L5YZpcu7RfMJwm5UFMyIF3rmejpCEFhGy4MhrfWrWtMKHghUO_75eMYridZIB5C6ZY4WwpcejlFvVRdq8tPkTA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-12",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-12",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "busy",
+        "evening": "busy",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799758800000,
+         1799776800000
+        ],
+        "evening": [
+         1799776800000,
+         1799794800000
+        ],
+        "morning": [
+         1799740800000,
+         1799758800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "TkQlkFtQfMBYVfEJf2mXJMlRT7ltRMcAPBoSpwChI0EdkQLalQec6jwkFNgfOiEsmW773wLXJCPooaAAKimsmg"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-13",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-13",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799845200000,
+         1799863200000
+        ],
+        "evening": [
+         1799863200000,
+         1799881200000
+        ],
+        "morning": [
+         1799827200000,
+         1799845200000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "mIYx1ydcM8ZmIG6oCagyKMO-3-4EKTpv56I_wX_rleYrWbm-Gavcq_77kj_lE-d4eIScYvdhL71c7omC4P9J9g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-14",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-14",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1799931600000,
+         1799949600000
+        ],
+        "evening": [
+         1799949600000,
+         1799967600000
+        ],
+        "morning": [
+         1799913600000,
+         1799931600000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "lB55x87VbSKmfwFc4GQdLK4r7Jxd_NAIPnh0ocwQ-em8qv3XQOx5X4RIr33BRBf1j5QCLJPImCFp8qp8qZBA8g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-15",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-15",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1800018000000,
+         1800036000000
+        ],
+        "evening": [
+         1800036000000,
+         1800054000000
+        ],
+        "morning": [
+         1800000000000,
+         1800018000000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "5JNb3jzV8T97lMayMCquhCQAfwr--vN453Jkc9WpErX7l6Tw-HI_At92YPk6_9fMbi-D6S-W2MIEfV5kQ1dxdA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-16",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-16",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800104400000,
+         1800122400000
+        ],
+        "evening": [
+         1800122400000,
+         1800140400000
+        ],
+        "morning": [
+         1800086400000,
+         1800104400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "okeEYNpujTjETqJLn5bR-PU4a7yFYvf8IZOt-JSxegviOl2hIrSpNv2tLM-VbEu0hLeUE9JbRcRX4tMrRjarEQ"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-17",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-17",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800190800000,
+         1800208800000
+        ],
+        "evening": [
+         1800208800000,
+         1800226800000
+        ],
+        "morning": [
+         1800172800000,
+         1800190800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "xTZgCMfT994RucofBhke3oZJAV-1zKu18vx3vrs4dwvSGLWUv3F-gb3VQqx0U8oMuVJvONeoUm8M9ZGkiVR2-w"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "city": null,
+       "country": "Freedonia",
+       "export_seq": 1,
+       "from": "2027-01-14",
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "t:pe_dana:tr_1",
+       "k": "trip",
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "country",
+       "record": "85d22f83b205d2605548defdf392095b507ac68c25b1878f2a86a7bcdd16cac3",
+       "to": "2027-01-15",
+       "trip": "tr_1",
+       "v": 1
+      },
+      "sig": "ZSjmXpUFkBxCmr_V9Ibdu9bpmUTDIpms8stdOYx2ixFoyr9QrAIlHX2YefPUh8f0zpHK4hBP1fgm4vTgCMsXfQ"
+     }
+    ],
+    "slot_at": 1799658000000,
+    "type": "answer",
+    "verdict": null
+   },
+   "ledger": {},
+   "name": "flags: the flag line signed, a statement over some of the days",
+   "now": 1799658000000,
+   "ok": false,
+   "released_days": 0
+  },
+  {
+   "code": "stale",
+   "item": {
+    "ask": "ak_1",
+    "decision": {
+     "C": "4f95da7417c500fc17ee3c0141259ad075a2090b8ecdad273bb09a002b881e21",
+     "env": {
+      "ctr": 37,
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "id": "e6d4d8ad92148edc1cc1",
+      "key": "40d6638a4e35a5829db8fcf42298ba40",
+      "nonce": "bCIOM0RtBMOJy1Q0RzdCOA",
+      "op": "asks.decide1",
+      "salt": "t5e8kwNUYei1CfROaTvj2w",
+      "ts": 1799654400000
+     },
+     "page": {
+      "index": 0,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "heads_approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "salt": "fCxmOIxgiqwR6o483k9a7w",
+       "t": "decision.page",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "d935eb4eef35f1085524522add488252c6e4ad475e5e4b819bb72c419316f391",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sender": {
+      "index": 1,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "card_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "do": "send",
+       "flagged": true,
+       "kind": "template",
+       "page_leaf": "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "preview_sha256": "3586f3ad6faaf2be480d93694f8087cfb50572d778635e6886296b9ce28cebbd",
+       "salt": "Q8uYr55epiC_DpJwyhXe_g",
+       "t": "decision.sender",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sig": "-Wt1dwBhoY9Bng62rknVJKmtHGDXjQ7yR1Y8fhrmPAQ8Q7QcZjWeW3HiS9U123TaLowJknLTvNmEYirW_zUaJA"
+    },
+    "flag": {
+     "by": "day-signer",
+     "obj": {
+      "auto": false,
+      "export_seq": 1,
+      "flag": true,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "flags",
+      "not_after": 1799657999999,
+      "person": "pe_dana",
+      "to": "2027-03-11",
+      "v": 1
+     },
+     "sig": "3iGa7xuaRgHv-pwtejJIdBO_oc3jpag6kDMAWx_7IoYtUyUpYVu6dlL9BJqx7lZNxMwbjFz5c8p99PEnvweZ6w"
+    },
+    "manifest": {
+     "by": "day-signer",
+     "obj": {
+      "export_seq": 1,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "manifest",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "quote_stats": {},
+      "quotes": [],
+      "to": "2027-03-11",
+      "trips": [
+       "t:pe_dana:tr_1"
+      ],
+      "v": 1
+     },
+     "sig": "nFTbSZ3EiEd-IOZTmYncjyh8Hh9fb1TfY7nFFH9znBI9GwiSj1KYFIeVslRe9YXHDtjls4tUssCKFeDoiZXTMw"
+    },
+    "parse": {
+     "by": "desk-llm-proxy",
+     "obj": {
+      "ask_lang": null,
+      "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+      "ask_tz": null,
+      "asker": null,
+      "at": 1799658000000,
+      "cred_sha256": null,
+      "k": "parse",
+      "model": "stand-in",
+      "parse": {
+       "about": "owner",
+       "asks": [
+        {
+         "intent": "availability",
+         "range": {
+          "from": "2027-01-12",
+          "to": "2027-01-14"
+         },
+         "slot": null,
+         "topic": null
+        }
+       ],
+       "lang": "en"
+      },
+      "translations": [],
+      "v": 1
+     },
+     "sig": "4H9cmArvQHqzJk1ER7oi53BJHkBGIifRo28MPuW6IAaydfRFTYGzNtMzbIdjbREYkQMejFo2V-zwkacN0hxt4g"
+    },
+    "quotes": {},
+    "rows": [
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-11",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-11",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1799672400000,
+         1799690400000
+        ],
+        "evening": [
+         1799690400000,
+         1799708400000
+        ],
+        "morning": [
+         1799654400000,
+         1799672400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "L5YZpcu7RfMJwm5UFMyIF3rmejpCEFhGy4MhrfWrWtMKHghUO_75eMYridZIB5C6ZY4WwpcejlFvVRdq8tPkTA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-12",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-12",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "busy",
+        "evening": "busy",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799758800000,
+         1799776800000
+        ],
+        "evening": [
+         1799776800000,
+         1799794800000
+        ],
+        "morning": [
+         1799740800000,
+         1799758800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "TkQlkFtQfMBYVfEJf2mXJMlRT7ltRMcAPBoSpwChI0EdkQLalQec6jwkFNgfOiEsmW773wLXJCPooaAAKimsmg"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-13",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-13",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799845200000,
+         1799863200000
+        ],
+        "evening": [
+         1799863200000,
+         1799881200000
+        ],
+        "morning": [
+         1799827200000,
+         1799845200000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "mIYx1ydcM8ZmIG6oCagyKMO-3-4EKTpv56I_wX_rleYrWbm-Gavcq_77kj_lE-d4eIScYvdhL71c7omC4P9J9g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-14",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-14",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1799931600000,
+         1799949600000
+        ],
+        "evening": [
+         1799949600000,
+         1799967600000
+        ],
+        "morning": [
+         1799913600000,
+         1799931600000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "lB55x87VbSKmfwFc4GQdLK4r7Jxd_NAIPnh0ocwQ-em8qv3XQOx5X4RIr33BRBf1j5QCLJPImCFp8qp8qZBA8g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-15",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-15",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1800018000000,
+         1800036000000
+        ],
+        "evening": [
+         1800036000000,
+         1800054000000
+        ],
+        "morning": [
+         1800000000000,
+         1800018000000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "5JNb3jzV8T97lMayMCquhCQAfwr--vN453Jkc9WpErX7l6Tw-HI_At92YPk6_9fMbi-D6S-W2MIEfV5kQ1dxdA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-16",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-16",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800104400000,
+         1800122400000
+        ],
+        "evening": [
+         1800122400000,
+         1800140400000
+        ],
+        "morning": [
+         1800086400000,
+         1800104400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "okeEYNpujTjETqJLn5bR-PU4a7yFYvf8IZOt-JSxegviOl2hIrSpNv2tLM-VbEu0hLeUE9JbRcRX4tMrRjarEQ"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-17",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-17",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800190800000,
+         1800208800000
+        ],
+        "evening": [
+         1800208800000,
+         1800226800000
+        ],
+        "morning": [
+         1800172800000,
+         1800190800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "xTZgCMfT994RucofBhke3oZJAV-1zKu18vx3vrs4dwvSGLWUv3F-gb3VQqx0U8oMuVJvONeoUm8M9ZGkiVR2-w"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "city": null,
+       "country": "Freedonia",
+       "export_seq": 1,
+       "from": "2027-01-14",
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "t:pe_dana:tr_1",
+       "k": "trip",
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "country",
+       "record": "85d22f83b205d2605548defdf392095b507ac68c25b1878f2a86a7bcdd16cac3",
+       "to": "2027-01-15",
+       "trip": "tr_1",
+       "v": 1
+      },
+      "sig": "ZSjmXpUFkBxCmr_V9Ibdu9bpmUTDIpms8stdOYx2ixFoyr9QrAIlHX2YefPUh8f0zpHK4hBP1fgm4vTgCMsXfQ"
+     }
+    ],
+    "slot_at": 1799658000000,
+    "type": "answer",
+    "verdict": null
+   },
+   "ledger": {},
+   "name": "flags: the flag line signed, a statement that has expired",
+   "now": 1799658000000,
+   "ok": false,
+   "released_days": 0
+  },
+  {
+   "code": "bad_component_signature",
+   "item": {
+    "ask": "ak_1",
+    "decision": {
+     "C": "4f95da7417c500fc17ee3c0141259ad075a2090b8ecdad273bb09a002b881e21",
+     "env": {
+      "ctr": 37,
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "id": "e6d4d8ad92148edc1cc1",
+      "key": "40d6638a4e35a5829db8fcf42298ba40",
+      "nonce": "bCIOM0RtBMOJy1Q0RzdCOA",
+      "op": "asks.decide1",
+      "salt": "t5e8kwNUYei1CfROaTvj2w",
+      "ts": 1799654400000
+     },
+     "page": {
+      "index": 0,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "heads_approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "salt": "fCxmOIxgiqwR6o483k9a7w",
+       "t": "decision.page",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "d935eb4eef35f1085524522add488252c6e4ad475e5e4b819bb72c419316f391",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sender": {
+      "index": 1,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "card_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "do": "send",
+       "flagged": true,
+       "kind": "template",
+       "page_leaf": "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "preview_sha256": "3586f3ad6faaf2be480d93694f8087cfb50572d778635e6886296b9ce28cebbd",
+       "salt": "Q8uYr55epiC_DpJwyhXe_g",
+       "t": "decision.sender",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sig": "-Wt1dwBhoY9Bng62rknVJKmtHGDXjQ7yR1Y8fhrmPAQ8Q7QcZjWeW3HiS9U123TaLowJknLTvNmEYirW_zUaJA"
+    },
+    "flag": {
+     "by": "day-signer",
+     "obj": {
+      "auto": false,
+      "export_seq": 1,
+      "flag": true,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "flags",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "to": "2027-03-11",
+      "v": 1
+     },
+     "sig": "RLgaCX1HSUdNtDyGJDaDpDpFofRfnYuhhu_ZB4QC02rETtMTzP161UBAIhybDko1qkFQn-drKmXiTU4GfowZmQ"
+    },
+    "manifest": {
+     "by": "day-signer",
+     "obj": {
+      "export_seq": 1,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "manifest",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "quote_stats": {},
+      "quotes": [],
+      "to": "2027-03-11",
+      "trips": [
+       "t:pe_dana:tr_1"
+      ],
+      "v": 1
+     },
+     "sig": "nFTbSZ3EiEd-IOZTmYncjyh8Hh9fb1TfY7nFFH9znBI9GwiSj1KYFIeVslRe9YXHDtjls4tUssCKFeDoiZXTMw"
+    },
+    "parse": {
+     "by": "desk-llm-proxy",
+     "obj": {
+      "ask_lang": null,
+      "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+      "ask_tz": null,
+      "asker": null,
+      "at": 1799658000000,
+      "cred_sha256": null,
+      "k": "parse",
+      "model": "stand-in",
+      "parse": {
+       "about": "owner",
+       "asks": [
+        {
+         "intent": "availability",
+         "range": {
+          "from": "2027-01-12",
+          "to": "2027-01-14"
+         },
+         "slot": null,
+         "topic": null
+        }
+       ],
+       "lang": "en"
+      },
+      "translations": [],
+      "v": 1
+     },
+     "sig": "4H9cmArvQHqzJk1ER7oi53BJHkBGIifRo28MPuW6IAaydfRFTYGzNtMzbIdjbREYkQMejFo2V-zwkacN0hxt4g"
+    },
+    "quotes": {},
+    "rows": [
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-11",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-11",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1799672400000,
+         1799690400000
+        ],
+        "evening": [
+         1799690400000,
+         1799708400000
+        ],
+        "morning": [
+         1799654400000,
+         1799672400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "L5YZpcu7RfMJwm5UFMyIF3rmejpCEFhGy4MhrfWrWtMKHghUO_75eMYridZIB5C6ZY4WwpcejlFvVRdq8tPkTA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-12",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-12",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "busy",
+        "evening": "busy",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799758800000,
+         1799776800000
+        ],
+        "evening": [
+         1799776800000,
+         1799794800000
+        ],
+        "morning": [
+         1799740800000,
+         1799758800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "TkQlkFtQfMBYVfEJf2mXJMlRT7ltRMcAPBoSpwChI0EdkQLalQec6jwkFNgfOiEsmW773wLXJCPooaAAKimsmg"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-13",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-13",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799845200000,
+         1799863200000
+        ],
+        "evening": [
+         1799863200000,
+         1799881200000
+        ],
+        "morning": [
+         1799827200000,
+         1799845200000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "mIYx1ydcM8ZmIG6oCagyKMO-3-4EKTpv56I_wX_rleYrWbm-Gavcq_77kj_lE-d4eIScYvdhL71c7omC4P9J9g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-14",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-14",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1799931600000,
+         1799949600000
+        ],
+        "evening": [
+         1799949600000,
+         1799967600000
+        ],
+        "morning": [
+         1799913600000,
+         1799931600000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "lB55x87VbSKmfwFc4GQdLK4r7Jxd_NAIPnh0ocwQ-em8qv3XQOx5X4RIr33BRBf1j5QCLJPImCFp8qp8qZBA8g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-15",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-15",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1800018000000,
+         1800036000000
+        ],
+        "evening": [
+         1800036000000,
+         1800054000000
+        ],
+        "morning": [
+         1800000000000,
+         1800018000000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "5JNb3jzV8T97lMayMCquhCQAfwr--vN453Jkc9WpErX7l6Tw-HI_At92YPk6_9fMbi-D6S-W2MIEfV5kQ1dxdA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-16",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-16",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800104400000,
+         1800122400000
+        ],
+        "evening": [
+         1800122400000,
+         1800140400000
+        ],
+        "morning": [
+         1800086400000,
+         1800104400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "okeEYNpujTjETqJLn5bR-PU4a7yFYvf8IZOt-JSxegviOl2hIrSpNv2tLM-VbEu0hLeUE9JbRcRX4tMrRjarEQ"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-17",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-17",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800190800000,
+         1800208800000
+        ],
+        "evening": [
+         1800208800000,
+         1800226800000
+        ],
+        "morning": [
+         1800172800000,
+         1800190800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "xTZgCMfT994RucofBhke3oZJAV-1zKu18vx3vrs4dwvSGLWUv3F-gb3VQqx0U8oMuVJvONeoUm8M9ZGkiVR2-w"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "city": null,
+       "country": "Freedonia",
+       "export_seq": 1,
+       "from": "2027-01-14",
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "t:pe_dana:tr_1",
+       "k": "trip",
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "country",
+       "record": "85d22f83b205d2605548defdf392095b507ac68c25b1878f2a86a7bcdd16cac3",
+       "to": "2027-01-15",
+       "trip": "tr_1",
+       "v": 1
+      },
+      "sig": "ZSjmXpUFkBxCmr_V9Ibdu9bpmUTDIpms8stdOYx2ixFoyr9QrAIlHX2YefPUh8f0zpHK4hBP1fgm4vTgCMsXfQ"
+     }
+    ],
+    "slot_at": 1799658000000,
+    "type": "answer",
+    "verdict": null
+   },
+   "ledger": {},
+   "name": "flags: the flag line signed, a statement the day signer did not sign",
+   "now": 1799658000000,
+   "ok": false,
+   "released_days": 0
+  },
+  {
+   "code": "wrong_signer",
+   "item": {
+    "ask": "ak_1",
+    "decision": {
+     "C": "4f95da7417c500fc17ee3c0141259ad075a2090b8ecdad273bb09a002b881e21",
+     "env": {
+      "ctr": 37,
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "id": "e6d4d8ad92148edc1cc1",
+      "key": "40d6638a4e35a5829db8fcf42298ba40",
+      "nonce": "bCIOM0RtBMOJy1Q0RzdCOA",
+      "op": "asks.decide1",
+      "salt": "t5e8kwNUYei1CfROaTvj2w",
+      "ts": 1799654400000
+     },
+     "page": {
+      "index": 0,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "heads_approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "salt": "fCxmOIxgiqwR6o483k9a7w",
+       "t": "decision.page",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "d935eb4eef35f1085524522add488252c6e4ad475e5e4b819bb72c419316f391",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sender": {
+      "index": 1,
+      "leaf": {
+       "ask": "ak_1",
+       "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+       "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+       "card_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "do": "send",
+       "flagged": true,
+       "kind": "template",
+       "page_leaf": "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "preview_sha256": "3586f3ad6faaf2be480d93694f8087cfb50572d778635e6886296b9ce28cebbd",
+       "salt": "Q8uYr55epiC_DpJwyhXe_g",
+       "t": "decision.sender",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "ca81054908c1cf744ed5e8d39bbad2048a40349cb324ccdf27f069631aeb34ed",
+       "c22cb51e76540f053885e2fc89179684de2a9aafcf86da23d85a86a86bf877ef",
+       "b28c9640692273fff31135d435614d0c1905bdbf978bc9d6aa2defd765b6cbee",
+       "a38d2c5abca9e13ab30d49e2b991b4e3aba3c076df6df10820605098b96cccf2",
+       "b26f78a938bcb8d68c4834001ed1f42c09613ac3a093c3b26f4121aaae42007f",
+       "34398fc5084651491a7199b36157d77a10700e651c455f330d71d2e0d8f6ecb2",
+       "a81e15ee8aed3ae782497baf84c5cf85f1521b78e990be14aff9ea93ae047f3f",
+       "4e853c9d4281626599da68ec448f3f2207ce01f1922dc9c005da3e73100a9881"
+      ]
+     },
+     "sig": "-Wt1dwBhoY9Bng62rknVJKmtHGDXjQ7yR1Y8fhrmPAQ8Q7QcZjWeW3HiS9U123TaLowJknLTvNmEYirW_zUaJA"
+    },
+    "flag": {
+     "by": "desk-export",
+     "obj": {
+      "auto": false,
+      "export_seq": 1,
+      "flag": true,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "flags",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "to": "2027-03-11",
+      "v": 1
+     },
+     "sig": "iKe2CFJptgKdTjWBYElrvbzJ0OdIGdTxitPtQD565Zm4UdYuK5TxePtBRq1VNaEp6q_7xKPu2gTUi83FMtOWLA"
+    },
+    "manifest": {
+     "by": "day-signer",
+     "obj": {
+      "export_seq": 1,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "manifest",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "quote_stats": {},
+      "quotes": [],
+      "to": "2027-03-11",
+      "trips": [
+       "t:pe_dana:tr_1"
+      ],
+      "v": 1
+     },
+     "sig": "nFTbSZ3EiEd-IOZTmYncjyh8Hh9fb1TfY7nFFH9znBI9GwiSj1KYFIeVslRe9YXHDtjls4tUssCKFeDoiZXTMw"
+    },
+    "parse": {
+     "by": "desk-llm-proxy",
+     "obj": {
+      "ask_lang": null,
+      "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+      "ask_tz": null,
+      "asker": null,
+      "at": 1799658000000,
+      "cred_sha256": null,
+      "k": "parse",
+      "model": "stand-in",
+      "parse": {
+       "about": "owner",
+       "asks": [
+        {
+         "intent": "availability",
+         "range": {
+          "from": "2027-01-12",
+          "to": "2027-01-14"
+         },
+         "slot": null,
+         "topic": null
+        }
+       ],
+       "lang": "en"
+      },
+      "translations": [],
+      "v": 1
+     },
+     "sig": "4H9cmArvQHqzJk1ER7oi53BJHkBGIifRo28MPuW6IAaydfRFTYGzNtMzbIdjbREYkQMejFo2V-zwkacN0hxt4g"
+    },
+    "quotes": {},
+    "rows": [
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-11",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-11",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1799672400000,
+         1799690400000
+        ],
+        "evening": [
+         1799690400000,
+         1799708400000
+        ],
+        "morning": [
+         1799654400000,
+         1799672400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "L5YZpcu7RfMJwm5UFMyIF3rmejpCEFhGy4MhrfWrWtMKHghUO_75eMYridZIB5C6ZY4WwpcejlFvVRdq8tPkTA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-12",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-12",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "busy",
+        "evening": "busy",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799758800000,
+         1799776800000
+        ],
+        "evening": [
+         1799776800000,
+         1799794800000
+        ],
+        "morning": [
+         1799740800000,
+         1799758800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "TkQlkFtQfMBYVfEJf2mXJMlRT7ltRMcAPBoSpwChI0EdkQLalQec6jwkFNgfOiEsmW773wLXJCPooaAAKimsmg"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-13",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-13",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799845200000,
+         1799863200000
+        ],
+        "evening": [
+         1799863200000,
+         1799881200000
+        ],
+        "morning": [
+         1799827200000,
+         1799845200000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "mIYx1ydcM8ZmIG6oCagyKMO-3-4EKTpv56I_wX_rleYrWbm-Gavcq_77kj_lE-d4eIScYvdhL71c7omC4P9J9g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-14",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-14",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1799931600000,
+         1799949600000
+        ],
+        "evening": [
+         1799949600000,
+         1799967600000
+        ],
+        "morning": [
+         1799913600000,
+         1799931600000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "lB55x87VbSKmfwFc4GQdLK4r7Jxd_NAIPnh0ocwQ-em8qv3XQOx5X4RIr33BRBf1j5QCLJPImCFp8qp8qZBA8g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-15",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-15",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1800018000000,
+         1800036000000
+        ],
+        "evening": [
+         1800036000000,
+         1800054000000
+        ],
+        "morning": [
+         1800000000000,
+         1800018000000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "5JNb3jzV8T97lMayMCquhCQAfwr--vN453Jkc9WpErX7l6Tw-HI_At92YPk6_9fMbi-D6S-W2MIEfV5kQ1dxdA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-16",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-16",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800104400000,
+         1800122400000
+        ],
+        "evening": [
+         1800122400000,
+         1800140400000
+        ],
+        "morning": [
+         1800086400000,
+         1800104400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "okeEYNpujTjETqJLn5bR-PU4a7yFYvf8IZOt-JSxegviOl2hIrSpNv2tLM-VbEu0hLeUE9JbRcRX4tMrRjarEQ"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-17",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-17",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800190800000,
+         1800208800000
+        ],
+        "evening": [
+         1800208800000,
+         1800226800000
+        ],
+        "morning": [
+         1800172800000,
+         1800190800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "xTZgCMfT994RucofBhke3oZJAV-1zKu18vx3vrs4dwvSGLWUv3F-gb3VQqx0U8oMuVJvONeoUm8M9ZGkiVR2-w"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "city": null,
+       "country": "Freedonia",
+       "export_seq": 1,
+       "from": "2027-01-14",
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "t:pe_dana:tr_1",
+       "k": "trip",
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "country",
+       "record": "85d22f83b205d2605548defdf392095b507ac68c25b1878f2a86a7bcdd16cac3",
+       "to": "2027-01-15",
+       "trip": "tr_1",
+       "v": 1
+      },
+      "sig": "ZSjmXpUFkBxCmr_V9Ibdu9bpmUTDIpms8stdOYx2ixFoyr9QrAIlHX2YefPUh8f0zpHK4hBP1fgm4vTgCMsXfQ"
+     }
+    ],
+    "slot_at": 1799658000000,
+    "type": "answer",
+    "verdict": null
+   },
+   "ledger": {},
+   "name": "flags: the flag line signed, another component's statement",
+   "now": 1799658000000,
+   "ok": false,
+   "released_days": 0
+  },
+  {
+   "code": "flagged",
+   "item": {
+    "approved": {
+     "C": "3cbddaf4ee17cb5ea5630d4d8583285ff82b3ab90f5822c56b387fd815c28cca",
+     "env": {
+      "ctr": 34,
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "id": "272ee1cb7da7e8410e6b",
+      "key": "40d6638a4e35a5829db8fcf42298ba40",
+      "nonce": "z12C36b6mcBDKuUHveivjQ",
+      "op": "asks.decide1",
+      "salt": "0l3_MRjHpy2MJXdB1JsdiA",
+      "ts": 1799654400000
+     },
+     "sender": {
+      "index": 1,
+      "leaf": {
+       "ask": "ak_0",
+       "ask_sha256": "abababababababababababababababababababababababababababababababab",
+       "body_sha256": "e98ce89b56d1c73eb8578da4f5e3ecffa6515dc26a55c50c2ba743a431fbcbef",
+       "card_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+       "do": "send",
+       "kind": "template",
+       "page_leaf": "9645644cf33ddd8af6e79668e17e976146a6eb6e4c73bbdcae86e4f6f2b40245",
+       "preview_sha256": "e98ce89b56d1c73eb8578da4f5e3ecffa6515dc26a55c50c2ba743a431fbcbef",
+       "salt": "J3wfOkRhB4MzkykSZXW5UQ",
+       "t": "decision.sender",
+       "to": {
+        "asker": "as_dana",
+        "channel": "link",
+        "person": "pe_dana"
+       }
+      },
+      "path": [
+       "9645644cf33ddd8af6e79668e17e976146a6eb6e4c73bbdcae86e4f6f2b40245",
+       "69466405d6f5359018f0a8203073ea0f17f45317ed95978a46171eec98dafbd6",
+       "4bbecef9ade1c0072a1b855c841049e8da76035acfa828e9459c6ca965e6c007",
+       "e660bfbfed1bfb069859bdf8b8e29bf858a30df59fbd1008706897052c73c528",
+       "d0038dff40ef17d2d8a9a4ae47ecf8dbae17c0e72b20c9aa5d5dafc665204f9d",
+       "6a976ec0187b8e97d72aff77077c576b75fc28a04f233f4d63eb32b85e8ce485",
+       "e57f234125801af025e9973d035fd3cf0b000f5fca18ef5ea7f91fab0f488c0e",
+       "94fe097ce4095583665d9824b8b5b604898f440ae7500848624d5a21b70974d8"
+      ]
+     },
+     "sig": "1lJ_sIgZHqyv6urCXzc75YZd9gahvoEWzTBQt5JnRu6P9kMrKkCs8QsCnXED0xLhezaAKh3o_ChjNtEKSZKlug"
+    },
+    "ask": "ak_1",
+    "bind": {
+     "by": "desk-core",
+     "obj": {
+      "ask": "ak_1",
+      "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+      "at": 1799654400000,
+      "body_sha256": "2a1104305fb66dc55c4a4d6420d09385f9a4ddf280d9f860f2b739ca15887768",
+      "k": "auto",
+      "to": {
+       "asker": "as_dana",
+       "channel": "link",
+       "person": "pe_dana"
+      },
+      "v": 1
+     },
+     "sig": "MLEQ8e9juoIqFZjKv0uJ1vO1DtLmT01HF-KpcNlZm7ACSYjWjQdiHVw8h0WTiFj5UnPFKXBLebweaS4NK3ssXA"
+    },
+    "cosig": {
+     "by": "day-signer",
+     "sig": "c3xTwrPaTB4FRYbB7gzZjZccXSs_oKB7Dl0FJDeLDG7fAozbe3gXEalvSE-Frut2oYXgEJSTDYxGsb4zqLZmsw"
+    },
+    "flag": {
+     "by": "day-signer",
+     "obj": {
+      "auto": false,
+      "export_seq": 1,
+      "flag": true,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "flags",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "to": "2027-03-11",
+      "v": 1
+     },
+     "sig": "r0OF5mW86LPXX1Baii_x-8sC7_IP7rTQCpXixmjA_jlsHdzfStzOtai4_toPFVZSz7qKhde6t5T92BvzQf2jQQ"
+    },
+    "flagged": true,
+    "manifest": {
+     "by": "day-signer",
+     "obj": {
+      "export_seq": 1,
+      "from": "2027-01-11",
+      "heads": {
+       "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+       "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+       "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+      },
+      "k": "manifest",
+      "not_after": 1799665200000,
+      "person": "pe_dana",
+      "quote_stats": {},
+      "quotes": [],
+      "to": "2027-03-11",
+      "trips": [
+       "t:pe_dana:tr_1"
+      ],
+      "v": 1
+     },
+     "sig": "nFTbSZ3EiEd-IOZTmYncjyh8Hh9fb1TfY7nFFH9znBI9GwiSj1KYFIeVslRe9YXHDtjls4tUssCKFeDoiZXTMw"
+    },
+    "parse": {
+     "by": "desk-llm-proxy",
+     "obj": {
+      "ask_lang": "en",
+      "ask_sha256": "b44c76037755b0bb73fedfb5608b7c32c3aab3b6c14fd7c76954f1b30a0f2ce7",
+      "ask_tz": "America/New_York",
+      "asker": "as_dana",
+      "at": 1799658000000,
+      "cred_sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "k": "parse",
+      "model": "stand-in",
+      "parse": {
+       "about": "owner",
+       "asks": [
+        {
+         "intent": "availability",
+         "range": {
+          "from": "2027-01-12",
+          "to": "2027-01-14"
+         },
+         "slot": null,
+         "topic": null
+        }
+       ],
+       "lang": "en"
+      },
+      "translations": [],
+      "v": 1
+     },
+     "sig": "S8-ZMqw3UQVDw338YQdTBp1R9TeZZTkoI5vhDr-mZA-FsnoKiP-rFJGc0bvIbcgg4qbuUMDj9q7mImvoYf5rGg"
+    },
+    "rows": [
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-11",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-11",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1799672400000,
+         1799690400000
+        ],
+        "evening": [
+         1799690400000,
+         1799708400000
+        ],
+        "morning": [
+         1799654400000,
+         1799672400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "L5YZpcu7RfMJwm5UFMyIF3rmejpCEFhGy4MhrfWrWtMKHghUO_75eMYridZIB5C6ZY4WwpcejlFvVRdq8tPkTA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-12",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-12",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "busy",
+        "evening": "busy",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799758800000,
+         1799776800000
+        ],
+        "evening": [
+         1799776800000,
+         1799794800000
+        ],
+        "morning": [
+         1799740800000,
+         1799758800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "TkQlkFtQfMBYVfEJf2mXJMlRT7ltRMcAPBoSpwChI0EdkQLalQec6jwkFNgfOiEsmW773wLXJCPooaAAKimsmg"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-13",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-13",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "busy"
+       },
+       "state": "busy",
+       "times": {
+        "afternoon": [
+         1799845200000,
+         1799863200000
+        ],
+        "evening": [
+         1799863200000,
+         1799881200000
+        ],
+        "morning": [
+         1799827200000,
+         1799845200000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "mIYx1ydcM8ZmIG6oCagyKMO-3-4EKTpv56I_wX_rleYrWbm-Gavcq_77kj_lE-d4eIScYvdhL71c7omC4P9J9g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-14",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-14",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1799931600000,
+         1799949600000
+        ],
+        "evening": [
+         1799949600000,
+         1799967600000
+        ],
+        "morning": [
+         1799913600000,
+         1799931600000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "lB55x87VbSKmfwFc4GQdLK4r7Jxd_NAIPnh0ocwQ-em8qv3XQOx5X4RIr33BRBf1j5QCLJPImCFp8qp8qZBA8g"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-15",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-15",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "travel",
+        "evening": "travel",
+        "morning": "travel"
+       },
+       "state": "travel",
+       "times": {
+        "afternoon": [
+         1800018000000,
+         1800036000000
+        ],
+        "evening": [
+         1800036000000,
+         1800054000000
+        ],
+        "morning": [
+         1800000000000,
+         1800018000000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "5JNb3jzV8T97lMayMCquhCQAfwr--vN453Jkc9WpErX7l6Tw-HI_At92YPk6_9fMbi-D6S-W2MIEfV5kQ1dxdA"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-16",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-16",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800104400000,
+         1800122400000
+        ],
+        "evening": [
+         1800122400000,
+         1800140400000
+        ],
+        "morning": [
+         1800086400000,
+         1800104400000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "okeEYNpujTjETqJLn5bR-PU4a7yFYvf8IZOt-JSxegviOl2hIrSpNv2tLM-VbEu0hLeUE9JbRcRX4tMrRjarEQ"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "date": "2027-01-17",
+       "export_seq": 1,
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "d:pe_dana:2027-01-17",
+       "k": "day",
+       "local": {
+        "afternoon": [
+         "13:00",
+         "18:00"
+        ],
+        "evening": [
+         "18:00",
+         "23:00"
+        ],
+        "morning": [
+         "08:00",
+         "13:00"
+        ]
+       },
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "segments",
+       "segs": {
+        "afternoon": "free",
+        "evening": "free",
+        "morning": "free"
+       },
+       "state": "free",
+       "times": {
+        "afternoon": [
+         1800190800000,
+         1800208800000
+        ],
+        "evening": [
+         1800208800000,
+         1800226800000
+        ],
+        "morning": [
+         1800172800000,
+         1800190800000
+        ]
+       },
+       "v": 1
+      },
+      "sig": "xTZgCMfT994RucofBhke3oZJAV-1zKu18vx3vrs4dwvSGLWUv3F-gb3VQqx0U8oMuVJvONeoUm8M9ZGkiVR2-w"
+     },
+     {
+      "by": "day-signer",
+      "obj": {
+       "city": null,
+       "country": "Freedonia",
+       "export_seq": 1,
+       "from": "2027-01-14",
+       "heads": {
+        "approvers": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "askers": "28f3765ca08ca5d3eb6b60bb86c07f3ab5d628e76e6a5e542d049af26a9c4ea1",
+        "changes": "ecdb2debc4258426175ed1c5f9765ae84bc82cd9c9e20d6bb09da7dbb19afc08",
+        "release": "11afcb353c81d2e26454c502b9947db797255be67b7c5e20f542ef6d5265ebf3"
+       },
+       "id": "t:pe_dana:tr_1",
+       "k": "trip",
+       "not_after": 1799665200000,
+       "person": "pe_dana",
+       "precision": "country",
+       "record": "85d22f83b205d2605548defdf392095b507ac68c25b1878f2a86a7bcdd16cac3",
+       "to": "2027-01-15",
+       "trip": "tr_1",
+       "v": 1
+      },
+      "sig": "ZSjmXpUFkBxCmr_V9Ibdu9bpmUTDIpms8stdOYx2ixFoyr9QrAIlHX2YefPUh8f0zpHK4hBP1fgm4vTgCMsXfQ"
+     }
+    ],
+    "slot_at": 1799658000000,
+    "switches": [
+     "42877325118aceaf5d11e6640179c808f5aa27d1fd13a0b6acb06e723749520b"
+    ],
+    "type": "auto"
+   },
+   "ledger": {},
+   "name": "flags: an automatic answer about a flagged day, claiming the flag line",
+   "now": 1799658000000,
+   "ok": false,
+   "released_days": 0
   }
  ],
  "channel": "link",

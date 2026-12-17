@@ -142,7 +142,20 @@ public class CardDaysTest {
       unchecked(c, now);
     }
     // one that is another person's, or signed by another key, is a failed check
-    assertEquals(AskCard.Failure.FLAG, t.verify(with(DANA, null, "person", DemoCircles.TOMAS), null).failure);
+    AskCard other = t.verify(with(DANA, null, "person", DemoCircles.TOMAS), null);
+    assertEquals(AskCard.Failure.FLAG, other.failure);
+    assertEquals(AskCard.Days.CHECKING, other.days(now));
+  }
+
+  /** A draft that answers two ranges tells the days of both, whichever comes first. */
+  @Test public void theStatementCoversEveryRange () throws Exception {
+    for (String day : new String[] {"2001-01-01", "2099-01-01"}) for (boolean first : new boolean[] {true, false}) for (boolean covers : new boolean[] {true, false}) {
+      JSONObject it = covers ? with(DANA, null, "from", "2000-01-01", "to", "2099-12-31") : CardRulesTest.item(DANA);
+      Map<String, Object> card = CardRulesTest.obj(it), part = AskCard.map(Dcbor.list(card.get("parts"), "parts").get(0)), more = new LinkedHashMap<>(part);
+      more.put("range", DemoCircles.m("from", day, "to", day));
+      card.put("parts", new ArrayList<Object>(first ? Arrays.asList(more, part) : Arrays.asList(part, more)));
+      assertEquals(day + first, covers ? AskCard.Days.CLEAR : AskCard.Days.CHECKING, t.verify(CardRulesTest.resigned(it, card), null).days(now));
+    }
   }
 
   @Test public void anEndedStatementStopsItAlsoWhileItIsOnScreen () throws Exception {

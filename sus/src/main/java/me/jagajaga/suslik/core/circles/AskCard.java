@@ -217,10 +217,12 @@ public final class AskCard {
     return "open".equals(state()) && !answered(item.get("decided"));
   }
 
-  /** Whether it may go in one batch ("Send N ready"): open, ready, its days clear, its check not held. */
+  /**
+   * Whether it may go in one batch ("Send N ready"): open, ready, its days still checked, its check not held. One whose
+   * days carry a warning was never ready.
+   */
   public boolean goesTogether (long nowMs) {
-    Days d = days(nowMs);
-    return ok() && open() && ready && !held() && (d == Days.CLEAR || d == Days.NONE);
+    return ok() && open() && ready && !held() && daysChecked(nowMs);
   }
 
   /** An answer is on its way, waits to go, or has gone. */
