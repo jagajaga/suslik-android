@@ -522,8 +522,8 @@ public final class Outbox {
       if (!before && Circles.notReached(e)) reached.remove(w.idem);
       if (takenBack.containsKey(w.idem)) {
         Ended back = takenBack.remove(w.idem);
-        // taken after all, or never there: either way it needs no word of its own
-        if (back != null && (json != null || !before && Circles.notReached(e))) ended.remove(back);
+        // taken after all, refused, or never there: each way it needs no word of its own
+        if (back != null && (json != null || Circles.refuses(e) || !before && Circles.notReached(e))) ended.remove(back);
         if (json != null) over(w, json, null);
         else save();
         server();
