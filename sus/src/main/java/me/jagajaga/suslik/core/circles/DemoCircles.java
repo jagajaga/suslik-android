@@ -104,7 +104,7 @@ public final class DemoCircles {
   }
 
   static JSONObject inventedPending () throws JSONException {
-    String pub = pub("tablet"), agree = pub("tablet-agree");
+    String pub = pub("tablet"), agree = Seal.pub(scalar("tablet-agree"));
     return new JSONObject().put("pub", pub).put("agree_pub", agree).put("mac", Enrolment.pendingMac(newDeviceSecret(), pub, agree));
   }
 
@@ -112,8 +112,68 @@ public final class DemoCircles {
     return Enrolment.QR_PREFIX + Proto.typedCode(enrolSecret()) + ":" + Enrolment.componentsHash(components());
   }
 
-  public static String auditSeedHex () {
-    return Proto.hex(scalar("audit-seed"));
+  // ------------------------------------------------------------------------------------------ device keys and wraps (PROTOCOL.md §14)
+
+  /** The demo phone's key-agreement seed, and the audit seeds it keeps: what the keystore wraps on a real one. */
+  public static byte[] deviceAgreeSeed () {
+    return scalar("phone-agree");
+  }
+
+  private static final List<byte[]> deviceSeeds = new ArrayList<>();
+
+  public static synchronized List<byte[]> auditSeeds () {
+    seed();
+    return new ArrayList<>(deviceSeeds);
+  }
+
+  public static synchronized void keepAuditSeeds (List<byte[]> seeds) {
+    seed();
+    deviceSeeds.clear();
+    deviceSeeds.addAll(seeds);
+    save();
+  }
+
+  /** The server's copies of what the chain names by hash: each device's key-agreement key, and each change's wraps. */
+  private static final Map<String, String> agreeFiles = new LinkedHashMap<>();
+  private static final Map<String, JSONObject> wrapFiles = new LinkedHashMap<>();
+
+  /** The audit key everything the demo seals now is sealed to. */
+  private static String auditPub () {
+    if (genesis == null) return Seal.pub(scalar("audit-seed"));
+    return log().state().effectiveAuditPub(System.currentTimeMillis());
+  }
+
+  static JSONObject auditKeys () throws JSONException {
+    Chains.State st = log().state();
+    long now = System.currentTimeMillis();
+    JSONObject agree = new JSONObject();
+    for (Chains.Approver a : st.approvers.values()) if (agreeFiles.containsKey(a.agreeSha256)) agree.put(a.key, agreeFiles.get(a.agreeSha256));
+    JSONArray gens = new JSONArray();
+    for (Chains.Record r : st.records.get("approvers")) {
+      Object sha = r.body().get("wraps_sha256"), pub = r.body().get("audit_pub");
+      if (sha == null) continue;
+      gens.put(new JSONObject().put("seq", r.seq).put("op", r.op()).put("audit_pub", pub == null ? JSONObject.NULL : pub).put("wraps_sha256", sha)
+        .put("wraps", wrapFiles.containsKey(sha) ? wrapFiles.get(sha) : JSONObject.NULL));
+    }
+    return new JSONObject().put("audit_pub", st.effectiveAuditPub(now)).put("recovery_pubs", new JSONArray(st.recoveryPubs(now))).put("agree_pubs", agree).put("generations", gens);
+  }
+
+  /** An approvers change with what is beside it, checked as desk-core does before it appends one; null once it is in, else the refusal. */
+  private static SusException approverChange (JSONObject b) throws JSONException, Chains.ChainException {
+    Map<String, Object> wire = Dcbor.map(Dcbor.fromJsonValue(b), "a signed write"), beside = new LinkedHashMap<>();
+    for (String k : new String[] {"wraps", "agree_pub"}) if (wire.containsKey(k)) beside.put(k, wire.get(k));
+    Map<String, Object> leaf = Dcbor.map(Dcbor.map(Dcbor.list(wire.get("leaves"), "leaves").get(0), "a leaf").get("leaf"), "leaf"), body = Dcbor.map(leaf.get("body"), "body");
+    Chains.State st = log().state();
+    try {
+      List<String> left = AuditKeys.check(st, (String) leaf.get("op"), body, (String) Dcbor.map(wire.get("env"), "env").get("key"), beside, System.currentTimeMillis());
+      for (String k : left) if (agreeFiles.containsKey(st.approvers.get(k).agreeSha256)) throw new ProtoException("a device that keeps the audit key has no wrap");
+    } catch (ProtoException e) {
+      return error(422, "The devices changed meanwhile.", "bad_wraps");
+    }
+    append(wire);
+    if (beside.containsKey("wraps")) wrapFiles.put((String) body.get("wraps_sha256"), b.getJSONObject("wraps"));
+    if (beside.containsKey("agree_pub")) agreeFiles.put((String) body.get("agree_sha256"), (String) beside.get("agree_pub"));
+    return null;
   }
 
   // ------------------------------------------------------------------------------------------ state
@@ -259,6 +319,7 @@ public final class DemoCircles {
         .put("bundle", pendingBundle == null ? JSONObject.NULL : Dcbor.toJson(pendingBundle))
         .put("records", recs).put("content", new JSONObject(content)).put("cards", pairs(cards)).put("held", pairs(heldBySuspension))
         .put("askerPubs", new JSONObject(askerPubs)).put("counters", new JSONObject(counters)).put("ctr", ctr)
+        .put("agreeFiles", new JSONObject(agreeFiles)).put("wrapFiles", pairs(wrapFiles)).put("seeds", new JSONArray(hex(deviceSeeds)))
         .put("device", pendingDevice == null ? JSONObject.NULL : pendingDevice).put("pins", pendingPins == null ? JSONObject.NULL : pendingPins)
         .put("trip", candidateTrip == null ? JSONObject.NULL : candidateTrip).put("tripSha", candidateSha == null ? JSONObject.NULL : candidateSha);
       java.io.File tmp = new java.io.File(storage.getPath() + ".tmp");
@@ -309,6 +370,10 @@ public final class DemoCircles {
         counters.put(k, cs.getLong(k));
       }
       ctr = o.getLong("ctr");
+      strings(o.getJSONObject("agreeFiles"), agreeFiles);
+      unpair(o.getJSONArray("wrapFiles"), wrapFiles);
+      JSONArray seeds = o.getJSONArray("seeds");
+      for (int i = 0; i < seeds.length(); i++) deviceSeeds.add(Proto.unhex32(seeds.getString(i)));
       pendingDevice = o.optJSONObject("device");
       pendingPins = o.optJSONObject("pins");
       candidateTrip = o.isNull("trip") ? null : o.getString("trip");
@@ -317,6 +382,12 @@ public final class DemoCircles {
     } catch (Exception e) {
       return false;   // a broken copy: a new world
     }
+  }
+
+  private static List<String> hex (List<byte[]> seeds) {
+    List<String> out = new ArrayList<>();
+    for (byte[] s : seeds) out.add(Proto.hex(s));
+    return out;
   }
 
   /** In their order, which a JSON object does not promise. */
@@ -347,6 +418,9 @@ public final class DemoCircles {
     askerPubs.clear();
     nonces.clear();
     counters.clear();
+    deviceSeeds.clear();
+    agreeFiles.clear();
+    wrapFiles.clear();
     ctr = 0;
     polls = 0;
     pendingBundle = null;
@@ -370,6 +444,9 @@ public final class DemoCircles {
     }
     try {
       anchor(defaultBundle());
+      deviceSeeds.add(scalar("audit-seed"));
+      String agree = Seal.pub(deviceAgreeSeed());
+      agreeFiles.put(AuditKeys.agreeSha(agree), agree);
       seedWorld();
       forged = "forged".equals(s);
       if (!"empty".equals(s)) seedAsks(forged);
@@ -383,8 +460,8 @@ public final class DemoCircles {
     Map<String, Object> b = new LinkedHashMap<>();
     b.put("v", 1L);
     List<Object> apps = new ArrayList<>();
-    apps.add(Enrolment.approver(devicePub(), "hardware"));
-    apps.add(Enrolment.approver(pub("recovery"), "recovery"));
+    apps.add(Enrolment.device(devicePub(), Seal.pub(deviceAgreeSeed())));
+    apps.add(Enrolment.recovery(pub("recovery")));
     b.put("approvers", apps);
     b.put("audit_pub", Seal.pub(scalar("audit-seed")));
     b.put("recovery_pub", Seal.pub(scalar("recovery-seed")));
@@ -895,10 +972,10 @@ public final class DemoCircles {
    * A held draft-check verdict over [text], its detail sealed to the demo's audit key: it names someone else and
    * touches Family (invented), as desk draft-check's would.
    */
-  public static Map<String, Object> heldVerdict (String text) {
+  public static synchronized Map<String, Object> heldVerdict (String text) {
     Map<String, Object> detail = m("names", l("Ines Ortega"), "contours", l("ct_fa2lk6xe"), "touched", 2L, "hidden", 0L);
     return m("v", 1L, "k", "verdict", "body_sha256", AskCard.bodySha(text), "class", "held",
-      "detail", Seal.seal(Seal.pub(scalar("audit-seed")), "verdict", Dcbor.encode(detail)), "at", System.currentTimeMillis());
+      "detail", Seal.seal(auditPub(), "verdict", Dcbor.encode(detail)), "at", System.currentTimeMillis());
   }
 
   /** The links Re-invite everyone makes, person → link, for the captures (made here, not signed: nothing is sent). */
@@ -948,9 +1025,10 @@ public final class DemoCircles {
         return new JSONObject().put("dismissed", out).put("words", words()).toString();
       }
       case Circles.APPROVERS: {
-        if ("POST".equals(method)) appendJson(b);
-        return approvers().toString();
+        SusException no = "POST".equals(method) ? approverChange(b) : null;
+        return no != null ? no : approvers().toString();
       }
+      case Circles.AUDIT_KEYS: return auditKeys().toString();
       case Circles.RECOVERY: return page("Recovery code", "").put("blob", Proto.b64u("demo-blob".getBytes(StandardCharsets.UTF_8))).put("blob_sha256", Proto.hx("demo-blob".getBytes(StandardCharsets.UTF_8))).put("seq", 0).put("audit_wraps", new JSONArray()).toString();
       case Circles.TRUST_CIRCLES: {
         if ("POST".equals(method)) appendJson(b);
@@ -995,8 +1073,8 @@ public final class DemoCircles {
       return new JSONObject().put("pins", pendingPins == null ? JSONObject.NULL : pendingPins).toString();
     }
     if (p.startsWith(Circles.APPROVERS + "/") && "DELETE".equals(method)) {
-      appendJson(b);
-      return approvers().toString();
+      SusException no = approverChange(b);
+      return no != null ? no : approvers().toString();
     }
     if (p.startsWith(Circles.TRUST_CIRCLES + "/")) {
       String rest = p.substring(Circles.TRUST_CIRCLES.length() + 1);
@@ -1073,6 +1151,15 @@ public final class DemoCircles {
         Chains.checkGenesis(Dcbor.encode(bundle));
       } catch (Chains.ChainException e) {
         return error(400, "The terminal refused this.", "bad_bundle");
+      }
+      // every device's key-agreement key, the one its entry names (frontdesk/genesis.py agree_rows)
+      Map<String, Object> agree = Dcbor.map(Dcbor.fromJsonValue(b.opt("agree_pubs")), "agree_pubs");
+      for (Object o : Dcbor.list(bundle.get("approvers"), "approvers")) {
+        Map<String, Object> a = Dcbor.map(o, "an approver");
+        if (!"hardware".equals(a.get("kind"))) continue;
+        String pub = Dcbor.str(agree.get(a.get("key")), "agree_pub");
+        if (!AuditKeys.agreeSha(pub).equals(a.get("agree_sha256"))) return error(400, "The terminal refused this.", "bad_bundle");
+        agreeFiles.put(AuditKeys.agreeSha(pub), pub);
       }
       pendingBundle = bundle;
       genesisState = "received";
@@ -1168,7 +1255,7 @@ public final class DemoCircles {
   static final String HOME = Proto.hx(Proto.ascii("cal_home")), ROWING = Proto.hx(Proto.ascii("cal_rowing"));
 
   private static JSONObject question (long seq, Map<String, Object> q) throws JSONException {
-    String sealed = Seal.seal(Seal.pub(scalar("audit-seed")), "digest", Dcbor.encode(q)), id = Proto.dhash(q).substring(0, 32);
+    String sealed = Seal.seal(auditPub(), "digest", Dcbor.encode(q)), id = Proto.dhash(q).substring(0, 32);
     Map<String, Object> item = m("v", 1L, "k", "digest", "id", id, "kind", q.get("kind"), "seq", seq, "sealed_sha256", Proto.hx(Proto.ascii(sealed)));
     return new JSONObject().put("id", id).put("from", "day-signer").put("item", Dcbor.toJson(signedObj("day-signer", "digest", item))).put("sealed", sealed);
   }
@@ -1202,7 +1289,7 @@ public final class DemoCircles {
 
   /** A person's past questions and answers as desk-core's audit rows, each sealed to the audit key (purpose audit; invented). */
   static JSONArray history () throws JSONException {
-    String pub = Seal.pub(scalar("audit-seed"));
+    String pub = auditPub();
     Object[][] past = {
       {"ak_DANAHIST00000001", 5L, m("auto", "Alex's Saturday is mostly free.")},
       {"ak_DANAHIST00000001", 5L, m("question", "Free for coffee on Saturday?")},
@@ -1235,7 +1322,7 @@ public final class DemoCircles {
         "body", t("avail.busy", "owner", OWNER, "dates", ownDay(5)),
         "preview", t("avail.busy", "owner", OWNER, "dates", ownDay(5)))),
       "fell_back", l(m("ask", "ak_AUTODANA00000001", "person", DANA, "reason", "today")));
-    String pub = Seal.pub(scalar("audit-seed"));
+    String pub = auditPub();
     return new JSONObject().put("day", today).put("sent", 2).put("fell_back", 1)
       .put("sealed", new JSONArray().put(Seal.seal(pub, AutoSummary.PURPOSE, Dcbor.encode(morning))).put(Seal.seal(pub, AutoSummary.PURPOSE, Dcbor.encode(noon))));
   }

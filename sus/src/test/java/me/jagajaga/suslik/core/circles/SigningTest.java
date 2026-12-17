@@ -202,9 +202,10 @@ public class SigningTest {
     Map<String, String> none = new HashMap<>();
     for (String k : new String[] {"stopAll", "autoSwitch", "removePerson", "undo", "removeDevice"}) none.put(k, k);
     Signing s = new Signing(log, CircleWords.of("en"), none::get);
+    AuditKeys.Change removal = AuditKeys.revoke(log, Proto.keyId(DemoCircles.devicePub()), Collections.emptyMap(), DemoCircles.auditSeeds(), Proto.random(32), System.currentTimeMillis());
     for (Map<String, Object> leaf : Arrays.asList(Circles.stopAll(log), Circles.undo(log, "ak_1"), Circles.autoSwitch(log, "tc_gone", "availability", false),
-      Circles.revoke(log, "as_gone", null), Enrolment.revokeLeaf(log, Proto.keyId(DemoCircles.devicePub())))) {
-      assertFalse(s.change(leaf).lines.isEmpty());
+      Circles.revoke(log, "as_gone", null), removal.leaf)) {
+      assertFalse((leaf == removal.leaf ? s.change("approver.revoke", Collections.singletonList(leaf), removal.beside, null) : s.change(leaf)).lines.isEmpty());
       assertTrue(leaf.get("op") + " goes both ways", Circles.narrows(Collections.singletonList(leaf)));
     }
     Map<String, String> on = new HashMap<>(none);

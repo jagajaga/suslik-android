@@ -105,10 +105,10 @@ public final class Digest {
 
   /**
    * The question inside the seal: dCBOR {v, kind, text, detail, answers: [{id, label, change: {chain, op, obj, body}}]},
-   * `entries` on a "seen" one, `name` on a "calendar" one. Throws when the audit key does not open it.
+   * `entries` on a "seen" one, `name` on a "calendar" one. Throws when no audit key here opens it.
    */
-  static Map<String, Object> open (byte[] auditSeed, String sealed) {
-    Map<String, Object> q = Dcbor.map(Dcbor.decode(Seal.open(auditSeed, "digest", sealed)), "a digest question");
+  static Map<String, Object> open (List<byte[]> auditSeeds, String sealed) {
+    Map<String, Object> q = Dcbor.map(Dcbor.decode(Seal.openAny(auditSeeds, "digest", sealed)), "a digest question");
     if (!Long.valueOf(Proto.VERSION).equals(q.get("v")) || !(q.get("text") instanceof String) || !(q.get("answers") instanceof List)) {
       throw new ProtoException("not a digest question");
     }
@@ -318,10 +318,10 @@ public final class Digest {
 
   /**
    * The digest's questions ({id, item, sealed}) the Asks screen shows, the newest of each topic: each verified, opened
-   * with [auditSeed], read ({@link #read}) and fresh by [memory], which then remembers it. One that does not check out
+   * with [auditSeeds], read ({@link #read}) and fresh by [memory], which then remembers it. One that does not check out
    * is never shown as a question, and counted; an older or answered one, and a kind this app does not know, are not.
    */
-  public static Opened openAll (CircleLog log, JSONArray questions, byte[] auditSeed, Memory memory) {
+  public static Opened openAll (CircleLog log, JSONArray questions, List<byte[]> auditSeeds, Memory memory) {
     Map<String, Question> out = new LinkedHashMap<>();
     if (questions == null || log == null || !log.verified()) return new Opened(new ArrayList<>(), 0);
     int failed = 0;
@@ -333,7 +333,7 @@ public final class Digest {
         String sealed = o.getString("sealed");
         if (!verify(log, item, sealed)) throw new ProtoException("bad_digest: not as it was signed");
         if (unknownKind(item)) continue;
-        Question q = read(item, open(auditSeed, sealed));
+        Question q = read(item, open(auditSeeds, sealed));
         if (!memory.fresh(q)) continue;
         memory.see(q);
         out.remove(q.topic);

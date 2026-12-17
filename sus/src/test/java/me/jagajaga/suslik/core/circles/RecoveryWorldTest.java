@@ -36,11 +36,12 @@ public class RecoveryWorldTest {
   /** When a rotation here was signed: the log settles one by the real clock, so its day has to be still running. */
   private final long at = System.currentTimeMillis() - 2 * HOUR;
   private final Enrolment.Material first = Enrolment.material(T, M);
+  private static final String AGREE = Seal.pub(DemoCircles.deviceAgreeSeed());
   private Map<String, Object> genesis;
   private CircleLog log;
 
   @Before public void world () throws Exception {
-    genesis = Enrolment.bundle(Proto.random(16), DemoCircles.devicePub(), first, DemoCircles.components(), t0);
+    genesis = Enrolment.bundle(Proto.random(16), DemoCircles.devicePub(), AGREE, first, DemoCircles.components(), t0);
     log = served(genesis);
   }
 
@@ -76,11 +77,20 @@ public class RecoveryWorldTest {
     }
   }
 
+  /** A new code as the app makes it, over the devices there are ([AGREE] is the phone's key). */
+  private Enrolment.Rotation rotation () {
+    return Enrolment.rotation(log, Collections.singletonList(first.auditSeed), Proto.keyId(first.recoveryApproverPub), agree(), at, Enrolment.material(T, M));
+  }
+
+  private static Map<String, String> agree () {
+    return Collections.singletonMap(Proto.keyId(DemoCircles.devicePub()), AGREE);
+  }
+
   private static final String NOT_IN_FORCE = "the recovery blob is not the one in force";
 
   @Test public void onlyTheGenesisBlobAndItsCode () {
     assertEquals("ok", open(first, first.blobBytes, t0 + HOUR, false));
-    byte[] other = Enrolment.bundle(Proto.random(16), DemoCircles.devicePub(), Enrolment.material(T, M), DemoCircles.components(), t0).toString().getBytes();
+    byte[] other = Enrolment.bundle(Proto.random(16), DemoCircles.devicePub(), AGREE, Enrolment.material(T, M), DemoCircles.components(), t0).toString().getBytes();
     assertEquals("the hash comes first", NOT_IN_FORCE, open(first, other, t0 + HOUR, false));
     try {
       Enrolment.opened(Recovery.newCode(), first.blobBytes, log.state(), t0 + HOUR, false, T, M);
@@ -89,11 +99,11 @@ public class RecoveryWorldTest {
   }
 
   @Test public void aRotationTakesOverAfterItsDay () throws Exception {
-    Enrolment.Rotation r = Enrolment.rotation(log, Collections.singletonList(first.auditSeed), Enrolment.material(T, M));
+    Enrolment.Rotation r = rotation();
     assertFalse(Enrolment.taken(r, log.state()));
-    sign(first.recoveryApprover, r.leaf, at);
+    sign(first.recoveryApprover, r.change.leaf, at);
     assertTrue("in the log, its answer may have been lost", Enrolment.taken(r, log.state()));
-    assertFalse("another one is not", Enrolment.taken(Enrolment.rotation(log, Collections.singletonList(first.auditSeed), Enrolment.material(T, M)), log.state()));
+    assertFalse("another one is not", Enrolment.taken(rotation(), log.state()));
     assertEquals("its 24 hours are not over: the old code still opens the old blob", "ok", open(first, first.blobBytes, at + 23 * HOUR, false));
     assertEquals(NOT_IN_FORCE, open(r.material, r.material.blobBytes, at + 23 * HOUR, false));
     assertEquals("then the new one, which pins the same genesis under its own recovery key", "ok", open(r.material, r.material.blobBytes, at + 25 * HOUR, false));
@@ -103,13 +113,65 @@ public class RecoveryWorldTest {
   }
 
   @Test public void aCancelledRotationNeverDoes () throws Exception {
-    Enrolment.Rotation r = Enrolment.rotation(log, Collections.singletonList(first.auditSeed), Enrolment.material(T, M));
-    sign(first.recoveryApprover, r.leaf, at);
-    Map<String, Object> cancel = Circles.change(log, "approvers", "recovery.cancel", "recovery", m("seq", 1L));
-    sign(DemoCircles.scalar("phone"), cancel, at + HOUR);
+    Enrolment.Rotation r = rotation();
+    sign(first.recoveryApprover, r.change.leaf, at);
+    AuditKeys.Change cancel = AuditKeys.cancel(log, 1, agree(), Arrays.asList(first.auditSeed, r.material.auditSeed), Proto.random(32), at + HOUR);
+    sign(DemoCircles.scalar("phone"), cancel.leaf, at + HOUR);
     assertEquals("ok", open(first, first.blobBytes, at + 25 * HOUR, false));
     assertEquals(NOT_IN_FORCE, open(r.material, r.material.blobBytes, at + 25 * HOUR, false));
     assertFalse("its code is worth nothing", Enrolment.taken(r, log.state()));
+  }
+
+  /** The wraps of [c] for the recovery key [pub], as the recovery answer's `audit_wraps` has them. */
+  private static JSONArray wrapsFor (AuditKeys.Change c, String pub) {
+    Object w = Dcbor.map(Dcbor.map(c.beside.get("wraps"), "wraps").get("recovery"), "recovery").get(Proto.hx(Proto.unb64u(pub)));
+    return w == null ? new JSONArray() : new JSONArray().put(w);
+  }
+
+  private List<String> recovered (Enrolment.Material with, long now, JSONArray wraps) {
+    return AuditKeysTest.hex(AuditKeys.recovered(log.state(), Enrolment.opened(with.recoveryCode, with.blobBytes, log.state(), now, false, T, M), wraps));
+  }
+
+  /** What is set after a new code was made is the new code's: the old one, which may be the leaked one, gets none of it, until the rotation is cancelled. */
+  @Test public void eachCodeOpensTheAuditKeysWrappedToIt () throws Exception {
+    byte[] phone = DemoCircles.scalar("phone"), lost = Enrolment.newScalar(), afterLoss = Proto.random(32), afterCancel = Proto.random(32);
+    Enrolment.Rotation r = rotation();
+    sign(first.recoveryApprover, r.change.leaf, at);
+    List<byte[]> held = new java.util.ArrayList<>(Arrays.asList(first.auditSeed, r.material.auditSeed));
+    String pub = Proto.pubOfScalar(lost);
+    sign(phone, AuditKeys.add(log, pub, Seal.pub(Proto.random(32)), held).leaf, at + HOUR / 4);
+    AuditKeys.Change out = AuditKeys.revoke(log, Proto.keyId(pub), agree(), held, afterLoss, at + HOUR / 2);
+    sign(phone, out.leaf, at + HOUR / 2);
+    held.add(afterLoss);
+    String now = r.material.derived.recoveryPub(), old = first.derived.recoveryPub();
+    assertEquals("the new code opens every one", AuditKeysTest.hex(held), recovered(r.material, at + 25 * HOUR, wrapsFor(out, now)));
+    assertEquals("the old one has no wrap of it", 0, wrapsFor(out, old).length());
+    assertEquals("nor opens the new one's", AuditKeysTest.hex(Collections.singletonList(first.auditSeed)), recovered(first, at + HOUR, wrapsFor(out, now)));
+    AuditKeys.Change back = AuditKeys.cancel(log, 1, agree(), held, afterCancel, at + HOUR);
+    sign(phone, back.leaf, at + HOUR);
+    held.add(afterCancel);
+    assertEquals("cancelled, the old code is whole again", AuditKeysTest.hex(held), recovered(first, at + 25 * HOUR, wrapsFor(back, old)));
+    assertEquals("and the new one gets nothing more", 0, wrapsFor(back, now).length());
+  }
+
+  /** A device comes while he writes the new code down: the same code and blob, wrapped anew; a device with no key at hand is left out. */
+  @Test public void theSameCodeIsWrappedForTheDevicesThereAreNow () throws Exception {
+    Enrolment.Rotation r = rotation();
+    String recovery = Proto.keyId(first.recoveryApproverPub), pub = Proto.pubOfScalar(Enrolment.newScalar()), tablet = Seal.pub(Proto.random(32));
+    sign(DemoCircles.scalar("phone"), AuditKeys.add(log, pub, tablet, Collections.singletonList(first.auditSeed)).leaf, at);
+    try {
+      AuditKeys.check(log.state(), "recovery.rotate", Dcbor.map(r.change.leaf.get("body"), "body"), recovery, m("wraps", r.change.beside.get("wraps"), "agree_pub", tablet), at);
+      fail("a file it does not name");
+    } catch (ProtoException expected) { /* refused */ }
+    assertEquals("the first wraps miss the tablet", Collections.singletonList(Proto.keyId(pub)),
+      AuditKeys.check(log.state(), "recovery.rotate", Dcbor.map(r.change.leaf.get("body"), "body"), recovery, r.change.beside, at));
+    Map<String, String> both = new LinkedHashMap<>(agree());
+    both.put(Proto.keyId(pub), tablet);
+    Enrolment.Rotation again = Enrolment.again(r.material, log, Collections.singletonList(first.auditSeed), recovery, both, at);
+    assertEquals(Collections.emptyList(), AuditKeys.check(log.state(), "recovery.rotate", Dcbor.map(again.change.leaf.get("body"), "body"), recovery, again.change.beside, at));
+    assertEquals("one code, one blob", r.beside().get("blob"), again.beside().get("blob"));
+    sign(first.recoveryApprover, again.change.leaf, at + HOUR);
+    assertTrue(Enrolment.taken(r, log.state()));
   }
 
   /** A blob from before the genesis was pinned: a new device refuses it, the one that made this genesis may rotate away from it. */

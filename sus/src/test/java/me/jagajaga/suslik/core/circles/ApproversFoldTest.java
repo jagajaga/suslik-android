@@ -7,6 +7,7 @@ package me.jagajaga.suslik.core.circles;
 import org.junit.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,7 +25,7 @@ import static org.junit.Assert.assertTrue;
  * the genesis and the records of every step a writer accepted, replayed by the app's own {@link Chains#verify}. Each
  * step's record is taken on replay exactly when the vector says (`on_replay`), and the settled state after each step
  * (each approver's state, when it was added, revoked or provisional until, its key's validity, every pending
- * revocation and rotation, the effective recovery key) is the vector's.
+ * revocation and rotation, the recovery and audit key in force, whom a new one is wrapped for) is the vector's.
  */
 // feature: approvers.manage
 public class ApproversFoldTest {
@@ -121,6 +122,16 @@ public class ApproversFoldTest {
     out.put("pending_revocations", revocations);
     out.put("pending_rotations", rotations);
     out.put("recovery_pub", st.effectiveRecoveryPub(now));
+    out.put("audit_sha256", Proto.hx(Proto.unb64u(st.effectiveAuditPub(now))));
+    // whom a removal and a rotation would wrap a new audit key for, in this state
+    Map<String, Object> wraps = new LinkedHashMap<>();
+    for (String op : new String[] {"approver.revoke", "recovery.rotate"}) {
+      java.util.TreeSet<String> to = new java.util.TreeSet<>();
+      for (String k : st.wrapDevices(op, Collections.singletonMap("key", null), st.recoveryApprover().key, now)) to.add(name(label, k));
+      wraps.put(op, new ArrayList<Object>(to));
+    }
+    out.put("wraps", wraps);
+    out.put("revocation_recovery_pub", st.wrapRecovery("approver.revoke", Collections.emptyMap(), now).get(0));
     return out;
   }
 

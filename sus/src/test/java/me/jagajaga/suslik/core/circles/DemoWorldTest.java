@@ -119,8 +119,10 @@ public class DemoWorldTest {
     start("1");
     assertEquals("waiting", AsksFlowTest.get(Circles.GENESIS).getString("state"));
     Enrolment.Code code = Enrolment.parse(DemoCircles.enrolQr());
-    Map<String, Object> bundle = Enrolment.bundle(code.secret, DemoCircles.devicePub(), Enrolment.material(1, 1024), DemoCircles.components(), System.currentTimeMillis());
-    assertTrue(DemoCircles.answer("POST", Circles.GENESIS, new JSONObject().put("bundle", Dcbor.toJson(bundle)).toString()) instanceof String);
+    String agree = Seal.pub(DemoCircles.deviceAgreeSeed());
+    Map<String, Object> bundle = Enrolment.bundle(code.secret, DemoCircles.devicePub(), agree, Enrolment.material(1, 1024), DemoCircles.components(), System.currentTimeMillis());
+    assertTrue(DemoCircles.answer("POST", Circles.GENESIS, new JSONObject().put("bundle", Dcbor.toJson(bundle))
+      .put("agree_pubs", new JSONObject(Enrolment.agreePubs(DemoCircles.devicePub(), agree))).toString()) instanceof String);
     start("1");
     JSONObject s = AsksFlowTest.get(Circles.GENESIS);
     for (int i = 0; i < 3 && !"done".equals(s.getString("state")); i++) s = AsksFlowTest.get(Circles.GENESIS);

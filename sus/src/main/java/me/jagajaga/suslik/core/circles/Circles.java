@@ -27,6 +27,7 @@ public final class Circles {
   public static final String GENESIS = "/api/v1/circles/genesis";
   public static final String APPROVERS = "/api/v1/approvers";
   public static final String RECOVERY = APPROVERS + "/recovery";
+  public static final String AUDIT_KEYS = APPROVERS + "/audit-keys";
   public static final String ASKS = "/api/v1/asks";
   public static final String DIGEST = ASKS + "/digest";
   public static final String DECISIONS = ASKS + "/decisions";
@@ -123,7 +124,9 @@ public final class Circles {
     /** 422 clock: sign again once at a time based on the server's (server_time), only a change sent at once. */
     CLOCK,
     /** 409 heads with the current heads: replay the log, check them, sign again once at them. */
-    HEADS
+    HEADS,
+    /** 422 bad_wraps: a device came or went meanwhile; read the log and the keys again, wrap and sign again once. */
+    WRAPS
   }
 
   /**
@@ -133,7 +136,13 @@ public final class Circles {
    * [headsTried]: that retry was already made for this change; a second refusal is shown, never retried.
    */
   public static Retry retry (me.jagajaga.suslik.core.GatewayError e, boolean atOnce, boolean clockTried, boolean headsTried) {
+    return retry(e, atOnce, clockTried, headsTried, true);
+  }
+
+  /** The same for an approvers change that carries wraps, until [wrapsTried]. */
+  public static Retry retry (me.jagajaga.suslik.core.GatewayError e, boolean atOnce, boolean clockTried, boolean headsTried, boolean wrapsTried) {
     if (e == null) return Retry.NONE;
+    if (e.status == 422 && "bad_wraps".equals(e.code) && atOnce && !wrapsTried) return Retry.WRAPS;
     if (e.status == 422 && "clock".equals(e.code) && e.serverTime > 0 && atOnce && !clockTried) return Retry.CLOCK;
     if (e.status == 409 && "heads".equals(e.code) && !e.heads.isEmpty() && !headsTried) return Retry.HEADS;
     return Retry.NONE;

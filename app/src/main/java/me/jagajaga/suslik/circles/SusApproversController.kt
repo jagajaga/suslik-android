@@ -8,6 +8,9 @@ import android.content.Context
 import android.view.View
 import android.widget.Toast
 import me.jagajaga.suslik.core.When
+import me.jagajaga.suslik.core.circles.AuditKeys
+import me.jagajaga.suslik.core.circles.Chains
+import me.jagajaga.suslik.core.circles.CircleLog
 import me.jagajaga.suslik.core.circles.Circles
 import me.jagajaga.suslik.core.circles.Dcbor
 import me.jagajaga.suslik.core.circles.Enrolment
@@ -28,6 +31,7 @@ import org.thunderdog.challegram.ui.ListItem
  * direct path), and "New recovery code", which needs the current code: it derives the old recovery approver key,
  * makes a new code, recovery key, audit key and blob, shows the new code, and only once he has typed it back signs
  * recovery.rotate with the OLD recovery key: before that nothing is sent and the old code stays the one that works.
+ * Each of them sets a new audit key or gives the ones there are, wrapped for exactly the devices that go on ([AuditKeys]).
  */
 // feature: approvers.manage, approvers.recovery
 class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(context, tdlib) {
@@ -39,8 +43,11 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
   /** A new recovery code, shown until he has typed it back and the rotation that makes it the one is taken. */
   private var newCode: Rotating? = null
 
-  /** A rotation made but not sent: [signAt] signs it with the old recovery key, at a time, with a new counter each time. */
-  private class Rotating(val made: Enrolment.Rotation, val signAt: (Long) -> String) {
+  /**
+   * A rotation made but not sent: [signAt] signs it with the old recovery key, at a time, with a new counter each time and
+   * its wraps made for the devices there are then. [left]: the devices whose key is not at hand, which get none.
+   */
+  private class Rotating(val made: Enrolment.Rotation, val left: List<String>, val signAt: (Long) -> String) {
     var sending = false
   }
 
@@ -53,13 +60,14 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     newCode?.let { r ->
       w("recoveryShown")?.let { text(it, true) }
       addCard(listOf(row(R.id.btn_suslikApproversCode, R.drawable.baseline_vpn_key_24, Proto.groupedCode(r.made.material.typedCode()), w("recoveryTypeBack"), SusMemoryRows.AMBER)))
+      for (d in r.left) w("audit_key.left_out", "device" to deviceName(log, d))?.let { text(it, true) }
       return@buildList
     }
     val me = SusApproverKey.keyId()
     if (log?.verified() == true) {
       val rows = log.state().approvers.values.filter { !it.revoked() }.map { ap ->
         // its signed name; the recovery key in the server's words; an unnamed device by its key id
-        val name = log.approverName(ap.key) ?: (if (ap.kind == "recovery") w("recoveryCode") else null) ?: ap.key.take(8)
+        val name = if (ap.kind == "recovery") log.approverName(ap.key) ?: w("recoveryCode") ?: ap.key.take(8) else deviceName(log, ap.key)
         // provisional (added with the recovery code, 72 h) or suspended (a recovery is removing it), as the answer says
         val st = Circles.approverState(a, ap.key)
         val line = stateLine(st)
@@ -93,16 +101,17 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     val log = SusCirclesStore.log(context())
     when (v.id) {
       R.id.btn_suslikApproversAdd -> addDevice(v)
-      R.id.btn_suslikApproversKey -> (payload(v.tag as? ListItem) as? me.jagajaga.suslik.core.circles.Chains.Approver)?.takeIf { it.kind == "hardware" && mayApprove() }?.let { ap ->
+      R.id.btn_suslikApproversKey -> (payload(v.tag as? ListItem) as? Chains.Approver)?.takeIf { it.kind == "hardware" && mayApprove() }?.let { ap ->
         val l = log ?: return
-        confirm(l.approverName(ap.key) ?: ap.key.take(8), w("removeDevice") ?: return, R.drawable.baseline_delete_24) { removeDevice(l, ap) }
+        confirm(deviceName(l, ap.key), w("removeDevice") ?: return, R.drawable.baseline_delete_24) { removeDevice(ap) }
       }
       R.id.btn_suslikApproversRotate -> askCode(w("recoveryCode") ?: return) { typed -> rotate(typed); true }
       R.id.btn_suslikApproversCancel -> {
-        val l = log ?: return
         val seq = answer?.optJSONObject("rotation")?.optLong("seq") ?: return
-        signedChange(w("cancelRotation") ?: "", listOf(Circles.change(l, "approvers", "recovery.cancel", "recovery", mapOf("seq" to seq))),
-          "POST", Circles.RECOVERY + "/cancel", "recovery", needsServer = true)
+        val seed = newAuditSeed()
+        approverChange(w("cancelRotation") ?: "", "recovery.cancel", mapOf("seq" to seq), "POST", Circles.RECOVERY + "/cancel", "recovery") { l, agree, now ->
+          AuditKeys.cancel(l, seq, agree, SusCirclesStore.auditSeeds(context()), seed, now)
+        }
       }
       R.id.btn_suslikApproversCode -> {
         val r = newCode ?: return
@@ -115,28 +124,68 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     }
   }
 
-  /** "Add a device": the new device's code, scanned from its QR or typed. */
-  /** Remove device: signed now and sent at once, never queued (an approver change); offline it is refused. */
-  private fun removeDevice(l: me.jagajaga.suslik.core.circles.CircleLog, ap: me.jagajaga.suslik.core.circles.Chains.Approver) {
-    signedChange(w("removeDevice") ?: "", listOf(Enrolment.revokeLeaf(l, ap.key)), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key, needsServer = true)
+  private fun deviceName(l: CircleLog?, key: String) = l?.approverName(key) ?: key.take(8)
+
+  /** A new audit key's seed, kept before the change that sets it is signed ([SusCirclesStore.keepAuditSeed]). */
+  private fun newAuditSeed(): ByteArray = Proto.random(32).also { SusCirclesStore.keepAuditSeed(context(), it) }
+
+  private var changing = false
+
+  /**
+   * Signs an approvers change with the wraps it carries and sends it at once, never queued: [make] wraps for the devices
+   * the log has, with their keys as far as they are known ([op] on [what] says for whom). It is made again for its retry,
+   * since a device can come or go meanwhile. A device left without the new key is named in the lines he reads.
+   */
+  private fun approverChange(
+    title: String, op: String, what: Map<String, Any>, method: String, path: String, about: String, done: () -> Unit = { load() },
+    make: (CircleLog, Map<String, String>, Long) -> AuditKeys.Change,
+  ) {
+    if (changing) return
+    val remake = SusCirclesStore.Remake { again, nowMs, ready ->
+      val l = SusCirclesStore.log(context())
+      val st = l?.state()
+      if (st == null) ready(Result.failure(IllegalStateException("no verified log")))
+      else SusCirclesStore.agreePubs(context(), tdlib, st.wrapDevices(op, what, "", nowMs), again) { agree ->
+        ready(runCatching { make(l, agree, nowMs).let { SusCirclesStore.signing(context(), answer).change(op, listOf(it.leaf), it.beside, null) } })
+      }
+    }
+    changing = true
+    remake.make(false, System.currentTimeMillis()) { a ->
+      changing = false
+      val first = a.getOrNull()
+      when {
+        isDestroyed -> {}
+        first == null -> SusCirclesStore.sayRefused(context(), a.exceptionOrNull() as? RuntimeException ?: IllegalStateException())
+        else -> signed(title, method, path, about, needsServer = true, remake = remake, done = { done() }) { first }
+      }
+    }
   }
+
+  /** Remove device: signed now and sent at once, never queued (an approver change); offline it is refused. */
+  private fun removeDevice(ap: Chains.Approver) {
+    val seed = newAuditSeed()
+    approverChange(w("removeDevice") ?: "", "approver.revoke", mapOf("key" to ap.key), "DELETE", Circles.APPROVERS + "/" + ap.key, ap.key) { l, agree, now ->
+      AuditKeys.revoke(l, ap.key, agree, SusCirclesStore.auditSeeds(context()), seed, now)
+    }
+  }
+
+  /** The demo's captures: the page has its answer and the replayed log (what the phone keeps for an offline open). */
+  fun demoLoaded(): Boolean = answer != null && SusCirclesStore.log(context())?.verified() == true
 
   /**
    * The demo's capture of Remove device offline: this phone's own key removed once the page is up and the demo's
    * network is down (the app's own offline check: refused before anything is signed). False until the page has its answer.
    */
-  /** The demo's captures: the page has its answer and the replayed log (what the phone keeps for an offline open). */
-  fun demoLoaded(): Boolean = answer != null && SusCirclesStore.log(context())?.verified() == true
-
   fun demoRemoveOffline(): Boolean {
     val l = SusCirclesStore.log(context()) ?: return false
     if (answer == null) return false
     val ap = l.state().approvers.values.firstOrNull { it.kind == "hardware" } ?: return false
     me.jagajaga.suslik.settings.SusDemo.setNet(context(), "offline")
-    removeDevice(l, ap)
+    removeDevice(ap)
     return true
   }
 
+  /** "Add a device": the new device's code, scanned from its QR or typed. */
   private fun addDevice(v: View) {
     val options = listOfNotNull(w("scan")?.let { it to { SusQr.scan(this, v) { text -> addCode(text) } } },
       w("typeCode")?.let { it to { askCode(it) { typed -> runCatching { Enrolment.parseDeviceCode(typed) }.isSuccess.also { ok -> if (ok) addCode(typed) } } } })
@@ -145,7 +194,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
 
   /**
    * The enrolled device's side of the relay (PROTOCOL.md §14): the new device's pending entry, its mac checked under the
-   * code; both key fingerprints shown to compare; approver.add signed with the audit key sealed to the new device; then
+   * code; both key fingerprints shown to compare; approver.add signed with every audit key sealed to the new device; then
    * the pins posted back under the same code.
    */
   private fun addCode(text: String) {
@@ -154,24 +203,25 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     SusCirclesStore.send(tdlib, "GET", Circles.APPROVERS + "/pending", null, null) { json, e ->
       val p = json?.let { runCatching { JSONObject(it).optJSONObject("pending") }.getOrNull() } ?: return@send refusedWrite(e)
       val pub = p.optString("pub")
-      val agree = p.optString("agree_pub").takeIf { it.isNotEmpty() && p.opt("agree_pub") is String }
+      val agree = p.optString("agree_pub")
       if (!Enrolment.macOk(Enrolment.pendingMac(secret, pub, agree), p.optString("mac")) || runCatching { Proto.loadPub(pub) }.isFailure) {
         return@send UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
       }
       // the digest's questions and the history are sealed to the audit key: a device that could not be given it is not added
-      // (one below Android 12 has no key to give it under; this phone has none to give)
-      val seed = SusApproverKey.auditSeed(context())
-      if (agree == null || seed == null) return@send UI.showToast(w("cannotConfirm") ?: cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
+      val seeds = SusCirclesStore.auditSeeds(context())
+      if (seeds.isEmpty() || SusCirclesStore.keyMissing(context())) return@send UI.showToast(w("audit_key.missing") ?: cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
       val fp = Proto.shortFingerprint(Proto.hx(Proto.unb64u(pub)))
       confirm(fp, w("addDevice") ?: return@send, R.drawable.baseline_fingerprint_24) {
-        val wrap = runCatching { Enrolment.auditWrap(agree, listOf(seed)) }.getOrNull()
-          ?: return@confirm UI.showToast(w("cannotConfirm") ?: cw.get("banner.not_approver").orEmpty(), Toast.LENGTH_LONG)
-        signedChange(w("addDevice") ?: "", listOf(Enrolment.addLeaf(log, pub, wrap)), "POST", Circles.APPROVERS, Proto.keyId(pub), needsServer = true) {
+        val added = {
           val pins = mapOf<String, Any>("fingerprint" to log.pinned)
           val body = JSONObject().put("pins", JSONObject(pins)).put("mac", Enrolment.pinsMac(secret, pins)).toString()
           SusCirclesStore.send(tdlib, "POST", Circles.APPROVERS + "/pending/pins", body, java.util.UUID.randomUUID().toString()) { _, _ -> }
           showing = Enrolment.pinsQr(log.pinned)
           load()
+        }
+        val key = Proto.keyId(pub)
+        approverChange(w("addDevice") ?: "", "approver.add", mapOf("key" to key), "POST", Circles.APPROVERS, key, added) { l, _, _ ->
+          AuditKeys.add(l, pub, agree, SusCirclesStore.auditSeeds(context()))
         }
       }
     }
@@ -186,29 +236,41 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     val code = runCatching { Proto.untypedCode(typed) }.getOrNull() ?: return
     SusCirclesStore.send(tdlib, "GET", Circles.RECOVERY, null, null) { json, e ->
       val o = json?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return@send refusedWrite(e)
-      Thread {
-        val result = runCatching {
-          val blobBytes = Proto.unb64u(o.getString("blob"))
-          val st = log.state()
-          val contents = Enrolment.current(code, blobBytes, st, System.currentTimeMillis())
-          val r = Enrolment.rotation(log, contents.auditSeeds)
-          val recoveryKey = Proto.privFromScalar(contents.recoveryApprover)
-          val recId = Proto.keyId(Proto.pubOfScalar(contents.recoveryApprover))
-          // signed now, and again for its one retry at the server's time or the current heads (SusCirclesStore.sendAtOnce)
-          var ctr = log.maxCounter(recId)                  // a new counter for each signature, the retry's too
-          val signAt = { ts: Long ->
-            val prepared = Circles.prepare(log, "recovery.rotate", recId, ++ctr, listOf(r.leaf), ts)
-            Circles.body(prepared.signed(Proto.unb64u(Proto.signRaw(recoveryKey, prepared.message))), mapOf<String, Any>("blob" to Proto.b64u(r.material.blobBytes)))
-          }
-          Rotating(r, signAt)
-        }
-        UI.post {
-          if (isDestroyed) return@post
-          newCode = result.getOrNull() ?: return@post UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
-          rebuild()
-        }
-      }.start()
+      val need = log.state().wrapDevices("recovery.rotate", emptyMap(), "", System.currentTimeMillis())
+      SusCirclesStore.agreePubs(context(), tdlib, need, false) { if (!isDestroyed) makeCode(log, code, o) }
     }
+  }
+
+  /** [rotate] with the recovery answer [o], and the devices' keys read as far as they can be. */
+  private fun makeCode(log: CircleLog, code: ByteArray, o: JSONObject) {
+    val held = SusCirclesStore.auditSeeds(context())
+    val agree = { SusCirclesStore.agreePubs(context()) }
+    Thread {
+      val result = runCatching {
+        val blobBytes = Proto.unb64u(o.getString("blob"))
+        val st = log.state()
+        val contents = Enrolment.current(code, blobBytes, st, System.currentTimeMillis())
+        val recoveryKey = Proto.privFromScalar(contents.recoveryApprover)
+        val recId = Proto.keyId(Proto.pubOfScalar(contents.recoveryApprover))
+        // the new code opens every audit key the old one did, and those this device was given
+        val seeds = AuditKeys.recovered(st, contents, o.optJSONArray("audit_wraps")) + held
+        val r = Enrolment.rotation(log, seeds, recId, agree(), System.currentTimeMillis())
+        val left = st.wrapDevices("recovery.rotate", emptyMap(), recId, System.currentTimeMillis()) - agree().keys
+        // signed now, and again for its one retry at the server's time or the current heads (SusCirclesStore.sendAtOnce)
+        var ctr = log.maxCounter(recId)                  // a new counter for each signature, the retry's too
+        val signAt = { ts: Long ->
+          val now = Enrolment.again(r.material, log, seeds + SusCirclesStore.auditSeeds(context()), recId, agree(), ts)
+          val prepared = Circles.prepare(log, "recovery.rotate", recId, ++ctr, listOf(now.change.leaf), ts)
+          Circles.body(prepared.signed(Proto.unb64u(Proto.signRaw(recoveryKey, prepared.message))), now.beside())
+        }
+        Rotating(r, left.toList(), signAt)
+      }
+      UI.post {
+        if (isDestroyed) return@post
+        newCode = result.getOrNull() ?: return@post UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
+        rebuild()
+      }
+    }.start()
   }
 
   /**
@@ -221,12 +283,16 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     val log = SusCirclesStore.log(context()) ?: return
     val body = runCatching { r.signAt(System.currentTimeMillis()) }.getOrNull() ?: return UI.showToast(cw.get("genesis.mismatch").orEmpty(), Toast.LENGTH_LONG)
     r.sending = true
-    SusCirclesStore.sendAtOnce(tdlib, "POST", Circles.RECOVERY + "/rotate", body, r.signAt, { k -> SusCirclesStore.refresh(context(), tdlib, k) },
-      { runCatching { Circles.heads(log) }.getOrNull() }, false, false) { ok, err ->
-      if (ok != null) return@sendAtOnce rotated(r)
+    // the audit key it sets is this device's to keep, whatever becomes of the answer
+    SusCirclesStore.keepAuditSeed(context(), r.made.material.auditSeed)
+    val replay = { again: Boolean, k: (Boolean) -> Unit ->
+      SusCirclesStore.refresh(context(), tdlib) { ok -> if (ok && again) SusCirclesStore.agreePubs(context(), tdlib, emptySet(), true) { k(true) } else k(ok) }
+    }
+    SusCirclesStore.sendAtOnce(tdlib, "POST", Circles.RECOVERY + "/rotate", body, r.signAt, replay, { runCatching { Circles.heads(log) }.getOrNull() }) { ok, err ->
+      if (ok != null) return@sendAtOnce rotated()
       SusCirclesStore.refresh(context(), tdlib) {
         r.sending = false
-        if (Enrolment.taken(r.made, log.state())) return@refresh rotated(r)
+        if (Enrolment.taken(r.made, log.state())) return@refresh rotated()
         if (isDestroyed) return@refresh
         if (Circles.refuses(err)) newCode = null
         rebuild()
@@ -235,8 +301,7 @@ class SusApproversController(context: Context, tdlib: Tdlib) : SusCirclesBase(co
     }
   }
 
-  private fun rotated(r: Rotating) {
-    SusApproverKey.keepAuditSeed(context(), r.made.material.auditSeed)
+  private fun rotated() {
     if (isDestroyed) return
     newCode = null
     rebuild()

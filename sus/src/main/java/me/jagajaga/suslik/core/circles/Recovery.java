@@ -62,16 +62,18 @@ public final class Recovery {
     public final List<byte[]> auditSeeds;
     /** {components, recovery_pub, genesis} as the blob has them: nothing is trusted before {@link Enrolment#pinned} checks them. */
     public final Map<String, Object> pins;
+    /** The recovery key the code gives, once a blob was opened with it: it opens the audit keys wrapped since (PROTOCOL.md §14). */
+    final byte[] recoverySeed;
 
     public Contents (byte[] recoveryApprover, List<byte[]> auditSeeds, Map<String, Object> pins) {
+      this(recoveryApprover, auditSeeds, pins, null);
+    }
+
+    Contents (byte[] recoveryApprover, List<byte[]> auditSeeds, Map<String, Object> pins, byte[] recoverySeed) {
       this.recoveryApprover = recoveryApprover;
       this.auditSeeds = auditSeeds;
       this.pins = pins;
-    }
-
-    /** The newest audit seed (a rotation appends). */
-    public byte[] auditSeed () {
-      return auditSeeds.get(auditSeeds.size() - 1);
+      this.recoverySeed = recoverySeed;
     }
   }
 
@@ -138,7 +140,7 @@ public final class Recovery {
     List<byte[]> seeds = new ArrayList<>();
     for (Object s : Dcbor.list(m.get("audit_seeds"), "audit_seeds")) seeds.add(Proto.unhex32(Dcbor.str(s, "an audit seed")));
     if (seeds.isEmpty()) throw new ProtoException("the blob has no audit seed");
-    return new Contents(scalar, seeds, Dcbor.map(m.get("pins"), "pins"));
+    return new Contents(scalar, seeds, Dcbor.map(m.get("pins"), "pins"), keys.recoverySeed);
   }
 
   private static byte[] gcm (boolean encrypt, byte[] key, byte[] nonce, byte[] in) {

@@ -245,6 +245,15 @@ object model. Suslik keeps both interfaces and replaces what is behind them:
   the screen says which of the two has it, and keeps a refusal until he has read it. A server word with a {placeholder} nobody filled is never shown
   (`Circles.filled`). Tests: `AppSigningVectorsTest` (the server's own signed and sealed objects), `SigningTest`,
   `OutboxTest`, `UnfilledWordsTest`, `CirclesScreensGuardTest`.
+- Circles' audit keys (sus `core/circles/AuditKeys`, `circles/SusApproverKey`): what the front desk keeps for him is sealed
+  to the audit key in force, and every removed device, new recovery code and cancelled one sets a new one. The phone that
+  signs such a change draws the seed, keeps it, and wraps it in the same request for exactly the devices and the recovery
+  key that go on (`Chains.State.wrapDevices`, `wrapRecovery`); the signed record names the wraps by hash. Each device has an
+  X-Wing key-agreement key the chain names by hash, reads its own wraps back after the chain grew
+  (`SusCirclesStore.learnKeys`), and keeps the seeds the chain vouches for, so old and new items both open. A device whose
+  key is not at hand is left out and named, never a reason to keep a removed one in; a refusal `bad_wraps` is wrapped anew
+  once. Tests: `AuditKeysTest` (the server's `devices.json`, then the demo's front desk, which checks as desk-core does),
+  `ApproversFoldTest`, `RecoveryWorldTest`.
 - Memory ▸ Contours (circles phase 1; `memory/SusContoursController` and the `SusContour*` screens, sus `Contours`,
   `ContoursQueue`; features `contours.review`, `contours.edit`, `contours.floors`, `contours.quote`, `statements.edit`):
   a row on the Memory page only while GET /api/v1/contours answers (a 404, a server without circles, forgets the copy

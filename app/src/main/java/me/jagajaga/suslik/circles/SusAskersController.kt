@@ -479,7 +479,7 @@ class SusAskPreviewController(context: Context, tdlib: Tdlib, private val previe
   override fun load() = SusCirclesStore.refresh(context(), tdlib) { if (!isDestroyed) rebuild() }
 }
 
-/** A person's asks and answers: the sealed history, opened here with the audit key. */
+/** A person's asks and answers: the sealed history, opened here with the audit keys. */
 // feature: people.asks_history
 class SusAskerHistoryController(context: Context, tdlib: Tdlib, private val person: String) : SusCirclesBase(context, tdlib) {
   override fun getId(): Int = R.id.controller_suslikAskerHistory
@@ -487,10 +487,9 @@ class SusAskerHistoryController(context: Context, tdlib: Tdlib, private val pers
   override fun items(): List<ListItem> = buildList {
     add(ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL))
     val a = answer ?: return@buildList
-    val seed = SusApproverKey.auditSeed(context())
     val rows = ArrayList<ListItem>()
     // what was asked is someone else's words, what went out is his: told apart by their icon and tile, as on a card
-    for (it in me.jagajaga.suslik.core.circles.AskHistory.open(seed, a.optJSONArray("items"))) {
+    for (it in me.jagajaga.suslik.core.circles.AskHistory.open(SusCirclesStore.auditSeeds(context()), a.optJSONArray("items"))) {
       rows += row(R.id.btn_suslikAskerHistoryItem, if (it.question) R.drawable.baseline_format_quote_close_24 else R.drawable.baseline_send_24,
         me.jagajaga.suslik.core.circles.AskText.foreign(it.text), When.day(it.atMs / 1000), if (it.question) SusMemoryRows.GREY else SusMemoryRows.BLUE)
     }

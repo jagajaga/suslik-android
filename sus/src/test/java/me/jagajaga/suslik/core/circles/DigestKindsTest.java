@@ -30,7 +30,7 @@ import static org.junit.Assert.assertTrue;
 // feature: asks.digest
 public class DigestKindsTest {
   static final String CAL = Proto.hx(Proto.ascii("cal_a")), CAL2 = Proto.hx(Proto.ascii("cal_b"));
-  final byte[] seed = Proto.unhex(DemoCircles.auditSeedHex());
+  final List<byte[]> seed = DemoCircles.auditSeeds();
   CircleLog log;
 
   @Before public void world () throws Exception {
@@ -58,7 +58,7 @@ public class DigestKindsTest {
 
   /** One question as desk-core relays it: signed by [by], sealed to the audit key. */
   static JSONObject question (String by, String kind, long seq, Map<String, Object> q) throws Exception {
-    String sealed = Seal.seal(Seal.pub(Proto.unhex(DemoCircles.auditSeedHex())), "digest", Dcbor.encode(q)), id = "dq_" + kind + seq;
+    String sealed = Seal.seal(Seal.pub(DemoCircles.auditSeeds().get(0)), "digest", Dcbor.encode(q)), id = "dq_" + kind + seq;
     Map<String, Object> item = m("v", 1L, "k", "digest", "id", id, "kind", kind, "seq", seq, "sealed_sha256", Proto.hx(Proto.ascii(sealed)));
     return new JSONObject().put("id", id).put("item", Dcbor.toJson(DemoCircles.signedObj(by, "digest", item))).put("sealed", sealed);
   }
@@ -129,7 +129,7 @@ public class DigestKindsTest {
     assertEquals(Collections.singletonList("calendar 1"), shown(o));
     assertEquals(3, o.failed);
     assertTrue("a forged one leaves no trace that would hide the real one", shown(open(memory, seen)).contains("seen 2"));
-    assertEquals("without this device's audit key", 1, Digest.openAll(log, new JSONArray().put(good), Proto.random(32), new Digest.Memory()).failed);
+    assertEquals("without this device's audit key", 1, Digest.openAll(log, new JSONArray().put(good), Collections.singletonList(Proto.random(32)), new Digest.Memory()).failed);
     // the log not read yet: not known, so nothing is said to be wrong
     assertEquals(0, Digest.openAll(new CircleLog(log.pinned), new JSONArray().put(good), seed, new Digest.Memory()).failed);
   }
