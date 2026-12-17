@@ -194,7 +194,7 @@ public final class DemoCircles {
    * them without a draft: "Send the parts I can answer"), unnamed (ready, with neither his name nor his home time zone
    * signed), days (ready: Dana's answer tells days the day signer warns of, and Tomas' days are not checked yet), unread
    * (ready: nobody could read Dana's question yet), nonames (ready, on a server that takes no contour names yet), failing
-   * (ready, and desk-core fails on every change), off (404; the world stays as it is).
+   * (ready, and desk-core fails on every change), removed (ready, this phone no approver any more), off (404; the world stays as it is).
    */
   public static synchronized boolean setState (String s) {
     if (!make(s)) return false;
@@ -235,6 +235,15 @@ public final class DemoCircles {
         reset("ready");
         try {
           seedSuspended();
+        } catch (Exception e) {
+          throw new IllegalStateException(e);
+        }
+        return true;
+      case "removed":
+        enabled = true;
+        reset("ready");
+        try {
+          seedRemoved();
         } catch (Exception e) {
           throw new IllegalStateException(e);
         }
@@ -677,6 +686,14 @@ public final class DemoCircles {
       card.put("body", null);
       card.put("ready_reason", "suspended");
     });
+  }
+
+  /** Another device was added, and this phone removed itself: the chain takes its key no more. */
+  private static void seedRemoved () throws Exception {
+    String agree = Seal.pub(scalar("tablet-agree"));
+    sign(l3(AuditKeys.add(log(), pub("tablet"), agree, deviceSeeds).leaf), null);
+    agreeFiles.put(AuditKeys.agreeSha(agree), agree);
+    sign(l3(AuditKeys.revoke(log(), Proto.keyId(devicePub()), java.util.Collections.singletonMap(Proto.keyId(pub("tablet")), agree), deviceSeeds, Proto.random(32), System.currentTimeMillis()).leaf), null);
   }
 
   /** Cards held for an asker whose suspension the log no longer has, drafted again as they were. */
