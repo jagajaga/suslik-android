@@ -201,12 +201,15 @@ public final class DemoCircles {
   }
 
   private static boolean make (String s) {
+    enrolForm = SetUp.FORM;
     switch (s) {
       case "off":
         enabled = false;
         return true;
       case "enrolEnded": case "enrolAgain":
         return enrolRun("enrolAgain".equals(s));
+      case "enrolOldServer": case "enrolNewServer":
+        return enrolForm("enrolNewServer".equals(s) ? SetUp.FORM + 1 : SetUp.FORM - 1);
       case "ready": case "enrol": case "forged": case "empty":
         enabled = true;
         reset(s);
@@ -1231,7 +1234,7 @@ public final class DemoCircles {
     }
     JSONObject o = screen("state").put("text", words().optString("text.genesis." + (genesis != null ? "done" : genesisState)));
     String st = genesis != null ? "done" : genesisState;
-    o.put("form", SetUp.FORM).put("state", st).put("path", "terminal").put("session", "waiting".equals(st) || "received".equals(st) ? "es_demo" : JSONObject.NULL);
+    o.put("form", "enrol".equals(state) ? enrolForm : SetUp.FORM).put("state", st).put("path", "terminal").put("session", "waiting".equals(st) || "received".equals(st) ? "es_demo" : JSONObject.NULL);
     boolean comps = "waiting".equals(st) || "received".equals(st);
     o.put("components", comps ? Dcbor.toJson(components()) : JSONObject.NULL);
     o.put("components_mac", comps ? Enrolment.componentsMac(enrolSecret(), components()) : JSONObject.NULL);
@@ -1610,11 +1613,23 @@ public final class DemoCircles {
   /** The world being made has neither his name nor his home time zone. */
   private static boolean unnamed;
 
+  /** The genesis the enrol world's server takes ({@link SetUp#FORM}). */
+  private static int enrolForm = SetUp.FORM;
+
+  /** The enrol world on a server older (enrolOldServer) or newer (enrolNewServer) than the app; enrolAgain brings it to the app's. */
+  private static boolean enrolForm (int form) {
+    enabled = true;
+    reset("enrol");
+    enrolForm = form;
+    return true;
+  }
+
   /** The set-up's terminal (nothing else changes): its code has run out (enrolEnded), or it was started again (enrolAgain). */
   private static boolean enrolRun (boolean waits) {
     seed();
     if (genesis != null) return false;
     genesisState = waits ? "waiting" : "expired";
+    enrolForm = SetUp.FORM;
     pendingBundle = null;
     return true;
   }

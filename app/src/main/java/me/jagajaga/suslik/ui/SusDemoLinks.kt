@@ -224,7 +224,7 @@ object SusDemoLinks {
       // seconds the slow emulator takes (Settings without Stop all release in the stopped capture)
       me.jagajaga.suslik.circles.SusCirclesStore.refresh(activity, tdlib) {
         activity.navigation().navigateTo(when {
-          state == "enrol" && !settings -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
+          state.startsWith("enrol") && !settings -> me.jagajaga.suslik.circles.SusCirclesEnrolController(activity, tdlib)
           state == "stopped" || settings -> me.jagajaga.suslik.circles.SusCirclesController(activity, tdlib)
           else -> me.jagajaga.suslik.circles.SusAsksController(activity, tdlib)
         })
